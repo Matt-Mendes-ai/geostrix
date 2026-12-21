@@ -61,7 +61,7 @@ test("wiring: the gatherer reads the hole's rows; 'Add modelled unit layer' skip
   const r = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /\(hasAssign \? rowsByHole\(layers\.litho\)\.get\(t\.hole_id\) \|\| \[\] : holeRowsOfCodes\(layers\.litho, t\.hole_id, codes\)\)\.filter\(\(r\) => !isNaN\(r\.from\)\)\.forEach/); // the unit's own codes' rows with no assignments: #3387
   assert.ok(!/\(layers\.litho \|\| \[\]\)\.filter\(\(r\) => r\.hole_id === t\.hole_id/.test(r));
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = fs.readFileSync(new URL("../src/modules/viewer/sectionPayload.js", import.meta.url), "utf8"); // #5301: the Modelled layer moved there, as it was
   assert.match(v, /const samples = \[\], traceOf = exactRows \? null : new Map\(tracesRef\.current\.map\(\(t\) => \[t\.hole_id, t\]\)\);/);
   assert.match(v, /if \(traceOf\) for \(const r of unitLayers\.litho \|\| \[\]\) \{/);
 });

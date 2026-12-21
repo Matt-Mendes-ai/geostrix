@@ -16,6 +16,7 @@ function labelOf(key) {
     case "modellingCodes": return tr("modelling codes");
     case "structuralTrends": return tr("structural trends");
     case "stratStack": return tr("the stratigraphic stack"); // TASKS.csv #4025
+    case "interpretations": return tr("interpretations"); // TASKS.csv #5301
     case "explicitSurfaces": return tr("explicit surfaces");
     case "omfObjects": return tr("OMF objects");
     case "layerGroups": return tr("layer groups");

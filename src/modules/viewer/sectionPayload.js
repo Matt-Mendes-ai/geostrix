@@ -19,6 +19,12 @@ import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
 import { distToSegment } from "./ViewerParts.jsx";
 import { selectSectionTraces } from "../../lib/sectionHoles.js"; // TASKS.csv #5210
+import * as THREE from "three";
+import { findOnTrace } from "../../lib/viewer/modelHelpers.js";
+import { ABOVE_TOPS } from "../../lib/aboveTops.js";
+import { notice } from "../../lib/notices.js";
+import { noCollarsNotice } from "../../lib/noCollars.js";
+import { t as tr } from "../../lib/i18n.js";
 
 const plannedHoleTrace = (hole) => plannedTrace(hole); // as ViewerModule's (TASKS.csv #188 / #524)
 
@@ -271,4 +277,35 @@ export function makeSectionPayload(c) {
     return { azimuth, holes, intervals, points, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
+}
+
+// TASKS.csv #756 / #2906 — the last model's unit at each logged litho interval, as a custom layer (the Result block's Modelled layer). TASKS.csv #5301 —
+// moved here from ViewerModule.jsx as it was, for the startup size; c: the viewer's state, refs and helpers.
+export async function addModelledLayerWith(c) {
+  const { lastLithBlock, unitLayers, tracesRef, sceneToApi, lithUnitColor, setNotices, collars, layers, assays, layerGroupsRef, sceneRef, setCustomLayers } = c;
+  const lb = lastLithBlock; if (!lb) return;
+  // TASKS.csv #756 — the units GemPy evaluated exactly at each interval's midpoint, when the run asked for them
+  const exactRows = lb.intervals ? lb.intervals.map((q) => ({ hole_id: q.hole_id, from: q.from, to: q.to, value: q.modelled ?? ABOVE_TOPS, logged: q.logged })) : null;
+  // TASKS.csv #2906 — the samples only when the run gave no exact intervals, from one pass over the rows (was every trace x every row: 27 s)
+  const samples = [], traceOf = exactRows ? null : new Map(tracesRef.current.map((t) => [t.hole_id, t]));
+  if (traceOf) for (const r of unitLayers.litho || []) { // #2378
+    const t = traceOf.get(r.hole_id);
+    if (!t || !Number.isFinite(r.from) || !Number.isFinite(r.to) || r.to <= r.from) continue;
+    const p = findOnTrace(t.pts, (r.from + r.to) / 2);
+    if (!p) continue;
+    const api = sceneToApi(p);
+    samples.push({ hole_id: t.hole_id, from: r.from, to: r.to, x: api.x, y: api.y, z: api.z, logged: r.value });
+  }
+  const rows = (exactRows || (await import("../../lib/modelCheck.js")).modelledIntervals(lb.block, samples)).map( // #4264 — on use
+    (r) => {
+    const unit = lb.units.find((u) => u.name === r.value);
+    return { ...r, value: unit?.label || r.value, modelled: true, modelColor: r.value === ABOVE_TOPS ? "#d9dce1" : lithUnitColor(lb, r.value) };
+  });
+  if (!rows.length) { setNotices((p) => [...p, collars.length ? notice("No logged litho intervals fall inside the last model's box.") : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
+  const id = `custom_${Date.now()}`;
+  const group = new THREE.Group(); group.name = id;
+  layerGroupsRef.current[id] = group;
+  sceneRef.current.getObjectByName("root").add(group);
+  setCustomLayers((p) => [...p, { id, name: `Modelled: ${lb.title} (${lb.when})`, rows, group }]);
+  setNotices((p) => [...p, notice("Added \"Modelled: {title}\" — the model's unit at {rows} logged litho intervals (their midpoints). Open a hole's strip log to see it beside the logged litho.", { title: lb.title, rows: rows.length.toLocaleString() })]);
 }

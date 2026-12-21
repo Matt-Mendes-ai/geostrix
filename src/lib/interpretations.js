@@ -1,0 +1,187 @@
+// TASKS.csv #5301 (docs/model-interpretations.md; Matt's answers 2026-12-21) — named interpretations of the same holes: "With F2" / "Without F2",
+// two strat orders, Erode / Conformable. Pure; loaded with the Strat. stack pane and with the 3D view's sync (modules/viewer/InterpretationSync.jsx),
+// never at startup. The project field `interpretations` (projectFields.js, v35) is null until the first Duplicate, so an older project opens and
+// saves exactly as before.
+//
+// { active: id, list: [{ id, name, stack, settings, trend, outputs: [ids], hidden: [ids], block }] }
+//   stack     the Strat. stack (lib/stratStack.js). For the ACTIVE one the live `stratStack` field is the truth; this copy is written when it is left.
+//   settings  the run settings (resolution, surface detail, range multiplier, thin picks, search ellipsoid, model box), kept in step with the
+//             3D view while it is active (InterpretationSync), so a change is saved and is one Undo step like any edit.
+//   trend     the structural trend the implicit model uses (structuralTrends.use.implicit), or null.
+//   outputs   the ids of its model outputs: the stack's surfaces and the unit / ensemble block models. An output made while an interpretation is
+//             active and not yet listed belongs to it (written when it is left). Faults, veins, imported and hand-made surfaces are shared.
+//   hidden    those of its outputs the geologist had hidden, so leaving and coming back shows them as they were.
+//   block     #5301b — the last solved unit block, compact (packBlock), for comparing interpretations (#5302) and the deciding hole (#5303).
+import { stackFromFile } from "./stratStack.js";
+import { bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #1114 — the one encoder
+
+export const OWN_SURFACE_TYPES = new Set(["stratigraphic_contact", "unit_volume", "sensitivity"]);
+export const OWN_VOXEL_SOURCES = new Set(["gempy", "surfaces", "gempy-ensemble"]);
+export const SETTING_KEYS = ["modelResolution", "surfaceDetail", "rangeMultiplier", "thinPicks", "searchEllipsoid", "modelArea"];
+
+export const newInterpretationId = () => `interp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+// a default name (project data: English, as page and planned-hole names): the first "Interpretation n" not taken
+export function nextName(list) {
+  const taken = new Set((list || []).map((r) => r.name));
+  let n = (list || []).length + 1;
+  while (taken.has(`Interpretation ${n}`)) n++;
+  return `Interpretation ${n}`;
+}
+
+const ids = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && x))] : []);
+const plain = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
+// the stored field as the app holds it: null for none, a damaged one, or a list of fewer than two (one interpretation is just the project)
+export function interpretationsFromFile(v) {
+  if (!plain(v) || !Array.isArray(v.list)) return null;
+  const seen = new Set(), list = [];
+  for (const r of v.list) {
+    if (!plain(r) || typeof r.id !== "string" || !r.id || seen.has(r.id)) continue;
+    seen.add(r.id);
+    list.push({ id: r.id, name: typeof r.name === "string" && r.name.trim() ? r.name.trim() : r.id, stack: stackFromFile(r.stack), settings: plain(r.settings),
+      trend: typeof r.trend === "string" ? r.trend : null, outputs: ids(r.outputs), hidden: ids(r.hidden), block: plain(r.block) && typeof r.block.ids === "string" ? r.block : null });
+  }
+  if (list.length < 2) return null;
+  return { active: list.some((r) => r.id === v.active) ? v.active : list[0].id, list };
+}
+
+// live: what the project holds now — { stack, settings, trend, surfaces: [{ id, type, visible }], voxels: [{ id, source, visible }] }
+const outputsOf = (live) => [...(live.surfaces || []).filter((s) => OWN_SURFACE_TYPES.has(s.type)).map((s) => s.id),
+  ...(live.voxels || []).filter((v) => OWN_VOXEL_SOURCES.has(v.source)).map((v) => v.id)];
+const visibleOf = (live) => new Map([...(live.surfaces || []), ...(live.voxels || [])].map((o) => [o.id, o.visible !== false]));
+// output id -> the id of the interpretation it belongs to
+export function owners(I) {
+  const m = new Map();
+  for (const r of I?.list || []) for (const id of r.outputs) if (!m.has(id)) m.set(id, r.id);
+  return m;
+}
+
+// the active interpretation as it stands now: its stack, settings and trend from the live project, and the outputs made while it was active
+function captured(I, live) {
+  const own = owners(I), vis = visibleOf(live), exists = new Set(outputsOf(live));
+  return I.list.map((r) => {
+    if (r.id !== I.active) return r;
+    const outputs = [...new Set([...r.outputs.filter((id) => exists.has(id)), ...outputsOf(live).filter((id) => !own.has(id))])];
+    return { ...r, stack: live.stack, settings: live.settings ?? r.settings, trend: live.trend ?? null, outputs, hidden: outputs.filter((id) => vis.get(id) === false) };
+  });
+}
+
+// Duplicate: the first time, the project becomes "Interpretation 1" (its outputs, its last block) and the copy "Interpretation 2"; later, a copy
+// of the active one. The copy is a stack and settings, never outputs: it is about to change, and copies would double the file (Matt, Q6). The copy
+// becomes active. -> the new field value
+export function duplicateInterpretation(I, live, block = null) {
+  if (!I) {
+    const first = { id: newInterpretationId(), name: "Interpretation 1", stack: live.stack, settings: live.settings ?? null, trend: live.trend ?? null, outputs: outputsOf(live), hidden: [], block };
+    first.hidden = first.outputs.filter((id) => visibleOf(live).get(id) === false);
+    const copy = { ...first, id: newInterpretationId(), name: "Interpretation 2", outputs: [], hidden: [], block: null };
+    return { active: copy.id, list: [first, copy] };
+  }
+  const list = captured(I, live), from = list.find((r) => r.id === I.active);
+  const copy = { ...from, id: newInterpretationId(), name: nextName(list), outputs: [], hidden: [], block: null };
+  return { active: copy.id, list: [...list, copy] };
+}
+
+// Switch to `id`: the active one written back, then the other's stack and trend made live (the caller sets them in the same burst: one Undo step).
+// -> { next, stack, trend } or null (already active / unknown)
+export function switchInterpretation(I, id, live) {
+  if (!I || id === I.active || !I.list.some((r) => r.id === id)) return null;
+  const list = captured(I, live), to = list.find((r) => r.id === id);
+  return { next: { active: id, list }, stack: to.stack, trend: to.trend };
+}
+
+export function renameInterpretation(I, id, name) {
+  const n = String(name ?? "").trim();
+  if (!I || !n || I.list.some((r) => r.id !== id && r.name === n)) return I;
+  return { ...I, list: I.list.map((r) => (r.id === id ? { ...r, name: n } : r)) };
+}
+
+// Delete `id` and its outputs. The active one is left first (its outputs then known). The last one cannot be deleted; with one left the list stays
+// (the 3D view keeps its outputs shown), and a saved file with one reads as none (interpretationsFromFile).
+// -> { next, drop: [output ids], stack, trend } (stack / trend: what becomes live when the active one went; undefined otherwise)
+export function deleteInterpretation(I, id, live) {
+  if (!I || I.list.length < 2 || !I.list.some((r) => r.id === id)) return null;
+  let cur = I, out = {};
+  if (id === I.active) {
+    const to = I.list.find((r) => r.id !== id);
+    const s = switchInterpretation(I, to.id, live);
+    cur = s.next; out = { stack: s.stack, trend: s.trend };
+  }
+  const gone = cur.list.find((r) => r.id === id), list = cur.list.filter((r) => r.id !== id);
+  return { ...out, drop: gone.outputs, next: { active: cur.active, list } };
+}
+
+// What to show and hide so only the active interpretation's outputs are drawn: its own and any not yet listed (made while it is active), less those
+// it had hidden; every other interpretation's hidden. live as above. -> { show: [ids], hide: [ids] } (only the ones that change)
+export function visibilityPlan(I, live) {
+  const show = [], hide = [];
+  if (!I) return { show, hide };
+  const own = owners(I), act = I.list.find((r) => r.id === I.active), off = new Set(act?.hidden || []), mine = new Set(outputsOf(live));
+  for (const [id, vis] of visibleOf(live)) {
+    const o = own.get(id);
+    if (o === undefined && !mine.has(id)) continue; // shared: left alone
+    const want = (o === undefined || o === I.active) && !off.has(id);
+    if (want && !vis) show.push(id); else if (!want && vis) hide.push(id);
+  }
+  return { show, hide };
+}
+
+// the active record's settings brought in step with the live ones (the 3D view's) -> the field, or I itself when nothing changed
+export function withActiveSettings(I, settings) {
+  const act = I?.list.find((r) => r.id === I.active);
+  if (!act || sameSettings(act.settings, settings)) return I;
+  return { ...I, list: I.list.map((r) => (r === act ? { ...r, settings } : r)) };
+}
+export const sameSettings = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// ---- #5301b: the solved unit block, compact. A block is { extent: [x0, x1, y0, y1, z0, z1] (about origin), resolution: [nx, ny, nz], ids (1-based
+// unit ids, 0 none), labels }; ids are packed as runs (unit id, then the run length as a base-128 varint), base64: a layer cake at 36 (about 47,000
+// cells) packs to a few kB.
+export function packIds(arr) {
+  const bytes = [];
+  for (let i = 0; i < arr.length;) {
+    const v = arr[i] | 0;
+    if (v < 0 || v > 255) return null;
+    let j = i + 1;
+    while (j < arr.length && (arr[j] | 0) === v) j++;
+    bytes.push(v);
+    for (let n = j - i; ; n >>>= 7) { if (n < 128) { bytes.push(n); break; } bytes.push((n & 127) | 128); }
+    i = j;
+  }
+  return bytesToB64(Uint8Array.from(bytes));
+}
+export function unpackIds(text, n) {
+  const s = b64ToBytes(text), out = new Uint8Array(n);
+  let k = 0;
+  for (let i = 0; i < s.length && k < n;) {
+    const v = s[i++];
+    let len = 0, shift = 0, b;
+    do { b = s[i++]; len += (b & 127) * 2 ** shift; shift += 7; } while (b & 128 && i < s.length);
+    out.fill(v, k, Math.min(n, k + len)); k += len;
+  }
+  return out;
+}
+// The block's ids are x, then y, then z fastest (modelCheck.js blockToCells); packed plane by plane (z slowest), so flat-lying units are long runs.
+const zFirst = (ids, [nx, ny, nz], back) => {
+  const out = new Uint8Array(nx * ny * nz);
+  for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) {
+    const a = ix * ny * nz + iy * nz + iz, z = iz * nx * ny + ix * ny + iy;
+    if (back) out[a] = ids[z]; else out[z] = ids[a];
+  }
+  return out;
+};
+// lb: the 3D view's last solved model (lastLithBlock) -> the stored block, or null when it has none
+export function packBlock(lb) {
+  const b = lb?.block, r = b?.resolution;
+  if (!b?.ids?.length || !Array.isArray(r) || r.length !== 3 || r[0] * r[1] * r[2] !== b.ids.length || !Array.isArray(b.extent)) return null;
+  const ids = packIds(zFirst(b.ids, r, false));
+  if (!ids) return null;
+  return { extent: [...b.extent], resolution: [...r], labels: [...(b.labels || [])], origin: { x: lb.origin?.x ?? 0, y: lb.origin?.y ?? 0, z: lb.origin?.z ?? 0 },
+    ids, title: lb.title || "", built: lb.lithoStamp ?? null };
+}
+export function unpackBlock(stored) {
+  const r = stored?.resolution;
+  if (!stored?.ids || !Array.isArray(r)) return null;
+  return { extent: stored.extent, resolution: r, labels: stored.labels, ids: zFirst(unpackIds(stored.ids, r[0] * r[1] * r[2]), r, true), origin: stored.origin };
+}
+
+// the session's full solved models per interpretation (a switch brings back its "last model" while the app is open; the file keeps the compact block)
+export const lastModels = new Map();

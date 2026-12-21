@@ -17141,5 +17141,7 @@
   "Dip / dip direction:": "Pendage / direction de pendage :",
   "Saved in Geological Mapping.": "Enregistré dans Cartographie géologique.",
   "Dip directions need the right heading.": "Les directions de pendage demandent le bon cap.",
-  "Marks in 3D": "Repères en 3D"
+  "Marks in 3D": "Repères en 3D",
+  "interpretations": "interprétations",
+  "Delete \"{name}\" and its model outputs?": "Supprimer « {name} » et les résultats de son modèle ?"
 }
