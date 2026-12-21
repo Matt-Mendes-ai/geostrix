@@ -60,7 +60,7 @@ import { codedRuns, topsForCode, codeInfo, withPileOrder, effectiveCode, inTarge
 import { coverAdvice } from "../../lib/auto/autoUnits.js"; // TASKS.csv #3997
 import { samplesInsideShell } from "../../lib/shellSupport.js"; // TASKS.csv #1735
 import { clipMesh } from "../../lib/clipMesh.js";
-import { sceneAboveGround } from "../../lib/cutAtGround.js"; // TASKS.csv #5292
+import { sceneAboveGround, groundPastEdge } from "../../lib/cutAtGround.js"; // TASKS.csv #5292; groundPastEdge: #5295
 import { holeCounts } from "../../lib/intervalBox.js"; // TASKS.csv #1337
 import { thinStructurePicks } from "../../lib/viewer/orientationThin.js"; // TASKS.csv #765
 import { autoReachM, orientationsNearContacts, contactFit, tooFewContacts, octreeCellM } from "../../lib/viewer/contactFit.js"; // TASKS.csv #1170, #1171; octreeCellM: #2624
@@ -356,6 +356,7 @@ export function createModellingRuns(ctx, mcRef) {
     // surface (unless the collars look drilled from underground); every top was drawn above the collars somewhere, Top of QA up to RL 805
     const ground = clipToTopo ? modelGround(clipTerrain, collars, survey, { fallbackZ: stackOpts.groundFallbackZ }) : { ground: null }; // groundFallbackZ: #2410
     const clipGround = ground.ground;
+    const cutGround = groundPastEdge(clipGround); // TASKS.csv #5295 — what the surfaces and the block are cut at: past the terrain, its edge's ground
     // TASKS.csv #1335 — each surface's contacts, how far past them it may run, and (below) a model box sized to them
     const reachLib = limitToContacts ? await import("../../lib/contactReach.js") : null;
     const reachOf = new Map();
@@ -705,8 +706,8 @@ export function createModellingRuns(ctx, mcRef) {
       }
       // TASKS.csv #358 — the model extent's top is the highest control point plus padding, and GemPy
       // extrapolates up to it, so dipping contacts used to stand up into the air above the ground (in 3D,
-      // in exports, in any volume). The part above the terrain surface is removed (only inside the terrain's
-      // footprint; outside it there is nothing to clip against). #568 — cut at the ground line (was: every
+      // in exports, in any volume). The part above the terrain surface is removed (#5295: past the terrain's
+      // footprint, above its edge's ground). #568 — cut at the ground line (was: every
       // triangle whose centroid was above it dropped, leaving a saw-tooth that stopped short of the surface).
       let topoClipped = 0;
       const preGround = { verts: sceneVerts, faces }; // #3152
@@ -714,9 +715,9 @@ export function createModellingRuns(ctx, mcRef) {
       // surface is gone (synthetic coal: only 1 of 6 tops kept a line); the same field as the predicted geological map
       if (clipGround && !spec.fault) incropSrc.push({ unit: spec.label, color: spec.color || colorForLithology(spec.meshName), ...preReach });
       if (clipGround) {
-        // TASKS.csv #5292 — a fault runs through the whole box, which can reach past the terrain: past its edge a fault is cut at that edge (it stood up to
-        // the box top there); a unit top keeps the old rule (no ground past the terrain: kept). #2905: the memo is shared by the run's surfaces
-        const above = sceneAboveGround(clipGround, originRef.current, { edge: !!spec.fault, memo: groundMemo });
+        // TASKS.csv #5292 / #5295 — the box can reach past the terrain: past its edge a fault or a top is cut at that edge (each stood up to the box top
+        // there). #2905: the memo is shared by the run's surfaces (and the incrop lines, which read it only over the terrain)
+        const above = sceneAboveGround(cutGround, originRef.current, { memo: groundMemo });
         const c = clipMesh(sceneVerts, faces, above);
         sceneVerts = c.verts; faces = c.faces;
         topoClipped = c.removed + c.split;
@@ -931,7 +932,7 @@ export function createModellingRuns(ctx, mcRef) {
       let volBlock = res.block, airCut = 0;
       if (clipGround) {
         const o = originRef.current;
-        const groundOf = clipGround.at; // #2470 — the terrain, or the collar surface
+        const groundOf = cutGround.at; // #2470 — the terrain, or the collar surface; #5295: past the terrain, its edge
         const real = (q) => ({ x: q.x + o.x, y: q.y + o.y, z: q.z + o.z });
         const unwarp = anisotropy.enabled ? ((u) => (q) => real(anisoWarpPoint(q, anisoCenter, anisoBasis, u)))(invScales(anisoScl)) : real;
         // TASKS.csv #3119 — with no trend the two are the same block in the same frame: cut once (each cut asked the ground at every
@@ -977,7 +978,7 @@ export function createModellingRuns(ctx, mcRef) {
       const cakeSlabs = cakeRun && res.cake?.slabs && !anisotropy.enabled ? (() => {
         const sl = res.cake.slabs, o = originRef.current;
         // on nodes at the block size, not the cake's own (half the hole spacing): the ground cut a seam at those steps (#5231 follow-up)
-        const ground = clipGround ? (x, y) => { const v = clipGround.at(x + o.x, y + o.y); return Number.isFinite(v) ? v - o.z : NaN; } : null;
+        const ground = clipGround ? (x, y) => { const v = cutGround.at(x + o.x, y + o.y); return Number.isFinite(v) ? v - o.z : NaN; } : null;
         return refineSlabs(sl, slabFactor(sl, res.block.extent, res.block.resolution), ground);
       })() : null;
       setLastLithBlock({ ...(lowestOpen ? { openBelow: lowestOpen } : {}) /* #2917 — for 'Add unit volumes' */, ...(cakeSlabs ? { slabs: cakeSlabs } : {}) /* #5231 */, ...(Object.keys(secResults).length ? { sections: secResults, aboveLabel: aboveText } : {}), ...(exact ? { intervals: evalRows.filter((q) => "modelled" in q).map((q) => ({ hole_id: q.hole_id, from: q.row.from, to: q.row.to, logged: q.row.value, modelled: q.modelled })) } : {}), block: lbBlock, ...(clipTerrain ? { cutAtTerrain: clipTerrain.name || "terrain" } : {}), units: specs.map((sp) => ({ name: sp.meshName, label: sp.meshName, color: sp.color })), origin: { ...originRef.current }, when: new Date().toLocaleTimeString(), title: `${unitSpecs.length > 1 ? `stack ${unitSpecs.map((sp) => sp.meshName).join(" over ")}` : unitSpecs[0]?.label || unitSpecs[0]?.meshName || ""}${unitSpecs.length < specs.length ? `, ${specs.length - unitSpecs.length} fault(s)` : ""}`, structural: trendTool === "structural", /* #1554 — "stack" only for several units; a structure run offers no unit volumes */ matchedPct: chk.total ? Math.round((100 * chk.matched) / chk.total) : null });
@@ -1155,7 +1156,7 @@ export function createModellingRuns(ctx, mcRef) {
             if (clipGround) { // #2470
               const o = originRef.current, real = (q) => ({ x: q.x + o.x, y: q.y + o.y, z: q.z + o.z });
               const toWorld = anisotropy.enabled ? ((u) => (q) => real(anisoWarpPoint(q, anisoCenter, anisoBasis, u)))(invScales(anisoScl)) : real;
-              const cap = capBlockAtGround({ ...r.block, ids: new Int32Array(r.block.ids.length).fill(1) }, clipGround.at, toWorld);
+              const cap = capBlockAtGround({ ...r.block, ids: new Int32Array(r.block.ids.length).fill(1) }, cutGround.at, toWorld);
               airCells = [];
               cap.block.ids.forEach((id, i) => { if (id === 0) airCells.push(i); });
             }

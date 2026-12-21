@@ -1,13 +1,13 @@
 // TASKS.csv #5292 (Matt's screenshot, 2026-12-20: a stack run's fault sheets stood far above the terrain) — a fault runs through the whole model box (GemPy
 // cannot end one), and a stack's box is padded past the drilling (a structural trend enlarges it further), so it reaches past the terrain's edge. The ground
 // cut skipped everything outside the terrain (no ground there), and those strips of the sheets stood up to the box top. Past the edge a FAULT is now cut at the
-// terrain's nearest edge (as #2410 cuts at a flat ground there), in a stack run and in the Faults pane alike; a unit top keeps the old rule (no ground: kept).
+// terrain's nearest edge (as #2410 cuts at a flat ground there), in a stack run and in the Faults pane alike (#5295: a stack's tops and block too).
 // Synthetic terrain and sheets only.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { clipMesh } from "../src/lib/clipMesh.js";
-import { groundOrEdge, sceneAboveGround } from "../src/lib/cutAtGround.js";
+import { groundOrEdge, groundPastEdge, sceneAboveGround } from "../src/lib/cutAtGround.js";
 import { faultPlaneMeshes } from "../src/modules/viewer/faultGather.js";
 import { terrainGroundAt } from "../src/lib/viewer/geomath.js";
 import { normalOf } from "../src/lib/sheetedPlanes.js";
@@ -44,7 +44,7 @@ const clipGround = { kind: "terrain", name: "dem", bbox: terrain.bbox, at: (x, y
 
 test("#5292 a stack run's fault sheet past the terrain's edge is cut at that edge, not left standing to the box top", () => {
   const s = faultSheet();
-  const c = clipMesh(s.verts, s.faces, sceneAboveGround(clipGround, origin, { edge: true }));
+  const c = clipMesh(s.verts, s.faces, sceneAboveGround(groundPastEdge(clipGround), origin));
   const pts = used(c).map(world);
   assert.ok(highestAboveEdge(pts) < 0.05, `a vertex stands ${highestAboveEdge(pts).toFixed(1)} m above the ground (or its edge)`);
   const past = pts.filter(([, y]) => y > 6000 + 1 || y < 5000 - 1);
@@ -52,15 +52,15 @@ test("#5292 a stack run's fault sheet past the terrain's edge is cut at that edg
   assert.ok(Math.max(...past.map(([, , z]) => z)) < 480, "past the edge its top is at the edge's ground (400-470 m), not RL 800");
 });
 
-test("#5292 a unit top keeps the old rule: past the terrain there is no ground, nothing is cut there", () => {
+test("#5292 the terrain's own ground cuts nothing past it (groundPastEdge does, #5295); a collar surface is never extended", () => {
   const s = faultSheet();
-  const c = clipMesh(s.verts, s.faces, sceneAboveGround(clipGround, origin, { edge: false }));
+  const c = clipMesh(s.verts, s.faces, sceneAboveGround(clipGround, origin));
   const pts = used(c).map(world);
   const inside = pts.filter(([, y]) => y > 5000 + 1 && y < 6000 - 1);
   assert.ok(Math.max(...inside.map(([x, y, z]) => z - terrainGroundAt(terrain, x, y))) < 0.05, "inside the terrain: cut at the ground");
   assert.ok(Math.max(...pts.filter(([, y]) => y > 6001).map(([, , z]) => z)) > 790, "past it: kept to the box top, as before");
   const collar = { kind: "collars", name: "collar surface", bbox: terrain.bbox, at: clipGround.at };
-  const c2 = clipMesh(s.verts, s.faces, sceneAboveGround(collar, origin, { edge: true }));
+  const c2 = clipMesh(s.verts, s.faces, sceneAboveGround(groundPastEdge(collar), origin));
   assert.ok(Math.max(...used(c2).map(world).filter(([, y]) => y > 6001).map(([, , z]) => z)) > 790, "a collar surface is not extended past its collars");
 });
 
@@ -75,9 +75,9 @@ test("#5292 a Faults-pane sheet in a box wider than the terrain is cut at the ed
   assert.ok(pts.some(([, y]) => y > 6100), "the sheet still reaches the box's north face, under the edge's ground");
 });
 
-test("#5292 wiring: a stack run cuts with sceneAboveGround (edge for its faults), the Faults pane with groundOrEdge", () => {
+test("#5292 wiring: a stack run cuts with sceneAboveGround past the edge (#5295: groundPastEdge), the Faults pane with groundOrEdge", () => {
   const run = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(run, /if \(clipGround\) \{[\s\S]{0,900}sceneAboveGround\(clipGround, originRef\.current, \{ edge: !!spec\.fault, memo: groundMemo \}\)[\s\S]{0,300}const c = clipMesh\(sceneVerts, faces, above\);/);
+  assert.match(run, /if \(clipGround\) \{[\s\S]{0,900}sceneAboveGround\(cutGround, originRef\.current, \{ memo: groundMemo \}\)[\s\S]{0,300}const c = clipMesh\(sceneVerts, faces, above\);/);
   const fr = readFileSync(new URL("../src/modules/viewer/faultRun.js", import.meta.url), "utf8");
   assert.match(fr, /ground = terrain \? groundOrEdge\(terrain\) : null/);
 });
