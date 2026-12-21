@@ -292,12 +292,28 @@ export function segmentReach(segments, bounds, cell, radius, { margin = 0, rz = 
   return { ...g, reach, mask };
 }
 
+// TASKS.csv #5290 — the plan of a reach mask: a column is 1 when any block in it is in reach. Over maxCols columns (a fine cell on a big box) the
+// columns are taken step x step at a time, so the picture stays small (at most maxCols bytes). -> { x0, y0, dx, dy, nx, ny, values: Uint8Array }
+export function planFootprint(mask, { nx, ny, nz, dx, dy }, bounds, maxCols = 250000) {
+  const step = Math.max(1, Math.ceil(Math.sqrt((nx * ny) / maxCols)));
+  const fx = Math.ceil(nx / step), fy = Math.ceil(ny / step), values = new Uint8Array(fx * fy), layer = nx * ny;
+  for (let iz = 0; iz < nz; iz++) {
+    const base = iz * layer;
+    for (let iy = 0; iy < ny; iy++) {
+      const row = base + iy * nx, out = Math.floor(iy / step) * fx;
+      for (let ix = 0; ix < nx; ix++) if (mask[row + ix]) values[out + Math.floor(ix / step)] = 1;
+    }
+  }
+  return { x0: bounds.xmin, y0: bounds.ymin, dx: dx * step, dy: dy * step, nx: fx, ny: fy, values };
+}
+
 // TASKS.csv #1579 (review #1497, Lawyers) — everything the Grade estimation dialog asks of the reach, in one call, for its worker
 // (lib/blockReach.worker.js): the reach counts and the fit searches froze the window 1.2-1.7 s on opening it on Lawyers (446 holes,
 // a 5 x 6 km box). traces: desurveyed holes [[{x, y, z}]]; cell3: { dx, dy, dz }; from: the cell size the fit searches start at;
 // fit10: also the smallest cell from 10 m (#1570, a box that changed). -> { reach, tooBig, fitCell, fitCellMax, fit10 } (null where
 // not asked or not needed; the fits only when the current cell is over the budget, as the dialog shows them).
-export function reachSummary({ traces, segments = null, margin = 0, bounds, cell3, radius, rz = null, metric = null /* #2696 */, fixedDz = null, budget, maxBudget = null, from, fitAllowed = true, fit10 = false }) {
+// TASKS.csv #5290 — footprint: also the plan of the blocks in reach (planFootprint), the Blocks step's live preview, from the same mask.
+export function reachSummary({ traces, segments = null, margin = 0, bounds, cell3, radius, rz = null, metric = null /* #2696 */, fixedDz = null, budget, maxBudget = null, from, fitAllowed = true, fit10 = false, footprint = false }) {
   // #2636 — segments (exact, no margin); `segments` / `margin` given: the parts of the traces inside a restricting solid (#2422)
   const tol = segments ? 0 : Math.min(cell3.dx, cell3.dy, cell3.dz) / 4; // the simplified traces stay within tol of the stations
   const segs = segments || tracesToSegments(traces, tol);
@@ -306,6 +322,7 @@ export function reachSummary({ traces, segments = null, margin = 0, bounds, cell
   const over = !!r.tooBig || r.reach > budget;
   return {
     reach: r.reach, tooBig: !!r.tooBig,
+    footprint: footprint && r.mask ? planFootprint(r.mask, r, bounds) : null,
     fitCell: over && fitAllowed ? cellToFitReach(segs, bounds, radius, budget, from, opts) : null,
     fitCellMax: over && fitAllowed && maxBudget != null && budget < maxBudget ? cellToFitReach(segs, bounds, radius, maxBudget, from, opts) : null,
     fit10: fit10 ? cellToFitReach(segs, bounds, radius, budget, 10, opts) : null,

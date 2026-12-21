@@ -36,6 +36,7 @@ import { sameLattice } from "../lib/densityFromModel.js"; // TASKS.csv #3596 —
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #702
 import { LAYER_META } from "../lib/layers.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
+import PreviewPlan from "./PreviewPlan.jsx"; // TASKS.csv #5290 — the live previews of the Search and Blocks steps
 import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
@@ -477,7 +478,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (!reachArgs) return undefined;
     let live = true;
     const t = setTimeout(() => {
-      const { promise, latest } = reachClient.current.request(reachArgs);
+      const { promise, latest } = reachClient.current.request({ ...reachArgs, footprint: true /* #5290: the Blocks step's preview */ });
       promise.then((r) => { if (live && latest()) setReachState({ key: reachKey, ...r }); }).catch(() => { if (live && latest()) setReachState({ key: reachKey, reach: null, tooBig: false, failed: true }); });
     }, 120); // typing a cell size or radius sends one request, not one per key
     return () => { live = false; clearTimeout(t); };
@@ -1223,7 +1224,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           </div>
         </AdvancedFold>
       </div>) },
-    { key: "blocks", label: tr("Blocks"), primary: { label: tr("Next: run") }, render: () => (
+    { key: "blocks", label: tr("Blocks"), primary: { label: tr("Next: run") },
+      // TASKS.csv #5290 — the blocks the run will fill, in plan, from the reach count's own answer (no job of its own: greyed while the count is redone)
+      preview: reachState?.footprint && bounds ? { node: <PreviewPlan bounds={bounds} raster={{ ...reachState.footprint, mode: "mask" }} traces={traceBounds?.traces} stale={reachPending} data-preview="blocks" /> } : null,
+      render: () => (
       <div style={col}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
             <label style={fieldLabel} title={tr("Extends the block grid beyond the collar bounding box in every direction, so blocks near the edge of the drilling aren't starved of nearby samples.")}>{tr("Padding around collars (m)")}<NumberInput min="0" value={padding} onChange={(n) => setPadding(n)} style={inp} />
