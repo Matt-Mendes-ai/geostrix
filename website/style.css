@@ -108,6 +108,7 @@ p.sub { color: var(--muted); margin: 0 0 32px; max-width: 720px; }
 .features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 36px; }
 .features div h3 { margin: 0 0 4px; font-size: 18px; }
 .features div p { margin: 0; color: var(--muted); font-size: 16px; }
+.credit { margin: 24px 0 0; font-size: 15px; color: var(--muted); } /* the GemPy credit under the features grid */
 /* "A look inside" carousel. Without JavaScript every slide is shown, one under the other; gallery.js adds .js, which
    stacks the slides in one grid cell (so the box is as tall as the tallest slide: nothing jumps) and shows one. */
 .carousel .slides { display: grid; gap: 40px; }
