@@ -60,6 +60,7 @@ import { codedRuns, topsForCode, codeInfo, withPileOrder, effectiveCode, inTarge
 import { coverAdvice } from "../../lib/auto/autoUnits.js"; // TASKS.csv #3997
 import { samplesInsideShell } from "../../lib/shellSupport.js"; // TASKS.csv #1735
 import { clipMesh } from "../../lib/clipMesh.js";
+import { sceneAboveGround } from "../../lib/cutAtGround.js"; // TASKS.csv #5292
 import { holeCounts } from "../../lib/intervalBox.js"; // TASKS.csv #1337
 import { thinStructurePicks } from "../../lib/viewer/orientationThin.js"; // TASKS.csv #765
 import { autoReachM, orientationsNearContacts, contactFit, tooFewContacts, octreeCellM } from "../../lib/viewer/contactFit.js"; // TASKS.csv #1170, #1171; octreeCellM: #2624
@@ -713,15 +714,9 @@ export function createModellingRuns(ctx, mcRef) {
       // surface is gone (synthetic coal: only 1 of 6 tops kept a line); the same field as the predicted geological map
       if (clipGround && !spec.fault) incropSrc.push({ unit: spec.label, color: spec.color || colorForLithology(spec.meshName), ...preReach });
       if (clipGround) {
-        const o = originRef.current;
-        const [txmin, tymin, txmax, tymax] = clipGround.bbox;
-        const above = (v) => {
-          const wx = v.x + o.x, wy = -v.z + o.y;
-          if (wx < txmin || wx > txmax || wy < tymin || wy > tymax) return false;
-          const gk = `${wx}|${wy}`; let ground = groundMemo.get(gk); if (ground === undefined) groundMemo.set(gk, (ground = clipGround.at(wx, wy))); // #2905 — a stack's surfaces share their vertices' E / N
-          // TASKS.csv #927 — nothing clipped against the fill; #2470 — or the collar surface
-          return Number.isFinite(ground) && v.y + o.z > ground;
-        };
+        // TASKS.csv #5292 — a fault runs through the whole box, which can reach past the terrain: past its edge a fault is cut at that edge (it stood up to
+        // the box top there); a unit top keeps the old rule (no ground past the terrain: kept). #2905: the memo is shared by the run's surfaces
+        const above = sceneAboveGround(clipGround, originRef.current, { edge: !!spec.fault, memo: groundMemo });
         const c = clipMesh(sceneVerts, faces, above);
         sceneVerts = c.verts; faces = c.faces;
         topoClipped = c.removed + c.split;
