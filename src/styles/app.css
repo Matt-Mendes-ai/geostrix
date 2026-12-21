@@ -310,7 +310,7 @@ input, select { font-family: inherit; }
 /* TASKS.csv #2272 — no Simple / Advanced toggle beside a ribbon with one level of tools (Ribbon.jsx sets data-levels) */
 .ge-ribbon[data-levels="1"] + .ge-find-btn + .ge-tasks-btn + .ge-ui-mode { visibility: hidden; }
 /* TASKS.csv #5213 — the Tasks button, left of the mode switch */
-.ge-tasks-btn { align-self: center; flex: 0 0 auto; margin: 0 0 0 10px; padding: 3px 10px; font: inherit; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 6px; cursor: pointer; }
+.ge-tasks-btn { position: relative; align-self: center; flex: 0 0 auto; margin: 0 0 0 10px; padding: 3px 10px; font: inherit; font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 6px; cursor: pointer; }
 .ge-tasks-btn:hover { background: var(--color-bg-subtle); }
 .ge-find-btn + .ge-tasks-btn { margin-inline-start: 4px; }
 /* TASKS.csv #786 — interface language picker, at the end of the status bar */
