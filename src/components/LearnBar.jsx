@@ -9,19 +9,19 @@ const K = { step: "Step {i} of {n}", sample: "Try it with the example", none: "N
 const WORD = { done: K.done, next: K.next, waiting: K.waiting };
 const DOT = { done: "var(--color-success-fg)", next: "var(--color-tier-basic)", waiting: "var(--color-border)" };
 
-export default function LearnBar({ path, status, at, ask, onOpen, onBack, onNext, onClose, onHelp, onSample, onGo = () => {} }) {
+export default function LearnBar({ path, credit, status, at, ask, onOpen, onBack, onNext, onClose, onHelp, onSample, onGo = () => {} }) {
   const n = status.steps.length, s = status.steps[at];
   return (
     <div data-learn={path.id} role="status" aria-label={tr(K.guide)} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}
       className="ge-card" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 56, zIndex: 55, width: "min(560px, calc(100vw - 24px))", padding: "8px 10px", borderRadius: 10, boxShadow: "var(--shadow-pop)", fontSize: "var(--font-size-sm)", display: "flex", flexDirection: "column", gap: 6 }}>
       {ask ? (<>
-        <div data-learn-ask="">{tr(K.none)}</div>
+        <div data-learn-ask="">{tr(path.none || K.none)}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-learn-sample="" onClick={onSample}>{tr(K.sample)}</button> {/* gs-primary-alt */}
           <button type="button" className="gs-btn gs-btn--sm" data-learn-add="" onClick={onOpen}>{tr(K.add)}</button>
           <button type="button" className="gs-btn gs-btn--sm" data-learn-close="" onClick={onClose}>{tr(K.close)}</button>
         </div>
-        <div data-learn-credit="" lang="en" dir="auto" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{path.sample.credit}</div>
+        <div data-learn-credit="" lang="en" dir="auto" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{credit ?? path.sample.credit}</div>
       </>) : (<>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontWeight: 600 }}>{tr(K.step, { i: at + 1, n })}</span>

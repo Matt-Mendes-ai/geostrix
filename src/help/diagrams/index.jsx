@@ -8,6 +8,7 @@ import { t as tr } from "../../lib/i18n.js";
 import { SW, sizeVar } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 import { GEO_DIAGRAMS } from "./geophysics.jsx"; // TASKS.csv #4405 — the Geophysics tools' own pictures
 import { GEOB_DIAGRAMS } from "./geophysicsB.jsx"; // TASKS.csv #4554-#4558 — the block-model, inversion and DC / IP figures
+import { LAYERSTACK_DIAGRAMS } from "./layerStackBlock.jsx"; // TASKS.csv #5215 B2 — the rock-layer stack as a Block Diagram
 import { MODELLINGB_DIAGRAMS } from "./modellingB.jsx"; // TASKS.csv #4611 — Cover and weathering, Domains and Contact picks
 import { MAPPING_DIAGRAMS as MD } from "./mapping.jsx"; // TASKS.csv #4467, #4358 — Geological Mapping
 import { GEOCHEM_DIAGRAMS as GD } from "./geochem.jsx"; // TASKS.csv #4351 — the Geochem pages
@@ -188,4 +189,4 @@ export const DIAGRAMS = { ...GEO_DIAGRAMS, workflow: Workflow, filesWhere: Files
   stereoCluster: M.StereoCluster, faultExtents: M.FaultExtents, veinWalls: M.VeinWalls, alterationHalo: M.AlterationHalo, geomlBand: M.GeomlBand,
   estimationSearch: M.EstimationSearch, gtPlanLong: M.GtPlanLong, blockCalc: M.BlockCalc, unsampledThree: M.UnsampledThree, variogramCurve: M.VariogramCurve,
   planMapSheet: LY.PlanMapSheet, placeholderRows: LY.PlaceholderRows };
-Object.assign(DIAGRAMS, MP, GEOB_DIAGRAMS, MODELLINGB_DIAGRAMS); // on its own line so a merge of the long DIAGRAMS line above cannot drop these
+Object.assign(DIAGRAMS, MP, GEOB_DIAGRAMS, MODELLINGB_DIAGRAMS, LAYERSTACK_DIAGRAMS); // on its own line so a merge of the long DIAGRAMS line above cannot drop these

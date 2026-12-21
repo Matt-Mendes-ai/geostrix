@@ -16999,5 +16999,8 @@
   "A page is a copy at a scale; the section stays editable.": "الصفحة نسخة بمقياس؛ ويبقى المقطع قابلًا للتعديل.",
   "None yet: holes are drawn straight.": "لا شيء بعد: تُرسم الثقوب مستقيمة حاليًا.",
   "Geochemical analysis": "التحليل الجيوكيميائي",
-  "First drilling project": "أول مشروع حفر"
+  "First drilling project": "أول مشروع حفر",
+  "Geological model": "Geological model",
+  "Measured contact": "Measured contact",
+  "Inferred": "Inferred"
 }

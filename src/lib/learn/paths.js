@@ -4,7 +4,7 @@
 //   path = { id,                      // "first"; the Guide me request carries it ("learn:first")
 //            title,                   // English key of the path's name (translated where drawn)
 //            task: [task ids],        // the Tasks goals (startChecklistTasks.js TASKS) whose chip offers "Guide me" for this path
-//            sample: { id, credit },  // the bundled sample it is taught on (a SAMPLE_RANK id) and its credit line, word for word (never a BC sample: the manual rule)
+//            sample: { id },          // the bundled sample it is taught on (a SAMPLE_RANK id); its credit line, word for word, is in lazy.js (never a BC sample: the manual rule)
 //            steps: [step] }
 //   step = { id,
 //            label,                   // English key, 1 to 3 words; reuse a tool's own label so no new words are paid
@@ -15,9 +15,11 @@
 // Words: the app carries only the step's label and the frame's few words; every sentence (what it does, when to use it, what it needs, what you should see) is the Help page and the manual.
 import first from "./first.js";
 import geochem from "./geochem.js";
+import model from "./model.js";
 import { requestModuleAction } from "../menuRequests.js";
 
-export const LEARN_PATHS = [first, geochem];
+export const LEARN_PATHS = [first, geochem, model];
+export { READ } from "./read.js";
 export const GUIDE_ME = "Guide me"; // the key (translated where drawn): one place, so the button is the same word everywhere
 export const learnPath = (id) => LEARN_PATHS.find((p) => p.id === id) || null;
 export const pathForTask = (taskId) => LEARN_PATHS.find((p) => p.task.includes(taskId)) || null;
@@ -30,7 +32,7 @@ export function learnStatus(path, store = {}, seen = new Set()) {
 }
 
 // an empty project: nothing a lesson could be shown on (no holes, no assays, no surface samples). The path then asks before it opens its sample.
-export const needsSample = (s = {}) => !(Number(s.collars?.length) || Number(s.assayElements?.length) || Number(s.surfaceSamples?.length));
+export const needsSample = (s = {}, path = null) => (path?.needs ? !!path.needs(s) : !(Number(s.collars?.length) || Number(s.assayElements?.length) || Number(s.surfaceSamples?.length))); // a path may say what it needs instead (path.needs: the model lesson needs rock logs)
 
 // Guide me: the path rides on a module action (consumed by LearnHost the moment it mounts); the Tasks host (loaded by the "tasks" menu action, App.jsx unchanged) sees the
 // flag, stays closed and mounts LearnHost. Nothing eager: App.jsx knows nothing of learning paths.

@@ -16999,5 +16999,8 @@
   "A page is a copy at a scale; the section stays editable.": "Una página es una copia a escala; la sección sigue editable.",
   "None yet: holes are drawn straight.": "Ninguno aún: por ahora los sondajes se dibujan rectos.",
   "Geochemical analysis": "Análisis geoquímico",
-  "First drilling project": "Primer proyecto de perforación"
+  "First drilling project": "Primer proyecto de perforación",
+  "Geological model": "Geological model",
+  "Measured contact": "Measured contact",
+  "Inferred": "Inferred"
 }
