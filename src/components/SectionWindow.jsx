@@ -37,6 +37,7 @@ import SectionMapBands from "./SectionMapBands.jsx"; // TASKS.csv #4041
 import SectionToolbarGroup from "./SectionToolbarGroup.jsx"; // TASKS.csv #4070 — the toolbar's folded Draw / View / Export groups
 import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../lib/sectionMaps.js"; // TASKS.csv #4041
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
+const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx")); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
 import { LABEL_KINDS, labelShow, floatLabelKind, labelsPatch, labelsPatchAll, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
 // TASKS.csv #2933 / #2387 — the VE of the section a step (‹ ›) was taken from, for the section that step opens in the next tab of this
 // window (the tabs share this module): a parallel section keeps the user's 8x instead of opening at its own automatic 3x
@@ -1420,6 +1421,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
         </g>
       )}
 
+      {!printing && <CorePhotoSectionMarks holes={holes} toPx={(x, y, z) => [sx(along(x, y)), sz(z)]} inPlot={inPlot} />}{/* TASKS.csv #5296 phase 2 — the camera marks of the holes' core photos; not in an export */}
       {/* TASKS.csv #1134 — Matt: "the planned holes should be on top of everything else": drawn after the ribbons,
           structures and contacts. TASKS.csv #395 — planned holes, dashed. #1010 — with depth ticks (every 50 m, labelled every 100 m, as the drilled
           holes), the planned end depth, and a labelled marker where the hole crosses each visible modelled surface. */}

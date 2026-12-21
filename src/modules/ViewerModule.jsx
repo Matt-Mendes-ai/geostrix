@@ -1458,7 +1458,6 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // TASKS.csv #565 — File > Import CSV (Ctrl+I) opens the collar import here; View > Cross-section (Ctrl+Shift+C)
   // starts drawing a section (it used to only switch to this tab)
   useModuleAction(["open-geoml", "open-pane"], (a, p) => setToolPane(a === "open-pane" ? (MODELLING_PANES.has(p?.pane) ? p.pane : null) : "geoml")); // TASKS.csv #750 — links / menus that named the Predictive tab; open-pane: #4006, the Faults pane's rows
-  const [corePhotos, setCorePhotos] = useState(null); useModuleAction(["core-photos-open"], (a, p) => setCorePhotos({ holeId: p?.holeId })); // TASKS.csv #5296 — the ribbon's Core photos
   const [guided, setGuided] = useState(null); useModuleAction(["guided-open"], (a, p) => setGuided(p?.tool || "start")); // TASKS.csv #3908 — the Model menu
   useModuleAction(["open-data-qc"], () => setQcModalOpen(true)); // TASKS.csv #4178 — the start card's 'Check my data' line opens it (Data QC is not on the Basic ribbon)
   // TASKS.csv #5209 (figure standard, pilot: Draw a section) — "Draw my first section": the data check, the arming, and the card (viewer/ViewerPartsSectionGuide.jsx)
@@ -5675,7 +5674,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     { label: tr("Zoom to {hole_id}", { hole_id: holeId }), onClick: () => zoomToHole(holeId) },
     { label: tr("Section through {hole_id}", { hole_id: holeId }), onClick: () => openHoleSection(holeId) },
     { label: tr("Strip log — {hole_id}", { hole_id: holeId }), onClick: () => setStripLogHoleId(holeId) },
-    { label: tr("Core photos — {hole_id}", { hole_id: holeId }), onClick: () => setCorePhotos({ holeId }) }, // #5296
+    { label: tr("Core photos — {hole_id}", { hole_id: holeId }), onClick: () => requestModuleAction("core-photos-open", { holeId }) }, // #5296
     { label: hl.lit.has(String(holeId)) ? tr("Unhighlight") : tr("Highlight"), onClick: () => hl.highlight(holeId) }, // #4319
     { label: tr("Highlight ids…"), onClick: pasteHighlight },
     "-",
@@ -7377,7 +7376,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           />
         </Suspense>
       )}
-      {corePhotos && <CorePhotosHost holeId={corePhotos.holeId} onClose={() => setCorePhotos(null)} />}{/* TASKS.csv #5296 */}
+      <CorePhotosHost />{/* TASKS.csv #5296 — always mounted, small: it listens for the Core photos action itself and draws the 3D camera marks (phase 2) */}
       {stripLogHoleId && (
         <StripLog
           holeId={stripLogHoleId}

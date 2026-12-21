@@ -15,13 +15,13 @@ const pngHeader = (w, h) => { const b = Buffer.alloc(64); Buffer.from([0x89, 0x5
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "gs5296-"));
 const put = (root, rel, buf) => { const f = path.join(root, ...rel.split("/")); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); return f; };
 
-function harness({ pick = null, guards = {} } = {}) {
+function harness({ pick = null, guards = {}, win = null } = {}) {
   const handlers = {}, cache = tmp(), opened = [];
   const ipcMain = { handle: (ch, fn) => { handlers[ch] = fn; } };
   const dialog = { showOpenDialog: async () => (pick ? { canceled: false, filePaths: [pick] } : { canceled: true, filePaths: [] }) };
   const shell = { openPath: async (p) => { opened.push(p); return ""; } };
   const g = { isNamespacedPath: () => false, inProtectedFolder: async () => false, allowNetworkPath: async () => true, ...guards };
-  door.register({ ipcMain, dialog, shell, getWindow: () => null, cacheDir: () => cache, guards: g });
+  door.register({ ipcMain, dialog, shell, getWindow: () => win, cacheDir: () => cache, guards: g });
   return { call: (ch, args) => handlers[ch]({}, args), cache, opened };
 }
 
@@ -135,4 +135,26 @@ test("open original hands the file to the person's own viewer, by id and relativ
   assert.equal((await h.call("photo-open-original", { id: "r1", rel: "d/a.jpg" })).ok, true); assert.deepEqual(h.opened, [fs.realpathSync(f)]);
   assert.equal((await h.call("photo-open-original", { id: "r1", rel: "../a.jpg" })).ok, false);
   assert.equal((await h.call("photo-open-original", { id: "r1", rel: "x.exe" })).ok, false);
+});
+
+test("photo-show (a click on a photo mark in a section window): the main window is brought forward and told the hole, folder id and path; anything else is refused", async () => {
+  const sent = [], win = { isDestroyed: () => false, isMinimized: () => true, restore: () => sent.push("restore"), show: () => sent.push("show"), focus: () => sent.push("focus"), webContents: { send: (ch, m) => sent.push([ch, m]) } };
+  const h = harness({ win });
+  assert.deepEqual(await h.call("photo-show", { hole_id: "A-1", root: "r1", rel: "x/y.jpg", path: "C:/secret" }), { ok: true });
+  assert.deepEqual(sent, ["restore", "show", "focus", ["photo-show", { hole_id: "A-1", root: "r1", rel: "x/y.jpg" }]], "only the three fields travel");
+  assert.equal((await h.call("photo-show", { root: "r1", rel: "x.jpg" })).ok, false, "no hole: refused");
+  assert.equal((await h.call("photo-show", { hole_id: 5, root: "r1" })).ok, false, "a non-string hole: refused");
+  assert.equal((await harness({}).call("photo-show", { hole_id: "A" })).ok, false, "no window: refused");
+});
+
+test("photo-index (what the section window's marks read): the main window sets it, a section window gets only the photos of its holes, and bad entries are dropped", async () => {
+  const h = harness({});
+  const items = [{ hole_id: "A-1", from: 0, to: 6, root: "r1", rel: "a.jpg", label: "dry", size: 99 }, { hole_id: "A-2", from: 0, to: 6, root: "r1", rel: "b.jpg" }, { hole_id: "A-1", from: "x", to: 6, root: "r1", rel: "c.jpg" }, { hole_id: "A-1", from: 6, to: 12, root: "r1" }, null];
+  assert.deepEqual(await h.call("photo-index-set", { roots: [{ id: "r1", label: "Box photos", abs: "C:/p", rel: "p", rotate: 90, extra: 1 }, { label: "no id" }], items }), { ok: true });
+  const r = await h.call("photo-index-get", ["A-1"]);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.items, [{ hole_id: "A-1", from: 0, to: 6, root: "r1", rel: "a.jpg", kind: "", label: "dry" }], "one hole, only the fields the marks use, bad rows dropped");
+  assert.deepEqual(r.roots, [{ id: "r1", label: "Box photos", abs: "C:/p", rel: "p", rotate: 90 }]);
+  assert.deepEqual(await h.call("photo-index-get", ["Z"]), { ok: true, roots: [], items: [] });
+  assert.deepEqual(await h.call("photo-index-get", "A-1"), { ok: true, roots: [], items: [] }, "not a list: nothing");
 });

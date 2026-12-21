@@ -161,6 +161,30 @@ function register(deps) {
     const f = fileOf(id, rel); if (f.error) return { ok: false, error: f.error };
     const err = await shell.openPath(f.full); return err ? { ok: false, error: err } : { ok: true };
   });
+  // TASKS.csv #5296 phase 2 — the section window has no project: the main window tells the main process which photos exist (photo-index-set, whenever they change), and a section window asks
+  // for those of the holes it draws (photo-index-get). Only what the marks need: ids, depths, the folder id and relative path, the label. Capped, strings only.
+  let index = { roots: [], items: [] };
+  const str = (v) => (typeof v === "string" && v.length < 600 ? v : "");
+  ipcMain.handle("photo-index-set", (_e, p = {}) => {
+    const roots = (Array.isArray(p?.roots) ? p.roots : []).slice(0, 200).map((r) => ({ id: str(r?.id), label: str(r?.label), abs: str(r?.abs), rel: str(r?.rel), rotate: Number.isFinite(r?.rotate) ? r.rotate : 0 })).filter((r) => r.id);
+    const items = (Array.isArray(p?.items) ? p.items : []).slice(0, 300000).filter((i) => i && Number.isFinite(i.from) && Number.isFinite(i.to) && str(i.hole_id) && str(i.root) && str(i.rel))
+      .map((i) => ({ hole_id: str(i.hole_id), from: i.from, to: i.to, root: str(i.root), rel: str(i.rel), kind: str(i.kind), label: str(i.label) }));
+    index = { roots, items };
+    return { ok: true };
+  });
+  ipcMain.handle("photo-index-get", (_e, ids) => {
+    const want = new Set((Array.isArray(ids) ? ids : []).slice(0, 5000).map(String)), items = index.items.filter((i) => want.has(i.hole_id));
+    return { ok: true, roots: items.length ? index.roots : [], items };
+  });
+  // a click on a photo mark in a section window: the section window has no viewer of its own, so the main window is brought forward and told which photo
+  ipcMain.handle("photo-show", (_e, p = {}) => {
+    const w = getWindow(); if (!w || w.isDestroyed()) return { ok: false };
+    const msg = { hole_id: str(p?.hole_id), root: str(p?.root), rel: str(p?.rel) };
+    if (!msg.hole_id) return { ok: false };
+    if (w.isMinimized()) w.restore();
+    w.show(); w.focus(); w.webContents.send("photo-show", msg);
+    return { ok: true };
+  });
   ipcMain.handle("photo-clear-cache", async () => {
     try { await fs.promises.rm(cacheDir(), { recursive: true, force: true }); return { ok: true }; } catch (err) { return { ok: false, error: err.message }; }
   });
