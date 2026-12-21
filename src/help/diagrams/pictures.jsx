@@ -11,7 +11,7 @@
 //   save      N12: a file, a clock and an undo arrow (TASKS.csv #3979)
 //   control   N13: a QC control chart, one standard outside its limits (TASKS.csv #3979)
 import React from "react";
-import { Block, holesOnFace, collarsOnTop } from "../../components/DropDiagram.jsx"; // the oblique block is the app's own drop-zone drawing and keeps its colours
+import { Block, drillHolesOn } from "../../components/DropDiagram.jsx"; // the oblique block is the app's own drop-zone drawing and keeps its colours
 import { WEIGHT, weightOf, roleColour } from "./figureStyle.js"; // TASKS.csv #5207 — the pictures' own lines take the figure roles and weights
 
 // these are card illustrations, small SVGs (a test caps each at 12,000 bytes): the three weights, scaling with the drawing (no vector-effect repeated on every shape)
@@ -42,10 +42,8 @@ function Support({ id }) {
     <Block id={id} after={<>
       <path d={lens(L, 34, 104, 0.52, 0.2)} {...paint("tier-basic", 0.78, "tier-basic", 1.2)} />
       <path d={lens(Rf, 108, 170, 0.5, 0.17)} {...paint("tier-basic", 0.14, "text-muted", 1.1)} strokeDasharray="3 2.5" />
-      {holesOnFace([[40, 52, 0.9], [66, 58, 0.7], [90, 64, 0.85]])}
       <path d={lens(Rf, 176, 202, 0.42, 0.14, 10)} style={{ fill: `url(#${id}hatch)`, stroke: V("accent-dark"), strokeWidth: WEIGHT.context }} />
-      <line x1="189" y1="46" x2="190" y2="74" style={{ stroke: V("accent-dark"), strokeWidth: WEIGHT.focus, strokeLinecap: "round" }} />
-      <ellipse cx="189" cy="45" rx="3" ry="1.6" {...paint("tier-basic", 1)} />
+      {drillHolesOn("support")}
     </>} />
   </Svg>);
 }
@@ -78,7 +76,7 @@ function Lands({ id }) {
   return (<Svg>
     <Block id={id} after={<>
       <path d={outline(0, 0)} {...paint("tier-basic", 0.3, "tier-basic", 1.6)} />
-      {collarsOnTop}
+      {drillHolesOn("lands")}
       <circle cx="200" cy="30" r="7" {...paint("tier-basic", 1)} /><path d="M196.5 30 l2.5 2.6 l4.6 -5" style={{ fill: "none", stroke: V("bg"), strokeWidth: WEIGHT.boundary, strokeLinecap: "round", strokeLinejoin: "round" }} />
       <path d={outline(-114, -26)} style={{ fill: V("danger-solid"), fillOpacity: 0.08, stroke: V("danger-solid"), strokeWidth: WEIGHT.boundary, strokeDasharray: "4 3" }} />
       <path d="M78 14 Q100 6 122 22" style={{ fill: "none", stroke: V("danger-solid"), strokeWidth: WEIGHT.context, strokeDasharray: "3 3" }} /><path d="M117 20 l5 2.4 l-1.2 -5.2" style={{ fill: "none", stroke: V("danger-solid"), strokeWidth: WEIGHT.context }} />

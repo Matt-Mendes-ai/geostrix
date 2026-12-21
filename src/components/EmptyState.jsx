@@ -54,7 +54,7 @@ export default function EmptyState({ icon, headline, children, actionLabel, onAc
             {secondary}
           </div>
         )}
-        {wide && children && <MoreFold summary={tr("Your data")} style={{ marginTop: 8, marginBottom: 0, flex: "none" }}>{children}</MoreFold>}{/* TASKS.csv #4094 — the card's own-data steps stay one click away, folded under the table so the sample table and its gold button fit at 1366x768 */}
+        {wide && children && <MoreFold summary={tr("Your data")} open style={{ marginTop: 8, marginBottom: 0, flex: "none" }}>{children}</MoreFold>}{/* TASKS.csv #4094 — the card's own-data steps sit under the table; #5293 (a user: they missed them folded under the samples) — they start open, the card scrolls and the table shrinks to fit at 1366x768 */}
         {footnote && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 7, whiteSpace: "pre-line" /* #3541 — a footnote of several lines keeps them */ }}>{trText(footnote)}</div>}
       </div>
     </div>
@@ -72,7 +72,7 @@ const card = {
   // card spilled over the ribbon and the status bar (covering the "update available" button); now it scrolls inside
   maxHeight: "100%", overflowY: "auto", boxSizing: "border-box",
 };
-// TASKS.csv #4094 — the wide card holds a table that scrolls inside it, with its gold button always in view: the card never scrolls, its action area takes what is left
+// TASKS.csv #4094 — the wide card holds a table that scrolls inside it, with its gold button always in view: its action area takes what is left (#5293: with Your data open the card itself scrolls only if the table is already at its least)
 const wideCard = { maxWidth: 900, width: "100%", display: "flex", flexDirection: "column" };
 const wideActions = { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0 };
 const primaryBtn = {
