@@ -6,8 +6,7 @@ import { t as tr } from "../../lib/i18n.js";
 import { faultBox, downDipReach, faultPlaneMeshes, polynomialSurfaceMesh } from "./faultGather.js";
 import { fitTraceSurface } from "../../lib/traceFit.js"; // TASKS.csv #4103
 import { normalOf } from "../../lib/sheetedPlanes.js";
-import { terrainGroundAt } from "../../lib/viewer/geomath.js";
-import { terrainStepM } from "../../lib/cutAtGround.js"; // TASKS.csv #5280
+import { terrainStepM, groundOrEdge } from "../../lib/cutAtGround.js"; // TASKS.csv #5280; groundOrEdge: #5292
 import { colorForStructure } from "../../lib/layers.js";
 
 const rad = (d) => (d * Math.PI) / 180;
@@ -32,7 +31,8 @@ export function planeOf(spec) {
 export function buildFaultPlanes({ faults, extent, marginM, gapM, other = null, dips = {}, terrain = null, traces = [], addSurface, msgs = [] }) {
   const made = [];
   if (extent === "until" && !other) return { made };
-  const ok = faults.filter((f) => f.spec?.ok), ground = terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null, groundStepM = terrainStepM(terrain); // groundStepM: #5280 — cells as fine as the terrain's, cut at the ground line
+  // #5292: past the terrain's edge (a box wider than it) the ground is its nearest edge, so a box-wide sheet does not stand up to the box top there
+  const ok = faults.filter((f) => f.spec?.ok), ground = terrain ? groundOrEdge(terrain) : null, groundStepM = terrainStepM(terrain); // groundStepM: #5280 — cells as fine as the terrain's, cut at the ground line
   const extra = ok.filter((f) => !f.items.some((it) => it.holes)).map((f) => downDipReach(f.spec.points, planeOf(f.spec), extent === "finite" ? marginM : 0)).filter(Boolean);
   const box = faultBox({ traces, points: ok.flatMap((f) => f.spec.points), extra });
   for (const f of faults) {
