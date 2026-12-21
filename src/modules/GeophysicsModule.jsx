@@ -155,6 +155,9 @@ const STREAM_FROM_BYTES = 150e6;
 const XYZ_STREAM_FROM_BYTES = 8e6;
 import { usePrompt } from "../components/usePrompt.jsx"; // TASKS.csv #1779
 import LidarImportBox from "../components/LidarImportBox.jsx"; // TASKS.csv #1994
+import PlyImportBox from "../components/PlyImportBox.jsx"; // TASKS.csv #5298 — a PLY point cloud (a phone scan)
+import { plyCentre } from "../lib/ply.js"; // TASKS.csv #5298
+import { viewCentre } from "../lib/viewCentreShare.js"; // TASKS.csv #5298 — set while the 3D view has been open
 import { lidarResultToProject, CLASS_NAMES } from "../lib/lidar.js"; // TASKS.csv #1994 — small, and the box imports it anyway
 import { fillNoData } from "../lib/demFill.js"; // TASKS.csv #1994
 import { offersGradeTonnage } from "../lib/gradeTonnage.js"; // TASKS.csv #1592
@@ -249,7 +252,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [profFor, setProfFor] = useState(null); // TASKS.csv #4252 — the survey whose line profile is open
   const [gravFor, setGravFor] = useState(null); // TASKS.csv #1985 — the survey whose gravity-reduction box is open
   const {
-    layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, project, surfaceSamples, // #845 — the terrain picker over a samples-only project
+    layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, project, surfaceSamples, viewerUiState /* #5298 */, // #845 — the terrain picker over a samples-only project
     terrain, addTerrain, updateTerrain, removeTerrain,
     geophysPtsStops, setGeophysPtsStops, geophysPtsColorMode, setGeophysPtsColorMode,
     geophysPtsMin, setGeophysPtsMin, geophysPtsMax, setGeophysPtsMax,
@@ -1005,11 +1008,39 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     try {
       const { inspectLidarFile } = await import("../lib/lidarImport.js");
       const info = await inspectLidarFile(file);
+      if (info.kind === "PLY") { // TASKS.csv #5298 — no coordinate system in a PLY; a phone scan goes at the 3D view's centre (else the collars')
+        setLidarPending({ file, info, epsg: projectTargetEpsg(project), centre: viewCentre.at?.() || plyCentre(viewerUiState?.camera?.target, collars, terrain) });
+        return;
+      }
       let epsg = projectTargetEpsg(project); // #4160 — not the placeholder
       if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted) { setEpsg(adopted); epsg = adopted; } }
       setLidarPending({ file, info, epsg });
     } catch (err) {
       setTerrainError({ info: false, ...readFailure([{ file: file, error: err }]) }); // #5214
+    }
+  };
+  // TASKS.csv #5298 — a PLY: its points read in the worker (1 in keepEvery, up to the target), placed (lib/ply.js placeCloud), added as a point survey
+  const confirmPly = async ({ target, placement, centre, headingDeg, colourBy }) => {
+    const { file, epsg } = lidarPending;
+    setLidarBusy(true);
+    const label = tr("Reading {name}", { name: file.name }), t0 = Date.now(), job = beginJob(label);
+    try {
+      const L = await import("../lib/lidarImport.js");
+      const res = await L.readLidarAsync(file, { kind: "ply", target }, (f) => setTaskProgress?.({ label, pct: Math.round(f * 100) }));
+      setTaskProgress?.(null);
+      if (!(await landed(job))) { setLidarPending(null); return; }
+      const projUnit = L.unitOfDef(epsg ? await getProj4Def(epsg) : null) ?? 1; // a phone scan is in metres; the project may be in feet
+      const rows = await L.plyToRows(res, { placement, centre, headingDeg, unitFactor: placement === "as-is" ? 1 : 1 / projUnit, colourBy, src: file.name });
+      setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, rows).rows }));
+      updateGeophysSurvey(file.name, { method: "lidar", units: "m", colour: colourBy === "rgb" ? "rgb" : null, cloud: { placement, headingDeg } });
+      setLidarPending(null);
+      setTerrainError({ info: true, text: tr("Point cloud \"{file}\": {n} of {all} points in StrixViewer ({s} s).", { file: file.name, n: rows.length.toLocaleString(), all: res.seen.toLocaleString(), s: ((Date.now() - t0) / 1000).toFixed(1) }) });
+    } catch (err) {
+      setTaskProgress?.(null);
+      setTerrainError({ info: false, ...readFailure([{ file, error: err }]) });
+    } finally {
+      setLidarBusy(false);
+      job.end();
     }
   };
   const confirmLidar = async ({ wantTerrain, wantCloud, target, cloudClasses, colourBy }) => {
@@ -2320,7 +2351,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const rasterSides = rasterFileSet(files); // #2901 — world files, .prj and Geosoft .xml with the raster of the same name; ones with none are named below
         const tifs = files.filter((f) => /\.tiff?$/i.test(f.name));
         const gxfs = files.filter((f) => /\.(gxf|grd|ers)$/i.test(f.name)); // ers: #4066 (its data file is paired by rasterFileSet) // grd: #2855 — a Geosoft / Surfer grid, read as Maps and the 3D View read it
-        const plys = files.filter((f) => /\.(ply|dxf)$/i.test(f.name));
+        const plys = [], clouds = []; // TASKS.csv #5298 — a .ply starting "ply" is a point cloud (Stanford PLY); a Geosoft .ply boundary is plain X Y lines
+        for (const f of files.filter((x) => /\.(ply|dxf)$/i.test(x.name))) (/\.ply$/i.test(f.name) && (await f.slice(0, 4).text().catch(() => "")).startsWith("ply") ? clouds : plys).push(f);
         // TASKS.csv #1986 — an Aarhus Workbench export ("/INFO" then a Workbench line) is FDEM soundings or models, not a Geosoft XYZ
         const xyzAll = files.filter((f) => /\.xyz$/i.test(f.name)), wbs = [];
         for (const f of xyzAll) { const head = await f.slice(0, 400).text().catch(() => ""); if (/^\s*\/INFO\s*[\r\n]+\s*\/[^\n]*Workbench/i.test(head)) wbs.push(f); }
@@ -2340,6 +2372,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const lasFiles = files.filter((f) => /\.la[sz]$/i.test(f.name));
         const lidarFiles = [];
         for (const f of lasFiles) { const b = new Uint8Array(await f.slice(0, 4).arrayBuffer()); if (/\.laz$/i.test(f.name) || (b[0] === 0x4c && b[1] === 0x41 && b[2] === 0x53 && b[3] === 0x46)) lidarFiles.push(f); else advice.push(tr("{name} is a LAS well log: drop it on StrixViewer, which reads downhole logs.", { name: f.name })); }
+        lidarFiles.push(...clouds); // #5298
         if (lidarFiles.length) { if (geoPane === "terrain") openLidar(lidarFiles[0]); else { goToModule("maps"); requestModuleAction("maps-lidar", { file: lidarFiles[0] }); } if (lidarFiles.length > 1) advice.push(tr("Opened \"{name}\". Lidar files are imported one at a time: import it, then drop the next.", { name: lidarFiles[0].name })); }
         const sideUsed = new Set(rasterSides.images.flatMap((i) => [i.world, i.xml, i.prj, i.gi, i.data].filter(Boolean))); // gi: #4277 // #2901 — read with their raster; data: an ER Mapper data file, #4066
         const other = files.filter((f) => !sideUsed.has(f) && !bhems.includes(f) && !/\.(csv|tiff?|gxf|grd|ers|ply|dxf|xyz|edi|las|laz|vs)$/i.test(f.name) && !(/\.(dfn|dat)$/i.test(f.name) && gdfPair(files)) /* #1990 / #1992: read above */ && !unreadableFormatAdvice(f.name)).map((f) => f.name);
@@ -2967,11 +3000,12 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           <Triangle size={14} /> {tr("Terrain from points or contours…")}
         </button>{/* TASKS.csv #894 */}
         <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => lidarInput.current.click()} disabled={terrainBusy || lidarBusy}
-          title={tr("A lidar point cloud (LAS, LAZ or COPC): a terrain from its ground-classified points, and a thinned cloud in StrixViewer")}>
-          <Mountain size={14} /> {tr("Lidar point cloud (LAS / LAZ)…")}
+          title={tr("Lidar (LAS, LAZ, COPC) or a scan (PLY): a thinned cloud in StrixViewer; from lidar, a terrain")}>
+          <Mountain size={14} /> {tr("Point cloud (LAS / LAZ / PLY)…")}
         </button>{/* TASKS.csv #1994 */}
-        <input ref={lidarInput} type="file" accept=".las,.laz" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) openLidar(f); e.target.value = ""; }} />
-        {lidarPending && <LidarImportBox key={lidarPending.file.name + lidarPending.file.size} pending={lidarPending} projectEpsg={lidarPending.epsg} busy={lidarBusy} onImport={confirmLidar} onCancel={() => setLidarPending(null)} btn={pBtn} />}
+        <input ref={lidarInput} type="file" accept=".las,.laz,.ply" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) openLidar(f); e.target.value = ""; }} />
+        {lidarPending?.info.kind === "PLY" && <PlyImportBox key={lidarPending.file.name + lidarPending.file.size} pending={lidarPending} busy={lidarBusy} onImport={confirmPly} onCancel={() => setLidarPending(null)} />}
+        {lidarPending && lidarPending.info.kind !== "PLY" && <LidarImportBox key={lidarPending.file.name + lidarPending.file.size} pending={lidarPending} projectEpsg={lidarPending.epsg} busy={lidarBusy} onImport={confirmLidar} onCancel={() => setLidarPending(null)} btn={pBtn} />}
         {projectZPoints.points.length >= 3 && (
           <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={terrainFromProject} disabled={terrainBusy || zCount < 3}
             title={tr("Triangulates the elevations of the project's surface samples and collars, offline. Only as good as those elevations (GPS heights are rough).")}>

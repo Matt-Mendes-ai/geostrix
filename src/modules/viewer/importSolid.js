@@ -9,6 +9,7 @@ import { landed } from "../../lib/projectJobs.js"; // TASKS.csv #3953
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 import { infoNotice, notice } from "../../lib/notices.js";
 import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285
+import { outlinesKey } from "../../lib/explicitLog.js"; // TASKS.csv #5298 — linkWireframe below
 import { t as tr } from "../../lib/i18n.js";
 
 // TASKS.csv #414 — imported solids, one tone per layer (grey-blue family: never the generated-surface gold).
@@ -27,6 +28,47 @@ async function readSurpacDtm(file, extras) {
   const str = strs.find((f) => f.name.toLowerCase() === named) || strs.find((f) => f.name.toLowerCase() === same);
   if (!str) throw new Error(tr("needs {str}", { str: dtm.strName || same }));
   return surpacDtmSolid(dtm, await fileText(str), file.name.replace(/\.dtm$/i, ""));
+}
+
+// TASKS.csv #903 / #894 — link a body's section outlines (or its level-plan outlines) into a closed solid, listed with the generated surfaces.
+// Moved out of ViewerModule.jsx as it was (TASKS.csv #5298, startup size), like the import below. c: the viewer's state, setters and refs it uses.
+export async function linkWireframe(c, name) {
+  const { sections, boundaries, wireframeEnds, originRef, implicitGroupRef, implicitSurfaces, implicitMeshesRef, setImplicitSurfaces, setNotices } = c;
+  const outlines = [];
+  for (const s of sections || []) for (const c of s.contacts || []) if (c.kind === "outline" && c.unit === name && c.points?.length >= 3) outlines.push({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, section: s.name, points: c.points.filter((p) => [p.x, p.y, p.z].every(Number.isFinite)) });
+  try {
+    const { linkOutlines, linkPlanOutlines, offPlaneText } = await import("../../lib/wireframe.js"); // TASKS.csv #903 — loaded on use, not at startup
+    // #894 — no section outlines of that name: its level-plan outlines (boundaries drawn flat at their RL)
+    const plans = outlines.length ? [] : (boundaries || []).filter((b) => b.name === name && b.drapeMode === "flat" && Number.isFinite(b.elevation) && b.polylines?.[0]?.length >= 3).map((b) => ({ name, rl: b.elevation, points: b.polylines[0].filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) }));
+    const w = plans.length ? linkPlanOutlines(plans, { ends: wireframeEnds }) : linkOutlines(outlines, { ends: wireframeEnds }); // ends: #894
+    if (plans.length) outlines.push(...plans.map((p) => ({ section: `${name} at ${Math.round(p.rl)} m` })));
+    // TASKS.csv #860 — the linked mesh must be a valid solid before it is offered for volumes and estimation
+    const { validateSolid, isValidSolid } = await import("../../lib/meshValidate.js"); // on demand: not in the startup bundle
+    const vs = validateSolid(w.positions, w.indices);
+    if (!isValidSolid(vs)) throw new Error(tr("Check the outlines' shapes and order, then link again: they do not make a valid solid ({open} open edges, {pairs} self-crossing triangle pairs, {wind} edges facing both ways).", { open: vs.openEdges, pairs: vs.selfIntersectingPairs, wind: vs.windingConflicts }) + offPlaneText(outlines)); // #3768
+    const o = originRef.current, scene = new Float32Array(w.positions.length);
+    for (let i = 0; i < w.positions.length; i += 3) { scene[i] = w.positions[i] - o.x; scene[i + 1] = w.positions[i + 2] - o.z; scene[i + 2] = o.y - w.positions[i + 1]; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
+    geo.setIndex(new THREE.BufferAttribute(w.indices, 1));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x9b6bd3, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
+    const nVerts = scene.length / 3, nTris = w.indices.length / 3;
+    mesh.userData = { tip: `${name} — explicit wireframe\n${w.sections} section outlines, ${(w.volume / 1e6).toFixed(3)} Mm³` };
+    implicitGroupRef.current?.add(mesh);
+    // TASKS.csv #874 — re-linking a body replaces its previous solid in place (same id, list entry and style)
+    const prev = implicitSurfaces.find((x) => x.type === "explicit_wireframe" && x.params?.body === name);
+    const id = prev?.id || `impl_${Date.now()}_wireframe`;
+    const old = implicitMeshesRef.current[id];
+    if (old) { implicitGroupRef.current?.remove(old); old.geometry?.dispose?.(); old.material?.dispose?.(); }
+    implicitMeshesRef.current[id] = mesh;
+    setImplicitSurfaces((p) => [...p.filter((x) => x.id !== id), {
+      ...(prev || {}), id, name: plans.length ? tr("{name} (wireframe, {n} level plans)", { name, n: w.sections }) : `${name} (wireframe, ${w.sections} sections)`, visible: prev ? prev.visible : true, vertexCount: nVerts, faceCount: nTris,
+      type: "explicit_wireframe", relationships: prev?.relationships || [], closure: "closed", edited: false, editCount: 0, edits: [],
+      params: { tool: plans.length ? "explicit wireframe from linked level-plan outlines" : "explicit wireframe from linked section outlines", body: name, sections: outlines.map((x) => x.section), pointsPerOutline: w.pointsPerOutline, /* #894: not vertices / sections (extension copies, apexes) */ volumeM3: Math.round(w.volume), ends: wireframeEnds === "extend" ? "extended half a section spacing beyond the first and last outlines (copies of them, flat caps there)" : wireframeEnds === "pinch" ? "pinched out to a point half a section spacing beyond the first and last outlines" : "flat caps on the first and last outline (not extended beyond them)", builtAt: new Date().toISOString(), tiedOutlines: w.tied, foldedStrips: w.twisted.reduce((a, t) => a + t.folded, 0), sourceKey: outlinesKey(sections, name) }, /* tiedOutlines / foldedStrips: #874; sourceKey: #878 */
+    }]);
+    setNotices((p) => [...p, notice("Linked {n} \"{name}\" outlines into a closed solid: {v} m³. {ends} It is listed with the generated surfaces: volume, export, sections and \"Restrict to a modelled volume\" in Grade estimation.{warn}", { n: w.sections, name, ends: wireframeEnds === "extend" ? tr("Its ends are extended half a section spacing beyond the first and last outlines.") : wireframeEnds === "pinch" ? tr("It pinches out to a point half a section spacing beyond the first and last outlines.") : tr("It ends at the first and last section (flat caps, not extended beyond them)."), v: Number(w.volume.toPrecision(3)).toLocaleString(), warn: (w.warnings.length ? tr(" Note: {v}.", { v: w.warnings.join("; ") }) : "") + (prev ? ` ${tr("It replaces the previous solid of {name}.", { name })}` : "") })]); // replaces: #874
+  } catch (e) { setNotices((p) => [...p, e]); }
 }
 
 export async function importSolidFile(c, file, extras = []) {

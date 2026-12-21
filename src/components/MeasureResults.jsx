@@ -1,9 +1,13 @@
 // TASKS.csv #1136 — moved out of ViewerModule (loaded on first use, not at startup)
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom"; // #1538
 import { X } from "./icons.js";
 import { activateOnKey } from "../lib/a11y.js";
 import { t as tr } from "../lib/i18n.js";
+import { useStore } from "../lib/store.jsx"; // TASKS.csv #5298 — a plane is saved in the outcrop sets
+import { measurePlane, planeStructureRow, planeSetChange } from "../lib/cloudPlane.js"; // TASKS.csv #5298
+import { measureTool } from "../lib/viewer/measureSnap.js";
+import { cloudPointOf, planeMarkers } from "../lib/viewer/planeTool.js"; // TASKS.csv #5298 — on the 3D view while the card is open
 
 
 // TASKS.csv #121 — measurement tool math. segmentStats mirrors buildSectionPayload's own azimuth
@@ -60,7 +64,7 @@ function fmtArea(m2) {
 export default function MeasureResults(props) {
   return typeof document === "undefined" ? <MeasureCard {...props} /> : createPortal(<MeasureCard {...props} />, document.body);
 }
-function MeasureCard({ mode, pts, onClear, onSwitchMode }) {
+function MeasureCard({ mode, pts, onClear, onSwitchMode, onPts }) {
   const box = { display: "flex", alignItems: "center", gap: 10, position: "fixed", right: 16, bottom: 40, zIndex: 30, maxWidth: "min(640px, 60vw)", flexWrap: "wrap", boxShadow: "0 4px 14px rgba(0,0,0,0.12)", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "5px 10px" };
   const clearBtn = { display: "flex", alignItems: "center", gap: 3, cursor: "pointer", color: "var(--color-danger-icon)", fontSize: "var(--font-size-sm)", flexShrink: 0 };
   const pillWrap = { display: "flex", alignItems: "center", gap: 2, background: "#e8eaed", borderRadius: 5, padding: 2, flexShrink: 0 };
@@ -70,6 +74,7 @@ function MeasureCard({ mode, pts, onClear, onSwitchMode }) {
     <div style={pillWrap}>
       <span role="button" tabIndex={0} onKeyDown={activateOnKey} style={pill(mode === "distance")} onClick={() => onSwitchMode("distance")}>{tr("Distance")}</span>
       <span role="button" tabIndex={0} onKeyDown={activateOnKey} style={pill(mode === "area")} onClick={() => onSwitchMode("area")}>{tr("Area")}</span>
+      <span role="button" tabIndex={0} onKeyDown={activateOnKey} style={pill(mode === "plane")} onClick={() => onSwitchMode("plane")}>{tr("Plane")}</span>
     </div>
   );
 
@@ -93,6 +98,7 @@ function MeasureCard({ mode, pts, onClear, onSwitchMode }) {
       {tr(onAxis.length === 1 ? "{n} point is on a hole's axis ({where}); Shift-click keeps the surface point" : "{n} points are on a hole's axis ({where}); Shift-click keeps the surface point", { n: onAxis.length, where })}
     </span>
   );
+  if (mode === "plane") return <PlaneCard {...{ box, modeSwitch, clearBtn, pts, onClear, onPts }} />;
   if (mode === "distance") {
     if (pts.length < 2) {
       return (
@@ -145,6 +151,51 @@ function MeasureCard({ mode, pts, onClear, onSwitchMode }) {
       <span style={{ color: "var(--color-text-muted)" }}>{tr("{pts} pt(s)", { pts: pts.length })}</span>
       {axisNote}
       <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onClear} style={clearBtn}><X size={12} />{" "}{tr("Clear")}</span>
+    </div>
+  );
+}
+
+// TASKS.csv #5298 — Plane: the least-squares plane through the clicked points (on a point cloud each click is a point of it, lib/viewer/measureSnap.js
+// cloudPointOf), its dip / dip direction, the points' scatter off it and their count; Save adds it to the cloud's outcrop set (Geological Mapping).
+// Backspace takes the last point back.
+function PlaneCard({ box, modeSwitch, clearBtn, pts, onClear, onPts }) {
+  const { surfaceStructures, addSurfaceStructureSet, updateSurfaceStructureSet, geophysSurveys } = useStore();
+  const [saved, setSaved] = useState(0);
+  useEffect(() => { // the clicks snap to the cloud's points and the markers are Plane's while the card is open
+    Object.assign(measureTool, { snap: cloudPointOf, fix: planeMarkers });
+    return () => { delete measureTool.snap; delete measureTool.fix; };
+  }, []);
+  useEffect(() => {
+    const key = (e) => { if (e.key === "Backspace" && !/input|textarea|select/i.test(e.target?.tagName || "") && !e.target?.isContentEditable) { e.preventDefault(); onPts?.((p) => p.slice(0, -1)); } };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onPts]);
+  const m = pts.length >= 3 ? measurePlane(pts) : null;
+  const src = pts.find((p) => p.cloud)?.cloud || null, cloud = src ? geophysSurveys?.[src]?.cloud : null;
+  const placement = cloud?.placement || "as-is", headingDeg = cloud?.headingDeg || 0;
+  const save = () => {
+    const row = planeStructureRow(m, { file: src || "", headingDeg, placement });
+    const ch = planeSetChange(surfaceStructures, row, { file: src || "", radius: m.radius });
+    if (ch.add) addSurfaceStructureSet(ch.add); else updateSurfaceStructureSet(ch.id, ch.patch);
+    setSaved((n) => n + 1);
+    onPts?.([]);
+  };
+  const undo = <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onPts?.((p) => p.slice(0, -1))} style={{ ...clearBtn, color: "var(--color-text-secondary)" }}>{tr("Undo")}</span>;
+  const clear = <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onClear} style={clearBtn}><X size={12} />{" "}{tr("Clear")}</span>;
+  return (
+    <div style={box} aria-label={tr("Plane")}>
+      {modeSwitch}
+      {!m && <span>{saved && !pts.length ? tr("Saved in Geological Mapping.") : tr("Click 3+ points on the face.")}</span>}
+      {m && !m.ok && <span style={{ color: "var(--color-warn-text)" }}>{tr("Points in a line.")}</span>}
+      {m?.ok && <>
+        <span><b style={{ color: "var(--color-text)" }}>{tr("Dip / dip direction:")}</b> {m.dip.toFixed(1)}° / {m.dipDir.toFixed(1)}°</span>
+        <span>{tr("RMS {v} m", { v: m.rms < 0.1 ? m.rms.toFixed(3) : m.rms.toFixed(2) })}</span>
+        {placement !== "as-is" && !headingDeg && <span style={{ color: "var(--color-warn-text)" }}>{tr("Heading 0: dip direction unverified.")}</span>}
+      </>}
+      {pts.length > 0 && <span style={{ color: "var(--color-text-muted)" }}>{tr("{pts} pt(s)", { pts: pts.length })}</span>}
+      {m?.ok && <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" style={{ marginTop: 0 }} onClick={save}>{tr("Save plane")}</button>}
+      {pts.length > 0 && undo}
+      {pts.length > 0 && clear}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 // closing the loop (repeating the first vertex as the last) — the caller renders every boundary as a
 // closed loop regardless, which is the more useful default for a property/survey boundary either way.
 export function parsePLYBoundary(text) {
+  if (/^ply\r?\n/.test(text)) throw new Error(tr("A PLY point cloud: use Maps > Terrain > Point cloud.")); // TASKS.csv #5298
   const lines = text.split(/\r\n|\r|\n/);
   const meta = {};
   const polylines = [];

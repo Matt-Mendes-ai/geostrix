@@ -39,7 +39,7 @@ export function ViewToolbar({
   onDbConnect, onQc, qcDisabled, onBoundaryIntercepts, boundaryDisabled, boundaryWhy = null /* #1810 */, onSqlWorkspace, sqlDisabled,
   onReloadDb = null, reloadDbCount = 0, reloadDbTitle = "", // TASKS.csv #1963
   onSnapshot, snapshotDisabled, exportDisabled = snapshotDisabled, onExportHoles, sectionMode, onToggleSection, sectionCorridor, setSectionCorridor, sectionStart, getTraces, visibleHoles, collarCount,
-  identifyOn, onToggleIdentify, measureMode, onToggleMeasure, onSwitchMeasureMode, measurePts, clearMeasure,
+  identifyOn, onToggleIdentify, measureMode, onToggleMeasure, onSwitchMeasureMode, measurePts, clearMeasure, setMeasurePts /* #5298 */,
   interpretOpen, onInterpret, // TASKS.csv #1152
   show, paneProps, // TASKS.csv #458
   onLevelPlan, // TASKS.csv #525
@@ -241,7 +241,7 @@ export function ViewToolbar({
             <button data-btn-own="" className={`ge-ribbon-btn ${measureMode ? "active" : ""}`} aria-pressed={!!(measureMode)} onClick={onToggleMeasure}><MeasureIcon size={22} color={RIBBON_TONES.analyse} /><span className="ge-ribbon-label">{tr("Measure")}</span></button>
           </HoverToolInfo>
         </div>
-        {measureMode && <MeasureResults mode={measureMode} pts={measurePts} onClear={clearMeasure} onSwitchMode={onSwitchMeasureMode} />}
+        {measureMode && <MeasureResults mode={measureMode} pts={measurePts} onClear={clearMeasure} onSwitchMode={onSwitchMeasureMode} onPts={setMeasurePts} />}
         <div className="ge-ribbon-cell ge-adv">{/* TASKS.csv #1152; Advanced since #3914 (a mapping job; the Faults tool opens it when it needs it) */}
           <HoverToolInfo title={tr("Interpretation lines")} text={tr("Draw faults, contacts and lineaments over a survey, as a map layer.")}>
             <button data-btn-own="" className={`ge-ribbon-btn ${interpretOpen ? "active" : ""}`} aria-pressed={!!interpretOpen} onClick={onInterpret}><PenTool size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Interpret")}</span></button>

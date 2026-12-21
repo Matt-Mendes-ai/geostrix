@@ -1433,9 +1433,9 @@ export function makeImportPipeline(ctx, h) {
     if (ediNames.length) advised.push(notice("{names}: MT / AMT soundings are read on the Geophysics tab. Drop the .edi files there, or use Geophysics > MT / AMT.", { names: ediNames.slice(0, 4).join(", ") + (ediNames.length > 4 ? " …" : "") }));
     // TASKS.csv #1994 — a lidar point cloud (.laz, or a binary .las starting "LASF"; a LAS well log is text) goes to the Geophysics tab
     const lidarNames = [];
-    for (const f of grouped.files.filter((x) => /\.la[sz]$/i.test(x.name))) {
+    for (const f of grouped.files.filter((x) => /\.(la[sz]|ply)$/i.test(x.name))) {
       const b = /\.laz$/i.test(f.name) ? null : new Uint8Array(await f.slice(0, 4).arrayBuffer());
-      if (!b || (b[0] === 0x4c && b[1] === 0x41 && b[2] === 0x53 && b[3] === 0x46)) lidarNames.push(f.name);
+      if (/\.ply$/i.test(f.name) ? b[0] === 0x70 && b[1] === 0x6c && b[2] === 0x79 /* #5298: a PLY point cloud */ : !b || (b[0] === 0x4c && b[1] === 0x41 && b[2] === 0x53 && b[3] === 0x46)) lidarNames.push(f.name);
     }
     if (lidarNames.length) {
       files = files.filter((f) => !lidarNames.includes(f.name));
