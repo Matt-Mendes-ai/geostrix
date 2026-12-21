@@ -13,6 +13,7 @@ import { mergeSurfaceSamples } from "./geochem.js";
 import { waSurface } from "./sampleWa.js";
 import { notice, errorNotice } from "./notices.js";
 import { t as tr } from "./i18n.js";
+import { ROUYN_CREDIT } from "./sampleCreditsQc.js"; // TASKS.csv #5215 B5
 
 // which -> its folder and parts. Layer and set names are project data (English in every language).
 export const REGIONAL_SAMPLES = {
@@ -29,6 +30,7 @@ export const REGIONAL_SAMPLES = {
   // 280 historical diamond drillholes of a 7 km block. queue: its collars.csv and survey.csv go through the import queue.
   qc_rouyn_noranda: {
     dir: "qc_rouyn_noranda", epsg: 26917, crs: "NAD83 / UTM zone 17N", label: "Rouyn-Noranda", queue: true,
+    credit: ROUYN_CREDIT, // TASKS.csv #5215 B5 — kept with the project like Macpass's (#3496), so a Layout page prints it, and says the coordinates are indicative
     terrain: { file: "terrain_cdem_30m.tif", name: "Terrain (Canadian Digital Elevation Model, 30 m)", source: "Canadian Digital Elevation Model, Natural Resources Canada (bundled with the sample)", pixel: 30, gridMax: 330 },
     layers: [{ zip: "geology.zip", field: "UNIT", visible: true, name: "Geology (SIGEOM)" }],
     // SIGEOM records a plane as strike / dip by the right-hand rule, from true north (its documentation says so)
@@ -43,6 +45,7 @@ export async function loadRegionalSample(which, readFile, store, { projectEpsg =
   const S = REGIONAL_SAMPLES[which], notes = [];
   if (!S) return notes;
   const epsg = Number(projectEpsg) || S.epsg;
+  if (S.credit && typeof store.setProjectDataCredit === "function") store.setProjectDataCredit(S.credit); // #5215 B5
   let hasTerrain = false;
   if (S.terrain) { // first, so the map layers drape on it
     try {

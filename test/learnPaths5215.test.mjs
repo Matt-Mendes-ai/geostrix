@@ -38,7 +38,7 @@ test("path 1 is plain data: the First steps screens as steps, each with a real a
   }
   assert.deepEqual(first.task, ["import", "view", "sections"]);
   assert.equal(first.sample.id, "yk_macpass"); assert.ok(SAMPLE_RANK.includes("yk_macpass")); assert.equal(creditOf(first.sample.id), MACPASS_CREDIT);
-  assert.equal(pathForTask("sections"), first); assert.equal(pathForTask("export"), null);
+  assert.equal(pathForTask("sections"), first); assert.equal(pathForTask("export"), learnPath("map"), "Export is the publication map's (#5215 B5)");
 });
 test("learnStatus: done is read from the project; a step with no check is done once passed; one step is next", () => {
   const none = learnStatus(first, {}, new Set());

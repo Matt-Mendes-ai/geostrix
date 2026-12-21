@@ -15,6 +15,9 @@ export default [
     keys: ["Import map layer…", "Colour by / .qml"],
     strip: ["Open Mount Raymond", "Check Colour by", "Untick a unit"],
     summary: "Imports geological map layers and drapes them on the terrain, coloured by an attribute such as the unit code.",
+    when: "When a map needs the geology: unit polygons coloured by an attribute, under the holes.",
+    needs: "A map layer, such as a zipped shapefile, in a known coordinate system. The Rouyn-Noranda sample's geology (316 polygons from SIGEOM) is already loaded.",
+    result: "The layer listed under Map layers in StrixViewer, coloured by unit and draped on the terrain.",
     more: "Each layer has its own box with its colours, legend, opacity and drape. Web map services (WMS / WFS) are under Maps > Web layers, claim outlines under Maps > Claims. To carry the map underground, press Model it on the ribbon (3D Modelling > Model from map).",
     notFor: [],
     fields: [

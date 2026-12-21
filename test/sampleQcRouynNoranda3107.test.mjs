@@ -53,9 +53,11 @@ test("the geology reads as 316 polygons of 44 units, and the 299 measurements as
 
 test("the loader adds the terrain, the geology draped on it, and the measurements turned from true to grid north", async () => {
   const got = { layers: [], sets: [], terrains: [], surface: [] };
-  const store = { addMapLayer: (l) => got.layers.push(l), addTerrain: (t) => got.terrains.push(t), addSurfaceStructureSet: (s) => got.sets.push(s), setSurfaceSamples: (fn) => { got.surface = fn(got.surface); }, setSurfaceElements: () => {} };
+  const store = { addMapLayer: (l) => got.layers.push(l), addTerrain: (t) => got.terrains.push(t), addSurfaceStructureSet: (s) => got.sets.push(s), setSurfaceSamples: (fn) => { got.surface = fn(got.surface); }, setSurfaceElements: () => {}, setProjectDataCredit: (c) => { got.credit = c; } };
   const notes = await loadRegionalSample(dir, fileOf(dir), store, { projectEpsg: 26917 });
   assert.deepEqual(got.layers.map((l) => [l.features.length, l.styleField, l.visible]), [[316, "UNIT", true]]);
+  assert.equal(got.credit, S.credit, "the sample's credit is kept with the project (#5215 B5): a Layout page prints it, with 'the coordinates are indicative'");
+  assert.match(got.credit, /the coordinates are indicative/);
   assert.equal(got.layers[0].drapeMode, got.terrains.length ? "terrain" : "flat");
   assert.deepEqual([got.sets.length, got.sets[0].rows.length, got.sets[0].azimuthRef, got.surface.length], [1, 299, "true", 0]);
   const r0 = got.sets[0].rows.find((r) => Math.abs(r.strike - (5 - 1.49)) < 0.1 && r.dip === 90);
