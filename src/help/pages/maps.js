@@ -13,6 +13,9 @@ export default [
     cautions: ["Reproject all data clears Undo: save first."],
     keys: ["Change to", "Reproject all data", "Its coordinates are really in"],
     summary: "Sets the coordinate system of the project, moves one layer that was imported in the wrong one, or writes a converted copy of a file.",
+    when: "Before you make a map, and whenever a layer lands far from the holes: every layer, the terrain and the holes must share one coordinate system.",
+    needs: "Data with known coordinates and the zone or grid they are in. The Rouyn-Noranda sample is in NAD83 / UTM zone 17N (EPSG:26917); its source says the coordinates are indicative.",
+    result: "The CRS in the status bar, for example EPSG:26917, and every layer drawn in the same place as the holes.",
     more: "Pick the UTM zone or national grid of the area. A project with no CRS has nothing to reproject into; choose it first. Project CRS is on the Maps ribbon; A layer and A file are under All tools.\n\nWhen the project already holds data the pane asks what should happen to it: Reproject all data to … moves every loaded object into the new CRS, clears the Undo history, and re-samples the terrain and raster images when moved back (a slightly larger box, slightly coarser cells); Only change the label (the data is already in it) renames the CRS and moves nothing. An empty project gets Use …. A geographic choice such as WGS 84 is refused: the 3D view, depths and grids work in metres, so choose the projected CRS (the UTM zone) it suggests.\n\nA layer: the project needs a CRS first; the layer can be said to be in the project's mine grid. A file: a CSV gets two new columns in a copy, a zipped shapefile becomes a new zip with a .prj, and a GeoTIFF is warped into a new GeoTIFF (bilinear for decimal grids, nearest for classes and imagery). Leave From on the file's own tag unless that is missing or wrong. Save as GeoJSON points (WGS 84)… writes a CSV's points for a GIS.",
     notFor: [],
     fields: [
@@ -81,6 +84,9 @@ export default [
     keys: ["Online source", "Fetch terrain for this area", "Import SRTM/DEM… / Replace terrain…"],
     strip: ["Open Macpass", "Maps > Terrain", "Fetch terrain", "Hillshade"], // TASKS.csv #4403 — bundled; the fetch needs the internet
     summary: "Fetches, imports or triangulates the project's one terrain: maps drape on it, and inversions use it to find the ground.",
+    when: "When a map needs relief: shaded ground under the geology, or elevations for holes and samples that have none.",
+    needs: "A DEM file, an internet connection to fetch one, or survey points or contour lines. The Rouyn-Noranda sample brings its own 30 m Canadian terrain.",
+    result: "One terrain for the project: map layers drape on it and its hillshade shows in the 3D view.",
     more: "The terrain is fetched online for an area you draw, read from DEM GeoTIFF tiles, or triangulated from survey points or contour lines. It also places samples that have no elevation, and makes hillshade, slope, aspect, curvature and contours. It opens from the Maps tab. With no internet connection: import a DEM file, triangulate points or contours, or use Voxel / block models > Terrain from the model's top.",
     notFor: [
       "A new fetch or import replaces the terrain, after asking.",

@@ -72,6 +72,9 @@ export default [
     keys: ["{project}", "{scale}", "{page}", "{credits}"],
     strip: ["Add > Title block", "Read its rows", "Type a title", "Read the page"],
     summary: "The labelled box at a figure's corner. A value can hold placeholders, such as {scale}, that GeoStrix fills in when the page is shown and printed.",
+    when: "When a page must name its project, scale, date and data owner, as a figure for a report does.",
+    needs: "A project with a data credit if the owner asked for one: Project CRS on the Maps tab has the Data credit box, and a sample brings its own.",
+    result: "The credit prints at the foot of the page, and {credits} in any text shows it.",
     more: "The same placeholders work in any Layout text. A new title block already holds {project}, {date}, {scale}, {crs} and {page} of {pages}; its first row prints bold.",
     notFor: [
       "A placeholder is filled from the project and the page: with no project name, {project} prints nothing.",
@@ -113,6 +116,9 @@ export default [
     cautions: ["A trace in plan shows where a hole goes, not what it hit.", "A plan in degrees is not to scale: set the project CRS."],
     keys: ["Colour collars by", "Hole traces (a tick at the toe)", "Grade × thickness legend"],
     summary: "The Maps tab's plan of the collars, coloured by a field or an assay, over your map layers; for location figures.",
+    when: "When you need a location figure: where the holes are on the ground and how they are spread.",
+    needs: "Collars in a project coordinate system. Hole traces need a survey, and the map layers drawn under them must be visible.",
+    result: "A plan of the collars over your map layers, which Plan map in Layout turns into a page.",
     more: "Hole ids are labelled where there is room, traces can be drawn in plan, and the plan can be sent to Layout as a picture sharp at the page's size.",
     notFor: [
       "A trace in plan shows where a hole goes, not what it hit: use a section for that.",

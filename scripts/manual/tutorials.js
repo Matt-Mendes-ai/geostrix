@@ -6,9 +6,9 @@
 // Shape: { id, title, lead, sample, credit?, steps: [{ text, shot?, alt? }], done, related: [help page ids] }
 import { MACPASS_CREDIT } from "../../src/lib/sampleCredits.js";
 import { WA_CREDIT } from "../../src/lib/learn/credits.js"; // TASKS.csv #5215 B3 — one line, shared with the guided path
+import { ROUYN_CREDIT } from "../../src/lib/sampleCreditsQc.js"; // TASKS.csv #5215 B5 — one string for the manual, the sample and the learning path
 
 const CENTURY_CREDIT = "Drillhole and soil data from the Geological Survey of Queensland, Whole of Queensland Geochemistry databases, 2024 release (company report CR 24817), © State of Queensland, licensed under Creative Commons Attribution 4.0. Magnetic grid: Geoscience Australia, Total Magnetic Intensity (TMI) Grid of Australia 2019, 80 m, © Commonwealth of Australia, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; neither the State of Queensland nor Geoscience Australia endorses GeoStrix.";
-const ROUYN_CREDIT = "Geology, structures and drillhole traces from SIGEOM, Ministère des Ressources naturelles et des Forêts, Gouvernement du Québec, licensed under Creative Commons Attribution 4.0 (the coordinates are indicative). Terrain: Canadian Digital Elevation Model, Natural Resources Canada, contains information licensed under the Open Government Licence – Canada. Neither government endorses GeoStrix.";
 const EDINBURGH_CREDIT = "Drillhole and geochemistry data from the Geological Survey of Queensland, open-file company report CR 58516 (Cleveland Minerals Pty Ltd, 2009), © State of Queensland, licensed under Creative Commons Attribution 4.0. Converted and trimmed by GeoStrix; the State of Queensland does not endorse GeoStrix.";
 const BLAKE_CREDIT = "Gravity stations and the Bouguer grid from Natural Resources Canada, Geological Survey of Canada, Compilation - Blake River, QC, 100 m. Contains information licensed under the Open Government Licence – Canada. The Government of Canada does not endorse GeoStrix.";
 
