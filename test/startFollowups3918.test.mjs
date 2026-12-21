@@ -40,7 +40,7 @@ test("#3918 'What is this?': a file the import reads goes in; one it can't place
   const png = whatIsThis("photo.png");
   assert.match(png.text, /^photo\.png: GeoStrix can't tell what this is\. Here GeoStrix reads tables/);
   assert.match(png.where, /Layout puts pictures on a page/);
-  assert.match(whatIsThis("logs.txt").where, /save it as CSV or \.xlsx/);
+  assert.match(whatIsThis("logs.txt").where, /table format as CSV or \.xlsx/);
   assert.match(whatIsThis("old.geostrix.json").where, /open it with Open/);
   assert.match(whatIsThis("mystery.bin").where, /Geophysics tab/);
   const gdb = whatIsThis("survey.gdb");

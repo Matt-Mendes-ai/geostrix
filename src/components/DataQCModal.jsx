@@ -19,6 +19,7 @@ import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Spac
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { requestCollarZFromTerrain } from "../lib/collarTerrainRequests.js"; // TASKS.csv #3955
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { rememberQc } from "../lib/qcLast.js"; // TASKS.csv #5216 — the last result, for the next-step suggestions (never run by them)
 
 // TASKS.csv #222 — a real project's QC pass can run into the thousands of issues (measured: 26,762 DOM
 // nodes at 3000 synthetic issues, 12,819 on the real 37-hole Harry property set's own 1483 issues) with
@@ -60,7 +61,7 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
     const gen = ++runGen.current, thresholds = { warnDeg, terrainThreshold: Number(terrainThreshold) > 0 ? Number(terrainThreshold) : 15 };
     setProgress({ step: 0, of: 5 });
     runDataQCSliced(qcArgs(), { onProgress: (p) => { if (runGen.current === gen) setProgress(p); }, cancelled: () => runGen.current !== gen })
-      .then((r) => { if (r && runGen.current === gen) { ranWith.current = thresholds; setResult(r); setProgress(null); } }, (e) => { if (runGen.current === gen) { setProgress(null); console.error(e); } });
+      .then((r) => { if (r && runGen.current === gen) { ranWith.current = thresholds; setResult(r); rememberQc({ collars, survey, layers, assays, assayElements }, r.summary) /* #5216: the tables this run read (this render's, as qcArgs() is) */; setProgress(null); } }, (e) => { if (runGen.current === gen) { setProgress(null); console.error(e); } });
   };
   useEffect(() => () => { runGen.current++; }, []); // closed: the run under way stops
   // TASKS.csv #3099 (#2937, WA iron) — the check took 1.4 s (148,000 assays, 150,455 intervals) before the dialog appeared. It opens at once

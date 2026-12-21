@@ -108,10 +108,10 @@ export function whatIsThis(name) {
   if (advice) return { text: advice, where: null };
   const reads = tr("Here GeoStrix reads tables (CSV, Excel .xlsx), maps (a zipped shapefile, GeoPackage, KML, DXF), grids (GeoTIFF, GXF), lidar (LAS) and 3D shapes (OBJ, GOCAD).");
   let where;
-  if (/\.(txt|tsv|asc|xls|ods)$/i.test(n)) where = tr("A table in another format: save it as CSV or .xlsx and drop it again. A survey grid as text goes in Geophysics > Point survey.");
+  if (/\.(txt|tsv|asc|xls|ods)$/i.test(n)) where = tr("Save another table format as CSV or .xlsx and drop it again. A text survey: Geophysics > Point survey.");
   else if (/\.(png|jpe?g|bmp|gif|webp|pdf)$/i.test(n)) where = tr("A picture: Layout puts pictures on a page; a scanned map goes through Georeference on Maps.");
   else if (/\.(geostrix|json)$/i.test(n) || /\.geostrix\.json$/i.test(n)) where = tr("A saved project: open it with Open, not here.");
   else if (/\.(gdb|grd|ers|nc|hdr|img)$/i.test(n)) where = tr("Geophysics data: try the Geophysics tab, which reads more survey formats.");
-  else where = tr("If it is geophysics, try the Geophysics tab; if it is a table, save it as CSV.");
+  else where = tr("Geophysics: try the Geophysics tab. A table: save it as CSV.");
   return { text: tr("{name}: GeoStrix can't tell what this is.", { name: n }) + " " + reads, where };
 }

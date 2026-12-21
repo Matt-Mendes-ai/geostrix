@@ -7,6 +7,7 @@ import { t as tr } from "../lib/i18n.js";
 import MoreFold from "./MoreFold.jsx";
 import { nextSteps } from "../lib/startChecklistNext.js";
 import { nextPrefs } from "../lib/nextStepsPrefs.js";
+import { holeVisibilityNow } from "../lib/holeVisibilityShare.js";
 import { runSteps, setObjective } from "../lib/startChecklistTasks.js";
 
 const link = { background: "none", border: "none", padding: 0, color: "var(--color-primary)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
@@ -16,11 +17,13 @@ const line = { display: "flex", flexDirection: "column", gap: 2 };
 let version = 0;
 nextPrefs.subscribe(() => { version++; });
 const watch = (f) => nextPrefs.subscribe(f);
+// where the person is: the active module tab's own words (the Hidden holes line is about Maps and Layout, which draw only the checked holes)
+const tabNow = () => { const on = typeof document !== "undefined" ? document.querySelector('.ge-tool-btn[aria-current="page"]')?.textContent?.trim() : ""; return on && on === tr("Maps") ? "maps" : on && on === tr("Layout") ? "layout" : null; };
 
 export default function NextRow({ store, objective, guideOpen = false, onDone }) {
   useSyncExternalStore(watch, () => version, () => version);
   const key = store.getProjectToken?.().key ?? store.activeTabId ?? "";
-  const r = useMemo(() => nextSteps(store, { objective, guideOpen, hidden: nextPrefs.hidden(key), off: nextPrefs.off() }), [store, objective, guideOpen, key, version]);
+  const r = useMemo(() => nextSteps({ ...store, holeVisibility: holeVisibilityNow() }, { objective, guideOpen, tab: tabNow(), hidden: nextPrefs.hidden(key), off: nextPrefs.off() }), [store, objective, guideOpen, key, version]);
   const step = r.step;
   if (!step && !r.hidden.length) return null;
   const w = step?.why();
