@@ -235,7 +235,7 @@ export default [
     shot: { src: "3d-modelling/fence-panel.webp", alt: "The Fence / panel diagram on WA lode gold: 1, a hole's offset from the section; 2, Export SVG." }, // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     cautions: ["Correlation bands are an interpretation, off by default."],
     keys: ["Fence / panel diagram…", "Holes", "Correlation bands"],
-    strip: ["Fence diagram", "Tick four holes in a line", "Read each offset", "Export SVG"],
+    strip: ["Fence diagram (All tools)", "Tick four holes in a line", "Read each offset", "Export SVG"],
     summary: "The Correlation pane has three steps: Fence (the Fence / panel diagram, also the Fence diagram button), Intervals (connect intervals of one unit between holes) and Map contacts (a mapped contact taken underground).",
     more: "The fence diagram projects whole hole traces onto a vertical panel along a line, with each hole's distance off the panel under its collar. Map contacts sweeps a mapped contact down its dip to a depth, or adds it to the next Implicit surface run; a projected contact is only as good as its dip.",
     notFor: [
@@ -602,7 +602,7 @@ export default [
     cautions: ["All unnamed picks of one type become ONE surface."],
     instead: [{ text: "Veins, dykes", to: "Vein / dyke", page: "vein-dyke" }, { text: "Contacts", to: "Implicit surface", page: "implicit-surface" }, { text: "Every fault tool", to: "Faults", page: "faults" }],
     keys: ["Structure type", "Stereonet (QC picks)", "Build structures"],
-    strip: ["Stereonet", "Structures: type FZ", "Build structures", "Cancel"],
+    strip: ["Stereonet: one cluster?", "Structures: type FZ", "Build structures", "A fabric? Cancel"],
     summary: "Models a surface from one structure-plane type, such as a fault or a shear, from each pick's position and dip. Each named structure gets its own surface.",
     more: "No contact layer is needed. Picks that carry a structure name or ID are modelled one surface each; map a structure name / ID column when importing. Several faults logged as one unnamed type are not one fault.",
     notFor: [
@@ -683,7 +683,7 @@ export default [
     picture: { diagram: "veinWalls", alt: "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid tapers over the search distance." },
     cautions: ["A code cut many times per hole is a vein set: no vein is made."],
     keys: ["Vein or dyke", "Build vein", "Dip / dip direction"],
-    strip: ["Veins / dykes", "Vein or dyke: PFH", "Fine-tune…: type the dip", "Build vein"],
+    strip: ["Veins / dykes (All tools)", "Vein or dyke: PFH", "Fine-tune…: type the dip", "Build vein"],
     summary: "Models a vein or dyke from its logged intervals: each interval's from and to depths are its two walls. It adds a hangingwall, a footwall and a closed solid.",
     more: "Between holes the shape and thickness are interpolated: a pinch-out or swell no hole cut is not in it. When oriented-core readings at the intercepts contradict the fitted plane by more than 30°, the walls follow the readings.",
     notFor: [
@@ -823,7 +823,7 @@ export default [
     picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978
     shot: [{ src: "3d-modelling/grade-shell-tight.webp", alt: "An Au shell at P90 on WA lode gold, built Tight." }, { src: "3d-modelling/grade-shell-smooth.webp", alt: "The same holes and cut-off built Smooth, seen from the same place." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     figure: { help: "cutoff", alt: "A grade histogram cut at the cut-off; the blocks at or above it form the shell." }, // N5: #3978
-    cautions: ["Not a resource estimate (NI 43-101, JORC).", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
+    cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
     instead: [{ text: "Grades in blocks", to: "Grade estimation", page: "grade-estimation" }],
     keys: ["Element", "Cut-off (in the element's unit)", "Shape"],
     strip: ["Element: Au", "Cut-off: P90", "Shape: Smooth", "Build Au shell"],
@@ -889,7 +889,7 @@ export default [
     cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "Single-hole blocks assert continuity; read them as that hole's.", "Kriging variance is not an error bar on the grade.", "A plane the shape of the drilling is not the body's."],
     instead: [{ text: "Far-apart prospects", to: "one at a time" }],
     keys: ["Search radius (m, 0 = no limit)", "Min distinct holes per block", "High-grade cap (in the element's unit)"],
-    strip: ["Estimate grade…", "Data: Au", "Search: radius", "Run, then add it"],
+    strip: ["Estimate grade into block model…", "Data: Au", "Search: radius", "Run, then add it"],
     summary: "Fills a block model with grades from composited assays, in four steps: Data, Search, Blocks and Run. It is not a resource estimate.",
     more: "The method is nearest neighbour, inverse distance, moving least squares or ordinary kriging. Run the Variogram (its own ribbon button) first: where it levels off guides the search radius. Grade-tonnage and Block calculator, under Fine-tune… in the Estimation pane, read the block model it adds.",
     notFor: [
