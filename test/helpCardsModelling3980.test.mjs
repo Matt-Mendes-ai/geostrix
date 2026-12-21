@@ -10,7 +10,7 @@ import { wordsOf, countHelpPage } from "../scripts/word-count.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { PAGES, pageById } = await import("../src/help/content.js");
-const MODELLING = ["model-settings", "lithology-groups", "modelling-codes", "implicit-surface", "stratigraphic-stack", "explicit-surface", "structural-modelling", "faults" /* #4006 */, "stereonet", "variogram" /* #4506 */, "cover-weathering", "domains", "contact-picks" /* #4611 */, "vein-dyke", "alteration-modelling", "grade-shell", "grade-estimation", "grade-thickness", "geoml", "section-correlation", "model-from-map", "guided-model" /* #4036 */];
+const MODELLING = ["grade-exercise" /* #5215 B4 */, "model-settings", "lithology-groups", "modelling-codes", "implicit-surface", "stratigraphic-stack", "explicit-surface", "structural-modelling", "faults" /* #4006 */, "stereonet", "variogram" /* #4506 */, "cover-weathering", "domains", "contact-picks" /* #4611 */, "vein-dyke", "alteration-modelling", "grade-shell", "grade-estimation", "grade-thickness", "geoml", "section-correlation", "model-from-map", "guided-model" /* #4036 */];
 const TONNAGE = ["grade-tonnage", "block-calculator", "unsampled-metres"];
 const cautions = (id) => pageById(id).cautions.join(" | ").toLowerCase();
 

@@ -17,9 +17,10 @@ import first from "./first.js";
 import geochem from "./geochem.js";
 import model from "./model.js";
 import map from "./map.js";
+import grade from "./grade.js";
 import { requestModuleAction } from "../menuRequests.js";
 
-export const LEARN_PATHS = [first, geochem, model, map];
+export const LEARN_PATHS = [first, geochem, model, map, grade];
 export { READ } from "./read.js";
 export const GUIDE_ME = "Guide me"; // the key (translated where drawn): one place, so the button is the same word everywhere
 export const learnPath = (id) => LEARN_PATHS.find((p) => p.id === id) || null;

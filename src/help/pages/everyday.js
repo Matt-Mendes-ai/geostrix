@@ -131,6 +131,9 @@ export default [
     title: "Downhole compositing",
     // TASKS.csv #3979 — the card (#3967's plan, section 8); the summary and the rest are in its folds
     line: "Averages each hole's assays into equal-length composites, length-weighted.",
+    when: "Before you estimate, report intercepts or measure a variogram, so every sample counts at one length.",
+    needs: "Assays in holes with from and to depths.",
+    result: "A table of composites, each the length-weighted average of the samples it covers.",
     // #4350 / #4456 / #4457 / #4581 (the manual review): its own picture (the three end-piece choices and a gap), the settings in the dialog's order (Data, Rules, Result), the walk-through starting on the ribbon
     picture: { diagram: "compositeEnds", alt: "One hole's samples of uneven length with a gap, then the same metres as equal composites; the short end piece is kept, added to the composite above, or dropped." },
     cautions: ["It changes no assay."],

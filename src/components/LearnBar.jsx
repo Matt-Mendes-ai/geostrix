@@ -35,12 +35,18 @@ export default function LearnBar({ path, credit, status, at, ask, onOpen, onBack
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {s.act && <button type="button" className="gs-btn gs-btn--sm gs-btn--primary" data-learn-open="" onClick={onOpen}>{tr(K.open)}</button>}
-          <button type="button" className="gs-btn gs-btn--sm" data-learn-help="" onClick={onHelp}>{tr(K.help)}</button>
+          <button type="button" className="gs-btn gs-btn--sm" data-learn-help="" onClick={() => onHelp()}>{tr(K.help)}</button>
           <span style={{ flex: 1 }} />
           <button type="button" className="gs-btn gs-btn--sm" data-learn-back="" disabled={at === 0} onClick={onBack}>{tr(K.back)}</button>
           <button type="button" className="gs-btn gs-btn--sm" data-learn-next="" disabled={at === n - 1} onClick={onNext}>{tr(K.next)}</button>
           <button type="button" className="gs-btn gs-btn--sm" data-learn-close="" onClick={onClose}>{tr(K.close)}</button>
         </div>
+        {path.endCard && at === n - 1 && (
+          <div data-learn-end="" style={{ borderTop: "1px solid var(--color-border)", paddingTop: 6, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <b>{tr(path.endCard)}</b><span style={{ flex: 1 }}>{tr(path.endNote)}</span>
+            <button type="button" className="gs-btn gs-btn--sm" data-learn-end-help="" onClick={() => onHelp(path.endHelp)}>{tr(K.help)}</button>
+          </div>
+        )}
       </>)}
     </div>
   );

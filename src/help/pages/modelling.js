@@ -235,7 +235,7 @@ export default [
     shot: { src: "3d-modelling/fence-panel.webp", alt: "The Fence / panel diagram on WA lode gold: 1, a hole's offset from the section; 2, Export SVG." }, // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     cautions: ["Correlation bands are an interpretation, off by default."],
     keys: ["Fence / panel diagram…", "Holes", "Correlation bands"],
-    strip: ["Fence diagram (All tools)", "Tick four holes in a line", "Read each offset", "Export SVG"],
+    strip: ["Fence diagram", "Tick four holes in a line", "Read each offset", "Export SVG"],
     summary: "The Correlation pane has three steps: Fence (the Fence / panel diagram, also the Fence diagram button), Intervals (connect intervals of one unit between holes) and Map contacts (a mapped contact taken underground).",
     more: "The fence diagram projects whole hole traces onto a vertical panel along a line, with each hole's distance off the panel under its collar. Map contacts sweeps a mapped contact down its dip to a depth, or adds it to the next Implicit surface run; a projected contact is only as good as its dip.",
     notFor: [
@@ -602,7 +602,7 @@ export default [
     cautions: ["All unnamed picks of one type become ONE surface."],
     instead: [{ text: "Veins, dykes", to: "Vein / dyke", page: "vein-dyke" }, { text: "Contacts", to: "Implicit surface", page: "implicit-surface" }, { text: "Every fault tool", to: "Faults", page: "faults" }],
     keys: ["Structure type", "Stereonet (QC picks)", "Build structures"],
-    strip: ["Stereonet: one cluster?", "Structures: type FZ", "Build structures", "A fabric? Cancel"],
+    strip: ["Stereonet", "Structures: type FZ", "Build structures", "Cancel"],
     summary: "Models a surface from one structure-plane type, such as a fault or a shear, from each pick's position and dip. Each named structure gets its own surface.",
     more: "No contact layer is needed. Picks that carry a structure name or ID are modelled one surface each; map a structure name / ID column when importing. Several faults logged as one unnamed type are not one fault.",
     notFor: [
@@ -683,7 +683,7 @@ export default [
     picture: { diagram: "veinWalls", alt: "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid tapers over the search distance." },
     cautions: ["A code cut many times per hole is a vein set: no vein is made."],
     keys: ["Vein or dyke", "Build vein", "Dip / dip direction"],
-    strip: ["Veins / dykes (All tools)", "Vein or dyke: PFH", "Fine-tune…: type the dip", "Build vein"],
+    strip: ["Veins / dykes", "Vein or dyke: PFH", "Fine-tune…: type the dip", "Build vein"],
     summary: "Models a vein or dyke from its logged intervals: each interval's from and to depths are its two walls. It adds a hangingwall, a footwall and a closed solid.",
     more: "Between holes the shape and thickness are interpolated: a pinch-out or swell no hole cut is not in it. When oriented-core readings at the intercepts contradict the fitted plane by more than 30°, the walls follow the readings.",
     notFor: [
@@ -823,7 +823,7 @@ export default [
     picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978
     shot: [{ src: "3d-modelling/grade-shell-tight.webp", alt: "An Au shell at P90 on WA lode gold, built Tight." }, { src: "3d-modelling/grade-shell-smooth.webp", alt: "The same holes and cut-off built Smooth, seen from the same place." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     figure: { help: "cutoff", alt: "A grade histogram cut at the cut-off; the blocks at or above it form the shell." }, // N5: #3978
-    cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
+    cautions: ["Not a resource estimate (NI 43-101, JORC).", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
     instead: [{ text: "Grades in blocks", to: "Grade estimation", page: "grade-estimation" }],
     keys: ["Element", "Cut-off (in the element's unit)", "Shape"],
     strip: ["Element: Au", "Cut-off: P90", "Shape: Smooth", "Build Au shell"],
@@ -882,11 +882,14 @@ export default [
     // TASKS.csv #3980 — the card; #4397 / #4398 / #4533 (manual review) — the dialog's four steps (Data, Search, Blocks, Run) in view, the rest
     // folded under its step; its own figure of the search radius and the minimum holes; Variogram is a ribbon button; the default cap said
     line: "Fills a block model with grades from composites, with the search and cap you set.",
+    when: "To fill a block model with grades from composites, once you know the cap, range and spacing.",
+    needs: "Assays for one element, and holes spread over the volume.",
+    result: "A block model with a grade per block, how many holes informed it, and a summary.",
     picture: { diagram: "estimationSearch", alt: "A plan of blocks and four holes: blocks reached by two holes or more within the search radius are estimated, blocks reached by one hole are pale, the rest are not estimated." },
     cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "Single-hole blocks assert continuity; read them as that hole's.", "Kriging variance is not an error bar on the grade.", "A plane the shape of the drilling is not the body's."],
     instead: [{ text: "Far-apart prospects", to: "one at a time" }],
     keys: ["Search radius (m, 0 = no limit)", "Min distinct holes per block", "High-grade cap (in the element's unit)"],
-    strip: ["Estimate grade into block model…", "Data: Au", "Search: radius", "Run, then add it"],
+    strip: ["Estimate grade…", "Data: Au", "Search: radius", "Run, then add it"],
     summary: "Fills a block model with grades from composited assays, in four steps: Data, Search, Blocks and Run. It is not a resource estimate.",
     more: "The method is nearest neighbour, inverse distance, moving least squares or ordinary kriging. Run the Variogram (its own ribbon button) first: where it levels off guides the search radius. Grade-tonnage and Block calculator, under Fine-tune… in the Estimation pane, read the block model it adds.",
     notFor: [
@@ -935,6 +938,9 @@ export default [
     title: "Variogram",
     // TASKS.csv #4506 (manual review) — a short page for the ribbon's Variogram, which Grade shell and Grade estimation send readers to
     line: "How far grade stays alike: the distance for a search radius.",
+    when: "Before you set a search radius or choose kriging.",
+    needs: "Assays for one element; at least a few dozen pairs.",
+    result: "A fitted model: nugget, sill and the range to carry into a search.",
     picture: { diagram: "variogramCurve", alt: "Difference between samples against the distance between them: it rises from the nugget and levels off at the sill; the distance where it levels off is the range." },
     cautions: ["Under 30 pairs, a point is a guide only."],
     keys: ["Element", "Range (m)"],
@@ -1016,5 +1022,39 @@ export default [
       ],
     },
     related: ["grade-estimation", "best-intercepts", "grade-shell", "model-settings", "grade-statistics"],
+  },
+  {
+    id: "grade-exercise",
+    area: "3D Modelling",
+    title: "Grade estimation exercise",
+    // TASKS.csv #5215 B4 (Matt, 2026-12-20: "An exercise, not a resource"; every choice shown as default, suggested with its reason, or yours) — the page behind the Guide me lesson on WA lode gold
+    line: "Defaults, suggestions and yours.",
+    cautions: ["An exercise, not a resource estimate."],
+    when: "To learn how an estimate is made before you estimate your own data.",
+    needs: "Assays for one element; WA lode gold has gold.",
+    result: "A block model of gold grades, choice by choice.",
+    picture: { diagram: "estimationSearch", alt: "A plan of blocks and four holes: blocks reached by two holes or more within the search radius are estimated, blocks reached by one hole are pale, the rest are not estimated." },
+    strip: ["Composite", "Top cut", "Variogram"],
+    summary: "The choices behind a block model of grades, each as default, suggested with its reason, or yours: any value you set stays.",
+    fields: [
+      { name: "Composite length", gist: "yours", what: "Default: the commonest sample length, which the compositing window names. Suggested: that length, or a multiple that fits your bench or block size.", choose: "Why: composites of one length give every estimate the same support." },
+      { name: "Top cut", gist: "yours", what: "Default: none; a skewed element (CV over 150 %) starts capped at its P99, and the dialog says how much metal the cap removes. Suggested: a cut read from the probability plot in Grade stats.", choose: "Why: too hard a cut removes real metal, too soft lets one sample drive the blocks." },
+      { name: "Variogram", gist: "yours", what: "Default: none: inverse distance needs no model. Suggested: measure one and carry its range into the search.", choose: "Why: it says how far a sample still tells you about a block." },
+      { name: "Search radius", gist: "yours", what: "Default: set from your hole spacing. Suggested: the variogram's range, no more than the drilling supports.", choose: "Why: past the range a sample says nothing about a block." },
+      { name: "Block size", gist: "yours", what: "Default: the dialog's own cell for your drilling, with its reason beside it. Suggested: that cell, or larger for a quick look; the block budget caps the grid.", choose: "Why: blocks much smaller than the hole spacing look detailed and are not." },
+      { name: "Method", gist: "yours", what: "Default: inverse distance. Suggested: ordinary kriging when the variogram has a clear range.", choose: "Why: with a high nugget kriging does no better than inverse distance." },
+    ],
+    warnings: [],
+    notFor: [
+      "Resource estimates need a qualified person and a reporting standard (NI 43-101, JORC). Nothing here is validated.",
+    ],
+    howto: { folded: true,
+      sample: "WA lode gold",
+      steps: [
+        "Press Tasks, then Guide me beside Estimate grade.",
+        "Change one choice and run again to see what it does.",
+      ],
+    },
+    related: ["grade-estimation", "downhole-compositing", "grade-statistics", "variogram"],
   },
 ];
