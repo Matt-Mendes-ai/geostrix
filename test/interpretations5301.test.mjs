@@ -180,3 +180,20 @@ test("#5301 the Modelled layer, moved out of ViewerModule.jsx for the startup si
   await addModelledLayerWith({ ...ctx, lastLithBlock: null });
   assert.equal(customs.length, 1, "no last model: nothing");
 });
+
+test("#5302 / #5303 unitBlockOf: the stored block as dims, world low corner, cell size, units and codes (x slowest, z fastest)", async () => {
+  const { unitBlockOf } = await import("../src/lib/interpretations.js");
+  const nx = 4, ny = 3, nz = 5, ids = new Uint8Array(nx * ny * nz);
+  for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) ids[(ix * ny + iy) * nz + iz] = iz < 2 ? 2 : iz < 4 ? 1 : 0;
+  const block = packBlock({ block: { extent: [-200, 200, -150, 150, -400, 100], resolution: [nx, ny, nz], ids, labels: ["TUF", "AND"] }, origin: { x: 500000, y: 6200000, z: 0 } });
+  const u = unitBlockOf({ id: "i1", block: JSON.parse(JSON.stringify(block)) });
+  assert.deepEqual(u.dims, [4, 3, 5]);
+  assert.deepEqual(u.origin, { x: 499800, y: 6199850, z: -400 });
+  assert.deepEqual(u.cell, [100, 100, 100]);
+  assert.deepEqual(u.units, ["TUF", "AND"]);
+  assert.ok(u.codes instanceof Uint8Array);
+  assert.deepEqual(Array.from(u.codes), Array.from(ids));
+  assert.equal(u.units[u.codes[(1 * ny + 2) * nz + 0] - 1], "AND", "the lowest cell is the older unit");
+  assert.deepEqual(unitBlockOf(block), u, "the block alone reads the same");
+  assert.equal(unitBlockOf({ id: "i2", block: null }), null); assert.equal(unitBlockOf(null), null);
+});
