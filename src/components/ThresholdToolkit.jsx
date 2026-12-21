@@ -26,6 +26,7 @@ import { thresholdRows, drillThresholdRows } from "../lib/analysisExports.js"; /
 import { drillThresholdEligible, drillThresholdSegments, DRILL_POPULATION } from "../lib/drillThresholdData.js"; // TASKS.csv #5141; segments: #5142
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
+import ValueSource from "./ValueSource.jsx"; // TASKS.csv #5216 — Default / Suggested / Yours
 
 // Okabe & Ito (2008) colour-blind-safe palette, one colour per method (SVG presentation, so plain hex)
 const METHOD_COLOURS = { p90: "#999999", p95: "#56B4E9", p98: "#0072B2", mean2sd: "#E69F00", median2mad: "#009E73", tukey: "#CC79A7", probbreak: "#D55E00" };
@@ -61,7 +62,8 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
     if (sv) setMethod(sv.method);
   };
   const [method, setMethod] = useState(saved?.method || "median2mad");
-  useEffect(() => { if (saved) { setGroupBy(gOpts.some((o) => o.value === saved.groupBy) ? saved.groupBy : "none"); setMethod(saved.method); } }, [symbol]); // re-read the saved rule when the element changes
+  const [mine, setMine] = useState(false), pick = (id) => { setMethod(id); setMine(true); }; // #5216 — a rule the person clicked is Yours; the one the dialog opens on is Default
+  useEffect(() => { setMine(false); if (saved) { setGroupBy(gOpts.some((o) => o.value === saved.groupBy) ? saved.groupBy : "none"); setMethod(saved.method); } }, [symbol]); // re-read the saved rule when the element changes
 
   const unit = units[symbol] || "ppm";
   const popData = useMemo(() => (drill ? drillThresholdSegments(drillAssays, symbol, unit, units) : surfaceSamples), [drill, drillAssays, symbol, unit, units, surfaceSamples]); // #5142 — resolved, as Grade statistics
@@ -164,11 +166,11 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
           </select></label>
         </div>
         {mixedSources && <div style={{ ...note, color: groupBy === "medium_source" || groupBy === "attr:source" ? undefined : "var(--color-warn-text)" }}>{tr("Public survey samples and your own are judged apart by default, as labs, methods and decades differ. GeoStrix does not level one survey to another.")}</div>}
-        {saved && (
+        {saved ? (
           <div style={{ ...note, color: "var(--color-text)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px" }}>
-            {tr("Saved for {symbol}: {rule}, populations by {groups}, decided {date}.", { symbol, rule: tr(saved.methodLabel), groups: saved.groupLabel, date: saved.decided })}
+            <ValueSource source="yours" />{tr("Saved for {symbol}: {rule}, populations by {groups}, decided {date}.", { symbol, rule: tr(saved.methodLabel), groups: saved.groupLabel, date: saved.decided })}
           </div>
-        )}
+        ) : method && <div style={{ ...note, color: "var(--color-text)" }}><ValueSource source={mine ? "yours" : "default"} />{tr(THRESHOLD_METHODS.find((m) => m.id === method)?.label || "")}</div>}
       </div>
     ) },
     { key: "rules", label: tr("Rules"), primary: { label: tr("Next: plots"), disabled: !pops.length }, render: () => (
@@ -179,7 +181,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
               <tr>
                 <th style={{ ...th, textAlign: "start" }}>{tr("Population")}</th><th style={th}>n</th><th style={th} title={floorOnly ? tr("No result is flagged '<': this is the share on the column's lowest value, read as half a substituted limit (a guess).") : tr("Share of values reported below the detection limit (stored at half the limit)")}>{tr("On the floor %")}</th>{/* #3243 */}
                 {shownMethods.map((m) => (
-                  <th key={m.id} style={{ ...th, cursor: "pointer", background: method === m.id ? "var(--color-selected-bg)" : undefined }} title={`${tr(m.label)}${m.ref ? ` (${m.ref})` : ""}: ${tr(m.assumption)}`} onClick={() => setMethod(m.id)}>
+                  <th key={m.id} style={{ ...th, cursor: "pointer", background: method === m.id ? "var(--color-selected-bg)" : undefined }} title={`${tr(m.label)}${m.ref ? ` (${m.ref})` : ""}: ${tr(m.assumption)}`} onClick={() => pick(m.id)}>
                     <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: METHOD_COLOURS[m.id], marginRight: 4 }} />{tr(m.label)}
                   </th>
                 ))}
@@ -212,7 +214,7 @@ export default function ThresholdToolkit({ surfaceSamples = [], surfaceElements 
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: "var(--font-size-sm)" }}>
             {shownMethods.map((m) => (
               <label key={m.id} title={`${m.ref ? `${m.ref}. ` : ""}${tr(m.assumption)}`} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", whiteSpace: "nowrap" }}>
-                <input type="radio" name="th-method" checked={method === m.id} onChange={() => setMethod(m.id)} />
+                <input type="radio" name="th-method" checked={method === m.id} onChange={() => pick(m.id)} />
                 <span style={{ display: "inline-block", width: 10, height: 3, background: METHOD_COLOURS[m.id] }} />{tr(m.label)}
               </label>
             ))}

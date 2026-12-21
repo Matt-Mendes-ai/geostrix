@@ -10,6 +10,7 @@ import { guideFacts } from "../../../lib/guide/guideFacts.js";
 import { GUIDE_STEPS, guideStatus } from "../../../lib/guide/guideSteps.js";
 import { nextFor } from "../../../lib/guide/guideFailures.js";
 import { ACT_LABELS, ROUTE_LABELS, runAct, explicitUnit } from "./guideActs.js";
+import ValueSource from "../../../components/ValueSource.jsx"; // TASKS.csv #5216 — Default / Suggested / Yours, one tag
 
 const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" };
 const DOT = { done: "var(--color-success-fg)", next: "var(--color-tier-basic)", waiting: "var(--color-border)", skipped: "var(--color-text-muted)" };
@@ -104,7 +105,7 @@ function Routes({ facts, asks, guide, store, env }) {
       {routes.map((r) => (
         <button data-btn-own="" key={r} type="button" role="radio" aria-checked={r === chosen} onClick={() => store.setGuideRoute?.(r)}
           style={{ textAlign: "start", padding: "8px 10px", borderRadius: 6, cursor: "pointer", background: "var(--color-bg)", color: "var(--color-text)", border: `${r === chosen ? 2 : 1}px solid ${r === chosen ? "var(--color-tier-basic)" : "var(--color-border)"}` }}>
-          <div style={{ fontWeight: 600 }}>{tr(ROUTE_LABELS[r])}{r === sug.route && <span style={{ ...muted, fontWeight: 400, marginInlineStart: 8 }}>{tr("Suggested")}</span>}</div>
+          <div style={{ fontWeight: 600 }}>{tr(ROUTE_LABELS[r])}{r === sug.route && <ValueSource source="suggested" reason={sug.reason} />}{r === chosen && r !== sug.route && <ValueSource source="yours" />}</div>
           {r === sug.route && sug.reason && <div style={muted}>{sug.reason}</div>}
         </button>
       ))}
