@@ -57,7 +57,7 @@ test("the exercise page shows every choice as default, suggested (with the reaso
   assert.deepEqual(p.fields.map((f) => f.name), ["Composite length", "Top cut", "Variogram", "Search radius", "Block size", "Method"]);
   for (const f of p.fields) { assert.match(f.what, /Default: .{8,}\. Suggested: .{8,}\./, f.name); assert.match(f.choose, /^Why: .{8,}/, f.name); }
   assert.equal(grade.steps.at(-1).help, "grade-estimation"); assert.equal(grade.endHelp, "grade-exercise", "the end card opens the exercise page"); for (const k of ["when", "needs", "result"]) assert.ok(p[k].length > 20, k);
-  assert.match(readSrc("src/lib/help.js"), /"Grade estimation exercise": "grade-exercise"/, "the card is listed with the pane titles");
+  assert.match(readSrc("src/lib/help.js"), /"Estimation exercise": "grade-exercise"/, "the card is listed with the pane titles");
 });
 test("startup stays flat: the path file imports nothing heavy; locale keys exist", () => {
   assert.ok(!/from "\.\.?\/(\.\.\/)?(guide|sampleCredits|credits)/.test(readSrc("src/lib/learn/grade.js")));

@@ -823,7 +823,7 @@ export default [
     picture: { help: "support", alt: "A modelled body is firm between the drill holes, extrapolated beyond them, and held by one hole where only one cuts it." }, // N1: TASKS.csv #3978
     shot: [{ src: "3d-modelling/grade-shell-tight.webp", alt: "An Au shell at P90 on WA lode gold, built Tight." }, { src: "3d-modelling/grade-shell-smooth.webp", alt: "The same holes and cut-off built Smooth, seen from the same place." }], // TASKS.csv #4387 / #4537 / #4395 (manual review) — screenshots
     figure: { help: "cutoff", alt: "A grade histogram cut at the cut-off; the blocks at or above it form the shell." }, // N5: #3978
-    cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
+    cautions: ["Not a resource estimate (NI 43-101, JORC).", "A shell around one hole is the interpolator's shape.", "Closed at the search radius: that volume is your radius.", "A cap at or below the cut-off leaves nothing to enclose."],
     instead: [{ text: "Grades in blocks", to: "Grade estimation", page: "grade-estimation" }],
     keys: ["Element", "Cut-off (in the element's unit)", "Shape"],
     strip: ["Element: Au", "Cut-off: P90", "Shape: Smooth", "Build Au shell"],
@@ -1026,7 +1026,7 @@ export default [
   {
     id: "grade-exercise",
     area: "3D Modelling",
-    title: "Grade estimation exercise",
+    title: "Estimation exercise",
     // TASKS.csv #5215 B4 (Matt, 2026-12-20: "An exercise, not a resource"; every choice shown as default, suggested with its reason, or yours) — the page behind the Guide me lesson on WA lode gold
     line: "Defaults, suggestions and yours.",
     cautions: ["An exercise, not a resource estimate."],

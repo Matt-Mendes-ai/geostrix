@@ -59,7 +59,7 @@ export const PANE_HELP = {
   "Alteration modelling": "alteration-modelling",
   "Grade shell": "grade-shell",
   "Grade estimation": "grade-estimation",
-  "Grade estimation exercise": "grade-exercise", // TASKS.csv #5215 B4 — the page behind the Guide me lesson (a card, not a pane)
+  "Estimation exercise": "grade-exercise", // TASKS.csv #5215 B4 — behind Guide me (a card)
   "Variogram": "variogram", // TASKS.csv #4506
   "Grade × thickness": "grade-thickness", // TASKS.csv #3121 — opened from the Grade estimation pane; F1 and the Help search find it
   "geoML models": "geoml",
