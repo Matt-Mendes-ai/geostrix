@@ -65,6 +65,7 @@ const HelpPane = React.lazy(() => import("./components/HelpPane.jsx")); // TASKS
 const ReportProblemModal = React.lazy(() => import("./components/ReportProblemModal.jsx")); // TASKS.csv #598
 const LicensesModal = React.lazy(() => import("./components/LicensesModal.jsx")); // TASKS.csv #639
 const AiAccessModal = React.lazy(() => import("./components/AiAccessModal.jsx")); // TASKS.csv #3190
+const NextDot = lazyPart(() => new Promise((go) => (window.requestIdleCallback || setTimeout)(() => go(import("./components/NextDot.jsx")), { timeout: 10000 }))); // TASKS.csv #5216 — the dot on the Tasks button: its chunk is asked for at idle time after the first render
 const StartDialogsHost = React.lazy(() => import("./components/StartDialogsHost.jsx")); // TASKS.csv #5213 / #5214 — the Tasks list and Find a tool, loaded on first use
 const StartDialogs = React.lazy(() => import("./components/StartDialogs.jsx")); // TASKS.csv #3888 — "Let's begin a project!", loaded only when it shows
 let startLaunchChecked = false; // TASKS.csv #3888 — once per window: <App> re-mounts on a language change
@@ -730,7 +731,7 @@ export default function App() {
         <div className="ge-ribbon" ref={setRibbonEl} />
         {/* TASKS.csv #748 — Simple shows each tab's basic tools; Advanced shows every tool. At the ribbon's right end: the
             same place on every tab, and the top bar has no room left at 1,424 px. */}
-        {[["find", setFindSeq, tr("Find")], ["tasks", setTasksSeq, tr("Tasks")]].map(([k, set, w]) => <button key={k} data-btn-own="" {...{ [`data-${k}-btn`]: "" }} type="button" className={`ge-tasks-btn ge-${k}-btn`} onClick={() => set((n) => n + 1)}>{w}</button>)}{/* TASKS.csv #5213 / #5214 */}
+        {[["find", setFindSeq, tr("Find")], ["tasks", setTasksSeq, tr("Tasks")]].map(([k, set, w]) => <button key={k} data-btn-own="" {...{ [`data-${k}-btn`]: "" }} type="button" className={`ge-tasks-btn ge-${k}-btn`} onClick={() => set((n) => n + 1)}>{w}{k === "tasks" && <NextDot tab={active} />}</button>)}{/* TASKS.csv #5213 / #5214; the dot: #5216 */}
         <div className="ge-ui-mode" role="group" aria-label={tr("Interface mode")} title={tr("Basic tools shows each tab's main tools; All tools shows every tool. Remembered on this computer.")}>
           {/* TASKS.csv #3903 — the words only: the values and the stored key (geostrix.uiMode: simple / advanced) are unchanged */}
           <button data-btn-own="" type="button" aria-pressed={uiMode === "simple"} onClick={() => setUiMode("simple")}>{tr("Basic tools")}</button>

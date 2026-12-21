@@ -11,6 +11,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { CHECKS, GROUPS, nextSteps as nextStepsAll, clearNextFacts, MODEL_LINE } from "../src/lib/startChecklistNext.js";
 import { rememberQc, clearQc } from "../src/lib/qcLast.js";
+import { dotFor, suggestionFor } from "../src/lib/nextStepsNow.js";
+import { nextPrefs } from "../src/lib/nextStepsPrefs.js";
 import { createNextPrefs } from "../src/lib/nextStepsPrefs.js";
 import { taskRows, TASKS } from "../src/lib/startChecklistTasks.js";
 import { DENY } from "../src/lib/startChecklistFind.js";
@@ -366,4 +368,51 @@ test("every S2 check's routes are ones the app already has, none deletes", () =>
     for (const [kind, a] of p[id].act) { assert.ok(known.has(`${kind}:${a}`), `${id}: ${kind}:${a}`); assert.ok(!DENY.test(a), id); }
     assert.ok(p[id].evidence.split(/\s+/).length <= 7, `${id}: the line you see is short`);
   }
+});
+
+// ---- slice 3: the dot and Find's first line ----
+const D = (x) => { rememberQc(x, { error: 0, warning: 0 }); return dotFor(x); }; // the cache holds one store at a time: say it again before each read
+const proj = (key, o = {}) => ({ ...quiet(base({ collars: holes(3), survey: [{}], ...o })), getProjectToken: () => ({ key }) });
+
+test("the dot: a suggestion not yet shown; none on an empty project; opening the list (seen) quiets it until the evidence changes; Not now and Don't suggest quiet it too", () => {
+  clearNextFacts();
+  const s = proj("dot-A");
+  assert.equal(D(s).id, "sections");
+  assert.equal(D({ ...proj("dot-E", { collars: [] }) }), null, "an empty project already says so: no dot for Import drilling");
+  nextPrefs.markSeen("dot-A", "sections", D(s).sig);
+  assert.equal(D(s), null, "seen: quiet");
+  const t = proj("dot-A", { sections: [{ id: "x" }] });
+  assert.equal(D(t).id, "layout", "another suggestion with other evidence: the dot is back");
+  let tells = 0; const off = nextPrefs.subscribe(() => tells++);
+  nextPrefs.markSeen("dot-A", "sections", "zz"); nextPrefs.markSeen("dot-A", "sections", "zz");
+  assert.equal(tells, 1, "marking the same thing seen twice tells once (no render loop)");
+  off();
+  const u = proj("dot-B");
+  nextPrefs.notNow("dot-B", "sections", D(u).sig); assert.equal(D(u), null, "Not now");
+  nextPrefs.showAll("dot-B"); assert.equal(D(u).id, "sections", "Show brings it back");
+  nextPrefs.setOff("sections", true); assert.equal(D(proj("dot-C")), null, "Don't suggest this");
+  nextPrefs.setOff("sections", false);
+  const w = proj("dot-C"); rememberQc(w, { error: 0, warning: 0 }); assert.equal(suggestionFor(w).step.id, "sections", "the list still shows what the dot has not: the dot is only an announcement");
+});
+
+test("the dot is lazy and quiet: asked for at idle after the first render, inside the Tasks button only, no text, no motion, no focus, never opens the list", () => {
+  const app = read("src/App.jsx");
+  assert.match(app, /const NextDot = lazyPart\(\(\) => new Promise\(\(go\) => \(window\.requestIdleCallback \|\| setTimeout\)\(\(\) => go\(import\("\.\/components\/NextDot\.jsx"\)\)/, "the chunk is asked for at idle time, when the lazy element first renders");
+  assert.doesNotMatch(app, /^import .*NextDot|^import .*nextStepsNow/m, "never a static import: not startup JavaScript");
+  assert.match(app, /k === "tasks" && <NextDot tab=\{active\} \/>/);
+  const dot = read("src/components/NextDot.jsx").replace(/\/\/.*$/gm, "");
+  assert.match(dot, /aria-label=\{tr\("Next step"\)\}/);
+  assert.match(dot, /width: 6, height: 6/);
+  assert.doesNotMatch(dot, /onClick|autoFocus|\.focus\(|animation|transition|setTimeout|setInterval|aria-live|role="alert"/);
+  assert.match(read("src/styles/app.css"), /\.ge-tasks-btn \{ position: relative;/);
+});
+
+test("Find: the suggestion leads an empty box or a search for next / what now, the box still opens on the first found tool (Enter as before), and the line runs the Tasks row's own route", () => {
+  const src = read("src/components/StartDialogsFind.jsx");
+  assert.match(src, /const asks = !q\.trim\(\) \|\| \/\^\(next\|what now/);
+  assert.match(src, /\(lead \? \[lead, \.\.\.ranked\] : ranked\)/, "the suggestion is the first line");
+  assert.match(src, /const start = lead \? 1 : 0, sel = /, "the selection starts after it");
+  assert.match(src, /go\(found\[sel\]\)/);
+  assert.match(src, /if \(c\.kind === "next"\) \{ setObjective\(c\.step\.row\); runSteps\(c\.step\.act\); setOpen\(false\); return; \}/);
+  assert.match(src, /const need = c\.kind === "next" \? null : statusOf\(c, store\)/, "a suggestion is not a tool that needs data");
 });

@@ -6,6 +6,8 @@ import { useStore } from "../lib/store.jsx";
 import { useUiMode } from "../lib/uiMode.js";
 import { t as tr, currentLanguage } from "../lib/i18n.js";
 import { allCommands, rank, statusOf, runCommand, TAB_NAME } from "../lib/startChecklistFind.js";
+import { suggestionFor } from "../lib/nextStepsNow.js"; // TASKS.csv #5216
+import { objective, setObjective, runSteps } from "../lib/startChecklistTasks.js";
 
 const back = () => document.querySelector("[data-find-btn]")?.focus?.();
 
@@ -22,36 +24,42 @@ export default function FindTool({ seq, tab }) {
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
   }, [open]);
-  const found = useMemo(() => rank(q, list, { lang: currentLanguage(), current: tab }), [q, list, tab]);
+  const ranked = useMemo(() => rank(q, list, { lang: currentLanguage(), current: tab }), [q, list, tab]);
+  // TASKS.csv #5216 — the project's one suggestion leads an empty box, and a search for "next" or "what now" (the same line as the Tasks list's Next row, not a new command)
+  const asks = !q.trim() || /^(next|what now|what's next|suggest)/i.test(q.trim()) || (q.trim().length > 1 && tr("Next step").toLowerCase().startsWith(q.trim().toLowerCase()));
+  const lead = useMemo(() => { if (!asks) return null; const s = suggestionFor(store, { objective: objective(), tab: tab === "maps" || tab === "layout" ? tab : null }).step; return s ? { id: `next:${s.id}`, kind: "next", name: tr("Next: {name}", { name: tr(s.label) }), step: s } : null; }, [asks, store, tab]);
+  const found = useMemo(() => (lead ? [lead, ...ranked] : ranked), [lead, ranked]);
+  const start = lead ? 1 : 0, sel = Math.max(0, Math.min(found.length - 1, at + start)); // the box opens on the first FOUND tool, as before: Enter does what it did; the suggestion is one ArrowUp away
   if (!open) return null;
   const go = async (c) => {
     if (!c) return;
+    if (c.kind === "next") { setObjective(c.step.row); runSteps(c.step.act); setOpen(false); return; } // the Tasks row's own route, as the Next row runs it
     const r = await runCommand(c, store);
     if (r.ok || (!r.reason && c.kind !== "tool") || statusOf(c, store)) setOpen(false);
     else if (r.reason) setSay(r.reason);
   };
   const key = (e) => {
     if (e.key === "Escape") { e.stopPropagation(); setOpen(false); back(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => (found.length ? (i + 1) % found.length : 0)); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => (found.length ? (i + found.length - 1) % found.length : 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); go(found[at]); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => (found.length ? ((i + start + 1) % found.length) - start : 0)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => (found.length ? ((i + start + found.length - 1) % found.length) - start : 0)); }
+    else if (e.key === "Enter") { e.preventDefault(); go(found[sel]); }
   };
   return (
     <div ref={box} role="dialog" aria-label={title} data-find="" onKeyDown={key} className="ge-card"
       style={{ position: "fixed", top: 56, insetInlineStart: "50%", transform: "translateX(-50%)", zIndex: 57, width: "min(460px, calc(100vw - 24px))", padding: 8, borderRadius: 10, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", gap: 4 }}>
       <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setAt(0); setSay(""); }} placeholder={title}
-        role="combobox" aria-expanded="true" aria-controls="gs-find-list" aria-activedescendant={found[at] ? `gs-find-${at}` : undefined} autoComplete="off" spellCheck={false}
+        role="combobox" aria-expanded="true" aria-controls="gs-find-list" aria-activedescendant={found[sel] ? `gs-find-${sel}` : undefined} autoComplete="off" spellCheck={false}
         style={{ font: "inherit", padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg)", color: "var(--color-text)" }} />
       <ul id="gs-find-list" role="listbox" style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "50vh", overflow: "auto" }}>
         {found.map((c, i) => {
-          const need = statusOf(c, store);
+          const need = c.kind === "next" ? null : statusOf(c, store);
           return (
-            <li key={c.id} id={`gs-find-${i}`} role="option" aria-selected={i === at} aria-disabled={need ? true : undefined} data-find-row={c.name} onMouseEnter={() => setAt(i)} onClick={() => go(c)}
-              style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 6, cursor: "pointer", background: i === at ? "var(--color-bg-subtle)" : "transparent", opacity: need ? 0.75 : 1 }}>
-              <span style={{ flex: 1, fontWeight: i === at ? 600 : 400 }}>{tr(c.name)}</span>
+            <li key={c.id} id={`gs-find-${i}`} role="option" aria-selected={i === sel} aria-disabled={need ? true : undefined} data-find-row={c.name} onMouseEnter={() => setAt(i - start)} onClick={() => go(c)}
+              style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 6, cursor: "pointer", background: i === sel ? "var(--color-bg-subtle)" : "transparent", opacity: need ? 0.75 : 1 }}>
+              <span style={{ flex: 1, fontWeight: i === sel ? 600 : 400 }}>{tr(c.name)}</span>
               {need && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{need.reason}</span>}
               {!need && c.adv && mode === "simple" && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-tier-advanced)" }}>{tr("All tools")}</span>}
-              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{c.tab ? tr(TAB_NAME[c.tab]) : ""}</span>
+              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{c.kind === "next" ? c.step.evidence : c.tab ? tr(TAB_NAME[c.tab]) : ""}</span>
             </li>
           );
         })}
