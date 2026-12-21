@@ -183,5 +183,17 @@ export function unpackBlock(stored) {
   return { extent: stored.extent, resolution: r, labels: stored.labels, ids: zFirst(unpackIds(stored.ids, r[0] * r[1] * r[2]), r, true), origin: stored.origin };
 }
 
+// TASKS.csv #5302 / #5303 — the one reader of an interpretation's solved block, for the comparison and the deciding-hole score.
+// interp: a record of the field (or its block alone). -> null when it has none, else
+//   { dims: [nx, ny, nz], origin: { x, y, z } world E / N / elevation of the grid's low corner, cell: [dx, dy, dz] in metres,
+//     units: unit labels, codes: Uint8Array of nx * ny * nz, code k = units[k - 1], 0 = no unit (above every top, or outside);
+//     cell (ix, iy, iz) is codes[(ix * ny + iy) * nz + iz], its centre at origin + (i + 0.5) * cell, as modelCheck.js blockToCells }
+export function unitBlockOf(interp) {
+  const b = unpackBlock(interp?.block && "ids" in interp.block ? interp.block : interp);
+  if (!b || !Array.isArray(b.extent) || b.resolution.length !== 3) return null;
+  const [nx, ny, nz] = b.resolution, [x0, x1, y0, y1, z0, z1] = b.extent, o = b.origin || { x: 0, y: 0, z: 0 };
+  return { dims: [nx, ny, nz], origin: { x: o.x + x0, y: o.y + y0, z: o.z + z0 }, cell: [(x1 - x0) / nx, (y1 - y0) / ny, (z1 - z0) / nz], units: [...(b.labels || [])], codes: b.ids };
+}
+
 // the session's full solved models per interpretation (a switch brings back its "last model" while the app is open; the file keeps the compact block)
 export const lastModels = new Map();
