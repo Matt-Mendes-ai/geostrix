@@ -83,6 +83,7 @@ export default [
     fields: [
       { name: "Identify", gist: "number behind a colour", what: "Click a hole, interval, sample or surface to read its values and unit.", choose: "Before trusting a colour: it gives the number behind it." },
       { name: "Measure", gist: "distance or area", what: "Click points: Distance gives the path and straight lengths, Area the plan area.", choose: "Measure on the plan or a clear point; perspective is not a scale.", more: "Distance shows the total path, the straight distance from the start and the last segment's length, bearing and rise; Area the plan-view area and perimeter. Switch with the Distance and Area buttons; click the button again to stop." },
+      { name: "Plane", gist: "dip from a point cloud", what: "Click 3 or more points on a face of a point cloud: the best-fit plane's dip and dip direction show, with the points' scatter off it (RMS).", choose: "Spread the points over the face; a small RMS means a flat face.", more: "Start it from Measure, from a right-click on the cloud, or Find > Measure a plane. Each click lands on a point of the cloud. Backspace or Undo takes the last point back. Save plane adds it to an outcrop set named after the cloud in Geological Mapping, with the point count and RMS in its comment. A phone scan left at heading 0 has an unverified dip direction, and the comment says so." }, // TASKS.csv #5298
     ],
     warnings: [],
     howto: { folded: true,

@@ -8,15 +8,19 @@ import { RIBBON_COMMANDS } from "./commandList.js";
 import { TASKS, taskRows, runSteps, setObjective, SETTLE_MS, ADD, ASSAYS, noAssays, noHoles } from "./startChecklistTasks.js";
 import { HIDDEN_TABS } from "./features.js";
 import { LEARN_PATHS, startLearn } from "./learn/paths.js"; // TASKS.csv #5215
+import { requestModuleAction } from "./menuRequests.js"; // TASKS.csv #5298
 
 export const TAB_NAME = { viewer: "StrixViewer", maps: "Maps", layout: "Layout", surface: "Geological Mapping", modelling: "3D Modelling", geochem: "Geochem", geophysics: "Geophysics", targeting: "Targeting", minedesign: "Mine Design" };
 export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 
+// TASKS.csv #5298 — tools with no ribbon button of their own: [name, tab, the module action that starts it (lib/menuRequests.js)]
+export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"]];
 export function allCommands() {
   const tasks = TASKS.map((t) => ({ id: `task:${t.id}`, name: t.label, kind: "task", tab: null, taskId: t.id, adv: false }));
   const tools = RIBBON_COMMANDS.filter(([n, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(n)).map(([name, tab, f]) => ({ id: `${tab}:${name}`, name, kind: "tool", tab, adv: f === "a" }));
   const guides = LEARN_PATHS.map((p) => ({ id: `learn:${p.id}`, name: p.title, kind: "guide", tab: null, learnId: p.id, adv: false })); // TASKS.csv #5215 — the guided examples
-  return [...tasks, ...guides, ...tools];
+  const actions = ACTION_COMMANDS.filter(([, tab]) => !HIDDEN_TABS.includes(tab)).map(([name, tab, action]) => ({ id: `${tab}:${name}`, name, kind: "action", tab, action, adv: false })); // #5298
+  return [...tasks, ...guides, ...tools, ...actions];
 }
 
 // ---- what a tool needs (only what it is known to enforce: nothing else is ever blocked)
@@ -70,7 +74,7 @@ const fold = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0
 const words = (s) => fold(s).match(/[\p{L}\p{N}]+/gu) || [];
 const groupTerms = (g, lang) => [...new Set([...g[0].split("|"), ...(g[LANGS.indexOf(lang)] || "").split("|")])].map(fold).filter(Boolean);
 // extra words for a few tools, so a plain phrase reaches them
-const KEYWORDS = { "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width", "Plan survey": "soil sampling survey design", "Add data": "import load files drop", "Draw section": "cross-section fence line", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "save share file", "Data QC": "check validate errors", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "block model resource grade", "Terrain": "dem topography elevation", "Satellite": "imagery photo", "Project CRS": "coordinate system projection epsg utm", "Planned holes": "drill plan targets" };
+const KEYWORDS = { "Measure a plane": "dip strike orientation point cloud outcrop face scan", "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width", "Plan survey": "soil sampling survey design", "Add data": "import load files drop", "Draw section": "cross-section fence line", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "save share file", "Data QC": "check validate errors", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "block model resource grade", "Terrain": "dem topography elevation", "Satellite": "imagery photo", "Project CRS": "coordinate system projection epsg utm", "Planned holes": "drill plan targets" };
 
 // the terms (each a list of words) of every idea group that has a term starting with what was typed
 function expand(token, lang) {
@@ -128,6 +132,7 @@ export function runCommand(cmd, store) {
   if (cmd.kind === "guide") { startLearn(cmd.learnId); return Promise.resolve({ ok: true }); }
   if (cmd.kind === "task") { const r = taskRows(store).find((x) => x.id === cmd.taskId); setObjective(cmd.taskId); runSteps(r.act); return Promise.resolve({ ok: true }); }
   gesture(`module-${cmd.tab}`);
+  if (cmd.kind === "action") { setTimeout(() => requestModuleAction(cmd.action), SETTLE_MS); return Promise.resolve({ ok: true }); } // #5298 — after the tab switch
   return new Promise((resolve) => { // the tab's ribbon appears after the switch (a lazy tab a moment later): wait for the tool's own button, up to 4 s
     let tries = 0;
     const look = () => {

@@ -3,7 +3,12 @@
 import { inspectLidar, fileSource, COPC_POINT_BUDGET, copcLevelsWithin } from "./lidar.js";
 import { getProj4Def, reprojectXY } from "./reproject.js";
 
-export const inspectLidarFile = (file) => inspectLidar(fileSource(file));
+// TASKS.csv #5298 — a PLY point cloud (it starts "ply"; a Geosoft .ply boundary is text with no such line) is inspected by lib/ply.js, loaded only then
+export async function inspectLidarFile(file) {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (head[0] === 0x70 && head[1] === 0x6c && head[2] === 0x79) return (await import("./ply.js")).inspectPly(fileSource(file));
+  return inspectLidar(fileSource(file));
+}
 
 // how many points a read goes through: all of them, or a COPC file's levels within the budget
 export function pointsToRead(info) {
@@ -64,4 +69,14 @@ export function readLidarAsync(file, opts, onProgress = () => {}) {
 export function thinTo(rows, target) {
   const every = Math.max(1, Math.ceil(rows.length / Math.max(1, target)));
   return { rows: every > 1 ? rows.filter((_, i) => i % every === 0) : rows, every };
+}
+
+// TASKS.csv #5298 — a PLY cloud (lidar.worker.js's ply result) into point-survey rows, placed by lib/ply.js placeCloud. colourBy: "rgb" (as scanned, when
+// the file has colours) or "elevation"; the value is the elevation either way (a survey's value, and its symbol size)
+export async function plyToRows(res, { placement, centre, headingDeg = 0, unitFactor = 1, colourBy = "elevation", src = "point cloud" } = {}) {
+  const { placeCloud } = await import("./ply.js");
+  const p = placeCloud(res.cloud, res.box, { placement, centre, headingDeg, unitFactor }), rgb = colourBy === "rgb" ? res.cloud.rgb : null, rows = new Array(p.n);
+  const mm = (v) => Math.round(v * 1000) / 1000; // a PLY's floats to 1 mm (a scan is no finer; a LAS is millimetres already)
+  for (let i = 0; i < p.n; i++) { const x = mm(p.x[i]), y = mm(p.y[i]), z = mm(p.z[i]); rows[i] = rgb ? { x, y, z, value: z, rgb: rgb[i], _src: src } : { x, y, z, value: z, _src: src }; }
+  return rows;
 }

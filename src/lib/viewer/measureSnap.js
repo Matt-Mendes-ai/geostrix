@@ -28,6 +28,7 @@ export function snapToAxis(trace, p, range = null) {
 // world: the point the click found (worldPointFromHits); hits: the click's ray hits, nearest first; traces: tracesRef.current.
 // -> world itself (Shift, a plane point, a click that is not on a hole's own drawing) or the point on the hole's axis, with axis: { hole, md }
 export function snapMeasurePoint(world, hits, traces, { shift = false } = {}) {
+  const t = measureTool.snap?.(hits); if (t) return t; // #5298
   if (shift || !world || world.plane || !hits?.length) return world;
   const near = hits.find(drawn);
   const hole = near ? drillObjectOf(near.object) : null;
@@ -37,3 +38,7 @@ export function snapMeasurePoint(world, hits, traces, { shift = false } = {}) {
   const s = snapToAxis(trace, world, row ? { from: Number(row.from), to: Number(row.to) } : null);
   return s ? { ...world, x: s.x, y: s.y, z: s.z, axis: { hole, md: s.md } } : world;
 }
+
+// TASKS.csv #5298 — what a lazily loaded measuring tool adds while it is open (Measure's Plane, lib/viewer/planeTool.js): snap(hits) -> a point first, and
+// fix(group, camera, radius, height) restyles the drawn points. Empty otherwise: startup carries only this
+export const measureTool = {};

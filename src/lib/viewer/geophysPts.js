@@ -122,7 +122,7 @@ function buildSurveyBatch(group, key, list, model, { style, proto, minR, origin,
   for (let i = 0; i < n; i++) {
     const row = list[i], v = row.value;
     let c, ck;
-    if (resolve) { const q = resolve(v); ck = (Math.round(q[0]) << 16) | (Math.round(q[1]) << 8) | Math.round(q[2]); c = rgb.get(ck); if (!c) { const k = colorFrom(`#${hx(q[0])}${hx(q[1])}${hx(q[2])}`, true); rgb.set(ck, (c = [k.r, k.g, k.b])); } } // #4249: a number key, no strings per point
+    if (resolve) { const q = row.rgb >= 0 ? [row.rgb >> 16, (row.rgb >> 8) & 255, row.rgb & 255] : resolve(v); ck = (Math.round(q[0]) << 16) | (Math.round(q[1]) << 8) | Math.round(q[2]); c = rgb.get(ck); if (!c) { const k = colorFrom(`#${hx(q[0])}${hx(q[1])}${hx(q[2])}`, true); rgb.set(ck, (c = [k.r, k.g, k.b])); } } // #4249: a number key, no strings per point; rgb: TASKS.csv #5298, a scan's own colour (0xRRGGBB)
     else { ck = style.color; c = rgb.get(ck); if (!c) { const k = colorFrom(ck, true); rgb.set(ck, (c = [k.r, k.g, k.b])); } }
     const t = (ts[i] = tIn(model, v)), s = (1.4 + 2.8 * t) * size, o = i * 16; // #3401: the base radius; the floor in the shader
     ratio[i] = floorRatio(t);

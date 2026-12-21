@@ -40,5 +40,5 @@ test("wiring: an outline's snaps stay on the plane by default, locked in the win
   assert.match(w, /const outlineOnPlane = editing \? \(editing\.kind \|\| "contact"\) === "outline" : !!drawing && kindPick === "outline";/);
   assert.match(w, /projectSnaps=\{projectSnaps \|\| outlineOnPlane\}/);
   assert.match(w, /checked=\{projectSnaps \|\| outlineOnPlane\} disabled=\{outlineOnPlane\}/);
-  assert.match(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /windingConflicts \}\) \+ offPlaneText\(outlines\)\); \/\/ #3768/);
+  assert.match(readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8"), /windingConflicts \}\) \+ offPlaneText\(outlines\)\); \/\/ #3768/); // in viewer/importSolid.js since #5298
 });

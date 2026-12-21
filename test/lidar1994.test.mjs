@@ -129,7 +129,7 @@ test("cell size and thinning", () => {
 
 test("wired: the Geophysics tab's button, drop and survey method; the 3D View sends lidar there; laz-perf's licence text ships", () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /accept="\.las,\.laz"/);
+  assert.match(g, /accept="\.las,\.laz,\.ply"/); // ,.ply: TASKS.csv #5298
   assert.match(g, /<LidarImportBox key=/);
   assert.match(readFileSync(new URL("../src/lib/geophysSurveyTools.js", import.meta.url), "utf8"), /EQS_HIDDEN = new Set\(\["euler_depth", "mt_bostick", "lidar", "em1d_cond"/); // #3321 — the list moved with eqsApplies
   const v = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");

@@ -258,7 +258,8 @@ const SectionGuideCard = lazyPart(() => import("./viewer/ViewerPartsSectionGuide
 import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
-import { snapMeasurePoint } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643
+import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
+import { viewCentre } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole /* #2931 */, pointInDomain, SOLID_SURFACE_TYPES, surfaceMadeAt } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
@@ -650,6 +651,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   }, []); // unmount-only — see the comment above camState's declaration
   const dragRef = useRef({ dragging: false, panning: false, lastX: 0, lastY: 0 });
   const originRef = useRef({ x: 0, y: 0, z: 0 });
+  viewCentre.at = () => { const t = camState.current?.target, o = originRef.current; return t && { x: t.x + o.x, y: o.y - t.z, z: t.y + o.z }; }; // #5298 — the orbit target (scene: x E, y up, z south)
   const tracesRef = useRef([]);
   const compassRef = useRef(null);
   const axisGizmoRef = useRef(null); // TASKS.csv #189 — small camera-synced N/E/Z axis-triad widget, bottom-left of the 3D view
@@ -3266,43 +3268,7 @@ ${describeTrend(t)}` };
   }, [implicitSurfaces, sections]);
   // TASKS.csv #874 — the body names already used by outlines, offered when one is drawn on another section
   const outlineNamesOf = (secs) => [...new Set((secs || []).flatMap((s) => (s.contacts || []).filter((c) => c.kind === "outline" && c.unit).map((c) => c.unit)))].sort();
-  const linkWireframe = async (name) => {
-    const outlines = [];
-    for (const s of sections || []) for (const c of s.contacts || []) if (c.kind === "outline" && c.unit === name && c.points?.length >= 3) outlines.push({ ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, section: s.name, points: c.points.filter((p) => [p.x, p.y, p.z].every(Number.isFinite)) });
-    try {
-      const { linkOutlines, linkPlanOutlines, offPlaneText } = await import("../lib/wireframe.js"); // TASKS.csv #903 — loaded on use, not at startup
-      // #894 — no section outlines of that name: its level-plan outlines (boundaries drawn flat at their RL)
-      const plans = outlines.length ? [] : (boundaries || []).filter((b) => b.name === name && b.drapeMode === "flat" && Number.isFinite(b.elevation) && b.polylines?.[0]?.length >= 3).map((b) => ({ name, rl: b.elevation, points: b.polylines[0].filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) }));
-      const w = plans.length ? linkPlanOutlines(plans, { ends: wireframeEnds }) : linkOutlines(outlines, { ends: wireframeEnds }); // ends: #894
-      if (plans.length) outlines.push(...plans.map((p) => ({ section: `${name} at ${Math.round(p.rl)} m` })));
-      // TASKS.csv #860 — the linked mesh must be a valid solid before it is offered for volumes and estimation
-      const { validateSolid, isValidSolid } = await import("../lib/meshValidate.js"); // on demand: not in the startup bundle
-      const vs = validateSolid(w.positions, w.indices);
-      if (!isValidSolid(vs)) throw new Error(tr("Check the outlines' shapes and order, then link again: they do not make a valid solid ({open} open edges, {pairs} self-crossing triangle pairs, {wind} edges facing both ways).", { open: vs.openEdges, pairs: vs.selfIntersectingPairs, wind: vs.windingConflicts }) + offPlaneText(outlines)); // #3768
-      const o = originRef.current, scene = new Float32Array(w.positions.length);
-      for (let i = 0; i < w.positions.length; i += 3) { scene[i] = w.positions[i] - o.x; scene[i + 1] = w.positions[i + 2] - o.z; scene[i + 2] = o.y - w.positions[i + 1]; }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
-      geo.setIndex(new THREE.BufferAttribute(w.indices, 1));
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x9b6bd3, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
-      const nVerts = scene.length / 3, nTris = w.indices.length / 3;
-      mesh.userData = { tip: `${name} — explicit wireframe\n${w.sections} section outlines, ${(w.volume / 1e6).toFixed(3)} Mm³` };
-      implicitGroupRef.current?.add(mesh);
-      // TASKS.csv #874 — re-linking a body replaces its previous solid in place (same id, list entry and style)
-      const prev = implicitSurfaces.find((x) => x.type === "explicit_wireframe" && x.params?.body === name);
-      const id = prev?.id || `impl_${Date.now()}_wireframe`;
-      const old = implicitMeshesRef.current[id];
-      if (old) { implicitGroupRef.current?.remove(old); old.geometry?.dispose?.(); old.material?.dispose?.(); }
-      implicitMeshesRef.current[id] = mesh;
-      setImplicitSurfaces((p) => [...p.filter((x) => x.id !== id), {
-        ...(prev || {}), id, name: plans.length ? tr("{name} (wireframe, {n} level plans)", { name, n: w.sections }) : `${name} (wireframe, ${w.sections} sections)`, visible: prev ? prev.visible : true, vertexCount: nVerts, faceCount: nTris,
-        type: "explicit_wireframe", relationships: prev?.relationships || [], closure: "closed", edited: false, editCount: 0, edits: [],
-        params: { tool: plans.length ? "explicit wireframe from linked level-plan outlines" : "explicit wireframe from linked section outlines", body: name, sections: outlines.map((x) => x.section), pointsPerOutline: w.pointsPerOutline, /* #894: not vertices / sections (extension copies, apexes) */ volumeM3: Math.round(w.volume), ends: wireframeEnds === "extend" ? "extended half a section spacing beyond the first and last outlines (copies of them, flat caps there)" : wireframeEnds === "pinch" ? "pinched out to a point half a section spacing beyond the first and last outlines" : "flat caps on the first and last outline (not extended beyond them)", builtAt: new Date().toISOString(), tiedOutlines: w.tied, foldedStrips: w.twisted.reduce((a, t) => a + t.folded, 0), sourceKey: outlinesKey(sections, name) }, /* tiedOutlines / foldedStrips: #874; sourceKey: #878 */
-      }]);
-      setNotices((p) => [...p, notice("Linked {n} \"{name}\" outlines into a closed solid: {v} m³. {ends} It is listed with the generated surfaces: volume, export, sections and \"Restrict to a modelled volume\" in Grade estimation.{warn}", { n: w.sections, name, ends: wireframeEnds === "extend" ? tr("Its ends are extended half a section spacing beyond the first and last outlines.") : wireframeEnds === "pinch" ? tr("It pinches out to a point half a section spacing beyond the first and last outlines.") : tr("It ends at the first and last section (flat caps, not extended beyond them)."), v: Number(w.volume.toPrecision(3)).toLocaleString(), warn: (w.warnings.length ? tr(" Note: {v}.", { v: w.warnings.join("; ") }) : "") + (prev ? ` ${tr("It replaces the previous solid of {name}.", { name })}` : "") })]); // replaces: #874
-    } catch (e) { setNotices((p) => [...p, e]); }
-  };
+  const linkWireframe = async (name) => (await import("./viewer/importSolid.js")).linkWireframe({ sections, boundaries, wireframeEnds, originRef, implicitGroupRef, implicitSurfaces, implicitMeshesRef, setImplicitSurfaces, setNotices }, name); // TASKS.csv #903; in viewer/importSolid.js since #5298 (out of startup)
   // TASKS.csv #859 — a vein solid stitched from its hangingwall and footwall surfaces (lib/veinSolid.js, loaded on use)
   const [veinHw, setVeinHw] = useState(""), [veinFw, setVeinFw] = useState("");
   // TASKS.csv #895 — an offset copy of an open surface (lib/offsetSurface.js, loaded on use): along its normal (true
@@ -4937,6 +4903,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       marker.userData = { tip: `Point ${i + 1}\nE ${measurePts[i].x.toFixed(1)} / N ${measurePts[i].y.toFixed(1)} / Elev ${measurePts[i].z.toFixed(1)}` };
       group.add(marker);
     });
+    measureTool.fix?.(group, cameraRef, camState, mountRef); // #5298 — the open tool restyles them (Plane: lib/viewer/planeTool.js)
   }, [measurePts, measureMode]);
 
   useEffect(() => {
@@ -5472,12 +5439,14 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // One toolbar button now turns measuring on (defaulting to distance) or off; while it's on, a small
   // Distance/Area pill pair in the readout bar (see MeasureResults) switches which kind of measurement
   // is being taken, without needing a second icon in the always-visible toolbar.
-  const toggleMeasureOnOff = () => {
-    if (measureMode) { setMeasureMode(null); setMeasurePts([]); return; }
+  const toggleMeasureOnOff = (plane) => { // plane === true: TASKS.csv #5298 — start Measure's Plane (a point cloud's menus, Find), never stop
+    if (measureMode && plane !== true) { setMeasureMode(null); setMeasurePts([]); return; }
     setRectZoomMode(false); setSectionMode(false); sectionPts.current = []; setSectionPreview(null);
     setMeasurePts([]);
-    setMeasureMode("distance");
+    setMeasureMode(plane === true ? "plane" : "distance");
   };
+  useModuleAction(["measure-plane"], () => toggleMeasureOnOff(true)); // TASKS.csv #5298 — Find > Measure a plane (the hook calls the latest handler)
+  const planeItem = (close) => <ContextItem label={tr("Measure a plane")} onClick={() => { toggleMeasureOnOff(true); close(null); }} />;
   const switchMeasureMode = (mode) => {
     if (mode === measureMode) return;
     setMeasurePts([]);
@@ -5836,7 +5805,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           sectionCorridor={sectionCorridor} setSectionCorridor={setSectionCorridor}
           sectionStart={sectionPreview?.a || null} getTraces={() => tracesRef.current} visibleHoles={visibleHoles} collarCount={collars.length} /* TASKS.csv #5210 — the Buffer read-out */
           identifyOn={identify.on} onToggleIdentify={toggleIdentify}
-          measureMode={measureMode} onToggleMeasure={toggleMeasureOnOff} onSwitchMeasureMode={switchMeasureMode} measurePts={measurePts} clearMeasure={clearMeasure}
+          measureMode={measureMode} onToggleMeasure={toggleMeasureOnOff} onSwitchMeasureMode={switchMeasureMode} measurePts={measurePts} clearMeasure={clearMeasure} setMeasurePts={setMeasurePts}
           interpretOpen={!!interpretOpen} onInterpret={() => openInterpret(true)} /* TASKS.csv #1152 */
           show={visible && !bare} paneProps={paneProps}
         />
@@ -7181,6 +7150,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             {contextMenu.hit ? (
               <>
                 <div style={{ padding: "6px 10px", color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", whiteSpace: "pre-line", maxWidth: 360, overflowWrap: "anywhere", borderBottom: "1px solid var(--color-border)", marginBottom: 4 }}>{contextMenu.hit.tip}</div>{/* #3280 (5) — a long code meaning made it 715 px wide */}
+                {geophysSurveys?.[contextMenu.hit.holeId]?.method === "lidar" && planeItem(setContextMenu)}{/* #5298 */}
                 <ContextItem label={tr("Zoom here")} onClick={() => { zoomToPoint(contextMenu.hit.point); setContextMenu(null); }} />
                 <ContextItem label={tr("Hide {holeId}", { holeId: contextMenu.hit.holeId })} onClick={() => { toggleHole(contextMenu.hit.holeId); setContextMenu(null); }} />
                 {collars.some((c) => String(c.hole_id) === contextMenu.hit.holeId) && <ContextItem label={hl.lit.has(contextMenu.hit.holeId) ? tr("Unhighlight") : tr("Highlight")} onClick={() => { hl.highlight(contextMenu.hit.holeId); setContextMenu(null); }} />}{/* #4319 */}
@@ -7254,6 +7224,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           <div ref={layerMenuKeys.menuRef} role="menu" aria-label={tr("{label} menu", { label: layerContextMenu.label })} onKeyDown={layerMenuKeys.onKeyDown} onClick={(e) => e.stopPropagation()} style={{ position: "fixed", left: layerContextMenu.x, top: layerContextMenu.y, background: "var(--color-divider)", border: "1px solid var(--color-border-light)", borderRadius: 8, padding: 6, fontSize: "var(--font-size-base)", minWidth: 200, boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}>
             <div style={{ padding: "4px 10px 6px", color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", borderBottom: "1px solid var(--color-border)", marginBottom: 4 }}>{layerContextMenu.label}</div>
             {!isVector && <>
+              {layerContextMenu.key === "geophys_pts" && Object.values(geophysSurveys || {}).some((s) => s.method === "lidar") && planeItem(setLayerContextMenu)}{/* #5298 */}
               <ContextItem label={tr("Zoom to layer")} onClick={() => { zoomToLayer(layerContextMenu.key); setLayerContextMenu(null); }} />
               <ContextItem label={layerVisible[layerContextMenu.key] ? tr("Hide layer") : tr("Show layer")} onClick={() => { toggleLayer(layerContextMenu.key); setLayerContextMenu(null); }} />
               {styleKindFor(layerContextMenu.key) && <ContextItem label={tr("Style (colour, size, shape)…")} onClick={() => { openLayerStyle(layerContextMenu.key, layerContextMenu.label); setLayerContextMenu(null); }} />}
