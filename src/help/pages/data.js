@@ -123,6 +123,8 @@ export default [
     keys: ["Columns", "Elements", "Values"],
     tutorial: "import-your-files",
     summary: "Brings assay results into Geochem, one value per element per interval, keeping each element's unit and asking what blanks and negatives mean. After it, Calc. element makes a new element from a formula.",
+    when: "When the assays are not in the project yet, or a new batch or element arrives. Load the drilling first, so each sample finds its hole.", needs: "A table with a hole id, from and to depths and one column per element (or one row per analyte). Each column's unit comes from its name; check it against the certificate.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "Each element listed in Geochem with its unit, ready for the tools that follow. A blank stays not assayed, never zero.",
     more: "It does not convert between labs' units or set detection limits for you: it keeps the values as reported. A file dropped on Geochem goes by its name and columns: \"pxrf\" or \"xrf\" in the name is pXRF; x / y with no from / to is surface samples; anything else is assays. An .xlsx workbook is read from the sheet with the most element columns.",
     notFor: [],
     fields: [

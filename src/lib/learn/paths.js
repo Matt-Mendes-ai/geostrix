@@ -14,9 +14,10 @@
 //            tutorial }               // the manual tutorial id (scripts/manual/tutorials.js)
 // Words: the app carries only the step's label and the frame's few words; every sentence (what it does, when to use it, what it needs, what you should see) is the Help page and the manual.
 import first from "./first.js";
+import geochem from "./geochem.js";
 import { requestModuleAction } from "../menuRequests.js";
 
-export const LEARN_PATHS = [first];
+export const LEARN_PATHS = [first, geochem];
 export const GUIDE_ME = "Guide me"; // the key (translated where drawn): one place, so the button is the same word everywhere
 export const learnPath = (id) => LEARN_PATHS.find((p) => p.id === id) || null;
 export const pathForTask = (taskId) => LEARN_PATHS.find((p) => p.task.includes(taskId)) || null;

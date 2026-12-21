@@ -16970,7 +16970,6 @@
   "When to use it": "متى تستخدمها",
   "Step {i} of {n}": "الخطوة {i} من {n}",
   "Guide me": "أرشدني",
-  "First drilling project": "أول مشروع حفر",
   "Next: {name}": "التالي: {name}",
   "No survey": "لا مسح",
   "No section": "لا مقطع",
@@ -16998,5 +16997,7 @@
   "The sections drawn and what the Layout pages hold.": "المقاطع المرسومة وما تحويه صفحات التخطيط.",
   "You want to share a section as a page.": "تريد مشاركة مقطع كصفحة.",
   "A page is a copy at a scale; the section stays editable.": "الصفحة نسخة بمقياس؛ ويبقى المقطع قابلًا للتعديل.",
-  "None yet: holes are drawn straight.": "لا شيء بعد: تُرسم الثقوب مستقيمة حاليًا."
+  "None yet: holes are drawn straight.": "لا شيء بعد: تُرسم الثقوب مستقيمة حاليًا.",
+  "Geochemical analysis": "التحليل الجيوكيميائي",
+  "First drilling project": "أول مشروع حفر"
 }

@@ -46,6 +46,8 @@ export default [
     cautions: ["No sample stays plain, not zero."],
         strip: ["Open Macpass", "Turn on Zn", "Filter JS81"],
     summary: "Colour the holes by an element's classes, then list or filter the holes to compare campaigns or find the unassayed.",
+    when: "To see where the grades are in space once you know which grades matter, and to find the holes that were not assayed.", needs: "Holes and assays in the project. The class limits start from the data: set them from the cut-offs you chose.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "The holes coloured by the element's classes with a legend; a hole with no sample stays plain, not zero.",
     more: "Set the class limits from your own grades (Grade statistics); edit the classes in the element's style dialog.",
     notFor: [],
     fields: [
@@ -182,6 +184,8 @@ export default [
     tutorial: "find-anomalies",
     strip: ["Pick Zn", "Read the table", "Including at ≥"],
     summary: "Lists each hole's intersections above a cut-off, with an internal-dilution allowance; grades length-weighted, lengths downhole.",
+    when: "When you want the mineralized intervals of each hole, to quote or to check against the certificates.", needs: "Assays of the element, and a cut-off. The suggested one is only a start: use your reporting cut-off and the width you could mine.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "A table of each hole's intercepts, ranked, with downhole length, length-weighted grade and the metal in the top two samples. It is a screening list, not a resource.",
     more: "An intercept starts at a sample at or above the cut-off; core below the cut-off between two samples at or above it is included in one intercept when it is within the dilution allowance, and only while the result stays at or above the cut-off. Lengths are downhole; a true width needs the structure's dip and dip direction. A top cut caps each sample's grade at the value you give, and the cut grade shows beside the uncut one; empty means uncut. Samples are read as stated: below-detection values are taken at half the detection limit. The unit you pick is shown here, in the Layout table and the CSV: type the cut-off in it, and the stored values do not change. Click a column heading to sort; the CSV and the Layout table follow that order.",
     notFor: [],
     fields: [
@@ -226,6 +230,8 @@ export default [
     keys: ["Domain", "Cut-offs"],
     strip: ["Pick Zn", "Read Distribution", "Test a Cap", "Set Cut-offs"],
     summary: "An element's grade distribution per domain: length-weighted statistics, the share above a cut-off, a histogram and a probability plot.",
+    when: "Before you choose a top cut or a cut-off: to see how an element's grades are spread and where its metal is.", needs: "Assays of at least one element. A domain layer is optional: None gives all the samples together.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "A length-weighted table, a histogram and a probability plot, then the share of samples and of metres above each cut-off. It shows where the grades bend; you choose the cap.",
     more: "Count, mean, median, SD, CV, minimum and maximum; length-weighted on the assay intervals (an overlapping interval counted once), so a 0.3 m sample counts less than a 3 m one. Surface samples have no length, so no weighting. Percentiles are not one thing: here they are the spreadsheet percentile of the grades, Thresholds ranks the samples by length (a plotting position), and the cap audit takes the first grade where the cumulative length reaches the share, so the same population can read slightly differently in each. Why a percentile differs between tools is in the folds, not a setting.",
     notFor: [],
     fields: [
@@ -264,6 +270,8 @@ export default [
     keys: ["Detection limit", "Contamination threshold", "Certified mean"],
     strip: ["Open Edinburgh Park", "Read the counts", "Read RPD %"],
     summary: "Judges the control samples in the assays: standards on a control chart, blanks against a limit, duplicates by their difference.",
+    when: "After the assays are imported and before you rely on their grades: it shows whether the lab was in control.", needs: "Assays that include control samples (standards, blanks or duplicates), found by a sample-type column or by their ids. A file with none says so, and the other tools still work.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
+    result: "The count of control samples found, then a control chart for each standard, the blanks against a limit and the duplicate pairs by RPD %. A flag marks a failure; the assays are not changed.",
     more: "Control samples are found by a sample-type column, else by their ids, and are left out of intercepts, compositing, estimation and statistics. Surface QA/QC adds the lab's certificates: your own inserts and the lab's checks are counted apart (the lab's QC shows the lab is in control, not that your samples were taken well). Below-detection results are stored at half the limit; elements over 30% below detection are marked; different digestions are not directly comparable. Field duplicates are expected to be noisier than lab duplicates. Check-sample links with no results cannot be judged: import them as QC links, the results later.",
     notFor: [],
     fields: [

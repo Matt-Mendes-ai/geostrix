@@ -16970,7 +16970,6 @@
   "When to use it": "Cuándo usarla",
   "Step {i} of {n}": "Paso {i} de {n}",
   "Guide me": "Guíame",
-  "First drilling project": "Primer proyecto de perforación",
   "Next: {name}": "Siguiente: {name}",
   "No survey": "Sin levantamiento",
   "No section": "Sin sección",
@@ -16998,5 +16997,7 @@
   "The sections drawn and what the Layout pages hold.": "Las secciones dibujadas y lo que contienen las páginas de lámina.",
   "You want to share a section as a page.": "Quiere compartir una sección como página.",
   "A page is a copy at a scale; the section stays editable.": "Una página es una copia a escala; la sección sigue editable.",
-  "None yet: holes are drawn straight.": "Ninguno aún: por ahora los sondajes se dibujan rectos."
+  "None yet: holes are drawn straight.": "Ninguno aún: por ahora los sondajes se dibujan rectos.",
+  "Geochemical analysis": "Análisis geoquímico",
+  "First drilling project": "Primer proyecto de perforación"
 }
