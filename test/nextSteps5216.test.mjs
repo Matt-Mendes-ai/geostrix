@@ -397,10 +397,9 @@ test("the dot: a suggestion not yet shown; none on an empty project; opening the
 
 test("the dot is lazy and quiet: asked for at idle after the first render, inside the Tasks button only, no text, no motion, no focus, never opens the list", () => {
   const app = read("src/App.jsx");
-  assert.match(app, /const NextDot = React\.lazy\(\(\) => import\("\.\/components\/NextDot\.jsx"\)\)/);
+  assert.match(app, /const NextDot = lazyPart\(\(\) => new Promise\(\(go\) => \(window\.requestIdleCallback \|\| setTimeout\)\(\(\) => go\(import\("\.\/components\/NextDot\.jsx"\)\)/, "the chunk is asked for at idle time, when the lazy element first renders");
   assert.doesNotMatch(app, /^import .*NextDot|^import .*nextStepsNow/m, "never a static import: not startup JavaScript");
-  assert.match(app, /requestIdleCallback\(\(\) => setDotOn\(true\)/);
-  assert.match(app, /k === "tasks" && dotOn && <Suspense fallback=\{null\}><NextDot tab=\{active\} \/><\/Suspense>/);
+  assert.match(app, /k === "tasks" && <NextDot tab=\{active\} \/>/);
   const dot = read("src/components/NextDot.jsx").replace(/\/\/.*$/gm, "");
   assert.match(dot, /aria-label=\{tr\("Next step"\)\}/);
   assert.match(dot, /width: 6, height: 6/);
