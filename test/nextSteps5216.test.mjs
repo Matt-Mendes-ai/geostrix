@@ -9,7 +9,8 @@ import path from "node:path";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
-import { CHECKS, GROUPS, nextStep, nextSteps, clearNextFacts, MODEL_LINE } from "../src/lib/startChecklistNext.js";
+import { CHECKS, GROUPS, nextSteps as nextStepsAll, clearNextFacts, MODEL_LINE } from "../src/lib/startChecklistNext.js";
+import { rememberQc, clearQc } from "../src/lib/qcLast.js";
 import { createNextPrefs } from "../src/lib/nextStepsPrefs.js";
 import { taskRows, TASKS } from "../src/lib/startChecklistTasks.js";
 import { DENY } from "../src/lib/startChecklistFind.js";
@@ -17,10 +18,14 @@ import { DENY } from "../src/lib/startChecklistFind.js";
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const holes = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ hole_id: `H${i}`, x: 500000 + i, y: 5000000, z: 800, length: 100, azimuth: 90, dip: -60, ...extra }));
 const base = (o = {}) => ({ collars: [], survey: [], layers: {}, assays: [], assayElements: [], sections: [], layoutPages: [{ id: "p1", name: "Page 1", elements: [{ type: "title" }, { type: "north" }, { type: "scale" }, { type: "text" }] }], rasters: [], mapLayers: [], boundaries: [], surfaceSamples: [], voxelModels: [], project: { crsSet: true, epsg: 26910 }, ...o });
+// slice 1's tests read the five S1 checks on their own (a project with holes and no Data QC result also gets the S2 "Data QC" suggestion): the S2 tests below use nextStepsAll
+const S1 = CHECKS.filter((c) => ["empty", "crs", "survey", "sections", "layout"].includes(c.id));
+const nextSteps = (s, o = {}) => nextStepsAll(s, { checks: S1, ...o });
+const nextStep = (s, o) => nextSteps(s, o).step;
 const ids = (s, o) => nextSteps(s, o).pending.map((x) => x.id);
 
 test("S1 has five checks (no Save: autosave exists, no terrain: it uses the network), in the four groups of the note", () => {
-  assert.deepEqual(CHECKS.map((c) => c.id), ["empty", "crs", "survey", "sections", "layout"]);
+  assert.deepEqual(S1.map((c) => c.id), ["empty", "crs", "survey", "sections", "layout"]);
   assert.deepEqual(GROUPS, ["prerequisite", "hygiene", "task", "housekeeping"]);
   for (const c of CHECKS) assert.ok(GROUPS.includes(c.group), c.id);
 });
@@ -113,16 +118,20 @@ test("the Next row: one line with the evidence, the Tasks row's own button, Not 
   try {
     const out = path.join(dir, "next.mjs");
     const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
-    writeFileSync(path.join(dir, "entry.jsx"), `export { default } from ${abs("src/components/StartDialogsNext.jsx")};\nexport { nextPrefs } from ${abs("src/lib/nextStepsPrefs.js")};\nexport { nextStep } from ${abs("src/lib/startChecklistNext.js")};`); // one bundle, one copy of the preferences
+    writeFileSync(path.join(dir, "entry.jsx"), `export { default } from ${abs("src/components/StartDialogsNext.jsx")};\nexport { nextPrefs } from ${abs("src/lib/nextStepsPrefs.js")};\nexport { nextStep } from ${abs("src/lib/startChecklistNext.js")};\nexport { rememberQc } from ${abs("src/lib/qcLast.js")};`); // one bundle, one copy of the preferences
     buildSync({ entryPoints: [path.join(dir, "entry.jsx")], outfile: out, bundle: true, format: "esm", platform: "node", loader: { ".jsx": "jsx" }, jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"], logLevel: "silent" });
     const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
-    const mod = await import(pathToFileURL(out).href), NextRow = mod.default, { nextPrefs, nextStep } = mod;
+    const mod = await import(pathToFileURL(out).href), NextRow = mod.default, { nextPrefs, nextStep, rememberQc: remember } = mod;
     const html = (s, o = {}) => renderToStaticMarkup(React.createElement(NextRow, { store: { ...s, getProjectToken: () => ({ key: "proj-A" }) }, ...o }));
     const s = base({ collars: holes(559), survey: [{}, {}] });
+    remember(s, { error: 0, warning: 0 }); // Data QC was run on these tables: the S2 "Data QC" line stays quiet
     const h = html(s);
     for (const bit of ["data-next=", "Next: Make sections", "559 holes · No section", ">Draw<", ">Not now<", ">Why<", "Don&#x27;t suggest this", "Based on"]) assert.ok(h.includes(bit), bit);
     assert.ok(!h.includes("Hidden ("), "nothing set aside yet");
-    assert.equal(html(base({ collars: holes(10), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }] })), "", "a healthy project: no element, no 'nothing to suggest'");
+    const healthy = base({ collars: holes(10), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }] });
+    remember(healthy, { error: 0, warning: 0 });
+    assert.equal(html(healthy), "", "a healthy project: no element, no 'nothing to suggest'");
+    remember(s, { error: 0, warning: 0 }); // the cache holds one project's result at a time
     nextPrefs.notNow("proj-A", "sections", nextStep(s).sig);
     const hid = html(s);
     assert.ok(!hid.includes("Next: Make sections") && hid.includes("Hidden (1)") && hid.includes(">Show<"), "Not now sets it aside and says so");
@@ -145,6 +154,12 @@ test("mounted at the top of the Tasks list, above the eight rows, quiet while a 
   assert.match(host, /guideOpen=\{guideBarOpen\(\)\}/);
   assert.match(host, /document\.querySelector\("\[data-learn\]"\)/, "the guide bar is the one voice while it is open");
   assert.match(host, /data-task-chip=""/, "the phase 2 chip stays as it was");
+});
+
+test("an open Tasks list focuses the first Tasks row, as before phase 5: Enter does what it did; the suggestion is one Tab away", () => {
+  const host = read("src/components/StartDialogsTasks.jsx");
+  assert.match(host, /querySelector\("\[data-task\] button"\)\?\.focus\(\)/, "the first row's button gets the focus");
+  assert.doesNotMatch(host, /querySelector\("button"\)\?\.focus\(\)/, "not the first button in the box (that is now the suggestion's)");
 });
 
 test("the answer follows the project: import, Undo, Redo, a project switch (every check reads the store's references only)", () => {
@@ -171,16 +186,21 @@ test("an unchanged store is read once (memoized on the references), a changed ta
   assert.equal(reads, first);
 });
 
-test("big project budget: 3,000 holes, 300,000 log rows, 750,000 assays: cold, well under 50 ms, and the big tables are never read row by row", () => {
+test("big project budget: 3,000 holes, 300,000 log rows, 750,000 assays: the log read once (about 5 ms warm, 45 ms the very first time in a fresh process, while the loop is still interpreted; the bound leaves room for a slow CI machine), and the big tables are never read row by row", () => {
   const touched = { survey: 0, litho: 0, assays: 0 };
   const watch = (arr, key) => new Proxy(arr, { get(t, k, r) { if (typeof k === "string" && /^\d+$/.test(k)) touched[key]++; return Reflect.get(t, k, r); } });
   const survey = watch(Array.from({ length: 31000 }, () => ({})), "survey"), litho = watch(Array.from({ length: 300000 }, () => ({})), "litho"), assays = watch(Array.from({ length: 750000 }, () => ({})), "assays");
-  const s = base({ collars: holes(3000), survey, layers: { litho }, assays, assayElements: [{ symbol: "Cu" }] });
-  clearNextFacts();
-  const a = performance.now(); const n = nextStep(s); const ms = performance.now() - a;
-  assert.equal(n.id, "sections");
-  assert.ok(ms < 50, `cold ${ms.toFixed(1)} ms`);
-  assert.deepEqual(touched, { survey: 0, litho: 0, assays: 0 }, "S1 reads counts only from the big tables");
+  const plain = base({ collars: holes(3000), sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }], survey: Array.from({ length: 31000 }, () => ({})), layers: { litho: Array.from({ length: 300000 }, (_, i) => ({ hole_id: `H${Math.floor(i / 105)}`, from: 0, to: 1, value: "A" })) }, assays: Array.from({ length: 750000 }, () => ({})), assayElements: [{ symbol: "Cu" }] });
+  clearNextFacts(); rememberQc(plain, { error: 0, warning: 0 });
+  const a = performance.now(); const n = nextStepsAll(plain).step; const ms = performance.now() - a; // timed on plain arrays: a Proxy's own cost would be the measurement
+  assert.equal(n.id, "model");
+  const s = base({ collars: holes(3000), sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }], survey, layers: { litho }, assays, assayElements: [{ symbol: "Cu" }], geochemThresholds: [{ symbol: "Cu", source: "drill" }], voxelModels: [{ id: "bm" }] });
+  clearNextFacts(); rememberQc(s, { error: 0, warning: 0 });
+  nextStepsAll(s);
+  assert.ok(ms < 150, `cold ${ms.toFixed(1)} ms`);
+  assert.ok(touched.litho <= 300000, `the log is read in one pass at most (${touched.litho})`);
+  assert.equal(touched.survey + touched.assays, 0, "the survey and the assays are never read row by row");
+  const again = touched.litho; nextStepsAll(s); nextStepsAll(s, { objective: "geochem" }); assert.equal(touched.litho, again, "memoized per table: no second pass");
 });
 
 test("every check: a why with the three parts, a Tasks row, only routes the app already has, nothing that deletes", () => {
@@ -201,13 +221,14 @@ test("every check: a why with the three parts, a Tasks row, only routes the app 
   }
 });
 
-test("a check about a model or an estimate carries the fixed line (none in S1; the rule is pinned for S2)", () => {
+test("a check about a model or an estimate carries the fixed line (Build a model and Estimate grade)", () => {
+  assert.deepEqual(CHECKS.filter((c) => c.model).map((c) => c.id), ["model", "grade"]);
   assert.equal(MODEL_LINE(), "A model is a hypothesis. A resource estimate needs a qualified person and a reporting standard.");
   for (const c of CHECKS) if (c.model) assert.ok(c.why().doesnt.includes(MODEL_LINE()), c.id);
 });
 
 test("every English key behind Why and in the evidence line has a translation in es, pt, fr and ar (they are drawn through tr(variable), which the i18n test cannot see)", () => {
-  const keys = new Set([MODEL_LINE(), "Next: {name}", "No survey", "No section", "No page", "{n} section", "{n} sections", "Don't suggest this", "Hidden ({n})", "Based on", "Assumes", "Doesn't cover"]);
+  const keys = new Set([MODEL_LINE(), "Unchecked", "{n} issue", "{n} issues", "{n} of {m} hidden", "{n} of {m} logged", "Default cut-offs", "No model", "Data QC", "Next: {name}", "No survey", "No section", "No page", "{n} section", "{n} sections", "Don't suggest this", "Hidden ({n})", "Based on", "Assumes", "Doesn't cover"]);
   for (const c of CHECKS) for (const v of Object.values(c.why())) keys.add(v);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(read(`src/locales/${lang}.json`));
@@ -251,4 +272,98 @@ test("evidence words are the Tasks words (no second vocabulary for the same fact
   const r = Object.fromEntries(taskRows(base({ collars: holes(3), project: { crsSet: false } })).map((x) => [x.id, x]));
   assert.equal(r.view.status, "3 holes"); assert.equal(r.maps.status, "No CRS");
   assert.equal(nextStep(base({ collars: holes(3), project: { crsSet: false } })).evidence, `${r.view.status} · ${r.maps.status}`);
+});
+
+// ---- slice 2: the heavier checks ----
+const all = (s, o) => nextStepsAll(s, o);
+const quiet = (s) => { rememberQc(s, { error: 0, warning: 0 }); return s; }; // Data QC was run on these tables, clean
+const logRows = (holeIds) => holeIds.flatMap((h) => [{ hole_id: h, from: 0, to: 10, value: "AND" }, { hole_id: h, from: 10, to: 20, value: "BAS" }]);
+
+test("S2 adds the heavier checks in their groups, in the note's order (grade last of the task steps; no Save, no guide: Main's calls)", () => {
+  assert.deepEqual(CHECKS.map((c) => c.id), ["empty", "crs", "survey", "qc", "hidden", "sections", "layout", "model", "geochem", "grade"]);
+  const g = Object.fromEntries(CHECKS.map((c) => [c.id, c.group]));
+  assert.deepEqual([g.qc, g.hidden, g.model, g.geochem, g.grade], ["hygiene", "hygiene", "task", "task", "task"]);
+});
+
+test("qc: holes with no Data QC result say 'Unchecked' and open the tool; a result with errors or warnings says how many; a clean result is silent; a replaced table clears it", () => {
+  clearQc();
+  const s = base({ collars: holes(3), survey: [{}] });
+  const n = all(s).step;
+  assert.equal(n.id, "qc"); assert.equal(n.label, "Data QC"); assert.equal(n.evidence, "Unchecked"); assert.equal(n.btn, "Open");
+  assert.deepEqual(n.act, [["menu", "module-viewer"], ["module", "open-data-qc"]]);
+  rememberQc(s, { error: 1, warning: 2, info: 9 });
+  assert.equal(all(s).step.evidence, "3 issues", "info does not count");
+  rememberQc(s, { error: 0, warning: 1 });
+  assert.equal(all(s).step.evidence, "1 issue");
+  rememberQc(s, { error: 0, warning: 0, info: 4 });
+  assert.equal(all(s).step.id, "sections", "a clean result: silent, the next thing shows");
+  assert.equal(all({ ...s, collars: holes(3) }).step.id, "qc", "the holes were replaced: the result no longer describes them");
+  assert.equal(all({ ...s, assays: [{}] }).step.id, "qc", "so was an assay table");
+  assert.equal(all(base()).step.id, "empty");
+  assert.ok(!/dataQC|runDataQC/.test(read("src/lib/startChecklistNext.js").replace(/\/\/.*$/gm, "")), "the engine never imports or runs the check");
+  assert.match(read("src/components/DataQCModal.jsx"), /rememberQc\(\{ collars/);
+  assert.match(read("src/components/StartDialogs.jsx"), /rememberQc\(store, r\.summary\)/);
+});
+
+test("hidden: holes unchecked in the 3D View are named only while the person is on Maps or Layout", () => {
+  const s = quiet(base({ collars: holes(3), survey: [{}] }));
+  const vis = { H0: false, H1: false, H2: true, Other: false };
+  const st = { ...s, holeVisibility: vis };
+  assert.equal(all(st, { tab: "maps" }).step.id, "hidden");
+  assert.equal(all(st, { tab: "layout" }).step.evidence, "2 of 3 hidden");
+  assert.equal(all(st, { tab: "maps" }).step.act[0][1], "module-viewer");
+  for (const tab of [null, "viewer"]) assert.notEqual(all(st, { tab }).step?.id, "hidden", `on ${tab}: the filter is in front of them`);
+  assert.notEqual(all({ ...s, holeVisibility: { H0: true } }, { tab: "maps" }).step?.id, "hidden", "nothing unchecked");
+  assert.notEqual(all({ ...s, holeVisibility: { Other: false } }, { tab: "maps" }).step?.id, "hidden", "an unchecked id that is not a hole here is not counted");
+  const t = all({ ...s, holeVisibility: vis }, { tab: "maps" }); assert.ok(t.pending.some((p) => p.id === "hidden"));
+});
+
+test("model: logs in three or more holes and nothing built yet; counts holes, reads a columnar log by its codes (no rows built), once per table", async () => {
+  const { tableFromCompact } = await import("../src/lib/rowTableBuild.js"), { compactTable } = await import("../src/lib/compactTable.js"), { rowsBuilt } = await import("../src/lib/rowTable.js");
+  const s = quiet(base({ collars: holes(5), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }], layers: { litho: logRows(["H0", "H1", "H2"]) } }));
+  const n = all(s).step;
+  assert.equal(n.id, "model"); assert.equal(n.evidence, "3 of 5 logged"); assert.equal(n.btn, "Open");
+  assert.ok(n.why().doesnt.includes(MODEL_LINE()));
+  const two = quiet(base({ collars: holes(5), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }], layers: { litho: logRows(["H0", "H1"]) } }));
+  assert.notEqual(all(two).step?.id, "model", "two logged holes: too few to start a model");
+  quiet(s); // the cache holds one store at a time: the check below must not be the Data QC line
+  for (const k of ["generatedSurfaces", "explicitSurfaces", "voxelModels"]) assert.notEqual(all({ ...s, [k]: [{ id: "x" }] }).step?.id, "model", `${k}: a model is already started`);
+  const table = tableFromCompact(compactTable(logRows(["H0", "H1", "H2", "H3"]))); // as a project file decodes it: columns, no rows
+  const t = quiet(base({ collars: holes(5), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }], layers: { litho: table } }));
+  assert.equal(all(t).step.evidence, "4 of 5 logged");
+  assert.equal(rowsBuilt(table), false, "the log's rows were never built");
+});
+
+test("geochem: assays loaded and no drill cut-off chosen; a surface cut-off is not a drill cut-off", () => {
+  const s = quiet(base({ collars: holes(3), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }], assayElements: [{ symbol: "Cu" }, { symbol: "Au" }] }));
+  const n = all(s).step;
+  assert.equal(n.id, "geochem"); assert.equal(n.evidence, "2 elements · Default cut-offs"); assert.equal(n.btn, "Open");
+  assert.equal(all({ ...s, geochemThresholds: [{ symbol: "Cu" }] }).step.id, "geochem", "a rule for surface samples (no source) is not for the drill assays");
+  assert.equal(all({ ...s, geochemThresholds: [{ symbol: "Cu", source: "drill" }] }).pending.some((p) => p.id === "geochem"), false);
+  assert.equal(all(base({ collars: holes(3), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }] })).pending.some((p) => p.id === "geochem"), false, "no assays: nothing to cut");
+});
+
+test("grade: assays and no block model; last of the task steps, ahead only when it is the chosen task; carries the model line", () => {
+  const s = quiet(base({ collars: holes(3), survey: [{}], sections: [{ id: "a" }], layoutPages: [{ elements: [{ type: "image" }] }], assayElements: [{ symbol: "Cu" }], geochemThresholds: [{ symbol: "Cu", source: "drill" }] }));
+  const n = all(s).step;
+  assert.equal(n.id, "grade"); assert.equal(n.evidence, "1 elements · No model"); assert.ok(n.why().doesnt.includes(MODEL_LINE()));
+  assert.deepEqual(n.act, [["menu", "module-modelling"], ["module", "open-pane", { pane: "gradeEst" }]]);
+  assert.equal(all({ ...s, voxelModels: [{ id: "bm" }] }).pending.some((p) => p.id === "grade"), false);
+  const both = { ...s, geochemThresholds: [] };
+  assert.deepEqual(all(both).pending.map((p) => p.id), ["geochem", "grade"], "geochem before grade");
+  assert.equal(all(both, { objective: "grade" }).step.id, "grade", "the chosen task pulls its own check forward inside the group");
+  assert.equal(all({ ...both, collars: holes(3) }, { objective: "grade" }).step.id, "qc", "but never past a hygiene check (the new collars cleared the QC result)");
+  assert.equal(all({ ...both, project: { crsSet: false } }, { objective: "grade" }).step.id, "crs", "nor past a prerequisite");
+});
+
+test("every S2 check's routes are ones the app already has, none deletes", () => {
+  const known = new Set(["menu:module-viewer", "module:open-data-qc", "menu:module-modelling", "module:open-pane", "module:guided-open", "menu:module-geochem"]);
+  const s = base({ collars: holes(3), survey: [{}], layers: { litho: logRows(["H0", "H1", "H2"]) }, assayElements: [{ symbol: "Cu" }], holeVisibility: { H0: false } });
+  clearQc();
+  const tab = { tab: "maps" }, p = Object.fromEntries(all(s, tab).pending.map((x) => [x.id, x]));
+  assert.deepEqual(Object.keys(p).filter((k) => ["qc", "hidden", "model", "geochem", "grade"].includes(k)), ["qc", "hidden", "model", "geochem", "grade"]);
+  for (const id of ["qc", "hidden", "model", "geochem", "grade"]) {
+    for (const [kind, a] of p[id].act) { assert.ok(known.has(`${kind}:${a}`), `${id}: ${kind}:${a}`); assert.ok(!DENY.test(a), id); }
+    assert.ok(p[id].evidence.split(/\s+/).length <= 7, `${id}: the line you see is short`);
+  }
 });

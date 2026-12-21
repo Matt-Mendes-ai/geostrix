@@ -91,6 +91,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     try {
       const { runDataQCSliced } = await import("../lib/dataQC.js");
       const r = await runDataQCSliced({ project, collars, survey: store.survey || [], layers: store.layers || {}, boundaries: store.boundaries || [], assays: store.assays || [], assayElements: store.assayElements || [], terrain, customLayers: store.customLayers || [] });
+      if (r) (await import("../lib/qcLast.js")).rememberQc(store, r.summary); // #5216 — this run is the last QC result, so the Next row does not say "not checked yet" (a lazy file: nothing at startup)
       setCard({ qc: r ? qcLine(r.summary) : null, qcOpen: !!r && (Number(r.summary?.error) || 0) + (Number(r.summary?.warning) || 0) > 0 /* #4178 */, checking: false });
     } catch { setCard({ qc: null, checking: false }); }
   };

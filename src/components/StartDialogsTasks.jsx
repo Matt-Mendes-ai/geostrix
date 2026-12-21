@@ -27,7 +27,7 @@ export default function TasksHost({ seq }) {
   useEffect(() => { if (tab.current !== store.activeTabId) { tab.current = store.activeTabId; clearObjective(); } }, [store.activeTabId]); // a task belongs to its project
   useEffect(() => {
     if (!open) return;
-    box.current?.querySelector("button")?.focus();
+    box.current?.querySelector("[data-task] button")?.focus(); // the first Tasks row, as before the Next row (#5216): Enter does what it did; the suggestion is one Tab away
     const away = (e) => { if (!box.current?.contains(e.target) && !e.target.closest?.("[data-tasks-btn]")) setOpen(false); };
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
