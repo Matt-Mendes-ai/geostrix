@@ -1,8 +1,8 @@
 {
   "note": "Recorded by scripts/word-count.mjs --update-baseline (#3899). No surface may grow past its number; lower it after a rewording.",
   "surfaces": {
-    "help.seenFirst": 12745,
-    "help.seenFirstWithoutMineDesign": 4481,
+    "help.seenFirst": 12762,
+    "help.seenFirstWithoutMineDesign": 4498,
     "tooltips": 12889,
     "infoPopups": 577,
     "notices": 15127,
@@ -14,7 +14,7 @@
     "help.page.layout": 213,
     "help.page.maps": 307,
     "help.page.mineDesign": 8264,
-    "help.page.modelling": 1306,
+    "help.page.modelling": 1323,
     "help.page.output": 139,
     "help.page.start": 68,
     "help.page.surface": 109,

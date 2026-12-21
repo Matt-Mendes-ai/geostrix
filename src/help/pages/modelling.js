@@ -882,6 +882,9 @@ export default [
     // TASKS.csv #3980 — the card; #4397 / #4398 / #4533 (manual review) — the dialog's four steps (Data, Search, Blocks, Run) in view, the rest
     // folded under its step; its own figure of the search radius and the minimum holes; Variogram is a ribbon button; the default cap said
     line: "Fills a block model with grades from composites, with the search and cap you set.",
+    when: "To fill a block model with grades from composites, once you know the cap, range and spacing.",
+    needs: "Assays for one element, and holes spread over the volume.",
+    result: "A block model with a grade per block, how many holes informed it, and a summary.",
     picture: { diagram: "estimationSearch", alt: "A plan of blocks and four holes: blocks reached by two holes or more within the search radius are estimated, blocks reached by one hole are pale, the rest are not estimated." },
     cautions: ["Not a resource estimate, nor a Mineral Resource under NI 43-101 or JORC.", "Single-hole blocks assert continuity; read them as that hole's.", "Kriging variance is not an error bar on the grade.", "A plane the shape of the drilling is not the body's."],
     instead: [{ text: "Far-apart prospects", to: "one at a time" }],
@@ -935,6 +938,9 @@ export default [
     title: "Variogram",
     // TASKS.csv #4506 (manual review) — a short page for the ribbon's Variogram, which Grade shell and Grade estimation send readers to
     line: "How far grade stays alike: the distance for a search radius.",
+    when: "Before you set a search radius or choose kriging.",
+    needs: "Assays for one element; at least a few dozen pairs.",
+    result: "A fitted model: nugget, sill and the range to carry into a search.",
     picture: { diagram: "variogramCurve", alt: "Difference between samples against the distance between them: it rises from the nugget and levels off at the sill; the distance where it levels off is the range." },
     cautions: ["Under 30 pairs, a point is a guide only."],
     keys: ["Element", "Range (m)"],
@@ -1016,5 +1022,39 @@ export default [
       ],
     },
     related: ["grade-estimation", "best-intercepts", "grade-shell", "model-settings", "grade-statistics"],
+  },
+  {
+    id: "grade-exercise",
+    area: "3D Modelling",
+    title: "Grade estimation exercise",
+    // TASKS.csv #5215 B4 (Matt, 2026-12-20: "An exercise, not a resource"; every choice shown as default, suggested with its reason, or yours) — the page behind the Guide me lesson on WA lode gold
+    line: "Defaults, suggestions and yours.",
+    cautions: ["An exercise, not a resource estimate."],
+    when: "To learn how an estimate is made before you estimate your own data.",
+    needs: "Assays for one element; WA lode gold has gold.",
+    result: "A block model of gold grades, choice by choice.",
+    picture: { diagram: "estimationSearch", alt: "A plan of blocks and four holes: blocks reached by two holes or more within the search radius are estimated, blocks reached by one hole are pale, the rest are not estimated." },
+    strip: ["Composite", "Top cut", "Variogram"],
+    summary: "The choices behind a block model of grades, each as default, suggested with its reason, or yours: any value you set stays.",
+    fields: [
+      { name: "Composite length", gist: "yours", what: "Default: the commonest sample length, which the compositing window names. Suggested: that length, or a multiple that fits your bench or block size.", choose: "Why: composites of one length give every estimate the same support." },
+      { name: "Top cut", gist: "yours", what: "Default: none; a skewed element (CV over 150 %) starts capped at its P99, and the dialog says how much metal the cap removes. Suggested: a cut read from the probability plot in Grade stats.", choose: "Why: too hard a cut removes real metal, too soft lets one sample drive the blocks." },
+      { name: "Variogram", gist: "yours", what: "Default: none: inverse distance needs no model. Suggested: measure one and carry its range into the search.", choose: "Why: it says how far a sample still tells you about a block." },
+      { name: "Search radius", gist: "yours", what: "Default: set from your hole spacing. Suggested: the variogram's range, no more than the drilling supports.", choose: "Why: past the range a sample says nothing about a block." },
+      { name: "Block size", gist: "yours", what: "Default: the dialog's own cell for your drilling, with its reason beside it. Suggested: that cell, or larger for a quick look; the block budget caps the grid.", choose: "Why: blocks much smaller than the hole spacing look detailed and are not." },
+      { name: "Method", gist: "yours", what: "Default: inverse distance. Suggested: ordinary kriging when the variogram has a clear range.", choose: "Why: with a high nugget kriging does no better than inverse distance." },
+    ],
+    warnings: [],
+    notFor: [
+      "Resource estimates need a qualified person and a reporting standard (NI 43-101, JORC). Nothing here is validated.",
+    ],
+    howto: { folded: true,
+      sample: "WA lode gold",
+      steps: [
+        "Press Tasks, then Guide me beside Estimate grade.",
+        "Change one choice and run again to see what it does.",
+      ],
+    },
+    related: ["grade-estimation", "downhole-compositing", "grade-statistics", "variogram"],
   },
 ];

@@ -12,6 +12,7 @@ export default {
   sample: { id: "yk_macpass" },      // a SAMPLE_RANK id the lesson is taught on. Never a BC sample. Its credit line, word for word, goes in lazy.js (CREDITS)
   needs: (store) => bool,            // optional: when true the bar asks before opening the sample (default: no holes, assays or surface samples; the model lesson asks when there are no rock logs)
   none: "No logs",                   // optional: the ask's one line (default "No data yet.")
+  endCard: "An exercise, not a resource", endNote: "…", endHelp: "grade-exercise", // optional: the card shown on the LAST step (a fixed statement, translated keys) with a Help button to the page that backs it (path 4)
   steps: [
     { id: "add",
       label: "Add data",            // English key, 1 to 3 words: reuse a tool's own label (no new words)
