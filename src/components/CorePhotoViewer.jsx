@@ -15,6 +15,7 @@ import { useRootAccess, grantFolder, locateFolder } from "../lib/corePhotos/root
 import { photosOfHole } from "../lib/corePhotos/records.js";
 import AlphaBetaPanel from "./CorePhotoAlphaBeta.jsx"; // #5297
 import { depthAt, rowAt, rowsOf } from "../lib/corePhotos/alphaBetaPick.js";
+import { useMarksPref, setMarksOn } from "../lib/corePhotos/marksPref.js";
 
 const num = (n) => String(Math.round(n * 100) / 100);
 
@@ -90,7 +91,7 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
   const frac = (e) => { const r = imgRef.current?.getBoundingClientRect(); return r && r.width > 0 ? { f: (e.clientX - r.left) / r.width, r } : null; };
   const move = (e) => { const g = frac(e), fr = frameRef.current?.getBoundingClientRect(); if (!g || !fr || g.f < 0 || g.f > 1) { setHover(null); return; } const yf = (e.clientY - g.r.top) / g.r.height; if (yf < 0 || yf > 1) { setHover(null); return; } setHover({ x: e.clientX - fr.left, depth: depthAt(g.f, cur, rows, yf), row: rowAt(yf, rows) }); };
   const pickDepth = (e) => { const g = frac(e); if (g && g.f >= 0 && g.f <= 1) setDepth(String(depthAt(g.f, cur, rows, (e.clientY - g.r.top) / g.r.height))); };
-  const title = tr("Core photos"), addWord = tr("Add photos…");
+  const title = tr("Core photos"), addWord = tr("Add photos…"), marks = useMarksPref();
   return (
     <div style={{ ...overlay, zIndex: 70 }} onKeyDown={(e) => { if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return; if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); step(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); step(-1); } }}>
       <div role="dialog" aria-modal="true" aria-label={title} data-core-photo-viewer="" style={{ width: "min(1100px, 96vw)", height: "min(760px, 92vh)", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" }}>
@@ -99,6 +100,7 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
           {holeList.length > 0 && <select aria-label={tr("Hole")} value={hole} onChange={(e) => setHole(e.target.value)} style={sel}>{holeList.map((h) => <option key={h} value={h}>{h}</option>)}</select>}
           {labels.length > 0 && <select aria-label={tr("Label")} value={label} onChange={(e) => setLabel(e.target.value)} style={sel}><option value="">{tr("All labels")}</option>{labels.map((l) => <option key={l} value={l}>{l}</option>)}</select>}
           <span style={{ flex: 1 }} />
+          <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)" }}><input type="checkbox" checked={marks} onChange={(e) => setMarksOn(e.target.checked)} />{tr("Marks in 3D")}</label>
           {onAdd && <button type="button" className="gs-btn gs-btn--sm" onClick={onAdd}>{addWord}</button>}
           <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
         </div>

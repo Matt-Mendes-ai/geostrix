@@ -4,10 +4,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { withHighlight } from "../../lib/holeHighlight.js";
 
+// TASKS.csv #5296 phase 2 — the handles of the 3D view the core-photo marks (CorePhotosHost, corePhotoMarks3d.js) draw into; set by the hook below, which already receives them
+export const holeView = {};
+
 export function useHoleHighlight({ sceneRef, layerGroupsRef, tracesRef, visibleHolesRef, lastActivityRef, deps = [] }) {
   const [highlighted, setHighlighted] = useState([]);
   const [dimOthers, setDimOthers] = useState(true);
   const live = useRef({ highlighted, dimOthers });
+  Object.assign(holeView, { sceneRef, tracesRef, visibleHolesRef, lastActivityRef });
   live.current = { highlighted, dimOthers };
   const modRef = useRef(null), overlayRef = useRef(null), queued = useRef(false);
   const sync = useCallback(() => {

@@ -17140,5 +17140,6 @@
   "Lidar (LAS, LAZ, COPC) or a scan (PLY): a thinned cloud in StrixViewer; from lidar, a terrain": "Lidar (LAS, LAZ, COPC) ou un scan (PLY) : un nuage allégé dans StrixViewer ; du lidar, un terrain",
   "Dip / dip direction:": "Pendage / direction de pendage :",
   "Saved in Geological Mapping.": "Enregistré dans Cartographie géologique.",
-  "Dip directions need the right heading.": "Les directions de pendage demandent le bon cap."
+  "Dip directions need the right heading.": "Les directions de pendage demandent le bon cap.",
+  "Marks in 3D": "Repères en 3D"
 }

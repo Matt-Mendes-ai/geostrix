@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld("desktop", {
   // TASKS.csv #5296 — core and RC photos (electron/corePhotos.js): the folder is granted by the native dialog, then only an id and a relative path travel
   photoPickFolder: (opts) => ipcRenderer.invoke("photo-pick-folder", opts), photoOpenRoot: (opts) => ipcRenderer.invoke("photo-open-root", opts), photoScan: (opts) => ipcRenderer.invoke("photo-scan", opts),
   photoRead: (opts) => ipcRenderer.invoke("photo-read", opts), photoCachePut: (opts) => ipcRenderer.invoke("photo-cache-put", opts), photoOpenOriginal: (opts) => ipcRenderer.invoke("photo-open-original", opts), photoClearCache: () => ipcRenderer.invoke("photo-clear-cache"),
+  photoShow: (opts) => ipcRenderer.invoke("photo-show", opts), photoIndexSet: (p) => ipcRenderer.invoke("photo-index-set", p), photoIndexGet: (ids) => ipcRenderer.invoke("photo-index-get", ids), onPhotoShow: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on("photo-show", h); return () => ipcRenderer.removeListener("photo-show", h); }, // TASKS.csv #5296 phase 2
   sampleDataPath: () => ipcRenderer.invoke("sample-data-path"),
   // TASKS.csv #3100 — the BC samples (not shipped): where each is, and the download on request
   sampleStatusAtStart: (() => { try { return ipcRenderer.sendSync("sample-status-sync"); } catch (_) { return {}; } })(),
