@@ -17143,5 +17143,10 @@
   "Dip directions need the right heading.": "As direções de mergulho precisam do rumo certo.",
   "Marks in 3D": "Marcas em 3D",
   "interpretations": "interpretações",
-  "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?"
+  "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?",
+  "Compare": "Comparar",
+  "Interpretation A": "Interpretação A",
+  "Interpretation B": "Interpretação B",
+  "Not solved yet": "Ainda não resolvido",
+  "{pct}% differs": "{pct}% difere"
 }

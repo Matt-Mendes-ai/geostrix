@@ -4,7 +4,9 @@
 //    are shown, and its last solved model of this session comes back as the "last model". Never a GemPy run.
 //  - While it is active, the view's run settings are written into it (saved with the project; each change is an Undo step like any edit).
 //  - #5301b: a new solved model is kept, compact, as its block.
-import { useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { useCompare } from "./compareState.js"; // TASKS.csv #5302
+const CompareOverlay = lazy(() => import("./CompareOverlay.jsx"));
 import { useStore } from "../../lib/store.jsx";
 import { interpretationsFromFile, visibilityPlan, withActiveSettings, sameSettings, packBlock, lastModels, SETTING_KEYS } from "../../lib/interpretations.js";
 
@@ -87,5 +89,6 @@ export default function InterpretationSync({ run, show: showSurfaces, surfaces, 
     if (block) setInterpretations((cur) => cur && { ...cur, list: cur.list.map((r) => (r.id === cur.active ? { ...r, block } : r)) });
   }, [last]);
 
-  return null;
+  const cmp = useCompare(); // TASKS.csv #5302 — Compare's view, while it is open
+  return cmp.on ? <Suspense fallback={null}><CompareOverlay surfaces={surfaces} /></Suspense> : null;
 }

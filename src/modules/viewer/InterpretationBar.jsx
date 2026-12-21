@@ -8,6 +8,8 @@ import { t as tr } from "../../lib/i18n.js";
 import { smallSel } from "../../lib/sidebarStyles.js";
 import { layerStamp, isStaleStamp } from "../../lib/layerStamp.js";
 import { unitSourceRows } from "../../lib/unitSource.js";
+import { useCompare, setCompare } from "./compareState.js"; // TASKS.csv #5302
+import CompareTable from "./CompareTable.jsx";
 import { interpretationsFromFile, duplicateInterpretation, switchInterpretation, renameInterpretation, deleteInterpretation } from "../../lib/interpretations.js";
 
 // surfaces: the model surfaces (ViewerModule's implicitSurfaces); removeSurface(id): the view's own remove (kept for Undo, #3494); unitField: the layer
@@ -16,6 +18,8 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
   const { layers, interpretations: raw, setInterpretations, stratStack, setStratStack, structuralTrends, setStructuralTrends, voxelModels, removeVoxelModel, undoCheckpoint } = useStore();
   const I = interpretationsFromFile(raw) || (raw?.list?.length === 1 ? raw : null);
   const [renaming, setRenaming] = useState(null);
+  const cmp = useCompare(); // TASKS.csv #5302 — Compare: two at a time, the active one and the next by default
+  const compare = () => setCompare(cmp.on ? { on: false, diff: false } : { on: true, diff: false, a: I.active, b: I.list.find((r) => r.id !== I.active).id });
   const act = I?.list.find((r) => r.id === I.active);
   const rows = unitSourceRows(layers, unitField), now = useMemo(() => layerStamp(rows), [rows]);
   const live = { stack: stratStack, settings: act?.settings ?? null, trend: structuralTrends?.use?.implicit ?? null, surfaces, voxels: voxelModels };
@@ -49,7 +53,7 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
   };
   const commitName = () => { if (renaming != null) { step(); setInterpretations(renameInterpretation(I, act.id, renaming)); } setRenaming(null); };
 
-  return (
+  return (<>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 8 }}>
       {I && (renaming != null
         ? <input aria-label={tr("Name")} autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value)} onBlur={commitName}
@@ -60,7 +64,9 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
       <button type="button" className="gs-btn gs-btn--sm" onClick={duplicate}>{tr("Duplicate")}</button>
       {I && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setRenaming(act.name)}>{tr("Rename")}</button>}
       {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" onClick={remove}>{tr("Delete")}</button>}
+      {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" aria-pressed={cmp.on} onClick={compare}>{tr("Compare")}</button>}
       {isStaleStamp(act?.block?.built, now) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("source changed")}</span>}
     </div>
-  );
+    {cmp.on && I && <CompareTable r={cmp.result} nameA={I.list.find((r) => r.id === cmp.a)?.name} nameB={I.list.find((r) => r.id === cmp.b)?.name} />}
+  </>);
 }

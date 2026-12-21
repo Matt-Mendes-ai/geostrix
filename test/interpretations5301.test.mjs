@@ -197,3 +197,17 @@ test("#5302 / #5303 unitBlockOf: the stored block as dims, world low corner, cel
   assert.deepEqual(unitBlockOf(block), u, "the block alone reads the same");
   assert.equal(unitBlockOf({ id: "i2", block: null }), null); assert.equal(unitBlockOf(null), null);
 });
+
+test("#5302 sideVisibility: each side of Compare shows its own outputs; shared ones are drawn as they are", async () => {
+  const { sideVisibility } = await import("../src/lib/interpretations.js");
+  let I = duplicateInterpretation(null, liveOf(withF2, SET_A));
+  const [A, B] = I.list.map((r) => r.id);
+  // B (active) has run: c3 (shown) and c4 (hidden by the geologist), not yet listed; A had hidden c2
+  I = { ...I, list: I.list.map((r) => (r.id === A ? { ...r, hidden: ["c2"] } : r)) };
+  const live = { surfaces: [...surfaces().map((s) => (["c1", "c2"].includes(s.id) ? { ...s, visible: false } : s)), { id: "c3", type: "stratigraphic_contact", visible: true }, { id: "c4", type: "stratigraphic_contact", visible: false }],
+    voxels: [{ ...voxels()[0], visible: false }, voxels()[1]] };
+  const a = sideVisibility(I, A, live), b = sideVisibility(I, B, live);
+  assert.deepEqual(Object.fromEntries(a), { c1: true, c2: false, c3: false, c4: false, blk1: true });
+  assert.deepEqual(Object.fromEntries(b), { c1: false, c2: false, c3: true, c4: false, blk1: false });
+  assert.ok(!a.has("F1") && !a.has("vn") && !a.has("inv"), "faults, the vein and the inversion are shared");
+});

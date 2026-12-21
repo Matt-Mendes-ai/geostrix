@@ -124,6 +124,20 @@ export function visibilityPlan(I, live) {
   return { show, hide };
 }
 
+// TASKS.csv #5302 — what one side of Compare shows: id -> shown, for every output an interpretation owns (one made while the active one is active and
+// not yet listed is the active one's); shared outputs are not in the map (drawn as they are). The active side keeps its outputs as they are now;
+// another side shows its own less those it had hidden. live as above.
+export function sideVisibility(I, id, live) {
+  const out = new Map();
+  if (!I) return out;
+  const own = owners(I), mine = new Set(outputsOf(live)), rec = I.list.find((r) => r.id === id), off = new Set(rec?.hidden || []);
+  for (const [oid, v] of visibleOf(live)) {
+    const o = own.get(oid) ?? (mine.has(oid) ? I.active : undefined);
+    if (o !== undefined) out.set(oid, o === id && (id === I.active ? v : !off.has(oid)));
+  }
+  return out;
+}
+
 // the active record's settings brought in step with the live ones (the 3D view's) -> the field, or I itself when nothing changed
 export function withActiveSettings(I, settings) {
   const act = I?.list.find((r) => r.id === I.active);
