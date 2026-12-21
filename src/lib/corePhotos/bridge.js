@@ -2,7 +2,7 @@
 // screen loads at startup: only the photo screens import this.
 import { t as tr } from "../i18n.js";
 
-const call = (name) => (opts) => { const d = typeof window !== "undefined" ? window.desktop : null; return d?.[name] ? d[name](opts) : Promise.resolve({ ok: false, error: tr("Core photos need the desktop app.") }); };
+const call = (name) => (opts) => { const d = typeof window !== "undefined" ? window.desktop : null; return d?.[name] ? d[name](opts) : Promise.resolve({ ok: false, error: tr("Needs the desktop app") }); };
 export const canUsePhotos = () => typeof window !== "undefined" && !!window.desktop?.photoRead;
 export const photoPickFolder = call("photoPickFolder"), photoOpenRoot = call("photoOpenRoot"), photoScan = call("photoScan"), photoRead = call("photoRead");
 export const photoCachePut = call("photoCachePut"), photoOpenOriginal = call("photoOpenOriginal"), photoClearCache = call("photoClearCache");
