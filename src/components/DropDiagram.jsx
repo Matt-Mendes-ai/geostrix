@@ -8,7 +8,7 @@
 //   <DropDiagram picture="holes" | "points" | "plot" | "grid" | "map" | "terrain" drop={tr(…)} viewLabel={tr(…)} caption={tr(…)} cells={[tr("Hole ID"), "x", …]}
 //                label={tr(…) — read aloud} tooltip={tr(…)} />
 import React, { useId } from "react";
-import { DROP_HOLES, PLOT_HOLES, SECTION_HOLES, drillHole } from "../help/diagrams/figureBlock.js"; // TASKS.csv #5294 — the holes' geometry (pure, tested)
+import { DROP_HOLES, PLOT_HOLES, SECTION_HOLES, drillHole } from "../help/diagrams/blockHoles.js"; // TASKS.csv #5294 — the holes' geometry (pure, tested)
 
 export const V = (c) => `var(--color-${c})`; // V, paint, Block, drillHolesOn exported: TASKS.csv #3978 (the Help pictures, src/help/diagrams/pictures.jsx, draw on the same block)
 export const paint = (fill, fo = 1, stroke = null, sw = 1) => ({ style: { fill: fill ? V(fill) : "none", fillOpacity: fo, stroke: stroke ? V(stroke) : "none", strokeWidth: sw } });
@@ -55,11 +55,11 @@ export function Block({ id, top = null, after = null, strata = true }) {
 // TASKS.csv #5294 — drill holes: each starts at a collar ON the top and goes down inside the block, coloured by interval, all leaning the same way (the geometry is figureBlock.js's BLOCK_SETS,
 // held by test/blockHoles5294.test.mjs); a pale halo keeps the trace readable over the strata
 const HOLE_SEGS = [["accent", 0.25], ["danger-solid", 0.15], ["tier-basic", 0.3], ["accent-dark", 0.3]];
-export const drillHolesOn = (set) => set.map(drillHole).map((h, k) => {
+export const drillHolesOn = (set) => set.map(drillHole).map((at, k) => {
   let f0 = 0; const line = (a, b, style, key) => <line key={key} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} style={style} />;
-  return (<g key={k}>{line(h.at(0), h.at(1), { stroke: V("bg"), strokeWidth: 6, strokeOpacity: 0.55, strokeLinecap: "round" }, "halo")}
-    {HOLE_SEGS.map(([c, f], j) => { const el = line(h.at(f0), h.at(f0 + f), { stroke: V(c), strokeWidth: 3.4, strokeLinecap: "round" }, j); f0 += f; return el; })}
-    <ellipse cx={h.at(0)[0]} cy={h.at(0)[1]} rx="3.2" ry="1.8" {...paint("tier-basic", 1, "bg", 0.8)} /></g>);
+  return (<g key={k}>{line(at(0), at(1), { stroke: V("bg"), strokeWidth: 6, strokeOpacity: 0.55, strokeLinecap: "round" }, "halo")}
+    {HOLE_SEGS.map(([c, f], j) => { const el = line(at(f0), at(f0 + f), { stroke: V(c), strokeWidth: 3.4, strokeLinecap: "round" }, j); f0 += f; return el; })}
+    <ellipse cx={at(0)[0]} cy={at(0)[1]} rx="3.2" ry="1.8" {...paint("tier-basic", 1, "bg", 0.8)} /></g>);
 });
 
 const PICTURES = {

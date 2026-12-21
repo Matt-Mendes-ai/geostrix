@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { BLOCK_TOP, BLOCK_OUTLINE, BLOCK_H, BLOCK_SETS, HOLE_LEAN, drillHole, topPoint, insidePolygon } from "../src/help/diagrams/figureBlock.js";
 // a hole with its collar, end and where it ends in v
-const drillHoles = (list) => list.map((s) => { const h = drillHole(s); return { ...h, collar: h.at(0), end: h.at(1), vEnd: s.v + HOLE_LEAN * s.len }; });
+const drillHoles = (list) => list.map(([u, v, len]) => { const at = drillHole([u, v, len]); return { u, v, len, at, collar: at(0), end: at(1), vEnd: v + HOLE_LEAN * len }; });
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
 const SETS = Object.entries(BLOCK_SETS);
@@ -51,6 +51,12 @@ test("#5294 holes of one picture do not touch each other, and none reaches the a
     }
   }
   for (const h of drillHoles(BLOCK_SETS.plot)) for (const f of [0, 0.5, 1]) { const [x, y] = h.at(f); assert.ok(!(x > 168 && y < 46), "the ternary inset (x 172-222, y 0-37, with its shadow) stays clear"); }
+});
+
+test("#5294 the startup chunk gets only the small module: DropDiagram imports blockHoles.js, never figureBlock.js (a module goes into a chunk whole: 1.1 kB of Help-only code in the entry)", () => {
+  assert.match(read("../src/components/DropDiagram.jsx"), /from "\.\.\/help\/diagrams\/blockHoles\.js"/);
+  assert.ok(!/figureBlock/.test(read("../src/components/DropDiagram.jsx").replace(/\/\/[^\n]*/g, "")), "no figureBlock import in the startup graph");
+  assert.ok(read("../src/help/diagrams/blockHoles.js").split("\n").every((l) => !/^import /.test(l)), "blockHoles.js is pure with no imports");
 });
 
 test("#5294 the pictures draw from that geometry (no second set of collars, no pins standing up from the top)", () => {
