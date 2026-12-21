@@ -17110,5 +17110,15 @@
   "No table": "لا جدول",
   "No rows": "لا صفوف",
   "Core and RC chip photos": "صور اللب وشظايا RC",
-  "Read in place, never copied.": "تُقرأ في مكانها ولا تُنسخ أبدًا."
+  "Read in place, never copied.": "تُقرأ في مكانها ولا تُنسخ أبدًا.",
+  "Alpha / beta": "Alpha / beta",
+  "Alpha": "Alpha",
+  "Beta": "Beta",
+  "Dip {dip}° / {dir}°": "Dip {dip}° / {dir}°",
+  "Depth outside the photo": "Depth outside the photo",
+  "Alpha is 0–90": "Alpha is 0–90",
+  "Beta is 0–360": "Beta is 0–360",
+  "No dip: {reason}": "No dip: {reason}",
+  "no collar/survey for this hole": "no collar/survey for this hole",
+  "hole too close to vertical for an orientation line": "hole too close to vertical for an orientation line"
 }
