@@ -8,8 +8,9 @@
 //   <DropDiagram picture="holes" | "points" | "plot" | "grid" | "map" | "terrain" drop={tr(…)} viewLabel={tr(…)} caption={tr(…)} cells={[tr("Hole ID"), "x", …]}
 //                label={tr(…) — read aloud} tooltip={tr(…)} />
 import React, { useId } from "react";
+import { DROP_HOLES, PLOT_HOLES, SECTION_HOLES, drillHole } from "../help/diagrams/blockHoles.js"; // TASKS.csv #5294 — the holes' geometry (pure, tested)
 
-export const V = (c) => `var(--color-${c})`; // V, paint, Block, holesOnFace, collarsOnTop exported: TASKS.csv #3978 (the Help pictures, src/help/diagrams/pictures.jsx, draw on the same block)
+export const V = (c) => `var(--color-${c})`; // V, paint, Block, drillHolesOn exported: TASKS.csv #3978 (the Help pictures, src/help/diagrams/pictures.jsx, draw on the same block)
 export const paint = (fill, fo = 1, stroke = null, sw = 1) => ({ style: { fill: fill ? V(fill) : "none", fillOpacity: fo, stroke: stroke ? V(stroke) : "none", strokeWidth: sw } });
 const Grad = ({ id, a, oa, b, ob, x2 = 0, y2 = 1 }) => (
   <linearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}><stop offset="0" style={{ stopColor: V(a), stopOpacity: oa }} /><stop offset="1" style={{ stopColor: V(b), stopOpacity: ob }} /></linearGradient>
@@ -51,19 +52,19 @@ export function Block({ id, top = null, after = null, strata = true }) {
   </>);
 }
 
-// holes on the front face, with coloured intervals, and their collars on top
+// TASKS.csv #5294 — drill holes: each starts at a collar ON the top and goes down inside the block, coloured by interval, all leaning the same way (the geometry is figureBlock.js's BLOCK_SETS,
+// held by test/blockHoles5294.test.mjs); a pale halo keeps the trace readable over the strata
 const HOLE_SEGS = [["accent", 0.25], ["danger-solid", 0.15], ["tier-basic", 0.3], ["accent-dark", 0.3]];
-export const holesOnFace = (spots) => spots.map(([x, y, L], k) => {
-  let yy = y; const len = 44 * L;
-  return (<g key={k}>{HOLE_SEGS.map(([c, f], j) => { const y2 = yy + len * f, el = <line key={j} x1={x} y1={yy} x2={x + 3} y2={y2} style={{ stroke: V(c), strokeWidth: 4, strokeLinecap: "round" }} />; yy = y2; return el; })}
-    <ellipse cx={x} cy={y - 1} rx="3.2" ry="1.8" {...paint("tier-basic", 1)} /></g>);
+export const drillHolesOn = (set) => set.map(drillHole).map((at, k) => {
+  let f0 = 0; const line = (a, b, style, key) => <line key={key} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} style={style} />;
+  return (<g key={k}>{line(at(0), at(1), { stroke: V("bg"), strokeWidth: 6, strokeOpacity: 0.55, strokeLinecap: "round" }, "halo")}
+    {HOLE_SEGS.map(([c, f], j) => { const el = line(at(f0), at(f0 + f), { stroke: V(c), strokeWidth: 3.4, strokeLinecap: "round" }, j); f0 += f; return el; })}
+    <ellipse cx={at(0)[0]} cy={at(0)[1]} rx="3.2" ry="1.8" {...paint("tier-basic", 1, "bg", 0.8)} /></g>);
 });
-const COLLARS = [[132, 38], [160, 44], [176, 36]];
-export const collarsOnTop = COLLARS.map(([x, y], k) => <g key={k}><ellipse cx={x} cy={y} rx="3" ry="1.7" {...paint("tier-basic", 1)} /><line x1={x} y1={y} x2={x + 1} y2={y - 7} style={{ stroke: V("tier-basic"), strokeWidth: 1.4 }} /></g>);
 
 const PICTURES = {
   // drill holes going in, with coloured intervals
-  holes: (id) => <Block id={id} after={<>{holesOnFace([[40, 52, 0.9], [66, 58, 0.7], [90, 64, 0.85]])}{collarsOnTop}</>} />,
+  holes: (id) => <Block id={id} after={drillHolesOn(DROP_HOLES)} />,
   // a geology map draped on the top, with a strike-and-dip symbol
   map: (id) => <Block id={id} top={<>
     <path d="M0 0 L0 100 L38 100 Q52 70 30 48 Q46 22 30 0 Z" {...paint("accent", 0.7)} />
@@ -83,7 +84,7 @@ const PICTURES = {
   // #3956 (part 2) — Layout's four sheets, on the same block: a plan of the collars, a section through holes, one hole's log, a table of intercepts
   plan: (id) => <Block id={id} top={[[18, 30], [30, 52], [44, 24], [52, 70], [66, 40], [74, 78], [86, 28], [38, 84]].map(([u, v], k) => <circle key={k} cx={u} cy={v} r="5" {...paint("tier-basic", 0.95, "bg", 1.2)} />)}
     after={<path d="M188 4 V22 M182 10 L188 4 L194 10" {...paint(null, 1, "text", 2)} strokeLinecap="round" strokeLinejoin="round" />} />,
-  section: (id) => <Block id={id} after={<><path d="M46 20 L170 52 L170 112 L46 80 Z" {...paint("accent", 0.28, "accent-dark", 1.4)} />{holesOnFace([[84, 34, 1.1], [124, 44, 1.05]])}</>} />,
+  section: (id) => <Block id={id} after={<><path d="M46 20 L170 52 L170 112 L46 80 Z" {...paint("accent", 0.28, "accent-dark", 1.4)} />{drillHolesOn(SECTION_HOLES)}</>} />,
   log: (id) => <Block id={id} after={<>
     <rect x="160" y="2" width="16" height="104" rx="4" {...paint("bg", 1, "border-light", 1)} />
     {[[6, 26, "accent"], [32, 14, "danger-solid"], [46, 30, "tier-basic"], [76, 26, "accent-dark"]].map(([y, h, c]) => <rect key={y} x="163" y={y} width="10" height={h} rx="2" {...paint(c, 0.9)} />)}
@@ -103,7 +104,7 @@ const PICTURES = {
   }))} />,
   // assays: holes with grade intervals, and a ternary plot beside the block
   plot: (id) => <Block id={id} after={<>
-    {holesOnFace([[40, 52, 0.9], [72, 60, 0.75]])}
+    {drillHolesOn(PLOT_HOLES)}
     <ellipse cx="196" cy="40" rx="20" ry="2.5" {...paint("text-muted", 0.14)} />
     <rect x="172" y="0" width="50" height="37" rx="7" {...paint("bg", 1, "border-light", 1)} />
     <path d="M178 31 L216 31 L197 5 Z" {...paint("tier-basic-bg", 1, "text-muted", 1)} />

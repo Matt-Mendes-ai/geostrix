@@ -57,7 +57,7 @@ test("the layout: the card never scrolls, the table scrolls inside it, the gold 
   const e = read("../src/components/EmptyState.jsx"), c = read("../src/modules/viewer/SampleList.jsx");
   assert.match(e, /const wideCard = \{ maxWidth: 900, width: "100%", display: "flex", flexDirection: "column" \};/); // the card scrolls only when the own-data fold is opened
   assert.match(e, /\{wide && children && <MoreFold summary=\{tr\("Your data"\)\}/); // the drop area and its steps: folded under the table, one click away
-  assert.match(e, /const wideActions = \{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0 \};/);
+  assert.match(e, /const wideActions = \{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: "calc\(var\(--font-size-base\) \* 15\)" \};/); // #5293: not 0, or the open Your data fold overlapped the table
   assert.match(c, /overflow: "auto", minHeight: 96, flex: "1 1 auto"/); // the table's own scroller
   const tableAt = c.indexOf("<table"), btnAt = c.indexOf('className="gs-btn gs-btn--primary"');
   assert.ok(btnAt > tableAt && c.slice(btnAt).includes('flex: "none"'), "the button follows the table and does not shrink");

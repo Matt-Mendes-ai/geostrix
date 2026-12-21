@@ -25,3 +25,30 @@ export function layerStack() {
   holes.forEach((hole, hi) => surfaces.forEach((s, si) => contacts.push({ hole: hi, surface: si, pt: [hole.x, s.y0 + s.slope * hole.x, hole.z] })));
   return { w, h, d, surfaces, holes, contacts };
 }
+// TASKS.csv #5294 — the drill holes in the oblique block of the drop-zone pictures (components/DropDiagram.jsx, the Help's N1 and N3 in help/diagrams/pictures.jsx). A user, on the 3D View's
+// "Your data" card: the holes were "all f'd up". They were drawn on the block's front face from its top edge, with a second set of collars (and pins standing up from them) on the top at the other
+// end, one of them past the top's back edge. Now a hole is a collar ON the top surface (u across, v back; both 0..100 on the top's square) and a trace that goes down from it INSIDE the box:
+// h down, 0..BLOCK_H, and every hole leans back (v) by the same amount per unit of depth, so the dips agree. Coordinates are the picture's own (viewBox 0 0 224 122); the top's mapping is
+// the matrix DropDiagram.jsx's Block draws content with. Pure; test/blockHoles5294.test.mjs holds every set to: collar inside the top's edges, every point of the trace inside the block's outline,
+// the end inside the depth and the square, one dip, holes apart, and clear of the assay plot's inset.
+export const BLOCK_TOP = [[18, 46], [116, 22], [206, 46], [108, 70]];
+export const BLOCK_OUTLINE = [[18, 46], [116, 22], [206, 46], [206, 88], [108, 112], [18, 88]];
+export const BLOCK_H = 42; // the front and side faces' height
+export { topPoint, HOLE_LEAN, drillHole, DROP_HOLES, PLOT_HOLES, SECTION_HOLES } from "./blockHoles.js"; // the part the startup chunk needs lives apart (its header says why)
+import { DROP_HOLES, PLOT_HOLES, SECTION_HOLES } from "./blockHoles.js";
+// the holes each picture draws: drop = the 3D View's, plot = the assay card's (clear of the ternary inset at the right), section = the Layout card's (across its section sheet),
+// support = Help N1 (through the body's lens), lands = Help N3 (collars inside the layer's outline)
+export const SUPPORT_HOLES = [[29, 12, 36], [52, 12, 38], [70, 12, 38], [88, 88, 28]];
+export const LANDS_HOLES = [[51, 72, 30], [73, 73, 26], [80, 84, 22]];
+export const BLOCK_SETS = { drop: DROP_HOLES, plot: PLOT_HOLES, section: SECTION_HOLES, support: SUPPORT_HOLES, lands: LANDS_HOLES };
+// a point inside a polygon, at least `margin` from every edge (the pictures' own units)
+export function insidePolygon([px, py], poly, margin = 0) {
+  let inside = false, nearest = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+    const dx = xj - xi, dy = yj - yi, t = Math.max(0, Math.min(1, ((px - xi) * dx + (py - yi) * dy) / (dx * dx + dy * dy)));
+    nearest = Math.min(nearest, Math.hypot(px - (xi + t * dx), py - (yi + t * dy)));
+  }
+  return inside && nearest >= margin;
+}
