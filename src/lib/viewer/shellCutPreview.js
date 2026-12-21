@@ -1,0 +1,43 @@
+// TASKS.csv #5290 — the Grade shell pane's cut-off preview: a plain IDW field of the composites, computed once per element and search on a coarse
+// lattice (at most PREVIEW_FIELD_NODES nodes), then cut at each cut-off typed (one marching-cubes pass, about 20 ms on the WA lode gold sample).
+// Approximate by design: the run builds its shell from grade boxes, a plane search, an envelope choice, a ground cut and trims, which all depend
+// on the cut-off; this preview only shows where the cut-off sits in the data. Pure (the worker, shellCut.worker.js, runs it).
+import { marchingCubes } from "../marchingCubes.js";
+
+export const PREVIEW_FIELD_NODES = 50000; // about 0.36 s of IDW on the WA lode gold sample at a 20 m cell (Review data\Live previews 5290)
+
+// points: the placed composites ({ x, y, z, value, length }); cellSize: the pane's cell; searchRadius: the pane's (0 = none: twice the cell's
+// reach is not enough to see anything, so 100 m); padding: the pane's padding around the data. -> the options of estimateDenseGrid | null
+export function previewFieldOpts(points, { cellSize = 10, searchRadius = 0, padding = 0, method = "idw2", maxNodes = PREVIEW_FIELD_NODES } = {}) {
+  if (!points?.length) return null;
+  let xmin = Infinity, ymin = Infinity, zmin = Infinity, xmax = -Infinity, ymax = -Infinity, zmax = -Infinity;
+  for (const p of points) {
+    if (p.x < xmin) xmin = p.x; if (p.x > xmax) xmax = p.x; if (p.y < ymin) ymin = p.y; if (p.y > ymax) ymax = p.y; if (p.z < zmin) zmin = p.z; if (p.z > zmax) zmax = p.z;
+  }
+  if (!Number.isFinite(xmin)) return null;
+  const radius = searchRadius > 0 ? searchRadius : 100;
+  const pad = Math.max(Number(padding) || 0, Math.min(radius, 50));
+  const b = { xmin: xmin - pad, xmax: xmax + pad, ymin: ymin - pad, ymax: ymax + pad, zmin: zmin - pad, zmax: zmax + pad };
+  const vol = (b.xmax - b.xmin) * (b.ymax - b.ymin) * (b.zmax - b.zmin);
+  const c = Math.max(Number(cellSize) || 10, Math.cbrt(vol / maxNodes));
+  const idw = /^idw\d?$/.test(method) ? method : "idw2"; // kriging's fit and weights are the run's: the preview interpolates with IDW
+  return { bounds: b, cellSize: { dx: c, dy: c, dz: c }, method: idw, searchRadius: radius, minSamples: 1, maxSamples: 16, minHoles: 1, maxBlocks: Math.max(maxNodes * 1.5, 1) };
+}
+
+// The field cut at a cut-off, in scene coordinates (x east of the origin, y up, z = -(north): the 3D view's frame, as modellingRuns.js draws a
+// shell). -> { positions: Float32Array, index: Uint32Array, vertices, faces }
+export function cutMesh(field, iso, origin = { x: 0, y: 0, z: 0 }) {
+  const mc = marchingCubes(field.values, field.nx, field.ny, field.nz, iso, { origin: field.origin, spacing: field.cellSize, noData: "outside" });
+  const positions = new Float32Array(mc.vertices.length * 3);
+  mc.vertices.forEach((v, i) => { positions[3 * i] = v[0] - origin.x; positions[3 * i + 1] = v[2] - origin.z; positions[3 * i + 2] = -(v[1] - origin.y); });
+  const index = new Uint32Array(mc.faces.length * 3);
+  mc.faces.forEach((f, i) => { index[3 * i] = f[0]; index[3 * i + 1] = f[1]; index[3 * i + 2] = f[2]; });
+  return { positions, index, vertices: mc.vertices.length, faces: mc.faces.length };
+}
+
+// The cut-off being typed, before Enter or leaving the box (NumberInput onDraft), kept outside React state: a keystroke re-renders only the preview (ShellCutPreview, modules/viewer/useShellCutPreview.js),
+// not the whole pane (at a 4x CPU slowdown a pane render per key was a 50 ms long task).
+export function makeDraft() {
+  let v = null; const subs = new Set();
+  return { get: () => v, set: (x) => { if (x === v) return; v = x; subs.forEach((f) => f()); }, subscribe: (f) => { subs.add(f); return () => subs.delete(f); } };
+}

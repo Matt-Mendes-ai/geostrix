@@ -36,6 +36,9 @@ import { sameLattice } from "../lib/densityFromModel.js"; // TASKS.csv #3596 —
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #702
 import { LAYER_META } from "../lib/layers.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
+import PreviewPlan from "./PreviewPlan.jsx"; // TASKS.csv #5290 — the live previews of the Search and Blocks steps
+import { usePreviewJob, PREVIEW_SLICE } from "../lib/usePreviewJob.js"; // TASKS.csv #5290
+import { previewLevel, searchOutline, gradeStretch, levelCentre } from "../lib/searchPreview.js"; // TASKS.csv #5290
 import MoreFold from "./MoreFold.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
@@ -477,7 +480,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (!reachArgs) return undefined;
     let live = true;
     const t = setTimeout(() => {
-      const { promise, latest } = reachClient.current.request(reachArgs);
+      const { promise, latest } = reachClient.current.request({ ...reachArgs, footprint: true /* #5290: the Blocks step's preview */ });
       promise.then((r) => { if (live && latest()) setReachState({ key: reachKey, ...r }); }).catch(() => { if (live && latest()) setReachState({ key: reachKey, reach: null, tooBig: false, failed: true }); });
     }, 120); // typing a cell size or radius sends one request, not one per key
     return () => { live = false; clearTimeout(t); };
@@ -974,6 +977,38 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   // TASKS.csv #4073 — the dialog as steps on the shared StepDialog (Data, Search, Blocks, Run): each step holds its main answers, every other setting is in its Fine-tune fold,
   // the method notes are in Help, and the one gold primary is Run, then Add as block model. The JSX of every field is the one it was; it only moved.
   const [stepAt, setStepAt] = useState(0);
+  // TASKS.csv #5290 — the Search step's preview: one plan level (the slab with the most samples) estimated with the search being set, in the estimation
+  // worker, 250 ms after the last change; a newer change aborts it (lib/previewJob.js). Approximate: the run's unsampled-metre fills, restricting solid,
+  // set members and checks are left out, and the level's cell is coarsened to 20,000 nodes at most. It writes nothing: Run still computes the model.
+  const pvPoints = useRef({ key: null, points: null }); // the composites placed in 3D, kept while the data settings stay
+  const pvData = useRef({ of: null, seq: 0 }); // the data arrays by identity: a floor mode or a QC choice makes a new srcAssays of the same length
+  if (pvData.current.of?.[0] !== srcAssays || pvData.current.of?.[1] !== collars || pvData.current.of?.[2] !== survey || pvData.current.of?.[3] !== domainRowsSel) pvData.current = { of: [srcAssays, collars, survey, domainRowsSel], seq: pvData.current.seq + 1 };
+  const pvPointsKey = JSON.stringify([symbol, unit, useComposites, compositeLength, minCoverage, capValue, logValues, pvData.current.seq, desurveyMethod]);
+  const pvKey = bounds && collars.length && symbol ? JSON.stringify([pvPointsKey, method, vgModel, vgNugget, vgSill, vgRange, drift, searchRadius, minSamples, maxSamples, maxPerHole, minHoles, materialHoles, restrictToDomain, noCodeAsDomain, trend ?? null, highGrade, bounds, cell3]) : null;
+  const searchPreview = usePreviewJob(pvKey, { pointsKey: pvPointsKey }, async ({ pointsKey }, signal) => {
+    let pts = pvPoints.current.key === pointsKey ? pvPoints.current.points : null;
+    if (!pts) {
+      const cap = Number.isFinite(capValue) && capValue > 0 ? capValue : null;
+      const intervals = useComposites ? await compositeDownholeSliced(srcAssays, symbol, unit, elementUnits, { length: compositeLength, minCoverage, capValue: cap, domainRows: domainRowsSel }, { signal, rowsPerSlice: PREVIEW_SLICE })
+        : rawSampleIntervals(srcAssays, symbol, unit, elementUnits, { capValue: cap }).intervals;
+      pts = (await samplePointsSliced(intervals, collars, survey, desurveyHole, desurveyMethod, { signal, rowsPerSlice: PREVIEW_SLICE })).points;
+      if (logValues) pts = logPoints(pts).points;
+      pvPoints.current = { key: pointsKey, points: pts };
+    }
+    const level = previewLevel(pts, bounds, cell3);
+    if (!level) return null;
+    const trendOpts = trend ? { basis: trendBasis(trend), scales: trendSearchScales(trend) } : null;
+    const reachM = searchRadius > 0 ? searchRadius : unlimitedReach([pts], bounds, trendOpts);
+    const g = await runEstimation("dense", pts, {
+      bounds: level.bounds, cellSize: level.cell, method, searchRadius: reachM, minSamples, maxSamples, maxPerHole, minHoles, materialHoles,
+      restrictToDomain: restrictToDomain && !!domainKey, noCodeAsDomain: restrictToDomain && !!domainKey && noCodeAsDomain, ...(trendOpts ? { trend: trendOpts } : {}),
+      ...(method === "ok" ? { variogram: { model: vgModel, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) } } : {}),
+      ...(method === "ok" && drift !== "none" ? { drift } : {}),
+      ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGrade.factor * reachM } } : {}),
+    }, { signal });
+    return { raster: { x0: level.bounds.xmin, y0: level.bounds.ymin, dx: level.cell.dx, dy: level.cell.dy, nx: g.nx, ny: g.ny, values: g.values, mode: "grade", ...(gradeStretch(g.values, { log: logValues ? false : null }) || { lo: 0, hi: 1 }) },
+      outline: searchRadius > 0 ? searchOutline(levelCentre(pts, level.bounds), searchRadius, trend || null) : null };
+  }, { enabled: stepAt === 1 });
   const col = { display: "flex", flexDirection: "column", gap: 14, width: "100%" };
   const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
   const runLabel = running ? (stage ? tr("Running {el}… {v}", { el: stage, v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" }) /* #3014 */ : tr("Running… {v}", { v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" })) : result ? (added ? tr("Added ✓") : result.params?.set ? tr("Add the set ({n} block models)", { n: result.params.set.elements.length }) /* #3014 */ : result.supportCounts ? tr("Add as block model ({pct}% interpolated)", { pct: Math.round((100 * surroundedOf(result.supportCounts)) / Math.max(1, result.blocksEstimated)) }) /* #4213 */ : tr("Add as block model")) : tr("Run estimation");
@@ -1128,7 +1163,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           )}
         </AdvancedFold>
       </div>) },
-    { key: "search", label: tr("Search"), primary: { label: tr("Next: blocks") }, render: () => (
+    { key: "search", label: tr("Search"), primary: { label: tr("Next: blocks") },
+      preview: searchPreview.result && bounds ? { node: <PreviewPlan bounds={bounds} raster={searchPreview.result.raster} traces={traceBounds?.traces} outline={searchPreview.result.outline} stale={searchPreview.stale} data-preview="search" />, stale: searchPreview.stale && searchPreview.running, onCancel: searchPreview.cancel } : null, // #5290
+      render: () => (
       <div style={col}>
         <div style={row}>
             <label style={fieldLabel}>{tr("Method")}{/* TASKS.csv #87 — the method list comes from estimation.js's own table so the dropdown
@@ -1223,7 +1260,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           </div>
         </AdvancedFold>
       </div>) },
-    { key: "blocks", label: tr("Blocks"), primary: { label: tr("Next: run") }, render: () => (
+    { key: "blocks", label: tr("Blocks"), primary: { label: tr("Next: run") },
+      // TASKS.csv #5290 — the blocks the run will fill, in plan, from the reach count's own answer (no job of its own: greyed while the count is redone)
+      preview: reachState?.footprint && bounds ? { node: <PreviewPlan bounds={bounds} raster={{ ...reachState.footprint, mode: "mask" }} traces={traceBounds?.traces} stale={reachPending} data-preview="blocks" /> } : null,
+      render: () => (
       <div style={col}>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
             <label style={fieldLabel} title={tr("Extends the block grid beyond the collar bounding box in every direction, so blocks near the edge of the drilling aren't starved of nearby samples.")}>{tr("Padding around collars (m)")}<NumberInput min="0" value={padding} onChange={(n) => setPadding(n)} style={inp} />

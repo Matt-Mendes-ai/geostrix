@@ -21,6 +21,21 @@ import { activateOnKey } from "../lib/a11y.js";
 import { t as tr } from "../lib/i18n.js";
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #5286 — an error given as a notice keeps its details behind More
 
+// TASKS.csv #5214, #5290 — a step's live preview { node, stale?, onCancel? }, the one slot StepDialog and the Grade shell pane's Cut-off step draw: tagged
+// Approximate (a preview is a cheaper picture of what the run will make, never the run), with Cancel while a stale one has a job of its own to stop.
+export function StepPreview({ preview, style = null }) {
+  if (!preview) return null;
+  return (
+    <div data-step-preview="" style={{ display: "flex", flexDirection: "column", gap: 4, ...style }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 }}>
+        <span>{tr("Approximate")}</span>
+        {preview.stale && preview.onCancel && <button type="button" data-preview-cancel="" className="gs-btn gs-btn--sm" onClick={preview.onCancel}>{tr("Cancel")}</button>}
+      </div>
+      {preview.node}
+    </div>
+  );
+}
+
 export const stepDialogStyles = {
   body: { padding: 16, overflow: "auto", display: "flex", gap: 16, flex: 1, flexWrap: "wrap", minHeight: 360 },
   label: { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)" },
@@ -87,15 +102,7 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
           {step.purpose && <div data-step-purpose="" style={{ ...S.note, flexBasis: "100%" }}>{step.purpose}</div>}
           {step.render()}
           {step.advanced && <div style={{ flexBasis: "100%" }}>{step.advanced}</div>}
-          {step.preview && (
-            <div data-step-preview="" style={{ flexBasis: "100%", display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", ...S.note }}>
-                <span>{tr("Approximate")}</span>
-                {step.preview.stale && <button type="button" data-preview-cancel="" className="gs-btn gs-btn--sm" onClick={step.preview.onCancel}>{tr("Cancel")}</button>}
-              </div>
-              {step.preview.node}
-            </div>
-          )}
+          {step.preview && <StepPreview preview={step.preview} style={{ flexBasis: "100%" }} />}{/* #5290: Cancel only where a job can be stopped */}
         </div>
         {(reserveHint || step.hint || error) && (
           <div style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: reserveHint ? 36 : undefined }}>
