@@ -17141,5 +17141,7 @@
   "Dip / dip direction:": "Mergulho / direção de mergulho:",
   "Saved in Geological Mapping.": "Salvo em Mapeamento geológico.",
   "Dip directions need the right heading.": "As direções de mergulho precisam do rumo certo.",
-  "Marks in 3D": "Marcas em 3D"
+  "Marks in 3D": "Marcas em 3D",
+  "interpretations": "interpretações",
+  "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?"
 }

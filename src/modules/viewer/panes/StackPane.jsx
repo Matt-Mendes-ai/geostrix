@@ -8,6 +8,7 @@ import StepPane, { StepChoices, StepNumbers } from "../../../components/StepPane
 import LayerExportSelect from "../../../components/LayerExportSelect.jsx"; // TASKS.csv #5246
 import FoldTrendOffer from "./FoldTrendOffer.jsx"; // TASKS.csv #5251
 import FaultHints from "./FaultHints.jsx"; // TASKS.csv #5262
+import InterpretationBar from "../InterpretationBar.jsx"; // TASKS.csv #5301
 import { latestIncrop } from "../../../lib/incropLines.js";
 import { iconAction } from "../../../lib/a11y.js";
 import { t as tr } from "../../../lib/i18n.js";
@@ -21,7 +22,7 @@ import { Fragment } from "react";
 
 import { packageStarts } from "../../../lib/viewer/stackPackages.js"; // TASKS.csv #4831
 import { stackFaultRoom } from "../../../lib/stackFaultLimit.js"; // TASKS.csv #5281
-export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
+export default function StackPane({ removeImplicitSurface, unitField /* #5301 */, faultHints /* #5262 */, mapLayers, storeProject, setNotices, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank }) {
   return (<>
 {toolPane === "stack" && (<>
         {paneHeader("Stratigraphic stack", Layers, "model", true /* #4070 */)}
@@ -33,7 +34,7 @@ export default function StackPane({ faultHints /* #5262 */, mapLayers, storeProj
           const faultsFull = stackFaultRoom(stackFaults) === 0; // #5281 — six at most (GemPy); a seventh was silently ignored
           return (
             <StepPane id="stack" label={tr("Stratigraphic stack")}
-              top={<>{clusterNote(true) /* #3268; one line (#4070) */}
+              top={<>{clusterNote(true) /* #3268; one line (#4070) */}<InterpretationBar surfaces={implicitSurfaces} removeSurface={removeImplicitSurface} unitField={unitField} /* #5301 */ />
                 {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
                 { key: "units", label: tr("Units"), question: tr("Which units, youngest first?"), body: (<>

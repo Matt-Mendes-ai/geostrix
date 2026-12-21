@@ -17141,5 +17141,7 @@
   "Dip / dip direction:": "الميل / اتجاه الميل:",
   "Saved in Geological Mapping.": "حُفظ في الخرائط الجيولوجية.",
   "Dip directions need the right heading.": "اتجاهات الميل تحتاج إلى الاتجاه الصحيح.",
-  "Marks in 3D": "علامات في 3D"
+  "Marks in 3D": "علامات في 3D",
+  "interpretations": "التفسيرات",
+  "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟"
 }

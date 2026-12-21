@@ -557,6 +557,7 @@ export function StoreProvider({ children }) {
   const [structuralTrends, setStructuralTrends] = useState({ trends: [], use: {} });
   const [modelGuide, setModelGuide] = useState(emptyGuide); // TASKS.csv #4032 — the guide's place (view: saved, no Undo step, no unsaved prompt)
   const guideSet = useMemo(() => guideSetters(setModelGuide), []);
+  const [interpretations, setInterpretations] = useState(null); // TASKS.csv #5301 — null until the first Duplicate (lib/interpretations.js)
   const [stratStack, setStratStack] = useState(emptyStack); // TASKS.csv #4025 — the Strat. stack: { units, breaks } (lib/stratStack.js)
   const [explicitSurfaces, setExplicitSurfaces] = useState([]); // TASKS.csv #811
   const addLithoGroup = useCallback((group) => {
@@ -1056,7 +1057,7 @@ export function StoreProvider({ children }) {
     boundaries: [boundaries, setBoundaries], mapLayers: [mapLayers, setMapLayers], sectionImages: [sectionImages, setSectionImages], surfaceStructures: [surfaceStructures, setSurfaceStructures],
     fieldStructuralRefs: [fieldStructuralRefs, setFieldStructuralRefs], lithoGroups: [lithoGroups, setLithoGroups],
     geophysSurveys: [geophysSurveys, setGeophysSurveys], crmCertificates: [crmCertificates, setCrmCertificates],
-    dcipLines: [dcipLines, setDcipLines], modellingCodes: [modellingCodes, setModellingCodes], structuralTrends: [structuralTrends, setStructuralTrends], modelGuide: [modelGuide, setModelGuide] /* #4032 */, stratStack: [stratStack, setStratStack] /* #4025 */, explicitSurfaces: [explicitSurfaces, setExplicitSurfaces], alterationBoxes: [alterationBoxes, setAlterationBoxes],
+    dcipLines: [dcipLines, setDcipLines], modellingCodes: [modellingCodes, setModellingCodes], structuralTrends: [structuralTrends, setStructuralTrends], modelGuide: [modelGuide, setModelGuide] /* #4032 */, stratStack: [stratStack, setStratStack] /* #4025 */, interpretations: [interpretations, setInterpretations] /* #5301 */, explicitSurfaces: [explicitSurfaces, setExplicitSurfaces], alterationBoxes: [alterationBoxes, setAlterationBoxes],
     omfObjects: [omfObjects, setOmfObjects], terrain: [terrain, setTerrain],
     geophysPtsStops: [geophysPtsStops, setGeophysPtsStops], geophysPtsColorMode: [geophysPtsColorMode, setGeophysPtsColorMode],
     geophysPtsMin: [geophysPtsMin, setGeophysPtsMin], geophysPtsMax: [geophysPtsMax, setGeophysPtsMax],
@@ -2223,6 +2224,7 @@ export function StoreProvider({ children }) {
     modellingCodes, setModellingCodes, // TASKS.csv #599
     structuralTrends, setStructuralTrends, // TASKS.csv #650
     stratStack, setStratStack, // TASKS.csv #4025
+    interpretations, setInterpretations, // TASKS.csv #5301
     modelGuide, setModelGuide, ...guideSet, // TASKS.csv #4032 — setGuideRoute, setGuideSkipped, setGuideAt
     explicitSurfaces, setExplicitSurfaces, // TASKS.csv #811
     alterationBoxes, setAlterationBoxes, // TASKS.csv #503

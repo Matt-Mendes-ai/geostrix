@@ -39,7 +39,7 @@ test("#4264 the startup import graph has no static path to the modules that load
   assert.deepEqual(bad.map(chain), [], "these load on use: a static import from startup code puts them back in the first screen (" + bad.map((m) => LAZY[m]).join("; ") + ")");
   for (const m of Object.keys(LAZY)) assert.ok(inputs[m], `${m} exists (it is reachable by a dynamic import)`);
   // what stays at once is small and reachable
-  for (const m of ["src/lib/aboveTops.js", "src/lib/blockUnitStats.js"]) assert.ok(seen.has(m), `${m} is read at once by the 3D View`);
+  for (const m of ["src/lib/blockUnitStats.js"]) assert.ok(seen.has(m), `${m} is read at once by the 3D View`); // aboveTops.js: since #5301 only the Modelled layer reads it, loaded on use
   assert.ok(seen.size > 300, `the walk reached ${seen.size} modules`);
 });
 
@@ -52,9 +52,9 @@ test("#4264 ViewerModule loads each where it is used", () => {
   assert.match(v, /const VoxelRangeRow = lazyPart\(\(\) => import\("\.\/viewer\/ViewerPartsLate\.jsx"\)\.then\(\(m\) => \(\{ default: m\.VoxelRangeRow \}\)\)\)/);
   assert.match(v, /\(await import\("\.\/viewer\/drillholeExport\.js"\)\)\.exportDrillholeTablesWith\(/);
   assert.match(v, /\(await import\("\.\.\/lib\/modelCheck\.js"\)\)\.blockToCells\(lb\.block, lb\.origin\)/);
-  assert.match(v, /\(await import\("\.\.\/lib\/modelCheck\.js"\)\)\.modelledIntervals\(lb\.block, samples\)/);
+  assert.match(read("../src/modules/viewer/sectionPayload.js"), /\(await import\("\.\.\/\.\.\/lib\/modelCheck\.js"\)\)\.modelledIntervals\(lb\.block, samples\)/); // #5301: the Modelled layer moved there, as it was
   assert.match(v, /const \{ unitShell, (?:slabShell, shellRecord, )?meshVolume \} = await import\("\.\.\/lib\/unitVolumes\.js"\)/);
-  assert.match(v, /const addModelledLayer = async \(\) => \{/, "awaits the model check");
+  assert.match(v, /const addModelledLayer = async \(\) => \(await import\("\.\/viewer\/sectionPayload\.js"\)\)\.addModelledLayerWith\(\{/, "loaded when pressed (#5301)");
   assert.ok(!/^import .*from "\.\.\/lib\/(modelCheck|unitVolumes)\.js"/m.test(v) && !/^import .*viewer\/(drillholeExport|OmfObjectRow)\.jsx?"/m.test(v));
   const h = read("../src/modules/viewer/useSurfaceChecks.js");
   assert.equal((h.match(/await import\("\.\/surfaceChecksRun\.js"\)/g) || []).length, 2, "both buttons load it when pressed");

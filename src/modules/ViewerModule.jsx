@@ -1,14 +1,14 @@
 import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
-import { interceptsDisabledText, noCollarsNotice } from "../lib/noCollars.js"; // TASKS.csv #1810, #1841
+import { interceptsDisabledText } from "../lib/noCollars.js"; // TASKS.csv #1810, #1841 (noCollarsNotice: with the Modelled layer, viewer/sectionPayload.js, #5301)
 import { levelPlanZRange, mainTraces } from "../lib/viewer/levelPlanRange.js"; // TASKS.csv #1782; mainTraces: #2936
 import { sampleUserData, mappedOfSample } from "../lib/viewer/sampleTip.js"; // TASKS.csv #1821; #1500
 import { markZoomedHole } from "./viewer/zoomMark.js"; // #3570
 import { useShowOnLoad } from "./viewer/useShowOnLoad.js"; // #3588 (1)
 import { azimuthNorthText } from "../lib/azimuthNorthText.js"; // #3588 (6)
 import { plannedWidthOf } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
-const HoleFilterBar = lazyPart(() => import("./viewer/HoleFilterBar.jsx")); // TASKS.csv #4075 — startup size: drawn once the project has two or more holes
+const HoleFilterBar = lazyPart(() => import("./viewer/HoleFilterBar.jsx")), InterpretationSync = lazyPart(() => import("./viewer/InterpretationSync.jsx")) /* #5301 */; // TASKS.csv #4075 — startup size: drawn once the project has two or more holes
 import { useSurfaceChecks } from "./viewer/useSurfaceChecks.js"; import { useMcpViewActions } from "./viewer/useMcpViewActions.js"; import { useMcpModelActions } from "./viewer/useMcpModelActions.js"; /* #3932 */ import HiddenHolesNote from "./viewer/HiddenHolesNote.jsx"; import { useHoleHighlight } from "./viewer/useHoleHighlight.js"; import { savedHighlight, parseHoleIds } from "../lib/holeHighlight.js"; const HighlightChip = lazyPart(() => import("./viewer/HighlightChip.jsx")); /* #4319 */ import { publishHoleVisibility } from "../lib/holeVisibilityShare.js"; // #3555; #3605
 import { holesForFilter, holeSetsOf, fenceTracesOf } from "../lib/holeFilter.js"; // #1504; #1703; #3554; #3561
 import { holesWithoutField } from "../lib/viewer/holeFieldPicks.js"; // #3074
@@ -57,7 +57,6 @@ import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv 
 import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.csv #4007 — Delete all, picked rows, an import's layers
 import { loadHoleEdit } from "../lib/holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js (rename / delete a hole everywhere) loads when the prompt opens, not at startup
 import { collarsToEditRows, editRowsToCollars } from "../lib/collarEditRows.js"; // TASKS.csv #3711
-import { ABOVE_TOPS } from "../lib/aboveTops.js"; // TASKS.csv #356; blockToCells and modelledIntervals load on use (#4264), from lib/modelCheck.js
 import { openSectionWindow, saveFile, copyText, sendSectionResnap } from "../lib/desktop.js"; // copyText: TASKS.csv #589; loadSampleFiles: viewer/sampleExtras.js (#4712)
 import { sampleLithOnly } from "../lib/sampleLithOnly.js"; // TASKS.csv #4039
 import SampleList from "./viewer/SampleList.jsx"; // TASKS.csv #4094 — the samples as one table (replaces #3541's buttons)
@@ -3477,33 +3476,7 @@ ${describeTrend(t)}` };
     setImplicitSurfaces((p) => [...p, { id, name, visible: true, vertexCount: w.length / 3, faceCount: indices.length / 3, type, relationships: [], closure, params: { ...params, ...(volumeM3 != null ? { volumeM3: Math.round(volumeM3) } : {}) } }]);
     return id; // #1613 — the pit pane follows its pit
   };
-  const addModelledLayer = async () => {
-    const lb = lastLithBlock; if (!lb) return;
-    // TASKS.csv #756 — the units GemPy evaluated exactly at each interval's midpoint, when the run asked for them
-    const exactRows = lb.intervals ? lb.intervals.map((q) => ({ hole_id: q.hole_id, from: q.from, to: q.to, value: q.modelled ?? ABOVE_TOPS, logged: q.logged })) : null;
-    // TASKS.csv #2906 — the samples only when the run gave no exact intervals, from one pass over the rows (was every trace x every row: 27 s)
-    const samples = [], traceOf = exactRows ? null : new Map(tracesRef.current.map((t) => [t.hole_id, t]));
-    if (traceOf) for (const r of unitLayers.litho || []) { // #2378
-      const t = traceOf.get(r.hole_id);
-      if (!t || !Number.isFinite(r.from) || !Number.isFinite(r.to) || r.to <= r.from) continue;
-      const p = findOnTrace(t.pts, (r.from + r.to) / 2);
-      if (!p) continue;
-      const api = sceneToApi(p);
-      samples.push({ hole_id: t.hole_id, from: r.from, to: r.to, x: api.x, y: api.y, z: api.z, logged: r.value });
-    }
-    const rows = (exactRows || (await import("../lib/modelCheck.js")).modelledIntervals(lb.block, samples)).map( // #4264 — on use
-     (r) => {
-      const unit = lb.units.find((u) => u.name === r.value);
-      return { ...r, value: unit?.label || r.value, modelled: true, modelColor: r.value === ABOVE_TOPS ? "#d9dce1" : lithUnitColor(lb, r.value) };
-    });
-    if (!rows.length) { setNotices((p) => [...p, collars.length ? notice("No logged litho intervals fall inside the last model's box.") : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
-    const id = `custom_${Date.now()}`;
-    const group = new THREE.Group(); group.name = id;
-    layerGroupsRef.current[id] = group;
-    sceneRef.current.getObjectByName("root").add(group);
-    setCustomLayers((p) => [...p, { id, name: `Modelled: ${lb.title} (${lb.when})`, rows, group }]);
-    setNotices((p) => [...p, notice("Added \"Modelled: {title}\" — the model's unit at {rows} logged litho intervals (their midpoints). Open a hole's strip log to see it beside the logged litho.", { title: lb.title, rows: rows.length.toLocaleString() })]);
-  };
+  const addModelledLayer = async () => (await import("./viewer/sectionPayload.js")).addModelledLayerWith({ lastLithBlock, unitLayers, tracesRef, sceneToApi, lithUnitColor, setNotices, collars, layers, assays, layerGroupsRef, sceneRef, setCustomLayers }); // TASKS.csv #5301 — moved to the section payload's chunk as it was (startup size)
 
   // ---------- TASKS.csv #318 — mapped surface contacts ----------
   // World-coordinate [x, y, z] points along a chosen mapped contact, draped on the terrain. `spacing`
@@ -5780,6 +5753,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const anomalyControls = <Suspense fallback={null}><SurfaceAnomalyControls cfg={layerStyles.surface_anomaly} setCfg={(cfg) => setLayerStyles((p) => ({ ...p, surface_anomaly: cfg }))} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} mapLayers={mapLayers} thresholds={geochemThresholds} result={surfaceAnomaly} drawn={surfaceSamples} /* #1819 — the class CSV holds every sample */ /></Suspense>; // #1603 — also on the Surface Geology tab
   return (
     <div style={{ display: visible ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0, width: "100%", order: bare ? 1 : 0 }}>
+      {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} />}
       {mode === "view" && (
         <ViewToolbar
           onSectionImage={() => setSectionGeorefOpen(true)} /* TASKS.csv #4048 */
