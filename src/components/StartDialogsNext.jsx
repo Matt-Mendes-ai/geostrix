@@ -34,7 +34,7 @@ export default function NextRow({ store, objective, guideOpen = false, onDone })
             <button className="gs-btn" type="button" data-next-go="" onClick={() => { setObjective(step.row); runSteps(step.act); onDone?.(); }}>{tr(step.btn)}</button>
             <button data-btn-own="" type="button" style={link} data-next-later="" onClick={() => nextPrefs.notNow(key, step.id, step.sig)}>{tr("Not now")}</button>
           </div>
-          <MoreFold summary={tr("Why")} style={{ marginBottom: 0 }}>
+          <MoreFold key={step.id} summary={tr("Why")} style={{ marginBottom: 0 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-sm)" }}>
               <span><b>{tr("Based on")}</b> {tr(w.based)}</span>
               <span><b>{tr("Assumes")}</b> {tr(w.assumes)}</span>
