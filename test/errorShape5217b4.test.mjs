@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn } from "./helpers/childGuard.mjs";
 import { noticeLevel, noticeText } from "../src/lib/notices.js";
 import { detailsText } from "../src/lib/noticeDetails.js";
 

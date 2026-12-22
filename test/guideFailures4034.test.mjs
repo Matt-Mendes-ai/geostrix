@@ -47,7 +47,7 @@ test("#4034 the run's notices carry their code with the text exactly as before",
   const r = read("../src/modules/viewer/modellingRuns.js");
   const pins = [
     [/withCode\(errorNotice\(tr\("Not run: \{why\}", \{ why: parts\.join\(" "\) \}\)\), "limit", \{ overSurfaces: !!overLimit\.overSurfaces,/, "limit"],
-    [/withCode\(errorNotice\(nothingLeftText\(why\)\), "nothing-left", \{ reasons: why\.map\(\(r\) => \(\{ \.\.\.r, unit: unitOfLabel\(r\.label\) \}\)\) \}\)/, "nothing left"],
+    [/withCode\(describeError\(\{ \.\.\.nothingLeftParts\(why\), next: [^}]*\}\), "nothing-left", \{ reasons: why\.map\(\(r\) => \(\{ \.\.\.r, unit: unitOfLabel\(r\.label\) \}\)\) \}\)/, "nothing left"],
     [/held\.push\(withCode\(notice\("Too few contacts to shape a surface: \{list\}\. Fewer than three, or all in a line, so its shape comes from the structure picks alone\.", \{ list: thinSpecs\.map[^\n]*"too-few-contacts", \{ units: thinSpecs\.map\(\(s\) => s\.meshName\) \}\)\)/, "too few"],
     [/withCode\(errorNotice\(tr\("GemPy could not solve this model \(singular matrix\): \{cause\}", \{ cause: singularCause\(inputCheck\.risks\) \}\), `\$\{stackNames\}: \$\{plainEngineError\(res\.error\)\}`\), "singular", \{ kind: inputCheck\.risks\?\.\[0\]\?\.kind \|\| null, unit: unitOfLabel\(inputCheck\.risks\?\.\[0\]\?\.label\), other: unitOfLabel\(inputCheck\.risks\?\.\[0\]\?\.other\) \}/, "singular"],
     [/const unitOfLabel = \(l\) => rawSpecs\.find\(\(s\) => s\.label === l\)\?\.meshName \?\? null;/, "the unit behind a surface label"],

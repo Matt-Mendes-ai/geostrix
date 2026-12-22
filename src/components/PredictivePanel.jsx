@@ -23,7 +23,8 @@ import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
 import { checkBlocks, blockPoints, blockCells, supportIntervals } from "../lib/geomlClip.js"; // TASKS.csv #741; supportIntervals: #5051
-import { errorNotice, notice } from "../lib/notices.js"; // TASKS.csv #739
+import { notice } from "../lib/notices.js"; // TASKS.csv #739
+import { describeError } from "../lib/describeError.js"; // TASKS.csv #5217 B4
 import { percentileSorted, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #740
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
@@ -323,7 +324,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     if (!samples.length) { setNotices((q) => [...q, notice("geoML grade model: no {element} samples to model after QA/QC rows were left out.", { element })]); return; }
     // TASKS.csv #5057 — a typed cut-off that is not a positive number stops here, before training; only a blank box takes the suggestion
     const typedCuts = readShellCutoffs(cutoffText);
-    if (shellsOn && typedCuts.bad.length) { setNotices((q) => [...q, errorNotice(tr("Cut-offs not positive: {list}.", { list: typedCuts.bad.join(", ") }))]); return; }
+    if (shellsOn && typedCuts.bad.length) { setNotices((q) => [...q, describeError({ what: tr("Cut-offs not positive: {list}.", { list: typedCuts.bad.join(", ") }), next: tr("Type cut-offs above zero, or leave the box blank.") })]); return; }
     const unitTxt = el?.unit ? ` ${el.unit}` : "";
     const gq = planGrade({ samples, composite: QUALITY[quality].grade.composite, inducing: QUALITY[quality].grade.inducing, iterations: QUALITY[quality].grade.iterations }); // #1146
     const gradeLabel = `${element} grade (${QUALITY[quality].label.toLowerCase()})`;
