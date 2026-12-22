@@ -59,6 +59,17 @@ export function formatClock(sec) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
+// #5383 — hours and minutes with the sign on both ("+05:30", "-0330", "+9.5"): India's +05:30 read as +5, the base half an hour off. null when
+// the line states no offset that can be read, never the part of it that can
+function utcOffsetOf(line) {
+  const m = /^\/\s*UTC\s*([+-])(\d{1,4})(?::(\d\d)|[.,](\d+))?(?![\d:]|[.,]\d)/i.exec(line);
+  if (!m) return null;
+  let h = Number(m[2]), min = m[3] ? Number(m[3]) : m[4] ? Number(`0.${m[4]}`) * 60 : 0;
+  if (m[2].length > 2) { if (m[3] || m[4]) return null; min = h % 100; h = Math.floor(h / 100); }
+  const v = h + min / 60;
+  return min < 60 && v <= 14 ? (m[1] === "-" && v ? -v : v) : null;
+}
+
 // GEM header facts both file kinds share: the survey date ("/ID 1 file 01survey.b 19 VI 21") and a stated UTC
 // offset ("/UTC-07", written by the GPS-equipped rover). Either may be missing.
 export function gemHeaderInfo(text) {
@@ -67,8 +78,8 @@ export function gemHeaderInfo(text) {
   for (const l of head) {
     const dt = gemDateOf(l); // #1584 — the "/ID ... file ..." line is the survey's own date; any other dated line is a fallback
     if (dt) { if (/^\/\s*ID\b/i.test(l.trim())) idDate = idDate || dt; else otherDate = otherDate || dt; }
-    const u = /^\/\s*UTC\s*([+-]\d{1,2})/i.exec(l.trim());
-    if (u) utcOffsetH = Number(u[1]);
+    const u = utcOffsetOf(l.trim());
+    if (u != null) utcOffsetH = u;
     if (!instrument && /gem systems|gsm-?\d+/i.test(l)) instrument = l.replace(/^\/+/, "").trim();
   }
   return { date: idDate || otherDate, dateFrom: idDate ? "id" : otherDate ? "header" : null, utcOffsetH, instrument };
