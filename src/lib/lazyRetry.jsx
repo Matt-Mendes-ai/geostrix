@@ -11,7 +11,7 @@ export function lazyRetry(loader) {
     if (m) url = `${m[1]}?retry=${(Number(m[3]) || 0) + 1}`;
     return { default: () => (
       <div role="alert" style={{ margin: "8px 0", fontSize: "var(--font-size-sm)", color: "var(--color-danger-solid)", lineHeight: 1.5, wordBreak: "break-word" }}>
-        {tr("Could not read the file: {message}", { message: String(e?.message || e) })}
+        {tr("Load failed: {message}", { message: String(e?.message || e) })}
         <button type="button" className="gs-btn" style={{ display: "block", marginTop: 6 }} onClick={() => again()}>{tr("Try again")}</button>
       </div>
     ) };
