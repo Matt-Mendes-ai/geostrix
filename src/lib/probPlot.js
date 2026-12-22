@@ -2,6 +2,7 @@
 // decision (Sinclair 1976): Compositing offered "cap at the length-weighted P97.5 = 18.33 / P99 = 46" with nothing to show where
 // the Ag population breaks. Length-weighted, as Compositing reads the assays: a 3 m interval is ten 0.3 m ones.
 import { normalQuantile } from "./thresholds.js";
+import { capLoss } from "./metalAtRisk.js"; // TASKS.csv #5316
 import { sortedWeighted } from "./arrayStats.js"; // TASKS.csv #2910 — one native sort shared by the percentiles and the points
 
 // values, weights (null: every sample weight 1) -> { points: [[normal score, log10 value]] ascending, excluded: n of values <= 0 }
@@ -37,7 +38,7 @@ export function weightedPercentile(values, weights, p) {
 export { lengthQuantile } from "./arrayStats.js";
 
 // what capping at `cap` does: samples above it, and the share of the metal (grade x length) removed
-export function capEffect(values, weights, cap) {
+export function capEffect(values, weights, cap, over = []) {
   let metal = 0, removed = 0, n = 0, above = 0;
   for (let i = 0; i < (values || []).length; i++) {
     const v = Number(values[i]), w = weights ? Number(weights[i]) : 1;
@@ -45,6 +46,7 @@ export function capEffect(values, weights, cap) {
     n++; metal += Math.max(0, v) * w;
     if (v > cap) { above++; removed += (v - cap) * w; }
   }
+  for (const o of over) { removed += capLoss(o, cap) * o.w; if (!(o.v > cap) && o.parts.some((x) => x > cap)) above++; } // #5316
   return { n, above, pctMetalRemoved: metal > 0 ? (100 * removed) / metal : 0 };
 }
 

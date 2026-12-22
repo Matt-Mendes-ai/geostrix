@@ -3,7 +3,7 @@
 // how many samples it cuts and what share of the metal it removes.
 import React, { useMemo, useState } from "react";
 import { mineralisedPercentiles } from "../lib/mineralisedPercentiles.js"; // TASKS.csv #3758
-import { capAudit, capAuditText, lengthWeightedPercentile, resolvedSegments, valueLengthArrays } from "../lib/geochem.js";
+import { capAudit, capAuditText, lengthWeightedPercentile, overlapSegments, resolvedSegments, valueLengthArrays } from "../lib/geochem.js";
 import MetalAtRiskTable from "./MetalAtRiskTable.jsx"; // TASKS.csv #3746
 import { capAboveZone, capWarningText, CAP_WARN_PCT } from "../lib/capWarning.js"; // TASKS.csv #1676
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -16,6 +16,7 @@ export default function CapAuditHint({ assays, symbol, unit, elementUnits, capVa
   const warn = useMemo(() => (audit && audit.pctMetalRemoved > CAP_WARN_PCT ? capWarningText(audit.pctMetalRemoved, capAboveZone(resolvedSegments(assays, symbol, unit, elementUnits), audit.capValue)) : ""), [audit, assays, symbol, unit, elementUnits]); // #1676
   // TASKS.csv #3746 — the metal each one-click cap would remove, said on the button before it is clicked, and the metal-at-risk table of the top samples
   const arr = useMemo(() => (symbol ? valueLengthArrays(assays, symbol, unit, elementUnits) : null), [assays, symbol, unit, elementUnits]);
+  const overlaps = useMemo(() => (symbol ? overlapSegments(assays, symbol, unit, elementUnits) : undefined), [assays, symbol, unit, elementUnits]); // #5316
   // TASKS.csv #3758 — the percentiles over the mineralised samples (at or above where the grades split, read from the data), or over all samples
   const minPcts = useMemo(() => (arr ? mineralisedPercentiles(arr.values, arr.lengths) : null), [arr]);
   const [over, setOver] = useState("mineralised");
@@ -39,7 +40,7 @@ export default function CapAuditHint({ assays, symbol, unit, elementUnits, capVa
         <button type="button" className="gs-btn gs-btn--sm" disabled={pcts.p99 == null} onClick={() => onSetCap(pcts.p99)} title={r99 != null ? tr("This cap removes {pct} % of the metal (grade × length).", { pct: r99.toFixed(1) }) : undefined}>P99 = {fmt(toShown(pcts.p99))}{r99 != null ? ` (${tr("removes {pct} % of the metal", { pct: r99.toFixed(1) })})` : ""}</button>
         <span style={{ color: "var(--color-text-muted)" }}>{unitLabel || unit}</span>
       </div>
-      {arr && arr.values.length > 1 && <MetalAtRiskTable values={arr.values} weights={arr.lengths} unitLabel={unitLabel || unit} toShown={toShown} onSetCap={onSetCap} />}
+      {arr && arr.values.length > 1 && <MetalAtRiskTable values={arr.values} weights={arr.lengths} overlaps={overlaps} unitLabel={unitLabel || unit} toShown={toShown} onSetCap={onSetCap} />}
       {audit && (
         <div role="status" style={{ color: warn ? "var(--color-warn-text-strong)" : "var(--color-text-secondary)" }}>
           {capAuditText({ ...audit, capValue: +toShown(audit.capValue).toPrecision(6) }, unitLabel || unit)}.{warn ? " " + warn : ""}{/* #1676 — the same warning as Grade stats, from 10 % */}

@@ -1268,6 +1268,10 @@ function segmentSummary(assays, symbol, unit, elementUnits) {
 export function resolvedSegments(assays, symbol, unit, elementUnits) {
   return segmentSummary(assays, symbol, unit, elementUnits).segs;
 }
+// TASKS.csv #5316 — the segments made of overlapping results, with those results, for the cap screens (lib/metalAtRisk.js `over`)
+export function overlapSegments(assays, symbol, unit, elementUnits) {
+  return segmentSummary(assays, symbol, unit, elementUnits).segs.filter((s) => s.parts).map((s) => ({ v: s.value, w: s.to - s.from, parts: s.parts }));
+}
 // TASKS.csv #3746 — the resolved segments' values ascending and their lengths (aligned): what the metal-at-risk table reads (lib/metalAtRisk.js)
 export function valueLengthArrays(assays, symbol, unit, elementUnits) {
   const { sv, sl } = segmentSummary(assays, symbol, unit, elementUnits);

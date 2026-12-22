@@ -172,11 +172,11 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
     // repeats twice, so this panel's percentiles disagreed with the cap audit's.
     const segs = resolvedSegments(statsAssays, symbol, elementUnits[symbol] || "ppm", elementUnits);
     const cls = covLog ? logClasses(covLog, { layers: storeLayers, customLayers }, segs) : null; // #2672
-    if (covLog) return segs.map((s) => ({ value: s.value, weight: s.to - s.from, domain: cls ? cls.classOf(s) : NO_READING, lt: s.lt }));
+    if (covLog) return segs.map((s) => ({ value: s.value, weight: s.to - s.from, domain: cls ? cls.classOf(s) : NO_READING, lt: s.lt, parts: s.parts })); // parts: #5316
     return segs.map((s) => {
       const lith = domainIdx ? codeAt(domainIdx, s.hole_id, s.from, s.to) : null; // #1515 — indexed; #2510 — largest overlap, as the diagram filter and Thresholds
       const domain = domainKey === HOLE_KEY ? s.hole_id : domainKey === HOLE_LITHO_KEY ? `${s.hole_id} · ${lith == null ? NO_CODE : lith}` : domainIdx ? lith : "All"; // #2029
-      return { value: s.value, weight: s.to - s.from, domain, lt: s.lt }; // weight: #267; lt (every result '<'): #2505
+      return { value: s.value, weight: s.to - s.from, parts: s.parts /* #5316 */, domain, lt: s.lt }; // weight: #267; lt (every result '<'): #2505
     });
   }, [source, surfaceSamples, statsAssays, symbol, elementUnits, surfaceElementUnits, domainIdx, domainKey, covLog, storeLayers, customLayers]); // covLog: #2672
   const rows = useMemo(() => (dk === 1 ? rowsStored : rowsStored.map((r) => ({ ...r, value: toDisplay(r.value, storedUnit, shownUnit) }))), [rowsStored, dk, storedUnit, shownUnit]); // #3236
@@ -242,12 +242,13 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
     const vs = allValues, ws = allWeights;
     // TASKS.csv #2675 — and the bend into the high tail that Thresholds suggests (Sinclair 1976), offered as a cap to test, never applied
     const brk = probabilityBreak(vs, ws);
-    return { series, vs, ws, log: logScale, p975: weightedPercentile(vs, ws, 97.5), p99: weightedPercentile(vs, ws, 99), brk, detStep: brk > 0 ? detectionStep(vs, brk) : null /* #3876 (#3758) */ };
+    const over = rows.filter((r) => r.parts).map((r) => ({ v: r.value, w: weightingActive ? r.weight : 1, parts: dk === 1 ? r.parts : r.parts.map((v) => toDisplay(v, storedUnit, shownUnit)) })); // #5316 — cap each result, in the shown unit
+    return { series, vs, ws, over, log: logScale, p975: weightedPercentile(vs, ws, 97.5), p99: weightedPercentile(vs, ws, 99), brk, detStep: brk > 0 ? detectionStep(vs, brk) : null /* #3876 (#3758) */ };
   }, [rows, groups, weightingActive, logScale, allValues, allWeights, shownMax]);
   // #2912 — the break is offered as a cap only on a skewed (log-scale) grade and above the median; on a bulk grade it was the gap between two modes
   const brkAsCap = prob.brk > 0 && prob.log && overallStats && prob.brk > overallStats.median && !prob.detStep; // detStep: #3876 (#3758), the step off a detection floor
   const capValue = capTest === "" ? null : Number(capTest);
-  const capFx = Number.isFinite(capValue) && capValue > 0 ? capEffect(prob.vs, prob.ws, capValue) : null;
+  const capFx = Number.isFinite(capValue) && capValue > 0 ? capEffect(prob.vs, prob.ws, capValue, prob.over) : null;
   // #1676 — the warning Compositing gives, with the zone the capped samples form (drillhole assays only: surface samples have no depth)
   const capWarn = useMemo(() => (capFx ? capWarningText(capFx.pctMetalRemoved, source === "assays" ? capAboveZone(resolvedSegments(statsAssays, symbol, elementUnits[symbol] || "ppm", elementUnits), dk === 1 ? capValue : fromDisplay(capValue, storedUnit, shownUnit) /* #3236 — the segments are stored */) : null) : ""), [capFx?.pctMetalRemoved, capValue, source, statsAssays, symbol, elementUnits]);
   // TASKS.csv #2912 — the cut-off table: the user's cut-offs (the data's median / Q3 / P90 until typed) and the 'Also show' elements' means
@@ -484,8 +485,8 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                   {capFx && <span>{weightingActive ? tr("{above} of {n} above it; {pct}% of the metal removed", { above: capFx.above, n: capFx.n, pct: capFx.pctMetalRemoved.toFixed(1) }) : tr("{above} of {n} above it", { above: capFx.above, n: capFx.n })}</span>}
                 </div>
                 {/* TASKS.csv #3746 — the metal the top samples carry, where a cap is tested; a cap there says its loss before it is typed */}
-                {capFx && prob.vs.length > 1 && (() => { const sw = sortedWeighted(prob.vs, prob.ws, { coerce: true }); const k = metalShareAbove(sw.v, weightingActive ? sw.w : null, capValue + 1e-12 * Math.max(1, capValue)); return k != null && capFx.above > 0 ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 3 }}>{tr("{above} sample(s) above {cap} {unit} hold {pct} % of the metal; a cap keeps {kept} %.", { above: capFx.above, cap: capText(capValue), unit: dispLabel, pct: k.toFixed(1), kept: (100 - capFx.pctMetalRemoved).toFixed(1) })}</div> : null; })()}
-                {prob.vs.length > 1 && <div style={{ marginTop: 3 }}><MetalAtRiskTable values={sortedWeighted(prob.vs, prob.ws, { coerce: true }).v} weights={weightingActive ? sortedWeighted(prob.vs, prob.ws, { coerce: true }).w : null} unitLabel={dispLabel} onSetCap={(g) => setCapTest(String(+Number(g).toPrecision(4)))} /></div>}
+                {capFx && prob.vs.length > 1 && (() => { const sw = sortedWeighted(prob.vs, prob.ws, { coerce: true }); const k = metalShareAbove(sw.v, weightingActive ? sw.w : null, capValue + 1e-12 * Math.max(1, capValue), prob.over); return k != null && capFx.above > 0 ? <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 3 }}>{tr("{above} sample(s) above {cap} {unit} hold {pct} % of the metal; a cap keeps {kept} %.", { above: capFx.above, cap: capText(capValue), unit: dispLabel, pct: k.toFixed(1), kept: (100 - capFx.pctMetalRemoved).toFixed(1) })}</div> : null; })()}
+                {prob.vs.length > 1 && <div style={{ marginTop: 3 }}><MetalAtRiskTable values={sortedWeighted(prob.vs, prob.ws, { coerce: true }).v} overlaps={prob.over} weights={weightingActive ? sortedWeighted(prob.vs, prob.ws, { coerce: true }).w : null} unitLabel={dispLabel} onSetCap={(g) => setCapTest(String(+Number(g).toPrecision(4)))} /></div>}
                 {capWarn && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text-strong)", marginTop: 3, lineHeight: 1.4 }}>{capWarn}</div>}{/* #1676 */}
                 {prob.brk > 0 && !brkAsCap && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginTop: 3, lineHeight: 1.4 }}>{prob.detStep ? tr("The break ({v} {unit}) is not a cap: it sits above a detection floor ({f} {unit}, {p} % of samples).", { v: gradeText(prob.brk), unit: dispLabel, f: gradeText(prob.detStep.floor), p: Math.round(100 * prob.detStep.share) }) /* #3876 (#3758) */ : prob.log ? tr("The break ({v} {unit}) is below the median: two populations, not a high tail.", { v: gradeText(prob.brk), unit: dispLabel }) : tr("The break ({v} {unit}) is not a cap: the values are not skewed, so it splits two populations.", { v: gradeText(prob.brk), unit: dispLabel })}</div>}{/* #2912 */}
                 <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 2, lineHeight: 1.4 }}>{logScale ? tr("A straight line is one population; a bend in the high tail marks a second, the usual place to cap.") : tr("A straight line is one population; a step marks a second. A skewed element needs Log scale.") /* #2912 */}</div>

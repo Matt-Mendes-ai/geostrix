@@ -9,7 +9,8 @@ export const CAP_WARN_PCT = 10;
 // The top hole's run: the samples above the cap in the hole holding most of them, joined while the gap between them is at most
 // gapM (a few unsampled or lower-grade metres inside the zone). coherent: that one run holds at least `share` of all of them.
 export function capAboveZone(samples, cap, { gapM = 10, share = 0.6 } = {}) {
-  const above = (samples || []).filter((s) => Number.isFinite(s.value) && s.value > cap && s.hole_id != null && Number.isFinite(s.from) && Number.isFinite(s.to));
+  // #5316 — overlapping results (s.parts): above the cap when any one of them is, as the top cut counts it
+  const above = (samples || []).filter((s) => Number.isFinite(s.value) && (s.parts ? s.parts.some((v) => v > cap) : s.value > cap) && s.hole_id != null && Number.isFinite(s.from) && Number.isFinite(s.to));
   if (!above.length) return { above: 0, inTop: 0, top: null, coherent: false };
   const byHole = new Map();
   for (const s of above) { const k = String(s.hole_id); if (!byHole.has(k)) byHole.set(k, []); byHole.get(k).push(s); }
