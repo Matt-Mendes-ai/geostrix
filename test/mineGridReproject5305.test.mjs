@@ -111,3 +111,12 @@ test("a GeoTIFF: resampled onto the grid's north, nearest values, no CRS tags", 
   assert.equal(data[0], -9999, "a corner outside the turned square is nodata");
   assert.match(reportGeoTiffText(report, 28350), /in the mine grid "SYN"[\s\S]*add 1000 m/);
 });
+
+// Main's review: the message names the north each column was read from
+test("columns read from the file's grid north and from true north are told apart; a lon / lat file has only true north", () => {
+  const rows = [{ x: 413000, y: 6251000, azimuth: 90, true_azimuth: 90 }];
+  const o = tableToMine(rows, { headers: ["x", "y", "azimuth", "true_azimuth"], xCol: "x", yCol: "y", from: 28350, mg });
+  assert.deepEqual([o.turned, o.turnedTrue], [["azimuth"], ["true_azimuth"]]);
+  const g = tableToMine([{ lon: 115.9, lat: -33.9, azimuth: 90, true_azimuth: 90 }], { headers: ["lon", "lat", "azimuth", "true_azimuth"], xCol: "lon", yCol: "lat", from: 4326, mg, fromGeographic: true });
+  assert.deepEqual([g.turned, g.turnedTrue], [[], ["azimuth", "true_azimuth"]]);
+});

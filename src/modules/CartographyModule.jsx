@@ -251,7 +251,8 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; } // cancelled in the dialog
     setMsg({ ok: true, text: [
       tr("Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.", { rows: out.rows.length.toLocaleString(), cols: listed(out.columns) }),
-      out.turned.length ? tr("Bearings turned to the grid's north: {cols}.", { cols: listed(out.turned) }) : "",
+      out.turned.length ? tr("Bearings turned from the file's grid north to the mine grid's: {cols}.", { cols: listed(out.turned) }) : "",
+      out.turnedTrue.length ? tr("Bearings turned from true north to the mine grid's: {cols}.", { cols: listed(out.turnedTrue) }) : "",
       out.magnetic.length ? tr("Not turned (magnetic): {cols}.", { cols: listed(out.magnetic) }) : "",
       out.rl ? tr("{col}_mine is the grid RL: elevation + {off} m.", { col: out.rl, off: toMine.rlOffset }) : "",
       out.bad ? tr(" {bad} row(s) had no usable X/Y and were left blank.", { bad: out.bad }).trim() : "",

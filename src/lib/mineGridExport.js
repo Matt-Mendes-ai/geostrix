@@ -44,7 +44,7 @@ export function bearingColumns(headers, rows) {
 
 // a table (x / y in `from`) on the mine grid: the rows keep every column and gain <x>_mine / <y>_mine, <z>_mine (only with an RL datum) and
 // <bearing>_mine. A bearing named 'true' is read from true north; any other from `from`'s grid north (true north when `from` is geographic).
-// -> { rows, columns (the new ones), bad, turned: [cols], magnetic: [cols], rl: <z column> | null }
+// -> { rows, columns (the new ones), bad, turned: [cols read from grid north], turnedTrue: [cols read from true north], magnetic: [cols], rl: <z column> | null }
 export function tableToMine(rows, { headers, xCol, yCol, zCol = null, from, mg, rlOffset = null, fromGeographic = false, fromUtm = false }) {
   const toMineXY = projectToMine(mg, from);
   const xName = `${xCol}_mine`, yName = `${yCol}_mine`;
@@ -74,7 +74,7 @@ export function tableToMine(rows, { headers, xCol, yCol, zCol = null, from, mg, 
     }
     return { ...row, ...extra };
   });
-  return { rows: out, columns: added, bad: moved.bad + failed, turned: [...cols.grid, ...cols.true], magnetic: cols.magnetic, rl };
+  return { rows: out, columns: added, bad: moved.bad + failed, turned: fromGeographic ? [] : cols.grid, turnedTrue: fromGeographic ? [...cols.grid, ...cols.true] : cols.true, magnetic: cols.magnetic, rl };
 }
 
 // the names of bearing columns among a shapefile's attributes (they are kept as they were: #3187, a number a user wrote is not changed)
