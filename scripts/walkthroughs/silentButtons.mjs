@@ -55,7 +55,7 @@ await ev(`(() => {
   return 1;
 })()`);
 const tabButtons = async () => ev(`[...document.querySelectorAll("button")].filter((e) => window.__sb.vis(e) && /^(StrixViewer|Maps|Layout|Geological Mapping|3D Modelling|Geochem|Geophysics|Targeting)$/.test(window.__sb.label(e))).map((e) => window.__sb.label(e))`);
-const SKIP_RIBBON = /^(Open|New|Save|Add data|Import|Export PDF|Report|KMZ|Add photos|Core photos|Database|SQL|Reload data|Snapshot|Export|Upload|Download|Fetch|Add CSV|Add map layer|Georeference|Find|Tasks|Basic tools|All tools|Undo|Redo)/i;
+const SKIP_RIBBON = /^(Open|New|Save|Add data|Import|Export PDF|Report|KMZ|Add photos|Core photos|Database|SQL|Reload data|Snapshot|Export|Plot (SVG|PNG)|Upload|Download|Fetch|Add CSV|Add map layer|Georeference|Find|Tasks|Basic tools|All tools|Undo|Redo)/i;
 const SKIP_PRIMARY = /^(Open|Add data|Import|Browse|Choose|Locate|Use this folder|Export|Save|Download|Upload|Sign|Connect|Delete|Remove|Clear|Reset|Close|Cancel)/i;
 const closeAll = async () => { for (let i = 0; i < 4; i++) { await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(150); } await ev(`(() => { for (const b of document.querySelectorAll('[role=dialog] [aria-label=Close], [aria-label="Close"]')) if (window.__sb.vis(b)) b.click(); return 1; })()`); await sleep(250); };
 
