@@ -63,7 +63,7 @@ test("the loader adds the terrain, the geology draped on it, and the measurement
   const r0 = got.sets[0].rows.find((r) => Math.abs(r.strike - (5 - 1.49)) < 0.1 && r.dip === 90);
   assert.ok(r0 && Math.abs(r0.dipDir - (95 - 1.49)) < 0.1, JSON.stringify(r0));
   assert.match(said(notes), /Loaded the Rouyn-Noranda sample .*1 geology layer\(s\), 299 outcrop structural measurement\(s\)/);
-  if (!got.terrains.length) assert.match(said(notes), /The Rouyn-Noranda terrain could not be loaded/);
+  if (!got.terrains.length) assert.match(said(notes), /The Rouyn-Noranda terrain didn't load/);
 });
 
 test("the sample is offered, named, translated and licensed where a user reads it", () => {

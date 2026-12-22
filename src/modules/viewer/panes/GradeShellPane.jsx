@@ -16,7 +16,6 @@ import { gradeUnitLabel, PRECIOUS_METALS } from "../../../lib/geochem.js";
 import { cutoffPct } from "../../../lib/gradeTonnage.js";
 import { t as tr } from "../../../lib/i18n.js";
 import { tx } from "../../../lib/i18nRich.js";
-import { errorNotice } from "../../../lib/notices.js";
 import { findNumericSource } from "../../../lib/numericSources.js";
 import { shapeOf, shapeSettings, shareAbove, shellResult } from "../../../lib/paneSteps.js";
 import { rememberElement } from "../../../lib/preferredElement.js";
@@ -76,7 +75,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
           const addShellBlocks = async () => { // the last shell's own cells as a block model, as the AI tool add_grade_shell_blocks does (#3932)
             const C = await import("../../../lib/lastShellCells.js");
             const r = C.shellBlockModel(C.lastShellCells(), { surfaces: implicitSurfaces });
-            if (!r.ok) { setNotices((p) => [...p, errorNotice(r.error)]); return; }
+            if (!r.ok) { setNotices((p) => [...p, C.refusedNotice(r)]); return; } // #5217 B4 — in the user's language, no AI tool names
             addVoxelModel(r.model);
             setNotices((p) => [...p, tr("Added \"{name}\" as a block model ({n} blocks).", { name: r.model.name, n: r.cells.toLocaleString() })]);
           };

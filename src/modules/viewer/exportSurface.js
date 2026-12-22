@@ -8,6 +8,7 @@ import { version as APP_VERSION } from "../../../package.json"; // TASKS.csv #10
 import { saveFile } from "../../lib/desktop.js";
 import { errorNotice, notice } from "../../lib/notices.js";
 import { t as tr } from "../../lib/i18n.js";
+import { lockedSave, saveError } from "../../lib/describeError.js"; // TASKS.csv #5217 B4
 
 export async function exportImplicitSurface(c, id, format) {
   const { implicitMeshesRef, implicitSurfaces, project, originRef, setNotices } = c;
@@ -82,9 +83,9 @@ export async function exportImplicitSurface(c, id, format) {
         const bytes = await writeOMF({ name: surf.name, description: desc, elements: [{ type: "surface", name: surf.name, description: desc, vertices: vertices.flat(), triangles: indices.flat(), ...(() => { const sp = supportedOf(vertices, indices); return sp ? { data: [{ name: "supported", description: "1 = within the inputs, 0 = extrapolated beyond them", values: Array.from(sp), location: "faces" }] } : {}; })() }] });
         res = await saveFile({ quiet: true, suggestedName: `${baseName}.omf`, filters: [{ name: "Open Mining Format", extensions: ["omf"] }], content: bytes /* #1040 bytes */ });
       }
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; }
+      if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p, notice("Exported \"{name}\" as {format} (real-world coordinates).", { name: surf.name, format: format === "ts" ? "GOCAD TSurf" : format.toUpperCase() })]);
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("Export failed for \"{name}\": {message}", { name: surf.name, message: err.message }))]);
+      setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("Export failed for \"{name}\": {message}", { name: surf.name, message: err.message }))]);
     }
 }

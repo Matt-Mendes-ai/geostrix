@@ -49,7 +49,7 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
   const { points } = samplePointsFromIntervals(comps, collars, survey, desurveyHole, desurveyMethod);
   const sel = select || { mode: "year", year: firstYear }, selIds = new Set(newHoleIds(collars, sel));
   const S = sampleSpacing(points)?.medianM;
-  if (!(S > 0)) { say(errorNotice(tr("The holes' samples are too few to tell their spacing: no update."))); return null; }
+  if (!(S > 0)) { say(describeError({ what: tr("The holes' samples are too few to tell their spacing: no update."), next: tr("Choose an element with assays in several holes.") })); return null; }
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < P.length; i += 3) { if (P[i] < x0) x0 = P[i]; if (P[i] > x1) x1 = P[i]; if (P[i + 1] < y0) y0 = P[i + 1]; if (P[i + 1] > y1) y1 = P[i + 1]; if (P[i + 2] < z0) z0 = P[i + 2]; if (P[i + 2] > z1) z1 = P[i + 2]; }
   const pad = 2 * S, bounds = { xmin: x0 - pad, xmax: x1 + pad, ymin: y0 - pad, ymax: y1 + pad, zmin: z0 - pad, zmax: z1 + pad };
@@ -83,7 +83,7 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
   } catch (e) { if (!e?.cancelled) say(describeError(runFailure(tr("Updating \"{name}\" failed.", { name: surf.name }), e))); return null; }
   if (job && !(await landed(job))) return null; // TASKS.csv #3953 — its project closed: nothing lands; in another tab: when that tab is shown
   const post = g.post, rep = post?.update;
-  if (!post || !rep || !post.faces?.length) { say(errorNotice(tr("Updating \"{name}\" gave no surface.", { name: surf.name }))); return null; }
+  if (!post || !rep || !post.faces?.length) { say(describeError({ what: tr("Updating \"{name}\" gave no surface.", { name: surf.name }), next: iso > 0.5 ? tr("Try a lower cut-off, a shorter New data reach (m) or a lower Probability.") : tr("Try a lower cut-off or a shorter New data reach (m).") })); return null; }
   const mc = meshOfPost(post), pos = new Float32Array(mc.vertices.length * 3);
   mc.vertices.forEach((v, i) => { pos[3 * i] = v[0] - o.x; pos[3 * i + 1] = v[2] - o.z; pos[3 * i + 2] = -(v[1] - o.y); });
   const geo = new THREE.BufferGeometry();

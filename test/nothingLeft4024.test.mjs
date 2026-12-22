@@ -37,7 +37,7 @@ test("the input check's own drop (under two points) is what the message reports 
 
 test("wiring: the run collects the reasons, says them, and estimates a dip instead of dropping a unit whose orientations were all invalid", () => {
   const src = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
-  assert.match(src, /errorNotice\(nothingLeftText\(why\)\)/);
+  assert.match(src, /describeError\(\{ \.\.\.nothingLeftParts\(why\), next: [^}]*\}\)/);
   assert.match(src, /why\.push\(\{ kind: "tooFew"/);
   assert.match(src, /so its dip was estimated from its contact points/);
   assert.doesNotMatch(src, /see notices above for which columns to check/);
