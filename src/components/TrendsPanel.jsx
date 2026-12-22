@@ -18,6 +18,8 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #2779 — the drill sp
 import { trendThinness, trendContext } from "../lib/trendThin.js"; // TASKS.csv #2779
 import { parseDecimal } from "../lib/parseDecimal.js"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { inMetresXY } from "../lib/metreUnits.js"; // TASKS.csv #5367
+import { metresBlock } from "../lib/metresBlock.js";
 // TASKS.csv #3926 — these boxes keep their own draft (applied on blur / Enter, Escape cancels: #670, #3683), so they are not the shared NumberInput:
 // text boxes whose text is read with parseDecimal, so '0,05' is 0.05 as there; a text it cannot read is not applied (NaN)
 const numOf = (x) => { const r = parseDecimal(String(x ?? "")); return r.ok && !r.empty ? r.value : NaN; };
@@ -128,6 +130,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
     if (!src) return;
     const [kind, key] = src.split(":");
     // TASKS.csv #3593 — the samples of an element at or above a cut-off: the plane, its pitch and its ratios from their three spreads (lib/samplesTrend.js)
+    if (metresBlock() && (kind === "samples" || kind === "tops")) { setNote({ id: t.id, text: metresBlock() }); return; } // #5367: hole paths are wrong in feet
     if (kind === "samples") {
       const r = samplePoints?.(key);
       // grouped first: one plane through bodies km apart joins them (all of Macpass gave spreads of 19,945 m); the main area alone, or none
@@ -187,7 +190,7 @@ export default function TrendsPanel({ structuralTrends, setStructuralTrends, str
       if (dvt?.drilling) what += " — " + tr("close to the shape of the drilling: all {all} samples of the area lie on {adip}° → {adir}° ({ang}° away) and {k} of the {h} holes run within 30° of it, so they do not test its dip; check it against structural measurements", { all: dvt.all.n.toLocaleString(), adip: dvt.all.dip.toFixed(0), adir: dvt.all.dipAzimuth.toFixed(0), ang: Math.round(dvt.angleDeg), k: dvt.within, h: dvt.holes });
     } else if (kind === "surface") {
       const s = (surfaces || []).find((x) => x.id === key);
-      const pts = surfacePoints?.(key) || [];
+      const pts = inMetresXY(surfacePoints?.(key) || []); // #5367
       plane = planeFromPoints(pts);
       if (!plane) why = tr("{name} gave {n} point(s), too few to fix a plane.", { name: s?.name || tr("the surface"), n: pts.length });
       // TASKS.csv #672 — how planar the surface is (vein.js fitPlane: RMS off the plane over its in-plane spread) and a

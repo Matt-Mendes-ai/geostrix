@@ -11,6 +11,7 @@
 // terrain, opacity) unchanged.
 import { decodeNoDataMask, isNoData } from "./demFill.js";
 import { bytesToB64 } from "./base64.js"; // TASKS.csv #1626
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
 
 // TASKS.csv #797 — a node is shown only when it and its 8 neighbours are real terrain: filled no-data (reprojection
 // edges, failed tiles, #421) would otherwise draw false slopes / shading along those borders.
@@ -37,7 +38,7 @@ function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 // mask marks as filled left transparent. -> Uint8ClampedArray RGBA, row 0 = north
 export function hillshadeRGBA(t, maskBytes = null) {
   const [xmin, ymin, xmax, ymax] = t.bbox;
-  const v = hillshadeValues(t.elevations, t.gridW, t.gridH, (xmax - xmin) / Math.max(1, t.gridW - 1), (ymax - ymin) / Math.max(1, t.gridH - 1), { noData: maskBytes }); // #3834
+  const v = hillshadeValues(t.elevations, t.gridW, t.gridH, ((xmax - xmin) / Math.max(1, t.gridW - 1)) * mapUnitMetres(), ((ymax - ymin) / Math.max(1, t.gridH - 1)) * mapUnitMetres(), { noData: maskBytes }); // #3834
   const out = new Uint8ClampedArray(v.length * 4);
   for (let i = 0; i < v.length; i++) {
     const g = Math.round(v[i] * 255);
@@ -128,8 +129,8 @@ export function pixelAreaBbox([xmin, ymin, xmax, ymax], gridW, gridH) {
 
 export function hillshadeToRasterInput({ bbox, gridW, gridH, elevations, noDataMask }, { azimuthDeg = 315, altitudeDeg = 45, zFactor = 1, name = "hillshade" } = {}) {
   const [xmin, ymin, xmax, ymax] = bbox;
-  const cellSizeX = (xmax - xmin) / Math.max(1, gridW - 1);
-  const cellSizeY = (ymax - ymin) / Math.max(1, gridH - 1);
+  const cellSizeX = ((xmax - xmin) / Math.max(1, gridW - 1)) * mapUnitMetres(); // #5367: cells in metres, as the elevations are
+  const cellSizeY = ((ymax - ymin) / Math.max(1, gridH - 1)) * mapUnitMetres();
   const nd = decodeNoDataMask(noDataMask);
   const values = hillshadeValues(elevations, gridW, gridH, cellSizeX, cellSizeY, { azimuthDeg, altitudeDeg, zFactor, noData: nd });
   const hide = edgeMask(noDataMask, gridW, gridH);
@@ -198,7 +199,7 @@ const pctl = (vals, p) => { const s = vals.filter(Number.isFinite).sort((x, y) =
 export function autoZFactor({ bbox, gridW, gridH, elevations, noDataMask }, { targetDeg = 30 } = {}) {
   if (!bbox || !elevations?.length) return 1;
   const [xmin, ymin, xmax, ymax] = bbox;
-  const cx = (xmax - xmin) / Math.max(1, gridW - 1), cy = (ymax - ymin) / Math.max(1, gridH - 1);
+  const cx = ((xmax - xmin) / Math.max(1, gridW - 1)) * mapUnitMetres(), cy = ((ymax - ymin) / Math.max(1, gridH - 1)) * mapUnitMetres(); // #5367
   const v = terrainDerivativeValues("slope", elevations, gridW, gridH, cx, cy, { zFactor: 1, noData: decodeNoDataMask(noDataMask) });
   const hide = edgeMask(noDataMask, gridW, gridH);
   const s98 = pctl(hide ? v.filter((_, k) => !hide[k]) : v, 0.98);
@@ -209,8 +210,9 @@ export function autoZFactor({ bbox, gridW, gridH, elevations, noDataMask }, { ta
 
 export function terrainDerivativeToRasterInput({ bbox, gridW, gridH, elevations, noDataMask }, kind, { altitudeDeg = 45, zFactor = 1, name } = {}) {
   const [xmin, ymin, xmax, ymax] = bbox;
-  const cx = (xmax - xmin) / Math.max(1, gridW - 1), cy = (ymax - ymin) / Math.max(1, gridH - 1);
-  const v = terrainDerivativeValues(kind, elevations, gridW, gridH, cx, cy, { altitudeDeg, zFactor, noData: decodeNoDataMask(noDataMask) });
+  const cx = (xmax - xmin) / Math.max(1, gridW - 1), cy = (ymax - ymin) / Math.max(1, gridH - 1); // the grid's own cells, in the project's unit
+  const per = mapUnitMetres(); // #5367: slopes from cells in metres, as the elevations are
+  const v = terrainDerivativeValues(kind, elevations, gridW, gridH, cx * per, cy * per, { altitudeDeg, zFactor, noData: decodeNoDataMask(noDataMask) });
   const canvas = document.createElement("canvas");
   canvas.width = gridW; canvas.height = gridH;
   const ctx = canvas.getContext("2d");

@@ -19,6 +19,7 @@ import { gatherFaultEvidence, keepInsideWorld, downDipReach } from "./faultGathe
 import { planeOf, buildFaultPlanes, FAULT_CHECK_M } from "./faultRun.js"; // TASKS.csv #4053 — the sheeted-planes build, shared with an AI app's build_fault
 import { buildMeshQuery, closestPointOnMesh } from "../../lib/meshQuery.js";
 import { colorForStructure } from "../../lib/layers.js";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5367
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
 const warn = { ...note, color: "var(--color-warn-text)" };
@@ -179,7 +180,7 @@ export default function FaultBuilder(props) {
   const faultCards = faults.filter((f) => f.items.length).map((f) => (
     <div key={f.i} data-fault={f.i} style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--color-divider)" }}>
       <input value={f.name} onChange={(e) => setNames((p) => p.map((x, i) => (i === f.i ? e.target.value : x)))} aria-label={tr("Fault name")} style={{ ...smallSel, width: "100%", fontWeight: 500 }} />
-      {f.spec?.ok && <div style={note}>{tr("{points} and {orientations} from {items}.", { points: count(f.spec.points.length, "point"), orientations: count(f.spec.orientations.length, "orientation"), items: count(f.items.length, "item") })}{f.spec.said.some((x) => x.key === "fitted") ? ` ${tr("Fitted plane {dip}° → {dir}°.", { dip: Math.round(f.spec.plane.dip), dir: Math.round(f.spec.plane.dipDir) })}` : ""}</div>}
+      {f.spec?.ok && <div style={note}>{tr("{points} and {orientations} from {items}.", { points: count(f.spec.points.length, "point"), orientations: count(f.spec.orientations.length, "orientation"), items: count(f.items.length, "item") })}{!metresBlock() && f.spec.said.some((x) => x.key === "fitted") ? ` ${tr("Fitted plane {dip}° → {dir}°.", { dip: Math.round(f.spec.plane.dip), dir: Math.round(f.spec.plane.dipDir) })}` : ""}</div>}
       {f.spec && !f.spec.ok && f.spec.why === "no-orientation" && <div style={warn}>{tr("Points on one line: give a dip and dip direction.")}</div>}
       {f.spec && (!f.spec.ok || f.spec.said.some((x) => x.key === "user-dip")) && (
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, ...note }}>

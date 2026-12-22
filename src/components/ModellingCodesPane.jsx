@@ -410,7 +410,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           </>)}
           <label style={{ display: "flex", alignItems: "center", gap: 4 }} title={tr("The largest distance across the sheets between two runs of one sheet. Blank = the median logged run of the code.")}>{tr("Gap (m)")}<NumberInput min={0} allowEmpty value={sheetAtt.gap === "" || sheetAtt.gap == null ? null : sheetAtt.gap} placeholder={tr("auto")} onChange={(n) => setSheetAtt((a) => ({ ...a, gap: n == null ? "" : String(n) }))} style={{ ...inputStyle, width: 56 }} aria-label={tr("Gap between sheets (m)")} /></label>
         </div>
-        <button disabled={!numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={async () => {
+        <button title={metresBlock() || undefined} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={async () => {
           const { rows, assign, matched, msgs } = computeSheets(); // #2722 — the same matching the preview shows
           if (!matched.size) { setSheetMsg(msgs.join(" ")); return; } // #5088 — nothing matched: nothing written
           const touched = rows.filter((r) => matched.has(rowKey(r)) && mc.assign?.[rowKey(r)]).length;
@@ -418,7 +418,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           setModellingCodes((p) => { const base = p || mc; return { ...base, assign, codes: inheritNumberedRoles(base, assign, numberCodes) }; });
           setSheetMsg(msgs.join(" ")); setSheetPreview(null);
         }} className="gs-btn gs-btn--block" style={{ marginTop: 6, opacity: numberCodes.length ? 1 : 0.5 }}>{tr("Correlate {v} into sheets", { v: numberCodes.join(", ") || "…" })}</button>
-        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} disabled={!numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={() => {
+        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} title={metresBlock() || undefined} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={() => {
           if (sheetPreview) { setSheetPreview(null); return; }
           const r = computeSheets();
           setSheetPreview(r.preview); setSheetMsg(r.msgs.join(" "));
