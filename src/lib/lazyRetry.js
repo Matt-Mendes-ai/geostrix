@@ -21,7 +21,7 @@ export function retryLazy(loader, adapt, inSvg) {
       const again = useContext(Retry);
       const said = tr("Load failed: {message}", { message: String(e?.message || e) });
       // in an SVG, a click on the message asks again
-      if (inSvg) return h("text", { role: "alert", x: 8, y: 16, fill: "var(--color-danger-solid)", fontSize: 12, style: { cursor: "pointer" }, onClick: again }, `${said} ↻`);
+      if (inSvg) return h("text", { className: "ge-lazy-failed", role: "alert", x: 8, y: 16, fill: "var(--color-danger-solid)", fontSize: 12, style: { cursor: "pointer" }, onClick: again }, `${said} ↻`);
       return h("div", { role: "alert", style: onClose ? dialogStyle : boxStyle },
         said,
         h("div", { style: { display: "flex", gap: 8, marginTop: 6 } },

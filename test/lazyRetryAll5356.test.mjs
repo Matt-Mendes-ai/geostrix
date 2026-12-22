@@ -52,6 +52,8 @@ test("retryLazy: error with Try again, every copy recovers, the adapter still ap
     assert.equal(svg.root.findAllByType("div").length, 0);
     const text = svg.root.findByType("text");
     assert.equal(text.props.role, "alert");
+    assert.equal(text.props.className, "ge-lazy-failed"); // and not printed (the PDF export is a print)
+    assert.match(fs.readFileSync(path.join(src, "styles/app.css"), "utf8"), /@media print \{\s*text\.ge-lazy-failed \{ display: none !important; \}/);
     assert.match(String(text.props.children), /gone.*↻/);
     assert.equal(typeof text.props.onClick, "function");
     await act(async () => svg.unmount());
