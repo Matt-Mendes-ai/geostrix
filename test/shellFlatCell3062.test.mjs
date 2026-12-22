@@ -1,6 +1,7 @@
 // TASKS.csv #3062 (split from #3010) — the Grade shell gets Estimation's Cell E x N, Cell height and Vertical reach (#2418), so a flat
 // body (a seam, a palaeochannel, a laterite) needs no structural trend: with no trend the reach makes a flat search through the same
 // volume-keeping warp a trend uses, and the grid's cell is the one typed, in real metres.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -38,7 +39,7 @@ test("wiring: the run's flat search, per-axis cell and budget; the pane's fields
   assert.match(p, /\{tr\("Cell height \(m\)"\)\}<NumberInput min="0\.25" allowEmpty value=\{gt \|\| numericCellHeight === "" \|\| numericCellHeight == null \? null : numericCellHeight\} disabled=\{!!gt\}/); // #3926: '0,05' reads
   assert.match(p, /\{tr\("Vertical reach \(m\)"\)\}<NumberInput min="0" allowEmpty value=\{gt \|\| numericFlatReach === "" \|\| numericFlatReach == null \? null : numericFlatReach\} disabled=\{!!gt\}/);
   assert.match(p, /numericCellHeight > 0 && !trendFor\("gradeShell"\) \? tr\("Cell E × N \(m\)"\) : tr\("Cell \(m\)"\)/);
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /const \[numericCellHeight, setNumericCellHeight\] = useState\(""\), \[numericFlatReach, setNumericFlatReach\] = useState\(""\);/);
   assert.match(v, /numericCellHeight, setNumericCellHeight, numericFlatReach, setNumericFlatReach, \/\* #3062 \*\//);
 });

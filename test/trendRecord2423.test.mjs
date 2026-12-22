@@ -1,5 +1,6 @@
 // TASKS.csv #2423 — a trend never reached the record of what was run: a sphere, a 10 : 1 and a 100 : 1 estimate were all named
 // 'U estimate (idw2, 21m, r200m)', a shell under a trend had the same label as one without, and the parameters line said 'search 200 m' only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -22,7 +23,7 @@ test("the estimate name, the shell label and the parameters line carry the trend
   // #2551: the trend is one of the label's tags (with the checked holes)
   assert.match(m, /anisotropy\.enabled && trendRatioText\(anisotropy\.params\) \? `trend \$\{trendRatioText\(anisotropy\.params\)\}` : ""/);
   assert.match(m, /shell\$\{tags\.length \? ` \(\$\{tags\.join\(", "\)\}\)` : ""\}/); // #3700 (1)
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /s\.params\.anisotropy && trendRatioText\(s\.params\.anisotropy\) \? tr\(" · trend \\"\{name\}\\" \{ratios\}\{ell\}"/);
 });
 

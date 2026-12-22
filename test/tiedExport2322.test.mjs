@@ -1,6 +1,7 @@
 // TASKS.csv #2322 (split from #2320) — on a local-grid project tied to a real CRS, the exports that carry a coordinate system are written in
 // the tie's CRS through the tie (points through it, bearings turned by its rotation, grids and pictures resampled onto that CRS's north)
 // instead of being refused. A synthetic tie: local 10000 / 5000 = MGA 51 400000 / 6800000, rotated 12 degrees.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -97,7 +98,7 @@ test("the exports that write through the tie: catchments GPX / GeoTIFF, the surv
   assert.match(e, /gridToGeoTIFF\(\{ \.\.\.tx\.gridBandsToWorld\(\{ \.\.\.grid, bands: \[\{ values: score \}\] \}, ex\.tie\), epsg: ex\.epsg \}\)/);
   assert.doesNotMatch(e, /^import .*tiedExport/m);
   // the 3D View's exports (ViewerModule, in the startup bundle: the helper loaded inside each handler) and the drillhole tables
-  const v = read("modules/ViewerModule.jsx") + read("modules/viewer/vectorExport.js"); // #4712: the vector writers moved there
+  const v = viewerWithSidebar() + read("modules/viewer/vectorExport.js"); // #4712: the vector writers moved there
   assert.doesNotMatch(v, /^import .*tiedExport/m);
   assert.match(v, /rigRows\(ex\?\.tie \? tx\.rowsToWorld\(plannedHoles, ex\.tie, \{ points: \["target"\] \}\) : plannedHoles, epsg, today, plannedHoleTrace\)/);
   assert.match(v, /buildShapefileZip\(\{ features: tx\.featuresToWorld\(features, ex\?\.tie\), geomType, epsg,/);

@@ -1,6 +1,7 @@
 // TASKS.csv #3838 — with no terrain a bare-ground click was read on the flat reference level at the scene origin's elevation while the map is drawn on
 // the collar surface; #3839 — Interpret's snap took a contact down an inclined hole in the Top view, the click ray (not the camera) judged 'plan'.
 // SYNTHETIC relief: collars on a hill rising 0.35 m/m to the east (RL 700 to 1,050), the scene origin at their mean elevation; a perspective camera.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -74,7 +75,7 @@ test("a drawn hit still wins; looking up, or with no collars to follow, the refe
 });
 
 test("wiring: ViewerModule's pick, the section's two clicks and the unit polygon's note", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /groundCollarsRef\.current = groundCollarsFor\(terrain, mapGround\); \/\/ #3838; mapGround: #4236/);
   assert.match(v, /const worldPointFromHits = useCallback\(\(raycaster, hits\) => worldPointOnGround\(raycaster\.ray, hits, originRef\.current, groundCollarsRef\.current\), \[\]\);/);
   assert.match(v, /const w = groundPointFromHits\(raycaster, pickHits\(raycaster\)\); \/\/ #3838/); // #4173: the ground tools' point (no trace at depth with no terrain)

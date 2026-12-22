@@ -1,5 +1,6 @@
 // TASKS.csv #2211 (review #2174, WA gold) — the reference grid: lifted to the highest collar on a project drilled from underground, and
 // labelled with easting, northing and RL
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,7 +37,7 @@ test("the group: the plane at the lift, the walls hanging from it, no labels wit
 });
 
 test("the view keeps the labels a fixed size on screen and passes the survey", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /if \(gridGroupRef\.current\?\.userData\.labels\) fitScreenLabels\(gridGroupRef\.current\.userData\.labels, camera, mount\.clientHeight\);/);
   assert.doesNotMatch(v, /^function buildGridGroup/m);
 });

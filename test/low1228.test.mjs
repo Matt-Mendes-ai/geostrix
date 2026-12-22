@@ -1,3 +1,4 @@
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -46,7 +47,7 @@ test("#1244 a NAD27 layer says how good its shift is; a NAD83 one has nothing to
   assert.equal(buildLayer(parsed(26909), { sourceName: "n", projectEpsg: 26910 }).crsNote, "reprojected NAD83 / UTM zone 9N (EPSG:26909) → NAD83 / UTM zone 10N (EPSG:26910)");
 });
 test("#1200 Top is north up; #1221 the button says what it does; #1258, #1220 wrap", () => {
-  const v = readFileSync("src/modules/ViewerModule.jsx", "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /camState\.current\.theta = 0; camState\.current\.phi = 0\.02;/);
   assert.match(readFileSync("src/components/Ribbon.jsx", "utf8"), /t\("Show all"\)/);
   assert.match(v, /flexWrap: "wrap", gap: 6, marginBottom: 8 \}\}>\{\/\* #1258/);

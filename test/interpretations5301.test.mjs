@@ -1,5 +1,6 @@
 // TASKS.csv #5301 — named interpretations of the same holes (lib/interpretations.js, docs/model-interpretations.md). A synthetic layer cake, modelled
 // with fault F2 and without it. Made-up unit codes and ids only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -146,7 +147,7 @@ test("#5301b the solved block, compact: runs of unit ids round-trip; a layer cak
 
 test("#5301 wiring: one Undo step per switch, never a model run; loaded lazily, and only for a project that has interpretations", () => {
   const bar = read("../src/modules/viewer/InterpretationBar.jsx"), sync = read("../src/modules/viewer/InterpretationSync.jsx");
-  const vm = read("../src/modules/ViewerModule.jsx"), pane = read("../src/modules/viewer/panes/StackPane.jsx"), store = read("../src/lib/store.jsx");
+  const vm = viewerWithSidebar(), pane = read("../src/modules/viewer/panes/StackPane.jsx"), store = read("../src/lib/store.jsx");
   assert.match(bar, /step\(\);\n {4}setInterpretations\(s\.next\); setStratStack\(s\.stack\); takeTrend\(s\.trend\);/, "the step ended first, then the three set together");
   for (const src of [bar, sync, read("../src/lib/interpretations.js")]) assert.doesNotMatch(src, /runStackModel|runImplicitModel|sidecar|gempyRun|runGempy/, "a switch never re-runs GemPy");
   assert.match(vm, /InterpretationSync = lazyPart\(\(\) => import\("\.\/viewer\/InterpretationSync\.jsx"\)\)/);

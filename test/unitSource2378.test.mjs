@@ -1,4 +1,5 @@
 // TASKS.csv #2378 (review #2325, WA uranium) — the modelling tools read the unit from a chosen field of the Lithology rows
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,7 +30,7 @@ test("the chosen field becomes the value, the rock code is kept, blank rows are 
 });
 
 test("the viewer feeds the chosen units to every modelling tool, the unit lists and the model check", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /restrictLayersToHoles\(unitLayersP, visibleHoles\) : unitLayersP/); // #3266 — the unit layers with the oriented layer picks
   assert.match(v, /const litho_units = distinctValues\(unitLayers\.litho/);
   assert.match(v, /<ModellingPanes \{\.\.\.\{[^\n]* layers: unitLayersP \/\* #3266 \*\/, unitField, setUnitField, unitFields,/);

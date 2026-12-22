@@ -1,6 +1,7 @@
 // TASKS.csv #4123 (#4107 sweep) — a stack's youngest unit has no top of its own, so 'Build the blocks' gave it no blocks and no volume: a stack
 // of two units came out as one. With a ground (the terrain, or the ground through the collars when none is loaded) it now fills the space
 // between the highest top and the ground. Synthetic geometry only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -49,7 +50,7 @@ test("wiring: the stack run names its youngest unit on its contacts; the panel u
   assert.match(p, /const topUnit = tops\.length && roleOf\(tops\[0\]\) === "top" && tops\[0\]\.unitAbove/);
   assert.match(p, /const worldGround = cutGround && terrain \? sampleGround : !terrain && topUnit && collarG \? collarG : null;/);
   assert.match(p, /surfacesToBlock\(\{ tops: tops\.map\(toApi\), solids: solids\.map\(toApi\), extent, cell, cellZ, ground, extend, topUnit \}\)/);
-  const v = src("modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /collars=\{collars\} survey=\{survey\} \/\* #4123 \*\/ onBuilt=\{surfaceSolidsBuilt\}/);
   assert.match(v, /if \(sum\.topUnit\?\.ground === "collars"\) say\(notice\("\{unit\} reaches up to the ground through the collars: no terrain is loaded\."/);
 });

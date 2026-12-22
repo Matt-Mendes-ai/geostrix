@@ -1,6 +1,7 @@
 // TASKS.csv #3137 (the rest of #3064 / #2982, WA iron) — the level plan is built a slice at a time in modules/viewer/levelPlanBuild.js (loaded
 // with the window, not at startup): the busiest-RL pick reads the holes only, a newer RL cancels the build under way, and the path text is
 // written without toFixed.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -75,7 +76,7 @@ test("the path numbers: one decimal as toFixed gave, without toFixed", async () 
 });
 
 test("wiring: ViewerModule hands the window its context, with no eager import of the build; the window builds it sliced", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.ok(!/from "\.\.\/lib\/levelPlan\.js"/.test(v), "lib/levelPlan.js is not in ViewerModule's (startup) imports");
   assert.ok(!/import[^\n]*levelPlanBuild/.test(v), "nor the build");
   assert.match(v, /planCtx=\{planCtx\}/);

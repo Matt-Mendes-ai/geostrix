@@ -2,6 +2,7 @@
 // through the lidar path's worker and budget, placed from the scan's local frame (Y or Z up, a centre, a heading to true north) into the project, and a
 // plane measured on an outcrop face by clicking 3+ points (least squares: dip / dip direction, the residual, the count), saved as an outcrop structure.
 // Synthetic files and points only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isPly, parsePlyHeader, inspectPly, readPly, placeCloud, cloudSize, PLY_SAMPLE_RECORDS } from "../src/lib/ply.js";
@@ -195,7 +196,7 @@ test("#5298 the scan's own colours: a point that carries rgb (imported 'as scann
 });
 
 test("#5298 Measure's Plane: the open card puts the cloud snap and its markers on the 3D view (lazily: startup has one hook), saves into the outcrop sets; started from the cloud's menus and Find", () => {
-  const v = read("src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /measureTool\.fix\?\.\(group, cameraRef, camState, mountRef\)/);
   assert.match(read("src/lib/viewer/measureSnap.js"), /const t = measureTool\.snap\?\.\(hits\); if \(t\) return t;/);
   assert.match(v, /useModuleAction\(\["measure-plane"\], \(\) => toggleMeasureOnOff\(true\)\);/);

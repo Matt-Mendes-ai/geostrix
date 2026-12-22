@@ -55,5 +55,5 @@ test("the words Default and Yours are translated in es, pt, fr and ar (Suggested
 });
 
 test("the tag is a small component loaded with the dialogs that use it, never startup JavaScript", () => {
-  for (const f of ["src/App.jsx", "src/main.jsx", "src/modules/ViewerModule.jsx", "src/modules/GeochemModule.jsx"]) assert.doesNotMatch(read(f), /ValueSource/, f);
+  for (const f of ["src/App.jsx", "src/main.jsx", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx", "src/modules/GeochemModule.jsx"]) assert.doesNotMatch(read(f), /ValueSource/, f);
 });

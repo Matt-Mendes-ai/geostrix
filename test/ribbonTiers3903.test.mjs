@@ -1,5 +1,6 @@
 // TASKS.csv #3903 / #3914 / #3906 (the #3901 redesign, batch P3) — the tool tiers inside the tabs. An advanced tool carries a thin blue
 // bar on its ribbon button and Basic tools hides it as before; a basic tool carries no mark.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,7 +35,7 @@ test("#3914 the StrixViewer ribbon: Add data (the drop import), Interpret and Co
 });
 
 test("#3906 with Basic tools an empty sidebar section waits for All tools; the Browser panel is closed by default", () => {
-  const vm = rd("src/modules/ViewerModule.jsx");
+  const vm = viewerWithSidebar();
   assert.match(vm, /const basicTools = useUiMode\(\)\.mode === "simple";/);
   for (const list of ["customLayers", "mapLayers", "sectionImages", "domains"]) assert.ok(vm.includes(`{(!basicTools || ${list}.length > 0) && (<>`), list);
   assert.match(vm, /<BrowserDock onImportFile=\{importBrowserFile\} onImportRows=\{openImportFromRows\}/);

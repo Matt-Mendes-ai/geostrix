@@ -1,6 +1,7 @@
 // TASKS.csv #4004 (left by #3971) — the fence series' box drawn and edited on the Maps plan too, the same box as the 3D View's (one place keeps it:
 // the 3D View, which the plan asks through the "fence-area" module action; the azimuth shared through lib/fenceShare.js), and #3954's Margin (m) for
 // the box round a boundary or claim. Made-up coordinates only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,7 +36,7 @@ test("#4004 a boundary or claim's box takes the margin on every side (0 allowed)
 });
 
 test("#4004 wiring: the plan sends the box to the 3D View, which keeps, shares and clears it; the pane has the margin", () => {
-  const m = read("../src/components/MapsFenceBox.jsx"), p = read("../src/components/MapsPlanView.jsx"), v = read("../src/modules/ViewerModule.jsx"), f = read("../src/modules/viewer/FenceOptions.jsx");
+  const m = read("../src/components/MapsFenceBox.jsx"), p = read("../src/components/MapsPlanView.jsx"), v = viewerWithSidebar(), f = read("../src/modules/viewer/FenceOptions.jsx");
   assert.match(m, /const area = viewerUiState\?\.fenceArea \|\| null;/);
   assert.match(m, /const saved = useMemo\(\(\) => areaBox\(area, azimuth, boundaries\), \[area, azimuth, boundaries\]\);/);
   assert.match(m, /if \(last\) requestModuleAction\("fence-area", \{ kind: "box", box: last \}\);/, "one change sent per drag");

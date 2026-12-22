@@ -7,7 +7,7 @@ import { useUiMode } from "../lib/uiMode.js";
 import { t as tr, currentLanguage } from "../lib/i18n.js";
 import { allCommands, rank, statusOf, runCommand, innerName, TAB_NAME } from "../lib/startChecklistFind.js";
 import { suggestionFor } from "../lib/nextStepsNow.js"; // TASKS.csv #5216
-import { objective, setObjective, runSteps } from "../lib/startChecklistTasks.js";
+import { objective, setObjective, runAct } from "../lib/startChecklistTasks.js";
 
 const back = () => document.querySelector("[data-find-btn]")?.focus?.();
 
@@ -33,7 +33,7 @@ export default function FindTool({ seq, tab }) {
   if (!open) return null;
   const go = async (c) => {
     if (!c) return;
-    if (c.kind === "next") { setObjective(c.step.row); runSteps(c.step.act); setOpen(false); return; } // the Tasks row's own route, as the Next row runs it
+    if (c.kind === "next") { setObjective(c.step.row); runAct(c.step.act, store); setOpen(false); return; } // the Tasks row's own route, as the Next row runs it
     const r = await runCommand(c, store);
     if (r.ok || (!r.reason && c.kind !== "tool") || statusOf(c, store)) setOpen(false);
     else if (r.reason) setSay(r.reason);

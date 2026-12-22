@@ -1,6 +1,7 @@
 // TASKS.csv #3988 (Matt, 2026-11-21: "the add as block model menu and build blocks should be close to each other. Perhaps have them pinned at the top of the side panel.") —
 // the 3D Modelling side panel's Result block: the last model's line, Build the blocks (its settings folded under it, the block count in one line) and the three Add buttons,
 // pinned at the top while the panel scrolls under it. No behaviour change: the same buttons, the same build panel, every setting still there.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,7 +22,7 @@ test("#3988 the Result block is pinned at the top and holds the last-model line,
 });
 
 test("#3988 ViewerModule: the old Last model card and the in-place build panel are gone; the block is shown once a model exists, or while the build panel is open", () => {
-  const v = read("modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.doesNotMatch(v, /margin: "8px 0 4px", padding: "8px 10px"[^\n]*\n\s*<div style=\{\{ color: "var\(--color-text\)", marginBottom: 6, opacity: isStaleStamp/, "the old card");
   assert.equal((v.match(/<SurfaceSolidsPanel/g) || []).length, 1, "the build panel is mounted once, in the block");
   assert.match(v, /\{\(surfaceSolidsOpen \|\| \(lastLithBlock && \(!toolPane \|\| LITH_RESULT_PANES\.has\(toolPane\)\)\)\) && \(/); // #4121: in the panes that make a unit model

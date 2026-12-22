@@ -2,6 +2,7 @@
 // ('Tonnes 2,894,940,928', 'Cu (t) 9,931,925.8', 'Metal (troy oz) 7,103,093') under a caution that asks for ranges. Grade-tonnage now shows
 // tonnes and metal to three significant figures, the exact sum on hover, and the CSV keeps them whole. (The shell card's figures are in
 // ViewerModule.jsx, another session's file: not changed here.)
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,7 +35,7 @@ test("the CSV keeps the whole figures", () => {
 });
 
 test("the shell card: one volume figure, the grade to four figures, the tonnage to three, exact on hover", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const v = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.match(v, /\{tr\("Volume:"\)\}\{" "\}<strong title=\{`\$\{Math\.round\(expandedSurfaceVolume\.volumeM3\)\.toLocaleString\(\)\} m³`\}>\{Number\(expandedSurfaceVolume\.volumeM3\.toPrecision\(3\)\)\.toLocaleString\(\)\} m³<\/strong>/);
   assert.match(v, /vol: <span title=\{`\$\{Math\.round\(expandedSurfaceVolume\.volumeM3\)\.toLocaleString\(\)\} m³`\}>\{Number\(expandedSurfaceVolume\.volumeM3\.toPrecision\(3\)\)\.toLocaleString\(\)\}<\/span>/);
   assert.match(v, /<strong title=\{String\(s\.params\.meanGradeInShell\)\}>\{Number\(s\.params\.meanGradeInShell\.toPrecision\(4\)\)\.toLocaleString\(\)\}/);

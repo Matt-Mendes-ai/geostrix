@@ -1,4 +1,5 @@
 // TASKS.csv #1440 — core and outcrop picks of the same type are one Stereonet type, counted by source
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,7 +26,7 @@ test("the dialog filters by key, keeps the type across Source changes, and opens
   assert.match(src, /if \(typeFilter !== "all" && !types\.includes\(typeFilter\) && !classList\.some\(\(c\) => c\.key === typeFilter\)\) setTypeFilter\("all"\)/);
   assert.match(src, /open = both && p\.outcrop/);
   assert.match(src, /"\{type\}: \{core\} core \+ \{outcrop\} outcrop"/);
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerWithSidebar();
   assert.match(readFileSync(new URL("../src/lib/stereonetGroups.js", import.meta.url), "utf8"), /value: r\.type \|\| r\.cls \|\| "structure"/); // #3843: built in the lib
   assert.doesNotMatch(vm, /\(outcrop\)`/);
 });

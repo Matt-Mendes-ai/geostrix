@@ -40,5 +40,5 @@ test("#1286 styling edits count, the first value and other fields do not", () =>
 });
 
 test("#1313 the startup code does not import the diagrams", () => {
-  for (const f of ["src/lib/geochem.js", "src/App.jsx", "src/modules/ViewerModule.jsx", "src/lib/store.jsx"]) assert.doesNotMatch(read(f), /geochemDiagrams/, f);
+  for (const f of ["src/lib/geochem.js", "src/App.jsx", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx", "src/lib/store.jsx"]) assert.doesNotMatch(read(f), /geochemDiagrams/, f);
 });

@@ -1,5 +1,6 @@
 // TASKS.csv #2235 — 'Link into a solid': every section-outline name is offered with its count; a name on one section is listed but disabled
 // with what links it, and the button says why it is disabled (lib/viewer/outlineLink.js).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -39,7 +40,7 @@ test("the picker text and the disabled reason", () => {
 });
 
 test("wiring: ViewerModule's picker lists every name, disables single ones, and the button carries the reason", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /const outlineNames = useMemo\(\(\) => outlineLinkCandidates\(sections, boundaries\), \[sections, boundaries\]\);/);
   assert.match(v, /<option key=\{o\.name\} value=\{o\.name\} disabled=\{!!o\.single\}>\{outlineOptionText\(o\)\}<\/option>/);
   assert.match(v, /disabled=\{!linkableOutline\(outlineNames, wireframeName\)\} title=\{linkDisabledReason\(outlineNames, wireframeName\) \|\| undefined\}/);

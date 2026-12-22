@@ -1,5 +1,6 @@
 // TASKS.csv #1705 — saved sections' traces ('lines in 3D') are screen-space lines of a fixed pixel width (Line2 / LineMaterial),
 // not world-width ribbons that perspective blew up into ~25 px bars over the holes when zoomed in.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -57,7 +58,7 @@ test("a fence's lines are one thin line each; clearing disposes everything", () 
 });
 
 test("wiring: ViewerModule loads the traces on first use and keeps the #1980 guard", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const v = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.ok(v.includes("const group = sectionLinesGroupRef.current;\n    if (!group || buildDefer.skip()) return; // #1980"));
   assert.match(v, /import\("\.\.\/lib\/viewer\/sectionTraces\.js"\)\.then\(\(m\) => \{ if \(live\) \{ m\.buildSectionTraces\(group, want \? sections : \[\]/);
   assert.ok(!/width \* 2\.6/.test(v), "the ribbon code is gone from ViewerModule");

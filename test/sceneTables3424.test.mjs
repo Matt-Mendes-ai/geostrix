@@ -1,6 +1,7 @@
 // TASKS.csv #3424 step 2 — the 3D View's custom-layer readers that built every row of a layer held as a Table (found by the probe build:
 // a copy by spread, the mirror back to the store, the scene's grouping by hole and its per-row tooltips, the unit-source scan, the alpha
 // picks, the layer list's count). Each works from the table, and gives what the rows gave. Synthetic data.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -102,7 +103,7 @@ test("wiring: the scene groups a Table layer by index and its tooltips keep the 
   assert.match(scene, /const tableOfLayer = \(l\) => \{ const r = rowsRefOf\(l\); return isTable\(r\) \? r : null; \};/);
   assert.match(scene, /!t \? byHoleIf\(l\.id, l\.rows\) : !rebuild\.has\(l\.id\) \? NO_HOLES : tableOps\.indicesByHole\(t, patched\.has\(l\.id\) \? patchHoles\(l\.id\) : null\)/);
   assert.match(scene, /const row = lt \? rowOf\(lt, entry\) : entry;/);
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerWithSidebar();
   assert.match(vm, /return layerWith\(l, \{ group \}\); \/\/ #3424/);
   assert.match(vm, /\(\{layerRowCount\(l\) \/\* #3424 \*\/\}\)<\/span>/);
   assert.doesNotMatch(vm, /return \{ \.\.\.l, group \};/);

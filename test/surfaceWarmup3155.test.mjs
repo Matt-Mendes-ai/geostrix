@@ -1,5 +1,6 @@
 // TASKS.csv #3155 (side 5's follow-up) — the modelled-surface shaders are compiled at idle against the view's own scene and camera, so the
 // first surface of a kind does not pay the compile in its landing (~35 ms).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -28,7 +29,7 @@ test("no renderer, or a compile that throws: nothing done, the scene as it was",
 });
 
 test("the view schedules it at idle, out of the startup bundle, and cancels it on unmount; it matches what the runs land", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /requestIdleCallback\(\(\) => import\("\.\.\/lib\/viewer\/surfaceWarmup\.js"\)\.then\(\(m\) => \{ if \(rendererRef\.current === renderer\) m\.warmSurfacePrograms\(renderer, scene, camera\); \}\)/);
   assert.match(v, /if \(warmId != null\) cancelIdleCallback\(warmId\); \/\/ #3155/);
   assert.doesNotMatch(v, /^import .*surfaceWarmup/m);

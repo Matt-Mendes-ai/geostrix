@@ -1,4 +1,5 @@
 // TASKS.csv #3281, #3282, #3283 (review #3195, Galore Creek, 3D Modelling Lows)
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -19,11 +20,11 @@ test("#3282 the Structures menu counts the model area's picks first; the Downhol
   assert.match(p, /oriented in the model area \(\{k2\} of \{n2\} in the project\)/);
   const d = read("../src/components/DownholeStructurePlot.jsx");
   assert.match(d, /useState\(\(\) => \(isChecked && holeIds\.find\(\(id\) => isChecked\(id\)\)\) \|\| holeIds\[0\] \|\| ""\)/);
-  assert.match(read("../src/modules/ViewerModule.jsx"), /isChecked=\{\(id\) => visibleHoles\?\.\[id\] !== false\}/);
+  assert.match(viewerWithSidebar(), /isChecked=\{\(id\) => visibleHoles\?\.\[id\] !== false\}/);
 });
 
 test("#3283 a unit volume's type is listed; codes sort without regard to case; the TSurf names its EPSG", () => {
-  assert.match(read("../src/modules/ViewerModule.jsx"), /\{ key: "unit_volume", label: "Unit volume \(closed\)" \}/);
+  assert.match(viewerWithSidebar(), /\{ key: "unit_volume", label: "Unit volume \(closed\)" \}/);
   assert.match(modellingPanesSource(), /\.sort\(\(a, b\) => a\.localeCompare\(b, undefined, \{ sensitivity: "base", numeric: true \}\)\)/);
   const geometry = { attributes: { position: { array: new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]), count: 3, itemSize: 3 } }, index: null, getIndex: () => null, getAttribute: (k) => geometry.attributes[k] };
   let ts;

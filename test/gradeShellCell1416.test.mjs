@@ -1,5 +1,6 @@
 // TASKS.csv #1416 (review #1352) — the grade shell at its default cell size takes the cell that fits the block budget
 // instead of failing, a cell size the geologist chose still fails with the hint; the two budget menus read alike.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 
 const runs = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
 const panes = modellingPanesSource();
-const viewer = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+const viewer = viewerWithSidebar();
 
 test("the default cell size is the shared constant", () => {
   assert.equal(NUMERIC_CELL_DEFAULT, 50); // Matt, 2026-11-20 (was 10)

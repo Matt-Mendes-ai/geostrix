@@ -45,7 +45,7 @@ ${info?.componentStack || ""}`.slice(0, 6000) }); if (list.length > 50) list.spl
         <div role="alert" style={{ margin: this.props.scope === "modal" ? "10vh auto" : 24, maxWidth: 560, background: "var(--color-bg)", border: "1px solid var(--color-danger-border-strong)", borderRadius: 8, padding: "18px 22px", position: this.props.scope === "modal" ? "fixed" : "static", inset: this.props.scope === "modal" ? "0 0 auto 0" : undefined, zIndex: 1000, boxShadow: "0 6px 24px rgba(0,0,0,0.18)" }}>
           <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-danger-solid)", marginBottom: 8 }}>{tr("{what} hit an error and was closed.", { what })}</div>
           <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 12, wordBreak: "break-word" }}>{String(this.state.error?.message || this.state.error)}</div>
-          <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 14 }}>{tr("Your project is still open and nothing has been lost. Saving now is a good idea.")}</div>
+          <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 14 }}>{tr("Nothing has been lost. Saving now is a good idea.")}</div>
           {this.props.onSave && (
             <button onClick={async () => { const r = await this.props.onSave(); if (r?.inUse) (await saveLazy()).saveFailed(r); else if (r && !r.ok && r.error) askAlert(tr("The project could not be saved: {error}", { error: r.error })); /* #467 */ }} className="gs-btn" style={{ marginRight: 10 }}>{tr("Save project…")}</button>
           )}

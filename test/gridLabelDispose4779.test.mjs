@@ -1,4 +1,5 @@
 // TASKS.csv #4779 — replacing the labelled 3D grid releases each label's canvas texture, once. Made-up grid.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -30,7 +31,7 @@ test("a texture the group does not own is left alone", () => {
 });
 
 test("the view disposes through this function", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /import \{ disposeThreeGroup \} from "\.\.\/lib\/viewer\/disposeGroup\.js"/);
   assert.doesNotMatch(v, /function disposeThreeGroup/);
 });

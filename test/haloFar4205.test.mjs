@@ -1,6 +1,7 @@
 // TASKS.csv #4205 (Kendal review) — an alteration halo from 5 holes at 3 sites was 99 % farther than 50 m from any logged interval, yet it was drawn solid with its
 // volume (1.4 billion m³) in the tooltip and the message, and the guided card and the Result step gave no volume and no shares. Now a halo half or more of which is
 // far from the logs (#1740's count) is drawn faint with no volume, said on the card, in Result and in the surface list. Synthetic records.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -39,5 +40,5 @@ test("#4205 the run: far from the logs at half or more means faint, no volume in
   assert.ok(r.includes('v5: farWithheld ? tr(", no volume (far from the logs)")'));
   // the farWithheld test comes after the far count it reads, and the record after both
   assert.ok(r.indexOf("const farLogs = farFromSamples(") < r.indexOf("const farWithheld =") && r.indexOf("const farWithheld =") < r.indexOf('volumeWithheldWhy: "far"'));
-  assert.ok(read("../src/modules/ViewerModule.jsx").includes('s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume (far from the logs)")'));
+  assert.ok(viewerWithSidebar().includes('s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume (far from the logs)")'));
 });

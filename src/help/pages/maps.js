@@ -53,6 +53,9 @@ export default [
     instead: [{ text: "A scanned map with no coordinates", to: "Maps > Georeference (All tools)" }],
     keys: ["Source CRS", "Keep full detail"],
     summary: "Imports a georeferenced GeoTIFF, Geosoft .gxf or Geosoft / Surfer .grd grid as a raster, reprojected into the project CRS and draped on the terrain.",
+    when: "When a grid or georeferenced image should be draped, compared or filtered.", // TASKS.csv #5217
+    needs: "A GeoTIFF, .gxf or .grd file and its CRS. Filters need a grid that kept its values.",
+    result: "The raster on the map and in 3D. A filter keeps the original and gives a new grid, Euler points or a spectrum graph.",
     more: "Source CRS sits above the import button and also applies to files dropped on the window. Keep a GeoTIFF's own tag; set it for a .gxf, which has none, or for a wrong tag.\n\nA Geosoft .grd's .gi side file names its CRS: select or drop it with the grid. A side file GeoStrix cannot read is named in the import note: set the Source CRS. When the grid's CRS differs from the project's by one shift (a datum change in the same zone), the grid is moved and keeps its values; otherwise it is resampled into a picture, which keeps colours only.\n\nEach raster then has its own drape on the terrain, an elevation and an opacity. A raster placed flat above the collars hides no hole top from the side, but covers the collars, boundaries and lines below it from above.\n\nSpectral index: the Sentinel-2 iron-mineral, ratio, composite and PCA products follow Grant Boxer's Sent2_Processing_Plugin v1.23.0, used with permission. His iron-mineral limits (the mask keeps NDVI 0 to 0.3 and NDWI of 0 or less) are defaults: change them under Limits. A .SAFE folder keeps its bands five folders down: when their full paths pass 260 characters, Windows will not let GeoStrix read them from the folder. Use a shorter folder path, such as C:\\S2.",
     notFor: [],
     fields: [

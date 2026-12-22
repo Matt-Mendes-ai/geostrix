@@ -1945,6 +1945,7 @@ export function StoreProvider({ children }) {
   undoSnapshotRef.current = undoSnapshot;
   const [undoCount, setUndoCount] = useState(0); // just for UI enable/disable — the stacks themselves live in refs so pushing to them doesn't itself trigger renders
   const [redoCount, setRedoCount] = useState(0);
+  const [historySeq, setHistorySeq] = useState(0); // TASKS.csv #5347 — one more for every Undo / Redo: open section windows follow
   const undoPast = useRef([]);
   // TASKS.csv #2806 — a big map layer dropped from the older undo steps is said once (the window's message line, as Undo's own)
   const sayUndoCap = (names) => { const message = cappedNotice(names); if (message) try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: true, message } })); } catch { /* no window */ } };
@@ -2101,6 +2102,7 @@ export function StoreProvider({ children }) {
     const show = pageAfterUndo(cur.layoutPages, prev.layoutPages, activeLayoutPageId, undoPageOf.current.get(prev)); // #3935 — the page this step changes
     undoPageOf.current.set(cur, show); // a Redo comes back to it
     applySnapshot(prev, show);
+    setHistorySeq((n) => n + 1);
     setUndoCount(undoPast.current.length);
     setRedoCount(undoFuture.current.length);
     const later = lastOutsideUndo.current && lastOutsideUndo.current.at >= at ? lastOutsideUndo.current.keys : []; // #1888
@@ -2114,6 +2116,7 @@ export function StoreProvider({ children }) {
     const show = pageAfterUndo(cur.layoutPages, next.layoutPages, activeLayoutPageId, undoPageOf.current.get(next)); // #3935
     undoPageOf.current.set(cur, show);
     applySnapshot(next, show);
+    setHistorySeq((n) => n + 1);
     setUndoCount(undoPast.current.length);
     setRedoCount(undoFuture.current.length);
     return { keys: changedKeys(cur, next), later: [] }; // #1087
@@ -2317,7 +2320,7 @@ export function StoreProvider({ children }) {
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
     startProjectJob, jobNotes, dismissJobNote, tabIdOfProjectKey, // #3953; tabIdOfProjectKey: #3963
     viewSynced, viewWanted, // #5337
-    undo, redo, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, undoCheckpoint: commitUndoBurst, // #3184
+    undo, redo, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, historySeq, undoCheckpoint: commitUndoBurst, // #3184
     // TASKS.csv #3110 — a NEW calculated element's Add (GeochemModule): its own undo step, holding a token instead of the old assay table
     setAssaysWithInverse: (next, symbol) => { commitUndoBurst(); undoIntent.current = { next, token: calcUndoToken(next, symbol) }; setAssays(next); },
   };

@@ -1,5 +1,6 @@
 // TASKS.csv #3989 — Model from map honouring the map: the mapped unit per terrain node and the 'where it differs' overlay, each top's orientations
 // from the dips near its own contacts, the map's own colour for a unit. Made-up map and points.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -73,7 +74,7 @@ test("#3989 wiring: per-top orientations, the map's colours, the fit and its ove
   assert.match(m, /fitToMap\(mapGrid, mapUnits, stackOpts\.mapLayer, stackOpts\.mapField,/);
   assert.match(m, /visible: false, provenance: \{ tool: DIFFER_TOOL/);
   assert.match(m, /r\.provenance\?\.tool === PREDICTED_TOOL\)\.forEach\(\(r\) => removeRaster/); // a rerun's predicted map replaces the last
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const vm = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.match(vm, /sm\.toReplace\(sm\.sameModelBlocks\(voxelModels, lb\), "blocks"\)/);
   assert.match(vm, /sm\.toReplace\(sm\.sameModelVolumes\(implicitSurfaces, lb\), "volumes"\)/);
   assert.match(vm, /addRaster, rasters, removeRaster, updateRaster,/);

@@ -34,6 +34,6 @@ test("wiring (A): the Blocks step's preview, the count's request only, one Previ
   assert.match(slot, /\{preview\.stale && preview\.onCancel && <button/);
   assert.match(dlg, /<StepPreview preview=\{step\.preview\}/);
   for (const f of ["components/PreviewPlan.jsx"]) {
-    for (const eager of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/ViewerModule.jsx"]) assert.doesNotMatch(src(eager), new RegExp(f.split("/").pop().replace(/\./g, "\\.")), `${eager} imports ${f}`);
+    for (const eager of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/viewer/ModellingSidebar.jsx", "modules/ViewerModule.jsx"]) assert.doesNotMatch(src(eager), new RegExp(f.split("/").pop().replace(/\./g, "\\.")), `${eager} imports ${f}`);
   }
 });

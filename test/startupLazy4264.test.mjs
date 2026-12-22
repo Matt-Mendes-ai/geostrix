@@ -1,6 +1,7 @@
 // TASKS.csv #4264 — about 31 kB of first-screen JavaScript that only a later click uses now loads on first use (the startup bundle 1,839.3 -> about 1,808 kB; budget 1,840 kB). Found by diffing the
 // minified bytes per source file of the startup chunks (sourcemaps) and asking, of each module only ViewerModule imports, whether the first screen calls it. Pinned as #4084's / #4263's tests do:
 // the STATIC import graph from src/main.jsx (a dynamic import() is a chunk of its own) must not reach these modules, and ViewerModule loads each where it is used.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -44,9 +45,9 @@ test("#4264 the startup import graph has no static path to the modules that load
 });
 
 test("#4264 ViewerModule loads each where it is used", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /const ModelResultBlock = lazyPart\(\(\) => import\("\.\.\/components\/ModelResultBlock\.jsx"\)\)/);
-  assert.match(v, /const GeomlResultBlock = lazyPart\(\(\) => import\("\.\.\/components\/GeomlResultBlock\.jsx"\)\)/);
+  const v = viewerWithSidebar();
+  assert.match(v, /const ModelResultBlock = lazyPart\(\(\) => import\("(\.\.\/)+components\/ModelResultBlock\.jsx"\)\)/);
+  assert.match(v, /const GeomlResultBlock = lazyPart\(\(\) => import\("(\.\.\/)+components\/GeomlResultBlock\.jsx"\)\)/);
   assert.match(v, /const OmfObjectRow = lazyPart\(\(\) => import\("\.\/viewer\/OmfObjectRow\.jsx"\)\)/);
   assert.match(v, /const LayerQuickPanel = lazyPart\(\(\) => import\("\.\/viewer\/ViewerPartsLate\.jsx"\)\.then\(\(m\) => \(\{ default: m\.LayerQuickPanel \}\)\)\)/);
   assert.match(v, /const VoxelRangeRow = lazyPart\(\(\) => import\("\.\/viewer\/ViewerPartsLate\.jsx"\)\.then\(\(m\) => \(\{ default: m\.VoxelRangeRow \}\)\)\)/);

@@ -1,12 +1,13 @@
 // TASKS.csv #3904 (platform redesign, P2) — the 3D Modelling, Mine Design and Targeting ribbons moved out of ViewerModule.jsx into
 // viewer/ModeRibbons.jsx, unchanged. The buttons themselves are pinned by their own rows' tests (#2390, #3003, #2705, #2261).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("#3904 ViewerModule renders the three mode ribbons through ModeRibbons, once, hidden when bare; no ribbon JSX is left in it", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.equal(v.split("<ModeRibbons ").length, 2);
   assert.match(v, /<ModeRibbons \{\.\.\.\{ mode, paneProps, simpleTools, project, plannedHoles, pickHoleMode, setPickHoleMode, setToolPane, exportPlannedHoles, [^}]*\}\} show=\{visible && !bare\} \/>/);
   assert.doesNotMatch(v, /<Ribbon |<RibbonGroup |<RibbonButton /);

@@ -1,5 +1,6 @@
 // TASKS.csv #2693 — an artificially closed grade shell's note gives what its own (flat) search implies; TASKS.csv #2703 — the planned-hole
 // export's date is the local calendar day.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,7 +21,7 @@ test("#2693 flatSearchAxes: a flat ellipsoid (thinnest axis a third of the longe
 });
 
 test("#2693 ViewerModule passes the shell's params; the sentence is for grade shells only and translated", () => {
-  assert.match(src("modules/ViewerModule.jsx"), /<ClosureNote type=\{s\.type\} params=\{s\.params\} \/\* #2693 \*\/ \/>/);
+  assert.match(viewerWithSidebar(), /<ClosureNote type=\{s\.type\} params=\{s\.params\} \/\* #2693 \*\/ \/>/);
   const n = src("modules/viewer/ClosureNote.jsx");
   assert.match(n, /type === "unit_body" \|\| type === "alteration_envelope" \? null : flatSearchAxes\(params\)/);
   const key = "With this shell's flat search ({a} × {b} × {c} m along its trend), doubling the radius multiplies the volume by about four where its top and base are grade boundaries, and by up to eight where it closes on every side.";
@@ -29,7 +30,7 @@ test("#2693 ViewerModule passes the shell's params; the sentence is for grade sh
 });
 
 test("#2703 the planned-hole export dates the file by the local day", () => {
-  const v = src("modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /const today = localDate\(\); \/\/ #2703/);
   assert.ok(!v.includes("new Date().toISOString().slice(0, 10)"));
 });

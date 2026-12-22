@@ -2,6 +2,7 @@
 // as they were (same text): the Python engine's jobs (desktop.js -> desktopJobs.js; the connection, ensureSidecarUp and pythonHealth stay for the
 // status bar), the 3D View's sample loaders (ViewerModule -> viewer/sampleExtras.js) and its five vector writers (-> viewer/vectorExport.js).
 // Pinned as #4264's test does: the STATIC import graph from src/main.jsx must not reach them, and each caller loads them where it is used.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -46,7 +47,7 @@ test("#4712 the jobs left desktop.js whole; the connection stayed", () => {
 });
 
 test("#4712 ViewerModule loads the sample loaders and the writers where they are used, with the values they read before", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /const loadSampleBound = async \(which, bound\) => \(await import\("\.\/viewer\/sampleExtras\.js"\)\)\.loadSampleBound\(which, bound, \{ loadSampleProject, surfaceElements, assayElements, showOnLoad, sampleLithOnly, importStateRef, setTaskProgress, voxelCellBudget \}\);/);
   assert.match(v, /const vectorExport = \(name\) => async \(\.\.\.a\) => \(await import\("\.\/viewer\/vectorExport\.js"\)\)\.vectorExporters\(\{ project, setNotices, buildVectorFeatures \}\)\[name\]\(\.\.\.a\);/);
   for (const n of ["exportVectorShapefile", "exportVectorGeoPackage", "exportVectorKML", "exportVectorDXF", "exportVectorGocad"]) assert.ok(v.includes(`${n} = vectorExport("${n}")`), n);

@@ -1,5 +1,6 @@
 // TASKS.csv #3766 (Scottie Gold review) — the Implicit run's fallback orientation is the plane of least spread of the contact points, not a regression of
 // elevation on easting / northing (which gave 39° where the contacts lie on a plane dipping 74°). Synthetic points.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -50,7 +51,7 @@ test("wiring: modellingRuns reads it, ViewerModule no longer carries the regress
   const m = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(m, /import \{ estimateOrientationFromPoints \} from "\.\.\/\.\.\/lib\/viewer\/contactOrientation\.js";/);
   assert.match(m, /the assigned geology trend \\"\{name\}\\" dips \{tdip\}° towards \{taz\}°/);
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.doesNotMatch(v, /estimateOrientationFromPoints/);
   assert.doesNotMatch(v, /Cramer's rule/);
 });

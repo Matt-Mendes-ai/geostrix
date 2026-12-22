@@ -1,6 +1,7 @@
 // TASKS.csv #2814 — the hidden 3D View (FreezeStore, #438) kept the store value of the moment it was hidden, so a big map layer removed in
 // another tab stayed in memory until the view was shown again. The hold now takes the live value when it still has a big layer the project
 // no longer has (one render of the hidden view); other writes still skip it.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -44,7 +45,7 @@ test("#2873 a raster or block model removed while hidden releases the hold; edit
 });
 
 test("#2783 the shell line names the restricting solid and the Model area; the estimate's tooltip its trend and grid", () => {
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /\{s\.params\.domain \? tr\(" · inside \\"\{solid\}\\"", \{ solid: s\.params\.domain \}\) : ""\}\{s\.params\.modelArea \? tr\(" · model area: \{area\}", \{ area: s\.params\.modelArea \}\) : ""\}/);
   const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.match(g, /\$\{p\.searchTrend\?\.name \? `, trend "\$\{p\.searchTrend\.name\}"/);

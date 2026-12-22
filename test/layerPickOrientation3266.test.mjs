@@ -1,5 +1,6 @@
 // TASKS.csv #3266 (review #3195, Galore Creek) — interval rows with both alpha and beta (a fault-zone layer's FLT_ALPHA / FLT_BETA, the Veins
 // layer's VN_ALPHA / VN_BETA) were never oriented: 'alpha only (no beta)' in the Stereonet, nothing in Structures or the stack's fault list.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,7 +45,7 @@ test("#3266 the picks with a beta are oriented as a structure file's are, on the
 });
 
 test("#3266 wiring: the modelling layers, the Structures menu, the Stereonet and the Downhole plot take them", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const v = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.match(v, /const layerPicks = useMemo\(\(\) => orientedLayerPicks\(\{ structure: layers\.structure, customLayers, veins: layers\.vein, collars, survey, method: desurveyMethod \}\)/);
   assert.match(v, /const modelLayers = useMemo\(\(\) => \(modelArea === "checked" \? restrictLayersToHoles\(unitLayersP, visibleHoles\) : unitLayersP\)/);
   assert.match(v, /const struct_types = distinctValues\(unitLayersP\.structure \|\| \[\]\)/);

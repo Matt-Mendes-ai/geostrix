@@ -1,5 +1,6 @@
 // TASKS.csv #5296 phase 2 — the camera marks of the core photos: where a mark sits (3D and section), which marks a section draws, the nearest mark to a pointer, and the wiring that
 // keeps startup unchanged (everything lazy, no new store state, the section window hands a click to the main window through the main process).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -64,7 +65,7 @@ test("the caption names the hole, the interval, the label and how many more phot
 test("startup: the store has no new photo state, and the marks code is loaded only with the photo host", () => {
   const store = read("src/lib/store.jsx");
   assert.doesNotMatch(store, /corePhotoMarks|photoMarks/);
-  const vm = read("src/modules/ViewerModule.jsx");
+  const vm = viewerWithSidebar();
   assert.doesNotMatch(vm, /corePhotoMarks3d|marks3d|nearestMark/, "the 3D marks are not imported by the startup module");
   assert.doesNotMatch(vm, /corePhotos.*photoIndex|photoIndex|photoShow/, "ViewerModule gains no photo code: the host is mounted as it is, and a hole's menu sends the action");
   assert.match(vm, /<CorePhotosHost \/>/, "mounted with nothing passed in");

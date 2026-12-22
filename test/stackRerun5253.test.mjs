@@ -1,6 +1,7 @@
 // TASKS.csv #5253 (Main's OK, 2026-12-19) — a new run of a Strat. stack shows its own surfaces and hides (never deletes) the earlier run's of the
 // same stack, said in one line with Undo; Ctrl+Z of the run shows them again, Redo hides them again. Imported surfaces, other stacks and
 // other runs are untouched. Synthetic surfaces only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -69,10 +70,10 @@ test("#5253 wiring: the stack run tags and hides, the notice has an Undo action,
   // startup does not pay for it: surfaceUndo (loaded with the 3D view) imports the helper only when a surface needs it
   assert.doesNotMatch(undo, /^import[^\n]*stackRerun/m);
   assert.match(undo, /if \(cur\.some\(\(s\) => s\?\.hiddenByRun\)\) import\("\.\.\/\.\.\/lib\/viewer\/stackRerun\.js"\)\.then\(\(m\) => m\.followUndo\(\{ cur, gone, back, setImplicitSurfaces, meshesRef: implicitMeshesRef \}\)\)/);
-  for (const f of ["src/modules/ViewerModule.jsx", "src/modules/viewer/NoticeLine.jsx", "src/modules/viewer/useModelling.js"]) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /stackRerun/, f);
+  for (const f of ["src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx", "src/modules/viewer/NoticeLine.jsx", "src/modules/viewer/useModelling.js"]) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /stackRerun/, f);
   const line = readFileSync(new URL("../src/modules/viewer/NoticeLine.jsx", import.meta.url), "utf8");
   assert.match(line, /<button type="button" className="gs-btn gs-btn--sm" onClick=\{action\.run\}>/, "a real button: in the tab order, Enter / Space");
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerWithSidebar();
   assert.match(vm, /action=\{n\?\.action\}/, "the Recent messages line");
   assert.match(vm, /setToast\(\{ text: noticeText\(last\), level, key, action: last\?\.action \}\)/, "the toast");
   assert.match(vm, /onFocus=\{holdToast\} onBlur=\{releaseToast\}/, "keyboard focus holds the toast as the pointer does");
