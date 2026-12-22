@@ -24,7 +24,7 @@ test("#1450 a typed 25 m cell over the soil grid gives 140 x 188 cells instead o
 
 test("#1450 the pane offers the area and the cell, saves them in the recipe and builds the grid from them", () => {
   const p = readFileSync(new URL("../src/components/EvidenceOverlayPane.jsx", import.meta.url), "utf8");
-  assert.ok(p.includes('aria-label={tr("Grid area")}') && p.includes('aria-label={tr("Grid cell size (m)")}'));
+  assert.ok(p.includes('aria-label={tr("Grid area")}') && p.includes('aria-label={acrossLabel(tr("Grid cell size (m)"))}'));
   assert.ok(p.includes("evidenceGrid({ extent: ext, cellSize: cellTyped })"));
   assert.ok(p.includes("grid: { area: gridArea, cell: cellTyped"));
 });

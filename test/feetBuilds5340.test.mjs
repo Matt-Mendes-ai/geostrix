@@ -14,13 +14,14 @@ const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-feet534
 process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 // one bundle for the runs and the unit state they read
 const entry = ["viewer/modellingRuns", "viewer/faultRun", "viewer/mcpFaultRun", "viewer/veinLine", "viewer/intrusionRun", "viewer/mcpModelAction"].map((m) => `export * from "./src/modules/${m}.js";`).join("")
+  + 'export { default as SculptPanel } from "./src/components/SculptPanel.jsx";'
   + 'export * from "./src/components/useMcpEstimate.js"; export { default as StepPane } from "./src/components/StepPane.jsx";'
   + 'export { makeOffsetSurface } from "./src/modules/viewer/importSolid.js";'
   + 'export { startInversionJob } from "./src/lib/inversionJobs.js";'
   + 'export { faultSpec } from "./src/lib/faultEvidence.js"; export { tracedEvidence } from "./src/lib/traceFit.js";'
   + 'export { setUnitsProject, acrossLabel } from "./src/lib/metreUnits.js"; export { installEpsgRegistry } from "./src/lib/crsDefs.js";';
 fs.writeFileSync(out, buildSync({ stdin: { contents: entry, resolveDir: root, loader: "js" }, bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
-  external: ["react", "react-dom", "three"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" }).outputFiles[0].text);
+  external: ["react", "react-dom", "three", "lucide-react", "@phosphor-icons/react"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" }).outputFiles[0].text);
 const L = await import(pathToFileURL(out).href);
 const { createModellingRuns, setUnitsProject, installEpsgRegistry } = L;
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
@@ -184,7 +185,7 @@ test("the variogram, geoML, surface solids, structure fit and domain update ask 
 const ACROSS = {
   "components/SampleGridPanel.jsx": ["Cell (m)", "Blank beyond (m)", "Samples about {s} m apart: {c} m cells, blank beyond {b} m."],
   "components/HoleValueGridPanel.jsx": ["Cell (m)", "Blank beyond (m)"],
-  "components/EvidenceOverlayPane.jsx": ["Cell (m)", "Grid cell size (m)"],
+  "components/EvidenceOverlayPane.jsx": ["Cell (m)", "Grid cell size (m)", "Reach (m)"],
   "components/CatchmentsPanel.jsx": ["Snap sites within (m)"],
   "components/LevellingPanel.jsx": ["Same site (m)"],
   "components/SurveyPlannerPanel.jsx": ["Line spacing (m)", "Station spacing (m)"],
@@ -194,7 +195,10 @@ const ACROSS = {
   "modules/viewer/ViewerParts.jsx": ["Grid size (m)", "Buffer (m)"],
   "modules/ViewerModule.jsx": ["Width (m)"],
   "modules/LayoutModule.jsx": ["Grid (m)", "Grid spacing (m)"],
-  "modules/GeophysicsModule.jsx": ["Crop buffer around the drillholes (m)"],
+  "modules/GeophysicsModule.jsx": ["Crop buffer around the drillholes (m)", "Blank > (m)"],
+  "modules/viewer/FenceOptions.jsx": ["Margin (m)"],
+  "components/FdemPane.jsx": ["One sounding per (m of path)", "Sounding spacing (m)"],
+  "components/GeoreferencerModal.jsx": ["Error (m)"],
 };
 
 test("across-ground labels read ft in a feet project, in every language, and are untouched elsewhere", () => {
@@ -235,4 +239,15 @@ test("an offset copy along the normal waits for metres; a vertical one is in met
   assert.deepEqual(await tried(FEET, "normal"), { read: 0, said: [REASON] });
   assert.deepEqual(await tried(FEET, "vertical"), { read: 1, said: [] });
   for (const [name, project] of Object.entries(OTHERS)) assert.deepEqual(await tried(project, "normal"), { read: 1, said: [] }, name);
+});
+
+test("the sculpt brush, a 3D distance, waits for metres", () => {
+  const panel = (project) => { setUnitsProject(project); return renderToStaticMarkup(React.createElement(L.SculptPanel, { surface: { id: "s1" }, sculpt: { targetId: null, historyDepth: 0 } })); };
+  assert.match(panel(FEET), /<button[^>]*disabled=""/);
+  assert.ok(panel(FEET).includes(REASON));
+  for (const [name, project] of Object.entries(OTHERS)) {
+    assert.ok(!/disabled=""/.test(panel(project)), name);
+    assert.ok(!panel(project).includes(REASON), name);
+  }
+  assert.match(fs.readFileSync(path.join(root, "src/lib/useSculpt.js"), "utf8"), /const begin = useCallback\(\(id\) => \{\s*if \(metresBlock\(\)\)/);
 });
