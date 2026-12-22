@@ -138,21 +138,21 @@ import { outcropLegendGroup /* TASKS.csv #1437 */, ASSAY_ELEMENT_COLORS, assayCo
 const SurfaceAnomalyControls = React.lazy(() => import("../components/SurfaceAnomalyControls.jsx"));
 const EvidenceOverlayPane = React.lazy(() => import("../components/EvidenceOverlayPane.jsx"));
 const SlicePlaceRow = React.lazy(() => import("../components/SlicePlaceRow.jsx")); // TASKS.csv #3431
-const PitShellPane = React.lazy(() => import("../components/PitShellPane.jsx")); // TASKS.csv #1341
-const DesignLinesPane = React.lazy(() => import("../components/DesignLinesPane.jsx")); // TASKS.csv #1342
-const PitDesignPane = React.lazy(() => import("../components/PitDesignPane.jsx")); // TASKS.csv #1874
-const DesignStringsPane = React.lazy(() => import("../components/DesignStringsPane.jsx")); // TASKS.csv #1876
-const NestedPitsPane = React.lazy(() => import("../components/NestedPitsPane.jsx")); // TASKS.csv #1875
-const StopesPane = React.lazy(() => import("../components/StopesPane.jsx")); // TASKS.csv #1879
+const PitShellPane = React.lazy(() => import("../components/PitShellPane.jsx").then(metresOnly)); // TASKS.csv #1341
+const DesignLinesPane = React.lazy(() => import("../components/DesignLinesPane.jsx").then(metresOnly)); // TASKS.csv #1342
+const PitDesignPane = React.lazy(() => import("../components/PitDesignPane.jsx").then(metresOnly)); // TASKS.csv #1874
+const DesignStringsPane = React.lazy(() => import("../components/DesignStringsPane.jsx").then(metresOnly)); // TASKS.csv #1876
+const NestedPitsPane = React.lazy(() => import("../components/NestedPitsPane.jsx").then(metresOnly)); // TASKS.csv #1875
+const StopesPane = React.lazy(() => import("../components/StopesPane.jsx").then(metresOnly)); // TASKS.csv #1879
 import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #1616 — the estimate's ground without a terrain; #3159
 import { useSurfacePlacement } from "./viewer/useSurfacePlacement.js"; import SurfacePlacementNotices from "./viewer/SurfacePlacementNotices.jsx"; // TASKS.csv #2485
 let solidSeq = 0; // TASKS.csv #1887 — distinct ids for solids added within one millisecond
 import { customColour, customLegendGroups, customFields } from "../lib/customColour.js"; // TASKS.csv #1697
 import { terrainShortName } from "../lib/terrainSource.js"; // TASKS.csv #3949 — the section's ground label
 import { fieldColourer } from "../lib/fieldColours.js"; // TASKS.csv #3704
-const DumpPane = React.lazy(() => import("../components/DumpPane.jsx")); // TASKS.csv #1880
+const DumpPane = React.lazy(() => import("../components/DumpPane.jsx").then(metresOnly)); // TASKS.csv #1880
 const InterpretPane = React.lazy(() => import("../components/InterpretPane.jsx")); // TASKS.csv #1152
-const UndrilledZonesPane = React.lazy(() => import("../components/UndrilledZonesPane.jsx")); // TASKS.csv #1139 // TASKS.csv #851 — Targeting: fuzzy overlay / weights of evidence
+const UndrilledZonesPane = React.lazy(() => import("../components/UndrilledZonesPane.jsx").then(metresOnly)); // TASKS.csv #1139 // TASKS.csv #851 — Targeting: fuzzy overlay / weights of evidence
 import { sliceReadoutText } from "../lib/sliceReadout.js";
 import { sliceTraces, medianCollarPos, slabSummary, slabSummaryText } from "../lib/viewer/slicePlace.js"; // TASKS.csv #3258
 const buildVectorFeaturesOf = async (...a) => (await import("../lib/viewer/vectorFeatures.js")).buildVectorFeatures(...a); // TASKS.csv #1083; #4075 — startup size: loaded by the first vector export
@@ -240,7 +240,7 @@ const SectionGuideCard = lazyPart(() => import("./viewer/ViewerPartsSectionGuide
 import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
-import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
+import { fig, mapUnitMetres, metresOnly } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
 import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole, pointInDomain } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
@@ -1935,8 +1935,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     if (!terrain || !tracesRef.current?.length) return;
     const plan = seeThroughPlan(terrain, rasters, tracesRef.current, collars); // #5338: its own holes only
     if (!plan) return;
-    updateTerrain(plan.terrain);
-    plan.rasters.forEach((id) => updateRaster(id, { opacity: SEE_THROUGH }));
+    updateTerrain(plan.terrain, { derived: true }); // #5342 — worked out again at the next open: not work to save
+    plan.rasters.forEach((id) => updateRaster(id, { opacity: SEE_THROUGH }, { derived: true }));
     setNotices((p) => [...p, notice("The holes are under the terrain: it is drawn half see-through (Opacity under Rasters & terrain).")]);
   }, [terrain, tracesSeq]); // rasters read as they are when the holes or the terrain change
   // TASKS.csv #4176 — the rasters a new terrain draped (store addTerrain: drapedWith), said once per terrain
@@ -3237,7 +3237,7 @@ ${describeTrend(t)}` };
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xd98c3a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
       const name = tr("{a} – {b} (vein solid)", { a: hw.name, b: fw.name });
-      mesh.userData = { tip: `${name}\n${(w.volume / 1e6).toFixed(3)} Mm³, true thickness ${w.thickness.min.toFixed(1)}–${w.thickness.max.toFixed(1)} m` };
+      mesh.userData = { tip: `${name}\n${fig((w.volume / 1e6).toFixed(3))} Mm³, true thickness ${w.thickness.min.toFixed(1)}–${w.thickness.max.toFixed(1)} m` };
       implicitGroupRef.current?.add(mesh);
       const id = `impl_${Date.now()}_veinsolid`;
       implicitMeshesRef.current[id] = mesh;
@@ -3247,7 +3247,7 @@ ${describeTrend(t)}` };
           attitude: `${w.dip.toFixed(0)}° dip towards ${w.dipDir.toFixed(0)}°`, gridCellM: +w.cellM.toFixed(2), nodesWhereWallsMeet: w.pinchedNodes, ends: "where either wall ends or the walls meet; not extended", builtAt: new Date().toISOString() },
       }]);
       setNotices((p) => [...p, notice("Vein solid from \"{a}\" and \"{b}\": {v} m³, true thickness {t0}–{t1} m (mean {tm} m), {dip}° dip towards {dd}°. It ends where either wall ends and is stepped at {cell} m cells along its edges.{pinch}", {
-        a: hw.name, b: fw.name, v: Number(w.volume.toPrecision(3)).toLocaleString(), t0: w.thickness.min.toFixed(1), t1: w.thickness.max.toFixed(1), tm: w.thickness.mean.toFixed(1), dip: w.dip.toFixed(0), dd: w.dipDir.toFixed(0), cell: w.cellM.toFixed(1),
+        a: hw.name, b: fw.name, v: fig(Number(w.volume.toPrecision(3)).toLocaleString()), t0: w.thickness.min.toFixed(1), t1: w.thickness.max.toFixed(1), tm: w.thickness.mean.toFixed(1), dip: w.dip.toFixed(0), dd: w.dipDir.toFixed(0), cell: w.cellM.toFixed(1),
         pinch: w.pinchedNodes ? tr(" The walls meet or cross at {n} grid node(s); the solid stops there.", { n: w.pinchedNodes }) : "" })]);
       { const xn = extrapolationNotice([hw, fw]); if (xn) setNotices((p) => [...p, xn]); } // #1840
     } catch (e) { setNotices((p) => [...p, e]); }
@@ -3258,7 +3258,7 @@ ${describeTrend(t)}` };
     const bs = blockUnitStats(lb.block), zb = Math.round(bs.baseZ + (lb.origin?.z || 0));
     const units = Object.entries(sum.counts).map(([u, n]) => {
       const q = bs.units[u];
-      return tr("{unit} {v} ± {b} Mm³", { unit: u, v: ((n * sum.cellVolume) / 1e6).toFixed(2), b: ((q?.bandM3 || 0) / 1e6).toFixed(2) })
+      return tr("{unit} {v} ± {b} Mm³", { unit: u, v: fig(((n * sum.cellVolume) / 1e6).toFixed(2)), b: fig(((q?.bandM3 || 0) / 1e6).toFixed(2)) })
         + (q?.box.includes("base") ? ` ${tr("(to the box base at {z} m)", { z: zb })}` : "") + (q?.box.includes("sides") ? ` ${tr("(cut at the box sides)")}` : "");
     }).join(", ") + (Object.keys(sum.counts).length ? ` — ${tr("± is the most a count of {b} m blocks can be off by (half a block at every contact)", { b: bs.blockM.map((v) => +v.toFixed(1)).join(" × ") })}` : "");
     const out = [], say = (n) => { out.push(n.text); setNotices((p) => [...p, n]); };
@@ -3330,7 +3330,7 @@ ${describeTrend(t)}` };
       const mesh = new THREE.Mesh(geo, mat);
       const vol = meshVolume(w, s.indices);
       const nTris = s.indices.length / 3, nVerts = w.length / 3;
-      mesh.userData = { tip: `${ot ? ot.tip : `${label} — unit volume (${lb.title})`}\n${(vol / 1e6).toFixed(2)} Mm³ inside the model box, ${nTris} triangles` };
+      mesh.userData = { tip: `${ot ? ot.tip : `${label} — unit volume (${lb.title})`}\n${fig((vol / 1e6).toFixed(2))} Mm³ inside the model box, ${nTris} triangles` };
       implicitGroupRef.current?.add(mesh);
       const id = `impl_${stamp}_unitvol_${k}`;
       implicitMeshesRef.current[id] = mesh;
@@ -3340,7 +3340,7 @@ ${describeTrend(t)}` };
         params: { tool: "unit volume from the implicit model's lithology block", unit: label, model: lb.title, ...(ot ? { openBelow: ot.where } : {}), builtAt: lb.builtAtIso || lb.when, ...(lb.source ? { sourceKey: lb.source.key, sourceIds: lb.source.ids, sourceRecipe: lb.source.recipe } : {}), /* builtAtIso / source: #878 */ ...shellRecord(s, vol) /* #5231: a slab has no block count */,
           ...(ust.units[label] ? (lb.slabs ? { cutByBox: ust.units[label].box } : { volumeBandM3: Math.round(ust.units[label].bandM3), blockSizeM: ust.blockM.map((v) => +v.toFixed(2)), cutByBox: ust.units[label].box }) : {}), /* TASKS.csv #877; a slab has no block band (#5231) */ note: lb.block.resampledFromTrend ? tr("Built from the trend model resampled onto a grid, so the shell follows its steps; the exact volume is in the Model check message. A unit beyond the model box is closed there.") : tr("Cut at the model box: a unit that continues beyond it is closed there.") },
       });
-      lines.push(ot ? tr("{label} {v} Mm³ ({where})", { label, v: (vol / 1e6).toFixed(2), where: whereTr }) : tr("{label} {v} Mm³", { label, v: (vol / 1e6).toFixed(2) }));
+      lines.push(ot ? tr("{label} {v} Mm³ ({where})", { label, v: fig((vol / 1e6).toFixed(2)), where: whereTr }) : tr("{label} {v} Mm³", { label, v: fig((vol / 1e6).toFixed(2)) }));
     });
     if (openLabel != null && !withOpen) setNotices((p) => [...p, notice("{unit} was left out: no base is modelled, so its solid would be everything {where}. Model the surface under it to close it, or choose to build it the next time.", { unit: openLabel, where: whereTr })]);
     if (!added.length) { if (openLabel == null || withOpen) setNotices((p) => [...p, notice("The last model has no modelled unit cells inside its box — no volumes to build.")]); return; }
@@ -5174,8 +5174,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const closure = r.closingVertices > 0 ? "artificial" : "natural";
     addUndrilledSolid({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "geophysical_shell", closure, color: "#7b3fa0", tag: "voxelshell",
       params: { tool: "shell of a block model at a value range (marching cubes)", model: model.name, property: model.property || null, rangeLow: Number.isFinite(lo) ? lo : null, rangeHigh: Number.isFinite(hi) ? hi : null, cellsInRange: r.cellsInside, cellVolumeM3: Math.round(r.cellVolumeM3), latticeNodes: r.nodes, latticeSpacingM: r.spacing.map((v) => +v.toFixed(2)), coarsened: r.coarsened, closedAtModelEdge: r.closingVertices, bodiesInRange: r.bodies, largestBodyOnly: kept, keptShareOfRange: kept ? +r.keptShare.toFixed(3) : 1, ...(r.support ? { ...r.support, supportOf: "the cells in the range" } : {}), generatedAt: new Date().toISOString() }, // support (cellsEstimated / singleHoleCells / supportCounts of the in-range cells): #2096, read by unitSupport()
-      tip: `${name}\n${r.cellsInside.toLocaleString()} cells in the range\n${Math.round(r.volumeM3).toLocaleString()} m³ enclosed` });
-    setNotices((p) => [...p, notice("Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.", { name, cells: r.cellsInside.toLocaleString(), cellVol: Math.round(r.cellVolumeM3).toLocaleString(), nx: r.nodes[0], ny: r.nodes[1], nz: r.nodes[2], dx: +r.spacing[0].toFixed(1), v: r.coarsened ? tr(" (coarsened to stay within the node limit)") : "", faces: (r.indices.length / 3).toLocaleString(), vol: Math.round(r.volumeM3).toLocaleString(), v2: r.closingVertices ? tr("; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly", { n: r.closingVertices.toLocaleString() }) : "" })]);
+      tip: `${name}\n${r.cellsInside.toLocaleString()} cells in the range\n${fig(Math.round(r.volumeM3).toLocaleString())} m³ enclosed` });
+    setNotices((p) => [...p, notice("Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.", { name, cells: r.cellsInside.toLocaleString(), cellVol: fig(Math.round(r.cellVolumeM3).toLocaleString()), nx: r.nodes[0], ny: r.nodes[1], nz: r.nodes[2], dx: +r.spacing[0].toFixed(1), v: r.coarsened ? tr(" (coarsened to stay within the node limit)") : "", faces: (r.indices.length / 3).toLocaleString(), vol: fig(Math.round(r.volumeM3).toLocaleString()), v2: r.closingVertices ? tr("; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly", { n: r.closingVertices.toLocaleString() }) : "" })]);
     // #2096 (review #2013, Woodjam) — a shell cut from a one-hole / extrapolated estimate says so here too, not only in Undrilled zones
     const sup = unitSupport(r.support);
     if (sup?.weak) setNotices((p) => [...p, notice("\"{name}\" is cut from an estimate that rests on thin data: {v} of the {cells} cells in the range are informed by only ONE hole{v2}. Its shape away from the drilling is the interpolator's, not the rock's.", { name, v: sup.oneHoleShare != null ? `${Math.round(100 * sup.oneHoleShare)} %` : "—", cells: r.cellsInside.toLocaleString(), v2: sup.extrapolatedShare != null ? tr(" and {q} % are extrapolated", { q: Math.round(100 * sup.extrapolatedShare) }) : "" })]);
@@ -5408,7 +5408,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #1276 — the main process refuses a new section window past what this computer can hold
   // TASKS.csv #1995 — the litho patterns go with the payload. TASKS.csv #3159: lithoPatterns.js loads with the first section opened
   // (on use, like sectionDigitise.js #903), not at startup; this already returned a promise
-  const openSectionOrSay = async (sent) => { const payload = { ...sent, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max })]); return r; }); };
+  const openSectionOrSay = async (sent) => { const payload = { ...sent, section: { ...sent.section, unitM: mapUnitMetres() } /* #5334 */, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max })]); return r; }); };
   // TASKS.csv #759 — the section payload and its model backdrop, in viewer/sectionPayload.js since #3996 (loaded with the first section)
   const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, tracks: planTracksRef.current /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ })(...args);
 

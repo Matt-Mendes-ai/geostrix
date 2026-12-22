@@ -13,7 +13,7 @@ import { openHelp } from "../lib/help.js"; // TASKS.csv #3452
 import { desurveyHole } from "../lib/desurvey.js";
 import { computeBestIntercepts, gradeUnitLabel } from "../lib/geochem.js";
 import { excludeQAQC } from "../lib/qaqc.js";
-import { holeTotals, planHoles, clipAssaysToUnit, zeroControlHoles, planSpacing, planGrid, planSummary, contourSegments, oxideOffer, gtUnitLabel } from "../lib/accumulation.js";
+import { holeTotals, planHoles, orientHoles, inclinedHoles, surfaceOrientation, NEAR_PARALLEL_DEG, clipAssaysToUnit, zeroControlHoles, planSpacing, planGrid, planSummary, contourSegments, oxideOffer, gtUnitLabel } from "../lib/accumulation.js";
 import { saveFile } from "../lib/desktop.js";
 import { gridPanels } from "../lib/flatPanels.js"; // TASKS.csv #2650 — the plan grid cut into panels
 import { toCsv, FORMULA_LEAD } from "../lib/tabular.js";
@@ -40,6 +40,7 @@ function sdImageUrl(sdPixels, sd, nx, ny, max) {
 // them; null = every hole. It took 4,800 holes of the whole field with a 4.2 s stall on a 228-hole Model area, and opened on Al, not Fe.
 export default function GradeThicknessModal({ assays, assayElements, collars, survey, layers, inArea = null, onClose }) {
   const { desurveyMethod, addMapLayer, project } = useStore(); // addMapLayer: #2755; project: #2880 (the grid's CRS)
+  const { structuralTrends, generatedSurfaces } = useStore(); // #5341 — where a body's orientation can be taken from
   const symbols = (assayElements || []).map((e) => e.symbol);
   const lead = useLeadCommodity(); // #3016
   const [symbol, setSymbolRaw] = useState(() => preferredElement(symbols, "gradeThickness", lead) || symbols[0] || "");
@@ -81,15 +82,27 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
     return { holes: hs, zeros };
   }, [symbol, unit, cut, f, minLength, dilution, unitCode, lab, layers, assayElements, positionAt]);
 
+  // TASKS.csv #5341 — the body's dip and dip direction, both typed or taken from a suggestion; blank = flat
+  const [dip, setDip] = useState(""), [dipDir, setDipDir] = useState("");
+  const needDir = Number(dip) > 0 && dipDir === "";
+  const body = useMemo(() => (Number(dip) > 0 && dipDir !== "" ? { dip: Number(dip), dipDir: Number(dipDir) } : null), [dip, dipDir]);
+  const suggestions = useMemo(() => [
+    ...(structuralTrends?.trends || []).map((t) => ({ name: t.name, dip: t.dip, dipDir: t.dipAzimuth })),
+    ...(generatedSurfaces || []).map((s) => { const o = typeof s.vertices?.[0] === "number" ? surfaceOrientation(s.vertices, s.indices) : null; return o && { name: s.name, ...o }; }).filter(Boolean),
+  ].map((s) => ({ name: s.name, dip: Math.round(s.dip), dipDir: Math.round(s.dipDir) % 360 })).filter((s) => s.dip < 90), [structuralTrends, generatedSurfaces]);
+
   // the plan estimate
-  // #5313 — the plan (estimate, circles, contour, Maps plan) takes each intercept's vertical extent; the table below stays downhole
-  const planned = useMemo(() => (totals ? planHoles(totals.holes).filter((h) => Number.isFinite(h.x)) : []), [totals]);
+  // #5313 — the plan (estimate, circles, contour, Maps plan) takes vertical thickness (through the body, #5341); the table below stays downhole
+  const oriented = useMemo(() => (totals ? orientHoles(totals.holes, body) : []), [totals, body]);
+  const left = useMemo(() => oriented.filter((h) => h.parallel).map((h) => h.hole_id), [oriented]); // nearly along the body: not used
+  const planned = useMemo(() => (totals ? planHoles(totals.holes, body).filter((h) => Number.isFinite(h.x)) : []), [totals, body]);
   const pts = useMemo(() => (totals ? [...planned, ...totals.zeros] : []), [planned, totals]);
   const spacing = useMemo(() => planSpacing(pts), [pts]);
   const [cell, setCell] = useState(""), [radius, setRadius] = useState(""), [gtCut, setGtCut] = useState(""), [density, setDensity] = useState("");
   const cellM = Number(cell) > 0 ? Number(cell) : spacing ? Math.max(1, Math.round(spacing / 4)) : null;
   const radiusM = Number(radius) > 0 ? Number(radius) : spacing ? Math.round(spacing * 2.5) : null; // #2420's rule: a block between two holes reaches both
   const [run, setRun] = useState(0);
+  useEffect(() => { setRun(0); }, [body]); // #5341 — a grid estimated for another orientation is not shown, or exported under this one's header
   const idwGrid = useMemo(() => (run && pts.length >= 2 && cellM && radiusM ? planGrid(pts, { cell: cellM, radius: radiusM, pad: radiusM / 2 }) : null), [run]); // computed on Run only (the inputs above are read then)
   // TASKS.csv #2756 — ordinary kriging beside inverse distance: each variable's own 2D variogram, the same nodes (lib/planKriging.js, loaded
   // on demand with the estimator's okEstimate). The method in force is the one chosen when Run was pressed.
@@ -132,12 +145,15 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
     return { X: (x) => 10 + (x - x0) * s, Y: (y) => H - 10 - (y - y0) * s, R: (g) => (g > 0 ? 3 + 11 * Math.sqrt(g / gmax) : 2.5) };
   }, [pts]);
   const fmt = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d }));
+  // #5341 — what the export headers say about the orientation (export text stays English)
+  const bodyText = body ? `vertical for a body dipping ${body.dip} degrees towards ${body.dipDir} (length x |hole direction . body normal| / |normal z|)` : "vertical for a flat body (each intercept's vertical extent)";
+  const leftText = left.length ? ` Left out of the plan, within ${NEAR_PARALLEL_DEG} degrees of the body: ${left.join(", ")}.` : "";
   // TASKS.csv #2880 — the plan grid out: GT, thickness and, with kriging, each one's standard deviation per node, as CSV rows or GeoTIFF bands
   const exportGridCsv = async () => {
     if (!grid) return;
     const { planGridRows, gridMethodText } = await import("../lib/planGridExport.js");
     const rows = planGridRows(grid, `gt_${gtLabel.replace(/[^\w%]+/g, "_")}`);
-    const header = [`# Grade x thickness plan grid (GeoStrix): ${symbol}${ox ? ` reported as ${ox.oxide} (x ${ox.factor})` : ""}, intercepts at ${cut} ${shownGrade}, ${gridMethodText(grid)}, ${Math.round(grid.cell)} m nodes, ${Math.round(grid.radius)} m search. Thickness and GT are vertical (each intercept's vertical extent). Nodes with no hole in reach are not listed. Not a resource estimate.`];
+    const header = [`# Grade x thickness plan grid (GeoStrix): ${symbol}${ox ? ` reported as ${ox.oxide} (x ${ox.factor})` : ""}, intercepts at ${cut} ${shownGrade}, ${gridMethodText(grid)}, ${Math.round(grid.cell)} m nodes, ${Math.round(grid.radius)} m search. Thickness and GT are ${bodyText}.${leftText} Nodes with no hole in reach are not listed. Not a resource estimate.`];
     saveFile({ suggestedName: `grade_thickness_${symbol}_plan_grid.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: [...header, toCsv(rows, { escapeFormulae: FORMULA_LEAD })].join("\n"), encoding: "text" });
   };
   const exportGridTiff = async () => {
@@ -149,8 +165,8 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
   };
   const exportCsv = () => {
     if (!totals) return;
-    const rows = totals.holes.map((h) => ({ hole_id: h.hole_id, from_m: +h.from.toFixed(2), to_m: +h.to.toFixed(2), thickness_m: +h.thicknessM.toFixed(2), vertical_thickness_m: h.vertThicknessM == null ? "" : +h.vertThicknessM.toFixed(2), sampled_m: +h.sampledM.toFixed(2), [`gt_${gtLabel.replace(/[^\w%]+/g, "_")}`]: +h.gt.toPrecision(5), [`vertical_gt_${gtLabel.replace(/[^\w%]+/g, "_")}`]: h.vertGt == null ? "" : +h.vertGt.toPrecision(5), [`mean_grade_${shownGrade.replace(/[^\w%]+/g, "_")}`]: h.meanGrade == null ? "" : +h.meanGrade.toPrecision(4), top_rl: h.topRL == null ? "" : +h.topRL.toFixed(1), base_rl: h.baseRL == null ? "" : +h.baseRL.toFixed(1), x: h.x == null ? "" : +h.x.toFixed(1), y: h.y == null ? "" : +h.y.toFixed(1) }));
-    const header = [`# Grade x thickness per hole (GeoStrix): ${symbol}${ox ? ` reported as ${ox.oxide} (x ${ox.factor})` : ""}, intercepts at ${cut} ${shownGrade}, min length ${Number(minLength) || 0} m, internal dilution ${Number(dilution) || 0} m${unitCode ? `, within ${unitCode}` : ""}; thickness in downhole metres; GT over the sampled metres; the vertical_ columns (each intercept's vertical extent) are what the plan estimate uses`];
+    const rows = oriented.map((h) => ({ hole_id: h.hole_id, from_m: +h.from.toFixed(2), to_m: +h.to.toFixed(2), thickness_m: +h.thicknessM.toFixed(2), vertical_thickness_m: h.parallel || h.vertThicknessM == null ? "" : +h.vertThicknessM.toFixed(2), sampled_m: +h.sampledM.toFixed(2), [`gt_${gtLabel.replace(/[^\w%]+/g, "_")}`]: +h.gt.toPrecision(5), [`vertical_gt_${gtLabel.replace(/[^\w%]+/g, "_")}`]: h.parallel || h.vertGt == null ? "" : +h.vertGt.toPrecision(5), [`mean_grade_${shownGrade.replace(/[^\w%]+/g, "_")}`]: h.meanGrade == null ? "" : +h.meanGrade.toPrecision(4), top_rl: h.topRL == null ? "" : +h.topRL.toFixed(1), base_rl: h.baseRL == null ? "" : +h.baseRL.toFixed(1), x: h.x == null ? "" : +h.x.toFixed(1), y: h.y == null ? "" : +h.y.toFixed(1) }));
+    const header = [`# Grade x thickness per hole (GeoStrix): ${symbol}${ox ? ` reported as ${ox.oxide} (x ${ox.factor})` : ""}, intercepts at ${cut} ${shownGrade}, min length ${Number(minLength) || 0} m, internal dilution ${Number(dilution) || 0} m${unitCode ? `, within ${unitCode}` : ""}; thickness in downhole metres; GT over the sampled metres; the vertical_ columns are what the plan estimate uses, ${bodyText}.${leftText}`];
     saveFile({ suggestedName: `grade_thickness_${symbol}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: [...header, toCsv(rows, { escapeFormulae: FORMULA_LEAD })].join("\n"), encoding: "text" });
   };
 
@@ -165,8 +181,15 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
   const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
   const isLong = gtView === "long";
   const title = isLong ? tr("Grade × thickness on a long section") : tr("Grade × thickness in plan");
-  const showOnPlan = () => { showGtOnPlan({ symbol: ox ? ox.oxide : symbol, label: gtLabel, title: `GT (${gtLabel}), intercepts at ${cut} ${shownGrade}`, holes: pts.map((h) => ({ hole_id: h.hole_id, x: h.x, y: h.y, gt: h.gt, thicknessM: h.thicknessM })) }); setPlanMsg(tr("The holes' GT is on the Maps tab's plan, as circles sized by GT (until the app is closed or you clear it there).")); };
-  const canEstimate = !(pts.length < 2 || !cellM || !radiusM);
+  const showOnPlan = () => { showGtOnPlan({ symbol: ox ? ox.oxide : symbol, label: gtLabel, title: `GT (${gtLabel}), intercepts at ${cut} ${shownGrade}${body ? `, ${body.dip}° → ${body.dipDir}°` : ""}`, holes: pts.map((h) => ({ hole_id: h.hole_id, x: h.x, y: h.y, gt: h.gt, thicknessM: h.thicknessM })) }); setPlanMsg(tr("The holes' GT is on the Maps tab's plan, as circles sized by GT (until the app is closed or you clear it there).")); };
+  const canEstimate = !(needDir || pts.length < 2 || !cellM || !radiusM);
+  const bodyNotes = (
+    <>
+      {needDir && <div style={note} role="status">{tr("Type the dip direction too.")}</div>}
+      {!body && !needDir && totals && inclinedHoles(totals.holes) && <div style={note}>{tr("Assumes a flat body.")}</div>}
+      {left.length > 0 && <div style={note} role="status">{tr("{n} hole(s) within {d}° of the body left out: {holes}.", { n: left.length, d: NEAR_PARALLEL_DEG, holes: left.slice(0, 20).join(", ") + (left.length > 20 ? ", …" : "") })}</div>}
+    </>
+  );
   const helpCard = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
@@ -200,6 +223,14 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
     key: "estimate", label: tr("Estimate"), primary: { label: tr("Estimate GT and thickness"), onClick: () => { setRunMethod(method); setRun((n) => n + 1); setStepAt(2); }, disabled: !canEstimate }, render: () => (
       <div style={col}>
             <div className="ge-section-label" style={{ marginTop: 4 }}>{tr("Estimate in plan")}</div>
+        <div style={row}>{/* #5341 */}
+          <label style={field}>{tr("Body dip (°)")}<NumberInput allowEmpty min="0" max="89" value={dip} onChange={(v) => setDip(v == null ? "" : String(v))} style={inp} /></label>
+          <label style={field}>{tr("Dip direction (°)")}<NumberInput allowEmpty min="0" max="360" value={dipDir} onChange={(v) => setDipDir(v == null ? "" : String(v))} style={inp} /></label>
+          {suggestions.length > 0 && <label style={field}>{tr("Suggestions")}<select value="" onChange={(e) => { const s = suggestions[Number(e.target.value)]; if (s) { setDip(String(s.dip)); setDipDir(String(s.dipDir)); } }} style={{ ...inp, width: "auto" }}>
+            <option value="">—</option>{suggestions.map((s, k) => <option key={k} value={k}>{`${s.name}: ${s.dip}° → ${s.dipDir}°`}</option>)}
+          </select></label>}
+        </div>
+        {bodyNotes}
         <div style={row}>
               <label style={field}>{tr("Cell (m)")}<NumberInput allowEmpty min="0" value={cell} placeholder={cellM ? String(cellM) : ""} onChange={(v) => setCell(v == null ? "" : String(v))} style={inp} aria-label={tr("Plan cell (m)")} /></label>
               <label style={field} title={tr("No hole within this distance of a node leaves it unestimated (not barren). Blank = 2.5 times the typical hole spacing.")}>{tr("Search radius (m)")}<NumberInput allowEmpty min="0" value={radius} placeholder={radiusM ? String(radiusM) : ""} onChange={(v) => setRadius(v == null ? "" : String(v))} style={inp} aria-label={tr("Plan search radius (m)")} /></label>
@@ -215,14 +246,15 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
             {spacing && <div style={note}>{tr("Holes typically {s} m apart: blank cell = a quarter of that, blank search = 2.5 times it.", { s: Math.round(spacing) })}</div>}
       </div>) };
   const result = {
-    key: "result", label: tr("Result"), primary: isLong ? { label: tr("Close"), onClick: onClose } : { label: tr("Show on the Maps plan"), onClick: showOnPlan, disabled: !totals?.holes?.length }, render: () => (
+    key: "result", label: tr("Result"), primary: isLong ? { label: tr("Close"), onClick: onClose } : { label: tr("Show on the Maps plan"), onClick: showOnPlan, disabled: needDir || !totals?.holes?.length }, render: () => (
       <div style={col}>
         {totals && (isLong ? <Suspense fallback={null}><LongSectionGT holes={totals.holes} zeros={totals.zeros} symbol={ox ? ox.oxide : symbol} shownGrade={shownGrade} gtLabel={gtLabel} cut={cut} field={field} inp={inp} note={note} /></Suspense> : (<>
+            {bodyNotes}
                         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <div style={{ overflow: "auto", maxHeight: 360, flex: "1 1 330px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
                 <table style={{ borderCollapse: "collapse", width: "100%" }}>
                   <thead><tr>{[tr("Hole"), tr("Downhole thickness (m)"), tr("Downhole GT ({u})", { u: gtLabel }), tr("Grade ({u})", { u: shownGrade }), tr("Top RL"), tr("Base RL")].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-                  <tbody>{totals.holes.slice(0, 300).map((h) => <tr key={h.hole_id}><td style={{ ...td, fontWeight: 600 }}>{h.hole_id}</td><td style={td}>{fmt(h.thicknessM, 2)}</td><td style={td}>{fmt(h.gt, 3)}</td><td style={td}>{fmt(h.meanGrade, 3)}</td><td style={td}>{fmt(h.topRL, 1)}</td><td style={td}>{fmt(h.baseRL, 1)}</td></tr>)}</tbody>
+                  <tbody>{oriented.slice(0, 300).map((h) => <tr key={h.hole_id} title={h.sensitive ? tr("Sensitive to the dip") : undefined}><td style={{ ...td, fontWeight: 600 }}>{h.hole_id}</td><td style={td}>{fmt(h.thicknessM, 2)}</td><td style={td}>{fmt(h.gt, 3)}</td><td style={td}>{fmt(h.meanGrade, 3)}</td><td style={td}>{fmt(h.topRL, 1)}</td><td style={td}>{fmt(h.baseRL, 1)}</td></tr>)}</tbody>
                 </table>
               </div>
               {view && (

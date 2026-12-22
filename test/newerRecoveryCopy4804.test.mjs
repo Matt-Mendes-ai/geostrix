@@ -21,6 +21,8 @@ async function asks(m) {
   await answer(m, { filePath: `C:/p/saved-${Math.random().toString(36).slice(2, 7)}.geostrix.json` }); await done;
   return n;
 }
+// the recovery copy holds this edit: waited for, up to 20 s, not a fixed time (a busy computer took longer than 400 ms, 2026-12-22)
+const copied = async (m, edited) => { for (let i = 0; i < 100; i++) { await m.tick(200); if (String(fake.autosave || "").includes(`"${edited}"`)) return; } assert.fail(`no recovery copy with ${edited}`); };
 const offered = async (m) => { let r; await m.run(async () => { r = await m.s.checkAutosave(); }, 300); return r; };
 
 test("shown and background tabs keep their format in the copy, through two recoveries", { timeout: 60000 }, async () => {
@@ -29,7 +31,7 @@ test("shown and background tabs keep their format in the copy, through two recov
   try {
     await open(m, "New", NEWER); await edit(m, "n2");
     await open(m, "Old", PROJECT_VERSION); await edit(m, "o2"); // New is now a background tab, Old is shown
-    await m.tick(400);
+    await copied(m, "o2");
   } finally { await m.unmount(); }
   const copy = JSON.parse(fake.autosave);
   assert.deepEqual([copy.version, copy.newerFormat, copy.backgroundTabs.map((t) => [t.name, t.newerFormat])], [PROJECT_VERSION, 0, [["New", NEWER]]]);
@@ -42,7 +44,7 @@ test("shown and background tabs keep their format in the copy, through two recov
     await m.run(() => m.s.restoreAutosave(found.data), 300);
     assert.equal(await asks(m), 0, "Old came from this version");
     await show(m, /New/); assert.equal(await asks(m), 1, "New asks before saving");
-    await edit(m, "n3"); await m.tick(400);
+    await edit(m, "n3"); await copied(m, "n3");
   } finally { await m.unmount(); }
 
   const second = JSON.parse(fake.autosave);

@@ -24,7 +24,10 @@ export { movePlan } from "./planKept.js"; // TASKS.csv #4670 — for the store's
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 import { moveDesignsAndPicks } from "./reprojectDesign.js"; // TASKS.csv #4688, #4689
-import { moveKept } from "./reprojectKept.js"; // TASKS.csv #5311
+import { moveKept, unitScale } from "./reprojectKept.js"; // TASKS.csv #5311; unitScale: #5333
+import { computeMeshVolume } from "./volumetrics.js";
+import { roundVolume } from "./volumeCheck.js";
+import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -34,6 +37,25 @@ const num = (v) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : Nu
 const isWgs84 = (d) => /\+datum=WGS84\b/.test(d || "") || (/\+ellps=WGS84\b/.test(d || "") && !/\+towgs84=/.test(d || ""));
 const isNad83Null = (d) => /\+ellps=GRS80\b/.test(d || "") && /\+towgs84=0,0,0(,0,0,0,0)?(\s|$)/.test(d || "");
 export const nullDatumPair = (a, b) => (isWgs84(a) && isNad83Null(b)) || (isNad83Null(a) && isWgs84(b));
+
+// TASKS.csv #5334 — a surface's stored figures on a move out of a CRS in feet or degrees: its own volume (the stored one is the enclosed volume of its
+// mesh, exact or to 2 figures) is worked out again from the moved mesh; tonnes, metal and ratios cannot be, so they go and the surface is named.
+const meshVolume = (v, indices) => {
+  if (!indices?.length) return null;
+  const r = computeMeshVolume({ attributes: { position: { count: v.length / 3, getX: (i) => v[3 * i], getY: (i) => v[3 * i + 1], getZ: (i) => v[3 * i + 2] } }, index: { count: indices.length, getX: (i) => indices[i] } });
+  return r.watertight && r.volumeM3 > 0 ? r.volumeM3 : null;
+};
+function movedFigures(s, moved, dropped) {
+  const { volumeM3, ...rest } = s.params, kept = withoutFigures(rest);
+  let own = null;
+  if (volumeM3 > 0) {
+    const was = meshVolume(s.vertices, s.indices), is = was && meshVolume(moved, s.indices);
+    if (is && Math.abs(volumeM3 - was) <= 1 + was * 1e-3) own = Math.round(is);
+    else if (is && Math.abs(volumeM3 - roundVolume(was)) <= 1) own = roundVolume(is);
+  }
+  if ((volumeM3 != null && own == null) || JSON.stringify(kept) !== JSON.stringify(rest)) dropped.push(s.name || s.id);
+  return own == null ? kept : { ...kept, volumeM3: own };
+}
 
 export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const T = opts.transform || pointTransform(fromEpsg, toEpsg); // opts.transform: a mine grid's way in (TASKS.csv #2826), through its tie
@@ -181,6 +203,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
 
   // ---- generated / imported surfaces: every vertex ----
+  const offUnit = figuresOff({ epsg: fromEpsg }), dropped = []; // TASKS.csv #5334 — volumes and tonnes counted in feet or degrees
   if (live.generatedSurfaces?.length) {
     f.generatedSurfaces = live.generatedSurfaces.map((s) => {
       const v = s.vertices;
@@ -194,7 +217,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       }
       let params = s.params;
       if (params) {
-        params = { ...params };
+        params = { ...(offUnit ? movedFigures(s, out, dropped) : params) };
         const cx = (v[0] + v[v.length - 3]) / 2, cy = (v[1] + v[v.length - 2]) / 2; // a point on the surface, for convergence
         if (Array.isArray(params.extent) && params.extent.length === 6) params.extent = [Math.round(x0), Math.round(x1), Math.round(y0), Math.round(y1), params.extent[4], params.extent[5]];
         if (params.anisotropy && fin(params.anisotropy.azimuth)) params.anisotropy = { ...params.anisotropy, azimuth: az(cx, cy, params.anisotropy.azimuth) };
@@ -204,6 +227,8 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     });
     count("surfaces", f.generatedSurfaces.length);
   }
+
+  if (dropped.length) notes.push(tr("Volumes and tonnes dropped: {names}.", { names: dropped.slice(0, 3).join(", ") + (dropped.length > 3 ? ` +${dropped.length - 3}` : "") }));
 
   // ---- design linework and explicit-surface inputs (reprojectDesign.js: #4688, #4689) ----
   const d = moveDesignsAndPicks(live, f, T);
@@ -215,8 +240,11 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   if (live.voxelModels?.length) {
     let worst = 0;
     f.voxelModels = live.voxelModels.map((m) => {
-      const cells = (m.cells || []).map((c) => { const [x, y] = xy(c.x, c.y); return { ...c, x, y }; });
       const c0 = m.cells?.[0];
+      // TASKS.csv #5333 — a block's plan size is in the CRS's unit as its centre is: from a foot CRS the centres came 3.28 times closer and the blocks kept
+      // their size, so they overlapped. Its height is a height: kept.
+      const k = (c0 && fin(c0.x) && fin(c0.y) && unitScale(T, c0.x, c0.y)) || 1;
+      const cells = (m.cells || []).map((c) => { const [x, y] = xy(c.x, c.y); return k === 1 ? { ...c, x, y } : { ...c, x, y, ...(fin(c.dx) ? { dx: c.dx * k } : {}), ...(fin(c.dy) ? { dy: c.dy * k } : {}) }; });
       if (c0 && fin(c0.x) && fin(c0.y)) worst = Math.max(worst, convergence(c0.x, c0.y));
       let params = m.params;
       if (params) {
@@ -271,12 +299,19 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
 
   // ---- layout: world anchors of captured viewports / north arrows ----
+  const cs = (live.collars || []).filter((c) => fin(c.x) && fin(c.y));
+  const cxy = cs.length ? [cs.reduce((a, c) => a + c.x, 0) / cs.length, cs.reduce((a, c) => a + c.y, 0) / cs.length] : null;
+  const at0 = cxy || (fin(live.voxelModels?.[0]?.cells?.[0]?.x) ? [live.voxelModels[0].cells[0].x, live.voxelModels[0].cells[0].y] : null);
+  // #5334 — a move that changes the unit: the old pictures span their old width in the new one, and are no longer at the 1 : N asked for
+  const kOf = (x, y) => { const k = fin(x) && fin(y) ? unitScale(T, x, y) : null; return k > 0 ? k : 1; };
+  const kImg = at0 ? kOf(at0[0], at0[1]) : 1;
   const layoutEls = (els) => (els || []).map((e) => {
-    if (e.type === "viewport" && e.targetWorld && fin(e.targetWorld.x)) { const [x, y] = xy(e.targetWorld.x, e.targetWorld.y); return { ...e, targetWorld: { ...e.targetWorld, x, y } }; }
+    if (e.type === "viewport" && e.targetWorld && fin(e.targetWorld.x)) { const [x, y] = xy(e.targetWorld.x, e.targetWorld.y); const k = kOf(e.targetWorld.x, e.targetWorld.y); return { ...e, targetWorld: { ...e.targetWorld, x, y }, ...(k !== 1 ? { capturedFixedScale: null, ...(e.worldHeightAtTarget > 0 ? { worldHeightAtTarget: e.worldHeightAtTarget * k } : {}) } : {}) }; }
+    if (e.type === "image" && e.worldWidthAtCaptureM > 0 && kImg !== 1) return { ...e, worldWidthAtCaptureM: e.worldWidthAtCaptureM * kImg, verticalExaggeration: (e.verticalExaggeration || 1) * kImg };
     if (e.type === "north" && e.decl?.at && fin(e.decl.at.x)) { const [x, y] = xy(e.decl.at.x, e.decl.at.y); return { ...e, decl: { ...e.decl, at: { ...e.decl.at, x, y } } }; }
     return e;
   });
-  if (live.layoutPages?.some((p) => p.elements?.some((e) => e.type === "viewport" || (e.type === "north" && e.decl)))) {
+  if (live.layoutPages?.some((p) => p.elements?.some((e) => e.type === "viewport" || (kImg !== 1 && e.type === "image" && e.worldWidthAtCaptureM > 0) || (e.type === "north" && e.decl)))) {
     f.layoutPages = live.layoutPages.map((p) => ({ ...p, elements: layoutEls(p.elements) }));
     notes.push(tr("Layout pages: refresh each map viewport and north arrow (their pictures and grid-north angle were captured in the old CRS)."));
   }
@@ -287,8 +322,6 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   // project's own centre). Before this they kept the old bearing while the structures beside them turned (5.0 deg
   // apart at the Golden Triangle, NAD83 UTM 9N -> 10N), and a saved DC/IP line kept its old coordinates, so re-running
   // it after a zone change placed its section ~400 km away.
-  const cs = (live.collars || []).filter((c) => fin(c.x) && fin(c.y));
-  const cxy = cs.length ? [cs.reduce((a, c) => a + c.x, 0) / cs.length, cs.reduce((a, c) => a + c.y, 0) / cs.length] : null;
   if (live.structuralTrends?.trends?.length) {
     if (cxy) {
       f.structuralTrends = { ...live.structuralTrends, trends: live.structuralTrends.trends.map((t) => (fin(num(t.dipAzimuth)) ? { ...t, dipAzimuth: az(cxy[0], cxy[1], num(t.dipAzimuth)) } : t)) };
@@ -331,6 +364,11 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       return { ...g, params: { ...g.params, anisotropy: { ...a, dipAzimuth: az(cx, cy, a.dipAzimuth) } } };
     });
   }
+
+  // TASKS.csv #5333 — another unit of length (a US foot state plane to UTM): easting, northing, block plan sizes, the fence box and the evidence cells
+  // change; what the project keeps as typed is said: hole depths and heights (metres here), search ellipsoid ranges, trend and model settings, design
+  // line lengths and radii, distance evidence limits. Which unit a person typed them in cannot be told from the number.
+  if (at0 && ![1, null].includes(unitScale(T, at0[0], at0[1]))) notes.push(tr("Typed distances are unchanged."));
 
   f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}) }; // #615
   if (maxRot > 0.005) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));

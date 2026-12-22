@@ -12,6 +12,7 @@ import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 import { notice, appendNotice } from "../../lib/notices.js";
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5285 (#5214) — lazy flows only
 import { t as tr } from "../../lib/i18n.js";
+import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 
 // p: { layer, field, units, depthM, wallDip, flare }; scene: { implicitGroupRef, implicitMeshesRef, originRef,
 // setImplicitSurfaces, setNotices, terrain }
@@ -89,7 +90,7 @@ export function buildIntrusionBodies(p, { implicitGroupRef, implicitMeshesRef, o
       const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: new THREE.Color(color), side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
       const vol = meshVolume(world, indices);
       mesh.userData = { tip: `${polys === 1 ? tr("{unit} — intrusion body from the map (1 polygon)", { unit }) : tr("{unit} — intrusion body from the map ({n} polygons)", { unit, n: polys })}
-${p.sheet ? tr("{v} Mm³, {d} m below the outcrop, a sheet dipping {dip}° toward {dir}°", { v: (vol / 1e6).toFixed(2), d: p.depthM, dip: p.sheet.dip, dir: p.sheet.dipDir }) : tr("{v} Mm³, {d} m below the outcrop, walls {dip}°", { v: (vol / 1e6).toFixed(2), d: p.depthM, dip: p.wallDip })}` }; // #992 — UI text, translated
+${p.sheet ? tr("{v} Mm³, {d} m below the outcrop, a sheet dipping {dip}° toward {dir}°", { v: fig((vol / 1e6).toFixed(2)), d: p.depthM, dip: p.sheet.dip, dir: p.sheet.dipDir }) : tr("{v} Mm³, {d} m below the outcrop, walls {dip}°", { v: fig((vol / 1e6).toFixed(2)), d: p.depthM, dip: p.wallDip })}` }; // #992 — UI text, translated
       implicitGroupRef.current?.add(mesh);
       const id = `impl_${stamp}_intrusion_${k}${num ? `_${num}` : ""}`;
       implicitMeshesRef.current[id] = mesh;
@@ -101,7 +102,7 @@ ${p.sheet ? tr("{v} Mm³, {d} m below the outcrop, a sheet dipping {dip}° towar
           ...(dips.length && !p.sheet ? { wallDipAchievedDeg: [Math.round(Math.min(...dips.map((d) => d[0]))), Math.round(Math.max(...dips.map((d) => d[1])))] } : {}), // #939
           ...(num ? { separateBecause: "this unit's outcrop bodies cross at depth, so each outcrop is its own closed body" } : {}) },
       });
-      lines.push(tr("{unit} {v} Mm³ ({n} polygon(s))", { unit: num ? `${unit} ${num}` : unit, v: (vol / 1e6).toFixed(2), n: polys }));
+      lines.push(tr("{unit} {v} Mm³ ({n} polygon(s))", { unit: num ? `${unit} ${num}` : unit, v: fig((vol / 1e6).toFixed(2)), n: polys }));
     });
   });
   if (added.length) setImplicitSurfaces((q) => [...q, ...added]);

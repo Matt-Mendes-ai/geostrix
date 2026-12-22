@@ -20,6 +20,15 @@ export function shiftBlock(b, T) {
   return ok ? { ...b, origin: { ...o, x: o.x + dx, y: o.y + dy } } : null;
 }
 
+// how many new units one old unit is at (x, y), east and north; null where they differ by over 1 % (degrees)
+export function unitScale(T, x, y) {
+  const p = T(x, y), e = T(x + 10, y), n = T(x, y + 10);
+  const se = Math.hypot(e[0] - p[0], e[1] - p[1]) / 10, sn = Math.hypot(n[0] - p[0], n[1] - p[1]) / 10;
+  const s = (se + sn) / 2;
+  if (!(s > 0) || !fin(s) || Math.abs(se - sn) > 0.01 * s) return null;
+  return Math.abs(s - 1) < 0.01 ? 1 : s; // a projection's own scale (within 0.2 %) is not a change of unit
+}
+
 // live: the project's fields; T(x, y) -> [x, y]; az(x, y, bearing): the bearing in the new grid; at: [x, y] where bearings without a place turn (the
 // collars' centre) or null; turnSettings: false for a move of the drillholes alone, which leaves the shared trends as they are too
 // -> { fields (only what changed), counts: [[name, n]], notes }
@@ -43,14 +52,7 @@ export function moveKept(live, T, { az, at = null, turnSettings = true }) {
     if (dropped.length) notes.push(tr("Run the model again for {names}: a solved block can't turn with the grid.", { names: dropped.join(", ") }));
   }
 
-  // how many new units one old unit is at (x, y), east and north; null where they differ by over 1 % (degrees)
-  const scaleAt = (x, y) => {
-    const p = T(x, y), e = T(x + 10, y), n = T(x, y + 10);
-    const se = Math.hypot(e[0] - p[0], e[1] - p[1]) / 10, sn = Math.hypot(n[0] - p[0], n[1] - p[1]) / 10;
-    const s = (se + sn) / 2;
-    if (!(s > 0) || !fin(s) || Math.abs(se - sn) > 0.01 * s) return null;
-    return Math.abs(s - 1) < 0.01 ? 1 : s; // a projection's own scale (within 0.2 %) is not a change of unit
-  };
+  const scaleAt = (x, y) => unitScale(T, x, y);
 
   // the box is turned to the series' azimuth, which is not saved: its centre moves, its size stays (in the new unit)
   const box = live.viewerUiState?.fenceArea?.kind === "box" ? live.viewerUiState.fenceArea.box : null;

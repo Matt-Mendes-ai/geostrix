@@ -42,7 +42,7 @@ import { sampleLithOnly, hasLithology } from "../../lib/sampleLithOnly.js"; // T
 const isXlsxName = (name) => /\.xlsx$/i.test(String(name || "")); // TASKS.csv #605 (same test as xlsx.js; the reader itself loads on demand, #552)
 import { buildLayer, sameMapLayer } from "../../lib/mapLayerBuild.js"; // TASKS.csv #609; sameMapLayer: #2019
 import { LONLAT_MAP_FILE, lonLatSourceName, lonLatMapLayers } from "../../lib/lonLatMapFile.js"; // TASKS.csv #4107 — a KML / GPX / GeoJSON as map layers
-import { askAdoptCrs, metricCrsForExtent } from "../../lib/adoptCrs.js"; // TASKS.csv #607; metricCrsForExtent: #4096
+import { askAdoptCrs, metricCrsForExtent, placeIn, unsetProjectCrs } from "../../lib/adoptCrs.js"; // TASKS.csv #607; metricCrsForExtent: #4096
 import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster; #4066 — an ER Mapper header's data file
 import { ersDataName } from "../../lib/erMapper.js";
 import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
@@ -90,6 +90,7 @@ import { isTable } from "../../lib/rowTable.js"; import { publishedLayers } from
 import { busyUntilQuiet } from "../../lib/busyUntilQuiet.js"; // TASKS.csv #3539
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 import { sheetFile, fileShown } from "../../lib/shownName.js"; // TASKS.csv #4162
+import { isFootCrs } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #3496 — the sample files whose dip sign the sample itself states (negative = down, with real up-holes: positive dips), by File object: the queue
 // goes in unseen on them although a dip is above 0 (#335 asks otherwise). Nothing a user drops is in it.
@@ -170,7 +171,9 @@ export function makeImportPipeline(ctx, h) {
   // drillhole table: it used to fall to the collar guess and open the mapping dialog. It goes to Map layers
   // (the Geophysics tab's panel) through the same builder, draped on the terrain when there is one.
   // TASKS.csv #607 — an empty project may take the file's declared CRS (lib/adoptCrs.js). Returns the CRS to import into.
-  const adoptCrsIfEmpty = async (declared, fileName, box = null) => { // async: the question is an in-app dialog now (#3957)
+  const adoptCrsIfEmpty = async (declared, fileName, box = null, pts = null) => { // pts: #5334 — its points, for a foot CRS's place
+    const foot = isFootCrs(declared), at = !foot ? null : placeIn(declared, pts || (box ? [{ x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 }] : []));
+    // async: the question is an in-app dialog now (#3957)
     const live = importStateRef.current;
     // TASKS.csv #2288 — a local-grid project (#2180) keeps its grid: a file's declared CRS is brought in through the tie, never adopted
     // (found live: an MGA collar file silently ended the local grid and set EPSG:28351 as the project CRS)
@@ -186,13 +189,13 @@ export function makeImportPipeline(ctx, h) {
     }
     // TASKS.csv #615 — a project whose CRS was never chosen simply takes the file's declared one
     if (live.project?.crsSet === false && Number(declared) > 0 && crsName(declared) && live.setEpsg) {
-      const d = Number(declared);
+      const d = (foot && unsetProjectCrs(declared, at, fileName)) || Number(declared); // #5334
       live.setEpsg(d);
       importStateRef.current = { ...live, project: { ...live.project, epsg: d, crsSet: true }, projectIsEmpty: false };
-      setNotices((p) => [...p, notice("Project CRS set to {v} (EPSG:{d}), the CRS {fileName} declares.", { v: crsName(d), d, fileName })]);
+      if (!foot) /* said by unsetProjectCrs */ setNotices((p) => [...p, notice("Project CRS set to {v} (EPSG:{d}), the CRS {fileName} declares.", { v: crsName(d), d, fileName })]);
       return d;
     }
-    const d = await askAdoptCrs({ isEmpty: live.projectIsEmpty, currentEpsg: live.project?.epsg, declaredEpsg: declared, fileName });
+    const d = await askAdoptCrs({ isEmpty: live.projectIsEmpty, currentEpsg: live.project?.epsg, declaredEpsg: declared, fileName, at });
     if (!d || !live.setEpsg) { const t = projectTargetEpsg(live.project); return t == null ? null : Number(t); } // #4160 — not the placeholder
     live.setEpsg(d);
     // the rest of this import (and of a queued drop, until the next render refreshes the ref) sees it now
@@ -703,7 +706,7 @@ export function makeImportPipeline(ctx, h) {
       const mineSrc = isMineSource(sourceEpsg), srcEpsg = mineSrc ? "" : sourceEpsg;
       // TASKS.csv #4096 — several codes in the column: the one most rows use (the others are converted into it below), not none
       const declaredEpsg = declaredCollarEpsg(rows.map((r) => r._rowEpsg), srcEpsg);
-      if (declaredEpsg) await adoptCrsIfEmpty(declaredEpsg, fileName);
+      if (declaredEpsg) await adoptCrsIfEmpty(declaredEpsg, fileName, null, rows);
       const liveProject = importStateRef.current.project || project; // stale-closure fix, see liveCollars below
       // TASKS.csv #2288 — a local-grid project (#2180): rows that declare a CRS go INTO the grid through its tie; with no tie they stay as
       // they are (never 'reprojected' into the placeholder EPSG), and the notice says which

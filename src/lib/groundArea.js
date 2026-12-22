@@ -3,6 +3,7 @@
 // meridian: 0.16 % in area). The point scale factor at a place, numerically: a 1 km step along its parallel, on the grid over on the ellipsoid
 // (the arc of the parallel, N cos(phi) d(lambda), exact to far better than the effect measured). Pure.
 import { reprojectXY } from "./reproject.js";
+import { metresPerUnit } from "./metreUnits.js"; // TASKS.csv #5334
 
 const A = 6378137, E2 = 0.00669437999014; // GRS80 / WGS 84 (the two differ by less than a nanometre per metre here)
 // -> k (grid distance / ground distance) at grid point (x, y) of a projected epsg, or null when it cannot be worked out
@@ -18,9 +19,11 @@ export function pointScaleFactor(x, y, epsg) {
 // the area of a boundary's parts on the grid (ha) -> { gridHa, groundHa, k } with the scale factor at the boundary's centre; groundHa null when the
 // CRS has none to work out (a local grid) or the correction is under 0.02 % (not worth a second figure)
 export function groundArea(gridHa, polylines, epsg) {
+  const u = metresPerUnit(epsg) || 1; // TASKS.csv #5334 — in a CRS in feet the area came in square feet and the factor in feet per metre
+  gridHa *= u * u;
   let sx = 0, sy = 0, n = 0;
   for (const pl of polylines || []) for (const p of pl || []) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) { sx += p.x; sy += p.y; n++; }
-  const k = n && epsg ? pointScaleFactor(sx / n, sy / n, epsg) : null;
+  const s = n && epsg ? pointScaleFactor(sx / n, sy / n, epsg) : null, k = s && s * u;
   if (!k || Math.abs(k - 1) < 1e-4) return { gridHa, groundHa: null, k };
   return { gridHa, groundHa: gridHa / (k * k), k };
 }

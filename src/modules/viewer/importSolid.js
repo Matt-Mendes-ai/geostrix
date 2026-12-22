@@ -11,6 +11,7 @@ import { infoNotice, notice } from "../../lib/notices.js";
 import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285
 import { outlinesKey } from "../../lib/explicitLog.js"; // TASKS.csv #5298 — linkWireframe below
 import { t as tr } from "../../lib/i18n.js";
+import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #414 — imported solids, one tone per layer (grey-blue family: never the generated-surface gold).
 const IMPORTED_SOLID_COLORS = [0x8fa3b8, 0xa89bbd, 0x8fb8aa, 0xbfae92, 0x93b3c4, 0xb89aa4];
@@ -54,7 +55,7 @@ export async function linkWireframe(c, name) {
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x9b6bd3, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
     const nVerts = scene.length / 3, nTris = w.indices.length / 3;
-    mesh.userData = { tip: `${name} — explicit wireframe\n${w.sections} section outlines, ${(w.volume / 1e6).toFixed(3)} Mm³` };
+    mesh.userData = { tip: `${name} — explicit wireframe\n${w.sections} section outlines, ${fig((w.volume / 1e6).toFixed(3))} Mm³` };
     implicitGroupRef.current?.add(mesh);
     // TASKS.csv #874 — re-linking a body replaces its previous solid in place (same id, list entry and style)
     const prev = implicitSurfaces.find((x) => x.type === "explicit_wireframe" && x.params?.body === name);
@@ -67,7 +68,7 @@ export async function linkWireframe(c, name) {
       type: "explicit_wireframe", relationships: prev?.relationships || [], closure: "closed", edited: false, editCount: 0, edits: [],
       params: { tool: plans.length ? "explicit wireframe from linked level-plan outlines" : "explicit wireframe from linked section outlines", body: name, sections: outlines.map((x) => x.section), pointsPerOutline: w.pointsPerOutline, /* #894: not vertices / sections (extension copies, apexes) */ volumeM3: Math.round(w.volume), ends: wireframeEnds === "extend" ? "extended half a section spacing beyond the first and last outlines (copies of them, flat caps there)" : wireframeEnds === "pinch" ? "pinched out to a point half a section spacing beyond the first and last outlines" : "flat caps on the first and last outline (not extended beyond them)", builtAt: new Date().toISOString(), tiedOutlines: w.tied, foldedStrips: w.twisted.reduce((a, t) => a + t.folded, 0), sourceKey: outlinesKey(sections, name) }, /* tiedOutlines / foldedStrips: #874; sourceKey: #878 */
     }]);
-    setNotices((p) => [...p, notice("Linked {n} \"{name}\" outlines into a closed solid: {v} m³. {ends} It is listed with the generated surfaces: volume, export, sections and \"Restrict to a modelled volume\" in Grade estimation.{warn}", { n: w.sections, name, ends: wireframeEnds === "extend" ? tr("Its ends are extended half a section spacing beyond the first and last outlines.") : wireframeEnds === "pinch" ? tr("It pinches out to a point half a section spacing beyond the first and last outlines.") : tr("It ends at the first and last section (flat caps, not extended beyond them)."), v: Number(w.volume.toPrecision(3)).toLocaleString(), warn: (w.warnings.length ? tr(" Note: {v}.", { v: w.warnings.join("; ") }) : "") + (prev ? ` ${tr("It replaces the previous solid of {name}.", { name })}` : "") })]); // replaces: #874
+    setNotices((p) => [...p, notice("Linked {n} \"{name}\" outlines into a closed solid: {v} m³. {ends} It is listed with the generated surfaces: volume, export, sections and \"Restrict to a modelled volume\" in Grade estimation.{warn}", { n: w.sections, name, ends: wireframeEnds === "extend" ? tr("Its ends are extended half a section spacing beyond the first and last outlines.") : wireframeEnds === "pinch" ? tr("It pinches out to a point half a section spacing beyond the first and last outlines.") : tr("It ends at the first and last section (flat caps, not extended beyond them)."), v: fig(Number(w.volume.toPrecision(3)).toLocaleString()), warn: (w.warnings.length ? tr(" Note: {v}.", { v: w.warnings.join("; ") }) : "") + (prev ? ` ${tr("It replaces the previous solid of {name}.", { name })}` : "") })]); // replaces: #874
   } catch (e) { setNotices((p) => [...p, e]); }
 }
 

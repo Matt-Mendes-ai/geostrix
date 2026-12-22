@@ -26,7 +26,7 @@ import { changeElementBasis, rebaseRows, rebaseThresholds } from "./oxideBasisCh
 import { withImportLeftOut } from "./importLeftOut.js"; // TASKS.csv #2493
 import { cappedNotice, capRemovedMapLayers, vertexCount, BIG_VERTICES } from "./undoMapLayerCap.js"; // TASKS.csv #2806; vertexCount / BIG_VERTICES: #2814
 import { capUndoTables, tableCapNotice } from "./undoTableCap.js"; // TASKS.csv #2894
-import { pageAfterUndo, creditIntoSteps, isQuietRefresh, carryStepMeta, creditBaseline } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
+import { pageAfterUndo, creditIntoSteps, isQuietRefresh, isDerivedRefresh, carryStepMeta, creditBaseline } from "./layoutPageUndo.js"; // TASKS.csv #3935; isQuietRefresh: #3960
 import { forgetEstimates, moveEstimates } from "./estimateMemory.js"; // TASKS.csv #4659
 const planKeptModule = () => import("./planKept.js"); // TASKS.csv #4670 — the Maps plan's set-up by project key; on demand, not in the startup bundle
 import { createProjectJobs, newProjectKey, syncTabKeys } from "./projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into its own project
@@ -45,6 +45,7 @@ import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
 import { applyHolePatches } from "./drillPlanner/plannedPatches.js"; // TASKS.csv #5170
+import { setUnitsProject } from "./metreUnits.js"; // TASKS.csv #5334
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
@@ -166,6 +167,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #462 — baseline for the "saved but not undo-tracked" dirty watcher (see it near the undo
   // watcher below). null = take a fresh baseline on the next render (after a load / new project).
   const extraDirtyBaseline = useRef(null);
+  const derivedFrom = useRef(new WeakMap()); // #5342 — a value the app tidied -> what it was made from: not marked unsaved
   // TASKS.csv #478 — same idea for the undo watcher: New / Open replace every tracked field in one go, and the
   // watcher used to read that as an edit and mark a brand-new (or just-opened) project unsaved.
   const undoRebaseline = useRef(true); // true: the first run at startup is a baseline too
@@ -447,7 +449,7 @@ export function StoreProvider({ children }) {
     setRasters((p) => [...p, { opacity: 0.85, visible: true, drapeMode: terrainRef.current ? "terrain" : "flat", ...(!terrainRef.current && raster?.drapeMode == null ? { drapeAuto: true } : {}), ...raster, id }]);
     return id;
   }, []);
-  const updateRaster = useCallback((id, patch) => setRasters((p) => p.map((r) => { if (r.id !== id) return r; const n = { ...r, ...patch }; if ("drapeMode" in patch || "elevation" in patch) delete n.drapeAuto; return n; })), []); // #4176 — a user's own drape / elevation is kept
+  const updateRaster = useCallback((id, patch, { derived = false } = {}) => setRasters((p) => { const next = p.map((r) => { if (r.id !== id) return r; const n = { ...r, ...patch }; if ("drapeMode" in patch || "elevation" in patch) delete n.drapeAuto; return n; }); if (derived) derivedFrom.current.set(next, p); return next; }), []); // #4176 — a user's own drape / elevation is kept
   const removeRaster = useCallback((id) => setRasters((p) => p.filter((r) => r.id !== id)), []);
   // TASKS.csv #2853 — a raster moved one place in the list (the Maps plan draws them in this order, the last on top)
   const moveRaster = useCallback((id, step) => setRasters((p) => { const i = p.findIndex((r) => r.id === id), j = i + step; if (i < 0 || j < 0 || j >= p.length) return p; const q = [...p]; [q[i], q[j]] = [q[j], q[i]]; return q; }), []);
@@ -610,7 +612,7 @@ export function StoreProvider({ children }) {
     setRasters((p) => (p.some((r) => r.drapeAuto && rasterOverlaps(r.bbox, t?.bbox)) ? p.map((r) => { if (!r.drapeAuto || !rasterOverlaps(r.bbox, t?.bbox)) return r; const { drapeAuto: _a, ...rest } = r; return { ...rest, drapeMode: "terrain", drapedWith: id }; }) : p));
     return id;
   }, []);
-  const updateTerrain = useCallback((patch) => setTerrain((p) => (p ? { ...p, ...patch } : p)), []);
+  const updateTerrain = useCallback((patch, { derived = false } = {}) => setTerrain((p) => { if (!p) return p; const next = { ...p, ...patch }; if (derived) derivedFrom.current.set(next, p); return next; }), []);
   const removeTerrain = useCallback(() => setTerrain(null), []);
 
   // TASKS.csv #122 — graduated/classed symbology for the geophysics point cloud (layers.geophys_pts),
@@ -827,12 +829,13 @@ export function StoreProvider({ children }) {
   // and the undo watcher moves its baseline over it instead of recording a step. One that changes nothing changes no state.
   const sysLayoutPagesRef = useRef(null);
   const setLayoutPagesQuietly = useLatestCallback((fn) => setLayoutPages((pages) => { const next = fn(pages); if (next === pages || next.every((p, i) => p === pages[i]) && next.length === pages.length) return pages; sysLayoutPagesRef.current = next; return next; }));
-  const setLayoutElementsQuietly = useLatestCallback((updater) => {
+  const setLayoutElementsQuietly = useLatestCallback((updater, { derived = false } = {}) => {
     setLayoutPages((pages) => {
       let changed = false;
       const next = pages.map((p) => { if (p.id !== activeLayoutPageId) return p; const els = typeof updater === "function" ? updater(p.elements) : updater; if (els === p.elements) return p; changed = true; return { ...p, elements: els }; });
       if (!changed) return pages;
       sysLayoutPagesRef.current = next;
+      if (derived) derivedFrom.current.set(next, pages);
       return next;
     });
   });
@@ -1085,6 +1088,7 @@ export function StoreProvider({ children }) {
   const liveRef = useRef(live);
   liveRef.current = live;
   // Setters never change identity, so the first render's table is safe inside []-dependency callbacks.
+  setUnitsProject(project); // TASKS.csv #5334 — what notices and exports ask before they give a volume or a tonnage
   const setFields = (vals) => { for (const k of FIELD_KEYS) fieldState[k][1](vals[k]); setSurfaceIds((vals.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null)); /* TASKS.csv #3494 — a load / New starts the model surfaces' undo ids over */ };
 
   const setEpsg = useCallback((epsg) => setProject((p) => ({ ...p, epsg, crsSet: true, localGrid: null })), []); // #615 — any explicit choice sets it (and ends a local grid, #2180)
@@ -1981,9 +1985,10 @@ export function StoreProvider({ children }) {
     const prev = extraDirtyBaseline.current;
     extraDirtyBaseline.current = extraDirtyFields;
     if (!prev) return; // just loaded / new project: this is the baseline
-    if (extraDirtyFields.some((v, i) => v !== prev[i])) {
+    const edited = extraDirtyFields.map((v, i) => v !== prev[i] && !isDerivedRefresh(v, prev[i], derivedFrom.current)); // #5342
+    if (edited.some(Boolean)) {
       noteEdit(); setActiveTabDirty(true);
-      const keys = DIRTY_KEYS.filter((k, i) => extraDirtyFields[i] !== prev[i]); // the first DIRTY_KEYS.length entries are the dirty fields
+      const keys = DIRTY_KEYS.filter((k, i) => edited[i]); // the first DIRTY_KEYS.length entries are the dirty fields
       if (keys.length) lastOutsideUndo.current = { at: Date.now(), keys }; // #1888
     }
   }, extraDirtyFields);
@@ -2045,7 +2050,8 @@ export function StoreProvider({ children }) {
     if (Object.keys(current).every((k) => current[k] === prevSnap[k])) return; // no real change
     // TASKS.csv #3960 — the app's own Layout refresh (setLayoutElementsQuietly) and nothing else: no step (a page added / deleted, a burst under way: as before)
     if (isQuietRefresh(current, prevSnap, sysLayoutPagesRef.current, { burst: !!undoBeforeBurst.current, ownStep: undoOwnStep.current })) {
-      sysLayoutPagesRef.current = null; markTabDirty(); undoPrevSnapshot.current = current; return;
+      if (!isDerivedRefresh(current.layoutPages, prevSnap.layoutPages, derivedFrom.current)) markTabDirty();
+      sysLayoutPagesRef.current = null; undoPrevSnapshot.current = current; return;
     }
     markTabDirty(); // TASKS.csv #34 — see activeTabDirty's own comment above for scope/limits; #4266: only when not already set
     if (!undoBeforeBurst.current) { undoBeforeBurst.current = undoPrevSnapshot.current; undoBurstAt.current = Date.now(); undoPageOf.current.set(undoBeforeBurst.current, activePageSeen.current); setUndoCount(undoPast.current.length + 1); if (undoFuture.current.length) { undoFuture.current = []; setRedoCount(0); } } // page: #3935; #4747: a new edit ends the Redo branch at once; #4749: and can be undone at once

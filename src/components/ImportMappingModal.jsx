@@ -59,6 +59,7 @@ import { densityUnitDoubt } from "../lib/densityNote.js"; // TASKS.csv #3529
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
+import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 
 export const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — above the other dialogs (60), below the CRS question (64)
@@ -176,8 +177,9 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #4153 (Kendal review) — no north in the file and none recorded on the project: asked, not taken as grid north in silence (in BC magnetic north is ~18° off)
   const needsNorth = northShown && !modal.azimuthRef;
   const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
+  const feetXY = !modal.depthUnitHint && (modal.units || "m") === "m" && isFootCrs(modal.sourceEpsg || (crsUnset ? null : projectEpsg)); // TASKS.csv #5334
   const optionLooks = [densityDoubt, uncollared, layerNoCollar, unitsShown && modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")), needsDate, needsNorth,
-    northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic")].filter(Boolean).length;
+    northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic"), unitsShown && feetXY].filter(Boolean).length;
   const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
   const flow = [
@@ -500,6 +502,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             return (
               <div style={{ marginTop: 14 }}>
                 <div style={label}>{tr("Units")}</div>
+                {feetXY && <div role="note" data-feet-xy="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{tr("Depths in feet too? Choose Feet.")}</div>}{/* TASKS.csv #5334 */}
                 {modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{modal.depthUnitHint.kind === "feet" ? tr("Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) }) : tr("Choose Metres if these depths are already in metres: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) })}</div>}
                 <div style={{ display: "flex", gap: 14, fontSize: "var(--font-size-base)" }}>
                   <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>

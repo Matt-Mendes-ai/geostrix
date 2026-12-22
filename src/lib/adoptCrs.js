@@ -10,8 +10,10 @@ export function medianLonLat(points) {
 // landed at ~1,020,000 E). When nothing is loaded yet and the file DECLARES a different CRS GeoStrix can use
 // (.prj, GeoPackage, a srid column with one value), the user is asked whether to make it the project CRS.
 // Returns the EPSG code to adopt, or null to keep the current one. `confirm` is injectable for tests.
-import { crsName, isGeographicCrs } from "./reproject.js";
-import { crsCandidatesAt, utmZoneOf } from "./projectCrs.js";
+import { crsAreaOf, crsName, isGeographicCrs } from "./reproject.js";
+import { isFootCrs } from "./metreUnits.js"; // TASKS.csv #5334
+import { EXPORT_RESULT_EVENT } from "./desktop.js";
+import { collarCentreLonLat, crsCandidatesAt, utmZoneOf } from "./projectCrs.js";
 import { t as tr } from "./i18n.js";
 import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
 import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #4966
@@ -46,21 +48,36 @@ export function shouldOfferCrs({ isEmpty, currentEpsg, declaredEpsg }) {
 // its declared CRS without a question (#615, as the 3D View's import takes it), or for latitude / longitude the metric CRS of its place (`at`,
 // #1148); null when neither, and the import keeps the file's coordinates (projectTargetEpsg, #2287). It used to ask 'This project is empty and
 // its CRS is NAD83(CSRS) / UTM zone 9N' of an empty project, and to reproject a non-empty one's data into the placeholder without a word.
-export function unsetProjectCrs(declaredEpsg, at = null) {
+export function unsetProjectCrs(declaredEpsg, at = null, fileName = null) {
   const d = Number(declaredEpsg);
   if (!(Number.isInteger(d) && d > 0) || !crsName(d)) return null;
-  if (!isGeographicCrs(d)) return d;
-  return at && Number.isFinite(at.lon) && Number.isFinite(at.lat) ? crsCandidatesAt(at.lon, at.lat)[0]?.code ?? null : null;
+  const foot = isFootCrs(d); // TASKS.csv #5334 — GeoStrix works in metres: a foot CRS is never taken, the file is converted into the metric CRS of its place
+  if (!isGeographicCrs(d) && !foot) return d;
+  if (foot && !at) at = areaCentre(d);
+  const m = at && Number.isFinite(at.lon) && Number.isFinite(at.lat) ? crsCandidatesAt(at.lon, at.lat)[0] : null;
+  if (foot && m) sayConverted(fileName, m.name);
+  return m?.code ?? null;
 }
+// #5334 — said here, for every importer (some set the CRS without a word); it stays until dismissed
+const sayConverted = (fileName, v) => { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: true, sticky: true, message: tr("{fileName}: feet converted to {v}, metres.", { fileName: fileName || tr("The file"), v }) } })); } catch { /* no window */ } };
 // crsUnset (#4160): the project's CRS was never chosen (store project.crsSet === false)
+// TASKS.csv #5334 — where points in a CRS are: { lon, lat } of their middle, for `at`; null for a metric CRS (its own code is taken)
+export function placeIn(epsg, points) {
+  if (isGeographicCrs(Number(epsg))) return medianLonLat(points);
+  return isFootCrs(epsg) ? collarCentreLonLat(points, Number(epsg)) : null;
+}
+const areaCentre = (d) => { const a = crsAreaOf(d); return a ? { lon: a[2] >= a[0] ? (a[0] + a[2]) / 2 : ((a[0] + a[2] + 360) / 2 + 540) % 360 - 180, lat: (a[1] + a[3]) / 2 } : null; };
 export async function askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg, fileName, at = null, crsSet = false, crsUnset = false }, confirm = (m) => askConfirm(m)) {
-  if (crsUnset && !crsSet) return unsetProjectCrs(declaredEpsg, at);
+  if (crsUnset && !crsSet) return unsetProjectCrs(declaredEpsg, at, fileName);
   if (crsSet || !shouldOfferCrs({ isEmpty, currentEpsg, declaredEpsg })) return null;
   const cur = Number(currentEpsg), d = Number(declaredEpsg);
   if (isGeographicCrs(d) && !at) return null; // #2833 — degrees never become the project CRS
-  if (at && isGeographicCrs(d)) {
+  const foot = isFootCrs(d);
+  if (foot && !at) at = areaCentre(d); // #5334
+  if (at && (foot || isGeographicCrs(d))) {
     const m = crsCandidatesAt(at.lon, at.lat)[0];
     if (!m || m.code === cur) return null;
+    if (foot) return (await confirm(tr("{file} is in feet.\n\nOK: use {name}.\nCancel: keep {cur}.", { file: fileName, name: m.name, cur: crsName(cur) || `EPSG:${cur}` }))) ? m.code : null;
     return (await confirm(tr("This project is empty and its CRS is {cur} (EPSG:{code}).\n{file} is in latitude and longitude, which cannot be a project CRS.\n\nOK: use {name} (EPSG:{m}) for this area and reproject the data into it.\nCancel: keep EPSG:{code}.", { cur: crsName(cur) || "?", code: cur, file: fileName, name: m.name, m: m.code }))) ? m.code : null;
   }
   const ok = await confirm(
@@ -94,7 +111,8 @@ export function projectEpsgChooser({ isEmpty, setEpsg, fileName, notify, live = 
   return async (sourceEpsg, currentEpsg, bbox = null) => {
     if (live && !live()) return currentEpsg;
     let at = null;
-    if (isGeographicCrs(Number(sourceEpsg)) && Array.isArray(bbox) && bbox.length === 4 && bbox.every(Number.isFinite)) {
+    if (isFootCrs(sourceEpsg) && Array.isArray(bbox)) at = placeIn(sourceEpsg, [{ x: (bbox[0] + bbox[2]) / 2, y: (bbox[1] + bbox[3]) / 2 }]); // #5334
+    else if (isGeographicCrs(Number(sourceEpsg)) && Array.isArray(bbox) && bbox.length === 4 && bbox.every(Number.isFinite)) {
       const [x0, y0, x1, y1] = bbox;
       if ([x0, x1].some((v) => Math.abs(v) > 180.5) || [y0, y1].some((v) => Math.abs(v) > 90.5)) return currentEpsg; // #2678 — not degrees
       at = { lon: (x0 + x1) / 2, lat: (y0 + y1) / 2 };

@@ -80,6 +80,6 @@ test("a horizontal intercept has no vertical thickness", () => {
 
 test("the dialog hands the plan the vertical values, oxide factor included", () => {
   const src = readFileSync(new URL("../src/components/GradeThicknessModal.jsx", import.meta.url), "utf8");
-  assert.match(src, /planHoles\(totals\.holes\)/);
+  assert.match(src, /planHoles\(totals\.holes, body\)/); // the body: #5341
   assert.match(src, /vertGt: h\.vertGt \* f/);
 });
