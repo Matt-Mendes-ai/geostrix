@@ -117,5 +117,21 @@ if (out && process.platform === "win32") {
     holder.kill();
   }
 }
+// the sidebar at its narrowest, in Arabic then English, with a long path behind More: the words keep the row's width and nothing scrolls sideways
+for (const lang of ["ar", "en"]) {
+  await app.run(`(async () => { localStorage.setItem("geostrix-sidebar-width", "220"); // switching language re-mounts the app, which reads it again
+    const s = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "ar")); if (!s) return;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "${lang}"); s.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 4000)); })()`);
+  await main.run(`process.mainModule.require("electron").BrowserWindow.getAllWindows()[0].webContents.send("menu", "sample:wa_gold")`);
+  const seen = await app.run(`(async () => { const sl = (ms) => new Promise((r) => setTimeout(r, ms)); let row;
+    for (let i = 0; i < 40 && !row; i++) { await sl(1500); row = [...document.querySelectorAll("details[data-more-fold]")].map((d) => d.parentElement).find((r) => r.querySelector(":scope > svg") && r.textContent.includes("assays.csv")); }
+    if (!row) return "no error row with More";
+    row.querySelector(":scope > details").open = true; await sl(500); row.scrollIntoView({ block: "start" });
+    const box = row.parentElement, words = row.querySelector(":scope > span").getBoundingClientRect(), icon = row.querySelector(":scope > svg").getBoundingClientRect();
+    return "dir " + (document.documentElement.dir || "ltr") + " | sidebar " + Math.round(box.closest(".ge-panel")?.getBoundingClientRect().width) + " | row " + row.clientWidth + " | words " + Math.round(words.width) + " | sideways scroll " + (box.scrollWidth - box.clientWidth) + " | icon on the " + (icon.x < words.x ? "left" : "right"); })()`);
+  console.log(`--- narrow sidebar ${lang}: ${seen}`);
+  if (arg) { await sleep(800); const shot = await app.send("Page.captureScreenshot", { format: "png" }); if (shot.result) fs.writeFileSync(`${arg}-narrow-${lang}.png`, Buffer.from(shot.result.data, "base64")); }
+}
 console.log("messages:", total, "| console errors:", app.logged.length, "| page errors:", app.errors.length, oneLine([...app.logged, ...app.errors]));
 process.exit(0);
