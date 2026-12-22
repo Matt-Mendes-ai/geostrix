@@ -587,7 +587,7 @@ export default function LayoutModule() {
     const todo = elements.filter((el) => el.type === "image" && !el.numbersChecked && /^data:image\/svg\+xml;base64,/.test(el.src || ""));
     if (!todo.length) return;
     const fixed = new Map(todo.map((el) => { const r = roundLongNumbersInSnapshot(el.src); return [el.id, r]; }));
-    setElementsQuietly((els) => els.map((el) => (fixed.has(el.id) ? { ...el, numbersChecked: true, ...(fixed.get(el.id).n ? { src: fixed.get(el.id).src, numbersRounded: (el.numbersRounded || 0) + fixed.get(el.id).n } : {}) } : el)));
+    setElementsQuietly((els) => els.map((el) => (fixed.has(el.id) ? { ...el, numbersChecked: true, ...(fixed.get(el.id).n ? { src: fixed.get(el.id).src, numbersRounded: (el.numbersRounded || 0) + fixed.get(el.id).n } : {}) } : el)), { derived: true });
   }, [elements]);
 
   // Kick off a (re-)render of a theme for a Viewport element. targetElementId is "new" to create a
@@ -1339,7 +1339,7 @@ export default function LayoutModule() {
     const f = pageFormatOf(activePage);
     // TASKS.csv #3702 — a FUNCTIONAL update on the page's elements as they are when it runs: writing back this render's `elements` (and refitStarter's new objects for an unmoved north arrow made that every time)
     // dropped a strip log, section or Maps plan that the picture-adding effect had just put on the page
-    setElementsQuietly((prev) => refitStarterOf(prev || [], f, f, credits, "")); // TASKS.csv #3960 — not an undo step: it sat on top of a page delete, so Ctrl+Z undid it and not the delete
+    setElementsQuietly((prev) => refitStarterOf(prev || [], f, f, credits, ""), { derived: true }); // TASKS.csv #3960 — not an undo step: it sat on top of a page delete, so Ctrl+Z undid it and not the delete
   }, [credits, activeLayoutPageId]);
   // TASKS.csv #1483 — a collar with no azimuth / dip of its own (Silvertip's) takes its shallowest survey station's, marked so
   useHoleVisibility(); // TASKS.csv #3605 — a plan that follows the checked holes redraws when they change
