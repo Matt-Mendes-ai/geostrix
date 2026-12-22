@@ -16,7 +16,7 @@ import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; /
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
-import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
+import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
@@ -655,8 +655,8 @@ export function StoreProvider({ children }) {
       : { min: 0, max: 1 };
     return { visible: true, opacity: 1, threshold: min, rangeMax: max, min, max, ...model, id };
   };
-  const addVoxelModel = useCallback((model) => {
-    const id = `voxel_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const addVoxelModel = useCallback((model, back) => { // back: its own id, a removed one put back (#5322)
+    const id = back || `voxel_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const { min, max } = model.cells.length
       ? model.cells.reduce((acc, c) => ({ min: Math.min(acc.min, c.value), max: Math.max(acc.max, c.value) }), { min: Infinity, max: -Infinity })
       : { min: 0, max: 1 };
@@ -1159,8 +1159,8 @@ export function StoreProvider({ children }) {
     let sub, merge;
     const k = target.kind;
     if (k === "drillholes") {
-      sub = { collars: live.collars, survey: rowsOf(live.survey) /* #3424 */, layers: { structure: live.layers.structure || [] } };
-      merge = (f) => ({ collars: f.collars || live.collars, survey: f.survey || live.survey, layers: f.layers?.structure ? { ...live.layers, structure: f.layers.structure } : live.layers });
+      sub = { collars: live.collars, survey: rowsOf(live.survey) /* #3424 */, layers: { structure: live.layers.structure || [] }, interpretations: live.interpretations /* #5311 */ };
+      merge = (f) => ({ collars: f.collars || live.collars, survey: f.survey || live.survey, layers: f.layers?.structure ? { ...live.layers, structure: f.layers.structure } : live.layers, ...(f.interpretations ? { interpretations: f.interpretations } : {}) });
     } else if (k === "plannedHoles" || k === "surfaceSamples") {
       sub = { [k]: live[k] }; merge = (f) => ({ [k]: f[k] || live[k] });
     } else if (k === "terrain") {
@@ -2079,6 +2079,7 @@ export function StoreProvider({ children }) {
   const RELEASE_ITEM_KEYS = ["rasters", "voxelModels", "omfObjects"];
   const prevMapLayersRef = useRef(mapLayers);
   const releaseRemovedLayers = useLatestCallback(() => {
+    if (partsBuilding()) { setTimeout(() => releaseRemovedLayers(), 500); return undefined; } // #5312 — a save's snapshot still holds it: after the save
     const steps = [...undoPast.current, ...undoFuture.current, undoBeforeBurst.current, undoPrevSnapshot.current];
     const tabs = (autosaveTabsRef.current?.workspaceTabs || []).map((t) => t?.payload?.mapLayers);
     // TASKS.csv #3881 — rasters, block models and point clouds that left the project the same way (their own big fields are emptied), and a closed tab's payload (detached)

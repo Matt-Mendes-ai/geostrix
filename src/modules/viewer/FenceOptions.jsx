@@ -5,6 +5,7 @@
 // open; the count is the box's. The choice is saved with the project (ViewerModule fenceArea), so a rerun uses the same box.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { wholeX } from "../../lib/viewCentreShare.js"; // TASKS.csv #5302
 import { t as tr } from "../../lib/i18n.js";
 import { colors } from "../../lib/theme.js";
 import { fenceExtentPoints } from "../../lib/sectionDefs.js";
@@ -70,7 +71,7 @@ function useBoxOnView(view, box, azimuth, drawing, level, onBox, onCancel) {
       window.addEventListener("pointermove", onMove, true); window.addEventListener("pointerup", onUp, true);
       return true;
     };
-    const cornerAt = (e) => { const s = st.current; let corner = -1; if (s.box) boxCorners(s.box, s.azimuth).forEach((c, i) => { const p = onScreen(c); if (Math.hypot(p.x - e.clientX, p.y - e.clientY) <= 9) corner = i; }); return corner; };
+    const cornerAt = (e) => { const s = st.current, left = dom.getBoundingClientRect().left, x = left + wholeX(e.clientX - left); let corner = -1; if (s.box) boxCorners(s.box, s.azimuth).forEach((c, i) => { const p = onScreen(c); if (Math.hypot(p.x - x, p.y - e.clientY) <= 9) corner = i; }); return corner; };
     const prev = v.dragHook.current;
     const hook = (e) => { const corner = cornerAt(e); return corner >= 0 ? down(e, corner) : prev ? prev(e) : false; }; // a corner of the box; anything else is not ours: the view orbits as usual
     v.dragHook.current = hook;
