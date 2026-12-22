@@ -8,6 +8,11 @@ import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD 
 
 // TASKS.csv #529 — the value column / array name carries the unit when the model recorded one: "Au_ppm", not "Au"
 // (ppm or ppb? the file couldn't say). g/t and % become "gpt" / "pct" so the name stays a plain identifier.
+// TASKS.csv #5345 — a geoML run adds models that are not grades beside the one that is: the P90 - P10 spread, a unit's probability, its uncertainty. What each holds is in
+// params.value (whatever the model is renamed to); one saved before geoML models kept their parameters is known by the name the run gave it.
+const geomlHolds = (m) => (m?.source !== "geoml" ? "" : String(m.params?.value || m.name || ""));
+export const isGeomlSpread = (m) => /^P90 [-−] P10|P90 − P10/.test(geomlHolds(m));
+export const isGeomlNotGrade = (m) => isGeomlSpread(m) || (m?.params?.value ? /^(probability|uncertainty) of/ : /^geoML — (P\(|uncertainty \()/).test(geomlHolds(m));
 // TASKS.csv #1026 (review #1016) — the Data Support Index and kriging-variance models copy the estimate's params, so
 // they went out as "Au_ppm ... in ppm" holding 0-1 indices or ppm-squared variances. Their value is named and unitized
 // from their source (which also covers models saved before this): SUPPORT_INDEX (no unit), KV_Au_ppm2 (ppm squared).
@@ -19,6 +24,8 @@ export function derivedValue(model) {
     const tag = u ? String(u).replace(/^g\/t$/i, "gpt").replace(/^%$/, "pct") : "";
     return { property: `KV${el ? `_${el}` : ""}${tag ? `_${tag}2` : ""}`, unit: u ? `${u} squared` : null };
   }
+  // #5345 — geoML's spread copies the grade run's params: it went out as the grade's own column (Cu_pct)
+  if (isGeomlSpread(model)) return { property: `P90_P10${el ? `_${el}` : ""}${u ? `_${String(u).replace(/^g\/t$/i, "gpt").replace(/^%$/, "pct")}` : ""}`, unit: u || null };
   return null;
 }
 export function valueUnit(model) { const d = derivedValue(model); return d ? d.unit : model?.params?.unit || null; }
