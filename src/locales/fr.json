@@ -5720,6 +5720,7 @@
   "Mg-OH (chlorite / epidote / amphibole)": "Mg-OH (chlorite / épidote / amphibole)",
   "Mg-OH minerals absorb in bands 7-8: high values = chlorite, epidote, amphibole, talc - propylitic halo or mafic / ultramafic rock (Cudahy).": "Les minéraux Mg-OH absorbent dans les bandes 7-8 : valeurs élevées = chlorite, épidote, amphibole, talc : halo propylitique ou roche mafique / ultramafique (Cudahy).",
   "The spectrum has only one depth segment: there is nothing to separate.": "Le spectre n'a qu'un seul segment de profondeur : il n'y a rien à séparer.",
+  "Small grid for this depth: the deep figure may read low.": "Grille petite pour cette profondeur : la valeur profonde peut être sous-estimée.",
   "Radially averaged power spectrum": "Spectre de puissance moyenné radialement",
   "wavenumber (rad/km)": "nombre d'onde (rad/km)",
   "The spectrum does not fall with wavenumber: no depth can be read from it.": "Le spectre ne décroît pas avec le nombre d'onde : aucune profondeur ne peut en être tirée.",

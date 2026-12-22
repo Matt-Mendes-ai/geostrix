@@ -75,7 +75,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 // actions); no ribbon or main area of its own.
 // TASKS.csv #808 — ln(power) against wavenumber with the fitted segments, their depths, and the matched-filter buttons
 function SpectrumPanel({ spectrum, onSplit }) {
-  const { spec, fit } = spectrum;
+  const { spec, fit, small } = spectrum;
   const W = 260, H = 130, L = 34, B = 22;
   const k = spec.k.map((v) => v * 1000), y = spec.lnP; // rad/km for the axis
   const kx = Math.max(...k), ymin = Math.min(...y), ymax = Math.max(...y);
@@ -97,6 +97,7 @@ function SpectrumPanel({ spectrum, onSplit }) {
           : fit.shallow ? tr("Deep sources ≈ {deep} m (red), shallow ≈ {shallow} m (blue) below the observation level (the ground, or the sensor if airborne: subtract its height). Ensemble averages, not single bodies.", { /* #2870 */ deep: Math.round(fit.deep.h), shallow: Math.round(fit.shallow.h) })
           : tr("One straight segment: sources ≈ {deep} m (red) below the observation level (the ground, or the sensor if airborne: subtract its height).", { /* #2870 */ deep: Math.round(fit.deep.h) })}
       </div>
+      {small && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4 }}>{tr("Small grid for this depth: the deep figure may read low.")}</div>}
       {fit?.shallow && (
         <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
           <button className="gs-btn gs-btn--sm" onClick={() => onSplit("deep")}>{tr("Add the deep component")}</button>
@@ -162,7 +163,7 @@ export default function RasterModule({ embedded = false } = {}) {
     const done = ov ? (text, info = true) => { ov.out = { ...(ov.out || {}), note: text }; doneState(text, info); } : doneState;
     if (filterBlockedBy(filt.kind, rasterMethodOf(r, geophysSurveys))) return; // #2557 — the button is disabled too
     if (!ov && unknownNeedsTick(r)) return; // #2835 — an imported grid of unknown method: the method or the tick first (the AI app's call is checked by filterPlan)
-    const { FILTERS, tiltDepth, radialSpectrum, fitSpectrumDepths, worms, filterOutputUnits } = await import("../lib/gridFilters.js"); // loaded on first use; worms: #1988; filterOutputUnits: #2837
+    const { FILTERS, tiltDepth, radialSpectrum, fitSpectrumDepths, gridSmallForDepth, worms, filterOutputUnits } = await import("../lib/gridFilters.js"); // loaded on first use; worms: #1988; filterOutputUnits: #2837
     const g = r.grid;
     const params = {};
     let declGrid = null;
@@ -192,7 +193,8 @@ export default function RasterModule({ embedded = false } = {}) {
       // TASKS.csv #808 — depth estimates
       if (filt.kind === "spectrum") {
         const spec = radialSpectrum({ nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, values });
-        setSpectrum({ rasterId: r.id, spec, fit: fitSpectrumDepths(spec) }); setError(null); setRanAt(Date.now()); // #4087 — the Result step shows the spectrum
+        const fit = fitSpectrumDepths(spec), small = gridSmallForDepth(Math.min(g.nx * g.dx, g.ny * g.dy), fit?.deep?.h); // #5317
+        setSpectrum({ rasterId: r.id, spec, fit, small }); setError(null); setRanAt(Date.now()); // #4087 — the Result step shows the spectrum
         return;
       }
       // TASKS.csv #1985 — Euler deconvolution (Harmonica, in the Python engine): the solutions become a point survey coloured by depth
@@ -261,7 +263,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const m = matchedFilter({ nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, values: b64ToF32(g.values) }, fit);
       const h = Math.round(fit[which].h);
       const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — ${which === "deep" ? "deep" : "shallow"} component (≈ ${h} m, matched filter)`, values: m[which], nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
-        extra: { filter: { kind: `matched-${which}`, label: "Matched filter (Spector & Grant 1970)", params: { deepDepthM: Math.round(fit.deep.h), shallowDepthM: Math.round(fit.shallow.h) }, sourceRaster: r.name, method: "w(k) = sqrt(P_i / (P_deep + P_shallow)) from the two fitted spectrum segments (gridFilters.js matchedFilter)", at: new Date().toISOString() } } });
+        extra: { filter: { kind: `matched-${which}`, label: "Matched filter (Spector & Grant 1970)", params: { deepDepthM: Math.round(fit.deep.h), shallowDepthM: Math.round(fit.shallow.h) }, sourceRaster: r.name, method: "w(k) = P_i / (P_deep + P_shallow) from the two fitted spectrum segments (gridFilters.js matchedFilter)", at: new Date().toISOString() } } });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
       addRaster({ ...nr, ...placeOf(r, `matched-${which}`) }); // #2560
       done(tr("Added \"{name}\".", { name: nr.name }));
