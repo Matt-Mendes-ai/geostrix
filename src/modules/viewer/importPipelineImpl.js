@@ -13,7 +13,7 @@ import { dbImportRecord, upsertDbImport } from "../../lib/dbImports.js"; // TASK
 import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
-import { errorNotice, notice, appendNotice } from "../../lib/notices.js";
+import { notice, appendNotice } from "../../lib/notices.js";
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
 import * as THREE from "three";
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
@@ -223,7 +223,7 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, notice("{name}: {features} added to Map layers (left panel; remove or hide it there), {crsNote}{v2}. Lines and polygons are map data, not drillhole tables.", { name: file.name, features: featureCountText(layer.features.length, layer.geomType) /* #1116 */, crsNote: layer.crsNote, v2: live.terrain ? tr(", draped on the terrain") : "" })]);
   };
   // one wording for a file the parser could not read (#4097: three places, one string)
-  const unreadNotice = (file, err) => (err ? readFailure([{ file: fileShown(file), error: err }], { affected: null }) : errorNotice(tr("{name} has no rows.", { name: fileShown(file) }))); // #5285
+  const unreadNotice = (file, err) => (err ? readFailure([{ file: fileShown(file), error: err }], { affected: null }) : describeError({ what: tr("{name} has no rows.", { name: fileShown(file) }), next: tr("Check it has a header row and data below, then import it again.") })); // #5285
   const isMapGeometry = (meta) => meta?.vector && meta.vector.geomType && meta.vector.geomType !== "point";
   // TASKS.csv #4097 — a point map file with no hole column (a survey's station shapefile, found live in #4056): its dialog offered Geophysics >
   // Point survey, which reads no shapefile, so nothing happened. It goes to Map layers as points, as Geological Mapping imports it.
@@ -425,7 +425,7 @@ export function makeImportPipeline(ctx, h) {
     const fileName = String(data.fileName ?? "").replace(/ \(\d+ more queued\)$/, "");
     const out = perMineralLib.singleMineralRows(data.allRows, data.mapping, plan, plan.colourBy);
     if (plan.composition) { // #3052
-      if (!out.rows.length) { setNotices((p) => [...p, errorNotice(tr("{fileName}: nothing was added: no interval has a share in the ticked components.", { fileName }))]); return false; }
+      if (!out.rows.length) { setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing was added: no interval has a share in the ticked components.", { fileName }), next: tr("Tick the columns that hold the components, then import it again.") })]); return false; }
       const comp = plan.composition, mixed = out.rows.filter((r) => r[perMineralLib.MIN_CODE_COL] === perMineralLib.MIXED).length;
       setNotices((p) => [...p, tr("{fileName}: {n} components summing to 100: each interval is coded by its dominant one, MIXED where none reaches {t} % ({mixed}); every component is kept as a field.", { fileName, n: plan.cols.length, median: comp.median, t: plan.mixedBelow, mixed: mixed.toLocaleString() })
         + (comp.off ? " " + tr("{n} interval(s) sum to more than 5 away from 100 ({holes}): check them in the file.", { n: comp.off.toLocaleString(), holes: comp.offHoles.join(", ") + (comp.offHoles.length >= 8 ? ", …" : "") }) : "")
@@ -434,7 +434,7 @@ export function makeImportPipeline(ctx, h) {
       const own = (data.customFields || []).filter((f) => !out.customFields.some((g) => g.column === f.column) && !plan.cols.some((c) => c.col === f.column));
       return commitImportDataRaw({ ...data, allRows: out.rows, mapping: out.mapping, customFields: [...own, ...out.customFields], recordAs: data });
     }
-    if (!out.rows.length) { setNotices((p) => [...p, errorNotice(tr("{fileName}: nothing was added: no interval has an amount in the ticked mineral columns.", { fileName }))]); return false; }
+    if (!out.rows.length) { setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing was added: no interval has an amount in the ticked mineral columns.", { fileName }), next: tr("Tick the mineral columns that hold amounts, then import it again.") })]); return false; }
     const codes = plan.cols.map((c) => perMineralLib.mineralCode(c.col));
     setNotices((p) => [...p, tr("{fileName}: mineralization from {n} mineral column(s) ({list}), coloured by {by}; its value is Total min, their sum, and each mineral is kept as a field.", { fileName, n: plan.cols.length, list: plan.cols.map((c, k) => `${c.col} = ${codes[k]}`).join(", "), by: plan.colourBy === "dominant" ? tr("its dominant mineral") : perMineralLib.mineralCode(plan.colourBy) })
       + (out.none ? " " + tr("{n} interval(s) with none of them logged are not in the layer.", { n: out.none.toLocaleString() }) : "")
@@ -606,7 +606,7 @@ export function makeImportPipeline(ctx, h) {
         setCustomLayers((p) => [...p, { id, name: l.name, rows: l.rows, group, unit: perMineralLib.UNIT, notes: l.notes }]);
         setCustomVisible((p) => ({ ...p, [id]: k === 0 && showCustom })); // #4039
       });
-      if (!made.length) setNotices((p) => [...p, errorNotice(tr("{fileName}: nothing was added: no interval has a per-cent value in the ticked columns.", { fileName }))]);
+      if (!made.length) setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing was added: no interval has a per-cent value in the ticked columns.", { fileName }), next: tr("Tick the columns that hold per cent, then import it again.") })]);
       else setNotices((p) => [...p, tr("{fileName}: {n} layer(s) of visual per cent (one per mineral column) imported: {list}. The first is shown; the others are in the Layers list.", { fileName, n: made.length, list: made.join(", ") })
         + (minPlan.blank.length ? " " + tr("Left out, with no value in any row: {cols}.", { cols: minPlan.blank.join(", ") }) : "")
         + (outside ? " " + tr("{n} value(s) below 0 or over 100 % were left out.", { n: outside.toLocaleString() }) : "")]);
@@ -965,7 +965,7 @@ export function makeImportPipeline(ctx, h) {
       // TASKS.csv #426 — say how many orientations were out of range (dropped to unknown, not guessed).
       const negDip = mapping.dip ? allRows.filter((r) => { const d = num(r[mapping.dip]); return Number.isFinite(d) && d < 0; }).length : 0; // #719
       const badDip = mapping.dip ? allRows.filter((r) => { const d = num(r[mapping.dip]); return Number.isFinite(d) && (d < 0 || d > 90); }).length : 0;
-      if (badDip) setNotices((p) => [...p, { ...notice("{fileName}: {badDip} structure dip(s) outside 0-90° were set to unknown{v}.", { fileName, badDip, v: negDip ? tr(" ({negDip} negative: a structure's dip is 0-90° below horizontal, so a minus sign is read as an error, not as \"down\")", { negDip }) : "" }), level: "error" }]); // #1232 — data was dropped: it stays until read
+      if (badDip) setNotices((p) => [...p, describeError({ what: tr("{fileName}: {badDip} structure dip(s) outside 0-90° were set to unknown{v}.", { fileName, badDip, v: negDip ? tr(" ({negDip} negative: a structure's dip is 0-90° below horizontal, so a minus sign is read as an error, not as \"down\")", { negDip }) : "" }), next: tr("Correct those dips and import it again.") })]); // #1232 — data was dropped: it stays until read
       { // TASKS.csv #584 — say what the strike column did
         const ss = strikeStats(allRows, mapping);
         if (ss.derived || ss.mismatches) setNotices((p) => [...p, `${fileName}:${ss.derived ? tr(" {derived} dip direction(s) derived from strike by the right-hand rule (dip direction = strike + 90°).", { derived: ss.derived }) : ""}${ss.mismatches ? tr(" Check the strike convention of {mismatches} row(s): their strike and dip direction are not 90° apart (right-hand rule); the dip direction was used.", { mismatches: ss.mismatches }) : ""}`]);
@@ -1037,7 +1037,7 @@ export function makeImportPipeline(ctx, h) {
       }
       const layerName = String(data.customName || "").trim() || (mapping.value ? `${String(fileName).replace(/\.csv$/i, "")}: ${mapping.value}` : String(fileName).replace(/\.csv$/i, "")); // #2338
       if (!rows.length) {
-        setNotices((p) => [...p, errorNotice(tr("{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}", { fileName, v: skippedRowsText(cDropped, allRows.length) }))]);
+        setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}", { fileName, v: "" }), next: tr("Match From and To (or Depth) and the value column, then import it again."), details: { message: skippedRowsText(cDropped, allRows.length).trim() || null } })]);
       } else {
       const id = `custom_${Date.now()}`;
       const group = new THREE.Group(); group.name = id;
@@ -1384,7 +1384,7 @@ export function makeImportPipeline(ctx, h) {
         coarse ? tr("Averaged {fx} × {fy} × {fz} nodes into each block to stay within the block budget.", coarse) : "",
         missing.length ? (fromFolder ? tr("Not found beside the .vo in its folder, so not read: {list}.", { list: missing.join(", ") }) : tr("Not in the drop, so not read: {list}. Drop the .vo together with the files its PROP_FILE lines name.", { list: missing.join(", ") })) : "",
         failed.length ? tr("Could not read: {list}.", { list: failed.join("; ") }) : ""].filter(Boolean).join(" ");
-      setNotices((p) => [...p, made.length ? parts : errorNotice(tr("{name}: no block model made. {why}", { name: vo.name, why: parts || tr("The Voxet names no property.") }))]);
+      setNotices((p) => [...p, made.length ? parts : describeError({ what: tr("{name}: no block model made. {why}", { name: vo.name, why: parts || tr("The Voxet names no property.") }), next: missing.length ? null : tr("Export the Voxet again with a property, then drop it in.") })]);
     } catch (err) { setNotices((p) => [...p, readFailure([{ file: vo, error: err }])]); }
     return used;
   };

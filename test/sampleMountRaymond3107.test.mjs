@@ -54,7 +54,7 @@ test("the loader adds the layers draped on the terrain and the measurements turn
   assert.match(said(notes), /Loaded the Mount Raymond sample.*4 map layer\(s\), 119 planar measurement\(s\)/);
   // the terrain is read by the app's raster reader: here it either loads or says by itself that it could not
   if (got.terrains.length) assert.deepEqual([got.terrains[0].gridW > 200, got.terrains[0].source.sourcePixelM], [true, 90]);
-  else assert.match(said(notes), /The Mount Raymond terrain could not be loaded/);
+  else assert.match(said(notes), /The Mount Raymond terrain didn't load/);
 });
 
 test("the sample is offered, named, translated and licensed where a user reads it", () => {

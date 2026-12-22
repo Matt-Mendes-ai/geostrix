@@ -8,6 +8,7 @@ import Papa from "papaparse";
 import { inferUnit, mergeAssayRows, blankDetectionLimit, isBlankAssayCell, parseAssayValue } from "./geochem.js";
 import { alignAssayUnits } from "./sampleWoodjam.js";
 import { t as tr } from "./i18n.js";
+import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
 
 // assay_wide.csv (hole_id, from, to, <El>_ppm | <El>_pct …) -> { rows, elements, bdlFilled }
 export function harryAssays(text, srcFile = "assay_wide.csv") {
@@ -44,5 +45,5 @@ export async function loadHarryAssays(readFile, store, { existingElements = [] }
     store.setAssays((prev) => mergeAssayRows(prev || [], rows).rows);
     store.setAssayElements((prev) => { const m = new Map((prev || []).map((e) => [e.symbol, e])); elements.forEach((e) => { if (!m.has(e.symbol)) m.set(e.symbol, e); }); return Array.from(m.values()); });
     return [tr("Harry assays: {rows} samples, {elements} elements — in the Geochem tab. {bdl} blank results read as below detection (half the column's detection limit), as the sample's README says they are.{v}", { rows: rows.length.toLocaleString(), elements: elements.length, bdl: raw.bdlFilled.toLocaleString(), v: converted?.length ? ` ${tr("Converted to this project's units: {v}.", { v: converted.map((c) => `${c.symbol} ${c.from} → ${c.to}`).join(", ") })}` : "" })];
-  } catch (e) { return [tr("Harry assays could not be loaded: {message}", { message: e.message })]; }
+  } catch (e) { return [sampleFailed(tr("Harry assays didn't load."), e)]; }
 }

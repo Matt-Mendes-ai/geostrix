@@ -18,6 +18,7 @@ export function sharedHead(names) {
   if (list.length < 2) return "";
   let n = list[0].length;
   for (const s of list) { let i = 0; while (i < n && i < s.length && s[i] === list[0][i]) i++; n = i; }
+  if (list.some((s) => s.length === n)) return ""; // #5365 — a name another one extends (a grid and its filtered copy) was cut down to "m)"
   const head = list[0].slice(0, n), cut = Math.max(head.lastIndexOf("_"), head.lastIndexOf("-"), head.lastIndexOf(" "), head.lastIndexOf("."));
   const out = cut >= 0 ? head.slice(0, cut + 1) : "";
   return out.length >= 6 && list.every((s) => s.length > out.length) ? out : "";

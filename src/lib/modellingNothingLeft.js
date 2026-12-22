@@ -35,3 +35,10 @@ export function nothingLeftText(reasons) {
   const list = (reasons || []).map(reasonText);
   return tr("Nothing left to model: {why}", { why: list.length ? list.join(" ") : tr("no unit has contact points to use.") });
 }
+
+// TASKS.csv #5217 B4 — the same in the standard shape: the line names the units, why each was left out is behind More
+export function nothingLeftParts(reasons) {
+  if (!reasons?.length) return { what: nothingLeftText(reasons) };
+  const message = tr("Nothing left to model: {why}", { why: `${[...new Set(reasons.map((r) => r.label))].join(", ")}.` });
+  return { what: message, details: { message: reasons.map(reasonText).join(" ") } };
+}

@@ -7,6 +7,13 @@ import { t as tr } from "./i18n.js";
 // details behind More: details { file, rows, ids, message } (formatted in noticeDetails.js, loaded only when a notice with details is drawn: startup +0).
 const Details = lazy(() => import("./noticeDetails.js"));
 export const describeError = ({ what, affected, next, details }) => errorNotice([what, affected, next].filter(Boolean).join(" "), details ? createElement(Suspense, { fallback: null }, createElement(Details, { details })) : null);
+// TASKS.csv #5217 B4 — a part of a sample that didn't load: what, open it again, the raw words behind More
+export const sampleFailed = (what, e) => describeError({ what, next: tr("Open the sample again."), details: { message: String(e?.message || e) } });
+// ...and an export that could not be written. saveError keeps the main process's code; lockedSave says what to do when the file is held by another program
+// or the folder refuses it, else null (the caller's plain line)
+const LOCKED = new Set(["EBUSY", "EPERM", "EACCES"]);
+export const saveError = (res) => Object.assign(new Error(res.error), { code: res.code, file: res.filePath });
+export const lockedSave = (err) => (LOCKED.has(err?.code) ? describeError({ what: tr("Couldn't save {name}.", { name: String(err.file || "").split(/[\\/]/).pop() }), next: tr("Close the file in other programs, or save under another name."), details: { file: err.file, message: err.message } }) : null);
 
 // TASKS.csv #5287 — a run's failure in this shape: describeError(runFailure(tr("Vein model failed."), e)). The line is what failed, then how to go on,
 // by the kind of failure; the raw words (the engine's or the code's) are behind More. The Python engine's failures have known texts (desktop.js

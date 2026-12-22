@@ -13,11 +13,12 @@ export default function NoticeLine({ text, error = false, more = null, action = 
   const long = String(text).length > LONG_NOTICE;
   const toggle = long ? { role: "button", tabIndex: 0, onKeyDown: activateOnKey, onClick: () => setOpen((o) => !o), "aria-expanded": open, style: { cursor: "pointer", ...(open ? null : clamp) }, title: open ? undefined : String(text) } : null;
   return (
-    <div style={{ marginBottom: 4, ...(error ? { color: "var(--color-danger-fg)", display: "flex", gap: 5, alignItems: "flex-start" } : null) }}>
-      {error && <AlertTriangle size={12} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />}
+    // #5217 B4 — an error is two columns (icon, then everything else): in one row an open More with a long path squeezed the words to a narrow strip
+    <div style={{ marginBottom: 4, ...(error ? { color: "var(--color-danger-fg)", display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: 5, alignItems: "start" } : null) }}>
+      {error && <AlertTriangle size={12} aria-hidden="true" style={{ marginTop: 2 }} />}
       <span {...(toggle || {})}>{text}</span>
-      {action && <> <button type="button" className="gs-btn gs-btn--sm" onClick={action.run}>{action.label}</button></>}{/* TASKS.csv #5253 — a notice's one action (Undo) */}
-      {more && <details data-more-fold="" style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-info)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{more}</div></details>}
+      {action && <> <span style={{ gridColumn: 2 }}><button type="button" className="gs-btn gs-btn--sm" onClick={action.run}>{action.label}</button></span></>}{/* TASKS.csv #5253 — a notice's one action (Undo) */}
+      {more && <details data-more-fold="" style={{ marginTop: 2, gridColumn: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-info)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{more}</div></details>}
     </div>
   );
 }

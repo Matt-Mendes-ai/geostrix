@@ -77,7 +77,7 @@ test("wiring: the dialog's warning, the import's pairing and notice, the panel's
   const g = rd("../src/modules/GeochemModule.jsx");
   assert.match(g, /const dupParent = duplicateParents\(allRows, qcCols\)/);
   assert.match(g, /dupParent\.has\(r\) && !out\.parent_id/);
-  assert.match(g, /idsText\(join\.unmatched\.map\(\(u\) => u\.sample_id\)\)/);
+  assert.match(g, /unmatched: join\.unmatched\.map\(\(u\) => u\.sample_id\)/); // #5217: the ids are behind the notice's More (lib/geochemErrors.js)
   const p = rd("../src/components/SurfaceQaqcPanel.jsx");
   assert.match(p, /flagsToOffer\(surfaceSamples, r\.flagged\)/);
   assert.match(p, /idsText\(r\.unclassified\)/);

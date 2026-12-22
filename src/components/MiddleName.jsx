@@ -16,11 +16,12 @@ export default function MiddleName({ name, style = null, drop = "", onRename = n
   }
   const s = drop && full.startsWith(drop) ? full.slice(drop.length) : full, tail = nameTail(s), head = tail ? s.slice(0, s.length - tail.length) : s;
   return (
-    <span title={onRename ? tr("{name} (double-click to rename)", { name: full }) : full} onDoubleClick={onRename ? () => setEdit(full) : undefined} style={{ flex: 1, minWidth: 0, display: "flex", whiteSpace: "nowrap", ...(style || {}) }}>
+    <span title={onRename ? tr("{name} (double-click to rename)", { name: full }) : full} dir="auto" onDoubleClick={onRename ? () => setEdit(full) : undefined} style={{ flex: 1, minWidth: 0, display: "flex", overflow: "hidden", whiteSpace: "nowrap", ...(style || {}) }}>
       {s !== full && <span style={{ flexShrink: 0 }}>…</span>}
       {/* whiteSpace "pre": a flex item drops the space where head and tail meet ("Potassium(K) 50 m", found live for #4278) */}
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{head}</span>
-      {tail && <span style={{ flexShrink: 0, whiteSpace: "pre" }}>{tail}</span>}
+      {/* #5365 — both can shrink (a long suffix kept whole spilled under the row's buttons); the head gives way first, down to a readable start */}
+      <span style={{ flex: "0 1000 auto", minWidth: tail ? `${Math.min(head.length, 7)}ch` : 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{head}</span>
+      {tail && <span style={{ flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "pre" }}>{tail}</span>}
     </span>
   );
 }
