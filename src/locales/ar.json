@@ -17190,5 +17190,11 @@
   "Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.": "يرجّح الكريجينغ العادي أقرب الثقوب بفاريوغرامات ثنائية الأبعاد مُلاءمة على GT والسماكة؛ ومقلوب المسافة بالمسافة وحدها.",
   "Downhole thickness (m)": "السماكة على طول الثقب (م)",
   "Downhole GT ({u})": "GT على طول الثقب ({u})",
-  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "تبقى النتيجة مفتوحة فقط حيث تعذر إغلاق القطع، كأن ينتهي السطح داخل المجسم."
+  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "تبقى النتيجة مفتوحة فقط حيث تعذر إغلاق القطع، كأن ينتهي السطح داخل المجسم.",
+  "Body dip (°)": "ميل الجسم (°)",
+  "Suggestions": "اقتراحات",
+  "Type the dip direction too.": "اكتب اتجاه الميل أيضًا.",
+  "Assumes a flat body.": "يفترض جسمًا أفقيًا.",
+  "{n} hole(s) within {d}° of the body left out: {holes}.": "استُبعد {n} من ثقوب الحفر على أقل من {d}° من الجسم: {holes}.",
+  "Sensitive to the dip": "حساس لزاوية الميل"
 }
