@@ -28,6 +28,9 @@ const GROUND = /\|t([0-9a-z]+)/;
 export const groundOfKey = (built) => built?.match(GROUND)?.[1] || "";
 export const sameBuild = (key, built, sculpted) => key === built || (!!sculpted && !!built && !groundOfKey(built) && built === key.replace(GROUND, ""));
 
+// TASKS.csv #5348 — the inputs are again what the surface on screen was built from: a warning that called it the previous build is out of date
+export const statusForCurrentBuild = (shown, built) => (shown?.stale ? built ?? null : shown ?? null);
+
 // a short, stable fingerprint of what the surface is built from: rebuilt only when it changes
 export function inputKey(def, ep, terrain, faultGeo = null, trend = null) {
   const ground = terrain && (def.cutAtTerrain || def.shape === "ground") ? terrainPrint(terrain) : "";

@@ -27,7 +27,7 @@ import { supportShadeFactors, compactHull } from "../lib/explicitSupport.js"; //
 import { downholeDipGuides, contactLikeTypes, guideTypeCounts } from "../lib/explicitDownhole.js"; // TASKS.csv #1002, #1037
 import { unitOf, contactOf, layerLabel, unitSummary, splitByElevation, nextLayer, seedPicksFromTops, guessUnitFromName } from "../lib/explicitUnits.js"; // TASKS.csv #830 / #831 / #832; seed: #871
 import { stackOrder, thicknessBetween, STEEP_DIP_DEG } from "../lib/stackOrder.js"; // TASKS.csv #873; thicknessBetween: #896
-import { inputKey, terrainPrint, groundOfKey, sameBuild, shapeFrame, onlyOneSection, explicitInputRows, INPUT_COLUMNS } from "../lib/explicitBuild.js"; // TASKS.csv #901; rows: #880
+import { inputKey, terrainPrint, groundOfKey, sameBuild, statusForCurrentBuild, shapeFrame, onlyOneSection, explicitInputRows, INPUT_COLUMNS } from "../lib/explicitBuild.js"; // TASKS.csv #901; rows: #880
 import { saveFile } from "../lib/desktop.js"; // TASKS.csv #880
 import { eventPickOptions, defaultEventOption } from "../lib/downholeEvents.js"; // TASKS.csv #2317
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.csv #1550
@@ -339,8 +339,9 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   defRef.current = def;
   // TASKS.csv #3115 — the status line is the selected surface's own: each surface's last message is kept, so opening another whose build
   // is current (nothing rebuilds, nothing is said) no longer shows the previous surface's text under it, as after a pile rebuild
-  const statusOf = useRef(new Map()), statusSeen = useRef(null);
+  const statusOf = useRef(new Map()), statusSeen = useRef(null), builtStatusOf = useRef(new Map()); // builtStatusOf: #5348
   if (status !== statusSeen.current) { statusSeen.current = status; if (status && def?.id) statusOf.current.set(def.id, status); }
+  if (status?.built && def?.id && statusOf.current.get(def.id) === status) builtStatusOf.current.set(def.id, status); // #5348
   const shownStatus = def ? statusOf.current.get(def.id) ?? null : null;
   const sectionImagesRef = useRef(sectionImages); // #824
   sectionImagesRef.current = sectionImages;
@@ -752,23 +753,26 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     // #828 — the key the MESH was built from (an Undo brings back an older def.builtKey together with the older inputs, so
     // comparing with def.builtKey alone would leave the newer mesh on screen); def.builtKey for a mesh opened from a file
     const meshNow = def.surfaceId && sc.meshes.current[def.surfaceId];
-    if (meshNow && sameBuild(key, meshNow.userData?.builtKey ?? def.builtKey, surfaces.find((s) => s.id === def.surfaceId)?.editCount)) { meshNow.userData.builtKey = key; return undefined; } // #4700: adopted, so a later terrain replacement is seen
+    if (meshNow && sameBuild(key, meshNow.userData?.builtKey ?? def.builtKey, surfaces.find((s) => s.id === def.surfaceId)?.editCount)) { meshNow.userData.builtKey = key;
+      const shown = statusOf.current.get(def.id), back = statusForCurrentBuild(shown, builtStatusOf.current.get(def.id)); // #5348
+      if (shown && back !== shown) { if (!back) statusOf.current.delete(def.id); setStatus(back); }
+      return undefined; } // #4700: adopted, so a later terrain replacement is seen
     const stale = meshNow ? ` ${tr("The surface shown is the previous build; it is not updated until the surface can be built again.")}` : ""; // TASKS.csv #889
-    if (metresBlock()) { setStatus({ ok: false, text: metresBlock() + stale }); return undefined; } // TASKS.csv #5340: a surface made before still shows
-    if (ep.tooMany) { setStatus({ ok: false, text: ep.tooMany + stale }); return undefined; } // TASKS.csv #869
-    if (ep.points.length < 3) { setStatus({ ok: false, text: tr("Pick at least 3 contacts (in 3D or as lines on sections) to build the surface.") + stale }); return undefined; }
+    if (metresBlock()) { setStatus({ ok: false, stale: !!stale, text: metresBlock() + stale }); return undefined; } // TASKS.csv #5340: a surface made before still shows
+    if (ep.tooMany) { setStatus({ ok: false, stale: !!stale, text: ep.tooMany + stale }); return undefined; } // TASKS.csv #869
+    if (ep.points.length < 3) { setStatus({ ok: false, stale: !!stale, text: tr("Pick at least 3 contacts (in 3D or as lines on sections) to build the surface.") + stale }); return undefined; }
     // TASKS.csv #824 — lines on ONE section only (and nothing off it): every point lies in that section's plane, so the
     // "surface" would be a sheet standing in the section, which says nothing about the contact in 3D
     const drawnImages = new Set((def.lines || []).filter((l) => l.pts?.length >= 2).map((l) => l.imageId));
     if (onlyOneSection(ep, drawnImages.size)) { // #901: lib/explicitBuild.js
-      setStatus({ ok: false, text: tr("Draw the contact on a second section, or pick it on holes off this one: with every line on one section, the surface has no shape across sections.") + stale });
+      setStatus({ ok: false, stale: !!stale, text: tr("Draw the contact on a second section, or pick it on holes off this one: with every line on one section, the surface has no shape across sections.") + stale });
       return undefined;
     }
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       const job = buildJob.current = startProjectJob ? startProjectJob({ label: tr("Explicit surface") }) : noJob(tr("Explicit surface")); // TASKS.csv #3953
       // TASKS.csv #865 — the fit runs in a worker: the old surface stays on screen and the view keeps moving meanwhile
-      const slow = setTimeout(() => { if (wantKey.current === key) setStatus({ ok: true, text: tr("Building the surface…") }); }, 150);
+      const slow = setTimeout(() => { if (wantKey.current === key) setStatus({ ok: true, stale: true, text: tr("Building the surface…") }); }, 150);
       try {
         const t0 = performance.now();
         // TASKS.csv #824 — the shape: chosen, or automatic; automatic with lines drawn on sections follows the lines' own
@@ -785,7 +789,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           const tin = tinSurface(ep.points);
           clearTimeout(slow);
           if (wantKey.current !== key) return;
-          if (!tin) { setStatus({ ok: false, text: tr("The points cannot be triangulated as they are: at least 3 points spread over an area are needed.") + stale }); return; }
+          if (!tin) { setStatus({ ok: false, stale: !!stale, text: tr("The points cannot be triangulated as they are: at least 3 points spread over an area are needed.") + stale }); return; }
           upsertMesh(sc, def, { positions: tin.positions, indices: tin.indices, n: tin.stats.points, supportHull: null }, { tin: true, picks: ep.picks, lines: ep.lines, sections: ep.sections, spacing: ep.spacing, mapLines: ep.mapLines, guideLines: ep.guideLines, key,
             importedLines: (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId === "dxf").length, drawnLines: (def.lines || []).filter((l) => l.pts?.length >= 2 && l.imageId !== "dxf").length, downholeGuide: null });
           setStatus({ ok: true, built: true, text: tr("Triangulated {n} point(s) as they are into {t} triangle(s), in {ms} ms: no fit, no smoothing, nothing beyond the points.", { n: tin.stats.points, t: tin.stats.triangles, ms: Math.round(performance.now() - t0) }) + (tin.stats.longDropped ? ` ${tr("{k} triangle(s) with an edge over {m} m (ten times the median) were left out: they would have bridged a gap nobody measured.", { k: tin.stats.longDropped, m: Math.round(tin.stats.maxEdgeM) })}` : "") + (tin.stats.given > tin.stats.points ? ` ${tr("{d} point(s) shared a plan position with another and were dropped.", { d: tin.stats.given - tin.stats.points })}` : "") });
@@ -885,7 +889,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           + (res.extent === "hull" ? ` ${tr("Stops {m} m past the inputs' outline.", { m: Math.round(res.margin) })}` : "") // #2921
           + (orderNote ? ` ${orderNote}` : "") // #2921
           + (trimNote ? ` ${trimNote}` : "") + (res.warnings.length ? ` ${res.warnings.join(" ")}` : "") + (aboveNote ? ` ${aboveNote}` : "") });
-      } catch (e) { clearTimeout(slow); if (wantKey.current === key) setStatus({ ok: false, text: (e.message || String(e)) + stale }); }
+      } catch (e) { clearTimeout(slow); if (wantKey.current === key) setStatus({ ok: false, stale: !!stale, text: (e.message || String(e)) + stale }); }
       finally { job.end(); } // TASKS.csv #3953
     }, 250);
     return () => { clearTimeout(timer.current); buildJob.current?.end(); }; // TASKS.csv #3953 — a superseded build has nothing to cancel
