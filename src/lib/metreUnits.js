@@ -45,8 +45,20 @@ export function figuresOff(project = open) {
 // a volume, tonnage, metal content or strip ratio as shown: the text itself, or a dash where it is withheld (the banner says why)
 export const fig = (text) => (figuresOff() ? "—" : text);
 // the unit of a map distance, and how many metres one is
-export const mapUnit = (project = open) => (inFeet(project) ? "ft" : "m");
-export const mapUnitMetres = (project = open) => (inFeet(project) ? metresPerUnit(crsOf(project)) : 1);
+// TASKS.csv #5366 — never "m" for a CRS that is not in metres: its own unit (ft, yd, km, °), or "" where that is not known (links, or before the EPSG
+// registry is read). A code nobody knows, or no CRS, stays "m".
+export function mapUnit(project = open) {
+  if (!figuresOff(project)) return "m";
+  const k = metresPerUnit(crsOf(project));
+  if (k == null) return isMetricProjectedEpsg(crsOf(project)) === false ? "°" : "";
+  return isFootCrs(crsOf(project)) ? "ft" : k > 0.91 && k < 0.92 ? "yd" : k === 1000 ? "km" : "";
+}
+export const mapUnitMetres = (project = open) => metresPerUnit(crsOf(project)) ?? 1;
+// a map distance with its unit: "500 ft", "500" where the unit is not known; null in a metric project (each caller writes m / km its own way)
+export function otherUnit(n) {
+  const u = mapUnit();
+  return u === "m" ? null : u === "°" ? `${n}°` : u ? `${n} ${u}` : String(n);
+}
 
 // a tool given only in a metric project: lazy(() => import("./X.jsx").then(metresOnly)); the wrapper loads with the tool, not at the start
 export const metresOnly = (m) => import("../components/MetresOnly.jsx").then((x) => x.metresOnly(m));

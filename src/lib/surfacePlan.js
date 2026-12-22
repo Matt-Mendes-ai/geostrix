@@ -4,7 +4,7 @@
 // legend. Soils carry no elevation as a rule, so a plan is how a geochemist reads them. These are the pure parts.
 import { maskAirCells } from "./voxelAir.js"; // TASKS.csv #3159: not voxel.js, which put the UBC / block-model parsers in startup
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
-import { mapUnit } from "./metreUnits.js"; // TASKS.csv #5334
+import { otherUnit } from "./metreUnits.js"; // TASKS.csv #5334
 
 // The air value of a model saved before air was masked at import (#481 / #1659: Kodiak's chargeability keeps -1 above the ground),
 // by the import's own rule, on a copy (the model is not changed), or null
@@ -104,5 +104,5 @@ export function niceScaleBar(mPerPx, maxPx = 160) {
   const maxM = mPerPx * maxPx;
   const p = 10 ** Math.floor(Math.log10(maxM));
   const m = [5, 2, 1].map((k) => k * p).find((v) => v <= maxM) || p;
-  return { m, px: m / mPerPx, label: mapUnit() === "ft" ? `${m} ft` : m >= 1000 ? `${+(m / 1000).toPrecision(3)} km` : `${m} m` };
+  return { m, px: m / mPerPx, label: otherUnit(m) /* #5366 */ || (m >= 1000 ? `${+(m / 1000).toPrecision(3)} km` : `${m} m`) };
 }
