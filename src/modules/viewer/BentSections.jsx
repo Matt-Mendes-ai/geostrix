@@ -32,7 +32,7 @@ export function BentSectionList({ ctx, unitM, rlOffset, askConfirm, askPrompt })
     let live = true;
     settleBentCrs(bentSections, project?.epsg).then((next) => { if (live && next !== bentSections) setBentSections(next); });
     return () => { live = false; };
-  }, [bentSections, project?.epsg]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bentSections, project?.epsg]);
   const change = (s, patch) => { const next = { ...s, ...patch }; setBentSections((p) => p.map((x) => (x.id === s.id ? next : x))); return next; };
   const onStep = useRef(null);
   onStep.current = ({ id, corridor, numberLabels, refresh }) => {
