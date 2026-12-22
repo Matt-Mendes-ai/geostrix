@@ -28,6 +28,6 @@ test("drawn under the holes with its caption; the property field; the page conte
   assert.match(e, /const grid = useMemo\(\(\) => drillPlanGrid\(el\), \[el\]\);/);
   assert.match(e, /`Grid \$\{grid\.spacing\.toLocaleString\("en-US"\)\} m, \$\{gridCaption\}`/);
   const l = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(l, /aria-label=\{tr\("Grid spacing \(m\)"\)\}/);
+  assert.match(l, /aria-label=\{acrossLabel\(tr\("Grid spacing \(m\)"\)\)\}/);
   assert.match(l, /const gridCaption = project\?\.crsSet === false \? \(project\?\.localGrid\?\.name \? `local grid: \$\{project\.localGrid\.name\}` : "local mine grid, no CRS"\)/);
 });
