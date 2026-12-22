@@ -46,14 +46,15 @@ export default function DecidingHolePane({ collars }) {
       const L = drilled.map((c) => Number(c.length)).filter((v) => v > 0).sort((a, b) => a - b);
       const maxLength = L.length ? Math.max(100, Math.round(L[L.length >> 1] / 50) * 50) : PROGRAM_DEFAULTS.maxLength; // the program's own start (#4269)
       const azimuths = []; for (let a = 0; a < 360 - 1e-9; a += PROGRAM_DEFAULTS.azStep) azimuths.push(a);
-      const { candidates, capped } = candidateHoles(padsFromCollars(drilled), { azimuths, dips: PROGRAM_DEFAULTS.dips, maxLength });
+      const pads = padsFromCollars(drilled);
+      const { candidates, capped } = candidateHoles(pads, { azimuths, dips: PROGRAM_DEFAULTS.dips, maxLength });
       if (capped) { setError(tr("More than {n} candidates: tick fewer pads or a coarser step.", { n: PROGRAM_DEFAULTS.maxCandidates })); return; }
       const job = basis.model
         ? { kind: "decide", mode: "entropy", a: { type: "cells", cells: basis.model.cells, origin: { x: 0, y: 0, z: 0 } }, candidates, opts: { top: 5, rates } }
         : { kind: "decide", mode: "pair", a: { type: "block", block: unitBlockOf(basis.a) }, b: { type: "block", block: unitBlockOf(basis.b) }, candidates, opts: { top: 5, rates } };
       const rows = await runPlanner(job, { signal: ac.signal });
-      const byId = new Map(candidates.map((c) => [c.id, c]));
-      setResult({ basis, rows: rows.map((r) => ({ ...r, c: byId.get(r.id) })) });
+      const byId = new Map(candidates.map((c) => [c.id, c])), from = new Map(pads.map((p) => [p.id, p.holes[0]]));
+      setResult({ basis, rows: rows.map((r) => ({ ...r, c: byId.get(r.id), from: from.get(byId.get(r.id).pad) })) });
     } catch (e) {
       if (!e?.cancelled) setError(e?.message || String(e));
     } finally { setBusy(false); abort.current = null; }
@@ -90,11 +91,11 @@ export default function DecidingHolePane({ collars }) {
             <tr key={r.id}>
               <td style={cell}>{i + 1}</td>
               <td style={cell}>
-                <div>{`${Math.round(r.c.azimuth)}° / ${Math.round(r.c.dip)}° / ${Math.round(r.c.length)} m, ${when(r)}`}</div>
+                <div>{`${r.from}: ${Math.round(r.c.azimuth)}° / ${Math.round(r.c.dip)}° / ${Math.round(r.c.length)} m · ${when(r)}`}</div>
                 <div style={{ color: "var(--color-text-secondary)" }}>{score(r)}</div>
                 {!result.basis.model && <div style={{ color: "var(--color-text-secondary)" }}>{`${result.basis.a.name}: ${r.a}`}<br />{`${result.basis.b.name}: ${r.b}`}</div>}
+                <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 3 }} onClick={() => send(r)}>{tr("Send to Planned holes")}</button>
               </td>
-              <td style={cell}><button type="button" className="gs-btn gs-btn--sm" onClick={() => send(r)}>{tr("Send to Planned holes")}</button></td>
             </tr>))}</tbody>
         </table>
       )}
