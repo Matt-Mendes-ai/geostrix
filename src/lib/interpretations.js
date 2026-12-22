@@ -15,6 +15,7 @@
 //   rerun     true once a reprojection had to drop the block (#5311, reprojectKept.js), until its model is run again.
 import { stackFromFile } from "./stratStack.js";
 import { bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #1114 — the one encoder
+import { capSteps } from "./undoKeep.js"; // TASKS.csv #5322
 
 export const OWN_SURFACE_TYPES = new Set(["stratigraphic_contact", "unit_volume", "sensitivity"]);
 export const OWN_VOXEL_SOURCES = new Set(["gempy", "surfaces", "gempy-ensemble"]);
@@ -66,6 +67,35 @@ function captured(I, live) {
   });
 }
 
+// TASKS.csv #5322 — the interpretation a model run belongs to: the one active when it STARTED, whatever is active when it lands (its surfaces, block and
+// stamp went to the active one). A run started before the first Duplicate belongs to the original, whose id did not exist yet: `originals` holds
+// those of this session. now(): the field at the call; started: the id active at the click, or null.
+//   id()    its interpretation (null when the project has none)
+//   away()  its record when it is not the active one: what lands is filed there (landAway), and hidden
+//   gone()  it was deleted, or its Duplicate undone: nothing lands
+const originals = new Set();
+export function runOwner(now, started = null) {
+  const rec = () => { const I = now?.(); return I?.list.find((r) => (started ? r.id === started : originals.has(r.id))) || null; };
+  return {
+    id: () => rec()?.id ?? null,
+    away: () => { const r = rec(); return r && r.id !== now().active ? r : null; },
+    gone: () => (now?.() ? !rec() : !!started && !originals.has(started)),
+  };
+}
+// A run landing in `to`, not the active one: its own outputs (surfaceIds, voxelIds) listed there and not drawn; hidden: that interpretation's earlier
+// outputs the run replaces, so going back shows the new ones alone
+export function landAway({ to, surfaceIds = [], voxelIds = [], hidden = [], setImplicitSurfaces, meshes, setInterpretations }) {
+  const k = new Set(surfaceIds);
+  for (const id of k) if (meshes?.[id]) meshes[id].visible = false;
+  if (k.size) setImplicitSurfaces((p) => p.map((s) => (k.has(s.id) ? { ...s, visible: false } : s)));
+  const put = (f) => setInterpretations((I) => I && { ...I, list: I.list.map((r) => (r.id === to.id ? { ...r, ...f(r) } : r)) });
+  put((r) => ({ outputs: ids([...r.outputs, ...surfaceIds, ...voxelIds]) }));
+  // a new surface opens an Undo step of its own (surfaceUndo.js) and what changes with it is in the step before: the hiding waits, to be undone with it
+  if (hidden.length) setTimeout(() => put((r) => ({ hidden: ids([...r.hidden, ...hidden]) })), 100);
+}
+// its surfaces as they would be drawn were it active (for what a rerun of the same stack hides, stackRerun.js)
+export const asShown = (to, surfaces) => { const own = new Set(to.outputs), off = new Set(to.hidden); return (surfaces || []).filter((s) => own.has(s.id)).map((s) => ({ ...s, visible: !off.has(s.id) })); };
+
 // Duplicate: the first time, the project becomes "Interpretation 1" (its outputs, its last block) and the copy "Interpretation 2"; later, a copy
 // of the active one. The copy is a stack and settings, never outputs: it is about to change, and copies would double the file (Matt, Q6). The copy
 // becomes active. -> the new field value
@@ -73,6 +103,7 @@ export function duplicateInterpretation(I, live, block = null) {
   if (!I) {
     const first = { id: newInterpretationId(), name: "Interpretation 1", stack: live.stack, settings: live.settings ?? null, trend: live.trend ?? null, outputs: outputsOf(live), hidden: [], block };
     first.hidden = first.outputs.filter((id) => visibleOf(live).get(id) === false);
+    originals.add(first.id);
     const copy = { ...first, id: newInterpretationId(), name: "Interpretation 2", outputs: [], hidden: [], block: null };
     return { active: copy.id, list: [first, copy] };
   }
@@ -213,11 +244,44 @@ export function unitBlockOf(interp) {
 
 // the session's full solved models per interpretation (a switch brings back its "last model" while the app is open; the file keeps the compact block)
 export const lastModels = new Map();
+
+// TASKS.csv #5322 — the block models a Delete removed, kept for its Undo (they are in no undo step): capped by memory, whole Deletes at a time. A copy
+// of each: the store lets a removed model's big fields go (mapLayerRelease.js), in the removed object itself, so its own objects are copied and its big
+// lists shared.
+export const KEPT_BYTES = 300e6;
+const kept = new Map(), backAgain = new Map(), deleted = new Map(); // id -> { model, of, step, bytes }; the ids Undo brought back -> of; of -> how many it had
+let keptStep = 0;
+const shell = (v) => (!v || typeof v !== "object" || ArrayBuffer.isView(v) ? v : Array.isArray(v) ? (v.length >= 1000 ? v : v.map(shell))
+  : Object.getPrototypeOf(v) !== Object.prototype ? v : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shell(x)])));
+// of: the interpretation deleted. By its id, not by its list of outputs: those made since it was last left are in no list, and Undo brings the list back as it was
+export function keepModels(models, of, max = KEPT_BYTES) {
+  keptStep++; deleted.set(of, models.length);
+  for (const m of models) { kept.delete(m.id); kept.set(m.id, { model: shell(m), of, step: keptStep, bytes: 200 * (m.cells?.length || 0) }); backAgain.delete(m.id); }
+  capSteps(kept, max);
+}
+// After the list changed: what an Undo or Redo of a Delete does to the block models
+// -> { add: [models to put back], remove: [ids], lost: how many a returned interpretation had that are not kept any more }
+export function modelsPlan(I, voxels) {
+  const here = new Set((I?.list || []).map((r) => r.id)), add = [], remove = [];
+  let lost = 0;
+  for (const [of, n] of [...deleted]) if (here.has(of)) {
+    const mine = [...kept].filter(([, k]) => k.of === of);
+    for (const [id, k] of mine) { add.push(k.model); kept.delete(id); backAgain.set(id, of); }
+    lost += n - mine.length; deleted.delete(of);
+  }
+  for (const of of new Set(backAgain.values())) if (!here.has(of)) {
+    const gone = (voxels || []).filter((v) => backAgain.get(v.id) === of);
+    for (const v of gone) remove.push(v.id);
+    for (const [id, o] of [...backAgain]) if (o === of) backAgain.delete(id);
+    keepModels(gone, of);
+  }
+  return { add, remove, lost };
+}
 // TASKS.csv #5311 — they belong to one load of the project, as the view's last model does (#4036): a reprojection reloads it in new coordinates, and
 // a copy of a project has the same ids. load: the store's viewerUiStateSeq -> true when it is another load (the models are then dropped)
 let modelsLoad;
 export function modelsOfLoad(load) {
   if (load === modelsLoad) return false;
-  modelsLoad = load; lastModels.clear();
+  modelsLoad = load; lastModels.clear(); kept.clear(); backAgain.clear(); deleted.clear();
   return true;
 }

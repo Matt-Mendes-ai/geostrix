@@ -655,8 +655,8 @@ export function StoreProvider({ children }) {
       : { min: 0, max: 1 };
     return { visible: true, opacity: 1, threshold: min, rangeMax: max, min, max, ...model, id };
   };
-  const addVoxelModel = useCallback((model) => {
-    const id = `voxel_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const addVoxelModel = useCallback((model, back) => { // back: its own id, a removed one put back (#5322)
+    const id = back || `voxel_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const { min, max } = model.cells.length
       ? model.cells.reduce((acc, c) => ({ min: Math.min(acc.min, c.value), max: Math.max(acc.max, c.value) }), { min: Infinity, max: -Infinity })
       : { min: 0, max: 1 };

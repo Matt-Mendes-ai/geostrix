@@ -17157,5 +17157,7 @@
   "Run the model again": "Relancez le modèle",
   "Run the model again for {names}: a solved block can't turn with the grid.": "Relancez le modèle de {names} : un bloc résolu ne peut pas tourner avec la grille.",
   "Fence series box removed: draw it again.": "Cadre de la série de coupes supprimé : redessinez-le.",
-  "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "{n} élément(s) supprimé(s) ne peuvent pas revenir : Annuler n'a plus assez de mémoire pour eux."
+  "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "{n} élément(s) supprimé(s) ne peuvent pas revenir : Annuler n'a plus assez de mémoire pour eux.",
+  "\"{label}\" was not added: its interpretation was deleted.": "« {label} » n'a pas été ajouté : son interprétation a été supprimée.",
+  "The model is in \"{name}\", where its run started.": "Le modèle est dans « {name} », où son calcul a commencé."
 }
