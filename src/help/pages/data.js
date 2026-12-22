@@ -191,7 +191,7 @@ export default [
     cautions: ["Not recalculated on re-import."],
     keys: ["Formula", "Name"],
     summary: "Makes a new element from a formula over the others, for example a ratio or a metal equivalent, and stores it like an imported element.",
-    more: "Elements are read in their stored units, and a row missing an element in the formula gets no value. Oxide names work too, in % through the import's factors. A metal equivalent (CuEq, AuEq) takes % or g/t. Recalculate does it again after a re-import.",
+    more: "Elements are read in their stored units, and a row missing an element in the formula gets no value. Oxide names work too, in % through the import's factors. A metal equivalent (CuEq, AuEq) takes % or g/t. Its U, V, W and Li prices are of the traded oxide unless unticked. Recalculate does it again after a re-import.",
     notFor: [],
     fields: [
       { name: "Formula", gist: "preset or yours", what: "A preset, or your own formula over element symbols, such as 100*Zn/(Zn+Pb).", more: "How to choose: A preset when one fits; a ratio to compare, an index to rank." },

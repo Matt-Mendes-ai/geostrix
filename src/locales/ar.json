@@ -5720,6 +5720,7 @@
   "Mg-OH (chlorite / epidote / amphibole)": "Mg-OH (الكلوريت / الإبيدوت / الأمفيبول)",
   "Mg-OH minerals absorb in bands 7-8: high values = chlorite, epidote, amphibole, talc - propylitic halo or mafic / ultramafic rock (Cudahy).": "تمتص معادن Mg-OH في النطاقين 7-8: القيم العالية = كلوريت، إبيدوت، أمفيبول، تلك: هالة بروبيليتية أو صخور مافية / فوق مافية (Cudahy).",
   "The spectrum has only one depth segment: there is nothing to separate.": "للطيف مقطع عمق واحد فقط: لا شيء للفصل.",
+  "Small grid for this depth: the deep figure may read low.": "الشبكة صغيرة بالنسبة لهذا العمق: قد تُقرأ القيمة العميقة أقل من الحقيقة.",
   "Radially averaged power spectrum": "طيف القدرة بمتوسط شعاعي",
   "wavenumber (rad/km)": "العدد الموجي (راديان/كم)",
   "The spectrum does not fall with wavenumber: no depth can be read from it.": "لا يتناقص الطيف مع العدد الموجي: لا يمكن قراءة عمق منه.",
@@ -17153,5 +17154,18 @@
   "Interpretation A": "التفسير أ",
   "Interpretation B": "التفسير ب",
   "Not solved yet": "لم يُحَلّ بعد",
-  "{pct}% differs": "يختلف {pct}%"
+  "{pct}% differs": "يختلف {pct}%",
+  "To the mine grid \"{name}\"": "إلى شبكة المنجم «{name}»",
+  "To the mine grid": "إلى شبكة المنجم",
+  "Write the copy in the mine grid's coordinates, through its tie.": "اكتب النسخة بإحداثيات شبكة المنجم عبر ربطها.",
+  "Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.": "حُفظ {rows} صفًا مع أعمدة شبكة المنجم {cols}؛ الأعمدة الأصلية باقية.",
+  "Bearings turned from the file's grid north to the mine grid's: {cols}.": "أُديرت الاتجاهات من شمال شبكة الملف إلى شمال شبكة المنجم: {cols}.",
+  "Bearings turned from true north to the mine grid's: {cols}.": "أُديرت الاتجاهات من الشمال الحقيقي إلى شمال شبكة المنجم: {cols}.",
+  "Not turned (magnetic): {cols}.": "لم تُدَر (مغناطيسية): {cols}.",
+  "{col}_mine is the grid RL: elevation + {off} m.": "{col}_mine هو المنسوب في الشبكة: الارتفاع + {off} م.",
+  "Bearing columns were left as they are, from the source north: {cols}.": "تُركت أعمدة الاتجاه كما هي، نسبةً إلى شمال المصدر: {cols}.",
+  "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "حُفظت {report} طبقة على {grid} دون ملف .prj. تغيرت الإحداثيات فقط. {lines}.",
+  "Z values raised by {off} m to the grid RL.": "رُفعت قيم Z بمقدار {off} م إلى منسوب الشبكة.",
+  "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "القيم كما هي: إن كان نموذج ارتفاع رقميًا فأضف {off} م للحصول على منسوب الشبكة.",
+  "None of the GeoTIFF lands on the mine grid through its tie.": "لا يقع أي جزء من GeoTIFF على شبكة المنجم عبر ربطها."
 }

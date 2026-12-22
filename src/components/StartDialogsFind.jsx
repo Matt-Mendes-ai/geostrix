@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { useUiMode } from "../lib/uiMode.js";
 import { t as tr, currentLanguage } from "../lib/i18n.js";
-import { allCommands, rank, statusOf, runCommand, TAB_NAME } from "../lib/startChecklistFind.js";
+import { allCommands, rank, statusOf, runCommand, innerName, TAB_NAME } from "../lib/startChecklistFind.js";
 import { suggestionFor } from "../lib/nextStepsNow.js"; // TASKS.csv #5216
 import { objective, setObjective, runSteps } from "../lib/startChecklistTasks.js";
 
@@ -56,7 +56,7 @@ export default function FindTool({ seq, tab }) {
           return (
             <li key={c.id} id={`gs-find-${i}`} role="option" aria-selected={i === sel} aria-disabled={need ? true : undefined} data-find-row={c.name} onMouseEnter={() => setAt(i - start)} onClick={() => go(c)}
               style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 6, cursor: "pointer", background: i === sel ? "var(--color-bg-subtle)" : "transparent", opacity: need ? 0.75 : 1 }}>
-              <span style={{ flex: 1, fontWeight: i === sel ? 600 : 400 }}>{tr(c.name)}</span>
+              <span style={{ flex: 1, fontWeight: i === sel ? 600 : 400 }}>{innerName(c)}</span>
               {need && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{need.reason}</span>}
               {!need && c.adv && mode === "simple" && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-tier-advanced)" }}>{tr("All tools")}</span>}
               <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{c.kind === "next" ? c.step.evidence : c.tab ? tr(TAB_NAME[c.tab]) : ""}</span>

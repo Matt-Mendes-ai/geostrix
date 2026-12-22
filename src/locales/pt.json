@@ -5720,6 +5720,7 @@
   "Mg-OH (chlorite / epidote / amphibole)": "Mg-OH (clorita / epidoto / anfibólio)",
   "Mg-OH minerals absorb in bands 7-8: high values = chlorite, epidote, amphibole, talc - propylitic halo or mafic / ultramafic rock (Cudahy).": "Os minerais Mg-OH absorvem nas bandas 7-8: valores altos = clorita, epidoto, anfibólio, talco: halo propilítico ou rocha máfica / ultramáfica (Cudahy).",
   "The spectrum has only one depth segment: there is nothing to separate.": "O espectro tem um único segmento de profundidade: não há nada a separar.",
+  "Small grid for this depth: the deep figure may read low.": "Grade pequena para esta profundidade: o valor profundo pode sair baixo.",
   "Radially averaged power spectrum": "Espectro de potência com média radial",
   "wavenumber (rad/km)": "número de onda (rad/km)",
   "The spectrum does not fall with wavenumber: no depth can be read from it.": "O espectro não decai com o número de onda: nenhuma profundidade pode ser lida dele.",
@@ -17153,5 +17154,18 @@
   "Interpretation A": "Interpretação A",
   "Interpretation B": "Interpretação B",
   "Not solved yet": "Ainda não resolvido",
-  "{pct}% differs": "{pct}% difere"
+  "{pct}% differs": "{pct}% difere",
+  "To the mine grid \"{name}\"": "Para a grade local da mina \"{name}\"",
+  "To the mine grid": "Para a grade local da mina",
+  "Write the copy in the mine grid's coordinates, through its tie.": "Grava a cópia nas coordenadas da grade da mina, pelo seu vínculo.",
+  "Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.": "{rows} linhas salvas com colunas da grade da mina {cols}; as originais são mantidas.",
+  "Bearings turned from the file's grid north to the mine grid's: {cols}.": "Azimutes girados do norte da grade do arquivo para o da grade da mina: {cols}.",
+  "Bearings turned from true north to the mine grid's: {cols}.": "Azimutes girados do norte verdadeiro para o da grade da mina: {cols}.",
+  "Not turned (magnetic): {cols}.": "Não girados (magnéticos): {cols}.",
+  "{col}_mine is the grid RL: elevation + {off} m.": "{col}_mine é a RL da grade: elevação + {off} m.",
+  "Bearing columns were left as they are, from the source north: {cols}.": "As colunas de azimute ficaram como estavam, referidas ao norte de origem: {cols}.",
+  "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "{report} camada(s) salva(s) em {grid}, sem .prj. Só as coordenadas mudaram. {lines}.",
+  "Z values raised by {off} m to the grid RL.": "Valores Z elevados em {off} m para a RL da grade.",
+  "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "Os valores não mudam: se for um MDE, some {off} m para a RL da grade.",
+  "None of the GeoTIFF lands on the mine grid through its tie.": "Nenhuma parte do GeoTIFF cai na grade da mina pelo seu vínculo."
 }

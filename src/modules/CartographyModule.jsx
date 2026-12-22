@@ -35,6 +35,10 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the 
 import { collarCentreLonLat, collarSpread, formatLonLat, medianPoint, crsCandidatesAt, offsetFrom } from "../lib/projectCrs.js"; // TASKS.csv #2291; medianPoint: #2463; crsCandidatesAt: #2465
 import { smallGridCoordinates, gridFrameFromRows } from "../lib/crsFromColumns.js"; // TASKS.csv #2291; gridFrameFromRows: #3446
 import { tieOf } from "../lib/localGridTie.js"; // TASKS.csv #2587
+import { tableToMine, layerBearingColumns } from "../lib/mineGridExport.js"; // TASKS.csv #5305 — 'To' the mine grid
+import { rlOffsetOf } from "../lib/localGridDatum.js";
+import { guessGeophysColumns } from "../lib/geophysColumns.js";
+import { gridElevation } from "../lib/gridColumns.js";
 import { gridToCrsChoice, isMineSource, MINE_SOURCE, mineGridOf, mineToProject } from "../lib/mineGrid.js"; // TASKS.csv #2812 — 'A file' from the mine grid; mineToProject: #3503
 import { layerCentre, distanceM, eastNorth, distanceText } from "../lib/layerCentre.js"; // TASKS.csv #3503
 const LocalGridPanel = React.lazy(() => import("../components/LocalGridPanel.jsx")); // TASKS.csv #2288 — on demand
@@ -148,6 +152,12 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const fileGrid = gridToCrsChoice(project, tieOf(project));
   const fileMine = isMineSource(fileFrom) && fileGrid ? { mg: fileGrid.mg, name: fileGrid.name } : null;
   const [fileTo, setFileTo] = useState(() => (project?.crsSet !== false && project?.epsg ? project.epsg : null)); // #1630 — the project's CRS, the obvious target (was 'No CRS chosen')
+  // TASKS.csv #5305 — or the mine grid itself ("mine"), when there is one and the file's numbers aren't already on it
+  const toMine = isMineSource(fileTo) && fileGrid && !fileMine ? { mg: fileGrid.mg, name: fileGrid.name, rlOffset: rlOffsetOf(project) || 0 } : null;
+  const toEpsg = isMineSource(fileTo) ? null : fileTo;
+  const hasTo = !!(toMine || toEpsg);
+  const toSuffix = toMine ? "minegrid" : `EPSG${toEpsg}`;
+  const listed = (cols) => cols.join(", ");
   const pickFile = (f) => run(async () => {
     if (/\.zip$/i.test(f.name)) { // #487 — a zipped shapefile (one or more layers)
       const bytes = new Uint8Array(await f.arrayBuffer());
@@ -195,18 +205,19 @@ export default function CartographyModule({ embedded = false, forcePane = null }
       : tr("\"{name}\": {rows} rows. Check the X / Y columns and both CRSs, then save.", { name: f.name, rows: t.rows.length.toLocaleString() }) });
   });
   const saveReprojectedShp = () => run(async () => {
-    const { bytes, report } = await reprojectShapefileZip(file.bytes, fileMine ? null : fileFrom || null, fileTo, { mine: fileMine }); // mine: #2812
+    const { bytes, report } = await reprojectShapefileZip(file.bytes, fileMine ? null : fileFrom || null, toEpsg, { mine: fileMine, toMine }); // mine: #2812; toMine: #5305
     const base = file.name.replace(/\.[^.]+$/, "");
-    const res = await saveFile({ quiet: true, suggestedName: `${base}_EPSG${fileTo}.zip`, filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }], content: bytes /* #1040 bytes */ });
+    const res = await saveFile({ quiet: true, suggestedName: `${base}_${toSuffix}.zip`, filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }], content: bytes /* #1040 bytes */ });
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; } // cancelled in the dialog
-    setMsg({ ok: true, text: reportShapefileText(report, fileTo) });
+    const bearings = toMine ? layerBearingColumns(file.layers) : [];
+    setMsg({ ok: true, text: reportShapefileText(report, toEpsg, { toMine }) + (bearings.length ? " " + tr("Bearing columns were left as they are, from the source north: {cols}.", { cols: listed(bearings) }) : "") });
   });
   const saveReprojectedTif = () => run(async () => {
-    const { bytes, report } = await reprojectGeoTiff(file.bytes, fileMine ? null : fileFrom || null, fileTo, { mine: fileMine }); // mine: #2812
+    const { bytes, report } = await reprojectGeoTiff(file.bytes, fileMine ? null : fileFrom || null, toEpsg, { mine: fileMine, toMine }); // mine: #2812; toMine: #5305
     const base = file.name.replace(/\.[^.]+$/, "");
-    const res = await saveFile({ quiet: true, suggestedName: `${base}_EPSG${fileTo}.tif`, filters: [{ name: "GeoTIFF", extensions: ["tif", "tiff"] }], content: bytes /* #1040 bytes */ });
+    const res = await saveFile({ quiet: true, suggestedName: `${base}_${toSuffix}.tif`, filters: [{ name: "GeoTIFF", extensions: ["tif", "tiff"] }], content: bytes /* #1040 bytes */ });
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; } // cancelled in the dialog
-    setMsg({ ok: true, text: reportGeoTiffText(report, fileTo) });
+    setMsg({ ok: true, text: reportGeoTiffText(report, toEpsg) });
   });
   // TASKS.csv #2461 — the X / Y under a geographic From, checked before Save
   const fromDegrees = useMemo(() => (file && !file.kind && file.xCol && file.yCol && fileFrom && isGeographicCrs(fileFrom) ? degreesOutOfRange(file.rows, file.xCol, file.yCol) : null), [file, fileFrom]);
@@ -232,7 +243,23 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; }
     setMsg({ ok: true, text: tr("Saved {n} points as GeoJSON in WGS 84 longitude / latitude, with every column as a property.", { n: points.toLocaleString() }) + (bad ? " " + tr("{bad} row(s) had no usable X / Y and were left out.", { bad }) : "") });
   });
+  // TASKS.csv #5305 — a table on the mine grid: new columns, bearings turned to the grid's north, the RL datum on the elevation
+  const saveOnMineGrid = async () => {
+    const zCol = guessGeophysColumns(file.headers).z || gridElevation(file.headers) || null;
+    const out = tableToMine(file.rows, { headers: file.headers, xCol: file.xCol, yCol: file.yCol, zCol, from: fileFrom, mg: toMine.mg, rlOffset: toMine.rlOffset, fromGeographic: isGeographicCrs(fileFrom), fromUtm: isUtmCrs(fileFrom) });
+    const res = await saveFile({ quiet: true, suggestedName: `${file.name.replace(/\.[^.]+$/, "")}_minegrid.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(out.rows, { columns: [...file.headers, ...out.columns] }) });
+    if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; } // cancelled in the dialog
+    setMsg({ ok: true, text: [
+      tr("Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.", { rows: out.rows.length.toLocaleString(), cols: listed(out.columns) }),
+      out.turned.length ? tr("Bearings turned from the file's grid north to the mine grid's: {cols}.", { cols: listed(out.turned) }) : "",
+      out.turnedTrue.length ? tr("Bearings turned from true north to the mine grid's: {cols}.", { cols: listed(out.turnedTrue) }) : "",
+      out.magnetic.length ? tr("Not turned (magnetic): {cols}.", { cols: listed(out.magnetic) }) : "",
+      out.rl ? tr("{col}_mine is the grid RL: elevation + {off} m.", { col: out.rl, off: toMine.rlOffset }) : "",
+      out.bad ? tr(" {bad} row(s) had no usable X/Y and were left blank.", { bad: out.bad }).trim() : "",
+    ].filter(Boolean).join(" ") });
+  };
   const saveReprojected = () => run(async () => {
+    if (toMine) return saveOnMineGrid();
     const T = pointTransform(fileFrom, fileTo);
     if (!T) throw new Error(tr("Pick both CRSs."));
     const xName = `${file.xCol}_EPSG${fileTo}`, yName = `${file.yCol}_EPSG${fileTo}`;
@@ -243,6 +270,19 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; } // cancelled in the dialog
     setMsg({ ok: true, text: tr("Saved {rows} rows with two new columns, {xName} and {yName} ({v}); the original columns are kept.{v2}", { rows: rows.length.toLocaleString(), xName, yName, v: nameOf(fileTo), v2: bad ? tr(" {bad} row(s) had no usable X/Y and were left blank.", { bad }) : "" }) });
   });
+
+  // TASKS.csv #5305 — 'To': a CRS, or (with a tied mine grid) the mine grid itself
+  const toPicker = (
+    <>
+      {fileGrid && !fileMine && (
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", marginBottom: 6 }} title={tr("Write the copy in the mine grid's coordinates, through its tie.")}>
+          <input type="checkbox" checked={!!toMine} data-to-mine="" onChange={(e) => setFileTo(e.target.checked ? MINE_SOURCE : project?.crsSet !== false && project?.epsg ? project.epsg : null)} />
+          {fileGrid.name ? tr("To the mine grid \"{name}\"", { name: fileGrid.name }) : tr("To the mine grid")}
+        </label>
+      )}
+      {!toMine && <CrsPicker label={tr("To")} value={toEpsg} onChange={setFileTo} height={120} />}
+    </>
+  );
 
   return (
     <div className="ge-body" style={{ width: "100%" }}>
@@ -369,8 +409,8 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                     defaultText={file.epsg ? tr("The file's own tag — {v}", { v: nameOf(file.epsg) }) : tr("Choose — the file has no EPSG tag")}
                     title={tr("Leave it on the file's tag unless that is missing or wrong.")} />
                 </div>
-                <div style={{ marginTop: 4 }}><CrsPicker label={tr("To")} value={fileTo} onChange={setFileTo} height={120} /></div>
-                <button className="gs-btn" disabled={busy || !fileTo || (!fileFrom && !file.epsg)} onClick={saveReprojectedTif}>
+                <div style={{ marginTop: 4 }}>{toPicker}</div>
+                <button className="gs-btn" disabled={busy || !hasTo || (!fileFrom && !file.epsg)} onClick={saveReprojectedTif}>
                   {busy ? <Loader2 size={14} className="spin" /> : <FileSpreadsheet size={14} />}{" "}{tr("Save reprojected GeoTIFF…")}</button>
               </>
             )}
@@ -384,8 +424,8 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                     defaultText={file.layers.every((l) => l.epsg) ? tr("Each layer's own .prj") : tr("Choose — not every layer has a recognisable .prj")}
                     title={tr("Leave it on the .prj unless that is missing or wrong.")} />
                 </div>
-                <div style={{ marginTop: 4 }}><CrsPicker label={tr("To")} value={fileTo} onChange={setFileTo} height={120} /></div>
-                <button className="gs-btn" disabled={busy || !fileTo || (!fileFrom && !file.layers.every((l) => l.epsg))} onClick={saveReprojectedShp}>
+                <div style={{ marginTop: 4 }}>{toPicker}</div>
+                <button className="gs-btn" disabled={busy || !hasTo || (!fileFrom && !file.layers.every((l) => l.epsg))} onClick={saveReprojectedShp}>
                   {busy ? <Loader2 size={14} className="spin" /> : <FileSpreadsheet size={14} />}{" "}{tr("Save reprojected shapefile…")}</button>
               </>
             )}
@@ -401,7 +441,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                   </label>
                 ))}
                 <div style={{ marginTop: 10 }}><CrsPicker label={tr("From (the file's CRS)")} value={fileFrom} onChange={setFileFrom} height={120} /></div>
-                <div style={{ marginTop: 10 }}><CrsPicker label={tr("To")} value={fileTo} onChange={setFileTo} height={120} /></div>
+                <div style={{ marginTop: 10 }}>{toPicker}</div>
                 {/* TASKS.csv #2461 — metres declared as degrees: said before Save, and Save held while most rows cannot be longitude / latitude */}
                 {fromDegrees && fromDegrees.outside > 0 && (
                   <div role="alert" style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Check the From CRS: {n} of {m} rows checked have X / Y outside ±180 / ±90 (e.g. {x}, {y}), so are not longitude / latitude. Such rows are left blank.", { n: fromDegrees.outside.toLocaleString(), m: fromDegrees.checked.toLocaleString(), x: fromDegrees.example[0].toLocaleString(), y: fromDegrees.example[1].toLocaleString() })}</div>
@@ -415,7 +455,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                 {fromUtm && fromUtm.outside > 0 && ( /* TASKS.csv #2588 */
                   <div role="alert" style={{ marginTop: 8, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Check the X / Y columns and the From CRS: {n} of {m} rows checked fit no UTM / MGA zone (e.g. {x}, {y}), more like a local mine grid than {crs}. Such rows are left blank.", { n: fromUtm.outside.toLocaleString(), m: fromUtm.checked.toLocaleString(), x: fromUtm.example[0].toLocaleString(), y: fromUtm.example[1].toLocaleString(), crs: nameOf(fileFrom) })}</div>
                 )}
-                <button className="gs-btn" disabled={busy || !file.xCol || !file.yCol || !fileFrom || !fileTo || (fromDegrees && fromDegrees.outside > fromDegrees.checked / 2) || (fromUtm && fromUtm.outside > fromUtm.checked / 2)} onClick={saveReprojected}>
+                <button className="gs-btn" disabled={busy || !file.xCol || !file.yCol || !fileFrom || !hasTo || (fromDegrees && fromDegrees.outside > fromDegrees.checked / 2) || (fromUtm && fromUtm.outside > fromUtm.checked / 2)} onClick={saveReprojected}>
                   {busy ? <Loader2 size={14} className="spin" /> : <FileSpreadsheet size={14} />}{" "}{tr("Save reprojected CSV…")}</button>
                 {/* TASKS.csv #2130 — GeoJSON is always WGS 84, so only From matters */}
                 <button className="gs-btn" style={{ marginTop: 6 }} disabled={busy || !file.xCol || !file.yCol || !fileFrom || (fromDegrees && fromDegrees.outside > fromDegrees.checked / 2) || (fromUtm && fromUtm.outside > fromUtm.checked / 2)} onClick={saveGeoJSON}>

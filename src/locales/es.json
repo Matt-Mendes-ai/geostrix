@@ -5720,6 +5720,7 @@
   "Mg-OH (chlorite / epidote / amphibole)": "Mg-OH (clorita / epidota / anfíbol)",
   "Mg-OH minerals absorb in bands 7-8: high values = chlorite, epidote, amphibole, talc - propylitic halo or mafic / ultramafic rock (Cudahy).": "Los minerales Mg-OH absorben en las bandas 7-8: valores altos = clorita, epidota, anfíbol, talco: halo propilítico o roca máfica / ultramáfica (Cudahy).",
   "The spectrum has only one depth segment: there is nothing to separate.": "El espectro tiene un solo segmento de profundidad: no hay nada que separar.",
+  "Small grid for this depth: the deep figure may read low.": "Cuadrícula pequeña para esta profundidad: el valor profundo puede quedar corto.",
   "Radially averaged power spectrum": "Espectro de potencia promediado radialmente",
   "wavenumber (rad/km)": "número de onda (rad/km)",
   "The spectrum does not fall with wavenumber: no depth can be read from it.": "El espectro no decae con el número de onda: no se puede leer una profundidad.",
@@ -17153,5 +17154,18 @@
   "Interpretation A": "Interpretación A",
   "Interpretation B": "Interpretación B",
   "Not solved yet": "Aún sin resolver",
-  "{pct}% differs": "Difiere el {pct}%"
+  "{pct}% differs": "Difiere el {pct}%",
+  "To the mine grid \"{name}\"": "A la cuadrícula de mina \"{name}\"",
+  "To the mine grid": "A la cuadrícula de mina",
+  "Write the copy in the mine grid's coordinates, through its tie.": "Escribe la copia en las coordenadas de la cuadrícula de mina, mediante su enlace.",
+  "Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.": "{rows} filas guardadas con columnas de cuadrícula de mina {cols}; las originales se conservan.",
+  "Bearings turned from the file's grid north to the mine grid's: {cols}.": "Rumbos girados del norte de la cuadrícula del archivo al de la cuadrícula de mina: {cols}.",
+  "Bearings turned from true north to the mine grid's: {cols}.": "Rumbos girados del norte verdadero al de la cuadrícula de mina: {cols}.",
+  "Not turned (magnetic): {cols}.": "Sin girar (magnéticos): {cols}.",
+  "{col}_mine is the grid RL: elevation + {off} m.": "{col}_mine es la RL de la cuadrícula: elevación + {off} m.",
+  "Bearing columns were left as they are, from the source north: {cols}.": "Las columnas de rumbo se dejaron igual, referidas al norte de origen: {cols}.",
+  "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "{report} capa(s) guardada(s) en {grid}, sin .prj. Solo cambiaron las coordenadas. {lines}.",
+  "Z values raised by {off} m to the grid RL.": "Valores Z subidos {off} m hasta la RL de la cuadrícula.",
+  "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "Los valores no cambian: si es un MDE, sume {off} m para la RL de la cuadrícula.",
+  "None of the GeoTIFF lands on the mine grid through its tie.": "Ninguna parte del GeoTIFF cae en la cuadrícula de mina con su enlace."
 }

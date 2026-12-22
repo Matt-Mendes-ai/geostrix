@@ -5720,6 +5720,7 @@
   "Mg-OH (chlorite / epidote / amphibole)": "Mg-OH (chlorite / épidote / amphibole)",
   "Mg-OH minerals absorb in bands 7-8: high values = chlorite, epidote, amphibole, talc - propylitic halo or mafic / ultramafic rock (Cudahy).": "Les minéraux Mg-OH absorbent dans les bandes 7-8 : valeurs élevées = chlorite, épidote, amphibole, talc : halo propylitique ou roche mafique / ultramafique (Cudahy).",
   "The spectrum has only one depth segment: there is nothing to separate.": "Le spectre n'a qu'un seul segment de profondeur : il n'y a rien à séparer.",
+  "Small grid for this depth: the deep figure may read low.": "Grille petite pour cette profondeur : la valeur profonde peut être sous-estimée.",
   "Radially averaged power spectrum": "Spectre de puissance moyenné radialement",
   "wavenumber (rad/km)": "nombre d'onde (rad/km)",
   "The spectrum does not fall with wavenumber: no depth can be read from it.": "Le spectre ne décroît pas avec le nombre d'onde : aucune profondeur ne peut en être tirée.",
@@ -17153,5 +17154,18 @@
   "Interpretation A": "Interprétation A",
   "Interpretation B": "Interprétation B",
   "Not solved yet": "Pas encore résolu",
-  "{pct}% differs": "{pct} % diffère"
+  "{pct}% differs": "{pct} % diffère",
+  "To the mine grid \"{name}\"": "Vers la grille minière « {name} »",
+  "To the mine grid": "Vers la grille minière",
+  "Write the copy in the mine grid's coordinates, through its tie.": "Écrit la copie dans les coordonnées de la grille minière, par son calage.",
+  "Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.": "{rows} lignes enregistrées avec les colonnes de la grille minière {cols} ; les colonnes d'origine sont conservées.",
+  "Bearings turned from the file's grid north to the mine grid's: {cols}.": "Azimuts tournés du nord de la grille du fichier vers celui de la grille minière : {cols}.",
+  "Bearings turned from true north to the mine grid's: {cols}.": "Azimuts tournés du nord géographique vers celui de la grille minière : {cols}.",
+  "Not turned (magnetic): {cols}.": "Non tournés (magnétiques) : {cols}.",
+  "{col}_mine is the grid RL: elevation + {off} m.": "{col}_mine est le RL de la grille : altitude + {off} m.",
+  "Bearing columns were left as they are, from the source north: {cols}.": "Les colonnes d'azimut sont restées telles quelles, par rapport au nord d'origine : {cols}.",
+  "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "{report} couche(s) enregistrée(s) sur {grid}, sans .prj. Seules les coordonnées ont changé. {lines}.",
+  "Z values raised by {off} m to the grid RL.": "Valeurs Z relevées de {off} m jusqu'au RL de la grille.",
+  "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "Les valeurs sont inchangées : s'il s'agit d'un MNT, ajoutez {off} m pour le RL de la grille.",
+  "None of the GeoTIFF lands on the mine grid through its tie.": "Aucune partie du GeoTIFF ne tombe sur la grille minière par son calage."
 }
