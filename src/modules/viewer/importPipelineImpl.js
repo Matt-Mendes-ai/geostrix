@@ -67,6 +67,7 @@ import { looksLikeTextTable } from "../../lib/textTableSniff.js"; // TASKS.csv #
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
 import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
 import { layerOverlapOf } from "../../lib/viewer/layerOverlap.js"; // #1649
+import { followIntercepts } from "../../lib/interceptMove.js"; // TASKS.csv #5324
 import { requestModuleAction } from "../../lib/menuRequests.js"; // TASKS.csv #917; useModuleAction: #2019
 import { densityNote } from "../../lib/densityNote.js"; // TASKS.csv #3529
 import { densityRangeOf } from "../../lib/densityRange.js"; // TASKS.csv #3587
@@ -370,6 +371,17 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #605 — the rows committed so far by the drop being drained (null outside a multi-file drop):
   // a later file of the SAME drop adds to them instead of replacing them by hole (replaceRowsByHole keepRows).
   const keepBatch = (rows) => { if (batchRowsRef.current) rows.forEach((r) => batchRowsRef.current.add(r)); return rows; };
+  // TASKS.csv #5324 — the contact picks left out, soft or in a named set follow their interval into the re-imported log. -> how many found none
+  const keepPicks = (layerKey, newRows) => {
+    const P = importStateRef.current.picks, oldRows = importStateRef.current.layers?.[layerKey];
+    if (!P || !oldRows?.length) return 0;
+    const move = (lists) => followIntercepts(lists, layerKey, oldRows, newRows);
+    const now = move({ excluded: P.excludedIntercepts, soft: P.softIntercepts, sets: P.interceptSets });
+    if (now.excluded !== P.excludedIntercepts) P.setExcludedIntercepts((v) => move({ excluded: v }).excluded);
+    if (now.soft !== P.softIntercepts) P.setSoftIntercepts((v) => move({ soft: v }).soft);
+    if (now.sets !== P.interceptSets) P.setInterceptSets((v) => move({ sets: v }).sets);
+    return now.lost;
+  };
   // TASKS.csv #1647 — the north a file states for its azimuths (collars, survey, structures), pre-set in the dialog
   // TASKS.csv #1649 / #1502 (reviews #1645 Copley, #1497 Lawyers) — a guessed log layer that already holds rows from ANOTHER file for
   // the same holes: importing there replaces (or, in one drop, mixes into) the real log. Copley's QuickLog was pre-set to Alteration
@@ -1067,6 +1079,7 @@ export function makeImportPipeline(ctx, h) {
       const keep = batchRowsRef.current;
       const replaced = replaceRowsByHole(importStateRef.current.layers?.[target], rows, keep); // #582: replaced / appended
       setLayers((p) => ({ ...p, [target]: replaceRowsByHole(p[target], keepBatch(rows), keep, { identical: false }).rows })); // #2799 — rows only
+      const picksLost = keepPicks(target, replaced.rows); // #5324
       { const show = sampleLithOnly.shows(target) && !(target === "formation" && (data.companion || (importStateRef.current.layers?.litho || []).length)) /* #5278 — beside a lithology log it starts hidden (a sleeve over it) */; setLayerVisible((p) => ({ ...p, [target]: show })); } // #4039 — a lithology-led sample's other layers load hidden; asked now, the updater runs after the queue has ended
       // TASKS.csv #2493 — the rows the import left out, kept with the project for Data QC (lib/importLeftOut.js); this file's entry replaced
       recordImportLeftOut?.(target, fileName, dropped, allRows.length);
@@ -1083,9 +1096,9 @@ export function makeImportPipeline(ctx, h) {
         + (recCalc ? " " + (recCalc.loss // #2891 — said: the file had no percentage
           ? tr("Recovery % computed from {loss} and {run}: (run − loss) / run × 100.", { loss: recCalc.loss, run: recCalc.drilled || tr("To − From") })
           : tr("Recovery % computed from {rec} and {run}: recovered / run × 100.", { rec: recCalc.recovered, run: recCalc.drilled || tr("To − From") })) : "")
-        + replaceNote(replaced, "rows") + skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length) /* #2900 (3) — blank codes are said once, by blankCodeText */ + leftOutText(data, allRows, [...(sib?.codes || []), ...(recCalc ? [recCalc.loss, recCalc.recovered, recCalc.drilled].filter(Boolean) : [])]) /* #2341; the columns Recovery % was computed from: #2891 */
+        + replaceNote(replaced, "rows") + (picksLost ? " " + tr("Unmatched picks: {n}.", { n: picksLost }) : "") + skippedRowsText(blankRows ? dropped.filter((d) => d.reason !== "no code") : dropped, allRows.length) /* #2900 (3) — blank codes are said once, by blankCodeText */ + leftOutText(data, allRows, [...(sib?.codes || []), ...(recCalc ? [recCalc.loss, recCalc.recovered, recCalc.drilled].filter(Boolean) : [])]) /* #2341; the columns Recovery % was computed from: #2891 */
         + (codesKept ? " " + tr("{n} more code(s) in {cols} on {m} interval(s) are not drawn (coloured by {first}); all are kept as all_codes, shown by Identify.", { n: codesKept, m: codesRows, cols: sib.codes.length > 1 ? `${sib.codes[0]}–${sib.codes[sib.codes.length - 1]}` : sib.codes[0], first: sib.first }) : "") // #1650; one column named once: #2153
-        + (idsFilled ? " " + tr("Check {n} row(s) with a blank hole id: each took the hole id of the row above, continuing its depths.", { n: idsFilled }) : "") // #1665
+        + (idsFilled ? " " + tr("Check {n} row(s) with a blank hole id: each took the hole id of the row above.", { n: idsFilled }) : "") // #1665
         + (blankRows ? " " + blankCodeText(mapping.value, blankRows, allRows.length, blankTookNext, blankKept) : "") // #2493 — always said
         + (dictAdded ? " " + (dictAdded === 1 ? tr("1 code took its meaning from the description logged beside it (the code dictionary in the layer's inspector, where it can be edited).") : tr("{n} codes took their meaning from the description logged beside them (the code dictionary in the layer's inspector, where they can be edited).", { n: dictAdded })) : "")]); // #2163
     }

@@ -2201,7 +2201,7 @@ export function StoreProvider({ children }) {
     dbConnections, setDbConnections,
     getProjectPayload: snapshotCurrentPayload, // TASKS.csv #598 — the project, as Save would write it, for an opt-in problem report
     liveDbConnections, connectDb, disconnectDb,
-    excludedIntercepts, setExcludedIntercepts, toggleExcludedIntercept,
+    excludedIntercepts, setExcludedIntercepts, toggleExcludedIntercept, setInterceptSets, // #5324
     softIntercepts, setSoftIntercepts, toggleSoftIntercept,
     interceptSets, addInterceptSet, renameInterceptSet, deleteInterceptSet, toggleInterceptInSet, setInterceptsInSet, // TASKS.csv #52 (c)
     sections, setSections, upsertSection, renameSection, deleteSection, setSectionContacts, setSectionLabels, updateSections, renameSectionsBulk,
