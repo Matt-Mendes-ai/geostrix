@@ -75,7 +75,7 @@ test("#5253 wiring: the stack run tags and hides, the notice has an Undo action,
   assert.match(line, /<button type="button" className="gs-btn gs-btn--sm" onClick=\{action\.run\}>/, "a real button: in the tab order, Enter / Space");
   const vm = viewerWithSidebar();
   assert.match(vm, /action=\{n\?\.action\}/, "the Recent messages line");
-  assert.match(vm, /setToast\(\{ text: noticeText\(last\), level, key, action: last\?\.action \}\)/, "the toast");
+  assert.match(vm, /setToast\(\{ text: noticeText\(last\), level, key, action: last\?\.action, /, "the toast");
   assert.match(vm, /onFocus=\{holdToast\} onBlur=\{releaseToast\}/, "keyboard focus holds the toast as the pointer does");
   assert.match(vm, /toast\.action && <button type="button" className="gs-btn gs-btn--sm" onClick=\{\(\) => \{ toast\.action\.run\(\); setToast\(null\); \}\}/);
 });

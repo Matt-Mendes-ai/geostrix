@@ -206,7 +206,8 @@ import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - share
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { noticeText, noticeLevel, notice, replaceNotices, asFailure } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { noticeText, noticeLevel, notice, replaceNotices, asFailure, pickToast } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { userActions } from "../lib/userActions.js"; // TASKS.csv #5351
 import { assayMarkersFailed, surfaceSamplesFailed, surveyPointsNotLoaded, surveyPointsNotDrawn, renameRefused } from "../lib/viewerErrors.js"; // TASKS.csv #5217 B4b
 let geophysPtsLib = null; // TASKS.csv #3309 — lib/viewer/geophysPts.js (survey points; makeSurveyColorer #451), loaded on the first survey drawn
 import { searchEllipsoidBasis, searchEllipsoidDistSq, voxelCellShown, sampleTerrainElevation, terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #445
@@ -3000,13 +3001,16 @@ ${describeTrend(t)}` };
   // user's side that reads as "I clicked the button and nothing happened", even when it actually
   // failed (or succeeded) and said so. Mirror the latest notice as a floating toast over the
   // viewport itself, which is always visible regardless of sidebar scroll position.
+  const toastSeenRef = useRef(null), toastRef = useRef(null); // #5351: the list the pop-up last saw, and what it shows
+  toastRef.current = toast;
   useEffect(() => {
-    if (tabSwitchedRef.current) { tabSwitchedRef.current = false; return; }
-    if (!notices.length) return;
-    const last = notices[notices.length - 1];
+    if (tabSwitchedRef.current) { tabSwitchedRef.current = false; toastSeenRef.current = notices; return; }
+    const last = pickToast(toastSeenRef.current, notices, toastRef.current, Date.now(), userActions()); // #5351: a batch's error wins over its info
+    toastSeenRef.current = notices;
+    if (!last) return;
     const key = notices.length;
     const level = noticeLevel(last);
-    setToast({ text: noticeText(last), level, key, action: last?.action }); // action: #5253
+    setToast({ text: noticeText(last), level, key, action: last?.action, at: Date.now(), actions: userActions() }); // action: #5253
     // TASKS.csv #390 — an error stays until dismissed (a failed save/export that vanished after 5 s was
     // easy to miss); everything else still fades after 5 s.
     if (level === "error") return;

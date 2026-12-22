@@ -16,6 +16,20 @@ export const errorNotice = (text, more = null) => (more ? { text, level: "error"
 export const asFailure = (n) => ({ ...n, level: "error" });
 export const infoNotice = (text) => ({ text, level: "info" });
 
+// TASKS.csv #5351 — which message the pop-up over the view shows, as `list` replaces `prev` (null: the view has just opened). Within one batch
+// (no click, key or drop since, and within BATCH_MS) an error wins over an info, whichever came last: '2 collars skipped' is not replaced by
+// 'Loaded 3 collars'. A later, separate success replaces it as before. `shown` is what is up now ({ level, at, actions }); null returns: keep it.
+export const BATCH_MS = 10000;
+export function pickToast(prev, list, shown, now, actions) {
+  if (!list.length) return null;
+  const left = new Map();
+  for (const n of prev || []) left.set(n, (left.get(n) || 0) + 1);
+  let fresh = prev ? list.filter((n) => !(left.get(n) > 0 && left.set(n, left.get(n) - 1))) : [];
+  if (!fresh.length) fresh = list.slice(-1);
+  const n = [...fresh].reverse().find((x) => noticeLevel(x) === "error") ?? fresh[fresh.length - 1];
+  const held = shown?.level === "error" && shown.actions === actions && now - shown.at < BATCH_MS;
+  return held && noticeLevel(n) !== "error" ? null : n;
+}
 // TASKS.csv #4229 — the lines of a long notice: all of them when together they are no more than `max` words, else the first lines up to `keep` words
 // (at least one) and the rest, for the notice's More fold
 export function splitNoticeLines(lines, max = 60, keep = 40) {
