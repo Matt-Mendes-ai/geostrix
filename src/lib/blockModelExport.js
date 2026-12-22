@@ -4,6 +4,7 @@
 import { SUPPORT_CODES, perHoleCap } from "./estimation.js"; // perHoleCap: #1049
 import { capAuditText } from "./geochem.js"; // TASKS.csv #674
 import { FORMULA_LEAD } from "./tabular.js"; // TASKS.csv #1041
+import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; // TASKS.csv #5334
 
 // TASKS.csv #529 — the value column / array name carries the unit when the model recorded one: "Au_ppm", not "Au"
 // (ppm or ppb? the file couldn't say). g/t and % become "gpt" / "pct" so the name stays a plain identifier.
@@ -87,7 +88,7 @@ export const BLOCK_COLUMN_NAMES = {
 };
 // the optional per-block columns, in the CSV's order of preference, and which of them a cell carries
 const OPT = ["N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
-const optHas = (model, c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), Number.isFinite(c.coverage), Number.isFinite(c.coverage) || !!sectionTrueSize(model, c) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
+const optHas = (model, c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), Number.isFinite(c.coverage), !figuresOff() /* #5334 */ && (Number.isFinite(c.coverage) || !!sectionTrueSize(model, c)) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
 const optPresent = (model) => { // the optional columns some cell carries, in the order they first appear
   const cells = model.cells || [], out = [], seen = new Set();
   for (let i = 0; i < cells.length && seen.size < OPT.length; i++) optHas(model, cells[i]).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); out.push(OPT[k]); } });
@@ -129,8 +130,8 @@ export function blockModelRows(model, names = "datamine") {
     if (Number.isFinite(c.supportIndex)) row.SUPPORT_INDEX = +c.supportIndex.toFixed(4);
     // TASKS.csv #943 — a block merged on import (over the cell budget) is a full coarse cell; the share of it the source
     // model's blocks filled, and that real volume, so tonnage is not taken from the block size
-    if (Number.isFinite(c.coverage)) { row.COVERAGE = +c.coverage.toFixed(4); row.VOLUME_M3 = +(c.coverage * c.dx * c.dy * c.dz).toFixed(3); }
-    else { const t = sectionTrueSize(model, c); if (t) row.VOLUME_M3 = +t.volume.toFixed(3); } // #1093 — a DC/IP section cell's true volume
+    if (Number.isFinite(c.coverage)) { row.COVERAGE = +c.coverage.toFixed(4); if (!figuresOff()) row.VOLUME_M3 = +(c.coverage * c.dx * c.dy * c.dz).toFixed(3); }
+    else { const t = figuresOff() ? null : sectionTrueSize(model, c); if (t) row.VOLUME_M3 = +t.volume.toFixed(3); } // #1093 — a DC/IP section cell's true volume
     // TASKS.csv #1049 (review #1016, resource geologist) — every kriged block carries its kriging variance and every
     // estimated one its nearest-sample distance; neither reached the CSV
     if (Number.isFinite(c.kv)) row.KV = +c.kv.toPrecision(6);
@@ -182,8 +183,8 @@ export function* blockModelCsvChunks(model, names = "datamine", chunk = 50000) {
     if (c.support != null) row[col.SUPPORT] = typeof c.support === "number" ? String(+c.support.toFixed(4)) : csvCell(c.support);
     if (typeof c.support === "string" && SUPPORT_CODES[c.support] != null) row[col.SUPPORT_CODE] = csvCell(SUPPORT_CODES[c.support]);
     if (Number.isFinite(c.supportIndex)) row[col.SUPPORT_INDEX] = String(+c.supportIndex.toFixed(4));
-    if (Number.isFinite(c.coverage)) { row[col.COVERAGE] = String(+c.coverage.toFixed(4)); row[col.VOLUME_M3] = String(+(c.coverage * c.dx * c.dy * c.dz).toFixed(3)); }
-    else { const t = sectionTrueSize(model, c); if (t) row[col.VOLUME_M3] = String(+t.volume.toFixed(3)); } // #1093
+    if (Number.isFinite(c.coverage)) { row[col.COVERAGE] = String(+c.coverage.toFixed(4)); if (!figuresOff()) row[col.VOLUME_M3] = String(+(c.coverage * c.dx * c.dy * c.dz).toFixed(3)); }
+    else { const t = figuresOff() ? null : sectionTrueSize(model, c); if (t) row[col.VOLUME_M3] = String(+t.volume.toFixed(3)); } // #1093
     if (Number.isFinite(c.kv)) row[col.KV] = String(+c.kv.toPrecision(6));
     if (Number.isFinite(c.nearestSampleM)) row[col.NEAREST_M] = String(+c.nearestSampleM.toFixed(2));
     if (Number.isFinite(c.inc)) row[col.INC_DEG] = String(+c.inc.toFixed(1));
@@ -220,7 +221,7 @@ export function coarsenedText(c) {
 
 // Parameter lines for the file header (provenance stamp, #404): whatever the model recorded.
 export function blockModelParamLines(model, names = "datamine") { // names: the CSV's centroid naming, for the value column's name (#4677)
-  const p = model.params || {};
+  const p = figuresOff() ? withoutFigures(model.params || {}) : model.params || {}; // #5334
   const vname = blockFieldMap(model, names, { fields: false }).value;
   const lines = [`Block model: ${model.name} (${(model.cells || []).length} blocks, source ${model.source || "import"})`];
   if (model.section) lines.push(sectionHeaderLine(model)); // #1093
@@ -228,7 +229,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   if (model.exportExtraNote) lines.push(model.exportExtraNote); // #3014 part c — the set's columns
   if (derivedValue(model)) lines.push(`Values: ${vname}${valueUnit(model) ? ` in ${valueUnit(model)}` : " (no unit)"}`); // #1026
   else if (p.unit) lines.push(`Values: ${vname} in ${p.unit}${p.capValue != null ? `; cap ${p.capValue} ${p.capUnit || p.unit}` : ""}`); // #529
-  if ((model.cells || []).some((c) => Number.isFinite(c.coverage))) lines.push("COVERAGE: the share of each block filled by the imported model's own blocks (blocks were merged on import to fit the cell budget); VOLUME_M3 = COVERAGE x the block size. Take volume and tonnage from VOLUME_M3, not from the block size."); // #943
+  if ((model.cells || []).some((c) => Number.isFinite(c.coverage))) lines.push("COVERAGE: the share of each block filled by the imported model's own blocks (blocks were merged on import to fit the cell budget)" + (figuresOff() ? `. ${WITHHELD}.` : "; VOLUME_M3 = COVERAGE x the block size. Take volume and tonnage from VOLUME_M3, not from the block size.")); // #943
   if ((model.cells || []).some((c) => typeof c.support === "string")) lines.push(`SUPPORT_CODE: ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} = ${k}`).join(", ")}`);
   Object.entries(p).forEach(([k, v]) => {
     if (v == null || typeof v === "object" || k === "maxSamplesPerHole") return; // the per-hole cap: once, as applied (below)

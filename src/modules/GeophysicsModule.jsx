@@ -5,7 +5,7 @@ import { ensureProjectCrs, ensureExportCrs } from "../lib/projectCrsRequest.js";
 import { exportCrs, terrainToWorld, tiedExportNote } from "../lib/tiedExport.js"; // TASKS.csv #2322 — a tied local grid's exports through its tie
 import { useModuleAction, requestModuleAction } from "../lib/menuRequests.js";
 import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/fetchMemory.js"; // TASKS.csv #3251 // TASKS.csv #565; requestModuleAction: #1152
-import { askAdoptCrs, projectEpsgChooser, medianLonLat, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833; unsetProjectCrs: #4160
+import { askAdoptCrs, projectEpsgChooser, medianLonLat, placeIn /* #5334 */, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; medianLonLat: #2833; unsetProjectCrs: #4160
 import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile, batchSourceOf /* #4931 */ } from "../lib/xyzBatch.js"; // TASKS.csv #1329
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
@@ -172,8 +172,9 @@ import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 �
 import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 — the model's own scale for its on-hole layer
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
+import { fig, metresOnlyDialog } from "../lib/metreUnits.js"; // TASKS.csv #5334
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths
-const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx")); // TASKS.csv #1052 — loaded when opened
+const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage")))); // TASKS.csv #1052 — loaded when opened
 
 // TASKS.csv #309 — the format reference that USED to be this tab's entire empty state: a twelve-line
 // centre-aligned block of ~10px grey prose that the design review flagged as reference material
@@ -671,7 +672,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // TASKS.csv #4160 — a project whose CRS was never chosen takes the file's (#615), else keeps its coordinates: never the placeholder
         let toEpsg = projectTargetEpsg(project);
         if (!mineSrc && !toEpsg && srcEpsg && project?.crsSet === false) {
-          const a = unsetProjectCrs(srcEpsg, isGeographicCrs(Number(srcEpsg)) ? medianLonLat(good) : null);
+          const a = unsetProjectCrs(srcEpsg, placeIn(srcEpsg, good), file?.name);
           if (a) { setEpsg(a); toEpsg = a; reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); }
         }
         if (mineSrc) { const m = mineRowsToProject(good, project); good = m.rows; reprojectNote = m.note; }
@@ -1889,7 +1890,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           if (pl.epsg) mineSrc = false; // the GPS file's own CRS places them
         }
         if (mineSrc) { const m = mineRowsToProject(mapped, project); mapped = m.rows; mineNote = m.note.trim(); }
-        if (srcEpsg && !asked) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: isGeographicCrs(Number(srcEpsg)) ? medianLonLat(mapped) : null, crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
+        if (srcEpsg && !asked) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
         if (srcEpsg && target && Number(srcEpsg) !== Number(target)) mapped = mapped.map((r) => { const p = reprojectXY(r.x, r.y, srcEpsg, target); return p ? { ...r, x: p.x, y: p.y } : r; });
         kept += mapped.length;
         collected.push(mapped);
@@ -2010,7 +2011,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const statedEpsg = placed?.epsg || (mineSrc ? null : geophysSourceEpsg) || (mineSrc ? null : xyzPending.headerEpsg) || (pickerDegrees ? 4326 : null) || null; // headerEpsg: #1329 — a GEM file says, a Source CRS set by hand still wins; degrees: #2832
     // TASKS.csv #2833 — the stations' place for a CRS in degrees (the metric CRS there is offered, never the degrees themselves), and nothing asked
     // once the project's CRS was chosen (it was replaced by EPSG:4269 on OK)
-    const adopted = statedEpsg ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: isGeographicCrs(Number(statedEpsg)) ? medianLonLat(mapped) : null, crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false /* #4160 */ }) : null;
+    const adopted = statedEpsg ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: placeIn(statedEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false /* #4160 */ }) : null;
     if (adopted) { setEpsg(adopted); reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: adopted }); }
     const targetEpsg = adopted || projectTargetEpsg(project); // #4160 — never into the placeholder
     const sourceEpsgNow = statedEpsg;
@@ -2317,7 +2318,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (factors) m += tr(" ({raw} merged {fx}×{fy}×{fz} to fit the {budget}-cell budget — volume-weighted means)", { raw: rawCount.toLocaleString(), fx: factors.fx, fy: factors.fy, fz: factors.fz, budget: effectiveMaxCells.toLocaleString() });
       if (factors && logMean) m += tr(", merged on the logs (geometric means: a log-normal property)"); // #1785
       // TASKS.csv #943 — merged blocks are full cells: where the model did not fill them, they are larger than it
-      if (factors && mergedM3 > sourceM3 * 1.005) m += tr(". The merged blocks cover {pct}% more volume than the model's own ({src} m³); each keeps its true share (COVERAGE, VOLUME_M3): take volume and tonnage from those", { pct: (((mergedM3 - sourceM3) / sourceM3) * 100).toFixed(0), src: Math.round(sourceM3).toLocaleString() });
+      if (factors && mergedM3 > sourceM3 * 1.005) m += tr(". The merged blocks cover {pct}% more volume than the model's own ({src} m³); each keeps its true share (COVERAGE, VOLUME_M3): take volume and tonnage from those", { pct: (((mergedM3 - sourceM3) / sourceM3) * 100).toFixed(0), src: fig(Math.round(sourceM3).toLocaleString()) });
       if (badRows) m += tr(", {n} row(s) without numbers skipped", { n: badRows.toLocaleString() });
       msgs.push(m + ".");
       if (inferred && msgs.length === 1) msgs.push(tr("Block size inferred from centroid spacing: {v} — check it matches the model.", { v: ["dx", "dy", "dz"].map((k) => (inferred[k] != null ? (inferred[k].variable ? `${k} ${+inferred[k].min.toFixed(3)}–${+inferred[k].max.toFixed(3)} (${tr("variable")})` : `${k} ${+inferred[k].min.toFixed(3)}`) : null)).filter(Boolean).join(", ") })); // variable widths: #1662

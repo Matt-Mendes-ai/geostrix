@@ -10,7 +10,7 @@ import { emptyFields } from "../src/lib/projectFields.js";
 installEpsgRegistry(JSON.parse(readFileSync(new URL("../src/lib/epsgRegistry.json", import.meta.url), "utf8")));
 const UTM = 26910, FT = 2285, M = 6596; // NAD83 / UTM 10N; Washington North in US survey feet; the same zone in metres
 const [E, N] = pointTransform(UTM, FT)(600000, 5350000);
-const said = (r) => r.report.notes.filter((n) => /typed distances are unchanged/.test(n));
+const said = (r) => r.report.notes.filter((n) => /typed distances are unchanged/i.test(n));
 function sample(epsg, x, y) {
   const live = emptyFields();
   live.project = { name: "T", epsg };

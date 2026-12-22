@@ -11,7 +11,7 @@ test("(2) the section header counts are singular or plural, and an offset rounds
   const m = w.match(/const signedM = (\(v\) => \{[^\n]*\});/);
   const signedM = new Function(`return ${m[1]}`)();
   assert.deepEqual([-0.3, 0.2, 5.6, -4.5, -12.2].map(signedM), ["0", "0", "+6", "-4", "-12"]);
-  assert.match(w, /`\$\{signedM\(h\.minOffset\)\}…\$\{signedM\(h\.maxOffset\)\} m`/);
+  assert.match(w, /`\$\{signedM\(inM\(h\.minOffset, section\)\)\}…\$\{signedM\(inM\(h\.maxOffset, section\)\)\} m`/);
 });
 
 test("(11) the Holes list by hole id, numbers as numbers, sorted once for the same holes", async () => {

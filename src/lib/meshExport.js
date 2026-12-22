@@ -26,6 +26,7 @@ import * as THREE from "three";
 import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
+import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; // TASKS.csv #5334
 
 // Reads a mesh's position/index buffers and returns plain arrays of world-space vertices + 0-based
 // triangle indices. `origin` is ViewerModule's originRef.current ({x,y,z} world coords of the scene
@@ -67,6 +68,8 @@ export function worldBoxOf(V) {
   return b[0] <= b[3] ? b : null;
 }
 export function provenanceLines(name, provenance, extra = {}) {
+  const off = figuresOff(); // TASKS.csv #5334 — a project not in metres: the stamp without its volumes, and why
+  if (off) { provenance = withoutFigures(provenance); extra = withoutFigures(extra); }
   const out = [
     NOT_A_RESOURCE, // TASKS.csv #1053 — was its own sentence, without the NI 43-101 / JORC clause
     `Surface: ${name}${extra.appVersion ? ` | GeoStrix ${extra.appVersion}` : ""}`, // #1053 — the caller passes the version
@@ -100,6 +103,7 @@ export function provenanceLines(name, provenance, extra = {}) {
   if (extra.worldBox) out.push(`Mesh extent (exported coordinates): E ${extra.worldBox[0].toFixed(1)} to ${extra.worldBox[3].toFixed(1)}, N ${extra.worldBox[1].toFixed(1)} to ${extra.worldBox[4].toFixed(1)}, elevation ${extra.worldBox[2].toFixed(1)} to ${extra.worldBox[5].toFixed(1)} m`);
   if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
   if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
+  if (off) out.push(WITHHELD);
   if (extra.openSurface) out.push("Open surface: it encloses no volume (no tonnage can be taken from it)"); // TASKS.csv #1028
   // TASKS.csv #276 — this block was written for the numeric grade shell's params and assumed its fields
   // (element/cutoff/method/...). Every GemPy-generated surface and the #272 alteration halo now carry a

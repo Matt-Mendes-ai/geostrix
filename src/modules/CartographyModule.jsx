@@ -41,6 +41,7 @@ import { guessGeophysColumns } from "../lib/geophysColumns.js";
 import { gridElevation } from "../lib/gridColumns.js";
 import { gridToCrsChoice, isMineSource, MINE_SOURCE, mineGridOf, mineToProject } from "../lib/mineGrid.js"; // TASKS.csv #2812 — 'A file' from the mine grid; mineToProject: #3503
 import { layerCentre, distanceM, eastNorth, distanceText } from "../lib/layerCentre.js"; // TASKS.csv #3503
+import { inFeet } from "../lib/metreUnits.js"; import { FEET_DEPTHS } from "../lib/withoutFigures.js"; // TASKS.csv #5334
 const LocalGridPanel = React.lazy(() => import("../components/LocalGridPanel.jsx")); // TASKS.csv #2288 — on demand
 const MineGridPanel = React.lazy(() => import("../components/MineGridPanel.jsx")); // TASKS.csv #2586 — on demand
 
@@ -114,7 +115,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const moveAll = async () => {
     // TASKS.csv #528 — one click moved every object and cleared Undo, picked from a long list of look-alike names
     const from = project.epsg, to = Number(newCrs);
-    if (!await confirmDestructive(tr("Move every loaded object from {v} to {v2}?", { v: nameOf(from), v2: nameOf(to) }), { recover: tr("Undo history is cleared; moving back re-samples the terrain and raster images (slightly coarser).") })) return;
+    if (!await confirmDestructive(tr("Move every loaded object from {v} to {v2}?", { v: nameOf(from), v2: nameOf(to) }), { recover: tr("Undo history is cleared; moving back re-samples the terrain and raster images (slightly coarser).") + (inFeet(project) ? ` ${tr(FEET_DEPTHS)}` : "") })) return;
     return run(async () => {
     const report = await reprojectProjectTo(to, { rotateAzimuths: rotate });
     if (report?.cancelled) { setMsg(null); return; } // #2620 — a section's unsaved lines were kept
@@ -317,7 +318,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
             )}
             {offMetric && hasData && project.crsSet !== false && (
               <div role="alert" style={{ ...note, color: "var(--color-warn-text-strong)" }}>
-                {tr("Depths and heights are in metres: choose a CRS in metres. For a copy, use")}{" "}<b>{tr("A file")}</b>.</div>
+                {tr("Needs a CRS in metres.")}{" "}{tr("For a copy, use")}{" "}<b>{tr("A file")}</b>.</div>
             )}
             {/* TASKS.csv #2291 (review #2174) — the status-bar dialog's landing check, here too: the pane set GDA94 / MGA 51 on a local mine grid
                 with no word, and the 245 collars "were" in the Southern Ocean */}
@@ -489,7 +490,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
           </>
         ) : (<>
         <div style={{ fontSize: "var(--font-size-xl)", fontWeight: 600 }}>{crsName(project.epsg) || tr("Unrecognized CRS")}</div>
-        <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{tr("EPSG:{epsg} · {v}", { epsg: project.epsg, v: metric === true ? tr("projected, metres") : metric === false ? tr("geographic (degrees) — distances, volumes and grids need a projected CRS") : tr("GeoStrix has no definition for this code: imports cannot be reprojected into it") })}</div>
+        <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{tr("EPSG:{epsg} · {v}", { epsg: project.epsg, v: metric === true ? tr("projected, metres") : inFeet(project) ? tr("projected, feet") /* #5334 */ : metric === false ? tr("geographic (degrees) — distances, volumes and grids need a projected CRS") : tr("GeoStrix has no definition for this code: imports cannot be reprojected into it") })}</div>
         {lonLat && (
           <div style={{ ...note, fontSize: "var(--font-size-base)" }}>{tr("Project location: {v}°{v2}, {v3}°{v4}", { v: Math.abs(lonLat[1]).toFixed(4), v2: lonLat[1] >= 0 ? "N" : "S", v3: Math.abs(lonLat[0]).toFixed(4), v4: lonLat[0] >= 0 ? "E" : "W" })}
             {convergence != null && <>{" "}{/* TASKS.csv #3352 — the usual sign: grid convergence is grid north's angle from true north, negative west of the central meridian (the bearing of true north, the opposite, was printed) */}{tr("· grid convergence here {v}{convergence}° (grid north is {v2}° {v3} of true north)", { v: -convergence >= 0 ? "+" : "-", convergence: Math.abs(convergence).toFixed(2), v2: Math.abs(convergence).toFixed(2), v3: -convergence >= 0 ? tr("east") : tr("west") })}</>}

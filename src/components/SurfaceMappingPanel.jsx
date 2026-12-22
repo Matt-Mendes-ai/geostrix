@@ -19,7 +19,7 @@ import { parseGeoPackage } from "../lib/gpkg.js";
 import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn } from "../lib/reproject.js";
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
-import { askAdoptCrs, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
+import { askAdoptCrs, placeIn, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
 import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ } from "../lib/mapLayers.js";
 import { guessStructureColumns, parseStructureRows, bestStationColumn /* #1826 */, STRUCTURE_CLASSES, structureClass, structureCodeKey, convertEach /* #5004 */ } from "../lib/mapStructures.js"; // TASKS.csv #3590
 import { downholeTableColumns, structureCodeColumn } from "../lib/downholeTableGuess.js"; // TASKS.csv #1722
@@ -65,6 +65,7 @@ import { INCROP_TOOL } from "../lib/incropLines.js";
 import { noticeLevel, noticeText } from "../lib/notices.js";
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
 import { readFailure } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
+import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
 export function skipReasons(w = {}, names = {}) { // names: the rows skipped for no direction (#2958)
@@ -183,7 +184,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       const qml = qmlByBase[sourceName.toLowerCase()] || soleQml || null;
       // #1106 — a GPX / GeoJSON file is in longitude / latitude: never offered as the project CRS (not metric)
       const mineSrc = isMineSource(mapSourceEpsg), srcOv = wgs84 && mineSrc ? "" : mapSourceEpsg; // #2684 — a GPX / GeoJSON / KML is longitude / latitude, never on the mine grid
-      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs({ isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, crsUnset: project?.crsSet === false && !project?.localGrid && !projectEpsg /* #4160 */ });
+      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs({ isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, at: isFootCrs(mapSourceEpsg || parsed.epsg) ? placeIn(mapSourceEpsg || parsed.epsg, (parsed.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((q) => ({ x: q?.[0], y: q?.[1] })))) : null, // #5334
+        crsUnset: project?.crsSet === false && !project?.localGrid && !projectEpsg /* #4160 */ });
       if (adopted) { setEpsg(adopted); projectEpsg = adopted; done.push(tr("project CRS set to EPSG:{epsg}", { epsg: adopted })); }
       empty = false;
       // #1715 — clipped to the project area (collars, surface samples) when there is one
@@ -554,7 +556,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     }
     const src = isMineSource(p.sourceEpsg) ? 0 : Number(p.sourceEpsg);
     let dst = Number(projectTargetEpsg(project)) || 0, adoptedNote = ""; // #4160 — not the placeholder
-    if (!dst && src && project?.crsSet === false && !project?.localGrid) { const a = unsetProjectCrs(src); if (a) { setEpsg(a); dst = a; adoptedNote = tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); } } // #615's rule
+    if (!dst && src && project?.crsSet === false && !project?.localGrid) { const a = unsetProjectCrs(src, isFootCrs(src) ? placeIn(src, p.rows) : null, p.name); if (a) { setEpsg(a); dst = a; adoptedNote = tr(" Project CRS set to EPSG:{epsg}.", { epsg: a }); } } // #615's rule
     let crsNote = "", mineTurned = false; // mineTurned: #2684 — the grid bearings were said as the mine grid's
     const unconverted = []; // TASKS.csv #5004 — rows whose conversion failed: left out and named (they kept their file coordinates in the set)
     const gridTie = tieOf(project); // TASKS.csv #2320 — a local-grid project: a file with a CRS comes into the grid through its tie

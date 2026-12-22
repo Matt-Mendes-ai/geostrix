@@ -13,6 +13,8 @@ import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, sectionTil
 import { buildBentPanel } from "../lib/fenceBent.js"; // TASKS.csv #3560 B3
 import { numericTrackSources, numericTrackRows, trackFraction, trackMarks, trackValueText } from "../lib/fenceTrack.js"; // TASKS.csv #2786
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { mapUnit, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5334
+const offM = (h) => h.maxAbsOffset * mapUnitMetres(); // how far a hole is off the section, in metres
 
 // TASKS.csv #139 — FENCE / PANEL DIAGRAM (hole-to-hole lithology correlation along a drill line).
 //
@@ -224,13 +226,13 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
   const dropOffLine = () => {
     if (!panel) return;
     const az = azMode === "manual" ? Number(manualAz) : null;
-    const r = dropOffLineSelection(chosen, offsetLimit, sectionLine ? { line: sectionLine } : Number.isFinite(az) ? { azimuth: az } : {});
+    const r = dropOffLineSelection(chosen, offsetLimit / mapUnitMetres(), sectionLine ? { line: sectionLine } : Number.isFinite(az) ? { azimuth: az } : {});
     if (!r) { setDropNote(tr("No two of these holes lie within {m} m of one line: they are on separate prospects or lines. Tick one prospect's holes, or draw the panel along a saved section.", { m: offsetLimit })); return; }
     setDropNote(null);
     setSelected(new Set(r.ids));
   };
 
-  const offHoles = (panel?.holes || []).filter((h) => h.maxAbsOffset > offsetLimit);
+  const offHoles = (panel?.holes || []).filter((h) => offM(h) > offsetLimit);
   const zTicks = useMemo(() => {
     if (!view) return [];
     const span = view.z1 - view.z0;
@@ -266,7 +268,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
         {azMode === "section" && (
           <label style={rowLabel} title={tr("The section's own line from its start, with the holes mostly inside its corridor (at least half the hole). Tick or untick holes below.")}>{tr("Section")}
             <select value={sectionId} onChange={(e) => pickSection(e.target.value)} style={sel}>
-              {usableSections.map((s) => <option key={s.id} value={s.id}>{tr("{name} (±{corridor} m)", { name: s.name || s.id, corridor: Number(s.corridor) || 100 })}</option>)}
+              {usableSections.map((s) => <option key={s.id} value={s.id}>{tr("{name} (±{corridor} m)", { name: s.name || s.id, corridor: Math.round((Number(s.corridor) || 100) * mapUnitMetres()) })}</option>)}
             </select>
           </label>
         )}
@@ -300,12 +302,12 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
         <div style={{ maxHeight: 300, minHeight: 90, flexShrink: 0, overflow: "auto", border: "1px solid #e0e3e8", borderRadius: 5, padding: "4px 6px" }}>{/* #1552 — it shrank to two rows when the column filled */}
           {allIds.map((id) => {
             const h = panel?.holes.find((x) => x.hole_id === id);
-            const over = h && h.maxAbsOffset > offsetLimit;
+            const over = h && offM(h) > offsetLimit;
             return (
               <label key={id} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-xs)", color: over ? "#a8741a" : "#1a2028", padding: "1px 0" }}>
                 <input type="checkbox" checked={selected.has(id)} onChange={() => toggle(id)} />
                 <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{id}</span>
-                {h && <span style={{ color: over ? "#a8741a" : "#65717e", fontSize: "var(--font-size-xs)" }}>{h.maxAbsOffset.toFixed(0)}m</span>}
+                {h && <span style={{ color: over ? "#a8741a" : "#65717e", fontSize: "var(--font-size-xs)" }}>{offM(h).toFixed(0)}m</span>}
               </label>
             );
           })}
@@ -327,7 +329,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
               ))}
               <text x={10} y={PAD_T - 6} fontSize={10} fill="#55606e">RL (m)</text>
               <text x={PAD_L + PLOT_W / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="#55606e">
-                {tr("Distance along section (m) — bearing {v}°", { v: panel ? panel.line.azimuth.toFixed(1) : "—" })}
+                {tr("Distance along section ({u}) — bearing {v}°", { u: mapUnit(), v: panel ? panel.line.azimuth.toFixed(1) : "—" })}
               </text>
 
               {/* ---- OFFSET RIBBON: how far each hole really is off the section plane, drawn to the
@@ -341,12 +343,12 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                   {panel.holes.map((h) => {
                     const cy = 22 + (RIBBON_H - 6) / 2;
                     const dy = Math.max(-(RIBBON_H - 8) / 2, Math.min((RIBBON_H - 8) / 2, h.offset / view.sPerPx));
-                    const over = h.maxAbsOffset > offsetLimit;
+                    const over = offM(h) > offsetLimit;
                     return (
                       <g key={`ro_${h.hole_id}`}>
                         <line x1={view.xFor(h.s)} y1={cy} x2={view.xFor(h.s)} y2={cy - dy} stroke={over ? "#c98a1f" : "#7d8a9a"} strokeWidth={1.2} />
                         <circle cx={view.xFor(h.s)} cy={cy - dy} r={2.4} fill={over ? "#c98a1f" : "#55606e"}>
-                          <title>{tr("{hole_id}: collar {offset} m off section, max {maxAbsOffset} m along the hole", { hole_id: h.hole_id, offset: h.offset.toFixed(1), maxAbsOffset: h.maxAbsOffset.toFixed(1) })}</title>
+                          <title>{tr("{hole_id}: collar {offset} m off section, max {maxAbsOffset} m along the hole", { hole_id: h.hole_id, offset: (h.offset * mapUnitMetres()).toFixed(1), maxAbsOffset: offM(h).toFixed(1) })}</title>
                         </circle>
                       </g>
                     );
@@ -382,7 +384,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                 const lift = 23 * (slots[h.hole_id] || 0); /* #3900: a 10 px id and sub-label are 21 px tall (was 19) */ // #1375 — fan holes from one collar: their labels stacked, not printed over each other
                 const labelled = (slots[h.hole_id] || 0) < FENCE_LABEL_SLOTS; // #2327 — past three in a stack: the name on hover only
                 const rows = lithoByHole[h.hole_id] || [];
-                const over = h.maxAbsOffset > offsetLimit;
+                const over = offM(h) > offsetLimit;
                 const traceD = h.pts.map((p, i) => `${i ? "L" : "M"} ${view.xFor(p.s)} ${view.yFor(p.z)}`).join(" ");
                 return (
                   <g key={`h_${h.hole_id}`}>
@@ -404,11 +406,11 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                         </g>
                       );
                     })}
-                    <circle cx={view.xFor(h.pts[0].s)} cy={view.yFor(h.pts[0].z)} r={2.6} fill="#1a2028"><title>{`${h.hole_id} — ${h.maxAbsOffset.toFixed(0)} m off section`}</title></circle>
+                    <circle cx={view.xFor(h.pts[0].s)} cy={view.yFor(h.pts[0].z)} r={2.6} fill="#1a2028"><title>{`${h.hole_id} — ${offM(h).toFixed(0)} m off section`}</title></circle>
                     {labelled && <text x={view.xFor(h.pts[0].s)} y={view.yFor(h.pts[0].z) - 15 - lift} textAnchor="middle" fontSize={10} fill="#1a2028">{h.hole_id}</text>} {/* #3900: 10 px, the id a little higher over its 10 px sub-label */}
                     {/* Offset printed ON the diagram, per hole — the projection's error bar, not a footnote. */}
                     {labelled && <text x={view.xFor(h.pts[0].s)} y={view.yFor(h.pts[0].z) - 4 - lift} textAnchor="middle" fontSize={10} fill={over ? "#a8741a" : "#65717e"}>
-                      {h.maxAbsOffset < 0.05 ? tr("on section") : `${h.maxAbsOffset.toFixed(0)} m off`}
+                      {h.maxAbsOffset < 0.05 ? tr("on section") : `${offM(h).toFixed(0)} m off`}
                     </text>}
                   </g>
                 );

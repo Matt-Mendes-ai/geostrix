@@ -2,6 +2,9 @@
 // defect that review found sat in these unexported helpers). Page px are CSS px at 96 dpi; a captured viewport keeps
 // the frame size it was rendered at in capW / capH (#906), which every scale figure must read instead of w / h.
 import { t as tr } from "./i18n.js";
+import { mapUnitMetres } from "./metreUnits.js";
+// TASKS.csv #5334 — the ratio as printed: with the ground in feet, 1 : 5,000 of map units is 1 : 1,524 of the ground
+const ratio = (n) => Math.round(n * mapUnitMetres()).toLocaleString();
 // TASKS.csv #3961 — the capture's own figures (#398 fixedScaleHalfHeight, #1486 scaleForHalfHeight, #1479 / #2303 captureLongPx) live in
 // captureScale.js, which the 3D View loads at startup; re-exported here unchanged
 import { M_PER_PAGE_PX, fixedScaleHalfHeight, scaleForHalfHeight, captureLongPx } from "./captureScale.js";
@@ -51,10 +54,10 @@ export const obliqueCapture = (el) => !!(el && el.src && el.planView === false);
 // "1 : N" for a viewport: a fixed-scale capture IS that scale (#906: the derived figure read 1 : 5,002 from the image's
 // rounded pixel size); otherwise from metres per page px, with "~" for a perspective capture (#69). null before a capture.
 export function viewportScaleText(el) {
-  if (el.trueScale && el.fixedScale > 0 && el.capturedFixedScale === el.fixedScale) return `1 : ${el.fixedScale.toLocaleString()}`;
+  if (el.trueScale && el.fixedScale > 0 && el.capturedFixedScale === el.fixedScale) return `1 : ${ratio(el.fixedScale)}`;
   const m = metresPerPagePx(el);
   if (!m) return null;
-  return `${el.trueScale ? "" : "≈ "}1 : ${Math.round(m / M_PER_PAGE_PX).toLocaleString()}`;
+  return `${el.trueScale ? "" : "≈ "}1 : ${ratio(m / M_PER_PAGE_PX)}`;
 }
 
 // TASKS.csv #944 — a cross-section snapshot (an image carrying worldWidthAtCaptureM: the metres its full width shows):
@@ -72,9 +75,9 @@ export const depthHeightForScale = (el, n) => el.depthHeightAtCaptureM / (n * M_
 export function sectionScaleText(el) {
   const d = sectionScaleDenom(el);
   if (!d) return null;
-  const n = Math.round(d), ve = el.verticalExaggeration || 1;
-  if (el.planMap) return tr("1 : {n} (a plan: the same scale in both directions)", { n: n.toLocaleString() }); // TASKS.csv #1864
-  return ve !== 1 ? tr("1 : {n} along the section, {ve}x vertical exaggeration", { n: n.toLocaleString(), ve }) : tr("1 : {n} along the section", { n: n.toLocaleString() });
+  const n = ratio(d), k = mapUnitMetres(), ve = k === 1 ? el.verticalExaggeration || 1 : +((el.verticalExaggeration || 1) * k).toPrecision(2); // #5334: heights are metres
+  if (el.planMap) return tr("1 : {n} (a plan: the same scale in both directions)", { n }); // TASKS.csv #1864
+  return ve !== 1 ? tr("1 : {n} along the section, {ve}x vertical exaggeration", { n, ve }) : tr("1 : {n} along the section", { n });
 }
 
 // the {scale} placeholder: the page's first fixed-scale viewport, else its first captured one; an oblique capture says
@@ -93,9 +96,9 @@ export function pageScaleText(els) {
     if (sec) return sectionScaleText(sec);
     // TASKS.csv #2474 (review #2325, WA uranium) — a drill-plan page: its plan's own scale (the title block's Scale row and {scale} were blank)
     const plan = list.find((e) => e.type === "drillplan" && Number(e.scale) > 0);
-    return plan ? `1 : ${Math.round(Number(plan.scale)).toLocaleString()}` : "";
+    return plan ? `1 : ${ratio(Number(plan.scale))}` : "";
   }
-  const text = v.trueScale && v.capturedFixedScale > 0 ? `1 : ${v.capturedFixedScale.toLocaleString()}` : `${v.trueScale ? "" : "≈ "}1 : ${Math.round(metresPerPagePx(v) / M_PER_PAGE_PX).toLocaleString()}`;
+  const text = v.trueScale && v.capturedFixedScale > 0 ? `1 : ${ratio(v.capturedFixedScale)}` : `${v.trueScale ? "" : "≈ "}1 : ${ratio(metresPerPagePx(v) / M_PER_PAGE_PX)}`;
   const out = obliqueCapture(v) ? tr("{scale} in the view plane (oblique view)", { scale: text }) : text;
   return v.ve > 1 ? tr("{scale}, vertical exaggeration {ve}×", { scale: out, ve: v.ve }) : out; // #2628 — the snapshot is stretched vertically
 }

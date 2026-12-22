@@ -75,7 +75,7 @@ export default function SectionOverview({ model, section, onMove, exportRef, bus
         <svg width={size.w} height={size.h} style={{ position: "absolute", inset: 0 }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
           {drag && Math.abs(drag.off) > 0 && (<g pointerEvents="none">
             <line x1={X(s.a[0] + d[0])} y1={Y(s.a[1] + d[1])} x2={X(s.b[0] + d[0])} y2={Y(s.b[1] + d[1])} stroke="#c0392b" strokeWidth="1.8" strokeDasharray="5 3" />
-            <text x={X((s.a[0] + s.b[0]) / 2 + d[0])} y={Y((s.a[1] + s.b[1]) / 2 + d[1]) - 6} fontSize="11" fontWeight="700" fill="#c0392b" textAnchor="middle" stroke="#ffffff" strokeWidth="2.5" paintOrder="stroke">{`${drag.off > 0 ? "+" : ""}${drag.off} m`}</text>
+            <text x={X((s.a[0] + s.b[0]) / 2 + d[0])} y={Y((s.a[1] + s.b[1]) / 2 + d[1]) - 6} fontSize="11" fontWeight="700" fill="#c0392b" textAnchor="middle" stroke="#ffffff" strokeWidth="2.5" paintOrder="stroke">{`${drag.off > 0 ? "+" : ""}${Math.round(drag.off * (section.unitM || 1))} m`}</text>
           </g>)}
           {zoomWindow && (() => { // #4009 — the section window's zoom: the part of the line in view, as a box across the buffer band
             const c = Math.max(s.corridor, 0.04 * Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1])), P = (l, m) => [s.a[0] + s.u[0] * l + s.n[0] * c * m, s.a[1] + s.u[1] * l + s.n[1] * c * m];
@@ -83,7 +83,7 @@ export default function SectionOverview({ model, section, onMove, exportRef, bus
             return <polygon data-zoom-box="" points={pts} fill="#1f5fa8" fillOpacity="0.14" stroke="#1f5fa8" strokeWidth="1.6" pointerEvents="none" />;
           })()}
           <line x1={X(s.a[0])} y1={Y(s.a[1])} x2={X(s.b[0])} y2={Y(s.b[1])} stroke="transparent" strokeWidth="14" style={{ cursor: busy ? "progress" : "move", pointerEvents: "stroke" }} onPointerDown={down}>
-            <title>{model.stepM ? tr("Drag the line to move the section ({m} m steps).", { m: model.stepM }) : tr("Drag the line to move the section.")}</title>
+            <title>{model.stepM ? tr("Drag the line to move the section ({m} m steps).", { m: Math.round(model.stepM * (section.unitM || 1)) }) : tr("Drag the line to move the section.")}</title>
           </line>
         </svg>
       </div>

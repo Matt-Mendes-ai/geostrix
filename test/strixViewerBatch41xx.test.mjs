@@ -33,7 +33,7 @@ test("#4172 a zoomed section clips everything drawn in data coordinates to the f
   assert.ok(open > 0 && close > open);
   const inside = s.slice(open, close);
   for (const part of ["groundPts && groundPts.length > 1" /* TASKS.csv #4612 */, "{points.map((row, i) => {", "{plannedHoles.map((ph, i) => {", "labels.mode !== \"off\"", "<g pointerEvents=\"none\">"]) assert.ok(inside.includes(part), part);
-  assert.ok(!inside.includes("Distance along section (m)"), "the axis titles stay outside");
+  assert.ok(!inside.includes("Distance along section ("), "the axis titles stay outside");
 });
 
 test("#4173 with no terrain a ground tool's click over a trace goes on to the ground; the status bar still reads the trace and names the hole", () => {

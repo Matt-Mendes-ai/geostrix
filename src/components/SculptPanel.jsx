@@ -8,6 +8,7 @@ import { Hand, Undo2, Check, X as XIcon } from "./icons.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4090
+import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 const num = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d }));
 
@@ -32,9 +33,9 @@ export default function SculptPanel({ surface, sculpt, pBtn, smallSel }) {
           {" "}{tr("Cumulative volume change across all edits:")}{" "}
           <strong>
             {edits.length && edits[edits.length - 1].volumeAfterM3 != null && edits[0].volumeBeforeM3 != null // #3991: a piece edit on an open mesh has no volumes
-              ? `${edits[edits.length - 1].volumeAfterM3 - edits[0].volumeBeforeM3 >= 0 ? "+" : ""}${num(edits[edits.length - 1].volumeAfterM3 - edits[0].volumeBeforeM3, 0)} m³`
+              ? `${fig(`${edits[edits.length - 1].volumeAfterM3 - edits[0].volumeBeforeM3 >= 0 ? "+" : ""}${num(edits[edits.length - 1].volumeAfterM3 - edits[0].volumeBeforeM3, 0)}`)} m³`
               : "—"}
-          </strong>{" "}{tr("from {v} m³ as generated. The volume and tonnage above are recomputed from the edited mesh, not carried over.", { v: num(edits.length ? edits[0].volumeBeforeM3 : null, 0) })}</div>
+          </strong>{" "}{tr("from {v} m³ as generated. The volume and tonnage above are recomputed from the edited mesh, not carried over.", { v: fig(num(edits.length ? edits[0].volumeBeforeM3 : null, 0)) })}</div>
       )}
 
       {!active ? (
@@ -80,7 +81,7 @@ export default function SculptPanel({ surface, sculpt, pBtn, smallSel }) {
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 6 }}>{/* TASKS.csv #4090 — the numbers in view, how they are made in the tooltips */}
               <span>{tr("{vertices} vertices under the brush.", { vertices: info.vertices.toLocaleString() })}</span>
               <div style={{ marginTop: 3 }}>{tr("Live volume change:")}{" "}<strong style={{ color: info.dV === 0 ? "var(--color-text-secondary)" : "var(--color-text)" }}>
-                  {info.dV >= 0 ? "+" : ""}{num(info.dV, 0)} m³
+                  {fig(`${info.dV >= 0 ? "+" : ""}${num(info.dV, 0)}`)} m³
                 </strong></div>
               <MoreFold>{tr("{vertices} of {totalVertices} vertices under the brush ({triangles} triangles). Falloff is smooth to zero at the rim, so the patch bends rather than spiking. Brush built in {buildMs} ms.", { vertices: info.vertices.toLocaleString(), totalVertices: info.totalVertices.toLocaleString(), triangles: info.triangles.toLocaleString(), buildMs: info.buildMs })}{" "}{tr("(exact, not an estimate — computed over the affected triangles only)")}</MoreFold>
             </div>

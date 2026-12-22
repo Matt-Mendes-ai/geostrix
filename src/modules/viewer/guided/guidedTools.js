@@ -32,6 +32,7 @@ import { valueIn } from "../../../lib/geochem.js";
 import { belowDetectionShares } from "../../../lib/dataQcBelowDetection.js"; // #4179 — results above the detection floor
 import { pointFlagLayers } from "../../../lib/pointFlagHalo.js"; // TASKS.csv #4210
 import { isNotLogged } from "../../../lib/notLogged.js"; // TASKS.csv #4011 — and the pane's own rule (#1740): 'N/A' is no assemblage, not offered
+import { fig } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
 
 const noLogs = (ctx) => (ctx.rows.length ? null : tr("No lithology log yet: import one (Add data) and this tool reads it."));
 const unitsByHoles = (ctx) => stackOrder(ctx.rows).units.map((u) => u.unit);
@@ -223,7 +224,7 @@ function altChoices(ctx) {
 export function haloResult(s) {
   const p = s?.params || {};
   if (p.volumeWithheld) return [tr("{name}: no volume.", { name: s.name })]; // why: the Result step's Volume row (its tooltip)
-  return Number.isFinite(p.volumeM3) ? [tr("{name}: about {v} m³.", { name: s.name, v: fmtNum(p.volumeM3) })] : [];
+  return Number.isFinite(p.volumeM3) ? [tr("{name}: about {v} m³.", { name: s.name, v: fig(fmtNum(p.volumeM3)) })] : [];
 }
 export const ALTERATION = {
   id: "alteration",
@@ -446,7 +447,7 @@ export const GRADE = {
       const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
       if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
       else if (volumeWithheld(s)) out.push(tr("Closed at the search radius: no volume.")); // #4257 — the volume would be mostly the search radius's
-      else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fmtNum(Number(vol.toPrecision(3))) }));
+      else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fig(fmtNum(Number(vol.toPrecision(3)))) }));
       if (s.closure === "artificial" && !volumeWithheld(s)) out.push(tr("Part of this shell is closed at the search radius: its volume depends on that radius too."));
     }
     out.push(tr("A picture of where the grade is, not a resource estimate. Tonnes are in All tools."));
