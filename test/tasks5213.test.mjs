@@ -1,4 +1,4 @@
-// TASKS.csv #5213 (usability phase 2) — the Tasks list: eight goals, each row says what the project holds and its button does a real action
+// TASKS.csv #5213 (usability phase 2) — the Tasks list: ten goals (#5217 B5 added two), each row says what the project holds and its button does a real action
 // the app already has (the same module-action / menu routes, so Basic tools stays Basic); a missing need turns the button into the recovery;
 // the chosen task is kept across module changes (objective) and cleared by a project switch; all of it behind a lazy import.
 import test from "node:test";
@@ -9,10 +9,10 @@ import { TASKS, taskRows, exportChoices, objective, setObjective, clearObjective
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const rows = (s) => Object.fromEntries(taskRows(s).map((r) => [r.id, r]));
 const EMPTY = { collars: [], survey: [], layers: {}, assays: [], assayElements: [], project: {} };
-const FULL = { collars: [{ hole_id: "A" }, { hole_id: "B" }], survey: [{}, {}, {}], layers: { litho: [{ value: "BAS" }, { value: "GRN" }] }, assays: [{}], assayElements: [{ symbol: "Au" }, { symbol: "Cu" }], project: { crsSet: true } };
+const FULL = { collars: [{ hole_id: "A" }, { hole_id: "B" }], survey: [{}, {}, {}], layers: { litho: [{ value: "BAS" }, { value: "GRN" }], geophys_pts: [{ _src: "g.csv" }] }, assays: [{}], assayElements: [{ symbol: "Au" }, { symbol: "Cu" }], project: { crsSet: true } };
 
-test("eight tasks, in Matt's order, with the approved names", () => {
-  assert.deepEqual(TASKS.map((t) => t.label), ["Import drilling", "View holes", "Make sections", "Build a model", "Analyse geochemistry", "Estimate grade", "Make maps", "Export"]);
+test("ten tasks, in Matt's order, with the approved names", () => {
+  assert.deepEqual(TASKS.map((t) => t.label), ["Import drilling", "View holes", "Make sections", "Build a model", "Analyse geochemistry", "Estimate grade", "Work with geophysics", "Plan drilling", "Make maps", "Export"]);
   assert.deepEqual(taskRows(EMPTY).map((r) => r.id), TASKS.map((t) => t.id));
 });
 

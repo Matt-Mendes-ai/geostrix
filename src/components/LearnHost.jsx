@@ -6,25 +6,27 @@ import LearnBar from "./LearnBar.jsx";
 import { useStore } from "../lib/store.jsx";
 import { useModuleAction } from "../lib/menuRequests.js";
 import { openHelp } from "../lib/help.js";
-import { learnPath, learnStatus, needsSample } from "../lib/learn/paths.js";
+import { learnPath, learnStatus, needsSample, guideSurvives } from "../lib/learn/paths.js";
 import { runSteps } from "../lib/startChecklistTasks.js";
-import { runCommand } from "../lib/startChecklistFind.js";
+import { runCommand, toolCommand } from "../lib/startChecklistFind.js";
 import { creditOf } from "../lib/learn/lazy.js";
 
 const gesture = (a) => { try { window.dispatchEvent(new CustomEvent("geostrix-menu-gesture", { detail: a })); } catch { /* no window */ } };
 export function runStep(step, store) {
   if (Array.isArray(step.act)) runSteps(step.act);
-  else if (step.act?.tool) runCommand({ kind: "tool", tab: step.act.tool[0], name: step.act.tool[1] }, store);
+  else if (step.act?.tool) runCommand(toolCommand(step.act.tool), store);
 }
 
 export default function LearnHost() {
   const store = useStore();
   const [st, setSt] = useState(null); // { id, pin (a step the user chose, else the first not done), ask }
   const seen = useRef(new Set()), tab = useRef(store.activeTabId), box = useRef(null);
+  const asked = useRef(false); // the example was asked for: its new tab keeps the guide (#5217)
   useModuleAction(["learn-start"], (a, p) => { const path = learnPath(p?.id); if (path) { seen.current = new Set(); setSt({ id: path.id, pin: null, ask: needsSample(store, path) }); } });
-  useEffect(() => { if (tab.current !== store.activeTabId) { tab.current = store.activeTabId; setSt(null); } }, [store.activeTabId]); // a guide belongs to its project
+  useEffect(() => { if (tab.current !== store.activeTabId) { tab.current = store.activeTabId; if (!guideSurvives(asked.current, store, st && learnPath(st.id))) setSt(null); asked.current = false; } }, [store.activeTabId]); // a guide belongs to its project
   useEffect(() => { if (st) box.current?.querySelector("[data-learn]")?.focus?.(); }, [st?.id]);
   const path = st && learnPath(st.id);
+  if (asked.current && path && !needsSample(store, path)) asked.current = false; // the example loaded into this tab
   if (!path) return null;
   const status = learnStatus(path, store, seen.current), at = st.pin ?? status.at, step = path.steps[at];
   const pass = () => seen.current.add(step.id);
@@ -33,7 +35,7 @@ export default function LearnHost() {
     <div ref={box}>
       <LearnBar path={path} credit={creditOf(path.sample.id)} status={status} at={at} ask={st.ask} onGo={go} onBack={() => go(at - 1)} onNext={() => { pass(); go(at + 1); }} onClose={() => setSt(null)} onHelp={(id) => openHelp(id || step.help)}
         onOpen={() => { pass(); setSt({ ...st, ask: false }); runStep(path.steps[st.ask ? 0 : at], store); }}
-        onSample={() => { gesture(`sample:${path.sample.id}`); setSt({ ...st, ask: false }); }} />
+        onSample={() => { asked.current = true; gesture(`sample:${path.sample.id}`); setSt({ ...st, ask: false }); }} />
     </div>
   );
 }
