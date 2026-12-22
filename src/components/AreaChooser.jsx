@@ -6,6 +6,7 @@ import { t as tr } from "../lib/i18n.js";
 import { areaSizeText } from "../lib/areaSize.js";
 import { rememberedFetchArea, rememberFetchArea, startingOption, optionBox, rememberedFetchMargin, rememberFetchMargin } from "../lib/fetchAreas.js";
 import NumberInput from "./NumberInput.jsx";
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const store = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -41,8 +42,8 @@ export default function AreaChooser({ options, area, onDraw, clip, onClip, disab
           </select>
         )}
         {area.option?.coreLonLat && (
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{tr("Margin (m)")}
-            <NumberInput value={area.margin} min={0} step={50} disabled={disabled} onChange={(m) => area.setMargin(m)} aria-label={tr("Margin (m)")} style={{ width: 64, fontSize: "var(--font-size-sm)", padding: "3px 6px", borderRadius: 4, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text)" }} />
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>{acrossLabel(tr("Margin (m)"))}
+            <NumberInput value={area.margin} min={0} step={50} disabled={disabled} onChange={(m) => area.setMargin(m)} aria-label={acrossLabel(tr("Margin (m)"))} style={{ width: 64, fontSize: "var(--font-size-sm)", padding: "3px 6px", borderRadius: 4, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text)" }} />
           </label>
         )}
         <button type="button" disabled={disabled} onClick={onDraw} className="gs-btn gs-btn--sm" style={{ width: "auto", padding: "4px 8px" }}>{tr("Draw an area…")}</button>

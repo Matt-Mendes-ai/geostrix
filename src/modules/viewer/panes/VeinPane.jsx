@@ -33,7 +33,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
         {(() => { /* TASKS.csv #4070 (Matt's layout C) — one step: which vein or dyke -> Build vein; the numbers of the landing in Result; the rest in Fine-tune */
           const vr = veinResult(implicitSurfaces), m = (x) => (x == null ? "—" : `${Number(x).toFixed(2)} m`);
           return (
-            <StepPane needsMetres id="vein" label={tr("Vein / dyke modelling")}
+            <StepPane id="vein" label={tr("Vein / dyke modelling")}
               steps={[
                 { key: "vein", label: tr("Vein"), question: tr("Which vein or dyke?"), hint: tr("Models a vein or dyke from its logged intervals as a midplane with a true thickness, so its walls never cross. Runs in-app."), body: (<>
         {vein_units.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr("No Veins log or cross-cutting code yet.") /* #4224 (7) */}</div>}{/* #2226 */}
@@ -57,7 +57,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
         )}
                 </>) },
               ]}
-              action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
+              needsMetres action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
                 : { label: veinBusy ? tr("Building the vein pair…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
                 title: tr("Build paired hangingwall/footwall surfaces (and a closed solid when they do not cross) from the logged vein intervals (runs in-app)") }}
               result={{ key: vr?.key ?? null, body: vr && (vr.line ? <StepNumbers rows={[{ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */ label: tr("Points used"), value: Number(vr.line.points).toLocaleString(), title: vr.target },

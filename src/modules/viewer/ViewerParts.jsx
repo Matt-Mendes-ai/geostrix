@@ -26,6 +26,7 @@ import { requestModuleAction } from "../../lib/menuRequests.js"; // TASKS.csv #3
 import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { useTextSize } from "../../lib/useTextSize.js"; // TASKS.csv #3900 — the hole rows grow with the text size
 import { TEXT_BUMP } from "../../lib/textSize.js";
+import { acrossLabel } from "../../lib/metreUnits.js"; // TASKS.csv #5340
 // TASKS.csv #1702 (review #1645, Copley) — "Intercepts" opened lithology boundary picks; to a geologist an intercept is "24 m @ 0.44 % Cu".
 // The button is now "Contact picks", and "Grade intercepts" opens Best intercepts (Geochem's tool) on the loaded assays from here.
 const BestIntercepts = lazyModal(() => import("../../components/BestIntercepts.jsx"));
@@ -101,7 +102,7 @@ export function ViewToolbar({
                 </label>
               </div>
               <div style={{ display: "flex", gap: 6 }}>
-                <NumberInput min={10} title={tr("Grid size (m)")} aria-label={tr("Grid size (m)")} value={gridOnAuto ? gridAuto.size : gridConfig.size} onChange={(v) => setGridConfig((g) => ({ ...g, sizeAuto: false, size: v }))} style={{ width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" }} wrapStyle={{ width: 0, flex: 1 }} />
+                <NumberInput min={10} title={acrossLabel(tr("Grid size (m)"))} aria-label={acrossLabel(tr("Grid size (m)"))} value={gridOnAuto ? gridAuto.size : gridConfig.size} onChange={(v) => setGridConfig((g) => ({ ...g, sizeAuto: false, size: v }))} style={{ width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" }} wrapStyle={{ width: 0, flex: 1 }} />
                 <NumberInput min={1} step={1} title={tr("Divisions")} aria-label={tr("Divisions")} value={gridOnAuto ? gridAuto.divisions : gridConfig.divisions} onChange={(v) => setGridConfig((g) => ({ ...g, sizeAuto: false, divisions: v }))} style={{ width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" }} wrapStyle={{ width: 0, flex: 1 }} />
                 <input type="color" title={tr("Grid colour")} value={gridConfig.color} onChange={(e) => setGridConfig((g) => ({ ...g, color: e.target.value }))} style={{ width: 30, height: 28, padding: 0, border: "1px solid var(--color-border)", borderRadius: 5, background: "none", cursor: "pointer" }} />
               </div>
@@ -219,7 +220,7 @@ export function ViewToolbar({
         </div>
         {sectionMode && (
           <>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginLeft: 4 }} title={tr("Every visible layer goes into the section")}>{tr("Buffer (m)")}<NumberInput min={1} value={sectionCorridor} onChange={(v) => { bufferTyped.current = true; setSectionCorridor(v); }} style={{ width: 60, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" }} />
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginLeft: 4 }} title={tr("Every visible layer goes into the section")}>{acrossLabel(tr("Buffer (m)"))}<NumberInput min={1} value={sectionCorridor} onChange={(v) => { bufferTyped.current = true; setSectionCorridor(v); }} style={{ width: 60, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit" }} />
             {spacing && !bufferTyped.current && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }} title={tr("Type your own buffer. Measured: {n} sites, median {s} m apart.", { n: fmtNum(spacing.sites), s: Math.round(spacing.spacing * 10) / 10 })}>{spacing.buffer < spacing.spacing / 2 - 0.5 ? tr("the cap") /* #4191 (1) — 'half the … m pad spacing' stood beside a buffer at its cap */ : spacing.shared ? tr("half the {s} m pad spacing", { s: Math.round(spacing.spacing * 10) / 10 }) /* #3763 — holes fanned from shared pads: the median distance between PADS */ : tr("half the {s} m drill spacing", { s: Math.round(spacing.spacing * 10) / 10 })}</span>}{/* #2517 */}
           </label>
           <BufferReadout buffer={sectionCorridor} start={sectionStart} getTraces={getTraces} visibleHoles={visibleHoles} collarCount={collarCount} onApply={(v) => { bufferTyped.current = true; setSectionCorridor(v); }} />

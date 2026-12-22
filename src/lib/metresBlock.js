@@ -3,4 +3,5 @@
 import { figuresOff } from "./metreUnits.js";
 import { t as tr } from "./i18n.js";
 
-export const metresBlock = (project) => (figuresOff(project) ? tr("Needs a CRS in metres.") : null); // project: omitted = the open one
+export const metresReason = () => tr("Needs a CRS in metres.");
+export const metresBlock = (project) => (figuresOff(project) ? metresReason() : null); // project: omitted = the open one

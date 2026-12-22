@@ -15,6 +15,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { hiddenOf, toggleHidden } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import BreaksBox, { ClassColours } from "./BreaksBox.jsx"; // TASKS.csv #4846
 import { ALL_SAMPLES } from "../lib/anomalyMap.js";
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSamples, surfaceElements, mapLayers, thresholds = [], result, drawn = [] }) {
   const cfg = { ...DEFAULT_ANOMALY, ...(cfg0 || {}) };
@@ -74,7 +75,7 @@ export default function SurfaceAnomalyControls({ cfg: cfg0, setCfg, surfaceSampl
                   {surfaceElements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol}</option>)}
                 </select>
               </label>
-              <label style={row}>{tr("Neighbours within (m)")}<NumberInput min="1" step="10" value={cfg.hotRadius} onChange={(v) => set({ hotRadius: Math.max(1, v ?? 250) })} style={{ ...selStyle, width: 70 }} /></label>
+              <label style={row}>{acrossLabel(tr("Neighbours within (m)"))}<NumberInput min="1" step="10" value={cfg.hotRadius} onChange={(v) => set({ hotRadius: Math.max(1, v ?? 250) })} style={{ ...selStyle, width: 70 }} /></label>
               <div style={{ color: "var(--color-text-muted)" }}>{tr("A hot spot is high along with its neighbours, not a lone spike.") /* TASKS.csv #4846 — shortened (Less UI text) */}</div>
             </>
           )}

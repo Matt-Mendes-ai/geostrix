@@ -33,7 +33,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
           const incrop = latestIncrop(mapLayers); // #5246 — the incrop lines of the last run, out as a file
           const faultsFull = stackFaultRoom(stackFaults) === 0; // #5281 — six at most (GemPy); a seventh was silently ignored
           return (
-            <StepPane needsMetres id="stack" label={tr("Stratigraphic stack")}
+            <StepPane id="stack" label={tr("Stratigraphic stack")}
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}<InterpretationBar surfaces={implicitSurfaces} removeSurface={removeImplicitSurface} unitField={unitField} /* #5301 */ />
                 {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
@@ -174,7 +174,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
                   </>)}
                 </>) },
               ]}
-              action={{ label: implicitBusy ? tr("Building…") : tr(stackUnits.length === 1 ? "Build stack ({n} unit)" : "Build stack ({n} units)", { n: stackUnits.length }), onClick: clusterGuard(() => runStackModel(stackUnits, { method: stackMethod })) /* #4122 */,
+              needsMetres action={{ label: implicitBusy ? tr("Building…") : tr(stackUnits.length === 1 ? "Build stack ({n} unit)" : "Build stack ({n} units)", { n: stackUnits.length }), onClick: clusterGuard(() => runStackModel(stackUnits, { method: stackMethod })) /* #4122 */,
                 disabled: stackUnits.length < 2 || implicitBusy, icon: <Layers3 size={14} />, title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : stackUnits.length < 2 ? tr("Choose at least two units for the stack first.") : null) }}
               result={{ key: sr?.runId ?? null, body: sr && <><StepNumbers rows={[
                 { label: tr("Surfaces"), value: sr.n.toLocaleString(), title: sr.names.join(", ") },

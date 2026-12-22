@@ -26,7 +26,7 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // helpPage: a Help page id, for a pane with no header of its own (the inline panes of the Layout and Geochem sidebars): a "?" at the end of the step bar opens it
 // TASKS.csv #5290 — onStep(key): told the step on screen (the Grade shell's cut-off preview runs only while its step is open)
 // TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
-export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, fresh = false, needsMetres = false /* #5340: the action builds in metres */ }) {
+export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
   const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body }] : steps;

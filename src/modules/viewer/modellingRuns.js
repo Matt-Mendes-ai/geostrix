@@ -3480,5 +3480,6 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
 
   // TASKS.csv #5340 — the one way in for the panes, Ctrl+K, the guide, the AI tools and a re-run: a project not in metres builds nothing and says why
   const inMetres = (run) => (...args) => { const why = metresBlock(); if (!why) return run(...args); setNotices((p) => [...p, errorNotice(why)]); return undefined; };
-  return Object.fromEntries(Object.entries({ runAlterationModel, runImplicitModel, runNumericModel, runStackModel, runMapModel, runStructuralModel, runVeinModel, runFittedModel /* #2640 Stage 2 */ }).map(([name, run]) => [name, inMetres(run)]));
+  const all = { runAlterationModel, runImplicitModel, runNumericModel, runStackModel, runMapModel, runStructuralModel, runVeinModel, runFittedModel /* #2640 Stage 2 */ };
+  return Object.fromEntries(Object.entries(all).map(([name, run]) => [name, inMetres(run)]));
 }

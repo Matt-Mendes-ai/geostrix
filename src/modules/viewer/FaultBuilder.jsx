@@ -234,13 +234,13 @@ export default function FaultBuilder(props) {
   // surfaces (Check, Use in the stack) as the Result. A pane with no evidence is one step. The tool rows that repeated the ribbon went (FaultsPanel keeps the ones the ribbon has not, in its fold).
   return (
     <div data-fault-builder="">
-      <StepPane needsMetres id="faults" label={tr("Faults")}
+      <StepPane id="faults" label={tr("Faults")}
         steps={items.length ? [
           { key: "evidence", label: tr("Evidence"), question: tr("Which evidence?"), body: kindRows },
           { key: "faults", label: tr("Faults"), question: tr("Which faults?"), body: <>{faultCards}</> },
           { key: "shape", label: tr("Shape"), question: tr("How far does each run?"), body: <>{shapeBody}{nOk === 0 && <div style={warn}>{buildWaits}</div>/* #4221 */}{said.map((m) => <div key={m} style={warn}>{m}</div>)}</> },
         ] : [{ key: "evidence", label: tr("Evidence"), question: tr("Which evidence?"), body: kindRows }]}
-        action={items.length ? { label: nOk <= 1 ? tr("Build") : tr("Build {n} faults", { n: nOk }), onClick: build, disabled: nOk === 0 || (implicitBusy && shape === "curved"), title: nOk === 0 ? buildWaits : undefined /* #4221 */ } : null}
+        needsMetres action={items.length ? { label: nOk <= 1 ? tr("Build") : tr("Build {n} faults", { n: nOk }), onClick: build, disabled: nOk === 0 || (implicitBusy && shape === "curved"), title: nOk === 0 ? buildWaits : undefined /* #4221 */ } : null}
         result={items.length || built.length ? { key: built.length ? `${built.length}|${built[built.length - 1].id}` : null, body: resultBody } : null}
         fineTune={fineTune} />
     </div>

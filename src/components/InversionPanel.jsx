@@ -51,6 +51,7 @@ import { inversionLogSources, defaultLogSource, logReadingCounts } from "../lib/
 import { inversionAreaBox, rowsInBox } from "../lib/inversionArea.js"; // TASKS.csv #4250 — the area to invert
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { stationCoverage, coverageCount } from "../lib/stationCoverage.js"; // TASKS.csv #4104 — one station count, the plan's when it has one
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const METHODS = {
   mag: { label: "Magnetics (TMI)", unit: "nT", confirm: "These values are the measured total field in nT (not RTP, not a derivative). Over a larger area, Remove base level > Subtract the IGRF field takes the computed IGRF-14 out first.", property: "susceptibility (SI)", contrastLabel: "Susceptibility (SI)" },
@@ -691,7 +692,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
               )}
                 </>) },
               ]}
-              action={{ label: tr("Invert"), onClick: runInversion, disabled: running || planBusy || !!invertBlocked, title: invertBlocked || undefined, icon: <Play size={14} /> }}
+              needsMetres action={{ label: tr("Invert"), onClick: runInversion, disabled: running || planBusy || !!invertBlocked, title: invertBlocked || undefined, icon: <Play size={14} /> }}
               result={lastResult && !running ? { key: lastResult, body: (<>
                 {lastResult.result.kind === "forward" ? <StepNumbers rows={[{ label: tr("Forward runs"), value: String((lastResult.result.runs || []).length) }, { label: tr("Stations"), value: lastResult.prepared.stations.length.toLocaleString() }]} />
                   : <StepNumbers rows={[
@@ -846,7 +847,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   ))}
                   {(surfaceStructures || []).length > 0 && <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={nearestOrientation}>{tr("Use nearest outcrop measurements for dip")}</button>}
                   <label style={{ ...row, cursor: "pointer" }} title={tr("Runs the same plate at dips 10°-90° and shows the misfit for each. A flat curve means these data cannot tell the dip.")}><input type="checkbox" checked={plate.sweep} onChange={(e) => setPlate((p) => ({ ...p, sweep: e.target.checked }))} />{" "}{tr("Dip sweep (10°–90°)")}</label>
-                  <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={runForward} disabled={running || planBusy}><Activity size={14} />{" "}{tr("Forward model")}</button>
+                  <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={runForward} disabled={running || planBusy || !!metresBlock()}><Activity size={14} />{" "}{tr("Forward model")}</button>
                 </div>
               )}
               {/* TASKS.csv #760 — test a geology model against the survey */}
@@ -883,7 +884,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                       {geoMedians?.by && Object.keys(geoMedians.by).length > 0 && (
                         <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => setGeo((g) => ({ ...g, props: { ...g.props, ...Object.fromEntries(Object.entries(geoMedians.by).map(([k, v]) => [k, String(+v.median.toPrecision(3))])) } }))} title={tr("Fills each unit that has log samples with their median; a median of a few samples is weak. Units without samples stay as entered.")}>{tr("Use the log medians")}</button>
                       )}
-                      <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={runGeoForward} disabled={running || planBusy}><Activity size={14} />{" "}{tr("Forward model the geology")}</button>
+                      <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={runGeoForward} disabled={running || planBusy || !!metresBlock()}><Activity size={14} />{" "}{tr("Forward model the geology")}</button>
                     </>)}
                   </>)}
                 </div>

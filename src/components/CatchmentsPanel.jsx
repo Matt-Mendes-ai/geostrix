@@ -26,6 +26,7 @@ import { catchmentRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const fmt = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Math.abs(v) >= 1 || v === 0 ? v.toFixed(d) : v.toPrecision(Math.max(2, d))); // small values (Cu in %) keep their digits
 
@@ -134,7 +135,7 @@ export default function CatchmentsPanel({ onClose }) {
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
           <label style={ctl}>{tr("Sample type")}<select value={opts.medium} onChange={(e) => set({ medium: e.target.value })} style={{ ...sel, display: "block", marginTop: 4 }}>{media.map((m) => <option key={m} value={m}>{tr(m)}</option>)}</select></label>
           <label style={ctl}>{tr("Element")}<select value={opts.symbol || ""} onChange={(e) => set({ symbol: e.target.value })} style={{ ...sel, display: "block", marginTop: 4 }}>{surfaceElements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol} ({gradeUnitLabel(e.symbol, e.unit)})</option>)}</select></label>
-          <label style={ctl}>{tr("Snap sites within (m)")}<NumberInput min="0" step="10" value={opts.snapM} onChange={(n) => set({ snapM: n })} style={{ ...sel, display: "block", marginTop: 4, width: 90 }} /></label>
+          <label style={ctl}>{acrossLabel(tr("Snap sites within (m)"))}<NumberInput min="0" step="10" value={opts.snapM} onChange={(n) => set({ snapM: n })} style={{ ...sel, display: "block", marginTop: 4, width: 90 }} /></label>
           <label style={ctl}>{tr("Streams from (km²)")}<NumberInput min="0.01" step="0.1" value={opts.minAreaKm2} onChange={(n) => set({ minAreaKm2: n })} style={{ ...sel, display: "block", marginTop: 4, width: 90 }} /></label>
         </div>
         {route && <div style={note}>{routed}</div>}

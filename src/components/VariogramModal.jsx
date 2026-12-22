@@ -35,6 +35,8 @@ import { noCollarsNotice } from "../lib/noCollars.js"; // TASKS.csv #1841
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // TASKS.csv #1571; foldDomainRows: #2427
 import UnsampledChoice, { useUnsampled, unsampledResultLine } from "./UnsampledChoice.jsx"; // TASKS.csv #2417 / #2542
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "./MetresOnly.jsx";
 
 // TASKS.csv #147 — variogram / spatial-continuity analysis per domain.
 //
@@ -165,6 +167,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   // TASKS.csv #3500 — the body takes the hole mode and the plane choice as arguments (they shadow the dialog's own), so Compute both can run Downhole pairs and then In the plane
   const run = () => runAs(holeMode, inPlane);
   const runAs = (holeMode, inPlane) => new Promise((done) => {
+    if (metresBlock()) { setError(metresBlock()); done(); return; } // TASKS.csv #5340: pairs are measured across and up
     setError(""); setResult(null); setRunning(true);
     const projectKey = getProjectToken().key; // TASKS.csv #4659 — the fit is this project's, also when sent after another is shown
     // Deferred so "Running…" actually paints before the O(n^2) pair loop blocks the main thread. A
@@ -303,7 +306,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const [stepAt, setStepAt] = useState(0);
   const col = { display: "flex", flexDirection: "column", gap: 14, width: "100%" };
   const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
-  const canRun = !(running || !symbols.length || !uns.ready);
+  const canRun = !(running || !symbols.length || !uns.ready || metresBlock() /* #5340 */);
   const helpCard = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
@@ -429,10 +432,11 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
       </div>) },
     { key: "run", label: tr("Run"), primary: { label: <><Play size={14} /> {running ? tr("Running…") : tr("Compute variogram")}</>, onClick: run, disabled: !canRun }, render: () => (
       <div style={col}>
+        {metresBlock() && <MetresNote />}
           <div style={noteBox("#f6f8fb", "#a9c6e0")}>
             <b>{tr("A diagnostic, not an estimator.")}</b>{" "}<MoreFold summary={tr("Why")} style={{ display: "inline-block", marginBottom: 0 }}>{tr("GeoStrix computes and fits a variogram here so you can see and measure a domain's grade continuity. It does")}{" "}<b>{tr("not")}</b>{" "}{tr("feed the estimator by itself: ordinary kriging in Estimation takes its own nugget, sill and range (type these, or leave them blank to fit at run time), and nearest-neighbour and inverse distance use none. Fitting here changes no estimate already run.")}<div style={{ marginTop: 6 }}>{tr("What the numbers are genuinely good for: the")}{" "}<b>{tr("range")}</b>{" "}{tr("is a defensible search radius (past it, a sample tells you nothing about a block); the")}{" "}<b>{tr("nugget / sill ratio")}</b>{" "}{tr("is how much of the variability is short-scale noise no smooth interpolation can recover; and ranges in two directions measure the anisotropy ratio the Modelling tab otherwise asks you to judge by eye.")}</div></MoreFold>
           </div>
-          {verticalShare(collars, survey) >= 0.5 && <button className="gs-btn" style={{ width: "100%" }} onClick={runBoth} disabled={running || !symbols.length || !uns.ready} title={tr("Computes the downhole variogram and then the in-plane one, and states the anisotropy between them. Needs a plane (the trend, or horizontal).")}>{tr("Compute both: downhole and in the plane")}</button>}{/* TASKS.csv #3500 */}
+          {verticalShare(collars, survey) >= 0.5 && <button className="gs-btn" style={{ width: "100%" }} onClick={runBoth} disabled={!canRun} title={tr("Computes the downhole variogram and then the in-plane one, and states the anisotropy between them. Needs a plane (the trend, or horizontal).")}>{tr("Compute both: downhole and in the plane")}</button>}{/* TASKS.csv #3500 */}
           {running && <button className="gs-btn gs-btn--sm" style={{ marginTop: 4 }} type="button" onClick={() => { vgClient.current.cancel(); setRunning(false); }}>{tr("Cancel")}</button>}{/* #3009 */}
           {error && <div style={noteBox("#fbf0f0", "#e0a9a9")}><ErrorDetails error={error} /></div>}
           {result && plot && (

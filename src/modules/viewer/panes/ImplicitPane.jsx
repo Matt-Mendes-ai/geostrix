@@ -20,7 +20,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
         {(() => { /* TASKS.csv #4070 (Matt's layout C) — one step: which unit -> Run; the surfaces of the run in numbers in Result; the drawn contacts and the sensitivity spread in Fine-tune */
           const ir = runResult(implicitSurfaces), m = (x) => (x == null ? "—" : `${x} m`);
           return (
-            <StepPane needsMetres id="implicit" label={tr("Implicit surface")}
+            <StepPane id="implicit" label={tr("Implicit surface")}
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}
                 {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
@@ -56,7 +56,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
         {leftOutNote}
                 </>) },
               ]}
-              action={{ label: implicitBusy ? tr("Building surfaces…") : tr("Build surfaces") /* #4070: a model-making primary says Build + what */, onClick: clusterGuard(() => runImplicitModel(implicitTarget)) /* #4122 */, disabled: !implicitTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
+              needsMetres action={{ label: implicitBusy ? tr("Building surfaces…") : tr("Build surfaces") /* #4070: a model-making primary says Build + what */, onClick: clusterGuard(() => runImplicitModel(implicitTarget)) /* #4122 */, disabled: !implicitTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
                 title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : !implicitTarget ? tr("Choose a unit first.") : null) }}
               result={{ key: ir?.runId ?? null, body: ir && <StepNumbers rows={[
                 { label: tr("Surfaces"), value: ir.n.toLocaleString(), title: ir.names.join(", ") },

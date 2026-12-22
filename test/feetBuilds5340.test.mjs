@@ -15,8 +15,9 @@ process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }
 // one bundle for the runs and the unit state they read
 const entry = ["viewer/modellingRuns", "viewer/faultRun", "viewer/mcpFaultRun", "viewer/veinLine", "viewer/intrusionRun", "viewer/mcpModelAction"].map((m) => `export * from "./src/modules/${m}.js";`).join("")
   + 'export * from "./src/components/useMcpEstimate.js"; export { default as StepPane } from "./src/components/StepPane.jsx";'
+  + 'export { startInversionJob } from "./src/lib/inversionJobs.js";'
   + 'export { faultSpec } from "./src/lib/faultEvidence.js"; export { tracedEvidence } from "./src/lib/traceFit.js";'
-  + 'export { setUnitsProject } from "./src/lib/metreUnits.js"; export { installEpsgRegistry } from "./src/lib/crsDefs.js";';
+  + 'export { setUnitsProject, acrossLabel } from "./src/lib/metreUnits.js"; export { installEpsgRegistry } from "./src/lib/crsDefs.js";';
 fs.writeFileSync(out, buildSync({ stdin: { contents: entry, resolveDir: root, loader: "js" }, bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
   external: ["react", "react-dom", "three"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" }).outputFiles[0].text);
 const L = await import(pathToFileURL(out).href);
@@ -155,7 +156,70 @@ test("every place with a build button asks for metres", () => {
   const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
   for (const f of ["modules/viewer/panes/AlterationPane.jsx", "modules/viewer/panes/GradeShellPane.jsx", "modules/viewer/panes/ImplicitPane.jsx", "modules/viewer/panes/StackPane.jsx", "modules/viewer/panes/StructuralPane.jsx",
     "modules/viewer/panes/VeinPane.jsx", "modules/viewer/panes/EstimationPane.jsx", "modules/viewer/FaultBuilder.jsx", "components/MapModelPanel.jsx", "components/ModellingCodesPane.jsx"])
-    assert.match(read(f), /<StepPane [^\n]*needsMetres/, f);
+    assert.match(read(f), /needsMetres action=\{/, f); // on the pane's own build button
   for (const f of ["components/GradeEstimationModal.jsx", "components/ExplicitSurfacePanel.jsx", "components/StructFitPanel.jsx", "modules/viewer/guided/GuidedTool.jsx", "modules/viewer/panes/ImplicitPane.jsx", "components/MapModelPanel.jsx", "components/ModellingCodesPane.jsx"])
     assert.match(read(f), /metresBlock\(/, f);
+});
+
+// the other tools that work with one number across the ground and up or down it
+test("an inversion is not started in feet; elsewhere the engine is asked as before", async () => {
+  setUnitsProject(FEET);
+  for (const kind of ["potential", "dcip2d", "dcip3d"]) assert.deepEqual(await L.startInversionJob({}, {}, { kind }), { ok: false, error: REASON }, kind);
+  for (const [name, project] of Object.entries(OTHERS)) {
+    setUnitsProject(project);
+    const got = await L.startInversionJob({}, {}, {}).catch(() => ({ ok: false, error: "engine" })); // no engine here
+    assert.notEqual(got.error, REASON, name);
+  }
+});
+
+test("the variogram, geoML, surface solids, structure fit and domain update ask for metres too", () => {
+  const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
+  for (const f of ["components/PredictivePanel.jsx", "components/InversionPanel.jsx", "components/DcipPanel.jsx"]) assert.match(read(f), /needsMetres action=\{/, f);
+  for (const f of ["components/PredictivePanel.jsx", "components/SurfaceSolidsPanel.jsx", "components/StructFitPanel.jsx", "modules/viewer/DomainUpdateSection.jsx", "components/Dcip3dPanel.jsx", "components/Dcip3dArrayPanel.jsx", "components/InversionPanel.jsx", "components/VariogramModal.jsx"])
+    assert.match(read(f), /metresBlock\(\)/, f);
+});
+
+// TASKS.csv #5340 — a distance typed only across the ground is used in the project's unit, so its label says that unit (one helper, every language)
+const ACROSS = {
+  "components/SampleGridPanel.jsx": ["Cell (m)", "Blank beyond (m)", "Samples about {s} m apart: {c} m cells, blank beyond {b} m."],
+  "components/HoleValueGridPanel.jsx": ["Cell (m)", "Blank beyond (m)"],
+  "components/EvidenceOverlayPane.jsx": ["Cell (m)", "Grid cell size (m)"],
+  "components/CatchmentsPanel.jsx": ["Snap sites within (m)"],
+  "components/LevellingPanel.jsx": ["Same site (m)"],
+  "components/SurveyPlannerPanel.jsx": ["Line spacing (m)", "Station spacing (m)"],
+  "components/SurfaceAnomalyControls.jsx": ["Neighbours within (m)"],
+  "components/AreaChooser.jsx": ["Margin (m)"],
+  "components/SectionEditModal.jsx": ["Corridor width (m)"],
+  "modules/viewer/ViewerParts.jsx": ["Grid size (m)", "Buffer (m)"],
+  "modules/ViewerModule.jsx": ["Width (m)"],
+  "modules/LayoutModule.jsx": ["Grid (m)", "Grid spacing (m)"],
+  "modules/GeophysicsModule.jsx": ["Crop buffer around the drillholes (m)"],
+};
+
+test("across-ground labels read ft in a feet project, in every language, and are untouched elsewhere", () => {
+  const locales = Object.fromEntries(["es", "fr", "pt", "ar"].map((l) => [l, JSON.parse(fs.readFileSync(path.join(root, `src/locales/${l}.json`), "utf8"))]));
+  for (const key of new Set(Object.values(ACROSS).flat())) {
+    for (const [lang, text] of [["en", key], ...Object.entries(locales).map(([l, d]) => [l, d[key]])]) {
+      setUnitsProject(FEET);
+      const feet = L.acrossLabel(text);
+      assert.ok(feet.includes("ft") && !/(?<![\p{L}\p{N}{])[m\u0645](?![\p{L}\p{N}}])/u.test(feet), `${lang} ${feet}`);
+      for (const project of [null, ...Object.values(OTHERS)]) { setUnitsProject(project); assert.equal(L.acrossLabel(text), text, `${lang} ${key}`); }
+    }
+  }
+});
+
+test("every across-ground field uses the shared label", () => {
+  for (const [f, keys] of Object.entries(ACROSS)) {
+    const src = fs.readFileSync(path.join(root, "src", f), "utf8");
+    for (const k of keys) {
+      const bare = (src.split(`tr("${k}"`).length - 1), wrapped = (src.split(`acrossLabel(tr("${k}"`).length - 1);
+      assert.ok(wrapped > 0 && wrapped === bare, `${f} ${k}: ${wrapped} of ${bare}`);
+    }
+  }
+});
+
+test("the equivalent-source grid and the terrain correction, which mix across and up, ask for metres", () => {
+  const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
+  assert.match(read("components/EqsGridBox.jsx"), /metresBlock\(\)/);
+  assert.match(read("components/GravityReductionBox.jsx"), /correction === "topo" && metresBlock\(\)/);
 });

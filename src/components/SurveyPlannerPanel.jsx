@@ -23,6 +23,7 @@ import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every ex
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2358
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const DEFAULT_QC = [{ kind: "standard", every: 20, label: "standard", on: true }, { kind: "blank", every: 30, label: "blank", on: true }, { kind: "duplicate", every: 20, label: "field duplicate", on: true }];
 const LS = "geostrix.surveyPlanner";
@@ -143,8 +144,8 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
           {mode === "soil" ? (
             <div style={rowS}>
               <label style={ctl}>{tr("Line azimuth (°)")}<NumberInput value={grid.azimuth} onChange={(v) => setGrid((g) => ({ ...g, azimuth: ((v % 360) + 360) % 360 }))} style={inp} wrapStyle={{ display: "flex" }} />{/* #3926 — wrapped to 0-359 as before, not refused */}</label>
-              <label style={ctl}>{tr("Line spacing (m)")}<NumberInput min={5} value={grid.lineSpacing} onChange={(v) => setGrid((g) => ({ ...g, lineSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
-              <label style={ctl}>{tr("Station spacing (m)")}<NumberInput min={1} value={grid.stationSpacing} onChange={(v) => setGrid((g) => ({ ...g, stationSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
+              <label style={ctl}>{acrossLabel(tr("Line spacing (m)"))}<NumberInput min={5} value={grid.lineSpacing} onChange={(v) => setGrid((g) => ({ ...g, lineSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
+              <label style={ctl}>{acrossLabel(tr("Station spacing (m)"))}<NumberInput min={1} value={grid.stationSpacing} onChange={(v) => setGrid((g) => ({ ...g, stationSpacing: v }))} style={inp} wrapStyle={{ display: "flex" }} /></label>
               <label style={ctl}>{tr("Survey date (declination)")}<input type="date" value={surveyDate} onChange={(e) => setSurveyDate(e.target.value)} style={{ ...inp, width: 130 }} /></label>
               <label style={{ ...ctl, display: "flex", alignItems: "center", gap: 5, marginTop: 16 }}><input type="checkbox" checked={grid.stagger} onChange={(e) => setGrid((g) => ({ ...g, stagger: e.target.checked }))} />{tr("Stagger alternate lines")}</label>
               <label style={{ ...ctl, display: "flex", alignItems: "center", gap: 5, marginTop: 16 }} title={tr("Number the samples up one line and down the next, the way a crew walks the grid. Off: every line from the same end.")}><input type="checkbox" checked={grid.serpentine !== false} onChange={(e) => setGrid((g) => ({ ...g, serpentine: e.target.checked }))} />{tr("Serpentine numbering")}</label>

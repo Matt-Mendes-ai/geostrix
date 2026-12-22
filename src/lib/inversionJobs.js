@@ -6,6 +6,7 @@
 import { landed } from "./projectJobs.js"; // TASKS.csv #3953
 import { t as tr } from "./i18n.js";
 import { sidecarStartPotentialJob, sidecarStartDcipJob, sidecarStartDcip3dJob, sidecarJobStatus, sidecarJobResult, sidecarCancelJob, abandonSidecarJob, cancelNote, JOB_POLL_MAX_MISSES } from "./desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
+import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5340
 
 let current = null; // { id, request, meta, status, result, error, onDone }
 let starting = false; // #4815 — a start the engine hasn't answered yet holds the slot too
@@ -25,6 +26,7 @@ export const currentInversionJob = () => current;
 // startJob: the store's startProjectJob (TASKS.csv #3953) — the run belongs to the project it started in: onDone runs only when that project is shown
 // (at once, or when its tab is shown again), and closing that project cancels the run in the engine.
 export async function startInversionJob(request, meta, { setTaskProgress, onDone, kind = "potential", startJob = null }) {
+  const blocked = metresBlock(); if (blocked) return { ok: false, error: blocked }; // TASKS.csv #5340
   if (starting || current?.status?.state === "running") return { ok: false, error: "An inversion is already running." };
   // TASKS.csv #4815 — registered BEFORE the engine is asked: after its reply the shown project may be another one
   let own = null, res;

@@ -48,8 +48,10 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
     updateGeophysSurvey(name, { method: "structfit_sens", units: SURVEY_METHODS.structfit_sens.units });
     setMsg({ ok: true, text: tr("Added \"{name}\": {n} tested points in StrixViewer, coloured by log₁₀ σ per m (the warm end: the survey sees that contact).", { name, n: rows.length }) });
   };
+  const blocked = metresBlock(); // TASKS.csv #5340
   const run = async () => {
     setMsg(null);
+    if (blocked) { setMsg({ ok: false, text: blocked }); return; }
     const p = prepareForward?.();
     if (!p || p.problems) { setMsg({ ok: false, text: (p?.problems || [tr("Set up the survey first.")]).join(" ") }); return; }
     const built = buildStructfitRequest({
@@ -74,6 +76,7 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
   const seenPoints = (out?.rows || []).filter((r) => r.verdict === "seen").slice(0, MAX_FIT_POINTS);
   const runFit = async () => {
     setMsg(null);
+    if (blocked) { setMsg({ ok: false, text: blocked }); return; }
     const p = prepareForward?.();
     if (!p || p.problems) { setMsg({ ok: false, text: (p?.problems || [tr("Set up the survey first.")]).join(" ") }); return; }
     const built = buildFitRequest({
@@ -94,7 +97,6 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
   };
   const saveFitCsv = () => saveFile({ suggestedName: "structure_fit_points.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: fitPointsCsv(fit.rows) });
   // the fitted heights run through the app's own model run, at its full resolution, as '<surface> (fitted)' beside the original (never over it)
-  const blocked = metresBlock(); // TASKS.csv #5340
   const runFittedVersion = () => { requestModuleAction("run-fitted-model", { record: recordWithFit(fit.record || record, fit.rows) }); goToModule?.("viewer"); };
 
   return (
@@ -148,7 +150,7 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
         {busy ? (
           <div role="status" style={{ ...small, display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><span style={{ flex: 1 }}>{busy.text}</span>
             <button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>
-        ) : <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run}>{tr("Find which contacts the survey can see")}</button>}
+        ) : <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" disabled={!!blocked} onClick={run}>{tr("Find which contacts the survey can see")}</button>}
       </>)}
       {msg && <div role={msg.ok ? "status" : "alert"} style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
       {out && (
@@ -167,7 +169,7 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
           {seenPoints.length > 0 && !busy && (
             <div style={{ marginTop: 8, borderTop: "1px solid var(--color-border)", paddingTop: 6 }}>
               <div style={small}>{tr("Moves the seen points (at most {n}) to match the readings. The result is one geometry that fits, not the answer.", { n: MAX_FIT_POINTS })}</div>
-              <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={runFit}>{tr("Fit the {n} seen point(s)", { n: seenPoints.length })}</button>
+              <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" disabled={!!blocked} onClick={runFit}>{tr("Fit the {n} seen point(s)", { n: seenPoints.length })}</button>
               <MoreFold style={small}>{tr("Fit moves the seen points (at most {n}) within your distance until the response matches the readings to their stated uncertainty. Drillhole contacts never move; steps that change which units touch are refused. The result is one geometry that fits, not the answer.", { n: MAX_FIT_POINTS })}{" "}{tr("Each round re-solves the model once per point, plus once or twice to try the step, for at most 8 rounds. Your model's solve is timed first; a fit that would take over 10 minutes is refused. Cancel stops it between solves.")}</MoreFold>
             </div>
           )}

@@ -14,6 +14,8 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the standing notes
 import ShortNote from "./ShortNote.jsx"; // TASKS.csv #4089 — a run's long note as its first sentence
 import { useStartProjectJob } from "../lib/store.jsx"; // TASKS.csv #3953 — the stable starter only (no re-render on store writes)
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the surveys land only in the project they were made for
+import { MetresNote } from "./MetresOnly.jsx";
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 4 };
 const lbl = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: "var(--font-size-sm)", marginTop: 5 };
@@ -41,6 +43,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
   const run = async () => {
     setMsg(null);
     if (twice && !anyway) return;
+    if (correction === "topo" && metresBlock()) { setMsg({ ok: false, text: metresBlock() }); return; } // TASKS.csv #5340: distances to the terrain are across and up
     if (scale == null) { setMsg({ ok: false, text: tr("Unknown units \"{u}\": set mGal or µGal.", { u: units }) }); return; } // #4933
     if (!withZ.length) { setMsg({ ok: false, text: tr("The readings have no elevation: a gravity reduction needs each station's height.") }); return; }
     if (input === "observed" && !(await getProj4Def(epsg)) ) { setMsg({ ok: false, text: tr("The project's coordinate system (EPSG:{code}) is not one GeoStrix can convert to latitude, which the normal gravity needs.", { code: epsg }) }); return; }
@@ -119,7 +122,8 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
       {correction !== "none" && <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("2,670 kg/m³ is the conventional crustal density; use the rocks' own where known. The terrain prisms run from sea level to the ground.")}</MoreFold>}{/* #4089 */}
       {twice && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Labelled a Bouguer anomaly: a Bouguer correction would remove the plate twice. If it is free-air, change the survey's method above, or tick below.")}</div>}
       {twice && <label style={{ ...lbl, justifyContent: "flex-start" }}><input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} />{tr("These readings are a free-air anomaly: reduce them")}</label>}
-      {!busy ? <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run} disabled={twice && !anyway}>{tr("Reduce")}</button>
+      {correction === "topo" && metresBlock() && <MetresNote />}
+      {!busy ? <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run} disabled={(twice && !anyway) || (correction === "topo" && !!metresBlock())}>{tr("Reduce")}</button>
         : <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><span style={{ ...note, marginTop: 0, flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
       {msg && (msg.ok ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
         : <div role="status" style={{ ...note, color: "var(--color-danger-text)" }}>{msg.text}</div>)}

@@ -22,7 +22,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
         {(() => { /* TASKS.csv #4070 (Matt's layout C) — one step: which source and code -> Build halo; the numbers of the landing in Result; the rest in Fine-tune */
           const ar = alterationResult(implicitSurfaces), pct = (x) => (x == null ? "—" : `${Math.round(x * 100)} %`), m = (x) => (x == null ? "—" : `${Number(x).toLocaleString()} m`);
           return (
-            <StepPane needsMetres id="alteration" label={tr("Alteration modelling")}
+            <StepPane id="alteration" label={tr("Alteration modelling")}
               steps={[
                 { key: "code", label: tr("Code"), question: tr("Which alteration?"), hint: tr("A closed halo round one code, from the logged intervals."), body: (<>
         {alt_units.some((u) => isNotLogged(u)) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("Not offered: {v} (intervals with no assemblage logged).", { v: alt_units.filter((u) => isNotLogged(u)).map((u) => `"${u}"`).join(", ") })}</div>}
@@ -79,7 +79,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
         </div>
                 </>) },
               ]}
-              action={{ label: alterationBusy ? tr("Building the halo envelope…") : tr("Build halo"), onClick: () => runAlterationModel(alterationTarget, { unloggedZero: altSource.layer === "alt" && !!altSource.unloggedZero } /* #2380 */, altPoint ? { layer: altSource.layer, min: altPoint.min } /* #4210 */ : altSource.layer === "alt" && !altSource.field ? null : { layer: altSource.layer, field: altSource.field || null, min: altSource.field ? Number(altSource.min) : null, vocab: !!(altSource.field && altSource.vocab), minLabel: altSource.minLabel || null /* #2230 */ }), disabled: !alterationTarget || alterationBusy, icon: <Layers3 size={14} />,
+              needsMetres action={{ label: alterationBusy ? tr("Building the halo envelope…") : tr("Build halo"), onClick: () => runAlterationModel(alterationTarget, { unloggedZero: altSource.layer === "alt" && !!altSource.unloggedZero } /* #2380 */, altPoint ? { layer: altSource.layer, min: altPoint.min } /* #4210 */ : altSource.layer === "alt" && !altSource.field ? null : { layer: altSource.layer, field: altSource.field || null, min: altSource.field ? Number(altSource.min) : null, vocab: !!(altSource.field && altSource.vocab), minLabel: altSource.minLabel || null /* #2230 */ }), disabled: !alterationTarget || alterationBusy, icon: <Layers3 size={14} />,
                 title: tr("Build a closed alteration-halo envelope from the logged intervals (runs in-app)") }}
               result={{ key: ar?.key ?? null, body: ar && <StepNumbers rows={[
                 /* TASKS.csv #4220 (Kendal review) — 'Samples inside 123 / 225' was altered / all points: the halo held 101 of the 123. The points inside of the code's own, as the run's message says */

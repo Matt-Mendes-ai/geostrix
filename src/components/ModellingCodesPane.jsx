@@ -469,7 +469,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
   const others = codes.length <= 6 ? [] : indexed.filter(([c]) => !needsLook(c));
   return (
     <div style={{ fontSize: "var(--font-size-sm)" }}>
-      <StepPane needsMetres id="mcodes" label={tr("Modelling codes")}
+      <StepPane id="mcodes" label={tr("Modelling codes")}
         steps={[
           { key: "codes", label: tr("Codes"), question: tr("Which role does each code play?"),
             hint: `${tr("Each logged interval has a")} ${tr("modelling code")}${tr(": its logged code (or lithology group) unless you change it. Give alternating flows their own codes (DAC1, AND1, DAC2…). A contact is taken where the code changes down-hole below a younger stratigraphic unit, never at a hole start or below casing, an intrusion or a gap. New codes appear in the Implicit surface and Strat. stack pickers.")} ${tr("Order sets which unit is younger where two meet; a code you haven't placed keeps the order of the stack you run.")} ${tr("Roles are suggested from code names and, when imported, the intervals' notes (dyke, lost core, monzonite ...). An unrecognized code is assumed stratigraphic: check the roles before modelling.")}` /* #2046; cover: #3147 */, body: (<>
@@ -514,7 +514,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
         {leftOutList.length > 0 && <div style={{ ...small, marginTop: 3 }}>{tr("Left out of the model: {codes}.", { codes: leftOutList.join(", ") })}</div>}
           </>) }] : []),
         ]}
-        action={hasBody ? { label: bodyCode ? tr("Build a closed body from {code}", { code: bodyCode }) : tr("Build a closed body"), onClick: () => onBuildBody(bodyCode), disabled: !bodyCode, icon: <Layers3 size={14} /> } : null}
+        needsMetres action={hasBody ? { label: bodyCode ? tr("Build a closed body from {code}", { code: bodyCode }) : tr("Build a closed body"), onClick: () => onBuildBody(bodyCode), disabled: !bodyCode, icon: <Layers3 size={14} /> } : null}
         fineTune={hasBody ? <MoreFold summary={tr("Fine-tune…")} data-fine-tune="mcodes">
         <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Search (m)")}<NumberInput min={0} step={50} allowEmpty value={unitBody.search || null} placeholder={tr("auto")} onChange={(n) => setUnitBody((b) => ({ ...b, search: n ?? 0 }))} style={{ ...inputStyle, width: 64 }} /></label>

@@ -81,7 +81,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
             setNotices((p) => [...p, tr("Added \"{name}\" as a block model ({n} blocks).", { name: r.model.name, n: r.cells.toLocaleString() })]);
           };
           return (
-            <StepPane needsMetres id="shell" label={tr("Grade shell")} onStep={setStepOn}
+            <StepPane id="shell" label={tr("Grade shell")} onStep={setStepOn}
               top={<div role="note" title={tr("An interpolated envelope to visualize and target mineralization, with no classification, dilution or recovery. Nothing it produces is a Mineral Resource under NI 43-101 or JORC; do not report it publicly as one.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6 }}><strong>{tr("Not a resource estimate.")}</strong>{/* TASKS.csv #269 — framing, not features; one line now (#4070), the rest in its tooltip and Help */}</div>}
               steps={[
                 { key: "element", label: tr("Element"), question: tr("Which element?"), body: (<>
@@ -137,7 +137,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
               )}
                 </>) },
               ]}
-              action={{ label: numericBusy ? tr("Building…") : (sym ? tr("Build {el} shell", { el: numSrc ? numSrc.label : sym }) : tr("Build grade shell")), onClick: runNumericModel, disabled: !canRun, icon: <Shapes size={14} />,
+              needsMetres action={{ label: numericBusy ? tr("Building…") : (sym ? tr("Build {el} shell", { el: numSrc ? numSrc.label : sym }) : tr("Build grade shell")), onClick: runNumericModel, disabled: !canRun, icon: <Shapes size={14} />,
                 title: symbols.length || numericSources.length ? (collars.length ? tr("Interpolate grades onto a grid and extract the cut-off iso-surface") : tr("Load collars first")) : tr("Import assays first") }}
               result={{ key: lastShell?.id ?? null, body: res && (<>
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>{lastShell.name}</div>
