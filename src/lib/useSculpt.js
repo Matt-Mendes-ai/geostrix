@@ -31,7 +31,7 @@
 // meshExport.js's sceneVertsToWorld and the #52 hydration effect both use). No new transform is
 // invented here.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { notice, appendNotice, errorNotice } from "./notices.js"; // TASKS.csv #1119 — the sculpt messages in the interface language
+import { notice, appendNotice, errorNotice, asFailure } from "./notices.js"; // TASKS.csv #1119 — the sculpt messages in the interface language
 import { t as tr } from "./i18n.js";
 import * as THREE from "three";
 import { fig } from "./metreUnits.js"; // TASKS.csv #5334
@@ -244,7 +244,7 @@ export function useSculpt({ surfaces, meshesRef, groupRef, mountRef, cameraRef, 
     const mount = mountRef.current;
     const camera = cameraRef.current;
     if (!mesh || !mount || !camera) return;
-    if (!mesh.visible) { notify(notice("That surface is hidden — show it before sculpting.")); return; }
+    if (!mesh.visible) { notify(asFailure(notice("That surface is hidden — show it before sculpting."))); return; }
     const rect = mount.getBoundingClientRect();
     const mx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const my = -((e.clientY - rect.top) / rect.height) * 2 + 1;

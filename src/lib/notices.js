@@ -12,6 +12,8 @@ const ERROR_RE = /couldn'?t|can'?t|cannot|failed|error|unable|invalid|unsupporte
 export const noticeText = (n) => (typeof n === "string" ? n : n instanceof Error ? n.message : n?.text ?? "");
 export const noticeLevel = (n) => (n instanceof Error ? "error" : (n && typeof n === "object" && n.level) || (ERROR_RE.test(noticeText(n)) ? "error" : "info"));
 export const errorNotice = (text, more = null) => (more ? { text, level: "error", more } : { text, level: "error" }); // more: TASKS.csv #3986 — the details behind More
+// TASKS.csv #5351 — a notice() whose words the pattern does not know, saying something asked for did not happen (or is missing from it)
+export const asFailure = (n) => ({ ...n, level: "error" });
 export const infoNotice = (text) => ({ text, level: "info" });
 
 // TASKS.csv #4229 — the lines of a long notice: all of them when together they are no more than `max` words, else the first lines up to `keep` words

@@ -28,7 +28,7 @@ import { Upload, Download, FlaskConical, Beaker, Scale, Grid3x3, ShieldCheck, Te
 import { Gauge, Ruler, Group, Map as MapIcon, Droplets, CheckSquare, PenTool } from "../components/icons.js"; // TASKS.csv #4187 — a tool of its own picture: four tools shared one bar chart, three one pin, two one shield, two one picture
 const McdAnomalyPanel = React.lazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214
-import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
+import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice, asFailure } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
 import { readLinks, mergeLinks, applyLinks, linkReport, packLinks, unpackLinks, linkCount } from "../lib/qcLinks.js"; // TASKS.csv #3409
 import { addCalculatedElement, CALC_PRESETS, presetUnitsFor, oxideTotalPreset, treoPreset, mixedUnitReads, staleCalculated, recalculateElement, freeCalcName } from "../lib/calcElement.js"; // mixedUnitReads: #3219 // TASKS.csv #401; presetUnitsFor: #2619; oxideTotalPreset: #2914
 import { majorOxides, MIN_MAJORS, anhydrousRows, sourceRow } from "../lib/oxideTotals.js"; // anhydrousRows / sourceRow: #2942 // TASKS.csv #2914 — the 'Oxide total' preset sums QAQC > Totals' majors
@@ -1331,7 +1331,7 @@ export default function GeochemModule() {
     const files = SHP_GROUP(Array.from(e.dataTransfer.files || [])).filter((f) => f.name.toLowerCase().endsWith(".csv") || isXlsxName(f.name) || VECTOR_FILE.test(f.name)); // #605
     const skipped = e.dataTransfer.files.length - files.length;
     if (!files.length) { setNotices((p) => [...p, dropRefused(Array.from(e.dataTransfer.files || [], (f) => f.name))]); return; }
-    if (skipped) setNotices((p) => [...p, notice("{skipped} other file(s) skipped.", { skipped })]);
+    if (skipped) setNotices((p) => [...p, asFailure(notice("{skipped} other file(s) skipped.", { skipped }))]);
     if (store.projectLoading && store.whenProjectLoaded) { setNotices((p) => [...p, notice("The project is still loading: the files are read when it has loaded.")]); store.whenProjectLoaded().then(() => enqueueLatest(files)); return; } // #3931
     enqueueAssayFiles(files); // #1652 — one after another (several at once all opened the one dialog)
   };

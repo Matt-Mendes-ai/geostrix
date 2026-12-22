@@ -24,7 +24,7 @@ import { selectSectionTraces } from "../../lib/sectionHoles.js"; // TASKS.csv #5
 import * as THREE from "three";
 import { findOnTrace } from "../../lib/viewer/modelHelpers.js";
 import { ABOVE_TOPS } from "../../lib/aboveTops.js";
-import { notice } from "../../lib/notices.js";
+import { notice, asFailure } from "../../lib/notices.js";
 import { noCollarsNotice } from "../../lib/noCollars.js";
 import { t as tr } from "../../lib/i18n.js";
 import { compareNow } from "./compareState.js"; // TASKS.csv #5302
@@ -336,7 +336,7 @@ export async function addModelledLayerWith(c) {
     const unit = lb.units.find((u) => u.name === r.value);
     return { ...r, value: unit?.label || r.value, modelled: true, modelColor: r.value === ABOVE_TOPS ? "#d9dce1" : lithUnitColor(lb, r.value) };
   });
-  if (!rows.length) { setNotices((p) => [...p, collars.length ? notice("No logged litho intervals fall inside the last model's box.") : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
+  if (!rows.length) { setNotices((p) => [...p, collars.length ? asFailure(notice("No logged litho intervals fall inside the last model's box.")) : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
   const id = `custom_${Date.now()}`;
   const group = new THREE.Group(); group.name = id;
   layerGroupsRef.current[id] = group;

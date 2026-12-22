@@ -2,7 +2,7 @@
 // startup JavaScript): the hook keeps the two busy flags and the buttons' callbacks, and loads this file when a button is pressed. The bodies are verbatim.
 import * as THREE from "three";
 import { t as tr } from "../../lib/i18n.js";
-import { errorNotice, notice, appendNotice, replaceNotices } from "../../lib/notices.js";
+import { errorNotice, notice, appendNotice, replaceNotices, asFailure } from "../../lib/notices.js";
 
 export async function topologyCheckRun({ implicitSurfaces, surfaceLabels, implicitMeshesRef, setNotices }) {
   const { checkTopology, FOLD_EXPLAIN, STEEP_DIP_DEG } = await import("../../lib/topology.js"); // #90; loaded on first use (#476); the fold-back reading and the steep threshold: #3777 (a static import of them pulled all of topology.js, 6.8 kB, into the startup chunk)
@@ -46,7 +46,7 @@ export async function crossCutRun({ hostId, cutterId, host, cutter, hostMesh, cu
     const { orientMesh } = await import("../../lib/meshValidate.js"); // #1058 — the side test reads each fault triangle's normal
     const sp = splitAcrossSurface(h, { positions: c.positions, indices: orientMesh(c.positions, c.indices).indices });
     if (!sp.ok || !sp.changed) {
-      setNotices((p) => [...p, notice("\"{name}\" does not divide \"{name2}\": {v}. Nothing was changed.", { name: cutter.name, name2: host.name, v: sp.reason === "no-overlap" ? tr("the two surfaces are nowhere near each other") : tr("the whole surface falls on one side of it") })]);
+      setNotices((p) => [...p, asFailure(notice("\"{name}\" does not divide \"{name2}\": {v}. Nothing was changed.", { name: cutter.name, name2: host.name, v: sp.reason === "no-overlap" ? tr("the two surfaces are nowhere near each other") : tr("the whole surface falls on one side of it") }))]);
       return;
     }
     const stamp = (part, suffix, sense) => {
