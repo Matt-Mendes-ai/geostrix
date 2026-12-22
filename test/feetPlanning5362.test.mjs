@@ -101,3 +101,13 @@ test("every other route to a planned hole is shut too", () => {
     "components/UndrilledZonesPane.jsx", "components/DrillProgramSection.jsx"]) assert.match(read(f), /metresBlock\(\)/, f);
   assert.match(read("modules/ViewerModule.jsx").replace(/\r\n/g, "\n"), /const exportPiercePoints = useCallback\(async \(\) => \{\n\s*if \(metresBlock\(\)\)/);
 });
+
+test("a popped-out section has no project of its own: the block travels with the section", () => {
+  const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
+  assert.match(read("modules/viewer/sectionPayload.js"), /return \{ noAim: metresBlock\(\), compare/);
+  const win = read("components/SectionWindow.jsx");
+  assert.match(win, /const noAim = data\?\.noAim \|\| metresBlock\(\);/);
+  assert.match(win, /const planSolution = !noAim && planPts\.length === 2 \?/);
+  assert.match(win, /<button onClick=\{startPlanning\} disabled=\{!!noAim\}/);
+  assert.match(win, /\{noAim && <div role="note"/);
+});
