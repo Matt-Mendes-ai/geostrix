@@ -10,7 +10,7 @@ import { sel } from "../lib/modalStyles.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
 import { useStore } from "../lib/store.jsx";
-import { toLonLat, isMetricProjectedEpsg } from "../lib/reproject.js";
+import { toLonLat, isGeographicCrs } from "../lib/reproject.js";
 import { geochemFetch } from "../lib/desktop.js";
 import { CATALOGUE_CHECKED, projectBoxXY, searchCatalogue, coversArea, areaUrl, BC_PAGE, serviceError, parseBcRgs, parseNgsa, ngsaChoices, usgsQuadUrl, parseQuadCodes, USGS_MAX_QUADS, usgsPackageRequest, usgsPackageLink, parseNgdbPackage, parseNure, cdogsCandidates, cdogsUrl, parseCdogsWorkbook } from "../lib/publicGeochem.js"; // usgs, cdogs: TASKS.csv #905
 import { fetchServiceSamples } from "../lib/publicGeochemServices.js"; // TASKS.csv #1155
@@ -44,7 +44,7 @@ export default function PublicGeochemModal({ onLoaded, onClose }) {
     (async () => {
       // #905 — not while the project CRS is unchosen (crsSet false): the coordinates would be read in the default CRS and
       // the "project area" put somewhere else entirely (a Colorado UTM 13N test landed at -130.4 degrees)
-      const b = project?.epsg && project.crsSet !== false ? projectBoxXY({ collars, surfaceSamples, boundaries, mapLayers }, { geographic: isMetricProjectedEpsg(project.epsg) === false }) : null;
+      const b = project?.epsg && project.crsSet !== false ? projectBoxXY({ collars, surfaceSamples, boundaries, mapLayers }, { geographic: isGeographicCrs(project.epsg) }) : null;
       if (!b) return;
       const ll = await Promise.all([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => toLonLat(x, y, project.epsg)));
       if (!live || ll.some((p) => !p)) return;
