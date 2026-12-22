@@ -97,7 +97,7 @@ export default function LongSectionGT({ holes, zeros, symbol, shownGrade, gtLabe
         {[tr("Thickness interval (m)"), tr("Grade interval ({u})", { u: shownGrade }), tr("GT interval ({u})", { u: gtLabel })].map((l, k) => (
           <label key={k} style={field} title={tr("Blank: a round interval (1, 2 or 5 x 10^n) giving about six bands.")}>{l}<NumberInput min="0" allowEmpty value={steps[k] === "" || steps[k] == null ? null : steps[k]} placeholder={tr("round")} onChange={(n) => setSteps((p) => p.map((v, q) => (q === k ? (n == null ? "" : String(n)) : v)))} style={inp} aria-label={l} /></label>
         ))}
-        <label style={field}>{tr("Method")}<select value={method} onChange={(e) => { setMethod(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Section estimation method")} title={tr("Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone. Both estimate the same nodes.")}>{/* #3122 */}
+        <label style={field}>{tr("Method")}<select value={method} onChange={(e) => { setMethod(e.target.value); setFig(null); }} style={{ ...inp, width: "auto" }} aria-label={tr("Section estimation method")} title={tr("Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.")}>{/* #3122 */}
           <option value="idw">{tr("Inverse distance (squared)")}</option>
           <option value="ok">{tr("Ordinary kriging (a 2D variogram of each)")}</option>
         </select></label>

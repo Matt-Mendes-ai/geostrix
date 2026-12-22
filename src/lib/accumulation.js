@@ -12,6 +12,9 @@ import { metalOf } from "./gradeTonnage.js";
 // (TASKS.csv #5038): each intercept's { thicknessM, sampledM, share of the hole's GT, dir: its own top-to-base step per drilled metre }. z: the intercepts'
 // mid-point elevation (length-weighted, with x and y: the pierce point of a long section, #3089); dir: the hole's unit direction from the
 // first intercept's top to the last one's base (null when they share a place), for a true thickness across a plane
+// TASKS.csv #5313 — thicknessM and gt are downhole. vertThicknessM and vertGt are each intercept's vertical extent (its length x |dir.z|), which a
+// plan needs: area x thickness is a volume only with a vertical thickness. An intercept with no direction keeps its downhole length and is counted
+// in noDirection. Without positions they are null.
 // TASKS.csv #5025 — each intercept's density in a hole mean of density-weighted grades: its own, or the hole's mean where it has none; 1 (by
 // length) on a hole with no density at all. -> (row) => { rho, known }
 function interceptDensities(intercepts) {
@@ -28,7 +31,7 @@ function interceptDensities(intercepts) {
 export function holeTotals(intercepts, positionAt = null) {
   const by = new Map(), densityOf = interceptDensities(intercepts);
   for (const r of intercepts || []) {
-    const h = by.get(r.hole_id) || { hole_id: r.hole_id, thicknessM: 0, sampledM: 0, gt: 0, intercepts: 0, from: Infinity, to: -Infinity, sx: 0, sy: 0, sz: 0, sw: 0, gm: 0, mass: 0, byDensity: false, parts: [] };
+    const h = by.get(r.hole_id) || { hole_id: r.hole_id, thicknessM: 0, sampledM: 0, gt: 0, intercepts: 0, from: Infinity, to: -Infinity, sx: 0, sy: 0, sz: 0, sw: 0, gm: 0, mass: 0, byDensity: false, parts: [], vt: 0, vg: 0, noDirection: 0 };
     const len = Number(r.length) || 0, s = interceptSampledM(r);
     h.thicknessM += len; h.sampledM += s; h.gt += interceptGradeLength(r); h.intercepts++;
     const d = densityOf(r); h.gm += interceptGradeLength(r) * d.rho; h.mass += s * d.rho; if (d.known) h.byDensity = true; // #5025
@@ -36,7 +39,9 @@ export function holeTotals(intercepts, positionAt = null) {
     if (positionAt) { // #5038 — across this intercept only: the path between intercepts is not the ore's
       const a = positionAt(r.hole_id, r.from), b = positionAt(r.hole_id, r.to), m = r.to - r.from;
       const v = a && b && m > 0 ? [(b.x - a.x) / m, (b.y - a.y) / m, (b.z - a.z) / m] : null;
-      h.parts.push({ thicknessM: len, sampledM: s, gt: interceptGradeLength(r), dir: v && Math.hypot(...v) > 1e-9 ? { x: v[0], y: v[1], z: v[2] } : null });
+      const directed = !!v && Math.hypot(...v) > 1e-9, up = directed ? Math.min(1, Math.abs(v[2])) : 1; // #5313
+      h.vt += len * up; h.vg += interceptGradeLength(r) * up; if (!directed) h.noDirection++;
+      h.parts.push({ thicknessM: len, sampledM: s, gt: interceptGradeLength(r), dir: directed ? { x: v[0], y: v[1], z: v[2] } : null });
     }
     const p = positionAt ? positionAt(r.hole_id, (r.from + r.to) / 2) : null;
     if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) { h.sx += p.x * len; h.sy += p.y * len; h.sz += (Number.isFinite(p.z) ? p.z : 0) * len; h.sw += len; }
@@ -48,10 +53,14 @@ export function holeTotals(intercepts, positionAt = null) {
     const d = top && base ? [base.x - top.x, base.y - top.y, base.z - top.z] : null, dl = d ? Math.hypot(...d) : 0;
     out.push({ hole_id: h.hole_id, thicknessM: h.thicknessM, sampledM: h.sampledM, gt: h.gt, meanGrade: h.mass > 0 ? h.gm / h.mass : null, weighting: h.byDensity ? "density" : "length", intercepts: h.intercepts,
       from: h.from, to: h.to, parts: h.parts.map(({ gt, ...p }) => ({ ...p, share: h.gt ? gt / h.gt : 0 })), x: h.sw > 0 ? h.sx / h.sw : null, y: h.sw > 0 ? h.sy / h.sw : null, z: h.sw > 0 ? h.sz / h.sw : null, dir: dl > 1e-9 ? { x: d[0] / dl, y: d[1] / dl, z: d[2] / dl } : null, // #3089
-      topRL: top ? top.z : null, baseRL: base ? base.z : null });
+      topRL: top ? top.z : null, baseRL: base ? base.z : null, vertThicknessM: positionAt ? h.vt : null, vertGt: positionAt ? h.vg : null, noDirection: h.noDirection });
   }
   return out.sort((a, b) => b.gt - a.gt);
 }
+
+// TASKS.csv #5313 — the holes as the plan estimate takes them: vertical thickness and vertical GT under the names planGrid and the kriging read.
+// The per-hole table and the long section keep holeTotals' downhole values.
+export const planHoles = (holes) => (holes || []).map((h) => ({ ...h, gt: h.vertGt ?? h.gt, thicknessM: h.vertThicknessM ?? h.thicknessM }));
 
 // TASKS.csv #3218 (review #3195, Galore Creek) — 'Total per hole' with 'Show as %' printed ppm under per-cent headings ('Cu (%) 14,810.997'):
 // the totals in the unit the headings say, through the same display conversion as the intercept rows (toDisplay: stored -> shown, e.g.

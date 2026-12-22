@@ -6,14 +6,18 @@
 //   intersection A ∩ B:   A's faces inside B + B's faces inside A
 //   union A ∪ B:          A's faces outside B + B's faces outside A
 //   difference A − B:     A's faces outside B + B's faces inside A, reversed
-// THE HONEST LIMITS: (1) the clipper cuts a triangle on its EDGES' crossings, so a corner or an edge of the other mesh that falls
+// TASKS.csv #5330 — the result is now built from lib/exactCut.js, which cuts both meshes along their exact intersection with shared vertices,
+// so it is a closed mesh whose volume is the tool's volume. What it cannot do (a surface that ends inside the solid, a degenerate touch)
+// falls back to the clipper below, whose result counts as open:
+// THE CLIPPER'S LIMITS: (1) the clipper cuts a triangle on its EDGES' crossings, so a corner or an edge of the other mesh that falls
 // inside one triangle, away from its edges, is not cut into it (a box's corner inside a big flat triangle). Both meshes are
 // therefore REFINED first (refineMesh: midpoint splits down to a fraction of the overlap's size, near the overlap only), which
 // bounds that miss to slivers along the seam: the volumes below are exact to about a percent, not to the metre. (2) The two sides
 // of a seam are each cut on the other mesh, at their own vertices, so the seam's two edge loops trace the same curve without
 // sharing vertices: a closure check sees them as open edges, and that is reported (`closed`, `boundaryEdges`), never hidden. Pure.
 import { truncateAgainstSolid, splitAcrossSurface, componentCount } from "./crosscut.js";
-import { isMeshClosed } from "./meshQuery.js";
+import { buildMeshQuery, closestPointOnMesh, isMeshClosed, isPointInsideMesh } from "./meshQuery.js";
+import { crossCut } from "./exactCut.js";
 import { meshVolume } from "./unitVolumes.js";
 
 // UNIFORM midpoint 4-splits of the whole mesh, round by round, until no triangle near `box` has an edge over maxEdge or the next
@@ -87,8 +91,61 @@ export function meanNormal(positions, indices) {
 }
 const centroid = (positions) => { const c = [0, 0, 0], n = positions.length / 3; for (let i = 0; i < positions.length; i += 3) { c[0] += positions[i] / n; c[1] += positions[i + 1] / n; c[2] += positions[i + 2] / n; } return c; };
 
+// TASKS.csv #5330 — the regions of one cut mesh that pass `test` (asked once, at the middle of the region's largest triangle)
+const centroidOfLargest = (P, tris, region) => {
+  let best = null, at = -1;
+  for (const k of region) {
+    const [i, j, l] = tris[k], u = [0, 1, 2].map((c) => P[3 * j + c] - P[3 * i + c]), v = [0, 1, 2].map((c) => P[3 * l + c] - P[3 * i + c]);
+    const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+    if (area > at) { at = area; best = tris[k]; }
+  }
+  return { x: (P[3 * best[0]] + P[3 * best[1]] + P[3 * best[2]]) / 3, y: (P[3 * best[0] + 1] + P[3 * best[1] + 1] + P[3 * best[2] + 1]) / 3, z: (P[3 * best[0] + 2] + P[3 * best[1] + 2] + P[3 * best[2] + 2]) / 3 };
+};
+const pickRegions = (P, side, test, flip = false) => side.regions.filter((r) => test(centroidOfLargest(P, side.tris, r))).flatMap((r) => r.map((k) => (flip ? [side.tris[k][0], side.tris[k][2], side.tris[k][1]] : side.tris[k])));
+// the chosen triangles as one mesh on the points they use (the seam's points shared), or null when it is not closed
+const assemble = (P, tris, extra) => {
+  if (!tris.length) return null;
+  const map = new Map(), positions = [], indices = new Uint32Array(tris.length * 3);
+  tris.forEach((t, k) => t.forEach((v, c) => { let id = map.get(v); if (id === undefined) { id = positions.length / 3; positions.push(P[3 * v], P[3 * v + 1], P[3 * v + 2]); map.set(v, id); } indices[3 * k + c] = id; }));
+  const out = finish([{ positions: Float64Array.from(positions), indices }], extra);
+  return out.closed ? out : null;
+};
+const outward = (m) => (meshVolume(m.positions, m.indices) < 0 ? { positions: m.positions, indices: reversed(m.indices) } : m);
+const insideOf = (m) => { const q = buildMeshQuery(m.positions, m.indices); return (p) => isPointInsideMesh(q, p); };
+
+function exactClip(solid0, surface0, keep) {
+  if (!isMeshClosed(solid0.positions, solid0.indices).closed) return null;
+  const solid = outward(solid0), surface = nudged(surface0), c = crossCut(solid, surface);
+  if (!c || c.a.regions.length < 2) return null;
+  const q = buildMeshQuery(surface.positions, surface.indices), P = c.positions;
+  // the side of the surface a point is on: + where its nearest triangle faces
+  const sideOf = (p) => {
+    const near = closestPointOnMesh(q, p), t = near.triangle, I = surface.indices, S = surface.positions, a = I[3 * t] * 3, b = I[3 * t + 1] * 3, d = I[3 * t + 2] * 3;
+    const u = [0, 1, 2].map((k) => S[b + k] - S[a + k]), v = [0, 1, 2].map((k) => S[d + k] - S[a + k]);
+    return (u[1] * v[2] - u[2] * v[1]) * (p.x - near.point.x) + (u[2] * v[0] - u[0] * v[2]) * (p.y - near.point.y) + (u[0] * v[1] - u[1] * v[0]) * (p.z - near.point.z) >= 0 ? "positive" : "negative";
+  };
+  const part = pickRegions(P, c.a, (p) => sideOf(p) === keep), cap = pickRegions(P, c.b, insideOf(solid), keep === "positive");
+  if (!part.length || !cap.length) return null;
+  return assemble(P, part.concat(cap), { unresolvedEdges: 0, capTriangles: cap.length });
+}
+
+function exactBoolean(a0, b0, op) {
+  if (!isMeshClosed(a0.positions, a0.indices).closed || !isMeshClosed(b0.positions, b0.indices).closed) return null;
+  const a = outward(a0), b = outward(nudged(b0));
+  if (!overlapBox(a, b, 0)) return null; // boxes apart: the clipper's quick answer, which also says so
+  const c = crossCut(a, b); // surfaces that do not cross (one inside the other) need no cut: one test per body
+  if (!c) return null;
+  const P = c.positions, inA = insideOf(a), inB = insideOf(b), out = (f) => (p) => !f(p);
+  const tris = op === "intersection" ? pickRegions(P, c.a, inB).concat(pickRegions(P, c.b, inA))
+    : op === "union" ? pickRegions(P, c.a, out(inB)).concat(pickRegions(P, c.b, out(inA)))
+      : pickRegions(P, c.a, out(inB)).concat(pickRegions(P, c.b, inA, true));
+  return tris.length ? assemble(P, tris, {}) : finish([]);
+}
+
 // the part of `solid` on one side of `surface`: keep "positive" (the side the surface faces) or "negative". -> finish() | { ok: false, reason }
 export function clipSolidBySurface(solid0, surface0, { keep = "positive" } = {}) {
+  const sealed = exactClip(solid0, surface0, keep); // #5330
+  if (sealed) return sealed;
   const [solid, surface] = refinePair(solid0, surface0);
   const split = splitAcrossSurface(solid, surface, { pad: 1 });
   if (!split.ok) return { ok: false, reason: split.reason };
@@ -111,6 +168,8 @@ export function clipSolidBySurface(solid0, surface0, { keep = "positive" } = {})
 
 // two closed solids combined. op: "intersection" | "union" | "difference" (a minus b). -> finish() | { ok: false, reason, closure? }
 export function solidBoolean(a0, b0, op = "intersection") {
+  const sealed = exactBoolean(a0, b0, op); // #5330
+  if (sealed) return sealed;
   const [a, b] = refinePair(a0, b0);
   const cut = (host, cutter, keep) => truncateAgainstSolid(host, cutter, { keep });
   const aIn = cut(a, b, "inside"), aOut = cut(a, b, "outside");

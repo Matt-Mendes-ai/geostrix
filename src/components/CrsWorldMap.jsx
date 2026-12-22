@@ -15,8 +15,8 @@ export default function CrsWorldMap({ epsg, point = null, width = 220 }) {
   const rects = area ? areaRects(area) : [];
   const text = area ? areaText(area) : null;
   return (
-    <figure style={{ margin: 0, width, flexShrink: 0 }}>
-      <svg viewBox="0 0 360 180" width={width} role="img" aria-label={text ? tr("World map: this CRS applies over {area}", { area: text }) : tr("World map: no area of use is listed for this CRS")} style={{ display: "block", background: "#dfe9f2", border: "1px solid var(--color-border)", borderRadius: 4 }}>
+    <figure style={{ margin: 0, width, maxWidth: "100%", flexShrink: 0 }}>
+      <svg viewBox="0 0 360 180" width={width} role="img" aria-label={text ? tr("World map: this CRS applies over {area}", { area: text }) : tr("World map: no area of use is listed for this CRS")} style={{ display: "block", maxWidth: "100%", height: "auto", background: "#dfe9f2", border: "1px solid var(--color-border)", borderRadius: 4 }}>
         <path d={path} fill="#c9cdbf" stroke="none" />
         {rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill="#e5197d" fillOpacity="0.32" stroke="#b00f5e" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />)}
         {/* a small grid is a speck at this scale: a ring shows where it is */}

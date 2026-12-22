@@ -1,7 +1,7 @@
 // TASKS.csv #1950 / #1951 (Vulcan workflow review) — CLIP a closed solid by a surface (the terrain, a contact, a fault, any
 // generated surface) keeping one side, and COMBINE two closed solids (intersection, union, difference). Maths in
-// lib/solidBoolean.js; the result is a new generated surface with its volume, its closure stated honestly (the seam of a cut
-// is two edge loops on the same curve, see the lib's header), never a change to the inputs.
+// lib/solidBoolean.js; the result is a new generated surface with its volume, its closure stated honestly (open only where the
+// cut could not be closed, see the lib's header), never a change to the inputs.
 // TASKS.csv #4073 — on the shared StepDialog: 1 Tool (clip or combine, the one the data allows chosen), 2 Setup (the surface or the
 // other solid, pre-filled), 3 Result (the new surface's volume, closure and pieces as numbers). The explanations are in the Help card.
 import React, { useMemo, useState } from "react";
@@ -96,7 +96,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={note}><b>{tr("Clip")}</b> {tr("Keep the part of the solid on one side of a surface: a body cut at the ground, or ore trimmed at a fault. The surface inside the solid becomes the cap.")}</div>
       <div style={note}><b>{tr("Combine")}</b> {tr("Intersection (ore inside a stope shape), union (two lenses as one domain) or difference (a vein minus a dyke), each as a new solid with its volume. Both must be closed.")}</div>
-      <div style={note}><b>{tr("Closed")}</b> {tr("A cut's seam is two loops on one curve, so a closure check can say open; the volume is exact to the cut tolerance.")}</div>
+      <div style={note}><b>{tr("Closed")}</b> {tr("A result is open only where the cut could not be closed, as when the surface ends inside the solid.")}</div>
       <div style={note}>{tr("The result is a new surface in Generated surfaces; the inputs are not changed. A grade-tonnage inside it (Block models › Grade-tonnage) needs it closed.")}</div>
     </details>
   );

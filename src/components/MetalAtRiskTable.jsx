@@ -9,8 +9,8 @@ const fmt = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.abs(v) >= 10
 const th = { textAlign: "right", padding: "2px 8px", fontWeight: 600, borderBottom: "1px solid var(--color-border)", whiteSpace: "nowrap" };
 const td = { textAlign: "right", padding: "2px 8px", whiteSpace: "nowrap" };
 
-export default function MetalAtRiskTable({ values, weights, unitLabel = "", toShown = (v) => v, onSetCap = null, defaultOpen = false }) {
-  const t = useMemo(() => metalAtRisk(values, weights), [values, weights]);
+export default function MetalAtRiskTable({ values, weights, unitLabel = "", toShown = (v) => v, onSetCap = null, defaultOpen = false, overlaps = undefined }) { // overlaps: #5316
+  const t = useMemo(() => metalAtRisk(values, weights, overlaps), [values, weights, overlaps]);
   const deciles = useMemo(() => decileTable(values, weights), [values, weights]); // TASKS.csv #3758
   if (!t.rows.length) return null;
   return (

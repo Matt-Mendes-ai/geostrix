@@ -5,6 +5,8 @@
 // Per-hole grade x metres only: no tonnes, no contained metal (Matt, 2026-11-22). Design: Review data\Drill planner\design.md 1.3-1.5, 3.
 import React, { useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
+import { setKept, useKeptResult } from "../lib/keptState.js"; // #5337
+import { landed, noJob } from "../lib/projectJobs.js"; // #5337
 import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js";
 import { drilledCollars } from "../lib/collarStatus.js";
@@ -42,7 +44,8 @@ const english = (k, v) => String(k).replace(/\{(\w+)\}/g, (_, n) => (v && v[n] !
 
 export default function DrillProgramSection({ source, unit, step, prepare, rulesOf, onCutoff, collars, survey, plannedHoles, surfaces, busyElsewhere, sources = [], unitFor = () => unit, stepFor = () => step, method = null }) {
   const storeAll = useStore();
-  const { project, terrain, assays, addPlannedHole, setDrillPrograms, undoCheckpoint } = storeAll;
+  const { project, terrain, assays, addPlannedHole, setDrillPrograms, undoCheckpoint, startProjectJob, getProjectToken } = storeAll;
+  const projectKey = getProjectToken?.().key ?? ""; // #5337 — a suggested program belongs to the project it was run in
   const programs = project?.drillPrograms || []; // TASKS.csv #3962 (P3): kept with the project, like the drill rates
   const stampNow = useMemo(() => dataStamp(assayStamp(rowsOf(assays)), collars), [assays, collars]);
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur);
@@ -66,7 +69,10 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const [spacing, setSpacing] = useState(null);
   const minSpacing = spacing ?? autoSpacing ?? 0;
   const [rule, setRule] = useState("balanced"), [kappa, setKappa] = useState(PROGRAM_DEFAULTS.kappa);
-  const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [error, setError] = useState(null), [result, setResult] = useState(null), [added, setAdded] = useState(null);
+  const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0);
+  const error = useKeptResult(projectKey, "drill.programError"), setError = (v) => setKept(projectKey, "drill.programError", v);
+  const result = useKeptResult(projectKey, "drill.program"), setResult = (v) => setKept(projectKey, "drill.program", v);
+  const added = useKeptResult(projectKey, "drill.added"), setAdded = (v) => setKept(projectKey, "drill.added", v);
   const abort = useRef(null);
   const ground = useMemo(() => (terrain ? (x, y) => terrainGroundAt(terrain, x, y) : collarGround(collars, survey)), [terrain, collars, survey]);
   const dipList = useMemo(() => parseDips(dipsText), [dipsText]); // #5136: a typed list is used as typed or refused
@@ -124,6 +130,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const runWith = async (inp, rerunOf, padsNow = null, scn = null) => {
     setBusy(true); setError(null); setResult(null); setAdded(null); setProgress(0);
     const ac = new AbortController(); abort.current = ac;
+    const done = () => { if (abort.current !== ac) return; setBusy(false); abort.current = null; };
+    const job = startProjectJob ? startProjectJob({ label: trRaw("Drill planner"), cancel: () => ac.abort() }) : noJob(trRaw("Drill planner"));
     const sc = scn || { source, unit, step, rules: null, changes: [] }; // #5122 / #5123: the grade model and rules this run uses, kept with its result
     try {
       const found = resolveTarget(closed, inp); // #5119: by id; a gone surface or an ambiguous old name is never an unrestricted search
@@ -151,6 +159,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       const holes = r.chosen.map((h) => ({ id: h.id, trace: byId.get(h.id).trace, inside: byId.get(h.id).inside })); // #5117: each hole's own target intervals
       const preds = holes.length ? await runPlanner({ kind: "predict", model, holes, rules, opts: { step: sc.step, searchRadius } }, { signal: ac.signal, onProgress: (f) => setProgress(0.8 + 0.2 * f) }) : {};
       const changed = rerunOf ? whatChanged(rerunOf.left, r.chosen) : null;
+      done(); if (!(await landed(job))) return; // #5337 — into the project it started in; nothing awaited from here to the writes
       const toes = Object.fromEntries(r.chosen.map((h) => { const t = byId.get(h.id).trace; return [h.id, t[t.length - 1]]; })); // #5124: where a changed design now ends
       setResult({ ...r, preds, rules, model, values, inputs: inp, scenario: scenarioOf(sc.source, sc.unit, sc.step, rules, method), src: sc.source, unit: sc.unit, step: sc.step, toes, rerunOf, changed, candidates: candidates.length, outside, capped, target: target?.name || null, money: r.chosen.some((h) => h.money), padNames: Object.fromEntries(runPads.map((p) => [p.id, padName(p)])), padZSource: Object.fromEntries(runPads.filter((p) => p.zSource).map((p) => [p.id, p.zSource])), padEnglish: Object.fromEntries(runPads.map((p) => [p.id, padName(p, english)])), type: inp.type });
       if (rerunOf) { // the re-run is the program's next version, said with what it changed
@@ -159,7 +168,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       }
     } catch (e) {
       if (!e?.cancelled) setError(e?.message || String(e));
-    } finally { setBusy(false); abort.current = null; }
+    } finally { job.end(); done(); }
   };
 
   // the hole names the project's own series gives, one after another
@@ -269,8 +278,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
           {RULE_KEYS.map((k) => <option key={k} value={k}>{ruleName(k)}</option>)}
         </select>
       </label>
-      {rule === "balanced" && <label style={{ ...label, flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 }}>
-        <span>{tr("Near known grade")}</span><input type="range" min={0} max={2} step={0.25} value={kappa} onChange={(e) => setKappa(Number(e.target.value))} disabled={off} style={{ flex: 1 }} aria-label={tr("Balance")} /><span>{tr("Into the unknown")}</span>
+      {rule === "balanced" && <label style={{ ...label, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 6 }}>{/* #5217 B3: the labels wrap in a narrow pane, the slider keeps a line of its own */}
+        <span>{tr("Near known grade")}</span><input type="range" min={0} max={2} step={0.25} value={kappa} onChange={(e) => setKappa(Number(e.target.value))} disabled={off} style={{ flex: "1 1 80px", minWidth: 80 }} aria-label={tr("Balance")} /><span>{tr("Into the unknown")}</span>
       </label>}
       {!hasRate && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("No drilling rate: compared per metre.")}</div>}
       {busy ? (

@@ -16,7 +16,9 @@ export function holesUnderTerrain(traces, terrain) {
   return n;
 }
 // -> { terrain: patch | null, rasters: [id] } to apply, or null when nothing is to change (already see-through, done before, or no hole under it)
-export function seeThroughPlan(terrain, rasters, traces) {
+// TASKS.csv #5338 — collars: the project's now; traces.from is the collars they were built from (on a tab switch the terrain arrives first)
+export function seeThroughPlan(terrain, rasters, traces, collars) {
+  if (collars && traces?.from !== collars) return null;
   if (!terrain || terrain.seeThrough || (terrain.opacity ?? 1) < 1) return null;
   if (!holesUnderTerrain(traces, terrain)) return null;
   const ids = (rasters || []).filter((r) => r.visible !== false && r.drapeMode === "terrain" && (r.opacity ?? RASTER_DEFAULT_OPACITY) === RASTER_DEFAULT_OPACITY).map((r) => r.id);

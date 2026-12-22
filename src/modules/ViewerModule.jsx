@@ -50,7 +50,7 @@ import { customLayerSync, detachCustomGroups, arrangeLikeStore } from "./viewer/
 import { layerWith, layerRowCount } from "../lib/tableFields.js"; // #3424
 import { toastBoxStyle } from "../lib/viewer/toastBox.js"; // #3537 — a copy that keeps a log's rows unbuilt
 import { rlOffsetOf } from "../lib/localGridDatum.js"; // TASKS.csv #2809 — the grid RL in Identify and the section
-import { useStore, useSetCursor, useSetTaskProgress } from "../lib/store.jsx";
+import { useStore, useSetCursor, useSetTaskProgress, useViewSynced } from "../lib/store.jsx";
 import { surveyAzimuthDipAt, desurveyMatters } from "../lib/desurvey.js"; // desurveyMatters: #2371; // desurveyHole, holeAttitudeAssumed (#2014): used by viewer/drillholeScene.js (#2176)
 import { unitSupport } from "../lib/unitSupport.js"; // #2096
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
@@ -922,7 +922,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // effect (rebuild-all, raster drape, terrain, boundaries) to re-run against current state.
   const [rebuildSeq, setRebuildSeq] = useState(0);
   const [tracesSeq, setTracesSeq] = useState(0); // TASKS.csv #888 — bumped once the hole traces are rebuilt (a survey / collar / desurvey change)
-  useVeSuggestion({ tracesRef, tracesSeq, ve: veOf(figureOverlay.ve), projectKey: collars.length ? `${project?.name || ""}|${collars.length}` : null, setNotices }); // TASKS.csv #3063
+  useVeSuggestion({ tracesRef, tracesSeq, ve: veOf(figureOverlay.ve), projectKey: collars.length ? `${project?.name || ""}|${collars.length}` : null, collars, setNotices }); // TASKS.csv #3063
   const hl = useHoleHighlight({ sceneRef, layerGroupsRef, tracesRef, visibleHolesRef, lastActivityRef, deps: [tracesSeq, categoryFilter, numericRange, legendOverride, numericSymbology, layerStyles] }); const hlTickRef = useRef(null); hlTickRef.current = hl.tick; // TASKS.csv #4319 — highlighted holes
   const holeColouredRef = useRef(false); // TASKS.csv #1504 — skip the pass while nothing is or was coloured
 
@@ -1992,7 +1992,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // TASKS.csv #4177 — holes under an opaque terrain on first sight: the terrain (and the images draped on it at their default) half see-through, once per terrain
   useEffect(() => {
     if (!terrain || !tracesRef.current?.length) return;
-    const plan = seeThroughPlan(terrain, rasters, tracesRef.current);
+    const plan = seeThroughPlan(terrain, rasters, tracesRef.current, collars); // #5338: its own holes only
     if (!plan) return;
     updateTerrain(plan.terrain);
     plan.rasters.forEach((id) => updateRaster(id, { opacity: SEE_THROUGH }));
@@ -4387,6 +4387,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // effect can only ever run after hydration has already replaced that array, where the identity
     // guard above catches it.
   }, [implicitSurfaces]);
+  useViewSynced(store.viewSynced, hydratedFor, viewerUiStateSeq); // #5337 — after the restores above: a waiting job may deliver
 
   // ---------- TASKS.csv #145 — MANUAL SURFACE EDITING / SCULPTING ----------
   // Implicit fits are never perfect near sparse data, and until now a generated surface was

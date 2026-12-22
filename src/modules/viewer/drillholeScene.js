@@ -810,6 +810,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     }
   }
   if (rebuildHoles || plan.shift?.kept) tracesRef.current = [...traceById.values()]; // #2176 — the same list otherwise; #2937 — the new method's traces
+  tracesRef.current.from = collars; // #5338 — whose traces these are
   if (rebuildHoles) { // #2176 step 3
     addTraceChunks(groups.holes, traceHoles);
     // #3761 — the pale sleeves, added when their code has loaded (a newer build, which clears the group, takes the token: its stale callback adds nothing)

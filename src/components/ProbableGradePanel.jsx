@@ -5,6 +5,8 @@
 // frozen on its hole (`prediction`): Predict again replaces it on purpose, a drilled hole keeps its own. Loaded with the pane, not at start.
 import React, { useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
+import { setKept, useKeptResult } from "../lib/keptState.js"; // #5337
+import { landed, noJob } from "../lib/projectJobs.js"; // #5337
 import { t as tr } from "../lib/i18n.js";
 import { rowsOf } from "../lib/rowTable.js";
 import { excludeQAQC } from "../lib/qaqc.js";
@@ -35,7 +37,8 @@ const box = { marginTop: 10, padding: "9px 10px", background: "var(--color-bg)",
 const label = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
 
 export default function ProbableGradePanel({ plannedHoles, collars, survey, voxelModels, desurveyMethod, surfaces = [] }) {
-  const { assays, assayElements, updatePlannedHole, updatePlannedHoles, undoCheckpoint } = useStore();
+  const { assays, assayElements, updatePlannedHole, updatePlannedHoles, undoCheckpoint, startProjectJob, getProjectToken } = useStore();
+  const projectKey = getProjectToken?.().key ?? ""; // #5337 — a run's result belongs to the project it started in
   const elementUnits = useMemo(() => Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), [assayElements]);
   const estimates = useMemo(() => estimateSources(voxelModels), [voxelModels]);
   const symbols = useMemo(() => (assayElements || []).map((e) => e.symbol), [assayElements]);
@@ -45,7 +48,10 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
   const source = options.find((o) => o.id === pick) || options.find((o) => o.id === (estimates[0]?.id || `fit:${preferredElement(symbols, "intercepts", lead)}`)) || options[0] || null;
   const unit = source ? source.unit || elementUnits[source.element] || "" : "";
   const [cutoff, setCutoff] = useState(null), [minLength, setMinLength] = useState(null), [dilution, setDilution] = useState(null);
-  const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [note, setNote] = useState(null), [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0);
+  const note = useKeptResult(projectKey, "drill.note"), setNote = (v) => setKept(projectKey, "drill.note", v);
+  const error = useKeptResult(projectKey, "drill.error"), setError = (v) => setKept(projectKey, "drill.error", v);
+  const newJob = (ac) => (startProjectJob ? startProjectJob({ label: tr("Drill planner"), cancel: () => ac.abort() }) : noJob(tr("Drill planner")));
   const abort = useRef(null);
   const step = source?.compositeLengthM || 2;
   const minL = minLength ?? 2 * step, dil = dilution ?? step;
@@ -62,9 +68,12 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
     if (!source || !toCompare.length) return;
     setBusy(true); setError(null); setNote(null);
     const ac = new AbortController(); abort.current = ac;
+    const done = () => { if (abort.current !== ac) return; setBusy(false); abort.current = null; };
+    const job = newJob(ac);
     try {
       const prep = await prepare(ac.signal, setError, false);
       if (!prep) return;
+      done(); if (!(await landed(job))) return; // #5337 — into the project it started in; nothing awaited from here to the writes
       const date = new Date().toISOString();
       let n = 0, other = 0;
       try { undoCheckpoint?.(); } catch { /* no history */ }
@@ -81,7 +90,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       setNote({ compared: n, other });
     } catch (e) {
       if (!e?.cancelled) setError(e?.message || String(e));
-    } finally { setBusy(false); abort.current = null; }
+    } finally { job.end(); done(); }
   };
 
   // the composites and the fitted model, kept for the session while the data and the source are the same (the program below reuses them).
@@ -110,6 +119,8 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
     if (!source || !todo.length) return;
     setBusy(true); setError(null); setNote(null); setProgress(0);
     const ac = new AbortController(); abort.current = ac;
+    const done = () => { if (abort.current !== ac) return; setBusy(false); abort.current = null; };
+    const job = newJob(ac);
     try {
       const prep = await prepare(ac.signal, setError);
       if (!prep) return;
@@ -118,6 +129,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       const rules = { cutoff: cut, minLength: minL, maxInternalDilution: dil };
       const holes = todo.map((h) => ({ id: h.id, trace: plannedTrace(h).map((p) => ({ md: p.md, x: p.x, y: p.y, z: p.z })) }));
       const preds = await runPlanner({ kind: "predict", model, holes, rules, opts: { step, searchRadius: source.searchRadiusM || model.vg.range } }, { signal: ac.signal, onProgress: setProgress });
+      done(); if (!(await landed(job))) return; // #5337
       const stamp = modelStamp(source, model, values), date = new Date().toISOString();
       let beyond = 0;
       const patches = []; // #5170: one update for every hole's forecast
@@ -127,7 +139,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
       setNote({ n: todo.length, beyond, model, cut });
     } catch (e) {
       if (!e?.cancelled) setError(e?.message || String(e));
-    } finally { setBusy(false); abort.current = null; }
+    } finally { job.end(); done(); }
   };
 
   if (!symbols.length) return null;
