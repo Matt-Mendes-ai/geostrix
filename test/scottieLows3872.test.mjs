@@ -15,7 +15,7 @@ test("#3872: no stroked halo on the section's text (it printed each string twice
     /\{haloBox\(l\.text, l\.x, l\.y, l\.size, l\.anchor, undefined, floatWidth\(l\.text, l\.size\)\)\}<text x=\{l\.x\}/,
     /\{haloBox\(groundLabel, /, // #3949: the label names the terrain's source
     /\{haloBox\(c\.unit, sx\(c\.points\[0\]\.l\)/,
-    /\{haloBox\(`\$\{m\.toLocaleString\(\)\} m`/,
+    /\{haloBox\(`\$\{m\.toLocaleString\(\)\} \$\{unitName\(section\)\}`/,
     /\{haloBox\(`\$\{st\.unit\} — /,
   ]) assert.match(w, re);
   assert.match(w, /fill="#ffffff" fillOpacity="0\.85" \/>\{\/\* TASKS\.csv #3872 — always/, "the hole names' box is always drawn");

@@ -9,6 +9,7 @@ import { surfaceCompareRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
+import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #93 — COMPARE TWO VERSIONS OF A SURFACE.
 //
@@ -156,8 +157,8 @@ export default function SurfaceCompareModal({
       {edits?.message && (
         <div style={warn}>
           <strong>{tr("Hand-edited after generation.")}</strong> {edits.message}
-          {edits.a.volumeDeltaM3 != null && <div style={{ marginTop: 4 }}>{tr("Older version’s sculpting changed its enclosed volume by {v}{v2} m³.", { v: edits.a.volumeDeltaM3 >= 0 ? "+" : "", v2: fmt0(edits.a.volumeDeltaM3) })}</div>}
-          {edits.b.volumeDeltaM3 != null && <div style={{ marginTop: 4 }}>{tr("Newer version’s sculpting changed its enclosed volume by {v}{v2} m³.", { v: edits.b.volumeDeltaM3 >= 0 ? "+" : "", v2: fmt0(edits.b.volumeDeltaM3) })}</div>}
+          {edits.a.volumeDeltaM3 != null && <div style={{ marginTop: 4 }}>{tr("Older version’s sculpting changed its enclosed volume by {v}{v2} m³.", { v: edits.a.volumeDeltaM3 >= 0 ? "+" : "", v2: fig(fmt0(edits.a.volumeDeltaM3)) })}</div>}
+          {edits.b.volumeDeltaM3 != null && <div style={{ marginTop: 4 }}>{tr("Newer version’s sculpting changed its enclosed volume by {v}{v2} m³.", { v: edits.b.volumeDeltaM3 >= 0 ? "+" : "", v2: fig(fmt0(edits.b.volumeDeltaM3)) })}</div>}
         </div>
       )}
       {paramDiff && !paramDiff.sameTool && (
@@ -204,7 +205,7 @@ export default function SurfaceCompareModal({
       <div style={{ flex: "1 1 300px", minWidth: 280, display: "flex", flexDirection: "column", gap: 6 }}>
         {result.identical && <div style={good}>{tr("These two meshes are")}{" "}<strong>{tr("geometrically identical")}</strong>{" "}{tr("— same triangle count and zero separation everywhere. Whatever changed between the runs did not move the surface.")}</div>}
         <div style={{ maxWidth: 380 }}><StepNumbers rows={[
-          result.bothClosed && { label: tr("Volume change"), value: `${result.volumeDeltaM3 >= 0 ? "+" : ""}${fmt0(result.volumeDeltaM3)} m³${result.volumeDeltaPct != null ? ` (${result.volumeDeltaPct >= 0 ? "+" : ""}${fmt(result.volumeDeltaPct, 1)}%)` : ""}` },
+          result.bothClosed && { label: tr("Volume change"), value: `${fig(`${result.volumeDeltaM3 >= 0 ? "+" : ""}${fmt0(result.volumeDeltaM3)}`)} m³${result.volumeDeltaPct != null ? ` (${result.volumeDeltaPct >= 0 ? "+" : ""}${fmt(result.volumeDeltaPct, 1)}%)` : ""}` },
           { label: tr("Mean separation"), value: `${fmt(result.meanSeparationM)} m` },
           { label: tr("Largest separation"), value: `${fmt(result.maxSeparationM)} m`, title: tr("lower bound") },
         ]} /></div>
@@ -217,7 +218,7 @@ export default function SurfaceCompareModal({
             <tr><td style={td}>{tr("Triangles")}</td><td style={td}>{result.a.triangleCount.toLocaleString()}</td><td style={td}>{result.b.triangleCount.toLocaleString()}</td></tr>
             <tr><td style={td}>{tr("Watertight")}</td><td style={td}>{result.a.watertight ? "yes" : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.a.openEdgeCount })}</td><td style={td}>{result.b.watertight ? "yes" : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.b.openEdgeCount })}</td></tr>
             <tr><td style={td}>{tr("Separate bodies")}</td><td style={td}>{result.a.componentCount ?? "—"}</td><td style={td}>{result.b.componentCount ?? "—"}</td></tr>
-            {result.bothClosed && <tr><td style={td}>{tr("Enclosed volume")}</td><td style={td}>{fmt0(result.a.volumeM3)} m³</td><td style={td}>{fmt0(result.b.volumeM3)} m³</td></tr>}
+            {result.bothClosed && <tr><td style={td}>{tr("Enclosed volume")}</td><td style={td}>{fig(fmt0(result.a.volumeM3))} m³</td><td style={td}>{fig(fmt0(result.b.volumeM3))} m³</td></tr>}
           </tbody>
         </table>
       </div>

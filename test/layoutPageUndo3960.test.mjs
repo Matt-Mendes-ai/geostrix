@@ -64,9 +64,9 @@ test("add, rename: each one step, undone and redone", () => {
 
 test("wired: the store's quiet setter and the watcher's check; LayoutModule's three own refreshes use it", () => {
   const s = read("lib/store.jsx");
-  assert.match(s, /const setLayoutElementsQuietly = useLatestCallback\(\(updater\) => \{/);
+  assert.match(s, /const setLayoutElementsQuietly = useLatestCallback\(\(updater, \{ derived = false \} = \{\}\) => \{/);
   assert.match(s, /if \(!changed\) return pages;\n {6}sysLayoutPagesRef\.current = next;/, "a refresh that changes nothing changes no state");
-  assert.match(s, /if \(isQuietRefresh\(current, prevSnap, sysLayoutPagesRef\.current, \{ burst: !!undoBeforeBurst\.current, ownStep: undoOwnStep\.current \}\)\) \{\r?\n {6}sysLayoutPagesRef\.current = null; markTabDirty\(\); undoPrevSnapshot\.current = current; return;/); // markTabDirty: #4266 — set only when not set
+  assert.match(s, /if \(isQuietRefresh\(current, prevSnap, sysLayoutPagesRef\.current, \{ burst: !!undoBeforeBurst\.current, ownStep: undoOwnStep\.current \}\)\) \{\r?\n {6}if \(!isDerivedRefresh\(current\.layoutPages, prevSnap\.layoutPages, derivedFrom\.current\)\) markTabDirty\(\);\r?\n {6}sysLayoutPagesRef\.current = null; undoPrevSnapshot\.current = current; return;/); // markTabDirty: #4266 — set only when not set
   // the check comes after the 'no change' return and before a burst is started
   const w = s.indexOf("if (isQuietRefresh(current, prevSnap"), noChange = s.indexOf("current[k] === prevSnap[k])) return; // no real change"), burst = s.indexOf("if (!undoBeforeBurst.current) { undoBeforeBurst.current = undoPrevSnapshot.current;");
   assert.ok(noChange > 0 && noChange < w && w < burst);
@@ -75,7 +75,7 @@ test("wired: the store's quiet setter and the watcher's check; LayoutModule's th
   assert.match(s, /\} else setLayoutElements\(\(els\) => addViewportToPage\(els, mkView\(freeSpot\(els, w, h, paper\)\)\)\);/, "a new frame: an ordinary step");
   const l = read("modules/LayoutModule.jsx");
   assert.match(l, /setLayoutElementsQuietly: setElementsQuietly,/);
-  assert.match(l, /setElementsQuietly\(\(prev\) => refitStarterOf\(prev \|\| \[\], f, f, credits, ""\)\);/, "#3657's refit");
+  assert.match(l, /setElementsQuietly\(\(prev\) => refitStarterOf\(prev \|\| \[\], f, f, credits, ""\), \{ derived: true \}\);/, "#3657's refit");
   assert.match(l, /setElementsQuietly\(\(els\) => els\.map\(\(el\) => \(fixed\.has\(el\.id\) \? \{ \.\.\.el, numbersChecked: true,/, "#2603's rounding");
   assert.match(l, /setElementsQuietly\(\(els\) => els\.map\(\(el\) => \(due\.some\(\(d\) => d\.id === el\.id\) \? \{ \.\.\.el, fitAzimuth: undefined/, "#3018's flags");
 });

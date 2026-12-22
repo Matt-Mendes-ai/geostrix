@@ -9,8 +9,9 @@ import MoreFold from "../../../components/MoreFold.jsx";
 import StepPane from "../../../components/StepPane.jsx";
 import { t as tr } from "../../../lib/i18n.js";
 import { lazy, Suspense } from "react";
+import { metresOnlyDialog } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
 
-const GradeThicknessModal = lazy(() => import("../../../components/GradeThicknessModal.jsx")); // TASKS.csv #2419
+const GradeThicknessModal = lazy(() => import("../../../components/GradeThicknessModal.jsx").then(metresOnlyDialog(() => tr("Grade × thickness")))); // TASKS.csv #2419
 
 export default function EstimationPane({ assayElements, assays, collars, gtOpen, layers, modelArea, paneHeader, setGradeEstOpen, setGtOpen, setVariogramOpen, survey, toolPane, visibleHoles }) {
   return (<>

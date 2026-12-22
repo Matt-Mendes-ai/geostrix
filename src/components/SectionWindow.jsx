@@ -40,6 +40,10 @@ import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../l
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
 const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx")); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
 import { LABEL_KINDS, labelShow, floatLabelKind, labelsPatch, labelsPatchAll, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
+// TASKS.csv #5334 — metres in one map unit, sent with the section (this window has no project): the distances along and off the line are in it, depths are metres
+const unitOf = (section) => section?.unitM || 1;
+const inM = (v, section) => (v == null || unitOf(section) === 1 ? v : Math.round(v * unitOf(section)));
+const unitName = (section) => (unitOf(section) === 1 ? "m" : "ft");
 // TASKS.csv #2933 / #2387 — the VE of the section a step (‹ ›) was taken from, for the section that step opens in the next tab of this
 // window (the tabs share this module): a parallel section keeps the user's 8x instead of opening at its own automatic 3x
 let stepVE = null;
@@ -599,7 +603,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   return (
     <div style={{ height: tabId ? "100%" : "100vh", background: "#ffffff", color: "#1a2028", fontFamily: "'Exo 2', system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
       <div ref={toolbarRef} className="ge-section-toolbar" style={{ padding: "10px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-lg)", color: "#8a6a1f", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, boxSizing: "border-box", ...(drawing && toolbarHeight.current ? { height: toolbarHeight.current } : null) }}>
-        <span>{data.title || tr("Cross-section")} <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)", marginLeft: 8 }}>{tr("azimuth {v}° · buffer ±{v2}m", { v: data.section?.azimuth?.toFixed(0), v2: data.section?.corridor })}</span></span>
+        <span>{data.title || tr("Cross-section")} <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)", marginLeft: 8 }}>{tr("azimuth {v}° · buffer ±{v2}m", { v: data.section?.azimuth?.toFixed(0), v2: inM(data.section?.corridor, data.section) })}</span></span>
         <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)" }}>{tr("{v} · {v2} · {v3} · {v4}{v5}{v6}", { v: countText(data.holes?.length, "{n} hole", "{n} holes"), v2: countText(drawnIntervalCount(data.intervals, data.mineralBars), "{n} interval", "{n} intervals") /* #4008 — bars count too */, v3: countText(data.points?.length, "{n} point", "{n} points"), v4: countText(data.planes?.length, "{n} structure", "{n} structures") /* #3280 — '1 holes' */, v5: data.elevationProfile?.length > 1 ? tr(" · terrain profile") : "", v6: data.voxelSlices?.length ? ` · ${data.voxelSlices.map((v) => v.name).join(", ")}` : "" })}{data.scatterCounts && (data.scatterCounts.geophys || data.scatterCounts.samples) ? tr(" · {g} geophysics points · {s} surface samples", { g: data.scatterCounts.geophys.toLocaleString(), s: data.scatterCounts.samples.toLocaleString() }) : ""}</span>
           {stepping && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Building the section…")}</span>}{/* #2210 */}
@@ -670,8 +674,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           <button onClick={() => stepTo({ id: data.id, step: -1 })} title={tr("Save your contacts, then open the parallel section to the right (looking from its start); one is made at the section spacing if none exists.")} className="gs-btn gs-btn--sm">‹</button>
           <button onClick={() => stepTo({ id: data.id, step: 1 })} title={tr("Save your contacts, then open the parallel section to the left (looking from its start); one is made at the section spacing if none exists.")} className="gs-btn gs-btn--sm">›</button>
           {/* TASKS.csv #1131 — move the section by exactly ± its buffer (a new parallel section, or the saved one there) */}
-          <button onClick={() => stepTo({ id: data.id, step: -1, by: "buffer" })} title={tr("Move the section {v} m to the right (one buffer width), as a new parallel section. Save your contacts first.", { v: data.section?.corridor })} className="gs-btn gs-btn--sm">−{data.section?.corridor} m</button>
-          <button onClick={() => stepTo({ id: data.id, step: 1, by: "buffer" })} title={tr("Move the section {v} m to the left (one buffer width), as a new parallel section. Save your contacts first.", { v: data.section?.corridor })} className="gs-btn gs-btn--sm">+{data.section?.corridor} m</button>
+          <button onClick={() => stepTo({ id: data.id, step: -1, by: "buffer" })} title={tr("Move the section {v} m to the right (one buffer width), as a new parallel section. Save your contacts first.", { v: inM(data.section?.corridor, data.section) })} className="gs-btn gs-btn--sm">−{data.section?.corridor} {unitName(data.section)}</button>
+          <button onClick={() => stepTo({ id: data.id, step: 1, by: "buffer" })} title={tr("Move the section {v} m to the left (one buffer width), as a new parallel section. Save your contacts first.", { v: inM(data.section?.corridor, data.section) })} className="gs-btn gs-btn--sm">+{data.section?.corridor} {unitName(data.section)}</button>
               </span>
             </SectionToolbarGroup>
           </span>
@@ -680,7 +684,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             {tr("Buffer ±")}
             <NumberInput min={1} step={5} value={data.section?.corridor ?? null}
               onChange={(v) => { if (v > 0 && v !== data.section?.corridor) sendSectionContacts({ id: data.id, corridor: v }); }}
-              style={{ width: 52, fontSize: "var(--font-size-sm)" }} aria-label={tr("Buffer ±")} />{" m"}
+              style={{ width: 52, fontSize: "var(--font-size-sm)" }} aria-label={tr("Buffer ±")} />{` ${unitName(data.section)}`}
           </label>
           {/* TASKS.csv #4315 — the drawn extent; blank (the placeholder): Auto */}
           <span data-section-extent="" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }}>
@@ -951,7 +955,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   const vExag = vExagIn ?? autoVE ?? 1;
   // TASKS.csv #1256 — at a large text size the subtitle ran past the frame and the PNG cut the sentence
   const azDeg = Number(section.azimuth ?? (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360); // #2308 — and the side it is seen from: the start is on the left, so the reader faces the azimuth - 90°
-  const subtitleLines = wrapText(tr(rlOff ? "Azimuth {v}° · looking {look} · {v2}{v3} · RL in m" : "Azimuth {v}° · looking {look} · {v2}{v3} · elevation in m", { v: azDeg.toFixed(0), look: bearingText(azDeg - 90), v2: vExag && vExag !== 1 ? tr("{vExag}x vertical exaggeration", { vExag }) : tr("no vertical exaggeration"), v3: section.corridor ? tr(" · data within ±{corridor} m of the line (dashed = trace projected from further away)", { corridor: section.corridor }) : "" }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))));
+  const subtitleLines = wrapText(tr(rlOff ? "Azimuth {v}° · looking {look} · {v2}{v3} · RL in m" : "Azimuth {v}° · looking {look} · {v2}{v3} · elevation in m", { v: azDeg.toFixed(0), look: bearingText(azDeg - 90), v2: vExag && vExag * unitOf(section) !== 1 ? tr("{vExag}x vertical exaggeration", { vExag: unitOf(section) === 1 ? vExag : +(vExag * unitOf(section)).toPrecision(2) }) : tr("no vertical exaggeration"), v3: section.corridor ? tr(" · data within ±{corridor} m of the line (dashed = trace projected from further away)", { corridor: inM(section.corridor, section) }) : "" }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))));
   if (holes.some((h) => h.assumed?.length)) subtitleLines.push(...wrapText(tr("Pale sleeve: no survey station, path assumed."), Math.floor((W - 2 * PAD) / (0.56 * fs(10))))); // #4174
   // TASKS.csv #1637 — which ribbon is which: 5-6 parallel ribbons per hole had no key on the section itself
   { const rib = ribbonOrder(intervals); if (rib.length > 1) subtitleLines.push(...wrapText(tr("Ribbons on each hole, left to right: {list}", { list: rib.join(" · ") }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))))); }
@@ -1177,7 +1181,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
           if (!(want > 0)) return null;
           const p10 = 10 ** Math.floor(Math.log10(want)), m = [5, 2, 1].map((k) => k * p10).find((v) => v <= want) || p10, len = m * hScale, h = Math.max(3, fs(3));
           return (<g pointerEvents="none"><rect x={x0} y={y - h - 1} width={len / 2} height={h} fill="#1a2028" stroke="#1a2028" strokeWidth="0.6" /><rect x={x0 + len / 2} y={y - h - 1} width={len / 2} height={h} fill="#ffffff" stroke="#1a2028" strokeWidth="0.6" />
-            {haloBox(`${m.toLocaleString()} m`, x0 + len + fs(4), y, fs(10))}<text x={x0 + len + fs(4)} y={y} fill="#55606e" fontSize={fs(10)}>{`${m.toLocaleString()} m`}</text></g>);
+            {haloBox(`${m.toLocaleString()} ${unitName(section)}`, x0 + len + fs(4), y, fs(10))}<text x={x0 + len + fs(4)} y={y} fill="#55606e" fontSize={fs(10)}>{`${m.toLocaleString()} ${unitName(section)}`}</text></g>);
         })();
         return (<><text x={PAD} y={y} fill="#55606e" fontSize={fs(10)} textAnchor="start">{left}</text>
           <text x={W - PAD} y={stack ? y + fs(12) : y} fill="#55606e" fontSize={fs(10)} textAnchor="end">{right}</text>{bar}</>);
@@ -1227,7 +1231,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
         const solid = runs ? runs.map(([m0, m1]) => [at(m0), ...h.trace.filter((p) => p.md > m0 && p.md < m1).map((p) => [sx(along(p.x, p.y)), sz(p.z)]), at(m1)]) : [pts];
         // TASKS.csv #4174 (Kendal review) — a stretch with no survey station (the 3D view's pale sleeve, #3761) was a plain solid trace here: a pale sleeve under it
         const sleeves = (h.assumed || []).map((sp) => [at(sp.from), ...h.trace.filter((p) => p.md > sp.from && p.md < sp.to).map((p) => [sx(along(p.x, p.y)), sz(p.z)]), at(sp.to)]);
-        const off = h.minOffset != null ? (Math.abs(h.maxOffset - h.minOffset) < 0.5 ? `${signedM(h.minOffset)} m` : `${signedM(h.minOffset)}…${signedM(h.maxOffset)} m`) : null; // #3280 — '-0…+6 m'
+        const off = h.minOffset != null ? (Math.abs(h.maxOffset - h.minOffset) < 0.5 ? `${signedM(inM(h.minOffset, section))} m` : `${signedM(inM(h.minOffset, section))}…${signedM(inM(h.maxOffset, section))} m`) : null; // #3280 — '-0…+6 m'
         return (
           <g key={hi} clipPath={`url(#${plotClipId})`}>{/* #1205 — a hole at the start of the line ran over the elevation axis */}
             {sleeves.map((seg, si) => <polyline key={`as${si}`} data-assumed="" points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#c9d3df" strokeWidth={Math.max(6, holeWidth + 4)} strokeOpacity="0.8" strokeLinecap="round"><title>{`${h.hole_id}: ${tr("no survey station: {list} m, path assumed", { list: `${Math.round(h.assumed[si].from)}–${Math.round(h.assumed[si].to)}` })}`}</title></polyline>)}
@@ -1378,7 +1382,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
       {(data.ghostStrings || []).map((g) => g.strings.filter((st) => st.points.length > 1).map((st, i) => (
         <g key={`${g.sectionId}_${i}`} opacity="0.4">
           <polyline points={st.points.map((p) => `${sx(p.l)},${sz(p.z)}`).join(" ")} fill="none" stroke={st.color || colors.textMuted} strokeWidth="1.6" strokeDasharray="2 3" />
-          {haloBox(`${st.unit} — ${g.sectionName} (${g.offset > 0 ? "+" : ""}${Math.round(g.offset)} m)`, sx(st.points[st.points.length - 1].l) + 4, sz(st.points[st.points.length - 1].z), fs(9))}<text x={sx(st.points[st.points.length - 1].l) + 4} y={sz(st.points[st.points.length - 1].z)} fill={st.color || colors.textMuted} fontSize={fs(9)}>{`${st.unit} — ${g.sectionName} (${g.offset > 0 ? "+" : ""}${Math.round(g.offset)} m)`}</text>
+          {haloBox(`${st.unit} — ${g.sectionName} (${g.offset > 0 ? "+" : ""}${Math.round(inM(g.offset, section))} m)`, sx(st.points[st.points.length - 1].l) + 4, sz(st.points[st.points.length - 1].z), fs(9))}<text x={sx(st.points[st.points.length - 1].l) + 4} y={sz(st.points[st.points.length - 1].z)} fill={st.color || colors.textMuted} fontSize={fs(9)}>{`${st.unit} — ${g.sectionName} (${g.offset > 0 ? "+" : ""}${Math.round(inM(g.offset, section))} m)`}</text>
           {onCopyGhost && <text data-ui-only="1" role="button" tabIndex={0} x={sx(st.points[st.points.length - 1].l) + 4} y={sz(st.points[st.points.length - 1].z) + fs(11)} fill="#1a2028" fontSize={fs(9)} fontWeight="600" textDecoration="underline" style={{ cursor: "pointer" }}
             onClick={(e) => { e.stopPropagation(); onCopyGhost(st); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onCopyGhost(st); } }}>
             {tr("Copy here")}<title>{tr("Copy this string onto this section (same name, kind and vertex order) and edit its vertices")}</title></text>}{/* #1059 */}
@@ -1510,7 +1514,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
           const at = (q) => [sx(along(q.x, q.y)), sz(q.z)];
           const firstIn = t.find((q) => inPlot(at(q))), lastIn = firstIn ? [...t].reverse().find((q) => inPlot(at(q))) : null;
           if (!firstIn) return;
-          const offEnd = (q) => { const l = along(q.x, q.y); return l < minL ? { side: "left", m: Math.round(minL - l) } : l > maxL ? { side: "right", m: Math.round(l - maxL) } : null; };
+          const offEnd = (q) => { const l = along(q.x, q.y); return l < minL ? { side: "left", m: Math.round(inM(minL - l, section)) } : l > maxL ? { side: "right", m: Math.round(inM(l - maxL, section)) } : null; };
           const collarOff = firstIn !== first ? offEnd(first) : null;
           const collarText = !collarOff ? h.hole_id : collarOff.side === "left" ? tr("{hole} (collar {m} m beyond the left end)", { hole: h.hole_id, m: collarOff.m }) : tr("{hole} (collar {m} m beyond the right end)", { hole: h.hole_id, m: collarOff.m });
           if (labels.mode === "collar" || labels.mode === "both") items.push({ key: `${h.hole_id}|collar`, text: collarText, ax: at(firstIn)[0], ay: at(firstIn)[1], dir: -1, color: h.highlighted ? "#c8007a" : "#1a2028" /* #4319 */ });
@@ -1559,7 +1563,7 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
         {(() => { const shown = floatLabels.filter((l) => { const k = floatLabelKind(l.key); return !k || show[k]; }) /* #3968 — the kinds turned off are not placed, nor counted as left out */; const rl = resolveLabels(shown, [...holeLabelBoxes, ...axisLabelBoxes], { bounds: [PAD, W - PAD] /* #3552 — the frame's width, not the page's: an EOH / offset tag near a hole's end started left of the frame */, yBounds: [2, totalH - 2], widthOf: floatWidth, strictBounds: true }); leftOutRef.current += shown.filter((l) => l.optional).length - rl.filter((l) => l.optional).length; return rl; })().map((l) => <React.Fragment key={l.key}>{l.leaderFrom && <line x1={l.leaderFrom.x} y1={l.leaderFrom.y} x2={l.x} y2={l.y - l.size / 2} stroke="#7a8494" strokeWidth="0.5" /> /* #1144 — moved off its spot */}{haloBox(l.text, l.x, l.y, l.size, l.anchor, undefined, floatWidth(l.text, l.size))}<text x={l.x} y={l.y} fill={l.fill} fontSize={l.size} fontWeight={l.weight} textAnchor={l.anchor}>{l.text}</text></React.Fragment>)}
       </g>
       </g>{/* #4172 */}
-      <text x={W / 2} y={H - fs(14)} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section (m)")}</text>
+      <text x={W / 2} y={H - fs(14)} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section ({u})", { u: unitName(section) })}</text>
       <text x={fs(16)} y={H / 2} fill="#55606e" fontSize={fs(11)} textAnchor="middle" transform={`rotate(-90 ${fs(16)} ${H / 2})`}>{rlOff ? tr("RL (m)") : tr("Elevation (m)")}</text>
     </svg>
   );

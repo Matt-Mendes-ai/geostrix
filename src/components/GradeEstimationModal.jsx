@@ -65,7 +65,7 @@ import { collarGroundRecord } from "../lib/collarLevelsText.js"; // TASKS.csv #3
 import { stampEpsg } from "../lib/provenance.js"; // TASKS.csv #2195
 import { assayStamp } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import UnsampledChoice, { useUnsampled, unsampledResultLine, resolveUnsampled } from "./UnsampledChoice.jsx"; // resolveUnsampled: #3014 // TASKS.csv #2417 / #2542
-const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx")); // TASKS.csv #1577 — from the result, not only from Geophysics
+const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage")))); // TASKS.csv #1577 — from the result, not only from Geophysics
 
 // TASKS.csv #117 — grade estimation into block models (not just display). Micromine-specialist AND
 // Leapfrog-specialist audits both independently flagged this as the top 3D-Modelling gap: GeoStrix
@@ -85,6 +85,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the estimate belongs to the project it was run in
 import { DriftSelect, driftLabel } from "./GradeEstimationDrift.jsx"; // TASKS.csv #4964
 import { useMcpEstimate } from "./useMcpEstimate.js"; // TASKS.csv #3932 batch 3 — an AI app's build_grade_estimate runs this dialog
+import { fig, metresOnlyDialog } from "../lib/metreUnits.js"; // TASKS.csv #5334
 export { estimateSettingsKey };
 // TASKS.csv #3273 — a semivariance with separators (22,800,000, not 22800000)
 const fmtSemi = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(+v.toPrecision(3)));
@@ -1313,7 +1314,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {/* TASKS.csv #3706 — the default: restricted to the element's closed grade shell, with the volume used against the box around the drilling, and a switch to turn it off */}
           {shellAuto && (
             <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-              {tr("Restricted to the grade shell \"{name}\" ({el} at or above {cutoff} {unit}) by default: only samples inside it inform blocks inside it ({v} Mm³{box}). Unrestricted, grade spreads across the whole grid and the volume is several times larger.", { name: gradeShell.name, el: symbol, cutoff: gradeShell.cutoff, unit, v: (gradeShell.volumeM3 / 1e6).toFixed(2), box: unrestrictedBox ? tr(", of a {b} Mm³ box around the drilling", { b: (((unrestrictedBox.xmax - unrestrictedBox.xmin) + 2 * padding) * ((unrestrictedBox.ymax - unrestrictedBox.ymin) + 2 * padding) * ((unrestrictedBox.zmax - unrestrictedBox.zmin) + 2 * padding) / 1e6).toFixed(0) }) : "" })}{" "}
+              {tr("Restricted to the grade shell \"{name}\" ({el} at or above {cutoff} {unit}) by default: only samples inside it inform blocks inside it ({v} Mm³{box}). Unrestricted, grade spreads across the whole grid and the volume is several times larger.", { name: gradeShell.name, el: symbol, cutoff: gradeShell.cutoff, unit, v: fig((gradeShell.volumeM3 / 1e6).toFixed(2)), box: unrestrictedBox ? tr(", of a {b} Mm³ box around the drilling", { b: (((unrestrictedBox.xmax - unrestrictedBox.xmin) + 2 * padding) * ((unrestrictedBox.ymax - unrestrictedBox.ymin) + 2 * padding) * ((unrestrictedBox.zmax - unrestrictedBox.zmin) + 2 * padding) / 1e6).toFixed(0) }) : "" })}{" "}
               <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}><input type="checkbox" checked onChange={() => { setShellPick(""); setShellDefaultOff(true); }} />{tr("Restrict to the grade shell by default")}</label>
             </div>
           )}
@@ -1329,7 +1330,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 {/* TASKS.csv #1578 (review #1497, Lawyers) — closed solids with their volumes (two 'Au > 1 ppm shell' told apart), open meshes
                     greyed with their open edges: the 12 VLF isosurfaces and an open shell were offered and refused only after Run */}
                 {(() => { const ch = solidChoices(volumeShells); return (<>
-                  {ch.closed.map((v) => <option key={v.id} value={v.id}>{tr("{name} — {v}", { name: v.name, v: v.volumeM3 >= 1e5 ? `${(v.volumeM3 / 1e6).toFixed(2)} Mm³` : `${Math.round(v.volumeM3).toLocaleString()} m³` })}</option>)}
+                  {ch.closed.map((v) => <option key={v.id} value={v.id}>{tr("{name} — {v}", { name: v.name, v: fig(v.volumeM3 >= 1e5 ? `${(v.volumeM3 / 1e6).toFixed(2)} Mm³` : `${Math.round(v.volumeM3).toLocaleString()} m³`) })}</option>)}
                   {ch.open.length > 0 && <optgroup label={tr("Open meshes (no inside to search)")}>{ch.open.map((v) => <option key={v.id} value={v.id} disabled>{tr("{name} (open: {n} edges)", { name: v.name, n: v.openEdges.toLocaleString() })}</option>)}</optgroup>}
                 </>); })()}
               </select>

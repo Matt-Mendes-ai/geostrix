@@ -188,10 +188,10 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
     { label: tr("Benches"), value: tr("{n} ({lo} to {hi} m)", { n: res.benches.length, lo: Math.round(res.floorRL), hi: Math.round(Number.isFinite(res.groundTopRL) ? Math.min(res.crestRL, res.groundTopRL) : res.crestRL) }) },
     { label: tr("Inter-ramp angle"), value: `${res.interRampDeg.toFixed(1)}°` },
     res.inputs?.upper && { label: tr("Inter-ramp angle above {rl} m", { rl: res.inputs.upper.rl }), value: `${upperInterRamp(res.inputs).toFixed(1)}°` },
-    { label: cmpLabel(tr("Ore (shell)"), tr("Ore (largest pit)")), value: `${big(res.totals.oreT)} t (${big(Number(cmp.oreTonnes) || 0)} t)` },
+    { label: cmpLabel(tr("Ore (shell)"), tr("Ore (largest pit)")), value: `${big(res.totals.oreT)} t (${cmp.oreTonnes == null ? "—" : `${big(Number(cmp.oreTonnes) || 0)} t`})` },
     { label: cmpLabel(tr("Mean grade (shell)"), tr("Mean grade (largest pit)")), value: `${gradeText(res.totals.meanGrade)} (${gradeText(Number(cmp.meanGrade) || null)})` },
     metalText(res) && { label: tr("Contained metal"), value: metalText(res) },
-    { label: cmpLabel(tr("Waste (shell)"), tr("Waste (largest pit)")), value: `${big(res.totals.wasteT)} t (${big(Number(cmp.wasteTonnes) || 0)} t)` },
+    { label: cmpLabel(tr("Waste (shell)"), tr("Waste (largest pit)")), value: `${big(res.totals.wasteT)} t (${cmp.wasteTonnes == null ? "—" /* #5334: a shell moved out of a foot CRS */ : `${big(Number(cmp.wasteTonnes) || 0)} t`})` },
     { label: cmpLabel(tr("Strip ratio (shell)"), tr("Strip ratio (largest pit)")), value: `${res.totals.stripRatio == null ? "—" : res.totals.stripRatio.toFixed(2)} (${Number.isFinite(Number(cmp.stripRatio)) ? Number(cmp.stripRatio).toFixed(2) : "—"})` },
   ];
   return (

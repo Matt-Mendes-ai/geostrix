@@ -2,6 +2,7 @@
 // differ, and the volume table (rows: A's unit, columns: B's unit, Mm³; the diagonal agrees). Its totals are each unit's volume in A and in B.
 import { t as tr } from "../../lib/i18n.js";
 import { NONE } from "../../lib/interpretationCompare.js";
+import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 
 const cell = { padding: "1px 4px", textAlign: "right", whiteSpace: "nowrap" };
 const mm3 = (v) => (v / 1e6).toFixed(2);
@@ -24,11 +25,11 @@ export default function CompareTable({ r, nameA, nameB }) {
             {idx.map((i) => (
               <tr key={i}>
                 <th scope="row" style={{ ...cell, textAlign: "left" }}>{label(r.names[i])}</th>
-                {idx.map((j) => <td key={j} style={{ ...cell, color: i === j ? "var(--color-text-muted)" : r.m3[i][j] > 0 ? "var(--color-text)" : "var(--color-border)" }}>{mm3(r.m3[i][j])}</td>)}
-                <td style={{ ...cell, fontWeight: 600 }}>{mm3(rowSum(i))}</td>
+                {idx.map((j) => <td key={j} style={{ ...cell, color: i === j ? "var(--color-text-muted)" : r.m3[i][j] > 0 ? "var(--color-text)" : "var(--color-border)" }}>{fig(mm3(r.m3[i][j]))}</td>)}
+                <td style={{ ...cell, fontWeight: 600 }}>{fig(mm3(rowSum(i)))}</td>
               </tr>
             ))}
-            <tr><th scope="row" style={{ ...cell, textAlign: "left" }}>Σ</th>{idx.map((j) => <td key={j} style={{ ...cell, fontWeight: 600 }}>{mm3(colSum(j))}</td>)}<td style={{ ...cell, fontWeight: 600 }}>{mm3(r.totalM3)}</td></tr>
+            <tr><th scope="row" style={{ ...cell, textAlign: "left" }}>Σ</th>{idx.map((j) => <td key={j} style={{ ...cell, fontWeight: 600 }}>{fig(mm3(colSum(j)))}</td>)}<td style={{ ...cell, fontWeight: 600 }}>{fig(mm3(r.totalM3))}</td></tr>
           </tbody>
         </table>
       </div>

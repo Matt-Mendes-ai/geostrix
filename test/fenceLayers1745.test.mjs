@@ -23,7 +23,7 @@ test("#2327 — labels stack at most three high", () => {
   const m = readFileSync(new URL("../src/components/FenceDiagramModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const need = 26 \+ 19 \* Math\.min\(FENCE_LABEL_SLOTS - 1, Math\.max\(0, arrMax\(Object\.values\(slots\)\)\)\);/); // arrMax: #4624
   assert.match(m, /const labelled = \(slots\[h\.hole_id\] \|\| 0\) < FENCE_LABEL_SLOTS;/);
-  assert.match(m, /<circle [^>]*><title>\{`\$\{h\.hole_id\} — \$\{h\.maxAbsOffset\.toFixed\(0\)\} m off section`\}<\/title><\/circle>/);
+  assert.match(m, /<circle [^>]*><title>\{`\$\{h\.hole_id\} — \$\{offM\(h\)\.toFixed\(0\)\} m off section`\}<\/title><\/circle>/);
 });
 
 test("#1745 — a Show picker over the interval logs and coded custom layers drives columns, legend, bands and export", () => {

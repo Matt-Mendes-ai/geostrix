@@ -35,5 +35,5 @@ test("the stations' middle in degrees, or null when they are not degrees", async
 
 test("both station routes pass the place and whether the CRS was chosen", async () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.equal((g.match(/at: isGeographicCrs\(Number\((srcEpsg|statedEpsg)\)\) \? medianLonLat\(mapped\) : null, crsSet: project\?\.crsSet === true/g) || []).length, 2);
+  assert.equal((g.match(/at: placeIn\((srcEpsg|statedEpsg), mapped\), crsSet: project\?\.crsSet === true/g) || []).length, 2);
 });

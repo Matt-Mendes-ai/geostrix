@@ -29,6 +29,7 @@ import { surveyIdsWithoutCollar, holeRows, noCollarText } from "./surveyCollarCh
 import { belowDetectionInfos } from "./dataQcBelowDetection.js"; // TASKS.csv #4153
 import { suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #3004 / #2896
 import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TASKS.csv #3882 follow-up
+import { inFeet } from "./metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #2939 — a hole's direction as a unit vector (E, N, up) from its azimuth and dip below the horizontal (up: an uphole), and the
 // angle between two such directions in degrees
@@ -591,6 +592,7 @@ function* validateAssaysSteps(assays, collarIds, holeLengths) { // #3136
 function validateProject(project) {
   const issues = [];
   if (!project?.epsg) pushIssue(issues, "warning", "Project", null, tr("No EPSG/CRS set for this project — collars/survey/rasters are assumed to already share one consistent CRS, but nothing here confirms it."));
+  if (inFeet(project)) pushIssue(issues, "error", "Project", null, tr("CRS in feet: hole paths are wrong; volumes and tonnes are withheld.")); // TASKS.csv #5334
   return issues;
 }
 
