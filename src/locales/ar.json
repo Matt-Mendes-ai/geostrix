@@ -6818,7 +6818,7 @@
   "Enriched (median clr above all samples)": "مُثرى (وسيط clr فوق كل العينات)",
   "Depleted": "مستنفَد",
   "Within-cluster scatter by k:": "التشتت داخل المجموعات حسب k:",
-  "Write \"{attr}\" to the samples": "كتابة \"{attr}\" في العينات",
+  "Write \"{attr}\" to samples": "كتابة \"{attr}\" في العينات",
   "soil": "تربة",
   "rock chip": "شظية صخرية",
   "talus fines": "دقائق الركام",
@@ -15528,7 +15528,7 @@
   "Elements (at least three)": "العناصر (ثلاثة على الأقل)",
   "Elements ({n} of {m})": "العناصر ({n} من {m})",
   "Find domains": "إيجاد النطاقات",
-  "Find the domains first.": "أوجد النطاقات أولًا.",
+  "Find domains first.": "أوجد النطاقات أولًا.",
   "{n} of {k} domains: too few different compositions.": "{n} من {k} نطاقات: التراكيب المختلفة قليلة جدًا.",
   "Samples changed. Run again.": "تغيّرت العينات. أعد التشغيل.",
   "Next: anomaly": "التالي: الشذوذ",
@@ -17287,5 +17287,6 @@
   "No range; grade kept.": "لا نطاق؛ بقي المحتوى.",
   "About {t} more, up to 3.5 GB of memory.": "نحو {t} إضافية، وحتى 3.5 غيغابايت من الذاكرة.",
   "Added {k} level grid(s) from {lo} to {hi} m, every {step} m (IDW {c}, blanked > {b}).{v}": "أُضيفت {k} شبكة مستوى من {lo} إلى {hi} م، كل {step} م (IDW {c}، مُقنَّعة بعد {b}).{v}",
-  "Made in feet: values may be wrong. Run again.": "أُنشئ بالأقدام: قد تكون القيم خاطئة. أعد التشغيل."
+  "Made in feet: values may be wrong. Run again.": "أُنشئ بالأقدام: قد تكون القيم خاطئة. أعد التشغيل.",
+  "Needs {n} samples.": "يلزم {n} عينات."
 }

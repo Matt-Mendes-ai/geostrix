@@ -6818,7 +6818,7 @@
   "Enriched (median clr above all samples)": "Enrichi (médiane clr au-dessus de l'ensemble)",
   "Depleted": "Appauvri",
   "Within-cluster scatter by k:": "Dispersion intra-groupe selon k :",
-  "Write \"{attr}\" to the samples": "Écrire « {attr} » dans les échantillons",
+  "Write \"{attr}\" to samples": "Écrire « {attr} » dans les échantillons",
   "soil": "sol",
   "rock chip": "éclat de roche",
   "talus fines": "fines d'éboulis",
@@ -15528,7 +15528,7 @@
   "Elements (at least three)": "Éléments (au moins trois)",
   "Elements ({n} of {m})": "Éléments ({n} sur {m})",
   "Find domains": "Trouver les domaines",
-  "Find the domains first.": "Trouvez d'abord les domaines.",
+  "Find domains first.": "Trouvez d'abord les domaines.",
   "{n} of {k} domains: too few different compositions.": "{n} domaines sur {k} : trop peu de compositions différentes.",
   "Samples changed. Run again.": "Les échantillons ont changé. Relancez.",
   "Next: anomaly": "Suivant : anomalie",
@@ -17287,5 +17287,6 @@
   "No range; grade kept.": "Pas de plage ; teneur conservée.",
   "About {t} more, up to 3.5 GB of memory.": "Environ {t} de plus, jusqu'à 3,5 Go de mémoire.",
   "Added {k} level grid(s) from {lo} to {hi} m, every {step} m (IDW {c}, blanked > {b}).{v}": "{k} grille(s) de niveau ajoutée(s) de {lo} à {hi} m, tous les {step} m (IDW {c}, masquées au-delà de {b}).{v}",
-  "Made in feet: values may be wrong. Run again.": "Fait en pieds : valeurs peut-être fausses. Relancez."
+  "Made in feet: values may be wrong. Run again.": "Fait en pieds : valeurs peut-être fausses. Relancez.",
+  "Needs {n} samples.": "Il faut {n} échantillons."
 }
