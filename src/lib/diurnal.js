@@ -1,5 +1,6 @@
 import { median } from "./arrayStats.js"; // TASKS.csv #1114
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { decimal } from "./decimal.js";
 // TASKS.csv #610 — diurnal correction of ground magnetics from base-station recordings.
 //
 // Found testing ARIS 40958Z (Lawyers, #600): the GEM GSM-19 walk-mag rover files carry "cormag" = 0 on every
@@ -99,7 +100,7 @@ export function parseBaseStation(text, { minQuality = 50, name = "" } = {}) {
     const toks = line.split(/[\s,;]+/);
     let k = toks.findIndex((t) => parseClock(t) != null);
     if (k < 0) { unreadable++; continue; }
-    const t = parseClock(toks[k]), nT = Number(toks[k + 1]);
+    const t = parseClock(toks[k]), nT = decimal(toks[k + 1]); // #5389
     if (!Number.isFinite(nT) || nT < 15000 || nT > 80000) { unreadable++; continue; } // not an Earth's-field reading
     const q = toks[k + 2] != null && /^\d+$/.test(toks[k + 2]) ? Number(toks[k + 2]) : null;
     if (q != null && q <= 99 && q < minQuality) { lowQuality++; continue; }
