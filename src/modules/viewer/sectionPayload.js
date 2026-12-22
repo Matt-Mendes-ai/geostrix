@@ -17,9 +17,10 @@ import { isMarkedQcRow } from "../../lib/qaqcCore.js"; // #5356
 import { piercePoints as surfacePierces } from "../../lib/piercePoints.js"; // TASKS.csv #1009
 import { voxelCellShown, terrainGroundAt, groundPastEnds } from "../../lib/viewer/geomath.js"; // groundPastEnds: TASKS.csv #4612
 import { sectionGrid, sameLine, unpackUnits, sectionPixels, blockSpacing, sectionZRange } from "../../lib/modelSection.js"; // TASKS.csv #759
+import { clipSegment } from "../../lib/sectionPath.js"; // TASKS.csv #3678
 import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
-import { distToSegment } from "./ViewerParts.jsx";
+import { distToSegment } from "../../lib/sectionCorridor.js";
 import { selectSectionTraces } from "../../lib/sectionHoles.js"; // TASKS.csv #5210
 import * as THREE from "three";
 import { findOnTrace } from "../../lib/viewer/modelHelpers.js";
@@ -66,10 +67,11 @@ export function makeSectionPayload(c) {
       source = `evaluated exactly every ${Math.round(g.dl)} m`;
     } else {
       const o = lb.origin, [, , , , bz0, bz1] = lb.block.extent, sp = blockSpacing(lb.block);
-      const groundAt = terrain && showTerrain ? (x, y) => terrainGroundAt(terrain, x, y) : null; // TASKS.csv #927
+      const relief = c.sectionTerrain ?? terrain; // #3678: a bent line's ground
+      const groundAt = relief && showTerrain ? (x, y) => terrainGroundAt(relief, x, y) : null; // TASKS.csv #927
       const tracePts = tracesRef.current.flatMap((t) => t.wx.map((x, i) => ({ x, y: t.wy[i], z: t.wz[i] })));
       const [zl, zh] = sectionZRange(tracePts, a, b, corridor, bz0 + o.z, bz1 + o.z);
-      grid = sectionGrid(a, b, zl, zh, { maxPts: 40000, minSpacing: Math.max(1, Math.min(sp.horizontal, sp.vertical) / 2), groundAt });
+      grid = sectionGrid(a, b, zl, zh, { maxPts: 40000, minSpacing: Math.max(1, Math.min(sp.horizontal, sp.vertical) / 2), groundAt, at: c.sectionAt /* #3678 */ });
       if (!grid) return null;
       const above = `above the top of ${lb.units[0]?.name || "the model"} (not modelled)`;
       units = grid.nodes.map((n) => { const u = unitAt(lb.block, n.x - o.x, n.y - o.y, n.z - o.z); return u === undefined ? null : u === null ? above : u; });
@@ -106,7 +108,9 @@ export function makeSectionPayload(c) {
     const secDx = b.x - a.x, secDy = b.y - a.y;
     const secLen = Math.hypot(secDx, secDy) || 1;
     const secUx = secDx / secLen, secUy = secDy / secLen;
-    const along = (x, y) => (x - a.x) * secUx + (y - a.y) * secUy;
+    // TASKS.csv #3678 — what is cut: the line, or a bent line's legs, each at its own distance along it and kept to its own length
+    const cutLegs = c.sectionLegs || [{ a, b, ux: secUx, uy: secUy, len: secLen, start: 0 }];
+    const kept01 = c.sectionLegs ? (l, len) => Math.max(0, Math.min(len, l)) : (l) => l;
     const voxelSlices = [];
     (voxelModels || []).forEach((model) => {
       if (!model.cells?.length) return;
@@ -118,11 +122,13 @@ export function makeSectionPayload(c) {
       const rects = [];
       model.cells.forEach((c) => {
         if (!voxelCellShown(model, c)) return; // TASKS.csv #321, #1161
-        if (distToSegment(c.x, c.y, a.x, a.y, b.x, b.y) > corridor) return;
-        const l = along(c.x, c.y);
-        const halfWidthL = Math.abs(secUx * (c.dx || 0)) / 2 + Math.abs(secUy * (c.dy || 0)) / 2;
-        if (l + halfWidthL < 0 || l - halfWidthL > secLen) return; // entirely off the drawn extent
-        rects.push({ l0: l - halfWidthL, l1: l + halfWidthL, z0: c.z - (c.dz || 0) / 2, z1: c.z + (c.dz || 0) / 2, color: colorForVoxelValue(model, c.value) });
+        for (const g of cutLegs) {
+          if (distToSegment(c.x, c.y, g.a.x, g.a.y, g.b.x, g.b.y) > corridor) continue;
+          const l = (c.x - g.a.x) * g.ux + (c.y - g.a.y) * g.uy;
+          const halfWidthL = Math.abs(g.ux * (c.dx || 0)) / 2 + Math.abs(g.uy * (c.dy || 0)) / 2;
+          if (l + halfWidthL < 0 || l - halfWidthL > g.len) continue; // entirely off the drawn extent
+          rects.push({ l0: g.start + kept01(l - halfWidthL, g.len), l1: g.start + kept01(l + halfWidthL, g.len), z0: c.z - (c.dz || 0) / 2, z1: c.z + (c.dz || 0) / 2, color: colorForVoxelValue(model, c.value) });
+        }
       });
       if (rects.length) voxelSlices.push({ id: model.id, name: model.name, rects, legend: voxelLegendGroups([{ ...model, visible: true }])[0] || null }); // #1373 key
     });
@@ -255,7 +261,6 @@ export function makeSectionPayload(c) {
     const cutTraces = (shown) => {
       const surfaceTraces = [];
       const o = originRef.current;
-      const nx = -secUy, ny = secUx; // horizontal normal of the section plane
       const nameOf = Object.fromEntries((implicitSurfaces || []).map((sf) => [sf.id, sf.name]));
       Object.entries(implicitMeshesRef.current || {}).forEach(([id, mesh]) => {
         if (!mesh || !shown(id, mesh) || !mesh.geometry?.attributes?.position) return;
@@ -263,7 +268,8 @@ export function makeSectionPayload(c) {
         const index = mesh.geometry.index ? mesh.geometry.index.array : null;
         const triCount = index ? index.length / 3 : pos.length / 9;
         const segs = [];
-        const P = (vi) => { const E = pos[vi * 3] + o.x, N = o.y - pos[vi * 3 + 2], Z = pos[vi * 3 + 1] + o.z; return { l: along(E, N), d: (E - a.x) * nx + (N - a.y) * ny, z: Z }; };
+        for (const g of cutLegs) {
+        const P = (vi) => { const E = pos[vi * 3] + o.x - g.a.x, N = o.y - pos[vi * 3 + 2] - g.a.y, Z = pos[vi * 3 + 1] + o.z; return { l: E * g.ux + N * g.uy, d: N * g.ux - E * g.uy, z: Z }; };
         for (let t = 0; t < triCount; t++) {
           const i0 = index ? index[t * 3] : t * 3, i1 = index ? index[t * 3 + 1] : t * 3 + 1, i2 = index ? index[t * 3 + 2] : t * 3 + 2;
           const v = [P(i0), P(i1), P(i2)];
@@ -275,7 +281,10 @@ export function makeSectionPayload(c) {
               cut.push([p.l + (q.l - p.l) * f, p.z + (q.z - p.z) * f]);
             }
           }
-          if (cut.length === 2 && !(cut[0][0] < 0 && cut[1][0] < 0) && !(cut[0][0] > secLen && cut[1][0] > secLen)) segs.push([cut[0][0], cut[0][1], cut[1][0], cut[1][1]]);
+          if (cut.length !== 2 || (cut[0][0] < 0 && cut[1][0] < 0) || (cut[0][0] > g.len && cut[1][0] > g.len)) continue;
+          const seg = c.sectionLegs ? clipSegment(cut, 0, g.len) : [cut[0][0], cut[0][1], cut[1][0], cut[1][1]];
+          if (seg) segs.push([seg[0] + g.start, seg[1], seg[2] + g.start, seg[3]]);
+        }
         }
         if (segs.length) surfaceTraces.push({ id, name: nameOf[id] || String(mesh.userData?.tip || id).split("\n")[0], color: `#${(mesh.material?.color?.getHex?.() ?? 0xc8a24a).toString(16).padStart(6, "0")}`, segs });
       });

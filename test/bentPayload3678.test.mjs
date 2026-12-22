@@ -44,7 +44,7 @@ test("the builder's state: unrolled traces, runs cut at each lift, picks turned 
   const runs = inRange.find((h) => h.t.hole_id === "H1").cr.runs;
   assert.equal(runs.length, 2);
   assert.ok(runs[0][1] < breaks.get("H1")[0] && runs[1][0] > breaks.get("H1")[0]);
-  assert.deepEqual([state.voxelModels.length, state.layers.geophys_pts.length, state.terrain], [0, 0, null]);
+  assert.deepEqual([state.plannedHoles.length, state.layers.geophys_pts.length, state.terrain, state.sectionLegs], [0, 0, null, path.legs]);
 });
 
 test("the payload says it is bent: bends, each leg's azimuth, the true ends, the line unrolled", () => {

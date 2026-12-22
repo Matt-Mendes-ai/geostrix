@@ -4588,12 +4588,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   useEffect(() => {
     const group = sectionLinesGroupRef.current;
     if (!group || buildDefer.skip()) return; // #1980
-    const want = showSectionLines && (sections || []).length > 0;
+    const want = showSectionLines && (sections?.length || bentSections?.length) > 0;
     if (!want && !group.children.length) return;
     let live = true;
-    import("../lib/viewer/sectionTraces.js").then((m) => { if (live) { m.buildSectionTraces(group, want ? sections : [], { origin: originRef.current, terrain, collars }); lastActivityRef.current = Date.now(); } });
+    import("../lib/viewer/sectionTraces.js").then((m) => { if (live) { m.buildSectionTraces(group, want ? [...(sections || []), ...(bentSections || []).filter((s) => !s.crsOff && !s.crsCheck)] : [], { origin: originRef.current, terrain, collars }); lastActivityRef.current = Date.now(); } });
     return () => { live = false; };
-  }, [sections, showSectionLines, terrain, collars, deferRound]);
+  }, [sections, bentSections, showSectionLines, terrain, collars, deferRound]);
 
   // TASKS.csv #5232 — the tracking of planned holes that have a target radius or a linked drilled hole: the projected trace (dashed) and the ring at the target, in 3D and on sections.
   // lib/dirTrack.js loads only when some hole asks for it; with none, nothing is imported and nothing is held.

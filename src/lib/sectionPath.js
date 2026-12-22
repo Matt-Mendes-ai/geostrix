@@ -118,6 +118,13 @@ export function pathProblems(path, buffer) {
   return { sharp, short };
 }
 
+// [[l, z], [l, z]] kept to l in [lo, hi] -> [l0, z0, l1, z1], or null
+export function clipSegment([[l0, z0], [l1, z1]], lo, hi) {
+  if (Math.max(l0, l1) < lo || Math.min(l0, l1) > hi) return null;
+  const end = (l, z) => { const to = Math.max(lo, Math.min(hi, l)); return [to, l1 === l0 ? z : z0 + ((z1 - z0) * (to - l0)) / (l1 - l0)]; };
+  return [...end(l0, z0), ...end(l1, z1)];
+}
+
 // a drawn polyline ([x, y] per trace point) in pieces: lifted between the two copies of a point where the trace passes a bend (breaks: their depths)
 export function liftedPieces(pts, trace, breaks) {
   const out = [];

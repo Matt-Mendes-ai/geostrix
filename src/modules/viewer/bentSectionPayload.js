@@ -35,8 +35,9 @@ export function unrolledState(c, path) {
   return {
     breaks,
     state: {
-      ...c, tracesRef: { current: traces }, structurePicksWithHoleAttitude: picks, terrain: null, voxelModels: [], implicitSurfaces: [], implicitMeshesRef: { current: {} },
-      plannedHoles: [], lastLithBlock: null, layers: { ...c.layers, geophys_pts: [] },
+      ...c, tracesRef: { current: traces }, structurePicksWithHoleAttitude: picks, terrain: null, plannedHoles: [],
+      // the models are cut and read on the line itself (sectionPayload.js): leg by leg
+      sectionLegs: path.legs, sectionAt: (l) => atDistance(path, l), sectionTerrain: c.terrain, layers: { ...c.layers, geophys_pts: [] },
       selectTraces: (list, a, b, corridor, opts) => {
         const picked = selectSectionTraces(list, a, b, corridor, opts);
         return { ...picked, inRange: picked.inRange.map((h) => ({ ...h, cr: { ...h.cr, runs: splitRuns(h.cr.runs, breaks.get(h.t.hole_id) || []) } })) };
