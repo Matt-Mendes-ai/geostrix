@@ -33,6 +33,14 @@ export function isQuietRefresh(current, prev, quietPages, { burst = false, ownSt
   return Object.keys(current).every((k) => k === "layoutPages" || current[k] === prev[k]);
 }
 
+// TASKS.csv #5342 — a tidy-up the app works out again from the project itself (starter furniture moved for a long credit, a snapshot's long
+// numbers rounded, terrain turned see-through over the holes) is not work to save: it marked an untouched project unsaved. parents (a WeakMap)
+// holds what each tidied value was made from; -> true when current leads back to prev through tidy-ups alone
+export function isDerivedRefresh(current, prev, parents) {
+  for (let v = current; v; v = parents.get(v)) if (v === prev) return true;
+  return false;
+}
+
 export function pageAfterUndo(curPages, targetPages, activeId, stepPageId) {
   const target = Array.isArray(targetPages) ? targetPages : [];
   if (!target.length) return activeId;

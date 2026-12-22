@@ -1995,8 +1995,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     if (!terrain || !tracesRef.current?.length) return;
     const plan = seeThroughPlan(terrain, rasters, tracesRef.current, collars); // #5338: its own holes only
     if (!plan) return;
-    updateTerrain(plan.terrain);
-    plan.rasters.forEach((id) => updateRaster(id, { opacity: SEE_THROUGH }));
+    updateTerrain(plan.terrain, { derived: true }); // #5342 — worked out again at the next open: not work to save
+    plan.rasters.forEach((id) => updateRaster(id, { opacity: SEE_THROUGH }, { derived: true }));
     setNotices((p) => [...p, notice("The holes are under the terrain: it is drawn half see-through (Opacity under Rasters & terrain).")]);
   }, [terrain, tracesSeq]); // rasters read as they are when the holes or the terrain change
   // TASKS.csv #4176 — the rasters a new terrain draped (store addTerrain: drapedWith), said once per terrain
