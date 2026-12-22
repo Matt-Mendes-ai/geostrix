@@ -13,7 +13,7 @@ import { dbImportRecord, upsertDbImport } from "../../lib/dbImports.js"; // TASK
 import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
-import { notice, appendNotice } from "../../lib/notices.js";
+import { notice, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
 import * as THREE from "three";
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
@@ -210,7 +210,7 @@ export function makeImportPipeline(ctx, h) {
     const live = importStateRef.current;
     const sourceName = lonLatSourceName(file.name);
     let layer = buildLayer({ ...parsed, epsg: declared }, { sourceName, projectEpsg: projectTargetEpsg(live.project), tie: tieOf(live.project) /* #2320 */, mineGrid: mineGridOf(live.project), collars: live.collars /* #2586 */, qml: null, sourceOverride: null });
-    if (!layer) { setNotices((p) => [...p, notice("{name}: no usable line / polygon features.", { name: file.name })]); return; }
+    if (!layer) { setNotices((p) => [...p, asFailure(notice("{name}: no usable line / polygon features.", { name: file.name }))]); return; }
     // TASKS.csv #3043 (from #2970) — a unit named like a logged lithology code takes the logs' colour for it (their legend's own, if it was
     // changed), as the Surface Geology import does: a map dropped here drew its units in a palette by file order
     if (!layer.styleBreaks && layer.categories?.length > 1) {
@@ -234,7 +234,7 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, unreadNotice(file, err)]);
   });
   // TASKS.csv #4127 — one reader for a KML / KMZ / GPX / GeoJSON as map layers: the dialog's button above, and a .gpx / .geojson dropped on the 3D View
-  const addLonLatFile = (file) => lonLatMapLayers(file).then(async (layers) => { if (!layers.length) { setNotices((p) => [...p, notice("{name}: no usable line / polygon features.", { name: file.name })]); return; } for (const l of layers) await sendToMapLayers(file, l); }).catch((e) => setNotices((p) => [...p, unreadNotice(file, e?.message)]));
+  const addLonLatFile = (file) => lonLatMapLayers(file).then(async (layers) => { if (!layers.length) { setNotices((p) => [...p, asFailure(notice("{name}: no usable line / polygon features.", { name: file.name }))]); return; } for (const l of layers) await sendToMapLayers(file, l); }).catch((e) => setNotices((p) => [...p, unreadNotice(file, e?.message)]));
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
 
   const openImportModal = (file, forceTarget, chosenLayer = null) => {
@@ -287,7 +287,7 @@ export function makeImportPipeline(ctx, h) {
         const { raster, msg } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
         addRaster({ ...raster, elevation: drape.z });
-        setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) }), ...(unread ? [notice("\"{file}\" not read.", { file: unread })] : [])]); // unread: #4277
+        setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) }), ...(unread ? [asFailure(notice("\"{file}\" not read.", { file: unread }))] : [])]); // unread: #4277
       } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); } // #739; #5285
       return;
     }
@@ -574,7 +574,7 @@ export function makeImportPipeline(ctx, h) {
       return { rows: out, note };
     }
     if (AZ_TARGETS.has(target) && azimuthRef === "magnetic" && !/^\d{4}-\d{2}-\d{2}$/.test(azimuthDate || "")) { // AZ_TARGETS: #2895 — a magnetic choice left from another kind does not block a log
-      setNotices((p) => [...p, notice("{fileName}: magnetic azimuths need the survey date to work out the declination — nothing was imported.", { fileName })]);
+      setNotices((p) => [...p, asFailure(notice("{fileName}: magnetic azimuths need the survey date to work out the declination — nothing was imported.", { fileName }))]);
       return false;
     }
     if (AZ_TARGETS.has(target) && azimuthRef) importStateRef.current.setAzimuthNorth?.(target, azimuthRef, azimuthDate); // TASKS.csv #3588 (6) — kept with the project, read back in the Survey row's tooltip
@@ -613,7 +613,7 @@ export function makeImportPipeline(ctx, h) {
         + (outside ? " " + tr("{n} value(s) below 0 or over 100 % were left out.", { n: outside.toLocaleString() }) : "")]);
     };
     const missing = schema.fields.filter((f) => f.required && !mapping[f.key] && !(zOptional(target) && f.key === "z" /* #3955 — placed on the terrain, or flagged */) && !(logChans && f.key === "value") && !(recCalc && f.key === "value") && !(minPlan && f.key === "value"));
-    if (missing.length) { setNotices((p) => [...p, notice("{fileName}: map required field(s) — {v}", { fileName, v: missing.map((f) => f.label).join(", ") })]); return false; }
+    if (missing.length) { setNotices((p) => [...p, asFailure(notice("{fileName}: map required field(s) — {v}", { fileName, v: missing.map((f) => f.label).join(", ") }))]); return false; }
     // TASKS.csv #3052 — a composition imported as per-component layers keeps the code column it was mapped with (the strand code) as its own layer
     const compLayersMade = minPlan?.mode === "layers" && !!minPlan.composition && !!mapping.value && target !== "custom" && minPlan.cols.length > 0;
     if (compLayersMade) makeMineralLayers();
@@ -638,7 +638,7 @@ export function makeImportPipeline(ctx, h) {
       if (res.changed) setLayers((p) => ({ ...p, structure: reorientAlphaBetaPicks(p.structure, (h) => cm.get(h) || null, byHole, holeIds, att).rows }));
       const moved = res.changed - res.newlyOriented, src = newSurvey ? "survey" : "collars";
       const said = [res.newlyOriented ? `oriented ${res.newlyOriented} alpha/beta structure pick(s) that had no hole direction until this ${src}` : "", moved ? `re-oriented ${moved} alpha/beta pick(s) from the new ${src} (largest change ${res.maxChangeDeg.toFixed(1)}°)` : ""].filter(Boolean).join("; ");
-      if (said || res.failed.length) setNotices((p) => [...p, `${srcName}: ${said || tr("no alpha/beta pick changed")}${res.failed.length ? tr("; {failed} still could not be oriented (kept as they were): {v}{v2}", { failed: res.failed.length, v: res.failed.slice(0, 4).join("; "), v2: res.failed.length > 4 ? "; …" : "" }) : ""}.`]);
+      if (said || res.failed.length) { const line = `${srcName}: ${said || tr("no alpha/beta pick changed")}${res.failed.length ? tr("; {failed} still could not be oriented (kept as they were): {v}{v2}", { failed: res.failed.length, v: res.failed.slice(0, 4).join("; "), v2: res.failed.length > 4 ? "; …" : "" }) : ""}.`; setNotices((p) => [...p, res.failed.length ? errorNotice(line) : line]); } // #5351
     };
 
     if (target === "collars") {
@@ -687,7 +687,7 @@ export function makeImportPipeline(ctx, h) {
       if (fromSurveyAtt) setNotices((p) => [...p, tr("{fileName}: {n} hole(s) had an azimuth or dip taken from their survey (attitude_from): the survey gives them, not the collar.", { fileName, n: fromSurveyAtt })]); // #3875
       if (dateReaders.size) setNotices((p) => [...p, tr("{fileName}: {cols} read as dates (stored as year-month-day); each also has a year field, to filter and colour the holes by.", { fileName, cols: [...dateReaders.keys()].join(", ") })]); // #3075
       if (ambiguousDates.length) setNotices((p) => [...p, tr("{fileName}: {cols} kept as written: every date there could be day/month or month/day.", { fileName, cols: ambiguousDates.join(", ") })]); // #3075
-      if (noCoords.length) setNotices((p) => [...p, notice("{fileName}: {noCoords} collar(s) skipped — missing or non-numeric X or Y ({v}{v2}). Fix them in the file and re-import.", { fileName, noCoords: noCoords.length, v: noCoords.slice(0, 8).join(", "), v2: noCoords.length > 8 ? ", …" : "" })]);
+      if (noCoords.length) setNotices((p) => [...p, asFailure(notice("{fileName}: {noCoords} collar(s) skipped — missing or non-numeric X or Y ({v}{v2}). Fix them in the file and re-import.", { fileName, noCoords: noCoords.length, v: noCoords.slice(0, 8).join(", "), v2: noCoords.length > 8 ? ", …" : "" }))]);
       // TASKS.csv #120 — on-the-fly reprojection for general vector layers. Collars are the primary
       // absolute-world-coordinate import in this app (every other layer is hole-relative and inherits
       // its position by desurveying against a collar+survey trace), so reprojecting here is what
@@ -1179,7 +1179,7 @@ export function makeImportPipeline(ctx, h) {
         try { grid = fitSimilarity(parseControlPoints(importModal.localGridText)); }
         catch (e) { setNotices((p) => [...p, describeError({ what: tr("Couldn't use the local grid."), affected: tr("Nothing was imported."), next: tr("Check the control points."), details: { file: importModal.fileName, message: e.message } })]); return; } // #739
         if (importModal.sourceEpsg && !isMineSource(importModal.sourceEpsg) /* #2811 — the mine grid is no CRS; the transform maps from it */ && Number(importModal.sourceEpsg) !== Number(project?.epsg)) {
-          setNotices((p) => [...p, notice("{fileName}: a local-grid transform gives project coordinates directly — clear Source CRS (it is set to EPSG:{sourceEpsg}). Nothing was imported.", { fileName: importModal.fileName, sourceEpsg: importModal.sourceEpsg })]);
+          setNotices((p) => [...p, asFailure(notice("{fileName}: a local-grid transform gives project coordinates directly — clear Source CRS (it is set to EPSG:{sourceEpsg}). Nothing was imported.", { fileName: importModal.fileName, sourceEpsg: importModal.sourceEpsg }))]);
           return;
         }
         // TASKS.csv #2489 (review #2486, WA lithium) — the control points' map side is in some CRS, and on a project with none chosen (a
@@ -1190,7 +1190,7 @@ export function makeImportPipeline(ctx, h) {
           const landed = transformImportRows(importModal.allRows, importModal.mapping, { units, grid, zShift: 0 }).rows;
           const pts = xc && yc ? landed.map((r) => ({ x: parseFloat(String(r[xc])), y: parseFloat(String(r[yc])) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
           const chosen = await requestProjectCrs(tr("{fileName}: which coordinate system are the control points' map coordinates in? The collars are placed in it.", { fileName: importModal.fileName }), pts, null, { noLocalGrid: true }); // noLocalGrid: #2621
-          if (!chosen) { setNotices((p) => [...p, notice("{fileName}: the local-grid transform needs the coordinate system its control points are in, and none was chosen. Nothing was imported.", { fileName: importModal.fileName })]); return; }
+          if (!chosen) { setNotices((p) => [...p, asFailure(notice("{fileName}: the local-grid transform needs the coordinate system its control points are in, and none was chosen. Nothing was imported.", { fileName: importModal.fileName }))]); return; }
           importStateRef.current = { ...importStateRef.current, project: { ...importStateRef.current.project, epsg: chosen, crsSet: true, localGrid: null } };
         }
       }
@@ -1474,11 +1474,11 @@ export function makeImportPipeline(ctx, h) {
     { // TASKS.csv #3737 — a skipped file that reads as a text table (.sur, .tx ...) is named as one, with the way in
       const tableLike = [];
       for (const f of grouped.files.filter((x) => !handledName(x) && !/\.(csv|xlsx|zip|shp|gpkg|kml|kmz|las|tiff?|gxf|grd|dxf|obj|ts|gp|pl|str)$/i.test(x.name))) { try { if (looksLikeTextTable(await f.slice(0, 4000).text())) tableLike.push(f.name); } catch { /* unreadable: left as skipped */ } }
-      if (tableLike.length) setNotices((p) => [...p, notice("{names}: looks like a text table. Rename it to .csv (comma, tab, semicolon or space separated) to import it here.", { names: tableLike.slice(0, 4).join(", ") + (tableLike.length > 4 ? " …" : "") })]);
+      if (tableLike.length) setNotices((p) => [...p, asFailure(notice("{names}: looks like a text table. Rename it to .csv (comma, tab, semicolon or space separated) to import it here.", { names: tableLike.slice(0, 4).join(", ") + (tableLike.length > 4 ? " …" : "") }))]);
     }
-    const skippedNotice = () => (skippedNames.length ? notice("{skipped} unrecognized file(s) skipped: {names}.", { skipped: skippedNames.length, names: skippedNames.slice(0, 4).join(", ") + (skippedNames.length > 4 ? " …" : "") }) : notice("{skipped} unrecognized file(s) skipped.", { skipped }));
+    const skippedNotice = () => (skippedNames.length ? asFailure(notice("{skipped} unrecognized file(s) skipped: {names}.", { skipped: skippedNames.length, names: skippedNames.slice(0, 4).join(", ") + (skippedNames.length > 4 ? " …" : "") })) : asFailure(notice("{skipped} unrecognized file(s) skipped.", { skipped })));
     if (!files.length) {
-      if (!direct.length && !advised.length && !mshCount && !voFiles.length && !omfFiles.length && !lonLatFiles.length) setNotices((p) => [...p, notice("Not imported from this drop: {names}. Dropped here, StrixViewer reads .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml / .kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files and Open Mining Format (.omf); point surveys (.xyz) open on the Geophysics tab.", { names: grouped.files.slice(0, 4).map((f) => f.name).join(", ") + (grouped.files.length > 4 ? " …" : "") })]); // #3212 — the file named; an info, not a red notice left on screen
+      if (!direct.length && !advised.length && !mshCount && !voFiles.length && !omfFiles.length && !lonLatFiles.length) setNotices((p) => [...p, asFailure(notice("Not imported from this drop: {names}. Dropped here, StrixViewer reads .csv, .xlsx, .zip (shapefile), .shp, .gpkg, .kml / .kmz, .las logs, GeoTIFF / .gxf / .grd grids and .dxf / .obj files and Open Mining Format (.omf); point surveys (.xyz) open on the Geophysics tab.", { names: grouped.files.slice(0, 4).map((f) => f.name).join(", ") + (grouped.files.length > 4 ? " …" : "") }))]); // #3212 — the file named; an info, not a red notice left on screen
       else if (skipped) setNotices((p) => [...p, skippedNotice()]);
       return;
     }
@@ -1503,7 +1503,7 @@ export function makeImportPipeline(ctx, h) {
     if (files.length === 1 && !window.gsWatched?.delete(files[0].name)) { openImportModal(files[0]); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
     // TASKS.csv #229 — ignore a second drop-queue start while one is still draining (see
     // importActiveRef's own comment above processImportQueue) instead of stomping the in-flight queue.
-    if (importActiveRef.current) { setNotices((p) => [...p, notice("Already importing a previous drop — please wait for it to finish before dropping more files.")]); return; }
+    if (importActiveRef.current) { setNotices((p) => [...p, asFailure(notice("Already importing a previous drop — please wait for it to finish before dropping more files."))]); return; }
     importActiveRef.current = true;
     batchRowsRef.current = new WeakSet(); // #605
     setNotices((p) => [...p, notice("Importing {files} files — auto-detecting each one, will ask when unsure…", { files: files.length })]);

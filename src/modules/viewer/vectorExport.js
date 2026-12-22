@@ -2,7 +2,7 @@
 // were (same text, same indentation) so they are not in the startup bundle: loaded on the first export. c: the viewer's project, setNotices and
 // buildVectorFeatures, as they were in its closure at the click.
 import { t as tr } from "../../lib/i18n.js";
-import { errorNotice, notice, appendNotice } from "../../lib/notices.js";
+import { errorNotice, notice, appendNotice, asFailure } from "../../lib/notices.js";
 import { saveFile } from "../../lib/desktop.js";
 import { loadGpkg } from "../../lib/viewer/importHelpersCore.js";
 import { crsCell } from "../../lib/crsCell.js";
@@ -11,7 +11,7 @@ import { lockedSave, saveError } from "../../lib/describeError.js"; // TASKS.csv
 export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
   const exportVectorShapefile = async (kind, key, label, built = null) => { // built: #1025 — a map layer / boundary / sample set
     const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
+    if (!features.length) { setNotices((p) => [...p, asFailure(notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label }))]); return; }
     try {
       const { buildShapefileZip } = await import("../../lib/shapefile.js"); // #552 — on demand
       const tx = await import("../../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? null : await tx.exportCrs(project); if (!ex && project?.crsSet !== false) return; const epsg = ex?.epsg ?? null; // #1021; #2295: no CRS = no .prj; #2322: a tied grid through its tie
@@ -32,7 +32,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
   // context menu item — "needs an in-browser SQLite writer" — now built on sql.js, see src/lib/gpkg.js).
   const exportVectorGeoPackage = async (kind, key, label, built = null) => { // built: #1025 — a map layer / boundary / sample set
     const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
+    if (!features.length) { setNotices((p) => [...p, asFailure(notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label }))]); return; }
     try {
       const tableName = label.replace(/[^a-zA-Z0-9_]+/g, "_") || "layer";
       const tx = await import("../../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? null : await tx.exportCrs(project); if (!ex && project?.crsSet !== false) return; const epsg = ex?.epsg ?? null; // #1021; #2295: srs -1; #2322: a tied grid through its tie
@@ -52,7 +52,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
   // TASKS.csv #1025 (review #1016) — map layers, boundaries / claims, surface samples: Shapefile / GeoPackage / DXF
   // through the writers above, KML (WGS84) and CSV; the features come from lib/overlayExport.js (on demand)
   const exportVectorKML = async (label, built, kmlOpts = {}, fmt = "kml") => { // fmt "geojson": #2759
-    if (!built.features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
+    if (!built.features.length) { setNotices((p) => [...p, asFailure(notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label }))]); return; }
     try {
       const tx = await import("../../lib/tiedExport.js"), ex = await tx.exportCrs(project); if (!ex) return; const epsg = ex.epsg; // #1021; #2322 — a tied local grid: through its tie
       const ox = await import("../../lib/overlayExport.js");
@@ -72,7 +72,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
   // third output format. Elevations are written (#408) and the file is consistent R12 (#578), per src/lib/dxf.js.
   const exportVectorDXF = async (kind, key, label, built = null) => { // built: #1025 — a map layer / boundary / sample set
     const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
+    if (!features.length) { setNotices((p) => [...p, asFailure(notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label }))]); return; }
     try {
       // #1060 — one DXF layer per logged value, structure picks labelled dip/ddd: lib/viewer/vectorFeatures.js (#1017, tested)
       const { vectorDxfText } = await import("../../lib/viewer/vectorDxf.js"); // #552 — on demand
@@ -91,7 +91,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
   // TASKS.csv #2631 — GOCAD ASCII: points as a VSet (.vs) with the numeric attributes as properties, lines as a PLine (.pl); lib/gocadWrite.js
   const exportVectorGocad = async (kind, key, label, built = null) => {
     const { features, geomType } = built || await buildVectorFeatures(kind, key);
-    if (!features.length) { setNotices((p) => [...p, notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label })]); return; }
+    if (!features.length) { setNotices((p) => [...p, asFailure(notice("Nothing to export for \"{label}\" — no rows with usable/desurveyed coordinates.", { label }))]); return; }
     try {
       const tx = await import("../../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? null : await tx.exportCrs(project); if (!ex && project?.crsSet !== false) return; // as the Shapefile export: a tied grid through its tie, no CRS = 'Default'
       const { vectorGocadText } = await import("../../lib/viewer/vectorGocad.js");
@@ -102,7 +102,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
         g.ext === "pl" ? notice("Exported {n} line(s) from \"{label}\" as a GOCAD PLine (.pl).", { n: g.count, label })
           : g.properties.length ? notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs), with these numeric attributes as properties: {props}.", { n: g.count, label, props: g.properties.join(", ") })
             : notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs).", { n: g.count, label }),
-        ...(g.zMissing ? [notice("{n} vertex/vertices of \"{label}\" have no elevation: written at 0 in the GOCAD file.", { n: g.zMissing, label })] : [])]);
+        ...(g.zMissing ? [asFailure(notice("{n} vertex/vertices of \"{label}\" have no elevation: written at 0 in the GOCAD file.", { n: g.zMissing, label }))] : [])]);
     } catch (err) {
       setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("GOCAD export failed: {message}", { message: err.message }))]);
     }

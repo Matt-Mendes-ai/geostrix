@@ -49,7 +49,7 @@ import { assayIndicatorInGaps } from "../../lib/assayInGaps.js"; // TASKS.csv #2
 import { excludeQAQC } from "../../lib/qaqc.js";
 import { belowDetection, MOSTLY_BELOW } from "../../lib/floorShare.js";
 import { belowCutoffText } from "../../lib/belowDetectionText.js"; // TASKS.csv #4215 — a shell at the detection limit
-import { errorNotice, notice, appendNotice, infoNotice, withCode } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034; describeError: #5214
+import { errorNotice, notice, appendNotice, infoNotice, withCode, asFailure } from "../../lib/notices.js"; // infoNotice: #2047; withCode: #4034; describeError: #5214
 import { describeError, runFailure } from "../../lib/describeError.js"; // TASKS.csv #5287 (lazy-only since #5214): a run's failure, what failed, how to go on, the raw words behind More
 import { outcropBeddingRows } from "../../lib/viewer/outcropBedding.js"; // TASKS.csv #5243
 import { checkStackInputs, sameFieldOf, anyFix, isSingularError } from "../../lib/gempyInputCheck.js"; // TASKS.csv #3986
@@ -250,7 +250,7 @@ export function createModellingRuns(ctx, mcRef) {
 
   // TASKS.csv #5322 — a run's own surfaces, block and stamp go to the interpretation it was started in, not to the one shown when it lands
   const owner = runOwner(ctx.interpretationsNow, ctx.startedIn);
-  const ownerGone = (label) => setNotices((p) => [...p, notice("\"{label}\" was not added: its interpretation was deleted.", { label })]);
+  const ownerGone = (label) => setNotices((p) => [...p, asFailure(notice("\"{label}\" was not added: its interpretation was deleted.", { label }))]);
   const fileAway = (o) => landAway({ setImplicitSurfaces, meshes: implicitMeshesRef.current, setInterpretations: ctx.setInterpretations, ...o });
 
   const runSurfaceStack = async (rawSpecs, stackOpts = {}) => {
@@ -301,7 +301,7 @@ export function createModellingRuns(ctx, mcRef) {
         const parts = [];
         if (droppedPoints) parts.push(tr("{droppedPoints} point(s)", { droppedPoints }));
         if (droppedOrientations) parts.push(tr("{droppedOrientations} orientation(s)", { droppedOrientations }));
-        setNotices((p) => [...p, notice("\"{label}\": dropped {parts} with a missing or non-numeric value in {columns} before sending to the sidecar — check the source CSV for blank or non-numeric cells in those columns.", { label: spec.label, parts: parts.join(" and "), columns: columnsText(colPts, colOri) })]);
+        setNotices((p) => [...p, asFailure(notice("\"{label}\": dropped {parts} with a missing or non-numeric value in {columns} before sending to the sidecar — check the source CSV for blank or non-numeric cells in those columns.", { label: spec.label, parts: parts.join(" and "), columns: columnsText(colPts, colOri) }))]);
       }
       if (!points.length) { why.push(badPoints ? { kind: "invalid", label: spec.label, n: badPoints, columns: columnsText(colPts) } : { kind: "empty", label: spec.label }); setNotices((p) => [...p, notice("\"{label}\": no usable points left after removing invalid ones — skipped.", { label: spec.label })]); return; }
       // #2905: a layer-cake needs none; #3986: a surface with none is kept for the input check below, which gives it the nearest measured one
@@ -570,7 +570,7 @@ export function createModellingRuns(ctx, mcRef) {
         const words = { g: gb < 10 ? gb.toFixed(1) : Math.round(gb), warn: "", m: mins.toLocaleString(), how, x: x < 10 ? x.toFixed(1) : Math.round(x), p: solid.reduce((t, q) => t + q.points.length, 0).toLocaleString(), o: new Set(solid.flatMap((q) => q.orientations.map((r) => `${r.x},${r.y},${r.z},${r.dip},${r.azimuth}`))).size.toLocaleString(), s: solid.length, b: workOpts.blockCells.toLocaleString() };
         if (!await askConfirm(tr("This GemPy run is about {x} times a few-minute run ({p} contact points, {o} orientations, {s} surfaces, {b} cells): about {m} minutes {how} and {g} GB of memory{warn}. The 15-minute stop is off: Cancel on the status bar stops it. Fewer units, a smaller Model area or a lower Resolution (Model settings) shorten it. Run it?", words))) {
           setImplicitBusy(false);
-          setNotices((p) => [...p, notice("Not run: about {x} times the work of a run sized for a few minutes ({p} contact points, {o} orientations, {s} surfaces, a block of {b} cells): about {m} minutes {how}, and about {g} GB of memory{warn}. Fewer units, a smaller Model area or a lower Resolution (Model settings) shorten it.", words)]);
+          setNotices((p) => [...p, asFailure(notice("Not run: about {x} times the work of a run sized for a few minutes ({p} contact points, {o} orientations, {s} surfaces, a block of {b} cells): about {m} minutes {how}, and about {g} GB of memory{warn}. Fewer units, a smaller Model area or a lower Resolution (Model settings) shorten it.", words))]);
           return;
         }
         overWork = x;
@@ -641,7 +641,7 @@ export function createModellingRuns(ctx, mcRef) {
     // in the wrong project, at the wrong place. Not added; said plainly.
     if (!isSameProject(projectToken)) {
       setTaskProgress?.(null);
-      setNotices((p) => [...p, notice("{label} finished after you switched to another project, so its result was NOT added here (it belongs to the project it was started from, in another frame). Switch back and run it again there.", { label })]);
+      setNotices((p) => [...p, asFailure(notice("{label} finished after you switched to another project, so its result was NOT added here (it belongs to the project it was started from, in another frame). Switch back and run it again there.", { label }))]);
       return;
     }
     setTaskProgress?.({ label, pct: 100 });
@@ -872,7 +872,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (res.orientationsDeduplicated > 0) setNotices((p) => [...p, notice("{orientationsDeduplicated} repeated orientation(s) were given to GemPy once rather than once per unit: in an onlap stack every unit shares one field, so the copies added solve time but no information.", { orientationsDeduplicated: res.orientationsDeduplicated })]);
     if (reachNotes.length) setNotices((p) => [...p, appendNotice(notice("Surfaces stop near their own contacts: {list}. For the solver the model box reaches {px} m (east-west), {py} m (north-south) and {pz} m (vertically) past these contacts, so its cells are {cell} m; the surfaces are cut back to the distances above. It was sized to these contacts, not to every hole in the project. Model settings changes the distance or fills the box.", { list: reachNotes.join("; "), px: Math.round(boxPadM.x), py: Math.round(boxPadM.y), pz: Math.round(boxPadM.z), cell: Math.round(Math.max(...blockCellsM(extent, resolution))) /* #2624: the shaped block */ }) /* box pads, cells: #2229 */,
       vPad != null && colHit ? " " + tr("Its height follows the drilling under it ({area}): RL {top} ({topHole}) to RL {bottom} ({bottomHole}), each hole to its logged depth.", { area: modelArea === "checked" ? tr("the holes checked in the Holes list") : tr("every hole in the box"), top: Math.round(colHit.max + (originRef.current?.z || 0)), topHole: colHit.maxHole ?? "?", bottom: Math.round(colHit.min + (originRef.current?.z || 0)), bottomHole: colHit.minHole ?? "?" }) /* project RL: + the scene origin, as extentOrigin (#1378) */ : "") /* #2616 */]);
-    if (missing.length) setNotices((p) => [...p, notice("GemPy returned no mesh for: {missing} (try adding more points or a wider spread of orientations for those).", { missing: missing.join(", ") })]);
+    if (missing.length) setNotices((p) => [...p, asFailure(notice("GemPy returned no mesh for: {missing} (try adding more points or a wider spread of orientations for those).", { missing: missing.join(", ") }))]);
     // TASKS.csv #2376 (review #2325, WA uranium) — the stack's surfaces cannot cross (one field), but their order is the field's level at
     // each one's own contacts and can come out unlike the order given: said from the surfaces as drawn, at every collar they reach
     if (orderSurfs.length > 1) {
@@ -894,7 +894,7 @@ export function createModellingRuns(ctx, mcRef) {
     else if (ground.why === "underground") setNotices((p) => [...p, notice("No terrain is loaded and the collars look drilled from underground, so nothing was cut at the ground: the surfaces may run above it.")]);
     { const tall = boxTallerThanDrilling(extent, traces); if (tall) setNotices((p) => [...p, notice("The model box is {r} times as tall as the drilling in it ({box} m against {drill} m), so most of each unit volume is rock no hole reached.", { r: tall.ratio.toFixed(1), box: Math.round(tall.boxM), drill: Math.round(tall.drillM) })]); }
     if (nonFinite.length) setNotices((p) => [...p, notice("GemPy returned some invalid (NaN) vertices — the surface is shown without the triangles that used them, so it may have holes: {nonFinite}. Usually too few points / orientations for the extent or resolution.", { nonFinite: nonFinite.join("; ") })]); // #314
-    if (badFaces.length) setNotices((p) => [...p, notice("GemPy returned triangles that point at missing vertices; they were left out: {badFaces}.", { badFaces: badFaces.join("; ") })]); // #4636
+    if (badFaces.length) setNotices((p) => [...p, asFailure(notice("GemPy returned triangles that point at missing vertices; they were left out: {badFaces}.", { badFaces: badFaces.join("; ") }))]); // #4636
     // TASKS.csv #356 — model vs logs, and unit volumes, from the lithology block. Every logged interval of a
     // modelled unit (by its code / group codes) is sampled at its midpoint in the model; the report says
     // what share of the logged metres the model puts in the same unit, per unit and the worst holes.
@@ -902,7 +902,7 @@ export function createModellingRuns(ctx, mcRef) {
     // ground, and nothing here is a resource.
     // TASKS.csv #593 — the block was asked for but did not come back (an older engine, or the sync fallback before
     // it forwarded the request): say why the model check, volumes and "Add as block model" are missing
-    if (!res.block) setNotices((p) => [...p, notice("The Python engine did not return the model's lithology block, so the model check, unit volumes and \"Add as block model\" are not available for this run. Updating GeoStrix (its engine is bundled) brings them back.")]);
+    if (!res.block) setNotices((p) => [...p, asFailure(notice("The Python engine did not return the model's lithology block, so the model check, unit volumes and \"Add as block model\" are not available for this run. Updating GeoStrix (its engine is bundled) brings them back."))]);
     // TASKS.csv #1684 — a "Base of X" run (one overburden_base surface): GemPy's block labels the volume UNDER a surface with
     // that surface's unit, but here the unit lies ABOVE its base and what lies below is not modelled, so the labels are
     // swapped before the model check, the volumes, the sections and "Add as block model" read them
@@ -1193,7 +1193,7 @@ export function createModellingRuns(ctx, mcRef) {
       const spreadTo = owner.away(), madeVox = [], addOwn = (m) => madeVox.push(addVoxelModel(spreadTo ? { ...m, visible: false } : m)); // #5322
       const elapsed = (performance.now() - tStart) / 1000;
       if (distances.length < 3) {
-        setNotices((p) => [...p, notice("Sensitivity for \"{label}\" {v} after {distances} usable realization(s){v2} — at least 3 are needed, so no spread was produced.", { label: bSpec.label, v: cancelled ? tr("cancelled") : tr("stopped"), distances: distances.length, v2: failed ? tr(" ({failed} failed in GemPy)", { failed }) : "" })]);
+        setNotices((p) => [...p, asFailure(notice("Sensitivity for \"{label}\" {v} after {distances} usable realization(s){v2} — at least 3 are needed, so no spread was produced.", { label: bSpec.label, v: cancelled ? tr("cancelled") : tr("stopped"), distances: distances.length, v2: failed ? tr(" ({failed} failed in GemPy)", { failed }) : "" }))]);
         return;
       }
       const summary = spreadSummary(distances); // over the ON-SURFACE vertices only (see `measured`)
@@ -1611,9 +1611,9 @@ export function createModellingRuns(ctx, mcRef) {
     }
 
     if (!points.length) {
-      if (!silent) setNotices((p) => [...p, domain ? notice("No lithology intervals for \"{unitName}\" fall inside domain \"{name}\" — nothing to model.", { unitName, name: domain.name })
+      if (!silent) setNotices((p) => [...p, domain ? asFailure(notice("No lithology intervals for \"{unitName}\" fall inside domain \"{name}\" — nothing to model.", { unitName, name: domain.name }))
         : underOvbSkipped ? notice("{unitName} has no top of its own: every start is the cover's base.", { unitName, n: underOvbSkipped }) // TASKS.csv #4218 — the reason, as the last word
-        : notice("No lithology intervals found for \"{unitName}\" — nothing to model.", { unitName })]);
+        : asFailure(notice("No lithology intervals found for \"{unitName}\" — nothing to model.", { unitName }))]);
       return null;
     }
     // TASKS.csv #85 — drop control points too isolated (along the declared structural trend) to trust.
@@ -1622,7 +1622,7 @@ export function createModellingRuns(ctx, mcRef) {
       setNotices((p) => [...p, notice("Search ellipsoid: excluded {v} of {points} \"{unitName}\" point(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.", { v: points.length - supportedPoints.length, points: points.length, unitName, minSamples: searchEllipsoid.minSamples })]);
     }
     if (!supportedPoints.length) {
-      if (!silent) setNotices((p) => [...p, notice("All \"{unitName}\" points were excluded by the search ellipsoid — widen its ranges or lower the minimum neighbour count.", { unitName })]);
+      if (!silent) setNotices((p) => [...p, asFailure(notice("All \"{unitName}\" points were excluded by the search ellipsoid — widen its ranges or lower the minimum neighbour count.", { unitName }))]);
       return null;
     }
     points.length = 0; points.push(...supportedPoints);
@@ -1772,7 +1772,7 @@ export function createModellingRuns(ctx, mcRef) {
     const tags = new Set([...specs.flatMap((s) => s.sectionTags || []), ...(explicitSurfaces || []).map((d) => d.name)]); // #811: an explicit surface's lines are its own
     const other = new Map();
     for (const s of sections || []) for (const c of s.contacts || []) if (c.isUpperContact && !tags.has(c.unit)) other.set(c.unit, (other.get(c.unit) || 0) + 1);
-    if (other.size) setNotices((p) => [...p, notice("Drawn cross-section contacts not used by this run (their unit matches none of its units): {v}. Re-tag them in the section window, or add that unit to the run.", { v: [...other].map(([u, n]) => `${u} ×${n}`).join(", ") })]);
+    if (other.size) setNotices((p) => [...p, asFailure(notice("Drawn cross-section contacts not used by this run (their unit matches none of its units): {v}. Re-tag them in the section window, or add that unit to the run.", { v: [...other].map(([u, n]) => `${u} ×${n}`).join(", ") }))]);
   };
   const runImplicitModel = async (unitName, runOpts = {}) => { // runOpts.ensemble — TASKS.csv #52 (a)
     if (!unitName) return;
@@ -1780,7 +1780,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (!traces.length) { setNotices((p) => [...p, noCollarsNotice(tr("the implicit model"), layers, assays)]); return; }
     // TASKS.csv #176 — a `group:<id>` pick resolves to its group object here; the raw-code path is untouched.
     const target = resolveLithoTarget(unitName);
-    if (!target) { setNotices((p) => [...p, notice("That lithology group no longer exists — pick another unit.")]); return; }
+    if (!target) { setNotices((p) => [...p, asFailure(notice("That lithology group no longer exists — pick another unit."))]); return; }
     if (isLeftOutUnit(modellingCodes, mcodeGroupOf, typeof target === "object" ? target.name : target)) { setNotices((p) => [...p, notice("Left out of the model: {codes}.", { codes: typeof target === "object" ? target.name : target })]); return; } // TASKS.csv #4026
     const spec = gatherLithoSurfaceSpec(target, traces, { mapConstraint });
     if (!spec) return;
@@ -1899,12 +1899,12 @@ export function createModellingRuns(ctx, mcRef) {
     const otherSkipped = youngestSkipped ? skipped.slice(1) : skipped; // overburden is never in skipped, so the youngest is first
     if (youngestSkipped) setNotices((p) => [...p, notice("{unit}: no top contacts it can use (the notes above say why). As the youngest unit of the stack it needs none: the stack is modelled from the top of the unit below it down.", { unit: youngestName })]);
     if (coverCC?.cover && coverCC.onto.length > 1) setNotices((p) => [...p, withCode(infoNotice(coverAdvice(youngestName, coverCC, { stack: true })), "cover", { unit: youngestName })]); // code: #4034 // #3997: on several rocks (on one, it is a layer like the rest)
-    if (otherSkipped.length) setNotices((p) => [...p, notice("Skipping from the stack (no top contacts it can use — no intervals, or every start is at a hole start or under casing, overburden, a cross-cutting or an older unit; the notes above say which): {skipped}.", { skipped: otherSkipped.join(", ") }) /* #1370 */]);
+    if (otherSkipped.length) setNotices((p) => [...p, asFailure(notice("Skipping from the stack (no top contacts it can use — no intervals, or every start is at a hole start or under casing, overburden, a cross-cutting or an older unit; the notes above say which): {skipped}.", { skipped: otherSkipped.join(", ") })) /* #1370 */]);
     // one surface left because the youngest unit needs no top, or because overburden's base is folded into the unit under it (#1684):
     // that contact is still a model — a stack of one is the same solve (runSurfaceModel is runSurfaceStack([spec]))
     const oneContactOk = specs.length === 1 && (youngestSkipped || ovbAt >= 0);
     if (oneContactOk) setNotices((p) => [...p, notice("One contact to model: {surface}. The stack has no second surface to keep it from crossing, so it is solved on its own.", { surface: ovbAt >= 0 && targets[ovbAt + 1] ? tr("{surface} (the base of {ovb})", { surface: specs[0].label, ovb: typeof targets[ovbAt] === "object" ? targets[ovbAt].name : targets[ovbAt] }) : youngestSkipped ? tr("{surface} (the base of {unit})", { surface: specs[0].label, unit: youngestName }) : specs[0].label })]);
-    if (specs.length < 2 && !oneContactOk) { setNotices((p) => [...p, notice("Need at least 2 units with data to model a stack — add more units or check your lithology import.")]); return; }
+    if (specs.length < 2 && !oneContactOk) { setNotices((p) => [...p, asFailure(notice("Need at least 2 units with data to model a stack — add more units or check your lithology import."))]); return; }
     noteUnmatchedDrawnContacts(specs);
     let packages = 0; // TASKS.csv #1309
     if (breakAt.size) {
@@ -1937,7 +1937,7 @@ export function createModellingRuns(ctx, mcRef) {
     const unitBox = unitPts.length ? { xmin: arrMin(unitPts.map((p) => p.x)) + oW.x, xmax: arrMax(unitPts.map((p) => p.x)) + oW.x, ymin: arrMin(unitPts.map((p) => p.y)) + oW.y, ymax: arrMax(unitPts.map((p) => p.y)) + oW.y, zmin: arrMin(unitPts.map((p) => p.z)) + oW.z, zmax: arrMax(unitPts.map((p) => p.z)) + oW.z } : null;
     stackFaults.forEach((key) => {
       const f = gatherFaultSpec(key, traces, unitBox);
-      if (f.spec) { faultSpecs.push(f.spec); faultKey.set(key, f.spec); } else setNotices((p) => [...p, notice("Fault \"{v}\" left out: {why}", { v: key.replace("|", " — "), why: f.why })]);
+      if (f.spec) { faultSpecs.push(f.spec); faultKey.set(key, f.spec); } else setNotices((p) => [...p, asFailure(notice("Fault \"{v}\" left out: {why}", { v: key.replace("|", " — "), why: f.why }))]);
       faultWarnings.push(...(f.warnings || [])); // #1372 — said after the run: the run's own messages pushed them out of the last six
       if (f.spec && f.random) randomFaults.push(f.random);
     });
@@ -2041,9 +2041,9 @@ export function createModellingRuns(ctx, mcRef) {
   // predicted geological map scored against the loaded map (#758).
   const runMapModel = async (p) => {
     const terrain = terrainForClipRef.current;
-    if (!terrain) { setNotices((q) => [...q, notice("A model from the map needs a terrain: the contacts and measurements are placed on the ground surface. Fetch or import one first (Maps > Terrain).")]); return; }
+    if (!terrain) { setNotices((q) => [...q, asFailure(notice("A model from the map needs a terrain: the contacts and measurements are placed on the ground surface. Fetch or import one first (Maps > Terrain)."))]); return; }
     const order = (p.order || []).filter(Boolean);
-    if (order.length < 2) { setNotices((q) => [...q, notice("Put at least two stratigraphic units in the order to model.")]); return; }
+    if (order.length < 2) { setNotices((q) => [...q, asFailure(notice("Put at least two stratigraphic units in the order to model."))]); return; }
     const o = originRef.current;
     // TASKS.csv #927 — on the ground; #2410 — where the terrain has no data, at the map layer's own elevation (its Elev.), counted, not skipped
     const planZ = Number.isFinite(Number(p.layer?.elevation)) ? Number(p.layer.elevation) : null;
@@ -2134,7 +2134,7 @@ export function createModellingRuns(ctx, mcRef) {
       .map(({ m, z }) => ({ ...api(m.x, m.y, z), dip: m.dip, azimuth: m.dipDir, ...(breaks.size ? { pkg: mapOrientationPackage(m) } : {}) }));
     // TASKS.csv #2409 (review #2325, WA uranium) — a buried, flat deposit has no outcrop measurement: with logged contacts in use, each top gets
     // an orientation fitted from its own contact points (a least-squares plane), instead of the run refusing
-    if (!orientations.length && holeN < 3) { setNotices((q) => [...q, notice("No orientations on the terrain: import outcrop measurements (bedding) or fetch a terrain that covers the map so contact dips can be fitted.")]); return; }
+    if (!orientations.length && holeN < 3) { setNotices((q) => [...q, asFailure(notice("No orientations on the terrain: import outcrop measurements (bedding) or fetch a terrain that covers the map so contact dips can be fitted."))]); return; }
     const fittedTops = [];
     const specs = [], empty = [];
     const surfPkg = new Map(surfacePackages(order.length, breaks).map((k, i) => [order[i], k])), estimatedIn = new Set(); // #1309
@@ -2157,7 +2157,7 @@ export function createModellingRuns(ctx, mcRef) {
       if (!pts.length) { empty.push(u); return; }
       specs.push({ label: `Top of ${u}`, meshName: u, points: pts, orientations: oriFor(u, pts), ...(breaks.size ? { package: surfPkg.get(u) } : {}), color: unitColour(u), type: "stratigraphic_contact", codes: [u], params: { mapModel: { layer: p.layer.name, field: p.field, order, contactPoints: pts.length } } });
     });
-    if (specs.length < 1) { setNotices((q) => [...q, notice("None of the units below the youngest one shares a contact with a unit above it on the map, so there is nothing to model. Check the order.")]); return; }
+    if (specs.length < 1) { setNotices((q) => [...q, asFailure(notice("None of the units below the youngest one shares a contact with a unit above it on the map, so there is nothing to model. Check the order."))]); return; }
     if (fittedTops.length) setNotices((q) => [...q, notice("No outcrop orientation: {n} orientation(s) fitted from the logged contacts, a least-squares plane through each top's contact points ({list}). A buried deposit with no bedding builds this way; outcrop measurements replace them.", { n: fittedTops.length, list: fittedTops.map((f) => `${f.u}: ${f.n} points, dip ${f.dip.toFixed(1)}° toward ${Math.round(f.az)}°`).join("; ") })]); // #2409
     // TASKS.csv #3989 — a fault's trace every FAULT_STEP_M (a short one in at least 4 steps), its end kept, and its dip about every km (2 to 8):
     // it was every 25 m with a dip every 8th point, and the work budget does not thin faults (thinForWork), so on Mount Raymond the six picked
@@ -2251,16 +2251,16 @@ export function createModellingRuns(ctx, mcRef) {
     if (!traces.length) { setNotices((p) => [...p, noCollarsNotice(tr("the structural model"), layers, assays)]); return; }
 
     let rows = (opts.rows || layers.structure || []).filter((s) => String(s.value).toUpperCase() === String(structType).toUpperCase() && s.dip != null && s.azimuth != null && !isNaN(s.dip) && !isNaN(s.azimuth));
-    if (!rows.length) { setNotices((p) => [...p, notice("No \"{structType}\" structure picks with dip/azimuth found — nothing to model.", { structType })]); return; }
+    if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" structure picks with dip/azimuth found — nothing to model.", { structType }))]); return; }
     const domain = domains.find((d) => d.id === modelDomainId);
     rows = filterRowsByDomain(rows, traces, (s) => s.depth);
-    if (!rows.length) { setNotices((p) => [...p, notice("No \"{structType}\" picks fall inside domain \"{v}\" — nothing to model.", { structType, v: domain?.name })]); return; }
+    if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" picks fall inside domain \"{v}\" — nothing to model.", { structType, v: domain?.name }))]); return; }
     const preEllipsoid = rows.length;
     rows = filterRowsBySearchEllipsoid(rows, traces, (s) => s.depth);
     if (searchEllipsoid.enabled && rows.length < preEllipsoid) {
       setNotices((p) => [...p, notice("Search ellipsoid: excluded {v} of {preEllipsoid} \"{structType}\" pick(s) with fewer than {minSamples} neighbour(s) inside the ellipsoid.", { v: preEllipsoid - rows.length, preEllipsoid, structType, minSamples: searchEllipsoid.minSamples })]);
     }
-    if (!rows.length) { setNotices((p) => [...p, notice("All \"{structType}\" picks were excluded by the search ellipsoid — widen its ranges or lower the minimum neighbour count.", { structType })]); return; }
+    if (!rows.length) { setNotices((p) => [...p, asFailure(notice("All \"{structType}\" picks were excluded by the search ellipsoid — widen its ranges or lower the minimum neighbour count.", { structType }))]); return; }
 
     // TASKS.csv #362 — one surface per named structure. Picks carrying a structure_id are modelled per ID;
     // picks without one form their own group. Without any IDs, all picks of the type are still one surface
@@ -2818,7 +2818,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // 1.6° midplane pair across clusters 3-5 km apart, two meaningless surfaces in the project. Such a code now adds nothing.
         const setPerHole = used.length / Math.max(1, new Set(used.map((i) => i.holeId)).size);
         if ((pl.rmsOffPlane != null && pl.rmsOffPlane > 10 * Math.max(th.trueMean || 0, 0.5)) || setPerHole > 2.5) {
-          setNotices((p) => [...p, notice("\"{label}\": no surface, solid or volume was made: the intercepts do not behave like one vein (midpoints {v} m RMS off one plane for a {v2} m mean thickness, {v3} intercepts in {holes} hole(s), {v4} per hole). This code is a vein SET or stockwork: split it into single veins (Modelling codes: number it or connect intervals between holes, set the new codes cross-cutting, then model each here) or model the set as an envelope of where it occurs ({route}).", { route: veinLayer === "litho" ? tr("Alteration > Layer: Lithology, or Modelling codes > Build a closed body") : tr("Alteration > Layer: Veins, with its density as the floor when logged"), /* #2533 — a route that works for the layer the code is in */ label, v: pl.rmsOffPlane != null ? Number(pl.rmsOffPlane).toFixed(1) : "?", v2: Number(th.trueMean || 0).toFixed(2), v3: used.length, holes: new Set(used.map((i) => i.holeId)).size, v4: setPerHole.toFixed(1) })]);
+          setNotices((p) => [...p, asFailure(notice("\"{label}\": no surface, solid or volume was made: the intercepts do not behave like one vein (midpoints {v} m RMS off one plane for a {v2} m mean thickness, {v3} intercepts in {holes} hole(s), {v4} per hole). This code is a vein SET or stockwork: split it into single veins (Modelling codes: number it or connect intervals between holes, set the new codes cross-cutting, then model each here) or model the set as an envelope of where it occurs ({route}).", { route: veinLayer === "litho" ? tr("Alteration > Layer: Lithology, or Modelling codes > Build a closed body") : tr("Alteration > Layer: Veins, with its density as the floor when logged"), /* #2533 — a route that works for the layer the code is in */ label, v: pl.rmsOffPlane != null ? Number(pl.rmsOffPlane).toFixed(1) : "?", v2: Number(th.trueMean || 0).toFixed(2), v3: used.length, holes: new Set(used.map((i) => i.holeId)).size, v4: setPerHole.toFixed(1) }))]);
           return true; // #4014: the next sheet still lands
         }
         const fwSurf = stamp(model.footwall, "footwall", 0x3d8ecf, 0.75, "vein_footwall");
@@ -2920,9 +2920,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
     const numSrc = findNumericSource(numericSymbol, { layers, customLayers, logValidRange }); // logValidRange: #3116
     const srcData = numSrc ? sourceAssays(numSrc, { layers, customLayers }) : null;
     const symbol = numSrc ? numSrc.symbol : (numericSymbol || assayElements[0]?.symbol);
-    if (!symbol) { setNotices((p) => [...p, notice("No assay elements loaded — import assays before running the numeric model.")]); return; }
+    if (!symbol) { setNotices((p) => [...p, asFailure(notice("No assay elements loaded — import assays before running the numeric model."))]); return; }
     if (!collars.length) { setNotices((p) => [...p, noCollarsNotice(tr("the numeric model"), layers, assays)]); return; }
-    if (!Number.isFinite(numericCutoff)) { setNotices((p) => [...p, notice("Enter a numeric cut-off grade.")]); return; }
+    if (!Number.isFinite(numericCutoff)) { setNotices((p) => [...p, asFailure(notice("Enter a numeric cut-off grade."))]); return; }
     const elementUnits = Object.fromEntries((numSrc ? srcData.assayElements : assayElements).map((e) => [e.symbol, e.unit]));
     const unit = elementUnits[symbol] || "ppm";
     const unitL = gradeUnitLabel(symbol, unit); // TASKS.csv #2218 — what a person reads: 'Au > 1 g/t shell' (#1680); unit stays the stored one

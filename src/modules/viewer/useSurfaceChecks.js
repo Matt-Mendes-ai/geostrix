@@ -3,7 +3,7 @@
 // TASKS.csv #4264 — the work itself is in surfaceChecksRun.js, loaded when a button is pressed (it was about 7 kB of the first screen's JavaScript); this hook keeps the busy flags.
 import { useCallback, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
-import { errorNotice, notice, replaceNotices } from "../../lib/notices.js";
+import { errorNotice, notice, replaceNotices, asFailure } from "../../lib/notices.js";
 
 export function useSurfaceChecks({ implicitSurfaces, surfaceLabels, implicitMeshesRef, implicitGroupRef, surfaceGeomCacheRef, setNotices, setImplicitSurfaces }) {
   // ---------- TASKS.csv #90 — topological relationship checking ----------
@@ -13,7 +13,7 @@ export function useSurfaceChecks({ implicitSurfaces, surfaceLabels, implicitMesh
   // converting tens of thousands of vertices just to ask a yes/no question.
   const [topologyBusy, setTopologyBusy] = useState(false);
   const runTopologyCheck = useCallback(() => {
-    if (!implicitSurfaces.length) { setNotices((p) => [...p, notice("No generated surfaces to check yet.")]); return; }
+    if (!implicitSurfaces.length) { setNotices((p) => [...p, asFailure(notice("No generated surfaces to check yet."))]); return; }
     setTopologyBusy(true);
     // Deferred a tick so the "Checking..." state actually paints before a multi-second check on large
     // meshes blocks the main thread — same pattern the modelling tools use for their own busy state.

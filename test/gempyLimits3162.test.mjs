@@ -139,7 +139,7 @@ test("a drillhole stack over the work budget is asked about before the run (afte
   assert.ok(at < s.indexOf("\"Running {label} ("), "before the run starts");
   const block = s.slice(at, at + 4200);
   assert.match(block, /if \(!await askConfirm\(tr\("This GemPy run is about \{x\} times a few-minute run/); // #3899: shorter
-  assert.match(block, /setImplicitBusy\(false\);\s*setNotices\(\(p\) => \[\.\.\.p, notice\("Not run: about \{x\} times the work/);
+  assert.match(block, /setImplicitBusy\(false\);\s*setNotices\(\(p\) => \[\.\.\.p, asFailure\(notice\("Not run: about \{x\} times the work/);
   assert.match(block, /overWork = x;/);
   assert.doesNotMatch(block, /thinForWork/, "logged picks are not thinned");
   for (const l of ["es", "pt", "fr", "ar"]) {
