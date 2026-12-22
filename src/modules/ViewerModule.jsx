@@ -66,7 +66,8 @@ import { createProjectBinder } from "../lib/projectBinder.js"; // TASKS.csv #465
 import { symbolRadiusByMedium } from "../lib/viewer/surfaceSymbols.js"; // TASKS.csv #1346
 import { TaskPaneHeader, PaneNotice } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { useGeomlResultScope } from "./viewer/useGeomlResultScope.js"; // TASKS.csv #4028
-const ModellingSidebar = lazyPart(() => import("./viewer/ModellingSidebar.jsx")); // TASKS.csv #5349 — startup size
+import { lazyRetry } from "../lib/lazyRetry.jsx"; import { loadModellingSidebar } from "../lib/modellingSidebarLoad.js"; // TASKS.csv #5349 — startup size
+const ModellingSidebar = lazyRetry(loadModellingSidebar);
 const ModeRibbons = lazyPart(() => import("./viewer/ModeRibbons.jsx")); // TASKS.csv #3904; #3961: Modelling / Mine design / Targeting only, loaded after the first frame
 const BackgroundColourBox = lazyPart(() => import("./viewer/BackgroundColourBox.jsx")); // TASKS.csv #3966 — Edit > Background colour...
 import { Rows3, Crosshair, Target, SquareSplitVertical } from "../components/icons.js"; // TASKS.csv #445 step 4 — memoised lucide icons // #458 ribbon icons
@@ -247,7 +248,7 @@ import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
 import { useLodTiles } from "./viewer/useLodTiles.js"; // TASKS.csv #3252
 const RastersTerrainSection = lazyPart(() => import("./viewer/RastersTerrainSection.jsx")); // TASKS.csv #3891; #4075 — startup size: only a project with a raster or a terrain draws it
 import { preloadWhenIdle } from "../lib/idlePreload.js"; // TASKS.csv #4075 — the parts above, fetched once the window is idle
-preloadWhenIdle([() => import("../components/StepPane.jsx"), () => import("./viewer/ModellingSidebar.jsx"), () => import("./viewer/HoleFilterBar.jsx"), () => import("./viewer/RastersTerrainSection.jsx")]);
+preloadWhenIdle([() => import("../components/StepPane.jsx"), loadModellingSidebar, () => import("./viewer/HoleFilterBar.jsx"), () => import("./viewer/RastersTerrainSection.jsx")]);
 import { useSurfaceUndo, stashSurface } from "./viewer/surfaceUndo.js"; // TASKS.csv #3494 — Undo / Redo for the model surfaces
 import { useModelling } from "./viewer/useModelling.js";
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969

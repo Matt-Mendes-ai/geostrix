@@ -34,7 +34,7 @@ test("#4075 the AI app's hooks load their work on the first request, and answer 
 });
 
 test("#4075 what the first screen would otherwise wait for is fetched when idle, after the first frame", () => {
-  assert.match(vm, /preloadWhenIdle\(\[\(\) => import\("\.\.\/components\/StepPane\.jsx"\), \(\) => import\("\.\/viewer\/ModellingSidebar\.jsx"\), \(\) => import\("\.\/viewer\/HoleFilterBar\.jsx"\), \(\) => import\("\.\/viewer\/RastersTerrainSection\.jsx"\)\]\)/);
+  assert.match(vm, /preloadWhenIdle\(\[\(\) => import\("\.\.\/components\/StepPane\.jsx"\), loadModellingSidebar, \(\) => import\("\.\/viewer\/HoleFilterBar\.jsx"\), \(\) => import\("\.\/viewer\/RastersTerrainSection\.jsx"\)\]\)/);
   const p = read("src/lib/idlePreload.js");
   assert.ok(p.includes("requestIdleCallback") && p.includes("setTimeout") && p.includes(".catch(() => {})") && p.includes('typeof window === "undefined"'));
 });

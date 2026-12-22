@@ -17190,5 +17190,6 @@
   "Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.": "Le krigeage ordinaire pondère les sondages les plus proches par des variogrammes 2D ajustés à leur GT et à leur épaisseur; l'inverse de la distance, par la distance seule.",
   "Downhole thickness (m)": "Épaisseur en sondage (m)",
   "Downhole GT ({u})": "GT en sondage ({u})",
-  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "Un résultat n'est ouvert que là où la coupe n'a pas pu être fermée, par exemple quand la surface s'arrête dans le solide."
+  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "Un résultat n'est ouvert que là où la coupe n'a pas pu être fermée, par exemple quand la surface s'arrête dans le solide.",
+  "Load failed: {message}": "Échec du chargement : {message}"
 }
