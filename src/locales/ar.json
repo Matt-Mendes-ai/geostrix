@@ -1208,7 +1208,7 @@
   "{list} not checked or filled: unit not read.": "لم يُتحقق من {list} ولم تُملأ: الوحدة لم تُقرأ.",
   "Ask the lab for them in ppm or %.": "اطلبها من المختبر بوحدة ppm أو %.",
   "No sample in {files} matches a loaded assay.": "لا تطابق أي عينة في {files} تحليلًا محمّلًا.",
-  "For drill samples with no ID: if you have them one row per sample, remove their file under Imported files & elements, then import that with Sample ID set.": "لعينات الحفر التي بلا معرّف: إن كانت لديك بصف واحد لكل عينة، فأزل ملفها من «الملفات والعناصر المستوردة»، ثم استورد ذلك الملف مع تعيين معرّف العينة.",
+  "For drill samples with no ID: remove their file under Imported files & elements, then import it again with Sample ID set.": "لعينات الحفر التي بلا معرّف: أزل ملفها من «الملفات والعناصر المستوردة»، ثم استورده من جديد مع تعيين معرّف العينة.",
   "Check this certificate is for these assays.": "تأكد من أن هذه الشهادة تخص هذه التحاليل.",
   "Certificate samples read: {n}.": "عينات الشهادة المقروءة: {n}.",
   "Assay rows with no sample ID: {n}.": "صفوف التحاليل بلا معرّف عينة: {n}.",

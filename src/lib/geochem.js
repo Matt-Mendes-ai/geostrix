@@ -434,8 +434,30 @@ export function mergeAssayRows(prev, incoming) {
   // and must never be merged INTO the original (re-importing the same QC sample still merges with itself)
   const key = (r) => `${r.hole_id}|${r.from}|${r.to}|${r.source || ""}${isMarkedQcRow(r) ? `|qc:${r.sample_id || r.sample_type}` : ""}`;
   const out = (prev || []).slice();
-  const existing = new Map(); // key -> indices in `out` of the earlier rows, in order
-  out.forEach((r, i) => { const k = key(r); if (!existing.has(k)) existing.set(k, []); existing.get(k).push(i); });
+  // TASKS.csv #5353 — two samples on one interval: a row goes to the one with its ID, whatever order the file has them in (by order alone,
+  // a later file holding only the second sample landed on the first and renamed it)
+  const idOf = (r) => String(r.sample_id ?? "").trim();
+  const existing = new Map(); // key -> { all: indices in `out` of the earlier rows, in order; ids: sample ID -> the same indices }
+  out.forEach((r, i) => {
+    const k = key(r), id = idOf(r);
+    if (!existing.has(k)) existing.set(k, { all: [], ids: new Map() });
+    const e = existing.get(k);
+    e.all.push(i);
+    if (!e.ids.has(id)) e.ids.set(id, []);
+    e.ids.get(id).push(i);
+  });
+  const fileIds = new Map(); // key -> the one ID this file has there, or null when it has several
+  incoming.forEach((r) => { const k = key(r), id = idOf(r); if (id) fileIds.set(k, fileIds.has(k) && fileIds.get(k) !== id ? null : id); });
+  const taken = new Set();
+  const next = (list) => { while (list?.length && taken.has(list[0])) list.shift(); return list?.shift(); };
+  const match = (r, k) => {
+    const e = existing.get(k), id = idOf(r);
+    if (!e) return undefined;
+    if (!id) return next(e.all);
+    // one sample on each side is the same sample, its ID added or changed; with several, an ID nobody there has is a new sample
+    const several = fileIds.get(k) === null || [...e.ids.keys()].filter(Boolean).length > 1;
+    return next(e.ids.get(id)) ?? next(e.ids.get("")) ?? (several ? undefined : next(e.all));
+  };
   const seen = new Map(); // key -> occurrences so far in `incoming`
   let merged = 0, added = 0, repeatedInFile = 0;
   incoming.forEach((r) => {
@@ -443,7 +465,8 @@ export function mergeAssayRows(prev, incoming) {
     const n = seen.get(k) || 0;
     seen.set(k, n + 1);
     if (n > 0) repeatedInFile++;
-    const i = existing.get(k)?.[n];
+    const i = match(r, k);
+    if (i != null) taken.add(i);
     if (i == null) { if (r.cleared) { const { cleared, ...rest } = r; out.push(rest); } else out.push(r); added++; return; } // cleared: #3196
     const old = out[i];
     const quals = { ...(old.qualifiers || {}) };

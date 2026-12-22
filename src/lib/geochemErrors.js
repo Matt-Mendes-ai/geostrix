@@ -19,13 +19,13 @@ export const unitNotRead = (headers, files) => describeError({
   details: { file: files.join(", ") },
 });
 
-// noId: drill rows with no sample id. Only a one-row-per-sample file has a Sample ID field, hence the condition; the file is removed first
+// noId: drill rows with no sample id. Every assay dialog has a Sample ID field, long files' too (#5353); the file is removed first
 // because importing it again with ids ADDS its standards and blanks a second time (their merge key changes).
 export function noSampleMatch({ files, surface, noId, read, unmatched }) {
   return describeError({
     what: tr("No sample in {files} matches a loaded assay.", { files: files.join(", ") }),
     // written here, inside the call: the word count reads these as notice text
-    next: [surface ? tr(" For surface samples, use Surface QAQC.").trim() : null /* #4158 (5) */, noId ? tr("For drill samples with no ID: if you have them one row per sample, remove their file under Imported files & elements, then import that with Sample ID set.") : null].filter(Boolean).join(" ")
+    next: [surface ? tr(" For surface samples, use Surface QAQC.").trim() : null /* #4158 (5) */, noId ? tr("For drill samples with no ID: remove their file under Imported files & elements, then import it again with Sample ID set.") : null].filter(Boolean).join(" ")
       || tr("Check this certificate is for these assays."),
     details: { ids: [...new Set(unmatched.filter(Boolean))] /* #4195: a re-assayed id once */, message: [tr("Certificate samples read: {n}.", { n: read.toLocaleString() }), noId ? tr("Assay rows with no sample ID: {n}.", { n: noId.toLocaleString() }) : null].filter(Boolean).join(" ") },
   });
