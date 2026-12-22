@@ -4,6 +4,7 @@
 // itself (onBeforeRender), so the host passes only the handles useHoleHighlight already has. The pointer is read here, not by the scene's ray test: the nearest mark in screen
 // pixels within a few pixels, which is what a person aims at when the marks are 20 px wide and a hole is a thin line.
 import * as THREE from "three";
+import { wholeX } from "../../lib/viewCentreShare.js"; // TASKS.csv #5302
 import { marks3d, nearestMark } from "../../lib/corePhotos/marks.js";
 
 export const MARKS_NAME = "core_photo_marks";
@@ -50,7 +51,7 @@ export function showMarks(view, items, { hover, pick }) {
     const r = el.getBoundingClientRect();
     return [(v.x * 0.5 + 0.5) * r.width, (-v.y * 0.5 + 0.5) * r.height];
   };
-  const at = (e) => { if (!el) return null; const r = el.getBoundingClientRect(); return nearestMark(marks, project, e.clientX - r.left, e.clientY - r.top, SIZE * 0.6); };
+  const at = (e) => { if (!el) return null; const r = el.getBoundingClientRect(); return nearestMark(marks, project, wholeX(e.clientX - r.left), e.clientY - r.top, SIZE * 0.6); };
   const move = (e) => {
     last = e;
     if (e.buttons) { hover(null); return; } // not while the view is being turned

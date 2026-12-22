@@ -17167,5 +17167,11 @@
   "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "حُفظت {report} طبقة على {grid} دون ملف .prj. تغيرت الإحداثيات فقط. {lines}.",
   "Z values raised by {off} m to the grid RL.": "رُفعت قيم Z بمقدار {off} م إلى منسوب الشبكة.",
   "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "القيم كما هي: إن كان نموذج ارتفاع رقميًا فأضف {off} م للحصول على منسوب الشبكة.",
-  "None of the GeoTIFF lands on the mine grid through its tie.": "لا يقع أي جزء من GeoTIFF على شبكة المنجم عبر ربطها."
+  "None of the GeoTIFF lands on the mine grid through its tie.": "لا يقع أي جزء من GeoTIFF على شبكة المنجم عبر ربطها.",
+  "Run the model again": "أعد تشغيل النموذج",
+  "Run the model again for {names}: a solved block can't turn with the grid.": "أعد تشغيل نموذج {names}: لا يمكن تدوير كتلة محلولة مع الشبكة.",
+  "Fence series box removed: draw it again.": "أُزيل مربع سلسلة المقاطع: ارسمه من جديد.",
+  "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "تعذرت استعادة {n} من العناصر المحذوفة: نفدت ذاكرة التراجع المخصصة لها.",
+  "\"{label}\" was not added: its interpretation was deleted.": "لم تتم إضافة \"{label}\": حُذف تفسيره.",
+  "The model is in \"{name}\", where its run started.": "النموذج موجود في \"{name}\" حيث بدأ تشغيله."
 }

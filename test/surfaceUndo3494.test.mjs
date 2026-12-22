@@ -1,7 +1,7 @@
 // TASKS.csv #3494 — Undo / Redo for the model surfaces: the reconcile logic
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reconcileSurfaces, inOrder, bury, sameIds, GRAVE_MAX } from "../src/modules/viewer/surfaceUndo.js";
+import { reconcileSurfaces, inOrder, bury, sameIds } from "../src/modules/viewer/surfaceUndo.js";
 
 test("undo of an add: the new surface goes out; redo: it comes back from the grave in its place", () => {
   const grave = new Map();
@@ -21,10 +21,11 @@ test("undo of a delete restores in the original order", () => {
   assert.deepEqual(r.restore, ["b"]);
   assert.deepEqual(inOrder([{ id: "a" }, { id: "c" }, { id: "b" }], r.order).map((s) => s.id), ["a", "b", "c"]);
 });
-test("the grave is capped, the oldest handed back to dispose", () => {
+test("the grave is capped (by memory: #5321), the oldest handed back to dispose", () => {
   const grave = new Map(); let dropped = [];
-  for (let i = 0; i < GRAVE_MAX + 3; i++) dropped = dropped.concat(bury(grave, `s${i}`, { i }));
-  assert.equal(grave.size, GRAVE_MAX);
+  const mesh = { geometry: { attributes: { position: { array: { byteLength: 10 } } } } };
+  for (let i = 0; i < 15; i++) { grave.step = i; dropped = dropped.concat(bury(grave, `s${i}`, { i, mesh }, 120)); }
+  assert.equal(grave.size, 12);
   assert.deepEqual(dropped.map((d) => d.i), [0, 1, 2]);
   assert.ok(sameIds(["a", "b"], ["a", "b"]) && !sameIds(["a"], ["a", "b"]));
 });

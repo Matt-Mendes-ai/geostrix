@@ -9,10 +9,13 @@ import { eachLayerMember } from "./layerBatches.js";
 import { findOnTrace } from "./modelHelpers.js";
 import { intervalTouchesBox } from "../intervalBox.js";
 import { rowKey } from "../modellingCodes.js";
+import { wholeX } from "../viewCentreShare.js";
 
 export function intervalsInBox(view, box, rect) {
   const group = view.groups.current?.litho, cam = view.camera.current;
   if (!group || group.visible === false || !cam) return [];
+  const dx = wholeX(box.x0) - box.x0; // TASKS.csv #5302 — drawn in one half of Compare's split: the half it starts in
+  if (dx) box = { ...box, x0: box.x0 + dx, x1: box.x1 + dx };
   const traces = new Map(view.traces.current.map((t) => [t.hole_id, t])), v = new THREE.Vector3(), seen = new Set(), out = [];
   const screen = (p) => { v.set(p.x, p.y, p.z).project(cam); return v.z > 1 ? null : [(v.x + 1) / 2 * rect.width, (1 - v.y) / 2 * rect.height]; };
   eachLayerMember(group, (m) => {

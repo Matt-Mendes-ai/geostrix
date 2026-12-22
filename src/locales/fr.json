@@ -17167,5 +17167,11 @@
   "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "{report} couche(s) enregistrée(s) sur {grid}, sans .prj. Seules les coordonnées ont changé. {lines}.",
   "Z values raised by {off} m to the grid RL.": "Valeurs Z relevées de {off} m jusqu'au RL de la grille.",
   "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "Les valeurs sont inchangées : s'il s'agit d'un MNT, ajoutez {off} m pour le RL de la grille.",
-  "None of the GeoTIFF lands on the mine grid through its tie.": "Aucune partie du GeoTIFF ne tombe sur la grille minière par son calage."
+  "None of the GeoTIFF lands on the mine grid through its tie.": "Aucune partie du GeoTIFF ne tombe sur la grille minière par son calage.",
+  "Run the model again": "Relancez le modèle",
+  "Run the model again for {names}: a solved block can't turn with the grid.": "Relancez le modèle de {names} : un bloc résolu ne peut pas tourner avec la grille.",
+  "Fence series box removed: draw it again.": "Cadre de la série de coupes supprimé : redessinez-le.",
+  "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "{n} élément(s) supprimé(s) ne peuvent pas revenir : Annuler n'a plus assez de mémoire pour eux.",
+  "\"{label}\" was not added: its interpretation was deleted.": "« {label} » n'a pas été ajouté : son interprétation a été supprimée.",
+  "The model is in \"{name}\", where its run started.": "Le modèle est dans « {name} », où son calcul a commencé."
 }

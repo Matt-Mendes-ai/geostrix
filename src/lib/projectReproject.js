@@ -24,6 +24,7 @@ export { movePlan } from "./planKept.js"; // TASKS.csv #4670 — for the store's
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 import { moveDesignsAndPicks } from "./reprojectDesign.js"; // TASKS.csv #4688, #4689
+import { moveKept } from "./reprojectKept.js"; // TASKS.csv #5311
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -292,6 +293,12 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       count("structural trends", f.structuralTrends.trends.length);
     } else notes.push(tr("Structural trends were not turned (no collars to tell where grid north changes); check their dip azimuths."));
   }
+  // TASKS.csv #5311 — the named interpretations, the fence series' box, the evidence overlay's typed box (reprojectKept.js). A move of the drillholes
+  // alone passes no structuralTrends: the shared trends stay as they are there, so the interpretations' bearings do too
+  const kept = moveKept(live, T, { az, at: cxy, turnSettings: !!live.structuralTrends });
+  Object.assign(f, kept.fields);
+  for (const [k, n] of kept.counts) count(k, n);
+  notes.push(...kept.notes);
   if (live.fieldStructuralRefs?.length && cxy) {
     f.fieldStructuralRefs = live.fieldStructuralRefs.map((r) => (fin(num(r.dipDirDeg)) ? { ...r, dipDirDeg: az(cxy[0], cxy[1], num(r.dipDirDeg)) } : r));
   }
@@ -355,6 +362,8 @@ function maskBits(b64, n) {
 // lost, with Undo cleared. Checked just before applying: the same project shown (sameProject: its key, #3953) and the fields it replaces, plus the
 // project record, still the objects it read. Otherwise nothing is applied (data and Undo as they are) and the person is told.
 export function assertFreshRun(sameProject, before, now, fields) {
-  if (sameProject && [...Object.keys(fields), "project"].every((k) => before[k] === now[k])) return;
+  // #5311 — of the view's state only the fence area is a moved field: a camera written meanwhile is no edit of what the run replaces
+  const of = (p, k) => (k === "viewerUiState" ? p[k]?.fenceArea : p[k]);
+  if (sameProject && [...Object.keys(fields), "project"].every((k) => of(before, k) === of(now, k))) return;
   throw new Error(tr("Not moved: the project changed meanwhile. Nothing was lost."));
 }
