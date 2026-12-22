@@ -68,6 +68,7 @@ import { gemHeaderInfo, parseBaseStation, batchDiurnalPlan, roverDate /* #4938: 
 import { correctBatchRows } from "../lib/batchDiurnal.js"; // TASKS.csv #4930
 import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
+import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
 import { readKmlFile, kmlToProjectPolylines } from "../lib/kml.js"; // TASKS.csv #424
 import { parseShapefileZip, parseShapefileParts } from "../lib/shapefile.js";
 import { groupShapefileParts } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2121 — a loose .shp with its .prj / .dbf / .cpg
@@ -924,7 +925,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setTerrainError(null);
     setTerrainBusy(true);
     try {
-      const raw = await file.text();
+      const raw = /\.dxf$/i.test(file.name) ? await readDXF(file) : await file.text(); // #5369
       let text = /\.dxf$/i.test(file.name) ? raw : skipPreamble(raw).text; // #1666 — a contractor's notes above the header
       // TASKS.csv #1589 — a GEM / Geosoft .xyz ('/X Y elev rawmag ...' header lines, 'line 6412.1' markers) is read by the Point
       // survey's own parser and laid out as a table (a missing cell written NaN keeps the columns aligned); it was refused as
@@ -1497,7 +1498,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         }
         if (!shapePolylines && /\.dxf$/i.test(file.name)) {
           // TASKS.csv #408 — one boundary per DXF layer, keeping 3D elevations.
-          const specs = dxfToBoundaries(await file.text(), file.name);
+          const specs = dxfToBoundaries(await readDXF(file), file.name);
           const st = await plainSourceTransform(); // #2684
           if (st?.note) dxfNotes.push(`${file.name}: ${st.note}`);
           specs.forEach((sp) => { addBoundary({ ...sp, ...(st ? { polylines: st.map(sp.polylines) } : {}), elevation: boundaryElevation }); imported++; });
@@ -1577,8 +1578,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             if (nf > MAX_CLAIMS_PER_FILE) notes.push(tr("{name}: {n} features, more than {max}, imported as one claim", { name: label, n: nf.toLocaleString(), max: MAX_CLAIMS_PER_FILE }));
           }
         } else {
-          const text = await file.text();
           const isDxf = /\.dxf$/i.test(file.name);
+          const text = isDxf ? await readDXF(file) : await file.text(); // #5369
           const st = await plainSourceTransform(); // #2684
           if (st?.note) notes.push(`${file.name}: ${st.note}`);
           const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines;

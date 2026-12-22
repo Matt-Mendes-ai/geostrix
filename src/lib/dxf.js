@@ -1,4 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { dxfUnescape } from "./dxfEncode.js"; // TASKS.csv #5369
 // TASKS.csv #128 — DXF import/export, the CAD/GIS lingua franca in mineral exploration (drillhole
 // plans, claim maps, section templates handed back and forth with surveyors/mine planners). Distinct
 // from any 3D mesh/wireframe export elsewhere in the app — this is 2D vector CAD data (lines,
@@ -48,7 +49,7 @@ export function parseDXF(text) {
   for (let i = 0; i + 1 < rawLines.length; i += 2) {
     const code = parseInt(rawLines[i].trim(), 10);
     if (!Number.isFinite(code)) continue; // a malformed/truncated trailing line — stop trying to pair
-    pairs.push([code, rawLines[i + 1].trim()]);
+    pairs.push([code, code === 8 ? dxfUnescape(rawLines[i + 1].trim()) : rawLines[i + 1].trim()]); // #5369: a layer name's "\U+00E9"
   }
 
   // Slice out just the ENTITIES section — everything else (HEADER/TABLES/BLOCKS/OBJECTS) is either
@@ -412,7 +413,7 @@ export function createDXFMeshParser(opts = {}) {
     }
     if (expectSectionName) { expectSectionName = false; if (code === 2) { section = value; if (value === "ENTITIES") sawEntities = true; } return; }
     if (!ent) return;
-    if (code === 8) { ent.layer = value || "0"; return; }
+    if (code === 8) { ent.layer = dxfUnescape(value) || "0"; return; } // #5369
     if (ent.type === "3DFACE") {
       // 10..13 = x of vertex 0..3, 20..23 = y, 30..33 = z
       if (code >= 10 && code <= 13) ent.v[(code - 10) * 3] = parseFloat(value);

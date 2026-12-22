@@ -24,6 +24,7 @@
 import { SOLID_FACE_WARN, SOLID_IMPORT_EXTENSIONS, solidBounds } from "./solidImportMeta.js"; // #552
 export { SOLID_FACE_WARN, SOLID_IMPORT_EXTENSIONS, solidBounds };
 import { createDXFMeshParser, lineFeeder } from "./dxf.js";
+import { dxfHeader } from "./dxfEncode.js"; // TASKS.csv #5369
 import { parseLeapfrogMsh } from "./leapfrogMsh.js"; // TASKS.csv #1991
 import { createGocadParser, gocadCrsText } from "./gocad.js"; // TASKS.csv #1992
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -148,18 +149,29 @@ export function parseSolidFile(fileName, text) {
 // A File / Blob, streamed in chunks (never one big string). onProgress(bytesRead, totalBytes).
 export async function parseSolidFileStream(file, onProgress) {
   if (/\.msh$/i.test(file.name)) { const buf = await file.arrayBuffer(); onProgress?.(file.size, file.size); return leapfrog(file.name, buf); } // #1991
+  if (!/\.dxf$/i.test(file.name)) return streamSolid(file, new TextDecoder(), onProgress);
+  // #5369 — the DXF's own encoding (dxfEncode.js): UTF-8 as it is read; an old file that turns out not to be is read again in its code page
+  const { utf8Only, page } = dxfHeader(new Uint8Array(await file.slice(0, 1 << 16).arrayBuffer()));
+  if (!utf8Only) {
+    try { return await streamSolid(file, new TextDecoder("utf-8", { fatal: true }), onProgress); } catch (err) { if (err !== NOT_UTF8) throw err; }
+  }
+  return streamSolid(file, new TextDecoder(utf8Only ? "utf-8" : page), onProgress);
+}
+
+const NOT_UTF8 = new Error("not UTF-8");
+async function streamSolid(file, dec, onProgress) {
   const { format, parser } = parserFor(file.name);
   const reader = file.stream().getReader();
-  const dec = new TextDecoder();
+  const decode = (bytes) => { try { return bytes ? dec.decode(bytes, { stream: true }) : dec.decode(); } catch (err) { if (dec.fatal) { reader.cancel(); throw NOT_UTF8; } throw err; } };
   let read = 0, lastReport = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    parser.feed(dec.decode(value, { stream: true }));
+    parser.feed(decode(value));
     read += value.byteLength;
     if (onProgress && read - lastReport > 4 * 1024 * 1024) { lastReport = read; onProgress(read, file.size); }
   }
-  parser.feed(dec.decode());
+  parser.feed(decode());
   const m = parser.finish();
   return { ...m, format, note: describe(format, m) };
 }
