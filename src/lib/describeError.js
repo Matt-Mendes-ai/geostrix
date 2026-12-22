@@ -7,6 +7,8 @@ import { t as tr } from "./i18n.js";
 // details behind More: details { file, rows, ids, message } (formatted in noticeDetails.js, loaded only when a notice with details is drawn: startup +0).
 const Details = lazy(() => import("./noticeDetails.js"));
 export const describeError = ({ what, affected, next, details }) => errorNotice([what, affected, next].filter(Boolean).join(" "), details ? createElement(Suspense, { fallback: null }, createElement(Details, { details })) : null);
+// TASKS.csv #5217 B4 — a load that failed: what, try again, the raw words behind More
+export const tryAgain = (what, e) => describeError({ what, next: tr("Try again."), details: { message: String(e?.message || e) } });
 
 // TASKS.csv #5287 — a run's failure in this shape: describeError(runFailure(tr("Vein model failed."), e)). The line is what failed, then how to go on,
 // by the kind of failure; the raw words (the engine's or the code's) are behind More. The Python engine's failures have known texts (desktop.js

@@ -8,8 +8,9 @@ import { buildLayer, autoColorFor } from "./mapLayerBuild.js";
 import { autoCategories } from "./mapLayers.js";
 import { guessStructureColumns, parseStructureRows } from "./mapStructures.js"; // TASKS.csv #3590
 import { parseDEMFiles } from "./raster.js";
-import { notice, errorNotice } from "./notices.js";
+import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
+import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
 
 export const PERK_EPSG = 26910; // NAD83 / UTM zone 10N, the mapping's own grid
 // base name, the attribute to colour by, shown at start
@@ -33,7 +34,7 @@ export async function loadPerkRocky(readFile, { addMapLayer, addSurfaceStructure
   try {
     const t = await parseDEMFiles([await readFile(PERK_TERRAIN)], projectEpsg, null, { gridMax: 320 }); // the bundled grid as it is (~30 m, GLO-30's own)
     addTerrain({ name: tr("Terrain (Copernicus GLO-30, ≈ 30 m)"), bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, source: { service: "Copernicus DEM GLO-30 (bundled with the sample)", sourcePixelM: 30 } });
-  } catch (e) { notes.push(errorNotice(tr("The Perk-Rocky terrain could not be loaded: {message}", { message: e.message }))); }
+  } catch (e) { notes.push(tryAgain(tr("The Perk-Rocky terrain didn't load."), e)); }
   const added = [];
   for (const L of PERK_LAYERS) {
     try {
@@ -45,7 +46,7 @@ export async function loadPerkRocky(readFile, { addMapLayer, addSurfaceStructure
         addMapLayer({ ...layer, styleField, categories: styleField ? autoCategories(layer.features, styleField, autoColorFor()) : [], drapeMode: "terrain", visible: L.visible });
         added.push(`${L.base} (${layer.features.length})`);
       }
-    } catch (e) { notes.push(errorNotice(tr("The Perk-Rocky layer {name} could not be loaded: {message}", { name: L.base, message: e.message }))); }
+    } catch (e) { notes.push(tryAgain(tr("The Perk-Rocky layer {name} didn't load.", { name: L.base }), e)); }
   }
   let measurements = 0;
   try {
@@ -59,7 +60,7 @@ export async function loadPerkRocky(readFile, { addMapLayer, addSurfaceStructure
     // (the README says so). At this site grid convergence is ~1.6° and declination ~16°.
     addSurfaceStructureSet({ name: PERK_POINTS, rows: out.rows, snapToTerrain: true, azimuthRef: "grid" });
     measurements = out.rows.length;
-  } catch (e) { notes.push(errorNotice(tr("The Perk-Rocky structure measurements could not be loaded: {message}", { message: e.message }))); }
+  } catch (e) { notes.push(tryAgain(tr("The Perk-Rocky structure measurements didn't load."), e)); }
   notes.unshift(notice("Loaded the Perk-Rocky sample (BC assessment report #42317, 2024 mapping, no drillholes): {layers} map layer(s), {n} outcrop measurement(s) and a Copernicus GLO-30 terrain. Try 3D Modelling > Model from map. See sample_data/perk_rocky/README.md.", { layers: added.length, n: measurements }));
   return notes;
 }

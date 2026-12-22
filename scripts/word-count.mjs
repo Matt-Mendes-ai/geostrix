@@ -96,7 +96,7 @@ export async function collectHelp() {
 }
 
 // ---- interface strings
-const NOTICE_CALLS = new Set(["say", "errorNotice", "notify", "notice", "pushNotice", "addNotice", "setNotice", "alert", "confirm", "flash", "toast", "describeError" /* #5285 — its what / affected / next are an error notice (#5214) */]);
+const NOTICE_CALLS = new Set(["say", "errorNotice", "notify", "notice", "pushNotice", "addNotice", "setNotice", "alert", "confirm", "flash", "toast", "describeError" /* #5285 — its what / affected / next are an error notice (#5214) */, "tryAgain" /* #5217 B4 — the same */]);
 const NOTICE_ARRAYS = /^(notes?|warnings?|messages?|problems?|issues?|reasons?|notices?)$/i;
 const NOTICE_NAME = /(Note|Msg|Message|Warning|Notice|Problem)$|^(problem|problems|note|message|warning|notice)$/;
 const calleeName = (c) => (c.type === "Identifier" ? c.name : c.type === "MemberExpression" && !c.computed ? c.property.name : null);

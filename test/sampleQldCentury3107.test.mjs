@@ -68,7 +68,7 @@ test("the loader puts the assays in Geochem, the soils in the surface samples, a
   assert.match(said(notes), /Century surface samples: 730 soil/);
   // the raster needs a canvas (the app's renderer): in Node that part either loads or says by itself that it could not
   if (store.state.rasters.length) assert.deepEqual([store.state.rasters[0].surveyMethod, store.state.rasters[0].units], ["mag", "nT"]);
-  else assert.match(said(notes), /The Century grid could not be loaded/);
+  else assert.match(said(notes), /The Century grid didn't load/);
   await loadWaSampleExtras(dir, fileOf(dir), store, { existingElements: store.state.elements, existingSurfaceElements: store.state.surfaceElements, project: { crsSet: true, epsg: 7854 } });
   assert.deepEqual([store.state.assays.length, store.state.surface.length], [1532, 730]); // loading twice does not double them
 });

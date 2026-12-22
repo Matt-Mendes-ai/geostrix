@@ -5,8 +5,9 @@
 import { parseTableText } from "./tabular.js";
 import { rowsToGeophysPoints } from "./geophysColumns.js";
 import { loadPointGrid } from "./sampleBlakeRiver.js";
-import { notice, errorNotice } from "./notices.js";
+import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
+import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
 
 export const OSBORNE_EPSG = 32754; // WGS 84 / UTM zone 54 south, the grid's own CRS
 export const OSBORNE_CRS_NAME = "WGS 84 / UTM zone 54S";
@@ -33,8 +34,8 @@ export const OSBORNE = {
   source: "Geoscience Australia, survey P1029 (MIM Data from Mt Isa Inlier, QLD), processed by Leonardo Uieda (Fatiando a Terra Data, CC BY 4.0)",
   msgs: {
     reprojected: (epsg2) => notice("This project is EPSG:{epsg2}, not the sample's EPSG:{epsg} ({crs}): the readings and the grid's picture were reprojected into it, and the grid's values were not kept. Load the sample into a new project to work in its own coordinates.", { epsg: OSBORNE_EPSG, crs: OSBORNE_CRS_NAME, epsg2 }),
-    pointsFailed: (e) => errorNotice(tr("The Osborne magnetic readings could not be loaded: {message}", { message: e.message })),
-    gridFailed: (e) => errorNotice(tr("The Lightning Creek grid could not be loaded: {message}", { message: e.message })),
+    pointsFailed: (e) => tryAgain(tr("The Osborne magnetic readings didn't load."), e),
+    gridFailed: (e) => tryAgain(tr("The Lightning Creek grid didn't load."), e),
     loaded: (size, n) => notice("Loaded the Osborne magnetics sample (Geoscience Australia survey P1029, Mt Isa Inlier, Queensland; no drillholes): the Lightning Creek anomaly grid ({size} nodes at 50 m, nT) and {n} flight-line readings (one in 40). Open Maps for the grid, its derivatives and filters, or Geophysics > Point survey to grid the readings yourself and compare. Contains data (c) Commonwealth of Australia (Geoscience Australia), processed by Leonardo Uieda (CC BY 4.0); see sample_data/osborne/README.md for the credit and the licence.", { size: size || "346 × 370", n: n.toLocaleString() }),
   },
 };
