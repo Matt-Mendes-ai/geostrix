@@ -1435,7 +1435,7 @@
   "{errors} hole(s) failed to draw assay markers: {v}": "تعذّر رسم علامات التحليل لـ{errors} ثقب: {v}",
   "{errors} geophysics point(s) failed to render: {v}": "تعذّر عرض {errors} نقطة جيوفيزيائية: {v}",
   "{errors} surface sample(s) failed to render: {v}": "تعذّر عرض {errors} عينة سطحية: {v}",
-  "{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected): {v}{v2}": "تعذّر عرض {buildErrors} صف (تم تخطيها، ولم يتأثر باقي النموذج): {v}{v2}",
+  "{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected).": "تعذّر عرض {buildErrors} صف (تم تخطيها، ولم يتأثر باقي النموذج).",
   "No generated surfaces to check yet.": "لا أسطح مُنشأة للفحص بعد.",
   "Nothing to check: none of the {surfacesChecked} surface(s) declare a relationship that implies a geometric constraint. Declare \"is below\" / \"is above\" / \"must not cross\" on a surface (expand its row) and run this again.": "لا شيء للفحص: لا يعلن أي من الأسطح البالغة {surfacesChecked} علاقة تقتضي قيدًا هندسيًا. أعلن «تحت» / «فوق» / «يجب ألا يتقاطع» على سطح (وسّع صفه) وأعد التشغيل.",
   "Topology check passed: {checked} check(s) across {surfacesChecked} surface(s), no violations.{v}": "نجح فحص الطوبولوجيا: {checked} فحص عبر {surfacesChecked} سطح، بلا انتهاكات.{v}",

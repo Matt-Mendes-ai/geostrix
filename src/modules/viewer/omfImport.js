@@ -13,6 +13,7 @@ import { notice, errorNotice, infoNotice } from "../../lib/notices.js";
 import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
+import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5217 B4
 
 export const OMF_MAX_MB = 1024, BIG_BLOCKS = 500000;
 export const isOmfName = (name) => /\.omf$/i.test(String(name || ""));
@@ -45,10 +46,15 @@ export async function importOmfFile(file, env) {
   if (linesCount) parts.push(tr("{linesCount} line set(s)", { linesCount }));
   if (surfacesCount) parts.push(tr("{surfacesCount} surface(s)", { surfacesCount }));
   if (volumesCount) parts.push(tr("{volumesCount} block model(s)", { volumesCount }));
-  let msg = parts.length ? tr("Imported \"{name}\" — {parts}.", { name: file.name, parts: parts.join(", ") }) : tr("\"{name}\" parsed but nothing usable was found.", { name: file.name });
+  if (!parts.length) { // TASKS.csv #5217 B4 — what, the next step; the reader's notes behind More
+    const said = [...(res.notes || []), res.skipped?.length ? tr(" Skipped: {skipped}.", { skipped: res.skipped.join("; ") }).trim() : null].filter(Boolean).join(" ");
+    say(describeError({ what: tr("\"{name}\" parsed but nothing usable was found.", { name: file.name }), next: tr("Check the file and try again."), details: { file: file.name, message: said || null } }));
+    return { added: res.omfObjects.length + volumesCount };
+  }
+  let msg = tr("Imported \"{name}\" — {parts}.", { name: file.name, parts: parts.join(", ") });
   if (res.notes?.length) msg += ` ${res.notes.join(" ")}`;
   if (res.choices?.length) msg += ` ${tr("A volume also holds other values: Geophysics > OMF adds another as a block model.")}`;
   if (res.skipped?.length) msg += tr(" Skipped: {skipped}.", { skipped: res.skipped.join("; ") });
-  say(parts.length ? infoNotice(msg) : errorNotice(msg));
+  say(infoNotice(msg));
   return { added: res.omfObjects.length + volumesCount };
 }

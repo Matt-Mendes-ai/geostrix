@@ -1435,7 +1435,7 @@
   "{errors} hole(s) failed to draw assay markers: {v}": "{errors} sondage(s) n'ont pas pu dessiner les marqueurs d'analyse : {v}",
   "{errors} geophysics point(s) failed to render: {v}": "{errors} point(s) géophysique(s) n'ont pas pu être affichés : {v}",
   "{errors} surface sample(s) failed to render: {v}": "{errors} échantillon(s) de surface n'ont pas pu être affichés : {v}",
-  "{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected): {v}{v2}": "{buildErrors} ligne(s) n'ont pas pu être affichées (ignorées, le reste du modèle n'est pas affecté) : {v}{v2}",
+  "{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected).": "{buildErrors} ligne(s) n'ont pas pu être affichées (ignorées, le reste du modèle n'est pas affecté).",
   "No generated surfaces to check yet.": "Aucune surface générée à vérifier pour l'instant.",
   "Nothing to check: none of the {surfacesChecked} surface(s) declare a relationship that implies a geometric constraint. Declare \"is below\" / \"is above\" / \"must not cross\" on a surface (expand its row) and run this again.": "Rien à vérifier : aucune des {surfacesChecked} surface(s) ne déclare de relation impliquant une contrainte géométrique. Déclarez « est sous » / « est sur » / « ne doit pas croiser » sur une surface (développez sa ligne) et relancez.",
   "Topology check passed: {checked} check(s) across {surfacesChecked} surface(s), no violations.{v}": "Vérification topologique réussie : {checked} vérification(s) sur {surfacesChecked} surface(s), aucune violation.{v}",

@@ -858,7 +858,8 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     const sh = plan.shift, m = sh.max < 0.01 ? `${(sh.max * 1000).toFixed(1)} mm` : `${sh.max.toFixed(sh.max < 1 ? 3 : 2)} m`;
     setNotices((p) => [...p, notice(sh.moved ? "Desurvey method changed: the stations moved by up to {m} ({hole}). {moved} hole(s) moved more than 10 cm and were redrawn; {kept} kept their drawing (the tools use the new method's positions)." : "Desurvey method changed: the stations moved by up to {m} ({hole}), under 10 cm in every hole, so the drawing is kept; the tools use the new method's positions.", { m, hole: sh.hole || "—", moved: sh.moved, kept: sh.kept })]);
   }
-  if (buildErrors.length) setNotices((p) => [...p, errorNotice(tr("{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected): {v}{v2}", { buildErrors: buildErrors.length, v: buildErrors.slice(0, 3).join(" · "), v2: buildErrors.length > 3 ? "…" : "" }))]);
+  if (buildErrors.length) setNotices((p) => [...p, errorNotice(`${tr("{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected).", { buildErrors: buildErrors.length })} ${tr("Check the file and try again.")}`,
+    `${tr("Rows")}: ${buildErrors.slice(0, 10).join(" · ")}${buildErrors.length > 10 ? ` … +${buildErrors.length - 10}` : ""}`)]); // TASKS.csv #5217 B4 — the rows behind More (not describeError: this module loads at startup)
   if (allTraces.length) {
     if (!hasAutoFitRef.current) { autoFitInitial(allTraces, nHoleTraces); hasAutoFitRef.current = true; }
     setDataLoaded(true);

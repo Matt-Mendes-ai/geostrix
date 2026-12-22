@@ -24,8 +24,9 @@ import { autoCategories } from "./mapLayers.js";
 import { guessStructureColumns, parseStructureRows } from "./mapStructures.js";
 import { guessSurveyMethodFrom } from "./geophysSurveyTools.js";
 import { surveyMetaFor } from "./surveyLegendDefault.js";
-import { notice, errorNotice } from "./notices.js";
+import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
+import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
 const noReadings = (name) => new Error(name); // the file that does not read, or has none; the notice names the sample and the kind before it (a message of its own would be one more string to translate)
 
 const ipPairs = (names, dat, stn) => names.map((n) => ({ name: n, dat: dat(n), stn: stn(n) }));
@@ -196,7 +197,7 @@ export async function groundEmSurvey(files, readFile, surveyName) {
 export async function loadGsqGeophysics(which, readFile, store, ctx = {}) {
   const S = GSQ_GEOPHYSICS[which], notes = [], counts = {};
   if (!S) return { notes, counts };
-  const fail = (what, e) => notes.push(errorNotice(`${ctx.label || which} ${what}: ${e?.message || String(e)}`));
+  const fail = (what, e) => notes.push(tryAgain(tr("Couldn't read {name}.", { name: `${ctx.label || which} ${what}` }), e));
   const projectEpsg = ctx.projectEpsg, ipEntries = [];
   if (S.ipLines) {
     try {
