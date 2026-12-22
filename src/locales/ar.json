@@ -15445,7 +15445,7 @@
   "New group": "مجموعة جديدة",
   "Building structures…": "جارٍ بناء البنى…",
   "Build structures": "بناء البنى",
-  "Kept {kept} lines in the project ({readings} readings). Choose one in the Line step to invert it.": "حُفظ {kept} خطاً في المشروع ({readings} قراءة). اختر واحداً في خطوة الخط لقلبه.",
+  "Kept {kept} lines in the project ({readings} readings).": "حُفظ {kept} من الخطوط في المشروع ({readings} قراءة).",
   "Build the ternary image": "بناء الصورة الثلاثية",
   "Compute the filtered grid": "حساب الشبكة المرشَّحة",
   "Cautions ({n}): {worst}": "تنبيهات ({n}): {worst}",
@@ -17143,5 +17143,6 @@
   "Dip directions need the right heading.": "اتجاهات الميل تحتاج إلى الاتجاه الصحيح.",
   "Marks in 3D": "علامات في 3D",
   "interpretations": "التفسيرات",
-  "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟"
+  "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟",
+  "Kept apart as {names}.": "حُفظت منفصلة باسم {names}."
 }

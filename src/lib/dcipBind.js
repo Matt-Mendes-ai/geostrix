@@ -10,7 +10,7 @@ export function attachTo(lines, id, same, section) {
 }
 
 const data = (v) => (Array.isArray(v) && v.length && v.every((x) => x == null) ? null : v ?? null); // #4980 — all empty = none
-const sameData = (a, c, k) => JSON.stringify(data(a[k])) === JSON.stringify(data(c[k]));
+export const sameData = (a, c, k) => JSON.stringify(data(a[k])) === JSON.stringify(data(c[k]));
 // #4973 — are these the readings a shown result was made from? (obs holds no errors)
 export const sameReadings = (a, c) => ["readings", "rho", "ip"].every((k) => sameData(a, c, k));
 

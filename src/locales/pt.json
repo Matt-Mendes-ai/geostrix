@@ -15445,7 +15445,7 @@
   "New group": "Novo grupo",
   "Building structures…": "Construindo estruturas…",
   "Build structures": "Construir estruturas",
-  "Kept {kept} lines in the project ({readings} readings). Choose one in the Line step to invert it.": "{kept} linhas mantidas no projeto ({readings} leituras). Escolha uma na etapa Linha para invertê-la.",
+  "Kept {kept} lines in the project ({readings} readings).": "{kept} linhas mantidas no projeto ({readings} leituras).",
   "Build the ternary image": "Construir a imagem ternária",
   "Compute the filtered grid": "Calcular a grade filtrada",
   "Cautions ({n}): {worst}": "Cuidados ({n}): {worst}",
@@ -17143,5 +17143,6 @@
   "Dip directions need the right heading.": "As direções de mergulho precisam do rumo certo.",
   "Marks in 3D": "Marcas em 3D",
   "interpretations": "interpretações",
-  "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?"
+  "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?",
+  "Kept apart as {names}.": "Mantidas à parte como {names}."
 }
