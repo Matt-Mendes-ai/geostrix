@@ -1,7 +1,7 @@
 // TASKS.csv #3923 — the metal-equivalent form of the Calculated element panel: the base metal, the metals added to it, and the price and recovery the user types for
 // each. Nothing is filled in. lib/equivalentElement.js turns the inputs into the formula the panel stores.
 import React from "react";
-import { PRECIOUS_METALS } from "../lib/geochem.js";
+import { PRECIOUS_METALS, TRADED_OXIDE } from "../lib/geochem.js";
 import { t as tr } from "../lib/i18n.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 
@@ -12,10 +12,19 @@ export default function EquivalentBuilder({ elements, eq, onChange, result }) {
   const set = (patch) => onChange({ ...eq, ...patch });
   const row = (s, patch) => set({ rows: { ...eq.rows, [s]: { ...eq.rows?.[s], ...patch } } });
   const priceUnit = (s) => (PRECIOUS_METALS.has(s) ? "$/oz" : "$/lb");
+  // #5314 — Best intercepts' tick (#2731): the price is of the traded oxide unless unticked
+  const asOxide = (s) => !!TRADED_OXIDE[s] && eq.rows?.[s]?.oxide !== false;
+  const oxideTick = (s) => {
+    const o = TRADED_OXIDE[s];
+    if (!o) return null;
+    const title = o.per === "t" ? tr("{oxide} is how {s} is sold: the price per tonne of {oxide} becomes one per tonne of {s} ({f}).", { oxide: o.oxide, s, f: o.factor })
+      : tr("{oxide} is how {s} is sold: the price per pound of {oxide} becomes one per pound of {s} ({f}).", { oxide: o.oxide, s, f: o.factor });
+    return <label style={{ display: "inline-flex", alignItems: "center", gap: 3 }} title={title}><input type="checkbox" checked={asOxide(s)} onChange={(e) => row(s, { oxide: e.target.checked })} />{`$/${o.per || "lb"} ${o.oxide}`}</label>;
+  };
   const metalRow = (s, label) => (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
       {tr("price")} <NumberInput allowEmpty min="0" value={eq.rows?.[s]?.price ?? ""} onChange={(v) => row(s, { price: v == null ? "" : String(v) })} style={inp} aria-label={tr("{s} price", { s })} />
-      {priceUnit(s)} {tr("recovery")} <NumberInput allowEmpty min="1" max="100" value={eq.rows?.[s]?.recovery ?? ""} onChange={(v) => row(s, { recovery: v == null ? "" : String(v) })} style={{ ...inp, width: 56 }} aria-label={tr("{s} recovery %", { s })} /> %
+      {oxideTick(s)} {asOxide(s) ? "" : priceUnit(s)} {tr("recovery")} <NumberInput allowEmpty min="1" max="100" value={eq.rows?.[s]?.recovery ?? ""} onChange={(v) => row(s, { recovery: v == null ? "" : String(v) })} style={{ ...inp, width: 56 }} aria-label={tr("{s} recovery %", { s })} /> %
       {label}
     </span>
   );

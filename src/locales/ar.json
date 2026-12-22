@@ -5720,6 +5720,7 @@
   "Mg-OH (chlorite / epidote / amphibole)": "Mg-OH (الكلوريت / الإبيدوت / الأمفيبول)",
   "Mg-OH minerals absorb in bands 7-8: high values = chlorite, epidote, amphibole, talc - propylitic halo or mafic / ultramafic rock (Cudahy).": "تمتص معادن Mg-OH في النطاقين 7-8: القيم العالية = كلوريت، إبيدوت، أمفيبول، تلك: هالة بروبيليتية أو صخور مافية / فوق مافية (Cudahy).",
   "The spectrum has only one depth segment: there is nothing to separate.": "للطيف مقطع عمق واحد فقط: لا شيء للفصل.",
+  "Small grid for this depth: the deep figure may read low.": "الشبكة صغيرة بالنسبة لهذا العمق: قد تُقرأ القيمة العميقة أقل من الحقيقة.",
   "Radially averaged power spectrum": "طيف القدرة بمتوسط شعاعي",
   "wavenumber (rad/km)": "العدد الموجي (راديان/كم)",
   "The spectrum does not fall with wavenumber: no depth can be read from it.": "لا يتناقص الطيف مع العدد الموجي: لا يمكن قراءة عمق منه.",
