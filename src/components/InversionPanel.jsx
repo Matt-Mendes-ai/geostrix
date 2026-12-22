@@ -10,6 +10,7 @@
 //   * Output says what it is: "one smooth model of many that fit", a plain fit verdict, a misfit curve,
 //     observed / predicted / residual maps, provenance on the model, and no volume or tonnage anywhere.
 // The job itself lives in lib/inversionJobs.js so it survives tab switches.
+import { retryLazy } from "../lib/lazyRetry.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
@@ -37,7 +38,7 @@ import { orientationAt } from "../lib/mapLayers.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { constraintSamples, SUSC_UNITS, suscUnitHint, PHYSICAL_MAX_SI, EXTREME_X, suscUnitFromRows } from "../lib/drillholeConstraints.js"; // suscUnitFromRows: #2668 // TASKS.csv #323; suscUnitHint: #1435; EXTREME_X: #1713
 import { categoricalModels, modelUnits, unitMedians, modelBody } from "../lib/geologyForward.js"; // TASKS.csv #760
-const StructFitPanel = React.lazy(() => import("./StructFitPanel.jsx")); // TASKS.csv #2640 Stage 1 — loaded when the section is opened
+const StructFitPanel = retryLazy(() => import("./StructFitPanel.jsx")); // TASKS.csv #2640 Stage 1 — loaded when the section is opened
 import { t as tr } from "../lib/i18n.js";
 import { surveyChecksFor, surveyChecksKey } from "../lib/surveyChecksClient.js"; // TASKS.csv #3803 — the survey checks in a worker (downholeLikeness #1709, the spacing, the core cell, the thinning)
 import { SURVEY_METHODS } from "../lib/geophysSurveys.js";

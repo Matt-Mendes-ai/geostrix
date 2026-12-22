@@ -34,7 +34,7 @@ test("horizontal: an RL; nothing to place by gives null", () => {
 
 test("wiring: the row is lazy and sits under the slider; keys", () => {
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n"); // CRLF checkout
-  assert.match(v, /const SlicePlaceRow = React\.lazy\(\(\) => import\("\.\.\/components\/SlicePlaceRow\.jsx"\)\);/);
+  assert.match(v, /const SlicePlaceRow = retryLazy\(\(\) => import\("\.\.\/components\/SlicePlaceRow\.jsx"\)\);/);
   assert.match(v, /aria-label=\{tr\("Slice position"\)\} \/>\n\s*<Suspense fallback=\{null\}><SlicePlaceRow slice3d=\{slice3d\} setSlice3d=\{setSlice3d\} ext=\{sliceExtent\} origin=\{originRef\.current\} collars=\{collars\} \/><\/Suspense>/);
   const c = readFileSync(new URL("../src/components/SlicePlaceRow.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const keys = [...c.matchAll(/tr\("([^"]+)"/g)].map((m) => m[1]);

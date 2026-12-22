@@ -1,13 +1,14 @@
 // TASKS.csv #3906 (the #3901 redesign) — the Browser panel (folders, favourites, databases) at the foot of the StrixViewer sidebar, closed by
 // default: a one-line "Browser" row opens it, and the choice is remembered on this computer (localStorage, like its height, #206). A
 // beginner adds files with Add data or a drop; the panel waits for those who browse. Moved here from ViewerModule.jsx (its size cap).
+import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { Suspense, useState } from "react";
 import { ChevronDown, ChevronRight } from "../../components/icons.js";
 import PanelSplitHandle from "../../components/PanelSplitHandle.jsx";
 import { useBrowserPanelHeight } from "../../lib/useBrowserPanelHeight.js";
 import { activateOnKey } from "../../lib/a11y.js";
 import { t as tr } from "../../lib/i18n.js";
-const DbBrowserPanel = React.lazy(() => import("../../components/DbBrowserPanel.jsx")); // startup budget (#476): loads when opened
+const DbBrowserPanel = retryLazy(() => import("../../components/DbBrowserPanel.jsx")); // startup budget (#476): loads when opened
 
 const OPEN_KEY = "geostrix-browser-panel-open";
 const readOpen = () => { try { return localStorage.getItem(OPEN_KEY) === "1"; } catch (_) { return false; } };

@@ -105,7 +105,7 @@ test("wired: the ribbon button, the layer inspector's Table, Geochem's Assay tab
   assert.match(read("../src/components/LayerInspector.jsx"), /openDataTable\(\{ source: layerKey \}\); onClose\(\);/);
   assert.match(read("../src/modules/GeochemModule.jsx"), /onClick=\{\(\) => openDataTable\(\{ source: "assays" \}\)\}/);
   const a = read("../src/App.jsx");
-  assert.match(a, /const DrillTableModal = React\.lazy\(\(\) => import\("\.\/components\/DrillTableModal\.jsx"\)\);/);
+  assert.match(a, /const DrillTableModal = retryLazy\(\(\) => import\("\.\/components\/DrillTableModal\.jsx"\)\);/);
   assert.match(a, /\{dataTable && <Suspense fallback=\{null\}><DrillTableModal key=\{dataTable\.n\} request=\{dataTable\} onClose=\{\(\) => setDataTable\(null\)\} \/><\/Suspense>\}/);
   const q = read("../src/components/DataQCModal.jsx");
   assert.match(q, /onClick=\{\(\) => openDataTable\(qcTableRequest\(issue\)\)\}/);

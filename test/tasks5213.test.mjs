@@ -72,7 +72,7 @@ test("the objective is kept until cleared; a row to go back to exists", () => {
 
 test("lazy and wired: the UI is a lazy chunk; App has the button, the menu case and the start card opens it; main.js has View > Tasks", () => {
   const app = read("src/App.jsx"), main = read("electron/main.js"), start = read("src/components/StartDialogs.jsx");
-  assert.match(app, /React\.lazy\(\(\) => import\("\.\/components\/StartDialogsHost\.jsx"\)\)/);
+  assert.match(app, /retryLazy\(\(\) => import\("\.\/components\/StartDialogsHost\.jsx"\)\)/);
   assert.ok(read("src/components/StartDialogsHost.jsx").includes('import("./StartDialogsTasks.jsx")'));
   assert.ok(!/import .* from "\.\/lib\/tasks\.js"/.test(app) && !/import .* from "\.\/components\/StartDialogsTasks\.jsx"/.test(app), "no eager import");
   assert.ok(app.includes('action === "tasks"'));

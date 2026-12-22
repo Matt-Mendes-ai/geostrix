@@ -59,7 +59,7 @@ test("#4006 / #4070 the pane: the builder as steps; the tools the ribbon has are
   assert.match(read("../src/modules/viewer/guided/guidedTools.js"), /id: "faults"/);
   // wiring: a lazy chunk of ModellingPanes; ViewerModule only knows the pane id and the opener
   const mp = modellingPanesSource();
-  assert.match(mp, /const FaultsPanel = lazy\(\(\) => import\("\.\.\/FaultsPanel\.jsx"\)\);/); // #4070 — in panes/FaultsPane.jsx
+  assert.match(mp, /const FaultsPanel = retryLazy\(\(\) => import\("\.\.\/FaultsPanel\.jsx"\)\);/); // #4070 — in panes/FaultsPane.jsx
   assert.match(mp, /\{toolPane === "faults" && \(<>[^\n]*\n\s*\{paneHeader\("Faults", SquareSplitVertical, "model", true[^\n]*\n\s*<Suspense fallback=\{null\}><FaultsPanel \{\.\.\.props\} pBtn=\{pBtn\} \/><\/Suspense>/);
   const vm = viewerWithSidebar();
   assert.doesNotMatch(vm, /FaultsPanel/);

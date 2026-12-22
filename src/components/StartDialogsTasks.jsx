@@ -1,6 +1,7 @@
 // TASKS.csv #5213 (usability phase 2) — the Tasks list and the chip that keeps the chosen task across module changes. A lazy chunk: App.jsx loads it
 // the first time the Tasks button, View > Tasks… or the start card asks (seq counts the asks). Rows and routes: lib/startChecklistTasks.js. Nothing here changes
 // the Basic / All tools mode; a row's button runs an existing route and closes the list.
+import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import { X } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
@@ -14,7 +15,7 @@ const where = () => { const r = document.querySelector("[data-tasks-btn]")?.getB
 const back = () => document.querySelector("[data-tasks-btn]")?.focus?.();
 const guideBarOpen = () => !!document.querySelector("[data-learn]"); // #5216 — one voice: while a guide bar is open it is the suggestion, so the Next row stays quiet
 
-const Learn = React.lazy(() => import("./LearnHost.jsx")); // TASKS.csv #5215 — the guide bar of a learning path, mounted when Guide me asked
+const Learn = retryLazy(() => import("./LearnHost.jsx")); // TASKS.csv #5215 — the guide bar of a learning path, mounted when Guide me asked
 
 export default function TasksHost({ seq }) {
   const store = useStore();

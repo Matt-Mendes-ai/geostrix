@@ -60,7 +60,7 @@ export function otherUnit(n) {
   return u === "m" ? null : u === "°" ? `${n}°` : u ? `${n} ${u}` : String(n);
 }
 
-// a tool given only in a metric project: lazy(() => import("./X.jsx").then(metresOnly)); the wrapper loads with the tool, not at the start
+// a tool given only in a metric project: retryLazy(() => import("./X.jsx"), metresOnly); the wrapper loads with the tool, not at the start
 export const metresOnly = (m) => import("../components/MetresOnly.jsx").then((x) => x.metresOnly(m));
 export const metresOnlyDialog = (title) => (m) => import("../components/MetresOnly.jsx").then((x) => x.metresOnlyDialog(title)(m));
 

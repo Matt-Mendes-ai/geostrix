@@ -40,7 +40,7 @@ import SectionMapBands from "./SectionMapBands.jsx"; // TASKS.csv #4041
 import SectionToolbarGroup from "./SectionToolbarGroup.jsx"; // TASKS.csv #4070 — the toolbar's folded Draw / View / Export groups
 import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../lib/sectionMaps.js"; // TASKS.csv #4041
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
-const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx")); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
+const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx"), undefined, true); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
 import { LABEL_KINDS, labelShow, floatLabelKind, labelsPatch, labelsPatchAll, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
 import { sectionNoAim } from "../lib/metresBlock.js"; // TASKS.csv #5362
 // TASKS.csv #5334 — metres in one map unit, sent with the section (this window has no project): the distances along and off the line are in it, depths are metres
