@@ -15,6 +15,7 @@ process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }
 // one bundle for the runs and the unit state they read
 const entry = ["viewer/modellingRuns", "viewer/faultRun", "viewer/mcpFaultRun", "viewer/veinLine", "viewer/intrusionRun", "viewer/mcpModelAction"].map((m) => `export * from "./src/modules/${m}.js";`).join("")
   + 'export * from "./src/components/useMcpEstimate.js"; export { default as StepPane } from "./src/components/StepPane.jsx";'
+  + 'export { makeOffsetSurface } from "./src/modules/viewer/importSolid.js";'
   + 'export { startInversionJob } from "./src/lib/inversionJobs.js";'
   + 'export { faultSpec } from "./src/lib/faultEvidence.js"; export { tracedEvidence } from "./src/lib/traceFit.js";'
   + 'export { setUnitsProject, acrossLabel } from "./src/lib/metreUnits.js"; export { installEpsgRegistry } from "./src/lib/crsDefs.js";';
@@ -222,4 +223,16 @@ test("the equivalent-source grid and the terrain correction, which mix across an
   const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
   assert.match(read("components/EqsGridBox.jsx"), /metresBlock\(\)/);
   assert.match(read("components/GravityReductionBox.jsx"), /correction === "topo" && metresBlock\(\)/);
+});
+
+test("an offset copy along the normal waits for metres; a vertical one is in metres already", async () => {
+  const tried = async (project, mode) => {
+    setUnitsProject(project);
+    const notices = []; let read = 0;
+    await L.makeOffsetSurface({ offsetIn: { s1: { d: "5", mode } }, surfaceWorldMesh: () => { read++; return null; }, setNotices: (f) => notices.push(...f([])) }, { id: "s1" });
+    return { read, said: notices.map(textOf) };
+  };
+  assert.deepEqual(await tried(FEET, "normal"), { read: 0, said: [REASON] });
+  assert.deepEqual(await tried(FEET, "vertical"), { read: 1, said: [] });
+  for (const [name, project] of Object.entries(OTHERS)) assert.deepEqual(await tried(project, "normal"), { read: 1, said: [] }, name);
 });
