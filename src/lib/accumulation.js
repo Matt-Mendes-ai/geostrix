@@ -6,6 +6,7 @@
 import { interceptSampledM, interceptGradeLength, unitBasis, LOI } from "./geochem.js";
 import { CALC_PRESETS } from "./calcElement.js";
 import { metalOf } from "./gradeTonnage.js";
+import { planeFromNormal } from "./trend.js";
 
 // intercepts: computeBestIntercepts rows; positionAt(hole_id, md) -> { x, y, z } (world: east, north, elevation) | null
 // -> [{ hole_id, thicknessM, sampledM, gt, meanGrade, intercepts, from, to, x, y, z, dir, parts, topRL, baseRL }], best GT first. parts
@@ -58,9 +59,67 @@ export function holeTotals(intercepts, positionAt = null) {
   return out.sort((a, b) => b.gt - a.gt);
 }
 
+// TASKS.csv #5341 — a DIPPING body: its vertical thickness is length x |hole direction . body normal| / |normal z|, which the intercept's own
+// vertical extent (#5313) equals only for a flat body or a vertical hole. body: { dip, dipDir } in degrees (dipDir: the azimuth it dips towards);
+// null or dip 0 = flat. -> the upward unit normal [east, north, up]
+const RAD = Math.PI / 180;
+export function bodyNormal(body) {
+  const dip = Number(body?.dip), az = (Number(body?.dipDir) || 0) * RAD;
+  if (!(dip > 0 && dip < 90)) return [0, 0, 1];
+  return [Math.sin(dip * RAD) * Math.sin(az), Math.sin(dip * RAD) * Math.cos(az), Math.cos(dip * RAD)];
+}
+// a hole meeting the body at less than this is left out of the plan: a few degrees of error in either direction changes its thickness by a third or more
+export const NEAR_PARALLEL_DEG = 10;
+export const SENSITIVE_DEG = 20; // below this a 2-degree error in the dip still moves the thickness by some 10 to 20 %: used, and marked
+// holeTotals' rows with vertThicknessM and vertGt taken through the body, parallel: true where an intercept runs nearly along it, and
+// sensitive: true where one meets it between NEAR_PARALLEL_DEG and SENSITIVE_DEG
+export function orientHoles(holes, body = null) {
+  const n = bodyNormal(body), least = Math.sin(NEAR_PARALLEL_DEG * RAD), touchy = Math.sin(SENSITIVE_DEG * RAD);
+  return (holes || []).map((h) => {
+    if (!h.parts?.length) return h;
+    let t = 0, g = 0, parallel = false, sensitive = false;
+    for (const p of h.parts) {
+      let k = 1; // no direction: the downhole length, as #5313
+      if (p.dir) {
+        const across = Math.abs(p.dir.x * n[0] + p.dir.y * n[1] + p.dir.z * n[2]);
+        const len = Math.hypot(p.dir.x, p.dir.y, p.dir.z);
+        if (across < least * len) parallel = true; else if (across < touchy * len) sensitive = true;
+        k = across / n[2];
+      }
+      t += p.thicknessM * k; g += p.share * k;
+    }
+    return { ...h, vertThicknessM: t, vertGt: h.gt * g, parallel, sensitive: sensitive && !parallel };
+  });
+}
+export const parallelHoles = (holes, body = null) => orientHoles(holes, body).filter((h) => h.parallel).map((h) => h.hole_id);
+// whether any intercept is more than 5 degrees off vertical (with no dip given, the plan then rests on the body being flat)
+export const inclinedHoles = (holes) => (holes || []).some((h) => (h.parts || []).some((p) => p.dir && Math.abs(p.dir.z) < Math.cos(5 * RAD) * Math.hypot(p.dir.x, p.dir.y, p.dir.z)));
+
 // TASKS.csv #5313 — the holes as the plan estimate takes them: vertical thickness and vertical GT under the names planGrid and the kriging read.
 // The per-hole table and the long section keep holeTotals' downhole values.
-export const planHoles = (holes) => (holes || []).map((h) => ({ ...h, gt: h.vertGt ?? h.gt, thicknessM: h.vertThicknessM ?? h.thicknessM }));
+export const planHoles = (holes, body = null) => orientHoles(holes, body).filter((h) => !h.parallel).map((h) => ({ ...h, gt: h.vertGt ?? h.gt, thicknessM: h.vertThicknessM ?? h.thicknessM }));
+
+// TASKS.csv #5341 — the orientation of a modelled surface, offered for the body's dip: the principal axis of its triangles' normals, weighted by
+// area (either sign, so a closed body's two walls agree). vertices: flat world x, y, z. -> { dip, dipDir } | null when it has no clear plane
+export function surfaceOrientation(vertices, indices) {
+  const T = [0, 0, 0, 0, 0, 0]; // xx, xy, xz, yy, yz, zz
+  for (let t = 0; t + 2 < (indices?.length || 0); t += 3) {
+    const a = indices[t] * 3, b = indices[t + 1] * 3, c = indices[t + 2] * 3;
+    const ux = vertices[b] - vertices[a], uy = vertices[b + 1] - vertices[a + 1], uz = vertices[b + 2] - vertices[a + 2];
+    const vx = vertices[c] - vertices[a], vy = vertices[c + 1] - vertices[a + 1], vz = vertices[c + 2] - vertices[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, len = Math.hypot(x, y, z);
+    if (!(len > 0)) continue;
+    T[0] += (x * x) / len; T[1] += (x * y) / len; T[2] += (x * z) / len; T[3] += (y * y) / len; T[4] += (y * z) / len; T[5] += (z * z) / len;
+  }
+  const trace = T[0] + T[3] + T[5];
+  if (!(trace > 0)) return null;
+  const times = (v) => [T[0] * v[0] + T[1] * v[1] + T[2] * v[2], T[1] * v[0] + T[3] * v[1] + T[4] * v[2], T[2] * v[0] + T[4] * v[1] + T[5] * v[2]];
+  let w = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(times).reduce((best, r) => (Math.hypot(...r) > Math.hypot(...best) ? r : best)), lam = 0;
+  for (let k = 0; k < 100; k++) { const q = times(w); lam = Math.hypot(...q) / Math.hypot(...w); const l = Math.hypot(...q); if (!l) return null; w = q.map((x) => x / l); }
+  if (lam / trace < 0.8) return null; // a cube or a ball has no plane to offer
+  const plane = planeFromNormal({ x: w[0], y: w[1], z: w[2] });
+  return plane && { dip: plane.dip, dipDir: plane.dipAzimuth };
+}
 
 // TASKS.csv #3218 (review #3195, Galore Creek) — 'Total per hole' with 'Show as %' printed ppm under per-cent headings ('Cu (%) 14,810.997'):
 // the totals in the unit the headings say, through the same display conversion as the intercept rows (toDisplay: stored -> shown, e.g.

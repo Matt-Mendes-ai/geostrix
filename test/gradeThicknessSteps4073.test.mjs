@@ -18,7 +18,7 @@ test("#4073 on the shared shell: the plan view has three steps, the long section
   assert.ok(m.includes("<StepDialog title={title}") && m.includes("const steps = isLong ? [intercepts, result] : [intercepts, estimate, result];"));
   for (const k of ['tr("Intercepts")', 'tr("Estimate")', 'tr("Result")', 'tr("Next: estimate")', 'tr("Next: result")']) assert.ok(m.includes(k), k);
   assert.ok(m.includes("onClick: () => { setRunMethod(method); setRun((n) => n + 1); setStepAt(2); }, disabled: !canEstimate"), "Estimate, then the result");
-  assert.ok(m.includes('{ label: tr("Show on the Maps plan"), onClick: showOnPlan, disabled: !totals?.holes?.length }'));
+  assert.ok(m.includes('{ label: tr("Show on the Maps plan"), onClick: showOnPlan, disabled: needDir || !totals?.holes?.length }'));
   assert.ok(!m.includes("gs-btn--primary") && !m.includes("useFocusTrap") && !m.includes("useEscapeKey"));
 });
 

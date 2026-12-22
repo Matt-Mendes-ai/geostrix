@@ -17190,5 +17190,11 @@
   "Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.": "A krigagem ordinária pondera os furos mais próximos por variogramas 2D ajustados ao GT e à espessura; o inverso da distância, só pela distância.",
   "Downhole thickness (m)": "Espessura no furo (m)",
   "Downhole GT ({u})": "GT no furo ({u})",
-  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "Um resultado fica aberto só onde o corte não pôde ser fechado, como quando a superfície termina dentro do sólido."
+  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "Um resultado fica aberto só onde o corte não pôde ser fechado, como quando a superfície termina dentro do sólido.",
+  "Body dip (°)": "Mergulho do corpo (°)",
+  "Suggestions": "Sugestões",
+  "Type the dip direction too.": "Digite também a direção do mergulho.",
+  "Assumes a flat body.": "Pressupõe um corpo horizontal.",
+  "{n} hole(s) within {d}° of the body left out: {holes}.": "{n} furo(s) a menos de {d}° do corpo ficaram de fora: {holes}.",
+  "Sensitive to the dip": "Sensível ao mergulho"
 }
