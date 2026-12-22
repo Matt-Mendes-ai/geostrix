@@ -13694,7 +13694,6 @@
   "Two samples at {from}–{to}m ({a}, {b}): a field or lab duplicate pair. Both count in the statistics unless one is marked a QAQC duplicate.": "عيّنتان عند {from}–{to}م ({a}، {b}): زوج مكرر حقلي أو مخبري. كلتاهما تُحسبان في الإحصاءات ما لم تُعلَّم إحداهما كمكرر QAQC.",
   "Collar elevation {z} m is {v} m {v2} the terrain ({dem} m): a GPS, datum or units error, or a coarse DEM. Every intercept elevation on the hole moves with it.": "ارتفاع الفوهة {z} م هو {v} م {v2} التضاريس ({dem} م): خطأ في GPS أو المرجع أو الوحدات، أو نموذج ارتفاع خشن. ويتحرك معه كل ارتفاع تقاطع على الثقب.",
   "Re-enter the pick at {depth} m in the core orientation calculator: hole {az0}° / {dip0}° then, {az1}° / {dip1}° now ({angle}° apart).": "أعد إدخال القياس عند {depth} م في حاسبة توجيه اللب: الثقب {az0}° / {dip0}° حينها، و{az1}° / {dip1}° الآن (فرق {angle}°).",
-  "To show more labels, narrow the buffer, raise the VE, shrink the text or drag labels: ones with no free room are left out. Hover a hole for its name.": "لعرض مزيد من التسميات، ضيّق النطاق أو ارفع المبالغة الرأسية أو صغّر النص أو اسحب التسميات: ما لا مكان له يُحذف. مرّر فوق ثقب لترى اسمه.",
   "A click within ≈ 12 px of a hole snaps to the unit's logged top (any boundary for faults / strings), else to the trace, at the hole's exact position (square marker)": "النقر ضمن ≈ 12 بكسل من ثقب يلتقط قمة الوحدة المسجّلة (أي حدّ للصدوع / الخطوط)، وإلا المسار، عند موضع الثقب الدقيق (علامة مربعة)",
   "On: points snapped to a hole stay on this section's plane, so the cut follows what you draw. Off: they keep the hole's real position, off the section.": "مفعّل: تبقى النقاط الملتقطة على ثقب في مستوى هذا المقطع، فيتبع القطع ما ترسمه. معطّل: تحتفظ بموضع الثقب الحقيقي، خارج المقطع.",
   "Save your contacts, then open the parallel section to the right (looking from its start); one is made at the section spacing if none exists.": "احفظ تماساتك، ثم افتح المقطع الموازي إلى اليمين (بالنظر من بدايته)؛ يُنشأ واحد بتباعد المقاطع إن لم يوجد.",
@@ -17276,5 +17275,9 @@
   "Shells from Undrilled zones, and planned holes.": "أغلفة «مناطق غير محفورة» والثقوب المخططة.",
   "You mean to drill those shells.": "أنك تنوي حفر تلك الأغلفة.",
   "It doesn't check that a hole reaches them.": "لا يتحقق من وصول ثقب إليها.",
-  "A search direction, not evidence of a structure.": "اتجاه بحث، وليس دليلًا على وجود بنية."
+  "A search direction, not evidence of a structure.": "اتجاه بحث، وليس دليلًا على وجود بنية.",
+  "Numbers": "أرقام",
+  "Narrow buffer or raise VE.": "ضيّق النطاق أو زد المبالغة.",
+  "Highest, lowest kept.": "الأعمدة المخففة تحتفظ بالأعلى والأدنى.",
+  "Numbers omitted: {n}": "أرقام محذوفة: {n}"
 }

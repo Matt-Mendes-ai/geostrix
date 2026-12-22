@@ -12,6 +12,8 @@ import { corridorScatter } from "../../lib/sectionScatter.js"; // TASKS.csv #180
 import { plannedWidthOf } from "../../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { sectionCustomLegendItems } from "../../lib/customColour.js"; // TASKS.csv #2669
 import { sectionNumericLegendItems } from "../../lib/sectionLegend.js"; // TASKS.csv #3413
+import { numberLogsFor } from "../../lib/sectionNumberData.js"; // TASKS.csv #5356
+import { isMarkedQcRow } from "../../lib/qaqcCore.js"; // #5356
 import { piercePoints as surfacePierces } from "../../lib/piercePoints.js"; // TASKS.csv #1009
 import { voxelCellShown, terrainGroundAt, groundPastEnds } from "../../lib/viewer/geomath.js"; // groundPastEnds: TASKS.csv #4612
 import { sectionGrid, sameLine, unpackUnits, sectionPixels, blockSpacing, sectionZRange } from "../../lib/modelSection.js"; // TASKS.csv #759
@@ -32,7 +34,7 @@ import { labelAt, NONE } from "../../lib/interpretationCompare.js";
 const plannedHoleTrace = (hole) => plannedTrace(hole); // as ViewerModule's (TASKS.csv #188 / #524)
 
 export function makeSectionPayload(c) {
-  const { lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted = null } = c; // highlighted: TASKS.csv #4319, a Set of hole ids
+  const { assayRowShown = () => true, lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted = null } = c; // highlighted: TASKS.csv #4319, a Set of hole ids
   // TASKS.csv #759 — the last model's units on this section as a picture (drawn behind the holes in the section
   // window): exact when the run evaluated this saved section on this same line, else read from the model's block at its
   // cell size, and said so. Nodes above the ground are left out. Coordinates: world E / N / elevation.
@@ -305,7 +307,9 @@ export function makeSectionPayload(c) {
       return { name: rec?.name || "", draw: { modelBackdrop: u && blockBackdropFor(u, rec.name, (v) => lithUnitColor(colours, v), a, b, showTerrain, corridor),
         surfaceTraces: cutTraces((sid, mesh) => (vis.has(sid) ? vis.get(sid) : mesh.visible)), voxelSlices: voxelSlices.filter((v) => vis.get(v.id) !== false) } };
     }) : null;
-    return { compare, azimuth, holes, intervals, points, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
+    // TASKS.csv #5356 — the numeric logs that can stand as numbers beside the holes, and the chosen ones' values
+    const numbers = numberLogsFor({ keys: scope.numberKeys || [], holeIds, layers, customLayers, assays, assayElements, isRowVisible, assayShown: (r) => !isMarkedQcRow(r) && assayRowShown(r) });
+    return { compare, azimuth, holes, intervals, points, numberChoices: numbers.choices, numberLogs: numbers.logs, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
 }

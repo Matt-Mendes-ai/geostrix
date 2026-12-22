@@ -9,12 +9,13 @@ export const textWidth = (text, px, em = 0.56) => String(text ?? "").length * em
 // title: the section's title; subtitleLines: its wrapped subtitle; W, PAD: the drawing's width and margin; fs(n): a size at the text factor.
 // -> { titleLines, titleY (the first title line's baseline), subtitleY (the first subtitle line's), topExtra (px the drawing grows upward) }
 // The subtitle's last line sits where it always did (PAD - fs(8)); the lines above it, then the title's, go up from there.
-export function sectionHeaderLayout(title, subtitleLines, W, PAD, fs) {
+// room: px kept between the titles and the frame for what stands above the holes (#5356: the numbers' headings and their left-out count)
+export function sectionHeaderLayout(title, subtitleLines, W, PAD, fs, room = 0) {
   const maxChars = Math.max(8, Math.floor((W - 2 * PAD) / (0.6 * fs(12))));
   const titleLines = wrapText(title, maxChars);
   if (!titleLines.length) titleLines.push("");
   const n = Math.max(1, subtitleLines.length);
-  const subtitleY = PAD - fs(8) - (n - 1) * fs(12);
+  const subtitleY = PAD - fs(8) - (n - 1) * fs(12) - room;
   const titleY = subtitleY - fs(14) - (titleLines.length - 1) * fs(14);
   const topExtra = Math.max(0, Math.ceil(fs(12) + 4 - titleY)); // the first title line's cap height clear of the drawing's top
   return { titleLines, titleY, subtitleY, topExtra };
