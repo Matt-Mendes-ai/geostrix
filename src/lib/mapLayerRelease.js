@@ -69,15 +69,24 @@ export function itemBytes(v, depth = 0) {
   return n;
 }
 // the item's big fields replaced by empty ones, in place, one level at a time (its own property, never the shared array's contents)
-export function emptyBigFields(item, depth = 0) {
-  if (!item || typeof item !== "object" || depth > 3) return;
+// TASKS.csv #5312 — keep: the objects and lists something live still holds. A changed item is a shallow copy ({...raster, opacity}), so it SHARES its nested
+// objects (grid, attributes, params) with the old one: going into one of those emptied the live copy's own data, and the next save wrote it empty.
+export function emptyBigFields(item, keep = null, depth = 0) {
+  if (!item || typeof item !== "object" || depth > 3 || (depth > 0 && keep?.has(item))) return;
   for (const k of Object.keys(item)) {
     const v = item[k];
     if (typeof v === "string") { if (v.length >= BIG_STRING) item[k] = ""; }
     else if (ArrayBuffer.isView(v)) { if (v.length >= BIG_ARRAY) item[k] = new v.constructor(0); }
-    else if (Array.isArray(v)) { if (v.length >= BIG_ARRAY) item[k] = []; else for (const x of v) emptyBigFields(x, depth + 1); }
-    else if (v && typeof v === "object") emptyBigFields(v, depth + 1);
+    else if (Array.isArray(v)) { if (v.length >= BIG_ARRAY) item[k] = []; else if (!keep?.has(v)) for (const x of v) emptyBigFields(x, keep, depth + 1); }
+    else if (v && typeof v === "object") emptyBigFields(v, keep, depth + 1);
   }
+}
+// every nested object and short list emptyBigFields could reach in `item` (the same walk), added to `out`
+function nestedOf(item, out, depth = 0) {
+  if (!item || typeof item !== "object" || ArrayBuffer.isView(item) || depth > 4) return;
+  if (depth > 0) { if (out.has(item)) return; out.add(item); }
+  if (Array.isArray(item)) { if (item.length < BIG_ARRAY) for (const x of item) nestedOf(x, out, depth + 1); return; }
+  for (const k of Object.keys(item)) nestedOf(item[k], out, depth + 1);
 }
 
 const trackedItems = new Map(); // WeakRef(item) -> { key, name }
@@ -102,12 +111,14 @@ export function releaseUnheldItems(key, lists) {
   const live = new Set();
   for (const list of lists || []) for (const x of list || []) if (x && typeof x === "object") live.add(x);
   const names = [];
+  let keep = null; // #5312 — made once, only when there is something to let go
   for (const [ref, info] of [...trackedItems]) {
     if (info.key !== key) continue;
     const x = ref.deref();
     if (!x) { trackedItems.delete(ref); continue; }
     if (live.has(x)) continue;
-    emptyBigFields(x);
+    if (!keep) { keep = new Set(); for (const l of live) nestedOf(l, keep); }
+    emptyBigFields(x, keep);
     trackedItems.delete(ref);
     names.push(info.name);
   }
