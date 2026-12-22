@@ -17153,5 +17153,8 @@
   "Interpretation A": "Interpretación A",
   "Interpretation B": "Interpretación B",
   "Not solved yet": "Aún sin resolver",
-  "{pct}% differs": "Difiere el {pct}%"
+  "{pct}% differs": "Difiere el {pct}%",
+  "Run the model again": "Vuelva a correr el modelo",
+  "Run the model again for {names}: a solved block can't turn with the grid.": "Vuelva a correr el modelo de {names}: un bloque resuelto no puede girar con la cuadrícula.",
+  "Fence series box removed: draw it again.": "Se quitó el recuadro de la serie de secciones: dibújelo de nuevo."
 }

@@ -65,6 +65,7 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
       {I && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setRenaming(act.name)}>{tr("Rename")}</button>}
       {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" onClick={remove}>{tr("Delete")}</button>}
       {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" aria-pressed={cmp.on} onClick={compare}>{tr("Compare")}</button>}
+      {act?.rerun && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Run the model again")}</span>}{/* #5311 */}
       {isStaleStamp(act?.block?.built, now) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("source changed")}</span>}
     </div>
     {cmp.on && I && <CompareTable r={cmp.result} nameA={I.list.find((r) => r.id === cmp.a)?.name} nameB={I.list.find((r) => r.id === cmp.b)?.name} />}

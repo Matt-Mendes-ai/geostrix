@@ -1159,8 +1159,8 @@ export function StoreProvider({ children }) {
     let sub, merge;
     const k = target.kind;
     if (k === "drillholes") {
-      sub = { collars: live.collars, survey: rowsOf(live.survey) /* #3424 */, layers: { structure: live.layers.structure || [] } };
-      merge = (f) => ({ collars: f.collars || live.collars, survey: f.survey || live.survey, layers: f.layers?.structure ? { ...live.layers, structure: f.layers.structure } : live.layers });
+      sub = { collars: live.collars, survey: rowsOf(live.survey) /* #3424 */, layers: { structure: live.layers.structure || [] }, interpretations: live.interpretations /* #5311 */ };
+      merge = (f) => ({ collars: f.collars || live.collars, survey: f.survey || live.survey, layers: f.layers?.structure ? { ...live.layers, structure: f.layers.structure } : live.layers, ...(f.interpretations ? { interpretations: f.interpretations } : {}) });
     } else if (k === "plannedHoles" || k === "surfaceSamples") {
       sub = { [k]: live[k] }; merge = (f) => ({ [k]: f[k] || live[k] });
     } else if (k === "terrain") {

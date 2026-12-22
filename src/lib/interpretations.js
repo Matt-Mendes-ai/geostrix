@@ -12,6 +12,7 @@
 //             active and not yet listed belongs to it (written when it is left). Faults, veins, imported and hand-made surfaces are shared.
 //   hidden    those of its outputs the geologist had hidden, so leaving and coming back shows them as they were.
 //   block     #5301b — the last solved unit block, compact (packBlock), for comparing interpretations (#5302) and the deciding hole (#5303).
+//   rerun     true once a reprojection had to drop the block (#5311, reprojectKept.js), until its model is run again.
 import { stackFromFile } from "./stratStack.js";
 import { bytesToB64, b64ToBytes } from "./base64.js"; // TASKS.csv #1114 — the one encoder
 
@@ -38,7 +39,7 @@ export function interpretationsFromFile(v) {
     if (!plain(r) || typeof r.id !== "string" || !r.id || seen.has(r.id)) continue;
     seen.add(r.id);
     list.push({ id: r.id, name: typeof r.name === "string" && r.name.trim() ? r.name.trim() : r.id, stack: stackFromFile(r.stack), settings: plain(r.settings),
-      trend: typeof r.trend === "string" ? r.trend : null, outputs: ids(r.outputs), hidden: ids(r.hidden), block: plain(r.block) && typeof r.block.ids === "string" ? r.block : null });
+      trend: typeof r.trend === "string" ? r.trend : null, outputs: ids(r.outputs), hidden: ids(r.hidden), block: plain(r.block) && typeof r.block.ids === "string" ? r.block : null, ...(r.rerun === true ? { rerun: true } : {}) });
   }
   if (list.length < 2) return null;
   return { active: list.some((r) => r.id === v.active) ? v.active : list[0].id, list };
@@ -76,7 +77,8 @@ export function duplicateInterpretation(I, live, block = null) {
     return { active: copy.id, list: [first, copy] };
   }
   const list = captured(I, live), from = list.find((r) => r.id === I.active);
-  const copy = { ...from, id: newInterpretationId(), name: nextName(list), outputs: [], hidden: [], block: null };
+  const { rerun: _r, ...own } = from; // #5311: a copy was never solved
+  const copy = { ...own, id: newInterpretationId(), name: nextName(list), outputs: [], hidden: [], block: null };
   return { active: copy.id, list: [...list, copy] };
 }
 
@@ -211,3 +213,11 @@ export function unitBlockOf(interp) {
 
 // the session's full solved models per interpretation (a switch brings back its "last model" while the app is open; the file keeps the compact block)
 export const lastModels = new Map();
+// TASKS.csv #5311 — they belong to one load of the project, as the view's last model does (#4036): a reprojection reloads it in new coordinates, and
+// a copy of a project has the same ids. load: the store's viewerUiStateSeq -> true when it is another load (the models are then dropped)
+let modelsLoad;
+export function modelsOfLoad(load) {
+  if (load === modelsLoad) return false;
+  modelsLoad = load; lastModels.clear();
+  return true;
+}
