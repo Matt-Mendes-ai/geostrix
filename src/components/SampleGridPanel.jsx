@@ -13,7 +13,7 @@ import { defaultDrapeElevation } from "../lib/drapeElevation.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 4
 import { useMcpSampleGrid } from "./useMcpValueGrid.js"; // TASKS.csv #4093 (batch 5): grid_hole_values (source: surface)
-import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
+import { across, acrossFilled, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 export default function SampleGridPanel({ setNotices: setNoticesOf }) {
   const { surfaceSamples, surfaceElements, addRaster, rasters = [], collars, voxelModels, startProjectJob /* #3953 */ } = useStore();
@@ -66,7 +66,7 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
     const colour = rasterColourFields(grid.values, grid.nx, grid.ny, style);
     const how = method === "mincurv" ? `min. curvature T${tension}` : method === "natneigh" ? "nat. neighbour" : method === "spline" ? "spline" : "IDW";
     const spl = method === "spline" ? { damping: res.damping, cvR2: res.cvScore, splinePoints: res.splinePoints, blockM: res.blockM, cvBlockM: res.cvBlockM } : {};
-    const name = `${el.symbol} (${gradeUnitLabel(el.symbol, el.unit)})${medium ? ` ${medium}` : ""} ${how}${log ? " log10" : ""} ${res.cellM} m`;
+    const name = `${el.symbol} (${gradeUnitLabel(el.symbol, el.unit)})${medium ? ` ${medium}` : ""} ${how}${log ? " log10" : ""} ${across(res.cellM)}`;
     const drape = defaultDrapeElevation({ collars, voxelModels, surfaceSamples, bbox });
     addRaster({
       name, bbox, ...colour, elevation: drape.z,
@@ -74,16 +74,16 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
       geochem: { symbol: el.symbol, unit: el.unit, log, medium: medium || null, samples: res.points, cellM: res.cellM, method, ...(method === "mincurv" ? { tension } : method === "natneigh" ? {} : method === "spline" ? spl : { power }), blankM: res.blankM },
       provenance: { tool: method === "mincurv" ? "Surface sample gridding (minimum curvature with tension)" : method === "natneigh" ? "Surface sample gridding (natural neighbour, discrete Sibson)" : method === "spline" ? "Surface sample gridding (Verde biharmonic spline on block medians, damping by blocked cross-validation)" : "Surface sample gridding (IDW)", element: el.symbol, unit: el.unit, medium: medium || "all", log10: log, samples: res.points, cellM: res.cellM, ...(method === "mincurv" ? { tension, iterations: res.iterations } : method === "natneigh" ? {} : method === "spline" ? spl : { power }), blankingM: res.blankM },
     });
-    setNotices((p) => [...p, tr("Gridded {el} ({unit}) from {n} sample(s){m} at {cell} m cells, {how}{lg}{bl}: {valid} of {cells} cells have a value. It is in Maps > GeoTIFF / GXF and StrixViewer.", {
+    setNotices((p) => [...p, acrossFilled(tr("Gridded {el} ({unit}) from {n} sample(s){m} at {cell} m cells, {how}{lg}{bl}: {valid} of {cells} cells have a value. It is in Maps > GeoTIFF / GXF and StrixViewer."), {
       el: el.symbol, unit: el.unit, n: res.points.toLocaleString(), m: medium ? tr(" ({medium})", { medium }) : "", cell: res.cellM, how: method === "mincurv" ? tr("minimum curvature, tension {t}", { t: tension }) : method === "natneigh" ? tr("natural neighbour") : method === "spline" ? tr("spline") : tr("IDW power {pw}", { pw: power }),
       lg: log ? tr(", on log10 values (shown back in {unit})", { unit: el.unit }) + (res.nonPositive ? tr("; {n} zero or negative value(s) left out", { n: res.nonPositive }) : "") : "",
-      bl: res.blankM ? tr(", blank beyond {d} m of a sample", { d: res.blankM }) : "", valid: res.valid.toLocaleString(), cells: (grid.nx * grid.ny).toLocaleString() })]);
-    if (method === "spline") setNotices((p) => [...p, tr("Spline: fitted to {pts} block median(s) {b} m across; damping {d} chosen by cross-validation on {cv} m blocks, R² {r} on the held-out blocks.", {
+      bl: res.blankM ? acrossLabel(tr(", blank beyond {d} m of a sample", { d: res.blankM })) : "", valid: res.valid.toLocaleString(), cells: (grid.nx * grid.ny).toLocaleString() })]);
+    if (method === "spline") setNotices((p) => [...p, acrossFilled(tr("Spline: fitted to {pts} block median(s) {b} m across; damping {d} chosen by cross-validation on {cv} m blocks, R² {r} on the held-out blocks."), {
       pts: (res.splinePoints ?? 0).toLocaleString(), b: Math.round(res.blockM ?? res.cellM), d: res.damping == null ? tr("none") : String(res.damping), cv: Math.round(res.cvBlockM ?? 5 * (res.blockM ?? res.cellM)), r: Number.isFinite(res.cvScore) ? res.cvScore.toFixed(2) : "–" })]);
     setDone({ key: Date.now(), rows: [ // TASKS.csv #4070 part 4 — the Result step, in numbers (the panel stays open on it)
       { label: tr("Samples"), value: res.points.toLocaleString() },
       { label: tr("Cells with a value"), value: tr("{valid} of {cells}", { valid: res.valid.toLocaleString(), cells: (grid.nx * grid.ny).toLocaleString() }) },
-      { label: tr("Cell size"), value: tr("{cell} m", { cell: res.cellM }) },
+      { label: tr("Cell size"), value: acrossLabel(tr("{cell} m", { cell: res.cellM })) },
     ] });
   };
   // TASKS.csv #4070 part 4 — the gridding form as steps: What (element, medium, log10), How (method, cell, blanking) -> Grid to raster -> the Result in numbers

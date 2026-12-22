@@ -6,6 +6,7 @@
 import { useRef } from "react";
 import { useModuleAction } from "../lib/menuRequests.js";
 import { requestStep } from "../lib/stepRequest.js";
+import { fromMetres, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352 — cell_m is metres; the pane takes the project's unit
 
 const fail = (error) => ({ ok: false, error });
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,7 +26,7 @@ export async function gridAction(g, p, { sleep = realSleep, doc = typeof documen
   if (!hit) return fail(`No point survey '${String(p?.survey ?? "").slice(0, 60)}' with values. The surveys: ${surveys.slice(0, 12).map((x) => `'${String(x.key).slice(0, 60)}'`).join(", ")}.`);
   const method = p?.method == null ? null : lower(p.method);
   if (method && !METHODS.includes(method)) return fail("'method' is 'idw' (inverse distance) or 'mincurv' (minimum curvature, the usual gridder for gravity and magnetics).");
-  const cell = p?.cell_m == null ? null : Number(p.cell_m);
+  const cell = p?.cell_m == null ? null : fromMetres(Number(p.cell_m));
   if (cell != null && !(cell > 0)) return fail("'cell_m' is the cell size in metres, more than 0 (leave it out for the pane's own: from the station spacing).");
   if (s.idwBusy) return fail("A gridding is already running in GeoStrix: one at a time.");
   // the pane's Grid step, with the choices put in as a person would
@@ -49,7 +50,7 @@ export async function gridAction(g, p, { sleep = realSleep, doc = typeof documen
     s = g();
     const fresh = (s.rasters || []).find((r) => !before.has(r.id));
     if (fresh) {
-      return { ok: true, changed: "raster", name: fresh.name, ids: [fresh.id], survey: hit.key, method: s.idwMethod, cells: fresh.grid ? `${fresh.grid.nx} x ${fresh.grid.ny}` : null, cell_m: fresh.grid ? Number(Number(fresh.grid.dx).toPrecision(4)) : null, note: text(s.error).slice(0, 300) };
+      return { ok: true, changed: "raster", name: fresh.name, ids: [fresh.id], survey: hit.key, method: s.idwMethod, cells: fresh.grid ? `${fresh.grid.nx} x ${fresh.grid.ny}` : null, cell_m: fresh.grid ? Number((fresh.grid.dx * mapUnitMetres()).toPrecision(4)) : null, note: text(s.error).slice(0, 300) };
     }
     // the pane said something and made nothing (its refusal, or 'Cancelled.'): raster and message land in one render, so a message with no new raster after a moment is the end of the run
     if (s.error && !s.idwBusy) { await sleep(400); s = g(); if (!(s.rasters || []).some((r) => !before.has(r.id))) return fail(text(s.error).slice(0, 400) || "The pane did not grid the survey."); }

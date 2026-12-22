@@ -76,6 +76,6 @@ test("wired: the Raster tab offers the three and records what it used", () => {
   for (const k of ["rtpa", "rte", "worms"]) assert.ok(FILTERS[k]);
   const s = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
   for (const k of ["rtpa", "rte", "worms"]) assert.ok(s.includes(`<option value="${k}">`), k);
-  assert.match(s, /worms\(\{ nx: g\.nx, ny: g\.ny, dx: g\.dx, dy: g\.dy, values \}, \{ integrate: !!filt\.integrate \}\)/);
+  assert.match(s, /worms\(\{ \.\.\.gm, values \}, \{ integrate: !!filt\.integrate \}\)/);
   assert.match(s, /if \(filt\.kind === "rtpa"\) params\.amplitudeInclination = out\.amplitudeInclination;/);
 });
