@@ -25,6 +25,7 @@ import { nextHoleId } from "../lib/holeSeries.js"; // TASKS.csv #3347
 const PlannedHoleTargeting = lazyModal(() => import("./PlannedHoleTargeting.jsx")); // TASKS.csv #119
 // TASKS.csv #3962 (P1) — probable grade along the planned holes: the panel (and its worker) and the band plot load with the pane
 const ProbableGradePanel = lazyModal(() => import("./ProbableGradePanel.jsx"));
+const DecidingHolePane = lazyModal(() => import("./PlannedHoleDeciding.jsx")); // TASKS.csv #5303 — two interpretations to tell apart, or an ensemble's entropy; rendered only then
 const ProbableGradePlot = lazyModal(() => import("./ProbableGradePlot.jsx"));
 import CollarPicker from "./CollarPicker.jsx"; // TASKS.csv #2104
 import PlannedHolePattern from "./PlannedHolePattern.jsx"; // TASKS.csv #2449 — a line / grid of holes
@@ -92,7 +93,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const seed = useMemo(() => drilledDefaults(collars, survey || []), [collars, survey]);
   const [draft, setDraft] = useState(() => ({ name: "", x: "", y: "", z: "", azimuth: seed?.azimuth ?? 0, dip: seed?.dip ?? -60, length: seed?.length ?? 100 }));
   // TASKS.csv #3347 — the next id of the project's own series, offered for a blank name (the drilled ids and the planned names so far)
-  const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey } = useStore();
+  const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey, interpretations: interps } = useStore();
+  const decidable = (interps?.list?.length || 0) >= 2 || (storeModels || []).some((m) => m.source === "gempy-ensemble" && /^Entropy/.test(m.name || "")); // #5303
   // TASKS.csv #4285 - the first Add hole opened the checks, which measure the holes' spacing (up to a second on a sparse project): measured here, while the form is idle, and kept
   useEffect(() => { if (!collars?.length) return undefined; const id = setTimeout(() => { try { traceSpacing(holeTraces(drilledCollars(collars).collars, survey, storeDesurvey)); } catch { /* the checks say it */ } }, 400); return () => clearTimeout(id); }, [collars, survey, storeDesurvey]);
   const nameOffer = useMemo(() => nextHoleId([...(collars || []).map((c) => c.hole_id), ...(plannedSoFar || []).map((h) => h.name)]), [collars, plannedSoFar]);
@@ -325,11 +327,11 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       {Number(draft.dip) > 0 && Number(draft.dip) <= 90 && ( /* TASKS.csv #3600 — a positive dip is an up-hole here: 'Dip 60' from a ground collar gave a toe 130 m in the air, with no word (the rig CSV import asks) */
         <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{underground ? tr("A positive dip points UP (negative = down): normal from an underground collar.") : tr("A positive dip points UP (negative = down): this hole would rise from the collar. For a hole going down at {d}°, type -{d}.", { d: Number(draft.dip) })}</div>
       )}
-      {shallow && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{tr("Dip {d}° is shallow (under about {s}°): hard to set up, and the hole wanders. Use a dip you can drill.", { d: draft.dip, s: -SHALLOW_DIP_DEG })}</div>}{/* #1835 */}
+      {shallow && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 5, lineHeight: 1.4 }}>{tr("Dip {d}° is shallow (under about {s}°): hard to set up, and the hole wanders.", { d: draft.dip, s: -SHALLOW_DIP_DEG })}</div>}{/* #1835 */}
       <MoreFold summary={tr("Aim at a target…")} data-fine-tune="plan-aim" open={aimOpen}>
       <div style={{ borderTop: "1px solid var(--color-border)", marginTop: 7, paddingTop: 7 }}>
         {handNote && <div role="note" data-hand-note="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text)", marginBottom: 4, lineHeight: 1.4 }}>{handNote}</div>}
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Solve azimuth/dip/length to hit a target from the E/N/Elev above (the length runs {m} m past it; the target is kept on the hole)", { m: PAST_TARGET_M })}</div>
+        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Solve azimuth/dip/length to hit a target from the E/N/Elev above ({m} m past it; kept on the hole)", { m: PAST_TARGET_M })}</div>
         <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
           <NumField label={tr("Target E")} value={target.x} onChange={(v) => setTarget((p) => ({ ...p, x: v }))} />
           <NumField label={tr("Target N")} value={target.y} onChange={(v) => setTarget((p) => ({ ...p, y: v }))} />
@@ -395,6 +397,7 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       </MoreFold>} />
     {/* TASKS.csv #3962 — with no planned hole yet the pane shows no checks, where the panel otherwise sits: the drill program must be reachable
         on a project with none (live, P3), so it is here until the first hole is added, with the visible surfaces as targets */}
+    {decidable && <DecidingHolePane collars={collars} />}{/* #5303: here, not in the checks, so its results stay when the first hole is added from them */}
     {(plannedSoFar || []).length === 0 && <ProbableGradePanel plannedHoles={[]} collars={collars} survey={survey || []} voxelModels={storeModels || []} desurveyMethod={storeDesurvey} surfaces={surfaces} />}
   </>
   );

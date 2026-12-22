@@ -64,7 +64,6 @@ import ManualLink from "../components/ManualLink.jsx"; // TASKS.csv #4321
 import { sampleListFor, askSampleDownload } from "../lib/sampleCards.js"; // TASKS.csv #1346; askSampleDownload: #3133; emptyCardSamples: #3948
 import { createProjectBinder } from "../lib/projectBinder.js"; // TASKS.csv #4656
 import { symbolRadiusByMedium } from "../lib/viewer/surfaceSymbols.js"; // TASKS.csv #1346
-import { sectionFromCentre, sectionThroughHole, fenceExtentPoints } from "../lib/sectionDefs.js"; // fenceLinesWithData (#2040): through lib/fenceBox.js (#3971), loaded with the series
 import { TaskPaneHeader, PaneNotice } from "../components/Ribbon.jsx"; // TASKS.csv #458
 const ModeRibbons = lazyPart(() => import("./viewer/ModeRibbons.jsx")); // TASKS.csv #3904; #3961: Modelling / Mine design / Targeting only, loaded after the first frame
 const BackgroundColourBox = lazyPart(() => import("./viewer/BackgroundColourBox.jsx")); // TASKS.csv #3966 — Edit > Background colour...
@@ -546,7 +545,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // TASKS.csv #336 — latest survey/layers for import notices. commitImportData is reached through the
   // multi-file queue's long-lived callback, whose closure can hold stale store values.
   const importStateRef = useRef({});
-  importStateRef.current = { survey: store.survey, layers: store.layers, collars: store.collars, project: store.project, terrain: store.terrain, addMapLayer: store.addMapLayer, projectIsEmpty: store.projectIsEmpty, setEpsg: store.setEpsg, setLocalGrid: store.setLocalGrid, setAzimuthNorth: store.setProjectAzimuthNorth /* #3588 (6) */, rasters: store.rasters, voxelModels: store.voxelModels, surfaceSamples: store.surfaceSamples, mapLayers: store.mapLayers /* #2019 */ }; // rasters / voxelModels / surfaceSamples: #1505 // terrain/addMapLayer: #609; projectIsEmpty/setEpsg: #607
+  importStateRef.current = { survey: store.survey, layers: store.layers, picks: store /* #5324 */, collars: store.collars, project: store.project, terrain: store.terrain, addMapLayer: store.addMapLayer, projectIsEmpty: store.projectIsEmpty, setEpsg: store.setEpsg, setLocalGrid: store.setLocalGrid, setAzimuthNorth: store.setProjectAzimuthNorth /* #3588 (6) */, rasters: store.rasters, voxelModels: store.voxelModels, surfaceSamples: store.surfaceSamples, mapLayers: store.mapLayers /* #2019 */ }; // rasters / voxelModels / surfaceSamples: #1505 // terrain/addMapLayer: #609; projectIsEmpty/setEpsg: #607
   // TASKS.csv #226/#214 — cursor's own tiny context (see store.jsx's CursorProvider comment): this
   // component calls setCursor() on every pointermove but never actually reads the live cursor VALUE
   // anywhere in its own render output (only the status bar in App.jsx does), so subscribing here only
@@ -5587,8 +5586,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       e = vc?.e ?? lineCentre?.x ?? (arrMin(xs) + arrMax(xs)) / 2; n = vc?.n ?? lineCentre?.y ?? (arrMin(ys) + arrMax(ys)) / 2; // #2366 the median collar
       }
     }
-    const g = sectionFromCentre({ e, n, azimuth: Number(typedSection.azimuth) || 0, length: Number(typedSection.length) || 500 });
-    openDefinedSection(g, `Section ${Math.round(e)}E ${Math.round(n)}N az ${+g.azimuth.toFixed(1)}°`); // #4292 (8) — 267.5 read '268'
+    import("../lib/sectionDefs.js").then(({ sectionFromCentre }) => { // loaded at the first typed section: off the startup bundle
+      const g = sectionFromCentre({ e, n, azimuth: Number(typedSection.azimuth) || 0, length: Number(typedSection.length) || 500 });
+      openDefinedSection(g, `Section ${Math.round(e)}E ${Math.round(n)}N az ${+g.azimuth.toFixed(1)}°`); // #4292 (8) — 267.5 read '268'
+    });
   };
   // TASKS.csv #3681 — a hole's own row menu (right-click a hole): its buttons, Rename and Delete
   // in the collars, survey, every layer, the assays and the custom layers as one step (Undo restores it)
@@ -5628,12 +5629,14 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   ]);
   const openHoleSection = useCallback((holeId) => {
     const t = tracesRef.current.find((x) => x.hole_id === holeId);
-    const g = t && sectionThroughHole(t.wx, t.wy, { fallbackAzimuth: Number(typedSection.azimuth) || 0 });
-    if (!g) { setNotices((p) => [...p, notice("{holeId} has no desurveyed trace to cut a section through.", { holeId })]); return; }
-    const unchecked = visibleHolesRef.current[holeId] === false; // #3680 — asked for by name: drawn although the Holes list has it unchecked, and said
-    openDefinedSection(g, `Section through ${holeId} (az ${g.azimuth.toFixed(0)}°)`, unchecked ? { holeAsked: holeId } : null);
-    if (unchecked) setNotices((p) => [...p, notice("{holeId} is not checked in the Holes list; it is drawn in this section because you asked for it by name.", { holeId })]);
-    if (g.vertical) setNotices((p) => [...p, notice("{holeId} is vertical, so it has no bearing of its own — the section runs at the typed azimuth, {azimuth}°.", { holeId, azimuth: g.azimuth.toFixed(0) })]);
+    import("../lib/sectionDefs.js").then(({ sectionThroughHole }) => {
+      const g = t && sectionThroughHole(t.wx, t.wy, { fallbackAzimuth: Number(typedSection.azimuth) || 0 });
+      if (!g) { setNotices((p) => [...p, notice("{holeId} has no desurveyed trace to cut a section through.", { holeId })]); return; }
+      const unchecked = visibleHolesRef.current[holeId] === false; // #3680 — asked for by name: drawn although the Holes list has it unchecked, and said
+      openDefinedSection(g, `Section through ${holeId} (az ${g.azimuth.toFixed(0)}°)`, unchecked ? { holeAsked: holeId } : null);
+      if (unchecked) setNotices((p) => [...p, notice("{holeId} is not checked in the Holes list; it is drawn in this section because you asked for it by name.", { holeId })]);
+      if (g.vertical) setNotices((p) => [...p, notice("{holeId} is vertical, so it has no bearing of its own — the section runs at the typed azimuth, {azimuth}°.", { holeId, azimuth: g.azimuth.toFixed(0) })]);
+    });
   }, [typedSection.azimuth, sectionCorridor, reopenSection, upsertSection, sections]);
 
   // TASKS.csv — "slice series": "I wanna be able to slice the voxel in equal parts on a specified azi and width." Parallel lines at the
@@ -5641,6 +5644,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // project to s = p·dir, t = p·perp with dir = (sin az, cos az), perp = (cos az, -sin az): the extent to cover and each line's ends.
   const generateSliceSeries = useCallback(async () => {
     const { fenceLinesInBox, areaBox } = await import("../lib/fenceBox.js"); // TASKS.csv #3971 — the series over a box: off the startup bundle
+    const { fenceExtentPoints } = await import("../lib/sectionDefs.js");
     const az = toRad(((sliceSeriesAzimuth % 360) + 360) % 360);
     const width = Math.max(1, sliceSeriesWidth);
     const dirX = Math.sin(az), dirY = Math.cos(az);

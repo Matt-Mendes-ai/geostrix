@@ -210,8 +210,11 @@ export function replaceRowsByHole(prev, incoming, keepRows = null, { identical =
     return true;
   };
   const identicalHoles = [...replacedHoles, ...appendedHoles].filter((h) => maybe.has(h) && identicalHole(h));
-  const same = new Set(identicalHoles);
-  return { rows: [...kept, ...incoming], replacedHoles: [...replacedHoles].filter((h) => !same.has(h)), appendedHoles: [...appendedHoles].filter((h) => !same.has(h)), identicalHoles };
+  const same = new Set(identicalHoles), gone = new Set([...replacedHoles].filter((h) => !same.has(h)));
+  // TASKS.csv #5325 — the earlier rows a replaced hole loses, for the notice
+  let removedRows = 0;
+  for (const r of oldRows) if (gone.has(r.hole_id)) removedRows++;
+  return { removedRows, rows: [...kept, ...incoming], replacedHoles: [...gone], appendedHoles: [...appendedHoles].filter((h) => !same.has(h)), identicalHoles };
 }
 // TASKS.csv #1234 — a structure pick worked out in the app (with its calibration provenance, #429) is not "the earlier file" a new file
 // replaces. Wraps the keep set replaceRowsByHole takes.
@@ -220,8 +223,8 @@ export const keepDerivedPicks = (keep) => ({ has: (r) => !!keep?.has(r) || isDer
 const holeList = (hs) => `${hs.length} hole(s) (${hs.slice(0, 6).join(", ")}${hs.length > 6 ? ", …" : ""})`;
 // the import notice's sentence about what happened to holes that were already loaded
 export function replaceNote(res, what) {
-  return (res.replacedHoles.length ? tr(" Replaced the earlier {what} of {v} — Ctrl+Z to undo.", { what, v: holeList(res.replacedHoles) }) : "")
-    + (res.appendedHoles?.length ? tr(" Added below the existing {what} of {v} (the file starts at or below where they end, so it was read as an extension) — Ctrl+Z to undo.", { what, v: holeList(res.appendedHoles) }) : "")
+  return (res.replacedHoles.length ? tr(" Replaced the earlier {what} of {v}; rows removed: {n} — Ctrl+Z to undo.", { what, v: holeList(res.replacedHoles), n: res.removedRows }) : "")
+    + (res.appendedHoles?.length ? tr(" Added below the existing {what} of {v} (read as an extension: the file starts at or below their end) — Ctrl+Z to undo.", { what, v: holeList(res.appendedHoles) }) : "")
     + (res.identicalHoles?.length ? tr(" The {what} of {v} was identical to the one already loaded: nothing changed there.", { what, v: holeList(res.identicalHoles) }) : ""); // #2191
 }
 
