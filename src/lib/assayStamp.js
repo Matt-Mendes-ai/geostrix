@@ -19,13 +19,16 @@ function stampOf(rows) {
   }
   return `${n}:${(h >>> 0).toString(16).padStart(8, "0")}`;
 }
-// what an import changed in the assays already loaded: rows by hole|from|to; -> { updated: intervals present before and after, valuesChanged: element values that differ, holes: [hole ids with a changed value] }
+// what an import changed in the assays already loaded: rows by hole|from|to and source, a shared interval's samples by their ID (#5370; one on each side is
+// the same sample) -> { updated: intervals present before and after, valuesChanged: element values that differ, holes: [hole ids with a changed value] }
 export function assayChanges(before, after) {
-  const old = new Map();
-  for (const r of before || []) if (r) old.set(`${r.hole_id}|${r.from}|${r.to}`, r);
+  const by = (rows) => { const m = new Map(); for (const r of rows || []) { if (!r) continue; const k = `${r.hole_id}|${r.from}|${r.to}|${r.source || ""}`; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
+  const id = (r) => String(r.sample_id ?? "").trim();
+  const old = by(before);
   let updated = 0, valuesChanged = 0; const holes = new Set();
-  for (const r of after || []) {
-    const o = r && old.get(`${r.hole_id}|${r.from}|${r.to}`);
+  for (const [k, rows] of by(after)) for (const r of rows) {
+    const olds = old.get(k);
+    const o = olds && (olds.includes(r) ? r : olds.find((x) => id(x) === id(r)) || (olds.length === 1 && rows.length === 1 ? olds[0] : null));
     if (!o || o === r) continue;
     updated++;
     for (const k of Object.keys(o.values || {})) {
