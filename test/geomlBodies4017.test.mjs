@@ -240,7 +240,7 @@ test("#4017 (b) the wiring: the grade run draws its shells from the blocks, with
   const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const p = read("src/components/PredictivePanel.jsx");
   assert.match(p, /const cutAtTopo = clipToTopo && \(!!terrain \|\| \(collars \|\| \[\]\)\.length >= 3\);/);
-  assert.match(p, /gradeShells\(b, \{ cutoffs: cuts, bands: bandsOn, dropped: r\.outOfRange, groundAt: cutAtTopo \? gclip\.ground : null, samples: gclip\.points \}\)/);
+  assert.match(p, /const shellOpts = \{ cutoffs: cuts, dropped: r\.outOfRange, groundAt: cutAtTopo \? gclip\.ground : null, samples: gclip\.points \};/); // #5344: the P10 / P90 shells come from the range job
   assert.match(p, /type: "mineralization_envelope", closure: s\.body\.closingShare > 0 \? "artificial" : "natural"/);
   assert.match(p, /params: \{ \.\.\.gparams, tool: "geoML grade shell", cutoff: s\.cutoff/);
   assert.match(p, /<GeomlBlockSize size=\{unitSize\} plan=\{unitBlocks\}/, "the finer blocks' count and time are in the Block size box (#4054), which says 'Yours' when a fix or the person set it");
@@ -248,5 +248,5 @@ test("#4017 (b) the wiring: the grade run draws its shells from the blocks, with
   assert.match(modellingPanesSource(), /clipToTopo=\{clipToTopo\} \/\* TASKS\.csv #4017/);
   // a grade shell is not the Grade shell tool's: the estimation default does not pick it (it looks for tool === "numeric grade shell")
   assert.doesNotMatch(p, /tool: "numeric grade shell"/);
-  for (const lang of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${lang}.json`)); for (const k of ["Also draw grade shells", "Also the P10 and P90 shells", "shell at {cutoff}{unit}: {v} m³", "Enclosed bodies (closed solids)", "Layers (open contact)"]) assert.ok(d[k], `${lang}: ${k}`); }
+  for (const lang of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`src/locales/${lang}.json`)); for (const k of ["Also draw grade shells", "P10 and P90 shells", "shell at {cutoff}{unit}: {v} m³", "Enclosed bodies (closed solids)", "Layers (open contact)"]) assert.ok(d[k], `${lang}: ${k}`); }
 });

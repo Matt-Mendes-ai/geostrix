@@ -12,7 +12,7 @@ MIT licence: the two run as separate processes and talk over a local HTTP connec
 | Job | Input (sent by GeoStrix) | Output |
 |---|---|---|
 | `domain` | collars, survey, lithology intervals, the codes forming one unit | the unit's contact surface with uncertainty per vertex; blocks with the unit's probability and uncertainty |
-| `grade` | collars, survey, assay intervals of one element | blocks with the predicted grade, P10 / P90 from simulations and geoML's dispersion |
+| `grade` | collars, survey, assay intervals of one element | blocks with the predicted grade, P10 / P90 from simulations and geoML's dispersion. With `range_only: true`: the same trained model predicted again with its full variance, P10 / P90 alone (no average) |
 
 Stationary or "deep" (fold-following, geoML's `GPWalk`) models for `domain`; Box-Cox-warped GP for `grade`.
 

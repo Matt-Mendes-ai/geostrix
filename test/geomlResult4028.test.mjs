@@ -84,8 +84,8 @@ test("#4028 a result belongs to its project: stamped with the project counter wh
 test("#4028 the wiring: the panel builds a result instead of adding, the viewer mounts the block beside the other Result block and drops a result with its project, the words are the other tools'", () => {
   const p = read("src/components/PredictivePanel.jsx");
   assert.doesNotMatch(p, /\baddSurface\(/); assert.doesNotMatch(p, /\baddVoxelModel\(/);
-  assert.match(p, /R\.surface\("contact", \{/); assert.match(p, /R\.surface\("bodies", \{/); assert.match(p, /R\.surface\("shells", \{/);
-  assert.equal((p.match(/R\.voxel\("blocks", \{/g) || []).length, 4, "the probability and uncertainty blocks, the grade and its spread");
+  assert.match(p, /R\.surface\("contact", \{/); assert.match(p, /R\.surface\("bodies", \{/); assert.match(p, /addShells\(gradeShells\(b, shellOpts\), R, "shells", gparams\)/ /* #5344 */);
+  assert.equal((p.match(/R\.voxel\("blocks", \{/g) || []).length, 3, "the probability and uncertainty blocks, and the grade (its spread is in the range group, #5344)");
   assert.equal((p.match(/setResult\(R\.done\(\)\)/g) || []).length, 2, "a unit run and a grade run each leave a result");
   assert.match(p, /\$\{tr\("Nothing is added yet: use the Result block\."\)\}/);
   const v = viewerWithSidebar();

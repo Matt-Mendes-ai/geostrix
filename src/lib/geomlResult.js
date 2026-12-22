@@ -31,6 +31,13 @@ export function newResult(label, kind) {
 // the run's result is now the pending one (the earlier pending result, added or not, is dropped from the block: what was added stays in the project)
 export function setResult(res) { current = res; notify(); }
 
+// TASKS.csv #5344 — a later part of the same run (the P10 - P90 range, after the grade): appended to the pending result, whose added groups stay added. The result
+// closed meanwhile: `late` alone becomes the pending one. late: a newResult(...).done()
+export function extendResult(id, late) {
+  current = current?.id === id ? { ...current, lines: [...current.lines, ...late.lines], groups: [...current.groups, ...late.groups] } : late;
+  notify();
+}
+
 // puts a group in the project -> { surfaceIds, voxelIds }; the group is marked added (a second click does nothing)
 export function addGroup(key, { addSurface, addVoxelModel }) {
   const res = current;

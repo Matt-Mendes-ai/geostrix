@@ -49,6 +49,6 @@ test("not cancelled: the result as before", async () => {
 
 test("the panel checks after the add-on starts and before publishing", () => {
   const s = readFileSync(new URL("../src/components/PredictivePanel.jsx", import.meta.url), "utf8");
-  const run = s.slice(s.indexOf("const run = async (label, kind, params, onResult) => {"), s.indexOf("const note = `${await onResult(res, pj)}"));
+  const run = s.slice(s.indexOf("const run = async (label, kind, params, onResult, twice = false) => {"), s.indexOf("const note = `${await onResult(res, pj, again)}"));
   assert.ok((run.match(/ctrl\.signal\.aborted\) throw new Error\("Cancelled\."\)/g) || []).length >= 2, "after addonReady and after runJob");
 });
