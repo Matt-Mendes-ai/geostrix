@@ -18,6 +18,8 @@ import { t as tr } from "../lib/i18n.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the intro and the filled-in settings behind folds
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "./MetresOnly.jsx";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
@@ -168,9 +170,10 @@ export default function Dcip3dArrayPanel({ numInput }) {
           <div style={row} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")}><span style={lbl}>{tr("Cell size (m)")}</span><NumberInput allowEmpty min={5} value={o.core} placeholder={String(sug.core)} onChange={(v) => set("core", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Cell size (m)")} /><span style={small}>{tr("receiver dipole {d} m", { d: parsed.dipoleM })}</span></div>
           <div style={row} title={tr("How deep the fine cells reach under the electrodes.")}><span style={lbl}>{tr("Depth (m)")}</span><NumberInput allowEmpty min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Depth (m)")} /></div>
           {hasIp && <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.useIp} onChange={(e) => set("useIp", e.target.checked)} />{tr("Invert the chargeability too")}</label>}
+          {metresBlock() && <MetresNote />}
           <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
             <button className="gs-btn" style={{ flex: 1 }} onClick={estimate} disabled={running}><Box size={14} />{" "}{tr("Estimate")}</button>
-            <button className="gs-btn" style={{ flex: 1 }} onClick={run} disabled={running || !plan?.ok} title={plan ? "" : tr("Estimate first")}><Play size={14} />{" "}{tr("Invert in 3D")}</button>
+            <button className="gs-btn" style={{ flex: 1 }} onClick={run} disabled={running || !plan?.ok || !!metresBlock()} title={plan ? "" : tr("Estimate first")}><Play size={14} />{" "}{tr("Invert in 3D")}</button>
             {running && job?.meta?.dcip3d && <button className="gs-btn" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
           </div>
           {/* TASKS.csv #4089 — the settings with a filled-in answer, behind Fine-tune… below the run buttons */}

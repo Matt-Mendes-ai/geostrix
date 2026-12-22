@@ -15,7 +15,7 @@ test("Layout viewport: View and Scale steps with Refresh as the one primary, a R
   for (const k of ['key: "view"', 'key: "scale"']) assert.ok(layout.includes(k), k);
   assert.match(layout, /<AdvancedFold data-fine-tune="viewport" changes=/); // #5286: the Advanced fold
   assert.deepEqual(missing(layout, ["onCentre", "onEnter", "onFit", "onFitAll", "onLiveView", "onSyncNorth", "onSyncScaleBar",
-    'aria-label={tr("Fixed plot scale denominator")}', 'aria-label={tr("Plot scale")}', 'aria-label={tr("Grid spacing (m)")}']), []);
+    'aria-label={tr("Fixed plot scale denominator")}', 'aria-label={tr("Plot scale")}', 'aria-label={acrossLabel(tr("Grid spacing (m)"))}']), []);
 });
 
 test("Layout drill plan: Frame, Holes and Colour steps, with the hole counts as numbers", () => {

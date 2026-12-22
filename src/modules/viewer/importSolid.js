@@ -7,11 +7,12 @@ import { solidBounds, SOLID_FACE_WARN } from "../../lib/solidImportMeta.js"; // 
 import { tieOf } from "../../lib/localGridTie.js"; // TASKS.csv #3186
 import { landed } from "../../lib/projectJobs.js"; // TASKS.csv #3953
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
-import { infoNotice, notice } from "../../lib/notices.js";
+import { infoNotice, notice, errorNotice } from "../../lib/notices.js";
 import { readFailure } from "../../lib/importErrors.js"; // TASKS.csv #5285
 import { outlinesKey } from "../../lib/explicitLog.js"; // TASKS.csv #5298 — linkWireframe below
 import { t as tr } from "../../lib/i18n.js";
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 // TASKS.csv #414 — imported solids, one tone per layer (grey-blue family: never the generated-surface gold).
 const IMPORTED_SOLID_COLORS = [0x8fa3b8, 0xa89bbd, 0x8fb8aa, 0xbfae92, 0x93b3c4, 0xb89aa4];
@@ -103,6 +104,7 @@ export async function makeClippedSurface(c, s) {
 export async function makeOffsetSurface(c, s) {
   const { offsetIn, surfaceWorldMesh, setNotices, originRef, implicitGroupRef, implicitMeshesRef, setImplicitSurfaces } = c;
   const o2 = offsetIn[s.id] || {}, d = Number(o2.d), mode = o2.mode === "vertical" ? "vertical" : "normal";
+  if (mode === "normal" && metresBlock()) { setNotices((p) => [...p, errorNotice(metresBlock())]); return; } // TASKS.csv #5340: along the normal is across and up
   const m = surfaceWorldMesh(s.id);
   if (!m || !Number.isFinite(d) || d === 0) return;
   try {

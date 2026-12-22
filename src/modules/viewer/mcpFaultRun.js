@@ -8,6 +8,7 @@ import { gatherFaultEvidence } from "./faultGather.js";
 import { buildFaultPlanes, FAULT_CHECK_M } from "./faultRun.js";
 import { faultSpec } from "../../lib/faultEvidence.js";
 import { t as tr } from "../../lib/i18n.js";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 const KINDS = ["pick", "logged", "outcrop", "mapped", "drawn", "string"];
 const DEFAULT_KINDS = ["pick", "logged", "outcrop"];
@@ -21,6 +22,7 @@ const held = (items) => KINDS.map((k) => [k, items.filter((it) => it.kind === k)
 // c: { store: { layers, terrain, sections }, faults: { traces (a getter), surfaceStructures, mapLayers, addSurface(mesh) -> id }, removeSurfaces(ids) }
 // p: { name?, evidence?: [kind], extent?: "box" | "finite", margin_m?, sheet_gap_m?, dip?, dip_direction? }
 export function faultAction(c, p = {}) {
+  const blocked = metresBlock(); if (blocked) return fail(blocked); // TASKS.csv #5340
   const f = c.faults || {}, s = c.store || {};
   const name = line(p.name) || "Fault 1"; // project data: English, the pane's own default name
   const items = gatherFaultEvidence({ traces: f.traces?.() || [], layers: s.layers || {}, surfaceStructures: f.surfaceStructures || [], mapLayers: f.mapLayers || [], sections: s.sections || [], terrain: s.terrain || null });

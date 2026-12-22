@@ -4,9 +4,10 @@ import React from "react";
 import StepDialog from "./StepDialog.jsx";
 import { useStore } from "../lib/store.jsx";
 import { figuresOff } from "../lib/metreUnits.js";
+import { metresReason } from "../lib/metresBlock.js"; // TASKS.csv #5340: the one sentence
 import { t as tr } from "../lib/i18n.js";
 
-export const MetresNote = () => <div role="note" data-metres-only="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "4px 0 8px" }}>{tr("Needs a CRS in metres.")}</div>;
+export const MetresNote = () => <div role="note" data-metres-only="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "4px 0 8px" }}>{metresReason()}</div>;
 
 const wrap = (Tool, Note) => function MetresOnly(props) {
   const { project } = useStore();

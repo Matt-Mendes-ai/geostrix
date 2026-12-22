@@ -37,6 +37,7 @@ import StepPane from "./StepPane.jsx"; // TASKS.csv #4070
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4070
 import { usePaneIntent } from "../lib/guide/usePaneIntent.js"; import { explicitIntent } from "../lib/guide/paneIntent.js"; // TASKS.csv #4033
 import { fig, figuresOff } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const MAX_POINTS = 800; // ~0.4 s to solve on a laptop (1,200 took 1.2 s); section lines are thinned to fit
 // TASKS.csv #902 — the Unit select's "New unit..." value: a private-use character, not the NUL it used to be (a NUL byte made
@@ -753,6 +754,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     const meshNow = def.surfaceId && sc.meshes.current[def.surfaceId];
     if (meshNow && sameBuild(key, meshNow.userData?.builtKey ?? def.builtKey, surfaces.find((s) => s.id === def.surfaceId)?.editCount)) { meshNow.userData.builtKey = key; return undefined; } // #4700: adopted, so a later terrain replacement is seen
     const stale = meshNow ? ` ${tr("The surface shown is the previous build; it is not updated until the surface can be built again.")}` : ""; // TASKS.csv #889
+    if (metresBlock()) { setStatus({ ok: false, text: metresBlock() + stale }); return undefined; } // TASKS.csv #5340: a surface made before still shows
     if (ep.tooMany) { setStatus({ ok: false, text: ep.tooMany + stale }); return undefined; } // TASKS.csv #869
     if (ep.points.length < 3) { setStatus({ ok: false, text: tr("Pick at least 3 contacts (in 3D or as lines on sections) to build the surface.") + stale }); return undefined; }
     // TASKS.csv #824 — lines on ONE section only (and nothing off it): every point lies in that section's plane, so the

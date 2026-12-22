@@ -20,6 +20,7 @@ import { graduatedClassKey } from "./mapGraduated.js"; // TASKS.csv #1600
 import { lineWidthPx } from "./lineWidth.js"; // TASKS.csv #5230
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
 import { assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
 
 // ---------- .qml (QGIS layer style) ----------
 
@@ -488,12 +489,13 @@ export function projectContactRibbon(line3d, orient, { depth = 300, rows = 12, m
   const indices = [];
   let clampedDips = 0;
   if (n < 2) return { vertices, indices, clampedDips };
+  const per = mapUnitMetres(); // #5367: depth is metres, x and y the project's unit
   line3d.forEach(([x, y, z]) => {
     const o = orient(x, y) || { dip: 90, dipDir: 0 };
     let dip = o.dip;
     if (dip < minDip) { dip = minDip; clampedDips++; }
     const dd = (o.dipDir * Math.PI) / 180;
-    const horizPerM = dip >= 89.999 ? 0 : 1 / Math.tan((dip * Math.PI) / 180);
+    const horizPerM = dip >= 89.999 ? 0 : 1 / Math.tan((dip * Math.PI) / 180) / per;
     for (let r = 0; r <= rows; r++) {
       const d = (depth * r) / rows;
       vertices.push(x + Math.sin(dd) * horizPerM * d, y + Math.cos(dd) * horizPerM * d, z - d);

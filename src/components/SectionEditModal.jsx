@@ -13,6 +13,7 @@ import { LAYER_META } from "../lib/layers.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const SECTION_LAYER_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "geotech", "recovery", "sg", "litho_gc", "alt_gc", "mnlgy", "magsusc", "structure"];
 
@@ -59,7 +60,7 @@ export default function SectionEditModal({ sectionCount, initialCorridor, voxelM
   const steps = [
     { key: "corridor", label: tr("Width"), primary: { label: tr("Next") }, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-        <label htmlFor="section-edit-corridor" style={field}>{tr("Corridor width (m)")}</label>
+        <label htmlFor="section-edit-corridor" style={field}>{acrossLabel(tr("Corridor width (m)"))}</label>
         <NumberInput id="section-edit-corridor" allowEmpty min={0} value={corridor === "" ? null : corridor} onChange={(v) => setCorridor(v == null ? "" : String(v))} placeholder={sectionCount > 1 ? tr("(unchanged)") : ""} style={inp} />
         {sectionCount > 1 && <div style={note}>{tr("Leave blank to keep each section's own width.")}</div>}
       </div>

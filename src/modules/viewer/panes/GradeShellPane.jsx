@@ -136,7 +136,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
               )}
                 </>) },
               ]}
-              action={{ label: numericBusy ? tr("Building…") : (sym ? tr("Build {el} shell", { el: numSrc ? numSrc.label : sym }) : tr("Build grade shell")), onClick: runNumericModel, disabled: !canRun, icon: <Shapes size={14} />,
+              needsMetres action={{ label: numericBusy ? tr("Building…") : (sym ? tr("Build {el} shell", { el: numSrc ? numSrc.label : sym }) : tr("Build grade shell")), onClick: runNumericModel, disabled: !canRun, icon: <Shapes size={14} />,
                 title: symbols.length || numericSources.length ? (collars.length ? tr("Interpolate grades onto a grid and extract the cut-off iso-surface") : tr("Load collars first")) : tr("Import assays first") }}
               result={{ key: lastShell?.id ?? null, body: res && (<>
                 <div style={{ fontWeight: 600, marginBottom: 4 }}>{lastShell.name}</div>

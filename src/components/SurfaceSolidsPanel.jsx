@@ -15,6 +15,8 @@ import { blockSourceKey } from "../lib/explicitLog.js"; // TASKS.csv #878
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.csv #1550
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #4123
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "./MetresOnly.jsx";
 
 const zStats = (pos) => {
   const zs = [];
@@ -119,6 +121,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
   const [builtWith, setBuiltWith] = useState(null); // #5231 — the settings of this panel's last build
   const pending = blockSettingsPending(settingsNow, builtWith, cellIn !== "" || cellZIn !== "" || baseIn !== "");
   const build = () => {
+    if (metresBlock()) return; // TASKS.csv #5340: one cell size across and up
     try {
       const o = origin;
       const toApi = (it) => { const p = it.mesh.positions, q = new Float64Array(p.length); for (let i = 0; i < p.length; i += 3) { q[i] = p[i] - o.x; q[i + 1] = p[i + 1] - o.y; q[i + 2] = p[i + 2] - o.z; } return { name: it.name, unit: it.unit, role: roleOf(it) === "base" ? "base" : "top", positions: q, indices: it.mesh.indices }; };
@@ -155,7 +158,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
   // #5231 — typed settings the last model was not built with: said in the count line until Build runs
   const lineText = pending ? tr("Not applied yet: press Build.") : countText;
   const countLine = <div role={pending ? "status" : undefined} title={inline ? lineText : undefined} style={{ fontSize: "var(--font-size-xs)", color: nCells > 300_000 || pending ? "var(--color-warn-text)" : "var(--color-text-muted)", marginBottom: inline ? 0 : 6, ...(inline ? { flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : null) }}>{lineText}</div>;
-  const buildBtn = <button onClick={build} disabled={!used.length || !cell || nCells > 2_000_000} className={pending ? "gs-btn gs-btn--block gs-btn--primary" : "gs-btn gs-btn--block"} style={{ marginBottom: 0, width: inline ? "auto" : undefined, opacity: used.length && nCells <= 2_000_000 ? 1 : 0.5 }}><Box size={14} />{" "}{tr("Build the blocks")}</button>;
+  const buildBtn = <button onClick={build} disabled={!used.length || !cell || nCells > 2_000_000 || !!metresBlock()} className={pending ? "gs-btn gs-btn--block gs-btn--primary" : "gs-btn gs-btn--block"} style={{ marginBottom: 0, width: inline ? "auto" : undefined, opacity: used.length && nCells <= 2_000_000 ? 1 : 0.5 }}><Box size={14} />{" "}{tr("Build the blocks")}</button>;
   return (
     <div style={inline ? null : { margin: "4px 0 10px", padding: "8px 10px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg-subtle)" }}>
       {inline && <div style={{ display: "flex", alignItems: "center", gap: 8 }}>{buildBtn}{auto && countLine}</div>}
@@ -203,6 +206,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
         ? <details style={{ marginTop: 6 }}>{/* #3988 */}<summary style={{ cursor: "pointer", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Surfaces and block settings")}</summary><div style={{ marginTop: 6 }}>{mid}</div></details>
         : mid; })()}
       {!inline && <>{auto && countLine}{buildBtn}</>}
+      {metresBlock() && <MetresNote />}
       {result?.length > 0 && <div role="status" style={{ marginTop: 8, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", lineHeight: 1.45, color: "var(--color-text)" }}>{result.map((t, i) => <div key={i} style={{ marginTop: i ? 4 : 0 }}>{t}</div>)}</div>}{/* #3151 */}
     </div>
   );

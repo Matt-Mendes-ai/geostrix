@@ -3,6 +3,7 @@
 // rate per type (kept with the project) and give the metres and the cost by type. No rate is ever assumed. Pure.
 
 import { isProposedCollar } from "./collarStatus.js";
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5362
 
 // the types the project's own collars use, offered as suggestions: values of a collar field named like a drill type
 const TYPE_FIELD = /^(drill|hole)[\s_-]*(type|code|method)$|^(type|method)$/i;
@@ -25,7 +26,8 @@ export const FIXED_KEYS = { perHole: "__perHole", perPad: "__perPad" }; // kept 
 export function fixedCosts(planned, drilledCollars, rates = {}, padM = 10) {
   const perHole = Number(rates?.[FIXED_KEYS.perHole]) > 0 ? Number(rates[FIXED_KEYS.perHole]) : null;
   const perPad = Number(rates?.[FIXED_KEYS.perPad]) > 0 ? Number(rates[FIXED_KEYS.perPad]) : null;
-  const near = (a, b) => Math.hypot(Number(a.x) - Number(b.x), Number(a.y) - Number(b.y)) <= padM;
+  const per = mapUnitMetres(); // TASKS.csv #5362: padM is in metres, eastings may be in feet
+  const near = (a, b) => Math.hypot(Number(a.x) - Number(b.x), Number(a.y) - Number(b.y)) * per <= padM + 1e-6;
   const built = (drilledCollars || []).filter((c) => !isProposedCollar(c)); // #4911: a proposed collar is no pad yet
   const pads = [];
   let newPads = 0;

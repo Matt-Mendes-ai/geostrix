@@ -23,7 +23,7 @@ import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
 import { checkBlocks, blockPoints, blockCells, supportIntervals } from "../lib/geomlClip.js"; // TASKS.csv #741; supportIntervals: #5051
-import { notice } from "../lib/notices.js"; // TASKS.csv #739
+import { errorNotice, notice } from "../lib/notices.js"; // TASKS.csv #739
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5217 B4
 import { percentileSorted, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #740
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -31,6 +31,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import StepPane, { StepChoices } from "./StepPane.jsx"; // TASKS.csv #4070 — the panel as steps
 import MoreFold from "./MoreFold.jsx";
 import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 // TASKS.csv #638 — the Predictive tab (Matt: "a predictive modelling tab that will also do all modelling, but with its own
 // geoML tools. That way I can compare both models in app"). It drives the optional geoML add-on (addons/geoml, GPL-3.0):
@@ -192,6 +193,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
   };
 
   const run = async (label, kind, params, onResult) => {
+    const blocked = metresBlock(); if (blocked) { setNotices((p) => [...p, errorNotice(blocked)]); return; } // TASKS.csv #5340
     const ctrl = new AbortController();
     beginRun(label, ctrl, tr("Starting the add-on"));
     const pj = startProjectJob ? startProjectJob({ label: tr("geoML: {label}", { label }), cancel: () => ctrl.abort() }) : noJob(label); // TASKS.csv #3953 — closing its project stops the run; onResult lands it
@@ -555,7 +557,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                 <GeomlBlockSize size={gradeSize} plan={gradeBlocks} typed={blockSizes.grade} onChange={blockSizes.setGrade} extra={gradeBlocks ? extraTime(gradeExtraSeconds(gradeBlocks.blocks, gradeBlocks.baseBlocks)) : ""} smallSel={smallSel} />{/* TASKS.csv #4054 */}
               </>) },
             ]}
-            action={kind === "rock" ? { label: tr("Model {v}", { v: unit.size ? (unitName.trim() || [...unit].join(" + ")) : tr("the unit") }), onClick: runUnit, disabled: !ready || !unit.size || rockEmpty } : { label: tr("Model {v}", { v: element || tr("a grade") }), onClick: runGrade, disabled: !ready || !element || gradeEmpty }}
+            needsMetres action={kind === "rock" ? { label: tr("Model {v}", { v: unit.size ? (unitName.trim() || [...unit].join(" + ")) : tr("the unit") }), onClick: runUnit, disabled: !ready || !unit.size || rockEmpty } : { label: tr("Model {v}", { v: element || tr("a grade") }), onClick: runGrade, disabled: !ready || !element || gradeEmpty }}
             result={{ key: runs.length ? runs.length : null, body: (
             <div style={box}>
               <div style={h}>{tr("This session")}</div>

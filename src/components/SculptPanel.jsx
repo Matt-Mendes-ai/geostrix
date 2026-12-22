@@ -9,6 +9,8 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4090
 import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "./MetresOnly.jsx";
 
 const num = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d }));
 
@@ -38,10 +40,11 @@ export default function SculptPanel({ surface, sculpt, pBtn, smallSel }) {
           </strong>{" "}{tr("from {v} m³ as generated. The volume and tonnage above are recomputed from the edited mesh, not carried over.", { v: fig(num(edits.length ? edits[0].volumeBeforeM3 : null, 0)) })}</div>
       )}
 
+      {!active && metresBlock() && <MetresNote />}
       {!active ? (
         <button className="gs-btn gs-btn--block" style={{ marginBottom: 0 }}
           onClick={() => sculpt.begin(surface.id)}
-          disabled={!!sculpt.targetId}
+          disabled={!!sculpt.targetId || !!metresBlock()}
           title={tr("Locally correct this surface: click a point on it in the 3D view and nudge that patch, with a smooth falloff so the neighbours follow.")}
         ><Hand size={12} />{" "}{tr("Sculpt this surface")}</button>
       ) : (

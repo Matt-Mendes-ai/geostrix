@@ -25,6 +25,7 @@ import { majorLith } from "./lithText.js"; // TASKS.csv #3936
 import { extractMapContacts, pointInRings } from "./mapLayers.js";
 import { eigSym3 } from "./explicitSurface.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
 
 // TASKS.csv #817 — the dip of a contact from its own trace draped on the terrain (the three-point problem / the rule of
 // V's): a plane fitted (PCA) to the trace's (x, y, ground z) points. Usable only when the trace bends in 3D enough to fix
@@ -34,6 +35,8 @@ export function fitTracePlane(pts, { minPlanarity = 0.01, maxRmsM = 15, minRelie
   if (pts.length < 6) return null;
   const zs = pts.map((p) => p[2]);
   if (arrMax(zs) - arrMin(zs) < minReliefM) return null;
+  const k = mapUnitMetres(); // #5367: eastings in metres before a dip is made of them with the heights; only directions and metres come out
+  if (k !== 1) pts = pts.map((p) => [p[0] * k, p[1] * k, p[2]]);
   const c = [0, 0, 0];
   for (const p of pts) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; }
   c[0] /= pts.length; c[1] /= pts.length; c[2] /= pts.length;

@@ -23,6 +23,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
 import MoreFold from "./MoreFold.jsx";
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const ROLE_HELP = {
   stratigraphic: "a layer in the pile: its top is a contact where it sits below a younger layer",
@@ -345,7 +346,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           <b>{tr("{n} interval(s) in {holes} hole(s) are now {code}.", boxResult)}</b>
           {boxResult.total > boxResult.n && <div style={{ ...small, marginTop: 3 }}>{tr("{code} now holds {total} interval(s) in {totalHoles} hole(s) in all.", boxResult)}</div>}
           {boxResult.repeats > 0 && <div style={{ ...small, marginTop: 3 }}>{tr("{repeats} hole(s) have {code} in more than one run: a closed body treats them as one unit, an implicit surface uses the top of every run.", boxResult)}</div>}
-          {onBuildBody && <button onClick={() => onBuildBody(boxResult.code)} className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }}><Layers3 size={14} /> {tr("Build a closed body from {code}", boxResult)}</button>}
+          {onBuildBody && <button disabled={!!metresBlock()} onClick={() => onBuildBody(boxResult.code)} className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }}><Layers3 size={14} /> {tr("Build a closed body from {code}", boxResult)}</button>}
         </div>
       )}
       {selected && (
@@ -409,7 +410,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           </>)}
           <label style={{ display: "flex", alignItems: "center", gap: 4 }} title={tr("The largest distance across the sheets between two runs of one sheet. Blank = the median logged run of the code.")}>{tr("Gap (m)")}<NumberInput min={0} allowEmpty value={sheetAtt.gap === "" || sheetAtt.gap == null ? null : sheetAtt.gap} placeholder={tr("auto")} onChange={(n) => setSheetAtt((a) => ({ ...a, gap: n == null ? "" : String(n) }))} style={{ ...inputStyle, width: 56 }} aria-label={tr("Gap between sheets (m)")} /></label>
         </div>
-        <button disabled={!numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={async () => {
+        <button title={metresBlock() || undefined} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={async () => {
           const { rows, assign, matched, msgs } = computeSheets(); // #2722 — the same matching the preview shows
           if (!matched.size) { setSheetMsg(msgs.join(" ")); return; } // #5088 — nothing matched: nothing written
           const touched = rows.filter((r) => matched.has(rowKey(r)) && mc.assign?.[rowKey(r)]).length;
@@ -417,7 +418,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           setModellingCodes((p) => { const base = p || mc; return { ...base, assign, codes: inheritNumberedRoles(base, assign, numberCodes) }; });
           setSheetMsg(msgs.join(" ")); setSheetPreview(null);
         }} className="gs-btn gs-btn--block" style={{ marginTop: 6, opacity: numberCodes.length ? 1 : 0.5 }}>{tr("Correlate {v} into sheets", { v: numberCodes.join(", ") || "…" })}</button>
-        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} disabled={!numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={() => {
+        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} title={metresBlock() || undefined} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={() => {
           if (sheetPreview) { setSheetPreview(null); return; }
           const r = computeSheets();
           setSheetPreview(r.preview); setSheetMsg(r.msgs.join(" "));
@@ -513,7 +514,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
         {leftOutList.length > 0 && <div style={{ ...small, marginTop: 3 }}>{tr("Left out of the model: {codes}.", { codes: leftOutList.join(", ") })}</div>}
           </>) }] : []),
         ]}
-        action={hasBody ? { label: bodyCode ? tr("Build a closed body from {code}", { code: bodyCode }) : tr("Build a closed body"), onClick: () => onBuildBody(bodyCode), disabled: !bodyCode, icon: <Layers3 size={14} /> } : null}
+        needsMetres action={hasBody ? { label: bodyCode ? tr("Build a closed body from {code}", { code: bodyCode }) : tr("Build a closed body"), onClick: () => onBuildBody(bodyCode), disabled: !bodyCode, icon: <Layers3 size={14} /> } : null}
         fineTune={hasBody ? <MoreFold summary={tr("Fine-tune…")} data-fine-tune="mcodes">
         <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Search (m)")}<NumberInput min={0} step={50} allowEmpty value={unitBody.search || null} placeholder={tr("auto")} onChange={(n) => setUnitBody((b) => ({ ...b, search: n ?? 0 }))} style={{ ...inputStyle, width: 64 }} /></label>

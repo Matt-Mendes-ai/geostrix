@@ -16,6 +16,8 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the standing notes
 import ShortNote from "./ShortNote.jsx"; // TASKS.csv #4089 — a run's long note as its first sentence
 import { useStartProjectJob } from "../lib/store.jsx"; // TASKS.csv #3953 — the stable starter only (no re-render on store writes)
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the grid lands only in the project it was made for
+import { MetresNote } from "./MetresOnly.jsx";
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 4 };
 
@@ -48,6 +50,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
   // the cell when that is larger (a synthetic 400 m survey: the grid 10 x closer to the true field at 480 m than at 120 m)
   const depthDefault = +(1.2 * Math.max(cellM, sug?.spacingM || 0)).toFixed(1);
   const run = async () => {
+    if (metresBlock()) return; // TASKS.csv #5340: sources and readings are placed across and up
     if (pts.length < 10) { setMsg({ info: false, text: tr("Fewer than 10 readings to grid.") }); return; }
     const z0 = Number(flatZ);
     if (noZ && !(flatZ !== "" && Number.isFinite(z0))) { setMsg({ info: false, text: tr("{n} of the readings have no elevation: enter the height they were all taken at.", { n: (pts.length - withZ).toLocaleString() }) }); return; }
@@ -122,7 +125,8 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
       {busy ? (
         <div style={{ display: "flex", gap: 6, marginTop: 6, alignItems: "center" }}><span style={{ flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>
       ) : (
-        <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run}>{tr("Grid with equivalent sources")}</button>
+        <>{metresBlock() && <MetresNote />}
+        <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" disabled={!!metresBlock()} onClick={run}>{tr("Grid with equivalent sources")}</button></>
       )}
       {msg && (msg.info ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
         : <div role="status" style={{ ...note, color: "var(--color-danger-text)" }}>{msg.text}</div>)}

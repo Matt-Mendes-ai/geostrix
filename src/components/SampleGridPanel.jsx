@@ -13,6 +13,7 @@ import { defaultDrapeElevation } from "../lib/drapeElevation.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 4
 import { useMcpSampleGrid } from "./useMcpValueGrid.js"; // TASKS.csv #4093 (batch 5): grid_hole_values (source: surface)
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 export default function SampleGridPanel({ setNotices: setNoticesOf }) {
   const { surfaceSamples, surfaceElements, addRaster, rasters = [], collars, voxelModels, startProjectJob /* #3953 */ } = useStore();
@@ -101,13 +102,13 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
         title={tr("IDW: bullseyes on lone highs. Minimum curvature: smooth, may overshoot (tension 1 does not). Natural neighbour: no overshoot. Spline (Python engine): smooth fit to block medians, may overshoot.")}>
         <option value="idw">{tr("IDW")}</option><option value="mincurv">{tr("Minimum curvature")}</option><option value="natneigh">{tr("Natural neighbour")}</option><option value="spline">{tr("Spline (Python engine)")}</option></select></label>
       <div style={{ display: "flex", gap: 6 }}>
-        <label style={lbl}>{tr("Cell (m)")}<NumberInput min="1" allowEmpty value={cell === "" || cell == null ? null : cell} placeholder={suggestion ? String(suggestion.cellM) : ""} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} /></label>
+        <label style={lbl}>{acrossLabel(tr("Cell (m)"))}<NumberInput min="1" allowEmpty value={cell === "" || cell == null ? null : cell} placeholder={suggestion ? String(suggestion.cellM) : ""} onChange={(n) => setCell(n == null ? "" : String(n))} style={inp} /></label>
         {method === "natneigh" || method === "spline" ? null : method === "mincurv"
           ? <label style={lbl}>{tr("Tension")}<NumberInput min="0" max="1" step="0.05" value={tension} onChange={(n) => setTension(n)} style={inp} /></label>
           : <label style={lbl}>{tr("Power")}<NumberInput min="1" max="4" step="0.5" value={power} onChange={(n) => setPower(n)} style={inp} /></label>}
-        <label style={lbl}>{tr("Blank beyond (m)")}<NumberInput min="0" allowEmpty value={blank === "" || blank == null ? null : blank} placeholder={suggestion ? String(suggestion.blankM) : ""} onChange={(n) => setBlank(n == null ? "" : String(n))} style={inp} /></label>
+        <label style={lbl}>{acrossLabel(tr("Blank beyond (m)"))}<NumberInput min="0" allowEmpty value={blank === "" || blank == null ? null : blank} placeholder={suggestion ? String(suggestion.blankM) : ""} onChange={(n) => setBlank(n == null ? "" : String(n))} style={inp} /></label>
       </div>
-      {suggestion && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }} title={tr("Blank fields use the sample spacing.")}>{tr("Samples about {s} m apart: {c} m cells, blank beyond {b} m.", { s: Math.round(suggestion.spacingM), c: suggestion.cellM, b: suggestion.blankM })}</div>}
+      {suggestion && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }} title={tr("Blank fields use the sample spacing.")}>{acrossLabel(tr("Samples about {s} m apart: {c} m cells, blank beyond {b} m.", { s: Math.round(suggestion.spacingM), c: suggestion.cellM, b: suggestion.blankM }))}</div>}
       {busy && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{busy}</div>}
     </div>
   );

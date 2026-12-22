@@ -12,6 +12,7 @@ import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Spac
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { mineSourceOf, isMineSource, mineChoiceToProject, mineChoiceFromProject, mineSourceSentence } from "../lib/mineGrid.js"; // TASKS.csv #2684
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 // TASKS.csv #129 — QGIS-specialist audit finding: "there's no way to georeference an ungeoreferenced
 // scanned map ... the way QGIS's Georeferencer does with manual control points." This is that tool:
@@ -197,7 +198,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
           <div style={note}>{holes.length > 0 ? tr("Click the image, then pick a collar or type X / Y.") : tr("Click the image, then type X / Y.")}</div>
         ) : (
           <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
-            <thead><tr><th style={th}>#</th><th style={th}>{tr("Pixel")}</th>{holes.length > 0 && <th style={th}>{tr("Collar")}</th>}<th style={th}>{isGeographicCp ? tr("Longitude") : tr("World X")}</th><th style={th}>{isGeographicCp ? tr("Latitude") : tr("World Y")}</th><th style={th}>{tr("Error (m)")}</th><th style={th}></th></tr></thead>
+            <thead><tr><th style={th}>#</th><th style={th}>{tr("Pixel")}</th>{holes.length > 0 && <th style={th}>{tr("Collar")}</th>}<th style={th}>{isGeographicCp ? tr("Longitude") : tr("World X")}</th><th style={th}>{isGeographicCp ? tr("Latitude") : tr("World Y")}</th><th style={th}>{acrossLabel(tr("Error (m)"))}</th><th style={th}></th></tr></thead>
             <tbody>
               {points.map((p, i) => {
                 const r = fitResiduals?.find((rr) => rr.id === p.id);

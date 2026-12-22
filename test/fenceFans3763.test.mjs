@@ -88,7 +88,7 @@ test("the buffer says PAD spacing when holes share pads, drill spacing otherwise
   assert.equal(s.collars, collars.length);
   assert.ok(s.sites < s.collars);
   assert.equal(drillSiteSpacing(collars.filter((c, i, a) => a.findIndex((d) => d.x === c.x) === i)).shared, false);
-  assert.match(read("../src/modules/viewer/ViewerParts.jsx"), /spacing\.shared \? tr\("half the \{s\} m pad spacing"/);
+  assert.match(read("../src/modules/viewer/ViewerParts.jsx"), /spacing\.shared \? acrossLabel\(tr\("half the \{s\} m pad spacing"/);
 });
 
 test("wiring: the hook gets the survey and says which azimuth it used, in four languages", () => {

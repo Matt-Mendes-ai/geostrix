@@ -8,6 +8,7 @@ import { fitTraceSurface } from "../../lib/traceFit.js"; // TASKS.csv #4103
 import { normalOf } from "../../lib/sheetedPlanes.js";
 import { terrainStepM, groundOrEdge } from "../../lib/cutAtGround.js"; // TASKS.csv #5280; groundOrEdge: #5292
 import { colorForStructure } from "../../lib/layers.js";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 const rad = (d) => (d * Math.PI) / 180;
 
@@ -30,6 +31,7 @@ export function planeOf(spec) {
 // addSurface(mesh) -> the new surface's id. msgs: the pane's verdict lines (pushed to). -> { made: [{ id, name, fault, sheet, sheets, dip, dipDir, fit, folded }] }
 export function buildFaultPlanes({ faults, extent, marginM, gapM, other = null, dips = {}, terrain = null, traces = [], addSurface, msgs = [] }) {
   const made = [];
+  const blocked = metresBlock(); if (blocked) { msgs.push(blocked); return { made }; } // TASKS.csv #5340
   if (extent === "until" && !other) return { made };
   // #5292: past the terrain's edge (a box wider than it) the ground is its nearest edge, so a box-wide sheet does not stand up to the box top there
   const ok = faults.filter((f) => f.spec?.ok), ground = terrain ? groundOrEdge(terrain) : null, groundStepM = terrainStepM(terrain); // groundStepM: #5280 — cells as fine as the terrain's, cut at the ground line

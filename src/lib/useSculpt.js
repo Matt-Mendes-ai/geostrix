@@ -31,10 +31,11 @@
 // meshExport.js's sceneVertsToWorld and the #52 hydration effect both use). No new transform is
 // invented here.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { notice, appendNotice } from "./notices.js"; // TASKS.csv #1119 — the sculpt messages in the interface language
+import { notice, appendNotice, errorNotice } from "./notices.js"; // TASKS.csv #1119 — the sculpt messages in the interface language
 import { t as tr } from "./i18n.js";
 import * as THREE from "three";
 import { fig } from "./metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5340
 
 // TASKS.csv #3159 — sculpt.js (the brush maths) loads when sculpt mode starts, not at startup: this hook runs in every 3D view,
 // but sculpt.js is only called once a brush is placed, and a brush is only placed by a click on the surface after `begin` (the
@@ -421,6 +422,7 @@ export function useSculpt({ surfaces, meshesRef, groupRef, mountRef, cameraRef, 
   }, [meshesRef, setImplicitSurfaces, onGeometryEdited, notify, cancelAnchor]);
 
   const begin = useCallback((id) => {
+    if (metresBlock()) { notify(errorNotice(metresBlock())); return; } // TASKS.csv #5340: the brush is a 3D distance
     if (anchorRef.current) cancelAnchor();
     loadSculpt().catch(() => {}); // #3159 — start loading the brush maths; a failure is reported by the click that needs it
     setTargetId(id);

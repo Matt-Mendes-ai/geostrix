@@ -23,7 +23,7 @@ export default function EstimationPane({ assayElements, assays, collars, gtOpen,
         {gtOpen && <Suspense fallback={null}><GradeThicknessModal assays={assays} assayElements={assayElements} collars={collars} survey={survey} layers={layers} inArea={modelArea === "checked" ? (id) => visibleHoles?.[id] !== false : null} /* #3016 */ onClose={() => setGtOpen(false)} /></Suspense>}
             </>) },
           ]}
-          action={{ label: tr("Estimate grade into block model…"), onClick: () => setGradeEstOpen(true), disabled: !assayElements.length, icon: <FileBarChart2 size={14} /> }}
+          needsMetres action={{ label: tr("Estimate grade into block model…"), onClick: () => setGradeEstOpen(true), disabled: !assayElements.length, icon: <FileBarChart2 size={14} /> }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="estimation">
         {/* TASKS.csv #2419 — grade × thickness per hole and its plan estimate: a thin flat body, lighter than a block model */}
         <button onClick={() => setGtOpen(true)} disabled={!assayElements.length} className="gs-btn gs-btn--block" style={{ opacity: assayElements.length ? 1 : 0.5, marginBottom: 8 }} title={tr("Per hole, thickness and grade × thickness from the intercepts; graduated on a plan, estimated in 2D and contoured at a GT cut-off you choose")}>

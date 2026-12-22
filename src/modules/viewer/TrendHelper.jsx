@@ -14,6 +14,8 @@ import { useStore } from "../../lib/store.jsx"; // TASKS.csv #3911 — the colla
 import { fetchAreaBox } from "../../lib/dataExtent.js";
 import { regionalArea, regionalGrain, regionalCandidate, regionalNoneText, regionalLines, regionalLineCandidates } from "../../lib/regionalGrain.js"; // TASKS.csv #3911; lines: #3934
 import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #3926
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5367
+import { MetresNote } from "../../components/MetresOnly.jsx";
 
 const FOLLOW = [["grade", "The grade model"], ["rock", "One rock or vein"], ["everything", "Everything"]];
 const USED = { grade: "The grade shell and the block estimate now use it.", rock: "The geology models, alteration halos and explicit surfaces now use it.", everything: "Every model except faults now uses it." };
@@ -183,6 +185,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
           </div>
         )}
         {regional?.cards?.length > 0 && regional.note && <div role="status" style={small}>{regional.note}</div>/* #3934 — the contacts gave no direction, the faults or folds did */}
+        {metresBlock() && <MetresNote />}{/* TASKS.csv #5367: no suggestion from hole paths in feet */}
         {cands.length > 0 && <div style={small}>{tr("Point at a card to see it as a disc in the 3D view. These are suggestions from your data, not facts: check them against what you know.")}</div>}
       </>)}
 

@@ -21,6 +21,7 @@ import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — th
 import { median, arrMin, arrMax } from "../lib/arrayStats.js";
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4091 — the two alternative routes behind their headings
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
 const asEvent = (fn) => (v) => fn({ target: { value: v == null ? "" : String(v) } });
 
@@ -133,7 +134,8 @@ export default function DesignLinesPane({ view, onAdd, surfaces = [], onClose })
   const wallLine = nearLine ? Math.max(0, nearLine.distance - profileHalfAlong(nearLine, line?.profile) - profileHalfAlong(nearLine, otherProfile)) : null;
   const passLabel = (base, pass = null) => (halfW > 0 ? (passDirection(pass).vertical > 0.7 ? tr("{label} (back to floor)", { label: base }) : tr("{label} (wall to wall)", { label: base })) : tr("{label} (centreline)", { label: base }));
   const targetPoint = () => {
-    if (tgt.holeId) { const h = plannedHoles.find((p) => p.id === tgt.holeId); const tr0 = h ? plannedTrace(h) : []; const toe = tr0[tr0.length - 1]; return toe ? [toe.x, toe.y, toe.z] : null; }
+    if (tgt.holeId) { if (metresBlock()) return null; // TASKS.csv #5362: the toe is on a path that is wrong in feet
+      const h = plannedHoles.find((p) => p.id === tgt.holeId); const tr0 = h ? plannedTrace(h) : []; const toe = tr0[tr0.length - 1]; return toe ? [toe.x, toe.y, toe.z] : null; }
     const p = [num0(tgt.x), num0(tgt.y), num0(tgt.z)];
     return p.every((v) => v != null) ? p : null;
   };
@@ -340,7 +342,7 @@ export default function DesignLinesPane({ view, onAdd, surfaces = [], onClose })
             <Cell value={num0(tgt.z)} width={52} placeholder="Z" ariaLabel={tr("Target elevation")} onCommit={(v) => setTgt((t) => ({ ...t, z: v == null ? "" : String(v), holeId: "" }))} />
             <button data-btn-own="" onClick={() => setPicking((p) => !p)} aria-pressed={picking} style={{ ...pBtn, width: "auto", marginBottom: 0, padding: "3px 6px", background: picking ? "var(--color-selected-bg)" : undefined }}>{picking ? tr("Click the target…") : tr("Pick in view")}</button>
           </div>
-          {plannedHoles.length > 0 && <label style={row}>{tr("Or a planned hole's toe")}<select value={tgt.holeId} onChange={(e) => setTgt((t) => ({ ...t, holeId: e.target.value }))} style={{ ...smallSel, width: 0, flex: 1, minWidth: 0 }} aria-label={tr("Planned hole whose toe is the target")}><option value="">{tr("— none —")}</option>{plannedHoles.map((h) => <option key={h.id} value={h.id}>{h.name || h.id}</option>)}</select></label>}
+          {plannedHoles.length > 0 && <label style={row}>{tr("Or a planned hole's toe")}<select disabled={!!metresBlock()} title={metresBlock() || undefined} value={tgt.holeId} onChange={(e) => setTgt((t) => ({ ...t, holeId: e.target.value }))} style={{ ...smallSel, width: 0, flex: 1, minWidth: 0 }} aria-label={tr("Planned hole whose toe is the target")}><option value="">{tr("— none —")}</option>{plannedHoles.map((h) => <option key={h.id} value={h.id}>{h.name || h.id}</option>)}</select></label>}
           <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
             <label style={{ ...row, marginTop: 0 }}>{tr("Max grade (%)")}<NumberInput allowEmpty min={0} value={tgt.maxGrade} onChange={asEvent((e) => { toTargetDefaults.maxGrade = e.target.value; setTgt((t) => ({ ...t, maxGrade: e.target.value })); })} style={num} aria-label={tr("Maximum grade to the target")} /></label>
             <label style={{ ...row, marginTop: 0 }}>{tr("Min radius (m)")}<NumberInput allowEmpty min={0} value={tgt.minRadius} onChange={asEvent((e) => { toTargetDefaults.minRadius = e.target.value; setTgt((t) => ({ ...t, minRadius: e.target.value })); })} style={num} aria-label={tr("Minimum curve radius to the target")} /></label>

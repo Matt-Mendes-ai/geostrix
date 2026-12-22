@@ -123,6 +123,7 @@ import MapRedrawControl from "../components/MapRedrawControl.jsx"; // TASKS.csv 
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
 const azimuthHeading = (grid) => (grid ? tr("Azimuth (grid)") : tr("Azimuth")); // TASKS.csv #4299 — the collar table's heading says grid only when a north was recorded
 const asEvent = (fn) => (v) => fn({ target: { value: v == null ? "" : String(v) } });
@@ -2070,7 +2071,7 @@ export default function LayoutModule() {
               const fine = (
                 <AdvancedFold data-fine-tune="drillplan" changes={changedOf([[tr("Grid"), sel.gridM != null, false], [tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Text size"), sel.fontPt || 7, 7], [tr("Key lines"), keyEdited, false]])}>
                   <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }}>{tr("Typed scale 1 :")}<NumberInput min="1" step="100" value={Math.round(sel.scale) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1) updateSelected({ scale: v }); })} style={{ ...inp, marginBottom: 0, flex: 1, minWidth: 0 }} /></label>
-                  <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }} title={tr("The coordinate grid's spacing in metres. Blank: about five lines across the frame; 0: no grid.")}>{tr("Grid (m)")}<NumberInput allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} style={{ width: 80 }} aria-label={tr("Grid spacing (m)")} /></label>{/* #2301 */}
+                  <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }} title={tr("The coordinate grid's spacing. Blank: about five lines across the frame; 0: no grid.")}>{acrossLabel(tr("Grid (m)"))}<NumberInput allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} style={{ width: 80 }} aria-label={acrossLabel(tr("Grid spacing (m)"))} /></label>{/* #2301 */}
                   <div style={{ display: "flex", gap: 6 }}>
                     <label style={{ ...lab, flex: 1 }}>{tr("Centre E")}<NumberInput value={Math.round(sel.centre?.x || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, x: Number(e.target.value) } }))} style={inp} /></label>
                     <label style={{ ...lab, flex: 1 }}>{tr("Centre N")}<NumberInput value={Math.round(sel.centre?.y || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, y: Number(e.target.value) } }))} style={inp} /></label>
@@ -2791,7 +2792,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
         title={gridOk ? tr("Draw labelled easting/northing lines over this view") : tr("A coordinate grid needs a top-down, true-scale capture.") /* #2484 */}>
         <input type="checkbox" disabled={!gridOk} checked={!!sel.utmGrid && gridOk} onChange={(e) => updateSelected({ utmGrid: e.target.checked })} />{tr("Coordinate grid (labelled)") /* #2300: local metres are not UTM; #2484: nor is MGA / any other projection: the caption names the grid */}{gridOk && sel.utmGrid && (
           <NumberInput min="1" placeholder={tr("auto")} value={sel.utmGridStep || ""} onChange={asEvent((e) => updateSelected({ utmGridStep: Number(e.target.value) || 0 }))}
-            aria-label={tr("Grid spacing (m)")} title={tr("Grid spacing in metres (blank = automatic)")} style={{ width: 60, marginLeft: "auto", fontSize: "var(--font-size-sm)" }} />
+            aria-label={acrossLabel(tr("Grid spacing (m)"))} title={tr("Grid spacing (blank = automatic)")} style={{ width: 60, marginLeft: "auto", fontSize: "var(--font-size-sm)" }} />
         )}
       </label>
       {gridOk && sel.utmGrid && sel.utmGridStep > 0 && (() => { // TASKS.csv #1488 — a spacing too tight to read is drawn wider, and said so

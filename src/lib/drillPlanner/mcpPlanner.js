@@ -13,6 +13,8 @@ import { rowsOf } from "../rowTable.js";
 import { nextHoleId } from "../holeSeries.js";
 import { drilledCollars } from "../collarStatus.js";
 import { t as tr } from "../i18n.js"; // the toast in GeoStrix (the answer to the app stays English)
+import { metresBlock } from "../metresBlock.js"; // TASKS.csv #5362
+import { mapUnitMetres } from "../metreUnits.js"; // TASKS.csv #5362
 
 export const PLANNER_CAUTIONS = [
   "Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC; per-hole grade x metres only, no tonnes.",
@@ -65,7 +67,7 @@ export function get_drill_program(snap, a) {
       prediction: predictionOut(planned?.prediction || h.prediction), planned_hole: planned ? holeOut(planned) : null, drilled_result: ((a) => a ? { grade_x_metres: a.gt, against_the_range: a.where, metres_past_the_forecast: a.extension || 0, metres_short_of_the_forecast: a.short || 0 } : null)(planned && activeActual(planned)) };
   });
   const cal = calibration(mine.map((h) => activeActual(h, { element: p.element }))); // the program's grade model only, one result per drilled hole (#5179, #5180)
-  return { program_id: p.id, made: String(p.date).slice(0, 10), element: p.element, unit: p.unit, rule: p.rule, kappa: p.kappa, version: v.n, versions: p.versions.length, added: mine.length > 0,
+  return { ...(metresBlock() ? { crs_warning: metresBlock() } : {}), program_id: p.id, made: String(p.date).slice(0, 10), element: p.element, unit: p.unit, rule: p.rule, kappa: p.kappa, version: v.n, versions: p.versions.length, added: mine.length > 0,
     changes: v.changes || null, holes, calibration: cal.n ? { drilled_holes_compared: cal.n, inside_their_range: cal.inside, below: cal.below, above: cal.above, overconfident: cal.overconfident } : null,
     new_data_since: v.stamp !== stampOf(snap), cautions: PLANNER_CAUTIONS };
 }
@@ -74,11 +76,12 @@ export function explain_hole(snap, a) {
   const h = findHole(snap, a.hole);
   const drilled = drilledCollars(snap.collars || []).collars;
   let near = null;
-  for (const c of drilled) { const d = Math.hypot(Number(c.x) - h.x, Number(c.y) - h.y); if (!near || d < near.d) near = { id: c.hole_id, d }; }
+  for (const c of drilled) { const d = Math.hypot(Number(c.x) - h.x, Number(c.y) - h.y) * mapUnitMetres(); if (!near || d < near.d) near = { id: c.hole_id, d }; }
   const prog = (snap.project?.drillPrograms || []).find((p) => p.id === h.programId);
   return {
     hole: holeOut(h), program_id: prog?.id || null, reason: h.notes ? String(h.notes).slice(0, 400) : null,
     nearest_drilled_collar: near ? { hole_id: near.id, distance_m: Math.round(near.d) } : null,
+    ...(metresBlock() && h.prediction ? { crs_warning: metresBlock() } : {}), // TASKS.csv #5362: made along a path that is wrong in feet
     prediction: predictionOut(h.prediction), prediction_state: predictionState(h) === "moved" ? "the hole has moved since the prediction was made" : predictionState(h) === "kept" ? "drilled: the prediction is kept as it was made" : predictionState(h) === "none" ? "not predicted yet (Probable grade in GeoStrix, or predict_hole)" : "current",
     drilled_result: ((a) => a ? { as_drilled_hole: a.hole, grade_x_metres: a.gt, against_the_range: a.where, metres_past_the_forecast: a.extension || 0, metres_short_of_the_forecast: a.short || 0 } : null)(activeActual(h)),
     cautions: PLANNER_CAUTIONS,
@@ -87,6 +90,7 @@ export function explain_hole(snap, a) {
 
 // computes (the grade model), so it is async; a read all the same
 export async function predict_hole(snap, a) {
+  if (metresBlock()) fail(metresBlock()); // TASKS.csv #5362
   const { prepareGrade, predictOne, rulesFrom } = await import("./service.js");
   let hole;
   if (a.hole != null) hole = findHole(snap, a.hole);
@@ -108,6 +112,7 @@ export async function predict_hole(snap, a) {
 
 // ——— changes (mcpActions.runChange calls them with the live store; each returns { ok, data, say, tracked } or { ok: false, error }) ———
 export async function run_drill_planner(a, s, { client = "An AI app" } = {}) {
+  if (metresBlock()) return { ok: false, error: metresBlock() }; // TASKS.csv #5362
   const { prepareGrade, suggestProgram, whyEnglish } = await import("./service.js");
   const prep = await prepareGrade(s, { element: a.element });
   if (prep.error) return { ok: false, error: prep.error };
@@ -133,6 +138,7 @@ export async function run_drill_planner(a, s, { client = "An AI app" } = {}) {
 }
 
 export function add_program_holes(a, s) {
+  if (metresBlock()) return { ok: false, error: metresBlock() }; // TASKS.csv #5362
   const p = (s.project?.drillPrograms || []).find((x) => x.id === a.program_id);
   if (!p) return { ok: false, error: `No program '${String(a.program_id ?? "").slice(0, 64)}'. list_drill_programs lists them.` };
   // "added" is whether its planned holes exist (a project field is outside the undo history: one Undo takes the holes back and the program can be added again)

@@ -3,6 +3,7 @@
 import { toExportCsv } from "../tabular.js";
 import { stampLines, withStamp } from "../provenance.js";
 import { fmt } from "./predictionInputs.js";
+import { figuresOff } from "../metreUnits.js"; // TASKS.csv #5362
 
 // rows: [{ h (selectProgram's hole), pred (its 200-run prediction) }]; names: the suggested hole names; why(h) and padName(id): English
 export function programCsvText({ rows, names, above, money, cur, unit, type, why, padName, rule, ruleName, kappa, source, model, rules, step, target, version, epsg }) {
@@ -15,6 +16,7 @@ export function programCsvText({ rows, names, above, money, cur, unit, type, why
       p_hit: ok ? +pred.pHit.toFixed(3) : "", [`grade_x_m_p10_${unit}`]: ok ? p4(pred.gt[0]) : "", [`grade_x_m_p50_${unit}`]: ok ? p4(pred.gt[1]) : "", [`grade_x_m_p90_${unit}`]: ok ? p4(pred.gt[2]) : "",
       [`grade_x_m_expected_${unit}`]: ok ? p4(pred.gtMean) : "", typical_hit_m: ok && pred.hitLength ? pred.hitLength[1] : "", [`typical_hit_grade_${unit}`]: ok && pred.hitGrade ? +pred.hitGrade[1].toPrecision(3) : "",
       score_per_unit_cost: p4(h.score), above_line: i < above ? "yes" : "no", why: why(h),
+      ...(figuresOff() ? { crs_note: "Needs a CRS in metres." } : {}), // TASKS.csv #5362: a column, so it is there with the header off too
     };
   }));
   const lines = stampLines({ tool: "Drill program (suggested)", version, epsg, params: [

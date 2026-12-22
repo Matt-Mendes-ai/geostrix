@@ -1,4 +1,5 @@
 import { plannedTrace } from "./plannedTrace.js"; // TASKS.csv #524 — the deviated planned trace (#3159: moved there)
+import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5362
 // TASKS.csv #119 — drillhole planning / target design. #188 already built the planned-hole ENTITY
 // (store.jsx `plannedHoles`, the Targeting sidebar's CRUD + dashed 3D rendering (colors.planned, #1121) + CSV export)
 // and the "does this plan collide with an existing hole / how many metres of a narrowed voxel band
@@ -62,7 +63,7 @@ export const azDiff = (from, to) => ((((to - from) % 360) + 540) % 360) - 180;
 // SHALLOWEST way to reach the point (any curved or differently-oriented path is at least as long) —
 // which is what the audit's "hits the modelled contact at the shallowest depth" phrasing is after.
 export function solveOrientationToTarget(collar, target) {
-  if (!collar || !target) return null;
+  if (!collar || !target || metresBlock()) return null; // TASKS.csv #5362: in feet, x and y are not the elevations' metres
   const dE = target.x - collar.x;
   const dN = target.y - collar.y;
   const dDown = collar.z - target.z; // positive when the target is below the collar
@@ -84,7 +85,7 @@ export function solveOrientationToTarget(collar, target) {
 // (3D distance) with the azimuth, dip (negative down, positive for an uphole) and length a straight hole from each needs. The planner solved
 // a 523 m hole from a collar picked by hand where a 60 m hole from the nearest cuddy would do. -> [{ hole_id, x, y, z, azimuth, dip, length }]
 export function nearestCollarsToTarget(collars, target, n = 5) {
-  if (!target || ![target.x, target.y, target.z].every(Number.isFinite)) return [];
+  if (!target || ![target.x, target.y, target.z].every(Number.isFinite) || metresBlock()) return [];
   return (collars || [])
     .filter((c) => [c?.x, c?.y, c?.z].every(Number.isFinite))
     .map((c) => ({ c, d: Math.hypot(c.x - target.x, c.y - target.y, c.z - target.z) }))
@@ -108,6 +109,7 @@ export function nearestCollarsToTarget(collars, target, n = 5) {
 // only sampling can overstate the miss by up to 1.5 m, which is the same order as the misses a
 // targeting tool is being asked to resolve.
 export function missDistanceToTarget(pts, target) {
+  if (metresBlock()) return null; // TASKS.csv #5362
   if (!pts || pts.length === 0 || !target) return null;
   let best = { distance: Infinity, md: 0, point: null, beyondToe: false };
   const consider = (p, md) => {
@@ -162,6 +164,7 @@ export function missDistanceToTarget(pts, target) {
 // `step` defaults to 5 m: fine enough that the max is not materially undersampled on a real hole
 // (desurveyHole's own trace is ~3 m), coarse enough that a 1,000 m hole is 200 samples, not 200,000.
 export function comparePlannedToActual(plannedPts, actualPts, step = 5) {
+  if (metresBlock()) return null; // TASKS.csv #5362
   if (!plannedPts?.length || !actualPts?.length) return null;
   const plannedLength = plannedPts[plannedPts.length - 1].md;
   const actualLength = actualPts[actualPts.length - 1].md;
@@ -245,6 +248,7 @@ export function solveWithDeviation(collar, target, { lift = 0, drift = 0, tol = 
 // -> { x, y, z, length (target to collar), horizontal, source: "terrain" | "elevation", iterations, converged } or null (a flat or
 // upward dip, a target above the surface, or ground not found)
 export function solveCollarForTarget(target, azimuth, dip, { groundAt = null, surfaceZ = NaN, maxIter = 25 } = {}) {
+  if (metresBlock()) return null; // TASKS.csv #5362
   if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.y) || !Number.isFinite(target.z)) return null;
   if (!Number.isFinite(azimuth) || !Number.isFinite(dip) || !(dip < 0)) return null;
   const rad = (v) => (v * Math.PI) / 180;

@@ -21,6 +21,7 @@ import { trendRatioText } from "../../lib/trend.js";
 import { paramRows } from "../../lib/paramRows.js";
 import NumberInput from "../../components/NumberInput.jsx";
 import { candidatePredecessors } from "../../lib/surfaceLineage.js";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 const ModellingPanes = React.lazy(() => import("./ModellingPanes.jsx"));
 const MapModelPanel = React.lazy(() => import("../../components/MapModelPanel.jsx")); // TASKS.csv #817
@@ -448,7 +449,7 @@ export default function ModellingSidebar(props) {
                       <select value={offsetIn[s.id]?.mode || "normal"} onChange={(e) => setOffsetIn((p) => ({ ...p, [s.id]: { ...p[s.id], mode: e.target.value } }))} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Offset direction")}>
                         <option value="normal">{tr("along its normal")}</option><option value="vertical">{tr("vertically")}</option>
                       </select>
-                      <button onClick={() => makeOffsetSurface(s)} disabled={!(Number(offsetIn[s.id]?.d) !== 0 && Number.isFinite(Number(offsetIn[s.id]?.d)))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "3px 7px" }}>{tr("Make")}</button>
+                      <button onClick={() => makeOffsetSurface(s)} disabled={!(Number(offsetIn[s.id]?.d) !== 0 && Number.isFinite(Number(offsetIn[s.id]?.d))) || (offsetIn[s.id]?.mode !== "vertical" && !!metresBlock())} title={offsetIn[s.id]?.mode !== "vertical" ? metresBlock() || undefined : undefined} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "3px 7px" }}>{tr("Make")}</button>
                     </div>
                   )}
                   {(boundaries || []).length > 0 && ( // TASKS.csv #895 — a copy cut to a project boundary

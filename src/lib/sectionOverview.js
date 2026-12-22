@@ -10,6 +10,7 @@
 // The drawing is one SVG string (overviewSvg) for the pane and the export alike; pure apart from shadePng (a canvas).
 import { hillshadeValues } from "./hillshade.js";
 import { decodeNoDataMask, isNoData } from "./demFill.js";
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
 
 export const OVERVIEW_TRACE_PTS = 6, OVERVIEW_BOUNDARY_PTS = 3000, OVERVIEW_SHADE_PX = 192, SERIES_TOL_DEG = 5;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -103,7 +104,7 @@ export function shadeGrid(terrain, [x0, y0, x1, y1], px = OVERVIEW_SHADE_PX) {
     any = true;
   }
   if (!any) return null;
-  const v = hillshadeValues(el, w, h, (x1 - x0) / w, (y1 - y0) / h, { noData: mask });
+  const v = hillshadeValues(el, w, h, ((x1 - x0) / w) * mapUnitMetres(), ((y1 - y0) / h) * mapUnitMetres() /* #5367 */, { noData: mask });
   const rgba = new Uint8ClampedArray(w * h * 4);
   for (let q = 0; q < w * h; q++) {
     const g = Math.round(150 + v[q] * 105); // light: the plan's lines read over it

@@ -4,6 +4,7 @@
 // which takes out exactly the surfaces the run added (generated surfaces are not in GeoStrix's undo history: the toast's Undo is what takes them back). The engine's own progress and Cancel
 // are in the status bar while it runs. guidedRun is loaded on first use (nothing here is in the startup chunk).
 import { requestModuleAction } from "../../lib/menuRequests.js";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 const lower = (v) => String(v ?? "").trim().toLowerCase();
 const fail = (error) => ({ ok: false, error });
@@ -27,6 +28,9 @@ function viaMapPane(now, p) {
 
 export async function modelAction(c, p, load = () => import("./guided/guidedRun.js")) {
   if (!p || typeof p !== "object") return fail("Nothing asked.");
+  // TASKS.csv #5340 — the two block ops copy the last model's cells; every other op builds, and says why it cannot before anything is set
+  const blocked = p.op !== "block_model" && p.op !== "shell_blocks" && metresBlock();
+  if (blocked) return fail(blocked);
   if (p.op === "map_model") return viaMapPane(c, p); // TASKS.csv #4053 — the Model from map pane, driven as a person would
   if (p.op === "fault") return (await import("./mcpFaultRun.js")).faultAction(c(), p); // TASKS.csv #4053 — the Faults pane's own build, no guided card
   const G = await load();
