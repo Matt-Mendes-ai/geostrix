@@ -43,7 +43,7 @@ test("#3906 with Basic tools an empty sidebar section waits for All tools; the B
   const dock = rd("src/modules/viewer/BrowserDock.jsx");
   assert.match(dock, /const readOpen = \(\) => \{ try \{ return localStorage\.getItem\(OPEN_KEY\) === "1"; \} catch \(_\) \{ return false; \} \};/); // closed unless opened before
   assert.match(dock, /\{open && \(<>/);
-  assert.match(dock, /const DbBrowserPanel = React\.lazy\(/);
+  assert.match(dock, /const DbBrowserPanel = retryLazy\(/);
 });
 
 // The tools a ribbon shows with Basic tools, read from its JSX: a group or tool marked advanced is left out; `noHoles` is false (a project

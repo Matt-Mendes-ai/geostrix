@@ -2,6 +2,7 @@
 // grid) at the cell centres inside a boundary or claim — count, mean, min, max, the 10th / 50th / 90th percentiles and the area they cover.
 // Cell-centre sampling (a cell counts when its centre is inside), which is enough at exploration scale; the polygon's holes and islands are
 // honoured as pointInBoundary does. Pure.
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
 import { pointInBoundary } from "./pointInPolygon.js";
 import { percentileSorted } from "./arrayStats.js";
 import { b64ToF32 } from "./inversion.js";
@@ -11,7 +12,7 @@ import { b64ToF32 } from "./inversion.js";
 export function zonalStats(grid, polylines) {
   if (!grid || !polylines?.length) return null;
   const values = typeof grid.values === "string" ? b64ToF32(grid.values) : grid.values;
-  const { nx, ny, x0, yTop, dx, dy } = grid;
+  const { nx, ny, x0, yTop, dx, dy } = grid, u = mapUnitMetres(); // u: #5352 — hectares of a grid in feet
   let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
   for (const pl of polylines) for (const p of pl) { if (p.x < bx0) bx0 = p.x; if (p.x > bx1) bx1 = p.x; if (p.y < by0) by0 = p.y; if (p.y > by1) by1 = p.y; }
   if (!Number.isFinite(bx0)) return null;
@@ -34,5 +35,5 @@ export function zonalStats(grid, polylines) {
   if (!cells) return null;
   const sorted = Float64Array.from(vals).sort();
   return { cells, count: vals.length, mean: vals.length ? sum / vals.length : NaN, min: vals.length ? min : NaN, max: vals.length ? max : NaN,
-    p10: percentileSorted(sorted, 0.1), p50: percentileSorted(sorted, 0.5), p90: percentileSorted(sorted, 0.9), areaHa: (vals.length * Math.abs(dx * dy)) / 1e4, coverage: vals.length / cells };
+    p10: percentileSorted(sorted, 0.1), p50: percentileSorted(sorted, 0.5), p90: percentileSorted(sorted, 0.9), areaHa: (vals.length * Math.abs(dx * u * (dy * u))) / 1e4, coverage: vals.length / cells };
 }

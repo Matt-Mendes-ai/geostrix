@@ -1,3 +1,4 @@
+import { retryLazy } from "../lib/lazyRetry.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Crosshair, GitCompareArrows } from "./icons.js";
 import { solveOrientationToTarget, missDistanceToTarget, comparePlannedToActual, solveWithDeviation, plannedTrace, hasDeviation } from "../lib/holePlanning.js";
@@ -73,7 +74,7 @@ function TrackLine({ track, hold, onHold }) {
     </div>
   );
 }
-const SurveyWatch = React.lazy(() => import("./PlannedHoleSurveyWatch.jsx")); // #5232 phase 5: the folder watch, loaded when the tab is shown
+const SurveyWatch = retryLazy(() => import("./PlannedHoleSurveyWatch.jsx")); // #5232 phase 5: the folder watch, loaded when the tab is shown
 const TRACK_COLOR_FALLBACK = "var(--color-text)";
 
 export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, collars, survey }) {

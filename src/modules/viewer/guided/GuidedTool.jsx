@@ -10,6 +10,7 @@
 // TASKS.csv #4035 (guided modelling row 5) — "Start here" is now the guide (GuideSteps.jsx: seven steps, a strip of dots, the route cards); a press
 // outside it, Escape or a pane it opens shrinks it to one bar (GuideBar.jsx) instead of closing it, in StrixViewer and in 3D Modelling. The single
 // cards (Model menu, a step's door) close as #3969 set.
+import { retryLazy } from "../../../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useDismiss } from "../../../lib/useDismiss.js"; // TASKS.csv #3969
 import { X } from "../../../components/icons.js";
@@ -24,7 +25,7 @@ import GuideBar from "./GuideBar.jsx"; // TASKS.csv #4035
 import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../../../components/MetresOnly.jsx";
 // the guide and its facts load when Start here first opens (about 29 KB minified): the single cards do not pay for it
-const GuideSteps = React.lazy(() => import("./GuideSteps.jsx"));
+const GuideSteps = retryLazy(() => import("./GuideSteps.jsx"));
 
 const card = { position: "absolute", top: 12, left: 12, width: 360, maxHeight: "calc(100% - 24px)", overflowY: "auto", zIndex: 30, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.14)", padding: 14, color: "var(--color-text)", fontSize: "var(--font-size-base)", lineHeight: 1.45 };
 const head = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6, fontSize: "var(--font-size-lg)", fontWeight: "var(--font-weight-title)" };

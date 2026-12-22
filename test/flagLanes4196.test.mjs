@@ -85,7 +85,7 @@ test("the choice is saved with the project: barFields survive the style clean (a
 
 test("wiring: the Style dialog row and the chooser are lazy, the 3D hook and the section use the lanes, the legend group reaches the overlay", () => {
   const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(read("src/components/CustomBarRow.jsx"), /React\.lazy\(\(\) => import\("\.\/FlagBarsRow\.jsx"\)\)/, "the flag row loads with the Style dialog's Bars row, not at startup");
+  assert.match(read("src/components/CustomBarRow.jsx"), /retryLazy\(\(\) => import\("\.\/FlagBarsRow\.jsx"\)\)/, "the flag row loads with the Style dialog's Bars row, not at startup");
   assert.match(read("src/components/LayerStyleModal.jsx"), /\(target\.bars \|\| customLayer\) && <CustomBarRow/);
   assert.match(read("src/lib/viewer/useTraceBars.js"), /cb\.barLanes\(/);
   assert.match(read("src/modules/viewer/sectionPayload.js"), /barLanes\(customLayers, customVisible, layerStyles\)/);

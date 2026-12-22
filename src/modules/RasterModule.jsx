@@ -24,6 +24,7 @@ import { useMachineMemoryGB, fetchFits, fetchBudgetMB, centreBox } from "../lib/
 const NAIP_FINEST_M = 0.6; // lib/naipFetch.js, which stays out of this module until NAIP is fetched
 import { gridToGeoTIFF, saveGeoTIFF, safeFileName, rasterExportNote, imageToGeoTIFF, pictureExportNote } from "../lib/gridExport.js"; // TASKS.csv #854; rasterExportNote: #1095; picture: #1860
 import { toLonLat, crsName } from "../lib/reproject.js";
+import { getProj4Def } from "../lib/crsDefs.js"; // TASKS.csv #5352
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
 import StepPane, { requestStep } from "../components/StepPane.jsx"; // TASKS.csv #4087 — the panel as steps
 import MoreFold from "../components/MoreFold.jsx"; // TASKS.csv #4087 — each card's Fine-tune…, each filter's More
@@ -52,11 +53,13 @@ import { unreadableFormatAdvice } from "../lib/unreadableFormats.js"; // TASKS.c
 import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2684 — 'Local mine grid' as the Source CRS
 import { fetchAreaChoices, optionForBox, boxToLonLat, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
-import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
+import { acrossLabel, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352
+import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement, eulerRequest, eulerOnMap } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
 import { pickRaster, filterPlan } from "../lib/mcpFilter.js"; // TASKS.csv #4093 (batch 5) — filter_raster
 import { rasterMethodOf, filterBlockedBy, ternaryChoices, fieldFilterNeedsMethod, rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #2557; fieldFilterNeedsMethod: #2835; rasterUnitOf: #2837
 import { SURVEY_METHODS } from "../lib/geophysSurveys.js"; // TASKS.csv #2557 — the method's label
 import MiddleName from "../components/MiddleName.jsx"; // TASKS.csv #2852
+import FeetGridNote from "../components/FeetGridNote.jsx"; import { lengthsOf } from "../lib/feetGrids.js"; // TASKS.csv #5352
 import { sharedHeads } from "../lib/middleName.js"; // TASKS.csv #4278
 import { defaultFilterKind, magneticsFromName /* #2862 */ } from "../lib/filterDefault.js"; // TASKS.csv #1863
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
@@ -165,6 +168,10 @@ export default function RasterModule({ embedded = false } = {}) {
     if (!ov && unknownNeedsTick(r)) return; // #2835 — an imported grid of unknown method: the method or the tick first (the AI app's call is checked by filterPlan)
     const { FILTERS, tiltDepth, radialSpectrum, fitSpectrumDepths, gridSmallForDepth, worms, filterOutputUnits } = await import("../lib/gridFilters.js"); // loaded on first use; worms: #1988; filterOutputUnits: #2837
     const g = r.grid;
+    // TASKS.csv #5352 — every height, depth and per-metre derivative is in metres, so the filters get the cell in metres: in a feet project a
+    // typed 100 m went 30.5 m up and Euler put a source at 201 m at 659. Positions keep the project's unit; 1 in a metre project.
+    if (project?.epsg) await getProj4Def(project.epsg); // #5352 — a CRS in feet is known only once the EPSG table is read: a filter run before that took feet as metres
+    const k = mapUnitMetres(project), gm = { nx: g.nx, ny: g.ny, dx: g.dx * k, dy: g.dy * k };
     const params = {};
     let declGrid = null;
     if (filt.kind === "rtp" || filt.kind === "rtpa" || filt.kind === "rte") { // rtpa, rte: #1988
@@ -192,43 +199,43 @@ export default function RasterModule({ embedded = false } = {}) {
       const values = b64ToF32(g.values);
       // TASKS.csv #808 — depth estimates
       if (filt.kind === "spectrum") {
-        const spec = radialSpectrum({ nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, values });
-        const fit = fitSpectrumDepths(spec), small = gridSmallForDepth(Math.min(g.nx * g.dx, g.ny * g.dy), fit?.deep?.h); // #5317
+        const spec = radialSpectrum({ ...gm, values });
+        const fit = fitSpectrumDepths(spec), small = gridSmallForDepth(Math.min(g.nx * gm.dx, g.ny * gm.dy), fit?.deep?.h); // #5317
         setSpectrum({ rasterId: r.id, spec, fit, small }); setError(null); setRanAt(Date.now()); // #4087 — the Result step shows the spectrum
         return;
       }
       // TASKS.csv #1985 — Euler deconvolution (Harmonica, in the Python engine): the solutions become a point survey coloured by depth
       if (filt.kind === "euler") {
-        const win = Number(filt.window) > 0 ? Number(filt.window) : Math.round(10 * Math.max(g.dx, g.dy));
+        const request = eulerRequest(g, k, { si: filt.si, windowM: filt.window }), win = request.window;
         const ac = new AbortController(); job.cancel = () => ac.abort(); // TASKS.csv #3953 — closing its project stops the engine
-        const r2 = await runPfieldsJob({ op: "euler", nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, x0: g.x0, yTop: g.yTop, values: g.values, structural_index: Number(filt.si), window: win, observation_elevation: 0 }, { signal: ac.signal, onProgress: (p) => setError({ info: true, text: p.message || tr("Working…") }) });
+        const r2 = await runPfieldsJob(request, { signal: ac.signal, onProgress: (p) => setError({ info: true, text: p.message || tr("Working…") }) });
         if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
         if (!r2.ok) { setError({ info: false, text: r2.error }); return; }
-        const d = r2.data, src = `${r.name} — Euler (SI ${d.structural_index}, ${win} m windows)`;
+        const d = eulerOnMap(r2.data, k), src = `${r.name} — Euler (SI ${d.structural_index}, ${win} m windows)`;
         // TASKS.csv #2553 — below the grid's own level when it was computed at one (equivalent sources, upward continued), else under the terrain
         const levelM = rasterLevelM(r), placed = placeEulerSolutions(d, { levelM, groundAt: terrain ? (x, y) => terrainElevationAt(terrain, x, y) : null });
         const rows = d.x.map((x, i) => ({ x, y: d.y[i], z: placed.z[i], value: +d.depth[i].toFixed(1), depthSd: +d.depth_sd[i].toFixed(1), _src: src }));
         setLayers((l) => ({ ...l, geophys_pts: [...(l.geophys_pts || []).filter((p) => p._src !== src), ...rows] }));
-        updateGeophysSurvey(src, { method: "euler_depth", units: "m" });
+        updateGeophysSurvey(src, { method: "euler_depth", units: "m", lengthsIn: "m" });
         done(d.count ? tr("Added the point survey \"{src}\": {n} solutions from {w} windows, depth {lo} to {hi} m below the grid's level (median {med} m, each good to 15 %){v}. Depths are below the sensor: subtract its height above ground.", { src, n: d.count.toLocaleString(), w: d.windows.toLocaleString(), lo: Math.round(arrMin(d.depth)), hi: Math.round(arrMax(d.depth)), med: Math.round([...d.depth].sort((a, b) => a - b)[d.depth.length >> 1]), v: placed.byLevel ? " " + tr("— in 3D at the grid's level ({lv} m) minus each depth ({n} of {all})", { lv: Math.round(levelM), n: placed.byLevel.toLocaleString(), all: d.count.toLocaleString() }) : placed.byTerrain ? " " + tr("— in 3D under the terrain ({n} of {all}; {m} with no ground under them show in plan only)", { n: placed.byTerrain.toLocaleString(), all: d.count.toLocaleString(), m: placed.missing.toLocaleString() }) : tr("; with no terrain they have no elevation and show in plan only") }) /* #2553 */ : tr("No Euler solution passed the checks in \"{name}\": try another structural index or a larger window.", { name: r.name }));
         return;
       }
       // TASKS.csv #1988 — worms: each node holds the greatest continuation height at which it is still an edge
       if (filt.kind === "worms") {
-        const w = worms({ nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, values }, { integrate: !!filt.integrate });
+        const w = worms({ ...gm, values }, { integrate: !!filt.integrate });
         if (!w.count) { setError({ info: false, text: tr("No edges found in \"{name}\".", { name: r.name }) }); return; }
         const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — Worms (edge heights, m)`, values: w.values, nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
-          extra: { surveyMethod: "worms_height", units: "m" /* #2639 — heights, not a field: no field filters on it */, filter: { kind: "worms", label: "Worms (Hornby et al. 1999)", params: { heightsM: w.levels.map((l) => l.h), nodesPerHeight: w.levels.map((l) => l.count), integrated: !!filt.integrate }, sourceRaster: r.name, method: "upward continuation to each height, total horizontal gradient, crests by the Blakely & Simpson 1986 test (2 of 4 directions, above the level's median); the node keeps the greatest height (gridFilters.js worms)", at: new Date().toISOString() } } });
+          extra: { surveyMethod: "worms_height", units: "m" /* #2639 — heights, not a field: no field filters on it */, filter: { lengthsIn: lengthsOf(r, project), kind: "worms", label: "Worms (Hornby et al. 1999)", params: { heightsM: w.levels.map((l) => l.h), nodesPerHeight: w.levels.map((l) => l.count), integrated: !!filt.integrate }, sourceRaster: r.name, method: "upward continuation to each height, total horizontal gradient, crests by the Blakely & Simpson 1986 test (2 of 4 directions, above the level's median); the node keeps the greatest height (gridFilters.js worms)", at: new Date().toISOString() } } });
         if (!(await landed(job))) return; // TASKS.csv #3953
         addRaster({ ...nr, ...placeOf(r, filt.kind) }); // drawn as its parent: #2560
         done(tr("Added \"{name}\": edges at {n} heights ({heights} m above the grid), {count} nodes. Edges that stay put as the height grows are steep, ones that walk sideways dip that way; deep ones last longest.", { name: nr.name, n: w.levels.length, heights: w.levels.map((l) => l.h.toLocaleString()).join(", "), count: w.count.toLocaleString() }));
         return;
       }
       if (filt.kind === "tiltdepth") {
-        const td = tiltDepth({ nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, values });
+        const td = tiltDepth({ ...gm, values });
         if (!td.count) { setError({ info: false, text: tr("No tilt zero-crossings with a usable depth in \"{name}\".", { name: r.name }) }); return; }
         const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — Tilt-depth (contact depths, m)`, values: td.values, nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
-          extra: { surveyMethod: "tiltdepth_depth", units: "m" /* #2639 */, filter: { kind: "tiltdepth", label: "Tilt-depth (Salem et al. 2007)", params: { contactNodes: td.count, medianDepthM: Math.round(td.median) }, sourceRaster: r.name, method: "depth = 1 / |horizontal gradient of the tilt (radians)| at its zero contour, on the kept grid (gridFilters.js tiltDepth)", at: new Date().toISOString() } } });
+          extra: { surveyMethod: "tiltdepth_depth", units: "m" /* #2639 */, filter: { lengthsIn: lengthsOf(r, project), kind: "tiltdepth", label: "Tilt-depth (Salem et al. 2007)", params: { contactNodes: td.count, medianDepthM: Math.round(td.median) }, sourceRaster: r.name, method: "depth = 1 / |horizontal gradient of the tilt (radians)| at its zero contour, on the kept grid (gridFilters.js tiltDepth)", at: new Date().toISOString() } } });
         if (!(await landed(job))) return; // TASKS.csv #3953
         addRaster({ ...nr, ...placeOf(r, filt.kind) }); // drawn as its parent: #2560
         done(tr("Added \"{name}\": {n} nodes along the tilt's zero contour (the contacts), median depth {median} m below the sensor: subtract its height for depth below ground. Valid for an RTP grid and near-vertical contacts.", { name: nr.name, n: td.count.toLocaleString(), median: Math.round(td.median) }));
@@ -236,7 +243,7 @@ export default function RasterModule({ embedded = false } = {}) {
       }
       // TASKS.csv #2838 / #2850 — the FFTs run in a worker (the same applyGridFilter): the window froze 1–2 s on a 422 x 332 grid, 5–7 s on 945 x 501
       const { applyGridFilterAsync } = await import("../lib/gridFilterClient.js");
-      const out = await applyGridFilterAsync({ nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, values }, filt.kind, { ...params, declination: declGrid ?? undefined });
+      const out = await applyGridFilterAsync({ ...gm, values }, filt.kind, { ...params, declination: declGrid ?? undefined });
       const label = FILTERS[filt.kind].label;
       const ou = filterOutputUnits(filt.kind, rasterUnitOf(r), filt.gravPer || "km"); // gravPer: #2947 — TASKS.csv #2837 / #2843 — the typed unit too; tilt: degrees; a gravity derivative per km
       if (ou.scale !== 1) for (let i = 0; i < out.values.length; i++) out.values[i] *= ou.scale;
@@ -244,7 +251,7 @@ export default function RasterModule({ embedded = false } = {}) {
       if (filt.kind === "rtpa") params.amplitudeInclination = out.amplitudeInclination; // #1988 — the one used, recorded with the raster
       const { rasterFromGridAsync } = await import("../lib/gridFilterClient.js"); // TASKS.csv #3033 — its picture made in the worker too
       const nr = await rasterFromGridAsync({ name: `${r.name} — ${label}${suffix}`, values: out.values, nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
-        extra: { levelM: filteredLevelM(r, filt.kind, params) /* #2553 */, surveyMethod: rasterMethodOf(r, geophysSurveys) || undefined, units: ou.units /* #2557, #2837 */, filter: { kind: filt.kind, label, params, sourceRaster: r.name, method: "FFT on the kept grid: mean plane removed (its tilt put back by RTP / RTE / low-latitude RTP and its whole by upward continuation), gaps filled from neighbours, mirror-padded to >= 2x with a cosine taper (gridFilters.js)", at: new Date().toISOString() } } });
+        extra: { levelM: filteredLevelM(r, filt.kind, params) /* #2553 */, surveyMethod: rasterMethodOf(r, geophysSurveys) || undefined, units: ou.units /* #2557, #2837 */, filter: { lengthsIn: lengthsOf(r, project), kind: filt.kind, label, params, sourceRaster: r.name, method: "FFT on the kept grid: mean plane removed (its tilt put back by RTP / RTE / low-latitude RTP and its whole by upward continuation), gaps filled from neighbours, mirror-padded to >= 2x with a cosine taper (gridFilters.js)", at: new Date().toISOString() } } });
       if (!(await landed(job))) return; // TASKS.csv #3953
       const place = filteredPlacement(r, filt.kind, params);
       const newId = addRaster({ ...nr, drapeMode: place.drapeMode, elevation: place.elevation });
@@ -257,13 +264,13 @@ export default function RasterModule({ embedded = false } = {}) {
   // TASKS.csv #808 — matched filter: the deep or the shallow component as a new raster
   const splitByDepth = async (r, which) => {
     const { matchedFilter } = await import("../lib/gridFilters.js");
-    const g = r.grid, fit = spectrum?.fit;
+    const g = r.grid, fit = spectrum?.fit, k = mapUnitMetres(project); // k: #5352 — the fit's depths are metres
     const job = beginJob(tr("Grid filter")); // TASKS.csv #3953
     try {
-      const m = matchedFilter({ nx: g.nx, ny: g.ny, dx: g.dx, dy: g.dy, values: b64ToF32(g.values) }, fit);
+      const m = matchedFilter({ nx: g.nx, ny: g.ny, dx: g.dx * k, dy: g.dy * k, values: b64ToF32(g.values) }, fit);
       const h = Math.round(fit[which].h);
       const nr = await (await import("../lib/gridFilterClient.js")).rasterFromGridAsync({ name: `${r.name} — ${which === "deep" ? "deep" : "shallow"} component (≈ ${h} m, matched filter)`, values: m[which], nx: g.nx, ny: g.ny, x0: g.x0, yTop: g.yTop, dx: g.dx, dy: g.dy, averagedBy: g.averagedBy || 1, sourceSize: g.sourceSize, elevation: r.elevation,
-        extra: { filter: { kind: `matched-${which}`, label: "Matched filter (Spector & Grant 1970)", params: { deepDepthM: Math.round(fit.deep.h), shallowDepthM: Math.round(fit.shallow.h) }, sourceRaster: r.name, method: "w(k) = P_i / (P_deep + P_shallow) from the two fitted spectrum segments (gridFilters.js matchedFilter)", at: new Date().toISOString() } } });
+        extra: { filter: { lengthsIn: lengthsOf(r, project), kind: `matched-${which}`, label: "Matched filter (Spector & Grant 1970)", params: { deepDepthM: Math.round(fit.deep.h), shallowDepthM: Math.round(fit.shallow.h) }, sourceRaster: r.name, method: "w(k) = P_i / (P_deep + P_shallow) from the two fitted spectrum segments (gridFilters.js matchedFilter)", at: new Date().toISOString() } } });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
       addRaster({ ...nr, ...placeOf(r, `matched-${which}`) }); // #2560
       done(tr("Added \"{name}\".", { name: nr.name }));
@@ -290,7 +297,7 @@ export default function RasterModule({ embedded = false } = {}) {
     if (!rows.length) { setError({ info: false, text: tr("\"{name}\" has no valid grid values.", { name: r.name }) }); return; }
     const src = rows[0]._src;
     setLayers((l) => ({ ...l, geophys_pts: [...(l.geophys_pts || []).filter((p) => p._src !== src), ...rows] }));
-    setError({ info: true, text: tr("Added {rows} survey points from \"{name}\"{v} as the survey \"{src}\". No elevation, so not drawn in 3D: in Geophysics → Inversion choose \"Sensor is a fixed height above terrain\" and enter the nominal height.", { rows: rows.length.toLocaleString(), name: r.name, v: stride > 1 ? tr(" (one node in {stride} each way, {v} m apart, to stay within the inversion's 20,000-station limit)", { stride, v: +spacing[0].toFixed(1) }) : "", src }) });
+    setError({ info: true, text: tr("Added {rows} survey points from \"{name}\"{v} as the survey \"{src}\". No elevation, so not drawn in 3D: in Geophysics → Inversion choose \"Sensor is a fixed height above terrain\" and enter the nominal height.", { rows: rows.length.toLocaleString(), name: r.name, v: stride > 1 ? acrossLabel(tr(" (one node in {stride} each way, {v} m apart, to stay within the inversion's 20,000-station limit)", { stride, v: +spacing[0].toFixed(1) })) : "", src }) });
   };
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -729,6 +736,7 @@ export default function RasterModule({ embedded = false } = {}) {
                     <Trash2 aria-label={tr("Remove raster \"{name}\"", { name: r.name })} title={tr("Remove raster \"{name}\"", { name: r.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: r.name }))) removeRaster(r.id); }} />
                     </span>
                   </div>
+                  <FeetGridNote of={r} project={project} />{/* #5352 */}
                   {r.terrainDerivative && r.terrainDerivative.terrainId != null && terrain?.id !== r.terrainDerivative.terrainId && ( /* TASKS.csv #1626 — made from a terrain since replaced */
                     <div style={{ marginTop: 5, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("Made from the terrain \"{name}\", since replaced: it still shows that old ground. Make it again from the current terrain (Maps > Terrain > Hillshade, slope, aspect…).", { name: r.terrainDerivative.terrainName || "?" })}</div>
                   )}

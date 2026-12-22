@@ -20,3 +20,12 @@ export function tieTemToMap(d, text) {
   d.tie = { n: fit.residuals.length, scale: fit.scale, rotationDeg: fit.rotationDeg, rmsM: fit.rmsM };
   return d.tie;
 }
+
+// TASKS.csv #5352 — a Crone file's positions are read in metres (its feet are converted); taken as the coordinates of a project in feet, they go back to
+// feet, or the stations and the loop land at a third of their coordinates. k: metres in one unit of the project's coordinates.
+export function metresToMap(d, k) {
+  if (k === 1 || !d.xyMetres || d.localGrid) return d;
+  for (let i = 0; i < d.n; i++) { d.x[i] /= k; d.y[i] /= k; }
+  if (Array.isArray(d.loop)) d.loop = d.loop.map((q) => ({ ...q, x: q.x / k, y: q.y / k }));
+  return d;
+}

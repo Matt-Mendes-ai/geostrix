@@ -6,6 +6,7 @@
 import { useRef } from "react";
 import { useModuleAction } from "../lib/menuRequests.js";
 import { requestStep } from "../lib/stepRequest.js"; // the pane's Grid to raster button is on its LAST step: asked for, as a person would press Next
+import { fromMetres, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352 — cell_m, blank_m are metres; the panes take the project's unit
 
 const fail = (error) => ({ ok: false, error });
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,7 +42,7 @@ async function press(g, before, doc, mark, runMs, sleep, messageOf, doneNote) {
   }
   return fail("The gridding is still running in GeoStrix: its progress is in the pane.");
 }
-const answer = (fresh, extra) => ({ ok: true, changed: "raster", name: fresh.name, ids: [fresh.id], cells: fresh.grid ? `${fresh.grid.nx} x ${fresh.grid.ny}` : null, cell_m: fresh.grid ? Number(Number(fresh.grid.dx).toPrecision(4)) : null, ...extra });
+const answer = (fresh, extra) => ({ ok: true, changed: "raster", name: fresh.name, ids: [fresh.id], cells: fresh.grid ? `${fresh.grid.nx} x ${fresh.grid.ny}` : null, cell_m: fresh.grid ? Number((fresh.grid.dx * mapUnitMetres()).toPrecision(4)) : null, ...extra });
 const rowsOf = (done) => Object.fromEntries((done?.rows || []).filter(Boolean).slice(0, 6).map((r) => [String(r.label).slice(0, 40), String(r.value).slice(0, 40)]));
 
 // ---- per-hole values (HoleValueGridPanel) ----
@@ -79,7 +80,7 @@ export async function holeGridAction(g, p, { sleep = realSleep, doc = typeof doc
   if (p?.placed_at != null) { if (!["collar", "intercept"].includes(p.placed_at)) return fail("'placed_at' is 'collar' or 'intercept' (the middle of the interval down the desurveyed hole)."); s.setPlaceAtChoice(p.placed_at); }
   if (p?.depth_as != null) { if (!["along", "vertical"].includes(p.depth_as)) return fail("'depth_as' is 'along' (down the hole) or 'vertical'."); s.setDepthAs(p.depth_as); }
   if (gs.method) s.setMethod(gs.method);
-  s.setCell(p?.cell_m != null ? String(Number(p.cell_m)) : ""); s.setBlank(p?.blank_m != null ? String(Number(p.blank_m)) : "");
+  s.setCell(p?.cell_m != null ? String(fromMetres(Number(p.cell_m))) : ""); s.setBlank(p?.blank_m != null ? String(fromMetres(Number(p.blank_m))) : "");
   if (p?.log != null) s.setLogChoice(!!p.log);
   await sleep(500);
   s = g();
@@ -115,7 +116,7 @@ export async function sampleGridAction(g, p, { sleep = realSleep, doc = typeof d
   s = g();
   s.setSymbol(el.symbol); s.setMedium(medium); s.setLogChoice?.(p?.log != null ? !!p.log : null);
   if (gs.method) s.setMethod(gs.method);
-  s.setCell(p?.cell_m != null ? String(Number(p.cell_m)) : ""); s.setBlank(p?.blank_m != null ? String(Number(p.blank_m)) : "");
+  s.setCell(p?.cell_m != null ? String(fromMetres(Number(p.cell_m))) : ""); s.setBlank(p?.blank_m != null ? String(fromMetres(Number(p.blank_m))) : "");
   await waitFor(g, (x) => x.symbol === el.symbol && x.medium === medium && (!gs.method || x.method === gs.method), sleep);
   await sleep(500);
   s = g();

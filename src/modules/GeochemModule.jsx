@@ -1,3 +1,4 @@
+import { retryLazy } from "../lib/lazyRetry.js";
 import { qcColumns, qcFields } from "../lib/assayQcColumns.js"; // TASKS.csv #1184
 import { openDataTable } from "../lib/dataTableRequests.js"; // TASKS.csv #3563
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
@@ -26,7 +27,7 @@ import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
 import { MapPin as GMapPin, Triangle as GTriangle, Shapes as GShapes, BarChart3 as GBarChart, Rows3 as GRows, Sheet as GSheet, Image as GImage } from "../components/icons.js";
 import { Upload, Download, FlaskConical, Beaker, Scale, Grid3x3, ShieldCheck, TerminalSquare, Sigma, FileCheck, X, AlertTriangle, Globe, Database, Radar } from "../components/icons.js"; // Radar: #1999
 import { Gauge, Ruler, Group, Map as MapIcon, Droplets, CheckSquare, PenTool } from "../components/icons.js"; // TASKS.csv #4187 — a tool of its own picture: four tools shared one bar chart, three one pin, two one shield, two one picture
-const McdAnomalyPanel = React.lazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
+const McdAnomalyPanel = retryLazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214
 import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
 import { readLinks, mergeLinks, applyLinks, linkReport, packLinks, unpackLinks, linkCount } from "../lib/qcLinks.js"; // TASKS.csv #3409
@@ -78,20 +79,20 @@ import CorrelationMatrix from "../components/CorrelationMatrix.jsx";
 import BestIntercepts from "../components/BestIntercepts.jsx";
 import CompositingModal from "../components/CompositingModal.jsx";
 import GradeStatistics from "../components/GradeStatistics.jsx";
-const ThresholdToolkit = React.lazy(() => import("../components/ThresholdToolkit.jsx")); // TASKS.csv #841
-const SurfaceQaqcPanel = React.lazy(() => import("../components/SurfaceQaqcPanel.jsx")); // TASKS.csv #842
-const DatabaseConnectModal = React.lazy(() => import("../components/DatabaseConnectModal.jsx")); // TASKS.csv #917
-const CatchmentsPanel = React.lazy(() => import("../components/CatchmentsPanel.jsx")); // TASKS.csv #845
-const SurfacePlanMap = React.lazy(() => import("../components/SurfacePlanMap.jsx")); // TASKS.csv #1792 / #1864
-const SurveyPlannerPanel = React.lazy(() => import("../components/SurveyPlannerPanel.jsx")); // TASKS.csv #844
-const DomainsPanel = React.lazy(() => import("../components/DomainsPanel.jsx")); // TASKS.csv #852
-const LevellingPanel = React.lazy(() => import("../components/LevellingPanel.jsx")); // TASKS.csv #1001
-const PublicGeochemModal = React.lazy(() => import("../components/PublicGeochemModal.jsx")); // TASKS.csv #846
+const ThresholdToolkit = retryLazy(() => import("../components/ThresholdToolkit.jsx")); // TASKS.csv #841
+const SurfaceQaqcPanel = retryLazy(() => import("../components/SurfaceQaqcPanel.jsx")); // TASKS.csv #842
+const DatabaseConnectModal = retryLazy(() => import("../components/DatabaseConnectModal.jsx")); // TASKS.csv #917
+const CatchmentsPanel = retryLazy(() => import("../components/CatchmentsPanel.jsx")); // TASKS.csv #845
+const SurfacePlanMap = retryLazy(() => import("../components/SurfacePlanMap.jsx")); // TASKS.csv #1792 / #1864
+const SurveyPlannerPanel = retryLazy(() => import("../components/SurveyPlannerPanel.jsx")); // TASKS.csv #844
+const DomainsPanel = retryLazy(() => import("../components/DomainsPanel.jsx")); // TASKS.csv #852
+const LevellingPanel = retryLazy(() => import("../components/LevellingPanel.jsx")); // TASKS.csv #1001
+const PublicGeochemModal = retryLazy(() => import("../components/PublicGeochemModal.jsx")); // TASKS.csv #846
 import QAQCPanel from "../components/QAQCPanel.jsx";
 // TASKS.csv #224 — see ViewerModule.jsx's own comment on this same lazy import (sql.js's 658KB wasm
 // was pulled in on every app launch via this static import chain, regardless of whether SQL workspace
 // was ever opened).
-const SQLWorkspaceModal = React.lazy(() => import("../components/SQLWorkspaceModal.jsx"));
+const SQLWorkspaceModal = retryLazy(() => import("../components/SQLWorkspaceModal.jsx"));
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939

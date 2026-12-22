@@ -1,6 +1,7 @@
 // TASKS.csv #485 — pick a coordinate reference system by name or code (QGIS-style), from the CRSs GeoStrix can
 // actually build (reproject.js listSupportedCrs). Type "9N", "albers", "wgs 84 utm 22S" or "3156"; the list
 // filters on every word. Reused by the Cartography tab's project CRS, layer and file tools.
+import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { listSupportedCrs, crsName, loadEpsgRegistry } from "../lib/reproject.js";
 import { crsCodesForCollars } from "../lib/crsForCollars.js"; // TASKS.csv #2243; the zones the collars reach: #2969 (not at startup)
@@ -10,7 +11,7 @@ import { rankCrs, crsShortList } from "../lib/crsSearch.js"; // #1469; crsShortL
 import { tieInvertible } from "../lib/localGrid.js"; // TASKS.csv #4633
 
 const MAX_SHOWN = 60;
-const CrsWorldMap = React.lazy(() => import("./CrsWorldMap.jsx")); // #1330
+const CrsWorldMap = retryLazy(() => import("./CrsWorldMap.jsx")); // #1330
 
 // candidatesFirst (TASKS.csv #4100): open on the few CRSs for this place (the current one, the choice, the zones at the collars), the full
 // searchable list behind "Other CRS…"; with none known, the full list as before

@@ -25,5 +25,5 @@ test("#2562 the pane's two survey selects move together, and the cell box defaul
   assert.match(g, /onChange=\{\(e\) => \{ setLegendSurvey\(e\.target\.value\); setIdwSurvey\(e\.target\.value\);/);
   assert.match(g, /onChange=\{\(e\) => \{ setIdwSurvey\(e\.target\.value\); setLegendSurvey\(e\.target\.value\);/);
   assert.match(g, /const idwAutoCell = idwSuggest\?\.cell \|\| 25;/); // #3322: surveyGridDefaults, never over the cell limit
-  assert.match(g, /const gName = uniqueName\(`\$\{label\}\$\{sliceTag\} \$\{tag\} \$\{idwCellSize\} m/); // #2846: the method's tag (IDW, min. curvature, spline)
+  assert.match(g, /const gName = uniqueName\(`\$\{label\}\$\{sliceTag\} \$\{tag\} \$\{across\(idwCellSize\)\}/); // #2846: the method's tag (IDW, min. curvature, spline)
 });

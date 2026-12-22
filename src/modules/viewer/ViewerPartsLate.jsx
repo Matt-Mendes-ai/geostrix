@@ -1,6 +1,7 @@
 // TASKS.csv #4264 — the 3D View's two sidebar parts that draw only on demand, moved out of ViewerParts.jsx so that the first screen does not carry them (about 11 kB of startup
 // JavaScript): LayerQuickPanel (a layer row's chips, opened with the row) and VoxelRangeRow (the Min / Max band of a block model, drawn once a model is loaded). ViewerModule loads
 // them with lazyPart; GeophysicsModule imports VoxelRangeRow from here. The code is unchanged.
+import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Eye, EyeOff, Trash2 } from "../../components/icons.js";
 import VoxelRangeNumber from "../../components/VoxelRangeNumber.jsx"; // TASKS.csv #1208
@@ -16,8 +17,8 @@ import { lazyModal } from "../../lib/lazyModal.jsx";
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { mineralBarColour } from "../../lib/traceBarsData.js"; // TASKS.csv #3943
 import { miniBtn } from "./ViewerParts.jsx";
-const TotalSulphidesBox = React.lazy(() => import("../../components/TotalSulphidesBox.jsx")); // TASKS.csv #3941 — loaded when the Mineralization panel opens (startup size)
-const MineralBarsChooser = React.lazy(() => import("../../components/TraceBarsChooser.jsx")); // TASKS.csv #3943
+const TotalSulphidesBox = retryLazy(() => import("../../components/TotalSulphidesBox.jsx")); // TASKS.csv #3941 — loaded when the Mineralization panel opens (startup size)
+const MineralBarsChooser = retryLazy(() => import("../../components/TraceBarsChooser.jsx")); // TASKS.csv #3943
 const NumericSymbologyEditor = lazyModal(() => import("../../components/NumericSymbologyEditor.jsx"));
 const FieldColourPanel = lazyModal(() => import("../../components/FieldColourPanel.jsx")); // TASKS.csv #3553
 // TASKS.csv #2585 — the unit beside Min / Max: the estimate's unit, else the "(unit)" of the property (blockModelExport.valueUnit would pull the

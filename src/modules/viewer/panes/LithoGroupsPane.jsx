@@ -2,6 +2,7 @@
 // are exactly the identifiers of the moved JSX that ModellingPanes declares, module imports are re-imported, and what only it used moved with it.
 // So the panes can be converted to steps (StepPane) in parallel without every change landing in one file. The `toolPane === "groups"` test inside
 // is ModellingPanes' own, kept as it was.
+import { retryLazy } from "../../../lib/lazyRetry.js";
 import { ChevronDown, ChevronUp, Group, Trash2 } from "../../../components/icons.js";
 import StepPane from "../../../components/StepPane.jsx";
 import { activateOnKey, iconAction } from "../../../lib/a11y.js";
@@ -10,9 +11,9 @@ import { t as tr } from "../../../lib/i18n.js";
 import { colorForLithology, groupMemberRole, groupNameHint } from "../../../lib/layers.js";
 import { caseVariantGroups, groupOfCode, groupOverlaps, subdivisionGroups } from "../../../lib/lithoGroups.js";
 import { pBtn } from "../../../lib/sidebarStyles.js";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
-const LithoSuggestBox = lazy(() => import("../../../components/LithoSuggestBox.jsx")); // TASKS.csv #2004
+const LithoSuggestBox = retryLazy(() => import("../../../components/LithoSuggestBox.jsx")); // TASKS.csv #2004
 
 export default function LithoGroupsPane({ addLithoGroup, askPrompt, emptyPaneHint, expandedLithoGroupId, layers, lithoGroupCrossCuts, lithoGroupRole, lithoGroups, lithoUnitsAll, litho_units, paneHeader, removeLithoGroup, setExpandedLithoGroupId, toolPane, updateLithoGroup }) {
   return (<>

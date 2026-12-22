@@ -11,7 +11,7 @@ import { stampEpsg } from "../lib/provenance.js"; // TASKS.csv #2195
 import { tonnageModels, openingModel, isGradeEstimate } from "../lib/tonnageModels.js"; // TASKS.csv #3594 — in lib, testable
 import { metresOnlyDialog } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
-const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage"))));
+const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage")));
 
 export { isGradeEstimate };
 

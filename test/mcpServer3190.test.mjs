@@ -300,7 +300,7 @@ test("wiring: main (bridge mode, no lock, IPC from the main window only, menu, q
   assert.match(d, /const \{ runTool \} = await import\("\.\/mcpTools\.js"\);/);
   const app = read("../src/App.jsx");
   assert.ok(!/from "\.\/lib\/mcpTools\.js"/.test(app) && !/^import .*mcpTools/m.test(d), "the tools are a lazy chunk");
-  assert.match(app, /React\.lazy\(\(\) => import\("\.\/components\/AiAccessModal\.jsx"\)\)/);
+  assert.match(app, /retryLazy\(\(\) => import\("\.\/components\/AiAccessModal\.jsx"\)\)/);
   assert.match(app, /else if \(action === "ai-access"\) setAiAccessOpen\(true\);/);
   assert.match(app, /ai\?\.enabled && /);
   const pkg = JSON.parse(read("../package.json")); assert.ok(!Object.keys(pkg.dependencies || {}).some((k) => /modelcontextprotocol/.test(k)), "no SDK: the protocol part is electron/mcpProtocol.js");

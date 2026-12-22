@@ -2,16 +2,17 @@
 // are exactly the identifiers of the moved JSX that ModellingPanes declares, module imports are re-imported, and what only it used moved with it.
 // So the panes can be converted to steps (StepPane) in parallel without every change landing in one file. The `toolPane === "gradeEst"` test inside
 // is ModellingPanes' own, kept as it was.
+import { retryLazy } from "../../../lib/lazyRetry.js";
 import BlockCalculatorLauncher from "../../../components/BlockCalculatorLauncher.jsx";
 import GradeTonnageLauncher from "../../../components/GradeTonnageLauncher.jsx";
 import { Activity, Calculator, FileBarChart2 } from "../../../components/icons.js";
 import MoreFold from "../../../components/MoreFold.jsx";
 import StepPane from "../../../components/StepPane.jsx";
 import { t as tr } from "../../../lib/i18n.js";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { metresOnlyDialog } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
 
-const GradeThicknessModal = lazy(() => import("../../../components/GradeThicknessModal.jsx").then(metresOnlyDialog(() => tr("Grade × thickness")))); // TASKS.csv #2419
+const GradeThicknessModal = retryLazy(() => import("../../../components/GradeThicknessModal.jsx"), metresOnlyDialog(() => tr("Grade × thickness"))); // TASKS.csv #2419
 
 export default function EstimationPane({ assayElements, assays, collars, gtOpen, layers, modelArea, paneHeader, setGradeEstOpen, setGtOpen, setVariogramOpen, survey, toolPane, visibleHoles }) {
   return (<>

@@ -1,8 +1,9 @@
+import { retryLazy } from "./lib/lazyRetry.js";
 import React, { Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 // TASKS.csv #476 — the pop-out section window is its own chunk: the main window never renders it.
-const SectionTabs = React.lazy(() => import("./components/SectionTabs.jsx")); // TASKS.csv #1303
+const SectionTabs = retryLazy(() => import("./components/SectionTabs.jsx")); // TASKS.csv #1303
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { initLanguage, currentLanguage, onLanguageChange } from "./lib/i18n.js"; // TASKS.csv #786
 import { StoreProvider, CursorProvider, TaskProgressProvider, useStore } from "./lib/store.jsx";

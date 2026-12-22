@@ -25,6 +25,6 @@ test("the station ground, the points / project TIN and the block-model top all a
   assert.match(inv, /setGroundNote\(replaced \+ tr\("\\"\{name\}\\" is now the project's terrain\."/);
   const geo = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.equal((geo.match(/if \(!\(await confirmReplaceTerrain\(terrain, name\)\)\) return;/g) || []).length, 2);
-  assert.match(geo, /let msg = replaced \+ tr\(/);
+  assert.match(geo, /let msg = replaced \+ acrossFilled\(tr\(/);
   assert.match(geo, /text: replaced \+ tr\("Added the terrain/);
 });

@@ -47,7 +47,7 @@ test("#5232 phase 5: the control is absent outside Electron", () => { assert.equ
 test("#5232 phase 5: startup holds only a lazy import of the control; the drop path takes a marked single file", () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
   const tgt = read("../src/components/PlannedHoleTargeting.jsx");
-  assert.ok(/React\.lazy\(\(\) => import\("\.\/PlannedHoleSurveyWatch\.jsx"\)\)/.test(tgt));
+  assert.ok(/retryLazy\(\(\) => import\("\.\/PlannedHoleSurveyWatch\.jsx"\)\)/.test(tgt));
   assert.ok(!/^import .*(PlannedHoleSurveyWatch|surveyWatch)/m.test(tgt), "a static import would put the watch in the startup bundle");
   const pipe = read("../src/modules/viewer/importPipelineImpl.js");
   assert.ok(/files\.length === 1 && !window\.gsWatched\?\.delete\(files\[0\]\.name\)/.test(pipe));

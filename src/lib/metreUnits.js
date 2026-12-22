@@ -60,7 +60,7 @@ export function otherUnit(n) {
   return u === "m" ? null : u === "°" ? `${n}°` : u ? `${n} ${u}` : String(n);
 }
 
-// a tool given only in a metric project: lazy(() => import("./X.jsx").then(metresOnly)); the wrapper loads with the tool, not at the start
+// a tool given only in a metric project: retryLazy(() => import("./X.jsx"), metresOnly); the wrapper loads with the tool, not at the start
 export const metresOnly = (m) => import("../components/MetresOnly.jsx").then((x) => x.metresOnly(m));
 export const metresOnlyDialog = (title) => (m) => import("../components/MetresOnly.jsx").then((x) => x.metresOnlyDialog(title)(m));
 
@@ -71,3 +71,10 @@ export const acrossLabel = (text, project) => (inFeet(project) ? String(text).re
 // TASKS.csv #5367 — points with their easting and northing in metres, for anything that makes an angle or a slope of them with the elevations
 // (metres already). A metric project gets the same array back.
 export const inMetresXY = (points, project) => { const k = mapUnitMetres(project); return k === 1 ? points : (points || []).map((p) => ({ ...p, x: p.x * k, y: p.y * k })); };
+
+// TASKS.csv #5352 — a distance across the ground with the project's unit ("25 m", "82 ft", "82" where the unit is not known); and a sentence whose own
+// metres are all across the ground, its unit set before the values go in, so an "m" inside a name stays.
+export const across = (n) => `${n} ${mapUnit()}`.trim();
+export const acrossFilled = (text, vars) => acrossLabel(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+// a distance an AI app gives or is given in metres, as the panes take it (the project's unit); the same number in a metre project
+export const fromMetres = (m) => { const k = mapUnitMetres(); return k === 1 ? m : +(m / k).toPrecision(6); };
