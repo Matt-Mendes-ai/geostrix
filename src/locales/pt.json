@@ -1208,7 +1208,7 @@
   "{list} not checked or filled: unit not read.": "{list} sem verificação nem preenchimento: unidade não lida.",
   "Ask the lab for them in ppm or %.": "Peça-os ao laboratório em ppm ou %.",
   "No sample in {files} matches a loaded assay.": "Nenhuma amostra de {files} corresponde a uma análise carregada.",
-  "For drill samples with no ID: if you have them one row per sample, remove their file under Imported files & elements, then import that with Sample ID set.": "Para amostras de furo sem ID: se as tiver com uma linha por amostra, remova o arquivo delas em Arquivos e elementos importados e depois importe esse com o ID da amostra definido.",
+  "For drill samples with no ID: remove their file under Imported files & elements, then import it again with Sample ID set.": "Para amostras de furo sem ID: remova o arquivo delas em Arquivos e elementos importados e importe-o novamente com o ID da amostra definido.",
   "Check this certificate is for these assays.": "Confira se este certificado é destas análises.",
   "Certificate samples read: {n}.": "Amostras do certificado lidas: {n}.",
   "Assay rows with no sample ID: {n}.": "Linhas de análise sem ID da amostra: {n}.",

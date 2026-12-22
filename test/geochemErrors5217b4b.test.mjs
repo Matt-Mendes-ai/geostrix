@@ -22,7 +22,7 @@ test("no certificate sample matches: only the steps that apply", async () => {
   const base = { files: ["c.csv"], read: 4, unmatched: ["S1", "S2", "S1"] };
   const what = "No sample in c.csv matches a loaded assay.";
   const surface = "For surface samples, use Surface QAQC.";
-  const noId = "For drill samples with no ID: if you have them one row per sample, remove their file under Imported files & elements, then import that with Sample ID set.";
+  const noId = "For drill samples with no ID: remove their file under Imported files & elements, then import it again with Sample ID set.";
   const more = said(noSampleMatch({ ...base, surface: false, noId: 0 }), `${what} Check this certificate is for these assays.`);
   assert.match(more, /Samples: S1, S2\n/); // #4195: each id once
   assert.match(more, /Certificate samples read: 4\./);

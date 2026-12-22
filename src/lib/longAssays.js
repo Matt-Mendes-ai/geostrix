@@ -1,6 +1,7 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { isLoiHeader, oxideOfHeader, isAllNinesCode } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
 import { headerUnit, splitAssay } from "./assayCells.js"; // TASKS.csv #4753
+import { qcColumns } from "./assayQcColumns.js"; // TASKS.csv #5353 — the Sample ID column, named as the import dialog names it
 // TASKS.csv #623 — LONG-format assay exports: one row per sample per element (analyte + value + units, often a
 // method / analysis_code and a flag), as a database query gives them. Matt's Treaty Creek export (SELECT … FROM
 // analysis_geochem JOIN …, 62,518 rows: hole_id, from, to, sample_id, analysis_code, samp_type, analyte, units,
@@ -36,8 +37,22 @@ export function detectLongAssay(headers) {
     hole: pick(headers, ["hole_id", "holeid", "bhid", "dhid", "hole", "hole_name"]),
     from: pick(headers, ["from", "from_m", "depth_from", "from_depth", "fromdepth", "depthfrom", "sample_from", "sampfrom", "samp_from", "mfrom", "m_from", "dfrom", "start_depth", "startdepth"]), // #2149
     to: pick(headers, ["to", "to_m", "depth_to", "to_depth", "todepth", "depthto", "sample_to", "sampto", "samp_to", "mto", "m_to", "dto", "end_depth", "enddepth"]), // #2149
-    sample: pick(headers, ["sample_id", "sampleid", "sample_no", "sample_number", "sample"]),
+    sample: qcColumns(headers).sample_id || null, // #5353
   };
+}
+
+// TASKS.csv #5353 — a long file's rows make one sample per interval AND sample ID: two samples on one interval stay two (the import says the
+// interval repeats), and a row with no ID joins the interval's sample when it holds only one. -> (row) => { key, id }
+export function sampleGroups(rows, intervalOf, idCol) {
+  const idOf = (r) => (idCol ? String(r[idCol] ?? "").trim() : "");
+  const only = new Map(); // interval -> its one ID, or "" when it holds several
+  for (const r of rows) {
+    const id = idOf(r);
+    if (!id) continue;
+    const at = intervalOf(r);
+    if (!only.has(at)) only.set(at, id); else if (only.get(at) !== id) only.set(at, "");
+  }
+  return (r) => { const at = intervalOf(r), id = idOf(r) || only.get(at) || ""; return { key: `${at}|${id}`, id }; };
 }
 
 // TASKS.csv #4753 — the unit a row states, read as a header's is (#4673). -> { unit }, { unknown: as written } for a unit GeoStrix does not read
@@ -87,14 +102,16 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
   const symOf = (r) => loiSymbol(r[c.analyte]) || oxideSymbol(r[c.analyte]) || symbolOf(String(r[c.analyte] ?? "").trim()); // LOI: #2943
   const { unit: stated, ask } = columnUnits(rows, c, symOf); // #4753
   const extra = headers.filter((h) => ![c.analyte, c.value, c.units, c.method, c.flag].includes(h));
-  const samples = new Map(); // interval key -> { base, results: Map(symbol -> [results]) }
+  const idCol = qcColumns(headers, rows).sample_id; // #5353: 'samp_id' was not in the key, and the second sample's results were dropped
+  const groupOf = sampleGroups(rows, (r) => `${r[c.hole]}|${r[c.from]}|${r[c.to]}`, idCol);
+  const samples = new Map(); // interval and sample ID -> { base, results: Map(symbol -> [results]) }
   const report = { rows: rows.length, unknownAnalyte: 0, overReplaced: 0, overKept: 0, reruns: 0, conflicts: 0, belowDetection: 0, noData: 0, methods: new Map(), units: new Map() };
   for (const r of rows) {
     const sym = symOf(r);
     if (!sym) { report.unknownAnalyte++; continue; }
-    const key = `${r[c.hole]}|${r[c.from]}|${r[c.to]}|${c.sample ? r[c.sample] ?? "" : ""}`;
+    const { key, id } = groupOf(r);
     let s = samples.get(key);
-    if (!s) { s = { base: Object.fromEntries(extra.map((h) => [h, r[h]])), results: new Map() }; samples.set(key, s); }
+    if (!s) { s = { base: Object.fromEntries(extra.map((h) => [h, r[h]])), results: new Map() }; if (id) s.base[idCol] = id; samples.set(key, s); }
     const u = c.units ? rowUnit(r[c.units]) : null;
     const unit = u?.unit || null, odd = u?.unknown && u.unknown !== ask.get(sym) ? String(r[c.units]).trim() : null; // #4753
     const raw = r[c.value];

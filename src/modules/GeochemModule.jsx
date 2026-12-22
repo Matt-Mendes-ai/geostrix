@@ -47,7 +47,7 @@ import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickEl
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
-import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit } from "../lib/longAssays.js"; // TASKS.csv #623
+import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
@@ -918,12 +918,15 @@ export default function GeochemModule() {
       skippedNoDepth = before - rows.length;
     } else {
       const byInterval = new Map();
-      allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod).forEach((r) => {
+      const picked = allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod);
+      const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${num(r[mapping.from])}|${num(r[mapping.to])}`, qcCols.sample_id); // #5353
+      picked.forEach((r) => {
         const sym = isElementColumn(String(r[mapping.analyte] ?? ""));
         if (!sym || !chosen.find((c) => c.symbol === sym)) return;
         const hole = String(r[mapping.hole_id] ?? "").trim(), from = num(r[mapping.from]), to = num(r[mapping.to]);
-        const key = `${hole}|${from}|${to}`;
+        const { key, id } = groupOf(r);
         if (!byInterval.has(key)) byInterval.set(key, tagQC({ hole_id: hole, from, to, values: {}, source: modal.isPxrf ? "pXRF" : "assay", ...(modal.fileName ? { srcFile: modal.fileName } : {}) }, r)); // srcFile: #624
+        if (id && !byInterval.get(key).sample_id) byInterval.get(key).sample_id = id; // the interval's first row had none
         let { v, q, kind } = zeroAsBdl(r[mapping.value], sym, String(r[mapping.analyte] ?? "")) || read(r[mapping.value], sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
         if (kind === "bad_text") { const t = byInterval.get(key); (t.notRead ||= {})[sym] = r[mapping.value]; } // #4678
         if (v == null && blankMode === "bdl" && isBlankAssayCell(r[mapping.value])) ({ v, q } = blankAsBdl(sym, String(r[mapping.analyte] ?? "")) || { v, q }); // #502
