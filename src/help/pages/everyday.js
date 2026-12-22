@@ -230,7 +230,7 @@ export default [
     // #4350 / #4459 / #4460 (the manual review): the settings are the dialog's questions, the table's columns are a fold, the four steps are named, the button is Grade stats
     line: "An element's grades per domain, length-weighted.",
     picture: { drop: ["plot"], alt: "A histogram and a probability plot of an element's grades." },
-    shot: [{ src: "geochem/grade-statistics-distribution.webp", alt: "The Grade statistics Distribution step for Zn on Macpass: a log-scale histogram, a box plot and the statistics table, with Log scale ringed under Fine-tune…." }, { src: "geochem/grade-statistics-probability.webp", alt: "The Grade statistics Cap step for Zn: the log-probability plot with the P97.5 and P99 lines, and the Test the probability-plot break button ringed." }], // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
+    shot: [{ src: "geochem/grade-statistics-distribution.webp", alt: "The Grade statistics Distribution step for Zn on Macpass: a log-scale histogram, a box plot and the statistics table, with Log scale ringed." }, { src: "geochem/grade-statistics-probability.webp", alt: "The Grade statistics Cap step for Zn: the log-probability plot with the P97.5 and P99 lines, and the Test the probability-plot break button ringed." }], // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["It shows the bend; you choose the cap."],
     keys: ["Domain", "Cut-offs"],
     strip: ["Pick Zn", "Read Distribution", "Test a Cap", "Set Cut-offs"],
