@@ -80,7 +80,7 @@ test("the section window: the marks are a lazy part drawn only when not printing
   assert.match(read("src/components/CorePhotosHost.jsx"), /photoIndexSet\(/);
   const sw = read("src/components/SectionWindow.jsx");
   assert.match(sw, /CorePhotoSectionMarks/);
-  assert.match(sw, /lazyPart\(\(\) => import\("\.\/CorePhotoSectionMarks\.jsx"\)\)/);
+  assert.match(sw, /lazyPart\(\(\) => import\("\.\/CorePhotoSectionMarks\.jsx"\), undefined, true\)/);
   assert.match(sw, /!printing && <CorePhotoSectionMarks/);
 });
 

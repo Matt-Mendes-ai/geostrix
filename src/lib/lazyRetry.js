@@ -19,10 +19,11 @@ export function retryLazy(loader, adapt, inSvg) {
     if (m) url = `${m[1]}?retry=${(Number(m[3]) || 0) + 1}`;
     return { default: function LoadFailed({ onClose }) {
       const again = useContext(Retry);
-      if (inSvg) return h("text", { role: "alert", x: 8, y: 16, fill: "var(--color-danger-solid)", fontSize: 12, style: { cursor: "pointer" }, onClick: again },
-        `${tr("Load failed: {message}", { message: String(e?.message || e) })} · ${tr("Try again")}`);
+      const said = tr("Load failed: {message}", { message: String(e?.message || e) });
+      // in an SVG, a click on the message asks again
+      if (inSvg) return h("text", { role: "alert", x: 8, y: 16, fill: "var(--color-danger-solid)", fontSize: 12, style: { cursor: "pointer" }, onClick: again }, `${said} ↻`);
       return h("div", { role: "alert", style: onClose ? dialogStyle : boxStyle },
-        tr("Load failed: {message}", { message: String(e?.message || e) }),
+        said,
         h("div", { style: { display: "flex", gap: 8, marginTop: 6 } },
           h("button", { type: "button", className: "gs-btn", onClick: again }, tr("Try again")),
           onClose && h("button", { type: "button", className: "gs-btn", onClick: onClose }, tr("Close"))));

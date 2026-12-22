@@ -52,7 +52,7 @@ test("retryLazy: error with Try again, every copy recovers, the adapter still ap
     assert.equal(svg.root.findAllByType("div").length, 0);
     const text = svg.root.findByType("text");
     assert.equal(text.props.role, "alert");
-    assert.match(String(text.props.children), /gone.*Try again/);
+    assert.match(String(text.props.children), /gone.*↻/);
     assert.equal(typeof text.props.onClick, "function");
     await act(async () => svg.unmount());
     assert.match(fs.readFileSync(path.join(src, "components/SectionWindow.jsx"), "utf8"), /CorePhotoSectionMarks = lazyPart\(\(\) => import\("\.\/CorePhotoSectionMarks\.jsx"\), undefined, true\)/);
