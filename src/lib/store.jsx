@@ -16,7 +16,7 @@ import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; /
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
-import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent } from "./projectFields.js"; // TASKS.csv #448
+import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
@@ -1335,6 +1335,27 @@ export function StoreProvider({ children }) {
   // marks it saved only if there were none meanwhile; the writes of one tab go one after the other, so an older text never lands on a newer one
   const editsRef = useRef(new Map()); // tab id -> changes made to it
   const noteEdit = (id = activeTabIdRef.current) => editsRef.current.set(id, (editsRef.current.get(id) || 0) + 1);
+  // TASKS.csv #5339 — a section window's unsaved lines go to the project that has the section: the shown one, else its stashed tab (marked unsaved), else
+  // they are held until a project that has it is shown (a message can arrive while another project is loading)
+  const heldDraftsRef = useRef(new Map());
+  const setSectionDraft = useCallback((id, draft) => {
+    const has = (list) => !!list?.some((s) => s.id === id), shown = activeTabIdRef.current;
+    const loading = projectLoadingRef.current || tabKeysRef.current.get(shown) !== projectKeyRef.current;
+    heldDraftsRef.current.delete(id);
+    if (!loading && has(liveRef.current.sections)) { setProject((p) => withSectionDraft(p, id, draft)); return; }
+    const tab = autosaveTabsRef.current.workspaceTabs.find((t) => t.id !== shown && t.payload && has(t.payload.sections));
+    if (!tab) { heldDraftsRef.current.set(id, draft); return; }
+    if (withSectionDraft(tab.payload.project, id, draft) === tab.payload.project) return;
+    noteEdit(tab.id);
+    setWorkspaceTabs((prev) => prev.map((t) => (t.id === tab.id && t.payload ? { ...t, dirty: true, payload: { ...t.payload, project: withSectionDraft(t.payload.project, id, draft) } } : t)));
+  }, []);
+  useEffect(() => {
+    for (const [id, draft] of heldDraftsRef.current) {
+      if (!sections.some((s) => s.id === id)) continue;
+      heldDraftsRef.current.delete(id);
+      setProject((p) => withSectionDraft(p, id, draft));
+    }
+  }, [sections]);
   const replacedRef = useRef(new Map()); // tab id -> times another project was put into the same tab (restoreAutosave)
   const saveTurnsRef = useRef(new Map()); // tab id -> the latest save's turn: resolves with the path written
   // Whether the active tab has changed since it was last loaded/created/saved. Piggybacks on the
@@ -2239,7 +2260,7 @@ export function StoreProvider({ children }) {
     excludedIntercepts, setExcludedIntercepts, toggleExcludedIntercept, setInterceptSets, // #5324
     softIntercepts, setSoftIntercepts, toggleSoftIntercept,
     interceptSets, addInterceptSet, renameInterceptSet, deleteInterceptSet, toggleInterceptInSet, setInterceptsInSet, // TASKS.csv #52 (c)
-    sections, setSections, upsertSection, renameSection, deleteSection, setSectionContacts, setSectionLabels, updateSections, renameSectionsBulk,
+    sections, setSections, upsertSection, renameSection, deleteSection, setSectionContacts, setSectionDraft, setSectionLabels, updateSections, renameSectionsBulk,
     sectionGroups, addSectionGroup, deleteSectionGroup, deleteAllSections,
     viewerUiState, setViewerUiState, viewerUiStateSeq, markViewerUiBaseline, // markViewerUiBaseline: #1656
     gridBoundViewportId, setGridBoundViewportId, gridMeters, setGridMeters,

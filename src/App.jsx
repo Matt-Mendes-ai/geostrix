@@ -141,7 +141,7 @@ export default function App() {
   }, [store.collars, store.project?.dataCredit]);
   useEffect(() => { prewarmAdaptiveMesh(store.terrain); }, [store.terrain]); // TASKS.csv #3588 (8) — the 3D View's adaptive terrain mesh built in a worker from the moment the terrain exists, wherever the user is (the viewer's own effect ran only once it was shown)
   const {
-    saveProject, openProject, addLayoutImage, requestedModule, moduleRequestSeq, setSectionContacts, setSectionLabels, addPlannedHole,
+    saveProject, openProject, addLayoutImage, requestedModule, moduleRequestSeq, setSectionContacts, setSectionDraft, setSectionLabels, addPlannedHole,
     workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, project,
     checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
     jobNotes = [], dismissJobNote, // TASKS.csv #3953 — a long job's word about its project (cancelled, waiting in another tab, added)
@@ -486,12 +486,12 @@ export default function App() {
   // to jump back to the main window.
   useEffect(() => {
     // TASKS.csv #395 — the same relay also carries a planned hole designed on a section.
-    const off = onSectionContacts(({ id, contacts, plannedHole, labels, step, refresh, by, corridor, offsetM, extent }) => {
+    const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent }) => {
       if (step || refresh || corridor != null || extent) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, step, refresh, by, corridor, offsetM /* #3977 — dragged on the overview */, extent /* #4315 */ } })); return; } // TASKS.csv #876 — ViewerModule opens / refreshes it; by / corridor: #1131
-      if (plannedHole) addPlannedHole(plannedHole); else if (labels) setSectionLabels(id, labels); else setSectionContacts(id, contacts);
+      if (plannedHole) addPlannedHole(plannedHole); else if (labels) setSectionLabels(id, labels); else if (draft !== undefined) setSectionDraft(id, draft); /* #5339 */ else setSectionContacts(id, contacts);
     }); // labels: #823
     return off;
-  }, [setSectionContacts, addPlannedHole, setSectionLabels]);
+  }, [setSectionContacts, setSectionDraft, addPlannedHole, setSectionLabels]);
 
   // ViewerModule's "Snapshot to Layout" button calls store.goToModule("layout") after queuing the
   // image; this is the other half of that hop.
