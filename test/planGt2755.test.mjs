@@ -40,7 +40,8 @@ test("the GT contour of a planGrid estimate as a polyline map layer (English att
 
 test("the modal sends holeTotals' per-hole totals and adds the contour; the plan draws and clears them", () => {
   const m = readFileSync(new URL("../src/components/GradeThicknessModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /showGtOnPlan\(\{ symbol: ox \? ox\.oxide : symbol, label: gtLabel,[^]*?holes: \[\.\.\.totals\.holes\.filter\(\(h\) => Number\.isFinite\(h\.x\)\), \.\.\.totals\.zeros\]/);
+  assert.match(m, /showGtOnPlan\(\{ symbol: ox \? ox\.oxide : symbol, label: gtLabel,[^]*?holes: pts\.map\(/); // #5313 — pts: the plan's holes (vertical values) and the zeros
+  assert.match(m, /const pts = useMemo\(\(\) => \(totals \? \[\.\.\.planned, \.\.\.totals\.zeros\] : \[\]\)/);
   assert.match(m, /gtContourLayer\(contour, \{ level: gtc, label: gtLabel, symbol: ox \? ox\.oxide : symbol, cellM: grid\?\.cell \}\); if \(l\) \{ addMapLayer\(l\);/);
   const p = readFileSync(new URL("../src/components/MapsPlanView.jsx", import.meta.url), "utf8");
   assert.match(p, /const gtPlan = usePlanGt\(\);/);
