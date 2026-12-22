@@ -40,6 +40,8 @@ import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../l
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
 const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx")); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
 import { LABEL_KINDS, labelShow, floatLabelKind, labelsPatch, labelsPatchAll, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { MetresNote } from "./MetresOnly.jsx";
 // TASKS.csv #5334 — metres in one map unit, sent with the section (this window has no project): the distances along and off the line are in it, depths are metres
 const unitOf = (section) => section?.unitM || 1;
 const inM = (v, section) => (v == null || unitOf(section) === 1 ? v : Math.round(v * unitOf(section)));
@@ -757,7 +759,9 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       {/* TASKS.csv #395 — planned-hole design bar */}
       <div className="ge-section-chips" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "6px 16px", borderBottom: "1px solid #e6e8eb", fontSize: "var(--font-size-sm)" }}>
         {!planning ? (
-          <button onClick={startPlanning} className="gs-btn gs-btn--sm" title={tr("Click the collar (snapped to the ground profile when there is one), then the target — gives azimuth, dip and length for a new planned hole")}><Crosshair size={14} />{" "}{tr("Plan a hole")}</button>
+          <><button onClick={startPlanning} disabled={!!metresBlock()} className="gs-btn gs-btn--sm" title={metresBlock() || tr("Click the collar (snapped to the ground profile when there is one), then the target — gives azimuth, dip and length for a new planned hole")}><Crosshair size={14} />{" "}{tr("Plan a hole")}</button>
+          {/* TASKS.csv #5362 */}
+          {metresBlock() && <MetresNote />}</>
         ) : (
           <>
             <span style={{ color: colors.planned }}>

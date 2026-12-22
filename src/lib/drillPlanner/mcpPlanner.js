@@ -13,6 +13,7 @@ import { rowsOf } from "../rowTable.js";
 import { nextHoleId } from "../holeSeries.js";
 import { drilledCollars } from "../collarStatus.js";
 import { t as tr } from "../i18n.js"; // the toast in GeoStrix (the answer to the app stays English)
+import { metresBlock } from "../metresBlock.js"; // TASKS.csv #5362
 
 export const PLANNER_CAUTIONS = [
   "Exploration targeting, not a resource estimate: no figure here is a Mineral Resource under NI 43-101 or JORC; per-hole grade x metres only, no tonnes.",
@@ -87,6 +88,7 @@ export function explain_hole(snap, a) {
 
 // computes (the grade model), so it is async; a read all the same
 export async function predict_hole(snap, a) {
+  if (metresBlock()) fail(metresBlock()); // TASKS.csv #5362
   const { prepareGrade, predictOne, rulesFrom } = await import("./service.js");
   let hole;
   if (a.hole != null) hole = findHole(snap, a.hole);
@@ -108,6 +110,7 @@ export async function predict_hole(snap, a) {
 
 // ——— changes (mcpActions.runChange calls them with the live store; each returns { ok, data, say, tracked } or { ok: false, error }) ———
 export async function run_drill_planner(a, s, { client = "An AI app" } = {}) {
+  if (metresBlock()) return { ok: false, error: metresBlock() }; // TASKS.csv #5362
   const { prepareGrade, suggestProgram, whyEnglish } = await import("./service.js");
   const prep = await prepareGrade(s, { element: a.element });
   if (prep.error) return { ok: false, error: prep.error };
@@ -133,6 +136,7 @@ export async function run_drill_planner(a, s, { client = "An AI app" } = {}) {
 }
 
 export function add_program_holes(a, s) {
+  if (metresBlock()) return { ok: false, error: metresBlock() }; // TASKS.csv #5362
   const p = (s.project?.drillPrograms || []).find((x) => x.id === a.program_id);
   if (!p) return { ok: false, error: `No program '${String(a.program_id ?? "").slice(0, 64)}'. list_drill_programs lists them.` };
   // "added" is whether its planned holes exist (a project field is outside the undo history: one Undo takes the holes back and the program can be added again)

@@ -289,6 +289,7 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 const IdentifyPanel = React.lazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = React.lazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
 const SurfaceElementBasis = React.lazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
@@ -3917,6 +3918,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   }).filter(Boolean), [implicitSurfaces, toolPane]);
   useEffect(() => { if (toolPane !== "plan") worldMeshCache.current = new WeakMap(); }, [toolPane]); // #5277
   const exportPiercePoints = useCallback(async () => {
+    if (metresBlock()) { setNotices((p) => [...p, { text: metresBlock(), level: "error" }]); return; } // TASKS.csv #5362
     const { piercePoints: surfacePierces, piercePointRows } = await import("../lib/piercePoints.js"); // TASKS.csv #1009; on use: #3996
     const rows = piercePointRows(plannedHoles.map((hole) => ({ hole, pierces: surfacePierces(plannedHoleTrace(hole), pierceSurfaces) }))).map((r) => ({ ...r, crs: crsCell(project) })); /* #1053 — the CRS of x / y, as a column (#1064) */
     if (!rows.length) { setNotices((p) => [...p, notice("The planned holes cross none of the visible modelled surfaces.")]); return; }

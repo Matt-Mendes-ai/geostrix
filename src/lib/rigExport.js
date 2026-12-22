@@ -13,12 +13,14 @@ import * as igrf from "./igrf.js"; // #552 — this module is loaded on demand, 
 import { colors } from "./theme.js"; // TASKS.csv #1121
 import { missDistanceToTarget } from "./holePlanning.js"; // TASKS.csv #1459
 import { dipPrinted } from "./dipText.js"; // TASKS.csv #3878
+import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5362
 setIgrfModule(igrf);
 
 const r7 = (v) => (Number.isFinite(v) ? Number(v.toFixed(7)) : "");
 const r2 = (v) => (Number.isFinite(v) ? Number(v.toFixed(2)) : "");
 
-export function rigRows(holes, epsg, isoDate, trace) {
+export function rigRows(holes, epsg, isoDate, traceOf) {
+  const trace = metresBlock() ? () => [] : traceOf; // TASKS.csv #5362: toe, target depth and miss come from the path, wrong in feet
   return holes.map((h) => {
     const pts = trace(h) || [];
     const toe = pts.length ? pts[pts.length - 1] : null;

@@ -43,6 +43,8 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '
 import { plannedWidthOf, PLANNED_WIDTH_MIN, PLANNED_WIDTH_MAX } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { predictionState, activeActual, fmt as fmtPred } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { MetresNote } from "./MetresOnly.jsx";
 // the same one-line wrapper ViewerModule keeps (see its plannedHoleTrace comment): holePlanning.plannedTrace builds every plan's trace
 const plannedHoleTrace = (hole) => plannedTrace(hole);
 
@@ -91,6 +93,7 @@ const appliedPresets = new WeakSet();
 export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, collars, noTerrain, presetTarget = null, epsg = null, groundAt = null, survey = null, surfaces = [], resultBody = null /* #4070: the holes, the last step */ }) {
   // TASKS.csv #2450 — the starting azimuth, dip and length from the drilled holes (median), else az 0 / dip -60 / 100 m as before
   const seed = useMemo(() => drilledDefaults(collars, survey || []), [collars, survey]);
+  const blocked = metresBlock(); // TASKS.csv #5362: a typed hole still goes in; nothing is solved for it
   const [draft, setDraft] = useState(() => ({ name: "", x: "", y: "", z: "", azimuth: seed?.azimuth ?? 0, dip: seed?.dip ?? -60, length: seed?.length ?? 100 }));
   // TASKS.csv #3347 — the next id of the project's own series, offered for a blank name (the drilled ids and the planned names so far)
   const { plannedHoles: plannedSoFar, voxelModels: storeModels, desurveyMethod: storeDesurvey, interpretations: interps } = useStore();
@@ -338,11 +341,12 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
           <NumField label={tr("Target Elev")} value={target.z} onChange={(v) => setTarget((p) => ({ ...p, z: v }))} />
         </div>
         {upward && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: underground ? "var(--color-text-secondary)" : "var(--color-warn-text)", marginBottom: 4, lineHeight: 1.4 }}>{underground ? tr("The target is above the collar, so the hole is an uphole: normal from underground development, not drillable from a surface collar.") /* #2251 */ : tr("The target is above the collar, so the hole points upward: not drillable from a surface collar. Check the target's elevation.")}</div>}
-        <button onClick={solveTarget} disabled={!targetReady || !fromReady} title={!targetReady ? tr("Needs the target's E, N and Elev.") : !fromReady ? tr("Needs the collar's E, N and Elev (step 1).") : undefined} /* #4271 — a greyed button says why */ className="gs-btn gs-btn--sm" style={{ width: "100%", background: targetReady && fromReady ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", borderColor: targetReady && fromReady ? "var(--color-selected-border)" : "var(--color-border-light)", opacity: targetReady && fromReady ? 1 : 0.5 }}>{tr("Solve az/dip/length to target")}</button>
-        <button onClick={solveCollar} disabled={!collarReady} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4, opacity: collarReady ? 1 : 0.5 }} title={collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target, azimuth and dip.")}>{tr("Solve collar for this dip/azimuth")}</button>{/* #1835 */}
+        {blocked && <MetresNote />}
+        <button onClick={solveTarget} disabled={!!blocked || !targetReady || !fromReady} title={!targetReady ? tr("Needs the target's E, N and Elev.") : !fromReady ? tr("Needs the collar's E, N and Elev (step 1).") : undefined} /* #4271 — a greyed button says why */ className="gs-btn gs-btn--sm" style={{ width: "100%", background: targetReady && fromReady ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", borderColor: targetReady && fromReady ? "var(--color-selected-border)" : "var(--color-border-light)", opacity: targetReady && fromReady ? 1 : 0.5 }}>{tr("Solve az/dip/length to target")}</button>
+        <button onClick={solveCollar} disabled={!!blocked || !collarReady} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4, opacity: collarReady ? 1 : 0.5 }} title={collarReady ? tr("Keeps the azimuth and dip and moves the collar to where a line through the target meets the terrain (the typed Elev with no terrain)") : tr("Needs the target, azimuth and dip.")}>{tr("Solve collar for this dip/azimuth")}</button>{/* #1835 */}
         {/* TASKS.csv #2455 (review #2325, WA uranium) — on a surface project the answer to a target is a new hole above it, not five shallow holes from
             the neighbouring pads: the nearest-collars list is for collars drilled from underground; elsewhere one click places a vertical hole */}
-        {targetReady && !underground && ground && (() => {
+        {!blocked && targetReady && !underground && ground && (() => {
           // TASKS.csv #3818 — the collar's Elev by the same rule as the collar boxes (#3335): judged by the site spacing, with the distance said and kept
           const j = judgedCollarZ(groundAt, collarZ, siteSpacing, Number(target.x), Number(target.y));
           if (!j) return null;
@@ -397,20 +401,20 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       </MoreFold>} />
     {/* TASKS.csv #3962 — with no planned hole yet the pane shows no checks, where the panel otherwise sits: the drill program must be reachable
         on a project with none (live, P3), so it is here until the first hole is added, with the visible surfaces as targets */}
-    {decidable && <DecidingHolePane collars={collars} />}{/* #5303: here, not in the checks, so its results stay when the first hole is added from them */}
-    {(plannedSoFar || []).length === 0 && <ProbableGradePanel plannedHoles={[]} collars={collars} survey={survey || []} voxelModels={storeModels || []} desurveyMethod={storeDesurvey} surfaces={surfaces} />}
+    {!blocked && decidable && <DecidingHolePane collars={collars} />}{/* #5303: here, not in the checks, so its results stay when the first hole is added from them */}
+    {!blocked && (plannedSoFar || []).length === 0 && <ProbableGradePanel plannedHoles={[]} collars={collars} survey={survey || []} voxelModels={storeModels || []} desurveyMethod={storeDesurvey} surfaces={surfaces} />}
   </>
   );
 }
 // TASKS.csv #3824 (1) (Scottie Gold review) — Az 400 and Dip -91 were accepted and stored as typed (the row read 'Az 40° / Dip -91°', the rig CSV carried 400 and -91): an azimuth is
 // wrapped to 0-360 and a dip held to -90..90 when the field is left (not while typing: '4' on the way to '40' stays '4')
 const wrapAz = (v) => Math.round((((v % 360) + 360) % 360) * 1e6) / 1e6 /* TASKS.csv #4287 (1): 289.7 came back as 289.70000000000005 */, limitDip = (v) => Math.max(-90, Math.min(90, v));
-function NumField({ label, value, onChange, placeholder, limit }) {
+function NumField({ label, value, onChange, placeholder, limit, disabled = false }) {
   return (
     <label style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-faint)" }}>
       {label}
       {/* #3926 — '0,05' read as 0.05; the value arrives when the box commits (blur / Enter), with the azimuth wrapped / the dip held then (#3824) */}
-      <NumberInput allowEmpty value={value === "" ? null : value} placeholder={placeholder} onChange={(v) => onChange(v == null ? "" : limit && limit(v) !== v ? Math.round(limit(v) * 1000) / 1000 : v)} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 5px", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }} />
+      <NumberInput disabled={disabled} allowEmpty value={value === "" ? null : value} placeholder={placeholder} onChange={(v) => onChange(v == null ? "" : limit && limit(v) !== v ? Math.round(limit(v) * 1000) / 1000 : v)} style={{ width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 5px", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }} />
     </label>
   );
 }
@@ -436,7 +440,8 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const autoMin = minSpacingFrom(siteSpacing);
   const [typedMin, setTypedMin] = useState(null); // null: from the drilling
   const minField = typedMin != null ? typedMin : autoMin ?? "";
-  const minSpacing = Number(minField) > 0 ? Number(minField) : 0;
+  const blocked = metresBlock(); // TASKS.csv #5362: every check reads along the path, so none is shown
+  const minSpacing = !blocked && Number(minField) > 0 ? Number(minField) : 0;
   // TASKS.csv #1009 — where each planned hole crosses the visible modelled surfaces (downhole depth, vertical depth, angle)
   // TASKS.csv #1039 — keyed on the holes' geometry, not the array: typing a name or a note re-ran every check (1-8 s per
   // character on a large project). The drilled traces and each narrowed model's in-band blocks are indexed once.
@@ -466,11 +471,11 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
   const anyTargetModel = voxelModels.some(isTargetModel);
 
   return (<>
-    <ProbableGradePanel plannedHoles={plannedHoles} collars={collars} survey={survey} voxelModels={voxelModels} desurveyMethod={desurveyMethod} surfaces={surfaces} />{/* TASKS.csv #3962 (P1) */}
+    {!blocked && <ProbableGradePanel plannedHoles={plannedHoles} collars={collars} survey={survey} voxelModels={voxelModels} desurveyMethod={desurveyMethod} surfaces={surfaces} />}{/* TASKS.csv #3962 (P1) */}
     <div style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6 }}>
       <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", fontWeight: 600, marginBottom: 6 }}>{tr("Planned hole checks")}</div>
       <div style={{ display: "flex", gap: 4, marginBottom: 7 }}>
-        <NumField label={tr("Min. spacing (m)")} value={minField} placeholder={tr("none")} onChange={(v) => setTypedMin(v === "" ? "" : Math.max(0, v))} />
+        <NumField label={tr("Min. spacing (m)")} disabled={!!blocked} value={minField} placeholder={tr("none")} onChange={(v) => setTypedMin(v === "" ? "" : Math.max(0, v))} />
         {!typed && <NumField label={tr("Cost ($/m)")} value={rates[""] ?? ""} placeholder={tr("enter your rate")} onChange={(v) => setRate("", v)} />}
       </div>
       <div style={{ display: "flex", gap: 4, marginBottom: 7 }}>{/* #3347 */}
@@ -489,7 +494,8 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 7, lineHeight: 1.4 }}>{tr("Narrow a voxel model's Min/Max range in Targeting > Voxel ranges to check planned holes against a target band.")}</div>
       )}
       {drilled.proposed?.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 7, lineHeight: 1.4 }}>{tr("{n} collar(s) whose status is proposed are not counted as drilled holes: {list}.", { n: drilled.proposed.length, list: drilled.proposed.slice(0, 6).join(", ") + (drilled.proposed.length > 6 ? ` (+${drilled.proposed.length - 6})` : "") })}</div>}{/* #2097 */}
-      {results.map(({ hole, nearestReal: nearest0, samePad = [], targetHits, padProfile, nearestOff, nearestPlanned }) => {
+      {blocked && <MetresNote />}
+      {!blocked && results.map(({ hole, nearestReal: nearest0, samePad = [], targetHits, padProfile, nearestOff, nearestPlanned }) => {
         // TASKS.csv #3336 — on a shared pad the spacing check is against the holes off the pad; the pad's own holes are said by depth and at the
         // toe, and flag only when still inside the minimum at the toe
         const onPad = samePad.length > 0 && !!padProfile;
@@ -556,11 +562,11 @@ export function PlannedHoleChecks({ plannedHoles, collars, survey, voxelModels, 
           </div>
         );
       })}
-      {surfaces.length > 0 && onExportPierces && (
+      {!blocked && surfaces.length > 0 && onExportPierces && (
         <button onClick={onExportPierces} className="gs-btn gs-btn--sm" style={{ width: "100%", marginTop: 4 }}
           title={tr("Every planned hole's crossings of the visible modelled surfaces: hole, surface, downhole and vertical depth, easting, northing, elevation and angle")}>{tr("Export pierce points (CSV)")}</button>
       )}
-      {surfaces.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Show a modelled surface (3D Modelling) to list where planned holes cross it.")}</div>}
+      {!blocked && surfaces.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr("Show a modelled surface (3D Modelling) to list where planned holes cross it.")}</div>}
     </div>
   </>);
 }
@@ -611,6 +617,7 @@ export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, surv
   const [expanded, setExpanded] = useState(false);
   const raw = plannedHoleTrace(hole);
   const toe = raw.length ? raw[raw.length - 1] : null;
+  const blocked = metresBlock(); // TASKS.csv #5362
   return (
     <div style={{ marginBottom: 6, marginLeft: hole.parentId ? 14 : 0 /* #5232: a daughter sits under its parent */, padding: "7px 9px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -621,7 +628,7 @@ export function PlannedHoleRow({ hole, parent, onUpdate, onRemove, collars, surv
         {expanded ? <ChevronUp size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} {...iconAction(() => setExpanded(false), tr("Collapse this planned hole"))} /> : <ChevronDown size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} {...iconAction(() => setExpanded(true), tr("Expand this planned hole"))} />}
         <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(async () => { if (await askConfirm(tr("Remove planned hole \"{v}\"?", { v: hole.name || hole.id }))) onRemove(hole.id); }, tr("Remove planned hole \"{v}\"", { v: hole.name || hole.id }))} />
       </div>
-      <div style={{ marginTop: 3, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Az {v}° / Dip {v2}° / {v3} m{v4}", { v: Math.round(wrap360(Number(hole.azimuth))) % 360 /* #2257 — 359.6 is 0°, not 360° */, v2: dipPrinted(hole.dip) /* TASKS.csv #3878 - one sign, one decimal */, v3: Math.round(hole.length), v4: toe ? tr(" — toe E {x} N {y} Elev {z}", { x: toe.x.toFixed(0), y: toe.y.toFixed(0), z: toe.z.toFixed(0) }) : "" })}
+      <div style={{ marginTop: 3, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Az {v}° / Dip {v2}° / {v3} m{v4}", { v: Math.round(wrap360(Number(hole.azimuth))) % 360 /* #2257 — 359.6 is 0°, not 360° */, v2: dipPrinted(hole.dip) /* TASKS.csv #3878 - one sign, one decimal */, v3: Math.round(hole.length), v4: toe ? tr(" — toe E {x} N {y} Elev {z}", blocked ? { x: "—", y: "—", z: "—" } : { x: toe.x.toFixed(0), y: toe.y.toFixed(0), z: toe.z.toFixed(0) }) : "" })}
       </div>
       {hole.parentId && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Kick-off {md} m on {parent}", { md: Math.round(hole.kickoffMd * 10) / 10, parent: parent?.name || "?" })}</div>}
       <PredictionLine hole={hole} />
