@@ -968,10 +968,10 @@ export default function GeochemModule() {
     }
     const base = replaceHoles.length ? dropHoleAssays(assays, replaceHoles) : assays;
     // #583 — merged ONCE (it was run twice, ~0.3 s each on 190,000 rows); recomputed only if the store moved on
-    const mergeRes = mergeAssayRows(base, rows);
+    const mergeRes = mergeAssayRows(base, rows, { replaceOwn: true }); // #5378
     const { merged: mergedCount, repeatedInFile } = mergeRes;
     const chg = assayChanges(assays, mergeRes.rows); // TASKS.csv #3686 — what this import changed in the assays already loaded
-    setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows).rows));
+    setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows, { replaceOwn: true }).rows));
     // Existing elements keep their unit (#334); only new symbols add an entry.
     setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")
     if (!colorElement && chosen.length) setColorElement((chosen.find((e) => e.symbol === "Au") || chosen[0]).symbol);

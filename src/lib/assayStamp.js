@@ -20,7 +20,7 @@ function stampOf(rows) {
   return `${n}:${(h >>> 0).toString(16).padStart(8, "0")}`;
 }
 // what an import changed in the assays already loaded: rows by hole|from|to and source, a shared interval's samples by their ID (#5370; one on each side is
-// the same sample) -> { updated: intervals present before and after, valuesChanged: element values that differ, holes: [hole ids with a changed value] }
+// the same sample) -> { updated: intervals present before and after, valuesChanged: element values that differ or are gone (#5378), holes: [hole ids with a changed value] }
 export function assayChanges(before, after) {
   const by = (rows) => { const m = new Map(); for (const r of rows || []) { if (!r) continue; const k = `${r.hole_id}|${r.from}|${r.to}|${r.source || ""}`; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
   const id = (r) => String(r.sample_id ?? "").trim();
@@ -33,7 +33,7 @@ export function assayChanges(before, after) {
     updated++;
     for (const k of Object.keys(o.values || {})) {
       const a = o.values[k], b = r.values?.[k];
-      if (b !== undefined && !(Object.is(a, b) || (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a))))) { valuesChanged++; holes.add(r.hole_id); }
+      if (b === undefined || !(Object.is(a, b) || (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a))))) { valuesChanged++; holes.add(r.hole_id); }
     }
   }
   return { updated, valuesChanged, holes: [...holes] };

@@ -429,7 +429,12 @@ function keptText(a, b) {
   Object.assign(out, b.notRead);
   return Object.keys(out).length ? out : null;
 }
-export function mergeAssayRows(prev, incoming) {
+export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
+  // TASKS.csv #5378 — replaceOwn (the assay import): the same file imported again says what each sample it holds has, so a value it gave before and
+  // gives no longer is removed (two samples merged into one row before #5353: the first kept the second's elements). Only on a row that came from
+  // this file alone, and only for elements this import brings somewhere: another file's values, and an element left unticked, are never touched.
+  const brought = new Set();
+  if (replaceOwn) for (const r of incoming) for (const sym of [...Object.keys(r.values || {}), ...(r.cleared || []), ...Object.keys(r.notRead || {})]) brought.add(sym);
   // #601 — a row marked as a QC sample keys on its own sample id too: a duplicate shares its original's interval
   // and must never be merged INTO the original (re-importing the same QC sample still merges with itself)
   const key = (r) => `${r.hole_id}|${r.from}|${r.to}|${r.source || ""}${isMarkedQcRow(r) ? `|qc:${r.sample_id || r.sample_type}` : ""}`;
@@ -478,9 +483,10 @@ export function mergeAssayRows(prev, incoming) {
     // re-import removes the earlier value (the false 999 ppm survived it). A blank cell clears nothing: another file may simply not hold the element.
     delete next.cleared;
     // TASKS.csv #4678 — a cell this file holds as unreadable text clears the earlier value too ('1.00-1.25' had been stored as 1); its text is kept
-    const gone = [...(r.cleared || []), ...Object.keys(r.notRead || {})];
+    const own = replaceOwn && !!r.srcFile && old.srcFile === r.srcFile; // #5378
+    const gone = [...(r.cleared || []), ...Object.keys(r.notRead || {}), ...(own ? brought : [])];
     for (const sym of gone) { if (r.values && sym in r.values) continue; delete next.values[sym]; delete quals[sym]; }
-    const unread = keptText(old, r); if (unread) next.notRead = unread; else delete next.notRead;
+    const unread = keptText(old, own ? { ...r, cleared: [...brought] } : r); if (unread) next.notRead = unread; else delete next.notRead;
     // TASKS.csv #2629 — the other method results of an element follow it: a re-imported element replaces its own, others are kept
     const mv = { ...(old.methodValues || {}) };
     Object.keys(r.values || {}).forEach((sym) => { delete mv[sym]; });
