@@ -21,7 +21,7 @@ test("only elements with an oxide choice are listed (the component's filter)", (
 
 test("wiring: lazy in ViewerModule, under the 3D View's surface-sample row, notices to the module", () => {
   const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /const SurfaceElementBasis = React\.lazy\(\(\) => import\("\.\/viewer\/SurfaceElementBasis\.jsx"\)\);/);
+  assert.match(v, /const SurfaceElementBasis = retryLazy\(\(\) => import\("\.\/viewer\/SurfaceElementBasis\.jsx"\)\);/);
   assert.match(v, /\{anomalyControls\}\{\/\* TASKS\.csv #843 \/ #854 \*\/\}\n\s+<Suspense fallback=\{null\}><SurfaceElementBasis elements=\{surfaceElements\} onNotice=\{\(n\) => setNotices\(\(p\) => \[\.\.\.p, n\]\)\} \/><\/Suspense>/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const j = JSON.parse(read(`../src/locales/${l}.json`));

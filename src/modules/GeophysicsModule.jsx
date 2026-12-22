@@ -1,3 +1,4 @@
+import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // Suspense: TASKS.csv #1425
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3286 (3)
@@ -32,7 +33,7 @@ import { radiometricChannels, otherMeasurementColumns, isMultiRadiometric, chann
 import { terrainElevationAt } from "../lib/inversion.js";
 import { downholeLikeness } from "../lib/downholeLikeness.js"; // TASKS.csv #1709
 import AddWebLayerModal from "../components/AddWebLayerModal.jsx";
-const MacrostratModal = React.lazy(() => import("../components/MacrostratModal.jsx")); // TASKS.csv #2005
+const MacrostratModal = retryLazy(() => import("../components/MacrostratModal.jsx")); // TASKS.csv #2005
 import { useStore } from "../lib/store.jsx";
 import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
@@ -103,14 +104,14 @@ import { Ribbon, RibbonGroup, RibbonButton, TaskPaneHeader } from "../components
 import { Activity as RActivity } from "../components/icons.js"; // TASKS.csv #1425
 import { Gauge as RRadiation, ArrowDownToLine as RWeight } from "../components/icons.js"; // TASKS.csv #3400 — icons already in the app: a new lucide icon would add to the startup vendor chunk
 import { openHelp } from "../lib/help.js";
-const DownholeLogsPane = React.lazy(() => import("../components/DownholeLogsPane.jsx")); // TASKS.csv #1425
-const MtSoundingsPane = React.lazy(() => import("../components/MtSoundingsPane.jsx")); // TASKS.csv #1989
-const FdemPane = React.lazy(() => import("../components/FdemPane.jsx")); // TASKS.csv #1986
-const TemPane = React.lazy(() => import("../components/TemPane.jsx")); // TASKS.csv #1986 step 1 — TEM line data
-const BoreholeEmPane = React.lazy(() => import("../components/BoreholeEmPane.jsx")); // TASKS.csv #4064 — downhole EM
-const EqsGridBox = React.lazy(() => import("../components/EqsGridBox.jsx")); // TASKS.csv #1985
-const GravityReductionBox = React.lazy(() => import("../components/GravityReductionBox.jsx")); // TASKS.csv #1985
-const LineProfileBox = React.lazy(() => import("../components/LineProfileBox.jsx")); // TASKS.csv #4252 — a flight line as value against distance
+const DownholeLogsPane = retryLazy(() => import("../components/DownholeLogsPane.jsx")); // TASKS.csv #1425
+const MtSoundingsPane = retryLazy(() => import("../components/MtSoundingsPane.jsx")); // TASKS.csv #1989
+const FdemPane = retryLazy(() => import("../components/FdemPane.jsx")); // TASKS.csv #1986
+const TemPane = retryLazy(() => import("../components/TemPane.jsx")); // TASKS.csv #1986 step 1 — TEM line data
+const BoreholeEmPane = retryLazy(() => import("../components/BoreholeEmPane.jsx")); // TASKS.csv #4064 — downhole EM
+const EqsGridBox = retryLazy(() => import("../components/EqsGridBox.jsx")); // TASKS.csv #1985
+const GravityReductionBox = retryLazy(() => import("../components/GravityReductionBox.jsx")); // TASKS.csv #1985
+const LineProfileBox = retryLazy(() => import("../components/LineProfileBox.jsx")); // TASKS.csv #4252 — a flight line as value against distance
 import { Layers as RLayers /* #1986 */, Waves as RWaves /* #1989 */, Zap as RZap, Radar as RRadar, Magnet as RMagnet, Mountain as RMountain, Shapes as RShapes, Globe as RGlobe, Flag as RFlag, Settings2 as RSettings2, Package as RPackage, Box as RBox } from "../components/icons.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { arrMin, arrMax, median } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); median: #2239
@@ -174,7 +175,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import { fig, metresOnlyDialog } from "../lib/metreUnits.js"; // TASKS.csv #5334
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths
-const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage")))); // TASKS.csv #1052 — loaded when opened
+const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage"))); // TASKS.csv #1052 — loaded when opened
 
 // TASKS.csv #309 — the format reference that USED to be this tab's entire empty state: a twelve-line
 // centre-aligned block of ~10px grey prose that the design review flagged as reference material

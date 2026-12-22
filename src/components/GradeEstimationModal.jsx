@@ -65,7 +65,7 @@ import { collarGroundRecord } from "../lib/collarLevelsText.js"; // TASKS.csv #3
 import { stampEpsg } from "../lib/provenance.js"; // TASKS.csv #2195
 import { assayStamp } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import UnsampledChoice, { useUnsampled, unsampledResultLine, resolveUnsampled } from "./UnsampledChoice.jsx"; // resolveUnsampled: #3014 // TASKS.csv #2417 / #2542
-const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage")))); // TASKS.csv #1577 — from the result, not only from Geophysics
+const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage"))); // TASKS.csv #1577 — from the result, not only from Geophysics
 
 // TASKS.csv #117 — grade estimation into block models (not just display). Micromine-specialist AND
 // Leapfrog-specialist audits both independently flagged this as the top 3D-Modelling gap: GeoStrix

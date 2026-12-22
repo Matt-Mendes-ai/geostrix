@@ -77,7 +77,7 @@ test("#2640 helpers: points spread over a surface, the engine's answer as rows i
 
 test("#2640 the pane: a lazy section that reads the last run, vertical moves said, the engine job started", () => {
   const ip = readFileSync(new URL("../src/components/InversionPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(ip, /const StructFitPanel = React\.lazy\(\(\) => import\("\.\/StructFitPanel\.jsx"\)\);/);
+  assert.match(ip, /const StructFitPanel = retryLazy\(\(\) => import\("\.\/StructFitPanel\.jsx"\)\);/);
   assert.match(ip, /<StructFitPanel method=\{method\} unit=\{M\?\.unit \|\| ""\} keptScope=\{keptScope\} prepareForward=\{\(\) => prepare\("structfit"\)\}/);
   assert.match(ip, /if \(kind !== "structfit" && !\(num\(mesh\.coreCell\) >= 1\)\)/); // the model's own grid: no mesh to size
   const sp = readFileSync(new URL("../src/components/StructFitPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");

@@ -1,4 +1,5 @@
 // TASKS.csv #5349 — the 3D Modelling sidebar, loaded on use (startup size): ViewerModule's JSX moved as it was, the values it draws from handed in
+import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { Suspense } from "react";
 import { lazyModal, lazyPart } from "../../lib/lazyModal.jsx";
 import { miniField } from "./ViewerParts.jsx";
@@ -22,17 +23,17 @@ import { paramRows } from "../../lib/paramRows.js";
 import NumberInput from "../../components/NumberInput.jsx";
 import { candidatePredecessors } from "../../lib/surfaceLineage.js";
 
-const ModellingPanes = React.lazy(() => import("./ModellingPanes.jsx"));
-const MapModelPanel = React.lazy(() => import("../../components/MapModelPanel.jsx")); // TASKS.csv #817
-const ExplicitSurfacePanel = React.lazy(() => import("../../components/ExplicitSurfacePanel.jsx")); // TASKS.csv #811 — loads when opened
-const ModellingCodesPane = React.lazy(() => import("../../components/ModellingCodesPane.jsx")); // TASKS.csv #599 — modelling view only, so loaded on demand (#476 budget)
-const PredictivePanel = React.lazy(() => import("../../components/PredictivePanel.jsx")); // TASKS.csv #638
+const ModellingPanes = retryLazy(() => import("./ModellingPanes.jsx"));
+const MapModelPanel = retryLazy(() => import("../../components/MapModelPanel.jsx")); // TASKS.csv #817
+const ExplicitSurfacePanel = retryLazy(() => import("../../components/ExplicitSurfacePanel.jsx")); // TASKS.csv #811 — loads when opened
+const ModellingCodesPane = retryLazy(() => import("../../components/ModellingCodesPane.jsx")); // TASKS.csv #599 — modelling view only, so loaded on demand (#476 budget)
+const PredictivePanel = retryLazy(() => import("../../components/PredictivePanel.jsx")); // TASKS.csv #638
 const SurfaceGeologyProjection = lazyModal(() => import("../../components/SurfaceGeologyProjection.jsx")); // TASKS.csv #476 // TASKS.csv #318
-const TrendsPanel = React.lazy(() => import("../../components/TrendsPanel.jsx")); // TASKS.csv #650
+const TrendsPanel = retryLazy(() => import("../../components/TrendsPanel.jsx")); // TASKS.csv #650
 const GeomlResultBlock = lazyPart(() => import("../../components/GeomlResultBlock.jsx")); // TASKS.csv #4028 — a geoML run lands in a Result block
 const LITH_RESULT_PANES = new Set(["settings", "implicit", "stack", "mapmodel", "explicit", "structural"]);
 const ModelResultBlock = lazyPart(() => import("../../components/ModelResultBlock.jsx")); // TASKS.csv #3988; on use (#4264)
-const SurfaceSolidsPanel = React.lazy(() => import("../../components/SurfaceSolidsPanel.jsx")); // TASKS.csv #802 — loads when opened (startup budget)
+const SurfaceSolidsPanel = retryLazy(() => import("../../components/SurfaceSolidsPanel.jsx")); // TASKS.csv #802 — loads when opened (startup budget)
 const StopeRunRows = lazyPart(() => import("./StopeRunRows.jsx")); // TASKS.csv #1968; #3961: lazy (mine design only)
 const SURFACE_TYPES = [
   { key: "stratigraphic_contact", label: "Stratigraphic contact" },

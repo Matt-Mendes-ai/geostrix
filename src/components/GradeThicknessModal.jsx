@@ -3,7 +3,8 @@
 // dilution), optionally within one logged unit and reported as the element's oxide (offered, stated, never applied by itself: #2721);
 // the holes as graduated circles on a plan; then a 2D estimate of GT and thickness, a contour at a GT cut-off the user types, and
 // area x GT x density = metal, with the same honesty as Estimation. No default cut-off reads as a fact (#264): every cut-off is typed.
-import React, { Suspense, lazy, useEffect, useMemo, useState } from "react"; // useEffect: #2756; Suspense / lazy: #3089
+import { retryLazy } from "../lib/lazyRetry.js";
+import React, { Suspense, useEffect, useMemo, useState } from "react"; // useEffect: #2756; Suspense / lazy: #3089
 import { Download } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
@@ -22,7 +23,7 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js";
 import { showGtOnPlan, gtContourLayer } from "../lib/planGt.js"; // TASKS.csv #2755 — the totals on the Maps plan, the contour as a map layer
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
-const LongSectionGT = lazy(() => import("./LongSectionGT.jsx")); // TASKS.csv #3089 — the long-section view, loaded when chosen
+const LongSectionGT = retryLazy(() => import("./LongSectionGT.jsx")); // TASKS.csv #3089 — the long-section view, loaded when chosen
 
 // TASKS.csv #2820 — a kriging standard deviation grid as a PNG, one pixel per node (north up), for an <image> under the plan; sdPixels
 // comes with lib/planKriging.js, loaded on demand

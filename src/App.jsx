@@ -1,3 +1,4 @@
+import { retryLazy } from "./lib/lazyRetry.js";
 import { lazyPart } from "./lib/lazyModal.jsx"; // TASKS.csv #3961
 const SaveRecoveredModal = lazyPart(() => import("./components/SaveRecoveredModal.jsx")); // TASKS.csv #3638 — drawn only while the question is open; #3961: loaded then
 import { loadModellingSidebar } from "./lib/modellingSidebarLoad.js"; // TASKS.csv #5349
@@ -25,7 +26,7 @@ import { useStore, useCursorValue, useTaskProgressValue, FreezeStore } from "./l
 import { installerUrl } from "./lib/updateLinks.js"; // TASKS.csv #4099 — a portable (zip) copy is pointed at the installer
 import ErrorBoundary from "./components/ErrorBoundary.jsx"; // TASKS.csv #442
 import ExportToast from "./components/ExportToast.jsx"; // TASKS.csv #1042 — every export says whether it was saved, and where
-const UpdatePrompt = React.lazy(() => import("./components/UpdatePrompt.jsx")); // TASKS.csv #915 — loaded only when an update exists
+const UpdatePrompt = retryLazy(() => import("./components/UpdatePrompt.jsx")); // TASKS.csv #915 — loaded only when an update exists
 import { activateOnKey } from "./lib/a11y.js"; // TASKS.csv #296 — keyboard-reachable icon-only controls
 import { DESURVEY_METHODS } from "./lib/desurvey.js"; // TASKS.csv #135 — status-bar desurvey-method picker
 import { closeSectionWindows, onMcpRequest, mcpStatus, onMcpStatus, saveLazy } from "./lib/desktop.js"; // TASKS.csv #2516; the AI App Access pieces: #3190
@@ -53,29 +54,29 @@ import { askAlert } from "./lib/confirmDialog.js"; // TASKS.csv #3957
 // shared across View/Modelling/Targeting, so it loads immediately regardless), but the four modules
 // that are NOT the landing tab now lazy-load, deferring their own heavy deps (geotiff.js via
 // RasterModule, d3-delaunay via GeophysicsModule's Voronoi tool) until a user actually opens that tab.
-const GeochemModule = React.lazy(() => import("./modules/GeochemModule.jsx"));
-const GeophysicsModule = React.lazy(() => import("./modules/GeophysicsModule.jsx"));
-const MapsModule = React.lazy(() => import("./modules/MapsModule.jsx")); // TASKS.csv #749 — Raster + Cartography + map tools
-const LayoutModule = React.lazy(() => import("./modules/LayoutModule.jsx"));
+const GeochemModule = retryLazy(() => import("./modules/GeochemModule.jsx"));
+const GeophysicsModule = retryLazy(() => import("./modules/GeophysicsModule.jsx"));
+const MapsModule = retryLazy(() => import("./modules/MapsModule.jsx")); // TASKS.csv #749 — Raster + Cartography + map tools
+const LayoutModule = retryLazy(() => import("./modules/LayoutModule.jsx"));
 // TASKS.csv #138 — project report is opened rarely (not every session), so lazy-load it the same way
 // as the tab modules above rather than pulling it (and papaparse's CSV-building path it shares with
 // everything else, already loaded regardless) into the eagerly-loaded main bundle for no benefit.
-const ShortcutsModal = React.lazy(() => import("./components/ShortcutsModal.jsx")); // TASKS.csv #476
-const DrillTableModal = React.lazy(() => import("./components/DrillTableModal.jsx")); // TASKS.csv #3563 — the assays / interval layers as a table
-const HelpPane = React.lazy(() => import("./components/HelpPane.jsx")); // TASKS.csv #1966 — offline help, loaded on first use
-const ReportProblemModal = React.lazy(() => import("./components/ReportProblemModal.jsx")); // TASKS.csv #598
-const LicensesModal = React.lazy(() => import("./components/LicensesModal.jsx")); // TASKS.csv #639
-const AiAccessModal = React.lazy(() => import("./components/AiAccessModal.jsx")); // TASKS.csv #3190
+const ShortcutsModal = retryLazy(() => import("./components/ShortcutsModal.jsx")); // TASKS.csv #476
+const DrillTableModal = retryLazy(() => import("./components/DrillTableModal.jsx")); // TASKS.csv #3563 — the assays / interval layers as a table
+const HelpPane = retryLazy(() => import("./components/HelpPane.jsx")); // TASKS.csv #1966 — offline help, loaded on first use
+const ReportProblemModal = retryLazy(() => import("./components/ReportProblemModal.jsx")); // TASKS.csv #598
+const LicensesModal = retryLazy(() => import("./components/LicensesModal.jsx")); // TASKS.csv #639
+const AiAccessModal = retryLazy(() => import("./components/AiAccessModal.jsx")); // TASKS.csv #3190
 const NextDot = lazyPart(() => new Promise((go) => (window.requestIdleCallback || setTimeout)(() => go(import("./components/NextDot.jsx")), { timeout: 10000 }))); // TASKS.csv #5216 — the dot on the Tasks button: its chunk is asked for at idle time after the first render
-const StartDialogsHost = React.lazy(() => import("./components/StartDialogsHost.jsx")); // TASKS.csv #5213 / #5214 — the Tasks list and Find a tool, loaded on first use
-const StartDialogs = React.lazy(() => import("./components/StartDialogs.jsx")); // TASKS.csv #3888 — "Let's begin a project!", loaded only when it shows
+const StartDialogsHost = retryLazy(() => import("./components/StartDialogsHost.jsx")); // TASKS.csv #5213 / #5214 — the Tasks list and Find a tool, loaded on first use
+const StartDialogs = retryLazy(() => import("./components/StartDialogs.jsx")); // TASKS.csv #3888 — "Let's begin a project!", loaded only when it shows
 let startLaunchChecked = false; // TASKS.csv #3888 — once per window: <App> re-mounts on a language change
-const SampleDownloadModal = React.lazy(() => import("./components/SampleDownloadModal.jsx")); // TASKS.csv #3100
-const ProjectCrsModal = React.lazy(() => import("./components/ProjectCrsModal.jsx")); // TASKS.csv #615
-const TableColumnsModal = React.lazy(() => import("./components/TableColumnsModal.jsx")); // TASKS.csv #2177
-const DegreesProjectBanner = React.lazy(() => import("./components/DegreesProjectBanner.jsx")); // TASKS.csv #1148
-const ProjectReportModal = React.lazy(() => import("./components/ProjectReportModal.jsx"));
-const ProjectKmzDialog = React.lazy(() => import("./components/ProjectKmzDialog.jsx")); // TASKS.csv #3087
+const SampleDownloadModal = retryLazy(() => import("./components/SampleDownloadModal.jsx")); // TASKS.csv #3100
+const ProjectCrsModal = retryLazy(() => import("./components/ProjectCrsModal.jsx")); // TASKS.csv #615
+const TableColumnsModal = retryLazy(() => import("./components/TableColumnsModal.jsx")); // TASKS.csv #2177
+const DegreesProjectBanner = retryLazy(() => import("./components/DegreesProjectBanner.jsx")); // TASKS.csv #1148
+const ProjectReportModal = retryLazy(() => import("./components/ProjectReportModal.jsx"));
+const ProjectKmzDialog = retryLazy(() => import("./components/ProjectKmzDialog.jsx")); // TASKS.csv #3087
 
 // TASKS.csv — Raster split out as its own tab (user request), between Geophysics and Layout so it
 // sits near the other data-import modules rather than at the end.

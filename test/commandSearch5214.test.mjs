@@ -85,7 +85,7 @@ test("every name is in the interface's own words (a locale key, or the same word
 
 test("wired: lazy chunk, Find button, Ctrl+K through the menu accelerator (desktop), View > Find a tool…", () => {
   const app = read("src/App.jsx"), main = read("electron/main.js"), sc = read("src/components/ShortcutsModal.jsx");
-  assert.match(app, /React\.lazy\(\(\) => import\("\.\/components\/StartDialogsHost\.jsx"\)\)/);
+  assert.match(app, /retryLazy\(\(\) => import\("\.\/components\/StartDialogsHost\.jsx"\)\)/);
   assert.ok(read("src/components/StartDialogsHost.jsx").includes('import("./StartDialogsFind.jsx")'));
   assert.ok(!/^import .* from "\.\/(lib\/startChecklistFind|lib\/commandList|components\/StartDialogs(Find|Host|Tasks))\.js(x)?"/m.test(app));
   assert.ok(app.includes('["find", setFindSeq') && app.includes('action === "find"'));

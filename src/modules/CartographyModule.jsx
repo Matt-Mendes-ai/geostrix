@@ -11,6 +11,7 @@
 //     and saved as a new GeoTIFF (nothing imported).
 // Every importer still reprojects INTO the project CRS on import (its Source CRS box); #488 moves those boxes
 // onto the same picker.
+import { retryLazy } from "../lib/lazyRetry.js";
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #528
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "../components/PaneMsg.jsx"; // TASKS.csv #5288
@@ -42,8 +43,8 @@ import { gridElevation } from "../lib/gridColumns.js";
 import { gridToCrsChoice, isMineSource, MINE_SOURCE, mineGridOf, mineToProject } from "../lib/mineGrid.js"; // TASKS.csv #2812 — 'A file' from the mine grid; mineToProject: #3503
 import { layerCentre, distanceM, eastNorth, distanceText } from "../lib/layerCentre.js"; // TASKS.csv #3503
 import { inFeet } from "../lib/metreUnits.js"; import { FEET_DEPTHS } from "../lib/withoutFigures.js"; // TASKS.csv #5334
-const LocalGridPanel = React.lazy(() => import("../components/LocalGridPanel.jsx")); // TASKS.csv #2288 — on demand
-const MineGridPanel = React.lazy(() => import("../components/MineGridPanel.jsx")); // TASKS.csv #2586 — on demand
+const LocalGridPanel = retryLazy(() => import("../components/LocalGridPanel.jsx")); // TASKS.csv #2288 — on demand
+const MineGridPanel = retryLazy(() => import("../components/MineGridPanel.jsx")); // TASKS.csv #2586 — on demand
 
 const btn = { display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", padding: "8px 10px", marginTop: 8, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, color: "var(--color-text)", fontSize: "var(--font-size-base)", cursor: "pointer", fontFamily: "inherit" };
 const noCrsText = () => tr("The project's coordinate system is not chosen yet, so there is no CRS to reproject a layer into. Choose it under Project CRS first."); // TASKS.csv #5288 — one string, said where it is shown

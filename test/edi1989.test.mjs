@@ -104,7 +104,7 @@ test("wired: the Geophysics tab reads .edi files into the MT pane; the 3D View p
   assert.equal(unreadableFormatAdvice("500N3550.edi"), null, "no longer refused");
   assert.equal(SURVEY_METHODS.mt_bostick.units, "log₁₀ Ω·m");
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.ok(g.includes('const MtSoundingsPane = React.lazy(() => import("../components/MtSoundingsPane.jsx"));'));
+  assert.ok(g.includes('const MtSoundingsPane = retryLazy(() => import("../components/MtSoundingsPane.jsx"));'));
   assert.match(g, /if \(edis\.length\) \{ setMtDrop\(edis\); setGeoPane\("mt"\); \}/);
   assert.match(g, /\{geoPane === "mt" && \(<Suspense fallback=\{null\}><MtSoundingsPane /);
   const p = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");

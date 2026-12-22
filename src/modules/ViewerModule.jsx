@@ -1,3 +1,4 @@
+import { retryLazy } from "../lib/lazyRetry.js";
 import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
@@ -66,7 +67,7 @@ import { createProjectBinder } from "../lib/projectBinder.js"; // TASKS.csv #465
 import { symbolRadiusByMedium } from "../lib/viewer/surfaceSymbols.js"; // TASKS.csv #1346
 import { TaskPaneHeader, PaneNotice } from "../components/Ribbon.jsx"; // TASKS.csv #458
 import { useGeomlResultScope } from "./viewer/useGeomlResultScope.js"; // TASKS.csv #4028
-import { lazyRetry } from "../lib/lazyRetry.jsx"; import { loadModellingSidebar } from "../lib/modellingSidebarLoad.js"; // TASKS.csv #5349 — startup size
+import { lazyRetry } from "../lib/lazyRetry.js"; import { loadModellingSidebar } from "../lib/modellingSidebarLoad.js"; // TASKS.csv #5349 — startup size
 const ModellingSidebar = lazyRetry(loadModellingSidebar);
 const ModeRibbons = lazyPart(() => import("./viewer/ModeRibbons.jsx")); // TASKS.csv #3904; #3961: Modelling / Mine design / Targeting only, loaded after the first frame
 const BackgroundColourBox = lazyPart(() => import("./viewer/BackgroundColourBox.jsx")); // TASKS.csv #3966 — Edit > Background colour...
@@ -100,7 +101,7 @@ import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 const OmfObjectRow = lazyPart(() => import("./viewer/OmfObjectRow.jsx")); // TASKS.csv #3895; on use (#4264)
 import BrowserDock from "./viewer/BrowserDock.jsx"; // TASKS.csv #3906 — the Browser panel, closed by default
-const GuidedTool = React.lazy(() => import("./viewer/guided/GuidedTool.jsx")); // TASKS.csv #3908 — the guided tools, on first use
+const GuidedTool = retryLazy(() => import("./viewer/guided/GuidedTool.jsx")); // TASKS.csv #3908 — the guided tools, on first use
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3906
 const ImportMappingModal = lazyModal(() => import("../components/ImportMappingModal.jsx"));  // TASKS.csv #301
 const LayerPickerModal = lazyModal(() => import("../components/LayerPickerModal.jsx")); // TASKS.csv #476 // TASKS.csv #288
@@ -109,11 +110,11 @@ const SectionEditModal = lazyModal(() => import("../components/SectionEditModal.
 const LayerInspector = lazyModal(() => import("../components/LayerInspector.jsx"));  // TASKS.csv #301
 const DataQCModal = lazyModal(() => import("../components/DataQCModal.jsx"));  // TASKS.csv #301
 // TASKS.csv #224 — lazy: SQLWorkspaceModal pulls in sql.js and its 658 KB wasm, loaded only when the modal renders
-const SQLWorkspaceModal = React.lazy(() => import("../components/SQLWorkspaceModal.jsx"));
-const SectionGeorefModal = React.lazy(() => import("../components/SectionGeorefModal.jsx")); // TASKS.csv #630
+const SQLWorkspaceModal = retryLazy(() => import("../components/SQLWorkspaceModal.jsx"));
+const SectionGeorefModal = retryLazy(() => import("../components/SectionGeorefModal.jsx")); // TASKS.csv #630
 const SectionImageVerticalModal = lazyModal(() => import("../components/SectionImageVerticalModal.jsx")); // TASKS.csv #3880 — match a section image to the terrain in elevation
-const LayerStyleModal = React.lazy(() => import("../components/LayerStyleModal.jsx")); // TASKS.csv #635
-const SolidToolsModal = React.lazy(() => import("../components/SolidToolsModal.jsx")); // TASKS.csv #1950 / #1951 — clip a solid by a surface, combine two solids
+const LayerStyleModal = retryLazy(() => import("../components/LayerStyleModal.jsx")); // TASKS.csv #635
+const SolidToolsModal = retryLazy(() => import("../components/SolidToolsModal.jsx")); // TASKS.csv #1950 / #1951 — clip a solid by a surface, combine two solids
 import { stackPartSetter } from "../lib/stratStack.js"; // TASKS.csv #4025
 import { cleanTrend, trendBasis, trendScales, describeTrend } from "../lib/trend.js"; // TASKS.csv #650; trendRatioText: #2423
 import { colors, viewBgOf } from "../lib/theme.js"; // TASKS.csv #700 — the trend preview's UI colours; viewBgOf: #3966
@@ -135,24 +136,24 @@ const CoreOrientationCalculator = lazyModal(() => import("../components/CoreOrie
 import { codesInUse, connectIntervals, effectiveCode, codeInfo, leftOutLayers, withoutLeftOut } from "../lib/modellingCodes.js"; // TASKS.csv #599; #4026
 import { outcropLegendGroup /* TASKS.csv #1437 */, ASSAY_ELEMENT_COLORS, assayColorFor, assayHueIndex /* #3879 */, categoryLegendGroups, assayLegendGroups, voxelLegendGroups, rasterLegendGroups, LEGEND_CATEGORY_KEYS, mapLayerLegendGroups, boundaryLegendGroups, surfaceSampleLegendGroup , numericLayerLegendGroups, geophysLegendGroups /* #2878 */, importedSurfaceLegendGroups /* #3762 */ } from "../lib/legendGroups.js"; // TASKS.csv #725; map / boundary / samples: #948
 // TASKS.csv #843 — the anomaly map (lib/anomalyMap.js + lib/thresholds.js) and its controls load only when used: off the startup bundle
-const SurfaceAnomalyControls = React.lazy(() => import("../components/SurfaceAnomalyControls.jsx"));
-const EvidenceOverlayPane = React.lazy(() => import("../components/EvidenceOverlayPane.jsx"));
-const SlicePlaceRow = React.lazy(() => import("../components/SlicePlaceRow.jsx")); // TASKS.csv #3431
-const PitShellPane = React.lazy(() => import("../components/PitShellPane.jsx").then(metresOnly)); // TASKS.csv #1341
-const DesignLinesPane = React.lazy(() => import("../components/DesignLinesPane.jsx").then(metresOnly)); // TASKS.csv #1342
-const PitDesignPane = React.lazy(() => import("../components/PitDesignPane.jsx").then(metresOnly)); // TASKS.csv #1874
-const DesignStringsPane = React.lazy(() => import("../components/DesignStringsPane.jsx").then(metresOnly)); // TASKS.csv #1876
-const NestedPitsPane = React.lazy(() => import("../components/NestedPitsPane.jsx").then(metresOnly)); // TASKS.csv #1875
-const StopesPane = React.lazy(() => import("../components/StopesPane.jsx").then(metresOnly)); // TASKS.csv #1879
+const SurfaceAnomalyControls = retryLazy(() => import("../components/SurfaceAnomalyControls.jsx"));
+const EvidenceOverlayPane = retryLazy(() => import("../components/EvidenceOverlayPane.jsx"));
+const SlicePlaceRow = retryLazy(() => import("../components/SlicePlaceRow.jsx")); // TASKS.csv #3431
+const PitShellPane = retryLazy(() => import("../components/PitShellPane.jsx"), metresOnly); // TASKS.csv #1341
+const DesignLinesPane = retryLazy(() => import("../components/DesignLinesPane.jsx"), metresOnly); // TASKS.csv #1342
+const PitDesignPane = retryLazy(() => import("../components/PitDesignPane.jsx"), metresOnly); // TASKS.csv #1874
+const DesignStringsPane = retryLazy(() => import("../components/DesignStringsPane.jsx"), metresOnly); // TASKS.csv #1876
+const NestedPitsPane = retryLazy(() => import("../components/NestedPitsPane.jsx"), metresOnly); // TASKS.csv #1875
+const StopesPane = retryLazy(() => import("../components/StopesPane.jsx"), metresOnly); // TASKS.csv #1879
 import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #1616 — the estimate's ground without a terrain; #3159
 import { useSurfacePlacement } from "./viewer/useSurfacePlacement.js"; import SurfacePlacementNotices from "./viewer/SurfacePlacementNotices.jsx"; // TASKS.csv #2485
 let solidSeq = 0; // TASKS.csv #1887 — distinct ids for solids added within one millisecond
 import { customColour, customLegendGroups, customFields } from "../lib/customColour.js"; // TASKS.csv #1697
 import { terrainShortName } from "../lib/terrainSource.js"; // TASKS.csv #3949 — the section's ground label
 import { fieldColourer } from "../lib/fieldColours.js"; // TASKS.csv #3704
-const DumpPane = React.lazy(() => import("../components/DumpPane.jsx").then(metresOnly)); // TASKS.csv #1880
-const InterpretPane = React.lazy(() => import("../components/InterpretPane.jsx")); // TASKS.csv #1152
-const UndrilledZonesPane = React.lazy(() => import("../components/UndrilledZonesPane.jsx").then(metresOnly)); // TASKS.csv #1139 // TASKS.csv #851 — Targeting: fuzzy overlay / weights of evidence
+const DumpPane = retryLazy(() => import("../components/DumpPane.jsx"), metresOnly); // TASKS.csv #1880
+const InterpretPane = retryLazy(() => import("../components/InterpretPane.jsx")); // TASKS.csv #1152
+const UndrilledZonesPane = retryLazy(() => import("../components/UndrilledZonesPane.jsx"), metresOnly); // TASKS.csv #1139 // TASKS.csv #851 — Targeting: fuzzy overlay / weights of evidence
 import { sliceReadoutText } from "../lib/sliceReadout.js";
 import { sliceTraces, medianCollarPos, slabSummary, slabSummaryText } from "../lib/viewer/slicePlace.js"; // TASKS.csv #3258
 const buildVectorFeaturesOf = async (...a) => (await import("../lib/viewer/vectorFeatures.js")).buildVectorFeatures(...a); // TASKS.csv #1083; #4075 — startup size: loaded by the first vector export
@@ -185,7 +186,7 @@ import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual su
 import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
 import { rectilinearGrid, buildExposedFaces, voxelBands } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
 // TASKS.csv #693 — the 3D Modelling tool panes, loaded the first time one of them is opened
-const SurfaceMappingPanel = React.lazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
+const SurfaceMappingPanel = retryLazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
 const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */]);
 // TASKS.csv #4121 (#4107 sweep) — the unit model's Result block showed under every pane (Alteration, Veins, Faults, geoML, Estimation...), and under
 // geoML it stacked with geoML's own: each now shows in the panes that make its kind of result, and with no pane open
@@ -195,12 +196,12 @@ const voxelGridOf = (model) => { let G = voxelGridCache.get(model.cells); if (G 
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 // TASKS.csv #1136 — off the startup chunk: the Targeting tab's planned-hole parts, the measure readout and the numeric
 // symbology editor load the first time they are shown
-const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx").then((m) => ({ default: m[name] })));
+const plannedPart = (name) => lazyModal(() => import("../components/PlannedHoleParts.jsx"), (m) => ({ default: m[name] }));
 const NO_SURFACES = []; // TASKS.csv #5277 — the pierce surfaces while the Planned drillholes pane is closed (one array, so nothing re-renders)
 const PlannedHoleAddForm = plannedPart("PlannedHoleAddForm"), PlannedHoleRow = plannedPart("PlannedHoleRow"), PlannedHoleChecks = plannedPart("PlannedHoleChecks"), PlannedWidthField = plannedPart("PlannedWidthField") /* #4165 */;
 import { ViewToolbar, SurfaceRibbon, ContextItem, HoleRowList, OrphanHoles, LayerRow, MoreDisplayFold /* #4101 */, miniBtn, iconBtn, miniField, typedSectionInput } from "./viewer/ViewerParts.jsx";
-const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx").then((m) => ({ default: m.LayerQuickPanel }))); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
-const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx").then((m) => ({ default: m.VoxelRangeRow }))); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
+const LayerQuickPanel = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.LayerQuickPanel })); // TASKS.csv #4264 — a layer row's chips, drawn when the row opens
+const VoxelRangeRow = lazyPart(() => import("./viewer/ViewerPartsLate.jsx"), (m) => ({ default: m.VoxelRangeRow })); // TASKS.csv #4264 — the Min / Max band, drawn once a block model is loaded // TASKS.csv #1084 — moved out at the size cap
 import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - shared target math; plannedTrace: #524; #3159
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
@@ -261,7 +262,7 @@ import { hitsInSlice } from "../lib/viewer/sliceHits.js"; // TASKS.csv #4770
 import { makeWheelAnchors, wheelBoxes, sceneFloor } from "./viewer/wheelAnchors.js"; // TASKS.csv #3247; #3669; sceneFloor: #3927
 import { useDrillLineDefaults } from "./viewer/drillLines.js"; // #2366
 import { useSliceModelFace } from "./viewer/useSliceModelFace.js"; // #3765
-const ImportedSurfaceRows = React.lazy(() => import("./viewer/ImportedSurfaceRows.jsx")); // TASKS.csv #3762 — loads when a surface has been imported
+const ImportedSurfaceRows = retryLazy(() => import("./viewer/ImportedSurfaceRows.jsx")); // TASKS.csv #3762 — loads when a surface has been imported
 const isImportedSurface = (s) => s?.type === "imported", surfaceHex = (m) => (m?.material?.color ? `#${m.material.color.getHexString()}` : null);
 import { sectionTopView, viewCentreEN } from "./viewer/sectionView.js"; // TASKS.csv #3574
 import { pBtn, smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704 // TASKS.csv #445 step 2
@@ -289,9 +290,9 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
-const IdentifyPanel = React.lazy(() => import("../components/IdentifyPanel.jsx"));
-const UnitPolygonPane = React.lazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
-const SurfaceElementBasis = React.lazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
+const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
+const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
+const SurfaceElementBasis = retryLazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
 
 const toRad = (d) => (d * Math.PI) / 180;
 

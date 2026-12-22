@@ -5,6 +5,7 @@
 // TASKS.csv #4073 — on the shared StepDialog: 1 Where (the answer: a zone of the file's grid, the local mine grid, or a CRS for the spot typed, which is
 // pre-filled from where the collars land in the CRS already chosen or suggested), 2 Check (the world map, where the collars land, the warnings), and Use.
 // The explanations are in the Help card.
+import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import CrsPicker from "./CrsPicker.jsx";
 import { useStore } from "../lib/store.jsx";
@@ -16,7 +17,7 @@ import { smallGridCoordinates } from "../lib/crsFromColumns.js"; // TASKS.csv #2
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 
-const CrsWorldMap = React.lazy(() => import("./CrsWorldMap.jsx")); // #1330
+const CrsWorldMap = retryLazy(() => import("./CrsWorldMap.jsx")); // #1330
 // TASKS.csv #3951 — in front of the import's column matching (62, #3688), which asks this question while it is still open: it sat behind that dialog until Matt closed it
 const Z_ABOVE_IMPORT = 64;
 

@@ -128,9 +128,9 @@ test("scale bars name the map's unit", () => {
 
 test("the tools whose results are tonnes go through the one wrapper, and no other file reads the CRS's unit for a figure", () => {
   const v = read("src/modules/ViewerModule.jsx");
-  for (const p of ["PitShellPane", "DesignLinesPane", "PitDesignPane", "DesignStringsPane", "NestedPitsPane", "StopesPane", "DumpPane", "UndrilledZonesPane"]) assert.match(v, new RegExp(`import\\("\\.\\./components/${p}\\.jsx"\\)\\.then\\(metresOnly\\)`), p);
-  for (const f of ["src/components/GradeEstimationModal.jsx", "src/components/GradeTonnageLauncher.jsx", "src/modules/GeophysicsModule.jsx"]) assert.match(read(f), /GradeTonnageModal\.jsx"\)\.then\(metresOnlyDialog/, f);
-  assert.match(read("src/modules/viewer/panes/EstimationPane.jsx"), /GradeThicknessModal\.jsx"\)\.then\(metresOnlyDialog/);
+  for (const p of ["PitShellPane", "DesignLinesPane", "PitDesignPane", "DesignStringsPane", "NestedPitsPane", "StopesPane", "DumpPane", "UndrilledZonesPane"]) assert.match(v, new RegExp(`import\\("\\.\\./components/${p}\\.jsx"\\), metresOnly\\)`), p);
+  for (const f of ["src/components/GradeEstimationModal.jsx", "src/components/GradeTonnageLauncher.jsx", "src/modules/GeophysicsModule.jsx"]) assert.match(read(f), /GradeTonnageModal\.jsx"\), metresOnlyDialog/, f);
+  assert.match(read("src/modules/viewer/panes/EstimationPane.jsx"), /GradeThicknessModal\.jsx"\), metresOnlyDialog/);
   const cart = read("src/modules/CartographyModule.jsx"), banner = read("src/components/DegreesProjectBanner.jsx");
   assert.match(cart, /projected, feet/); assert.match(banner, /inFeet\(project\)/);
 });
