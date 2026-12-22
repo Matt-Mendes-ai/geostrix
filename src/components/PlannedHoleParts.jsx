@@ -588,6 +588,7 @@ function PredictionLine({ hole }) {
   const pc = Math.round((p.pHit || 0) * 100);
   return (
     <div data-prediction="" style={st}>
+      {metresBlock() && <MetresNote />}{/* TASKS.csv #5362: kept as made, but its depths are along a path that is wrong in feet */}
       {pc > 0 && p.hitLength ? tr("At {c} {unit}: a {p} % chance of an intercept; a typical hit {len} m at {g} {unit}.", { c: fmtPred(p.rules.cutoff), unit, p: pc, len: fmtPred(p.hitLength[1]), g: fmtPred(p.hitGrade[1]) })
         : tr("At {c} {unit}: a {p} % chance of an intercept.", { c: fmtPred(p.rules.cutoff), unit, p: pc })}
       {coverageNote(p) && <div data-prediction-coverage="" style={{ color: "var(--color-warn-text)" }}>{coverageNote(p)}</div>}

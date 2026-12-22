@@ -15,8 +15,8 @@ const stubStore = { name: "stub-store", setup(b) {
   b.onResolve({ filter: /lib\/store\.jsx$/ }, () => ({ path: "store", namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const useStore = () => globalThis.__store5362 || {};", loader: "js" }));
 } };
-const entry = ["holePlanning", "rigExport", "metreUnits", "crsDefs", "drillPlanner/drillPlannerClient", "drillPlanner/mcpPlanner"].map((m) => `export * from "./src/lib/${m}.js";`).join("")
-  + 'export { PlannedHoleAddForm, PlannedHoleChecks } from "./src/components/PlannedHoleParts.jsx";';
+const entry = ["holePlanning", "rigExport", "metreUnits", "crsDefs", "drillPlanner/drillPlannerClient", "drillPlanner/mcpPlanner", "drillPlanner/programExport", "drillProgram"].map((m) => `export * from "./src/lib/${m}.js";`).join("")
+  + 'export { PlannedHoleAddForm, PlannedHoleChecks, PlannedHoleRow } from "./src/components/PlannedHoleParts.jsx";';
 const out = path.join(dir, "plan.mjs");
 fs.writeFileSync(out, (await build({ stdin: { contents: entry, resolveDir: root, loader: "js" }, bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", plugins: [stubStore],
   external: ["react", "react-dom", "three", "lucide-react", "@phosphor-icons/react", "papaparse", "proj4", "xlsx"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" })).outputFiles[0].text);
@@ -110,4 +110,38 @@ test("a popped-out section has no project of its own: the block travels with the
   assert.match(win, /const planSolution = !noAim && planPts\.length === 2 \?/);
   assert.match(win, /<button onClick=\{startPlanning\} disabled=\{!!noAim\}/);
   assert.match(win, /\{noAim && <div role="note"/);
+});
+
+test("pads and collar distances are across the ground: counted in metres in a feet project", () => {
+  const at = (m, unit) => ({ x: 500000 + m / unit, y: 5500000 });
+  for (const [project, unit] of [[FEET, FT], [OTHERS.metre, 1]]) {
+    L.setUnitsProject(project);
+    const pads = (m) => L.fixedCosts([at(0, unit), at(m, unit)], [], { [L.FIXED_KEYS.perPad]: 100 }).newPads;
+    assert.deepEqual([pads(9.9), pads(10), pads(10.5)], [1, 1, 2], `unit ${unit}`);
+    const hole = { id: "h1", name: "P1", ...at(0, unit), z: 0, azimuth: 90, dip: -60, length: 100 };
+    const near = L.explain_hole({ plannedHoles: [hole], collars: [{ hole_id: "A", ...at(100, unit), z: 0 }], project }, { hole: "P1" }).nearest_drilled_collar;
+    assert.equal(near.distance_m, 100, `unit ${unit}`);
+  }
+});
+
+test("a prediction made before stays, with the reason beside it, on screen, to an AI tool and in the export", () => {
+  const prediction = { element: "Cu", unit: "ppm", rules: { cutoff: 100 }, pHit: 0.4, hitLength: [1, 2, 3], hitGrade: [100, 200, 300], gt: [1, 2, 3], step: 2, date: "2026-01-01" };
+  const hole = { id: "h1", name: "P1", x: 0, y: 0, z: 0, azimuth: 90, dip: -60, length: 100, visible: true, prediction };
+  const row = { h: { order: 1, pad: null, x: 0, y: 0, z: 0, azimuth: 90, dip: -60, length: 100, cost: 1, cumCost: 1, cumMetres: 100, score: 1 }, pred: null };
+  const csv = () => L.programCsvText({ rows: [row], names: ["P1"], above: 1, money: false, cur: "$", unit: "ppm", type: "DD", why: () => "", padName: () => "", rule: "hit", ruleName: "Hit", kappa: 0,
+    source: { element: "Cu" }, model: { n: 1, holes: 1, fit: { rSquared: 1 }, vg: { model: "spherical", range: 1, nugget: 0, sill: 1 } }, rules: { cutoff: 1, minLength: 1, maxInternalDilution: 0 }, step: 1, target: null, version: "1", epsg: 2285 });
+  const shown = (project) => {
+    L.setUnitsProject(project);
+    globalThis.__store5362 = { project, plannedHoles: [hole], voxelModels: [] };
+    return { line: renderToStaticMarkup(React.createElement(L.PlannedHoleRow, { hole, onUpdate() {}, onRemove() {}, collars: [], survey: [] })), tool: L.explain_hole({ plannedHoles: [hole], collars: [], project }, { hole: "P1" }), csv: csv() };
+  };
+  const feet = shown(FEET);
+  assert.ok(feet.line.includes("data-prediction") && feet.line.includes(REASON));
+  assert.equal(feet.tool.crs_warning, REASON); assert.ok(feet.tool.prediction);
+  assert.ok(feet.csv.includes(REASON));
+  for (const [name, project] of Object.entries(OTHERS)) {
+    const s = shown(project);
+    assert.ok(s.line.includes("data-prediction") && !s.line.includes(REASON), name);
+    assert.ok(!("crs_warning" in s.tool), name); assert.ok(!s.csv.includes(REASON), name);
+  }
 });
