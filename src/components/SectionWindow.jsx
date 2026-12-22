@@ -6,6 +6,7 @@ import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343
 import { onSectionData, sendSectionSnapshot, sendSectionContacts, saveFile, savePDF, canvasPngBytes, onSectionResnap } from "../lib/desktop.js"; // onSectionResnap: TASKS.csv #1485
 import { solveOrientationToTarget } from "../lib/holePlanning.js"; // TASKS.csv #395
 import { snapTargets, snapClick, moveVertex, deleteVertex, insertVertex, nearestSegment, setTieVertex, copyGhostString, onSectionPlane, contactsKey, sectionHasUnsaved } from "../lib/sectionDigitise.js"; // TASKS.csv #519; copyGhostString: #1059
+import { relinkContacts, relinkPoints } from "../lib/projectFields.js"; // TASKS.csv #5343
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { sectionPaper } from "../lib/pageFormats.js"; // TASKS.csv #1143
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -351,6 +352,15 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const tagExplicit = data?.unitTags?.explicit || []; // TASKS.csv #811 — a line drawn for an explicit surface is one of its hard lines
   // TASKS.csv #1193 — a surface and a logged unit can share a name: "VCL" was listed twice and both fed the explicit surface. A line now says which it is for.
   const pickName = unitPick.replace(/^e:/, ""), pickExplicit = unitPick.startsWith("e:") || (tagExplicit.includes(unitPick) && !lithoUnits.includes(unitPick));
+  // TASKS.csv #5343 — the line was recut: what this window holds (saved or not) stays on its ground, the saved copy too so nothing turns unsaved by it
+  const line = data?.section;
+  useEffect(() => {
+    if (!line) return;
+    setContacts((p) => relinkContacts(p, line));
+    setDrawPoints((p) => relinkPoints(p, line));
+    setPlanPts((p) => relinkPoints(p, line));
+    setSavedKey((k) => contactsKey(relinkContacts(JSON.parse(k), line)));
+  }, [line?.ax, line?.ay, line?.bx, line?.by]);
   // TASKS.csv #5339 — the main window keeps what is not saved yet (in the project, so it is unsaved work and reaches the recovery copy)
   useEffect(() => {
     if (!data?.id || (!unsaved && !draftSent.current)) return undefined;

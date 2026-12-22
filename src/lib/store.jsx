@@ -16,7 +16,7 @@ import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; /
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
-import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft } from "./projectFields.js"; // TASKS.csv #448
+import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection, relinkDraft } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
@@ -315,10 +315,13 @@ export function StoreProvider({ children }) {
   // as before this row existed.
   const [sectionGroups, setSectionGroups] = useState([]);
   const upsertSection = useCallback((section) => {
+    // #5343 — a recut line's unsaved lines move with it (the saved ones below)
+    const was = liveRef.current.sections?.find((s) => s.id === section.id), draft = liveRef.current.project?.sectionDrafts?.[section.id];
+    if (was && draft) { const moved = relinkDraft(draft, { ...was, ...section }); if (moved !== draft) setSectionDraft(section.id, moved); }
     setSections((p) => {
       const i = p.findIndex((s) => s.id === section.id);
       if (i === -1) return [...p, section];
-      const next = [...p]; next[i] = { ...next[i], ...section };
+      const next = [...p]; next[i] = relinkSection({ ...next[i], ...section }); /* #5343 */
       return next;
     });
   }, []);

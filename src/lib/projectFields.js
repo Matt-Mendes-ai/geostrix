@@ -366,6 +366,14 @@ export function fieldsFromPayload(data, name, dropped = []) {
     out[f.key] = f.load ? f.load(data, name) : raw || f.empty();
   }
   keepUnknown(data, out); // #5327
+  // TASKS.csv #5343 — a file saved after a Length change holds lines at their old l: repaired on open (the unsaved ones too)
+  if (Array.isArray(out.sections)) {
+    out.sections = out.sections.map(relinkSection);
+    for (const s of out.sections) {
+      const draft = out.project?.sectionDrafts?.[s?.id];
+      if (draft) out.project = withSectionDraft(out.project, s.id, relinkDraft(draft, s));
+    }
+  }
   out.activeLayoutPageId = resolveActivePage(out.layoutPages, data.activeLayoutPageId);
   out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
   // TASKS.csv #5177 — an intercept id of a hole with a colon made before the hole part was escaped is read against the file's own collars (here, not in FIELDS: the format is unchanged)
@@ -484,6 +492,35 @@ export function withSectionDraft(project, id, draft) {
   const { sectionDrafts, ...rest } = project, next = { ...sectionDrafts };
   if (draft) next[id] = draft; else delete next[id];
   return Object.keys(next).length ? { ...rest, sectionDrafts: next } : rest;
+}
+
+// TASKS.csv #5343 — a section point's l is its x, y measured along the line from A, and every writer makes it so; a Length change moves A, so l is
+// worked out again from x, y (which are the record). Each returns what it was given when nothing moves
+export function relinkPoints(points, s) {
+  const dx = s?.bx - s?.ax, dy = s?.by - s?.ay, len = Math.hypot(dx, dy);
+  if (!points || !(len > 0) || !Number.isFinite(s.ax) || !Number.isFinite(s.ay)) return points;
+  let changed = false;
+  const out = points.map((q) => {
+    if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) return q;
+    const l = ((q.x - s.ax) * dx + (q.y - s.ay) * dy) / len;
+    if (Math.abs(l - q.l) <= len * 1e-9) return q;
+    changed = true;
+    return { ...q, l };
+  });
+  return changed ? out : points;
+}
+export function relinkContacts(contacts, s) {
+  let changed = false;
+  const out = (contacts || []).map((c) => { const points = relinkPoints(c.points, s); if (points === c.points) return c; changed = true; return { ...c, points }; });
+  return changed ? out : contacts;
+}
+export function relinkSection(s) {
+  const contacts = relinkContacts(s?.contacts, s);
+  return contacts === s?.contacts ? s : { ...s, contacts };
+}
+export function relinkDraft(draft, s) {
+  const contacts = relinkContacts(draft?.contacts, s), drawPoints = relinkPoints(draft?.drawPoints, s);
+  return contacts === draft?.contacts && drawPoints === draft?.drawPoints ? draft : { ...draft, contacts, drawPoints };
 }
 
 // TASKS.csv #513 — does this project hold anything worth a crash-recovery autosave (and should a recovered
