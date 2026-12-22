@@ -42,7 +42,7 @@ export default [
     ],
     warnings: [
       { says: "Redrawn at print size, same scale.", do: "Check the scale bar; reassign it if you moved or resized the view." },
-      { says: "Scale bar assigned (m): it follows this view's scale; edit the number any time and the bar resizes to match.", do: "Nothing; edit the number to change the length." },
+      { says: "Scale bar assigned (100 m): it follows this view's scale; edit the number any time and the bar resizes to match.", do: "Nothing; edit the number to change the length." },
     ],
     howto: {
       sample: "Macpass",
