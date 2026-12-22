@@ -18,8 +18,8 @@ export default function SaveRecoveredModal({ file, changed, onAnswer }) {
         <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{changed ? tr("\"{file}\" was changed elsewhere.", { file }) : tr("Save this recovered work over \"{file}\" (which holds your last save), or keep both and save it as a new file?", { file })}</div>
         <div style={{ display: "flex", gap: 8, marginTop: 14, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <button className="gs-btn" type="button" data-testid="save-recovered-cancel" onClick={() => onAnswer("cancel")}>{tr("Cancel")}</button>
-          <button className="gs-btn" type="button" data-testid="save-recovered-new" onClick={() => onAnswer("new")}>{changed ? tr("Save a copy…") : tr("Save as a new file…")}</button>
-          <button className="gs-btn gs-btn--primary" type="button" data-testid="save-recovered-over" onClick={() => onAnswer("over")}>{changed ? tr("Overwrite") : tr("Save over it")}</button>
+          <button className={changed ? "gs-btn gs-btn--primary" : "gs-btn"} data-autofocus={changed || undefined} type="button" data-testid="save-recovered-new" onClick={() => onAnswer("new")}>{changed ? tr("Save a copy…") : tr("Save as a new file…")}</button>
+          <button className={changed ? "gs-btn" : "gs-btn gs-btn--primary"} type="button" data-testid="save-recovered-over" onClick={() => onAnswer("over")}>{changed ? tr("Overwrite") : tr("Save over it")}</button>
         </div>
       </div>
     </div>
