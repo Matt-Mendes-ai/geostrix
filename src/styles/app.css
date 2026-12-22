@@ -533,7 +533,7 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
      The page has no printer margin (electron/main.js): the 1 cm around the figure is the body's own white padding. */
   div:has(> .ge-section-body) { height: auto !important; display: block !important; }
   .ge-section-body > :not(svg) { display: none !important; }
-  .ge-section-body > svg { display: block; width: 100% !important; height: calc(98vh - 2cm) !important; break-inside: avoid; border-radius: 0 !important; }
+  .ge-section-body > svg { display: block; width: 100% !important; height: calc((100vh - 2cm) * 0.98) !important; break-inside: avoid; border-radius: 0 !important; }
 }
 
 /* AttributeTableModal.jsx — editable cell focus ring, so it's clear a cell is being typed into */
