@@ -3,6 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { decimal } from "../src/lib/decimal.js";
+import { num, NULL_SENTINELS } from "../src/lib/layersImport.js";
+import { parseBaseStation } from "../src/lib/diurnal.js";
 import { typedAngles, typed } from "../src/lib/plannedImport.js";
 import { readShellCutoffs, parseShellCutoffs } from "../src/lib/geomlBodies.js";
 import { parseGPX } from "../src/lib/gpxGeojson.js";
@@ -36,4 +38,29 @@ test("#5389 a structure row with a hexadecimal dip or easting is skipped, not re
   const out = parseStructureRows([{ x: "100", y: "200", dip: "0x10", dd: "90" }, { x: "0x10", y: "200", dip: "30", dd: "90" }, { x: "100", y: "200", dip: "30 deg", dd: "90°" }], cols);
   assert.equal(out.rows.length, 1);
   assert.equal(out.skipped, 2);
+});
+
+// #5389, second commit — the reader of collars, surveys, intervals, block-model CSV and assay imports (layersImport num), and the base-station nT
+const asBefore = (v) => { // num() as it read until this change
+  if (v == null) return NaN;
+  if (typeof v === "number") return NULL_SENTINELS.has(v) ? NaN : v;
+  const s = String(v).trim();
+  if (["", "na", "n/a", "nan", "null", "none", "-", "--", "nd"].includes(s.toLowerCase())) return NaN;
+  const n = Number(s);
+  return NULL_SENTINELS.has(n) ? NaN : n;
+};
+
+test("#5389 num() reads every other text exactly as before", () => {
+  const table = ["1,234.5", "1,5", "<0.01", ">100", "12 m", "12m", "", " ", "\t", null, undefined, "NA", "n/a", "NaN", "-", "--", "nd", "none", "null", "BDL", "12.5", " 12.5 ", "-3", "+5", ".5", "5.", "007", "0", "-0", "0.0",
+    "1e3", "1.5E-2", "1e999", "-999", "-999.25", "-9999", "-99999", "-998", "-1000", "1 000", "12%", "N45E", "3°", "abc", "0.x1", 0, -999, 42.5, NaN, true, [], ["7"]];
+  for (const v of table) assert.ok(Object.is(num(v), asBefore(v)), `${JSON.stringify(v) ?? String(v)}: ${num(v)} was ${asBefore(v)}`);
+});
+
+test("#5389 num() takes hexadecimal, binary, octal and 'Infinity' for no number", () => {
+  for (const s of ["0x10", " 0X1F ", "0b11", "0o17", "Infinity", "-Infinity", "+Infinity"]) assert.ok(Number.isNaN(num(s)), s);
+});
+
+test("#5389 a base-station row with a hexadecimal reading is not a reading", () => {
+  const b = parseBaseStation("10:00:00 50000 99\n10:01:00 0xC350 99\n10:02:00 50020 99");
+  assert.deepEqual([b.samples.map((s) => s.nT), b.unreadable], [[50000, 50020], 1]);
 });

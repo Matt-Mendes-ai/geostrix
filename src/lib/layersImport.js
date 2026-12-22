@@ -8,6 +8,7 @@ import { guessStructureColumns } from "./mapStructures.js"; // TASKS.csv #3590 /
 import { gridCoordinateColumns, gridElevation } from "./gridColumns.js"; // TASKS.csv #2151, moved: #2564
 import { isElementColumn } from "./geochemColumns.js"; // TASKS.csv #2150; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { decimal } from "./decimal.js";
 
 // ============================================================
 // generic CSV import: target schemas + column-mapping helpers
@@ -139,7 +140,9 @@ export function num(v) {
   if (typeof v === "number") return NULL_SENTINELS.has(v) ? NaN : v;
   const s = String(v).trim();
   if (NO_DATA_TEXT.has(s.toLowerCase())) return NaN;
-  const n = Number(s);
+  // #5389 — '0x10' is not 16. Number() reads only texts with a letter second that are no decimal ('0x10', '0b1', 'Infinity'): a plain number, the
+  // millions of cells of an import, costs one character's look
+  const n = s.charCodeAt(1) > 57 ? decimal(s) : Number(s);
   return NULL_SENTINELS.has(n) ? NaN : n; // #2159
 }
 
