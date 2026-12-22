@@ -1,4 +1,6 @@
 // TASKS.csv #3678 — a section along a bent line (docs/bent-section.md): distance along the line <-> plan position. Pure, plan units only.
+import { corridorRuns, signedOffset } from "./sectionCorridor.js";
+
 // Every point belongs to its nearest leg (a tie: the earlier one); the first and last legs carry on straight past the ends; offset is + left of the line.
 
 export function sectionPath(points) {
@@ -19,11 +21,14 @@ export function sectionPath(points) {
 // (x, y) seen from leg i: the distance along the line, the signed offset and the distance from that leg
 function onLeg(path, i, x, y) {
   const l = path.legs[i], rx = x - l.a.x, ry = y - l.a.y;
-  const t = rx * l.ux + ry * l.uy, side = l.ux * ry - l.uy * rx;
+  const t = rx * l.ux + ry * l.uy, side = signedOffset(x, y, l.a, l.b); // the straight section's own arithmetic: one leg gives its numbers
   const c = Math.max(i === 0 ? -Infinity : 0, Math.min(i === path.legs.length - 1 ? Infinity : l.len, t));
   const from = Math.hypot(rx - c * l.ux, ry - c * l.uy);
   return { leg: i, dist: l.start + c, offset: c === t ? side : (side < 0 ? -from : from), from };
 }
+
+// { dist, offset } on a line with one leg (a straight section)
+export const onStraight = (path, x, y) => { const { dist, offset } = onLeg(path, 0, x, y); return { dist, offset }; };
 
 // { leg, dist, offset, from }. `from` is the distance to the line itself (the buffer test): at the first and last ends it is to the end point.
 export function locate(path, x, y) {
@@ -110,4 +115,34 @@ export function pathProblems(path, buffer) {
     if (need > 0 && l.len < need) short.push(i);
   });
   return { sharp, short };
+}
+
+// corridorRuns for a bent line: in the buffer means within it of any leg (round ends and all, as a straight section clips)
+export function pathRuns(trace, path, buffer) {
+  const each = path.legs.map((l) => corridorRuns(trace, l.a, l.b, buffer)).filter((c) => c.runs.length);
+  if (path.legs.length === 1 || !each.length) return each[0] || { runs: [], minOffset: null, maxOffset: null };
+  const runs = [];
+  for (const [f, t] of each.flatMap((c) => c.runs).sort((p, q) => p[0] - q[0])) {
+    const last = runs.at(-1);
+    if (last && f <= last[1] + 1e-9) last[1] = Math.max(last[1], t); else runs.push([f, t]);
+  }
+  // the offsets, from the line itself: at the ends of the runs and the trace points inside them
+  const at = (md) => { const k = Math.max(1, trace.findIndex((p) => p.md >= md)), p = trace[k - 1], q = trace[k] || p, f = q.md === p.md ? 0 : (md - p.md) / (q.md - p.md); return locate(path, p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f).offset; };
+  const offs = runs.flatMap(([f, t]) => [f, ...trace.filter((p) => p.md > f && p.md < t).map((p) => p.md), t]).map(at);
+  return { runs, minOffset: Math.min(...offs), maxOffset: Math.max(...offs) };
+}
+
+// The view draws a bent section as a straight one from (0, 0) to (length, 0): x = distance along the line, y = offset.
+// -> { points: [{ md, x, y, z }], breaks: [md] } — at a break the same depth comes twice and the trace must not be joined.
+export function unrollTrace(path, trace) {
+  const runs = splitTrace(path, trace);
+  return { points: runs.flatMap((r) => r.points.map((p) => ({ md: p.md, x: p.dist, y: p.offset, z: p.z }))), breaks: runs.slice(1).map((r) => r.points[0].md) };
+}
+
+// A line drawn in the unrolled view (x = distance) -> world points, with the bends; and saved world points -> the view.
+export function rollLine(path, line) {
+  return addBends(path, line.map((p) => ({ ...p, dist: p.x }))).map(({ dist, ...p }) => p);
+}
+export function unrollLine(path, line) {
+  return line.map((p) => ({ ...p, x: locate(path, p.x, p.y).dist, y: 0 }));
 }
