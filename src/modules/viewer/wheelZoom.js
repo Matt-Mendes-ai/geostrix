@@ -9,6 +9,7 @@
 // a miss tries the drawn holes' own points first: the one nearest the cursor on screen (within ANCHOR_RADIUS_PX) sets the zoom's depth — the point
 // of the cursor's ray nearest to it — so the camera converges on the block, not past it; the cursor's own point stays put (the ray is the same).
 import * as THREE from "three";
+import { wholeX } from "../../lib/viewCentreShare.js"; // TASKS.csv #5302
 export const ANCHOR_RADIUS_PX = 60;
 
 // target moved toward p as the radius goes r0 -> r1 (a homothety about p, ratio r1 / r0, applied to the target; the camera follows from
@@ -106,7 +107,7 @@ export function wheelZoom(e, el, camera, raycaster, cs, hitPoint, { min = null, 
   raycaster.setFromCamera({ x: ((e.clientX - rect.left) / rect.width) * 2 - 1, y: -((e.clientY - rect.top) / rect.height) * 2 + 1 }, camera);
   let p = null;
   try { p = hitPoint ? hitPoint(raycaster) : null; } catch { p = null; }
-  if (!p && A) { try { p = anchorOnRay(raycaster.ray, camera, A, rect, e.clientX, e.clientY); } catch { p = null; } } // #3247 — a miss: the holes' own depth before the plane
+  if (!p && A) { try { p = anchorOnRay(raycaster.ray, camera, A, rect, rect.left + wholeX(e.clientX - rect.left), e.clientY); } catch { p = null; } } // #3247 — a miss: the holes' own depth before the plane
   if (!p && B) { try { p = boxOnRay(raycaster.ray, B); } catch { p = null; } } // #3669 — no hole near: a block model it crosses
   const q = p || rayPlaneY(raycaster.ray, cs.target.y);
   // #3927 — the camera moves toward q by the same ratio as the orbit: never closer to it than the scene's minimum (so never through what it aimed at)

@@ -258,7 +258,7 @@ import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/section
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
 import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
-import { viewCentre } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
+import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole /* #2931 */, pointInDomain, SOLID_SURFACE_TYPES, surfaceMadeAt } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
@@ -2579,6 +2579,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     if (!mount || !camera) return;
     const x0 = Math.min(d.x1, d.x2), x1 = Math.max(d.x1, d.x2);
     const y0 = Math.min(d.y1, d.y2), y1 = Math.max(d.y1, d.y2);
+    const dx = wholeX(x0) - x0; // #5302 — a rectangle in one half of Compare's split
     // Primary approach: which drillhole-trace points project inside the rectangle? This covers the
     // full 3D extent of the model (not just the ground plane), using trace geometry that's always
     // present once holes are loaded, regardless of which layers happen to be visible.
@@ -2586,7 +2587,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     tracesRef.current.forEach((t) => {
       t.pts.forEach((p) => {
         const sp = projectToScreen(new THREE.Vector3(p.x, p.y, p.z), mount, camera);
-        if (sp.x >= x0 && sp.x <= x1 && sp.y >= y0 && sp.y <= y1) box.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
+        if (sp.x >= x0 + dx && sp.x <= x1 + dx && sp.y >= y0 && sp.y <= y1) box.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
       });
     });
     if (!box.isEmpty()) { fitBox(box, 1.25, 20); return; }
