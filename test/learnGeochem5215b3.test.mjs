@@ -49,7 +49,7 @@ test("the sample is WA lode gold, bundled and open (CC BY 4.0), with its credit 
   assert.equal(geo.sample.id, "wa_gold"); assert.ok(SAMPLE_RANK.includes("wa_gold")); assert.equal(creditOf(geo.sample.id), WA_CREDIT);
   assert.match(WA_CREDIT, /Creative Commons Attribution 4\.0/); assert.match(WA_CREDIT, /WAMEX/);
   const t = readSrc("scripts/manual/tutorials.js");
-  assert.ok(/import \{ WA_CREDIT \} from "\.\.\/\.\.\/src\/lib\/learn\/credits\.js"/.test(t) && !/const WA_CREDIT =/.test(t), "the manual and the bar share one credit line");
+  assert.ok(/import \{[^}]*\bWA_CREDIT\b[^}]*\} from "\.\.\/\.\.\/src\/lib\/learn\/credits\.js"/.test(t) && !/const WA_CREDIT =/.test(t), "the manual and the bar share one credit line");
   const src = readSrc("src/lib/learn/geochem.js");
   assert.ok(!/harry|silvertip|perk|woodjam/i.test(src), "no BC sample");
   for (const s of geo.steps) assert.ok(!/harry|silvertip|perk|woodjam/i.test(JSON.stringify(TUTORIALS.find((x) => x.id === s.tutorial))), `${s.tutorial}: no BC sample`);

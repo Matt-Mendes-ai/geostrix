@@ -858,7 +858,10 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   // — most importantly ViewerModule.jsx — along for that same ride.
   const liveCursor = useCursorValue();
   // TASKS.csv #3235 — off the world views (Layout, Geochem…) the shared cursor is stale or a page position: E / N / Z read "—" there
-  const cursor = worldCursor ? liveCursor : { x: null, y: null, z: null };
+  // TASKS.csv #5354 — a position read before the CRS changed is in the old coordinates: "—" (and no lat / lon) from the same draw as the new EPSG, until the mouse moves
+  const [before, setBefore] = useState({ epsg: project.epsg, at: null });
+  if (before.epsg !== project.epsg) setBefore({ epsg: project.epsg, at: liveCursor });
+  const cursor = worldCursor && liveCursor !== before.at ? liveCursor : { x: null, y: null, z: null };
   const taskProgress = useTaskProgressValue();
   const fmt = (v) => (v == null ? "—" : fmtNum(v, { maximumFractionDigits: 1 }));
   const pyColor = pyStatus === "connected" ? "#e2a63c" : pyStatus === "checking" || pyStatus === "standby" ? "#55606e" : "#94a1b0";

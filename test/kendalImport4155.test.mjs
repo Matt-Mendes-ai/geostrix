@@ -94,7 +94,8 @@ test("#4158 (4) the surface-sample / assay notice names All tools, where + Add C
 
 test("#4158 (5) no-match certificates point to Surface QAQC when the project has surface samples", () => {
   const g = read("src/modules/GeochemModule.jsx");
-  assert.match(g, /surf: surfaceSamples\.length \? tr\(" For surface samples, use Surface QAQC\."\)/);
+  assert.match(g, /noSampleMatch\(\{[^}]*surface: surfaceSamples\.length > 0/);
+  assert.match(read("src/lib/geochemErrors.js"), /surface \? tr\(" For surface samples, use Surface QAQC\."\)/); // #5217: the line is written there now
 });
 
 test("#4158 (7) a column of 'NULL' text beside numbers is not a column with no numbers", () => {

@@ -12,7 +12,7 @@ import { keepTemplateOnComputer } from "../lib/computerTemplates.js"; // TASKS.c
 import { hasComputerTemplates } from "../lib/desktop.js"; // TASKS.csv #1487
 import GenerateAtlasModal from "../components/GenerateAtlasModal.jsx";
 import { HOLE_TOKENS, SECTION_TOKENS } from "../lib/atlas.js"; // TASKS.csv #1777 — listed with the page's placeholders
-import { scaleBarLabel, scaleBarMidLabel } from "../lib/scaleBarLabel.js"; // TASKS.csv #2140
+import { scaleBarLabel, scaleBarMidLabel } from "../lib/scaleBarLabel.js"; import { mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #2140, #5366
 import { offSheetPages, rectSidesPast, rectsWhollyOff, whollyOffSheet, elementCaption, elementKind } from "../lib/layoutEdges.js"; // elementKind: #3028
 import { creditsElement /* #3856 */, pagesWithoutCredit, pagesWithHiddenCredit, starterLayout, refitStarterOf } from "../lib/layoutCredits.js"; // TASKS.csv #3591; pagesWithHiddenCredit: #3707
 import { DEFAULT_LAYOUT_ELEMENTS } from "../lib/projectFields.js"; // TASKS.csv #3028 (5)
@@ -1375,7 +1375,7 @@ export default function LayoutModule() {
       if (existing) return els.map((el) => el === existing ? { ...el, meters, pxPerMeter } : el);
       return [...els, { id: `scale_${Date.now()}`, type: "scale", boundTo: sel.id, x: sel.x, y: sel.y + (sel.h || 0) + 14, meters, pxPerMeter }];
     });
-    setSyncNotice(tr("Scale bar assigned ({meters} m): it follows this view's scale.", { meters: meters.toLocaleString() }));
+    setSyncNotice(tr("Scale bar assigned ({length}): it follows this view's scale.", { length: scaleBarLabel(meters) /* #5366 */ }));
   };
 
   // "The legend should be able to load the lithologies present in the view attached to it" — a legend
@@ -1763,7 +1763,7 @@ export default function LayoutModule() {
               </>);
             })()}
             {"meters" in sel && (
-              <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Scale length (m)")}<NumberInput value={sel.meters} onChange={asEvent((e) => updateSelected({ meters: Number(e.target.value) }))} style={inp} />
+              <label style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Scale length")}{mapUnit() && ` (${mapUnit()})`}<NumberInput value={sel.meters} onChange={asEvent((e) => updateSelected({ meters: Number(e.target.value) }))} style={inp} />
               </label>
             )}
             {/* Manual rotation for elements other than "viewport" (which has its own Rotation field

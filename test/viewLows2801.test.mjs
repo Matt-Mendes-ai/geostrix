@@ -55,5 +55,5 @@ test("#3229 the latitude / longitude only where the cursor is a world position (
 
 test("#3235 off the world views the status bar's E / N / Z read a dash", () => {
   const a = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(a, /const cursor = worldCursor \? liveCursor : \{ x: null, y: null, z: null \};/);
+  assert.match(a, /const cursor = worldCursor && liveCursor !== before\.at \? liveCursor : \{ x: null, y: null, z: null \};/);
 });

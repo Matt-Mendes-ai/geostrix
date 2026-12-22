@@ -38,12 +38,15 @@ export function splitAssay(raw) {
 }
 
 // the import's word on the cells kept as text (row.notRead: symbol -> the cell as written): how many, and the first three by place
+const notReadCell = (r, sym, raw) => `${r.hole_id != null ? `${r.hole_id} ${r.from}-${r.to}` : r.sample_id || ""} ${sym} "${raw}"`.trim();
+// every cell by place, for the list behind More (#5217)
+export const notReadCells = (rows) => rows.flatMap((r) => Object.entries(r.notRead || {}).map(([sym, raw]) => notReadCell(r, sym, raw)));
 export function notReadNote(rows) {
   const list = [];
   let n = 0;
   for (const r of rows) for (const [sym, raw] of Object.entries(r.notRead || {})) {
     n++;
-    if (list.length < 3) list.push(`${r.hole_id != null ? `${r.hole_id} ${r.from}-${r.to}` : r.sample_id || ""} ${sym} "${raw}"`.trim());
+    if (list.length < 3) list.push(notReadCell(r, sym, raw));
   }
   if (!n) return null;
   const unreadNotice = tr("{n} cell(s) not read (not a number): {list}.", { n: n.toLocaleString(), list: list.join(", ") + (n > 3 ? ", …" : "") });

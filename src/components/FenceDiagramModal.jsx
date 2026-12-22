@@ -329,7 +329,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
               ))}
               <text x={10} y={PAD_T - 6} fontSize={10} fill="#55606e">RL (m)</text>
               <text x={PAD_L + PLOT_W / 2} y={H - 8} textAnchor="middle" fontSize={10} fill="#55606e">
-                {tr("Distance along section ({u}) — bearing {v}°", { u: mapUnit(), v: panel ? panel.line.azimuth.toFixed(1) : "—" })}
+                {tr("Distance along section ({u}) — bearing {v}°", { u: mapUnit() || "—" /* #5366 */, v: panel ? panel.line.azimuth.toFixed(1) : "—" })}
               </text>
 
               {/* ---- OFFSET RIBBON: how far each hole really is off the section plane, drawn to the

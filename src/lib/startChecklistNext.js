@@ -7,7 +7,8 @@
 // memoized per table, about 7 ms on 300,000 rows; the survey and the assays are never read row by row (a test checks it on a 3,000-hole project). Data QC is never run here: its
 // last result is read from qcLast.js, or the check says "Not checked yet" and opens the tool.
 import { t as tr } from "./i18n.js";
-import { taskRows } from "./startChecklistTasks.js";
+import { taskRows, surveysOf, geophysGrids } from "./startChecklistTasks.js";
+import { rasterMethodOf, methodGroup } from "./rasterMethod.js";
 import { isTable, colOf } from "./rowTable.js";
 import { qcSummaryFor, qcVersion } from "./qcLast.js";
 
@@ -20,7 +21,16 @@ const fin = (v) => v != null && v !== "" && Number.isFinite(Number(v));
 const FIGURE = new Set(["image", "viewport", "drillplan", "table", "samplestable"]); // what a Layout page holds when it has a figure on it (the starter page has a title, north arrow, scale bar and credit)
 
 // ---- the facts: one memoized read of the few things the checks need
-const KEYS = ["collars", "survey", "sections", "layoutPages", "project", "rasters", "mapLayers", "boundaries", "surfaceSamples", "voxelModels", "layers", "assays", "assayElements", "geochemThresholds", "generatedSurfaces", "explicitSurfaces", "holeVisibility"];
+const KEYS = ["collars", "survey", "sections", "layoutPages", "project", "rasters", "mapLayers", "boundaries", "surfaceSamples", "voxelModels", "layers", "assays", "assayElements", "geochemThresholds", "generatedSurfaces", "explicitSurfaces", "holeVisibility", "geophysSurveys", "plannedHoles"];
+// TASKS.csv #5217 (B5) — surveys nothing is gridded from: points at depth, pseudo-depth readings and downhole logs
+const NO_GRID = new Set(["magsus_downhole", "lidar", "euler_depth", "worms_height", "tiltdepth_depth", "mt_bostick", "em1d_cond", "tem1d_cond", "structfit_sens", "ip_app", "res_app"]);
+const TARGET = /_undrilled$/; // the shells saved by Undrilled zones (ViewerModule's addUndrilledSolid ids); a value shell is often just a look at a block model
+// a survey wants a grid until one was made from it, or one of its method is loaded (a published grid, as with Blake River)
+const ungridded = (s) => surveysOf(s).filter((k) => {
+  const m = s.geophysSurveys?.[k]?.method, g = m && methodGroup(m);
+  if (NO_GRID.has(m) || k.endsWith(" (grid)")) return false; // " (grid)": points made from a grid (lib/raster.js gridToSurveyRows)
+  return !(s.rasters || []).some((r) => r?.provenance?.survey === k || (g && methodGroup(rasterMethodOf(r, s.geophysSurveys)) === g));
+}).length;
 const logged = new WeakMap(); // a log table (or array) -> the holes that have a row in it: one pass per table, kept while the table is the same
 function holesWithLogs(t) {
   if (!t || typeof t !== "object") return 0;
@@ -43,7 +53,8 @@ export function nextFacts(s = {}) {
   const facts = {
     holes: n(collars), attitude, stations: n(s.survey), sections: n(s.sections),
     figure: (s.layoutPages || []).some((p) => (p?.elements || []).some((e) => FIGURE.has(e?.type))),
-    other: n(s.rasters) + n(s.mapLayers) + n(s.boundaries) + n(s.surfaceSamples) + n(s.voxelModels),
+    other: n(s.rasters) + n(s.mapLayers) + n(s.boundaries) + n(s.surfaceSamples) + n(s.voxelModels) + surveysOf(s).length,
+    ungridded: ungridded(s), grids: geophysGrids(s).length, planned: n(s.plannedHoles), targets: (s.generatedSurfaces || []).filter((x) => TARGET.test(x?.id)).length,
     crsUnset: s.project?.crsSet === false && !s.project?.localGrid,
     hidden: hiddenCount(collars, s.holeVisibility), // the 3D view's unchecked holes (the caller passes lib/holeVisibilityShare's map as holeVisibility)
     logged: Math.min(holesWithLogs(s.layers?.litho), n(collars) || Infinity), built: n(s.generatedSurfaces) + n(s.explicitSurfaces) + n(s.voxelModels),
@@ -66,6 +77,9 @@ export const CHECKS = [
     why: () => ({ based: "The project's coordinate system and its holes.", assumes: "The placeholder EPSG:3156 is not a choice.", doesnt: "It can't tell your zone from the numbers. Choosing one only labels them." }) },
   { id: "survey", group: "prerequisite", row: "import", tasks: ["import", "view"], fires: (f) => f.holes > 0 && f.attitude && f.stations === 0, evidence: (f, r) => `${holesWords(r)} · ${tr("No survey")}`, sig: (f) => `${f.holes}|${f.stations}`,
     why: () => ({ based: "The holes' azimuth and dip, and the survey stations.", assumes: "Holes are drawn straight from the collar's azimuth and dip.", doesnt: "That is right for short holes, wrong for long deviated ones." }) },
+  { id: "gridCrs", group: "prerequisite", row: "maps", label: "Project CRS", act: [["menu", "set-epsg"]], btn: "Open", tasks: ["maps", "geophys"], fires: (f) => f.holes === 0 && f.grids > 0 && f.crsUnset,
+    evidence: (f) => `${tr(f.grids === 1 ? "{n} grid" : "{n} grids", { n: f.grids })} · ${tr("No CRS")}`, sig: (f) => `${f.grids}|${f.crsUnset}`,
+    why: () => ({ based: "The project's coordinate system and its grids.", assumes: "The grid is in the CRS you choose.", doesnt: "Choosing one only labels the numbers." }) },
   { id: "qc", group: "hygiene", row: "view", label: "Data QC", act: [["menu", "module-viewer"], ["module", "open-data-qc"]], btn: "Open", tasks: [], fires: (f) => f.holes > 0 && (!f.qc || (Number(f.qc.error) || 0) + (Number(f.qc.warning) || 0) > 0),
     evidence: (f) => (f.qc ? tr(qcLook(f.qc) === 1 ? "{n} issue" : "{n} issues", { n: qcLook(f.qc) }) : tr("Unchecked")), sig: (f) => `${f.holes}|${f.qc ? qcLook(f.qc) : "no"}`,
     why: () => ({ based: "The result of the last Data QC run on these tables.", assumes: "A result describes the tables as they were: any import clears it.", doesnt: "It never runs the check itself: that reads every table." }) },
@@ -83,6 +97,13 @@ export const CHECKS = [
     why: () => ({ based: "The assay elements loaded and the cut-offs you chose.", assumes: "Until you choose one, the cut-offs are GeoStrix's defaults.", doesnt: "Detection limits and units are Data QC's job." }) },
   { id: "grade", group: "task", row: "grade", model: true, tasks: ["grade"], fires: (f) => f.elements > 0 && f.built === 0, evidence: (f, r) => `${r.grade.status} · ${tr("No model")}`, sig: (f) => `${f.elements}|${f.built}`,
     why: () => ({ based: "The assays loaded and the block models in the project.", assumes: "Any block model counts as a grade model.", doesnt: MODEL_LINE() }) },
+  // TASKS.csv #5217 (B5) — geophysics and targeting: silent on a project with no survey and no target
+  { id: "surveyGrid", group: "task", row: "geophys", label: "Grid a survey", act: { tool: ["geophysics", "Point survey", "Grid"] }, btn: "Open", tasks: ["geophys"], fires: (f) => f.ungridded > 0,
+    evidence: (f) => `${tr(f.ungridded === 1 ? "{n} survey" : "{n} surveys", { n: f.ungridded })} · ${tr("No grid")}`, sig: (f) => `${f.ungridded}`,
+    why: () => ({ based: "The point surveys and grids in the project.", assumes: "A grid of the same method counts.", doesnt: "Some surveys are for inversion and need no grid." }) },
+  { id: "targets", group: "task", row: "plan", tasks: ["plan"], fires: (f) => f.targets > 0 && f.planned === 0,
+    evidence: (f) => `${tr(f.targets === 1 ? "{n} target" : "{n} targets", { n: f.targets })} · ${tr("No planned hole")}`, sig: (f) => `${f.targets}`,
+    why: () => ({ based: "Shells from Undrilled zones, and planned holes.", assumes: "You mean to drill those shells.", doesnt: "It doesn't check that a hole reaches them." }) },
 ];
 
 // store, { objective: the chosen task id, hidden: (id, sig) => bool, off: Set of switched-off ids, guideOpen } ->

@@ -51,7 +51,7 @@ test("the loader puts the assays in Geochem, makes one numeric layer per log cha
   assert.match(said(notes), /WA bedded iron assays: 4,157 samples, 12 columns/);
   // the raster needs a canvas (the app's renderer): in Node that part either loads or says by itself that it could not
   if (store.state.rasters.length) assert.deepEqual([store.state.rasters[0].surveyMethod, store.state.rasters[0].units], ["mag", "nT"]);
-  else assert.match(said(notes), /The WA bedded iron grid could not be loaded/);
+  else assert.match(said(notes), /The WA bedded iron grid didn't load/);
   // loading it twice does not double the assays
   await loadWaSampleExtras(dir, fileOf(dir), store, { existingElements: store.state.elements, project: { crsSet: true, epsg: 28350 } });
   assert.equal(store.state.assays.length, 4157);

@@ -27,7 +27,7 @@ test("#2006 Osborne's loader: the readings load as a magnetic survey in UTM 54S,
   assert.ok(notes.some((x) => /Project CRS set to WGS 84 \/ UTM zone 54S \(EPSG:32754\)/.test(x)));
   // the raster needs a canvas (the app's renderer): in Node that part fails by itself and says so, and the readings still load
   if (calls.rasters.length) assert.deepEqual([calls.rasters[0].surveyMethod, calls.rasters[0].units], ["mag", "nT"]);
-  else assert.ok(notes.some((x) => /The Lightning Creek grid could not be loaded/.test(x)));
+  else assert.ok(notes.some((x) => /The Lightning Creek grid didn't load/.test(x)));
   await loadOsborne(readFile, store, { crsSet: true, epsg: OSBORNE_EPSG });
   assert.equal(calls.layers.geophys_pts.length, 24927); // twice replaces, does not double
   assert.deepEqual(POINT_GRID_DIRS, { blake: "blake_river", osborne: "osborne" });

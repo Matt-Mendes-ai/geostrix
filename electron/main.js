@@ -901,7 +901,7 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
     const isProject = !!project || /\.geostrix(\.json)?$/i.test(filePath); // #4644: older names too
     if (err?.keptAt && !isProject) await fs.promises.unlink(err.keptAt).catch(() => {});
     const locked = ["EBUSY", "EPERM", "EACCES"].includes(err?.code);
-    return { ok: false, filePath, error: locked ? `${path.basename(filePath)} is open or locked in another program (Excel, a viewer, OneDrive). Close it, or save under another name.${isProject && err?.keptAt ? ` The complete copy is at ${err.keptAt}.` : ""}` : (err?.message || String(err)) };
+    return { ok: false, filePath, code: err?.code, error: locked ? `${path.basename(filePath)} is open or locked in another program (Excel, a viewer, OneDrive). Close it, or save under another name.${isProject && err?.keptAt ? ` The complete copy is at ${err.keptAt}.` : ""}` : (err?.message || String(err)) };
   }
   finally { newProjectWrites.delete(pathKey(filePath)); }
 });
