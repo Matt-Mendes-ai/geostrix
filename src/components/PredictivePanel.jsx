@@ -9,11 +9,13 @@ import { useGeomlBlockSize } from "../lib/useGeomlBlockSize.js";
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeRun, getRun, getRunHistory, beginRun, updateRun, endRun, cancelRun, quietFor, formatElapsed } from "../lib/geomlRun.js"; // TASKS.csv #1142
-import { newResult, setResult } from "../lib/geomlResult.js"; // TASKS.csv #4028 - a run lands in a Result, and the Add buttons put it in the project
+import { rangeExtraSeconds } from "../lib/geomlBodies.js"; // TASKS.csv #5344 — the P10 - P90 range
+import { RANGE_METHOD } from "../lib/geomlRange.js";
+import { newResult, setResult, extendResult, getResult } from "../lib/geomlResult.js"; // TASKS.csv #4028 - a run lands in a Result, and the Add buttons put it in the project
 import { planDomain, planGrade, roughTime, INDUCING_CAP, INDUCING_LIMIT_NO_CAP, FOCUS_SPACING, FOCUS_OTHER, gradeRunCounts } from "../lib/geomlPlan.js"; // TASKS.csv #1146; #1312; gradeRunCounts: #5065
 import { useSetTaskProgress, useStartProjectJob } from "../lib/store.jsx"; // useStartProjectJob: TASKS.csv #3953 (stable, like the progress setter)
 import { noJob, isProjectGone } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a geoML model lands only in the project it was run for
-import { addonStatus, addonCpuCheck, addonInstall, addonCancelInstall, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote } from "../lib/geomlAddon.js";
+import { addonStatus, addonCpuCheck, addonInstall, addonCancelInstall, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote, addonCanRange } from "../lib/geomlAddon.js";
 import { gradeStops, labStopsAt, sequentialStops } from "../lib/inversion.js";
 import { trendToGeoml } from "../lib/trend.js"; // TASKS.csv #650
 import { beddingBothWays, beddingPlanes } from "../lib/foldedLayers.js"; // TASKS.csv #5244
@@ -22,7 +24,7 @@ import { isOverturnedValue } from "../lib/layers.js"; // TASKS.csv #5244
 import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
-import { checkBlocks, blockPoints, blockCells, supportIntervals } from "../lib/geomlClip.js"; // TASKS.csv #741; supportIntervals: #5051
+import { checkBlocks, blockPoints, blockCells, supportIntervals, withRange } from "../lib/geomlClip.js"; // TASKS.csv #741; supportIntervals: #5051
 import { errorNotice, notice } from "../lib/notices.js"; // TASKS.csv #739
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5217 B4
 import { percentileSorted, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #740
@@ -110,6 +112,8 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
   const [shellsOn, setShellsOn] = useState(true);
   const [cutoffsBy, setCutoffsBy] = useState({}); // TASKS.csv #5058 — typed cut-offs per element and unit (cutKey, below)
   const [bandsOn, setBandsOn] = useState(false);
+  const [rangeTick, setRangeTick] = useState(false); // TASKS.csv #5344 — the P10 - P90 range: a second prediction, off by default
+  const canRange = addonCanRange(st), rangeOn = canRange && rangeTick;
   const cutAtTopo = clipToTopo && (!!terrain || (collars || []).length >= 3); // the Grade shell's setting: the shell ends at the terrain, else the collar surface
   useEffect(() => setShapePick(""), [unit]); // a pick is for one unit: another goes back to the suggestion
   // TASKS.csv #5244 — bedding that dips both ways (or is marked overturned): a unit cut twice in most holes is then folded layers, not bodies
@@ -192,7 +196,9 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     return out.length ? ` ${out.join(" ")}` : "";
   };
 
-  const run = async (label, kind, params, onResult) => {
+  // onResult(res, pj, again): again(extra, land) runs a second job of the same run with `extra` in its parameters, then land(res2, pj2) (TASKS.csv #5344);
+  // `twice`: there will be one, so each job fills half of the bar
+  const run = async (label, kind, params, onResult, twice = false) => {
     const blocked = metresBlock(); if (blocked) { setNotices((p) => [...p, errorNotice(blocked)]); return; } // TASKS.csv #5340
     const ctrl = new AbortController();
     beginRun(label, ctrl, tr("Starting the add-on"));
@@ -212,9 +218,18 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
         throw new Error(tr("{c} contacts need {n} inducing points; add-on {v} holds fewer: update it, merge thin codes or choose fewer holes.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), v: health?.version || "?" }));
       }
       if (trend) params = { ...params, trend: trendToGeoml(trend) };
-      const res = await runJob(kind, params, (s) => { if (!getRun()?.cancelling) updateRun({ progress: s.progress, message: s.message, elapsed: s.elapsed }); toBar(s.progress); }, ctrl.signal);
+      const part = twice ? 0.5 : 1;
+      const step = (from) => (s) => { const progress = from + part * (s.progress || 0); if (!getRun()?.cancelling) updateRun({ progress, message: s.message, elapsed: from ? (Date.now() - t0) / 1000 : s.elapsed }); toBar(progress); };
+      const res = await runJob(kind, params, step(0), ctrl.signal);
       if (ctrl.signal.aborted) throw new Error("Cancelled."); // #5066 — never publish a run cancelled while its result arrived
-      const note = `${await onResult(res, pj)}${trend ? (oldAddon ? tr(" — the trend \"{name}\" was NOT applied: add-on {v} predates trends", { name: trend.name, v: health?.version || "?" }) : tr("; following the trend \"{name}\"", { name: trend.name })) : ""}${res.reused_training ? ` ${tr("Training skipped: same as the last run.")}` : takeFreedNote() ? ` ${tr("Trained again: the add-on had been freed.")}` : ""} ${tr("Nothing is added yet: use the Result block.")}`; // TASKS.csv #4055 — the model kept from the last run
+      const again = async (extra, land) => { // #5344
+        if (!addonHas(health, "grade_range")) throw new Error(tr("Needs add-on {v}", { v: "0.1.9" }));
+        const pj2 = startProjectJob ? startProjectJob({ label: tr("geoML: {label}", { label }), cancel: () => ctrl.abort() }) : noJob(label); // its own: the first has landed, so a closed project no longer stops it
+        try { return await land(await runJob(kind, { ...params, ...extra }, step(part), ctrl.signal), pj2); }
+        catch (e) { throw pj2.gone || e; }
+        finally { pj2.end(); }
+      };
+      const note = `${await onResult(res, pj, again)}${trend ? (oldAddon ? tr(" — the trend \"{name}\" was NOT applied: add-on {v} predates trends", { name: trend.name, v: health?.version || "?" }) : tr("; following the trend \"{name}\"", { name: trend.name })) : ""}${res.reused_training ? ` ${tr("Training skipped: same as the last run.")}` : takeFreedNote() ? ` ${tr("Trained again: the add-on had been freed.")}` : ""}${Object.values(getResult()?.added || {}).some(Boolean) ? "" /* #5344: added while the range ran */ : ` ${tr("Nothing is added yet: use the Result block.")}`}`; // TASKS.csv #4055 — the model kept from the last run
       const secs = Math.round((Date.now() - t0) / 1000);
       record = { label, note, secs, at: new Date().toLocaleTimeString(), intercepts: res.intercepts || null, advice: res.advice || null, mix: res.mix || null, blockM: res.blocks?.cell ?? null }; // advice, mix, blockM: #4019
       setNotices((p) => [...p, notice("geoML — {label}: {note} ({secs} s).", { label, note, secs })]);
@@ -332,7 +347,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     const gradeLabel = `${element} grade (${QUALITY[quality].label.toLowerCase()})`;
     const gradeParams = { ...holes(), samples, element, ...QUALITY[quality].grade, composite: gq.composite };
     gradeParams.block_size = gradeSize.m; // TASKS.csv #4054 — what was typed, else the quality's, halved when shells are drawn (#4029: a shell is as fine as its blocks, as a unit's body is, #4017)
-    run(gradeLabel, "grade", gradeParams, async (res, pj) => { // pj: TASKS.csv #3953
+    run(gradeLabel, "grade", gradeParams, async (res, pj, again) => { // pj: TASKS.csv #3953; again: #5344
       const R = newResult(gradeLabel, "grade"); // TASKS.csv #4028
       const b = res.blocks;
       checkBlocks(b, ["prediction"]); // #741 (p10 / p90 are optional)
@@ -340,8 +355,8 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const gclip = await clipper(samples, range), r = gclip(blockPoints(b));
       await pj.landing(); // TASKS.csv #3953 — into the project it started in (its project gone: throws, and run says nothing more)
       const keep = r.keep.map((k, i) => k && Number.isFinite(b.prediction[i])); // a spread only where there is a grade
+      // TASKS.csv #5344 — the P10 / P90 this job returns are too narrow and are not used: the range is a second job, below
       const cells = blockCells(b, keep, (i) => b.prediction[i]);
-      const spread = b.p10 && b.p90 ? blockCells(b, keep, (i) => b.p90[i] - b.p10[i]) : [];
       if (!cells.length) throw new Error(tr("no block is below ground and within {range} m of a sample.", { range }));
       const vals = cells.map((c) => c.value).sort((p, q) => p - q); // the top quarter of the blocks kept
       const min = vals[0], max = vals[vals.length - 1], p75 = percentileSorted(vals, 0.75); // #740
@@ -351,15 +366,11 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const nsim = QUALITY[quality].grade.simulations;
       const gparams = { tool: "geoML grade model", element, unit: el?.unit || null, quality: QUALITY[quality].label, compositeLengthM: gq.composite, ...gradeRunCounts(res, QUALITY[quality].grade) /* #5065 */, blockSizeM: b.cell, simulations: nsim, startingRangeM: res.range?.start ?? range, trainedRangeM: res.range?.trained ?? null, kernel: res.kernel || "gaussian" /* #4106: an add-on before 0.1.7 used geoML's default */, trend: trend?.name || null, sampleIntervals: samples.length, composites: res.composites, qaqcExcluded: all.length - regular.length, addonVersion: st?.version || null, generatedAt: new Date().toISOString() };
       R.voxel("blocks", { name: `geoML — ${element}${unitTxt}`, source: "geoml", cells, min, max, colorMode: "continuous", stops: gradeStops(min, max) /* #702 — the same ramp an IDW estimate gets */, threshold: p75, opacity: 0.6, params: { ...gparams, value: "predicted grade (back-transformed mean)" } });
-      if (spread.length) {
-        const sv = spread.map((c) => c.value), smax = arrMax(sv);
-        R.voxel("blocks", { name: `geoML — ${element} P90 − P10 from ${nsim} simulations`, source: "geoml", cells: spread, min: 0, max: smax, colorMode: "continuous", stops: sequentialStops(0, smax), visible: false, params: { ...gparams, value: `P90 - P10 of ${nsim} simulations` } });
-      }
       // TASKS.csv #4017 (b) — closed shells at the cut-offs, from the predicted grade (and the P10 / P90 of its simulations), cut at the ground like the Grade shell
-      const shellParts = [];
-      if (shellsOn) {
-        const cuts = typedCuts.blank ? (gradePlan?.cutSuggestion?.first ? [gradePlan.cutSuggestion.first] : []) : typedCuts.cutoffs; // #5057
-        const made = gradeShells(b, { cutoffs: cuts, bands: bandsOn, dropped: r.outOfRange, groundAt: cutAtTopo ? gclip.ground : null, samples: gclip.points });
+      const cuts = !shellsOn ? [] : typedCuts.blank ? (gradePlan?.cutSuggestion?.first ? [gradePlan.cutSuggestion.first] : []) : typedCuts.cutoffs; // #5057
+      const shellOpts = { cutoffs: cuts, dropped: r.outOfRange, groundAt: cutAtTopo ? gclip.ground : null, samples: gclip.points };
+      const addShells = (made, R, key, gparams) => { // -> the lines that say what they are
+        const shellParts = [];
         const tag = (k) => (k === "p10" ? " (P10)" : k === "p90" ? " (P90)" : "");
         for (const s of made) {
           const u = unitTxt, sv = { element, cutoff: s.cutoff, unit: u, v: fig(Number(s.body.volumeM3.toPrecision(3)).toLocaleString()), a: s.inside?.inside ?? 0, n: s.inside?.of ?? 0 };
@@ -369,7 +380,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
             shellParts.push(far || (why === "specks" ? tr("{k} blocks reach {cutoff}{unit}, too few for a shell", { ...sv, k: s.body.qualified.toLocaleString() }) : why === "open" ? tr("{cutoff}{unit} shell not closed", sv) : tr("no block reaches {cutoff}{unit}: no shell", sv)) + tag(s.kind));
             continue;
           }
-          R.surface("shells", { name: `geoML — ${element} ≥ ${s.cutoff}${u} shell${tag(s.kind)}`, positions: s.body.positions, indices: s.body.indices, type: "mineralization_envelope", closure: s.body.closingShare > 0 ? "artificial" : "natural",
+          R.surface(key, { name: `geoML — ${element} ≥ ${s.cutoff}${u} shell${tag(s.kind)}`, positions: s.body.positions, indices: s.body.indices, type: "mineralization_envelope", closure: s.body.closingShare > 0 ? "artificial" : "natural",
             color: s.kind === "mean" ? "#c9552a" : s.kind === "p10" ? "#2a7fc9" : "#c9a22a", opacity: 0.5,
             params: { ...gparams, tool: "geoML grade shell", cutoff: s.cutoff, shellOf: s.kind === "mean" ? "predicted grade" : `${s.kind.toUpperCase()} of ${nsim} simulations`, volumeM3: Math.round(s.body.volumeM3), bodies: s.body.bodies, voids: s.body.voids, closingShare: +s.body.closingShare.toFixed(3), droppedSpecks: s.body.droppedSpecks, cutAtGround: cutAtTopo, reachBlocks: s.reachBlocks, farBlocksLeftOut: s.farLeftOut, samplesAtOrAbove: { n: s.above, inside: s.inside?.inside ?? null, of: s.inside?.of ?? null } } });
           const wall = (s.body.closingShare > 0 ? tr("; part of its boundary is the model's edge") : "") + (cutAtTopo ? "" : tr("; not cut at the ground"));
@@ -377,12 +388,36 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           if (s.kind === "mean" && s.inside) shellParts.push(s.inside.share >= 0.5 ? tr("{a} of {n} samples above {cutoff}{unit} inside", sv) : tr("WARNING: only {a} of {n} samples above {cutoff}{unit} are inside: check the cut-off", sv));
           if (far) shellParts.push(far);
         }
-      }
+        return shellParts;
+      };
+      const shellParts = addShells(gradeShells(b, shellOpts), R, "shells", gparams);
       R.line(tr("{n} blocks of {c} m", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1) /* #4125: was 48.828125 */ }) + `, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt}`); shellParts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028
+      // TASKS.csv #5344 — the grade is there; now the range, from the same trained model. Cancelled or failed, the grade stays
+      let rangeNote = "";
+      if (rangeOn) {
+        try {
+          await again({ range_only: true }, async (res2, pj2) => {
+            const b2 = withRange(b, res2.blocks);
+            await pj2.landing();
+            const L = newResult(gradeLabel, "grade"), rparams = { ...gparams, rangeMethod: RANGE_METHOD };
+            const spread = blockCells(b2, keep, (i) => b2.p90[i] - b2.p10[i]), smax = arrMax(spread.map((c) => c.value));
+            if (spread.length) {
+              L.voxel("range", { name: `geoML — ${element} P90 − P10 from ${nsim} simulations`, source: "geoml", cells: spread, min: 0, max: smax, colorMode: "continuous", stops: sequentialStops(0, smax), visible: false, params: { ...rparams, value: `P90 - P10 of ${nsim} simulations` } });
+              L.line(tr("P90 − P10 up to {m}{unit} (hidden)", { m: smax.toPrecision(3), unit: unitTxt }));
+            }
+            if (bandsOn) addShells(gradeShells(b2, { ...shellOpts, bands: true, mean: false }), L, "range", rparams).forEach((p) => L.line(p));
+            extendResult(R.res.id, L.done());
+          });
+        } catch (e) {
+          if (isProjectGone(e)) throw e;
+          if (e.message === "Cancelled.") rangeNote = ` ${tr("No range; grade kept.")}`;
+          else setNotices((q) => [...q, failedNotice(tr("No range; grade kept."), e)]);
+        }
+      }
       // TASKS.csv #4137 — whole sentences through tr(), and shorter: the top quarter shown, the hidden P90 - P10 model and the shells are in
       // the Result block above (was one English paragraph of about 90 words)
-      return `${tr("{n} blocks of {c} m from {k} composites: {element} {min}–{max}{unit}.", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1), k: res.composites.toLocaleString(), element, min: min.toPrecision(3), max: max.toPrecision(3), unit: unitTxt })}${cleaned ? ` ${cleaned}` : ""}${clipNote(r, range)}${res.data_warnings?.length ? ` ${tr("geoML reported: {w}.", { w: res.data_warnings.join("; ") })}` : ""} ${tr("Not a resource estimate.")}`;
-    });
+      return `${tr("{n} blocks of {c} m from {k} composites: {element} {min}–{max}{unit}.", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1), k: res.composites.toLocaleString(), element, min: min.toPrecision(3), max: max.toPrecision(3), unit: unitTxt })}${cleaned ? ` ${cleaned}` : ""}${clipNote(r, range)}${res.data_warnings?.length ? ` ${tr("geoML reported: {w}.", { w: res.data_warnings.join("; ") })}` : ""}${rangeNote} ${tr("Not a resource estimate.")}`;
+    }, rangeOn);
   };
 
   const box = { background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: 10, marginBottom: 10, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
@@ -551,8 +586,11 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                       <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
                         <span>{tr("Cut-offs ({unit})", { unit: u })}</span><input value={cutoffText} onChange={(e) => setCutoffText(e.target.value)} placeholder={cs?.first != null ? String(cs.first) : ""} aria-invalid={readShellCutoffs(cutoffText).bad.length > 0 || undefined /* #5057 */} style={{ ...smallSel, width: 110, ...(readShellCutoffs(cutoffText).bad.length ? { borderColor: "var(--color-warn-text)" } : {}) }} /></label>
                       {cs?.first != null && <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{tr("Median {m}, Q3 {q}, P90 {p}", { m: cs.median, q: cs.q3, p: cs.p90 })}</div>}
-                      <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" checked={bandsOn} onChange={(e) => setBandsOn(e.target.checked)} />{tr("Also the P10 and P90 shells")}</label>
                     </>); })()}
+                  {/* TASKS.csv #5344 — the range costs a second prediction, so it is asked for; an older add-on cannot make it */}
+                  <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, ...(canRange ? {} : { color: "var(--color-text-muted)" }) }} title={canRange ? tr("About {t} more, up to 3.5 GB of memory.", { t: extraTime(rangeExtraSeconds(gradeBlocks?.blocks || 0, QUALITY[quality].grade.simulations)) }) : undefined}>
+                    <input type="checkbox" disabled={!canRange} checked={rangeOn} onChange={(e) => setRangeTick(e.target.checked)} />{tr("P10–P90 range")}{!canRange && ` (${tr("Needs add-on {v}", { v: "0.1.9" })})`}</label>
+                  {rangeOn && shellsOn && <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "4px 0 0 18px" }}><input type="checkbox" checked={bandsOn} onChange={(e) => setBandsOn(e.target.checked)} />{tr("P10 and P90 shells")}</label>}
                 </div>
                 <GeomlBlockSize size={gradeSize} plan={gradeBlocks} typed={blockSizes.grade} onChange={blockSizes.setGrade} extra={gradeBlocks ? extraTime(gradeExtraSeconds(gradeBlocks.blocks, gradeBlocks.baseBlocks)) : ""} smallSel={smallSel} />{/* TASKS.csv #4054 */}
               </>) },
@@ -585,7 +623,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                       {unitPlan.focused && <>{" "}{tr("So only the {n} of {total} holes within {d} m of this unit go in, and the model covers that area.", { n: unitPlan.nHoles, total: unitPlan.totalHoles, d: unitPlan.focusM.toLocaleString() })}</>}
                       {unitPlan.factor > 1 && <>{" "}{tr("The spacing is widened to {s} m to fit.", { s: unitPlan.trainSpacing })}</>}
                     </div>}
-                    <div style={{ color: "var(--color-text-muted)" }}>{tr("This run: {p} points, {t} of training on a recent laptop{v}. A rough guide; predicting the blocks comes after.", { p: unitPlan.points.toLocaleString(), t: roughTime(unitPlan.seconds), v: deep ? tr(", longer with folds") : "" })}</div>
+                    <div style={{ color: "var(--color-text-muted)" }}>{tr("This run: {p} points, {t} of training{v}, then the blocks.", { p: unitPlan.points.toLocaleString(), t: roughTime(unitPlan.seconds), v: deep ? tr(", longer with folds") : "" })}</div>
                     {unitPlan.capped && <div style={{ color: "var(--color-text-muted)" }}>{tr("{c} contacts need {n} inducing points; an up-to-date add-on keeps {cap} along the holes, so the model will be coarse. Check its fit to the logs.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), cap: INDUCING_CAP })}</div>}
                   </div>
                 )}
@@ -594,7 +632,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                 {gradePlan && (
                   <div style={{ marginTop: 6, fontSize: "var(--font-size-xs)", lineHeight: 1.4 }}>
                     {gradePlan.factor > 1 && <div style={{ color: "var(--color-warn-text)" }}>{tr("{n} composites would be {t} of training, more than a computer can hold, so composites are {c} m here instead of {base} m.", { n: gradePlan.wanted.composites.toLocaleString(), t: roughTime(gradePlan.wanted.seconds), c: gradePlan.composite, base: QUALITY[quality].grade.composite })}</div>}
-                    <div style={{ color: "var(--color-text-muted)" }}>{tr("This run: {n} composites, {t} of training on a recent laptop. A rough guide; predicting the blocks comes after.", { n: gradePlan.composites.toLocaleString(), t: roughTime(gradePlan.seconds) })}</div>
+                    <div style={{ color: "var(--color-text-muted)" }}>{tr("This run: {n} composites, {t} of training, then the blocks.", { n: gradePlan.composites.toLocaleString(), t: roughTime(gradePlan.seconds) })}</div>
                   </div>
                 )}
               </>)}

@@ -75,6 +75,14 @@ test("#4046 the add-on of release.json's version wins, and then nothing is offer
   } finally { h.done(); }
 });
 
+test("#5344 an add-on newer than release.json's runs, and the older one is not offered as an update", () => {
+  const h = setup(["99.0.10"]); // e.g. GeoStrix gone back to an earlier version
+  try {
+    const s = h.mgr.status("geoml");
+    assert.deepEqual([s.installed, s.version, s.latestVersion, s.update], [true, "99.0.10", release.version, false]);
+  } finally { h.done(); }
+});
+
 test("#4046 nothing installed, or only folders that are not versions or hold no program: not installed", () => {
   const h = setup([]);
   try {

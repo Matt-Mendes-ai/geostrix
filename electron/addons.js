@@ -89,7 +89,7 @@ function createAddonManager({ app, net, send, platform = process.platform }) {
     // #4046 — version: the add-on installed (release.json's when none is); latestVersion: release.json's; update: an older one runs and
     // release.json's download is that version's (between steps 1 and 3 of the add-on workflow it still names the previous zip)
     const published = !!info.url && !!info.sha256 && info.url.includes(`-${info.version}-`);
-    return { id, available: true, name: info.name, version: have || info.version, latestVersion: info.version, update: !!have && have !== info.version && published,
+    return { id, available: true, name: info.name, version: have || info.version, latestVersion: info.version, update: !!have && versionCompare(info.version, have) > 0 && published, // #5344: never an older one
       licence: info.licence, downloadBytes: info.bytes, installedBytes: info.installedBytes,
       installed, dev: !!dev, running: !!running[id], installing: !!installs[id], url: info.url, sizeOnDisk };
   }

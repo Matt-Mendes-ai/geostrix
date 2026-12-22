@@ -57,7 +57,7 @@ const MODULES = {
     "src/components/DesignStringsPane.jsx": 3, "src/components/NestedPitsPane.jsx": 1, "src/components/MineGridPanel.jsx": 1,
   },
   "Targeting": {
-    "src/components/PredictivePanel.jsx": 2, "src/components/PlannedHoleParts.jsx": 1, "src/components/SurveyPlannerPanel.jsx": 1,
+    "src/components/PredictivePanel.jsx": 3 /* #5344: the range failed, the grade is kept */, "src/components/PlannedHoleParts.jsx": 1, "src/components/SurveyPlannerPanel.jsx": 1,
     "src/components/UndrilledZonesPane.jsx": 1, "src/components/CatchmentsPanel.jsx": 1,
   },
   "Maps": {

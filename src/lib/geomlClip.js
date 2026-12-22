@@ -107,6 +107,12 @@ export function checkBlocks(blocks, fields) {
   if (bad) throw new Error(tr("the add-on returned blocks this GeoStrix cannot read (needs cell, x, y, z, {fields} of equal length) — update GeoStrix or the add-on.", { fields: fields.join(", ") }));
   return n;
 }
+// TASKS.csv #5344 — the grade's blocks with the P10 and P90 of the range job, which must be the very same blocks (order included)
+export function withRange(b, r) {
+  const n = checkBlocks(r, ["p10", "p90"]);
+  if (n !== b.x.length || r.cell !== b.cell || ["x", "y", "z"].some((k) => b[k].some((v, i) => v !== r[k][i]))) checkBlocks({ ...r, p10: null }, ["p10", "p90"]); // other blocks: the same message
+  return { ...b, p10: r.p10, p90: r.p90 };
+}
 export const blockPoints = (b) => Array.from(b.x, (x, i) => ({ x, y: b.y[i], z: b.z[i] }));
 export function blockCells(b, keep, valueAt) {
   const cells = [];

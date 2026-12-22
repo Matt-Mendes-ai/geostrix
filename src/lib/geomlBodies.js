@@ -169,6 +169,9 @@ export const bodiesExtraSeconds = (bodiesBlocks, layersBlocks) => Math.max(0, bo
 // TASKS.csv #4029 - what a grade run's finer blocks cost after training, measured on the add-on 0.1.5 with a made-up copper (stage times of the job): 3,240 blocks of 50 m predicted in about 3 s, 25,920 of 25 m in about 7 s, so about 0.2 ms a block (a unit's 0.56 ms is for probability and uncertainty both)
 export const GRADE_S_PER_BLOCK = 0.0002;
 export const gradeExtraSeconds = (shellBlocks, plainBlocks) => Math.max(0, shellBlocks - plainBlocks) * GRADE_S_PER_BLOCK;
+// TASKS.csv #5344 — the second prediction (the P10 - P90 range), measured on 92,120 blocks: about 55 s at Fast (50 simulations), 110 s at Detailed (100)
+export const RANGE_S_PER_BLOCK = 0.0006;
+export const rangeExtraSeconds = (blocks, simulations) => blocks * RANGE_S_PER_BLOCK * (simulations / 50);
 
 // ---- grade shells ---------------------------------------------------------------------------------------------------------------------------------------
 // TASKS.csv #4017 (b) — a geoML grade run's predicted-grade blocks as closed shells at one or more cut-offs, the way the Grade shell makes them: the same builder as the
@@ -213,13 +216,13 @@ export function shellEmptyReason(body) {
   if (!body.qualified) return "none";
   return body.positions.length ? "open" : "specks";
 }
-export function gradeShells(b, { cutoffs, bands = false, dropped = null, groundAt = null, samples = null, reachBlocks = SHELL_REACH_BLOCKS } = {}) {
-  const kinds = [["mean", "prediction"], ...(bands && b.p10 ? [["p10", "p10"]] : []), ...(bands && b.p90 ? [["p90", "p90"]] : [])];
+export function gradeShells(b, { cutoffs, bands = false, mean: withMean = true /* #5344: false, the P10 / P90 shells alone */, dropped = null, groundAt = null, samples = null, reachBlocks = SHELL_REACH_BLOCKS } = {}) {
+  const kinds = [...(withMean ? [["mean", "prediction"]] : []), ...(bands && b.p10 ? [["p10", "p10"]] : []), ...(bands && b.p90 ? [["p90", "p90"]] : [])];
   const out = [];
   for (const cutoff of cutoffs || []) {
     const above = (samples || []).filter((s) => Number.isFinite(s.value) && s.value >= cutoff);
     let reachDropped = null, farLeftOut = 0;
-    if (samples && reachBlocks > 0) { // #4106
+    if (withMean && samples && reachBlocks > 0) { // #4106
       const nearAbove = makeNearData(above.map((s) => [s.x, s.y, s.z]), reachBlocks * b.cell);
       reachDropped = b.x.map((x, i) => {
         if (dropped?.[i]) return true;
