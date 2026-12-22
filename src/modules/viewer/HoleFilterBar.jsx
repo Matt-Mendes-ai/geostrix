@@ -1,6 +1,6 @@
 // TASKS.csv #1316 — Matt: "a filter on the hole list so I can uncheck or check them quickly". The filter box could only narrow the list: 398 holes meant 398 clicks.
 import { t as tr } from "../../lib/i18n.js";
-import { holesForFilter, collarAttrChoices, visibilityPatch } from "../../lib/holeFilter.js"; // collars / attrs: #1504; collar-field text: #1703
+import { holesForFilter, collarAttrChoices, visibilityPatch } from "../../lib/holeFilter.js"; import { pickTerm } from "../../lib/holePick.js"; // collars / attrs: #1504; collar-field text: #1703
 import { useMemo } from "react";
 import { Highlighter } from "../../components/icons.js"; // TASKS.csv #4319
 import { useStore } from "../../lib/store.jsx"; // TASKS.csv #3742
@@ -19,10 +19,10 @@ export default function HoleFilterBar({ collars, filter, setFilter, visibleHoles
   const twins = useMemo(() => collarTwinGroups(collars), [collars]); // TASKS.csv #3742 — values that are one value spelled two ways (D Zone / D zone)
   const ticked = ids.filter((id) => visibleHoles[id] !== false).length;
   const apply = (mode) => { setVisibleHoles((p) => visibilityPatch(p, ids, shown, mode)); onApplied?.(mode); }; // onApplied: #3695 — the view follows 'Only these' / 'Uncheck'
-  const termOf = (key, v) => `${key.replace(/\s+/g, "_")}=${v.replace(/\s+/g, "_")}`; // key too: #2488 ("hole type=…" split into two terms)
+  const termOf = (ch, v) => pickTerm(ch.key, v, ch.values); // the key too (#2488); a value with a twin exact (#5386)
   // TASKS.csv #3356 — terms on one field join by OR, across fields by AND (#3278): with a field pick in the box, a second menu adds one to it
   const terms = filter.trim().split(/\s+/).filter(Boolean), adding = terms.some((t) => /^[^=]+=./.test(t)) && !holesWithoutField(collars, filter);
-  const fieldOptions = (more) => picks.map((ch) => <optgroup key={ch.key} label={ch.also.length ? tr("{field} (also {others})", { field: ch.key, others: ch.also.join(", ") }) : ch.key}>{ch.values.map((v) => <option key={v} value={termOf(ch.key, v)} disabled={more && terms.includes(termOf(ch.key, v))}>{`${ch.key} = ${v}`}</option>)}{!more && ch.missing > 0 && <option value={noValuePick(ch.key)}>{tr("{field} = (no value): {n} hole(s)", { field: ch.key, n: ch.missing })}</option>}</optgroup>);
+  const fieldOptions = (more) => picks.map((ch) => <optgroup key={ch.key} label={ch.also.length ? tr("{field} (also {others})", { field: ch.key, others: ch.also.join(", ") }) : ch.key}>{ch.values.map((v) => <option key={v} value={termOf(ch, v)} disabled={more && terms.includes(termOf(ch, v))}>{`${ch.key} = ${v}`}</option>)}{!more && ch.missing > 0 && <option value={noValuePick(ch.key)}>{tr("{field} = (no value): {n} hole(s)", { field: ch.key, n: ch.missing })}</option>}</optgroup>);
   const selStyle = { width: "100%", boxSizing: "border-box", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 };
   return (
     <div style={{ marginBottom: 6 }}>

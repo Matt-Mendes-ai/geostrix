@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { collarsWithPick, collarsMatching, pickTerm, collarAttrChoices } from "../src/lib/holeFilter.js";
+import { collarsMatching, collarAttrChoices } from "../src/lib/holeFilter.js"; import { collarsWithPick, pickTerm } from "../src/lib/holePick.js";
 
 const C = [
   { hole_id: "RHRC001", attrs: { "hole type": "Reverse circulation (RC)", DrillholeType: "RC" } },
@@ -35,5 +35,5 @@ test("#2960 wiring: the grade card matches its pick whole; the Atlas list writes
   assert.ok(ev.includes("new Set(collarsWithPick(collars, opts.value).map((c) => c.hole_id))"));
   assert.ok(!ev.includes("collarsMatching("), "the card reads no typed filter");
   const at = fs.readFileSync(new URL("../src/components/GenerateAtlasModal.jsx", import.meta.url), "utf8");
-  assert.ok(at.includes("value={pickTerm(ch.key, v)"));
+  assert.ok(at.includes("value={pickTerm(ch.key, v, ch.values)"));
 });
