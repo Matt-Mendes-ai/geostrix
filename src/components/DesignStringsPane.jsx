@@ -4,6 +4,7 @@
 // joined, split; DXF and CSV out, DXF in. SOLIDS from them: a closed string extruded between two elevations, or closed strings on
 // levels lofted into one body, with volume and what a block model holds inside. Geometry in lib/designStrings.js and
 // lib/stringSolids.js. Every number is the user's.
+import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -341,7 +342,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
   const importDxf = async (file) => {
     if (!file) return;
     try {
-      const text = await file.text();
+      const text = await readDXF(file); // #5369
       // #1906 — a polyline with no Z goes on the drawing plane when one is typed, else on the ground (terrain or collars), else 0
       const z = target === "plane" ? num0(planeZ) : null; // the plane counts only while it is the target (#1938)
       const zDefault = z != null ? z : groundAt ? (x, y) => { const g = groundAt(x, y); return Number.isFinite(g) ? +g.toFixed(2) : 0; } : 0;

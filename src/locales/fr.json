@@ -4570,7 +4570,6 @@
   "Plan a hole": "Planifier un sondage",
   "Click the collar position{v}…": "Cliquez la position du collet{v}…",
   " (snaps to the ground surface)": " (s'accroche à la surface du sol)",
-  " (no terrain on this section: the click's elevation is used)": " (pas de terrain sur cette coupe : l'élévation du clic est utilisée)",
   "Click the target…": "Cliquez la cible…",
   "· dip": "· pendage",
   "to target": "jusqu'à la cible",
@@ -5799,7 +5798,6 @@
   "{unitName}: modelling-code assignments followed: {assignedIn} interval(s) re-coded into it used, {assignedOut} logged as it but re-coded to another code left out.": "{unitName} : affectations de codes de modélisation suivies : {assignedIn} intervalle(s) recodé(s) vers cette unité utilisé(s), {assignedOut} décrit(s) comme elle mais recodé(s) vers un autre code laissé(s) de côté.",
   "{unitName}: {n} drawn cross-section contact(s) were NOT used — tick \"Include drawn cross-section contacts\" to add them.": "{unitName} : {n} contact(s) dessiné(s) sur coupe NON utilisé(s) — cochez « Inclure les contacts dessinés en coupe » pour les ajouter.",
   "Drawn cross-section contacts not used by this run (their unit matches none of its units): {v}. Re-tag them in the section window, or add that unit to the run.": "Contacts dessinés sur coupe non utilisés par ce calcul (leur unité ne correspond à aucune de ses unités) : {v}. Réétiquetez-les dans la fenêtre de coupe, ou ajoutez cette unité au calcul.",
-  "Click points around the {unitPick} outline; it closes itself on Finish… ({drawPoints} so far)": "Cliquez autour du contour de {unitPick} ; il se ferme à la fin… ({drawPoints} jusqu'ici)",
   "Click points along {unitPick}… ({drawPoints} so far)": "Cliquez le long de {unitPick}… ({drawPoints} jusqu'ici)",
   " Cut at the terrain.": " Coupée au terrain.",
   "+ New": "+ Nouvelle",
@@ -15828,7 +15826,6 @@
   "Saved at {s}× instead of 2×: the log is too tall for a full PNG.": "Enregistré à {s}× au lieu de 2× : le log est trop haut pour un PNG complet.",
   "Sent to Layout. Use a shorter depth range, or the SVG or PNG: labels print at about {pt} pt.": "Envoyé à la mise en page. Utilisez une plage de profondeur plus courte, ou le SVG ou PNG : les étiquettes s'impriment à environ {pt} pt.",
   "{label} — alpha {alpha}° only (no beta): the dashed line is the most likely one ({v})": "{label} — alpha {alpha}° seul (sans bêta) : la ligne pointillée est la plus probable ({v})",
-  "Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.": "Édition de « {v} » : glissez un sommet, Alt-clic pour le supprimer, cliquez sur la ligne pour en ajouter un{v2}. Enregistrer les contacts garde le tout.",
   "pale sleeve: path assumed": "gaine pâle : tracé supposé",
   "Choose an element or a log.": "Choisissez un élément ou une diagraphie.",
   "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} contient des analyses : il est ouvert dans l'import d'analyses de Géochimie, qui demande quelles colonnes sont des éléments. Ce ne sont pas des analyses ? Annulez-y et utilisez + Ajouter une couche CSV dans le panneau latéral de StrixViewer (Tous les outils) pour l'importer comme couche.",
@@ -17287,5 +17284,12 @@
   "No range; grade kept.": "Pas de plage ; teneur conservée.",
   "About {t} more, up to 3.5 GB of memory.": "Environ {t} de plus, jusqu'à 3,5 Go de mémoire.",
   "Added {k} level grid(s) from {lo} to {hi} m, every {step} m (IDW {c}, blanked > {b}).{v}": "{k} grille(s) de niveau ajoutée(s) de {lo} à {hi} m, tous les {step} m (IDW {c}, masquées au-delà de {b}).{v}",
-  "Made in feet: values may be wrong. Run again.": "Fait en pieds : valeurs peut-être fausses. Relancez."
+  "Made in feet: values may be wrong. Run again.": "Fait en pieds : valeurs peut-être fausses. Relancez.",
+  " (no terrain here: the click's elevation is used)": " (pas de terrain sur cette coupe : l'élévation du clic est utilisée)",
+  "Click points around the {unitPick} outline; Finish closes it… ({drawPoints} so far)": "Cliquez autour du contour de {unitPick} ; il se ferme à la fin… ({drawPoints} jusqu'ici)",
+  "Editing \"{v}\": drag a vertex, Alt-click deletes it, click the line to add one{v2}. Save contacts keeps it.": "Édition de « {v} » : glissez un sommet, Alt-clic pour le supprimer, cliquez sur la ligne pour en ajouter un{v2}. Enregistrer les contacts garde le tout.",
+  "Section DXF: flat drawing, 1:1": "DXF de coupe : dessin à plat, 1:1",
+  "3D DXF: on the section line, in project coordinates": "DXF 3D : sur la ligne de coupe, en coordonnées du projet",
+  "Too many blocks for DXF: {names}": "Trop de blocs pour le DXF : {names}",
+  "3D DXF": "DXF 3D"
 }
