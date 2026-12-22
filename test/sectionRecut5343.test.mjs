@@ -2,7 +2,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { emptyFields, payloadFromFields, fieldsFromPayload, relinkSection, relinkContacts } from "../src/lib/projectFields.js";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildSync } from "esbuild";
+import { emptyFields, payloadFromFields, fieldsFromPayload, relinkSection, relinkContacts, relinkDraft } from "../src/lib/projectFields.js";
 import { withSectionExtent } from "../src/lib/sectionExtent.js";
 
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -42,4 +47,48 @@ test("a project saved after a Length change is repaired on open, its unsaved lin
 test("the store moves them when the section is recut, and the section window when the new line reaches it", () => {
   assert.match(read("src/lib/store.jsx"), /relinkSection\(/);
   assert.match(read("src/components/SectionWindow.jsx"), /relinkContacts\(/);
+});
+
+test("Undo of a recut brings back the old line and its old l; unsaved lines, kept apart from Undo, are placed on whichever line the section has", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5343-")), out = path.join(dir, "s.mjs");
+  const require = createRequire(import.meta.url);
+  fs.writeFileSync(out, buildSync({ entryPoints: [fileURLToPath(new URL("../src/lib/store.jsx", import.meta.url))], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
+    external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text
+    .replace(/from "(react|react\/jsx-runtime|react-dom|lucide-react|papaparse)"/g, (_m, n) => `from ${JSON.stringify(pathToFileURL(require.resolve(n)).href)}`));
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const { StoreProvider, useStore } = await import(pathToFileURL(out).href);
+  const React = (await import("react")).default, { create, act } = (await import("react-test-renderer")).default;
+  const ref = { s: null };
+  const Probe = () => { ref.s = useStore(); return null; };
+  let tree;
+  await act(async () => { tree = create(React.createElement(StoreProvider, null, React.createElement(Probe))); });
+  const run = async (fn) => { await act(async () => { await fn(ref.s); await new Promise((r) => setTimeout(r, 700)); }); };
+  try {
+    await run((s) => s.upsertSection(section()));
+    await run((s) => s.setSectionDraft("s", { contacts: contacts(), drawPoints: [] }));
+    await run((s) => s.upsertSection(withSectionExtent(ref.s.sections[0], { lengthM: 400 })));
+    assert.deepEqual(ls(ref.s.sections[0]), [200, 250]);
+    await run((s) => s.undo());
+    assert.equal(ref.s.sections[0].ax, 0);
+    assert.deepEqual(ls(ref.s.sections[0]), [100, 150]);
+    const draft = relinkDraft(ref.s.project.sectionDrafts.s, ref.s.sections[0]);
+    assert.deepEqual(draft.contacts[0].points.map((p) => p.l), [100, 150]);
+    // lines saved from a window still showing the longer line are put right on the way in
+    await run((s) => s.setSectionContacts("s", [{ id: "c", unit: "U", points: [{ l: 200, z: 5, x: 100, y: 0 }] }]));
+    assert.deepEqual(ls(ref.s.sections[0]), [100]);
+  } finally { await act(async () => tree.unmount()); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("the unsaved lines are placed on the section's line when they are handed to its window", () => {
+  assert.match(read("src/modules/ViewerModule.jsx"), /draft: relinkDraft\(store\.project\.sectionDrafts\?\.\[s\.id\], s\)/);
+});
+
+test("the window's saved copy moves with its lines: nothing unsaved stays so, unsaved stays unsaved, an empty section too", () => {
+  const line = { ax: -100, ay: 0, bx: 300, by: 0 };
+  for (const saved of [[], contacts()]) {
+    const key = JSON.stringify(saved), now = structuredClone(saved);
+    assert.equal(JSON.stringify(relinkContacts(now, line)), JSON.stringify(relinkContacts(JSON.parse(key), line)));
+    const more = [...now, { id: "n", unit: "U", points: [{ l: 1, z: 1, x: 1, y: 0 }] }];
+    assert.notEqual(JSON.stringify(relinkContacts(more, line)), JSON.stringify(relinkContacts(JSON.parse(key), line)));
+  }
 });

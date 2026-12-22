@@ -227,8 +227,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       const x = d.draft;
       if (!x) return;
       draftSent.current = true;
-      setContacts(x.contacts || []);
-      if (x.drawPoints?.length) { setKindPick(x.kind || "contact"); setUnitPick(x.unit || ""); setDrawPoints(x.drawPoints); setDrawing(true); }
+      setContacts(relinkContacts(x.contacts, d.section) || []);
+      if (x.drawPoints?.length) { setKindPick(x.kind || "contact"); setUnitPick(x.unit || ""); setDrawPoints(relinkPoints(x.drawPoints, d.section)); setDrawing(true); }
     };
     const off = onSectionData((d0) => { if (!tabId || d0.id !== tabId) return; const d = unpackSectionPayload(d0); /* #2343 */ /* #1303 — other tabs share this window */ if (d.refreshOnly) { setData((prev) => ({ ...d, contacts: prev?.contacts })); const r = document.documentElement.dataset; r.sectionRefreshes = String((Number(r.sectionRefreshes) || 0) + 1); return; } setData(d); if (!unsavedRef.current) { setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); } /* #1323 — reopening the section must not wipe lines not saved yet */ takeLabels(d); });
     if (initial) { setData(initial); setContacts(initial.contacts || []); setSavedKey(initial.savedContactsKey ?? contactsKey(initial.contacts)); takeDraft(initial); takeLabels(initial); } // #1303 — from the tab host; savedContactsKey: #1323, a popped-out section keeps its unsaved state
