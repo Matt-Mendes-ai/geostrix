@@ -1,5 +1,5 @@
 // TASKS.csv #5214 (usability phase 3, step 2) — the command search. A command is a tool the app already has: a ribbon button (src/lib/commandList.js, written from the
-// source) or one of the eight tasks (phase 2, startChecklistTasks.js). Running one only OPENS the tool: switch to its tab, then press the tool's own ribbon button
+// source) or one of the ten tasks (phase 2, startChecklistTasks.js). Running one only OPENS the tool: switch to its tab, then press the tool's own ribbon button
 // (so it is exactly what a click does, in Basic tools or All tools, and the mode is never changed). Nothing that deletes, removes, clears or resets is listed.
 // Words people use are found through SYNONYMS: English for every tool, and the top geological terms in es / pt / fr / ar (plain data, not interface strings).
 // Loaded only with the Find panel (a lazy chunk).
@@ -185,6 +185,8 @@ export function focusInner(label, root = typeof document !== "undefined" ? docum
     look();
   });
 }
+// a guide's or a suggestion's { tool: [tab, ribbon tool, control inside its pane?] } as a command (#5217)
+export const toolCommand = ([tab, name, label]) => (label ? { kind: "inner", tab, tool: name, label } : { kind: "tool", tab, name });
 export function runCommand(cmd, store) {
   const need = statusOf(cmd, store);
   if (need) { runSteps(need.fix); return Promise.resolve({ ok: false, reason: need.reason }); }

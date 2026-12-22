@@ -5,12 +5,11 @@
 // Never use the BC samples (harry_property, silvertip, perk_rocky, woodjam): BC's terms do not let GeoStrix redistribute them (TASKS.csv #3100).
 // Shape: { id, title, lead, sample, credit?, steps: [{ text, shot?, alt? }], done, related: [help page ids] }
 import { MACPASS_CREDIT } from "../../src/lib/sampleCredits.js";
-import { WA_CREDIT } from "../../src/lib/learn/credits.js"; // TASKS.csv #5215 B3 — one line, shared with the guided path
+import { WA_CREDIT, BLAKE_CREDIT } from "../../src/lib/learn/credits.js"; // TASKS.csv #5215 B3 — one line each, shared with the guided paths
 import { ROUYN_CREDIT } from "../../src/lib/sampleCreditsQc.js"; // TASKS.csv #5215 B5 — one string for the manual, the sample and the learning path
 
 const CENTURY_CREDIT = "Drillhole and soil data from the Geological Survey of Queensland, Whole of Queensland Geochemistry databases, 2024 release (company report CR 24817), © State of Queensland, licensed under Creative Commons Attribution 4.0. Magnetic grid: Geoscience Australia, Total Magnetic Intensity (TMI) Grid of Australia 2019, 80 m, © Commonwealth of Australia, licensed under Creative Commons Attribution 4.0 International. Re-shaped by GeoStrix; neither the State of Queensland nor Geoscience Australia endorses GeoStrix.";
 const EDINBURGH_CREDIT = "Drillhole and geochemistry data from the Geological Survey of Queensland, open-file company report CR 58516 (Cleveland Minerals Pty Ltd, 2009), © State of Queensland, licensed under Creative Commons Attribution 4.0. Converted and trimmed by GeoStrix; the State of Queensland does not endorse GeoStrix.";
-const BLAKE_CREDIT = "Gravity stations and the Bouguer grid from Natural Resources Canada, Geological Survey of Canada, Compilation - Blake River, QC, 100 m. Contains information licensed under the Open Government Licence – Canada. The Government of Canada does not endorse GeoStrix.";
 
 export const TUTORIALS = [
   {
@@ -250,7 +249,7 @@ export const TUTORIALS = [
       { text: "The notice says what was made: 71,816 of 120,175 cells have a value. Cells more than 865 m from a station, twice the median spacing, are left empty.", shot: "t12-result.webp", alt: "The notice after gridding, ringed, with the number of cells that have a value." },
       { text: "The grid is in the 3D view, over the stations. It follows them: where they run in lines, the grid reaches out to 865 m either side.", shot: "t12-view.webp", alt: "A 3D view of the gridded gravity over the stations." },
       { text: "In StrixViewer, Rasters & Terrain lists the grid you made, blanked beyond 865 m, and the published one from the Geological Survey of Canada, on 100 m cells.", shot: "t12-rasters.webp", alt: "Rasters & Terrain, with the published grid and the grid you made ringed 1 and 2." },
-      { text: "Press the eye beside your grid to hide it. The published grid is left: it fills the block and does not follow the station lines. Press the eye again to compare.", shot: "t12-published.webp", alt: "The published Bouguer grid on its own, over the stations." },
+      { text: "Press the eye beside your grid to hide it. The published grid is left: it fills the block and does not follow the station lines. Press the eye again to compare. They won't match exactly, because the method and settings differ.", shot: "t12-published.webp", alt: "The published Bouguer grid on its own, over the stations." },
     ],
     done: "You have gridded a point survey and compared the result with a published grid. For derivatives, grid with minimum curvature instead: the derivatives of an IDW grid show a bull's-eye at each station.",
     related: ["point-survey", "gravity", "mag-grav-inversion"],
