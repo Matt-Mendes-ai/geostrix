@@ -39,7 +39,7 @@ test("end coordinates: side by side while they fit; the right one a line lower w
 
 test("wiring: the title lines, the subtitle's y, the stacked end label", () => {
   const s = fs.readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(s, /const \{ titleLines, titleY, subtitleY, topExtra \} = sectionHeaderLayout\(title \|\| tr\("Cross-section"\), subtitleLines, W, PAD, fs\);/);
+  assert.match(s, /const \{ titleLines, titleY, subtitleY, topExtra \} = sectionHeaderLayout\(title \|\| tr\("Cross-section"\), subtitleLines, W, PAD, fs, numberRoom\);/);
   assert.match(s, /\{titleLines\.map\(\(l, i\) => <tspan key=\{i\} x=\{PAD\} dy=\{i \? fs\(14\) : 0\}>\{l\}<\/tspan>\)\}/);
   assert.match(s, /<text x=\{PAD\} y=\{subtitleY\}/);
   assert.match(s, /y=\{stack \? y \+ fs\(12\) : y\}/);

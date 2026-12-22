@@ -25,6 +25,8 @@ import { flushSync } from "react-dom"; // TASKS.csv #1090 — render at print si
 import { hoverTitle } from "../lib/svgLazyTitle.js"; // TASKS.csv #2210
 import { gradeText } from "../lib/gradeText.js"; // TASKS.csv #2515
 import { resultText } from "../lib/detectionLimit.js"; // TASKS.csv #5021
+import { arrMax } from "../lib/arrayStats.js";
+import { numberChoice, withNumberSide, layoutNumbers } from "../lib/sectionNumbers.js"; // TASKS.csv #5356
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3573 — g/t for a precious metal stored in ppm in the top-grade labels
 import { sectionIntercepts, gradeBarAxis, gradeBarFrac, interceptKeyRows } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860; interceptKeyRows: #4303
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
@@ -202,12 +204,24 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   // with the section (relayed to the main window like contacts), so a re-opened section and its Layout snapshot keep them.
   const [labels, setLabels] = useState({ mode: "collar", leaders: "auto", offsets: {} });
   const [labelsLeftOut, setLabelsLeftOut] = useState(0); // #1536
+  const [numbersLeftOut, setNumbersLeftOut] = useState(0); // #5356
+  const numberKeepRef = useRef(null), compareKeepRef = useRef(null); // #5356 — the numbers chosen on screen: every export draws the same ones
   const holeCount = (data?.holes || []).length, labelsShown = labelShow(labels, holeCount); // TASKS.csv #3968
   const changeLabels = (patch) => setLabels((p) => {
     const next = { ...p, ...patch };
     if (data?.id) sendSectionContacts({ id: data.id, labels: next });
     return next;
   });
+
+  // #5356 — a log moved on or off a side: the main window saves it with the section and sends the values
+  const numbers = numberChoice(labels);
+  const chooseNumbers = (key, side) => {
+    const next = { ...labels, numbers: withNumberSide(numbers, key, side) };
+    setLabels(next);
+    if (data?.id) sendSectionContacts({ id: data.id, numberLabels: next });
+  };
+  // the text size exports are drawn at (atPrintSize): the numbers that have room are chosen for it
+  const exportScale = Math.max(Number(textScale) || 1, (printPx(printPt.caption) * (SECTION_W / PLACED_W)) / 9);
 
   // Layout's "assign a scale bar" feature (mirrors the existing viewport worldHeightAtTarget pattern —
   // see LayoutModule.jsx's onSyncScaleBar) needs to know the true real-world scale of whatever gets
@@ -236,7 +250,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       setContacts(relinkContacts(x.contacts, d.section) || []);
       if (x.drawPoints?.length) { setKindPick(x.kind || "contact"); setUnitPick(x.unit || ""); setDrawPoints(relinkPoints(x.drawPoints, d.section)); setDrawing(true); }
     };
-    const off = onSectionData((d0) => { if (!tabId || d0.id !== tabId) return; const d = unpackSectionPayload(d0); /* #2343 */ /* #1303 — other tabs share this window */ if (d.refreshOnly) { setData((prev) => ({ ...d, contacts: prev?.contacts })); if (d.history) { if (!linesUnsavedRef.current) setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); } const r = document.documentElement.dataset; r.sectionRefreshes = String((Number(r.sectionRefreshes) || 0) + 1); return; } setData(d); if (!unsavedRef.current) { setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); } /* #1323 — reopening the section must not wipe lines not saved yet */ takeLabels(d); });
+    const off = onSectionData((d0) => { if (!tabId || d0.id !== tabId) return; const d = unpackSectionPayload(d0); /* #2343 */ /* #1303 — other tabs share this window */ if (d.refreshOnly) { setData((prev) => ({ ...d, contacts: prev?.contacts })); if (d.history) { if (!linesUnsavedRef.current) setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); } if (d.history) takeLabels(d); const r = document.documentElement.dataset; r.sectionRefreshes = String((Number(r.sectionRefreshes) || 0) + 1); return; } setData(d); if (!unsavedRef.current) { setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); } /* #1323 — reopening the section must not wipe lines not saved yet */ takeLabels(d); });
     if (initial) { setData(initial); setContacts(initial.contacts || []); setSavedKey(initial.savedContactsKey ?? contactsKey(initial.contacts)); takeDraft(initial); takeLabels(initial); } // #1303 — from the tab host; savedContactsKey: #1323, a popped-out section keeps its unsaved state
     const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
     const id = params.get("id");
@@ -610,7 +624,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)" }}>{tr("{v} · {v2} · {v3} · {v4}{v5}{v6}", { v: countText(data.holes?.length, "{n} hole", "{n} holes"), v2: countText(drawnIntervalCount(data.intervals, data.mineralBars), "{n} interval", "{n} intervals") /* #4008 — bars count too */, v3: countText(data.points?.length, "{n} point", "{n} points"), v4: countText(data.planes?.length, "{n} structure", "{n} structures") /* #3280 — '1 holes' */, v5: data.elevationProfile?.length > 1 ? tr(" · terrain profile") : "", v6: data.voxelSlices?.length ? ` · ${data.voxelSlices.map((v) => v.name).join(", ")}` : "" })}{data.scatterCounts && (data.scatterCounts.geophys || data.scatterCounts.samples) ? tr(" · {g} geophysics points · {s} surface samples", { g: data.scatterCounts.geophys.toLocaleString(), s: data.scatterCounts.samples.toLocaleString() }) : ""}</span>
           {stepping && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Building the section…")}</span>}{/* #2210 */}
           {!(data.holes?.length > 0) && data.hiddenHoleCount > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr(data.hiddenHoleCount === 1 ? "No hole is drawn: {n} hole is unchecked in the Holes list (show it, or move the line)" : "No hole is drawn: {n} holes are unchecked in the Holes list (show them, or move the line)", { n: data.hiddenHoleCount })}</span>}{/* #3680 */}
-          {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("To show more labels, narrow the buffer, raise the VE, shrink the text or drag labels: ones with no free room are left out. Hover a hole for its name.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
+          {numbersLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{numbersOmitted(numbersLeftOut)}</span>}{/* #5356 */}
+          {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("Narrow buffer or raise VE.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
           {fitWhole && fitTextPx != null && fitTextPx < 7 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }} title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
           <span data-section-group-row="output" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <button onClick={() => snapshotToLayout()} className="gs-btn gs-btn--sm gs-btn--primary">
@@ -789,6 +804,18 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
                 <button type="button" onClick={() => changeLabels(labelsPatchAll(labels, false))} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("None")}</button>
               </span>
               {LABEL_KINDS.map(([k, name]) => <label key={k} style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={!!labelsShown[k]} onChange={(e) => changeLabels(labelsPatch(labels, holeCount, k, e.target.checked))} />{tr(name)}</label>)}
+              {data?.numberChoices?.length > 0 && <>{/* #5356 — numbers beside the holes */}
+                <span style={{ marginTop: 6, fontWeight: 600, color: "#55606e" }} title={tr("Highest, lowest kept.")}>{tr("Numbers")}</span>
+                {data.numberChoices.map((c) => {
+                  const at = numbers.left.includes(c.key) ? "left" : numbers.right.includes(c.key) ? "right" : "off";
+                  return <label key={c.key} data-section-number={c.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>{c.head}
+                    <select value={at} onChange={(e) => chooseNumbers(c.key, e.target.value)} style={{ fontSize: "var(--font-size-sm)" }} aria-label={c.head}>
+                      <option value="off">{tr("off")}</option>
+                      {["left", "right"].map((side) => <option key={side} value={side} disabled={at !== side && numbers[side].length >= 2}>{tr(side)}</option>)}
+                    </select>
+                  </label>;
+                })}
+              </>}
               {data?.maps?.layers?.length > 0 && <>{/* TASKS.csv #4041 — the map layers along the line and on the overview: as in Maps until changed here, then saved with the section */}
                 <span style={{ marginTop: 6, fontWeight: 600, color: "#55606e" }}>{tr("Map layers")}</span>
                 {data.maps.layers.map((l) => <label key={l.id} data-section-map-layer={l.id} style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={mapIds.includes(l.id)} onChange={(e) => changeLabels({ maps: e.target.checked ? [...mapIds, l.id] : mapIds.filter((x) => x !== l.id) })} />{l.name}</label>)}
@@ -838,11 +865,11 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         )}
         {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[0].name}</div>}
-        <SectionSVG gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
+        <SectionSVG numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
           labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} /* #823 */ />
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[1].name}</div>}
-        {data.compare?.[1] && <SectionSVG gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} textFont={textFont} textScale={printScale ?? textScale * autoText} holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel}
+        {data.compare?.[1] && <SectionSVG numberKeep={compareKeepRef} numberScale={exportScale} onNumbersOut={null} gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} textFont={textFont} textScale={printScale ?? textScale * autoText} holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel}
           data={{ ...data, ...data.compare[1].draw }} svgRef={compareSvgRef} zoom={zoom} contacts={contacts} drawing={false} drawPoints={[]} onAddPoint={() => {}} vExag={vExag} geomRef={compareGeomRef} labels={labels} />}{/* TASKS.csv #5302 — Compare: the same line for B, under A */}
         <BlockModelKey slices={[...(data.voxelSlices || []), ...surveyKeys]} />{/* #3430: the surveys' ramps too */}
         <SectionKey rows={keyRows(false)} shown={showKey} onToggle={toggleKey} />{/* #2523 */}
@@ -878,7 +905,8 @@ function measureLabel(size, font) {
   };
 }
 
-function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */, printing = false, printSpanM = null /* #4612 */, patterns = null, textFont = SECTION_FONTS[0].stack, textScale = 1, holeWidth = 5, structOpacity = 1, showSectionImages = true, showModel = true, data, svgRef, contacts, drawing, drawPoints, onAddPoint, vExag: vExagIn, onAutoVE = null, geomRef, planPts = [], snap = null, editingId = null, onEditPoints, labels = { mode: "collar", leaders: "auto", offsets: {} }, onLeftOut = null, onMoveLabel, onCopyGhost = null, projectSnaps = false, zoom = null, onWindow = null }) { // zoom, onWindow: #4009
+const numbersOmitted = (n) => tr("Numbers omitted: {n}", { n }); // #5356 — the toolbar's and the figure's
+function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /* #5356 */, gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */, printing = false, printSpanM = null /* #4612 */, patterns = null, textFont = SECTION_FONTS[0].stack, textScale = 1, holeWidth = 5, structOpacity = 1, showSectionImages = true, showModel = true, data, svgRef, contacts, drawing, drawPoints, onAddPoint, vExag: vExagIn, onAutoVE = null, geomRef, planPts = [], snap = null, editingId = null, onEditPoints, labels = { mode: "collar", leaders: "auto", offsets: {} }, onLeftOut = null, onMoveLabel, onCopyGhost = null, projectSnaps = false, zoom = null, onWindow = null }) { // zoom, onWindow: #4009
   const plotClipId = `sectionPlotArea${useId().replace(/:/g, "")}`, patId = `${plotClipId}p`; // patId: #1995 // #1303 — a hidden tab's clip path would hide this one's drawing
   const fs = (n) => +(n * textScale).toFixed(2); // TASKS.csv #1129 — every label at the chosen text size
   // TASKS.csv #1134 — depth / EOH / offset / planned-hole labels are collected while the holes are drawn and placed in one
@@ -900,6 +928,9 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   const leftOutRef = useRef(0);
   leftOutRef.current = 0;
   useEffect(() => { onLeftOut?.(leftOutRef.current); });
+  const numbersOutRef = useRef(0); // #5356
+  numbersOutRef.current = 0;
+  useEffect(() => { onNumbersOut?.(numbersOutRef.current); });
   const winRef = useRef(null); // #4009 — the zoom window (along-line metres), told to the overview pane
   useEffect(() => { onWindow?.(winRef.current); });
   const autoVERef = useRef(null); // #2363 — this section's opening VE, told to the toolbar once (it keeps it from then on)
@@ -997,7 +1028,11 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
   // TASKS.csv #2142 (review #2013, Woodjam) — the title sits above the subtitle lines, which grow with the ribbon list: with four or more lines
   // (or at a large text size) its top was above the frame and a Layout snapshot cut it in half. The drawing grows upward by what it needs.
   // TASKS.csv #3410 — and the title wraps to the frame's width at its size (a re-drawn narrow section's text factor), the band above it from its lines
-  const { titleLines, titleY, subtitleY, topExtra } = sectionHeaderLayout(title || tr("Cross-section"), subtitleLines, W, PAD, fs);
+  // #5356 — the headings stand above the collars and the left-out count under the subtitle: the title moves up by what they need
+  const numberCols = ["left", "right"].map((side) => numberChoice(labels)[side].map((key) => (data.numberLogs || []).find((l) => l.key === key)).filter(Boolean));
+  const numberHeads = numberCols.flat().map((l) => labelWidth(l.head, fs(9)));
+  const numberBand = numberHeads.length ? arrMax(numberHeads) + fs(6) : 0, numberRoom = numberHeads.length ? numberBand + fs(13) : 0;
+  const { titleLines, titleY, subtitleY, topExtra } = sectionHeaderLayout(title || tr("Cross-section"), subtitleLines, W, PAD, fs, numberRoom);
   // Inverse of sx/sz — converts a click back to (l, z), then to world (x, y) via the section line's
   // own origin/direction, so a drawn contact point is stored as real-world coordinates, not a
   // screen-relative fraction (see store.jsx's `sections` comment).
@@ -1562,6 +1597,36 @@ function SectionSVG({ gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */
       })()}
       {/* TASKS.csv #1134 — depth / EOH / offset / planned-hole labels: one collision pass, drawn last (over the ribbons) */}
       <g pointerEvents="none">
+        {numberHeads.length > 0 && (() => { // #5356 — numbers beside the holes; after the hole names, before the other labels
+          const size = fs(9), chosenAt = Math.max(size, 9 * numberScale);
+          const byHole = {};
+          numberCols.flat().forEach((l) => l.rows.forEach((r) => { ((byHole[r.hole_id] ||= {})[l.key] ||= []).push(r); }));
+          const items = holes.filter((h) => byHole[h.hole_id] && h.trace?.length > 1).map((h) => {
+            const pts = h.trace.map((p) => ({ md: p.md, x: sx(along(p.x, p.y)), y: sz(p.z) }));
+            const [nx] = screenNormal(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
+            const reach = { "-1": ribbonReach, "1": ribbonReach };
+            const barsOn = (s) => { const side = nx * s < 0 ? "-1" : "1"; reach[side] = Math.max(reach[side], laneBase(mLanes + aLanes)); };
+            if (mLanes) barsOn(sideOf(h.hole_id));
+            if (aLanes) barsOn(aSide(h.hole_id));
+            const name = holeLabelBoxes.find((b) => b.key === `${h.hole_id}|collar`);
+            return { id: h.hole_id, pts, reach, headBottom: Math.min(pts[0].y, name ? name.y - name.h : pts[0].y) - 3, rows: byHole[h.hole_id] };
+          });
+          const out = layoutNumbers({ holes: items, left: numberCols[0], right: numberCols[1], size: chosenAt, widthOf: (t) => labelWidth(t, chosenAt), inside: (x, y) => inPlot([x, y]),
+            avoid: [...holeLabelBoxes, ...axisLabelBoxes].map((b) => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y - b.h, y1: b.y })),
+            keep: printing && size <= (numberKeep?.current?.size || 0) * 1.05 ? numberKeep.current.ids : null }); // the screen's choice, unless this export's text is larger still
+          if (!printing && !zoom && numberKeep) numberKeep.current = { ids: new Set(out.items.map((i) => i.id)), size: chosenAt };
+          const lost = Object.values(out.leftOut).reduce((s, n) => s + n, 0);
+          numbersOutRef.current = lost;
+          const box = (x, y, w, key) => <rect key={key} x={x} y={y - size * 0.55} width={w} height={size * 1.1} fill="#ffffff" fillOpacity="0.85" />;
+          holeLabelBoxes = [...holeLabelBoxes, ...out.items.map((i) => { const w = labelWidth(i.text, size); return { x: i.anchor === "end" ? i.x - w / 2 : i.x + w / 2, y: i.y + size * 0.55, w, h: size * 1.1 }; })];
+          return (
+            <g data-section-numbers="" fill="#1a2028" fontSize={size} style={{ pointerEvents: "none" }}>
+              {out.headings.map((h) => <text key={`h${h.key}|${h.hole}`} x={h.x + size * 0.35} y={h.y} fill="#55606e" transform={`rotate(-90 ${h.x + size * 0.35} ${h.y})`}>{h.text}</text>)}
+              {out.items.map((i) => { const w = labelWidth(i.text, size); return <g key={i.id}>{box(i.anchor === "end" ? i.x - w : i.x, i.y, w)}<text x={i.x} y={i.y + size * 0.35} textAnchor={i.anchor}>{i.text}</text></g>; })}
+              {lost > 0 && <text x={PAD} y={subtitleY + subtitleLines.length * fs(12)} fill="#8a6a1f" fontSize={fs(10)}>{numbersOmitted(lost)}</text>}
+            </g>
+          );
+        })()}
         {(() => { const shown = floatLabels.filter((l) => { const k = floatLabelKind(l.key); return !k || show[k]; }) /* #3968 — the kinds turned off are not placed, nor counted as left out */; const rl = resolveLabels(shown, [...holeLabelBoxes, ...axisLabelBoxes], { bounds: [PAD, W - PAD] /* #3552 — the frame's width, not the page's: an EOH / offset tag near a hole's end started left of the frame */, yBounds: [2, totalH - 2], widthOf: floatWidth, strictBounds: true }); leftOutRef.current += shown.filter((l) => l.optional).length - rl.filter((l) => l.optional).length; return rl; })().map((l) => <React.Fragment key={l.key}>{l.leaderFrom && <line x1={l.leaderFrom.x} y1={l.leaderFrom.y} x2={l.x} y2={l.y - l.size / 2} stroke="#7a8494" strokeWidth="0.5" /> /* #1144 — moved off its spot */}{haloBox(l.text, l.x, l.y, l.size, l.anchor, undefined, floatWidth(l.text, l.size))}<text x={l.x} y={l.y} fill={l.fill} fontSize={l.size} fontWeight={l.weight} textAnchor={l.anchor}>{l.text}</text></React.Fragment>)}
       </g>
       </g>{/* #4172 */}

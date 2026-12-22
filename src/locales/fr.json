@@ -13675,7 +13675,6 @@
   "Two samples at {from}–{to}m ({a}, {b}): a field or lab duplicate pair. Both count in the statistics unless one is marked a QAQC duplicate.": "Deux échantillons à {from}–{to}m ({a}, {b}) : une paire de doublons terrain ou labo. Les deux comptent dans les statistiques sauf si l'un est marqué doublon QAQC.",
   "Collar elevation {z} m is {v} m {v2} the terrain ({dem} m): a GPS, datum or units error, or a coarse DEM. Every intercept elevation on the hole moves with it.": "L'altitude du collet {z} m est {v} m {v2} le terrain ({dem} m) : une erreur de GPS, de datum ou d'unités, ou un MNT trop grossier. Chaque altitude d'intersection du sondage bouge avec elle.",
   "Re-enter the pick at {depth} m in the core orientation calculator: hole {az0}° / {dip0}° then, {az1}° / {dip1}° now ({angle}° apart).": "Ressaisissez la structure à {depth} m dans le calculateur d'orientation de carotte : sondage à {az0}° / {dip0}° alors, {az1}° / {dip1}° maintenant ({angle}° d'écart).",
-  "To show more labels, narrow the buffer, raise the VE, shrink the text or drag labels: ones with no free room are left out. Hover a hole for its name.": "Pour voir plus d'étiquettes, réduisez la zone tampon, augmentez l'EV, réduisez le texte ou déplacez des étiquettes : celles sans place libre sont omises. Survolez un sondage pour son nom.",
   "A click within ≈ 12 px of a hole snaps to the unit's logged top (any boundary for faults / strings), else to the trace, at the hole's exact position (square marker)": "Un clic à ≈ 12 px d'un sondage s'accroche au toit décrit de l'unité (toute limite pour les failles / chaînes), sinon à la trace, à la position exacte du sondage (repère carré)",
   "On: points snapped to a hole stay on this section's plane, so the cut follows what you draw. Off: they keep the hole's real position, off the section.": "Activé : les points accrochés à un sondage restent sur le plan de cette coupe, la coupe suit donc ce que vous dessinez. Désactivé : ils gardent la vraie position du sondage, hors de la coupe.",
   "Save your contacts, then open the parallel section to the right (looking from its start); one is made at the section spacing if none exists.": "Enregistrez vos contacts, puis ouvrez la coupe parallèle à droite (vue depuis son début) ; une est créée à l'espacement des coupes s'il n'y en a pas.",
@@ -17228,5 +17227,9 @@
   "Some surveys are for inversion and need no grid.": "Certains levés servent à l'inversion et n'ont pas besoin de grille.",
   "Shells from Undrilled zones, and planned holes.": "Enveloppes de Zones non forées et sondages planifiés.",
   "You mean to drill those shells.": "Vous comptez forer ces enveloppes.",
-  "It doesn't check that a hole reaches them.": "Il ne vérifie pas qu'un sondage les atteint."
+  "It doesn't check that a hole reaches them.": "Il ne vérifie pas qu'un sondage les atteint.",
+  "Numbers": "Nombres",
+  "Narrow buffer or raise VE.": "Réduisez le tampon ou augmentez l'EV.",
+  "Highest, lowest kept.": "Les colonnes éclaircies gardent le plus haut et le plus bas.",
+  "Numbers omitted: {n}": "Nombres omis : {n}"
 }

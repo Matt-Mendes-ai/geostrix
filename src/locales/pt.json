@@ -13675,7 +13675,6 @@
   "Two samples at {from}–{to}m ({a}, {b}): a field or lab duplicate pair. Both count in the statistics unless one is marked a QAQC duplicate.": "Duas amostras em {from}–{to}m ({a}, {b}): um par duplicado de campo ou laboratório. Ambas contam nas estatísticas a menos que uma esteja marcada como duplicata QAQC.",
   "Collar elevation {z} m is {v} m {v2} the terrain ({dem} m): a GPS, datum or units error, or a coarse DEM. Every intercept elevation on the hole moves with it.": "A cota do colar {z} m está {v} m {v2} o terreno ({dem} m): um erro de GPS, datum ou unidades, ou um DEM grosseiro. Cada cota de interseção do furo se move junto.",
   "Re-enter the pick at {depth} m in the core orientation calculator: hole {az0}° / {dip0}° then, {az1}° / {dip1}° now ({angle}° apart).": "Digite de novo a estrutura a {depth} m na calculadora de orientação de testemunho: furo a {az0}° / {dip0}° antes, {az1}° / {dip1}° agora ({angle}° de diferença).",
-  "To show more labels, narrow the buffer, raise the VE, shrink the text or drag labels: ones with no free room are left out. Hover a hole for its name.": "Para ver mais rótulos, estreite o buffer, aumente o EV, reduza o texto ou arraste rótulos: os sem espaço livre ficam de fora. Passe o cursor num furo para ver o nome.",
   "A click within ≈ 12 px of a hole snaps to the unit's logged top (any boundary for faults / strings), else to the trace, at the hole's exact position (square marker)": "Um clique a até ≈ 12 px de um furo se ajusta ao topo registrado da unidade (qualquer limite para falhas / linhas), senão ao traço, na posição exata do furo (marcador quadrado)",
   "On: points snapped to a hole stay on this section's plane, so the cut follows what you draw. Off: they keep the hole's real position, off the section.": "Ligado: pontos ajustados a um furo ficam no plano desta seção, então o corte segue o que você desenha. Desligado: mantêm a posição real do furo, fora da seção.",
   "Save your contacts, then open the parallel section to the right (looking from its start); one is made at the section spacing if none exists.": "Salve seus contatos e abra a seção paralela à direita (olhando do início); uma é criada no espaçamento de seções se não existir.",
@@ -17228,5 +17227,9 @@
   "Some surveys are for inversion and need no grid.": "Alguns levantamentos são para inversão e não precisam de grade.",
   "Shells from Undrilled zones, and planned holes.": "Cascas de Zonas não perfuradas e furos planejados.",
   "You mean to drill those shells.": "Você pretende perfurar essas cascas.",
-  "It doesn't check that a hole reaches them.": "Não verifica se um furo as alcança."
+  "It doesn't check that a hole reaches them.": "Não verifica se um furo as alcança.",
+  "Numbers": "Números",
+  "Narrow buffer or raise VE.": "Estreite o buffer ou aumente o EV.",
+  "Highest, lowest kept.": "Colunas reduzidas mantêm o maior e o menor.",
+  "Numbers omitted: {n}": "Números omitidos: {n}"
 }
