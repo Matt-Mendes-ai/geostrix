@@ -15204,7 +15204,6 @@
   "Shells and blocks": "Envoltórios e blocos",
   "Which map?": "Qual mapa?",
   "What else goes in?": "O que mais entra?",
-  "A cut's seam is two loops on one curve, so a closure check can say open; the volume is exact to the cut tolerance.": "A costura de um corte são dois laços sobre a mesma curva, então um teste de fechamento pode dizer aberto; o volume é exato à tolerância do corte.",
   "Tool": "Ferramenta",
   "Keep one side of a surface.": "Manter um lado de uma superfície.",
   "Intersection, union or difference.": "Interseção, união ou diferença.",
@@ -17175,5 +17174,6 @@
   "For a thin, flat body: each hole's mineralized thickness and grade × thickness (GT) from its intercepts, by the Best intercepts rules; GT and thickness are interpolated in plan and contoured at a GT cut-off you choose. The plan uses vertical thickness.": "Para um corpo fino e plano: a espessura mineralizada e o teor × espessura (GT) de cada furo a partir das interseções, pelas regras de Melhores interseções; GT e espessura são interpolados em planta e contornados num teor de corte de GT que você escolhe. A planta usa a espessura vertical.",
   "Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.": "A krigagem ordinária pondera os furos mais próximos por variogramas 2D ajustados ao GT e à espessura; o inverso da distância, só pela distância.",
   "Downhole thickness (m)": "Espessura no furo (m)",
-  "Downhole GT ({u})": "GT no furo ({u})"
+  "Downhole GT ({u})": "GT no furo ({u})",
+  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "Um resultado fica aberto só onde o corte não pôde ser fechado, como quando a superfície termina dentro do sólido."
 }

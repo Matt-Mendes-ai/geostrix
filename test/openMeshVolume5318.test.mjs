@@ -3,7 +3,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeMeshVolume } from "../src/lib/volumetrics.js";
-import { solidBoolean } from "../src/lib/solidBoolean.js";
 
 const geometry = (positions, indices) => ({
   attributes: { position: { count: positions.length / 3, getX: (k) => positions[3 * k], getY: (k) => positions[3 * k + 1], getZ: (k) => positions[3 * k + 2] } },
@@ -31,10 +30,9 @@ test("a box with a face missing gives no volume, and says it is open", () => {
   assert.equal(v.volumeM3, 0);
 });
 
-test("the intersection of two boxes, whose seam edges do not match up, gives no volume rather than a wrong one", () => {
-  const a = box(512000, 6123000, -300, 100, 80, 60), c = box(512033.3, 6123021.7, -282.9, 100, 80, 60);
-  const r = solidBoolean(a, c, "intersection");
-  const v = computeMeshVolume(geometry(r.positions, r.indices));
+test("two open parts, each summed about its own vertex before, give no volume rather than a wrong one", () => {
+  const a = box(512000, 6123000, -300, 100, 80, 60), c = box(512200, 6123000, -300, 100, 80, 60); // each with a face missing
+  const v = computeMeshVolume(geometry([...a.positions, ...c.positions], [...a.indices.slice(0, -6), ...Array.from(c.indices.slice(0, -6), (i) => i + 8)]));
   assert.equal(v.watertight, false);
   assert.equal(v.volumeM3, 0);
 });

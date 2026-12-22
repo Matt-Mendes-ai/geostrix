@@ -15204,7 +15204,6 @@
   "Shells and blocks": "Enveloppes et blocs",
   "Which map?": "Quelle carte ?",
   "What else goes in?": "Quoi d'autre entre ?",
-  "A cut's seam is two loops on one curve, so a closure check can say open; the volume is exact to the cut tolerance.": "La couture d'une coupe est faite de deux boucles sur une même courbe : un test de fermeture peut donc dire ouvert ; le volume est exact à la tolérance de la coupe.",
   "Tool": "Outil",
   "Keep one side of a surface.": "Garder un côté d'une surface.",
   "Intersection, union or difference.": "Intersection, union ou différence.",
@@ -17175,5 +17174,6 @@
   "For a thin, flat body: each hole's mineralized thickness and grade × thickness (GT) from its intercepts, by the Best intercepts rules; GT and thickness are interpolated in plan and contoured at a GT cut-off you choose. The plan uses vertical thickness.": "Pour un corps mince et plat : l'épaisseur minéralisée et la teneur × épaisseur (GT) de chaque sondage d'après ses intersections, selon les règles de Meilleures intersections; GT et épaisseur sont interpolés en plan et contourés à une coupure de GT que vous choisissez. Le plan utilise l'épaisseur verticale.",
   "Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.": "Le krigeage ordinaire pondère les sondages les plus proches par des variogrammes 2D ajustés à leur GT et à leur épaisseur; l'inverse de la distance, par la distance seule.",
   "Downhole thickness (m)": "Épaisseur en sondage (m)",
-  "Downhole GT ({u})": "GT en sondage ({u})"
+  "Downhole GT ({u})": "GT en sondage ({u})",
+  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "Un résultat n'est ouvert que là où la coupe n'a pas pu être fermée, par exemple quand la surface s'arrête dans le solide."
 }

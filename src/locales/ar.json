@@ -15204,7 +15204,6 @@
   "Shells and blocks": "الأغلفة والكتل",
   "Which map?": "أي خريطة؟",
   "What else goes in?": "ماذا يدخل أيضًا؟",
-  "A cut's seam is two loops on one curve, so a closure check can say open; the volume is exact to the cut tolerance.": "خط القطع حلقتان على المنحنى نفسه، لذا قد يقول فحص الانغلاق إنه مفتوح؛ والحجم دقيق ضمن تفاوت القطع.",
   "Tool": "الأداة",
   "Keep one side of a surface.": "الاحتفاظ بجانب واحد من سطح.",
   "Intersection, union or difference.": "تقاطع أو اتحاد أو فرق.",
@@ -17175,5 +17174,6 @@
   "For a thin, flat body: each hole's mineralized thickness and grade × thickness (GT) from its intercepts, by the Best intercepts rules; GT and thickness are interpolated in plan and contoured at a GT cut-off you choose. The plan uses vertical thickness.": "لجسم رقيق مسطّح: السماكة المتمعدنة والمحتوى × السماكة (GT) لكل ثقب من تقاطعاته، بقواعد أفضل التقاطعات؛ ثم يُستكمل GT والسماكة في المسقط الأفقي وتُرسم الكنتورات عند حد قطع GT تختاره. يستخدم المسقط الأفقي السماكة الرأسية.",
   "Ordinary kriging weighs the nearest holes by 2D variograms fitted to their GT and thickness; inverse distance by distance alone.": "يرجّح الكريجينغ العادي أقرب الثقوب بفاريوغرامات ثنائية الأبعاد مُلاءمة على GT والسماكة؛ ومقلوب المسافة بالمسافة وحدها.",
   "Downhole thickness (m)": "السماكة على طول الثقب (م)",
-  "Downhole GT ({u})": "GT على طول الثقب ({u})"
+  "Downhole GT ({u})": "GT على طول الثقب ({u})",
+  "A result is open only where the cut could not be closed, as when the surface ends inside the solid.": "تبقى النتيجة مفتوحة فقط حيث تعذر إغلاق القطع، كأن ينتهي السطح داخل المجسم."
 }
