@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 const ALLOW = new Set([]); // names and units a letter count cannot tell from words, spelled exactly as their key
 const UNITS = /\b(ppm|ppb|ppt|wt|log10|log|mm|cm|km|nT|mGal|Hz|kHz|ohm)\b/g;
 export const isWordy = (k) => /\p{L}{3,}/u.test(k.replace(/\{[^}]*\}/g, " ").replace(UNITS, " "));
-const CEILING = { es: 186, pt: 199, fr: 335, ar: 87 }; // measured 2026-12-21
+const CEILING = { es: 169, pt: 183, fr: 319, ar: 70 }; // measured 2026-12-21; what is left is names, formats, symbols, units, loan words and cognates
 const same = (lang) => {
   const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
   return Object.keys(d).filter((k) => d[k] === k && isWordy(k) && !ALLOW.has(k));
