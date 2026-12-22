@@ -1,5 +1,6 @@
 // TASKS.csv #1550 / #1374 — repeated runs read 'Top of V-Ash Tuff' three times in the list, Check relationships, Solid blocks and the
 // Explicit 'Trim at the fault' select (only the vein-solid dropdowns told them apart), and a surface could not be renamed
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 const T = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); // TASKS.csv #4125 — the clock the app shows (locale), not a fixed 24-hour form
@@ -20,7 +21,7 @@ test("the shared rule: a repeated name carries its run's time", () => {
 });
 
 test("the list, the relationship check, Surface query, Solid blocks and the trim select all use it; the row can be renamed", () => {
-  const v = src("../src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /faceCount: s\.faceCount \}\)\}>\{surfaceLabels\.get\(s\.id\) \?\? s\.name\}<\/div>/);
   assert.match((src("../src/modules/viewer/useSurfaceChecks.js") + src("../src/modules/viewer/surfaceChecksRun.js")), /id: s\.id, name: surfaceLabels\.get\(s\.id\) \?\? s\.name, type: s\.type, closure: s\.closure/); // moved out of ViewerModule (#1084)
   assert.match((src("../src/modules/viewer/useSurfaceChecks.js") + src("../src/modules/viewer/surfaceChecksRun.js")), /\}, \[implicitSurfaces, surfaceLabels\]\);/);

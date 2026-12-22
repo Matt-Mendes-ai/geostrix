@@ -1,6 +1,7 @@
 // TASKS.csv #3910 (redesign P8) — the trend helper in Model settings (modules/viewer/TrendHelper.jsx): what it gathers from the project
 // (lib/trendHelperData.js), the candidates it shows, the disc in the 3D view, "I know my trend", and the one line that hooks it into Model settings'
 // trend store. SYNTHETIC readings, holes and map polygons only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,7 +45,7 @@ test("#3910 hooked into Model settings with one line, above the trends list; the
   assert.equal(lines.length, 1);
   assert.ok(m.indexOf("<TrendHelper ") > m.indexOf('{tr("Structural trends")}</div>') && m.indexOf("<TrendHelper ") < m.indexOf("<TrendsPanel "));
   assert.match(lines[0], /structuralTrends=\{structuralTrends\} setStructuralTrends=\{setStructuralTrends\} sceneRef=\{sceneRef\} camState=\{camState\}/);
-  assert.doesNotMatch(read("../src/modules/ViewerModule.jsx"), /TrendHelper/, "nothing in ViewerModule.jsx");
+  assert.doesNotMatch(viewerWithSidebar(), /TrendHelper/, "nothing in ViewerModule.jsx");
   const h = read("../src/modules/viewer/TrendHelper.jsx");
   assert.match(h, /setStructuralTrends\(\(s\) => withHelperTrend\(s, t, follow\)\)/);
   assert.match(h, /const t = trendFromCandidate\(chosen, strength\);/);

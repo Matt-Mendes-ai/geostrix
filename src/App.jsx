@@ -1,5 +1,6 @@
 import { lazyPart } from "./lib/lazyModal.jsx"; // TASKS.csv #3961
 const SaveRecoveredModal = lazyPart(() => import("./components/SaveRecoveredModal.jsx")); // TASKS.csv #3638 — drawn only while the question is open; #3961: loaded then
+import { loadModellingSidebar } from "./lib/modellingSidebarLoad.js"; // TASKS.csv #5349
 import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.csv #3588 (8)
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
@@ -684,6 +685,7 @@ export default function App() {
               className={`ge-tool-btn ${active === m.id ? "active" : ""}`}
               aria-current={active === m.id ? "page" : undefined} // TASKS.csv #388
               onClick={() => !m.disabled && setActive(m.id)}
+              onPointerEnter={m.id === "modelling" ? loadModellingSidebar : undefined} onFocus={m.id === "modelling" ? loadModellingSidebar : undefined}
               disabled={m.disabled}
               title={m.disabled ? tr("Coming soon") : m.tip ? tr(m.tip) : undefined}
               style={m.disabled ? { opacity: 0.45, cursor: "default" } : undefined}

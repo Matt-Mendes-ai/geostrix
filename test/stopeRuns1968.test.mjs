@@ -1,5 +1,6 @@
 // TASKS.csv #1968 — stopes managed by run in the Stope outlines pane (found by type, not by the pane's memory), one row per run in
 // 3D Modelling, and many design strings removed at once
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,7 +45,7 @@ test("#1968 the pane manages them, 3D Modelling shows one row per run, new runs 
   const p = readFileSync(new URL("../src/components/StopesPane.jsx", import.meta.url), "utf8");
   assert.ok(p.includes("runId: `stoperun_${Date.now()}`") && p.includes("runId: res.runId /* #1968 */") && p.includes("stopeRun: res.runId /* #1968 */"));
   assert.ok(p.includes('tr("Remove all stopes ({n})", { n: total })') && p.includes('tr("Remove level")'));
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.ok(v.includes('implicitSurfaces.filter((s) => s.type !== "stope").map((s) => {'), "stopes leave the one-row-per-surface list");
   assert.ok(v.includes("<StopeRunRows stopes={stopeSurfaces}") && v.includes("stopes={stopeSurfaces} onShow={showSurfaces} onRemoveMany={removeSurfaces}"));
   const s = readFileSync(new URL("../src/components/StringManager.jsx", import.meta.url), "utf8");

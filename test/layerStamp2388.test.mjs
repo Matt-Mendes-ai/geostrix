@@ -1,5 +1,6 @@
 // TASKS.csv #2388 — a model keeps a stamp of the lithology log it read; when the log is replaced or edited, the Last model line is greyed with
 // a note and the surfaces built from the older log get a 'source changed' badge. A model made before stamps existed is never marked.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -36,7 +37,7 @@ test("stale only when the model has a stamp and it differs", () => {
 test("wiring: runs stamp their surfaces; the last model is stamped; the line and the surface rows are marked", () => {
   const r = fs.readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /lithoStamp: layerStamp\(unitSourceRows\(importStateRef\.current\.layers \?\? layers, unitField\) \?\? layers\.litho\),/); // #3265 — the whole log, as the badge compares with
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /const setLastLithBlock = \(lb\) => setLastLithBlockRaw\(lb && \{ \.\.\.lb, lithoStamp: layerStamp\(unitSourceRows\(layers, unitField\)\) \}\);/); // unitSourceRows: #5278 — the layer the units came from
   assert.match(v, /lithoNow = useMemo\(\(\) => layerStamp\(unitStampRows\), \[unitStampRows\]\);/);
   assert.match(v, /stale=\{!!lastLithBlock && isStaleStamp\(lastLithBlock\.lithoStamp, lithoNow\)\}/); // #3988 — the Result block dims the last-model line itself

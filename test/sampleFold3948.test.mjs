@@ -1,6 +1,7 @@
 // TASKS.csv #3948 (Matt, 2026-11-21: "yes fold the samples, delete the dead card. Show Macpass and Mount Raymond") — the empty 3D View's card shows
 // Macpass then Mount Raymond, each with its description, Macpass as the filled button; every other sample is under a closed "More samples". And
 // RasterModule's own empty card, never shown since it is mounted only inside Maps (#749), is gone with its strings.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -28,7 +29,7 @@ test("the card (#4094): the samples are one table with one gold button, every ro
   assert.equal((b.match(/gs-btn--primary/g) || []).length, 1, "one gold button");
   assert.match(b, /onDoubleClick=\{\(\) => open\(r\)\}/); assert.match(b, /e\.key === "Enter"/);
   assert.match(b, /const open = \(r\) => \{ if \(r && !loading\) onLoad\(r\.id\); \};/);
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   const card = v.slice(v.indexOf("<EmptyState\n            onClose={() => setEmptyCardClosed(true)}"), v.indexOf("</EmptyState>", v.indexOf("onClose={() => setEmptyCardClosed(true)}")));
   assert.ok(card.length > 100);
   assert.doesNotMatch(card, /actionLabel=|onAction=/, "no separate filled button: the table's own is the one");

@@ -1,13 +1,14 @@
 // TASKS.csv #1973 — Targeting / 3D View / Surface mapping texts match the app: voxel ranges live in Targeting > Voxel ranges,
 // Slice series covers the drilling (block models only when asked or with no holes), the style button is labelled .qml, and the
 // map and structure importers name every format they read
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
 test("#1973 no stale text", () => {
-  const ph = read("components/PlannedHoleParts.jsx"), vm = read("modules/ViewerModule.jsx"), sm = read("components/SurfaceMappingPanel.jsx");
+  const ph = read("components/PlannedHoleParts.jsx"), vm = viewerWithSidebar(), sm = read("components/SurfaceMappingPanel.jsx");
   assert.doesNotMatch(ph, /range above \(in \\"Geophysical voxel ranges\\"\)/);
   assert.match(ph, /range in Targeting > Voxel ranges/);
   assert.doesNotMatch(vm, /Cuts the visible voxel model\(s\)\/drilling/);

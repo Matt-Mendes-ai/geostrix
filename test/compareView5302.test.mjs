@@ -1,5 +1,6 @@
 // TASKS.csv #5302b — Compare's split draw (src/modules/viewer/compareView.js): two viewports of one camera, each side drawing only its outputs, and
 // everything put back after the frame; the Difference cells in scene coordinates. Synthetic meshes and cells only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -51,7 +52,7 @@ test("#5302 the differing cells sit at their world centres in scene axes (x E, y
 });
 
 test("#5302 Clip to a boundary and Offset copy moved to viewer/importSolid.js, loaded on use (the startup bundle)", () => {
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), is = readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8");
+  const vm = viewerWithSidebar(), is = readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8");
   assert.ok(!/clipSurfaceToArea|import\("..\/lib\/offsetSurface\.js"\)/.test(vm), "no longer in ViewerModule");
   assert.match(is, /export async function makeClippedSurface\(c, s\)/);
   assert.match(is, /export async function makeOffsetSurface\(c, s\)/);
@@ -60,7 +61,7 @@ test("#5302 Clip to a boundary and Offset copy moved to viewer/importSolid.js, l
 });
 
 test("#5302 the section window is sent the pair: both places ViewerModule hands a section over pass `compare` on", () => {
-  const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const vm = viewerWithSidebar();
   assert.equal((vm.match(/voxelSlices, compare, surfaceTraces[^\n]*= await buildSectionPayload\(/g) || []).length, 2);
   assert.equal((vm.match(/openSectionOrSay\(\{ id[^\n]*compare \/\* #5302 \*\/,/g) || []).length, 2);
   assert.equal((vm.match(/await buildSectionPayload\(/g) || []).length, 2, "a third place would need it too");

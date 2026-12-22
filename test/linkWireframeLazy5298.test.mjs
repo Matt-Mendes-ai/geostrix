@@ -1,5 +1,6 @@
 // TASKS.csv #5298 — "Link outlines" (#903 / #894 / #874) moved out of ViewerModule.jsx into the lazily loaded viewer/importSolid.js for startup size:
 // the same solid, list entry, re-link in place and refusal as before. Synthetic outlines only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -38,7 +39,7 @@ test("#5298 outlines that cannot be linked are refused with a notice, nothing ad
 });
 
 test("#5298 ViewerModule keeps one line for it: the lazy import with the state it needs", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /const linkWireframe = async \(name\) => \(await import\("\.\/viewer\/importSolid\.js"\)\)\.linkWireframe\(\{ sections, boundaries, wireframeEnds, originRef, implicitGroupRef, implicitSurfaces, implicitMeshesRef, setImplicitSurfaces, setNotices \}, name\)/);
   assert.doesNotMatch(v, /linkPlanOutlines/);
 });

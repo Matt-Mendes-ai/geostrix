@@ -1,5 +1,6 @@
 // TASKS.csv #4103 — the traced line as fault / vein evidence: the Faults builder builds a plane (or an order 2 / 3 surface) from it, a poorly constrained or map-dip trace is a guess, the Vein / dyke pane
 // builds the fitted surface with its result, the fit is told in words with its warnings, and every control is still reachable. The fit itself is in traceFit4103.test.mjs.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -155,7 +156,7 @@ test("#4103 wiring: the Faults builder lists every imported line and adds the ch
   for (const k of ['data-vein-line=""', "traceLines(props.mapLayers)", "tracedEvidence(chosen", "buildVeinFromLine({", 'tr("Build the vein surface")', "<TraceFitBlock", "runVeinModel(veinTarget)", "setVeinTarget(e.target.value); setLineSel((p) => ({ ...p, id: \"\" }))"]) assert.ok(vp.includes(k), `Vein pane: ${k}`);
   assert.match(mp, /<VeinPane \{\.\.\.\{[^}]*vein_units, props \}\} \/>/);
   // the Faults pane builds its planes through addWorldMeshSurface: it must reach ModellingPanes (commit fdb819c1d, #4028, had dropped it from the mount's props, and Build made nothing, silently)
-  assert.match(read("src/modules/ViewerModule.jsx"), /<ModellingPanes \{\.\.\.\{ setStackUnits,[\s\S]*?, addWorldMeshSurface \/\* TASKS\.csv #4103/);
+  assert.match(viewerWithSidebar(), /<ModellingPanes \{\.\.\.\{ setStackUnits,[\s\S]*?, addWorldMeshSurface \/\* TASKS\.csv #4103/);
   assert.ok(mp.includes("addWorldMeshSurface: _addWorldMeshSurface"), "ModellingPanes names it (test #991), and the Faults pane gets the whole props");
   assert.ok(fb.includes("addWorldMeshSurface") && fb.includes("addSurface: addWorldMeshSurface"));
   const fr = read("src/modules/viewer/faultRun.js");

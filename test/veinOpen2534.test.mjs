@@ -1,5 +1,6 @@
 // TASKS.csv #2534 — Vein: P in the pit took 225 of 254 intercepts that start at a collar or end at the end of the hole as walls, and said
 // nothing: their thickness is a minimum. The run now counts them; the surface row no longer prints a volume to 0.1 m³.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,7 +24,7 @@ test("wired: the vein run says it; the surface row prints three significant figu
   const r = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(r, /const oi = openIntercepts\(used, lenOf\);/);
   assert.match(r, /oi\.open > oi\.of \/ 2 \? tr\(" Most intercepts are open/);
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /\{Number\(expandedSurfaceVolume\.volumeM3\.toPrecision\(3\)\)\.toLocaleString\(\)\} m³/);
   assert.equal(Number((736370.9).toPrecision(3)).toLocaleString("en"), "736,000");
 });

@@ -1,4 +1,5 @@
 // TASKS.csv #1268 import checks; #1179 a logged structure's reach; #1234 calculator picks kept; #1192 repeated surface names
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 const T = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); // TASKS.csv #4125 — the clock the app shows (locale), not a fixed 24-hour form
@@ -55,7 +56,7 @@ test("#1192 repeated surface names carry their run's time; unique names stay as 
 });
 
 test("#1192 the dropdowns use the labels", () => {
-  const v = read("src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.doesNotMatch(v, /otherSurfaces\.map\(\(o\) => <option key=\{o\.id\} value=\{o\.id\}>\{o\.name\}/);
   assert.match(read("src/components/SurfaceQueryModal.jsx"), /surfaceOptionLabels\(surfaces\)/);
 });

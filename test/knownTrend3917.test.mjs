@@ -1,6 +1,7 @@
 // TASKS.csv #3917 — "I know my trend" from three points clicked in the 3D view, or from a modelled or imported surface (lib/trendCandidates.js
 // planeFromThreePoints, surfaceTrend), in words like the typed one, with the disc; points nearly in a line, or a surface along a line or lying
 // flat, said plainly. SYNTHETIC points only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -58,5 +59,5 @@ test("#3917 the helper: the 3D view's click route (the explicit surface's), thre
   const m = modellingPanesSource();
   assert.equal(m.split("\n").filter((l) => l.includes("<TrendHelper ")).length, 1);
   assert.match(m, /<TrendHelper [^\n]*explicitClickRef=\{explicitClickRef\} setExplicitPickFor=\{setExplicitPickFor\} worldPointFromHits=\{worldPointFromHits\}/);
-  assert.doesNotMatch(read("../src/modules/ViewerModule.jsx"), /TrendHelper|trend-helper/);
+  assert.doesNotMatch(viewerWithSidebar(), /TrendHelper|trend-helper/);
 });

@@ -4064,7 +4064,7 @@
   "alpha-only pick": "قياس ألفا فقط",
   "alpha-only picks": "قياسات ألفا فقط",
   "{what} hit an error and was closed.": "واجه {what} خطأ وأُغلق.",
-  "Your project is still open and nothing has been lost. Saving now is a good idea.": "مشروعك لا يزال مفتوحًا ولم يُفقد شيء. الحفظ الآن فكرة جيدة.",
+  "Nothing has been lost. Saving now is a good idea.": "لم يُفقد شيء. الحفظ الآن فكرة جيدة.",
   "The project could not be saved: {error}": "تعذر حفظ المشروع: {error}",
   "Save project…": "حفظ المشروع…",
   "Try again": "إعادة المحاولة",
@@ -17206,5 +17206,6 @@
   "Depths in feet too? Choose Feet.": "هل الأعماق بالأقدام أيضًا؟ اختر الأقدام.",
   "Volumes and tonnes dropped: {names}.": "أُزيلت الأحجام والأطنان: {names}.",
   "Typed distances are unchanged.": "المسافات المكتوبة لا تتغير.",
-  "{file} is in feet.\n\nOK: use {name}.\nCancel: keep {cur}.": "{file} بالأقدام.\n\nموافق: استخدام {name}.\nإلغاء: الإبقاء على {cur}."
+  "{file} is in feet.\n\nOK: use {name}.\nCancel: keep {cur}.": "{file} بالأقدام.\n\nموافق: استخدام {name}.\nإلغاء: الإبقاء على {cur}.",
+  "Load failed: {message}": "فشل التحميل: {message}"
 }

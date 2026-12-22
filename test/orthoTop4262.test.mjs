@@ -1,5 +1,6 @@
 // TASKS.csv #4262 (the perspective-picking family: #3838, #3839, #4171, #4173, #4236) — a flat map view (an orthographic Top camera) while a
 // drawing tool is on, derived from the orbit state; and the labels drawn whole while the 3D slice is on (#4227 (5), left over). Synthetic only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -98,7 +99,7 @@ test("#4262 the labels outside the slab sit out the declutter, so the slab's own
   assert.deepEqual(holes.children.map((c) => !!c.userData.outOfSlab), [false, false, false]);
   assert.deepEqual(markOutOfSlab([holes], []), [], "and then nothing to do");
   assert.match(read("../src/lib/viewer/holeLabels.js"), /const hidden = \(sp\) => sp\.userData\?\.holeHidden === true \|\| sp\.userData\?\.outOfSlab === true;/);
-  assert.match(read("../src/modules/ViewerModule.jsx"), /resortTransparentVoxels\(now, camera, Object\.values\(voxelMeshesRef\.current\)\);\r?\n\s+markOutOfSlab\(sliceLabelGroups\(\), slicePlanesRef\.current\);/);
+  assert.match(viewerWithSidebar(), /resortTransparentVoxels\(now, camera, Object\.values\(voxelMeshesRef\.current\)\);\r?\n\s+markOutOfSlab\(sliceLabelGroups\(\), slicePlanesRef\.current\);/);
 });
 
 test("#4262 with no slice the frame is one pass, as before", () => {
@@ -111,7 +112,7 @@ test("#4262 with no slice the frame is one pass, as before", () => {
 });
 
 test("#4262 wiring: the view renders, picks and projects with the active camera; the capture keeps the slice and its labels whole", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /const orthoTop = createOrthoTop\(camera, camState, setFlatMapOn, \(cs\) => orthoGroundRef\.current\?\.\(cs\) \?\? null\); orthoTopRef\.current = orthoTop;/);
   // the handle is itself ref-shaped: activeCameraRef.current must be a camera, never the handle (found live: a useRef around it gave every click the raycaster's default ray)
   assert.match(v, /const \[activeCameraRef\] = useState\(\(\) => activeCameraHandle\(cameraRef, orthoTopRef\)\);/);

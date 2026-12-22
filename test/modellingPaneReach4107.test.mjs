@@ -3,6 +3,7 @@
 // ModellingPanes). The Faults pane's Build made nothing from v0.2.9 to v0.2.15 that way (#4103: a name read through the pass-through `props`). Every
 // hop is checked here: each pane's parameters against what ModellingPanes passes at its mount, and the names the Faults builder reads through
 // `props` against what ViewerModule passes to ModellingPanes.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -57,7 +58,7 @@ test("#4107 every 3D Modelling pane is passed every name it reads (its Build but
 });
 
 test("#4107 the Faults builder's names, read through the pass-through props, all reach ModellingPanes from ViewerModule", () => {
-  const vm = read("src/modules/ViewerModule.jsx");
+  const vm = viewerWithSidebar();
   const at = vm.indexOf("<ModellingPanes {...{");
   assert.ok(at > 0, "ViewerModule's mount of ModellingPanes not found");
   const passed = new Set(names(inside(vm, at + "<ModellingPanes {...".length)).map((n) => n.name));

@@ -1,5 +1,6 @@
 // TASKS.csv #2695 — Grade estimation's volumeShells and checkedHoleIds were rebuilt on every ViewerModule render while the dialog
 // was open: the closed solids' world copies are now cached per mesh geometry and the same array comes back while nothing changed.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -41,7 +42,7 @@ test("a new surface object, a moved origin, an edited position buffer or a remov
 });
 
 test("ViewerModule passes the cached list and one memoized Set", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /const closedShellsForEstimation = \(\) => \(shellsRef\.current = closedShellsOf\(implicitSurfaces, implicitMeshesRef\.current, originRef\.current, shellsRef\.current\)\);/);
   assert.match(v, /const checkedHoleIds = useMemo\(\(\) => new Set\(/);
   assert.equal((v.match(/checkedHoleIds=\{checkedHoleIds\}/g) || []).length, 3); // 3: Evidence overlay too (#3344)

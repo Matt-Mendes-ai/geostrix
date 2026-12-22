@@ -1,4 +1,5 @@
 // TASKS.csv #1172, #1175, #1177, #1185, #1232, #1269, #1285
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,7 +15,7 @@ test("#1172 units follow the method unless the geologist typed their own", () =>
 });
 
 test("#1175 no message sends anyone to a pane that moved", () => {
-  for (const f of ["src/components/DcipPanel.jsx", "src/components/InterpretPane.jsx", "src/components/InversionPanel.jsx", "src/modules/viewer/modellingRuns.js", "src/modules/ViewerModule.jsx"]) {
+  for (const f of ["src/components/DcipPanel.jsx", "src/components/InterpretPane.jsx", "src/components/InversionPanel.jsx", "src/modules/viewer/modellingRuns.js", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx"]) {
     const s = read(f);
     assert.doesNotMatch(s, /tr\("[^"]*Geophysics (>|→) (Terrain|Map layers)/, f);
     assert.doesNotMatch(s, /Terrain section above/, f);
@@ -68,5 +69,5 @@ test("#1180 a fence covers the drilling unless asked for the models, and counts 
   assert.ok(Math.abs(fenceSectionCount(onlyHoles, 0, 1000, traces) - 6) <= 1, String(fenceSectionCount(onlyHoles, 0, 1000, traces))); // traces: #2040 — the slabs the 5 km segment crosses
   assert.ok(fenceSectionCount(fenceExtentPoints(models, traces, true), 0, 1000, traces) >= 6); // #2040 — the empty slabs between the hole and the model are not sections
   assert.equal(fenceSectionCount([], 0, 1000), 0);
-  assert.match(read("src/modules/ViewerModule.jsx"), /n > 50 && !await askConfirm/);
+  assert.match(viewerWithSidebar(), /n > 50 && !await askConfirm/);
 });

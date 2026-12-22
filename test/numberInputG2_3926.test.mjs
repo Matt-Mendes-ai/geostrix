@@ -1,5 +1,6 @@
 // TASKS.csv #3926 group G2 — coordinates and ground geometry: the number boxes read '0,05' as 0.05 (components/NumberInput.jsx), an empty box
 // stays 'not set' where it meant that, a min / max is kept with a plain line, and a box that kept its text in state still gets text
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -58,7 +59,7 @@ test("a box that filled its row still does (wrapStyle), and the survey grid's az
 });
 
 test("StrixViewer: the grid, the section buffer and ViewerModule's seven boxes (section, slice, series, offset)", () => {
-  const vp = read("modules/viewer/ViewerParts.jsx"), vm = read("modules/ViewerModule.jsx");
+  const vp = read("modules/viewer/ViewerParts.jsx"), vm = viewerWithSidebar();
   assert.match(vp, /import NumberInput from "\.\.\/\.\.\/components\/NumberInput\.jsx";/);
   assert.match(vm, /import NumberInput from "\.\.\/components\/NumberInput\.jsx";/);
   for (const [f, s] of [["ViewerParts", vp], ["ViewerModule", vm]]) assert.doesNotMatch(s, /<input[^>]*type="number"/, f);

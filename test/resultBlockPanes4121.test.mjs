@@ -1,10 +1,11 @@
 // TASKS.csv #4121 (#4107 sweep) — the unit model's Result block (its long 'Built N blocks...' line) showed under every 3D Modelling pane, and in
 // the geoML pane it stacked with geoML's own block. Each block now shows in the panes that make its kind of result, and with no pane open.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const v = viewerWithSidebar().replace(/\r\n/g, "\n");
 const setOf = (name) => new Set(JSON.parse(`[${v.match(new RegExp(`const ${name} = new Set\\(\\[([^\\]]*)\\]`))[1].replace(/\/\*[\s\S]*?\*\//g, "")}]`));
 
 test("the unit model's block: the unit-model panes, no pane, or Solid blocks from surfaces opened", () => {

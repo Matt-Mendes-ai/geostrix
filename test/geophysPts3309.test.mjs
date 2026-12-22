@@ -1,6 +1,7 @@
 // TASKS.csv #3309 (Galore Creek review: 543,820 IP points; every zoom, Fit, Method pick, units keystroke, import or removal froze the window
 // 3-8 s) — lib/viewer/geophysPts.js draws the survey points per survey into compact batches (no object per point) and rebuilds a survey only
 // when what it draws changed; a tooltip is made when read. Colours are makeSurveyColorer's.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -115,7 +116,7 @@ test("245,066 points: built in well under the 2.8 s one cloud took; an unchanged
 });
 
 test("wired: the 3D View's build syncs per survey and keeps the surveys for the tooltip", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const v = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.match(v, /syncGeophysPts\(g, rows, \{ opts: \{ stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax \}, surveys: geophysSurveys,/);
   assert.match(v, /tipOf: \(row\) => geophysTipText\(row, geophysSurveysRef\.current\)/);
   assert.doesNotMatch(v.slice(v.indexOf("const buildGeophysPts = () => {"), v.indexOf("const geophysSymbolMppRef")), /PickStandIn|clearGroup/);

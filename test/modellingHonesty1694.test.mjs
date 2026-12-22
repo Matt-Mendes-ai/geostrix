@@ -1,11 +1,12 @@
 // TASKS.csv #1694 (review #1645, Copley) and #2232 (review #2174, WA gold) — side 5's hand-backs in ViewerModule: the empty Generated
 // surfaces list gives an instruction (not changelog and backlog notes), and an imported solid in a project with no CRS does not claim
 // to be in the placeholder EPSG.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const s = (fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/exportSurface.js", import.meta.url), "utf8")) /* #3996: moved out of ViewerModule */;
+const s = (viewerWithSidebar() + fs.readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/exportSurface.js", import.meta.url), "utf8")) /* #3996: moved out of ViewerModule */;
 
 test("#1694 the empty Generated surfaces list: one instruction; the 'saved with the project' sentence is its tooltip", () => {
   assert.ok(!s.includes("Binding a surface to a saved theme is still a follow-up"));

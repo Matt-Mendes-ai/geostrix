@@ -1,6 +1,7 @@
 // TASKS.csv #3961 — ~45 kB of startup JavaScript moved out of the first screen's chunk with no change in behaviour: Layout's page helpers load
 // with the first capture result (store.jsx), the capture's three scale figures and the estimation constants the 3D View needs at startup are
 // split into captureScale.js / estimationConsts.js (re-exported unchanged), and five parts the first screen never draws are lazy (lazyPart).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,10 +13,10 @@ import * as consts from "../src/lib/estimationConsts.js";
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("no static import of the moved modules on the startup path", () => {
-  const store = read("../src/lib/store.jsx"), viewer = read("../src/modules/ViewerModule.jsx"), app = read("../src/App.jsx");
+  const store = read("../src/lib/store.jsx"), viewer = viewerWithSidebar(), app = read("../src/App.jsx");
   for (const m of ["layoutGeometry", "layoutLinks", "layoutPlace", "estimationMeta"]) assert.doesNotMatch(store, new RegExp(`^import [^\\n]* from "\\./${m}\\.js"`, "m"), `store: ${m}`);
   for (const m of ["layoutGeometry", "estimationMeta"]) assert.doesNotMatch(viewer, new RegExp(`^import [^\\n]* from "\\.\\./lib/${m}\\.js"`, "m"), `ViewerModule: ${m}`);
-  for (const [name, path] of [["ModeRibbons", "./viewer/ModeRibbons.jsx"], ["StopeRunRows", "./viewer/StopeRunRows.jsx"], ["PromptModal", "../components/PromptModal.jsx"], ["ClosureNote", "./viewer/ClosureNote.jsx"], ["FenceOptions", "./viewer/FenceOptions.jsx"]]) {
+  for (const [name, path] of [["ModeRibbons", "./viewer/ModeRibbons.jsx"], ["StopeRunRows", "./StopeRunRows.jsx"], ["PromptModal", "../components/PromptModal.jsx"], ["ClosureNote", "./ClosureNote.jsx"], ["FenceOptions", "./viewer/FenceOptions.jsx"]]) {
     assert.ok(viewer.includes(`const ${name} = lazyPart(() => import("${path}"));`), name);
   }
   assert.ok(app.includes('const SaveRecoveredModal = lazyPart(() => import("./components/SaveRecoveredModal.jsx"));'));

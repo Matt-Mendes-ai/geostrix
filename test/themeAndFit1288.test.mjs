@@ -1,10 +1,11 @@
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { wrapText } from "../src/lib/figureFurniture.js";
 
 const read = (f) => readFileSync(f, "utf8");
-const viewer = read("src/modules/ViewerModule.jsx");
+const viewer = viewerWithSidebar();
 test("#1181 Fit frames the holes, the full extent stays on the menu", () => {
   // #2092 — on the Surface Geology tab the Fit button frames everything shown; elsewhere the holes, as before
   assert.match(viewer, /<button data-btn-own="" onClick=\{fitButton\}/);

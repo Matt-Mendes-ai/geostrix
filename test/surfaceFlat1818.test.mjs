@@ -1,12 +1,13 @@
 // TASKS.csv #1818 / #1819 (review #1646, Kodiak) — samples without a z are drawn flat when there is no terrain, and the anomaly
 // classes are computed on every sample (drawn or not), so the legend, the drawn colours and the class CSV describe the survey
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { anomalyClasses } from "../src/lib/anomalyMap.js";
 import { anomalyClassRows } from "../src/lib/tableExports.js";
 
-const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+const v = viewerWithSidebar();
 // TASKS.csv #2485 — the placement and its notices moved out of ViewerModule
 const pl = readFileSync(new URL("../src/lib/viewer/surfacePlacement.js", import.meta.url), "utf8");
 const notes = readFileSync(new URL("../src/modules/viewer/SurfacePlacementNotices.jsx", import.meta.url), "utf8");

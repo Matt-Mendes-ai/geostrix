@@ -4064,7 +4064,7 @@
   "alpha-only pick": "pick solo con alfa",
   "alpha-only picks": "picks solo con alfa",
   "{what} hit an error and was closed.": "{what} tuvo un error y se cerró.",
-  "Your project is still open and nothing has been lost. Saving now is a good idea.": "Su proyecto sigue abierto y no se perdió nada. Es buena idea guardar ahora.",
+  "Nothing has been lost. Saving now is a good idea.": "No se perdió nada. Es buena idea guardar ahora.",
   "The project could not be saved: {error}": "No se pudo guardar el proyecto: {error}",
   "Save project…": "Guardar proyecto…",
   "Try again": "Reintentar",
@@ -17206,5 +17206,6 @@
   "Depths in feet too? Choose Feet.": "¿Profundidades también en pies? Elija Pies.",
   "Volumes and tonnes dropped: {names}.": "Volúmenes y toneladas eliminados: {names}.",
   "Typed distances are unchanged.": "Las distancias escritas no cambian.",
-  "{file} is in feet.\n\nOK: use {name}.\nCancel: keep {cur}.": "{file} está en pies.\n\nAceptar: usar {name}.\nCancelar: conservar {cur}."
+  "{file} is in feet.\n\nOK: use {name}.\nCancel: keep {cur}.": "{file} está en pies.\n\nAceptar: usar {name}.\nCancelar: conservar {cur}.",
+  "Load failed: {message}": "Error al cargar: {message}"
 }

@@ -1,9 +1,10 @@
 // TASKS.csv #1528 (review #1497, Lawyers) — opacity in place, no desurvey rebuild without a survey, debounced style sliders
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+const src = viewerWithSidebar();
 const modal = readFileSync(new URL("../src/components/LayerStyleModal.jsx", import.meta.url), "utf8");
 
 test("the big build reads the style key without the in-place opacities", () => {

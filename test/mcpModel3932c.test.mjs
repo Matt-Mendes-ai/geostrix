@@ -2,6 +2,7 @@
 // build_grade_estimate (Grade estimation's own dialog, components/useMcpEstimate.js), add_grade_shell_blocks (the last shell's own cells, lib/lastShellCells.js),
 // build_vein / build_alteration (guided/guidedTools.js VEINS, ALTERATION through useMcpModelActions.js), and add_block_model's refusal naming the routes that work.
 // Synthetic data only (made-up holes DH-23-xx); the engine and the dialog are stand-ins.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -175,7 +176,7 @@ test("#3932c through runChange: each tool answers short, with Undo in the toast;
 });
 
 test("#3932c wiring: StrixViewer opens the dialog and passes the request on; the dialog answers from its own state; the shell run keeps its cells; none of it at startup", () => {
-  const vm = read("../src/modules/ViewerModule.jsx"), gm = read("../src/components/GradeEstimationModal.jsx"), mr = read("../src/modules/viewer/modellingRuns.js"), wk = read("../src/lib/estimation.worker.js"), a = read("../src/lib/mcpActions.js");
+  const vm = viewerWithSidebar(), gm = read("../src/components/GradeEstimationModal.jsx"), mr = read("../src/modules/viewer/modellingRuns.js"), wk = read("../src/lib/estimation.worker.js"), a = read("../src/lib/mcpActions.js");
   assert.match(vm, /useModuleAction\(\["mcp-estimate-open"\], \(_a, p\) => \{ setGradeEstOpen\(true\); requestModuleAction\("mcp-estimate", p\); \}\);/);
   assert.match(vm, /runAlterationModel \/\* #3932 batch 3 \*\/,/); assert.match(vm, /busy: implicitBusy \|\| veinBusy \|\| numericBusy \|\| alterationBusy,/);
   assert.match(gm, /useMcpEstimate\(\(\) => \(\{ symbols, symbol, setSymbol, sourceKey, setSourceKey, run, running, result, error, weakFitAsk, overLimit, reachPending, bounds, unsReady: uns\.ready,/);

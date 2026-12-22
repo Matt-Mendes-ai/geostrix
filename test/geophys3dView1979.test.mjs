@@ -1,4 +1,5 @@
 // TASKS.csv #1979 — the Geophysics tab shows the 3D View's own viewport beside its sidebar (one scene, no second renderer)
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,7 +16,7 @@ test("App shows the one ViewerModule, bare, while Geophysics asks for it, and ke
 });
 
 test("bare: no ribbon, no sidebar, no drop import; the viewport sits after the Geophysics sidebar", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /export default function ViewerModule\(\{ mode = "view", visible = true, bare = false \}\)/);
   assert.equal((v.match(/show=\{visible\}/g) || []).length, 0);
   assert.ok((v.match(/show=\{visible && !bare\}/g) || []).length >= 3); // #3904: the three mode ribbons take it through ModeRibbons

@@ -1,4 +1,5 @@
 // TASKS.csv #1276 — the cap on open section windows, and #1292 the ribbon's last two fitting stages
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -31,7 +32,7 @@ test("#1276 the handler refuses past the cap only for a NEW window, after the re
 });
 
 test("#1276 every section the 3D view opens says so when it is refused", () => {
-  const src = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const src = viewerWithSidebar();
   assert.equal((src.match(/\bopenSectionWindow\(\{/g) || []).length, 0, "no direct call left: they go through openSectionOrSay");
   assert.ok((src.match(/\bopenSectionOrSay\(\{/g) || []).length >= 2);
   assert.match(src, /r\?\.refused/);

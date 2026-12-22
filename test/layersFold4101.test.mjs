@@ -2,12 +2,13 @@
 // style and the assay element picker are ONE fold, "More display options", after the layer rows. Folded, not hidden: the reachable set is pinned here — what is inside the
 // fold, what stays outside (the Collars / Survey buttons, every layer row, the assays' eye / count / Clear / Bars), that the fold opens by itself while no element is
 // chosen, and that open / closed is remembered per computer, never in the project.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const viewer = read("../src/modules/ViewerModule.jsx"), fold = read("../src/modules/viewer/ViewerParts.jsx");
+const viewer = viewerWithSidebar(), fold = read("../src/modules/viewer/ViewerParts.jsx");
 const open = viewer.indexOf("<MoreDisplayFold "), close = viewer.indexOf("</MoreDisplayFold>");
 const inside = viewer.slice(open, close), before = viewer.slice(0, open);
 

@@ -1,5 +1,6 @@
 // TASKS.csv #3962 P2 — a suggested drill program (design.md 1.3-1.5): pads, candidates, cost from the drill rates, the four rules, greedy
 // selection "as if drilled", the limits, the diminishing-returns line. Synthetic data only: a Gaussian field drilled by straight holes.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalStream, cholesky } from "../src/lib/drillPlanner/gaussian.js";
@@ -157,7 +158,7 @@ test("the Drill program card and the section's wiring: cautions in view, the pan
   assert.match(section, /notes: english\(/, "a hole's note is project data: English");
   assert.match(section, /runProgram\(\{ kind: "program"/); // the first pass split over workers (speed)
   assert.match(readFileSync(new URL("../src/components/ProbableGradePanel.jsx", import.meta.url), "utf8"), /<DrillProgramSection /);
-  assert.doesNotMatch(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /DrillProgram|drillPlanner/);
+  assert.doesNotMatch(viewerWithSidebar(), /DrillProgram|drillPlanner/);
 });
 
 import { scoreCandidates } from "../src/lib/drillPlanner/program.js";

@@ -1,5 +1,6 @@
 // TASKS.csv #1981 — the 3D View closed ("reading 'length'") on a project with a collar that has no desurveyed trace:
 // the assay-marker build looked the trace up before checking it existed (#1500 moved the lookup above the guard)
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,7 +15,7 @@ test("traceLookup accepts a missing trace", () => {
 });
 
 test("the assay-marker build checks for a trace before looking it up", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const v = viewerWithSidebar().replace(/\r\n/g, "\n");
   const i = v.indexOf("pts = rows && traceOf.get(c.hole_id);"); // #3117: per element, the rows first
   assert.ok(i > 0);
   const guard = v.indexOf("if (!pts?.length) return;", i), look = v.indexOf("looks.set(c.hole_id, traceLookup(pts));", i);
