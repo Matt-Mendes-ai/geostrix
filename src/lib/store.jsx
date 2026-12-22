@@ -1825,7 +1825,10 @@ export function StoreProvider({ children }) {
       const activeWorth = snap.hasWork && activeDirty;
       if (!activeWorth && !background.length) {
         // Nothing unsaved anywhere: a leftover recovery file would only offer already-saved work later.
-        if (lastAutosaveSigRef.current) { autosaveClear(); lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); sayAutosave({ at: null }); } // #3619 — nothing unsaved: the line goes
+        if (lastAutosaveSigRef.current) { // #3619 — nothing unsaved: the line goes
+          const there = lastAutosaveSigRef.current = []; autosaveSentRef.current = new Map(); sayAutosave({ at: null });
+          autosaveClear().then((r) => { if (r?.ok !== false && lastAutosaveSigRef.current === there) lastAutosaveSigRef.current = null; }, () => {}); // #5385 — forgotten only once it is gone
+        }
         return;
       }
       const { hasWork: _drop, ...payload } = snap;
