@@ -83,7 +83,7 @@ export default function DecidingHolePane({ collars }) {
         {busy ? <button type="button" className="gs-btn gs-btn--sm" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button>
           : <button type="button" className="gs-btn gs-btn--sm" onClick={run}>{tr("Find")}</button>}
       </div>
-      {error && <div role="alert" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-error-text, var(--color-warn-text))" }}>{error}</div>}
+      {error && <div role="alert" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{error}</div>}
       {result && !result.rows.length && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{tr("None decides.")}</div>}
       {result && result.rows.length > 0 && (
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-xs)", color: "var(--color-text)" }}>

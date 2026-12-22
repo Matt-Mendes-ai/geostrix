@@ -55,7 +55,7 @@ export function ensembleSampler(models, origin) {
       for (const { label, ix } of ixs) { const p = ix.get(x, y, z); if (p != null) any = true; if (p > 0) out.push([label, p]); }
       return any ? out : null;
     },
-    cell: Math.max(0, ...ixs.map((m) => m.ix.cell)),
+    cell: ixs.reduce((c, m) => Math.max(c, m.ix.cell), 0),
   };
 }
 
