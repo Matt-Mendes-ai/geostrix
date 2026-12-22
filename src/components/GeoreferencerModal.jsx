@@ -154,7 +154,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
     </details>
   );
   const steps = [
-    { key: "image", label: tr("Image"), primary: { label: tr("Next: points"), disabled: !img }, render: () => (<>
+    { key: "image", label: tr("Image"), primary: { label: tr("Next: points"), disabled: !img }, hint: img ? "" : tr("Choose an image."), render: () => (<>
       {img ? (
         <div style={{ border: "1px solid var(--color-border)", alignSelf: "flex-start" }}>
           <canvas width={dispW} height={dispH} aria-label={tr("The image")} role="img" style={{ display: "block", background: "#ececec" }}

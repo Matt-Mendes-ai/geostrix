@@ -263,7 +263,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
                 </div>
               )}
             </div>
-    </>), primary: { label: tr("Next: points"), disabled: !img } },
+    </>), primary: { label: tr("Next: points"), disabled: !img }, hint: img ? "" : tr("Choose an image.") },
     { key: "points", label: tr("Points"), render: () => (<>
             <div style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
               <ImageTiePointCanvas image={img} points={points} maxSize={DISPLAY_MAX} // TASKS.csv #632 — zoom / pan / drag points
