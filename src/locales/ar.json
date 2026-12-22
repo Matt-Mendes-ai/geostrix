@@ -17195,5 +17195,10 @@
   "Type the dip direction too.": "اكتب اتجاه الميل أيضًا.",
   "Assumes a flat body.": "يفترض جسمًا أفقيًا.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "استُبعد {n} من ثقوب الحفر على أقل من {d}° من الجسم: {holes}.",
-  "Sensitive to the dip": "حساس لزاوية الميل"
+  "Sensitive to the dip": "حساس لزاوية الميل",
+  "Open the sample again.": "افتح مشروع العيّنة مرة أخرى.",
+  "Couldn't save {name}.": "تعذّر حفظ {name}.",
+  "Close the file in other programs, or save under another name.": "أغلق الملف في البرامج الأخرى، أو احفظه باسم آخر.",
+  "Export points, lines, surfaces or a block model, then import that file.": "صدّر نقاطًا أو خطوطًا أو أسطحًا أو نموذج كتل، ثم استورد ذلك الملف.",
+  "Fix the rows in their file and import it again.": "صحّح الصفوف في ملفها ثم استورده مرة أخرى."
 }

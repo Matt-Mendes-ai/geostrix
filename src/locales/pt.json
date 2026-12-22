@@ -17195,5 +17195,10 @@
   "Type the dip direction too.": "Digite também a direção do mergulho.",
   "Assumes a flat body.": "Pressupõe um corpo horizontal.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "{n} furo(s) a menos de {d}° do corpo ficaram de fora: {holes}.",
-  "Sensitive to the dip": "Sensível ao mergulho"
+  "Sensitive to the dip": "Sensível ao mergulho",
+  "Open the sample again.": "Abra o projeto de exemplo novamente.",
+  "Couldn't save {name}.": "Não foi possível salvar {name}.",
+  "Close the file in other programs, or save under another name.": "Feche o arquivo em outros programas ou salve com outro nome.",
+  "Export points, lines, surfaces or a block model, then import that file.": "Exporte pontos, linhas, superfícies ou um modelo de blocos e importe esse arquivo.",
+  "Fix the rows in their file and import it again.": "Corrija as linhas no arquivo delas e importe-o novamente."
 }

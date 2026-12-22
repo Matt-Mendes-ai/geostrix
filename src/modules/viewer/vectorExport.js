@@ -6,6 +6,7 @@ import { errorNotice, notice, appendNotice } from "../../lib/notices.js";
 import { saveFile } from "../../lib/desktop.js";
 import { loadGpkg } from "../../lib/viewer/importHelpersCore.js";
 import { crsCell } from "../../lib/crsCell.js";
+import { lockedSave, saveError } from "../../lib/describeError.js"; // TASKS.csv #5217 B4
 
 export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
   const exportVectorShapefile = async (kind, key, label, built = null) => { // built: #1025 — a map layer / boundary / sample set
@@ -20,10 +21,10 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
         filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }],
         content: zipBytes /* #1040 bytes */,
       });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; } // cancelled: say nothing
+      if (!res?.ok) { if (res?.error) throw saveError(res); return; } // cancelled: say nothing
       setNotices((p) => [...p, appendNotice(notice("Exported {features} feature(s) from \"{label}\" as a shapefile (.zip — .shp/.shx/.dbf{v}).", { features: features.length, label, v: project?.epsg ? tr("/.prj") : "" }), tx.bearingAttributeNote(features, ex?.tie) /* #3187 */)]);
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("Shapefile export failed: {message}", { message: err.message }))]);
+      setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("Shapefile export failed: {message}", { message: err.message }))]);
     }
   };
 
@@ -41,10 +42,10 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
         filters: [{ name: "GeoPackage", extensions: ["gpkg"] }],
         content: gpkgBytes /* #1040 bytes */,
       });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; } // cancelled: say nothing
+      if (!res?.ok) { if (res?.error) throw saveError(res); return; } // cancelled: say nothing
       setNotices((p) => [...p, appendNotice(notice("Exported {features} feature(s) from \"{label}\" as a GeoPackage (.gpkg).", { features: features.length, label }), tx.bearingAttributeNote(features, ex?.tie) /* #3187 */)]);
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("GeoPackage export failed: {message}", { message: err.message }))]);
+      setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("GeoPackage export failed: {message}", { message: err.message }))]);
     }
   };
 
@@ -59,10 +60,10 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       if (!toLonLat) throw new Error(tr("EPSG:{epsg} cannot be converted to latitude / longitude.", { epsg }));
       const gj = fmt === "geojson", ext = gj ? "geojson" : "kml";
       const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${ext}`, filters: [{ name: gj ? "GeoJSON" : "KML", extensions: [ext] }], content: gj ? ox.featuresToGeoJson(built, { name: label, toLonLat }) : ox.featuresToKml(built, { name: label, toLonLat, ...kmlOpts }) });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; }
+      if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p, gj ? notice("Exported {features} feature(s) from \"{label}\" as GeoJSON (WGS84 longitude / latitude).", { features: built.features.length, label }) : notice("Exported {features} feature(s) from \"{label}\" as KML (WGS84 latitude / longitude).", { features: built.features.length, label })]);
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(fmt === "geojson" ? tr("GeoJSON export failed: {message}", { message: err.message }) : tr("KML export failed: {message}", { message: err.message }))]);
+      setNotices((p) => [...p, lockedSave(err) || errorNotice(fmt === "geojson" ? tr("GeoJSON export failed: {message}", { message: err.message }) : tr("KML export failed: {message}", { message: err.message }))]);
     }
   };
 
@@ -81,10 +82,10 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
         filters: [{ name: "DXF", extensions: ["dxf"] }],
         content: dxfText,
       });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; } // cancelled: say nothing
+      if (!res?.ok) { if (res?.error) throw saveError(res); return; } // cancelled: say nothing
       setNotices((p) => [...p, notice("Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12, elevations kept). A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.", { features: features.length, label, v: valueLayer ? tr(" (one per logged value{v2})", { v2: pickLabel ? tr(", picks labelled dip/dip direction") : "" }) : "" })]); // #1060
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("DXF export failed: {message}", { message: err.message }))]);
+      setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("DXF export failed: {message}", { message: err.message }))]);
     }
   };
   // TASKS.csv #2631 — GOCAD ASCII: points as a VSet (.vs) with the numeric attributes as properties, lines as a PLine (.pl); lib/gocadWrite.js
@@ -96,14 +97,14 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       const { vectorGocadText } = await import("../../lib/viewer/vectorGocad.js");
       const g = vectorGocadText({ features: tx.featuresToWorld(features, ex?.tie), geomType }, { label, epsg: ex?.epsg ?? null, crs: crsCell(project), credit: project?.dataCredit /* #3717 */ });
       const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${g.ext}`, filters: [{ name: g.ext === "vs" ? "GOCAD VSet" : "GOCAD PLine", extensions: [g.ext] }], content: g.text });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; }
+      if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p,
         g.ext === "pl" ? notice("Exported {n} line(s) from \"{label}\" as a GOCAD PLine (.pl).", { n: g.count, label })
           : g.properties.length ? notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs), with these numeric attributes as properties: {props}.", { n: g.count, label, props: g.properties.join(", ") })
             : notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs).", { n: g.count, label }),
         ...(g.zMissing ? [notice("{n} vertex/vertices of \"{label}\" have no elevation: written at 0 in the GOCAD file.", { n: g.zMissing, label })] : [])]);
     } catch (err) {
-      setNotices((p) => [...p, errorNotice(tr("GOCAD export failed: {message}", { message: err.message }))]);
+      setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("GOCAD export failed: {message}", { message: err.message }))]);
     }
   };
   return { exportVectorShapefile, exportVectorGeoPackage, exportVectorKML, exportVectorDXF, exportVectorGocad };

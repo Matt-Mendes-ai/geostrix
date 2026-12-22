@@ -9,7 +9,7 @@ import { parseDcipWhitespaceText, guessDcipColumns, parseDcipRows, suggestModelD
 import { parseStationFile, matchStationLine, fitStationLine } from "./dcipStations.js";
 import { reprojectXY, getProj4DefSync } from "./reproject.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
+import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
 
 export const WOODJAM_EPSG = 26910; // NAD83 / UTM zone 10N — the drillhole database's grid
 export const WOODJAM_IP_LINES = ["109N", "112N", "115N", "118N", "6200E", "6400E"];
@@ -81,7 +81,7 @@ export async function loadWoodjamExtras(readFile, store, { projectEpsg = WOODJAM
     store.setAssays((prev) => mergeAssayRows(prev || [], rows).rows);
     store.setAssayElements((prev) => { const m = new Map((prev || []).map((e) => [e.symbol, e])); elements.forEach((e) => { if (!m.has(e.symbol)) m.set(e.symbol, e); }); return Array.from(m.values()); });
     notes.push(tr("Woodjam assays: {rows} samples, {elements} elements (ALS four-acid ICP-MS; Cu above 10,000 ppm from the ore-grade re-assay) — in the Geochem tab.{v}", { rows: rows.length.toLocaleString(), elements: elements.length, v: converted.length ? tr(" Converted to the units this project already uses: {v}.", { v: converted.map((c) => `${c.symbol} ${c.from} -> ${c.to}`).join(", ") }) : "" }));
-  } catch (e) { notes.push(tryAgain(tr("Woodjam assays didn't load."), e)); }
+  } catch (e) { notes.push(sampleFailed(tr("Woodjam assays didn't load."), e)); }
   try {
     // the OMF holds two inversion iterations (m_03_01, m_05_03); m_05_03 is the final model (Matt, 2026-10-17)
     const res = await omfToProjectObjectsAsync(await (await readFile("ztem_inversion_2023.omf")).arrayBuffer(), maxCells, { attribute: "Woodjam_ZTEM_m_05_03" });
@@ -95,7 +95,7 @@ export async function loadWoodjamExtras(readFile, store, { projectEpsg = WOODJAM
       store.addVoxelModel({ ...v, name: `ZTEM 2023 inversion — ${v.name}`, threshold: v.min, opacity: 0.55, property: "Conductivity (S/m)", propertyChosen: true });
     });
     notes.push(tr("Woodjam ZTEM: {voxelModels} block model(s) from the 2023 3D inversion{v}, under Geophysics in StrixViewer at full range (set a display range in the Geophysics tab to keep only the most conductive cells).", { voxelModels: res.voxelModels.length, v: res.notes.length ? ` (${res.notes.join(" ")})` : "" }));
-  } catch (e) { notes.push(tryAgain(tr("The Woodjam ZTEM model didn't load."), e)); }
+  } catch (e) { notes.push(sampleFailed(tr("The Woodjam ZTEM model didn't load."), e)); }
   try {
     const gps = await readFile("ip/2357GPS_All.txt");
     const stationFile = { name: "2357GPS_All.txt", ...parseStationFile(await gps.text(), "2357GPS_All.txt") };
@@ -111,6 +111,6 @@ export async function loadWoodjamExtras(readFile, store, { projectEpsg = WOODJAM
     // TASKS.csv #712 — said, not applied silently: the file's electrode distances on these lines are longer than the
     // ground between the GPS stations (slope chaining, most likely); the inversion uses the file's distances
     if (scaled.length) notes.push(tr("Woodjam IP: the file's electrode distances are longer than the ground between the GPS stations on {scaled} — probably chained along the slope. The inversion uses the file's distances; the 3D section is stretched to fit the stations.", { scaled: scaled.join("; ") }));
-  } catch (e) { notes.push(tryAgain(tr("The Woodjam IP lines didn't load."), e)); }
+  } catch (e) { notes.push(sampleFailed(tr("The Woodjam IP lines didn't load."), e)); }
   return notes;
 }

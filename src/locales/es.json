@@ -17195,5 +17195,10 @@
   "Type the dip direction too.": "Escriba también la dirección de manteo.",
   "Assumes a flat body.": "Supone un cuerpo horizontal.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "{n} sondaje(s) a menos de {d}° del cuerpo quedan fuera: {holes}.",
-  "Sensitive to the dip": "Sensible al manteo"
+  "Sensitive to the dip": "Sensible al manteo",
+  "Open the sample again.": "Vuelva a abrir el proyecto de ejemplo.",
+  "Couldn't save {name}.": "No se pudo guardar {name}.",
+  "Close the file in other programs, or save under another name.": "Cierre el archivo en otros programas o guárdelo con otro nombre.",
+  "Export points, lines, surfaces or a block model, then import that file.": "Exporte puntos, líneas, superficies o un modelo de bloques e importe ese archivo.",
+  "Fix the rows in their file and import it again.": "Corrija las filas en su archivo y vuelva a importarlo."
 }

@@ -14,7 +14,7 @@ import { waSurface } from "./sampleWa.js";
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
 import { ROUYN_CREDIT } from "./sampleCreditsQc.js"; // TASKS.csv #5215 B5
-import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
+import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
 
 // which -> its folder and parts. Layer and set names are project data (English in every language).
 export const REGIONAL_SAMPLES = {
@@ -54,7 +54,7 @@ export async function loadRegionalSample(which, readFile, store, { projectEpsg =
       const t = await parseDEMFiles([await readFile(S.terrain.file)], epsg, null, { gridMax: S.terrain.gridMax || 320 });
       store.addTerrain({ name: S.terrain.name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, source: { service: S.terrain.source, sourcePixelM: S.terrain.pixel } });
       hasTerrain = true;
-    } catch (e) { notes.push(tryAgain(tr("The {name} terrain didn't load.", { name: S.label }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} terrain didn't load.", { name: S.label }), e)); }
   }
   let layers = 0;
   for (const L of S.layers || []) {
@@ -65,7 +65,7 @@ export async function loadRegionalSample(which, readFile, store, { projectEpsg =
       const styleField = layer.fields.includes(L.field) ? L.field : layer.styleField;
       store.addMapLayer({ ...layer, styleField, categories: styleField ? autoCategories(layer.features, styleField, autoColorFor()) : [], drapeMode: hasTerrain ? "terrain" : "flat", visible: L.visible });
       layers++;
-    } catch (e) { notes.push(tryAgain(tr("The {name} layer {layer} didn't load.", { name: S.label, layer: L.name }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} layer {layer} didn't load.", { name: S.label, layer: L.name }), e)); }
   }
   let measurements = 0;
   if (S.structures) {
@@ -76,7 +76,7 @@ export async function loadRegionalSample(which, readFile, store, { projectEpsg =
       const rows = same ? bearingsToGrid(out.rows, north, S.epsg).rows : out.rows;
       store.addSurfaceStructureSet({ name: S.structures.name, rows, snapToTerrain: true, azimuthRef: same ? north : "grid" });
       measurements = out.rows.length;
-    } catch (e) { notes.push(tryAgain(tr("The {name} measurements didn't load.", { name: S.label }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} measurements didn't load.", { name: S.label }), e)); }
   }
   let samples = 0;
   if (S.surface) {
@@ -91,7 +91,7 @@ export async function loadRegionalSample(which, readFile, store, { projectEpsg =
       store.setSurfaceSamples((prev) => mergeSurfaceSamples(prev || [], all).samples);
       store.setSurfaceElements((prev) => { const m = new Map((prev || []).map((e) => [e.symbol, e])); els.forEach((e) => { if (!m.has(e.symbol)) m.set(e.symbol, unitOf.has(e.symbol) ? { ...e, unit: unitOf.get(e.symbol) } : e); }); return Array.from(m.values()); });
       samples = all.length;
-    } catch (e) { notes.push(tryAgain(tr("The {name} surface samples didn't load.", { name: S.label }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} surface samples didn't load.", { name: S.label }), e)); }
   }
   notes.unshift(notice(S.loaded, { layers, n: measurements, samples }));
   return notes;

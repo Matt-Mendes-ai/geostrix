@@ -5,6 +5,7 @@ import { saveFile } from "../../lib/desktop.js";
 import { notice, errorNotice } from "../../lib/notices.js";
 import { t as tr } from "../../lib/i18n.js";
 import { version as APP_VERSION } from "../../../package.json";
+import { lockedSave, saveError } from "../../lib/describeError.js"; // TASKS.csv #5217 B4
 
 export async function exportDrillholeTablesWith(ctx, kind, key, label) {
   const { collars, survey, layers, customLayers, assays, assayElements, project, setNotices } = ctx;
@@ -19,7 +20,7 @@ export async function exportDrillholeTablesWith(ctx, kind, key, label) {
       const enc = new TextEncoder();
       const zip = buildZip(files.map((f) => ({ name: f.name, data: enc.encode(`﻿${f.text}`) }))); // BOM: Excel reads accents (#1097)
       const res = await saveFile({ quiet: true, suggestedName: `${(project?.name || "drillholes").replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}_tables.zip`, filters: [{ name: "ZIP of CSV tables", extensions: ["zip"] }], content: zip /* #1040 bytes */ });
-      if (!res?.ok) { if (res?.error) throw new Error(res.error); return; }
+      if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p, notice("Exported {n} drillhole tables ({files}) as CSV in a .zip. Dips are negative = down and azimuths grid, so they import back with the defaults.", { n: files.length, files: files.map((f) => f.name).join(", ") })]);
       return;
     }
@@ -28,6 +29,6 @@ export async function exportDrillholeTablesWith(ctx, kind, key, label) {
     const res = await saveFile({ quiet: "success", suggestedName: files[0].name, filters: [{ name: "CSV", extensions: ["csv"] }], content: files[0].text });
     if (res?.ok) setNotices((p) => [...p, notice("Exported \"{label}\" as a CSV table that imports back with the defaults (dips negative = down, azimuths grid).", { label })]);
   } catch (err) {
-    setNotices((p) => [...p, errorNotice(tr("Table export failed: {message}", { message: err.message }))]);
+    setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("Table export failed: {message}", { message: err.message }))]);
   }
 }

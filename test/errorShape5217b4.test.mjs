@@ -3,6 +3,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
 import { noticeLevel, noticeText } from "../src/lib/notices.js";
 import { detailsText } from "../src/lib/noticeDetails.js";
 
@@ -17,7 +20,7 @@ function shaped(notes, atLeast, who) {
   assert.ok(failed.length >= atLeast, `${who}: ${failed.length} failure(s) said, expected ${atLeast}`);
   for (const n of failed) {
     assert.equal(noticeLevel(n), "error", `${who}: ${noticeText(n)}`);
-    assert.match(noticeText(n), /\. Try again\.$/, `${who}: what failed, then the next step`);
+    assert.match(noticeText(n), /\. Open the sample again\.$/, `${who}: what failed, then the next step`);
     assert.ok(!noticeText(n).includes(RAW), `${who}: the raw words are not in the line: ${noticeText(n)}`);
     assert.ok(moreText(n).includes(RAW), `${who}: the raw words are behind More`);
   }
@@ -68,7 +71,7 @@ test("the GSQ samples' geophysics", async () => {
 test("the 3D View's sample loaders say the same", () => {
   const src = fs.readFileSync(new URL("../src/modules/viewer/sampleExtras.js", import.meta.url), "utf8");
   assert.ok(!src.includes("errorNotice"), "no plain line left");
-  assert.equal(src.match(/tryAgain\(tr\(/g)?.length, 9);
+  assert.equal(src.match(/sampleFailed\(tr\(/g)?.length, 9);
 });
 
 test("an OMF with nothing usable names the file, says what to do, and keeps the reader's notes behind More", async () => {
@@ -80,12 +83,48 @@ test("an OMF with nothing usable names the file, says what to do, and keeps the 
   });
   const n = said[said.length - 1];
   assert.equal(noticeLevel(n), "error");
-  assert.equal(noticeText(n), '"empty.omf" parsed but nothing usable was found. Check the file and try again.');
+  assert.equal(noticeText(n), '"empty.omf" parsed but nothing usable was found. Export points, lines, surfaces or a block model, then import that file.');
   assert.match(moreText(n), /empty\.omf[\s\S]*One element has no geometry\.[\s\S]*grid A/);
 });
 
 test("rows that cannot be drawn are listed behind More", () => {
   const src = fs.readFileSync(new URL("../src/modules/viewer/drillholeScene.js", import.meta.url), "utf8");
   assert.ok(src.includes('tr("{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected).", '), "what happened");
-  assert.ok(src.includes('tr("Check the file and try again.")') && src.includes("buildErrors.slice(0, 10)"), "the next step and the rows");
+  assert.ok(src.includes('tr("Fix the rows in their file and import it again.")') && src.includes("buildErrors.slice(0, 10)"), "the next step and the rows");
+});
+
+test("a locked export names the file and says what to do; any other failure stays the caller's line", async () => {
+  const { lockedSave, saveError } = await import("../src/lib/describeError.js");
+  for (const code of ["EBUSY", "EPERM", "EACCES"]) {
+    const n = lockedSave(saveError({ code, filePath: "C:\\maps\\claims.dxf", error: "claims.dxf is open or locked in another program." }));
+    assert.equal(noticeText(n), "Couldn't save claims.dxf. Close the file in other programs, or save under another name.", code);
+    assert.equal(noticeLevel(n), "error");
+    assert.match(moreText(n), /C:\\maps\\claims\.dxf[\s\S]*open or locked/);
+  }
+  assert.equal(lockedSave(saveError({ code: "ENOSPC", filePath: "x.dxf", error: "no space left" })), null);
+  assert.equal(lockedSave(new Error("EPSG:1 cannot be converted")), null);
+});
+
+test("Windows really answers one of those codes for a file another program holds", { skip: process.platform !== "win32" && "Windows file locks" }, async () => {
+  const { lockedSave } = await import("../src/lib/describeError.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5217-")), target = path.join(dir, "held.dxf"), temp = path.join(dir, "held.tmp");
+  fs.writeFileSync(target, "old"); fs.writeFileSync(temp, "new");
+  const holder = spawn("powershell", ["-NoProfile", "-Command", `$f=[IO.File]::Open('${target}','Open','ReadWrite','None'); Write-Output ready; Start-Sleep -Seconds 60`]);
+  try {
+    await new Promise((res, rej) => { holder.stdout.on("data", (d) => /ready/.test(String(d)) && res()); holder.on("exit", () => rej(new Error("the holder exited early"))); });
+    let err = null;
+    try { fs.renameSync(temp, target); } catch (e) { err = e; } // the save's own last step: a temp copy moved over the chosen file
+    assert.ok(err, "the held file was not replaced");
+    assert.ok(lockedSave(err), `code ${err.code}`);
+  } finally {
+    const gone = new Promise((r) => holder.on("exit", r));
+    holder.kill(); await gone;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("all seven export failures ask first whether the file was locked", () => {
+  const count = (f) => fs.readFileSync(new URL(`../src/modules/viewer/${f}.js`, import.meta.url), "utf8").match(/lockedSave\(err\) \|\| errorNotice\(/g)?.length || 0;
+  assert.deepEqual([count("vectorExport"), count("exportSurface"), count("drillholeExport")], [5, 1, 1]);
+  assert.match(fs.readFileSync(new URL("../electron/main.js", import.meta.url), "utf8"), /return \{ ok: false, filePath, code: err\?\.code, error: locked/);
 });

@@ -48,7 +48,7 @@ export async function importOmfFile(file, env) {
   if (volumesCount) parts.push(tr("{volumesCount} block model(s)", { volumesCount }));
   if (!parts.length) { // TASKS.csv #5217 B4 — what, the next step; the reader's notes behind More
     const said = [...(res.notes || []), res.skipped?.length ? tr(" Skipped: {skipped}.", { skipped: res.skipped.join("; ") }).trim() : null].filter(Boolean).join(" ");
-    say(describeError({ what: tr("\"{name}\" parsed but nothing usable was found.", { name: file.name }), next: tr("Check the file and try again."), details: { file: file.name, message: said || null } }));
+    say(describeError({ what: tr("\"{name}\" parsed but nothing usable was found.", { name: file.name }), next: tr("Export points, lines, surfaces or a block model, then import that file."), details: { file: file.name, message: said || null } }));
     return { added: res.omfObjects.length + volumesCount };
   }
   let msg = tr("Imported \"{name}\" — {parts}.", { name: file.name, parts: parts.join(", ") });

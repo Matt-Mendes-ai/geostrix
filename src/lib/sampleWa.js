@@ -14,7 +14,7 @@ import { MACPASS_CREDIT } from "./sampleCredits.js"; // TASKS.csv #3496
 // runs): their own label is set again before each step and kept until the main thread is quiet (lib/busyUntilQuiet.js), and the
 // assays step yields between its parse, its unit alignment and its commit (three tasks, not one).
 import { whenQuiet, showBusy } from "./busyUntilQuiet.js";
-import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
+import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
 const nextTask = () => new Promise((r) => setTimeout(r, 0));
 
 // which -> what its folder holds beside the drillhole tables. label: the sample's short name in notices (project data, English).
@@ -173,7 +173,7 @@ export async function loadWaSampleExtras(which, readFile, store, { existingEleme
       store.setAssayElements((prev) => mergeElements(prev, elements));
       notes.push(notice("{name} assays: {rows} samples, {elements} columns ({list}) — in the Geochem tab.{v}", { name: S.label, rows: rows.length.toLocaleString(), elements: elements.length, list: elements.slice(0, 8).map((e) => `${e.symbol} ${e.unit}`).join(", ") + (elements.length > 8 ? " …" : ""),
         v: converted.length ? tr(" Converted {list} to the units already in this project.", { list: converted.map((c) => `${c.symbol} ${c.from} → ${c.to}`).join(", ") }) : "" }));
-    } catch (e) { notes.push(tryAgain(tr("The {name} assays didn't load.", { name: S.label }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} assays didn't load.", { name: S.label }), e)); }
   }
   if (S.surface) {
     try {
@@ -188,7 +188,7 @@ export async function loadWaSampleExtras(which, readFile, store, { existingEleme
       store.setSurfaceSamples((prev) => mergeSurfaceSamples(prev || [], all).samples);
       store.setSurfaceElements((prev) => mergeElements(prev, [...els.values()], unitOf));
       notes.push(notice("{name} surface samples: {list} — shown in StrixViewer and the Geochem tab.", { name: S.label, list: counts.join(", ") }));
-    } catch (e) { notes.push(tryAgain(tr("The {name} surface samples didn't load.", { name: S.label }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} surface samples didn't load.", { name: S.label }), e)); }
   }
   if (S.logs) {
     try {
@@ -200,7 +200,7 @@ export async function loadWaSampleExtras(which, readFile, store, { existingEleme
         made.push(`${name} (${rows.length.toLocaleString()})`);
       }
       notes.push(notice("{name} downhole logs: {list} — along the holes in StrixViewer, in Geophysics > Downhole logs and among the modelling tools' numeric sources.", { name: S.label, list: made.join(", ") }));
-    } catch (e) { notes.push(tryAgain(tr("The {name} downhole logs didn't load.", { name: S.label }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} downhole logs didn't load.", { name: S.label }), e)); }
   }
   if (S.grid) {
     try {
@@ -209,7 +209,7 @@ export async function loadWaSampleExtras(which, readFile, store, { existingEleme
       const { raster } = await buildRasterImport(await readFile(S.grid.file), { epsg: projectEpsg, sourceEpsg: S.epsg, name: S.grid.name });
       store.addRaster({ ...raster, surveyMethod: S.grid.method, units: S.grid.units, drapeMode: "flat", provenance: { tool: "Bundled sample", source: S.grid.source } });
       notes.push(notice("{name} grid: {grid} — in Maps, and in Geophysics for filters and an inversion against the holes.", { name: S.label, grid: S.grid.name }));
-    } catch (e) { notes.push(tryAgain(tr("The {name} grid didn't load.", { name: S.label }), e)); }
+    } catch (e) { notes.push(sampleFailed(tr("The {name} grid didn't load.", { name: S.label }), e)); }
   }
   } finally {
     showBusy(store.setTaskProgress, label); // #3539 — shown while the builds these commits start run

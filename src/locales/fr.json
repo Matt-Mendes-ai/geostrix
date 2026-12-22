@@ -17195,5 +17195,10 @@
   "Type the dip direction too.": "Saisissez aussi la direction de pendage.",
   "Assumes a flat body.": "Suppose un corps à plat.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "{n} sondage(s) à moins de {d}° du corps écartés : {holes}.",
-  "Sensitive to the dip": "Sensible au pendage"
+  "Sensitive to the dip": "Sensible au pendage",
+  "Open the sample again.": "Rouvrez le projet exemple.",
+  "Couldn't save {name}.": "Impossible d'enregistrer {name}.",
+  "Close the file in other programs, or save under another name.": "Fermez le fichier dans les autres programmes, ou enregistrez sous un autre nom.",
+  "Export points, lines, surfaces or a block model, then import that file.": "Exportez des points, des lignes, des surfaces ou un modèle de blocs, puis importez ce fichier.",
+  "Fix the rows in their file and import it again.": "Corrigez les lignes dans leur fichier et importez-le à nouveau."
 }
