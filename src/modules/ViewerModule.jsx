@@ -258,7 +258,7 @@ import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/section
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
 import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
-import { viewCentre } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
+import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole /* #2931 */, pointInDomain, SOLID_SURFACE_TYPES, surfaceMadeAt } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
@@ -2579,6 +2579,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     if (!mount || !camera) return;
     const x0 = Math.min(d.x1, d.x2), x1 = Math.max(d.x1, d.x2);
     const y0 = Math.min(d.y1, d.y2), y1 = Math.max(d.y1, d.y2);
+    const dx = wholeX(x0) - x0; // #5302 — a rectangle in one half of Compare's split
     // Primary approach: which drillhole-trace points project inside the rectangle? This covers the
     // full 3D extent of the model (not just the ground plane), using trace geometry that's always
     // present once holes are loaded, regardless of which layers happen to be visible.
@@ -2586,7 +2587,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     tracesRef.current.forEach((t) => {
       t.pts.forEach((p) => {
         const sp = projectToScreen(new THREE.Vector3(p.x, p.y, p.z), mount, camera);
-        if (sp.x >= x0 && sp.x <= x1 && sp.y >= y0 && sp.y <= y1) box.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
+        if (sp.x >= x0 + dx && sp.x <= x1 + dx && sp.y >= y0 && sp.y <= y1) box.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
       });
     });
     if (!box.isEmpty()) { fitBox(box, 1.25, 20); return; }
@@ -4257,7 +4258,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // don't touch geometry at all. Keying the cache on the geometry's own uuid means a metadata edit
   // re-serialises nothing; only a genuinely new/regenerated mesh pays the conversion.
   const surfaceGeomCacheRef = useRef({});
-  useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint }); // TASKS.csv #3494
+  useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices }); // TASKS.csv #3494
 
   useEffect(() => {
     // Only ever hydrate ONCE per project load. viewerUiStateSeq is the store's existing
@@ -5708,7 +5709,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const anomalyControls = <Suspense fallback={null}><SurfaceAnomalyControls cfg={layerStyles.surface_anomaly} setCfg={(cfg) => setLayerStyles((p) => ({ ...p, surface_anomaly: cfg }))} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} mapLayers={mapLayers} thresholds={geochemThresholds} result={surfaceAnomaly} drawn={surfaceSamples} /* #1819 — the class CSV holds every sample */ /></Suspense>; // #1603 — also on the Surface Geology tab
   return (
     <div style={{ display: visible ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0, width: "100%", order: bare ? 1 : 0 }}>
-      {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} />}
+      {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} setNotices={setNotices} />}
       {mode === "view" && (
         <ViewToolbar
           onSectionImage={() => setSectionGeorefOpen(true)} /* TASKS.csv #4048 */
@@ -6855,7 +6856,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
         </>)}
         {toolPane === "overlay" && ( // TASKS.csv #851
-          <Suspense fallback={null}><EvidenceOverlayPane solids={implicitSurfaces} solidMesh={(id) => sceneVertsToWorldFlat(implicitMeshesRef.current[id]?.geometry, originRef.current)} /* #1567 */ onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ checkedHoleIds={checkedHoleIds} /* #3344 */ /></Suspense>
+          <Suspense fallback={null}><EvidenceOverlayPane solids={implicitSurfaces} solidMesh={(id) => sceneVertsToWorldFlat(implicitMeshesRef.current[id]?.geometry, originRef.current)} /* #1567 */ onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ key={viewerUiStateSeq} /* #5311 */ checkedHoleIds={checkedHoleIds} /* #3344 */ /></Suspense>
         )}
         {toolPane === "undrilled" && ( // TASKS.csv #1139
           <Suspense fallback={null}><UndrilledZonesPane solids={closedShellsForEstimation()} onAdd={addUndrilledSolid} onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ /></Suspense>

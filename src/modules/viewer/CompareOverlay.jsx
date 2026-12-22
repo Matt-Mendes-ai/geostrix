@@ -11,7 +11,7 @@ import { viewCentre } from "../../lib/viewCentreShare.js";
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 import { interpretationsFromFile, unitBlockOf, sideVisibility } from "../../lib/interpretations.js";
 import { compareBlocks, differCells, NONE } from "../../lib/interpretationCompare.js";
-import { makeSplit, differenceMesh, disposeMesh, cellUnder } from "./compareView.js";
+import { makeSplit, setPicking, differenceMesh, disposeMesh, cellUnder } from "./compareView.js";
 import { useCompare, setCompare } from "./compareState.js";
 
 const box = { position: "absolute", top: 8, zIndex: 4, display: "flex", alignItems: "center", gap: 6 };
@@ -40,9 +40,11 @@ export default function CompareOverlay({ surfaces }) {
     if (!I || !refs) return undefined;
     const live = { surfaces, voxels: voxelModels };
     const va = sideVisibility(I, cmp.a, live), vb = sideVisibility(I, cmp.b, live);
-    viewCentre.split = makeSplit(refs, cmp.diff ? [new Map([...va.keys(), ...vb.keys()].map((id) => [id, false]))] : [va, vb]);
+    const sides = cmp.diff ? [new Map([...va.keys(), ...vb.keys()].map((id) => [id, false]))] : [va, vb];
+    viewCentre.split = makeSplit(refs, sides);
+    setPicking(refs, sides); // the pointer meets what its half draws
     wake();
-    return () => { viewCentre.split = null; wake(); };
+    return () => { viewCentre.split = null; setPicking(null); wake(); };
   }, [I, cmp.a, cmp.b, cmp.diff, surfaces, voxelModels]);
 
   // Difference: the cells that differ, one colour; their units on hover
