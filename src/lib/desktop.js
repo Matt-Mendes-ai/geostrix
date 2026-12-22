@@ -68,9 +68,9 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
 
 // TASKS.csv #553 — write to a path the user already chose this session (the project's own file); refused by the
 // main process otherwise ({ notAllowed }), and unavailable in a plain browser.
-export async function saveFileTo({ filePath, content, encoding, project }) {
+export async function saveFileTo({ filePath, content, encoding, project, overwrite }) {
   if (!d?.saveFileTo) return { ok: false, notAllowed: true };
-  return d.saveFileTo({ filePath, content, encoding, project });
+  return d.saveFileTo({ filePath, content, encoding, project, overwrite });
 }
 
 export async function openFile({ filters } = {}) {

@@ -14,6 +14,7 @@
 // aside to "autosave.unreadable-<timestamp>.json" and the caller is told where.
 const fs = require("node:fs");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 
 // TASKS.csv #469 — the fallback used to delete the temp file in a `finally`, i.e. even when the copy
 // FAILED (disk full half-way through): the target was left truncated and the only complete copy was gone.
@@ -65,6 +66,40 @@ function withFileTurn(filePath, fn) {
   return run;
 }
 
+// TASKS.csv #5319 — what each project file looked like when it was opened or last written (time, size, a hash of its bytes), so a save can tell that another computer (OneDrive, a network drive)
+// changed it since. The time alone is not enough (a sync client re-stamps files), so the content decides; the hash is made after the call returns and only awaited when the time differs, and it
+// is taken in pieces so a large project does not hold the main process.
+const HASH_PIECE = 4 << 20;
+async function hashBytes(buf) {
+  const h = createHash("sha1");
+  for (let i = 0; i < buf.length; i += HASH_PIECE) { h.update(buf.subarray(i, i + HASH_PIECE)); if (i + HASH_PIECE < buf.length) await new Promise(setImmediate); }
+  return h.digest("hex");
+}
+const hashFile = (filePath) => new Promise((resolve, reject) => { const h = createHash("sha1"); fs.createReadStream(filePath, { highWaterMark: HASH_PIECE }).on("data", (d) => h.update(d)).on("error", reject).on("end", () => resolve(h.digest("hex"))); });
+function createSeenFiles(fsp = fs.promises) {
+  const seen = new Map();
+  return {
+    // `bytes`: what was read or written; `stamp`: the file's stat taken before a read (a change during it then shows), else taken now
+    async note(key, filePath, bytes, stamp) {
+      const st = stamp || await fsp.stat(filePath).catch(() => null);
+      if (!st) return void seen.delete(key);
+      const hash = hashBytes(bytes); hash.catch(() => {});
+      seen.set(key, { mtimeMs: st.mtimeMs, size: st.size, hash });
+    },
+    async changed(key, filePath) {
+      const was = seen.get(key);
+      if (!was) return false; // never seen here: nothing to compare with
+      const st = await fsp.stat(filePath).catch(() => null);
+      if (!st) return false; // gone: writing it again loses nothing
+      if (st.size !== was.size) return true;
+      if (st.mtimeMs === was.mtimeMs) return false;
+      if (await hashFile(filePath) !== await was.hash) return true;
+      was.mtimeMs = st.mtimeMs; // only re-stamped
+      return false;
+    },
+  };
+}
+
 const PROJECT_FILE = /\.geostrix(\.json)?$/i;
 // TASKS.csv #4644 — `project` marks a project write whatever the file is called (older .geox.json / .json names too). Only a missing file
 // means there is nothing to keep: any other failure throws, and the .bak that was there stays (the new one is made beside it, then moved
@@ -89,4 +124,4 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };
+module.exports = { createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };

@@ -622,7 +622,7 @@ export default function App() {
           <button className="gs-btn gs-btn--sm" onClick={() => { setRecovery(null); recoveryCheck.settle(null); }}>{tr("Dismiss")}</button>
         </div>
       )}
-      {saveChoice && <SaveRecoveredModal file={saveChoice.file} onAnswer={answerSaveChoice} />}{/* TASKS.csv #3638 */}
+      {saveChoice && <SaveRecoveredModal file={saveChoice.file} changed={saveChoice.changed} onAnswer={answerSaveChoice} />}{/* TASKS.csv #3638 */}
       {recovery && !recovery.unreadable && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", background: "#241f14", borderBottom: "1px solid #4a3d1e", fontSize: "var(--font-size-base)", color: "#d8c080" }}>
           <RotateCcw size={14} style={{ flexShrink: 0 }} />

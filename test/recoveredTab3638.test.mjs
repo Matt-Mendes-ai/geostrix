@@ -87,6 +87,6 @@ test("the autosave writes the active tab's file, and the app draws the question"
   assert.match(s, /\["activeFilePath", JSON\.stringify\(activeFile\)\]/);
   assert.match(s, /"filePath":\$\{JSON\.stringify\(t\.filePath \|\| null\)\}/);
   const a = readFileSync(path.join(here, "..", "src", "App.jsx"), "utf8").replace(/\r\n/g, "\n");
-  assert.match(a, /\{saveChoice && <SaveRecoveredModal file=\{saveChoice\.file\} onAnswer=\{answerSaveChoice\} \/>\}/);
+  assert.match(a, /\{saveChoice && <SaveRecoveredModal file=\{saveChoice\.file\} changed=\{saveChoice\.changed\} onAnswer=\{answerSaveChoice\} \/>\}/);
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(readFileSync(path.join(here, "..", "src", "locales", `${l}.json`), "utf8")); for (const k of ["Save recovered work", "Save as a new file…", "Save over it"]) assert.ok(d[k], `${l}: ${k}`); }
 });

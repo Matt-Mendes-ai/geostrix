@@ -17143,5 +17143,9 @@
   "Dip directions need the right heading.": "اتجاهات الميل تحتاج إلى الاتجاه الصحيح.",
   "Marks in 3D": "علامات في 3D",
   "interpretations": "التفسيرات",
-  "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟"
+  "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟",
+  "File changed": "تغيّر الملف",
+  "\"{file}\" was changed elsewhere.": "تغيّر «{file}» في مكان آخر.",
+  "Save a copy…": "حفظ نسخة…",
+  "Overwrite": "استبدال"
 }

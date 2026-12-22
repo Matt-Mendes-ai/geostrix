@@ -1347,7 +1347,7 @@ export function StoreProvider({ children }) {
   // saveChoice: components/SaveRecoveredModal.jsx): 'over' writes over the original, 'new' goes to Save As, 'cancel' leaves everything. The answer comes back through answerSaveChoice.
   const [saveChoice, setSaveChoice] = useState(null); // { file } | null
   const saveChoiceResolveRef = useRef(null);
-  const askSaveChoice = (file) => new Promise((resolve) => { saveChoiceResolveRef.current?.("cancel"); saveChoiceResolveRef.current = resolve; setSaveChoice({ file }); });
+  const askSaveChoice = (file, changed) => new Promise((resolve) => { saveChoiceResolveRef.current?.("cancel"); saveChoiceResolveRef.current = resolve; setSaveChoice(changed ? { file, changed } : { file }); });
   const answerSaveChoice = useCallback((choice) => { const r = saveChoiceResolveRef.current; saveChoiceResolveRef.current = null; setSaveChoice(null); r?.(choice); }, []);
   const saveProject = useLatestCallback(async ({ saveAs = false } = {}) => {
     const tabId = activeTabId; // #4640 — the tab this save belongs to, whichever is shown when it lands
@@ -1383,11 +1383,18 @@ export function StoreProvider({ children }) {
     // the file the earlier save just chose, or the tab's own (saveAsNew: #3638)
     const knownPath = !saveAsNew ? earlier || autosaveTabsRef.current.workspaceTabs.find((t) => t.id === tabId)?.filePath : null;
     if (knownPath) res = tabOfFile(knownPath, tabId) ? { ok: false, inUse: true, filePath: knownPath } : await saveFileTo({ filePath: knownPath, content, project: true }); // #4752
+    // TASKS.csv #5319 — changed by another computer since this project was opened or saved: overwrite it, or keep both
+    let copy = false;
+    if (res?.changed) {
+      const answer = await askSaveChoice(knownPath.split(/[\\/]/).pop(), true);
+      if (answer === "over") res = await saveFileTo({ filePath: knownPath, content, project: true, overwrite: true });
+      else if (answer === "new") { res = null; copy = true; } else return { ok: false, cancelled: true };
+    }
     if (!res || res.notAllowed) res = await saveFile({ quiet: true,
       // TASKS.csv #186 — project format renamed from .geox(.json) to .geostrix(.json). "json" stays
       // in the filter list so old .geox.json project files the user already has on disk still show up
       // and open fine (JSON.parse doesn't care about the filename, and both extensions end in "json").
-      suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}.geostrix.json`,
+      suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}${copy ? " copy" : ""}.geostrix.json`,
       filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }],
       content, project: true,
       avoid: autosaveTabsRef.current.workspaceTabs.filter((t) => t.id !== tabId && t.filePath).map((t) => t.filePath), // #4643

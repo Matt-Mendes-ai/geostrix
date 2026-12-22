@@ -17143,5 +17143,9 @@
   "Dip directions need the right heading.": "Les directions de pendage demandent le bon cap.",
   "Marks in 3D": "Repères en 3D",
   "interpretations": "interprétations",
-  "Delete \"{name}\" and its model outputs?": "Supprimer « {name} » et les résultats de son modèle ?"
+  "Delete \"{name}\" and its model outputs?": "Supprimer « {name} » et les résultats de son modèle ?",
+  "File changed": "Fichier modifié",
+  "\"{file}\" was changed elsewhere.": "« {file} » a été modifié ailleurs.",
+  "Save a copy…": "Enregistrer une copie…",
+  "Overwrite": "Écraser"
 }

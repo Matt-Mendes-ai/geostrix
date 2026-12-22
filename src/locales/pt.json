@@ -17143,5 +17143,9 @@
   "Dip directions need the right heading.": "As direções de mergulho precisam do rumo certo.",
   "Marks in 3D": "Marcas em 3D",
   "interpretations": "interpretações",
-  "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?"
+  "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?",
+  "File changed": "Arquivo alterado",
+  "\"{file}\" was changed elsewhere.": "“{file}” foi alterado em outro lugar.",
+  "Save a copy…": "Salvar uma cópia…",
+  "Overwrite": "Substituir"
 }
