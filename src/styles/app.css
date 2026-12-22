@@ -402,8 +402,8 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
   display: flex; align-items: center; gap: 7px; margin: -4px 0 12px; padding: 7px 8px;
   background: var(--color-bg-subtle); border: 1px solid var(--color-border); border-radius: 6px;
 }
-.ge-pane-title { flex: 1; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
-.ge-pane-close { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; background: transparent; border-radius: 4px; color: var(--color-text-secondary); cursor: pointer; }
+.ge-pane-title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--font-size-base); font-weight: 600; color: var(--color-text); }
+.ge-pane-close { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; background: transparent; border-radius: 4px; color: var(--color-text-secondary); cursor: pointer; }
 .ge-pane-close:hover { background: var(--color-hover-bg); color: var(--color-text); }
 /* TASKS.csv #1966 — offline help: the "?" of a pane, and the Help side panel */
 .ge-pane-help { font-weight: 700; font-size: var(--font-size-base); }

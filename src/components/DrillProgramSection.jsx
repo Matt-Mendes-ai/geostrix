@@ -269,8 +269,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
           {RULE_KEYS.map((k) => <option key={k} value={k}>{ruleName(k)}</option>)}
         </select>
       </label>
-      {rule === "balanced" && <label style={{ ...label, flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 }}>
-        <span>{tr("Near known grade")}</span><input type="range" min={0} max={2} step={0.25} value={kappa} onChange={(e) => setKappa(Number(e.target.value))} disabled={off} style={{ flex: 1 }} aria-label={tr("Balance")} /><span>{tr("Into the unknown")}</span>
+      {rule === "balanced" && <label style={{ ...label, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 6 }}>{/* #5217 B3: the labels wrap in a narrow pane, the slider keeps a line of its own */}
+        <span>{tr("Near known grade")}</span><input type="range" min={0} max={2} step={0.25} value={kappa} onChange={(e) => setKappa(Number(e.target.value))} disabled={off} style={{ flex: "1 1 80px", minWidth: 80 }} aria-label={tr("Balance")} /><span>{tr("Into the unknown")}</span>
       </label>}
       {!hasRate && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("No drilling rate: compared per metre.")}</div>}
       {busy ? (
