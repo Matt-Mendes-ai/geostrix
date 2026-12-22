@@ -17156,5 +17156,6 @@
   "{pct}% differs": "Difiere el {pct}%",
   "Run the model again": "Vuelva a correr el modelo",
   "Run the model again for {names}: a solved block can't turn with the grid.": "Vuelva a correr el modelo de {names}: un bloque resuelto no puede girar con la cuadrícula.",
-  "Fence series box removed: draw it again.": "Se quitó el recuadro de la serie de secciones: dibújelo de nuevo."
+  "Fence series box removed: draw it again.": "Se quitó el recuadro de la serie de secciones: dibújelo de nuevo.",
+  "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "{n} elemento(s) eliminado(s) no se pueden recuperar: Deshacer se quedó sin memoria para ellos."
 }

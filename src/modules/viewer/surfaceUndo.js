@@ -1,8 +1,13 @@
 // TASKS.csv #3494 (#3437, #3082) — Undo / Redo for the model surfaces. The meshes live in ViewerModule (three.js objects and component state), so
 // the undo history keeps only their IDS (store.jsx's undoSnapshot.surfaceIds); when an Undo / Redo changes that list, ViewerModule takes the
 // surfaces that are no longer wanted out of the scene, keeping their entry and mesh in a small "grave", and puts back the ones that are wanted again
-// from it. A surface the grave no longer holds (dropped to cap it) cannot come back: its id is left out. Pure logic here, the scene work there.
-export const GRAVE_MAX = 12;
+// from it. A surface the grave no longer holds (dropped to cap it) cannot come back: its id is left out, and Undo says how many. Pure logic here, the
+// scene work there.
+import { capSteps } from "../../lib/undoKeep.js";
+import { notice } from "../../lib/notices.js";
+// TASKS.csv #5321 — capped by memory, whole steps at a time (lib/undoKeep.js): a count of 12 lost 8 of 20 surfaces deleted together
+export const GRAVE_BYTES = 200e6;
+const meshBytes = (m) => { const g = m?.geometry; let n = g?.index?.array?.byteLength || 0; for (const k in g?.attributes) n += g.attributes[k].array?.byteLength || 0; return n; };
 
 export const sameIds = (a, b) => a === b || (a?.length === b?.length && (a || []).every((v, i) => v === b[i]));
 
@@ -21,12 +26,10 @@ export function inOrder(list, order) {
   return [...list].sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
 }
 
-// put an item in the grave (newest last); past GRAVE_MAX the oldest is returned to be disposed
-export function bury(grave, id, item, max = GRAVE_MAX) {
-  grave.delete(id); grave.set(id, item);
-  const dropped = [];
-  while (grave.size > max) { const first = grave.keys().next().value; dropped.push(grave.get(first)); grave.delete(first); }
-  return dropped;
+// put an item in the grave (newest last), in the step under way (grave.step); past `max` bytes the oldest steps are returned to be disposed
+export function bury(grave, id, item, max = GRAVE_BYTES) {
+  grave.delete(id); grave.set(id, { ...item, step: grave.step || 0, bytes: meshBytes(item.mesh) });
+  return capSteps(grave, max);
 }
 
 // ---- the scene work (ViewerModule gives the refs) ---------------------------------------------------------------------------------------
@@ -47,21 +50,26 @@ export function stashSurface({ grave, meshes, group, surfaces }, id) {
 }
 
 // the two effects: the ids follow the surfaces (each add / remove its own undo step), and an Undo / Redo that changes the ids takes surfaces away / back
-export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave, hydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint }) {
+export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave, hydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices }) {
   const now = useRef(implicitSurfaces); now.current = implicitSurfaces;
   const ids = useRef(surfaceIds); ids.current = surfaceIds;
   const ready = () => hydrationRef.current.seq === viewerUiStateSeq && !hydrationRef.current.pending;
   useEffect(() => { // surfaces -> ids
+    grave.current.step = (grave.current.step || 0) + 1; // #5321 — what was removed in one go is one step
     if (!ready()) return;
     const have = implicitSurfaces.map((s) => s.id);
     if (sameIds(ids.current, have)) return;
     undoCheckpoint?.(); // the step before this one ends here: an add / remove is an undo step of its own
     setSurfaceIds(have);
   }, [implicitSurfaces]);
+  const asked = useRef(surfaceIds);
   useEffect(() => { // ids -> surfaces (an Undo / Redo)
+    const before = new Set(asked.current); asked.current = surfaceIds;
     if (!ready()) return;
     const cur = now.current, have = cur.map((s) => s.id);
     const { remove, restore, order } = reconcileSurfaces(have, surfaceIds, grave.current);
+    const lost = surfaceIds.filter((id) => !before.has(id) && !have.includes(id) && !grave.current.has(id)).length; // #5321
+    if (lost) setNotices?.((p) => [...p, notice("{n} deleted item(s) can't come back: Undo ran out of memory for them.", { n: lost })]);
     if (!remove.length && !restore.length) return;
     const ctx = { grave: grave.current, meshes: implicitMeshesRef.current, group: implicitGroupRef.current, surfaces: cur };
     const back = restore.map((id) => grave.current.get(id));

@@ -17156,5 +17156,6 @@
   "{pct}% differs": "يختلف {pct}%",
   "Run the model again": "أعد تشغيل النموذج",
   "Run the model again for {names}: a solved block can't turn with the grid.": "أعد تشغيل نموذج {names}: لا يمكن تدوير كتلة محلولة مع الشبكة.",
-  "Fence series box removed: draw it again.": "أُزيل مربع سلسلة المقاطع: ارسمه من جديد."
+  "Fence series box removed: draw it again.": "أُزيل مربع سلسلة المقاطع: ارسمه من جديد.",
+  "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "تعذرت استعادة {n} من العناصر المحذوفة: نفدت ذاكرة التراجع المخصصة لها."
 }

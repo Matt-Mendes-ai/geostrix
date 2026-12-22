@@ -17156,5 +17156,6 @@
   "{pct}% differs": "{pct} % diffère",
   "Run the model again": "Relancez le modèle",
   "Run the model again for {names}: a solved block can't turn with the grid.": "Relancez le modèle de {names} : un bloc résolu ne peut pas tourner avec la grille.",
-  "Fence series box removed: draw it again.": "Cadre de la série de coupes supprimé : redessinez-le."
+  "Fence series box removed: draw it again.": "Cadre de la série de coupes supprimé : redessinez-le.",
+  "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "{n} élément(s) supprimé(s) ne peuvent pas revenir : Annuler n'a plus assez de mémoire pour eux."
 }
