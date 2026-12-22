@@ -17143,5 +17143,17 @@
   "Dip directions need the right heading.": "Las direcciones de buzamiento necesitan el rumbo correcto.",
   "Marks in 3D": "Marcas en 3D",
   "interpretations": "interpretaciones",
-  "Delete \"{name}\" and its model outputs?": "¿Eliminar «{name}» y los resultados de su modelo?"
+  "Delete \"{name}\" and its model outputs?": "¿Eliminar «{name}» y los resultados de su modelo?",
+  "To the mine grid \"{name}\"": "A la cuadrícula de mina \"{name}\"",
+  "To the mine grid": "A la cuadrícula de mina",
+  "Write the copy in the mine grid's coordinates, through its tie.": "Escribe la copia en las coordenadas de la cuadrícula de mina, mediante su enlace.",
+  "Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.": "{rows} filas guardadas con columnas de cuadrícula de mina {cols}; las originales se conservan.",
+  "Bearings turned to the grid's north: {cols}.": "Rumbos girados al norte de la cuadrícula: {cols}.",
+  "Not turned (magnetic): {cols}.": "Sin girar (magnéticos): {cols}.",
+  "{col}_mine is the grid RL: elevation + {off} m.": "{col}_mine es la RL de la cuadrícula: elevación + {off} m.",
+  "Bearing columns were left as they are, from the source north: {cols}.": "Las columnas de rumbo se dejaron igual, referidas al norte de origen: {cols}.",
+  "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "{report} capa(s) guardada(s) en {grid}, sin .prj. Solo cambiaron las coordenadas. {lines}.",
+  "Z values raised by {off} m to the grid RL.": "Valores Z subidos {off} m hasta la RL de la cuadrícula.",
+  "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "Los valores no cambian: si es un MDE, sume {off} m para la RL de la cuadrícula.",
+  "None of the GeoTIFF lands on the mine grid through its tie.": "Ninguna parte del GeoTIFF cae en la cuadrícula de mina con su enlace."
 }
