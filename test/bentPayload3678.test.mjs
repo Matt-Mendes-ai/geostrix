@@ -1,11 +1,27 @@
 // A bent section's holes as the straight builder gets them: unrolled, lifted at the bends, apparent dips per leg.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { sectionPath } from "../src/lib/sectionPath.js";
 import { unrolledState, buildBentPayload } from "../src/modules/viewer/bentSectionPayload.js";
 import { apparentDipOn } from "../src/lib/sectionStructures.js";
 
 const path = sectionPath([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 200, y: 100 }]); // east, north, east
+// the section window's own reading of a depth (it takes 1 cm of slack, so the two copies at a lift must be further apart in the runs than that)
+const interpTrace = new Function(`return ${/function interpTrace\(trace, md\) \{[\s\S]*?\r?\n\}/.exec(readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8"))[0]}`)();
+
+test("an interval cut at a bend is read from its own leg's points on each side", () => {
+  const { state, breaks } = unrolledState(c, path);
+  const h1 = state.tracesRef.current[0];
+  const drawn = h1.pts.map((p, i) => ({ md: p.md, x: h1.wx[i], y: h1.wy[i], z: h1.wz[i] }));
+  const cut = breaks.get("H1")[0], [left, right] = drawn.filter((p) => p.md === cut);
+  const { inRange } = state.selectTraces(state.tracesRef.current, { x: 0, y: 0 }, { x: path.length, y: 0 }, 50, {});
+  const [[, end], [start]] = inRange.find((h) => h.t.hole_id === "H1").cr.runs;
+  assert.ok(Math.abs(interpTrace(drawn, end).x - left.x) < 0.05, `${interpTrace(drawn, end).x} / ${left.x}`);
+  assert.ok(Math.abs(interpTrace(drawn, start).x - right.x) < 0.05, `${interpTrace(drawn, start).x} / ${right.x}`);
+  assert.ok(Math.abs(right.x - left.x) > 1, "the two are apart on the line");
+});
+
 const trace = (hole_id, rows) => ({ hole_id, pts: rows.map(([md]) => ({ md })), wx: rows.map((r) => r[1]), wy: rows.map((r) => r[2]), wz: rows.map((r) => r[3]) });
 const c = {
   tracesRef: { current: [trace("H1", [[0, 80, 5, 100], [60, 105, 30, 50]]), trace("H2", [[0, 95, 60, 100], [100, 95, 60, 0]])] },

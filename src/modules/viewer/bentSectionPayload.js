@@ -5,11 +5,10 @@ import { sectionPath, atDistance, locate, unrollTrace } from "../../lib/sectionP
 import { selectSectionTraces } from "../../lib/sectionHoles.js";
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 
-// runs split where the trace is lifted: a hair each side, so each piece is read from its own leg's points
-const splitRuns = (runs, breaks) => runs.flatMap(([f, t]) => {
-  const cuts = breaks.filter((b) => b > f + 2e-6 && b < t - 2e-6), ends = [f, ...cuts, t];
-  return ends.slice(1).map((e, i) => [ends[i] + (i ? 1e-6 : 0), e - (i < cuts.length ? 1e-6 : 0)]);
-});
+// runs cut where the trace is lifted, GAP each side: the section window reads a depth with 1 cm of slack (interpTrace), so nearer than that the piece
+// after a bend was drawn from the leg before it
+const GAP = 0.011; // m
+const splitRuns = (runs, breaks) => breaks.reduce((list, b) => list.flatMap(([f, t]) => [[f, Math.min(t, b - GAP)], [Math.max(f, b + GAP), t]].filter(([x, y]) => y - x > 1e-6)), runs);
 
 export function unrolledState(c, path) {
   const breaks = new Map();
