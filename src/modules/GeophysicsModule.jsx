@@ -46,6 +46,7 @@ import { closedPartsOf } from "../lib/areaBoundary.js"; // TASKS.csv #3827
 import { groundArea } from "../lib/groundArea.js"; // TASKS.csv #3468 — areas on the ground, not on the grid
 import { saveFile, safeFileName, isCancelledError } from "../lib/desktop.js"; // isCancelledError: #3976 // safeFileName: #1114; runPfieldsJob: #2846 (the spline)
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
+import NarrowRangeNote from "../components/NarrowRangeNote.jsx"; // TASKS.csv #5344
 import { blockModelCsvText, blockModelParamLines, isGeomlSpread } from "../lib/blockModelExport.js"; // TASKS.csv #411; #1041
 import { stampLines, withStamp, stampBeside, stampPlacement, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #404/#411
 import { version as APP_VERSION } from "../../package.json"; // TASKS.csv #529
@@ -3819,7 +3820,7 @@ function VoxelModelRow({ withSet = false /* #3014 part c */, others = null, mode
   return (
     <div data-voxel-id={model.id} /* #1417 — the 3D View's link scrolls here */ style={{ marginTop: 10, padding: "9px 10px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)" }}>
       {promptEl}
-      <div style={{ color: "var(--color-text)", overflowWrap: "anywhere", lineHeight: 1.3, marginBottom: 3 }}>{model.name}</div>{/* #1178: seven icons squeezed it to one letter */}
+      <div style={{ color: "var(--color-text)", overflowWrap: "anywhere", lineHeight: 1.3, marginBottom: 3 }}>{model.name}</div>{/* #1178: seven icons squeezed it to one letter */}<NarrowRangeNote of={model} />
       <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
         <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onUpdate(model.id, { visible: model.visible === false })} aria-label={tr("Show or hide {name}", { name: model.name })} aria-pressed={model.visible !== false} title={tr("Show or hide {name}", { name: model.name })} /* #2969 */ style={{ cursor: "pointer", color: model.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
           {model.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}

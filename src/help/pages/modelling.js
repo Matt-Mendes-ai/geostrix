@@ -781,7 +781,7 @@ export default [
     keys: ["Install the add-on", "Quality", "Also score the model on holes held back from training (about twice the time)"],
     strip: ["geoML models (All tools)", "Read what it costs", "Install geoML…"],
     summary: "Rock-unit and grade models with uncertainty, from the optional geoML add-on. Results appear in the 3D view as \"geoML — …\", beside your other models. The other modelling tools do not need it.",
-    more: "geoML uses Gaussian processes; the add-on (GPL-3.0) is installed on request and runs on this computer. A rock unit gives closed bodies or an open contact and probability blocks; a grade gives grade blocks and a P90 − P10 spread.",
+    more: "geoML uses Gaussian processes; the add-on (GPL-3.0) is installed on request and runs on this computer. A rock unit gives closed bodies or an open contact and probability blocks; a grade gives grade blocks and, if ticked, a P10–P90 range.",
     notFor: [
       "Not a resource estimate: a targeting aid with uncertainty.",
     ],
@@ -794,10 +794,12 @@ export default [
       { name: "Follow folds (deep model, slower)", what: "Under Fine-tune…: lets the contact follow folds; only for folded units." },
       { name: "Sample densely near the unit", what: "Under Fine-tune…: trains on a point every few metres in the unit; on by default for thin units." },
       { name: "Grade: Element", what: "Model step: a grade instead of a rock unit, from the lab assays, with Also draw grade shells.", choose: "Use it beside an inverse-distance estimate, not instead of one." },
+      { name: "P10–P90 range", what: "Under Shells and blocks, for a grade: a second prediction of how low and how high each block's grade could be. The block's true average grade, not a single sample's, fell inside about 7 to 9 times in 10 on made-up deposits. Adds a P90 − P10 model and, if ticked, P10 and P90 shells.", choose: "Tick it to see where the grade is least sure.", more: "The average does not change. It can sit below the middle of the range: most grades are low and a few are high. With holes farther apart than the grade's own range, no method does much better than the average of the samples." },
     ],
     warnings: [
       { says: "This processor lacks AVX, which the add-on needs. GeoStrix's own modelling tools work without it.", do: "Use GeoStrix's own modelling tools." },
       { says: "That is weak. Try a higher quality, fewer holes or a merged code.", do: "Do not use the model; try what it says." },
+      { says: "Range too narrow. Run again.", means: "Made before the range was corrected; the grade itself is unaffected.", do: "Run the grade again with P10–P90 range ticked." },
       { says: "The whole project would be 180,000 points, 40,000 of training, more than a computer can hold.", do: "Read the next lines for what was left out, or model a smaller area." },
       { says: "This unit has 2,400 contacts, which needs 7,200 inducing points: more than this version of the add-on (0.4) can hold in memory. …", do: "Merge thin codes into the unit, choose fewer holes, or update the add-on." },
     ],
