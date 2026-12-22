@@ -899,6 +899,8 @@ export default [
     notFor: [
       "Not a resource estimate: no declustering, no classification, and nothing it makes is a Mineral Resource under NI 43-101 or JORC.",
       "Not for joining reconnaissance holes far apart: estimate one prospect at a time.",
+      // TASKS.csv #5402 — from #5392's study: with holes far apart the estimate is smoother than the ground, and more samples per block makes it smoother still
+      "Not for tonnes or metal above a high cut-off where holes are far apart. Averaging smooths the blocks, so both usually come out too low there, and lower still with more samples per block. Be wary when the Hole-out check does no better than the plain average.",
     ],
     fields: [
       { name: "Search radius (m, 0 = no limit)", gist: "from your hole spacing", what: "Search step: a block with no sample within this distance is left out.", choose: "Far enough for two or three holes to see a block, not across to another prospect." },

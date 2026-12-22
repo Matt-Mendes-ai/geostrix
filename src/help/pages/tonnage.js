@@ -20,6 +20,7 @@ export default [
     more: "Grade-tonnage table… is under Fine-tune… in the Estimation pane, with the block model it reads. It never changes the model's grades. Only blocks classed interpolated and the Grade-tonnage curve are beside the table.",
     notFor: [
       "With few holes behind the model, read Interpolated and Beyond the samples before the tonnes.",
+      "Where holes are far apart the estimate is smoothed, so tonnes and metal above a high cut-off usually come out too low (see Grade estimation).", // TASKS.csv #5402
       "It counts every block of the model at or above each cut-off" + (MINE_DESIGN_ENABLED ? "; for a pit or a stope use Pit shell or Stope outlines." : "."),
     ],
     fields: [
