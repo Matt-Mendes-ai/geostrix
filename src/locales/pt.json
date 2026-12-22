@@ -12725,6 +12725,7 @@
   "Rename hole…": "Renomear furo…",
   "Delete hole…": "Excluir furo…",
   "New id for {hole}:": "Novo identificador para {hole}:",
+  "Try another id.": "Tente outro identificador.",
   "Can't rename {hole}: a hole called {next} already exists.": "Não é possível renomear {hole}: já existe um furo chamado {next}.",
   "Can't rename {hole}: the new id is empty.": "Não é possível renomear {hole}: o novo identificador está vazio.",
   "Renamed {hole} to {next} in the collars, survey, layers and assays.": "{hole} foi renomeado para {next} nos colares, na sondagem, nas camadas e nas análises.",

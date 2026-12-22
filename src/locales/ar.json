@@ -12725,6 +12725,7 @@
   "Rename hole…": "إعادة تسمية الثقب…",
   "Delete hole…": "حذف الثقب…",
   "New id for {hole}:": "معرّف جديد لـ {hole}:",
+  "Try another id.": "جرّب معرّفًا آخر.",
   "Can't rename {hole}: a hole called {next} already exists.": "تعذّرت إعادة تسمية {hole}: يوجد ثقب باسم {next} بالفعل.",
   "Can't rename {hole}: the new id is empty.": "تعذّرت إعادة تسمية {hole}: المعرّف الجديد فارغ.",
   "Renamed {hole} to {next} in the collars, survey, layers and assays.": "تمت إعادة تسمية {hole} إلى {next} في الفوهات والمسح والطبقات والتحاليل.",

@@ -12725,6 +12725,7 @@
   "Rename hole…": "Renommer le sondage…",
   "Delete hole…": "Supprimer le sondage…",
   "New id for {hole}:": "Nouvel identifiant pour {hole} :",
+  "Try another id.": "Essayez un autre identifiant.",
   "Can't rename {hole}: a hole called {next} already exists.": "Impossible de renommer {hole} : un sondage nommé {next} existe déjà.",
   "Can't rename {hole}: the new id is empty.": "Impossible de renommer {hole} : le nouvel identifiant est vide.",
   "Renamed {hole} to {next} in the collars, survey, layers and assays.": "{hole} renommé en {next} dans les collets, les levés, les couches et les analyses.",
