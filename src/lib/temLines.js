@@ -2,6 +2,7 @@
 // .xyz with array channels such as dBdt_Z[0] … dBdt_Z[29], or a CSV with one column per gate): the channels read as decays, a station's
 // decay with its late-time decay constant (tau), and tau at every station for a map. No forward model or inversion here (step 2).
 // Lazy: imported by components/TemPane.jsx only.
+import { inFeet } from "./metreUnits.js"; // TASKS.csv #5352
 import { isWorkbenchXyz, parseWorkbenchXyz } from "./fdem.js";
 import { parseXYZ } from "./geosoft.js";
 import { guessGeophysColumns } from "./geophysColumns.js";
@@ -157,11 +158,12 @@ function readTemTextCore(text, name) {
   if (maxwell && z && !z.some((v) => Number.isFinite(v) && v !== 0)) z = null; // Maxwell writes ELEV 0.000 when the surveyor gave none
   // #4058 — eastings no UTM / MGA zone has: a local grid. The pane asks for its tie to the map instead of plotting it at the wrong place.
   const pts = []; for (let i = 0; i < n && pts.length < 5000; i++) if (Number.isFinite(x[i]) && Number.isFinite(y[i])) pts.push({ x: x[i], y: y[i] });
-  const localGrid = epsg ? null : smallGridCoordinates(pts);
+  // #5352 — that is a rule for metres: State Plane eastings in feet run past 900,000, so in a project in feet only small eastings are a local grid
+  const localGrid = epsg || (inFeet() && pts.some((p) => p.x >= 1e5)) ? null : smallGridCoordinates(pts);
   return {
     name, source, n, columns, groups, epsg, header, line,
     x, y, z, xCol, yCol, zCol: z ? zCol : null, localGrid,
-    components: maxwell ? maxwell.components : null, units: maxwell?.units || null, loop: maxwell?.loop || null, stepResponse: !!maxwell?.stepResponse /* #4079 */,
+    components: maxwell ? maxwell.components : null, units: maxwell?.units || null, loop: maxwell?.loop || null, xyMetres: !!maxwell?.xyMetres /* #5352 */, stepResponse: !!maxwell?.stepResponse /* #4079 */,
     notes: maxwell ? receiverNotes(maxwell) : [],
     get,
     // TASKS.csv #4142 — a receiver file's NOISE per station for a component's channel set (the data's unit), or null: each reading's uncertainty floor
