@@ -16,7 +16,8 @@ export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 // TASKS.csv #5298 — tools with no ribbon button of their own: [name, tab, the module action that starts it (lib/menuRequests.js)]
 export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"]];
 // TASKS.csv #5217 (usability phase 6, B2) — controls INSIDE a pane: [the ribbon tool, its tab, the control's own label]. Find opens the tool as a click does, then takes the control: a step
-// tab or a choice is pressed (it only picks what the pane shows), a fold opened, a button focused (never pressed). Names are the tool's and the control's own translated labels, so no new words.
+// tab is pressed (it only picks what the pane shows), a fold opened; a button or a choice is focused, never pressed (a choice is a setting: the stack's
+// method and contact rule, the shell's shape, the planner's saved mode). Names are the tool's and the control's own translated labels, so no new words.
 // A control the pane does not show yet (it needs data) leaves the tool open. Nothing is added to the bundle: this file is the Find chunk.
 export const INNER_COMMANDS = [
   ["Plan survey", "geochem", "Soil grid"], ["Plan survey", "geochem", "Stream sites"],
@@ -147,7 +148,7 @@ function ribbonButton(name) {
   return [...document.querySelectorAll(".ge-ribbon .ge-ribbon-btn")].find((b) => (b.getAttribute("aria-label") || b.textContent.trim()) === label || b.textContent.trim() === label);
 }
 // #5217 B2 — the control inside the pane the tool just opened: the first element, outside the ribbon, whose own text is the label (a step tab reads '2. Faults').
-// A tab or a choice is pressed, a fold opened; a button is only focused. -> Promise<element | null> (gives up after 8 s: the tool stays open)
+// A tab is pressed, a fold opened; a button or a choice (role=radio, a setting) is only focused. -> Promise<element | null> (gives up after 8 s: the tool stays open)
 // a dialog's focus trap moves focus into its own first control on the frame after it mounts (useFocusTrap), which on a slow or busy computer can land after Find placed it:
 // keep the focus on the control for 3 s, unless the person pressed a key or clicked meanwhile
 function holdFocus(el) {
@@ -173,7 +174,7 @@ export function focusInner(label, root = typeof document !== "undefined" ? docum
       if (el) {
         el.scrollIntoView?.({ block: "nearest" });
         const role = el.getAttribute("role");
-        if (!el.disabled && (role === "tab" || role === "radio" || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
+        if (!el.disabled && (role === "tab" || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
         if (el.tagName === "BUTTON" || role === "tab" || role === "radio" || el.tagName === "SUMMARY") el.focus?.(); else { el.tabIndex = -1; el.focus?.(); }
         holdFocus(el);
         return resolve(el);

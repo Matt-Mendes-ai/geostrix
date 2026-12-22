@@ -1,5 +1,5 @@
 // TASKS.csv #5217 (usability phase 6, B2) — a scripted walkthrough in a running test Electron: for every control inside a pane that Find lists (INNER_COMMANDS), open Find, type what a person
-// would, press Enter, and check the control was reached (a tab or choice selected, a fold open, or a button focused). The obstacle it reproduces: before B2 none of these was found.
+// would, press Enter, and check the control was reached (a tab selected, a fold open, or a button or choice focused; a choice is never pressed). The obstacle it reproduces: before B2 none of these was found.
 // Run (a project with holes and assays open, All tools on; start the app as scripts/drive-electron.mjs says):
 //   CDP_PORT=9465 node scripts/walkthroughs/find-inner.mjs [--json out.json]
 // Exit 1 when a control with its data present was not reached. A control a pane only draws with data it lacks (Drill program, Probable grade: no planned hole) is reported as "absent", not a failure.
@@ -25,10 +25,10 @@ const page = (tool, label) => `(async () => {
   input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   const want = plain(${JSON.stringify(label)});
   const look = () => [...document.querySelectorAll('[role="tab"], [role="radio"], summary, button, h1, h2, h3, h4, [role="heading"]')].find((e) => !e.closest(".ge-ribbon, .ge-toolbar") && plain(e.getAttribute("aria-label") || e.textContent) === want);
-  const got = (e) => !!e && (e.getAttribute("aria-selected") === "true" || e.getAttribute("aria-checked") === "true" || document.activeElement === e || e.parentElement?.open === true);
+  const got = (e) => !!e && (e.getAttribute("role") === "radio" ? document.activeElement === e : e.getAttribute("aria-selected") === "true" || document.activeElement === e || e.parentElement?.open === true);
   let el = null, reached = false;
   for (let i = 0; i < 40 && !reached; i++) { await sl(250); el = look(); reached = got(el); } // up to 10 s: a pane's lazy chunk on a cold start
-  return JSON.stringify({ listed, first: rows[0] || null, found: !!el, reached });
+  return JSON.stringify({ listed, first: rows[0] || null, found: !!el, reached, checked: el?.getAttribute("aria-checked") ?? null });
 })()`;
 
 const out = [];
@@ -36,7 +36,7 @@ for (const [tool, tab, label] of INNER_COMMANDS) {
   const r = drive(page(tool, label)), optional = OPTIONAL.has(label);
   const ok = r.listed && (r.reached || (optional && !r.found));
   out.push({ tool, tab, label, optional, ...r, ok });
-  console.log(`${ok ? "ok  " : "FAIL"} ${tool} › ${label}  listed=${r.listed} found=${r.found} reached=${r.reached}${r.error ? " " + r.error : ""}`);
+  console.log(`${ok ? "ok  " : "FAIL"} ${tool} › ${label}  listed=${r.listed} found=${r.found} reached=${r.reached}${r.checked ? ` checked=${r.checked}` : ""}${r.error ? " " + r.error : ""}`);
 }
 const j = process.argv.indexOf("--json"); if (j > 0) fs.writeFileSync(process.argv[j + 1], JSON.stringify(out, null, 1));
 const bad = out.filter((x) => !x.ok);

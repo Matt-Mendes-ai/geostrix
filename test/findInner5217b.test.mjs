@@ -1,6 +1,6 @@
 // TASKS.csv #5217 (usability phase 6, B2) — Find reaches INSIDE a pane: 'stream sites', 'faults' (the stack's step), 'flat-lying' or 'drill program' used to find nothing, because Find listed ribbon
 // buttons and a handful of module actions only. Now ~30 controls inside panes are listed as 'Tool › Control' (the tool's and the control's own translated labels: no new words); running one
-// opens the tool as a click does, then presses the step tab or choice / opens the fold / focuses the button. Pure logic here; the live walk is scripts/walkthroughs/find-inner.mjs.
+// opens the tool as a click does, then presses the step tab / opens the fold / focuses the button or choice. Pure logic here; the live walk is scripts/walkthroughs/find-inner.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -53,7 +53,7 @@ test("a control needs what its tool needs: with no holes, the stack's steps say 
   assert.equal(statusOf(c, { collars: [{}], assayElements: [] }), null);
 });
 
-test("focusInner takes the control by its own text, outside the ribbon, and only presses a tab, a choice or a fold", async () => {
+test("focusInner takes the control by its own text, outside the ribbon, and only presses a tab or a fold", async () => {
   const mk = (tag, text, o = {}) => ({ tagName: tag, textContent: text, disabled: !!o.disabled, parentElement: o.parent || null, tabIndex: 0, clicked: 0, focused: 0, closest: (sel) => (o.ribbon && /ge-ribbon/.test(sel) ? {} : null),
     getAttribute: (a) => (a === "role" ? o.role || null : null), scrollIntoView() {}, click() { this.clicked++; }, focus() { this.focused++; } });
   const ribbonBtn = mk("BUTTON", "Faults", { ribbon: true }), tab = mk("BUTTON", "2. Faults", { role: "tab" }), btn = mk("BUTTON", "To Layout"), fold = mk("SUMMARY", "Other fault tools…", { parent: { open: false } });
@@ -89,4 +89,26 @@ test("a dialog's focus trap that lands late does not take the focus from the con
     assert.equal(globalThis.document.activeElement, other, "after a key press the person's focus is left alone");
     assert.deepEqual([(listeners.keydown || []).length, (listeners.pointerdown || []).length].map((n) => n <= 1), [true, true]);
   } finally { delete globalThis.window; delete globalThis.document; }
+});
+
+// Main's review of B2: a radio is a SETTING (stack method, contact rule, shell shape; the Survey planner's mode is saved too), so Find must never press one
+test("no control Find reaches that is a radio gets pressed: the stack and shell settings stay as they were", async () => {
+  // the radio options, read from the panes' own StepChoices
+  const radios = new Set();
+  for (const f of ["src/modules/viewer/panes/StackPane.jsx", "src/modules/viewer/panes/GradeShellPane.jsx", "src/components/SurveyPlannerPanel.jsx"]) {
+    const src = read(f);
+    for (const [, options] of src.matchAll(/<StepChoices[\s\S]*?options=\{\[([\s\S]*?)\]\}/g)) for (const m of options.matchAll(/label: tr\("([^"]+)"\)/g)) radios.add(m[1]);
+  }
+  const rows = INNER_COMMANDS.filter(([, , label]) => radios.has(label));
+  assert.deepEqual(rows.map((r) => r[2]).sort(), ["Along a trend", "Conformable", "Erode", "Flat-lying", "Folded or steep", "Soil grid", "Stream sites"]);
+  const settings = { method: "gempy", relation: "erode", shape: "tight", plannerMode: "soil" };
+  const before = { ...settings };
+  for (const [, , label] of rows) {
+    let pressed = 0, focused = 0;
+    const el = { tagName: "BUTTON", textContent: label, disabled: false, parentElement: null, tabIndex: 0, closest: () => null, getAttribute: (a) => (a === "role" ? "radio" : null), scrollIntoView() {},
+      click() { pressed++; settings.method = settings.relation = settings.shape = settings.plannerMode = label; }, focus() { focused++; } };
+    assert.equal(await focusInner(label, { querySelectorAll: () => [el] }), el, label);
+    assert.deepEqual([pressed, focused > 0], [0, true], `${label}: focused, not pressed`);
+  }
+  assert.deepEqual(settings, before);
 });
