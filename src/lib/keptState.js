@@ -34,5 +34,20 @@ export function useKeptState(scope, key, initial) {
   return [value, setValue];
 }
 
-// The store's getProjectToken() -> the scope of the project now in this tab
-export const scopeOf = (token) => `${token?.tabId}:${token?.seq}`;
+// TASKS.csv #5337 — a result a job delivers: written under its project (setKept), so it is there also for a panel opened after the run started,
+// and never on screen with another project. read: useKeptResult (null until written)
+const listeners = new Set();
+export function setKept(scope, key, value) { keptIn(scope).set(key, value); for (const fn of listeners) fn(scope, key); }
+export function useKeptResult(scope, key) {
+  const [, again] = useState(0);
+  useEffect(() => {
+    const fn = (s, k) => { if (s === scope && k === key) again((n) => n + 1); };
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }, [scope, key]);
+  return keptIn(scope).get(key) ?? null;
+}
+
+// The store's getProjectToken() -> the scope of the project now in this tab. #5337: its key, which the project keeps when its tab is shown again
+// (the load counter moves on every tab switch, so what a finished run left for its panel was not found again); tab and counter without one
+export const scopeOf = (token) => token?.key || `${token?.tabId}:${token?.seq}`;
