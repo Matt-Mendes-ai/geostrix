@@ -177,17 +177,19 @@ export function longRowsInOneUnit(rows, headers, symbolOf = (a) => a, unitOfSymb
   if (!c?.units) return { rows, unitOf: new Map() };
   const symOf = (r) => symbolOf(String(r[c.analyte] ?? "").trim());
   const { unit } = columnUnits(rows, c, symOf);
+  // TASKS.csv #5372 — a large file's rows are column views (#611): '{ ...r }' copied none of their fields, and the row was then dropped unsaid
+  const withValue = (r, v) => { const o = {}; for (const h of headers) o[h] = r[h]; o[c.value] = v; return o; };
   const out = rows.map((r) => {
     const u = rowUnit(r[c.units]), sym = u && symOf(r);
     if (!sym) return r;
     const cell = splitAssay(r[c.value]);
     if (!cell || isAllNinesCode(cell.v)) return r;
     // this dialog has no column name to ask about: a unit that is not read is always left as text
-    if (u.unknown) return { ...r, [c.value]: `${String(r[c.value]).trim()} ${String(r[c.units]).trim()}` };
+    if (u.unknown) return withValue(r, `${String(r[c.value]).trim()} ${String(r[c.units]).trim()}`);
     const to = unit.get(sym) || unitOfSymbol(sym);
     if (u.unit === to) return r;
     const v = +toUnit(cell.v, u.unit, to).toPrecision(10);
-    return { ...r, [c.value]: cell.q ? `${cell.q}${v}` : v };
+    return withValue(r, cell.q ? `${cell.q}${v}` : v);
   });
   return { rows: out, unitOf: unit };
 }
@@ -229,6 +231,7 @@ export const pickNotes = (rep) => [
   rep.overKept ? tr("{overKept} over-range result(s) with no re-assay kept as '>limit'.", { overKept: rep.overKept }) : null,
   rep.reruns ? tr("{reruns} lab re-run(s) not used (the original result is kept; re-runs are a QC check).", { reruns: rep.reruns }) : null,
   rep.conflicts ? tr("{conflicts} sample(s) with two results for one element: the first in the file is used.", { conflicts: rep.conflicts }) : null,
+  rep.unknownAnalyte ? tr("{unknownAnalyte} row(s) with an analyte that is not an element were skipped.", { unknownAnalyte: rep.unknownAnalyte }) : null, // both routes (#5372)
 ];
 
 // the import notice's sentence for a pivoted file
@@ -239,6 +242,5 @@ export function longAssayNote(rep) {
     methods ? tr("Methods: {methods}; every sample is kept, whichever method measured it.", { methods }) : null,
     ...pickNotes(rep),
     rep.noData ? tr("{n} result(s) are no-data codes (-99 / -999 / -9999): read as not assayed.", { n: rep.noData }) : null,
-    rep.unknownAnalyte ? tr("{unknownAnalyte} row(s) with an analyte that is not an element were skipped.", { unknownAnalyte: rep.unknownAnalyte }) : null,
   ].filter(Boolean).join(" ");
 }

@@ -924,6 +924,7 @@ export default function GeochemModule() {
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
       const best = pickLongCells(picked, { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method }, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode);
       longPicks = best.report;
+      longPicks.unknownAnalyte = picked.reduce((n, r) => n + (isElementColumn(String(r[mapping.analyte] ?? "")) ? 0 : 1), 0); // #5372: a row left out is always said
       picked.forEach((r) => {
         const sym = symOf(r);
         if (!sym) return;
@@ -1671,7 +1672,7 @@ export default function GeochemModule() {
                 const last = i === shown.length - 1 ? { fontWeight: 600 } : null;
                 return noticeLevel(n) === "error"
                   ? <div key={i} style={{ marginBottom: 4, color: "var(--color-danger-fg)", display: "flex", gap: 5, alignItems: "flex-start", ...last }}><AlertTriangle size={12} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} /><span><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{tr("Error:")}{" "}</span>{noticeText(n)}{n?.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold>}{/* TASKS.csv #5214 — the details behind More */}</span></div>
-                  : <div key={i} style={{ marginBottom: 4, ...last }}>{noticeText(n)}</div>;
+                  : <div key={i} style={{ marginBottom: 4, ...last }}>{noticeText(n)}{n?.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold>}</div>; // #5372: an import summary's tail (rows skipped, values replaced) was never drawn
               })}
             </div>
           )}
