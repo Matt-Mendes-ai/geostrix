@@ -483,7 +483,7 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
     // re-import removes the earlier value (the false 999 ppm survived it). A blank cell clears nothing: another file may simply not hold the element.
     delete next.cleared;
     // TASKS.csv #4678 — a cell this file holds as unreadable text clears the earlier value too ('1.00-1.25' had been stored as 1); its text is kept
-    const own = replaceOwn && !!r.srcFile && old.srcFile === r.srcFile; // #5378
+    const own = replaceOwn && !!r.srcFile && old.srcFile === r.srcFile && !old.srcUnrecorded; // #5378
     const gone = [...(r.cleared || []), ...Object.keys(r.notRead || {}), ...(own ? brought : [])];
     for (const sym of gone) { if (r.values && sym in r.values) continue; delete next.values[sym]; delete quals[sym]; }
     const unread = keptText(old, own ? { ...r, cleared: [...brought] } : r); if (unread) next.notRead = unread; else delete next.notRead;
@@ -495,6 +495,8 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
     if (Object.keys(mv).length) next.methodValues = mv; else delete next.methodValues;
     const files = unionSrcFiles(old.srcFile, r.srcFile); // #624 — a merged interval came from both files
     if (files) next.srcFile = files; else delete next.srcFile;
+    // #5378 — values with no file name (assays imported before rows recorded one) now sit on a row that names one: marked, or a re-import of that file would take them for its own
+    if (!old.srcFile && r.srcFile && Object.keys(old.values || {}).length) next.srcUnrecorded = true;
     if (Object.keys(quals).length) next.qualifiers = quals; else delete next.qualifiers;
     out[i] = next;
     merged++;
