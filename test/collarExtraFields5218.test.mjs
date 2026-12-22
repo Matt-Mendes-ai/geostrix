@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import initSqlJs from "sql.js";
 import { buildTables, collarAttrColumns } from "../src/lib/sqlTables.js";
 import { applyCollarCustomFields } from "../src/lib/viewer/importHelpers.js";
-import { collarAttrChoices, collarsWithPick } from "../src/lib/holeFilter.js";
+import { collarAttrChoices } from "../src/lib/holeFilter.js"; import { collarsWithPick } from "../src/lib/holePick.js";
 import { collarTableFieldChoices } from "../src/lib/collarTable.js";
 import { collarFieldColumns } from "../src/lib/collarEditRows.js";
 import { fieldsFromPayload } from "../src/lib/projectFields.js";

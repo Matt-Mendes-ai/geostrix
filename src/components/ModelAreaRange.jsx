@@ -1,9 +1,9 @@
 // TASKS.csv #2536 (review #2486, WA lithium) — on 2,248 holes the only ways to check the holes of an area were to type their ids or pick one
 // collar field: a 500 x 500 m block took 357 ids pasted into the filter. A typed E / N range checks the holes whose collars fall in it (and
-// unchecks the rest), with the block's size and hole count shown before it is applied. Maths in lib/holeFilter.js holesInRange.
+// unchecks the rest), with the block's size and hole count shown before it is applied. Maths in lib/holePick.js holesInRange.
 import React, { useMemo, useState } from "react";
 import { t as tr } from "../lib/i18n.js";
-import { holesInRange, visibilityPatch } from "../lib/holeFilter.js";
+import { visibilityPatch } from "../lib/holeFilter.js"; import { holesInRange } from "../lib/holePick.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 
 export default function ModelAreaRange({ collars = [], visibleHoles = {}, setVisibleHoles, small, inp }) {

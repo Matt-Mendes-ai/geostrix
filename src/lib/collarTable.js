@@ -3,7 +3,7 @@
 // same 40 (no offset); 40 rows at its default place ran to page px 800 on a 794 px A4 landscape sheet.
 import { elevationTrust, suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #3023 — #3004's shared rule
 import { printPx } from "./theme.js";
-import { collarAttrChoices, collarsWithPick } from "./holeFilter.js"; // TASKS.csv #2717; collarsWithPick: #3027
+import { collarAttrChoices } from "./holeFilter.js"; import { collarsWithPick } from "./holePick.js"; // TASKS.csv #2717; collarsWithPick: #3027
 import { dipPrinted } from "./dipText.js"; // TASKS.csv #3878
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — a column's cells: one per result row, no Math.max spread
 
@@ -12,7 +12,7 @@ export function collarTableSlice(sorted, { firstRow = 1, maxRows = 40, filter = 
   const f = String(filter || "").trim().toLowerCase();
   // TASKS.csv #3027 (review #2876, WA iron) — 'DrillholeType=DD' or 'hole type=Diamond (DD)' listed 0 holes (ids only): a filter with '=' is a
   // collar-field pick taken whole (holeFilter collarsWithPick, as the Atlas and the grade card read it: case and '_' for a space ignored)
-  const list = !f ? sorted || [] : f.includes("=") ? collarsWithPick(sorted || [], String(filter).trim()) : (sorted || []).filter((c) => String(c.hole_id ?? "").toLowerCase().includes(f));
+  const list = !f ? sorted || [] : f.includes("=") ? collarsWithPick(sorted || [], String(filter).trim(), true) : (sorted || []).filter((c) => String(c.hole_id ?? "").toLowerCase().includes(f));
   const lim = Math.max(1, Math.round(Number(maxRows) || 40));
   const start = Math.max(0, Math.min(list.length, Math.round(Number(firstRow) || 1) - 1));
   const rows = list.slice(start, start + lim);

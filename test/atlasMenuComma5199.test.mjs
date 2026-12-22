@@ -3,7 +3,7 @@
 // full-width comma that both the term and the collar value are read with, so it is one value; typed terms are unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collarsMatchingList, collarsMatching, collarsWithPick, holesForFilter, pickTerm } from "../src/lib/holeFilter.js";
+import { collarsMatchingList, collarsMatching, holesForFilter } from "../src/lib/holeFilter.js"; import { collarsWithPick, pickTerm } from "../src/lib/holePick.js";
 
 const collars = [
   { hole_id: "H1", attrs: { Area: "East, West" } },

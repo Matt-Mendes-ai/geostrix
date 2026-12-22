@@ -1,5 +1,7 @@
 // TASKS.csv #2651 (follow-up of #2449) — planned holes from a CSV: the rig sheet's own columns (name, E, N, Elev, azimuth, dip, length) and
 // GeoStrix's own rig-sheet export (lib/rigExport.js: azimuth_grid, target_x/y/z, lift / drift, hole_type, notes) read back. Pure.
+import { decimal } from "./decimal.js";
+
 const ALIASES = {
   name: ["name", "hole", "hole_id", "holeid", "hole id", "id", "planned_hole"],
   x: ["x", "e", "east", "easting", "x_grid"],
@@ -37,9 +39,9 @@ const num = (v) => { if (v == null || String(v).trim() === "") return NaN; const
 const isVertical = (d) => Math.abs(Math.abs(d) - 90) < 1e-9;
 // TASKS.csv #4909 (Codex audit 27, GS-261) — a box left blank is not 0. typed(v) is NaN for it; typedAngles is the form's Az / Dip as typed,
 // where only a vertical hole may go without an azimuth (#2963: it then reads 0)
-export const typed = (v) => (v == null || String(v).trim() === "" ? NaN : Number(v));
+export const typed = (v) => decimal(v); // #5389
 export function typedAngles(azimuth, dip) {
-  const d = typed(dip), a = typed(azimuth), azBlank = Number.isNaN(a);
+  const d = typed(dip), a = typed(azimuth), azBlank = String(azimuth ?? "").trim() === ""; // #5389 — text that is no number is not a blank
   return { azimuth: azBlank && isVertical(d) ? 0 : a, dip: d, azBlank };
 }
 export function plannedHolesFromRows(rows, headers, { fallback = null, groundAt = null } = {}) {

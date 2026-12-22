@@ -4,7 +4,7 @@ import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #53
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { holesInRange, visibilityPatch } from "../src/lib/holeFilter.js";
+import { visibilityPatch } from "../src/lib/holeFilter.js"; import { holesInRange } from "../src/lib/holePick.js";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TASKS.csv #4070 — the panes in their own files
 
 const collars = [];

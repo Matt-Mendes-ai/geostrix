@@ -16,6 +16,7 @@ import { meshVolume } from "./unitVolumes.js";
 import { meshBodies } from "./meshBodies.js";
 import { buildMeshQuery, isPointInsideMesh, isMeshClosed } from "./meshQuery.js";
 import { makeNearData } from "./geomlClip.js"; // TASKS.csv #4106
+import { decimal } from "./decimal.js";
 
 export const BODY_LEVEL = 0.5;
 export const BODY_MIN_CELLS = 2; // a body smaller than this many blocks is a speck of the field crossing the level, not a body
@@ -189,7 +190,7 @@ export function gradeCutoffSuggestion(values) {
 }
 
 // "0.5, 1; 2" -> [0.5, 1, 2] (positive numbers only, once each, ascending)
-export const parseShellCutoffs = (text) => [...new Set(String(text || "").split(/[\s,;]+/).map((t) => (t === "" ? NaN : Number(t))).filter((v) => Number.isFinite(v) && v > 0))].sort((a, b) => a - b);
+export const parseShellCutoffs = (text) => [...new Set(String(text || "").split(/[\s,;]+/).map(decimal).filter((v) => Number.isFinite(v) && v > 0))].sort((a, b) => a - b);
 // TASKS.csv #5057 — the same reading, saying which tokens are not positive numbers: a box of "oops", 0 or -1 read as empty and drew a shell at the
 // suggested cut-off instead, and "1, abc" kept only 1. blank: nothing typed (the suggestion's turn); bad: the tokens to name before a run
 // TASKS.csv #5058 — typed cut-offs are kept per element and stored unit: one box for every element sent a 500 typed for copper in ppm as 500 %
@@ -197,7 +198,7 @@ export const parseShellCutoffs = (text) => [...new Set(String(text || "").split(
 export const shellCutoffKey = (element, unit) => `${element ?? ""}|${unit ?? ""}`;
 export function readShellCutoffs(text) {
   const tokens = String(text ?? "").split(/[\s,;]+/).filter(Boolean);
-  const bad = tokens.filter((t) => { const v = Number(t); return !(Number.isFinite(v) && v > 0); });
+  const bad = tokens.filter((t) => { const v = decimal(t); return !(Number.isFinite(v) && v > 0); });
   return { cutoffs: parseShellCutoffs(tokens.join(" ")), bad, blank: !tokens.length };
 }
 
