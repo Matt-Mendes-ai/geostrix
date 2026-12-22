@@ -22,3 +22,4 @@ const toB64 = (Type) => (arr) => bytesToB64(new Uint8Array(new Type(arr).buffer)
 const fromB64 = (Type) => (b64) => new Type(b64ToBytes(b64).buffer);
 export const f32ToB64 = toB64(Float32Array), b64ToF32 = fromB64(Float32Array);
 export const f64ToB64 = toB64(Float64Array), b64ToF64 = fromB64(Float64Array); // #4682, #4685
+export const i32ToB64 = toB64(Int32Array), b64ToI32 = fromB64(Int32Array); // #5326

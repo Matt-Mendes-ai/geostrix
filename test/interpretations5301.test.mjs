@@ -22,10 +22,10 @@ const surfaces = () => [
 const voxels = () => [{ id: "blk1", source: "gempy", visible: true }, { id: "inv", source: "simpeg", visible: true }];
 const liveOf = (stack, settings, extra = {}) => ({ stack, settings, trend: null, surfaces: surfaces(), voxels: voxels(), ...extra });
 
-test("#5301 the field: v35, undo-tracked, absent until the first Duplicate; an older project opens and saves exactly as before", () => {
+test("#5301 the field: v35 on, undo-tracked, absent until the first Duplicate; an older project opens and saves exactly as before", () => {
   const f = FIELDS.find((x) => x.key === "interpretations");
   assert.equal(f.track, "undo"); assert.ok(UNDO_KEYS.includes("interpretations"));
-  assert.equal(PROJECT_VERSION, 35);
+  assert.ok(PROJECT_VERSION >= 35); // 36 since #5326
   assert.equal(emptyFields().interpretations, null);
   // a v34 project (no such key) -> loaded -> saved: the same keys and values as before, bar the version
   const old = { ...emptyFields(), stratStack: withF2 };

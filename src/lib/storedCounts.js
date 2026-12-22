@@ -16,7 +16,7 @@ const perRow = (s, n) => {
 };
 const columns = (cols, n) => Object.values(cols || {}).every((c) => perRow(c?.n ?? c?.c, n));
 const table = (t) => !t?.__compactTable || (Number.isInteger(t.n) && t.n >= 0 && columns(t.cols, t.n) && (!t.nested || (perRow(t.nested.has?.n ?? t.nested.has?.c, t.n) && columns(t.nested.cols, t.n))));
-const points = (p) => !p?.__compactRows || (Object.values(p.cols || {}).every((b) => size(b) === p.n * 4) && Object.values(p.text || {}).every((t) => t?.codes?.length === p.n));
+const points = (p) => !p?.__compactRows || (Object.values(p.cols || {}).every((b) => size(b) === p.n * 4) && Object.values(p.dec || {}).every((c) => size(c?.b64) === p.n * 4) && Object.values(p.cols64 || {}).every((b) => size(b) === p.n * 8) && Object.values(p.text || {}).every((t) => t?.codes?.length === p.n));
 const cells = (m) => {
   const c = m?.compactCells;
   if (!c) return true;

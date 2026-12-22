@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const ALLOW = new Set([]); // names and units a letter count cannot tell from words, spelled exactly as their key
+const ALLOW = new Set(["{b} bits"]); // #5303: the unit of information // names and units a letter count cannot tell from words, spelled exactly as their key
 const UNITS = /\b(ppm|ppb|ppt|wt|log10|log|mm|cm|km|nT|mGal|Hz|kHz|ohm)\b/g;
 export const isWordy = (k) => /\p{L}{3,}/u.test(k.replace(/\{[^}]*\}/g, " ").replace(UNITS, " "));
 const CEILING = { es: 169, pt: 183, fr: 319, ar: 70 }; // measured 2026-12-21; what is left is names, formats, symbols, units, loan words and cognates

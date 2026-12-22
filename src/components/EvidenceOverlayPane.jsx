@@ -636,7 +636,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
             ))}
           </div>
         )}
-        {grid && cellTyped && Math.round(grid.dx) > Math.round(cellTyped) && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("The {c} m cell would exceed the grid's cell limit over this area, so it was coarsened to {d} m. A smaller area keeps it.", { c: cellTyped, d: Math.round(grid.dx) })}</div>}
+        {grid && cellTyped && Math.round(grid.dx) > Math.round(cellTyped) && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("The {c} m cell exceeds the grid's cell limit here: coarsened to {d} m. A smaller area keeps it.", { c: cellTyped, d: Math.round(grid.dx) })}</div>}
             </>) },
             { key: "evidence", label: tr("Evidence"), question: tr("What counts as evidence?"), body: (<>
         {sources.length > 15 && <input type="search" value={evQuery} onChange={(e) => setEvQuery(e.target.value)} placeholder={tr("Search the {n} evidence sources…", { n: sources.length })} aria-label={tr("Search the evidence sources")} style={{ ...sel, width: "100%" }} />}{/* #2654 */}
@@ -659,7 +659,7 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
         {/* TASKS.csv #2010 — a multiband satellite picture becomes evidence through a band ratio, made in Maps */}
         {pictureRasters.length > 0 && <div style={note}>{tr("A multiband satellite scene needs a band ratio first: make one under Maps > Spectral index and it is listed here.")}</div>}
         {pictureRasters.length > 0 && <div style={note}>{tr("{n} raster(s) are pictures without values ({names}) and cannot be scored. Import the data grid (a single-band GeoTIFF, .grd or .gxf) instead.", { n: pictureRasters.length, names: pictureRasters.slice(0, 3).map((r) => r.name).join(", ") + (pictureRasters.length > 3 ? ", …" : "") })}</div>}{/* #1567 */}
-        {grid && !sources.length && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Nothing here can be used as evidence yet: add a raster with values, map layer, surface samples, geophysics survey, block model, assays or structures.")}</div>}
+        {grid && !sources.length && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("No evidence yet: add a raster, map layer, surface samples, geophysics survey, block model, assays or structures.")}</div>}
         {layers.map((l) => (
           <div key={l.id} style={{ border: "1px solid var(--color-border)", borderRadius: 6, padding: 6, display: "flex", flexDirection: "column", gap: 4 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--color-text)" }} title={l.label}>{l.label}</span><button data-btn-own="" type="button" style={linkBtn} onClick={() => { setLayers((L) => L.filter((x) => x.id !== l.id)); setResult(null); }} aria-label={tr("Remove this evidence")}>×</button></div>

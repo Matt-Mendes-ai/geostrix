@@ -34,6 +34,7 @@ async function runInline(job, { onProgress, stop }) {
     }
     return out;
   };
+  if (job.kind === "decide") return (await import("./decidingHole.js")).decide(job); // #5303
   if (job.kind === "score") return score(job.candidates, 1);
   if (job.kind === "program") {
     const prescored = job.opts?.prescored || await score(job.candidates, 0.6); // the same first pass, then the same picks (#3962 speed)
