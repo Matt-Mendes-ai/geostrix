@@ -787,6 +787,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [sectionMode, setSectionMode] = useState(false);
   const sectionPts = useRef([]);
   const [sectionPreview, setSectionPreview] = useState(null);
+  const launchSectionRef = useRef(null); // TASKS.csv #5374 — the second click makes the section with what is set then (buffer, layers, hidden holes), not with what was set when the tool went on
   const [sectionCorridor, setSectionCorridor] = useState(100);
   // TASKS.csv #393 — a section typed by centre / azimuth / length (blank centre = the data's centre).
 
@@ -5083,7 +5084,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!w) return;
     const world = { x: w.x, y: w.y };
     sectionPts.current.push(world); sectionStartZ.current = w.z ?? 0;
-    if (sectionPts.current.length === 2) { launchSection(); sectionPts.current = []; setSectionMode(false); setSectionPreview(null); }
+    if (sectionPts.current.length === 2) { launchSectionRef.current(); sectionPts.current = []; setSectionMode(false); setSectionPreview(null); }
     else setSectionPreview({ a: world });
   }, [sectionMode, pickHits, groundPointFromHits]);
   // TASKS.csv #5209 / #5210 — after the first click a line follows the pointer and the Buffer read-out counts holes along it; neither re-renders this component
@@ -5464,6 +5465,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     openSectionOrSay({ id, title: name, mineralBars, barKeyRows, numberChoices, compare /* #5302 */, section: { ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: [], lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings({ id, ax: a.x, ay: a.y, bx: b.x, by: b.y }, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections) }); // #519; outlineNames: #874
   };
+  launchSectionRef.current = launchSection; // #5374
 
   const reopenSection = useCallback(async (s, { quiet = false, history = false } = {}) => { // quiet: TASKS.csv #876 — refresh an open window only; history: #5347
     const a = { x: s.ax, y: s.ay }, b = { x: s.bx, y: s.by };
