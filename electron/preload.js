@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld("desktop", {
   updaterCheck: () => ipcRenderer.invoke("updater-check"),
   updaterDownload: () => ipcRenderer.invoke("updater-download"),
   updaterInstall: () => ipcRenderer.invoke("updater-install"),
+  onSessionEnding: (cb) => { const h = () => cb(); ipcRenderer.on("session-ending", h); return () => ipcRenderer.removeListener("session-ending", h); }, // TASKS.csv #5328
   onUpdaterEvent: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on("updater-event", h); return () => ipcRenderer.removeListener("updater-event", h); },
   dbConnect: (config) => ipcRenderer.invoke("db-connect", config),
   refocusAfterDialog: () => ipcRenderer.send("refocus-after-dialog"), // TASKS.csv #622

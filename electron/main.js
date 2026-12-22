@@ -34,7 +34,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { autoUpdater } = require("electron-updater");
 
 // User-reported bug: connecting the database tool (Tools > Connect to database) to a local Postgres
@@ -486,6 +486,8 @@ function createMainWindow() {
       } finally { closeAsking = false; closeConfirmed = false; }
     })();
   });
+  // #5328 — Windows signing out or shutting down
+  mainWindow.on("query-session-end", (e) => holdSessionEnd(e, rendererDirty || sectionUnsaved.size > 0, () => mainWindow?.webContents.send("session-ending")));
   mainWindow.on("closed", () => {
     mcpLost("closed"); // #3992
     mainWindow = null;

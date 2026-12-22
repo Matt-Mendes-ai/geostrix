@@ -24,9 +24,24 @@ const { createHash } = require("node:crypto");
 // TASKS.csv #4647 — the temp name is this write's own (two writes in one millisecond shared one, and the second found it gone), and it is
 // created only if not there ("wx"); a failed copy names a kept file only after finding it.
 let tmpCount = 0;
+// TASKS.csv #5328 — the new bytes are on the disk before they replace the old file, so a power cut leaves the old or the new, never an empty one. A drive that cannot flush (some network shares) is
+// passed over; any other failure (no space found only now, a disk error) fails the save.
+const CANNOT_FLUSH = new Set(["ENOTSUP", "EPERM", "EINVAL", "ENOSYS", "EISDIR"]);
+async function flushToDisk(file, fsp) {
+  let handle;
+  try { handle = await fsp.open(file, "r+"); await handle.sync(); }
+  catch (err) { if (!CANNOT_FLUSH.has(err.code)) throw err; }
+  finally { await handle?.close().catch(() => {}); }
+}
+// TASKS.csv #5328 — Windows sign-out or shutdown: with unsaved work the recovery copy is asked for at once and the sign-out held (Windows shows GeoStrix as the program holding it up, with a way back)
+function holdSessionEnd(event, unsaved, writeCopy) {
+  if (!unsaved) return;
+  writeCopy();
+  event.preventDefault();
+}
 async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises) {
   const tmp = `${filePath}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
-  try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); }
+  try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); await flushToDisk(tmp, fsp); }
   catch (err) { if (err.code !== "EEXIST") await fsp.unlink(tmp).catch(() => {}); throw err; }
   try { await fsp.rename(tmp, filePath); return; } catch (_) { /* target locked (viewer, sync client): copy instead */ }
   try { await fsp.copyFile(tmp, filePath); }
@@ -124,4 +139,4 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };
+module.exports = { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };
