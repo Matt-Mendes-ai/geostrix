@@ -9,6 +9,7 @@ import { mergeAssayRows } from "./geochem.js";
 import { silvertipAssays } from "./sampleSilvertip.js"; // the same hole_id / from / to / sample_id / <El>_ppm | <El>_pct layout
 import { alignAssayUnits } from "./sampleWoodjam.js";
 import { t as tr } from "./i18n.js";
+import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
 
 export const WA_URANIUM_EPSG = 28351; // GDA94 / MGA zone 51 — the company's MGA_East / MGA_North / MGA_RL
 export const WA_URANIUM_GAMMA_LAYER = "Gamma eU3O8 (ppm)";
@@ -36,13 +37,13 @@ export async function loadWaUraniumExtras(readFile, store, { existingElements = 
     store.setAssays((prev) => mergeAssayRows(prev || [], rows).rows);
     store.setAssayElements((prev) => { const m = new Map((prev || []).map((e) => [e.symbol, e])); elements.forEach((e) => { if (!m.has(e.symbol)) m.set(e.symbol, e); }); return Array.from(m.values()); });
     notes.push(tr("WA uranium assays: {rows} aircore and core samples, {elements} elements (one lab method per sample; Fe, Ca, K and Al in %) — in the Geochem tab.{v}", { rows: rows.length.toLocaleString(), elements: elements.length, v: converted.length ? tr(" Converted {list} to the units already in this project.", { list: converted.map((c) => `${c.symbol} ${c.from} → ${c.to}`).join(", ") }) : "" }));
-  } catch (e) { notes.push(tr("WA uranium assays could not be loaded: {message}", { message: e.message })); }
+  } catch (e) { notes.push(tryAgain(tr("WA uranium assays didn't load."), e)); }
   try {
     const text = await (await readFile("gamma.csv")).text();
     const rows = waUraniumGamma(text), cps = waUraniumGamma(text, "raw_cps");
     store.addCustomLayer({ id: `custom_wa_gamma_${Date.now()}`, name: WA_URANIUM_GAMMA_LAYER, rows, unit: "ppm" }); // unit: TASKS.csv #2421 — eU3O8 ppm, as a downhole-log import keeps it
     if (cps.length) store.addCustomLayer({ id: `custom_wa_cps_${Date.now()}`, name: WA_URANIUM_CPS_LAYER, rows: cps, unit: "cps" }); // #2342 — the raw counts, the second channel
     notes.push(tr("WA uranium gamma log: {rows} eU3O8 readings (every 0.5 m, cased probe) added as the custom layer \"{name}\": along the holes in StrixViewer, in Downhole Logs and in the modelling tools' numeric sources.", { rows: rows.length.toLocaleString(), name: WA_URANIUM_GAMMA_LAYER }));
-  } catch (e) { notes.push(tr("WA uranium gamma log could not be loaded: {message}", { message: e.message })); }
+  } catch (e) { notes.push(tryAgain(tr("WA uranium gamma log didn't load."), e)); }
   return notes;
 }

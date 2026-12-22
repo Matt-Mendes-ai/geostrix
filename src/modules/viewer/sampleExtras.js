@@ -2,10 +2,11 @@
 // as they were so they are not in the startup bundle: loaded on the first sample opened. The second argument is the bound setters (as
 // before); the third, the viewer's values and refs the body read from its closure, passed at the call (the same render's values).
 import { t as tr } from "../../lib/i18n.js";
-import { errorNotice, notice } from "../../lib/notices.js";
+import { notice } from "../../lib/notices.js";
 import { loadSampleFiles } from "../../lib/desktop.js";
 import { sampleProjectName } from "../../lib/sampleProjectName.js"; // TASKS.csv #1218
 import { clampCellBudget } from "../../lib/estimationConsts.js";
+import { tryAgain } from "../../lib/describeError.js"; // TASKS.csv #5217 B4
 
 export const loadSampleBound = async (which, { store, setNotices, setAssays, setAssayElements, addVoxelModel, addOmfObject, saveDcipLine, setLayers, setStoreCustomLayers, importSolidFile, untilShown }, { loadSampleProject, surfaceElements, assayElements, showOnLoad, sampleLithOnly, importStateRef, setTaskProgress, voxelCellBudget }) => {
   store.setProjectName(sampleProjectName(which, store.project?.name));
@@ -18,12 +19,12 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
       const readFile = async (rel) => (await loadSampleFiles("perk_rocky", [rel]))[0];
       const notes = await loadPerkRocky(readFile, { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain }, { projectEpsg: store.project?.crsSet === false ? PERK_EPSG : (store.project?.epsg || PERK_EPSG) });
       setNotices((p) => [...p, ...notes]);
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
+    } catch (e) { setNotices((p) => [...p, tryAgain(tr("Couldn't load the sample project."), e)]); }
     return;
   }
   if (which === "blake" || which === "osborne") { // TASKS.csv #2829; #2006 — a point survey + a grid, no drillhole tables: lib/samplePointGrid.js
     try { const { loadPointGridSample, POINT_GRID_DIRS } = await import("../../lib/samplePointGrid.js"); const notes = await loadPointGridSample(which, async (rel) => (await loadSampleFiles(POINT_GRID_DIRS[which], [rel]))[0], store, store.project); setNotices((p) => [...p, ...notes]); }
-    catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
+    catch (e) { setNotices((p) => [...p, tryAgain(tr("Couldn't load the sample project."), e)]); }
     return;
   }
   if (which.startsWith("fi_") || which.startsWith("qc_")) { // TASKS.csv #3107 — the regional samples (map layers, surface samples, a terrain): lib/sampleRegional.js
@@ -36,7 +37,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
       const notes = await loadRegionalSample(which, async (rel) => (await loadSampleFiles(S.dir, [rel]))[0], { addMapLayer: store.addMapLayer, addTerrain: store.addTerrain, addSurfaceStructureSet: store.addSurfaceStructureSet, setSurfaceSamples: store.setSurfaceSamples, setSurfaceElements: store.setSurfaceElements, setProjectDataCredit: store.setProjectDataCredit /* #5215 B5: the sample's credit */ },
         { projectEpsg: unset ? S.epsg : (store.project?.epsg || S.epsg), existingSurfaceElements: surfaceElements });
       setNotices((p) => [...p, ...notes]);
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
+    } catch (e) { setNotices((p) => [...p, tryAgain(tr("Couldn't load the sample project."), e)]); }
     return;
   }
   if (which === "mount_raymond") { // TASKS.csv #3107 — GSC bedrock mapping on a terrain, no drillhole tables: lib/sampleMountRaymond.js
@@ -45,7 +46,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
       if (store.project?.crsSet === false) { store.setEpsg(RAYMOND_EPSG); setNotices((p) => [...p, notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: RAYMOND_CRS_NAME, epsg: RAYMOND_EPSG })]); }
       const notes = await loadMountRaymond(async (rel) => (await loadSampleFiles("mount_raymond", [rel]))[0], { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain }, { projectEpsg: store.project?.crsSet === false ? RAYMOND_EPSG : (store.project?.epsg || RAYMOND_EPSG) });
       setNotices((p) => [...p, ...notes]);
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
+    } catch (e) { setNotices((p) => [...p, tryAgain(tr("Couldn't load the sample project."), e)]); }
     return;
   }
   const ok = await loadSampleProject(which);
@@ -63,7 +64,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
           { projectEpsg: importStateRef.current?.project?.epsg || store.project?.epsg || WA_SAMPLES[which].epsg, label: WA_SAMPLES[which].label, importSolid: importSolidFile });
         setNotices((p) => [...p, ...g.notes]);
       }
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("Couldn't load the sample project: {message}", { message: e.message }))]); }
+    } catch (e) { setNotices((p) => [...p, tryAgain(tr("Couldn't load the sample project."), e)]); }
     return;
   }
   if (ok && which === "silvertip") { // TASKS.csv #1346 — assays and surface samples
@@ -71,7 +72,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
       const { loadSilvertipExtras } = await import("../../lib/sampleSilvertip.js");
       const notes = await loadSilvertipExtras(async (rel) => (await loadSampleFiles("silvertip", [rel]))[0], { setAssays, setAssayElements, setSurfaceSamples: store.setSurfaceSamples, setSurfaceElements: store.setSurfaceElements }, { existingElements: assayElements, existingSurfaceElements: surfaceElements });
       setNotices((p) => [...p, ...notes]);
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("The Silvertip sample's assays and surface samples could not be loaded: {message}", { message: e.message }))]); }
+    } catch (e) { setNotices((p) => [...p, tryAgain(tr("The Silvertip sample's assays and surface samples didn't load."), e)]); }
     return;
   }
   if (ok && which === "wa_uranium") { // TASKS.csv #2168 — assays into Geochem, the gamma log as a numeric custom layer (the store hydrates its group)
@@ -79,7 +80,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
       const { loadWaUraniumExtras } = await import("../../lib/sampleWaUranium.js");
       const notes = await loadWaUraniumExtras(async (rel) => (await loadSampleFiles("wa_uranium", [rel]))[0], { setAssays, setAssayElements, addCustomLayer: (l) => { if (sampleLithOnly.led()) sampleLithOnly.hideCustom(l.id); /* #4039 */ setStoreCustomLayers((p) => [...(p || []), l]); } }, { existingElements: assayElements });
       setNotices((p) => [...p, ...notes]);
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("The WA uranium sample's assays and gamma log could not be loaded: {message}", { message: e.message }))]); }
+    } catch (e) { setNotices((p) => [...p, tryAgain(tr("The WA uranium sample's assays and gamma log didn't load."), e)]); }
     return;
   }
   if (ok && which === "harry") { // TASKS.csv #1124 — Harry's assays into Geochem with the drillhole tables
@@ -87,7 +88,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
       const { loadHarryAssays } = await import("../../lib/sampleHarry.js");
       const notes = await loadHarryAssays(async (rel) => (await loadSampleFiles("harry_property", [rel]))[0], { setAssays, setAssayElements }, { existingElements: assayElements });
       setNotices((p) => [...p, ...notes]);
-    } catch (e) { setNotices((p) => [...p, errorNotice(tr("Harry assays could not be loaded: {message}", { message: e.message }))]); }
+    } catch (e) { setNotices((p) => [...p, tryAgain(tr("Harry assays didn't load."), e)]); }
   }
   if (!ok || which !== "woodjam") return;
   try {
@@ -96,5 +97,5 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
     const notes = await loadWoodjamExtras(readFile, { setAssays, setAssayElements, addVoxelModel, addOmfObject, saveDcipLine },
       { projectEpsg: importStateRef.current?.project?.epsg || WOODJAM_EPSG, maxCells: clampCellBudget(voxelCellBudget) || undefined, existingElements: assayElements }); // existingElements: #722
     setNotices((p) => [...p, ...notes]);
-  } catch (e) { setNotices((p) => [...p, errorNotice(tr("The Woodjam sample's assays, IP and ZTEM could not be loaded: {message}", { message: e.message }))]); } // #739
+  } catch (e) { setNotices((p) => [...p, tryAgain(tr("The Woodjam sample's assays, IP and ZTEM didn't load."), e)]); } // #739
 };

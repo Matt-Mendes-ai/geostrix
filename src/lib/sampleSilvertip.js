@@ -6,6 +6,7 @@ import { inferUnit, mergeAssayRows, readAssayCell, mergeSurfaceSamples } from ".
 import { alignAssayUnits } from "./sampleWoodjam.js";
 import { t as tr } from "./i18n.js";
 import { zeroMeansMissing } from "./missingElevation.js";
+import { tryAgain } from "./describeError.js"; // TASKS.csv #5217 B4
 
 export const SILVERTIP_EPSG = 26909; // NAD83 / UTM zone 9N — the NAD83_9N_* columns of the acQuire export
 export const SILVERTIP_SURFACE = [["rocks.csv", "rock chip"], ["soils.csv", "soil"], ["streams.csv", "stream sediment"]];
@@ -63,7 +64,7 @@ export async function loadSilvertipExtras(readFile, store, { existingElements = 
     store.setAssays((prev) => mergeAssayRows(prev || [], rows).rows);
     store.setAssayElements((prev) => { const m = new Map((prev || []).map((e) => [e.symbol, e])); elements.forEach((e) => { if (!m.has(e.symbol)) m.set(e.symbol, e); }); return Array.from(m.values()); });
     notes.push(tr("Silvertip assays: {rows} drill-core samples, {elements} elements (the database's best value per element; Pb, Zn and Cu in %) — in the Geochem tab.{v}", { rows: rows.length.toLocaleString(), elements: elements.length, v: converted.length ? tr(" Converted {list} to the units already in this project.", { list: converted.map((c) => `${c.symbol} ${c.from} → ${c.to}`).join(", ") }) : "" }));
-  } catch (e) { notes.push(tr("Silvertip assays could not be loaded: {message}", { message: e.message })); }
+  } catch (e) { notes.push(tryAgain(tr("Silvertip assays didn't load."), e)); }
   try {
     const all = [], els = new Map();
     const counts = [];
@@ -80,6 +81,6 @@ export async function loadSilvertipExtras(readFile, store, { existingElements = 
     store.setSurfaceSamples((prev) => mergeSurfaceSamples(prev || [], all).samples);
     store.setSurfaceElements((prev) => { const m = new Map((prev || []).map((e) => [e.symbol, e])); els.forEach((e) => { if (!m.has(e.symbol)) m.set(e.symbol, unitOf.has(e.symbol) ? { ...e, unit: unitOf.get(e.symbol) } : e); }); return Array.from(m.values()); });
     notes.push(tr("Silvertip surface samples: {list} — shown in StrixViewer and the Geochem tab.", { list: counts.join(", ") }));
-  } catch (e) { notes.push(tr("Silvertip surface samples could not be loaded: {message}", { message: e.message })); }
+  } catch (e) { notes.push(tryAgain(tr("Silvertip surface samples didn't load."), e)); }
   return notes;
 }
