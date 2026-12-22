@@ -1,5 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { isLoiHeader, oxideOfHeader, isAllNinesCode } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
+import { isLoiHeader, oxideOfHeader, isAllNinesCode, readAssayCell, isBlankAssayCell, parseAssayValue } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
 import { headerUnit, splitAssay } from "./assayCells.js"; // TASKS.csv #4753
 import { qcColumns } from "./assayQcColumns.js"; // TASKS.csv #5353 — the Sample ID column, named as the import dialog names it
 // TASKS.csv #623 — LONG-format assay exports: one row per sample per element (analyte + value + units, often a
@@ -11,7 +11,7 @@ import { qcColumns } from "./assayQcColumns.js"; // TASKS.csv #5353 — the Samp
 //
 // pivotLongAssays turns such a file into ONE ROW PER SAMPLE INTERVAL with one column per element ("Au_ppm"), so
 // the normal wide import (units, '<' / '>' qualifiers, QC tagging by sample id / type, merging) runs unchanged.
-// Per sample and element, with several results:
+// Per sample and element, with several results (the same rule for a file the dialog maps by hand, #5370):
 //  * an over-range result (flag UDL / OVER / '>', or a value written '>x') is replaced by another method's
 //    result for the same sample — the ore-grade re-assay (ICF-6Zn, FAS-415 …), converted to the element's unit;
 //    with none, it stays '>limit' (over-range, read at its ceiling);
@@ -88,6 +88,19 @@ const toUnit = (v, from, to) => {
 const isRerun = (m) => /re-?run|repeat|(^|[_\-\s])rr($|[_\-\s])|re-?assay/i.test(String(m || ""));
 const isOverFlag = (f) => /^(udl|over|ovr|>|gt|above)$/i.test(String(f || "").trim());
 const isUnderFlag = (f) => /^(ldl|bdl|udl_low|<|lt|below|nd)$/i.test(String(f || "").trim());
+// the sign a result carries: its flag's, or the one typed in the cell
+const signOf = (flag, text) => (isOverFlag(flag) || /^[>≥]/.test(text) ? ">" : isUnderFlag(flag) || /^[<≤]/.test(text) ? "<" : null);
+// TASKS.csv #5370 — several results for one sample and element, one rule on both routes: a lab re-run never replaces the original, an over-range
+// result gives way to an in-range one (the ore-grade re-assay), else the first in the file is used. list: { qual, rerun }; counted into rep
+function pickResult(list, rep) {
+  const originals = list.filter((x) => !x.rerun);
+  rep.reruns += list.length - originals.length;
+  const pool = originals.length ? originals : list;
+  const inRange = pool.filter((x) => x.qual !== ">");
+  if (inRange.length < pool.length) { if (inRange.length) rep.overReplaced++; else rep.overKept++; }
+  if (inRange.length > 1) rep.conflicts++;
+  return inRange[0] || pool[0];
+}
 // TASKS.csv #2943 (split from #2734, which read LOI in wide files) — a loss-on-ignition analyte (LOI, LOI1000, 'LOI 1000', LOI_TOTAL) is kept as
 // its own column (LOI_pct, LOI1000_pct) in weight per cent, so the wide import takes it as the LOI field (several: the total, then LOI1000, then
 // plain LOI is the main one) instead of skipping it as "not an element"
@@ -120,7 +133,7 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
     const flag = c.flag ? r[c.flag] : "";
     let num = typeof raw === "number" ? raw : parseFloat(String(raw ?? "").replace(/^[<>]\s*/, ""));
     const text = String(raw ?? "").trim();
-    let qual = isOverFlag(flag) || text.startsWith(">") ? ">" : isUnderFlag(flag) || text.startsWith("<") ? "<" : null;
+    let qual = signOf(flag, text);
     // an all-nines value (-99, -999, -9999) is a no-data sentinel, not '<999' (#3196's rule on this route): kept aside, never chosen over a result
     if (Number.isFinite(num) && isAllNinesCode(num)) { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, sentinel: num, qual: null, unit, method, rerun: isRerun(method) }); continue; }
     // #4753 — in a unit that is not the column's and not one read: kept as written, so the import lists it as not read
@@ -144,15 +157,7 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
         if (ur || sn) { row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = ur ? ur.unread : String(sn.sentinel); if (!ur) report.noData++; report.units.set(sym, colUnit); }
         continue;
       }
-      const originals = usable.filter((x) => !x.rerun);
-      report.reruns += usable.length - originals.length;
-      const pool = originals.length ? originals : usable;
-      // an over-range result gives way to any in-range one (the ore-grade re-assay), whichever comes first
-      const inRange = pool.filter((x) => x.qual !== ">");
-      const hadOver = inRange.length < pool.length;
-      let chosen = inRange.length ? inRange[0] : pool[0];
-      if (hadOver) { if (inRange.length) report.overReplaced++; else report.overKept++; }
-      if (inRange.length > 1) report.conflicts++; // two in-range results by different methods: the first is used
+      const chosen = pickResult(usable, report);
       const v = toUnit(chosen.num, chosen.unit || colUnit, colUnit);
       if (chosen.qual === "<") report.belowDetection++;
       row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = chosen.qual ? `${chosen.qual}${+v.toPrecision(10)}` : +v.toPrecision(10);
@@ -187,16 +192,52 @@ export function longRowsInOneUnit(rows, headers, symbolOf = (a) => a, unitOfSymb
   return { rows: out, unitOf: unit };
 }
 
+// TASKS.csv #5370 — the hand-mapped route, whose rows are not pivoted: which row gives each sample its result for an element, and the cell to read
+// for it. It kept the last row, left an earlier row's '<' on a later value, and never read the flag column. cols: { value, flag, method } column
+// names; keyOf: row -> its sample and element, null when the row is not imported; negativeMode: the dialog's. -> { cells: Map(row -> cell), report }
+export function pickLongCells(rows, cols, keyOf, negativeMode = "bdl") {
+  const groups = new Map();
+  for (const r of rows) {
+    const k = keyOf(r);
+    if (k == null) continue;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const cells = new Map(), report = { overReplaced: 0, overKept: 0, reruns: 0, conflicts: 0 };
+  for (const group of groups.values()) {
+    const results = [], codes = [];
+    for (const r of group) {
+      const raw = r[cols.value];
+      if (readAssayCell(raw, negativeMode).value == null) { codes.push(r); continue; }
+      const text = String(raw).trim(), flag = cols.flag ? r[cols.flag] : "", qual = signOf(flag, text);
+      // a flagged result is written as the pivot writes it: '<x' or '>x' (without a database's minus sign)
+      const cell = isOverFlag(flag) || isUnderFlag(flag) ? `${qual}${Math.abs(splitAssay(text).v)}` : raw;
+      results.push({ r, cell, qual, rerun: isRerun(cols.method ? r[cols.method] : "") });
+    }
+    if (results.length) { const best = pickResult(results, report); cells.set(best.r, best.cell); continue; }
+    // no result: a cell that says why (BDL, an unread unit), else a no-data code, else the blank
+    const said = (r) => !isBlankAssayCell(r[cols.value]);
+    const r = codes.find((x) => said(x) && !isAllNinesCode(parseAssayValue(x[cols.value]))) || codes.find(said) || codes[0];
+    cells.set(r, r[cols.value]);
+  }
+  return { cells, report };
+}
+
+// what the rule above left out or replaced, for the import notice
+export const pickNotes = (rep) => [
+  rep.overReplaced ? tr("{overReplaced} over-range result(s) replaced by the sample's ore-grade re-assay.", { overReplaced: rep.overReplaced }) : null,
+  rep.overKept ? tr("{overKept} over-range result(s) with no re-assay kept as '>limit'.", { overKept: rep.overKept }) : null,
+  rep.reruns ? tr("{reruns} lab re-run(s) not used (the original result is kept; re-runs are a QC check).", { reruns: rep.reruns }) : null,
+  rep.conflicts ? tr("{conflicts} sample(s) with two results for one element: the first in the file is used.", { conflicts: rep.conflicts }) : null,
+];
+
 // the import notice's sentence for a pivoted file
 export function longAssayNote(rep) {
   const methods = [...rep.methods.entries()].map(([sym, m]) => `${sym} ${[...m.keys()].join(" / ")}`).join("; ");
   return [
     tr("Long format (one row per element): {rows} rows → {samples} samples.", { rows: rep.rows.toLocaleString(), samples: rep.samples.toLocaleString() }),
     methods ? tr("Methods: {methods}; every sample is kept, whichever method measured it.", { methods }) : null,
-    rep.overReplaced ? tr("{overReplaced} over-range result(s) replaced by the sample's ore-grade re-assay.", { overReplaced: rep.overReplaced }) : null,
-    rep.overKept ? tr("{overKept} over-range result(s) with no re-assay kept as '>limit'.", { overKept: rep.overKept }) : null,
-    rep.reruns ? tr("{reruns} lab re-run(s) not used (the original result is kept; re-runs are a QC check).", { reruns: rep.reruns }) : null,
-    rep.conflicts ? tr("{conflicts} sample(s) with two different methods for one element: the first in the file is used.", { conflicts: rep.conflicts }) : null,
+    ...pickNotes(rep),
     rep.noData ? tr("{n} result(s) are no-data codes (-99 / -999 / -9999): read as not assayed.", { n: rep.noData }) : null,
     rep.unknownAnalyte ? tr("{unknownAnalyte} row(s) with an analyte that is not an element were skipped.", { unknownAnalyte: rep.unknownAnalyte }) : null,
   ].filter(Boolean).join(" ");

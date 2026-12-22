@@ -1698,7 +1698,7 @@
   "{overReplaced} over-range result(s) replaced by the sample's ore-grade re-assay.": "استُبدل {overReplaced} نتيجة خارج النطاق بإعادة تحليل المحتوى العالي للعينة.",
   "{overKept} over-range result(s) with no re-assay kept as '>limit'.": "احتُفظ بـ{overKept} نتيجة خارج النطاق بلا إعادة تحليل كـ'>الحد'.",
   "{reruns} lab re-run(s) not used (the original result is kept; re-runs are a QC check).": "لم تُستخدم {reruns} إعادة تشغيل مختبرية (تُحفظ النتيجة الأصلية؛ إعادات التشغيل فحص جودة).",
-  "{conflicts} sample(s) with two different methods for one element: the first in the file is used.": "{conflicts} عينة بطريقتين مختلفتين لعنصر واحد: تُستخدم الأولى في الملف.",
+  "{conflicts} sample(s) with two results for one element: the first in the file is used.": "{conflicts} عينة بنتيجتين لعنصر واحد: تُستخدم الأولى في الملف.",
   "{unknownAnalyte} row(s) with an analyte that is not an element were skipped.": "تخطي {unknownAnalyte} صف بمادة محللة ليست عنصرًا.",
   "marchingCubes: origin/spacing must be finite numbers": "marchingCubes: يجب أن يكون الأصل/التباعد أرقامًا منتهية",
   "marchingCubes: isoLevel must be a finite number": "marchingCubes: يجب أن يكون isoLevel رقمًا منتهيًا",

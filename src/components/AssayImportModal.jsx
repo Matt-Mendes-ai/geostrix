@@ -145,8 +145,9 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   };
   // TASKS.csv #1184 — the columns QAQC runs on, where they can be seen and changed. #5285: the step's Advanced slot (#5214), closed it counts the columns mapped: "Advanced · 2 changed: …"
   const qcRows = modal.qc ? [["sample_id", tr("Sample ID")], ["sample_type", tr("Sample type")], ["parent_id", tr("Parent sample")], ["qc_code", tr("CRM / standard name")], ["certificate", tr("Lab certificate") /* #2764 */]] : [];
+  const flagCol = modal.format === "long" ? modal.mapping.flag || "" : ""; // TASKS.csv #5370 — a long file's flag column (LDL, BDL, UDL)
   const qcAdvanced = modal.qc && (
-    <AdvancedFold changes={changedOf(qcRows.map(([key, lbl]) => [lbl, modal.qc[key] || "", ""]))}>
+    <AdvancedFold changes={changedOf(qcRows.map(([key, lbl]) => [lbl, modal.qc[key] || "", ""]).concat([["Flags", flagCol, ""]]))}>
       <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 6 }}>{tr("QC columns (optional)")}</div>
       {qcRows.map(([key, lbl]) => (
         <div key={key} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
@@ -157,6 +158,15 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
           </select>
         </div>
       ))}
+      {modal.format === "long" && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+          <div style={{ width: 120, fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr("Flags")}</div>
+          <select value={flagCol} aria-label={tr("Flags")} onChange={(e) => setMapping("flag", e.target.value)} style={{ ...sel, flex: 1 }}>
+            <option value="">{tr("— none —")}</option>
+            {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
+          </select>
+        </div>
+      )}
     </AdvancedFold>
   );
   const flow = [
