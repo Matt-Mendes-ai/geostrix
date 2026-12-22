@@ -35,7 +35,7 @@ test("#374 size: a 200,000-point survey is several times smaller; small surveys 
   const rows = survey(200000);
   const plain = JSON.stringify(rows).length, compact = JSON.stringify(compactPointRows(rows)).length;
   console.log(`200k points: plain ${(plain / 1e6).toFixed(1)} MB, compact ${(compact / 1e6).toFixed(1)} MB`);
-  assert.ok(compact < plain / 3);
+  assert.ok(compact < plain / 2.5); // #5326: this value column is computed (full precision), kept as Float64 so it comes back exact
   assert.equal(compactPointRows(rows), compactPointRows(rows)); // cached: autosave re-encodes nothing unchanged
   const small = survey(COMPACT_MIN_ROWS - 1);
   assert.equal(compactPointRows(small), small);

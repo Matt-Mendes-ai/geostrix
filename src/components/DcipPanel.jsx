@@ -323,7 +323,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const e = dcipLines.find((l) => l.id === id);
     if (!e) return;
     const { file: f, mapping: m } = savedLineToFile(e);
-    setFile({ ...f, lineAs: e.name, ...(e.poleSide ? { plot: { poleSide: e.poleSide } } : {}) }); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
+    f.lineAs = e.name; // #5323 — the line keeps its saved name
+    setFile(e.poleSide ? { ...f, plot: { poleSide: e.poleSide } } : f); setMapping(m); setLine({ x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null, ...e.line }); setOpts((o) => ({ ...o, ...e.opts }));
     const sl = e.section?.line;
     const sg = sl ? lineGeometry([sl.x0, sl.y0].map(Number), [sl.x1, sl.y1].map(Number), Number(sl.scale) || 1) : null;
     setLast(e.section && sg ? { result: e.section.result, geom: sg, name: e.name, restored: e.section.ranAt, thick: Number(e.section.opts?.cell) || Number(e.opts?.cell) || null, obs: { readings: e.readings, rho: e.rho, ip: e.ip } } : null); // obs: #683
