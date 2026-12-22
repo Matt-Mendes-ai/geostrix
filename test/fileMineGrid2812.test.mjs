@@ -58,6 +58,6 @@ test("Maps > A file offers the mine grid under From and passes it to both writer
   const c = readFileSync(new URL("../src/modules/CartographyModule.jsx", import.meta.url), "utf8");
   assert.equal((c.match(/onChange=\{\(c\) => setFileFrom\(c === "" \? null : isMineSource\(c\) \? MINE_SOURCE : Number\(c\)\)\} mineGrid=\{fileGrid/g) || []).length, 2);
   assert.match(c, /const fileGrid = gridToCrsChoice\(project, tieOf\(project\)\);/);
-  assert.match(c, /reprojectShapefileZip\(file\.bytes, fileMine \? null : fileFrom \|\| null, fileTo, \{ mine: fileMine \}\)/);
-  assert.match(c, /reprojectGeoTiff\(file\.bytes, fileMine \? null : fileFrom \|\| null, fileTo, \{ mine: fileMine \}\)/);
+  assert.match(c, /reprojectShapefileZip\(file\.bytes, fileMine \? null : fileFrom \|\| null, toEpsg, \{ mine: fileMine, toMine \}\)/);
+  assert.match(c, /reprojectGeoTiff\(file\.bytes, fileMine \? null : fileFrom \|\| null, toEpsg, \{ mine: fileMine, toMine \}\)/);
 });

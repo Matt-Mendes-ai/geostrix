@@ -17143,5 +17143,18 @@
   "Dip directions need the right heading.": "اتجاهات الميل تحتاج إلى الاتجاه الصحيح.",
   "Marks in 3D": "علامات في 3D",
   "interpretations": "التفسيرات",
-  "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟"
+  "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟",
+  "To the mine grid \"{name}\"": "إلى شبكة المنجم «{name}»",
+  "To the mine grid": "إلى شبكة المنجم",
+  "Write the copy in the mine grid's coordinates, through its tie.": "اكتب النسخة بإحداثيات شبكة المنجم عبر ربطها.",
+  "Saved {rows} rows with mine-grid columns {cols}; the original columns are kept.": "حُفظ {rows} صفًا مع أعمدة شبكة المنجم {cols}؛ الأعمدة الأصلية باقية.",
+  "Bearings turned from the file's grid north to the mine grid's: {cols}.": "أُديرت الاتجاهات من شمال شبكة الملف إلى شمال شبكة المنجم: {cols}.",
+  "Bearings turned from true north to the mine grid's: {cols}.": "أُديرت الاتجاهات من الشمال الحقيقي إلى شمال شبكة المنجم: {cols}.",
+  "Not turned (magnetic): {cols}.": "لم تُدَر (مغناطيسية): {cols}.",
+  "{col}_mine is the grid RL: elevation + {off} m.": "{col}_mine هو المنسوب في الشبكة: الارتفاع + {off} م.",
+  "Bearing columns were left as they are, from the source north: {cols}.": "تُركت أعمدة الاتجاه كما هي، نسبةً إلى شمال المصدر: {cols}.",
+  "Saved {report} layer(s) on {grid}, with no .prj. Only the coordinates changed. {lines}.": "حُفظت {report} طبقة على {grid} دون ملف .prj. تغيرت الإحداثيات فقط. {lines}.",
+  "Z values raised by {off} m to the grid RL.": "رُفعت قيم Z بمقدار {off} م إلى منسوب الشبكة.",
+  "Values are unchanged: if this is a DEM, add {off} m for the grid RL.": "القيم كما هي: إن كان نموذج ارتفاع رقميًا فأضف {off} م للحصول على منسوب الشبكة.",
+  "None of the GeoTIFF lands on the mine grid through its tie.": "لا يقع أي جزء من GeoTIFF على شبكة المنجم عبر ربطها."
 }
