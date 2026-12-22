@@ -760,9 +760,9 @@ export default function App() {
         <ErrorBoundary scope="module" key={active} label={active} onSave={saveProject}>
           <Suspense fallback={<div style={{ padding: 20, color: "var(--color-text-muted)", fontSize: "var(--font-size-lg)" }}>{tr("Loading…")}</div>}>
             {active === "geochem" && <GeochemModule />}
-            {active === "geophysics" && <GeophysicsModule onMain3d={setGeo3d} />}
+            {active === "geophysics" && <GeophysicsModule key={activeTabId} onMain3d={setGeo3d} />}{/* #5363 — keyed: a new or other project starts with none of the last one's messages */}
             {active === "maps" && <MapsModule />}
-            {active === "layout" && <LayoutModule />}
+            {active === "layout" && <LayoutModule key={activeTabId} />}
           </Suspense>
         </ErrorBoundary>
       </div>

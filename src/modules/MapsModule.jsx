@@ -34,7 +34,7 @@ const CRS_PANES = new Set(["crs", "layer", "file"]);
 
 export default function MapsModule() {
   const [pane, setPane] = useState("raster");
-  const { rasters = [], terrain, mapLayers = [], boundaries = [], project, surfaceSamples = [], collars = [], addMapLayer, goToModule, layers = {} } = useStore(); // surfaceSamples: TASKS.csv #1792; collars: #1625; addMapLayer / goToModule: #2019; layers: #3342
+  const { rasters = [], terrain, mapLayers = [], boundaries = [], project, surfaceSamples = [], collars = [], addMapLayer, goToModule, layers = {}, activeTabId } = useStore(); // surfaceSamples: TASKS.csv #1792; collars: #1625; addMapLayer / goToModule: #2019; layers: #3342
   const surveys = useMemo(() => surveysOnPlan(layers.geophys_pts), [layers.geophys_pts]); // #3342 — the point surveys are on the plan
   const hasPlan = !!planDataExtent({ rasters, terrain, mapLayers, boundaries, collars, surfaceSamples, surveys }); // #1625 — a plan of it, else the card
   useModuleAction(["maps-crs"], () => setPane("crs")); // the Set project CRS menu item
@@ -148,9 +148,9 @@ export default function MapsModule() {
         </RibbonGroup>
       </Ribbon>
 
-      {pane === "raster" && <RasterModule embedded />}
-      {GEO_PANES.has(pane) && <GeophysicsModule embedded forcePane={pane} />}
-      {CRS_PANES.has(pane) && <CartographyModule embedded forcePane={pane} />}
+      {pane === "raster" && <RasterModule key={activeTabId} embedded />}{/* #5363 — keyed on the project tab, as App keys Geophysics and Layout */}
+      {GEO_PANES.has(pane) && <GeophysicsModule key={activeTabId} embedded forcePane={pane} />}
+      {CRS_PANES.has(pane) && <CartographyModule key={activeTabId} embedded forcePane={pane} />}
 
       {!CRS_PANES.has(pane) && hasPlan && <div className="ge-main" style={{ position: "relative", padding: 0, ...dropOutline }} {...mapDrop}><MapsPlanView /></div>}
       {!CRS_PANES.has(pane) && !hasPlan && (

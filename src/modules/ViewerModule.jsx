@@ -4199,6 +4199,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // don't touch geometry at all. Keying the cache on the geometry's own uuid means a metadata edit
   // re-serialises nothing; only a genuinely new/regenerated mesh pays the conversion.
   const surfaceGeomCacheRef = useRef({});
+  const restoredSaid = useRef(new Set()); // TASKS.csv #5364 — the project tabs already told what was restored: every switch back rebuilds, and said it again
   useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices }); // TASKS.csv #3494
 
   useEffect(() => {
@@ -4266,7 +4267,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     });
     surfaceHydrationRef.current = { seq: viewerUiStateSeq, installed: restored, pending: true }; // pending: #1527, cleared by the mirror below
     setImplicitSurfaces(restored);
-    if (restored.length) {
+    if (restored.length && !restoredSaid.current.has(store.activeTabId)) {
+      restoredSaid.current.add(store.activeTabId);
       setNotices((p) => [...p, notice(restored.length > 1 ? "Restored {restored} generated surfaces from the project file, with the parameters that produced them (see each surface's \"Parameters used\")." : "Restored {restored} generated surface from the project file, with the parameters that produced it (see its \"Parameters used\").", { restored: restored.length })]);
     }
     // `generatedSurfaces` is in the deps so a project whose surfaces arrive in a later commit than the
