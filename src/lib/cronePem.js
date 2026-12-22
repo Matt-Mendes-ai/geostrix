@@ -112,7 +112,7 @@ export function parseCronePemSurface(text, fileName = "") {
     header: { LINE: lineName, FORMAT: String(fmt), ...(units ? { UNITS: units } : {}) }, title: titles[0] || "", family, sourceLabel: `${family} (fixed loop)`, columns: ["EAST", "NORTH", "ELEV", "STN", "C", ...gates],
     config: "fixed loop", times, gates, components, assumedComponent: false, adcLeftOut: 0, stations, units, rows, positions, positionNote, hasTimes: !!times, widths: null,
     timesListed: block.length, skipped, hasStation: true, stepResponse: stp,
-    loop: loop.length >= 3 ? loop : null, loopSize,
+    loop: loop.length >= 3 ? loop : null, loopSize, xyMetres: true, // #5352
   };
 }
 

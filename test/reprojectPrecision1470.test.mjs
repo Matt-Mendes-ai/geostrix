@@ -23,7 +23,7 @@ test("the project move: survey azimuths and the NAD83 / WGS 84 note", () => {
   const r = reprojectProject(live, 26909, 32609);
   assert.equal(r.fields.survey[0].azimuth, 278.43353);
   assert.equal(r.fields.collars[0].azimuth, 278.43353);
-  assert.ok(r.report.notes.some((n) => /NAD83 and WGS 84 are treated as the same datum/.test(n)));
+  assert.ok(r.report.notes.some((n) => /NAD83 and WGS 84 treated as one datum/.test(n)));
   assert.ok(!reprojectProject(live, 26909, 3005).report.notes.some((n) => /same datum/.test(n)));
   // NAD83(CSRS) carries a real shift: no note
   assert.equal(nullDatumPair(getProj4DefSync(3156), getProj4DefSync(32609)), false);

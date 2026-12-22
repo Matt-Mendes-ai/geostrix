@@ -19,7 +19,7 @@ test("the wiring: lazy with retry, preloaded when idle and from the tab", () => 
 
 async function harness(dir) {
   const out = path.join(dir, "m.mjs"), require = createRequire(import.meta.url);
-  fs.writeFileSync(out, buildSync({ entryPoints: [fileURLToPath(new URL("../src/lib/lazyRetry.jsx", import.meta.url))], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
+  fs.writeFileSync(out, buildSync({ entryPoints: [fileURLToPath(new URL("../src/lib/lazyRetry.js", import.meta.url))], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
     external: ["react", "react/jsx-runtime"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text
     .replace(/from "(react|react\/jsx-runtime)"/g, (_m, n) => `from ${JSON.stringify(pathToFileURL(require.resolve(n)).href)}`));
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;

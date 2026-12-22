@@ -5,6 +5,7 @@ import { writeGeoTiff, freeNoData } from "./geotiffWrite.js"; // TASKS.csv #1038
 import { b64ToF32 } from "./inversion.js";
 import { saveFile, safeFileName } from "./desktop.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #1095
+import { acrossFilled } from "./metreUnits.js"; // TASKS.csv #5352
 
 export const GEOTIFF_NODATA = -9999;
 
@@ -15,7 +16,7 @@ export function rasterExportNote(r) {
   const g = r.grid || {};
   const f = r.filter, p = f?.params && Object.entries(f.params).filter(([, v]) => v != null && typeof v !== "object").map(([k, v]) => `${k} ${v}`).join(", ");
   return [
-    tr("GeoTIFF of \"{name}\": {nx} × {ny} values at {dx} m, float32, no data {nodata}.", { name: r.name, nx: g.nx, ny: g.ny, dx: +Number(g.dx).toFixed(2), nodata: freeNoData([gridValues(g.values)]) }),
+    acrossFilled(tr("GeoTIFF of \"{name}\": {nx} × {ny} values at {dx} m, float32, no data {nodata}."), { name: r.name, nx: g.nx, ny: g.ny, dx: +Number(g.dx).toFixed(2), nodata: freeNoData([gridValues(g.values)]) }),
     g.averagedBy > 1 && g.sourceSize ? tr("These are the values kept on import, block-averaged {f} × {f} from the {sx} × {sy} source grid: re-import the source file into QGIS for full resolution.", { f: g.averagedBy, sx: g.sourceSize[0], sy: g.sourceSize[1] }) : null,
     f ? tr("Made by {label} from \"{source}\"{params}.", { label: f.label || f.kind, source: f.sourceRaster || "?", params: p ? ` (${p})` : "" }) : null,
   ].filter(Boolean).join(" ");

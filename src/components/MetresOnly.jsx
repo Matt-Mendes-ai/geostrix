@@ -1,5 +1,5 @@
 // TASKS.csv #5334 — a tool whose results are volumes, tonnes or lengths worked out in metres, in a project whose CRS is not in metres: the reason in
-// its place (the banner above the view moves the project). Used where the tool is loaded: lazy(() => import("./X.jsx").then(metresOnly)).
+// its place (the banner above the view moves the project). Used where the tool is loaded: retryLazy(() => import("./X.jsx"), metresOnly).
 import React from "react";
 import StepDialog from "./StepDialog.jsx";
 import { useStore } from "../lib/store.jsx";

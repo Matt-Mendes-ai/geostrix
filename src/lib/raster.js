@@ -15,6 +15,7 @@
 // geographic (lon/lat) DEM source not lining up with a projected project EPSG isn't just "in the
 // wrong place", it silently builds a real terrain mesh many orders of magnitude away from the rest of
 // the scene, so that path DOES reproject automatically when it can.
+import { across, acrossLabel } from "./metreUnits.js"; // TASKS.csv #5352
 import { unreadableFormatAdvice } from "./unreadableFormats.js"; // TASKS.csv #2847
 import { GRID_MAX, makeValueGrid, gxfRows, grdRows, rowsPicture } from "./rasterRows.js"; // TASKS.csv #3142 — the .gxf / .grd readers, shared with the import worker
 import { ersRows, ersDataName } from "./erMapper.js"; // TASKS.csv #4066 — an ER Mapper .ers header and its data file
@@ -85,7 +86,7 @@ async function canvasDataUrl(canvas, fullDetail) {
 // raster-import worker can run it; re-exported here for every caller that imports it from raster.js
 export { GRID_MAX, makeValueGrid } from "./rasterRows.js";
 // TASKS.csv #1242 — "10.7 m" for a grid whose cells are 10.7 x 18.3 m
-export const gridCellText = (g) => (Math.abs(g.dx - g.dy) <= 0.005 * Math.max(g.dx, g.dy) ? `${+g.dx.toFixed(2)} m` : `${+g.dx.toFixed(2)} × ${+g.dy.toFixed(2)} m`);
+export const gridCellText = (g) => across(Math.abs(g.dx - g.dy) <= 0.005 * Math.max(g.dx, g.dy) ? +g.dx.toFixed(2) : `${+g.dx.toFixed(2)} × ${+g.dy.toFixed(2)}`);
 
 
 // TASKS.csv #382 — default single-band ramp for draped grids. The previous blue -> teal -> yellow -> red
@@ -1111,7 +1112,7 @@ export async function buildRasterImport(file, { epsg, defaultElevation, sourceEp
   msg += sideNote + crsNote; // sideNote: #2830
   if (parsed.placedBy) msg += tr(" Placed by its world file \"{w}\".", { w: parsed.placedBy }); // #1855
   if (parsed.worldUnused) msg += parsed.worldUnused.offM > 0.01 ? tr(" The world file \"{w}\" was not used: the TIFF's own georeferencing placed it ({m} m from where the world file would).", { w: parsed.worldUnused.name, m: Math.round(parsed.worldUnused.offM * 10) / 10 }) : tr(" The world file \"{w}\" agrees with the TIFF's own georeferencing, which was used.", { w: parsed.worldUnused.name }); // #2857
-  if (parsed.note) msg += parsed.note;
+  if (parsed.note) msg += /\.grd$/i.test(file.name) ? acrossLabel(parsed.note, { epsg: srcEpsg || projEpsg }) /* #5352 — its cell, in the file's unit */ : parsed.note;
   msg += gridNote;
   // #1236 — what the import above drew: 2-98 % of the values, viridis
   let colour = {};

@@ -85,7 +85,7 @@ test("#1986 a Geosoft .xyz with array channels and a CSV read the same way", () 
 
 test("#1986 the EM chooser opens TEM line data, a lazy pane with its help page", () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /const TemPane = React\.lazy\(\(\) => import\("\.\.\/components\/TemPane\.jsx"\)\);/);
+  assert.match(g, /const TemPane = retryLazy\(\(\) => import\("\.\.\/components\/TemPane\.jsx"\)\);/);
   assert.match(g, /go: \(\) => setGeoPane\("tem"\), help: "tem-lines" \}/);
   assert.match(g, /\{geoPane === "tem" && \(<Suspense fallback=\{null\}><TemPane /);
   assert.match(g, /active=\{geoPane === "em" \|\| geoPane === "fdem" \|\| geoPane === "tem" \|\| geoPane === "bhem"\}/);

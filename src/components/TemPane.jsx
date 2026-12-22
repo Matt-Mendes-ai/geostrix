@@ -9,6 +9,8 @@ import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { surveyGridDefaults } from "../lib/surveyGridDefaults.js";
 import { idwGridToRasterInput, snappedGridExtent, uniqueName } from "../lib/idw.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
+import { acrossLabel, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352
+import { metresToMap } from "../lib/temGridTie.js"; // TASKS.csv #5352
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { smallSel } from "../lib/sidebarStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spread (#371)
@@ -65,7 +67,7 @@ function Profiles({ line, mat, sel, onPick }) {
       {ticks.map((l) => <g key={l}><line x1={pl} x2={W - 4} y1={sy(l)} y2={sy(l)} stroke="var(--color-border)" strokeWidth={0.5} /><text x={pl - 3} y={sy(l) + 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{`1e${l}`}</text></g>)}
       {paths}
       {j >= 0 && <line x1={sx(line.d[j])} x2={sx(line.d[j])} y1={pt} y2={H - pb} stroke="var(--color-text)" strokeDasharray="3 2" strokeWidth={0.8} />}
-      <text x={W - 4} y={H - 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{tr("{d} m along the line", { d: Math.round(dMax).toLocaleString() })}</text>
+      <text x={W - 4} y={H - 4} fontSize={12} textAnchor="end" fill="var(--color-text-muted)">{acrossLabel(tr("{d} m along the line", { d: Math.round(dMax).toLocaleString() }))}</text>
     </svg>
   );
 }
@@ -149,6 +151,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       if (d.epsg && target && Number(d.epsg) !== Number(target)) {
         for (let i = 0; i < d.n; i++) { const q = reprojectXY(d.x[i], d.y[i], d.epsg, target); d.x[i] = q ? q.x : NaN; d.y[i] = q ? q.y : NaN; }
       }
+      metresToMap(d, mapUnitMetres(project)); // #5352 — a Crone file's metres, in a project in feet
       const g = 0, t = d.gateTimes(d.groups[g]);
       const L = linesOf(d);
       save({ data: d, g, timesText: t ? t.join(" ") : "", line: L[0]?.key, sel: null, posNote: d.epsg ? (target && Number(d.epsg) !== Number(target) ? tr("Positions reprojected from EPSG:{a} to the project's {crs}.", { a: d.epsg, crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "") : tr("Positions from the file's {x} / {y}, taken as the project's coordinates: the file does not say its coordinate system.", { x: d.xCol, y: d.yCol }) });

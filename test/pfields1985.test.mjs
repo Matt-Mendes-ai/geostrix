@@ -38,9 +38,9 @@ test("the app: Euler in the grid filters, equivalent sources on each survey, one
   assert.match(d, /export const runPfieldsJob = \(request, opts\) => runSidecarJobKind\("pfields", request, opts\);/);
   assert.match(d, /async function runSidecarJobKind\(kind, request, \{ signal = null, onProgress = null \} = \{\}\) \{\n  const stopped = [^\n]*\n  if \(signal\?\.aborted\) return stopped\(\);\n  const start = await startSidecarJob\(kind, request\);/);
   assert.ok(r.includes('<option value="euler">'));
-  assert.match(r, /runPfieldsJob\(\{ op: "euler", nx: g\.nx, ny: g\.ny, dx: g\.dx, dy: g\.dy, x0: g\.x0, yTop: g\.yTop, values: g\.values, structural_index: Number\(filt\.si\), window: win, observation_elevation: 0 \}/);
+  assert.match(r, /eulerRequest\(g, k, \{ si: filt\.si, windowM: filt\.window \}\)[\s\S]*?runPfieldsJob\(request, \{/);
   assert.match(r, /placeEulerSolutions\(d, \{ levelM, groundAt: terrain \?/); // #2553: the grid's level first, the terrain for draped grids
-  assert.ok(g.includes('const EqsGridBox = React.lazy(() => import("../components/EqsGridBox.jsx"));'));
+  assert.ok(g.includes('const EqsGridBox = retryLazy(() => import("../components/EqsGridBox.jsx"));'));
   // #3321 — the rule moved to geophysSurveys eqsApplies: the derived points (and a lidar cloud, #1994) are still 'hidden'
   assert.ok(g.includes('{(eqsApplies(meta.method) === "ok" || eqsApplies(meta.method) === "assume")'), "not offered on derived points (nor on a lidar cloud, #1994)");
   assert.match(box, /runPfieldsJob\(request, \{ signal: abort\.current\.signal/);

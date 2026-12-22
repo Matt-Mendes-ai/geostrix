@@ -2,6 +2,7 @@
 // are exactly the identifiers of the moved JSX that ModellingPanes declares, module imports are re-imported, and what only it used moved with it.
 // So the panes can be converted to steps (StepPane) in parallel without every change landing in one file. The `toolPane === "settings"` test inside
 // is ModellingPanes' own, kept as it was.
+import { retryLazy } from "../../../lib/lazyRetry.js";
 import { Settings } from "../../../components/icons.js";
 import InfoButton from "../../../components/InfoButton.jsx";
 import NumberInput from "../../../components/NumberInput.jsx"; // TASKS.csv #3926
@@ -13,9 +14,9 @@ import { octreeCellM } from "../../../lib/viewer/contactFit.js";
 import TrendHelper from "../TrendHelper.jsx";
 import StepPane from "../../../components/StepPane.jsx"; // TASKS.csv #4070
 import AdvancedFold, { changedOf } from "../../../components/AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune fold says what differs from the usual
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 
-const ModelAreaRange = lazy(() => import("../../../components/ModelAreaRange.jsx")); // TASKS.csv #2536
+const ModelAreaRange = retryLazy(() => import("../../../components/ModelAreaRange.jsx")); // TASKS.csv #2536
 
 export default function SettingsPane({ TrendsPanel, activeInterceptSet, activeInterceptSetId, camState, clipToDomainBoundary, clipToTopo, clusterNote, collars, contactReachM, domains, explicitClickRef, implicitMeshesRef, implicitSurfaces, interceptSets, limitToContacts, lithoGroups, litho_units, mapLayers, miniField, modelArea, modelDomainId, modelResolution, orientTypes, orientTypesSel, orientationReachM, originRef, paneHeader, rangeMultiplier, sceneRef, searchEllipsoid, setActiveInterceptSetId, setClipToDomainBoundary, setClipToTopo, setContactReachM, setExplicitPickFor, setLimitToContacts, setModelArea, setModelDomainId, setModelResolution, setOrientTypesSel, setOrientationReachM, setRangeMultiplier, setSearchEllipsoid, setSmoothClusters, setStructuralTrends, setSurfaceDetail, setThinPicks, setThinWindowM, setTrendPreviewId, setUnitField, setVisibleHoles, sheetPositionAt, shellSymbols, smoothClusters, structuralTrends, structurePicksWithHoleAttitude, structureTypes, surfaceDetail, surfaceStructures, terrain, thinPicks, thinWindowM, tiedUnits, toolPane, topsOfUnit, tracedHoles, trendDrillingPoints, trendPreviewId, trendSamplePoints, trendSymbols, unitField, unitFields, visibleHoles, worldPointFromHits }) {
   return (<>

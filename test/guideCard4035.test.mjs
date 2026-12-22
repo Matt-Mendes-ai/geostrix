@@ -147,7 +147,7 @@ test("wiring: Start here is the guide and shrinks to its bar; the single cards c
   assert.match(g, /useDismiss\(true, \(n\) => !!box\.current\?\.contains\(n\), close\);/);
   assert.match(g, /<Suspense fallback=\{null\}><GuideSteps store=\{store\} api=\{api\} setTool=\{openCard\} toBar=\{\(\) => setBar\(true\)\}/);
   assert.match(g, /preset=\{preset\?\.id === tool\.id \? preset\.value : null\}/);
-  assert.match(g, /const GuideSteps = React\.lazy\(\(\) => import\("\.\/GuideSteps\.jsx"\)\);/, "the guide is its own chunk: the single cards do not load it");
+  assert.match(g, /const GuideSteps = retryLazy\(\(\) => import\("\.\/GuideSteps\.jsx"\)\);/, "the guide is its own chunk: the single cards do not load it");
   assert.doesNotMatch(g, /lib\/guide\//, "nor its facts"); 
   assert.doesNotMatch(g, /function StartHere/);
   assert.doesNotMatch(read("src/modules/viewer/guided/GuideSteps.jsx") + read("src/modules/viewer/guided/GuideBar.jsx") + read("src/modules/viewer/guided/guideActs.js"), /from "three"|modellingRuns|ViewerModule/);

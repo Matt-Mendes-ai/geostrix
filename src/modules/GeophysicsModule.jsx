@@ -1,3 +1,4 @@
+import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // Suspense: TASKS.csv #1425
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3286 (3)
@@ -32,7 +33,7 @@ import { radiometricChannels, otherMeasurementColumns, isMultiRadiometric, chann
 import { terrainElevationAt } from "../lib/inversion.js";
 import { downholeLikeness } from "../lib/downholeLikeness.js"; // TASKS.csv #1709
 import AddWebLayerModal from "../components/AddWebLayerModal.jsx";
-const MacrostratModal = React.lazy(() => import("../components/MacrostratModal.jsx")); // TASKS.csv #2005
+const MacrostratModal = retryLazy(() => import("../components/MacrostratModal.jsx")); // TASKS.csv #2005
 import { useStore } from "../lib/store.jsx";
 import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
@@ -67,6 +68,7 @@ import { gemHeaderInfo, parseBaseStation, batchDiurnalPlan, roverDate /* #4938: 
 import { correctBatchRows } from "../lib/batchDiurnal.js"; // TASKS.csv #4930
 import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
+import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
 import { readKmlFile, kmlToProjectPolylines } from "../lib/kml.js"; // TASKS.csv #424
 import { parseShapefileZip, parseShapefileParts } from "../lib/shapefile.js";
 import { groupShapefileParts } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2121 — a loose .shp with its .prj / .dbf / .cpg
@@ -104,14 +106,14 @@ import { Ribbon, RibbonGroup, RibbonButton, TaskPaneHeader } from "../components
 import { Activity as RActivity } from "../components/icons.js"; // TASKS.csv #1425
 import { Gauge as RRadiation, ArrowDownToLine as RWeight } from "../components/icons.js"; // TASKS.csv #3400 — icons already in the app: a new lucide icon would add to the startup vendor chunk
 import { openHelp } from "../lib/help.js";
-const DownholeLogsPane = React.lazy(() => import("../components/DownholeLogsPane.jsx")); // TASKS.csv #1425
-const MtSoundingsPane = React.lazy(() => import("../components/MtSoundingsPane.jsx")); // TASKS.csv #1989
-const FdemPane = React.lazy(() => import("../components/FdemPane.jsx")); // TASKS.csv #1986
-const TemPane = React.lazy(() => import("../components/TemPane.jsx")); // TASKS.csv #1986 step 1 — TEM line data
-const BoreholeEmPane = React.lazy(() => import("../components/BoreholeEmPane.jsx")); // TASKS.csv #4064 — downhole EM
-const EqsGridBox = React.lazy(() => import("../components/EqsGridBox.jsx")); // TASKS.csv #1985
-const GravityReductionBox = React.lazy(() => import("../components/GravityReductionBox.jsx")); // TASKS.csv #1985
-const LineProfileBox = React.lazy(() => import("../components/LineProfileBox.jsx")); // TASKS.csv #4252 — a flight line as value against distance
+const DownholeLogsPane = retryLazy(() => import("../components/DownholeLogsPane.jsx")); // TASKS.csv #1425
+const MtSoundingsPane = retryLazy(() => import("../components/MtSoundingsPane.jsx")); // TASKS.csv #1989
+const FdemPane = retryLazy(() => import("../components/FdemPane.jsx")); // TASKS.csv #1986
+const TemPane = retryLazy(() => import("../components/TemPane.jsx")); // TASKS.csv #1986 step 1 — TEM line data
+const BoreholeEmPane = retryLazy(() => import("../components/BoreholeEmPane.jsx")); // TASKS.csv #4064 — downhole EM
+const EqsGridBox = retryLazy(() => import("../components/EqsGridBox.jsx")); // TASKS.csv #1985
+const GravityReductionBox = retryLazy(() => import("../components/GravityReductionBox.jsx")); // TASKS.csv #1985
+const LineProfileBox = retryLazy(() => import("../components/LineProfileBox.jsx")); // TASKS.csv #4252 — a flight line as value against distance
 import { Layers as RLayers /* #1986 */, Waves as RWaves /* #1989 */, Zap as RZap, Radar as RRadar, Magnet as RMagnet, Mountain as RMountain, Shapes as RShapes, Globe as RGlobe, Flag as RFlag, Settings2 as RSettings2, Package as RPackage, Box as RBox } from "../components/icons.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { arrMin, arrMax, median } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); median: #2239
@@ -173,11 +175,12 @@ import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 �
 import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 — the model's own scale for its on-hole layer
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
-import { fig, metresOnlyDialog, acrossLabel, mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import FeetGridNote from "../components/FeetGridNote.jsx"; // TASKS.csv #5352
+import { fig, metresOnlyDialog, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../components/MetresOnly.jsx";
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths
-const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage")))); // TASKS.csv #1052 — loaded when opened
+const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage"))); // TASKS.csv #1052 — loaded when opened
 
 // TASKS.csv #309 — the format reference that USED to be this tab's entire empty state: a twelve-line
 // centre-aligned block of ~10px grey prose that the design review flagged as reference material
@@ -594,14 +597,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const xs = pts.map((r) => r.x), ys = pts.map((r) => r.y);
       const box = snappedGridExtent({ xmin: arrMin(xs), xmax: arrMax(xs), ymin: arrMin(ys), ymax: arrMax(ys) }, idwCellSize);
       if (Math.round((box.xmax - box.xmin) / idwCellSize) * Math.round((box.ymax - box.ymin) / idwCellSize) > 4_000_000) { tooBig = true; break; }
-      const name = uniqueName(`${label} z ${+w.lo.toFixed(2)}–${+w.hi.toFixed(2)} m IDW ${idwCellSize} m${Number.isFinite(blank) ? `, blanked > ${Math.round(blank)} m` : ""}`, taken); taken.push(name);
+      const name = uniqueName(`${label} z ${+w.lo.toFixed(2)}–${+w.hi.toFixed(2)} m IDW ${across(idwCellSize)}${Number.isFinite(blank) ? `, blanked > ${across(Math.round(blank))}` : ""}`, taken); taken.push(name);
       const raster = idwGridToRasterInput(pts, { ...box, cellSize: idwCellSize, power: idwPower, stretch: idwStretch, maxDistance: blank, name, stretchFrom: shared });
       const zs = pts.map((r) => r.z);
       addRaster({ ...raster, elevation: median(zs), provenance: { tool: "IDW gridding (level set)", survey: idwKey, points: pts.length, cellM: idwCellSize, power: idwPower, blankingM: Number.isFinite(blank) ? Math.round(blank) : null, levelM: [w.lo, w.hi] }, surveyMethod: geophysSurveys?.[idwKey]?.method || undefined, units: geophysSurveys?.[idwKey]?.units || undefined });
       made++;
     }
     if (tooBig) { setError(tr("That cell size would make a level grid over 4 million cells. Use a bigger cell size.")); return; }
-    setError({ info: made > 0, text: made ? tr("Added {k} level grid(s) from {lo} to {hi} m, every {step} m (IDW {c} m, blanked > {b} m).{v}", { k: made, lo: +lo.toFixed(2), hi: +hi.toFixed(2), step: +step.toFixed(2), c: idwCellSize, b: Number.isFinite(blank) ? Math.round(blank) : 0, v: skipped ? " " + tr("{n} level(s) with fewer than 3 points were skipped.", { n: skipped }) : "" }) : tr("No level had enough points to grid.") });
+    setError({ info: made > 0, text: made ? tr("Added {k} level grid(s) from {lo} to {hi} m, every {step} m (IDW {c}, blanked > {b}).{v}", { k: made, lo: +lo.toFixed(2), hi: +hi.toFixed(2), step: +step.toFixed(2), c: across(idwCellSize), b: across(Number.isFinite(blank) ? Math.round(blank) : 0), v: skipped ? " " + tr("{n} level(s) with fewer than 3 points were skipped.", { n: skipped }) : "" }) : tr("No level had enough points to grid.") });
   };
   // #451 — radar-altimeter heights -> elevations on the loaded terrain
   const convertAgl = (key) => {
@@ -822,11 +825,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const replaced = replacedTerrainNote(terrain);
     const built = { name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, source: { kind: "tin from points", file: sourceFile, points: t.stats.points, nodeM: t.stats.cellM, ...(t.stats.reachM ? { reachM: Math.round(t.stats.reachM) } : {}) } }; // reachM: #3338
     addTerrain(built);
-    let msg = replaced + tr("Built \"{name}\" from {what}: a triangulated surface of {tri} triangles sampled on a {gridW}×{gridH} grid (nodes ≈ {cell} m apart).", { name, what, tri: t.stats.triangles.toLocaleString(), gridW: t.gridW, gridH: t.gridH, cell: t.stats.cellM.toFixed(1) });
+    let msg = replaced + acrossFilled(tr("Built \"{name}\" from {what}: a triangulated surface of {tri} triangles sampled on a {gridW}×{gridH} grid (nodes ≈ {cell} m apart)."), { name, what, tri: t.stats.triangles.toLocaleString(), gridW: t.gridW, gridH: t.gridH, cell: t.stats.cellM.toFixed(1) });
     if (reprojected) msg += " " + tr("The coordinates read as longitude / latitude and were reprojected from WGS 84 to the project's EPSG:{epsg}.", { epsg: reprojected === true ? project.epsg : reprojected }); // #4160 — the EPSG it went to
     // TASKS.csv #3036 — the node spacing follows the points' spacing, within the Terrain detail and the finest grid
     if (t.stats.gridFromSpacing) msg += " " + tr("The grid follows the points' spacing (median {s} m to the nearest neighbour): {n} nodes along the long side rather than the {d} of the Terrain detail.", { s: t.stats.spacingM.toFixed(0), n: t.stats.nodes.toLocaleString(), d: terrainDetail.toLocaleString() });
-    if (t.stats.spacingM > 0 && t.stats.cellM > 1.5 * t.stats.spacingM) msg += " " + tr("The points are closer (median {s} m) than the finest grid over their extent shows (≈ {cell} m): for finer ground, use a smaller area or a DEM.", { s: t.stats.spacingM.toFixed(0), cell: t.stats.cellM.toFixed(0) });
+    if (t.stats.spacingM > 0 && t.stats.cellM > 1.5 * t.stats.spacingM) msg += " " + acrossFilled(tr("The points are closer (median {s} m) than the finest grid over their extent shows (≈ {cell} m): for finer ground, use a smaller area or a DEM."), { s: t.stats.spacingM.toFixed(0), cell: t.stats.cellM.toFixed(0) });
     // TASKS.csv #3034 — the nodes beside points on the edge of their area
     if (t.stats.pointNodes) msg += " " + tr("{n} node(s) beside points at the edge of their area (outside every triangle) take the nearby points' elevations, so every point has ground.", { n: t.stats.pointNodes.toLocaleString() });
     if (leftOutNote) msg += " " + leftOutNote; // #2987
@@ -922,7 +925,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setTerrainError(null);
     setTerrainBusy(true);
     try {
-      const raw = await file.text();
+      const raw = /\.dxf$/i.test(file.name) ? await readDXF(file) : await file.text(); // #5369
       let text = /\.dxf$/i.test(file.name) ? raw : skipPreamble(raw).text; // #1666 — a contractor's notes above the header
       // TASKS.csv #1589 — a GEM / Geosoft .xyz ('/X Y elev rawmag ...' header lines, 'line 6412.1' markers) is read by the Point
       // survey's own parser and laid out as a table (a missing cell written NaN keeps the columns aligned); it was refused as
@@ -1092,8 +1095,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           }
           addTerrain({ name, ...built, source: { kind: "lidar ground", file: file.name, from: sf.from, cellM: +sf.cellM.toFixed(2), points: res.seen } });
           msg.push(sf.from === "ground"
-            ? tr("Terrain \"{name}\": the mean of the ground points in {w}×{h} cells of {c} m.", { name, w: sf.gridW, h: sf.gridH, c: sf.cellM.toFixed(1) })
-            : tr("Terrain \"{name}\": no ground-classified points, so each {c} m cell of {w}×{h} takes its lowest point: under dense trees or roofs, that is their top.", { name, w: sf.gridW, h: sf.gridH, c: sf.cellM.toFixed(1) }));
+            ? acrossFilled(tr("Terrain \"{name}\": the mean of the ground points in {w}×{h} cells of {c} m."), { name, w: sf.gridW, h: sf.gridH, c: sf.cellM.toFixed(1) })
+            : acrossFilled(tr("Terrain \"{name}\": no ground-classified points, so each {c} m cell of {w}×{h} takes its lowest point: under dense trees or roofs, that is their top."), { name, w: sf.gridW, h: sf.gridH, c: sf.cellM.toFixed(1) }));
           if (sf.filled) msg.push(tr("{n} cell(s) with no ground point (under buildings, water, gaps between flight lines) were filled from their neighbours, up to {m} m away.", { n: sf.filled.toLocaleString(), m: Math.round(sf.fillM) }));
           if (sf.empty) msg.push(tr("{n} cell(s) further than that are left out of the 3D surface.", { n: sf.empty.toLocaleString() }));
           if (out.terrain.kind === "points") msg.push(tr("The cells were reprojected and triangulated onto a {w}×{h} grid in the project's coordinates.", { w: built.gridW, h: built.gridH }));
@@ -1495,7 +1498,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         }
         if (!shapePolylines && /\.dxf$/i.test(file.name)) {
           // TASKS.csv #408 — one boundary per DXF layer, keeping 3D elevations.
-          const specs = dxfToBoundaries(await file.text(), file.name);
+          const specs = dxfToBoundaries(await readDXF(file), file.name);
           const st = await plainSourceTransform(); // #2684
           if (st?.note) dxfNotes.push(`${file.name}: ${st.note}`);
           specs.forEach((sp) => { addBoundary({ ...sp, ...(st ? { polylines: st.map(sp.polylines) } : {}), elevation: boundaryElevation }); imported++; });
@@ -1575,8 +1578,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             if (nf > MAX_CLAIMS_PER_FILE) notes.push(tr("{name}: {n} features, more than {max}, imported as one claim", { name: label, n: nf.toLocaleString(), max: MAX_CLAIMS_PER_FILE }));
           }
         } else {
-          const text = await file.text();
           const isDxf = /\.dxf$/i.test(file.name);
+          const text = isDxf ? await readDXF(file) : await file.text(); // #5369
           const st = await plainSourceTransform(); // #2684
           if (st?.note) notes.push(`${file.name}: ${st.note}`);
           const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines;
@@ -2554,6 +2557,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                   <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>
                     {meta.positionsOnly ? tr("{count} points{v}, {withZ} with elevation · positions only, no measured value", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : `, ${sv.lines} line(s)`) : "", withZ: sv.withZ.toLocaleString() }) /* TASKS.csv #3447 */ : tr("{count} points{v}, {withZ} with elevation · values {v2}{v3}", { count: sv.count.toLocaleString(), v: sv.lines ? (sv.ties ? tr(", {n} traverse and {m} tie lines", { n: sv.lines - sv.ties, m: sv.ties }) /* #4237 */ : `, ${sv.lines} line(s)`) : "", withZ: sv.withZ.toLocaleString(), v2: Number.isFinite(sv.min) ? rangeText(sv.min, sv.max) /* #2402 — 57,392 to 57,571, not 5.739e+4 */ : "—", v3: meta.units ? ` ${meta.units}` : "" })}
                   </div>
+                  <FeetGridNote of={meta} project={project} />{/* #5352 */}
                   {/* TASKS.csv #1152 — interpretation lines over this survey, drawn in the 3D view */}
                   <button className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }} type="button" onClick={() => { goToModule("viewer"); requestModuleAction("interpret-lines", { survey: sv.key }); }} title={tr("Draw faults, contacts and lineaments over this survey in the 3D view; they become a map layer")}>{tr("Draw interpretation lines…")}</button>
                   {/* TASKS.csv #4135 — on the card, not behind its Fine-tune fold (#4102 had put them there, out of sight): a gravity or magnetic survey's next steps */}
@@ -2846,7 +2850,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                     const blank = idwBlank === "" ? idwAutoBlank ?? Infinity : Number(idwBlank) > 0 ? Number(idwBlank) : Infinity; // #538; #3322 — at least 1.5 cells
                     const label = surveyLabel(idwKey); // #2559 — 'file.csv · K_pct' kept its channel ('[^.]+$' took '.csv · K_pct' off)
                     const tag = gridMethodTag(idwMethod, idwTension); // #2846
-                    const gName = uniqueName(`${label}${sliceTag} ${tag} ${idwCellSize} m${Number.isFinite(blank) ? `, blanked > ${Math.round(blank)} m` : ""}`, rasters.map((x) => x.name)); // sliceTag: #1783; uniqueName: #2562
+                    const gName = uniqueName(`${label}${sliceTag} ${tag} ${across(idwCellSize)}${Number.isFinite(blank) ? `, blanked > ${across(Math.round(blank))}` : ""}`, rasters.map((x) => x.name)); // sliceTag: #1783; uniqueName: #2562
                     const pj = beginJob(tr("Grid to raster"), () => idwCancel.current?.()); // TASKS.csv #3953 — closing its project stops the worker
                     try {
                     let raster, how = {};
@@ -2900,14 +2904,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                     // TASKS.csv #2075 (review #2013, Geophysics) — where the raster is drawn: Woodjam's n = 1 grid went flat at 965 m (the collars' median,
                     // 10 km away) while its ground is 1,062-1,116 m, and nothing said so
                     const where = terrain ? tr(" Draped on the terrain.") : ptsZ != null ? tr(" Drawn flat at {z} m, the stations' median elevation (there is no terrain to drape it on).", { z: Math.round(ptsZ).toLocaleString() }) : tr(" Drawn flat at {z} m ({basis}), not on the ground: there is no terrain. Add one (Maps > Terrain), or set its elevation on its card.", { z: Math.round(defaultElevation).toLocaleString(), basis: drapeAt.source === "collars" ? tr("the collars' median elevation") : drapeAt.source === "model" ? tr("the top of {model}", { model: drapeAt.model }) : drapeAt.source === "samples" ? tr("the surface samples' median elevation") : tr("no elevation known") });
-                    const idwArgs = { idwKey, pts: pts.length.toLocaleString(), idwCellSize, valid: raster.grid.valid.toLocaleString(), cells: cells.toLocaleString(), v: Number.isFinite(blank) ? tr("; cells more than {v} m from any point are left empty", { v: Math.round(blank) }) : "" };
+                    const idwArgs = { idwKey, pts: pts.length.toLocaleString(), idwCellSize, valid: raster.grid.valid.toLocaleString(), cells: cells.toLocaleString(), v: Number.isFinite(blank) ? acrossLabel(tr("; cells more than {v} m from any point are left empty", { v: Math.round(blank) })) : "" };
                     // TASKS.csv #2557 — the map filters are for magnetic and gravity grids; a radiometric / EM grid is not told they work on it
                     const group = SURVEY_METHODS[geophysSurveys?.[idwKey]?.method]?.group;
                     const potential = ["mag", "grav"].includes(group) || !geophysSurveys?.[idwKey]?.method;
                     // TASKS.csv #2870 — a gravity grid is not offered RTP (filterBlockedBy): the line names the filters that do work on it
-                    const kept = !potential ? tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The map filters are for magnetic and gravity grids.", idwArgs)
-                      : group === "grav" ? tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The grid's values are kept, so the raster filters (derivatives, continuation…) work on it.", idwArgs)
-                      : tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The grid's values are kept, so the raster filters (RTP, derivatives…) work on it.", idwArgs);
+                    const kept = !potential ? acrossFilled(tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The map filters are for magnetic and gravity grids."), idwArgs)
+                      : group === "grav" ? acrossFilled(tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The grid's values are kept, so the raster filters (derivatives, continuation…) work on it."), idwArgs)
+                      : acrossFilled(tr("Gridded \"{idwKey}\" ({pts} points) at {idwCellSize} m: {valid} of {cells} cells have a value{v}. The grid's values are kept, so the raster filters (RTP, derivatives…) work on it."), idwArgs);
                     // TASKS.csv #2846 — what the method was, and (IDW) what its derivatives show
                     const howText = idwMethod === "mincurv" ? tr(" Minimum curvature, tension {t} ({it} iterations).", { t: idwTension, it: (how.iterations ?? 0).toLocaleString() })
                       : idwMethod === "spline" ? tr(" Spline: fitted to {pts} block median(s) {b} m across; damping {d} chosen by cross-validation, R² {r} on the held-out blocks.", { pts: (how.splinePoints ?? 0).toLocaleString(), b: Math.round(how.blockM ?? idwCellSize), d: how.damping == null ? tr("none") : String(how.damping), r: Number.isFinite(how.cvR2) ? how.cvR2.toFixed(2) : "–" })

@@ -328,7 +328,8 @@ export function makeImportPipeline(ctx, h) {
       try {
         // TASKS.csv #408 — one boundary per DXF layer, keeping Z; a face-only DXF is a solid.
         const { dxfToBoundaries, dxfSkippedText } = await import("../../lib/dxf.js"); // #552 — on demand; dxfSkippedText: #550
-        const specs = dxfToBoundaries(await file.text(), file.name.replace(/\.dxf$/i, ""));
+        const { readDXF } = await import("../../lib/dxfEncode.js"); // #5369
+        const specs = dxfToBoundaries(await readDXF(file), file.name.replace(/\.dxf$/i, ""));
         specs.forEach((sp) => addBoundary({ ...sp, elevation: defaultElevation }));
         const n3d = specs.filter((sp) => sp.useVertexZ).length;
         setNotices((p) => [...p, notice("Imported \"{name}\" as {specs} boundary layer(s) ({v} string(s)){v2} — edit or remove them under Geophysics → Boundaries. DXF coordinates are assumed to already be in the project's EPSG.{v3}{v4}", { name: file.name, specs: specs.length, v: specs.reduce((t, sp) => t + sp.polylines.length, 0), v2: n3d ? tr(", {n3d} with real 3D elevations", { n3d }) : "", v3: specs[0]?.dxfZerosDropped ? tr(" Every string had elevation 0, so the file was read as a 2D plan (no elevation).") : "", v4: dxfSkippedText(specs[0]?.dxfSkipped) ? ` ${dxfSkippedText(specs[0].dxfSkipped)[0].toUpperCase()}${dxfSkippedText(specs[0].dxfSkipped).slice(1)}.` : "" })]); // #550

@@ -25,6 +25,7 @@ import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 import { moveDesignsAndPicks } from "./reprojectDesign.js"; // TASKS.csv #4688, #4689
 import { moveKept, unitScale } from "./reprojectKept.js"; // TASKS.csv #5311; unitScale: #5333
+import { stampLengths } from "./feetGrids.js"; // TASKS.csv #5352
 import { computeMeshVolume } from "./volumetrics.js";
 import { roundVolume } from "./volumeCheck.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
@@ -63,7 +64,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const fromDef = getProj4DefSync(fromEpsg), toDef = getProj4DefSync(toEpsg);
   const rotate = opts.rotateAzimuths !== false;
   const counts = {}, notes = [];
-  if (nullDatumPair(fromDef, toDef)) notes.push(tr("NAD83 and WGS 84 are treated as the same datum in this move (no shift); today they differ by about 1–2 m in North America."));
+  if (nullDatumPair(fromDef, toDef)) notes.push(tr("NAD83 and WGS 84 treated as one datum (no shift); they differ by 1–2 m in North America."));
   let maxRot = 0;
   const count = (k, n = 1) => { counts[k] = (counts[k] || 0) + n; };
   const xy = (x, y) => (fin(x) && fin(y) ? T(x, y) : [x, y]);
@@ -295,8 +296,11 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     count("terrain", 1);
   }
   if (live.rasters?.some((r) => r.grid)) {
-    f.rasters = live.rasters.map((r) => (r.grid ? { ...r, grid: reprojectValueGrid(r.grid, fromDef, toDef) } : r));
+    f.rasters = stampLengths(live.rasters, fromEpsg).map((r) => (r.grid ? { ...r, grid: reprojectValueGrid(r.grid, fromDef, toDef) } : r));
   }
+
+  const surveyMeta = stampLengths(live.geophysSurveys, fromEpsg); // #5352 — which Euler depths were made in feet
+  if (surveyMeta !== live.geophysSurveys) f.geophysSurveys = surveyMeta;
 
   // ---- layout: world anchors of captured viewports / north arrows ----
   const cs = (live.collars || []).filter((c) => fin(c.x) && fin(c.y));

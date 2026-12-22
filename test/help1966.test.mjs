@@ -70,7 +70,7 @@ test("#1966 the pages load with the Help panel, not at startup; F1, the menu and
   const help = readFileSync(new URL("../src/lib/help.js", import.meta.url), "utf8");
   assert.doesNotMatch(help, /from "\.\.\/help\//, "the startup index never imports the pages");
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-  assert.ok(app.includes('const HelpPane = React.lazy(() => import("./components/HelpPane.jsx"));'));
+  assert.ok(app.includes('const HelpPane = retryLazy(() => import("./components/HelpPane.jsx"));'));
   assert.ok(app.includes('else if (action === "help") openHelp(null);') && app.includes('if (e.key !== "F1") return;'));
   const rib = readFileSync(new URL("../src/components/Ribbon.jsx", import.meta.url), "utf8");
   assert.ok(rib.includes("const help = helpId || helpIdForPane(title);") && rib.includes("onClick={() => openHelp(help)}"));

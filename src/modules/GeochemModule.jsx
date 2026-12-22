@@ -1,3 +1,4 @@
+import { retryLazy } from "../lib/lazyRetry.js";
 import { qcColumns, qcFields } from "../lib/assayQcColumns.js"; // TASKS.csv #1184
 import { openDataTable } from "../lib/dataTableRequests.js"; // TASKS.csv #3563
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
@@ -26,7 +27,7 @@ import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309
 import { MapPin as GMapPin, Triangle as GTriangle, Shapes as GShapes, BarChart3 as GBarChart, Rows3 as GRows, Sheet as GSheet, Image as GImage } from "../components/icons.js";
 import { Upload, Download, FlaskConical, Beaker, Scale, Grid3x3, ShieldCheck, TerminalSquare, Sigma, FileCheck, X, AlertTriangle, Globe, Database, Radar } from "../components/icons.js"; // Radar: #1999
 import { Gauge, Ruler, Group, Map as MapIcon, Droplets, CheckSquare, PenTool } from "../components/icons.js"; // TASKS.csv #4187 — a tool of its own picture: four tools shared one bar chart, three one pin, two one shield, two one picture
-const McdAnomalyPanel = React.lazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
+const McdAnomalyPanel = retryLazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214
 import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice, asFailure } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
 import { readLinks, mergeLinks, applyLinks, linkReport, packLinks, unpackLinks, linkCount } from "../lib/qcLinks.js"; // TASKS.csv #3409
@@ -47,7 +48,7 @@ import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickEl
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
-import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups } from "../lib/longAssays.js"; // TASKS.csv #623
+import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
@@ -78,20 +79,20 @@ import CorrelationMatrix from "../components/CorrelationMatrix.jsx";
 import BestIntercepts from "../components/BestIntercepts.jsx";
 import CompositingModal from "../components/CompositingModal.jsx";
 import GradeStatistics from "../components/GradeStatistics.jsx";
-const ThresholdToolkit = React.lazy(() => import("../components/ThresholdToolkit.jsx")); // TASKS.csv #841
-const SurfaceQaqcPanel = React.lazy(() => import("../components/SurfaceQaqcPanel.jsx")); // TASKS.csv #842
-const DatabaseConnectModal = React.lazy(() => import("../components/DatabaseConnectModal.jsx")); // TASKS.csv #917
-const CatchmentsPanel = React.lazy(() => import("../components/CatchmentsPanel.jsx")); // TASKS.csv #845
-const SurfacePlanMap = React.lazy(() => import("../components/SurfacePlanMap.jsx")); // TASKS.csv #1792 / #1864
-const SurveyPlannerPanel = React.lazy(() => import("../components/SurveyPlannerPanel.jsx")); // TASKS.csv #844
-const DomainsPanel = React.lazy(() => import("../components/DomainsPanel.jsx")); // TASKS.csv #852
-const LevellingPanel = React.lazy(() => import("../components/LevellingPanel.jsx")); // TASKS.csv #1001
-const PublicGeochemModal = React.lazy(() => import("../components/PublicGeochemModal.jsx")); // TASKS.csv #846
+const ThresholdToolkit = retryLazy(() => import("../components/ThresholdToolkit.jsx")); // TASKS.csv #841
+const SurfaceQaqcPanel = retryLazy(() => import("../components/SurfaceQaqcPanel.jsx")); // TASKS.csv #842
+const DatabaseConnectModal = retryLazy(() => import("../components/DatabaseConnectModal.jsx")); // TASKS.csv #917
+const CatchmentsPanel = retryLazy(() => import("../components/CatchmentsPanel.jsx")); // TASKS.csv #845
+const SurfacePlanMap = retryLazy(() => import("../components/SurfacePlanMap.jsx")); // TASKS.csv #1792 / #1864
+const SurveyPlannerPanel = retryLazy(() => import("../components/SurveyPlannerPanel.jsx")); // TASKS.csv #844
+const DomainsPanel = retryLazy(() => import("../components/DomainsPanel.jsx")); // TASKS.csv #852
+const LevellingPanel = retryLazy(() => import("../components/LevellingPanel.jsx")); // TASKS.csv #1001
+const PublicGeochemModal = retryLazy(() => import("../components/PublicGeochemModal.jsx")); // TASKS.csv #846
 import QAQCPanel from "../components/QAQCPanel.jsx";
 // TASKS.csv #224 — see ViewerModule.jsx's own comment on this same lazy import (sql.js's 658KB wasm
 // was pulled in on every app launch via this static import chain, regardless of whether SQL workspace
 // was ever opened).
-const SQLWorkspaceModal = React.lazy(() => import("../components/SQLWorkspaceModal.jsx"));
+const SQLWorkspaceModal = retryLazy(() => import("../components/SQLWorkspaceModal.jsx"));
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import DropDiagram from "../components/DropDiagram.jsx"; // TASKS.csv #3939
@@ -565,7 +566,7 @@ export default function GeochemModule() {
       const analytes = Array.from(new Set(data.map((r) => r[analyteCol]).filter(Boolean)));
       const one = longRowsInOneUnit(data, headers, (a) => isElementColumn(a), (sym) => inferUnit(sym, sym)); // #4753 — the unit column
       const elements = analytes.filter(isElementColumn).map((sym) => ({ symbol: sym, header: sym, unit: one.unitOf.get(sym) || inferUnit(sym, sym), checked: true }));
-      setAssayModal({ file, fileName: file.name, format: "long", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: one.rows, mapping: { hole_id: holeCol, from: fromCol, to: toCol, analyte: analyteCol, value: valueCol, method: methodCol }, qc: qcColumns(headers, data) /* rows: #2340 */, methods, selectedMethod: methods[0] || null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)) /* #3217 */, ...preset });
+      setAssayModal({ file, fileName: file.name, format: "long", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: one.rows, mapping: { hole_id: holeCol, from: fromCol, to: toCol, analyte: analyteCol, value: valueCol, method: methodCol, flag: detectLongAssay(headers)?.flag || "" }, qc: qcColumns(headers, data) /* rows: #2340 */, methods, selectedMethod: methods[0] || null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)) /* #3217 */, ...preset });
     } else {
       // TASKS.csv #210 — a single lab export can carry more than one column for the same element
       // (e.g. this session's real pXRF sample data has "Ag_XRF_Corrected_ppm_D", "Ag_pXRF_ppm", AND
@@ -779,7 +780,7 @@ export default function GeochemModule() {
     // TASKS.csv #4182 (the Kendal QAQC sheet: 58 blanks, 66 standards, 10 duplicates, no hole or depth columns, 'Loaded 0 assay intervals') — a MARKED QC insert needs no hole either: the lab's and the company's QC sheets list inserts by sample id and batch;
     // it is kept under its certificate (else "QC") for QAQC, and every other row still needs a hole id
     const validInterval = (r) => { const c = sampleTypeClass(r.sample_type), qc = c === "standard" || c === "blank" || c === "duplicate"; if (!r.hole_id) { if (!qc) return false; r.hole_id = String(r.certificate ?? "").trim() || "QC"; } if (Number.isFinite(r.from) && Number.isFinite(r.to)) return true; if (qc) { qcNoDepth[c]++; r.from = null; r.to = null; return true; } return false; };
-    let skippedNoDepth = 0;
+    let skippedNoDepth = 0, longPicks = null; // longPicks: #5370
     const overLimitFilled = new Map(); // #600 / #542 — element -> samples filled from the ore-grade column
     const methodJoined = new Map(); // #2328 — element -> Map(method column -> samples it filled)
     const methodKept = new Map(); // #2629 — element -> Map(method column -> its values kept beside the element's for QAQC's method pairs)
@@ -920,16 +921,23 @@ export default function GeochemModule() {
       const byInterval = new Map();
       const picked = allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod);
       const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${num(r[mapping.from])}|${num(r[mapping.to])}`, qcCols.sample_id); // #5353
+      const symOf = (r) => { const s = isElementColumn(String(r[mapping.analyte] ?? "")); return s && chosen.some((c) => c.symbol === s) ? s : null; };
+      const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
+      const best = pickLongCells(picked, { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method }, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode);
+      longPicks = best.report;
+      longPicks.unknownAnalyte = picked.reduce((n, r) => n + (isElementColumn(String(r[mapping.analyte] ?? "")) ? 0 : 1), 0); // #5372: a row left out is always said
       picked.forEach((r) => {
-        const sym = isElementColumn(String(r[mapping.analyte] ?? ""));
-        if (!sym || !chosen.find((c) => c.symbol === sym)) return;
+        const sym = symOf(r);
+        if (!sym) return;
         const hole = String(r[mapping.hole_id] ?? "").trim(), from = num(r[mapping.from]), to = num(r[mapping.to]);
         const { key, id } = groupOf(r);
         if (!byInterval.has(key)) byInterval.set(key, tagQC({ hole_id: hole, from, to, values: {}, source: modal.isPxrf ? "pXRF" : "assay", ...(modal.fileName ? { srcFile: modal.fileName } : {}) }, r)); // srcFile: #624
         if (id && !byInterval.get(key).sample_id) byInterval.get(key).sample_id = id; // the interval's first row had none
-        let { v, q, kind } = zeroAsBdl(r[mapping.value], sym, String(r[mapping.analyte] ?? "")) || read(r[mapping.value], sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
-        if (kind === "bad_text") { const t = byInterval.get(key); (t.notRead ||= {})[sym] = r[mapping.value]; } // #4678
-        if (v == null && blankMode === "bdl" && isBlankAssayCell(r[mapping.value])) ({ v, q } = blankAsBdl(sym, String(r[mapping.analyte] ?? "")) || { v, q }); // #502
+        if (!best.cells.has(r)) return; // #5370: another row is this sample's result for the element
+        const cell = best.cells.get(r);
+        let { v, q, kind } = zeroAsBdl(cell, sym, String(r[mapping.analyte] ?? "")) || read(cell, sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
+        if (kind === "bad_text") { const t = byInterval.get(key); (t.notRead ||= {})[sym] = cell; } // #4678
+        if (v == null && blankMode === "bdl" && isBlankAssayCell(cell)) ({ v, q } = blankAsBdl(sym, String(r[mapping.analyte] ?? "")) || { v, q }); // #502
         if (v != null) {
           const target = byInterval.get(key);
           target.values[sym] = v;
@@ -969,6 +977,7 @@ export default function GeochemModule() {
       chosen.some((e) => e.asSupplied) ? tr("Kept as supplied, not recalculated: {list}.", { list: chosen.filter((e) => e.asSupplied).map((e) => `${e.symbol} (${gradeUnitLabel(e.symbol, e.unitLabel || e.unit)})`).join(", ") }) : null, // #3923
       mixedUnitsList(assayElements, chosen) ? tr("This project's assays are in different units: {list}. A sum or ratio of two needs the same unit.", { list: mixedUnitsList(assayElements, chosen) }) : null, // #3923
       converted.length ? tr("Converted {list} to match the unit already used in this project.", { list: converted.map((e) => `${e.symbol} ${importStoreUnit(e)} → ${existingUnit[e.symbol]}`).join(", ") }) : null, // #2490: the unit actually read
+      ...(longPicks ? pickNotes(longPicks) : []), // #5370
       negBdl ? tr("{n} negative value(s) read as below detection (e.g. -0.005 → \"<0.005\", stored at half).", { n: negBdl }) : null,
       negMissing ? tr("{n} negative value(s) treated as not assayed.", { n: negMissing }) : null,
       zeroBdl ? tr("{n} zero value(s) read as below detection (stored as \"<\" at half the smallest reading in their column).", { n: zeroBdl }) : null, // #1677
@@ -1664,7 +1673,7 @@ export default function GeochemModule() {
                 const last = i === shown.length - 1 ? { fontWeight: 600 } : null;
                 return noticeLevel(n) === "error"
                   ? <div key={i} style={{ marginBottom: 4, color: "var(--color-danger-fg)", display: "flex", gap: 5, alignItems: "flex-start", ...last }}><AlertTriangle size={12} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} /><span><span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>{tr("Error:")}{" "}</span>{noticeText(n)}{n?.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold>}{/* TASKS.csv #5214 — the details behind More */}</span></div>
-                  : <div key={i} style={{ marginBottom: 4, ...last }}>{noticeText(n)}</div>;
+                  : <div key={i} style={{ marginBottom: 4, ...last }}>{noticeText(n)}{n?.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold>}</div>; // #5372: an import summary's tail (rows skipped, values replaced) was never drawn
               })}
             </div>
           )}

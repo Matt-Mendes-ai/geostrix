@@ -191,7 +191,7 @@ test("layers keep what the pane needs after a save: the channels as columns, the
 
 test("wired: the pane, the EM menu, the tab's drop, the help page, the refusals that point to it; no plate modelling claimed", () => {
   const g = read("src/modules/GeophysicsModule.jsx"), p = read("src/components/BoreholeEmPane.jsx"), help = read("src/lib/help.js"), em = read("src/lib/boreholeEm.js");
-  assert.match(g, /const BoreholeEmPane = React\.lazy\(\(\) => import\("\.\.\/components\/BoreholeEmPane\.jsx"\)\);/);
+  assert.match(g, /const BoreholeEmPane = retryLazy\(\(\) => import\("\.\.\/components\/BoreholeEmPane\.jsx"\)\);/);
   assert.match(g, /geoPane === "bhem" && \(<Suspense fallback=\{null\}><BoreholeEmPane collars=\{collars\} customLayers=\{customLayers\} setCustomLayers=\{setCustomLayers\} pendingFiles=\{bhemDrop\}/);
   assert.match(g, /go: \(\) => setGeoPane\("bhem"\), help: "borehole-em"/);
   assert.match(g, /if \(bhems\.length\) \{ setBhemDrop\(bhems\); setGeoPane\("bhem"\); \}/);

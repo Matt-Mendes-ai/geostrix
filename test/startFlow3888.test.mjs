@@ -74,7 +74,7 @@ test("#3888 the startup chunk holds only the show check: startFlow.js carries no
   const f = read("../src/lib/startFlow.js");
   assert.doesNotMatch(f, /\bimport\b/, "no import at all: nothing else rides into the startup chunk with it");
   const app = read("../src/App.jsx");
-  assert.match(app, /const StartDialogs = React\.lazy\(\(\) => import\("\.\/components\/StartDialogs\.jsx"\)\);/);
+  assert.match(app, /const StartDialogs = retryLazy\(\(\) => import\("\.\/components\/StartDialogs\.jsx"\)\);/);
   assert.match(app, /import \{ shouldShowStart, startOptedOut, LAUNCH_SETTLE_MS \} from "\.\/lib\/startFlow\.js";/);
   assert.doesNotMatch(app, /startChecklist/);
 });

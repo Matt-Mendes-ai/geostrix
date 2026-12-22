@@ -109,7 +109,7 @@ test("#3955 the action and the offer: the small gate is mounted once in App and 
   assert.doesNotMatch(read("../src/App.jsx"), /import CollarZFromTerrain /, "the heavy half is not in the startup chunk");
   assert.match(read("../src/components/DataQCModal.jsx"), /onClick=\{requestCollarZFromTerrain\}/);
   const g = read("../src/components/CollarZGate.jsx");
-  assert.match(g, /React\.lazy\(\(\) => import\("\.\/CollarZFromTerrain\.jsx"\)\)/);
+  assert.match(g, /retryLazy\(\(\) => import\("\.\/CollarZFromTerrain\.jsx"\)\)/);
   assert.match(g, /if \(projectLoading\) \{ seen\.current = key; setOffer\(null\); return; \}/);
   assert.doesNotMatch(g, /from "\.\.\/lib\/collarFromTerrain\.js"/, "the planner is only imported by the lazy half");
   const c = read("../src/components/CollarZFromTerrain.jsx");

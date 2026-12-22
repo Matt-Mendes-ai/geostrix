@@ -4,9 +4,10 @@
 //    are shown, and its last solved model of this session comes back as the "last model". Never a GemPy run.
 //  - While it is active, the view's run settings are written into it (saved with the project; each change is an Undo step like any edit).
 //  - #5301b: a new solved model is kept, compact, as its block.
-import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { retryLazy } from "../../lib/lazyRetry.js";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useCompare } from "./compareState.js"; // TASKS.csv #5302
-const CompareOverlay = lazy(() => import("./CompareOverlay.jsx"));
+const CompareOverlay = retryLazy(() => import("./CompareOverlay.jsx"));
 import { useStore } from "../../lib/store.jsx";
 import { notice } from "../../lib/notices.js";
 import { interpretationsFromFile, visibilityPlan, withActiveSettings, sameSettings, packBlock, lastModels, modelsOfLoad, modelsPlan, SETTING_KEYS } from "../../lib/interpretations.js";

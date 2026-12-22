@@ -63,7 +63,7 @@ test("wiring: the engine's ops, the Geophysics button and the gridding method", 
   assert.ok(pf.includes("vd.SplineCV(dampings=SPLINE_DAMPINGS, cv=cv)") && pf.includes("vd.BlockKFold("));
   assert.ok(main.includes("op must be 'euler', 'eqs', 'gravred' or 'spline'."));
   const gm = read("src/modules/GeophysicsModule.jsx");
-  assert.ok(gm.includes("React.lazy(() => import(\"../components/GravityReductionBox.jsx\"))"));
+  assert.ok(gm.includes("retryLazy(() => import(\"../components/GravityReductionBox.jsx\"))"));
   assert.ok(gm.includes("[\"grav\", \"grav_fa\"].includes(meta.method)"));
   const box = read("src/components/GravityReductionBox.jsx");
   assert.ok(box.includes('op: "gravred"') && box.includes('method: "grav_fa"') && box.includes("reprojectXY(r.x, r.y, epsg, 4326)"));

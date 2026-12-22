@@ -67,7 +67,7 @@ test("wiring: the Point survey box offers the methods, grids minimum curvature i
   assert.match(g, /<option value="idw">\{tr\("IDW"\)\}<\/option><option value="mincurv">\{tr\("Minimum curvature"\)\}<\/option><option value="spline">/);
   assert.match(g, /const job = gridSurveyAsync\(pts, gOpts\);/);
   assert.match(g, /snappedGridExtent\(\{ xmin: arrMin\(xs\)/);
-  assert.match(g, /group === "grav" \? tr\("Gridded .*\(derivatives, continuation…\) work on it\."/);
+  assert.match(g, /group === "grav" \? acrossFilled\(tr\("Gridded .*\(derivatives, continuation…\) work on it\."/);
   const w = fs.readFileSync(new URL("../src/lib/surveyGrid.worker.js", import.meta.url), "utf8");
   assert.match(w, /gridSurvey\(e\.data\.pts, e\.data\.opts\)/);
   const e = fs.readFileSync(new URL("../src/components/EqsGridBox.jsx", import.meta.url), "utf8");

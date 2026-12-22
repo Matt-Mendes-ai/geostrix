@@ -8,6 +8,7 @@
 //   - Aarhus Workbench XYZ exports: *_dat.xyz (the processed data an inversion used: RhoA_<i> apparent resistivity, or ImagPPM_<i> /
 //     RealPPM_<i>) and *_inv.xyz (its models: RHO_<i> per layer, DEP_TOP / DEP_BOT, DOI). An inversion result read as a result.
 // Pure: no React. Readings are averaged into soundings every `spacing` metres along the path (the raw files log several a second).
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
 const num = (v) => { const t = String(v ?? "").trim().replace(/^\+/, ""); if (t === "") return NaN; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
 
 // ---- Aarhus Workbench XYZ -----------------------------------------------------------------------------------------------
@@ -156,7 +157,7 @@ export function fdemFromCsv(text, name = "") {
 
 // readings -> soundings: consecutive readings averaged per `spacing` m of path (NaN-aware), a new line or a jump over `gapM`
 // starting a new segment. xy: [[x, y]] in the project CRS. -> { stations: { line, x, y, z, n }, data }
-export function resampleAlongPath(xy, z, line, data, { spacing = 1, gapM = 25 } = {}) {
+export function resampleAlongPath(xy, z, line, data, { spacing = 1, gapM = 25 / mapUnitMetres() /* #5352 — 25 m in the path's unit */ } = {}) {
   const out = { line: [], x: [], y: [], z: [], n: [] }, outData = [];
   const W = data[0]?.length || 0;
   let acc = null, dist = 0, seg = 0;
@@ -201,12 +202,12 @@ export function em1dRequest(survey, { height, errRel, errAbs, layers, lateral = 
     const r = survey.data[k];
     return survey.kind === "eca" ? used.map(({ i }) => r[i]) : used.flatMap(({ c, i }) => [c.inphase ? r[2 * i] : null, r[2 * i + 1]]);
   });
-  const st = survey.stations;
+  const st = survey.stations, u = mapUnitMetres();
   return {
     pick, request: {
       coils: used.map(({ c }) => ({ geom: c.geom, sep: Number(c.sep), freq: Number(c.freq) })), height: Number(height), kind: survey.kind, data,
       errRel, errAbs, layers, lateral, gapM, window: 3,
-      line: pick.map((k) => st.line[k]), x: pick.map((k) => st.x[k]), y: pick.map((k) => st.y[k]),
+      line: pick.map((k) => st.line[k]), x: pick.map((k) => st.x[k] * u), y: pick.map((k) => st.y[k] * u), // metres, as gapM: #5352
     },
   };
 }
