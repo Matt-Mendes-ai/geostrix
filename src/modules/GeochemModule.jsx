@@ -948,8 +948,8 @@ export default function GeochemModule() {
     if (changed.length) {
       const ok = await askConfirm(
         tr("{n} hole(s) in this file have different sample intervals from the assays already loaded (e.g. {examples}).", { n: changed.length, examples: changed.slice(0, 3).map((h) => tr("{hole}: old {interval} not in the file", { hole: h.hole_id, interval: h.example })).join("; ") + (changed.length > 3 ? "; …" : "") }) + "\n\n" +
-        tr("OK — REPLACE those holes' assays with this file's (a corrected or re-split file).") + "\n" +
-        tr("Cancel — keep both (the old intervals stay beside the new ones; intercepts and statistics then see both)."));
+        tr("OK — REPLACE those holes' assays with this file's; {n} sample(s) not in it will go.", { n: changed.reduce((a, h) => a + h.stale, 0).toLocaleString() }) + "\n" +
+        tr("Cancel — keep both (intercepts and statistics then see old and new intervals)."));
       if (ok) replaceHoles = changed;
     }
     const base = replaceHoles.length ? dropHoleAssays(assays, replaceHoles) : assays;
