@@ -20,7 +20,7 @@ test("every caution is in view, one line each, and the protective ones are there
   for (const id of C1) for (const c of pageById(id).cautions) assert.ok(wordsOf(c) <= 16, `${id}: "${c}" is one line`);
   assert.match(cautions("first-project"), /a sample is not your project/);
   assert.match(cautions("export-formats"), /no coordinate system: tell the other program/);
-  for (const w of ["autosave is a crash copy, not a saved project", "undo does not cover rasters, terrain, block models or generated surfaces", "database passwords are never saved with a project"]) assert.ok(cautions("save-recovery").includes(w), w);
+  for (const w of ["autosave is a crash copy, not a saved project", "undo does not cover rasters, terrain or a deleted block model", "database passwords are never saved with a project"]) assert.ok(cautions("save-recovery").includes(w), w);
   assert.match(cautions("import-drillholes"), /rows missing an id or depth are left out/); // PROTECTIVE: rows left out
   for (const w of ["kg/m³ is not t/m³: divide by 1000", "no density have none measured"]) assert.ok(cautions("import-density").includes(w), w); // PROTECTIVE: no density, so no tonnes
   for (const w of ["a clean list means nothing was found", "assumed elevation", "rows left out at import"]) assert.ok(cautions("data-qc").includes(w), w); // PROTECTIVE: assumed elevation, rows left out

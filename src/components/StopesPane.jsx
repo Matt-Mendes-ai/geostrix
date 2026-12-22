@@ -335,7 +335,7 @@ function StopesInProject({ stopes, saved = [], onAdd = null, strings, onShow, on
     setLast({ surfaces: saved.filter((g) => idSet.has(g.id)), strings: strings.filter((s) => gone.has(s.id)) });
     onRemoveMany(ids); onRemoved?.(ids);
     if (stringIds.length) setDesignStrings((L) => L.filter((s) => !gone.has(s.id)));
-    setSaid(tr(stringIds.length ? "Removed {n} stope solid(s) and {m} outline string(s). Restore brings them back (Ctrl+Z does not undo generated surfaces)." : "Removed {n} stope solid(s). Restore brings them back (Ctrl+Z does not undo generated surfaces).", { n: ids.length, m: stringIds.length }));
+    setSaid(tr(stringIds.length ? "Removed {n} stope solid(s) and {m} outline string(s). Restore brings them back." : "Removed {n} stope solid(s). Restore brings them back.", { n: ids.length, m: stringIds.length }));
   };
   const andStrings = (m) => (m ? " " + tr("Its {m} outline string(s) in Strings go too.", { m }) : "");
   const shownAll = runs.every((r) => r.visible === r.count);
