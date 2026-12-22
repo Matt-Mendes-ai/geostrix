@@ -17141,5 +17141,9 @@
   "Dip / dip direction:": "Buzamiento / dirección de buzamiento:",
   "Saved in Geological Mapping.": "Guardado en Mapeo geológico.",
   "Dip directions need the right heading.": "Las direcciones de buzamiento necesitan el rumbo correcto.",
-  "Marks in 3D": "Marcas en 3D"
+  "Marks in 3D": "Marcas en 3D",
+  "Choose an image.": "Choose an image.",
+  "Pick both groups.": "Pick both groups.",
+  "Pick an immobile element.": "Pick an immobile element.",
+  "Nothing to reload yet": "Nothing to reload yet"
 }

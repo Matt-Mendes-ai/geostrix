@@ -273,7 +273,7 @@ export function ViewToolbar({
         </div>
         <div className="ge-ribbon-cell">{/* TASKS.csv #1963 — Matt: "a reload data button. That way I don't have to search for the schema in the database and load it again" */}
           <HoverToolInfo title={tr("Reload from database")} text={reloadDbCount ? tr("Pull this project's database tables again, replacing their rows. {n} table(s): {list}", { n: reloadDbCount, list: reloadDbTitle.split("\n").join("; ") }) : tr("Nothing to reload yet: import a table from the Browser panel or Database first.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn${reloadDbCount ? "" : " is-disabled"}`} onClick={reloadDbCount ? onReloadDb : undefined} aria-disabled={!reloadDbCount || undefined} title={reloadDbTitle || undefined}><RefreshCw size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Reload data")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn${reloadDbCount ? "" : " is-disabled"}`} onClick={reloadDbCount ? onReloadDb : undefined} aria-disabled={!reloadDbCount || undefined} aria-description={reloadDbCount ? undefined : tr("Nothing to reload yet")} title={reloadDbTitle || undefined}><RefreshCw size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Reload data")}</span></button>
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell">

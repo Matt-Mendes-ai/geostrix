@@ -17141,5 +17141,9 @@
   "Dip / dip direction:": "Pendage / direction de pendage :",
   "Saved in Geological Mapping.": "Enregistré dans Cartographie géologique.",
   "Dip directions need the right heading.": "Les directions de pendage demandent le bon cap.",
-  "Marks in 3D": "Repères en 3D"
+  "Marks in 3D": "Repères en 3D",
+  "Choose an image.": "Choose an image.",
+  "Pick both groups.": "Pick both groups.",
+  "Pick an immobile element.": "Pick an immobile element.",
+  "Nothing to reload yet": "Nothing to reload yet"
 }
