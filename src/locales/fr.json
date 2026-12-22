@@ -17148,5 +17148,10 @@
   "Pick both groups.": "Choisissez les deux groupes.",
   "Pick an immobile element.": "Choisissez un élément immobile.",
   "Nothing to reload yet": "Rien à recharger pour l'instant",
-  "Already the project CRS": "C'est déjà le SCR du projet"
+  "Already the project CRS": "C'est déjà le SCR du projet",
+  "Compare": "Comparer",
+  "Interpretation A": "Interprétation A",
+  "Interpretation B": "Interprétation B",
+  "Not solved yet": "Pas encore résolu",
+  "{pct}% differs": "{pct} % diffère"
 }

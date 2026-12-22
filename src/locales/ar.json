@@ -17148,5 +17148,10 @@
   "Pick both groups.": "اختر المجموعتين.",
   "Pick an immobile element.": "اختر عنصرًا خاملًا.",
   "Nothing to reload yet": "لا شيء لإعادة تحميله بعد",
-  "Already the project CRS": "هو نظام المشروع مسبقًا"
+  "Already the project CRS": "هو نظام المشروع مسبقًا",
+  "Compare": "مقارنة",
+  "Interpretation A": "التفسير أ",
+  "Interpretation B": "التفسير ب",
+  "Not solved yet": "لم يُحَلّ بعد",
+  "{pct}% differs": "يختلف {pct}%"
 }
