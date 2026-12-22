@@ -1,7 +1,7 @@
 // TASKS.csv #321 — renderer-side helpers for SimPEG potential-field modelling. Pure (no React, no
 // three.js), Node-verified. The physics runs in the sidecar (python-sidecar/app/geophys/potential.py);
 // this file prepares honest inputs for it and turns its output into a GeoStrix voxel model.
-import { isMetricProjectedEpsg } from "./reproject.js";
+import { isGeographicCrs, isMetricProjectedEpsg } from "./reproject.js";
 import { robustAnomalyMax } from "./surveyClean.js"; // TASKS.csv #1583
 import { hexToRgb, rgbToHex, rgbToLab, labToRgb } from "./colorRamp.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -114,7 +114,7 @@ export function medianNearestSpacing(xs, ys, sample = 400) {
 export function crsProblem(epsg) {
   const metric = isMetricProjectedEpsg(epsg);
   if (metric === true) return null;
-  if (metric === false) return `The project CRS (EPSG:${epsg}) is geographic (degrees). Inversion needs a projected CRS in metres — set one in the status bar and reproject the survey on import.`;
+  if (metric === false) return `The project CRS (EPSG:${epsg}) is ${isGeographicCrs(epsg) ? "geographic (degrees)" : "not in metres"}. Inversion needs a projected CRS in metres — set one in the status bar and reproject the survey on import.`;
   return `GeoStrix can't confirm EPSG:${epsg ?? "?"} is a projected CRS in metres, so it won't run an inversion on it.`;
 }
 
