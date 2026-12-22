@@ -78,6 +78,7 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
   useFocusTrap();
   const i = Math.max(0, Math.min(steps.length - 1, at)), step = steps[i], one = steps.length === 1;
   const p = step.primary || {};
+  const hintId = "step-hint-" + i; // #5217 — a disabled primary points at the hint that says why
   const reserveHint = steps.some((s) => "hint" in s); // a dialog with a hint keeps its slot, so the dialog does not change height as the hint comes and goes
   const go = () => { if (p.onClick) p.onClick(); else onAt(Math.min(steps.length - 1, i + 1)); };
   return (
@@ -106,7 +107,7 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
         </div>
         {(reserveHint || step.hint || error) && (
           <div style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: reserveHint ? 36 : undefined }}>
-            {step.hint && <div role="status" style={S.warn}>{step.hint}</div>}
+            {step.hint && <div id={hintId} role="status" style={S.warn}>{step.hint}</div>}
             {error && <div role="alert" style={S.error}>{typeof error === "string" ? error : error.text}{error.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{error.more}</div></MoreFold>}</div>}
           </div>
         )}
@@ -115,7 +116,7 @@ export default function StepDialog({ title, onClose, steps, at, onAt, help = nul
           {i > 0 ? <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={() => onAt(i - 1)}>{tr("Back")}</button> : p.onClick === onClose ? null : <button type="button" className="gs-btn" style={{ flex: 1 }} onClick={onClose}>{cancelLabel || tr("Cancel")}</button>}
           {/* TASKS.csv #4169 — an action that belongs to a step but is not the way on (QAQC's "Export current view"): a plain button between Back and the primary, which then stays the way forward */}
           {step.secondary && <button type="button" className="gs-btn" style={{ flex: 1.5 }} disabled={!!step.secondary.disabled} onClick={step.secondary.onClick}>{step.secondary.label}</button>}
-          <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={{ flex: 2 }} disabled={!!p.disabled} onClick={go}>{p.label}</button>
+          <button {...p.attrs} type="button" className="gs-btn gs-btn--primary" style={{ flex: 2 }} disabled={!!p.disabled} aria-describedby={p.disabled && step.hint ? hintId : undefined} title={p.disabled && step.hint ? step.hint : undefined} onClick={go}>{p.label}</button>
         </div>
       </div>
     </div>

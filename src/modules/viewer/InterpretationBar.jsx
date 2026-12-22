@@ -8,7 +8,9 @@ import { t as tr } from "../../lib/i18n.js";
 import { smallSel } from "../../lib/sidebarStyles.js";
 import { layerStamp, isStaleStamp } from "../../lib/layerStamp.js";
 import { unitSourceRows } from "../../lib/unitSource.js";
-import { interpretationsFromFile, duplicateInterpretation, switchInterpretation, renameInterpretation, deleteInterpretation } from "../../lib/interpretations.js";
+import { useCompare, setCompare } from "./compareState.js"; // TASKS.csv #5302
+import CompareTable from "./CompareTable.jsx";
+import { interpretationsFromFile, duplicateInterpretation, switchInterpretation, renameInterpretation, deleteInterpretation, keepModels } from "../../lib/interpretations.js";
 
 // surfaces: the model surfaces (ViewerModule's implicitSurfaces); removeSurface(id): the view's own remove (kept for Undo, #3494); unitField: the layer
 // the units are read from (#5278), for the #5301b mark on a block solved from logs that have changed since (as the last model's, #2388)
@@ -16,6 +18,8 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
   const { layers, interpretations: raw, setInterpretations, stratStack, setStratStack, structuralTrends, setStructuralTrends, voxelModels, removeVoxelModel, undoCheckpoint } = useStore();
   const I = interpretationsFromFile(raw) || (raw?.list?.length === 1 ? raw : null);
   const [renaming, setRenaming] = useState(null);
+  const cmp = useCompare(); // TASKS.csv #5302 — Compare: two at a time, the active one and the next by default
+  const compare = () => setCompare(cmp.on ? { on: false, diff: false } : { on: true, diff: false, a: I.active, b: I.list.find((r) => r.id !== I.active).id });
   const act = I?.list.find((r) => r.id === I.active);
   const rows = unitSourceRows(layers, unitField), now = useMemo(() => layerStamp(rows), [rows]);
   const live = { stack: stratStack, settings: act?.settings ?? null, trend: structuralTrends?.use?.implicit ?? null, surfaces, voxels: voxelModels };
@@ -40,8 +44,9 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
     if (!r) return;
     step();
     // a removed model surface opens an Undo step of its own (surfaceUndo.js): the surfaces go first and the rest joins their step, so one Ctrl+Z
-    // brings back the interpretation, its stack and its surfaces together
+    // brings back the interpretation, its stack, its surfaces and its block models together
     const sIds = new Set((surfaces || []).map((s) => s.id)), gone = r.drop.filter((id) => sIds.has(id));
+    keepModels(voxelModels.filter((v) => r.drop.includes(v.id)), act.id); // #5322 — for Undo: InterpretationSync puts them back
     for (const id of r.drop) if (!sIds.has(id)) removeVoxelModel(id);
     if (gone.length && removeSurface) { gone.forEach((id) => removeSurface(id)); await new Promise((ok) => setTimeout(ok, 100)); }
     setInterpretations(r.next);
@@ -49,7 +54,7 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
   };
   const commitName = () => { if (renaming != null) { step(); setInterpretations(renameInterpretation(I, act.id, renaming)); } setRenaming(null); };
 
-  return (
+  return (<>
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 8 }}>
       {I && (renaming != null
         ? <input aria-label={tr("Name")} autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value)} onBlur={commitName}
@@ -60,7 +65,10 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
       <button type="button" className="gs-btn gs-btn--sm" onClick={duplicate}>{tr("Duplicate")}</button>
       {I && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setRenaming(act.name)}>{tr("Rename")}</button>}
       {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" onClick={remove}>{tr("Delete")}</button>}
+      {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" aria-pressed={cmp.on} onClick={compare}>{tr("Compare")}</button>}
+      {act?.rerun && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Run the model again")}</span>}{/* #5311 */}
       {isStaleStamp(act?.block?.built, now) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("source changed")}</span>}
     </div>
-  );
+    {cmp.on && I && <CompareTable r={cmp.result} nameA={I.list.find((r) => r.id === cmp.a)?.name} nameB={I.list.find((r) => r.id === cmp.b)?.name} />}
+  </>);
 }

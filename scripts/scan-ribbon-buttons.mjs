@@ -31,7 +31,7 @@ export function scanRibbon() {
         } else if (nm === "button") {
           const c = p.node.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === "className");
           if (!c || !src.slice(c.start, c.end).includes("ge-ribbon-btn")) return;
-          p.parentPath.traverse({ CallExpression(q) { if (!name && q.node.callee.name === "tr" && q.node.arguments[0]?.type === "StringLiteral") name = q.node.arguments[0].value; } });
+          p.parentPath.traverse({ CallExpression(q) { if (!name && !q.findParent((x) => x.isJSXAttribute() && x.node.name.name === "aria-description") && q.node.callee.name === "tr" && q.node.arguments[0]?.type === "StringLiteral") name = q.node.arguments[0].value; } });
           adv = !!p.findParent((q) => q.isJSXElement() && /ge-adv/.test(src.slice(q.node.openingElement.start, q.node.openingElement.end)));
         } else return;
         if (!name) return;

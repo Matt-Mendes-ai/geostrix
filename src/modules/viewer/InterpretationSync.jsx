@@ -4,19 +4,26 @@
 //    are shown, and its last solved model of this session comes back as the "last model". Never a GemPy run.
 //  - While it is active, the view's run settings are written into it (saved with the project; each change is an Undo step like any edit).
 //  - #5301b: a new solved model is kept, compact, as its block.
-import { useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { useCompare } from "./compareState.js"; // TASKS.csv #5302
+const CompareOverlay = lazy(() => import("./CompareOverlay.jsx"));
 import { useStore } from "../../lib/store.jsx";
-import { interpretationsFromFile, visibilityPlan, withActiveSettings, sameSettings, packBlock, lastModels, SETTING_KEYS } from "../../lib/interpretations.js";
+import { notice } from "../../lib/notices.js";
+import { interpretationsFromFile, visibilityPlan, withActiveSettings, sameSettings, packBlock, lastModels, modelsOfLoad, modelsPlan, SETTING_KEYS } from "../../lib/interpretations.js";
 
 // run: [value, setter, ...] in the order of SETTING_KEYS; show(ids, visible) (the view's showSurfaces); surfaces: the model surfaces; last / setLast: the view's
 // last solved model and its plain setter (it keeps its own logs stamp)
-export default function InterpretationSync({ run, show: showSurfaces, surfaces, last, setLast }) {
-  const { interpretations: raw, setInterpretations, voxelModels, updateVoxelModel } = useStore();
+export default function InterpretationSync({ run, show: showSurfaces, surfaces, last, setLast, setNotices }) {
+  const { interpretations: raw, setInterpretations, voxelModels, addVoxelModel, updateVoxelModel, removeVoxelModel, viewerUiStateSeq } = useStore();
   const I = useMemo(() => interpretationsFromFile(raw) || (raw?.list?.length === 1 ? raw : null), [raw]);
   const fresh = !!raw?.fresh, act = I?.list.find((r) => r.id === I.active);
   const settings = Object.fromEntries(SETTING_KEYS.map((k, i) => [k, run[2 * i]]));
   const sKey = JSON.stringify(settings), aKey = JSON.stringify(act?.settings ?? null);
   const shownActive = useRef(undefined), skipOnce = useRef(false), seenLast = useRef(last);
+
+  // #5311 — another load (a reprojection, another tab): the models kept in the old coordinates go, before the effects below read or write them
+  const reloaded = useRef(false);
+  useEffect(() => { reloaded.current = modelsOfLoad(viewerUiStateSeq); }, [viewerUiStateSeq]);
 
   // the first Duplicate: both get the view's settings, and the original keeps the model solved before it (the copy has none yet)
   useEffect(() => {
@@ -64,8 +71,8 @@ export default function InterpretationSync({ run, show: showSurfaces, surfaces, 
     const was = shownActive.current;
     if (was === I.active) return;
     shownActive.current = I.active;
-    if (was !== undefined) {
-      if (last) lastModels.set(was, last);
+    if (was !== undefined && !reloaded.current) { // #5311: after another load `last` is still the old one's here
+      if (last) lastModels.set(last.interp ?? was, last); // interp: #5322, the one its run started in
       const lb = lastModels.get(I.active) ?? null;
       seenLast.current = lb; setLast(lb);
     }
@@ -77,15 +84,28 @@ export default function InterpretationSync({ run, show: showSurfaces, surfaces, 
     for (const id of hide) if (!sIds.has(id)) updateVoxelModel(id, { visible: false });
   }, [I?.active, fresh]);
 
-  // #5301b — a new solved model: the active interpretation's block
+  useEffect(() => { reloaded.current = false; }); // #5311: only for the effects of the load's own render
+
+  // #5322 — Undo of a Delete brings its block models back, Redo takes them away again (its surfaces: surfaceUndo.js)
+  useEffect(() => {
+    const { add, remove, lost } = modelsPlan(I, voxelModels);
+    for (const m of add) addVoxelModel(m, m.id);
+    for (const id of remove) removeVoxelModel(id);
+    if (lost) setNotices?.((p) => [...p, notice("{n} deleted item(s) can't come back: Undo ran out of memory for them.", { n: lost })]);
+  }, [I?.list.map((r) => r.id).join()]);
+
+  // #5301b — a new solved model: its interpretation's block, the active one's unless its run started in another (#5322), whose last model it then is
   useEffect(() => {
     if (!I || fresh || last === seenLast.current) return;
     seenLast.current = last;
     if (!last) return;
-    lastModels.set(I.active, last);
+    const to = last.interp ?? I.active;
+    lastModels.set(to, last);
+    if (to !== I.active) { const own = lastModels.get(I.active) ?? null; seenLast.current = own; setLast(own); }
     const block = packBlock(last);
-    if (block) setInterpretations((cur) => cur && { ...cur, list: cur.list.map((r) => (r.id === cur.active ? { ...r, block } : r)) });
+    if (block) setInterpretations((cur) => cur && { ...cur, list: cur.list.map((r) => (r.id === to ? { ...r, block, rerun: undefined /* #5311 */ } : r)) });
   }, [last]);
 
-  return null;
+  const cmp = useCompare(); // TASKS.csv #5302 — Compare's view, while it is open
+  return cmp.on ? <Suspense fallback={null}><CompareOverlay surfaces={surfaces} /></Suspense> : null;
 }

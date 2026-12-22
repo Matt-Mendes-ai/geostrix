@@ -41,6 +41,7 @@ test("wiring scanner: finds the #4103 bug (an optionally-called prop a use site 
 
 // Uses that leave a callback out ON PURPOSE (each with its reason); a line here that no longer matches anything fails too, so the list cannot go stale.
 const ALLOWED = {
+  "src/components/SectionWindow.jsx <SectionSVG> onLeftOut, onWindow, onAutoVE, onMoveLabel": "Compare's B section (#5302) is read-only, under the A section: the toolbar's labels count, zoom window and VE are A's",
   "src/components/SectionGeorefModal.jsx <SectionLinePlan> onDrawn, onPick": "a read-only locator map: it neither draws a line nor picks a section (drawing is false)",
   "src/components/SectionTabs.jsx <SectionWindow> onUnsaved": "the stand-alone window has no tabId, and onUnsaved is only called for a tab",
 };

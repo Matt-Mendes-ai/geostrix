@@ -1552,7 +1552,7 @@ export default function LayoutModule() {
           <RibbonGroup label="Views">
             <RibbonButton icon={Camera} label="Current view" tone="view" title="Add a viewport snapshot of the current 3D view (no theme needed)" onClick={() => startViewportRender(null, "new")} />
             <RibbonButton advanced /* #3912: Plan map is the Basic way to it */ icon={MapPinned} label="Drill plan" tone="view" disabled={!collars.length && !(plannedHoles || []).length /* #3358 — planned holes alone make a plan */} title="A drill-hole location plan: collar symbols, traces and labels at a true scale, drawn from the collars and any planned holes (not a 3D capture)" onClick={() => addElement("drillplan")} />{/* TASKS.csv #1639 */}
-            <RibbonButton advanced icon={MonitorPlay} label="Theme view" tone="view" disabled={!themes.length} active={themePickerFor === "new"} title={themes.length ? "Add a live-bound viewport of a saved StrixViewer theme (pick it in the sidebar)" : "Save a theme in StrixViewer first (Themes on its ribbon)"} onClick={() => setThemePickerFor(themePickerFor === "new" ? null : "new")} />
+            <RibbonButton advanced icon={MonitorPlay} label="Theme view" tone="view" disabled={!themes.length} disabledReason={themes.length ? undefined : "Save a theme in StrixViewer first (Themes on its ribbon)"} active={themePickerFor === "new"} title={themes.length ? "Add a live-bound viewport of a saved StrixViewer theme (pick it in the sidebar)" : "Save a theme in StrixViewer first (Themes on its ribbon)"} onClick={() => setThemePickerFor(themePickerFor === "new" ? null : "new")} />
           </RibbonGroup>
           <RibbonGroup advanced label="Draw">
             <RibbonButton icon={Square} label="Rectangle" tone="neutral" title="Add rectangle" onClick={() => addElement("rect")} />
@@ -2669,7 +2669,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
   // TASKS.csv #69 — sel.trueScale: the LAST capture used an orthographic camera, so the scale is exact, not an estimate at one distance
   const scaleText = viewportScaleText(sel); // #906 / #961
   const oblique = obliqueCapture(sel); // TASKS.csv #946
-  const frameChanged = !!(sel.capW && sel.capH && (Math.round(sel.w) !== Math.round(sel.capW) || Math.round(sel.h) !== Math.round(sel.capH))); // #906
+  const resized = !!(sel.capW && sel.capH && (Math.round(sel.w) !== Math.round(sel.capW) || Math.round(sel.h) !== Math.round(sel.capH))); // #906
   const gridOk = utmGridReady(sel); // TASKS.csv #399
   const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 };
   const warn = { ...note, color: "var(--color-warn-text)" };
@@ -2758,7 +2758,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
       )}
       {sel.fixedScale > 0 && sel.capturedFixedScale !== sel.fixedScale && <div style={warn}>{tr("Refresh to capture at this scale.")}</div>}
       {oblique && sel.fixedScale > 0 && sel.capturedFixedScale === sel.fixedScale && <div style={warn}>{tr("Set the 3D view to Top and refresh for a map at this scale.")}</div>}
-      {frameChanged && <div style={warn}>{tr("The frame was resized: refresh to capture it at this size.")}</div>}
+      {resized && <div style={warn}>{tr("The frame was resized: refresh to capture it at this size.")}</div>}
       {/* TASKS.csv #69 — true-scale (orthographic) capture: takes effect on the NEXT refresh, not on the image already captured */}
       <label style={{ display: "flex", alignItems: "center", gap: 6, ...lab, marginBottom: 4, cursor: "pointer" }} title={tr("Orthographic: the scale is exact across the whole image, not just at the camera's focus. Refresh to apply.")}>
         <input type="checkbox" checked={!!sel.trueScale} onChange={(e) => updateSelected({ trueScale: e.target.checked })} />{tr("True scale")}</label>

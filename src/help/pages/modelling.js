@@ -390,6 +390,8 @@ export default [
       { name: "Faults", what: "Faults that offset it? Add a fault… solves up to six faults in the same run.", choose: "Add only faults you can see offsetting contacts in the holes.", more: "Each fault runs through the whole model box. Offsets (a unit) and the units below it suits a cover laid down after the fault." },
       { name: "Include drawn cross-section contacts", what: "Under Fine-tune…: drawn section contacts tagged with a unit of the stack are used too." },
       { name: "Build stack", what: "Build stack (n units) needs two units or more. A new run hides the last run's surfaces; its message has Undo.", more: "One contact left is solved alone." },
+      { name: "Interpretations", what: "Duplicate keeps the model as it is and starts a second one on the same holes. The list switches between them.", more: "Each has its own units, faults, run settings and results; the holes and logs are shared. Delete removes its results too, and Undo brings them back." },
+      { name: "Compare", what: "Two interpretations side by side; Difference shows where they differ.", more: "Open a section after Compare to see A above B; one already open stays as it was. Its export holds A only." },
       { name: "Incrop lines", what: "Where a top meets the ground, a run adds an incrop line to Maps; export them from the Result as Shapefile, GeoPackage, DXF, KML or GeoJSON." },
     ],
     warnings: [
