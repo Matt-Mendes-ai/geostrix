@@ -6816,7 +6816,7 @@
   "Enriched (median clr above all samples)": "مُثرى (وسيط clr فوق كل العينات)",
   "Depleted": "مستنفَد",
   "Within-cluster scatter by k:": "التشتت داخل المجموعات حسب k:",
-  "Write \"{attr}\" to the samples": "كتابة \"{attr}\" في العينات",
+  "Write \"{attr}\" to samples": "كتابة \"{attr}\" في العينات",
   "soil": "تربة",
   "rock chip": "شظية صخرية",
   "talus fines": "دقائق الركام",
@@ -9928,7 +9928,7 @@
   "Equivalent-source cell size": "حجم خلية المصادر المكافئة",
   "Euler deconvolution (source depths)": "تفكيك أويلر (أعماق المصادر)",
   "Euler window size": "حجم نافذة أويلر",
-  "Fewer than 10 readings to grid.": "أقل من 10 قراءات لحساب الشبكة.",
+  "Fewer than 10 readings.": "أقل من 10 قراءات.",
   "Grid at elevation (m)": "الشبكة عند الارتفاع (م)",
   "Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward": "حساب شبكة القراءات على مستوى واحد بالمصادر المكافئة (Harmonica): تنتهي القراءات المأخوذة على ارتفاعات مختلفة على سطح واحد؛ والمستوى الأعلى يستمر علوياً",
   "Grid with equivalent sources": "حساب الشبكة بالمصادر المكافئة",
@@ -15523,7 +15523,7 @@
   "Elements (at least three)": "العناصر (ثلاثة على الأقل)",
   "Elements ({n} of {m})": "العناصر ({n} من {m})",
   "Find domains": "إيجاد النطاقات",
-  "Find the domains first.": "أوجد النطاقات أولًا.",
+  "Find domains first.": "أوجد النطاقات أولًا.",
   "{n} of {k} domains: too few different compositions.": "{n} من {k} نطاقات: التراكيب المختلفة قليلة جدًا.",
   "Samples changed. Run again.": "تغيّرت العينات. أعد التشغيل.",
   "Next: anomaly": "التالي: الشذوذ",
@@ -17288,5 +17288,6 @@
   "Section DXF: flat drawing, 1:1": "DXF للمقطع: رسم مسطح، 1:1",
   "3D DXF: on the section line, in project coordinates": "DXF ثلاثي الأبعاد: على خط المقطع، بإحداثيات المشروع",
   "Too many blocks for DXF: {names}": "كتل كثيرة جدًا على DXF: {names}",
-  "3D DXF": "DXF ثلاثي الأبعاد"
+  "3D DXF": "DXF ثلاثي الأبعاد",
+  "Needs {n} samples.": "يلزم {n} عينات."
 }

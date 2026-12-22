@@ -6816,7 +6816,7 @@
   "Enriched (median clr above all samples)": "Enrichi (médiane clr au-dessus de l'ensemble)",
   "Depleted": "Appauvri",
   "Within-cluster scatter by k:": "Dispersion intra-groupe selon k :",
-  "Write \"{attr}\" to the samples": "Écrire « {attr} » dans les échantillons",
+  "Write \"{attr}\" to samples": "Écrire « {attr} » dans les échantillons",
   "soil": "sol",
   "rock chip": "éclat de roche",
   "talus fines": "fines d'éboulis",
@@ -9928,7 +9928,7 @@
   "Equivalent-source cell size": "Maille des sources équivalentes",
   "Euler deconvolution (source depths)": "Déconvolution d'Euler (profondeur des sources)",
   "Euler window size": "Taille de fenêtre d'Euler",
-  "Fewer than 10 readings to grid.": "Moins de 10 lectures à mailler.",
+  "Fewer than 10 readings.": "Moins de 10 lectures.",
   "Grid at elevation (m)": "Grille à l'altitude (m)",
   "Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward": "Mailler les lectures sur un seul niveau avec des sources équivalentes (Harmonica) : des lectures à des hauteurs différentes se retrouvent sur une surface ; un niveau plus haut prolonge vers le haut",
   "Grid with equivalent sources": "Mailler avec des sources équivalentes",
@@ -15523,7 +15523,7 @@
   "Elements (at least three)": "Éléments (au moins trois)",
   "Elements ({n} of {m})": "Éléments ({n} sur {m})",
   "Find domains": "Trouver les domaines",
-  "Find the domains first.": "Trouvez d'abord les domaines.",
+  "Find domains first.": "Trouvez d'abord les domaines.",
   "{n} of {k} domains: too few different compositions.": "{n} domaines sur {k} : trop peu de compositions différentes.",
   "Samples changed. Run again.": "Les échantillons ont changé. Relancez.",
   "Next: anomaly": "Suivant : anomalie",
@@ -17288,5 +17288,6 @@
   "Section DXF: flat drawing, 1:1": "DXF de coupe : dessin à plat, 1:1",
   "3D DXF: on the section line, in project coordinates": "DXF 3D : sur la ligne de coupe, en coordonnées du projet",
   "Too many blocks for DXF: {names}": "Trop de blocs pour le DXF : {names}",
-  "3D DXF": "DXF 3D"
+  "3D DXF": "DXF 3D",
+  "Needs {n} samples.": "Il faut {n} échantillons."
 }

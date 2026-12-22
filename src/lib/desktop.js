@@ -684,9 +684,9 @@ export async function pythonHealth() {
 // actual readable string; a plain-string `detail` (a handled application error the sidecar raises
 // deliberately, e.g. "not enough points") still passes through unchanged.
 export function formatSidecarErrorDetail(detail, status) {
-  if (typeof detail === "string" && detail) return detail;
+  if (typeof detail === "string" && detail.trim()) return detail; // TASKS.csv #5390: one of spaces showed an empty message
   if (Array.isArray(detail) && detail.length) {
-    return detail
+    const all = detail
       .map((d) => {
         if (typeof d === "string") return d;
         const loc = Array.isArray(d?.loc) ? d.loc.filter((x) => x !== "body").join(".") : null;
@@ -694,6 +694,7 @@ export function formatSidecarErrorDetail(detail, status) {
         return loc ? `${loc}: ${msg}` : msg;
       })
       .join("; ");
+    if (all.trim()) return all;
   }
   return `Sidecar returned HTTP ${status}`;
 }

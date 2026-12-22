@@ -6816,7 +6816,7 @@
   "Enriched (median clr above all samples)": "Enriquecido (mediana de clr sobre todas las muestras)",
   "Depleted": "Empobrecido",
   "Within-cluster scatter by k:": "Dispersión intragrupo según k:",
-  "Write \"{attr}\" to the samples": "Escribir \"{attr}\" en las muestras",
+  "Write \"{attr}\" to samples": "Escribir \"{attr}\" en las muestras",
   "soil": "suelo",
   "rock chip": "esquirla de roca",
   "talus fines": "finos de talud",
@@ -9928,7 +9928,7 @@
   "Equivalent-source cell size": "Tamaño de celda de fuentes equivalentes",
   "Euler deconvolution (source depths)": "Deconvolución de Euler (profundidad de fuentes)",
   "Euler window size": "Tamaño de ventana de Euler",
-  "Fewer than 10 readings to grid.": "Menos de 10 lecturas para grillar.",
+  "Fewer than 10 readings.": "Menos de 10 lecturas.",
   "Grid at elevation (m)": "Grilla a la cota (m)",
   "Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward": "Grillar las lecturas en un solo nivel con fuentes equivalentes (Harmonica): lecturas a distintas alturas quedan en una superficie; un nivel más alto continúa hacia arriba",
   "Grid with equivalent sources": "Grillar con fuentes equivalentes",
@@ -15523,7 +15523,7 @@
   "Elements (at least three)": "Elementos (al menos tres)",
   "Elements ({n} of {m})": "Elementos ({n} de {m})",
   "Find domains": "Buscar dominios",
-  "Find the domains first.": "Primero busque los dominios.",
+  "Find domains first.": "Primero busque los dominios.",
   "{n} of {k} domains: too few different compositions.": "{n} de {k} dominios: hay muy pocas composiciones distintas.",
   "Samples changed. Run again.": "Las muestras cambiaron. Ejecute de nuevo.",
   "Next: anomaly": "Siguiente: anomalía",
@@ -17288,5 +17288,6 @@
   "Section DXF: flat drawing, 1:1": "DXF de sección: dibujo plano, 1:1",
   "3D DXF: on the section line, in project coordinates": "DXF 3D: sobre la línea de sección, en coordenadas del proyecto",
   "Too many blocks for DXF: {names}": "Demasiados bloques para el DXF: {names}",
-  "3D DXF": "DXF 3D"
+  "3D DXF": "DXF 3D",
+  "Needs {n} samples.": "Requiere {n} muestras."
 }
