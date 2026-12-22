@@ -2320,7 +2320,7 @@ export function StoreProvider({ children }) {
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
     startProjectJob, jobNotes, dismissJobNote, tabIdOfProjectKey, // #3953; tabIdOfProjectKey: #3963
     viewSynced, viewWanted, // #5337
-    undo, redo, historySeq, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, undoCheckpoint: commitUndoBurst, // #3184
+    undo, redo, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, historySeq, undoCheckpoint: commitUndoBurst, // #3184
     // TASKS.csv #3110 — a NEW calculated element's Add (GeochemModule): its own undo step, holding a token instead of the old assay table
     setAssaysWithInverse: (next, symbol) => { commitUndoBurst(); undoIntent.current = { next, token: calcUndoToken(next, symbol) }; setAssays(next); },
   };
