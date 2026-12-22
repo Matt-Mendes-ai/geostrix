@@ -157,20 +157,22 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
 
   // ---- sections: endpoints and contact points; along-line distance and azimuth rebuilt ----
+  const drafts = { ...live.project?.sectionDrafts };
   if (live.sections?.length) {
     f.sections = live.sections.map((s) => {
       if (![s.ax, s.ay, s.bx, s.by].every(fin)) return s;
       const [ax, ay] = xy(s.ax, s.ay), [bx, by] = xy(s.bx, s.by);
       const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
       const azimuth = Math.round(lineBearing(T, ax, ay, bx, by) * 100) / 100; // #4756: in metres on the ground, a geographic target too
-      const contacts = (s.contacts || []).map((c) => ({
-        ...c,
-        points: (c.points || []).map((p) => {
-          if (!fin(p.x) || !fin(p.y)) return p;
-          const [x, y] = xy(p.x, p.y);
-          return { ...p, x, y, l: (x - ax) * ux + (y - ay) * uy };
-        }),
-      }));
+      const point = (p) => {
+        if (!fin(p.x) || !fin(p.y)) return p;
+        const [x, y] = xy(p.x, p.y);
+        return { ...p, x, y, l: (x - ax) * ux + (y - ay) * uy };
+      };
+      const moved = (list) => (list || []).map((c) => ({ ...c, points: (c.points || []).map(point) }));
+      const contacts = moved(s.contacts);
+      const draft = live.project?.sectionDrafts?.[s.id]; // #5339 — the lines not saved yet move as the saved ones do
+      if (draft) drafts[s.id] = { ...draft, contacts: moved(draft.contacts), drawPoints: (draft.drawPoints || []).map(point) };
       const auto = /^Section \d{1,3}°( \(\d+\))?$/.exec(s.name || ""); // the (2) suffix of #1960 survives the rename
       const name = auto ? `Section ${String(Math.round(azimuth) % 360).padStart(3, "0")}°${auto[1] || ""}` : s.name;
       return { ...s, ax, ay, bx, by, ...(fin(s.azimuth) ? { azimuth } : {}), contacts, name };
@@ -330,7 +332,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     });
   }
 
-  f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true }; // #615
+  f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}) }; // #615
   if (maxRot > 0.005) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));
   return { fields: f, report: { counts, notes, maxRotationDeg: maxRot } };
 }

@@ -5543,7 +5543,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (r.existing) { reopenSection(r.existing); return; }
     const { steppedSectionName } = await import("../lib/sectionDigitise.js"); // #1131 — one total offset in the name
     // #2525 — a section a step made, with nothing digitised on it, moves with the next step instead of leaving one more saved section behind
-    if (s.stepped && !(s.contacts || []).length) { const next = { ...s, ...r.create, corridor: s.corridor, name: steppedSectionName(s.name, r.offset) }; upsertSection(next); reopenSection(next); return; }
+    if (s.stepped && !(s.contacts || []).length && !store.project.sectionDrafts?.[s.id]) { const next = { ...s, ...r.create, corridor: s.corridor, name: steppedSectionName(s.name, r.offset) }; upsertSection(next); reopenSection(next); return; }
     openDefinedSection({ ...r.create, corridor: s.corridor }, steppedSectionName(s.name, r.offset), { stepped: true, stepM: Math.abs(r.offset), ...extentOf(s) }); // extentOf: #4315
   };
   useEffect(() => {

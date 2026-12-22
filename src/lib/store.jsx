@@ -348,7 +348,6 @@ export function StoreProvider({ children }) {
   const setSectionContacts = useCallback((id, contacts) => {
     setSections((p) => p.map((s) => s.id === id ? { ...s, contacts } : s));
   }, []);
-  const setSectionDraft = useCallback((id, draft) => setProject((p) => withSectionDraft(p, id, draft)), []); // #5339
   // TASKS.csv #823 — a section's hole-label settings and dragged label positions ({ mode, leaders, offsets })
   const setSectionLabels = useCallback((id, labels) => {
     setSections((p) => p.map((s) => s.id === id ? { ...s, labels } : s));
@@ -1330,6 +1329,27 @@ export function StoreProvider({ children }) {
   // marks it saved only if there were none meanwhile; the writes of one tab go one after the other, so an older text never lands on a newer one
   const editsRef = useRef(new Map()); // tab id -> changes made to it
   const noteEdit = (id = activeTabIdRef.current) => editsRef.current.set(id, (editsRef.current.get(id) || 0) + 1);
+  // TASKS.csv #5339 — a section window's unsaved lines go to the project that has the section: the shown one, else its stashed tab (marked unsaved), else
+  // they are held until a project that has it is shown (a message can arrive while another project is loading)
+  const heldDraftsRef = useRef(new Map());
+  const setSectionDraft = useCallback((id, draft) => {
+    const has = (list) => !!list?.some((s) => s.id === id), shown = activeTabIdRef.current;
+    const loading = projectLoadingRef.current || tabKeysRef.current.get(shown) !== projectKeyRef.current;
+    heldDraftsRef.current.delete(id);
+    if (!loading && has(liveRef.current.sections)) { setProject((p) => withSectionDraft(p, id, draft)); return; }
+    const tab = autosaveTabsRef.current.workspaceTabs.find((t) => t.id !== shown && t.payload && has(t.payload.sections));
+    if (!tab) { heldDraftsRef.current.set(id, draft); return; }
+    if (withSectionDraft(tab.payload.project, id, draft) === tab.payload.project) return;
+    noteEdit(tab.id);
+    setWorkspaceTabs((prev) => prev.map((t) => (t.id === tab.id && t.payload ? { ...t, dirty: true, payload: { ...t.payload, project: withSectionDraft(t.payload.project, id, draft) } } : t)));
+  }, []);
+  useEffect(() => {
+    for (const [id, draft] of heldDraftsRef.current) {
+      if (!sections.some((s) => s.id === id)) continue;
+      heldDraftsRef.current.delete(id);
+      setProject((p) => withSectionDraft(p, id, draft));
+    }
+  }, [sections]);
   const replacedRef = useRef(new Map()); // tab id -> times another project was put into the same tab (restoreAutosave)
   const saveTurnsRef = useRef(new Map()); // tab id -> the latest save's turn: resolves with the path written
   // Whether the active tab has changed since it was last loaded/created/saved. Piggybacks on the
