@@ -8,17 +8,19 @@ const boxStyle = { margin: "8px 0", fontSize: "var(--font-size-sm)", color: "var
 // a dialog that failed (it was given onClose) is drawn over the view, where it would have opened, and can be closed
 const dialogStyle = { ...boxStyle, position: "fixed", zIndex: 2000, top: "10vh", left: "50%", transform: "translateX(-50%)", maxWidth: 560, padding: 16, background: "var(--color-bg)", border: "1px solid var(--color-danger-border-strong)", borderRadius: 8 };
 
-export function retryLazy(loader, adapt) {
+// `inSvg`: the part is drawn inside an SVG, where a <div> shows nothing
+export function retryLazy(loader, adapt, inSvg) {
   let url = null, failed = false;
   // Chromium keeps a failed import() for the life of the window: asking for the same file again fails at once, so the retry asks under a new address
   const load = () => (url ? import(/* @vite-ignore */ url) : loader());
   const make = () => React.lazy(() => load().then(adapt).catch((e) => {
     failed = true;
-    failed = true;
     const m = /((?:app|https?|file):\/\/\S+?\.m?js)(\?retry=(\d+))?$/.exec(String(e?.message));
     if (m) url = `${m[1]}?retry=${(Number(m[3]) || 0) + 1}`;
     return { default: function LoadFailed({ onClose }) {
       const again = useContext(Retry);
+      if (inSvg) return h("text", { role: "alert", x: 8, y: 16, fill: "var(--color-danger-solid)", fontSize: 12, style: { cursor: "pointer" }, onClick: again },
+        `${tr("Load failed: {message}", { message: String(e?.message || e) })} · ${tr("Try again")}`);
       return h("div", { role: "alert", style: onClose ? dialogStyle : boxStyle },
         tr("Load failed: {message}", { message: String(e?.message || e) }),
         h("div", { style: { display: "flex", gap: 8, marginTop: 6 } },

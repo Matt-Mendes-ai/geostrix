@@ -44,5 +44,17 @@ test("retryLazy: error with Try again, every copy recovers, the adapter still ap
     await settle();
     assert.match(JSON.stringify(tree.toJSON()), /one adapted.*two adapted/);
     assert.equal(calls, 1);
+    // a part drawn inside an SVG: a <div> there shows nothing, so the message is a <text> that asks again when clicked
+    const Mark = retryLazy(async () => { throw new Error("gone"); }, undefined, true);
+    let svg;
+    await act(async () => { svg = create(React.createElement("svg", null, React.createElement(React.Suspense, { fallback: null }, React.createElement(Mark)))); });
+    await settle();
+    assert.equal(svg.root.findAllByType("div").length, 0);
+    const text = svg.root.findByType("text");
+    assert.equal(text.props.role, "alert");
+    assert.match(String(text.props.children), /gone.*Try again/);
+    assert.equal(typeof text.props.onClick, "function");
+    await act(async () => svg.unmount());
+    assert.match(fs.readFileSync(path.join(src, "components/SectionWindow.jsx"), "utf8"), /CorePhotoSectionMarks = lazyPart\(\(\) => import\("\.\/CorePhotoSectionMarks\.jsx"\), undefined, true\)/);
   } finally { await act(async () => tree.unmount()); fs.rmSync(dir, { recursive: true, force: true }); }
 });
