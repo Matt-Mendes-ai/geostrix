@@ -1,11 +1,12 @@
 // TASKS.csv #2173 — the sidebar listed the holes HOLE_ROWS_STEP at a time (since #3893 a window of rows in its own scroll box) (10,544 rows made 265,000 page elements, 0.5 s per layout), and the
 // ribbon and the on-screen legend no longer force a layout on every render
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const rd = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const vm = rd("../src/modules/ViewerModule.jsx"), parts = rd("../src/modules/viewer/ViewerParts.jsx");
+const vm = viewerWithSidebar(), parts = rd("../src/modules/viewer/ViewerParts.jsx");
 const ribbon = rd("../src/components/Ribbon.jsx"), overlay = rd("../src/components/ViewportFigureOverlay.jsx");
 
 test("the hole list stays bounded and starts again on a new filter (#3893: a scroll box drawing a window of rows replaced the 300-row step)", () => {

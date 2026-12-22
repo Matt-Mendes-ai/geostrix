@@ -2,6 +2,7 @@
 // them"; docs/model-interpretations.md section 6) — the deciding hole: for each candidate hole of the drill planner, how much the two interpretations' unit
 // distributions disagree down the trace, per metre drilled (per dollar when rates are set), counting only disagreeing runs of at least 10 m or 2 cells.
 // SYNTHETIC only: a layer cake SST over LST over MDST on a 200 x 200 x 150 m box, with fault F2 (30 m throw at x 100) in A and a smooth thinning instead in B.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -135,7 +136,7 @@ test("#5303 wiring: the scorer runs in the planner's worker, lazily; the pane is
   assert.match(w, /d\.kind === "decide"/); assert.match(c, /job\.kind === "decide"/, "the same-thread fallback has it too");
   const parts = read("../src/components/PlannedHoleParts.jsx");
   assert.match(parts, /lazyModal\(\(\) => import\("\.\/PlannedHoleDeciding\.jsx"\)\)/);
-  const app = read("../src/App.jsx"), viewer = read("../src/modules/ViewerModule.jsx");
+  const app = read("../src/App.jsx"), viewer = viewerWithSidebar();
   assert.ok(!/decidingHole|DecidingHole/.test(app + viewer), "nothing on the startup path");
   assert.match(read("../src/components/PlannedHoleDeciding.jsx"), /notes: /);
 });

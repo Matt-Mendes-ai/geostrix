@@ -1,11 +1,12 @@
 // TASKS.csv #4075 — the startup JavaScript was 1,987.7 kB of its 2,000 kB budget (the step panes and dialogs of #4069-#4074 had pulled ~12 kB in). What the first screen does not need is now behind a
 // dynamic import: the step pane shell, the hole filter bar, the Rasters & terrain section (only a project that has one draws it), the AI app's view / model actions (loaded by the first request),
 // the vector-export builder (the first export) and the interpretation snap (the first click while interpreting). Pinned here so a later static import does not undo it.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const vm = read("src/modules/ViewerModule.jsx");
+const vm = viewerWithSidebar();
 
 test("#4075 ViewerModule imports none of the moved parts statically", () => {
   for (const f of ["StepPane.jsx", "HoleFilterBar.jsx", "RastersTerrainSection.jsx", "vectorFeatures.js", "interpretSnap.js", "mcpViewAction.js", "mcpModelAction.js"]) {
@@ -33,7 +34,7 @@ test("#4075 the AI app's hooks load their work on the first request, and answer 
 });
 
 test("#4075 what the first screen would otherwise wait for is fetched when idle, after the first frame", () => {
-  assert.match(vm, /preloadWhenIdle\(\[\(\) => import\("\.\.\/components\/StepPane\.jsx"\), \(\) => import\("\.\/viewer\/HoleFilterBar\.jsx"\), \(\) => import\("\.\/viewer\/RastersTerrainSection\.jsx"\)\]\)/);
+  assert.match(vm, /preloadWhenIdle\(\[\(\) => import\("\.\.\/components\/StepPane\.jsx"\), \(\) => import\("\.\/viewer\/ModellingSidebar\.jsx"\), \(\) => import\("\.\/viewer\/HoleFilterBar\.jsx"\), \(\) => import\("\.\/viewer\/RastersTerrainSection\.jsx"\)\]\)/);
   const p = read("src/lib/idlePreload.js");
   assert.ok(p.includes("requestIdleCallback") && p.includes("setTimeout") && p.includes(".catch(() => {})") && p.includes('typeof window === "undefined"'));
 });

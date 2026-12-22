@@ -2,6 +2,7 @@
 // memos kept older renders' scopes (V8 shares one context per render between all of its closures), each holding that render's tables and the
 // memos that were stale in it. A component of the same shape, rendered with react-test-renderer: with React's own useCallback the old tables
 // are still reachable after a GC; with the 3D View's (the data generation in every memo's dependencies) only the current one is.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -92,7 +93,7 @@ test("generationTables: what the drillhole build follows; a geophysics-points im
 });
 
 test("wiring: the 3D View's useCallback / useMemo are the generation's, and the generation is set before them", () => {
-  const s = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const s = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.match(s, /import React, \{ useRef, useEffect, useState, Suspense \} from "react";/);
   assert.match(s, /import \{ useDataGeneration, generationTables, useCallbackGen as useCallback, useMemoGen as useMemo \} from "\.\/viewer\/dataGeneration\.js";/);
   const gen = s.indexOf("useDataGeneration(generationTables(store));");

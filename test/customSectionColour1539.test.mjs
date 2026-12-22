@@ -1,5 +1,6 @@
 // TASKS.csv #1539 — custom-layer values were hashed to a colour per distinct value. Since #1697 the 3D view colours a numeric field on a
 // ramp (and lists every visible custom layer in the legend); sections and level plans still hashed. They now take the 3D view's colour.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,7 +16,7 @@ test("a numeric value column (vein %) is a ramp: 2 % and 3 % are neighbours, not
 });
 
 test("sections and level plans (layerPrimitivesFor) use the 3D colour of a custom row, with its style's fixed colour", () => {
-  const s = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const s = viewerWithSidebar();
   const i = s.indexOf("const layerPrimitivesFor = ");
   const body = s.slice(i, s.indexOf("return { intervals, points };", i));
   assert.ok(!/hashColor\(row\.value\)/.test(body));

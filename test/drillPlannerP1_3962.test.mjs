@@ -1,5 +1,6 @@
 // TASKS.csv #3962 P1 — probable grade along a planned hole (Review data\Drill planner\design.md, sections 1.1, 1.2 and 6).
 // Synthetic data only: a Gaussian field with a known variogram, drilled by straight synthetic holes.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fitNormalScore } from "../src/lib/drillPlanner/normalScore.js";
@@ -209,5 +210,5 @@ test("the panel loads with the pane (not at start), runs in a worker, keeps its 
   assert.doesNotMatch(panel, /from "\.\.\/lib\/drillPlanner\/holePrediction\.js"/, "the model's maths stay in the worker's chunk");
   assert.match(readFileSync(new URL("../src/lib/drillPlanner/drillPlannerClient.js", import.meta.url), "utf8"), /new Worker\(new URL\("\.\/drillPlanner\.worker\.js", import\.meta\.url\)/);
   for (const w of ["not a resource estimate", "variogram only", "not a measurement"]) assert.ok(panel.toLowerCase().includes(w), w);
-  assert.doesNotMatch(readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8"), /ProbableGrade|drillPlanner/);
+  assert.doesNotMatch(viewerWithSidebar(), /ProbableGrade|drillPlanner/);
 });

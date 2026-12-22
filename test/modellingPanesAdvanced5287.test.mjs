@@ -1,12 +1,13 @@
 // TASKS.csv #5287 — the 3D Modelling panes' Fine-tune folds that hold choices changing a run are Advanced folds (#5214): closed, they say how many
 // differ from the usual (the defaults in ViewerModule.jsx) and which, by a short label. A fold of tools or notes stays a plain fold.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const pane = (n) => src(`modules/viewer/panes/${n}.jsx`);
-const viewer = src("modules/ViewerModule.jsx");
+const viewer = viewerWithSidebar();
 
 test("#5287 the usual values are the defaults the app starts with", () => {
   for (const d of ["useState(0); ", "const [veinDip, setVeinDip] = useState(\"\");", "const [veinDipDir, setVeinDipDir] = useState(\"\");", "const [veinCellSize, setVeinCellSize] = useState(0);",

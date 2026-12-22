@@ -1,12 +1,13 @@
 // TASKS.csv #3891 — 'Rasters & terrain' first in the 3D View's sidebar (above Geometry), moved out of ViewerModule.jsx into
 // viewer/RastersTerrainSection.jsx. The order is the order of the JSX (nothing is saved, so nothing to migrate).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("#3891 the section is rendered before Geometry, once, and Geometry takes the 16 px when it is not first", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   const sec = v.indexOf("<RastersTerrainSection "), geo = v.indexOf('{tr("Geometry")}</div>');
   assert.ok(sec > 0 && geo > sec, "Rasters & terrain before Geometry");
   assert.equal(v.split("<RastersTerrainSection ").length, 2, "rendered once");

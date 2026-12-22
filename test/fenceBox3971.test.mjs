@@ -1,6 +1,7 @@
 // TASKS.csv #3971 (Matt: "I want to have the option to draw a box here before generating fence series and that will be my boundary for the fence
 // series") — the series covers a box: turned to the series azimuth, its corners editable, the sections only those across it, each cut at its edges;
 // a boundary or claim gives its box; the choice is saved with the project. Made-up coordinates only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -53,7 +54,7 @@ test("a boundary or claim gives the box round it at the azimuth; a boundary that
 });
 
 test("wired: the pane's Area, the box on the view, the series clipped, the choice saved with the project", () => {
-  const f = read("../src/modules/viewer/FenceOptions.jsx"), v = read("../src/modules/ViewerModule.jsx");
+  const f = read("../src/modules/viewer/FenceOptions.jsx"), v = viewerWithSidebar();
   assert.match(f, /<option value="all">\{tr\("All the drilling"\)\}<\/option>/);
   assert.match(f, /<option value="draw">\{tr\("Draw a box…"\)\}<\/option>/);
   assert.match(f, /fetchAreaChoices\(\{ boundaries \}, \{ marginM: 0 \}\)\.filter\(\(c\) => c\.kind === "boundary" \|\| c\.kind === "claim"\)/);

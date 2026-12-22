@@ -1,9 +1,10 @@
 // TASKS.csv #1598 / #1530 (review #1497, Lawyers) — with drillholes, extents of other data are not rebuild dependencies
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n"); // a CRLF checkout (CI) reads the same
+const src = viewerWithSidebar().replace(/\r\n/g, "\n"); // a CRLF checkout (CI) reads the same
 const deps = src.match(/\}, \[collars, survey, desurveyBites \? desurveyMethod[^\n]*\]\);/)[0]; // #2371: desurveyBites
 
 test("map layers, other anchors, surface samples and block models count only without holes", () => {

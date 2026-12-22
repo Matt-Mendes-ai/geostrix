@@ -1,5 +1,6 @@
 // TASKS.csv #3994 (Matt, v0.2.6, Century) — Strat. stack: the run's order question has three answers (Use the holes' order / Run as it is / Cancel), and a "Sort by the holes" button above the stack
 // list shows the moves before it changes anything and has Undo. The ordering logic is test/holesOrder3994; this is the dialog, the wiring and the button. Made-up data.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -58,7 +59,7 @@ test("#3994 the run's question: Use the holes' order / Run as it is / Cancel; th
   assert.doesNotMatch(runs, /Run in the order given anyway\?/, "the two-button question is gone");
   const hook = read("src/modules/viewer/useModelling.js");
   assert.match(hook, /ctxRef\.current = \{ \.\.\.ctx,/, "the run reads setStackUnits from the component's ctx");
-  assert.match(read("src/modules/ViewerModule.jsx"), /^\s+setStackUnits,$/m);
+  assert.match(viewerWithSidebar(), /^\s+setStackUnits,$/m);
 });
 
 test("#3994 the pane: Sort by the holes above the list (any time), the plan from the logs, the old note's button uses the same plan", () => {
@@ -70,8 +71,8 @@ test("#3994 the pane: Sort by the holes above the list (any time), the plan from
   assert.ok(pane.indexOf("{stackHoles && (") < pane.indexOf("{stackUnits.map((u, i) => {"));
   assert.match(pane, /<button type="button" onClick=\{\(\) => setStackUnits\(\[\.\.\.\(holesPlan\?\.order \|\| stackHoles\.order\)\]\)\}/);
   assert.doesNotMatch(pane, /movesToOrder/);
-  assert.match(read("src/modules/ViewerModule.jsx"), /<ModellingPanes \{\.\.\.\{ setStackUnits, /);
-  assert.ok(Buffer.byteLength(read("src/modules/ViewerModule.jsx")) <= 735000, "the ViewerModule cap");
+  assert.match(viewerWithSidebar(), /<ModellingPanes \{\.\.\.\{ setStackUnits, /);
+  assert.ok(Buffer.byteLength(viewerWithSidebar()) <= 735000, "the ViewerModule cap");
 });
 
 test("#3994 the button: closed it shows Sort by the holes (and flags a contradiction); the preview lists the moves, what stays, what is not settled, Apply and Cancel; Apply is one Ctrl+Z step (#4025)", async () => {

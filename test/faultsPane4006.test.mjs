@@ -1,6 +1,7 @@
 // TASKS.csv #4006 — one Faults button and pane that gathers every fault tool (a user could not find the fault tool: they were spread over the
 // app). The evidence counts with made-up data; every tool's row opens where it lives; the pane is a lazy chunk; a Help search for a fault
 // lands on the Faults page first.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -60,7 +61,7 @@ test("#4006 / #4070 the pane: the builder as steps; the tools the ribbon has are
   const mp = modellingPanesSource();
   assert.match(mp, /const FaultsPanel = lazy\(\(\) => import\("\.\.\/FaultsPanel\.jsx"\)\);/); // #4070 — in panes/FaultsPane.jsx
   assert.match(mp, /\{toolPane === "faults" && \(<>[^\n]*\n\s*\{paneHeader\("Faults", SquareSplitVertical, "model", true[^\n]*\n\s*<Suspense fallback=\{null\}><FaultsPanel \{\.\.\.props\} pBtn=\{pBtn\} \/><\/Suspense>/);
-  const vm = read("../src/modules/ViewerModule.jsx");
+  const vm = viewerWithSidebar();
   assert.doesNotMatch(vm, /FaultsPanel/);
   assert.match(vm, /const MODELLING_PANES = new Set\(\[[^\n]*"faults" \/\* #4006 \*\/\]\);/);
   assert.match(vm, /useModuleAction\(\["open-geoml", "open-pane"\], \(a, p\) => setToolPane\(a === "open-pane" \? \(MODELLING_PANES\.has\(p\?\.pane\) \? p\.pane : null\) : "geoml"\)\);/);

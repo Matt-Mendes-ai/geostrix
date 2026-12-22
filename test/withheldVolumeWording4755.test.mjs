@@ -1,6 +1,7 @@
 // TASKS.csv #4755 — a closed surface whose volume is withheld (#4697: its faces cannot all be turned one way) read "This surface isn't a
 // closed solid (0 open edges)" in the 3D View's surface row. It now says "No volume (no inside)", the detail in its tooltip, and the
 // open-surface sentences are kept for surfaces that have open edges. Synthetic meshes only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { computeMeshVolume } from "../src/lib/volumetrics.js";
 import { geometryLike } from "../src/lib/surfaceVersions.js";
 import { box } from "./helpers/meshBoxes.mjs";
 
-const src = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+const src = viewerWithSidebar();
 const vol = (m) => computeMeshVolume(geometryLike(m.positions, m.indices));
 const withheld = (v) => !v.watertight && !v.openEdgeCount && v.triangleCount > 0; // the row's own test
 

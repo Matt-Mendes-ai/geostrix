@@ -1,4 +1,5 @@
 // TASKS.csv #1265 launch switches; #1263 profiles in a file; #1266 protected folders; #1213 small grades; #1229 no volume for an open sheet
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -48,7 +49,7 @@ test("#1213 half-detection values keep their figures; ordinary ones keep three d
 });
 
 test("#1229 an open sheet shows no volume", () => {
-  assert.match(read("src/modules/ViewerModule.jsx"), /\{expandedSurfaceVolume\.watertight && <div[^\n]*tr\("Volume:"\)/);
+  assert.match(viewerWithSidebar(), /\{expandedSurfaceVolume\.watertight && <div[^\n]*tr\("Volume:"\)/);
 });
 
 test("#1214 a block model's file name keeps its decimal point", () => {

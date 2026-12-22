@@ -1,4 +1,5 @@
 // TASKS.csv #1690 — a closed surface's tonnage box offers the measured SG: the mean of the SG intervals inside the solid, or the layer's mean.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -39,7 +40,7 @@ test("the tonnage box offers both, stamps the source, and the viewer uses it", (
   assert.match(c, /Use the SG layer's mean/);
   assert.match(c, /kind: "inside"/);
   assert.match(c, /onChange=\{\(v\) => onDensity\(v == null \? "" : v, null\)\}/); // typing clears the stamp (the box is a NumberInput since #3926: it commits on blur / Enter, emptied -> "")
-  const v = read("src/modules/ViewerModule.jsx");
+  const v = viewerWithSidebar();
   assert.match(v, /<SurfaceTonnage s=\{s\}/);
   assert.match(v, /\{ \.\.\.s, density, densityFrom \}/);
 });

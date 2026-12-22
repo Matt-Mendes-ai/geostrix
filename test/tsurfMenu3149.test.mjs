@@ -1,4 +1,5 @@
 // TASKS.csv #3149 (#2928 (7)) — the generated-surface export row offers GOCAD TSurf (.ts), side 5's writer (lib/meshExport.js exportSurfaceTS).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,7 +19,7 @@ test("the TSurf writer gives a GOCAD file in real-world coordinates", () => {
 });
 
 test("wiring: a TSurf button in the Export mesh row, and the ts branch saving a .ts file", () => {
-  const s = (fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/exportSurface.js", import.meta.url), "utf8")) /* #3996: moved out of ViewerModule */;
+  const s = (viewerWithSidebar() + fs.readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8") + fs.readFileSync(new URL("../src/modules/viewer/exportSurface.js", import.meta.url), "utf8")) /* #3996: moved out of ViewerModule */;
   assert.match(s, /<button onClick=\{\(\) => exportImplicitSurface\(s\.id, "ts"\)\}[^\n]*\{tr\("TSurf"\)\}<\/button>/);
   assert.match(s, /\} else if \(format === "ts"\) \{[^\n]*\n\s+res = await saveFile\(\{ quiet: true, suggestedName: `\$\{baseName\}\.ts`, filters: \[\{ name: "GOCAD TSurf", extensions: \["ts"\] \}\], content: exportSurfaceTS\(/);
   assert.match(s, /format: format === "ts" \? "GOCAD TSurf" : format\.toUpperCase\(\)/);

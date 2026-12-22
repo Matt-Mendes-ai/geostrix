@@ -19,5 +19,5 @@ test("wiring: the Style panel uses it; no fixed right-hand spot; menus hover in 
   assert.match(s, /useDragPanel\(300\)/);
   assert.match(s, /left: pos\.left, top: pos\.top/);
   assert.doesNotMatch(s, /right: 76, top: 150/);
-  for (const f of ["src/modules/viewer/ViewerParts.jsx", "src/modules/ViewerModule.jsx"]) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /#242e3c/, f);
+  for (const f of ["src/modules/viewer/ViewerParts.jsx", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx"]) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /#242e3c/, f);
 });

@@ -1,5 +1,6 @@
 // TASKS.csv #1546 (review #1497, Lawyers) — Model area: the modelling tools read only the holes checked in the Holes list,
 // and a fit notice whose typical miss exceeds half a cell points to a smaller area before a finer detail
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,7 +33,7 @@ test("the half-cell rule", () => {
 });
 
 test("the viewer feeds the modelling tools the checked holes when Model area says so; the pane offers it; the fit notice advises", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /const modelLayers = useMemo\(\(\) => \(modelArea === "checked" \? restrictLayersToHoles\(unitLayersP, visibleHoles\) : unitLayersP\), \[unitLayersP, modelArea, visibleHoles\]\);/); // unitLayersP: #3266
   assert.match(v, /    layers: modelLayersM, \/\/ TASKS\.csv #1546/);
   assert.match(v, /modelDomainId, modelArea, setModelArea, \/\* #1546 \*\/ modelResolution,/);

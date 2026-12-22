@@ -1,6 +1,7 @@
 // TASKS.csv #3772 (hole labels at the toe: the two options), #3774 (the drawn radius of a surface sample is capped), #3775 (2) (a hover tip does not
 // outlive a camera move) and (4) (a cluster button clears the Holes filter box), #3779 (1) (notice volumes to three figures, as the card prints them):
 // the small ViewerModule edits Main granted for them (a few hundred bytes; the file's LF size is kept under test/viewerModuleSize1084.test.mjs).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { cappedRadiusM, minSymbolRadiusM } from "../src/lib/viewer/symbolScale.j
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TASKS.csv #4070 — the panes in their own files
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const vm = read("../src/modules/ViewerModule.jsx");
+const vm = viewerWithSidebar();
 
 test("#3774 a sample symbol is never more than twice its readable minimum, never under it", () => {
   const minR = minSymbolRadiusM(0.5, 6); // a pad: 50 m across 100 px -> 0.5 m a pixel: minimum radius 1.5 m

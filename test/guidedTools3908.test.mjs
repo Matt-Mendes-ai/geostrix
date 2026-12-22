@@ -1,5 +1,6 @@
 // TASKS.csv #3908 (batch P7a) — the guided modelling tools in StrixViewer: the questions answered from the logs (lib/auto/autoUnits.js), the
 // shared shell (viewer/guided/), its lazy loading and its one-line hooks. Synthetic logs only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -38,7 +39,7 @@ test("the cover: the code that starts the holes, its words a hint only", () => {
 });
 
 test("the shell: lazy, behind one Basic Model button; ViewerModule has one-line hooks", () => {
-  const vm = rd("src/modules/ViewerModule.jsx");
+  const vm = viewerWithSidebar();
   assert.match(vm, /const GuidedTool = React\.lazy\(\(\) => import\("\.\/viewer\/guided\/GuidedTool\.jsx"\)\);/);
   assert.match(vm, /const \[guided, setGuided\] = useState\(null\); useModuleAction\(\["guided-open"\], \(a, p\) => setGuided\(p\?\.tool \|\| "start"\)\);/);
   // #4035 — drawn in 3D Modelling too (the guide; a card opened from it); openPane keeps the guide (its bar) and opens a pane in 3D Modelling itself

@@ -1,6 +1,7 @@
 // TASKS.csv #3686 (rehearsal round 3) — re-importing corrected assays changed the values and said nothing; shells, block models and tonnage tables made from the old values were not marked. Now: the import says what it
 // replaced (intervals, values changed, holes), a shell or an estimate keeps the stamp of the assays it read, and a stamp that is not the assays' now shows 'assays changed' (row of a block model, Grade-tonnage, the
 // Generated surfaces row). SYNTHETIC rows.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -33,6 +34,6 @@ test("wired: shells and estimates stamp the assays they read (not a log), the no
 });
 
 test("the Generated surfaces row shows the badge (the one ViewerModule edit, beside the lithology 'source changed' badge)", () => {
-  const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /<AssayStaleBadge params=\{s\.params\} \/>/); assert.match(v, /import AssayStaleBadge from "\.\.\/components\/AssayStaleBadge\.jsx";/);
+  const v = viewerWithSidebar();
+  assert.match(v, /<AssayStaleBadge params=\{s\.params\} \/>/); assert.match(v, /import AssayStaleBadge from "(\.\.\/)+components\/AssayStaleBadge\.jsx";/);
 });

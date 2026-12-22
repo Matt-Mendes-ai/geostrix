@@ -1,5 +1,6 @@
 // TASKS.csv #5277 (Matt: the window crashed while he made many imported DXF surfaces visible; GeoStrix kept no record) — the memory the surfaces cost and the log a dead renderer leaves.
 // Synthetic only. The numbers behind each change were measured in a test Electron on synthetic DXF solids (the row's notes).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -84,7 +85,7 @@ test("goneRecord with nothing reported still says why, and a hostile report is c
 });
 
 test("wiring: the main process logs a dead renderer before it asks, takes the window's numbers only from the main window, and the window reports them", () => {
-  const main = read("electron/main.js"), pre = read("electron/preload.js"), view = read("src/modules/ViewerModule.jsx"), store = read("src/lib/store.jsx");
+  const main = read("electron/main.js"), pre = read("electron/preload.js"), view = viewerWithSidebar(), store = read("src/lib/store.jsx");
   const gone = main.indexOf('"render-process-gone"');
   assert.ok(gone > 0);
   const body = main.slice(gone, main.indexOf("buildMenu();", gone));
@@ -102,7 +103,7 @@ test("wiring: the main process logs a dead renderer before it asks, takes the wi
 });
 
 test("wiring: the pierce-point copy of every visible surface (36 bytes of heap per triangle) is built only while the Planned drillholes pane is open, and let go when it closes", () => {
-  const view = read("src/modules/ViewerModule.jsx");
+  const view = viewerWithSidebar();
   assert.match(view, /const pierceSurfaces = useMemo\(\(\) => toolPane !== "plan" \? NO_SURFACES : implicitSurfaces/);
   assert.match(view, /\[implicitSurfaces, toolPane\]\);/);
   assert.match(view, /if \(toolPane !== "plan"\) worldMeshCache\.current = new WeakMap\(\)/);

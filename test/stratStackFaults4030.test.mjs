@@ -1,6 +1,7 @@
 // TASKS.csv #4030 (Matt: yes, save the stack's Conformable / Erode choice and its fault settings too) — relation, faults and faultOffsets join
 // stratStack (v32, track "undo"): saved, per tab, autosaved, each change one Ctrl+Z step. A v31 file opens with Conformable and no faults.
 // A new project is still empty (the default relation alone is not work). Made-up unit codes and fault ids only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,7 +34,7 @@ test("#4030 the setters keep the other parts; the relation and the faults set th
   set("units")(["VOL", "TUF"]); set("relation")("erode"); set("faults")((p) => [...p, "fault|F1"]); set("faultOffsets")((p) => ({ ...p, "fault|F1": { from: "TUF" } }));
   assert.deepEqual(s, { units: ["VOL", "TUF"], breaks: [], relation: "erode", faults: ["fault|F1"], faultOffsets: { "fault|F1": { from: "TUF" } } });
   assert.equal(checks, 4);
-  const vm = read("../src/modules/ViewerModule.jsx");
+  const vm = viewerWithSidebar();
   assert.match(vm, /const stackFaultOffsets = stratStack\.faultOffsets, stackFaults = stratStack\.faults;/);
   for (const [name, part] of [["setStackFaultOffsets", "faultOffsets"], ["setStackFaults", "faults"], ["setStackRelation", "relation"]]) {
     assert.match(vm, new RegExp(`const ${name} = useMemo\\(\\(\\) => stackPartSetter\\(setStratStack, "${part}", undoCheckpoint\\), \\[setStratStack, undoCheckpoint\\]\\);`), name);

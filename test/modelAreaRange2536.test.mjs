@@ -1,5 +1,6 @@
 // TASKS.csv #2536 — checking a 500 x 500 m block of a 2,248-hole project took 357 ids pasted into the filter. A typed E / N range in Model
 // settings checks the holes whose collars fall in it (and unchecks the others), with the block's size and hole count shown first.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -30,6 +31,6 @@ test("wired: the box under Model area when it is 'holes checked'; ViewerModule p
   const c = readFileSync(new URL("../src/components/ModelAreaRange.jsx", import.meta.url), "utf8");
   assert.match(c, /visibilityPatch\(v, collars\.map\(\(c\) => c\.hole_id\), hit\.ids, "only"\)/);
   assert.match(c, /\{n\} of \{m\} holes in \{w\} × \{h\} m\./);
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /<ModellingPanes \{\.\.\.\{ setStackUnits, visibleHoles, setVisibleHoles,/);
 });

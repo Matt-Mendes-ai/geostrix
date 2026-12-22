@@ -1,5 +1,6 @@
 // TASKS.csv #1439 (review #1352, Silvertip) — the Surface Geology tab gets the field data's tools: unit polygons drawn in the app
 // (a geology map layer with a unit field), Interpret, Identify and the rock chips' style
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,7 +34,7 @@ test("the Surface Geology ribbon carries Unit polygons, Interpret, Identify and 
   const parts = readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8");
   assert.match(parts, /export function SurfaceRibbon\(\{ show, paneProps, onStereonet, onModelIt, mapPolygons = true, identifyOn, onToggleIdentify, interpretOpen, onInterpret, onPolygons, onStyleSamples, sampleCount = 0 \}\)/);
   for (const l of ["Unit polygons", "Interpret", "Identify", "Rock chips", "Geology map", "Outcrop structures", "Stereonet", "Model it"]) assert.ok(parts.includes(`label="${l}"`), l);
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /\{mode === "surface" && <SurfaceRibbon show=\{visible && !bare\}/); // bare: #1979
   assert.ok(!v.includes('label="Geological Mapping tools"'), "the surface ribbon left ViewerModule");
   assert.match(v, /const openInterpret = \(kind\) => \{ if \(interpretOpen\) stopInterpret\(\); setInterpretOpen\(\(v\) => \(v === kind \? false : kind\)\); \};/);

@@ -1,6 +1,7 @@
 // TASKS.csv #1974 — strings that were shown in English only now go through tr(): WFS result lines, the DC/IP line message, the
 // Point survey Z meanings, the OMF coarsening note, the boundary CRS notes, As-drilled, the 3D slice readout and "slab", the
 // geoML quality labels, the "Vein:" surface label and the structure set's north / date tooltip
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,8 +25,8 @@ test("#1974 no English-only strings left at the listed places", () => {
   assert.doesNotMatch(read("lib/omf.js"), /coarsenNote = `Coarsened/);
   assert.doesNotMatch(read("lib/boundaryImport.js"), /note = T \? `|`it states no CRS/);
   assert.match(read("components/PlannedHoleTargeting.jsx"), /tr\("As-drilled"\)/);
-  assert.match(read("modules/ViewerModule.jsx"), /tr\("slab"\)/);
-  assert.doesNotMatch(read("modules/ViewerModule.jsx"), /`Vertical slab \$\{/);
+  assert.match(viewerWithSidebar(), /tr\("slab"\)/);
+  assert.doesNotMatch(viewerWithSidebar(), /`Vertical slab \$\{/);
   assert.match(read("components/PredictivePanel.jsx"), /\{tr\(q\.label\)\}/);
   assert.doesNotMatch(read("modules/viewer/modellingRuns.js"), /`Vein: \$\{veinValue\}`/);
   assert.doesNotMatch(read("components/SurfaceMappingPanel.jsx"), /` on \$\{s\.azimuthDate\}`/);

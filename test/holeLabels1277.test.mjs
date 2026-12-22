@@ -1,4 +1,5 @@
 // TASKS.csv #1277 — collar labels are redrawn on their own, not by rebuilding every drillhole
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -29,7 +30,7 @@ test("#1277 sync clears the old sprites (textures disposed) and draws the mode's
 });
 
 test("#1277 holeLabelMode is no longer a dependency of the drillhole rebuild effect", () => {
-  const src = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const src = viewerWithSidebar();
   const deps = src.match(/\}, \[collars, survey, desurveyBites \? desurveyMethod[^\n]*\]\);/)[0]; // #1528 — desurvey only with a survey; #2371 — only when a hole's survey has two attitudes
   assert.ok(!deps.includes("holeLabelMode"), deps.slice(-120));
   assert.match(src.replace(/\r\n/g, '\n'), /useEffect\(\(\) => \{\n[^\n]*hole_labels[^\n]*\n[^\n]*\n\s+syncHoleLabels\([^\n]*\n\s+\}, \[holeLabelMode, holeScheme\]\);/); // #3399: and the colour-by scheme (the callouts' swatches)

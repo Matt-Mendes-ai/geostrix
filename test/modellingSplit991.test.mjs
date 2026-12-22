@@ -2,13 +2,14 @@
 // into <ModellingPanes> and passes a ctx to useModelling, which hands it to createModellingRuns. A name a pane or a run
 // destructures but ViewerModule stops passing is silently undefined (ESLint only sees the other direction), so this reads
 // the three files and checks both directions.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TASKS.csv #4070 — the panes in their own files
 
 const src = (f) => fs.readFileSync(new URL(`../src/modules/${f}`, import.meta.url), "utf8");
-const vm = src("ViewerModule.jsx"), panes = modellingPanesSource(), runs = src("viewer/modellingRuns.js"), hook = src("viewer/useModelling.js");
+const vm = viewerWithSidebar(), panes = modellingPanesSource(), runs = src("viewer/modellingRuns.js"), hook = src("viewer/useModelling.js");
 // the names of a destructuring / shorthand-object body: comments removed, "a, b: c, d" -> a, d (a renamed key counts as its key)
 const names = (block) => new Set([...block.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "").replace(/:\s*[A-Za-z_$][\w$.?]*/g, "") /* #1546 — `layers: modelLayers` passes `layers` */.matchAll(/([A-Za-z_$][\w$]*)\s*(?=[,}]|$)/gm)].map((m) => m[1]));
 const grab = (text, re, what) => { const m = text.match(re); assert.ok(m, `could not find ${what} — update this test with the code`); return names(m[1]); };

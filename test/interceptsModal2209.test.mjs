@@ -1,11 +1,12 @@
 // TASKS.csv #2209 (review #2174, WA gold) — the Boundary intercepts modal takes one snapshot when it opens, pages its rows and keeps them
 // across unrelated viewer renders
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const m = readFileSync(new URL("../src/components/BoundaryInterceptsModal.jsx", import.meta.url), "utf8");
-const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+const v = viewerWithSidebar();
 
 test("the 3D view hands over the function, not a fresh array each render", () => {
   assert.doesNotMatch(v, /intercepts=\{computeIntercepts\(\)\}/);

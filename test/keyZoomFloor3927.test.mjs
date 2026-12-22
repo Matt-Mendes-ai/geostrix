@@ -1,5 +1,6 @@
 // TASKS.csv #3927 follow-up — the + / - keys use the wheel's closest orbit (wheelZoom.js sceneMinRadius over the shown holes and models), not 5 cm:
 // pressing + again and again cannot fold the camera onto the ground
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -32,7 +33,7 @@ test("200 presses of + stop at the floor; - still backs out", () => {
 });
 
 test("wired: the key line takes the wheel's floor, with the wheel's own groups", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   const key = /Math\.max\(sceneFloor\(tracesRef\.current, visibleHolesRef\.current, (\[[^\]]*\])\) \/\* #3927: the wheel's floor \*\/, camState\.current\.radius \* f\)/.exec(v);
   assert.ok(key, "the + / - keys use sceneFloor");
   assert.doesNotMatch(v, /Math\.max\(0\.05, camState\.current\.radius \* f\)/);

@@ -1,5 +1,6 @@
 // TASKS.csv #2802 (split from #2746) — a level of detail for very long custom logs: readings binned along each hole into one marker per bin when
 // a typical spacing is a few pixels, switched in the render loop like the assay markers (#3144).
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -71,7 +72,7 @@ test("wiring: drillholeScene drops it before a rebuild, patch or repaint and pri
   assert.ok(drop > 0 && drop < retire, "dropped before retireHoles reads the batches");
   assert.ok(d.indexOf("for (const l of lodRedo) dropLogCoarse") < d.indexOf("for (const l of repaint) paintCustomLayer"), "and before a repaint");
   assert.match(d, /for \(const l of lodRedo\) primeLogLod\(l\.group, l, layerStyles\);/);
-  const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.ok(!/^import [^\n]*logLodBuild/m.test(v) && !/^import [^\n]*logLodBuild/m.test(d), "the builder is not a startup import");
   assert.match(v, /if \(g\?\.visible && g\.userData\.logLod\) logLodTick\(g, metresPerPixel\(camera, camState\.current\?\.radius, mount\.clientHeight\), tracesRef\.current, visibleHolesRef\.current\);/);
 });

@@ -1,5 +1,6 @@
 // TASKS.csv #1378 — internal keys in the UI: stack tooltips said 'Move "mcode:Earn clastics" up', Parameters used said 'Gempy C O 10',
 // 'Engine Dtype float32' and gave the model box as offsets from the scene origin
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,7 +26,7 @@ test("an older surface (no origin) or a trend-warped run says which frame its ex
 });
 
 test("the panel, the stack tooltips, the run and the export header use them", () => {
-  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  const v = viewerWithSidebar();
   assert.match(v, /\{paramRows\(s\.params\)\.map\(\(\{ key: k, label, text \}\) =>/);
   const m = modellingPanesSource();
   assert.match(m, /tr\("Move \\"\{u\}\\" up in the stratigraphic stack", \{ u: display \}\)/);

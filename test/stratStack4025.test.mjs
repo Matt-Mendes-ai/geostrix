@@ -1,5 +1,6 @@
 // TASKS.csv #4025 (Matt: yes, save the strat stack with the project) — the Strat. stack's units and unconformity marks are a project field (v31,
 // track "undo"): saved, per tab, autosaved, and each edit one Ctrl+Z step. An older file opens with an empty stack. Made-up unit codes only.
+import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -37,7 +38,7 @@ test("#4025 setStackUnits / setStackBreaks over the one field: a value or a func
 });
 
 test("#4025 wiring: the store holds it, ViewerModule reads and sets it through the store, Ctrl+Z names it", () => {
-  const store = read("../src/lib/store.jsx"), vm = read("../src/modules/ViewerModule.jsx");
+  const store = read("../src/lib/store.jsx"), vm = viewerWithSidebar();
   assert.match(store, /const \[stratStack, setStratStack\] = useState\(emptyStack\);/);
   assert.match(store, /stratStack: \[stratStack, setStratStack\]/);
   assert.match(store, /\n {4}stratStack, setStratStack, \/\/ TASKS\.csv #4025/);
