@@ -1450,7 +1450,7 @@ export function StoreProvider({ children }) {
     // the tab/title bar always reading "Untitled project" even for a saved, named file.
     const savedFileName = filePath ? filePath.split(/[\\/]/).pop() : null;
     const displayName = fileNameToProjectName(savedFileName) || (tabId === shown ? liveRef.current.project.name : tab.name);
-    const titled = (p) => ({ ...withProjectTitle(p, keptTitle || p.title), name: displayName }); // #3611 / #3612 — the title kept in the file is the project's too
+    const titled = (p) => ({ ...withProjectTitle(p, p.title || keptTitle), name: displayName }); // #3611 — the file's kept title is the project's too, unless one was typed meanwhile (#5384)
     if (tabId === shown) {
       if (unchanged) setActiveTabDirty(false);
       setProject(titled);
