@@ -28,6 +28,7 @@ import { desurveyHole, pointOnTrace } from "../lib/desurvey.js"; // TASKS.csv #5
 import { faultLikeName } from "../lib/layers.js";
 import { useMcpMapModel } from "./useMcpMapModel.js"; // TASKS.csv #4053
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const ROLES = ["stratigraphic", "intrusion", "cross-cutting", "other"];
 const roleLabel = (r) => ({ stratigraphic: tr("stratigraphic"), intrusion: tr("intrusion"), "cross-cutting": tr("cross-cutting"), other: tr("other (left out)") }[r] || r);
@@ -279,7 +280,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
       {holeCount > 0 && !codes.length && holesNote}
       {/* TASKS.csv #4070 (Matt's layout C) — the pane as steps: 1 Map, 2 Order, 3 Data -> Build, 4 Result (the fit card); the rarer settings and the
           intrusion bodies in Fine-tune. What it does: the first question's tooltip and Help. */}
-      <StepPane id="mapmodel" label={tr("Model from map")}
+      <StepPane needsMetres id="mapmodel" label={tr("Model from map")}
         steps={[
           { key: "map", label: tr("Map"), question: tr("Which map?"), hint: tr("Builds a stratigraphic model from the geological map and outcrop measurements alone: contacts become unit tops, bedding and contact dips become orientations. Check the suggested order below."), body: (<>
       <div style={row}><span style={{ width: 70, flexShrink: 0 }}>{tr("Map")}</span>
@@ -446,7 +447,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
             </select></div>
           )}
           <button onClick={() => { setBodyMsg(null); Promise.resolve(onBuildBodies?.({ layer, field: unitField, units: bodyUnits, depthM: Number(bodyDepth), wallDip: bodyShape === "sheet" ? 90 : bodyDip, flare: bodyFlare, sheet: bodyShape === "sheet" ? { dip: Number(sheetDip), dipDir: Number(sheetDipDir) } : null /* #2642 */, logs: lithoRows?.length ? { codeUnit, litho: lithoRows } : null /* #2663; plugs and stocks too: #2819 */ })).then((r) => r && setBodyMsg(r)).catch(() => {}); }}
-            disabled={!groundAt || !bodyUnits.length || !(Number(bodyDepth) >= 10) || !sheetOk} title={groundAt ? "" : tr("Needs a terrain: the top of each body is the ground. Offline, Geophysics > Block models > Terrain from the model's top makes one.")}
+            disabled={!!metresBlock() || !groundAt || !bodyUnits.length || !(Number(bodyDepth) >= 10) || !sheetOk} title={groundAt ? "" : tr("Needs a terrain: the top of each body is the ground. Offline, Geophysics > Block models > Terrain from the model's top makes one.")}
             className="gs-btn gs-btn--block" style={{ justifyContent: "center" }}>
             {tr("Build intrusion bodies")}
           </button>

@@ -21,6 +21,8 @@ import { roleForLithology } from "../../../lib/layers.js";
 import { toolById } from "./guidedTools.js";
 import { useModuleAction } from "../../../lib/menuRequests.js";
 import GuideBar from "./GuideBar.jsx"; // TASKS.csv #4035
+import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "../../../components/MetresOnly.jsx";
 // the guide and its facts load when Start here first opens (about 29 KB minified): the single cards do not pay for it
 const GuideSteps = React.lazy(() => import("./GuideSteps.jsx"));
 
@@ -84,6 +86,7 @@ function Header({ title, close }) {
 }
 
 function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
+  const blocked = metresBlock(); // TASKS.csv #5340
   const sug = useMemo(() => (tool.feed(ctx) ? null : tool.suggest(ctx)), [tool, ctx]);
   const choices = useMemo(() => (tool.feed(ctx) ? [] : tool.choices(ctx)), [tool, ctx]);
   const [picked, setPicked] = useState(() => { if (!tool.multi && typeof preset === "string" && choices.includes(preset)) return preset; /* #4036 - a one-choice card (Veins and dykes) starts on the row's choice */ const p = tool.multi && preset ? preset.filter((u) => choices.includes(u)) : []; return p.length >= 2 ? p : sug?.value ?? (tool.multi ? [] : ""); }); // preset: #4035
@@ -169,7 +172,8 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
           {modes.map((m) => <label key={m.key} style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 4 }}><input type="radio" name="guided-mode" checked={mode === m.key} onChange={() => setMode(m.key)} disabled={phase === "running" || phase === "waiting"} /><span>{m.label}</span></label>)}
           <div style={{ marginBottom: 10 }} />
         </>)}
-        <button type="button" className="gs-btn gs-btn--primary" style={{ width: "100%", opacity: api.busy || phase === "running" || phase === "waiting" ? 0.6 : 1 }} disabled={api.busy || phase === "running" || phase === "waiting"} onClick={build}>
+        {blocked && <MetresNote />}
+        <button type="button" className="gs-btn gs-btn--primary" style={{ width: "100%", opacity: api.busy || phase === "running" || phase === "waiting" ? 0.6 : 1 }} disabled={!!blocked || api.busy || phase === "running" || phase === "waiting"} onClick={build}>
           {phase === "running" || phase === "waiting" ? tr("Building… (progress and Cancel in the status bar)") : tr("Build it for me")}
         </button>
         {api.busy && phase !== "running" && <div style={{ ...muted, marginTop: 4 }}>{tr("Another model is running: one at a time.")}</div>}

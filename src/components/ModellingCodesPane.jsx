@@ -23,6 +23,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
 import MoreFold from "./MoreFold.jsx";
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const ROLE_HELP = {
   stratigraphic: "a layer in the pile: its top is a contact where it sits below a younger layer",
@@ -345,7 +346,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           <b>{tr("{n} interval(s) in {holes} hole(s) are now {code}.", boxResult)}</b>
           {boxResult.total > boxResult.n && <div style={{ ...small, marginTop: 3 }}>{tr("{code} now holds {total} interval(s) in {totalHoles} hole(s) in all.", boxResult)}</div>}
           {boxResult.repeats > 0 && <div style={{ ...small, marginTop: 3 }}>{tr("{repeats} hole(s) have {code} in more than one run: a closed body treats them as one unit, an implicit surface uses the top of every run.", boxResult)}</div>}
-          {onBuildBody && <button onClick={() => onBuildBody(boxResult.code)} className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }}><Layers3 size={14} /> {tr("Build a closed body from {code}", boxResult)}</button>}
+          {onBuildBody && <button disabled={!!metresBlock()} onClick={() => onBuildBody(boxResult.code)} className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }}><Layers3 size={14} /> {tr("Build a closed body from {code}", boxResult)}</button>}
         </div>
       )}
       {selected && (
@@ -468,7 +469,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
   const others = codes.length <= 6 ? [] : indexed.filter(([c]) => !needsLook(c));
   return (
     <div style={{ fontSize: "var(--font-size-sm)" }}>
-      <StepPane id="mcodes" label={tr("Modelling codes")}
+      <StepPane needsMetres id="mcodes" label={tr("Modelling codes")}
         steps={[
           { key: "codes", label: tr("Codes"), question: tr("Which role does each code play?"),
             hint: `${tr("Each logged interval has a")} ${tr("modelling code")}${tr(": its logged code (or lithology group) unless you change it. Give alternating flows their own codes (DAC1, AND1, DAC2…). A contact is taken where the code changes down-hole below a younger stratigraphic unit, never at a hole start or below casing, an intrusion or a gap. New codes appear in the Implicit surface and Strat. stack pickers.")} ${tr("Order sets which unit is younger where two meet; a code you haven't placed keeps the order of the stack you run.")} ${tr("Roles are suggested from code names and, when imported, the intervals' notes (dyke, lost core, monzonite ...). An unrecognized code is assumed stratigraphic: check the roles before modelling.")}` /* #2046; cover: #3147 */, body: (<>

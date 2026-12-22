@@ -11,6 +11,7 @@ import { t as tr } from "../lib/i18n.js";
 
 import { openHelp } from "../lib/help.js";
 import { requestStep, takeStep, STEP_EVENT } from "../lib/stepRequest.js"; // a step asked for from outside the pane (lib/stepRequest.js)
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 export { requestStep };
 
 const kept = new Map(); // pane id -> step index (this session)
@@ -25,7 +26,8 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // helpPage: a Help page id, for a pane with no header of its own (the inline panes of the Layout and Geochem sidebars): a "?" at the end of the step bar opens it
 // TASKS.csv #5290 — onStep(key): told the step on screen (the Grade shell's cut-off preview runs only while its step is open)
 // TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
-export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, fresh = false }) {
+export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, fresh = false, needsMetres = false /* #5340: the action builds in metres */ }) {
+  const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body }] : steps;
   const last = all.length - 1;
@@ -84,8 +86,9 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
           {s.body}
         </div>
       ))}
+      {blocked && action && at === actionAt && <div role="note" data-metres-only="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, marginTop: 8 }}>{blocked}</div>}
       {action && at === actionAt && (
-        <button type="button" className="gs-btn gs-btn--primary gs-btn--block" {...(action.attrs || {})} onClick={action.onClick} disabled={action.disabled} title={action.title} style={{ marginTop: 8, justifyContent: "center" }}>
+        <button type="button" className="gs-btn gs-btn--primary gs-btn--block" {...(action.attrs || {})} onClick={action.onClick} disabled={action.disabled || !!blocked} title={action.title} style={{ marginTop: 8, justifyContent: "center" }}>
           {action.icon}{action.label}
         </button>
       )}

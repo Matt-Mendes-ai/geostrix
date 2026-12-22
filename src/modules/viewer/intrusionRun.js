@@ -9,14 +9,16 @@ import { validateSolid } from "../../lib/meshValidate.js"; // TASKS.csv #938
 import { featureCategoryValue, pointInRings } from "../../lib/mapLayers.js";
 import { colorForLithology } from "../../lib/layers.js";
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
-import { notice, appendNotice } from "../../lib/notices.js";
+import { notice, appendNotice, errorNotice } from "../../lib/notices.js";
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5285 (#5214) — lazy flows only
 import { t as tr } from "../../lib/i18n.js";
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 // p: { layer, field, units, depthM, wallDip, flare }; scene: { implicitGroupRef, implicitMeshesRef, originRef,
 // setImplicitSurfaces, setNotices, terrain }
 export function buildIntrusionBodies(p, { implicitGroupRef, implicitMeshesRef, originRef, setImplicitSurfaces, setNotices, terrain, collars = [], survey = [], desurveyMethod }) { // collars / survey: #2663
+  const blocked = metresBlock(); if (blocked) { setNotices((q) => [...q, errorNotice(blocked)]); return; } // TASKS.csv #5340
   if (!terrain?.bbox) { setNotices((q) => [...q, notice("Intrusion bodies need a terrain: their tops are the ground inside each mapped polygon. Fetch or import one first.")]); return; }
   const groundAt = (x, y) => terrainGroundAt(terrain, x, y); // TASKS.csv #927
   const tb = terrain.bbox, inTerrain = (x, y) => x >= tb[0] && x <= tb[2] && y >= tb[1] && y <= tb[3]; // #2569 — a gap inside the box is filled, beyond it refused

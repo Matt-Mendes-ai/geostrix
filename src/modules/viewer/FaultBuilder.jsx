@@ -234,7 +234,7 @@ export default function FaultBuilder(props) {
   // surfaces (Check, Use in the stack) as the Result. A pane with no evidence is one step. The tool rows that repeated the ribbon went (FaultsPanel keeps the ones the ribbon has not, in its fold).
   return (
     <div data-fault-builder="">
-      <StepPane id="faults" label={tr("Faults")}
+      <StepPane needsMetres id="faults" label={tr("Faults")}
         steps={items.length ? [
           { key: "evidence", label: tr("Evidence"), question: tr("Which evidence?"), body: kindRows },
           { key: "faults", label: tr("Faults"), question: tr("Which faults?"), body: <>{faultCards}</> },

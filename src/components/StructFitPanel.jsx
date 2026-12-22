@@ -16,6 +16,8 @@ import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { t as tr } from "../lib/i18n.js";
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #3939 — detail behind a closed More
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "./MetresOnly.jsx";
 
 const fmt = (v, d = 3) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(d)).toLocaleString());
 
@@ -92,6 +94,7 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
   };
   const saveFitCsv = () => saveFile({ suggestedName: "structure_fit_points.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: fitPointsCsv(fit.rows) });
   // the fitted heights run through the app's own model run, at its full resolution, as '<surface> (fitted)' beside the original (never over it)
+  const blocked = metresBlock(); // TASKS.csv #5340
   const runFittedVersion = () => { requestModuleAction("run-fitted-model", { record: recordWithFit(fit.record || record, fit.rows) }); goToModule?.("viewer"); };
 
   return (
@@ -180,7 +183,8 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
               </table>
               {fit.rows.some((r) => r.atLimit) && <div style={small}>{tr("A point at the limit of its distance: the survey would move it further. Check the unit values and the uncertainty before allowing more.")}</div>}
               {fit.result.history.some((h) => h.reasons?.length) && <div style={small}>{tr("Steps refused: {list}", { list: [...new Set(fit.result.history.flatMap((h) => h.reasons || []))].slice(0, 3).join("; ") })}</div>}
-              {fit.rows.some((r) => r.constrained && Math.abs(r.movedM) > 1e-6) && <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={runFittedVersion}>{tr("Run the fitted model as a new version")}</button>}
+              {blocked && <MetresNote />}
+              {fit.rows.some((r) => r.constrained && Math.abs(r.movedM) > 1e-6) && <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" disabled={!!blocked} onClick={runFittedVersion}>{tr("Run the fitted model as a new version")}</button>}
               <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={saveFitCsv}>{tr("Save the moved points (CSV)")}</button>
               <MoreFold style={{ ...small, marginTop: 4 }}>{tr("The fit uses at most 32 cells a side. A new version runs the fitted model at full resolution in 3D Modelling, each surface named '(fitted)'; the original model is not changed.")}</MoreFold>
             </div>

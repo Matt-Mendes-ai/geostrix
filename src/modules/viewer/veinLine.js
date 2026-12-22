@@ -4,11 +4,13 @@ import { faultBox, faultPlaneMeshes, polynomialSurfaceMesh } from "./faultGather
 import { fitTraceSurface } from "../../lib/traceFit.js";
 import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 import { colorForStructure } from "../../lib/layers.js";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 export const VEIN_MARGIN_M = 150; // the surface reaches this far past the line, along it and down dip
 
 // res: traceFit.tracedEvidence's result for the chosen line; addSurface(mesh) -> the new surface's id. -> { ok, why?, id, dip, dipDir, order, fit, source }
 export function buildVeinFromLine({ res, line, order = 1, terrain = null, traces = [], addSurface, now = Date.now() }) {
+  const blocked = metresBlock(); if (blocked) return { ok: false, why: blocked }; // TASKS.csv #5340
   if (!res?.ok) return { ok: false, why: "no-fit" };
   const it = res.item, ground = terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null, box = faultBox({ traces, points: it.points });
   let mesh = null, dip = Math.round(res.fit.dip), dipDir = Math.round(res.fit.dipDir), fit, shape = "planar", used = 1;

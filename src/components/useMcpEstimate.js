@@ -7,6 +7,7 @@
 //   (data-mcp="estimate-result" / "estimate-not-resource"), the words the user sees.
 import { useRef } from "react";
 import { useModuleAction } from "../lib/menuRequests.js";
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const fail = (error) => ({ ok: false, error });
 const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,6 +33,7 @@ export function resultLines(root, max = 18) {
 
 // p: { element }. -> { ok, changed, name, id, ids, element, method, blocks, lines, not_a_resource_estimate, revert } | { ok: false, error }
 export async function estimateAction(g, p, { sleep = realSleep, settleMs = 30000, runMs = 9 * 60000, doc = typeof document !== "undefined" ? document : null } = {}) {
+  const blocked = metresBlock(); if (blocked) return fail(blocked); // TASKS.csv #5340
   const want = clean(p?.element).toLowerCase();
   let s = g();
   if (s.running) return fail("Grade estimation is already running in GeoStrix: one at a time. Try again when it has finished.");

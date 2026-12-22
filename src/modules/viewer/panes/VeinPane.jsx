@@ -33,7 +33,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
         {(() => { /* TASKS.csv #4070 (Matt's layout C) — one step: which vein or dyke -> Build vein; the numbers of the landing in Result; the rest in Fine-tune */
           const vr = veinResult(implicitSurfaces), m = (x) => (x == null ? "—" : `${Number(x).toFixed(2)} m`);
           return (
-            <StepPane id="vein" label={tr("Vein / dyke modelling")}
+            <StepPane needsMetres id="vein" label={tr("Vein / dyke modelling")}
               steps={[
                 { key: "vein", label: tr("Vein"), question: tr("Which vein or dyke?"), hint: tr("Models a vein or dyke from its logged intervals as a midplane with a true thickness, so its walls never cross. Runs in-app."), body: (<>
         {vein_units.length === 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.4 }}>{tr("No Veins log or cross-cutting code yet.") /* #4224 (7) */}</div>}{/* #2226 */}

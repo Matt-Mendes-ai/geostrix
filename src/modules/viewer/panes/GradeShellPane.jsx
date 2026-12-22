@@ -81,7 +81,7 @@ export default function GradeShellPane({ addVoxelModel, assayElements, assays, c
             setNotices((p) => [...p, tr("Added \"{name}\" as a block model ({n} blocks).", { name: r.model.name, n: r.cells.toLocaleString() })]);
           };
           return (
-            <StepPane id="shell" label={tr("Grade shell")} onStep={setStepOn}
+            <StepPane needsMetres id="shell" label={tr("Grade shell")} onStep={setStepOn}
               top={<div role="note" title={tr("An interpolated envelope to visualize and target mineralization, with no classification, dilution or recovery. Nothing it produces is a Mineral Resource under NI 43-101 or JORC; do not report it publicly as one.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 6 }}><strong>{tr("Not a resource estimate.")}</strong>{/* TASKS.csv #269 — framing, not features; one line now (#4070), the rest in its tooltip and Help */}</div>}
               steps={[
                 { key: "element", label: tr("Element"), question: tr("Which element?"), body: (<>

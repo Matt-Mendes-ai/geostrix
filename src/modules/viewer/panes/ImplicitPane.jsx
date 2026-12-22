@@ -11,6 +11,7 @@ import { activateOnKey } from "../../../lib/a11y.js";
 import { t as tr } from "../../../lib/i18n.js";
 import { isCrossCuttingRole } from "../../../lib/layers.js";
 import { runResult } from "../../../lib/paneSteps.js";
+import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
 
 export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, toolPane }) {
   return (<>
@@ -19,7 +20,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
         {(() => { /* TASKS.csv #4070 (Matt's layout C) — one step: which unit -> Run; the surfaces of the run in numbers in Result; the drawn contacts and the sensitivity spread in Fine-tune */
           const ir = runResult(implicitSurfaces), m = (x) => (x == null ? "—" : `${x} m`);
           return (
-            <StepPane id="implicit" label={tr("Implicit surface")}
+            <StepPane needsMetres id="implicit" label={tr("Implicit surface")}
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}
                 {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
@@ -99,7 +100,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
               return (
                 <button
                   onClick={() => runImplicitModel(implicitTarget, { ensemble: { n: Math.min(50, Math.max(3, Number(sensN) || 8)), sigmaPos: sp, sigmaDeg: sd, budgetS: Math.max(10, Number(sensBudget) || 300) } })}
-                  disabled={!ready}
+                  disabled={!ready || !!metresBlock()}
                   title={!implicitTarget ? tr("Choose a unit above first") : (sensSigmaPos === "" || sensSigmaDeg === "") ? tr("Enter both sigmas — there is deliberately no default") : tr("Run the model, then the realizations")}
                   className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center", opacity: ready ? 1 : 0.5, cursor: ready ? "pointer" : "default" }}
                 >{tr("Build with sensitivity spread")}</button>

@@ -28,7 +28,7 @@ export default function StructuralPane({ implicitSurfaces, emptyPaneHint, gempyT
         {(() => { /* TASKS.csv #4070 (Matt's layout C) — one step: which structure type -> Run; the surfaces of the run in numbers in Result; the picks' own checks (core orientation, stereonet, tadpole) in Fine-tune */
           const sr = runResult(implicitSurfaces), m = (x) => (x == null ? "—" : `${x} m`);
           return (
-            <StepPane id="structural" label={tr("Structural modelling")}
+            <StepPane needsMetres id="structural" label={tr("Structural modelling")}
               steps={[
                 { key: "type", label: tr("Type"), question: tr("Which structure type?"), hint: tr("Models a surface from one structure-plane type (e.g. a fault or shear) using each pick's position and dip/azimuth."), body: (<>
         {!struct_types.length && <AlphaOnlyHint layers={layers} fallback={emptyPaneHint(tr("No structure picks loaded — import downhole structure planes on the StrixViewer tab (Add layer › Structure planes), or load the sample project."))} />}{/* #1686 */}

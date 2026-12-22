@@ -21,6 +21,7 @@ import { modelGround, boxTallerThanDrilling, groundAtInFrame } from "../../lib/m
 import { roundVolume, loggedVolumeCheck, areaPerHole } from "../../lib/volumeCheck.js"; // TASKS.csv #2530; areaPerHole: #2919
 import { taskSlot, rampProgress } from "../../lib/taskSlot.js"; // TASKS.csv #2379; rampProgress: #2383
 import { landed, isProjectGone, noJob } from "../../lib/projectJobs.js"; // TASKS.csv #3953 — a run delivers only into the project it started in
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles.js"; // TASKS.csv #2382; repeats: #2532
 import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
 import { foldAxis } from "../../lib/foldTrend.js"; // TASKS.csv #5251
@@ -3477,5 +3478,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
     }, 40);
   }; // anisotropy/domains/modelDomainId: TASKS.csv #273
 
-  return { runAlterationModel, runImplicitModel, runNumericModel, runStackModel, runMapModel, runStructuralModel, runVeinModel, runFittedModel /* #2640 Stage 2 */ };
+  // TASKS.csv #5340 — the one way in for the panes, Ctrl+K, the guide, the AI tools and a re-run: a project not in metres builds nothing and says why
+  const inMetres = (run) => (...args) => { const why = metresBlock(); if (!why) return run(...args); setNotices((p) => [...p, errorNotice(why)]); return undefined; };
+  return Object.fromEntries(Object.entries({ runAlterationModel, runImplicitModel, runNumericModel, runStackModel, runMapModel, runStructuralModel, runVeinModel, runFittedModel /* #2640 Stage 2 */ }).map(([name, run]) => [name, inMetres(run)]));
 }

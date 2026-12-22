@@ -22,7 +22,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
         {(() => { /* TASKS.csv #4070 (Matt's layout C) — one step: which source and code -> Build halo; the numbers of the landing in Result; the rest in Fine-tune */
           const ar = alterationResult(implicitSurfaces), pct = (x) => (x == null ? "—" : `${Math.round(x * 100)} %`), m = (x) => (x == null ? "—" : `${Number(x).toLocaleString()} m`);
           return (
-            <StepPane id="alteration" label={tr("Alteration modelling")}
+            <StepPane needsMetres id="alteration" label={tr("Alteration modelling")}
               steps={[
                 { key: "code", label: tr("Code"), question: tr("Which alteration?"), hint: tr("A closed halo round one code, from the logged intervals."), body: (<>
         {alt_units.some((u) => isNotLogged(u)) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("Not offered: {v} (intervals with no assemblage logged).", { v: alt_units.filter((u) => isNotLogged(u)).map((u) => `"${u}"`).join(", ") })}</div>}

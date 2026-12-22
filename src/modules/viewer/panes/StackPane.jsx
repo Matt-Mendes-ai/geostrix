@@ -33,7 +33,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
           const incrop = latestIncrop(mapLayers); // #5246 — the incrop lines of the last run, out as a file
           const faultsFull = stackFaultRoom(stackFaults) === 0; // #5281 — six at most (GemPy); a seventh was silently ignored
           return (
-            <StepPane id="stack" label={tr("Stratigraphic stack")}
+            <StepPane needsMetres id="stack" label={tr("Stratigraphic stack")}
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}<InterpretationBar surfaces={implicitSurfaces} removeSurface={removeImplicitSurface} unitField={unitField} /* #5301 */ />
                 {!litho_units.length && emptyPaneHint(tr("No lithology log yet: import one (Add data).") /* #4260 (6) — the cards' one door */)}</>}
               steps={[
