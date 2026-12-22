@@ -637,8 +637,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         if (topCut != null) {
           // #5030 — each result is cut before overlapping results are averaged (20 and 2 at a cut of 10 are 6, not 10)
           const rawOf = (s) => valueIn(s, symbol, unit, elementUnits);
-          const cutValue = (r) => { const of = [r.src].flat(); return of.reduce((t, s) => t + Math.min(rawOf(s), topCut), 0) / of.length; };
-          const capped = assayed.map((r) => ({ v: cutValue(r), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
+          const capped = assayed.map((r) => ({ v: cutSegValue(r, topCut, symbol, unit, elementUnits), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
           const cw = densityAt ? weightedGrade(capped) : null;
           const cLen = assayed.reduce((t, r) => t + r.width, 0);
           cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: new Set(sampleKeys(assayed.flatMap((r) => [r.src].flat().filter((s) => rawOf(s) > topCut)))).size };
@@ -809,6 +808,16 @@ function resolveAssaySegments(rows, symbol, unit, elementUnits, stats, signed = 
   return segs;
 }
 
+// TASKS.csv #5316 — a segment's grade under a top cut. Where results overlap, EACH one is cut before they are averaged (20 and 2 at a cut of 10
+// are 6, not 10), as Best intercepts' cut grade has done since #5030: composites, raw intervals and the top-cut audit all read it here.
+// values: the overlapping results, for a segment that kept no rows (segmentSummary's); no cap (null, blank, not a number): the segment's grade
+function cutSegValue(s, cap, symbol, unit, elementUnits, values = null) {
+  if (cap == null || cap === "" || !Number.isFinite(Number(cap)) || s.value == null) return s.value;
+  if (!s.conflict && !values) return s.value > cap ? Number(cap) : s.value;
+  const of = values || [s.src].flat().map((r) => valueIn(r, symbol, unit, elementUnits));
+  return of.reduce((t, v) => t + Math.min(v, cap), 0) / of.length;
+}
+
 // TASKS.csv #571 — the RAW (non-composited) sample intervals for estimation and grade shells. Those paths mapped
 // every assay row straight to a sample point, so an exact double import, or a re-assay over its parent interval,
 // became two co-located samples (double weight in IDW / kriging). Now the same rules as compositing and the
@@ -822,7 +831,7 @@ export function rawSampleIntervals(assays, symbol, unit, elementUnits, { capValu
   byHole.forEach((rows, hole_id) => {
     resolveAssaySegments(rows, symbol, unit, elementUnits, stats).forEach((s) => {
       if (s.value == null) return;
-      const avgGrade = capValue != null && s.value > capValue ? capValue : s.value;
+      const avgGrade = cutSegValue(s, capValue, symbol, unit, elementUnits); // #5316
       intervals.push({ hole_id, from: s.from, to: s.to, avgGrade, ...(s.conflict ? { conflict: true } : {}), ...(s.lt ? { lt: true } : {}) }); // lt: #5072, every result '<'
     });
   });
@@ -1154,7 +1163,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
         const g = segs[k];
         const ov = Math.min(g.to, to) - Math.max(g.from, from);
         if (ov <= EPS || g.value == null) continue;
-        const v = capHere != null && g.value > capHere ? capHere : g.value;
+        const v = cutSegValue(g, capHere, symbol, unit, elementUnits); // #5316
         gradeLen += v * ov;
         coveredLen += ov;
         if (dparts) dparts.push({ v, w: ov, rho: densityAt(hole_id, Math.max(g.from, from), Math.min(g.to, to)) });
@@ -1237,7 +1246,7 @@ function segmentSummary(assays, symbol, unit, elementUnits) {
   let hit = m.get(key);
   if (hit) return hit;
   const segs = [];
-  holeGroups(list).forEach((rows, hole_id) => { for (const s of resolveAssaySegments(rows, symbol, unit, elementUnits, null, signed)) if (s.value != null && s.to > s.from) segs.push(Object.freeze({ hole_id, from: s.from, to: s.to, value: s.value, lt: !!s.lt })); }); // lt: #2505
+  holeGroups(list).forEach((rows, hole_id) => { for (const s of resolveAssaySegments(rows, symbol, unit, elementUnits, null, signed)) if (s.value != null && s.to > s.from) segs.push(Object.freeze({ hole_id, from: s.from, to: s.to, value: s.value, lt: !!s.lt, ...(s.conflict ? { parts: [s.src].flat().map((r) => valueIn(r, symbol, unit, elementUnits)) } : {}) })); }); // lt: #2505; parts: the overlapping results a top cut needs (#5316)
   // #3059 — the values and lengths in value order as two typed arrays: the values by the native numeric sort (no comparator over 147,000
   // objects), each length put in the block of its value (a binary search; the order inside a block of equal values does not change a
   // percentile or a cap audit, which read sums)
@@ -1265,16 +1274,15 @@ export function valueLengthArrays(assays, symbol, unit, elementUnits) {
   return { values: sv, lengths: sl };
 }
 export function capAudit(assays, symbol, unit, elementUnits, capValue) {
-  const { sv, sl } = segmentSummary(assays, symbol, unit, elementUnits); // #3059
+  const { segs } = segmentSummary(assays, symbol, unit, elementUnits); // #3059
   let metalBefore = 0, metalAfter = 0, nCapped = 0, lenCapped = 0;
-  for (let i = 0; i < sv.length; i++) {
-    const value = sv[i], len = sl[i];
-    metalBefore += value * len;
-    const capped = capValue != null && value > capValue;
-    if (capped) { nCapped++; lenCapped += len; }
-    metalAfter += (capped ? capValue : value) * len;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i], len = s.to - s.from;
+    metalBefore += s.value * len;
+    if (capValue != null && (s.parts ? s.parts.some((v) => v > capValue) : s.value > capValue)) { nCapped++; lenCapped += len; } // #5316
+    metalAfter += cutSegValue(s, capValue, symbol, unit, elementUnits, s.parts) * len;
   }
-  const nSamples = sv.length;
+  const nSamples = segs.length;
   return {
     capValue: capValue ?? null, nSamples, nCapped, lenCapped,
     pctCapped: nSamples ? (100 * nCapped) / nSamples : 0,
