@@ -205,7 +205,8 @@ import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - share
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { noticeText, noticeLevel, errorNotice, notice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { noticeText, noticeLevel, notice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { assayMarkersFailed, surfaceSamplesFailed, surveyPointsNotLoaded, surveyPointsNotDrawn, renameRefused } from "../lib/viewerErrors.js"; // TASKS.csv #5217 B4b
 let geophysPtsLib = null; // TASKS.csv #3309 — lib/viewer/geophysPts.js (survey points; makeSurveyColorer #451), loaded on the first survey drawn
 import { searchEllipsoidBasis, searchEllipsoidDistSq, voxelCellShown, sampleTerrainElevation, terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #445
 import { assaySizeFor, assayPassesCutoff } from "../lib/viewer/assaySize.js"; // #1533 — moved out
@@ -4022,14 +4023,14 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
               (t) => placeAssayMarker(t, shape, look.at, a, assaySizeFor(v, ranges[sym], style), offX, offZ), // #306 size
               () => lazyTip({ row: a, holeId: c.hole_id }, () => `${c.hole_id}\n${sym}: ${resultText(a, sym, gradeText)} ${elementUnits[sym] ? gradeUnitLabel(sym, elementUnits[sym]) : ""}${px ? " (pXRF)" : ""}\n${+a.from.toFixed(2)}–${+a.to.toFixed(2)} m`)); // #1500; #2365 as stored
           });
-        } catch (err) { errors.push(`${c.hole_id}: ${err.message}`); }
+        } catch (err) { errors.push({ id: c.hole_id, message: err.message }); }
       });
       batcher.finish(into);
       buildLayerBatches(into); // the families under 24 markers, this element's only
     });
     setAssayLod(g, assayKeptRef.current, g.userData.lodOn); // #3144 — new elements too
     applyHoleVisibilityRef.current?.(); // #3253 — an element switched on: its markers in the checked holes only
-    if (errors.length) setNotices((pv) => [...pv, errorNotice(tr("{errors} hole(s) failed to draw assay markers: {v}", { errors: errors.length, v: errors.slice(0, 3).join(" · ") }))]);
+    if (errors.length) setNotices((pv) => [...pv, assayMarkersFailed(errors)]);
   };
   const buildAssaySpheresRef = useRef(buildAssaySpheres);
   buildAssaySpheresRef.current = buildAssaySpheres;
@@ -4045,7 +4046,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // scene x = world x - ox, scene y = elevation - oz, scene z = -(northing - oy): the drillholes' convention
     const rows = (layers.geophys_pts || []).filter((r) => Number.isFinite(r.z) && isRowVisibleForBuild("geophys_pts", r)); // #431; #365 — no elevation = not drawn
     if (!geophysPtsLib) { // #3309 — out of the startup bundle (#3159): loaded when there is a survey to draw, then built
-      if (rows.length) import("../lib/viewer/geophysPts.js").then((m) => { geophysPtsLib = m; buildGeophysPtsRef.current(); }).catch((err) => setNotices((pv) => [...pv, errorNotice(tr("The survey points could not be drawn: {v}", { v: err?.message || err }))]));
+      if (rows.length) import("../lib/viewer/geophysPts.js").then((m) => { geophysPtsLib = m; buildGeophysPtsRef.current(); }).catch((err) => setNotices((pv) => [...pv, surveyPointsNotLoaded(rows, err)]));
       return;
     }
     const { syncGeophysPts, geophysTipText } = geophysPtsLib;
@@ -4060,7 +4061,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // per survey as makeSurveyColorer's (#451 / #122 / #1587)
     try {
       syncGeophysPts(g, rows, { opts: { stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax }, surveys: geophysSurveys, style: st, proto, minR: minSymbolRadiusM(mpp, GEOPHYS_MIN_PX), origin: originRef.current, tipOf: (row) => geophysTipText(row, geophysSurveysRef.current) });
-    } catch (err) { setNotices((pv) => [...pv, errorNotice(tr("{errors} geophysics point(s) failed to render: {v}", { errors: rows.length, v: err.message }))]); }
+    } catch (err) { setNotices((pv) => [...pv, surveyPointsNotDrawn(rows, err)]); }
   };
   const geophysSymbolMppRef = useRef(NaN); // TASKS.csv #2849 — the metres-per-pixel the survey points were sized for
   const geophysZoomRef = useRef({ key: null, at: 0 });
@@ -4106,11 +4107,11 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const mapped = mappedOfSample(an, layerStyles.surface_anomaly, j, surfaceElementUnits); // #1821
         mesh.userData = sampleUserData(row, mapped, surfaceElementUnits); // #1500 — the tip when read
         g.add(mesh);
-      } catch (err) { errors.push(err.message); }
+      } catch (err) { errors.push({ id: row.sample_id, message: err.message }); }
     });
     buildLayerBatches(g);
     { const lg = layerGroupsRef.current.sample_labels; if (lg) syncTextLabels(lg, sampleLabelItems(placedSurfaceSamples, layerStyles.surface_samples?.label || "none", { ox, oy, oz, units: surfaceElementUnits /* #2641 */ }), makeTextSprite, Math.max(minR, 1.8) * 2); } // TASKS.csv #1443 — a label beside each sample (id or one element's value), decluttered each frame
-    if (errors.length) setNotices((pv) => [...pv, errorNotice(tr("{errors} surface sample(s) failed to render: {v}", { errors: errors.length, v: errors.slice(0, 3).join(" · ") }))]);
+    if (errors.length) setNotices((pv) => [...pv, surfaceSamplesFailed(errors)]);
   };
   const surfaceSymbolMppRef = useRef(NaN); // TASKS.csv #1597 — the metres-per-pixel the surface symbols were sized for
   const surfaceZoomRef = useRef({ key: null, at: 0 });
@@ -5562,7 +5563,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       const { renameProblem, renameConflicts, mapCustomLayers, renameInRows } = await loadHoleEdit();
       const next = String(name ?? "").trim(), bad = renameProblem(collars, holeId, next);
       if (bad === "same" || (!next && name == null)) return;
-      if (bad) { setNotices((p) => [...p, errorNotice(tr(bad === "exists" ? "Can't rename {hole}: a hole called {next} already exists." : "Can't rename {hole}: the new id is empty.", { hole: holeId, next }))]); return; }
+      if (bad) { setNotices((p) => [...p, renameRefused(bad, holeId, next)]); return; }
       const hit = renameConflicts({ collars, survey, layers, assays, customLayers }, next); // TASKS.csv #5176 — rows kept without a collar would merge into this hole
       if (hit.total && !await confirmDestructive(tr("{next} has {total} rows but no collar. Merge {hole} into it?", { next, total: hit.total, hole: holeId }), { undoable: true })) return;
       renameHole(holeId, next); setCustomLayers((p) => mapCustomLayers(p, (rows) => renameInRows(rows, holeId, next))); // the viewer's own copy of the custom layers too (it mirrors them to the store)
