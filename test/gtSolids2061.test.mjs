@@ -13,7 +13,7 @@ test("a cube is closed, the cube missing a face is not", () => {
   assert.equal(isMeshClosed(P, I.slice(0, -6)).closed, false); // an object, not a boolean: the first version of #2061 let every mesh through
 });
 test("the picker takes watertight solids whatever their closure label, and names the artificial ones", () => {
-  assert.match(g, /\(s\.closure === "closed" \|\| isMeshClosed\(s\.vertices, s\.indices\)\.closed\)/);
+  assert.match(g, /surfaceClosure\(s\) !== "open"/); // #5336 — the shared check: the flag, else the mesh (test/solidClosure5336)
   assert.match(g, /s\.closure === "artificial" \? ` · \$\{tr\("closed artificially"\)\}` : ""/);
   assert.match(g, /closed artificially at the search radius: its volume is an assumption/); // the export stamp
   assert.match(g, /The solid was closed artificially at the search radius, so its volume is an assumption\./); // the on-screen note

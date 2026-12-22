@@ -8763,7 +8763,6 @@
   "This surface's mesh is not in the view.": "شبكة هذا السطح ليست في العرض.",
   "Clip by a surface": "قص بسطح",
   "Surface to clip by": "السطح المراد القص به",
-  "— no surface to clip by —": "— لا سطح للقص به —",
   "keep {side}": "إبقاء {side}",
   "Clip": "قص",
   "The terrain is sampled on a {n}-point grid over the solid's extent.": "تُؤخذ عينات التضاريس على شبكة من {n} نقطة فوق امتداد المجسم.",

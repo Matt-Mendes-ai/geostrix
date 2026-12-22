@@ -8,6 +8,7 @@ import React, { useMemo, useState } from "react";
 import { t as tr } from "../lib/i18n.js";
 import { clipSolidBySurface, solidBoolean, terrainPatchMesh, meanNormalZ, meshBounds } from "../lib/solidBoolean.js";
 import { isMeshClosed } from "../lib/meshQuery.js";
+import { resultClosure, surfaceClosure } from "../lib/solidChoices.js"; // TASKS.csv #5336
 import { smallSel } from "../lib/sidebarStyles.js";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
@@ -15,13 +16,19 @@ import { StepNumbers } from "./StepPane.jsx";
 const { note, label, warn } = stepDialogStyles;
 const big = (v) => Math.round(v).toLocaleString();
 
+// the other solids of Combine, each saying what it is (#5336)
+export const OtherSolidOptions = ({ solids, meshOf }) => solids.map((s) => {
+  const c = surfaceClosure(s, meshOf);
+  return <option key={s.id} value={s.id}>{s.name}{c === "closed" ? "" : c === "artificial" ? ` (${tr("closed artificially")})` : tr(" (not closed)")}</option>;
+});
+
 // solid: { id, name }; surfaces: every generated surface; meshOf(id) -> { positions, indices } in world E, N, Z or null;
 // groundAt(x, y) -> elevation or NaN (null without a terrain); onAdd(spec) -> id (the same spec addUndrilledSolid takes)
 export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt = null, hasTerrain = false, onAdd, onClose }) {
   const others = useMemo(() => surfaces.filter((s) => s.id !== solid.id), [surfaces, solid.id]);
   const [cutterId, setCutterId] = useState(hasTerrain ? "terrain" : others[0]?.id || "");
   const [keep, setKeep] = useState("positive");
-  const [otherId, setOtherId] = useState(others.find((s) => s.closure === "closed")?.id || "");
+  const [otherId, setOtherId] = useState(() => others.find((s) => surfaceClosure(s, meshOf) !== "open")?.id || "");
   const [op, setOp] = useState("intersection");
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null); // why nothing was added (said under the Setup step)
@@ -29,7 +36,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const [done, setDone] = useState(null); // { name, volumeM3, closed, boundaryEdges, components, notes }
   const me = useMemo(() => meshOf(solid.id), [meshOf, solid.id]);
   const meClosed = useMemo(() => (me ? isMeshClosed(me.positions, me.indices) : null), [me]);
-  const canCombine = !(meClosed && !meClosed.closed) && others.some((s) => s.closure === "closed");
+  const canCombine = !(meClosed && !meClosed.closed) && others.some((s) => surfaceClosure(s, meshOf) !== "open");
   const [tool, setTool] = useState(() => (hasTerrain || others.length || !canCombine ? "clip" : "combine")); // #4073 — pre-filled: what the data allows
   const [step, setStep] = useState(0);
   const cutterMesh = useMemo(() => {
@@ -54,7 +61,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         if (r.empty) { setMsg(tr("Nothing of \"{s}\" lies {side} \"{c}\".", { s: solid.name, side: sideOf(keep), c: cutterName })); return; }
         if (r.unchanged) { setMsg(tr("All of \"{s}\" already lies {side} \"{c}\": nothing was cut, so nothing was added.", { s: solid.name, side: sideOf(keep), c: cutterName })); return; }
         const name = unique(tr("{s} {side} {c}", { s: solid.name, side: sideOf(keep), c: cutterName }));
-        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "clipped_solid", closure: r.closed ? "closed" : "open", color: "#7c4dff", tag: "clipped",
+        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "clipped_solid", closure: resultClosure(r.closed, solid), color: "#7c4dff", tag: "clipped",
           tip: tr("{s} clipped {side} {c}", { s: solid.name, side: sideOf(keep), c: cutterName }),
           params: { tool: "solid clipped by a surface (exact cut at the crossings; the surface inside the solid is the cap)", source: solid.name, sourceId: solid.id, cutter: cutterName, cutterId, keep: sideLabel(keep), volumeM3: Math.round(r.volumeM3), closed: r.closed, seamOpenEdges: r.boundaryEdges, components: r.components, capTriangles: r.capTriangles, unresolvedEdges: r.unresolvedEdges, generatedAt: new Date().toISOString() } });
         finish(r, name, [r.unresolvedEdges && tr("{n} edge(s) crossed the surface where it does not reach: those triangles were left whole, so the cut is approximate there.", { n: r.unresolvedEdges }),
@@ -75,7 +82,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         if (r.empty) { setMsg(tr("\"{a}\" and \"{b}\" share no volume.", { a: solid.name, b: other.name })); return; }
         const opText = { intersection: tr("∩"), union: tr("∪"), difference: tr("−") }[op];
         const name = unique(`${solid.name} ${opText} ${other.name}`);
-        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "boolean_solid", closure: r.closed ? "closed" : "open", color: "#00897b", tag: "boolean",
+        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "boolean_solid", closure: resultClosure(r.closed, solid, others.find((s) => s.id === otherId)), color: "#00897b", tag: "boolean",
           tip: tr("{op} of {a} and {b}", { op: { intersection: tr("Intersection"), union: tr("Union"), difference: tr("Difference") }[op], a: solid.name, b: other.name }),
           params: { tool: "boolean of two solids (each cut exactly at its crossings with the other)", operation: op, a: solid.name, aId: solid.id, b: other.name, bId: other.id, volumeM3: Math.round(r.volumeM3), closed: r.closed, seamOpenEdges: r.boundaryEdges, components: r.components, reason: r.reason || null, generatedAt: new Date().toISOString() } });
         finish(r, name, [r.reason === "apart" && tr("The two solids do not touch.")]);
@@ -106,7 +113,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <select value={cutterId} onChange={(e) => { setCutterId(e.target.value); setMsg(null); }} style={inp} aria-label={tr("Surface to clip by")}>
         {hasTerrain && <option value="terrain">{tr("the terrain")}</option>}
         {others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        {!hasTerrain && !others.length && <option value="">{tr("— no surface to clip by —")}</option>}
+        {!hasTerrain && !others.length && <option value="">{tr("— no other surface —")}</option>}
       </select>
       <div style={label}>{tr("Side to keep")}</div>
       <select value={keep} onChange={(e) => { setKeep(e.target.value); setMsg(null); }} style={inp} aria-label={tr("Side to keep")}><option value="positive">{tr("keep {side}", { side: sideLabel("positive") })}</option><option value="negative">{tr("keep {side}", { side: sideLabel("negative") })}</option></select>
@@ -120,7 +127,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <div style={label}>{tr("The other solid")}</div>
       <select value={otherId} onChange={(e) => { setOtherId(e.target.value); setMsg(null); }} style={inp} aria-label={tr("The other solid")}>
         {!others.length && <option value="">{tr("— no other surface —")}</option>}
-        {others.map((s) => <option key={s.id} value={s.id}>{s.name}{s.closure === "closed" ? "" : tr(" (not closed)")}</option>)}
+        <OtherSolidOptions solids={others} meshOf={meshOf} />
       </select>
     </div>
   );

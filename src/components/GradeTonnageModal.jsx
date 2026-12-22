@@ -20,7 +20,7 @@ import { metalColumns } from "../lib/gradeTonnage.js"; // TASKS.csv #1577
 import { shareAtOrAbove } from "../lib/metalCarriers.js"; // TASKS.csv #3784
 import { gradeTonnageTable, gradeTonnageRows, autoCutoffs, cutoffPct /* #1747 */, metalOf, sgSummary, EXPLORATION_TARGET_CAUTION, blocksInsideSolid, gradeTonnageByBench, curveRuns, tonnesShown /* #4667 */ } from "../lib/gradeTonnage.js"; // blocksInsideSolid: #1949; gradeTonnageByBench: #1957; curveRuns: #4629
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1216
-import { isMeshClosed } from "../lib/meshQuery.js"; // TASKS.csv #2061
+import { surfaceClosure } from "../lib/solidChoices.js"; // TASKS.csv #2061, #5336
 import { version as APP_VERSION } from "../../package.json";
 import { gradeUnitLabel } from "../lib/geochem.js"; // TASKS.csv #2218
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3587
@@ -58,7 +58,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   // TASKS.csv #1949 (Vulcan review) — the table inside a chosen closed solid, by block centre or by the share of each block inside
   // TASKS.csv #2061 (review #2013, Woodjam) — any watertight solid, as the Estimation dialog's 'Restrict to a modelled volume' takes: only Mine
   // Design solids carry closure 'closed', so an artificially closed grade shell (1.97 Mm³, watertight) was 'no closed solid in the project'
-  const solids = useMemo(() => generatedSurfaces.filter((s) => s.vertices?.length >= 12 && s.indices?.length >= 12 && (s.closure === "closed" || isMeshClosed(s.vertices, s.indices).closed)), [generatedSurfaces]);
+  const solids = useMemo(() => generatedSurfaces.filter((s) => s.vertices?.length >= 12 && s.indices?.length >= 12 && surfaceClosure(s) !== "open"), [generatedSurfaces]);
   const closureNote = (s) => (s?.closure === "artificial" ? tr(" The solid was closed artificially at the search radius, so its volume is an assumption.") : "");
   // TASKS.csv #3706 (Matt: yes) — the same default as the Estimation: a model not restricted to a solid is reported INSIDE its element's closed grade shell when one is in the project
   // (Tom West Zn 2 %: 16.29 Mm³ over the whole model, 4.18 Mm³ at 5.61 % inside the shell). A solid picked in the list wins; '— the whole model —' (or the switch in the note) turns it off.
