@@ -6,10 +6,11 @@ import { veSuggestion } from "../../lib/viewer/veSuggest.js";
 
 const key = (k) => `geostrix.veSuggested.${k}`;
 
-export function useVeSuggestion({ tracesRef, tracesSeq, ve, projectKey, setNotices }) {
+export function useVeSuggestion({ tracesRef, tracesSeq, collars, ve, projectKey, setNotices }) {
   const done = useRef(new Set());
   useEffect(() => {
     if (!projectKey || ve > 1 || !tracesRef.current?.length || done.current.has(projectKey)) return;
+    if (tracesRef.current.from !== collars) return; // #5338 — still the previous project's holes
     done.current.add(projectKey);
     try { if (localStorage.getItem(key(projectKey))) return; } catch { /* storage off: once per session */ }
     const s = veSuggestion(tracesRef.current);

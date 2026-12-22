@@ -75,8 +75,14 @@ export function heldItemGone(held, now) {
   const live = new Set((now || []).map((x) => x?.id));
   return held.some((x) => x?.id != null && !live.has(x.id));
 }
-export function FreezeStore({ frozen, children }) {
+// TASKS.csv #5337 — the 3D view says which load it has read (readFor, once it equals the store's viewerUiStateSeq), and that it is gone
+export function useViewSynced(viewSynced, readFor, loadSeq) {
+  useEffect(() => { if (readFor === loadSeq) viewSynced?.(loadSeq); }, [readFor, loadSeq]);
+  useEffect(() => () => viewSynced?.(null), []);
+}
+export function FreezeStore({ frozen: asked, children }) {
   const live = useContext(StoreContext);
+  const frozen = asked && !live?.viewWanted; // #5337 — a job waits to deliver: the hidden view reads the project now shown first
   // the value is captured once, in the render where `frozen` turns true ("storing information from previous
   // renders" — a render-phase update, only on that transition)
   const [hold, setHold] = useState({ frozen, value: live });
@@ -1696,18 +1702,39 @@ export function StoreProvider({ children }) {
   const tabSyncWaitersRef = useRef([]); // a job landing while the shown tab's key is not set yet (the render after a switch) waits for it
   const jobsRef = useRef(null);
   const backgroundTabOfKey = (key) => [...tabKeysRef.current].find(([id, k]) => k === key && id !== activeTabIdRef.current)?.[0] || null;
+  // TASKS.csv #5337 — a job delivers only once the 3D view has read the project now shown: woken before that, what it added to the view's own
+  // lists was written over by the view's restore, or, with the view hidden behind another module (frozen), went into the other project's lists.
+  // viewRef: the load counter (viewerUiStateSeq) the view has read, null while no view is mounted. viewWanted unfreezes it while a job waits.
+  const viewRef = useRef(null), viewWaitersRef = useRef([]), loadSeqRef = useRef(viewerUiStateSeq);
+  loadSeqRef.current = viewerUiStateSeq;
+  const [viewWanted, setViewWanted] = useState(false);
+  const viewBehind = () => viewRef.current !== null && viewRef.current !== loadSeqRef.current;
+  const viewSynced = useCallback((seq) => {
+    viewRef.current = seq;
+    if (viewBehind()) return;
+    setViewWanted(false);
+    const w = viewWaitersRef.current; viewWaitersRef.current = []; for (const f of w) f();
+  }, []);
   if (!jobsRef.current) jobsRef.current = createProjectJobs({
     activeKey: () => projectKeyRef.current,
     tabOfKey: (key) => { const id = backgroundTabOfKey(key), t = id && autosaveTabsRef.current.workspaceTabs.find((x) => x.id === id); return t ? { name: t.name } : null; },
-    loading: () => projectLoadingRef.current || tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current,
-    whenLoaded: () => new Promise((ok) => (projectLoadingRef.current ? loadWaitersRef.current : tabSyncWaitersRef.current).push(ok)),
+    loading: () => projectLoadingRef.current || tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current || viewBehind(),
+    whenLoaded: () => new Promise((ok) => {
+      if (projectLoadingRef.current) loadWaitersRef.current.push(ok);
+      else if (tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current) tabSyncWaitersRef.current.push(ok);
+      else { viewWaitersRef.current.push(ok); setViewWanted(true); }
+    }),
     markUnsaved: (key) => { const id = backgroundTabOfKey(key); if (id) { noteEdit(id); setWorkspaceTabs((prev) => prev.map((t) => (t.id === id ? { ...t, dirty: true } : t))); } },
-    notify: (e) => setJobNotes((p) => [...p.slice(-2), { id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, level: e.kind === "held" || e.kind === "delivered" ? "info" : "warning",
-      text: e.kind === "held" ? tr("{label} finished for \"{project}\", which is open in another tab: it is added there when you show that tab.", { label: e.label, project: e.project })
-        : e.kind === "delivered" ? tr("{label}: added to \"{project}\" now that it is shown.", { label: e.label, project: e.project })
+    // #5337 — a note never says a result was added: the job itself says what it added, or why not. "delivered" only takes the waiting note away
+    notify: (e) => setJobNotes((p) => {
+      const waits = `${e.label}\n${e.project}`;
+      if (e.kind === "delivered") return p.filter((n) => n.waits !== waits);
+      return [...p.slice(-2), { id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, level: e.kind === "held" ? "info" : "warning", ...(e.kind === "held" ? { waits } : {}),
+        text: e.kind === "held" ? tr("{label} finished for \"{project}\", which is open in another tab: show that tab for the result.", { label: e.label, project: e.project })
         : e.kind === "cancelled" ? (e.reason === "replaced" ? tr("{label} cancelled: another project was opened in its tab.", { label: e.label }) : tr("{label} cancelled: its project was closed.", { label: e.label }))
         : e.kind === "cutoff" ? tr("{label} was cut off: its project closed before the rest was added.", { label: e.label }) // TASKS.csv #3963
-        : tr("{label} was not added: its project is no longer open.", { label: e.label }) }]),
+        : tr("{label} was not added: its project is no longer open.", { label: e.label }) }];
+    }),
   });
   const startProjectJob = useCallback((o) => jobsRef.current.start(o), []);
   const dismissJobNote = useCallback((id) => setJobNotes((p) => p.filter((n) => n.id !== id)), []);
@@ -2254,6 +2281,7 @@ export function StoreProvider({ children }) {
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
     startProjectJob, jobNotes, dismissJobNote, tabIdOfProjectKey, // #3953; tabIdOfProjectKey: #3963
+    viewSynced, viewWanted, // #5337
     undo, redo, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, undoCheckpoint: commitUndoBurst, // #3184
     // TASKS.csv #3110 — a NEW calculated element's Add (GeochemModule): its own undo step, holding a token instead of the old assay table
     setAssaysWithInverse: (next, symbol) => { commitUndoBurst(); undoIntent.current = { next, token: calcUndoToken(next, symbol) }; setAssays(next); },

@@ -14,7 +14,7 @@ export function cutoffOnElementChange({ cutoff, typed, fromUnit, toUnit, kept = 
 // TASKS.csv #3069 (split from #2912) — Grade stats offers the cut-off last set in Best intercepts for the same element. This session only,
 // by project, element and unit: never saved, so a cut-off never crosses into another project or unit. A suggestion (the opening P90)
 // is not remembered, only a cut-off the user typed or picked.
-// TASKS.csv #5153 — the project is the scope of the project in its tab (lib/keptState scopeOf: tab and project sequence), not its name: two projects of one name shared the offer, and a rename
+// TASKS.csv #5153 — the project is the scope of the project in its tab (lib/keptState scopeOf: the project's key, #5337), not its name: two projects of one name shared the offer, and a rename
 // lost it. A cut-off set to 0 (or to nothing) clears the offer: the earlier positive one stayed on offer.
 const lastSet = new Map();
 const keyOf = (scope, symbol, unit) => `${scope ?? ""}\u0000${symbol}\u0000${unit || "ppm"}`;
