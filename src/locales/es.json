@@ -17275,5 +17275,6 @@
   "Some surveys are for inversion and need no grid.": "Algunos levantamientos son para inversión y no necesitan grilla.",
   "Shells from Undrilled zones, and planned holes.": "Envolventes de Zonas sin perforar y sondajes planificados.",
   "You mean to drill those shells.": "Usted piensa perforar esas envolventes.",
-  "It doesn't check that a hole reaches them.": "No comprueba que un sondaje las alcance."
+  "It doesn't check that a hole reaches them.": "No comprueba que un sondaje las alcance.",
+  "A search direction, not evidence of a structure.": "Una dirección de búsqueda, no evidencia de una estructura."
 }

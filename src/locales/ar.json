@@ -17275,5 +17275,6 @@
   "Some surveys are for inversion and need no grid.": "بعض المسوح للانعكاس ولا تحتاج إلى شبكة.",
   "Shells from Undrilled zones, and planned holes.": "أغلفة «مناطق غير محفورة» والثقوب المخططة.",
   "You mean to drill those shells.": "أنك تنوي حفر تلك الأغلفة.",
-  "It doesn't check that a hole reaches them.": "لا يتحقق من وصول ثقب إليها."
+  "It doesn't check that a hole reaches them.": "لا يتحقق من وصول ثقب إليها.",
+  "A search direction, not evidence of a structure.": "اتجاه بحث، وليس دليلًا على وجود بنية."
 }
