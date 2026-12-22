@@ -15,8 +15,8 @@
 // 2D surface — "volume" isn't a physically meaningful number for one. computeMeshVolume also detects
 // this: a proper closed 2-manifold has every edge shared by EXACTLY two triangles (once by each of the
 // two triangles on either side); an edge belonging to only one triangle is a boundary/open edge. The
-// returned openEdgeCount lets the UI flag "this number may not represent a real enclosed solid" rather
-// than presenting a volume with false confidence for a surface that was never closed to begin with.
+// returned openEdgeCount lets the UI say why there is no volume: an open mesh returns volumeM3 0 and watertight false (TASKS.csv #5318),
+// never a number for a surface that was never closed to begin with.
 // TASKS.csv #4697 — the volume no longer depends on how the triangles are wound. The signed sum over the WHOLE mesh, then Math.abs, let
 // two separate cubes wound opposite ways cancel to 0 m3 (a comparison said -100 % for an unchanged body), and a cube with one flipped
 // triangle still said watertight with a wrong volume. Now:
@@ -115,12 +115,14 @@ export function computeMeshVolume(geometry) {
     vol6[p] += v0x * (v1y * v2z - v1z * v2y) + v0y * (v1z * v2x - v1x * v2z) + v0z * (v1x * v2y - v1y * v2x); // v0 . (v1 x v2)
   }
   let total6 = 0;
-  if (nParts === 1 || !parent || openEdgeCount) total6 = Math.abs(vol6.reduce((a, b) => a + b, 0)); // an open mesh: the old sum (no inside to test)
-  else total6 = partsByContainment(pos, tri, partOf, nParts, vol6);
+  if (nParts === 1 || !parent) total6 = Math.abs(vol6.reduce((a, b) => a + b, 0));
+  else if (!openEdgeCount) total6 = partsByContainment(pos, tri, partOf, nParts, vol6);
 
   const watertight = openEdgeCount === 0 && triCount > 0 && !ambiguous;
   return {
-    volumeM3: watertight || openEdgeCount ? total6 / 6 : 0, // #4697 — withheld (0, not watertight) when the winding cannot be settled
+    // #4697 — withheld (0, not watertight) when the winding cannot be settled; TASKS.csv #5318 — and on an open mesh: a sum taken part by part
+    // about each part's own vertex is no volume (16 to 67 % low on clipped and combined solids, whose seam edges do not match up)
+    volumeM3: watertight ? total6 / 6 : 0,
     openEdgeCount,
     nonManifoldEdgeCount, // #2907
     windingConflicts, // #4697 — closed edges both of whose triangles cross it the same way (resolved above, or the volume withheld)
