@@ -20,11 +20,14 @@ import { migrateCollarFields } from "./collarFieldMigrate.js"; // TASKS.csv #521
 // the plain array, so those files stay as they were.
 const TERRAIN_COMPACT_MIN = 201 * 201;
 export function compactTerrain(t) {
+  if (t && ArrayBuffer.isView(t.elevations) && t.elevations.length < TERRAIN_COMPACT_MIN) return { ...t, elevations: Array.from(t.elevations) }; // #5320 — JSON writes a typed array as an object
   if (!t || !t.elevations || t.elevations.length < TERRAIN_COMPACT_MIN) return t;
   const { elevations, ...rest } = t;
   return { ...rest, elevationsF32: f32ToB64(elevations) };
 }
 export function expandTerrain(t) {
+  // #5320 — repair a file saved with its elevations as {"0":…}: integer keys, so the values come in order
+  if (t?.elevations && typeof t.elevations === "object" && !Array.isArray(t.elevations) && !ArrayBuffer.isView(t.elevations)) return { ...t, elevations: Object.values(t.elevations) };
   if (!t || !t.elevationsF32) return t ?? null;
   const { elevationsF32, ...rest } = t;
   return { ...rest, elevations: Array.from(b64ToF32(elevationsF32)) };
