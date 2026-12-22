@@ -63,7 +63,7 @@ const nextPow2 = (n) => { let p = 1; while (p < n) p <<= 1; return p; };
 // ---------------- preparation ----------------
 // values: row 0 = NORTH (as raster.grid stores them). Returns the padded working grid, row 0 = SOUTH
 // (so +y is north, matching ky), plus what is needed to undo it.
-function prepare(values, nx, ny, dx, dy) {
+function detrend(values, nx, ny) {
   const mask = new Uint8Array(nx * ny);
   const v = new Float64Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -98,6 +98,10 @@ function prepare(values, nx, ny, dx, dy) {
     v.set(next);
   }
   for (let k = 0; k < v.length; k++) if (!Number.isFinite(v[k])) v[k] = 0;
+  return { v, mask, plane, ci, cj };
+}
+function prepare(values, nx, ny, dx, dy) {
+  const { v, mask, plane, ci, cj } = detrend(values, nx, ny);
   // mirror-extend to W x H (>= 2x, power of two), cosine taper to 0 over the extension
   const W = nextPow2(2 * nx), H = nextPow2(2 * ny);
   const ox = Math.floor((W - nx) / 2), oy = Math.floor((H - ny) / 2);
@@ -388,10 +392,15 @@ export function tiltDepth(grid) {
 // Radially averaged power spectrum (Spector & Grant 1970, Geophysics 35, 293): for an ensemble of sources whose tops
 // sit at depth h below the observation plane, ln P(k) falls as -2 h k (k in radians per metre), so h = -slope / 2.
 // Returned per ring of width dk from the first ring to 90 % of Nyquist: { k, lnP, n }.
+// TASKS.csv #5317 — NOT the filters' mirrored grid: its edges bend sharply, and that slow tail read as a shallow layer that is not there. The grid
+// itself is tapered to zero at its edges (Hann) and padded with zeros.
 export function radialSpectrum(grid) {
   const { nx, ny, dx, dy, values } = grid;
-  const P = prepare(values, nx, ny, dx, dy);
-  const re = P.re.slice(), im = new Float64Array(re.length);
+  const { v } = detrend(values, nx, ny);
+  const P = { W: nextPow2(2 * nx), H: nextPow2(2 * ny), dx, dy };
+  const re = new Float64Array(P.W * P.H), im = new Float64Array(re.length);
+  const hann = (i, n) => 0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / n);
+  for (let j = 0; j < ny; j++) { const wj = hann(j, ny); for (let i = 0; i < nx; i++) re[j * P.W + i] = v[j * nx + i] * wj * hann(i, nx); }
   fft2(re, im, P.W, P.H, false);
   const dk = 2 * Math.PI / Math.min(P.W * P.dx, P.H * P.dy);
   const kmax = 0.9 * Math.min(Math.PI / P.dx, Math.PI / P.dy);
@@ -421,6 +430,9 @@ const lineFit = (x, y, a, b) => { // least squares over [a, b)
   let sse = 0; for (let i = a; i < b; i++) sse += (y[i] - (c + m * x[i])) ** 2;
   return { m, c, sse };
 };
+// TASKS.csv #5317 — a grid under about ten depths across reads the deep sources too shallow (measured: over 10 % low below that, with any taper)
+export const gridSmallForDepth = (side, depth) => side > 0 && depth > 0 && side < 10 * depth;
+
 // Two straight segments on ln P(k): the low-wavenumber (deep) one steeper than the shallow one, both falling. The
 // break minimizes the total squared misfit; the tail within e^4 of the noise floor is left out. Depths
 // are below the OBSERVATION level (subtract the sensor height for depth below ground). Returns
@@ -448,13 +460,13 @@ export function fitSpectrumDepths(spec) {
 }
 
 // Matched filter (Spector & Grant 1970; Syberg 1972; Phillips 2001): split the grid by the two fitted ensembles. Each
-// component keeps the share of the amplitude its ensemble's power predicts at that wavenumber:
-// w_i(k) = sqrt(P_i(k) / (P_deep(k) + P_shallow(k))), P_i(k) = exp(c_i - 2 h_i k). The two add back up to ~the input.
+// component keeps the share its ensemble's power predicts at that wavenumber:
+// w_i(k) = P_i(k) / (P_deep(k) + P_shallow(k)), P_i(k) = exp(c_i - 2 h_i k). The weights sum to 1, so the two add back to the input (#5317).
 export function matchedFilter(grid, fit) {
   if (!fit?.deep || !fit?.shallow) throw new Error(tr("The spectrum has only one depth segment: there is nothing to separate."));
   const { nx, ny, dx, dy, values } = grid;
   const P = prepare(values, nx, ny, dx, dy);
   const pw = (s, k) => Math.exp(s.c - 2 * s.h * k);
-  const w = (which) => (kx, ky, k) => { const a = pw(fit.deep, k), b = pw(fit.shallow, k); return [Math.sqrt((which === "deep" ? a : b) / (a + b)), 0]; };
+  const w = (which) => (kx, ky, k) => { const a = pw(fit.deep, k), b = pw(fit.shallow, k); return [(which === "deep" ? a : b) / (a + b), 0]; };
   return { deep: applyOperator(P, nx, ny, w("deep"), { keepLevel: true }), shallow: applyOperator(P, nx, ny, w("shallow"), { keepLevel: false }) };
 }

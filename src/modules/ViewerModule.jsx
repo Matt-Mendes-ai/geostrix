@@ -258,7 +258,7 @@ import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/section
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
 import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
-import { viewCentre } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
+import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole /* #2931 */, pointInDomain, SOLID_SURFACE_TYPES, surfaceMadeAt } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
@@ -1038,6 +1038,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // of thousands of cells, which would be its own perf cliff as individual draw calls).
   const voxelGroupRef = useRef(null);
   const voxelMeshesRef = useRef({}); // id -> THREE.InstancedMesh
+  viewCentre.refs = { rendererRef, orthoTopRef, mountRef, originRef, sceneRef, implicitMeshesRef, voxelMeshesRef, lastActivityRef }; // TASKS.csv #5302 — for Compare (viewer/compareView.js)
   // ---- Planned drillholes (TASKS.csv #188 — drillhole planning/targeting module) — own group, same
   // reasoning as rasters/terrain/voxels above: driven by the store's persisted `plannedHoles` list,
   // not layer-visibility churn. Always rendered regardless of which module tab is active (same as
@@ -2460,7 +2461,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
         renderer.setViewport(0, 0, mount.clientWidth, mount.clientHeight);
         renderer.setScissorTest(false);
         // #453 — the slice clips the main scene only; #4262 — the labels sit it out and are drawn after, whole (lib/viewer/sliceLabels.js)
-        renderWithLabelsUnclipped(renderer, camera, sliceLabelGroups(), slicePlanesRef.current, () => renderer.render(scene, camera));
+        const main = () => renderWithLabelsUnclipped(renderer, camera, sliceLabelGroups(), slicePlanesRef.current, () => renderer.render(scene, camera));
+        if (viewCentre.split) viewCentre.split(renderer, camera, mount, main); else main(); // TASKS.csv #5302 — Compare's two viewports (viewer/compareView.js)
         compass.renderEachFrame(renderer, mount);
         axisGizmo.renderEachFrame(renderer, mount);
         lastFrameAtRef.current = now;
@@ -2577,6 +2579,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     if (!mount || !camera) return;
     const x0 = Math.min(d.x1, d.x2), x1 = Math.max(d.x1, d.x2);
     const y0 = Math.min(d.y1, d.y2), y1 = Math.max(d.y1, d.y2);
+    const dx = wholeX(x0) - x0; // #5302 — a rectangle in one half of Compare's split
     // Primary approach: which drillhole-trace points project inside the rectangle? This covers the
     // full 3D extent of the model (not just the ground plane), using trace geometry that's always
     // present once holes are loaded, regardless of which layers happen to be visible.
@@ -2584,7 +2587,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     tracesRef.current.forEach((t) => {
       t.pts.forEach((p) => {
         const sp = projectToScreen(new THREE.Vector3(p.x, p.y, p.z), mount, camera);
-        if (sp.x >= x0 && sp.x <= x1 && sp.y >= y0 && sp.y <= y1) box.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
+        if (sp.x >= x0 + dx && sp.x <= x1 + dx && sp.y >= y0 && sp.y <= y1) box.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
       });
     });
     if (!box.isEmpty()) { fitBox(box, 1.25, 20); return; }
@@ -3275,56 +3278,9 @@ ${describeTrend(t)}` };
   // TASKS.csv #895 — a copy of a surface cut to the inside of a project boundary (a claim, an area of interest, a plan
   // outline saved as a boundary), the edge split exactly at the boundary (clipMesh, loaded on use)
   const [clipIn, setClipIn] = useState({}); // surface id -> boundary id
-  const makeClippedSurface = async (s) => {
-    const b = (boundaries || []).find((x) => x.id === clipIn[s.id]);
-    const m = surfaceWorldMesh(s.id);
-    if (!b || !m) return;
-    try {
-      const [{ clipSurfaceToArea }, { pointInBoundary }] = await Promise.all([import("../lib/clipMesh.js"), import("../lib/pointInPolygon.js")]); // #4733: on use
-      const r = clipSurfaceToArea(m.positions, m.indices, (x, y) => pointInBoundary(x, y, b.polylines));
-      if (!r.indices.length) { setNotices((p) => [...p, notice("\"{name}\" has no part inside \"{b}\": nothing to keep.", { name: s.name, b: b.name })]); return; }
-      const o = originRef.current, scene = new Float32Array(r.positions.length);
-      for (let i = 0; i < r.positions.length; i += 3) { scene[i] = r.positions[i] - o.x; scene[i + 1] = r.positions[i + 2] - o.z; scene[i + 2] = o.y - r.positions[i + 1]; }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
-      geo.setIndex(new THREE.BufferAttribute(r.indices, 1));
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x6bb38a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
-      const name = tr("{name} inside {b}", { name: s.name, b: b.name });
-      mesh.userData = { tip: `${name}\n${scene.length / 3} vertices` };
-      implicitGroupRef.current?.add(mesh);
-      const id = `impl_${Date.now()}_clip`;
-      implicitMeshesRef.current[id] = mesh;
-      setImplicitSurfaces((p) => [...p, { id, name, visible: true, vertexCount: scene.length / 3, faceCount: r.indices.length / 3, type: s.type === "explicit_surface" ? "other" : s.type, relationships: [], closure: null,
-        params: { tool: "surface clipped to a boundary", from: s.name, boundary: b.name, trianglesSplit: r.split, trianglesRemoved: r.removed, builtAt: new Date().toISOString() } }]);
-      setNotices((p) => [...p, notice("Made \"{name}\": the part of \"{src}\" inside \"{b}\" ({split} triangles cut at the boundary, {removed} outside left out). The original is unchanged.", { name, src: s.name, b: b.name, split: r.split, removed: r.removed })]);
-    } catch (e) { setNotices((p) => [...p, e]); }
-  };
-  const makeOffsetSurface = async (s) => {
-    const o2 = offsetIn[s.id] || {}, d = Number(o2.d), mode = o2.mode === "vertical" ? "vertical" : "normal";
-    const m = surfaceWorldMesh(s.id);
-    if (!m || !Number.isFinite(d) || d === 0) return;
-    try {
-      const { offsetSurface } = await import("../lib/offsetSurface.js");
-      const r = offsetSurface(m.positions, m.indices, d, { mode });
-      const o = originRef.current, scene = new Float32Array(r.positions.length);
-      for (let i = 0; i < r.positions.length; i += 3) { scene[i] = r.positions[i] - o.x; scene[i + 1] = r.positions[i + 2] - o.z; scene[i + 2] = o.y - r.positions[i + 1]; }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
-      geo.setIndex(new THREE.BufferAttribute(r.indices, 1));
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x5a9bd4, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
-      const ds = `${d > 0 ? "+" : ""}${d}`;
-      const name = tr("{name} offset {d} m{v}", { name: s.name, d: ds, v: mode === "vertical" ? tr(" (vertical)") : "" });
-      mesh.userData = { tip: `${name}\n${scene.length / 3} vertices` };
-      implicitGroupRef.current?.add(mesh);
-      const id = `impl_${Date.now()}_offset`;
-      implicitMeshesRef.current[id] = mesh;
-      setImplicitSurfaces((p) => [...p, { id, name, visible: true, vertexCount: scene.length / 3, faceCount: r.indices.length / 3, type: "other", relationships: [], closure: null,
-        params: { tool: "offset copy of a surface", from: s.name, distanceM: d, direction: mode === "vertical" ? "vertical (z + distance)" : "along the surface normal at each vertex (positive = upper side)", builtAt: new Date().toISOString() } }]);
-      setNotices((p) => [...p, notice("Made \"{name}\": a copy of \"{src}\" moved {d} m {how}. It is a construction: it follows the original's shape, not data of its own; where the original folds tighter than the offset, the copy can cross itself.", { name, src: s.name, d: ds, how: mode === "vertical" ? tr("vertically") : tr("along its normal (upper side positive)") })]);
-    } catch (e) { setNotices((p) => [...p, e]); }
-  };
+  // TASKS.csv #5302 — Clip to a boundary and Offset copy (#4733 / #895), in viewer/importSolid.js (loaded on use; the startup bundle)
+  const surfaceTool = async (fn, s) => (await import("./viewer/importSolid.js"))[fn]({ boundaries, clipIn, offsetIn, surfaceWorldMesh, setNotices, originRef, implicitGroupRef, implicitMeshesRef, setImplicitSurfaces }, s);
+  const makeClippedSurface = (s) => surfaceTool("makeClippedSurface", s), makeOffsetSurface = (s) => surfaceTool("makeOffsetSurface", s);
   const buildVeinSolid = async () => {
     const hw = implicitSurfaces.find((x) => x.id === veinHw), fw = implicitSurfaces.find((x) => x.id === veinFw);
     const mh = surfaceWorldMesh(veinHw), mf = surfaceWorldMesh(veinFw);
@@ -4302,7 +4258,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // don't touch geometry at all. Keying the cache on the geometry's own uuid means a metadata edit
   // re-serialises nothing; only a genuinely new/regenerated mesh pays the conversion.
   const surfaceGeomCacheRef = useRef({});
-  useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint }); // TASKS.csv #3494
+  useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices }); // TASKS.csv #3494
 
   useEffect(() => {
     // Only ever hydrate ONCE per project load. viewerUiStateSeq is the store's existing
@@ -5543,7 +5499,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const launchSection = async () => {
     const [a, b] = sectionPts.current;
     const corridor = sectionCorridor;
-    const { azimuth, holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, corridor); // scatter: #1807
+    const { azimuth, holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, compare, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, corridor); // scatter: #1807
     const id = `sect_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     // TASKS.csv #1960 (Vulcan review) — two E-W sections were both 'Section 90°': the window's tabs and the linker's refusal
     // could not tell them apart. A second section at the same azimuth takes (2), (3) ...
@@ -5558,15 +5514,15 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // to an actual litho unit, tagged as that unit's upper contact, is what #98 needs to feed drawn
     // contacts into 3D surface generation as real interface points later).
     const sectionImgs = await sectionImagesFor(a, b, corridor);
-    openSectionOrSay({ id, title: name, mineralBars, barKeyRows, section: { ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: [], lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
+    openSectionOrSay({ id, title: name, mineralBars, barKeyRows, compare /* #5302 */, section: { ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: [], lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings({ id, ax: a.x, ay: a.y, bx: b.x, by: b.y }, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections) }); // #519; outlineNames: #874
   };
 
   const reopenSection = useCallback(async (s, { quiet = false } = {}) => { // quiet: TASKS.csv #876 — refresh an open window only
     const a = { x: s.ax, y: s.ay }, b = { x: s.bx, y: s.by };
-    const { holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, s.corridor, s.holeAsked ? { ...(s.scope || {}), holeAsked: s.holeAsked } : (s.scope || {}), s.id); // scatter: #1807; holeAsked: #3680
+    const { holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, compare, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, s.corridor, s.holeAsked ? { ...(s.scope || {}), holeAsked: s.holeAsked } : (s.scope || {}), s.id); // scatter: #1807; holeAsked: #3680
     const sectionImgs = await sectionImagesFor(a, b, s.corridor);
-    openSectionOrSay({ id: s.id, title: s.name, mineralBars, barKeyRows, hiddenHoleCount: Object.values(visibleHoles).filter((v) => v === false).length /* #3680 */, section: { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, azimuth: s.azimuth, corridor: s.corridor, lengthM: s.lengthM, zTop: s.zTop, zBottom: s.zBottom /* #4315 */ }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: s.contacts || [], labels: s.labels || null, lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
+    openSectionOrSay({ id: s.id, title: s.name, mineralBars, barKeyRows, compare /* #5302 */, hiddenHoleCount: Object.values(visibleHoles).filter((v) => v === false).length /* #3680 */, section: { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, azimuth: s.azimuth, corridor: s.corridor, lengthM: s.lengthM, zTop: s.zTop, zBottom: s.zBottom /* #4315 */ }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: s.contacts || [], labels: s.labels || null, lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings(s, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections), ...(quiet ? { refreshOnly: true, ifOpen: true } : {}) }); // #519 — the neighbouring sections' strings; outlineNames: #874; quiet: #876
   }, [structurePicksWithHoleAttitude, layers, layerVisible, customLayers, customVisible, assays, assayVisible, assayDisplayElements, assayStyle, assayRowShown /* #2362 */, isRowVisible, layerStyles /* #4002 — the bars */, effectiveColor, effectiveLabel, numericLayerColor, litho_units, sectionUnitTags, terrain, voxelModels, implicitSurfaces, plannedHoles, sections, sectionImages, lastLithBlock, pierceSurfaces, placedSurfaceSamples, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax /* #1807 */, mapLayers, rasters /* #4041 */]); // pierceSurfaces: #1010
 
@@ -5753,7 +5709,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const anomalyControls = <Suspense fallback={null}><SurfaceAnomalyControls cfg={layerStyles.surface_anomaly} setCfg={(cfg) => setLayerStyles((p) => ({ ...p, surface_anomaly: cfg }))} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} mapLayers={mapLayers} thresholds={geochemThresholds} result={surfaceAnomaly} drawn={surfaceSamples} /* #1819 — the class CSV holds every sample */ /></Suspense>; // #1603 — also on the Surface Geology tab
   return (
     <div style={{ display: visible ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0, width: "100%", order: bare ? 1 : 0 }}>
-      {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} />}
+      {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} setNotices={setNotices} />}
       {mode === "view" && (
         <ViewToolbar
           onSectionImage={() => setSectionGeorefOpen(true)} /* TASKS.csv #4048 */
@@ -6900,7 +6856,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
 
         </>)}
         {toolPane === "overlay" && ( // TASKS.csv #851
-          <Suspense fallback={null}><EvidenceOverlayPane solids={implicitSurfaces} solidMesh={(id) => sceneVertsToWorldFlat(implicitMeshesRef.current[id]?.geometry, originRef.current)} /* #1567 */ onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ checkedHoleIds={checkedHoleIds} /* #3344 */ /></Suspense>
+          <Suspense fallback={null}><EvidenceOverlayPane solids={implicitSurfaces} solidMesh={(id) => sceneVertsToWorldFlat(implicitMeshesRef.current[id]?.geometry, originRef.current)} /* #1567 */ onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ key={viewerUiStateSeq} /* #5311 */ checkedHoleIds={checkedHoleIds} /* #3344 */ /></Suspense>
         )}
         {toolPane === "undrilled" && ( // TASKS.csv #1139
           <Suspense fallback={null}><UndrilledZonesPane solids={closedShellsForEstimation()} onAdd={addUndrilledSolid} onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ /></Suspense>

@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { BAR_PX, BAR_GAP_PX } from "./traceBars.js";
 import { t as tr } from "../i18n.js";
+import { wholeX } from "../viewCentreShare.js"; // TASKS.csv #5302
 
 const v = new THREE.Vector3(), d3 = new THREE.Vector3();
 
@@ -62,7 +63,7 @@ export function customBarItem(bar, lane, point, origin, rlOffset, gridRl) {
 export function barItemAt(group, camera, rect, cx, cy, origin, rlOffset, gridRl) {
   const mesh = group?.visible === false ? null : group?.children?.find((c) => c.name === "custom_bars" && c.visible !== false);
   if (!mesh?.userData?.barPick) return null;
-  const pick = mesh.userData.barPick, hit = pickBar(pick, camera, rect.width, rect.height, cx - rect.left, cy - rect.top);
+  const pick = mesh.userData.barPick, hit = pickBar(pick, camera, rect.width, rect.height, wholeX(cx - rect.left), cy - rect.top);
   if (!hit) return null;
   const bar = pick.bars[hit.i], lane = mesh.userData.barLanes?.find((x) => x.lane === bar.lane);
   if (!lane) return null;

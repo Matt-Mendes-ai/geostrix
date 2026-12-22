@@ -453,7 +453,13 @@ export function projectParts(live, extra = {}) {
 // estimate run). The text is projectParts' exactly (the same cachedJson, the tables' caches warmed first). live: values that do not change
 // while it runs (the autosave's snapshot).
 const nextTask = () => new Promise((r) => setTimeout(r, 0));
+let building = 0; // TASKS.csv #5312 — the builds under way: nothing a snapshot holds may be let go (lib/mapLayerRelease.js) before its text is made
+export const partsBuilding = () => building > 0;
 export async function projectPartsSliced(live, extra = {}, pause = nextTask) {
+  building++;
+  try { return await slicedParts(live, extra, pause); } finally { building--; }
+}
+async function slicedParts(live, extra, pause) {
   const parts = [["version", JSON.stringify(PROJECT_VERSION)]];
   for (const f of FIELDS) {
     const v = savedValue(live, f.key), cold = v !== null && typeof v === "object" && !fieldJson.has(v);

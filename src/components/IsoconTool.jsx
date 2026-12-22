@@ -280,8 +280,8 @@ export default function IsoconTool({ assays: assaysIn, assayElements, onClose })
     </div>
   );
   const steps = [
-    { key: "groups", label: tr("Groups"), render: groupsStep, primary: { label: tr("Next"), disabled: !precursorIds.size || !alteredIds.size } },
-    { key: "immobile", label: tr("Immobile"), render: immobileStep, primary: { label: tr("Next"), disabled: !immobile.size } },
+    { key: "groups", label: tr("Groups"), render: groupsStep, primary: { label: tr("Next"), disabled: !precursorIds.size || !alteredIds.size }, hint: precursorIds.size && alteredIds.size ? "" : tr("Pick both groups.") },
+    { key: "immobile", label: tr("Immobile"), render: immobileStep, primary: { label: tr("Next"), disabled: !immobile.size }, hint: immobile.size ? "" : tr("Pick an immobile element.") },
     { key: "result", label: tr("Result"), render: resultStep, primary: { label: tr("Export mass-balance table (CSV)"), onClick: exportCSV, disabled: !result || !!result.error } },
   ];
   return <StepDialog title={tr("Isocon / mass-change calculator")} onClose={onClose} steps={steps} at={at} onAt={setAt} width="min(760px, 94vw)" help={helpCard} />;

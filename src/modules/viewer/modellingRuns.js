@@ -25,6 +25,7 @@ import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles
 import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
 import { foldAxis } from "../../lib/foldTrend.js"; // TASKS.csv #5251
 import { setFoldOffer, nextFoldOffer } from "../../lib/viewer/foldOffer.js";
+import { runOwner, landAway, asShown, OWN_SURFACE_TYPES } from "../../lib/interpretations.js"; // TASKS.csv #5322
 import { stackRerunHide, hideForRun, showHiddenBy } from "../../lib/viewer/stackRerun.js"; // TASKS.csv #5253 // TASKS.csv #5251, #5252
 import { isOverturnedValue } from "../../lib/layers.js"; // TASKS.csv #5244
 import { rockWithoutRows, unloggedDrilling } from "../../lib/unloggedGaps.js"; // TASKS.csv #2380
@@ -243,6 +244,11 @@ export function createModellingRuns(ctx, mcRef) {
   // TASKS.csv #3963 — a notice a run pushes BEFORE its job lands (after an await, maybe another project is shown by then) goes to the tab of its own project: the shown
   // tab's list when it is that one, that tab's stash when it is open in another, nowhere once it is closed (the banner said so)
   const noticesOf = (job) => (u) => (ctx.setNoticesFor && job?.key != null ? ctx.setNoticesFor(job.key, u) : setNotices(u));
+
+  // TASKS.csv #5322 — a run's own surfaces, block and stamp go to the interpretation it was started in, not to the one shown when it lands
+  const owner = runOwner(ctx.interpretationsNow, ctx.startedIn);
+  const ownerGone = (label) => setNotices((p) => [...p, notice("\"{label}\" was not added: its interpretation was deleted.", { label })]);
+  const fileAway = (o) => landAway({ setImplicitSurfaces, meshes: implicitMeshesRef.current, setInterpretations: ctx.setInterpretations, ...o });
 
   const runSurfaceStack = async (rawSpecs, stackOpts = {}) => {
     // TASKS.csv #2640 Stage 2 — a run that replays another (the structure fit's '(fitted)' version) gives its extent, resolution and range, and no
@@ -615,6 +621,7 @@ export function createModellingRuns(ctx, mcRef) {
     modelAbortControllerRef.current = null;
     // TASKS.csv #3953 — into the project that started it, only: shown now, at once; open in another tab, when that tab is shown; closed, never
     if (!(await landed(job))) { setTaskProgress?.((cur) => (cur && cur.label === label ? null : cur)); return; }
+    if (res.ok && owner.gone()) { setTaskProgress?.(null); ownerGone(label); return; }
     // TASKS.csv #5252 — the fold trend offer belongs to this run: a GemPy stack that solved offers its girdle axis (none without one); a
     // layer-cake (asked for, or switched to by the thin-units question, which re-runs with these options) clears it; a failed or cancelled
     // solve leaves the last result, and its offer, as they were
@@ -653,6 +660,7 @@ export function createModellingRuns(ctx, mcRef) {
       return notice("Layer-cake: each package's first top gridded through its picks ({nx} x {ny} nodes of {cell} m), each lower top the one above minus the unit's thickness. Median thickness: {th}.{cut}", { nx: g.nx, ny: g.ny, cell: Math.round(g.cell * 10) / 10, th: th || "—", cut: (cut ? tr(" Held under the top above (an unconformity cutting the units under it, or picks above it): {list}.", { list: cut }) : "") + blocks + leftOut });
     };
     const byName = Object.fromEntries((res.surfaces || []).map((s) => [s.name, s]));
+    const ownIds = []; // #5322
     const newMeshes = [], addedLabels = []; // addedLabels: #5157 — the notice names what it counts
     const missing = [];
     const unwarpScl = anisotropy.enabled ? invScales(anisoScl) : null;
@@ -760,7 +768,7 @@ export function createModellingRuns(ctx, mcRef) {
       implicitGroupRef.current?.add(mesh);
       const id = `impl_${Date.now()}_${spec.meshName}`;
       implicitMeshesRef.current[id] = mesh;
-      newMeshes.push(mesh); addedLabels.push(spec.label);
+      newMeshes.push(mesh); addedLabels.push(spec.label); if (OWN_SURFACE_TYPES.has(spec.type)) ownIds.push(id);
       // TASKS.csv #3119 — the mesh's positions and its query (lib/meshQuery.js), built once for the fold check and the order check below
       // (each built its own: 12 builds after a six-unit stack)
       let meshQ = null;
@@ -829,8 +837,10 @@ export function createModellingRuns(ctx, mcRef) {
     });
     // TASKS.csv #5253 — a new run of a Strat. stack hides (never deletes) what an earlier run of the same stack left showing; each keeps
     // hiddenByRun so the notice's Undo and Ctrl+Z (surfaceUndo.js) bring it back
-    const hidPrev = stackOpts.incropStack?.key && addedLabels.length ? stackRerunHide(implicitSurfacesRef?.current, { key: stackOpts.incropStack.key, runId, names: addedLabels }) : [];
-    if (hidPrev.length) {
+    const away = owner.away(); // #5322 — another interpretation is shown: filed there, and what this run replaces is looked for there
+    const hidPrev = stackOpts.incropStack?.key && addedLabels.length ? stackRerunHide(away ? asShown(away, implicitSurfacesRef?.current) : implicitSurfacesRef?.current, { key: stackOpts.incropStack.key, runId, names: addedLabels }) : [];
+    if (away) fileAway({ to: away, surfaceIds: ownIds, hidden: hidPrev });
+    else if (hidPrev.length) {
       for (const id of hidPrev) if (implicitMeshesRef.current[id]) implicitMeshesRef.current[id].visible = false;
       setImplicitSurfaces((p) => hideForRun(p, hidPrev, runId));
     }
@@ -981,7 +991,7 @@ export function createModellingRuns(ctx, mcRef) {
         const ground = clipGround ? (x, y) => { const v = cutGround.at(x + o.x, y + o.y); return Number.isFinite(v) ? v - o.z : NaN; } : null;
         return refineSlabs(sl, slabFactor(sl, res.block.extent, res.block.resolution), ground);
       })() : null;
-      setLastLithBlock({ ...(lowestOpen ? { openBelow: lowestOpen } : {}) /* #2917 — for 'Add unit volumes' */, ...(cakeSlabs ? { slabs: cakeSlabs } : {}) /* #5231 */, ...(Object.keys(secResults).length ? { sections: secResults, aboveLabel: aboveText } : {}), ...(exact ? { intervals: evalRows.filter((q) => "modelled" in q).map((q) => ({ hole_id: q.hole_id, from: q.row.from, to: q.row.to, logged: q.row.value, modelled: q.modelled })) } : {}), block: lbBlock, ...(clipTerrain ? { cutAtTerrain: clipTerrain.name || "terrain" } : {}), units: specs.map((sp) => ({ name: sp.meshName, label: sp.meshName, color: sp.color })), origin: { ...originRef.current }, when: new Date().toLocaleTimeString(), title: `${unitSpecs.length > 1 ? `stack ${unitSpecs.map((sp) => sp.meshName).join(" over ")}` : unitSpecs[0]?.label || unitSpecs[0]?.meshName || ""}${unitSpecs.length < specs.length ? `, ${specs.length - unitSpecs.length} fault(s)` : ""}`, structural: trendTool === "structural", /* #1554 — "stack" only for several units; a structure run offers no unit volumes */ matchedPct: chk.total ? Math.round((100 * chk.matched) / chk.total) : null });
+      setLastLithBlock({ ...(lowestOpen ? { openBelow: lowestOpen } : {}) /* #2917 — for 'Add unit volumes' */, interp: owner.id() /* #5322 */, ...(cakeSlabs ? { slabs: cakeSlabs } : {}) /* #5231 */, ...(Object.keys(secResults).length ? { sections: secResults, aboveLabel: aboveText } : {}), ...(exact ? { intervals: evalRows.filter((q) => "modelled" in q).map((q) => ({ hole_id: q.hole_id, from: q.row.from, to: q.row.to, logged: q.row.value, modelled: q.modelled })) } : {}), block: lbBlock, ...(clipTerrain ? { cutAtTerrain: clipTerrain.name || "terrain" } : {}), units: specs.map((sp) => ({ name: sp.meshName, label: sp.meshName, color: sp.color })), origin: { ...originRef.current }, when: new Date().toLocaleTimeString(), title: `${unitSpecs.length > 1 ? `stack ${unitSpecs.map((sp) => sp.meshName).join(" over ")}` : unitSpecs[0]?.label || unitSpecs[0]?.meshName || ""}${unitSpecs.length < specs.length ? `, ${specs.length - unitSpecs.length} fault(s)` : ""}`, structural: trendTool === "structural", /* #1554 — "stack" only for several units; a structure run offers no unit volumes */ matchedPct: chk.total ? Math.round((100 * chk.matched) / chk.total) : null });
       // TASKS.csv #679 — the trend's scales multiply to 1 (trendScales: iso / max * iso / int * iso / min), so a warped
       // cell has the volume of its real-space parallelepiped; dividing by the product keeps that true if it ever isn't
       const warpDet = anisotropy.enabled ? anisoScl.major * anisoScl.semiMajor * anisoScl.minor : 1;
@@ -1077,14 +1087,15 @@ export function createModellingRuns(ctx, mcRef) {
       specs.filter((s) => s.contactHoles?.length).forEach((s) => setNotices((p) => [...p, notice("{unitName}: contacts come from these holes: {list}.", { unitName: s.meshName, list: [...s.contactHoles.slice(0, 30).map(([h, n]) => `${h} (${n})`), ...(s.contactHoles.length > 30 ? [tr("+{n} more", { n: s.contactHoles.length - 30 })] : [])].join(", ") })]));
       setNotices((p) => [...p, notice(newMeshes.length > 1 ? "Added {newMeshes} surfaces: {v2}.{rangeNote}" : "Added {newMeshes} surface: {v2}.{rangeNote}", { newMeshes: newMeshes.length, v2: addedLabels.map((l) => `"${l}"`).join(", "), rangeNote })]);
       // TASKS.csv #5253 — one line, its Undo the only action: the earlier run's surfaces shown again, this run's kept
-      if (hidPrev.length) setNotices((p) => [...p, { ...notice("Hid {n} surface(s) of this stack's last run.", { n: hidPrev.length }), action: { label: tr("Undo"), run: () => setImplicitSurfaces((q) => { const r = showHiddenBy(q, [runId], { clear: true }); for (const id of r.ids) if (implicitMeshesRef.current[id]) implicitMeshesRef.current[id].visible = true; return r.list; }) } }]);
+      if (away) setNotices((p) => [...p, notice("The model is in \"{name}\", where its run started.", { name: away.name })]);
+      else if (hidPrev.length) setNotices((p) => [...p, { ...notice("Hid {n} surface(s) of this stack's last run.", { n: hidPrev.length }), action: { label: tr("Undo"), run: () => setImplicitSurfaces((q) => { const r = showHiddenBy(q, [runId], { clear: true }); for (const id of r.ids) if (implicitMeshesRef.current[id]) implicitMeshesRef.current[id].visible = true; return r.list; }) } }]);
       // Fit the camera to all newly-created meshes together (not just one) — without this, a
       // successful run can be visually indistinguishable from a silent failure: the mesh is added to
       // the scene but the camera doesn't move, so unless it happens to land inside the current view
       // the user sees nothing change and assumes the button did nothing.
       const box = new THREE.Box3();
       newMeshes.forEach((m) => box.expandByObject(m));
-      fitBox(box);
+      if (!away) fitBox(box);
     }
     // ---------- TASKS.csv #52 (a) — spread across N realisations ----------
     // Re-runs the SAME model (same extent, resolution, range, relation, anisotropy) with its interface
@@ -1175,6 +1186,8 @@ export function createModellingRuns(ctx, mcRef) {
       modelAbortControllerRef.current = null;
       setTaskProgress?.(null);
       if (!(await landed(job))) return; // TASKS.csv #3953 — the spread goes to the project the run belongs to
+      if (owner.gone()) { ownerGone(label); return; }
+      const spreadTo = owner.away(), madeVox = [], addOwn = (m) => madeVox.push(addVoxelModel(spreadTo ? { ...m, visible: false } : m)); // #5322
       const elapsed = (performance.now() - tStart) / 1000;
       if (distances.length < 3) {
         setNotices((p) => [...p, notice("Sensitivity for \"{label}\" {v} after {distances} usable realization(s){v2} — at least 3 are needed, so no spread was produced.", { label: bSpec.label, v: cancelled ? tr("cancelled") : tr("stopped"), distances: distances.length, v2: failed ? tr(" ({failed} failed in GemPy)", { failed }) : "" })]);
@@ -1262,17 +1275,18 @@ export function createModellingRuns(ctx, mcRef) {
         blockMeta.labels.forEach((label, k) => {
           if (label == null) return;
           const cells = gridValuesToCells(outExtent, outRes, er.prob[k], o, (v) => v > 0, map);
-          if (cells.length) addVoxelModel({ name: `P(${label}): share of ${er.runs} realizations`, source: "gempy-ensemble", cells, min: 0, max: 1, colorMode: "continuous", stops: sequentialStops(0, 1), params: { ...common, value: `share of realizations in which the cell is ${label} (0-1)` } });
+          if (cells.length) addOwn({ name: `P(${label}): share of ${er.runs} realizations`, source: "gempy-ensemble", cells, min: 0, max: 1, colorMode: "continuous", stops: sequentialStops(0, 1), params: { ...common, value: `share of realizations in which the cell is ${label} (0-1)` } });
           const vols = er.volumesCells.map((per) => (per[k] * cellVol) / warpDetE);
           const q = (x) => quantile(vols, x);
           const fmtV = (v) => (!Number.isFinite(v) ? "n/a" /* #1114 — the quantile is NaN when empty */ : v >= 1e9 ? `${(v / 1e9).toFixed(2)} km³` : `${(v / 1e6).toFixed(1)} Mm³`);
           volLines.push(`${label} P10 ${fmtV(q(0.1))}, P50 ${fmtV(q(0.5))}, P90 ${fmtV(q(0.9))}`);
         });
         const hCells = gridValuesToCells(outExtent, outRes, er.entropy, o, (v) => v > 0, map);
-        if (hCells.length) addVoxelModel({ name: `Entropy (bits): ${bSpec.label}, ${er.runs} realizations`, source: "gempy-ensemble", cells: hCells, min: 0, max: hMax, colorMode: "continuous", stops: sequentialStops(0, hMax), params: { ...common, value: `information entropy of the unit across realizations (0 = all agree, ${hMax.toFixed(2)} = maximal disagreement)` } });
+        if (hCells.length) addOwn({ name: `Entropy (bits): ${bSpec.label}, ${er.runs} realizations`, source: "gempy-ensemble", cells: hCells, min: 0, max: hMax, colorMode: "continuous", stops: sequentialStops(0, hMax), params: { ...common, value: `information entropy of the unit across realizations (0 = all agree, ${hMax.toFixed(2)} = maximal disagreement)` } });
         const uncertainShare = er.entropy.reduce((n, v) => n + (v > 0 ? 1 : 0), 0) / er.entropy.length;
         setNotices((p) => [...p, notice("Where the geology is uncertain ({runs} realizations): added \"P(...)\" (share of realizations with the unit, per cell) and \"Entropy\" block models; {v}% of the model box changes unit between realizations. Unit volume inside the box across realizations: {volLines}. Shares of realizations under the sigmas you entered, not probabilities in the strict sense.", { runs: er.runs, v: (100 * uncertainShare).toFixed(1), volLines: volLines.join("; ") })]);
       }
+      if (spreadTo) fileAway({ to: spreadTo, surfaceIds: [sid], voxelIds: madeVox, hidden: [ensembleBase.id] });
     }
   };
 

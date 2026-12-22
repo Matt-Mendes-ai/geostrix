@@ -15,12 +15,32 @@ export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 
 // TASKS.csv #5298 — tools with no ribbon button of their own: [name, tab, the module action that starts it (lib/menuRequests.js)]
 export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"]];
+// TASKS.csv #5217 (usability phase 6, B2) — controls INSIDE a pane: [the ribbon tool, its tab, the control's own label]. Find opens the tool as a click does, then takes the control: a step
+// tab is pressed (it only picks what the pane shows), a fold opened; a button or a choice is focused, never pressed (a choice is a setting: the stack's
+// method and contact rule, the shell's shape, the planner's saved mode). Names are the tool's and the control's own translated labels, so no new words.
+// A control the pane does not show yet (it needs data) leaves the tool open. Nothing is added to the bundle: this file is the Find chunk.
+export const INNER_COMMANDS = [
+  ["Plan survey", "geochem", "Soil grid"], ["Plan survey", "geochem", "Stream sites"],
+  ["QAQC", "geochem", "How QC samples are found"], ["Best intercepts", "geochem", "To Layout"], ["Best intercepts", "geochem", "Export report (CSV)"],
+  ["Strat. stack", "modelling", "Faults"], ["Strat. stack", "modelling", "Method"], ["Strat. stack", "modelling", "Flat-lying"], ["Strat. stack", "modelling", "Folded or steep"],
+  ["Strat. stack", "modelling", "Erode"], ["Strat. stack", "modelling", "Conformable"],
+  ["Grade shell", "modelling", "Cut-off"], ["Grade shell", "modelling", "Shape"], ["Grade shell", "modelling", "Along a trend"],
+  ["Model settings", "modelling", "Area"], ["Model settings", "modelling", "Detail"], ["Model settings", "modelling", "Trend"], ["Model settings", "modelling", "I know my trend"],
+  ["Faults", "modelling", "Other fault tools…"],
+  ["Evidence overlay", "targeting", "Occurrences"], ["Evidence overlay", "targeting", "Holes that stopped in ore"], ["Undrilled zones", "targeting", "Coverage"],
+  ["Planned holes", "targeting", "Probable grade"], ["Planned holes", "targeting", "Drill program"],
+  ["Project CRS", "maps", "Mine grid beside this CRS…"], ["Georeference", "maps", "Load image (PNG / JPG / TIFF)…"],
+  ["Spectral index", "maps", "Hyperspectral (EMIT)"], ["Spectral index", "maps", "Find scenes"], ["Satellite", "maps", "Draw area"],
+];
+export const innerName = (c, T = tr) => (c.parts ? `${T(c.parts[0])} › ${T(c.parts[1])}` : T(c.name)); // the row's name in the language on screen
 export function allCommands() {
   const tasks = TASKS.map((t) => ({ id: `task:${t.id}`, name: t.label, kind: "task", tab: null, taskId: t.id, adv: false }));
   const tools = RIBBON_COMMANDS.filter(([n, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(n)).map(([name, tab, f]) => ({ id: `${tab}:${name}`, name, kind: "tool", tab, adv: f === "a" }));
   const guides = LEARN_PATHS.map((p) => ({ id: `learn:${p.id}`, name: p.title, kind: "guide", tab: null, learnId: p.id, adv: false })); // TASKS.csv #5215 — the guided examples
   const actions = ACTION_COMMANDS.filter(([, tab]) => !HIDDEN_TABS.includes(tab)).map(([name, tab, action]) => ({ id: `${tab}:${name}`, name, kind: "action", tab, action, adv: false })); // #5298
-  return [...tasks, ...guides, ...tools, ...actions];
+  const adv = new Map(RIBBON_COMMANDS.map(([n, t, f]) => [`${t}:${n}`, f === "a"]));
+  const inner = INNER_COMMANDS.filter(([tool, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(tool)).map(([tool, tab, label]) => ({ id: `${tab}:${tool}:${label}`, name: `${tool} › ${label}`, parts: [tool, label], kind: "inner", tab, tool, label, adv: !!adv.get(`${tab}:${tool}`) })); // #5217 B2
+  return [...tasks, ...guides, ...tools, ...actions, ...inner];
 }
 
 // ---- what a tool needs (only what it is known to enforce: nothing else is ever blocked)
@@ -30,8 +50,9 @@ const NEEDS_ASSAYS = new Set(["Grade stats", "Thresholds", "Best intercepts", "C
 export function statusOf(cmd, store = {}) {
   if (cmd.kind === "task") { const r = taskRows(store).find((x) => x.id === cmd.taskId); return r && !r.ok ? { reason: r.status, fix: r.act } : null; }
   const holes = Number(store.collars?.length) || 0, els = Number(store.assayElements?.length) || 0;
-  if (NEEDS_ASSAYS.has(cmd.name) && !els) return { reason: noAssays(), fix: ASSAYS };
-  if (NEEDS_HOLES.has(cmd.name) && !holes) return { reason: noHoles(), fix: ADD };
+  const nm = cmd.tool || cmd.name; // #5217 — a control inside a pane needs what its tool needs
+  if (NEEDS_ASSAYS.has(nm) && !els) return { reason: noAssays(), fix: ASSAYS };
+  if (NEEDS_HOLES.has(nm) && !holes) return { reason: noHoles(), fix: ADD };
   return null;
 }
 
@@ -101,14 +122,14 @@ export function rank(query, list, ctx = {}) {
   const lang = ctx.lang || "en", T = ctx.tr || tr, cur = ctx.current || null;
   const q = fold(query).trim();
   if (!q) return list.filter((c) => c.kind === "task");
-  const qt = words(q), ex = qt.map((t) => expand(t, lang));
+  const qt = words(q), qn = qt.join(" "), ex = qt.map((t) => expand(t, lang));
   const scored = [];
   for (const c of list) {
-    const en = fold(c.name), nm = fold(T(c.name)), nw = [...new Set([...words(en), ...words(nm)])];
-    const kw = words(KEYWORDS[c.name] || ""), tabw = c.tab ? [...words(c.tab), ...words(TAB_NAME[c.tab] || ""), ...words(T(TAB_NAME[c.tab] || ""))] : [];
+    const en = fold(c.name), nm = fold(innerName(c, T)), nw = [...new Set([...words(en), ...words(nm)])];
+    const kw = words(KEYWORDS[c.name] || KEYWORDS[c.tool] || ""), tabw = c.tab ? [...words(c.tab), ...words(TAB_NAME[c.tab] || ""), ...words(T(TAB_NAME[c.tab] || ""))] : [];
     const pre = (t, ws) => ws.some((w) => w.startsWith(t));
     let s = 0;
-    if (en === q || nm === q) s = 1000;
+    if (en === q || nm === q || words(en).join(" ") === qn || words(nm).join(" ") === qn) s = 1000; // #5217 — 'model settings trend' is the row 'Model settings › Trend', not its longer neighbour
     else if (en.startsWith(q) || nm.startsWith(q)) s = 900;
     else if (qt.every((t) => pre(t, nw))) s = 800;
     else if (qt.every((t, i) => pre(t, nw) || pre(t, kw) || ex[i].some((term) => term.length && term.every((w) => nw.some((x) => hit(w, x)) || kw.some((x) => hit(w, x)))))) s = 600;
@@ -126,6 +147,44 @@ function ribbonButton(name) {
   const label = tr(name);
   return [...document.querySelectorAll(".ge-ribbon .ge-ribbon-btn")].find((b) => (b.getAttribute("aria-label") || b.textContent.trim()) === label || b.textContent.trim() === label);
 }
+// #5217 B2 — the control inside the pane the tool just opened: the first element, outside the ribbon, whose own text is the label (a step tab reads '2. Faults').
+// A tab is pressed, a fold opened; a button or a choice (role=radio, a setting) is only focused. -> Promise<element | null> (gives up after 8 s: the tool stays open)
+// a dialog's focus trap moves focus into its own first control on the frame after it mounts (useFocusTrap), which on a slow or busy computer can land after Find placed it:
+// keep the focus on the control for 3 s, unless the person pressed a key or clicked meanwhile
+function holdFocus(el) {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  let moved = false, n = 0;
+  const stop = () => { moved = true; };
+  window.addEventListener("keydown", stop, true); window.addEventListener("pointerdown", stop, true);
+  const again = () => {
+    if (!moved && el.isConnected && document.activeElement !== el) el.focus?.();
+    if (moved || ++n >= 20) { window.removeEventListener("keydown", stop, true); window.removeEventListener("pointerdown", stop, true); return; }
+    setTimeout(again, 150);
+  };
+  setTimeout(again, 150);
+}
+const plain = (s) => String(s ?? "").replace(/^\d+\.\s*/, "").replace(/\s+/g, " ").trim();
+export function focusInner(label, root = typeof document !== "undefined" ? document : null) {
+  const want = plain(tr(label));
+  return new Promise((resolve) => {
+    let tries = 0;
+    const look = () => {
+      const el = [...(root?.querySelectorAll('[role="tab"], [role="radio"], summary, button, h1, h2, h3, h4, [role="heading"]') || [])]
+        .find((e) => !e.closest(".ge-ribbon, .ge-toolbar") && plain(e.getAttribute("aria-label") || e.textContent) === want);
+      if (el) {
+        el.scrollIntoView?.({ block: "nearest" });
+        const role = el.getAttribute("role");
+        if (!el.disabled && (role === "tab" || (el.tagName === "SUMMARY" && !el.parentElement?.open))) el.click();
+        if (el.tagName === "BUTTON" || role === "tab" || role === "radio" || el.tagName === "SUMMARY") el.focus?.(); else { el.tabIndex = -1; el.focus?.(); }
+        holdFocus(el);
+        return resolve(el);
+      }
+      if (++tries > 80) return resolve(null); // 8 s: a pane's lazy chunk can take that long on a slow computer; the tool stays open if it never shows
+      setTimeout(look, 100);
+    };
+    look();
+  });
+}
 export function runCommand(cmd, store) {
   const need = statusOf(cmd, store);
   if (need) { runSteps(need.fix); return Promise.resolve({ ok: false, reason: need.reason }); }
@@ -136,11 +195,11 @@ export function runCommand(cmd, store) {
   return new Promise((resolve) => { // the tab's ribbon appears after the switch (a lazy tab a moment later): wait for the tool's own button, up to 4 s
     let tries = 0;
     const look = () => {
-      const b = ribbonButton(cmd.name);
+      const b = ribbonButton(cmd.tool || cmd.name);
       if (b) {
         if (b.getAttribute("aria-disabled") === "true") return resolve({ ok: false, reason: b.getAttribute("aria-description") || "" });
         if (b.disabled) return resolve({ ok: false, reason: "" });
-        b.click(); return resolve({ ok: true });
+        b.click(); return cmd.kind === "inner" ? focusInner(cmd.label).then(() => resolve({ ok: true })) : resolve({ ok: true });
       }
       if (++tries > 40) return resolve({ ok: false, reason: "" });
       setTimeout(look, 100);
