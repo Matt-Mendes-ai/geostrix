@@ -86,7 +86,7 @@ export function makeSectionPayload(c) {
     const azimuth = (Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI + 360) % 360;
     // TASKS.csv #4726 / #5210 — which holes the section takes is lib/sectionHoles.js selectSectionTraces, the same function the Buffer read-out counts with.
     // TASKS.csv #499 — each hole carries the depth runs that are actually inside the corridor and its offset from the line; everything drawn on the hole is clipped to those runs below (sectionCorridor.js).
-    const holes = selectSectionTraces(tracesRef.current, a, b, corridor, { visibleHoles, holeAsked: scope.holeAsked /* #3680 */ }).inRange.map(({ t, trace, cr }) => ({ hole_id: t.hole_id, trace, runs: cr.runs, minOffset: cr.minOffset, maxOffset: cr.maxOffset, ...(t.assumed?.length ? { assumed: t.assumed.map((sp) => ({ from: sp.from, to: sp.to })) } : {}) /* #4174 — the stretches with no survey station (unsurveyedSpans) */, ...(highlighted?.has(String(t.hole_id)) ? { highlighted: true } : {}) /* #4319 */ }));
+    const holes = (c.selectTraces /* #3678: a bent line */ || selectSectionTraces)(tracesRef.current, a, b, corridor, { visibleHoles, holeAsked: scope.holeAsked /* #3680 */ }).inRange.map(({ t, trace, cr }) => ({ hole_id: t.hole_id, trace, runs: cr.runs, minOffset: cr.minOffset, maxOffset: cr.maxOffset, ...(t.assumed?.length ? { assumed: t.assumed.map((sp) => ({ from: sp.from, to: sp.to })) } : {}) /* #4174 — the stretches with no survey station (unsurveyedSpans) */, ...(highlighted?.has(String(t.hole_id)) ? { highlighted: true } : {}) /* #4319 */ }));
     const holeIds = new Set(holes.map((h) => h.hole_id));
 
     // User request: "make the geophysics voxel display on the cross section too" (reference: a Rogue

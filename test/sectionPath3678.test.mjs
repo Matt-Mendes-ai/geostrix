@@ -2,7 +2,7 @@
 // Line A (0, 0), bend V (100, 0), B (186.603, 50): a 30 degree turn to the left. Buffer 25.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sectionPath, locate, atDistance, splitTrace, addBends, pathProblems } from "../src/lib/sectionPath.js";
+import { sectionPath, locate, atDistance, splitTrace, addBends, pathProblems, bentSectionFrom } from "../src/lib/sectionPath.js";
 
 const A = { x: 0, y: 0 }, V = { x: 100, y: 0 }, B = { x: 100 + 100 * Math.cos(Math.PI / 6), y: 100 * Math.sin(Math.PI / 6) };
 const path = sectionPath([A, V, B]);
@@ -91,4 +91,14 @@ test("turns over 90 degrees and legs the bends use up", () => {
 test("points given twice are dropped; fewer than two distinct points make no path", () => {
   assert.equal(sectionPath([A, A, V, V, B]).legs.length, 2);
   assert.equal(sectionPath([A, A]), null);
+});
+
+test("a clicked line becomes a section: numbered, its ends kept; two points or a doubling back do not", () => {
+  const r = bentSectionFrom([A, V, B, B], 25, [{ name: "Bent line 1" }], "Bent line");
+  assert.equal(r.section.name, "Bent line 2");
+  assert.equal(r.section.vertices.length, 3);
+  assert.deepEqual([r.section.ax, r.section.by, r.section.corridor], [A.x, B.y, 25]);
+  assert.match(r.section.id, /^bent_/);
+  assert.equal(bentSectionFrom([A, B], 25, [], "Bent line").error, "points");
+  assert.equal(bentSectionFrom([A, V, { x: 50, y: 20 }], 25, [], "Bent line").error, "sharp");
 });

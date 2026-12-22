@@ -40,6 +40,7 @@ import { repairSeededHues } from "../lib/assayHueRepair.js"; // TASKS.csv #3879
 const GroupMineralsModal = lazyModal(() => import("../components/GroupMineralsModal.jsx")); // TASKS.csv #4012
 const GradeEstimationModal = lazyModal(() => import("../components/GradeEstimationModal.jsx"));  // TASKS.csv #301
 const VariogramModal = lazyModal(() => import("../components/VariogramModal.jsx")); // TASKS.csv #147  // TASKS.csv #301
+const BentSectionList = lazyPart(() => import("./viewer/BentSections.jsx"), (m) => ({ default: m.BentSectionList })), BentLineButtons = lazyPart(() => import("./viewer/BentSections.jsx"), (m) => ({ default: m.BentLineButtons })); // TASKS.csv #3678
 const LocatorMap = lazyPart(() => import("../components/LocatorMap.jsx")); // startup size: shown on request
 const BasemapView = lazyModal(() => import("../components/BasemapView.jsx"));  // TASKS.csv #301
 const PromptModal = lazyPart(() => import("../components/PromptModal.jsx")); // TASKS.csv #3961: lazy (drawn only while a question is open)
@@ -539,6 +540,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     excludedIntercepts, toggleExcludedIntercept,
     softIntercepts, toggleSoftIntercept,
     interceptSets, addInterceptSet, renameInterceptSet, deleteInterceptSet, setInterceptsInSet, toggleInterceptInSet, // TASKS.csv #52 (c)
+    bentSections, // #3678
     sections, upsertSection, renameSection, deleteSection,
     sectionGroups, addSectionGroup, deleteSectionGroup, deleteAllSections, updateSections, renameSectionsBulk,
   } = store;
@@ -787,6 +789,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [sectionMode, setSectionMode] = useState(false);
   const sectionPts = useRef([]);
   const [sectionPreview, setSectionPreview] = useState(null);
+  const [bentPoints, setBentPoints] = useState(null); // TASKS.csv #3678 — the line being clicked, while Draw section is on
+  useEffect(() => { if (!sectionMode) setBentPoints(null); }, [sectionMode]);
   const launchSectionRef = useRef(null); // TASKS.csv #5374 — the second click makes the section with what is set then (buffer, layers, hidden holes), not with what was set when the tool went on
   const [sectionCorridor, setSectionCorridor] = useState(100);
   // TASKS.csv #393 — a section typed by centre / azimuth / length (blank centre = the data's centre).
@@ -5083,10 +5087,11 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const w = groundPointFromHits(raycaster, pickHits(raycaster)); // #3838 — what is under the cursor (bare ground: the surface the map is drawn on), not the reference level; #4173 — not a trace at depth
     if (!w) return;
     const world = { x: w.x, y: w.y };
+    if (bentPoints) { setBentPoints([...bentPoints, world]); sectionPts.current = [world]; setSectionPreview({ a: world }); sectionStartZ.current = w.z ?? 0; return; } // #3678: ends with Done
     sectionPts.current.push(world); sectionStartZ.current = w.z ?? 0;
     if (sectionPts.current.length === 2) { launchSectionRef.current(); sectionPts.current = []; setSectionMode(false); setSectionPreview(null); }
     else setSectionPreview({ a: world });
-  }, [sectionMode, pickHits, groundPointFromHits]);
+  }, [sectionMode, bentPoints, pickHits, groundPointFromHits]);
   // TASKS.csv #5209 / #5210 — after the first click a line follows the pointer and the Buffer read-out counts holes along it; neither re-renders this component
   useEffect(() => {
     const start = sectionMode ? sectionPreview?.a : null;
@@ -5417,7 +5422,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // (on use, like sectionDigitise.js #903), not at startup; this already returned a promise
   const openSectionOrSay = async (sent) => { const payload = { ...sent, section: { ...sent.section, unitM: mapUnitMetres() } /* #5334 */, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max })]); return r; }); };
   // TASKS.csv #759 — the section payload and its model backdrop, in viewer/sectionPayload.js since #3996 (loaded with the first section)
-  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ assayRowShown /* #5356 */, lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, tracks: planTracksRef.current /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ })(...args);
+  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload(sectionCtx())(...args);
+  const sectionCtx = () => ({ assayRowShown /* #5356 */, lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, tracks: planTracksRef.current /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ }); // #3678: a bent section is built from the same state
 
   // TASKS.csv #525 — a LEVEL PLAN: what the plane z = rl cuts and the slab rl ± half holds (hole runs, logs, assays, structures, pierces,
   // block-model cells, model surfaces, planned holes), as a section draws them (layerPrimitivesFor). #3137 — built a slice at a time in
@@ -6192,6 +6198,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             specified azi and width"). Generates N parallel sections tiling the visible voxel model(s)'
             and/or drilling's extent, added to the same saved-sections list below rather than opened all
             at once. */}
+        {bentSections.length > 0 && <BentSectionList ctx={sectionCtx} unitM={mapUnitMetres} rlOffset={rlOffsetOf(project)} askConfirm={askConfirm} askPrompt={askPrompt} />}{/* TASKS.csv #3678 */}
         {sections.length > 0 && (() => {
           // TASKS.csv #240 — user report: a single fence-series run against a large voxel model
           // produced 3144 individual sections with no easy way to manage or clear them as a unit.
@@ -6520,7 +6527,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {hl.highlighted.length > 0 && <Suspense fallback={null}><HighlightChip count={hl.highlighted.length} dimOthers={hl.dimOthers} setDimOthers={hl.setDimOthers} onZoom={zoomToHighlighted} onAdd={pasteHighlight} onClear={() => hl.setHighlighted([])} /></Suspense>}{/* #4319 */}
         {sectionGuide && sectionGuide.phase !== "drawing" && !sectionMode && <SectionGuideCard phase={sectionGuide.phase} check={sectionGuideCheck({ collars, traces: tracesRef.current, visibleHoles })} sent={!!sectionGuide.sent} onAct={guideAct} onClose={() => { setGuidePending(false); setSectionGuide(null); }} />}{/* TASKS.csv #5209 */}
         {sectionMode && ( /* TASKS.csv #4259 — armed from a pane (3D Modelling has no section button to show it): said before the first click too */
-          <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{sectionPreview ? tr("Click the end of the section.") : tr("Click the start of the section.")} <button data-btn-own="" type="button" data-section-cancel="" className="gs-btn gs-btn--sm" style={{ marginLeft: 6 }} onClick={cancelSection}>{tr("Cancel (Esc)")}</button></div>
+          <div data-section-armed="" role="status" style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", background: "var(--color-bg)", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--color-success-border)" }}>{bentPoints ? tr("Click the line, then Done.") : sectionPreview ? tr("Click the end of the section.") : tr("Click the start of the section.")}<BentLineButtons points={bentPoints} setPoints={(p) => { sectionPts.current = []; setSectionPreview(null); setBentPoints(p); }} corridor={sectionCorridor} ctx={sectionCtx} unitM={mapUnitMetres} rlOffset={rlOffsetOf(project)} done={cancelSection} setNotices={setNotices} /> <button data-btn-own="" type="button" data-section-cancel="" className="gs-btn gs-btn--sm" style={{ marginLeft: 6 }} onClick={cancelSection}>{tr("Cancel (Esc)")}</button></div>
         )}
         {/* TASKS.csv #298 — the toast is now a real ARIA live region, so setNotices() messages reach a
             screen-reader user instead of only sighted ones. Two details matter here:

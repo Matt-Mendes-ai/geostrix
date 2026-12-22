@@ -1,5 +1,6 @@
 // TASKS.csv #3678 — a section along a bent line (docs/bent-section.md): distance along the line <-> plan position. Pure, plan units only.
 import { corridorRuns, signedOffset } from "./sectionCorridor.js";
+import { arrMin, arrMax } from "./arrayStats.js";
 
 // Every point belongs to its nearest leg (a tie: the earlier one); the first and last legs carry on straight past the ends; offset is + left of the line.
 
@@ -58,7 +59,7 @@ export function splitTrace(path, trace) {
     const { dist, offset } = onLeg(path, leg, p.x, p.y);
     run.points.push({ ...p, leg, dist, offset });
   };
-  const shortest = Math.min(...path.legs.map((l) => l.len));
+  const shortest = arrMin(path.legs.map((l) => l.len));
   for (let k = 0; k < trace.length; k++) {
     const q = trace[k];
     if (k === 0) { put(q, locate(path, q.x, q.y).leg); continue; }
@@ -117,6 +118,15 @@ export function pathProblems(path, buffer) {
   return { sharp, short };
 }
 
+// a drawn polyline ([x, y] per trace point) in pieces: lifted between the two copies of a point where the trace passes a bend (breaks: their depths)
+export function liftedPieces(pts, trace, breaks) {
+  const out = [];
+  let from = 0;
+  for (let i = 1; i < pts.length; i++) if (trace[i].md === trace[i - 1].md && breaks?.includes(trace[i].md)) { out.push(pts.slice(from, i)); from = i; }
+  out.push(pts.slice(from));
+  return out;
+}
+
 // corridorRuns for a bent line: in the buffer means within it of any leg (round ends and all, as a straight section clips)
 export function pathRuns(trace, path, buffer) {
   const each = path.legs.map((l) => corridorRuns(trace, l.a, l.b, buffer)).filter((c) => c.runs.length);
@@ -129,7 +139,7 @@ export function pathRuns(trace, path, buffer) {
   // the offsets, from the line itself: at the ends of the runs and the trace points inside them
   const at = (md) => { const k = Math.max(1, trace.findIndex((p) => p.md >= md)), p = trace[k - 1], q = trace[k] || p, f = q.md === p.md ? 0 : (md - p.md) / (q.md - p.md); return locate(path, p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f).offset; };
   const offs = runs.flatMap(([f, t]) => [f, ...trace.filter((p) => p.md > f && p.md < t).map((p) => p.md), t]).map(at);
-  return { runs, minOffset: Math.min(...offs), maxOffset: Math.max(...offs) };
+  return { runs, minOffset: arrMin(offs), maxOffset: arrMax(offs) };
 }
 
 // The view draws a bent section as a straight one from (0, 0) to (length, 0): x = distance along the line, y = offset.
@@ -145,4 +155,16 @@ export function rollLine(path, line) {
 }
 export function unrollLine(path, line) {
   return line.map((p) => ({ ...p, x: locate(path, p.x, p.y).dist, y: 0 }));
+}
+
+// a new record from the clicked points (named "<label> n"), or why not: fewer than three distinct points, or a turn over 90 degrees
+export function bentSectionFrom(points, corridor, taken, label) {
+  const path = sectionPath(points);
+  if (!path || path.legs.length < 2) return { error: "points" };
+  const problems = pathProblems(path, corridor);
+  if (problems.sharp.length) return { error: "sharp" };
+  let n = 1;
+  while (taken.some((s) => s.name === `${label} ${n}`)) n++;
+  const vertices = path.points, a = vertices[0], b = vertices.at(-1);
+  return { section: { id: `bent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: `${label} ${n}`, vertices, ax: a.x, ay: a.y, bx: b.x, by: b.y, corridor }, short: problems.short.length > 0 };
 }

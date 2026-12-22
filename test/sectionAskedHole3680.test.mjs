@@ -7,7 +7,7 @@ const vm = (readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.
 const sw = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
 
 test("the band filter keeps the hole asked for by name although it is unchecked", () => {
-  assert.match(vm, /selectSectionTraces\(tracesRef\.current, a, b, corridor, \{ visibleHoles, holeAsked: scope\.holeAsked/);
+  assert.match(vm, /selectSectionTraces\)\(tracesRef\.current, a, b, corridor, \{ visibleHoles, holeAsked: scope\.holeAsked/);
   assert.match(readFileSync(new URL("../src/lib/sectionHoles.js", import.meta.url), "utf8"), /visibleHoles\[t\.hole_id\] !== false \|\| t\.hole_id === holeAsked/); // #5210
 });
 

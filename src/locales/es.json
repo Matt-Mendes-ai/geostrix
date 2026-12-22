@@ -17286,5 +17286,10 @@
   "Needs add-on {v}": "Requiere el complemento {v}",
   "P90 − P10 up to {m}{unit} (hidden)": "P90 − P10 hasta {m}{unit} (oculto)",
   "No range; grade kept.": "Sin rango; se conserva la ley.",
-  "About {t} more, up to 3.5 GB of memory.": "Unos {t} más, hasta 3,5 GB de memoria."
+  "About {t} more, up to 3.5 GB of memory.": "Unos {t} más, hasta 3,5 GB de memoria.",
+  "Bent line": "Línea quebrada",
+  "View only: no models or surfaces.": "Solo lectura: sin modelos ni superficies.",
+  "Click the line, then Done.": "Haz clic a lo largo de la línea y luego Listo.",
+  "Turn over 90°: use two sections.": "Un giro supera 90°: dibuja dos secciones.",
+  "Legs too short for this buffer.": "Tramos demasiado cortos para este margen."
 }

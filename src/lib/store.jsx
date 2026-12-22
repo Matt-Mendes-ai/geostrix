@@ -361,6 +361,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #823 — a section's hole-label settings and dragged label positions ({ mode, leaders, offsets })
   const setSectionLabels = useCallback((id, labels) => {
     setSections((p) => p.map((s) => s.id === id ? { ...s, labels } : s));
+    setBentSections((p) => (p.some((s) => s.id === id) ? p.map((s) => s.id === id ? { ...s, labels } : s) : p)); // #3678
   }, []);
   // Viewer UI state (layerVisible/categoryFilter/numericRange/legendOverride/visibleHoles/customVisible/
   // assayVisible/assayDisplayElement) is owned by ViewerModule but mirrored here (plain JSON, Sets ->
