@@ -34,3 +34,10 @@ test("Reproject all data moves every vertex, and the ends with them", () => {
   assert.deepEqual([s.ax, s.ay, s.bx, s.by], [s.vertices[0].x, s.vertices[0].y, s.vertices[2].x, s.vertices[2].y]);
   assert.equal(s.corridor, 25);
 });
+
+// the named exports must reach lazyPart as `default` (a second argument it does not take left React.lazy with nothing and closed the 3D view)
+test("the viewer's two bent-line parts are loaded by name", async () => {
+  const { readFileSync } = await import("node:fs");
+  const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  for (const name of ["BentSectionList", "BentLineButtons"]) assert.ok(v.includes(`import("./viewer/BentSections.jsx").then((m) => ({ default: m.${name} })))`), name);
+});

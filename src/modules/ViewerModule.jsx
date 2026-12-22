@@ -40,7 +40,7 @@ import { repairSeededHues } from "../lib/assayHueRepair.js"; // TASKS.csv #3879
 const GroupMineralsModal = lazyModal(() => import("../components/GroupMineralsModal.jsx")); // TASKS.csv #4012
 const GradeEstimationModal = lazyModal(() => import("../components/GradeEstimationModal.jsx"));  // TASKS.csv #301
 const VariogramModal = lazyModal(() => import("../components/VariogramModal.jsx")); // TASKS.csv #147  // TASKS.csv #301
-const BentSectionList = lazyPart(() => import("./viewer/BentSections.jsx"), (m) => ({ default: m.BentSectionList })), BentLineButtons = lazyPart(() => import("./viewer/BentSections.jsx"), (m) => ({ default: m.BentLineButtons })); // TASKS.csv #3678
+const BentSectionList = lazyPart(() => import("./viewer/BentSections.jsx").then((m) => ({ default: m.BentSectionList }))), BentLineButtons = lazyPart(() => import("./viewer/BentSections.jsx").then((m) => ({ default: m.BentLineButtons }))); // TASKS.csv #3678
 const LocatorMap = lazyPart(() => import("../components/LocatorMap.jsx")); // startup size: shown on request
 const BasemapView = lazyModal(() => import("../components/BasemapView.jsx"));  // TASKS.csv #301
 const PromptModal = lazyPart(() => import("../components/PromptModal.jsx")); // TASKS.csv #3961: lazy (drawn only while a question is open)
