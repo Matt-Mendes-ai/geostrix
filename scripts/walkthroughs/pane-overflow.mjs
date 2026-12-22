@@ -10,7 +10,7 @@
 // The count that matters is scrollX + clipped + clippedY + outside ("breaks"). Run it before and after a layout fix and compare the two JSON files.
 //
 //   Start a test Electron first (a scratch profile, never the user's; the native dialogs answer "cancelled" through scripts/walkthroughs/stub-dialogs.cjs; under scripts/heavy-lock.sh):
-//     GEOSTRIX_AUTOSAVE_DIR=<scratch out folder> NODE_OPTIONS="--require <repo>/scripts/walkthroughs/stub-dialogs.cjs" electron <repo> --remote-debugging-port=9333 --user-data-dir=<scratch profile> \
+//     GEOSTRIX_AUTOSAVE_DIR=<scratch out folder> NODE_OPTIONS="--require <stub-dialogs.cjs, copied to a path with no spaces>" electron <repo> --remote-debugging-port=9333 --user-data-dir=<scratch profile> \
 //       --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling
 //   Open a sample (the start screen's "Open Macpass"), then:
 //     node scripts/walkthroughs/pane-overflow.mjs [--out report.json]
@@ -56,17 +56,21 @@ const PAGE = String.raw`(() => {
   const clipsX = (s) => s.overflowX === "hidden" || s.overflowX === "clip";
   const scrollsX = (s) => s.overflowX === "auto" || s.overflowX === "scroll";
   function measure(root) {
-    const issues = [], cr = root.getBoundingClientRect();
+    const issues = [], cr0 = root.getBoundingClientRect();
+    const cr = { left: cr0.left + root.clientLeft, right: cr0.left + root.clientLeft + root.clientWidth }; // the visible width: a vertical scroll bar takes its share, and what sits under it is cut off
     const add = (kind, e, over) => issues.push({ kind, over: Math.round(over), el: nameOf(e), text: t(e).slice(0, 48), path: pathOf(e, root) });
+    const overlay = new Map(); // an element inside a dialog, or a fixed overlay, that the pane only hosts: it belongs to its own measurement, not to the pane's
+    const inOverlay = (e) => { if (overlay.has(e)) return overlay.get(e); let r = false; for (let a = e; a && a !== root && !r; a = a.parentElement) { if (overlay.has(a)) { r = overlay.get(a); break; } r = a.getAttribute("role") === "dialog" || getComputedStyle(a).position === "fixed"; } overlay.set(e, r); return r; };
     const rs = getComputedStyle(root);
     if (root.scrollWidth > root.clientWidth + 1 && (scrollsX(rs) || clipsX(rs))) add("scrollX", root, root.scrollWidth - root.clientWidth);
     for (const e of root.querySelectorAll("*")) {
-      if (SKIP.has(e.tagName) || e instanceof SVGElement || !shown(e)) continue;
+      if (SKIP.has(e.tagName) || e instanceof SVGElement || !shown(e) || inOverlay(e)) continue;
       const s = getComputedStyle(e), r = e.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
-      if (clipsX(s) && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) add(s.textOverflow === "ellipsis" ? "ellipsis" : "clipped", e, e.scrollWidth - e.clientWidth);
-      else if (scrollsX(s) && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) add("scrollInner", e, e.scrollWidth - e.clientWidth);
-      if ((s.overflowY === "hidden" || s.overflowY === "clip") && e.scrollHeight > e.clientHeight + 2 && e.clientHeight > 0 && s.whiteSpace !== "nowrap" && e.tagName !== "TEXTAREA") add("clippedY", e, e.scrollHeight - e.clientHeight);
+      const field = e.tagName === "INPUT" || e.tagName === "SELECT" || e.tagName === "TEXTAREA" || /grab|crosshair|move/.test(s.cursor) || !!e.querySelector("img, canvas"); // a field scrolls its own long value, and a map or a picture (dragged or drawn on) clips on purpose: not a break
+      if (!field && clipsX(s) && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) add(s.textOverflow === "ellipsis" ? "ellipsis" : "clipped", e, e.scrollWidth - e.clientWidth);
+      else if (!field && scrollsX(s) && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) add("scrollInner", e, e.scrollWidth - e.clientWidth);
+      if ((s.overflowY === "hidden" || s.overflowY === "clip") && e.scrollHeight > e.clientHeight + 2 && e.clientHeight > 0 && s.whiteSpace !== "nowrap" && e.tagName !== "TEXTAREA" && !field && (!s.webkitLineClamp || s.webkitLineClamp === "none")) add("clippedY", e, e.scrollHeight - e.clientHeight);
       if (r.right > cr.right + 1.5 || r.left < cr.left - 1.5) {
         let cut = false; for (let a = e.parentElement; a && a !== root; a = a.parentElement) { const as = getComputedStyle(a); if (clipsX(as) || scrollsX(as)) { cut = true; break; } }
         if (!cut) add("outside", e, Math.max(r.right - cr.right, cr.left - r.left));
@@ -75,7 +79,7 @@ const PAGE = String.raw`(() => {
     return issues;
   }
   const visible = (sel) => [...document.querySelectorAll(sel)].filter(shown);
-  const panelOf = () => document.querySelector(".ge-panel");
+  const panelOf = () => [...document.querySelectorAll(".ge-panel")].find(shown) || null; // the tabs stay mounted, hidden: the first .ge-panel is rarely the one on screen
   window.__ovf = {
     tabs: () => [...document.querySelectorAll(".ge-toolbar .ge-tool-btn[data-tier]")].map((b) => t(b) || b.getAttribute("aria-label") || ""),
     async tab(i, mode) {
@@ -87,7 +91,7 @@ const PAGE = String.raw`(() => {
     tools: () => [...document.querySelectorAll(".ge-ribbon-btn:not(.ge-ribbon-more-btn)")].map((b, i) => ({ i, label: b.getAttribute("aria-label") || t(b), shown: shown(b) && !b.closest("[data-ovf]") })),
     async setSize(v) { const s = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "larger")); if (!s) return false; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set; set.call(s, v); s.dispatchEvent(new Event("change", { bubbles: true })); await sleep(500); return document.documentElement.style.getPropertyValue("--text-bump"); },
     async setSidebar(w) { // drag the handle after the sidebar until the sidebar is w px wide (the hook clamps to 220..640)
-      const p = panelOf(); const h = p && p.nextElementSibling; if (!h) return null;
+      const p = panelOf(); const h = p && (p.closest(".ge-panel-outer") || p).nextElementSibling; if (!h) return null;
       const x0 = h.getBoundingClientRect().left + 2, rtl = document.documentElement.dir === "rtl", dx = (w - p.getBoundingClientRect().width) * (rtl ? -1 : 1);
       h.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x0, clientY: 300, button: 0, pointerId: 1 }));
       window.dispatchEvent(new PointerEvent("pointermove", { clientX: x0 + dx, clientY: 300, pointerId: 1 })); await sleep(150);
@@ -99,17 +103,16 @@ const PAGE = String.raw`(() => {
     probe() { // what is open now: the dialogs, and the panes in the sidebar
       const out = [];
       for (const d of visible("[role=dialog]")) out.push({ kind: "dialog", label: t(d.querySelector("h1,h2,h3,[data-step-title],header") || d).slice(0, 50), issues: measure(d) });
-      for (const h of visible(".ge-pane-header")) { const p = panelOf(); let root = h.parentElement; while (root && root.parentElement && root.parentElement !== p && !root.matches("[role=dialog]")) root = root.parentElement; out.push({ kind: "pane", label: t(h.querySelector(".ge-pane-title") || h).slice(0, 50), issues: measure(root && root !== h ? root : h.parentElement) }); }
+      for (const h of visible(".ge-pane-header")) out.push({ kind: "pane", label: t(h.querySelector(".ge-pane-title") || h).slice(0, 50), issues: measure(h.closest("[role=dialog]") || h.closest(".ge-panel") || h.parentElement) });
       return out;
     },
-    async closeAll() {
-      for (let k = 0; k < 4; k++) {
-        const open = visible("[role=dialog]"), panes = visible(".ge-pane-header");
-        if (!open.length && !panes.length) return true;
-        const b = [...document.querySelectorAll("[role=dialog] button, .ge-pane-close")].filter(shown).find((x) => x.classList.contains("ge-pane-close") || /^(close|cancel|done|×|✕)$/i.test((x.getAttribute("aria-label") || t(x)).trim()));
-        if (b) { b.click(); await sleep(350); } else break;
+    async closeAll() { // a dialog by its Close / Cancel / Done, a pane by its own close button; a pane with none (Maps) stays until another tool replaces it: not stuck
+      for (let k = 0; k < 6; k++) {
+        const b = [...document.querySelectorAll("[role=dialog] button, .ge-pane-close")].filter(shown).find((x) => !x.classList.contains("ge-pane-help") && !/^help\b/i.test(x.getAttribute("aria-label") || "") && (x.classList.contains("ge-pane-close") || /^(close|cancel|done|×|✕)$/i.test((x.getAttribute("aria-label") || t(x)).trim())));
+        if (!b) break;
+        b.click(); await sleep(350);
       }
-      return !visible("[role=dialog]").length && !visible(".ge-pane-header").length;
+      return !visible("[role=dialog]").length;
     },
     baseline: () => { const p = panelOf(); return p ? measure(p) : []; },
   };

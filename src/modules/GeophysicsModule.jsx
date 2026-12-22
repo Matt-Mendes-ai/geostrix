@@ -2983,11 +2983,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         {/* TASKS.csv #4070 part 2 (side 2) — one question; Fetch is the gold primary. The source CRS, crop, online source and detail shape the next fetch or
             import, so they sit in Fine-tune; the long explanations are on the Terrain Help page. */}
         <StepPane id="terrain" label={tr("Terrain")} steps={[{ key: "terrain", label: tr("Terrain"), question: tr("Where does the ground come from?"), body: (<>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button className="gs-btn" style={{ flex: 1 }} onClick={() => terrainInput.current.click()} disabled={terrainBusy}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>{/* #5217 B3: the two buttons stack when the pane is narrow */}
+          <button className="gs-btn" style={{ flex: "1 1 120px" }} onClick={() => terrainInput.current.click()} disabled={terrainBusy}>
             {terrainBusy && !srtmProgress ? <Loader2 size={14} className="spin" /> : <Mountain size={14} />} {terrainBusy && !srtmProgress ? tr("Reading…") : terrain ? tr("Replace terrain…") : tr("Import SRTM/DEM…")}
           </button>
-          <button className="gs-btn gs-btn--primary" style={{ flex: 1 }} /* #4070 part 2: the Terrain pane's gold primary; gs-primary-alt: shown instead of the survey pane */
+          <button className="gs-btn gs-btn--primary" style={{ flex: "1 1 120px" }} /* #4070 part 2: the Terrain pane's gold primary; gs-primary-alt: shown instead of the survey pane */
             onClick={openSrtmPicker}
             disabled={terrainBusy}
             title={tr("Pick an area on a map and fetch elevation for it — no manual download needed")}
@@ -3512,7 +3512,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           ].map((o) => (
             <div key={o.help} style={{ padding: "8px 10px", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 8, background: "var(--color-bg)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <button className="gs-btn gs-btn--block" style={{ flex: 1, marginBottom: 0 }} type="button" onClick={o.go}>{o.label}</button>
+                <button className="gs-btn gs-btn--block" style={{ flex: 1, minWidth: 0, marginBottom: 0 }} type="button" onClick={o.go}>{o.label}</button>
                 <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp(o.help)} aria-label={tr("Help: {name}", { name: o.label })} title={tr("Help for this tool (F1, works offline)")}>?</button>
               </div>
               <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 5 }}>{o.text}</div>
