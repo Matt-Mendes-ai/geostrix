@@ -147,3 +147,19 @@ test("the store asks: save a copy, overwrite, or cancel", { timeout: 30000 }, as
     assert.notEqual(tab().filePath, own, "the tab is now the copy");
   } finally { await act(() => r.unmount()); }
 });
+
+test("in 'File changed', Save a copy is the highlighted button and takes the first focus; Overwrite is plain", async () => {
+  const { buildSync } = await import("esbuild"), { pathToFileURL, fileURLToPath } = await import("node:url");
+  const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
+  const entry = fileURLToPath(new URL("../src/components/SaveRecoveredModal.jsx", import.meta.url));
+  const dir = fs.mkdtempSync(path.join(path.dirname(entry), "../../test/.tmp5319-"));
+  try {
+    const out = path.join(dir, "m.mjs");
+    fs.writeFileSync(out, buildSync({ entryPoints: [entry], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text);
+    const Modal = (await import(pathToFileURL(out).href)).default;
+    const buttons = (changed) => Object.fromEntries([...renderToStaticMarkup(React.createElement(Modal, { file: "a", changed, onAnswer: () => {} })).matchAll(/<button([^>]*)>/g)]
+      .map((m) => [m[1].match(/data-testid="save-recovered-(\w+)"/)[1], { primary: m[1].includes("gs-btn--primary"), focus: m[1].includes("data-autofocus") }]));
+    assert.deepEqual(buttons(true), { cancel: { primary: false, focus: false }, new: { primary: true, focus: true }, over: { primary: false, focus: false } });
+    assert.deepEqual(buttons(false), { cancel: { primary: false, focus: false }, new: { primary: false, focus: false }, over: { primary: true, focus: false } });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
