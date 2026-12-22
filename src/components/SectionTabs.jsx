@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import ExportToast from "./ExportToast.jsx";
 import SectionWindow from "./SectionWindow.jsx";
 import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343
-import { getSectionData, onSectionData, onSectionShow, closeSectionTab, popOutSectionTab, setSectionTabUnsaved } from "../lib/desktop.js";
+import { getSectionData, onSectionData, onSectionShow, closeSectionTab, popOutSectionTab, setSectionTabUnsaved, sendSectionContacts } from "../lib/desktop.js";
 import { t as tr } from "../lib/i18n.js";
 import { askConfirm, askAlert } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 
@@ -45,7 +45,7 @@ export default function SectionTabs() {
   };
   const close = async (id) => {
     if (unsaved.current.has(id) && !await askConfirm(tr("Some lines on this section have not been saved. Close it and lose them?"))) return;
-    unsaved.current.delete(id);
+    if (unsaved.current.delete(id)) sendSectionContacts({ id, draft: null }); // #5339 — the lines given up are not kept
     leave(id); closeSectionTab(id);
   };
   const popOut = async (payload) => {

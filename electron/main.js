@@ -617,6 +617,7 @@ async function mayCloseSectionsAsk(win, ids) {
   const answer = await askRenderer(win, { title: t.title, message: at.length > 1 ? `${t.message} (${at.length})` : t.message, detail: t.detail, buttons: [{ label: t.close, value: "close" }, { label: t.cancel, value: "cancel", primary: true }], cancelValue: "cancel" });
   if (answer !== "close") return false;
   at.forEach((id) => sectionUnsaved.delete(id));
+  at.forEach((id) => mainWindow?.webContents.send("section-contacts", { id, draft: null })); // #5339 — the lines given up are not kept
   return true;
 }
 ipcMain.on("section-tab-unsaved", (_e, id, unsaved, text) => {

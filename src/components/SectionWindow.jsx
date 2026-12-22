@@ -108,7 +108,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   // both ways at its own VE (the click mapping goes through the SVG's own transform); off, it is full width and scrolls, for detail.
   const [fitWhole, setFitWhole] = useState(() => { try { return localStorage.getItem("geostrix.sectionFit") !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem("geostrix.sectionFit", fitWhole ? "1" : "0"); } catch { /* storage off */ } }, [fitWhole]);
-  const unsavedRef = useRef(false);
+  const unsavedRef = useRef(false), draftSent = useRef(false); // draftSent: #5339
   const [drawing, setDrawing] = useState(false);
   // TASKS.csv #519 — snap clicks to the logged contacts / traces, and edit a finished string's vertices
   const outlineListId = `ge-outline-names${useId().replace(/:/g, "")}`; // #1303 — one per tab
@@ -221,13 +221,21 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   useEffect(() => {
     const takeLabels = (d) => { if (!d) return; setLabels(d.labels ? { mode: "collar", leaders: "auto", ...d.labels, offsets: d.labels.offsets || {} } : { mode: "collar", leaders: "auto", offsets: {} }); }; // #823 — a section without saved labels starts from the defaults
     // TASKS.csv #876 — a quiet refresh (an explicit surface was rebuilt) updates the drawing but keeps what is being drawn
-    const off = onSectionData((d0) => { if (!tabId || d0.id !== tabId) return; const d = unpackSectionPayload(d0); /* #2343 */ /* #1303 — other tabs share this window */ if (d.refreshOnly) { setData((prev) => ({ ...d, contacts: prev?.contacts })); const r = document.documentElement.dataset; r.sectionRefreshes = String((Number(r.sectionRefreshes) || 0) + 1); return; } setData(d); if (!unsavedRef.current) { setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); } /* #1323 — reopening the section must not wipe lines not saved yet */ takeLabels(d); });
-    if (initial) { setData(initial); setContacts(initial.contacts || []); setSavedKey(initial.savedContactsKey ?? contactsKey(initial.contacts)); takeLabels(initial); } // #1303 — from the tab host; savedContactsKey: #1323, a popped-out section keeps its unsaved state
+    // TASKS.csv #5339 — the lines not saved when this section was last held: shown, with the saved lines still the ones to compare against
+    const takeDraft = (d) => {
+      const x = d.draft;
+      if (!x) return;
+      draftSent.current = true;
+      setContacts(x.contacts || []);
+      if (x.drawPoints?.length) { setKindPick(x.kind || "contact"); setUnitPick(x.unit || ""); setDrawPoints(x.drawPoints); setDrawing(true); }
+    };
+    const off = onSectionData((d0) => { if (!tabId || d0.id !== tabId) return; const d = unpackSectionPayload(d0); /* #2343 */ /* #1303 — other tabs share this window */ if (d.refreshOnly) { setData((prev) => ({ ...d, contacts: prev?.contacts })); const r = document.documentElement.dataset; r.sectionRefreshes = String((Number(r.sectionRefreshes) || 0) + 1); return; } setData(d); if (!unsavedRef.current) { setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); } /* #1323 — reopening the section must not wipe lines not saved yet */ takeLabels(d); });
+    if (initial) { setData(initial); setContacts(initial.contacts || []); setSavedKey(initial.savedContactsKey ?? contactsKey(initial.contacts)); takeDraft(initial); takeLabels(initial); } // #1303 — from the tab host; savedContactsKey: #1323, a popped-out section keeps its unsaved state
     const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
     const id = params.get("id");
     if (id) {
       const raw = sessionStorage.getItem(id);
-      if (raw) { const d = JSON.parse(raw); setData(d); setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeLabels(d); }
+      if (raw) { const d = JSON.parse(raw); setData(d); setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); takeLabels(d); }
     }
     return off;
   }, []);
@@ -343,6 +351,12 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const tagExplicit = data?.unitTags?.explicit || []; // TASKS.csv #811 — a line drawn for an explicit surface is one of its hard lines
   // TASKS.csv #1193 — a surface and a logged unit can share a name: "VCL" was listed twice and both fed the explicit surface. A line now says which it is for.
   const pickName = unitPick.replace(/^e:/, ""), pickExplicit = unitPick.startsWith("e:") || (tagExplicit.includes(unitPick) && !lithoUnits.includes(unitPick));
+  // TASKS.csv #5339 — the main window keeps what is not saved yet (in the project, so it is unsaved work and reaches the recovery copy)
+  useEffect(() => {
+    if (!data?.id || (!unsaved && !draftSent.current)) return undefined;
+    const t = setTimeout(() => { draftSent.current = unsaved; sendSectionContacts({ id: data.id, draft: unsaved ? { contacts, drawPoints, kind: kindPick, unit: unitPick } : null }); }, 300);
+    return () => clearTimeout(t);
+  }, [unsaved, contacts, drawPoints]);
   const startDrawing = () => { if (!unitPick) return; setDrawing(true); setDrawPoints([]); };
   const cancelDrawing = () => { setDrawing(false); setDrawPoints([]); };
   const undoPoint = () => setDrawPoints((p) => p.slice(0, -1));
@@ -587,7 +601,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             <Camera size={14} /> {snapped ? tr("Sent ✓") : tr("Snapshot to Layout")}
           </button>
             <SectionToolbarGroup id="output" summary={tr("Export")} align="right">
-          {onPopOut && !drawing && <button onClick={() => onPopOut({ ...data, contacts, labels, savedContactsKey: savedKey })} className="gs-btn gs-btn--sm" title={tr("Open this section in a window of its own, to compare it beside another. It uses more memory than a tab.")}>{tr("Own window")}</button>}{/* #1303 */}
+          {onPopOut && !drawing && <button onClick={() => onPopOut({ ...data, draft: undefined, contacts, labels, savedContactsKey: savedKey })} className="gs-btn gs-btn--sm" title={tr("Open this section in a window of its own, to compare it beside another. It uses more memory than a tab.")}>{tr("Own window")}</button>}{/* #1303 */}
           <button onClick={exportPNG} className="gs-btn gs-btn--sm" title={tr("Export section → PNG")}><Download size={14} />{" "}{tr("PNG")}</button>
           <button onClick={exportSVG} className="gs-btn gs-btn--sm" title={tr("Export section → SVG")}><Download size={14} />{" "}{tr("SVG")}</button>
           <button onClick={exportPDF} className="gs-btn gs-btn--sm" title={tr("Export section → PDF")}><FileText size={14} />{" "}{tr("PDF")}</button>

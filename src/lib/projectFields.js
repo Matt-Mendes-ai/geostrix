@@ -476,6 +476,16 @@ async function slicedParts(live, extra, pause) {
 export const joinParts = (parts) => `{${parts.map(([k, j]) => `${keyJson(k)}:${j}`).join(",")}}`;
 export const projectJson = (live, extra = {}) => joinParts(projectParts(live, extra));
 
+// TASKS.csv #5339 — a section's lines not saved yet, kept in project.sectionDrafts so they count as unsaved work and reach the file and the recovery
+// copy. -> the same project when nothing changes; null removes the draft
+export function withSectionDraft(project, id, draft) {
+  const had = project?.sectionDrafts?.[id];
+  if (!id || JSON.stringify(had ?? null) === JSON.stringify(draft ?? null)) return project;
+  const { sectionDrafts, ...rest } = project, next = { ...sectionDrafts };
+  if (draft) next[id] = draft; else delete next[id];
+  return Object.keys(next).length ? { ...rest, sectionDrafts: next } : rest;
+}
+
 // TASKS.csv #513 — does this project hold anything worth a crash-recovery autosave (and should a recovered
 // autosave go into its own tab rather than replace it)? Derived from FIELDS — any field that is not view state
 // and is not empty — instead of a hand-kept list: that list (collars, assays, layers, sections, surface
