@@ -3,7 +3,8 @@
 // What it reproduces: the raw engine words in the line ("… could not be loaded: <words>") and, for the WA uranium sample, a grey line that left on its own.
 //   node scripts/walkthroughs/messages5217b4.mjs make <dir>        copies five bundled samples into <dir> and damages them
 //   GEOSTRIX_SAMPLE_DATA_DIR=<dir> GEOSTRIX_AUTOSAVE_DIR=<out> electron . --remote-debugging-port=9468 --inspect=9238 --user-data-dir=<scratch>   (an unpackaged run only)
-//   GEOSTRIX_AUTOSAVE_DIR=<out> node scripts/walkthroughs/messages5217b4.mjs run [shot prefix]   (exports land in <out> without a dialog; Windows, for the lock)
+//   GEOSTRIX_AUTOSAVE_DIR=<out> node scripts/walkthroughs/messages5217b4.mjs run [shot prefix] [export]   (exports land in <out> without a dialog;
+//     Windows, for the lock. "export" does only the locked export, on the empty project of a fresh profile)
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -16,7 +17,7 @@ const BROKEN = {
   wa_gold: { gone: ["assays.csv"], junk: [] },
 };
 const SAMPLES = [["blake", 2], ["osborne", 1], ["mount_raymond", 3], ["wa_uranium", 2], ["wa_gold", 1]]; // [menu id, failures to wait for]
-const [mode, arg] = process.argv.slice(2);
+const [mode, arg, only] = process.argv.slice(2);
 
 if (mode === "make") {
   for (const [dir, { gone, junk }] of Object.entries(BROKEN)) {
@@ -62,7 +63,7 @@ const read = () => app.run(`(async () => {
 })()`);
 
 let total = 0;
-for (const [id, want] of SAMPLES) {
+for (const [id, want] of only ? [] : SAMPLES) {
   await main.run(`process.mainModule.require("electron").BrowserWindow.getAllWindows()[0].webContents.send("menu", "sample:${id}")`);
   let notes = [];
   for (let i = 0; i < 40 && notes.length < want; i++) { await sleep(1500); notes = await read(); }
@@ -78,6 +79,7 @@ for (const [id, want] of SAMPLES) {
   }
 }
 // a table with a header row and nothing under it, dropped on the 3D View: one of the import messages
+if (!only) {
 await app.run(`(async () => { const dt = new DataTransfer(); dt.items.add(new File(["hole_id,from,to,au_ppm\\n"], "empty_assays.csv", { type: "text/csv" }));
   const to = document.querySelector("canvas") || document.body; for (const t of ["dragenter", "dragover", "drop"]) to.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true }));
   await new Promise((r) => setTimeout(r, 4000)); })()`);
@@ -85,6 +87,7 @@ const empty = (await read()).filter((n) => /empty_assays/.test(n.text));
 console.log(`--- empty CSV: ${empty.length}`);
 for (const n of empty) console.log(`  [${n.error ? "error" : "grey "}] ${n.text}`);
 total += empty.length;
+}
 // an export over a file another program holds: a box as a solid, exported as DXF once, then again while PowerShell keeps that file open
 const out = process.env.GEOSTRIX_AUTOSAVE_DIR;
 if (out && process.platform === "win32") {
@@ -94,14 +97,17 @@ if (out && process.platform === "win32") {
     let input = document.querySelector('input[type=file][accept*=".obj"]');
     if (!input) { [...document.querySelectorAll(".ge-ribbon-btn")].find((b) => /implicit surface/i.test((b.getAttribute("aria-label") || "") + b.textContent))?.click(); await s(2500); input = document.querySelector('input[type=file][accept*=".obj"]'); }
     if (!input) return "no import input";
+    // one solid, so the surface takes the file's name
     const o = [421700, 7010200, 900]; let obj = "o boxA\\n";
     for (const [i, j, k] of [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]]) obj += "v " + (o[0] + i * 100) + " " + (o[1] + j * 80) + " " + (o[2] + k * 60) + "\\n";
     for (const [a, b, c, d] of [[1,4,3,2],[5,6,7,8],[1,2,6,5],[2,3,7,6],[3,4,8,7],[4,1,5,8]]) obj += "f " + a + " " + b + " " + c + "\\nf " + a + " " + c + " " + d + "\\n";
     const dt = new DataTransfer(); dt.items.add(new File([obj], "boxes.obj", { type: "text/plain" })); input.files = dt.files; input.dispatchEvent(new Event("change", { bubbles: true })); await s(6000);
     const dxf = () => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "DXF" && b.getClientRects().length);
-    const row = [...document.querySelectorAll("div")].filter((d) => d.getClientRects().length && d.textContent === "boxes \u2014 boxA (imported)").pop();
-    if (!row) return "no solid row";
-    for (let el = row, i = 0; el && i < 3 && !dxf(); el = el.parentElement, i++) { (el.querySelector('[aria-expanded="false"]') || row).click(); await s(900); }
+    const name = () => [...document.querySelectorAll("div")].find((d) => d.textContent === "boxes (imported)" && d.parentElement.querySelector('[title="Type & relationships"]'));
+    for (let i = 0; i < 30 && !name(); i++) { await s(1000); document.querySelector('[role=dialog] .gs-btn--primary, [role=alertdialog] .gs-btn--primary')?.click(); } // a question first (a solid far from the holes)
+    if (!name()) return "no solid row: " + (document.querySelector('[role=dialog], [role=alertdialog], [aria-label="Recent messages"]')?.textContent || "").slice(0, 300);
+    name().parentElement.querySelector('[title="Type & relationships"]').click();
+    for (let i = 0; i < 10 && !dxf(); i++) await s(700);
     if (!dxf()) return "no DXF button";
     dxf().click(); await s(4000); return "exported"; })()`);
   const held = fs.existsSync(out) && fs.readdirSync(out).find((f) => f.endsWith(".dxf"));
@@ -118,7 +124,7 @@ if (out && process.platform === "win32") {
   }
 }
 // the sidebar at its narrowest, in Arabic then English, with a long path behind More: the words keep the row's width and nothing scrolls sideways
-for (const lang of ["ar", "en"]) {
+for (const lang of only ? [] : ["ar", "en"]) {
   await app.run(`(async () => { localStorage.setItem("geostrix-sidebar-width", "220"); // switching language re-mounts the app, which reads it again
     const s = [...document.querySelectorAll("select")].find((x) => [...x.options].some((o) => o.value === "ar")); if (!s) return;
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "${lang}"); s.dispatchEvent(new Event("change", { bubbles: true }));
