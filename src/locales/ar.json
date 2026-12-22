@@ -4570,7 +4570,6 @@
   "Plan a hole": "تخطيط ثقب",
   "Click the collar position{v}…": "انقر موضع الفوهة{v}…",
   " (snaps to the ground surface)": " (يلتصق بسطح الأرض)",
-  " (no terrain on this section: the click's elevation is used)": " (لا تضاريس على هذا المقطع: يُستخدم ارتفاع النقرة)",
   "Click the target…": "انقر الهدف…",
   "· dip": "· الميل",
   "to target": "حتى الهدف",
@@ -5799,7 +5798,6 @@
   "{unitName}: modelling-code assignments followed: {assignedIn} interval(s) re-coded into it used, {assignedOut} logged as it but re-coded to another code left out.": "{unitName}: اتُّبعت تعيينات رموز النمذجة: استُخدم {assignedIn} فاصل أُعيد ترميزه إلى هذه الوحدة، واستُبعد {assignedOut} مسجل بها لكن أُعيد ترميزه إلى رمز آخر.",
   "{unitName}: {n} drawn cross-section contact(s) were NOT used — tick \"Include drawn cross-section contacts\" to add them.": "{unitName}: لم يُستخدم {n} من التماسات المرسومة على المقاطع — فعّل «تضمين التماسات المرسومة في المقاطع» لإضافتها.",
   "Drawn cross-section contacts not used by this run (their unit matches none of its units): {v}. Re-tag them in the section window, or add that unit to the run.": "تماسات مرسومة على المقاطع لا يستخدمها هذا التشغيل (وحدتها لا تطابق أيًا من وحداته): {v}. أعد وسمها في نافذة المقطع، أو أضف تلك الوحدة إلى التشغيل.",
-  "Click points around the {unitPick} outline; it closes itself on Finish… ({drawPoints} so far)": "انقر حول محيط {unitPick}؛ يُغلق تلقائيًا عند الإنهاء… ({drawPoints} حتى الآن)",
   "Click points along {unitPick}… ({drawPoints} so far)": "انقر على امتداد {unitPick}… ({drawPoints} حتى الآن)",
   " Cut at the terrain.": " مقطوعة عند التضاريس.",
   "+ New": "+ جديد",
@@ -15828,7 +15826,6 @@
   "Saved at {s}× instead of 2×: the log is too tall for a full PNG.": "حُفظ بـ {s}× بدل 2×: السجل أطول من أن يكون PNG كاملًا.",
   "Sent to Layout. Use a shorter depth range, or the SVG or PNG: labels print at about {pt} pt.": "أُرسل إلى التخطيط. استخدم مدى عمق أقصر، أو SVG أو PNG: تُطبع التسميات بنحو {pt} pt.",
   "{label} — alpha {alpha}° only (no beta): the dashed line is the most likely one ({v})": "{label} — ألفا {alpha}° فقط (دون بيتا): الخط المتقطع هو الأرجح ({v})",
-  "Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.": "تحرير \"{v}\": اسحب رأساً، وAlt-نقر لحذفه، وانقر الخط لإضافة رأس{v2}. «حفظ التماسات» يحتفظ بالتغييرات.",
   "pale sleeve: path assumed": "الغلاف الباهت: المسار مفترض",
   "Choose an element or a log.": "اختر عنصرًا أو سجلًا.",
   "{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.": "{name} بيانات تحليل: فُتح في استيراد التحاليل في الجيوكيمياء، الذي يسأل أي الأعمدة عناصر. ليست تحاليل؟ ألغِ هناك واستخدم + إضافة طبقة CSV في الشريط الجانبي لـ StrixViewer (كل الأدوات) لاستيراده كطبقة.",
@@ -17287,5 +17284,12 @@
   "No range; grade kept.": "لا نطاق؛ بقي المحتوى.",
   "About {t} more, up to 3.5 GB of memory.": "نحو {t} إضافية، وحتى 3.5 غيغابايت من الذاكرة.",
   "Added {k} level grid(s) from {lo} to {hi} m, every {step} m (IDW {c}, blanked > {b}).{v}": "أُضيفت {k} شبكة مستوى من {lo} إلى {hi} م، كل {step} م (IDW {c}، مُقنَّعة بعد {b}).{v}",
-  "Made in feet: values may be wrong. Run again.": "أُنشئ بالأقدام: قد تكون القيم خاطئة. أعد التشغيل."
+  "Made in feet: values may be wrong. Run again.": "أُنشئ بالأقدام: قد تكون القيم خاطئة. أعد التشغيل.",
+  " (no terrain here: the click's elevation is used)": " (لا تضاريس على هذا المقطع: يُستخدم ارتفاع النقرة)",
+  "Click points around the {unitPick} outline; Finish closes it… ({drawPoints} so far)": "انقر حول محيط {unitPick}؛ يُغلق تلقائيًا عند الإنهاء… ({drawPoints} حتى الآن)",
+  "Editing \"{v}\": drag a vertex, Alt-click deletes it, click the line to add one{v2}. Save contacts keeps it.": "تحرير \"{v}\": اسحب رأساً، وAlt-نقر لحذفه، وانقر الخط لإضافة رأس{v2}. «حفظ التماسات» يحتفظ بالتغييرات.",
+  "Section DXF: flat drawing, 1:1": "DXF للمقطع: رسم مسطح، 1:1",
+  "3D DXF: on the section line, in project coordinates": "DXF ثلاثي الأبعاد: على خط المقطع، بإحداثيات المشروع",
+  "Too many blocks for DXF: {names}": "كتل كثيرة جدًا على DXF: {names}",
+  "3D DXF": "DXF ثلاثي الأبعاد"
 }

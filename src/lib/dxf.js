@@ -499,16 +499,29 @@ export function hexToAci(hex) {
 // colorOf(feature) -> "#rrggbb" or null: written as each polyline's colour (group 62)
 // TASKS.csv #2282 (review #2174, WA lode gold) — a Mine Design DXF said nothing about its grid: the strings are in the project's own metres and a surveyor
 // asks which. dxfGridNote(project, what) -> the 999 comment line: what it is, the coordinates' system and the CRS ('not set: the project's local grid')
+export const dxfCrs = (project) => (project?.crsSet === false ? "not set (the project's local grid)" : project?.epsg ? `EPSG:${project.epsg}` : "not set");
 export function dxfGridNote(project, what = "design") {
-  const crs = project?.crsSet === false ? "not set (the project's local grid)" : project?.epsg ? `EPSG:${project.epsg}` : "not set";
-  return `GeoStrix ${what} | coordinates: project grid, metres | CRS: ${crs} | ${new Date().toISOString().slice(0, 10)}`;
+  return `GeoStrix ${what} | coordinates: project grid, metres | CRS: ${dxfCrs(project)} | ${new Date().toISOString().slice(0, 10)}`;
 }
 // TASKS.csv #3717 — the 999 comment lines of a design DXF: the grid note, and the data owner's credit (project.dataCredit) when the project has one
 export function dxfNotes(project, what = "design") {
   return [dxfGridNote(project, what), project?.dataCredit ? `Data credit: ${String(project.dataCredit).replace(/\s+/g, " ")}` : null].filter(Boolean);
 }
-// comment: a 999 line (or an array of them) before the header, and $INSUNITS 6 (metres) in it
-export function buildDXF({ features, geomType, layerOf = null, labelOf = null, textHeight = 1, colorOf = null, comment = null }) {
+// a point in the axes of the plane with this unit normal (DXF's arbitrary axis rule), for an entity that is not flat on the ground
+function inPlane(p, [nx, ny, nz]) {
+  const flat = Math.abs(nx) < 1 / 64 && Math.abs(ny) < 1 / 64;
+  let a = flat ? [nz, 0, -nx] : [-ny, nx, 0];
+  const len = Math.hypot(...a) || 1; a = a.map((v) => v / len);
+  const b = [ny * a[2] - nz * a[1], nz * a[0] - nx * a[2], nx * a[1] - ny * a[0]];
+  const dot = (u) => p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
+  return [dot(a), dot(b), dot([nx, ny, nz])];
+}
+
+// comment: a 999 line (or an array of them) before the header, and $INSUNITS 6 (metres) in it; insUnits: null leaves the variable out (TASKS.csv #5357:
+// it came with R2000, and a section file says its units in text). A feature with `text` is a TEXT entity at its one vertex, `height` tall; with `normal`
+// it stands in the plane of that normal (R12 writes such a text's point in the plane's own axes). `right`: the point is where the text ends;
+// `angle`: degrees it is turned.
+export function buildDXF({ features, geomType, layerOf = null, labelOf = null, textHeight = 1, colorOf = null, comment = null, insUnits = comment ? 6 : null }) {
   const lines = [];
   const put = (code, value) => { lines.push(String(code), String(value)); };
 
@@ -517,7 +530,7 @@ export function buildDXF({ features, geomType, layerOf = null, labelOf = null, t
   // readers expect, in a file with no header (so read as R12): lenient readers (GDAL / QGIS) coped, strict ones
   // (AutoCAD, some Micromine / Surpac versions) could drop them. Closed rings set the closed bit.
   for (const c of [].concat(comment || [])) lines.push("999", String(c).replace(/[\r\n]+/g, " "));
-  lines.push(...(comment ? [...DXF_R12_HEADER.slice(0, -2), "9", "$INSUNITS", "70", "6", ...DXF_R12_HEADER.slice(-2)] : DXF_R12_HEADER)); // #2282
+  lines.push(...(insUnits != null ? [...DXF_R12_HEADER.slice(0, -2), "9", "$INSUNITS", "70", String(insUnits), ...DXF_R12_HEADER.slice(-2)] : DXF_R12_HEADER)); // #2282
   put(0, "SECTION"); put(2, "ENTITIES");
 
   // TASKS.csv #408 — Z is written. Points carry their real elevation (they were all written at 0), and a
@@ -526,6 +539,16 @@ export function buildDXF({ features, geomType, layerOf = null, labelOf = null, t
   features.forEach((f) => {
     const layer = sanitizeLayerName(layerOf ? layerOf(f) : f.attributes?.hole_id);
     const z = (p) => (Number.isFinite(p[2]) ? p[2] : 0);
+    if (f.text != null) { // #5357
+      const p = f.geometry[0], aci = colorOf ? hexToAci(colorOf(f)) : null;
+      const at = f.normal ? inPlane([p[0], p[1], z(p)], f.normal) : [p[0], p[1], z(p)];
+      put(0, "TEXT"); put(8, layer); if (aci != null) put(62, aci);
+      put(10, at[0].toFixed(4)); put(20, at[1].toFixed(4)); put(30, at[2].toFixed(4)); put(40, f.height ?? textHeight); put(1, String(f.text).replace(/[\r\n]+/g, " "));
+      if (f.angle) put(50, f.angle);
+      if (f.right) { put(72, 2); put(11, at[0].toFixed(4)); put(21, at[1].toFixed(4)); put(31, at[2].toFixed(4)); } // R12: the second point is the one a justified text hangs from
+      if (f.normal) { put(210, f.normal[0].toFixed(8)); put(220, f.normal[1].toFixed(8)); put(230, f.normal[2].toFixed(8)); }
+      return;
+    }
     if (geomType === "point" || f.geometry.length === 1) {
       f.geometry.forEach((p) => {
         put(0, "POINT"); put(8, layer); put(10, p[0].toFixed(4)); put(20, p[1].toFixed(4)); put(30, z(p).toFixed(4));
