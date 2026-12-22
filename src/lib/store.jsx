@@ -1802,7 +1802,7 @@ export function StoreProvider({ children }) {
     };
     autosaveTickRef.current = tick;
     const id = setInterval(tick, AUTOSAVE_INTERVAL_MS);
-    const off = window.desktop?.onSessionEnding?.(() => autosaveTickRef.current?.()); // #5328 — Windows is signing out: the recovery copy now
+    const off = globalThis.window?.desktop?.onSessionEnding?.(() => autosaveTickRef.current?.()); // #5328 — Windows is signing out: the recovery copy now
     return () => { clearInterval(id); off?.(); };
   }, []);
   useEffect(() => { if (autosaveNowRef.current) { autosaveNowRef.current = false; autosaveTickRef.current(); } }, [workspaceTabs]); // #4811
