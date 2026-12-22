@@ -343,6 +343,8 @@ export function StoreProvider({ children }) {
     const order = new Map(ids.map((id, i) => [id, i]));
     setSections((p) => p.map((s) => order.has(s.id) ? { ...s, name: `${baseName} ${order.get(s.id) + 1}` } : s));
   }, []);
+  // TASKS.csv #3678 — sections along a bent line, their own list (lib/projectFields.js)
+  const [bentSections, setBentSections] = useState([]);
   const addSectionGroup = useCallback((name) => {
     const id = `sectgrp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setSectionGroups((p) => [...p, { id, name }]);
@@ -1074,7 +1076,7 @@ export function StoreProvider({ children }) {
     layoutPages: [layoutPages, setLayoutPages], activeLayoutPageId: [activeLayoutPageId, setActiveLayoutPageId],
     excludedIntercepts: [excludedIntercepts, setExcludedIntercepts],
     softIntercepts: [softIntercepts, setSoftIntercepts], interceptSets: [interceptSets, setInterceptSets],
-    sections: [sections, setSections], sectionGroups: [sectionGroups, setSectionGroups], layoutTemplates: [layoutTemplates, setLayoutTemplates],
+    sections: [sections, setSections], sectionGroups: [sectionGroups, setSectionGroups], bentSections: [bentSections, setBentSections], layoutTemplates: [layoutTemplates, setLayoutTemplates],
     plannedHoles: [plannedHoles, setPlannedHoles], designLines: [designLines, setDesignLines], designStrings: [designStrings, setDesignStrings], surfaceSamples: [surfaceSamples, setSurfaceSamples], surfaceElements: [surfaceElements, setSurfaceElements], geochemThresholds: [geochemThresholds, setGeochemThresholds], surfaceQc: [surfaceQc, setSurfaceQc],
     evidenceOverlay: [evidenceOverlay, setEvidenceOverlay], // TASKS.csv #1003
     dbImports: [dbImports, setDbImports], // TASKS.csv #1963
@@ -2271,6 +2273,7 @@ export function StoreProvider({ children }) {
     interceptSets, addInterceptSet, renameInterceptSet, deleteInterceptSet, toggleInterceptInSet, setInterceptsInSet, // TASKS.csv #52 (c)
     sections, setSections, upsertSection, renameSection, deleteSection, setSectionContacts, setSectionDraft, setSectionLabels, updateSections, renameSectionsBulk,
     sectionGroups, addSectionGroup, deleteSectionGroup, deleteAllSections,
+    bentSections, setBentSections,
     viewerUiState, setViewerUiState, viewerUiStateSeq, markViewerUiBaseline, // markViewerUiBaseline: #1656
     gridBoundViewportId, setGridBoundViewportId, gridMeters, setGridMeters,
     lastCamState, setLastCamState,

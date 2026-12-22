@@ -202,6 +202,16 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     count("sections", f.sections.length);
   }
 
+  // TASKS.csv #3678 — a bent line: every vertex, its two ends with them
+  if (live.bentSections?.length) {
+    f.bentSections = live.bentSections.map((s) => {
+      const vertices = (s.vertices || []).map((v) => { const [x, y] = xy(v.x, v.y); return { ...v, x, y }; });
+      const a = vertices[0], b = vertices.at(-1);
+      return { ...s, vertices, ...(a ? { ax: a.x, ay: a.y, bx: b.x, by: b.y } : {}) };
+    });
+    count("sections", f.bentSections.length);
+  }
+
   // ---- generated / imported surfaces: every vertex ----
   const offUnit = figuresOff({ epsg: fromEpsg }), dropped = []; // TASKS.csv #5334 — volumes and tonnes counted in feet or degrees
   if (live.generatedSurfaces?.length) {

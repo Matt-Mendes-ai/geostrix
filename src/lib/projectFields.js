@@ -312,6 +312,9 @@ export const FIELDS = [
   { key: "interceptSets", track: "undo", empty: list }, // TASKS.csv #52 (c)
   { key: "sections", track: "undo", empty: list },
   { key: "sectionGroups", track: "undo", empty: list },
+  // TASKS.csv #3678 — sections along a bent line, apart from `sections` so that an older GeoStrix does not draw the chord between their ends.
+  // Written only when there are some; `carried`: not part of the format number (0.2.36 keeps a field it does not know, #5327; a new number would drop it)
+  { key: "bentSections", track: "undo", empty: list, save: (v) => (v?.length ? v : undefined), carried: true },
   // Saved layout templates round-trip through the project file like themes, so New resets them too.
   { key: "layoutTemplates", track: "dirty", empty: list, save: poolLayoutImages, load: (data) => expandLayoutImages(data.layoutTemplates) || [] }, // #1631
   { key: "plannedHoles", track: "undo", empty: list }, // TASKS.csv #188
@@ -538,7 +541,7 @@ export function projectHasContent(live) {
 // TASKS.csv #514 — what an older GeoStrix needs to know about to read a file: the field keys in order and
 // which fields have their own encoding. The test pins it per PROJECT_VERSION.
 export function formatFingerprint() {
-  return FIELDS.map((f) => `${f.key}${f.save ? "+save" : ""}${f.load ? "+load" : ""}`).join(",");
+  return FIELDS.filter((f) => !f.carried).map((f) => `${f.key}${f.save ? "+save" : ""}${f.load ? "+load" : ""}`).join(",");
 }
 
 // Values the unsaved-change watcher reference-compares (every "dirty" field, plus the project settings that

@@ -204,8 +204,11 @@ function goldenLive() {
 test("#742 the saved and re-loaded bytes of a golden project are pinned to PROJECT_VERSION", async () => {
   const { createHash } = await import("node:crypto");
   const sha = (t) => createHash("sha256").update(t).digest("hex").slice(0, 16);
-  const saved = JSON.stringify(payloadFromFields(goldenLive()));
-  const loaded = JSON.stringify(fieldsFromPayload(JSON.parse(saved), "golden.geostrix.json"), (_k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)); // #5277 — a big surface loads as typed arrays: the same numbers, so the same pinned hash
+  // TASKS.csv #3678 — a `carried` field is not part of the format number (written only when used, kept unread by 0.2.36): left out of the pin, both ways
+  const carried = new Set(FIELDS.filter((f) => f.carried).map((f) => f.key)), golden = goldenLive();
+  for (const k of carried) golden[k] = [];
+  const saved = JSON.stringify(payloadFromFields(golden));
+  const loaded = JSON.stringify(fieldsFromPayload(JSON.parse(saved), "golden.geostrix.json"), (k, v) => (carried.has(k) ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : v)); // #5277 — a big surface loads as typed arrays: the same numbers, so the same pinned hash
   const PINNED = {
     13: { saved: "1d09b3a8fd93ceac", loaded: "07a3d6420fc738e5" },
     14: { saved: "ab5d167714e170ba", loaded: "07a3d6420fc738e5" }, // #796 — only "version" changed (the golden project has no terrain)
