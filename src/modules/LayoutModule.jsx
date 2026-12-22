@@ -2669,7 +2669,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
   // TASKS.csv #69 — sel.trueScale: the LAST capture used an orthographic camera, so the scale is exact, not an estimate at one distance
   const scaleText = viewportScaleText(sel); // #906 / #961
   const oblique = obliqueCapture(sel); // TASKS.csv #946
-  const frameChanged = !!(sel.capW && sel.capH && (Math.round(sel.w) !== Math.round(sel.capW) || Math.round(sel.h) !== Math.round(sel.capH))); // #906
+  const resized = !!(sel.capW && sel.capH && (Math.round(sel.w) !== Math.round(sel.capW) || Math.round(sel.h) !== Math.round(sel.capH))); // #906
   const gridOk = utmGridReady(sel); // TASKS.csv #399
   const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 };
   const warn = { ...note, color: "var(--color-warn-text)" };
@@ -2758,7 +2758,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
       )}
       {sel.fixedScale > 0 && sel.capturedFixedScale !== sel.fixedScale && <div style={warn}>{tr("Refresh to capture at this scale.")}</div>}
       {oblique && sel.fixedScale > 0 && sel.capturedFixedScale === sel.fixedScale && <div style={warn}>{tr("Set the 3D view to Top and refresh for a map at this scale.")}</div>}
-      {frameChanged && <div style={warn}>{tr("The frame was resized: refresh to capture it at this size.")}</div>}
+      {resized && <div style={warn}>{tr("The frame was resized: refresh to capture it at this size.")}</div>}
       {/* TASKS.csv #69 — true-scale (orthographic) capture: takes effect on the NEXT refresh, not on the image already captured */}
       <label style={{ display: "flex", alignItems: "center", gap: 6, ...lab, marginBottom: 4, cursor: "pointer" }} title={tr("Orthographic: the scale is exact across the whole image, not just at the camera's focus. Refresh to apply.")}>
         <input type="checkbox" checked={!!sel.trueScale} onChange={(e) => updateSelected({ trueScale: e.target.checked })} />{tr("True scale")}</label>
