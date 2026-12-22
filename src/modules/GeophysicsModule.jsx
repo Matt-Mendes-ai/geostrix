@@ -289,6 +289,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const evaluatingRef = useRef(false);
   const evaluateOnHoles = async (model) => {
     if (evaluatingRef.current) return;
+    if (metresBlock()) { setVoxelError({ text: metresBlock() }); return; } // TASKS.csv #5340: the value is looked up where the hole runs
     // TASKS.csv #1791 (review #1646, Kodiak) — with no collars no hole can be placed: 'No drillhole passes through' read as if holes had missed it
     if (!(collars || []).some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z))) { setVoxelError({ text: tr("No drillholes can be placed: the project has no collar coordinates. Import the collars to evaluate \"{name}\" along the holes.", { name: model.name }) }); return; }
     evaluatingRef.current = true;

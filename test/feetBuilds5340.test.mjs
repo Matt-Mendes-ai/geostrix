@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buildSync } from "esbuild";
+import { build, buildSync } from "esbuild";
 import { desurveyHole } from "../src/lib/desurvey.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
@@ -250,4 +250,23 @@ test("the sculpt brush, a 3D distance, waits for metres", () => {
     assert.ok(!panel(project).includes(REASON), name);
   }
   assert.match(fs.readFileSync(path.join(root, "src/lib/useSculpt.js"), "utf8"), /const begin = useCallback\(\(id\) => \{\s*if \(metresBlock\(\)\)/);
+});
+
+test("the surface query reads along the hole's path, so it waits for metres; model values along holes too", async () => {
+  const stubStore = { name: "stub-store", setup(b) {
+    b.onResolve({ filter: /lib\/store\.jsx$/ }, () => ({ path: "store", namespace: "stub" }));
+    b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const useStore = () => ({});", loader: "js" }));
+  } };
+  const q = path.join(dir, "query.mjs");
+  fs.writeFileSync(q, (await build({ stdin: { contents: 'export { default as SurfaceQueryModal } from "./src/components/SurfaceQueryModal.jsx"; export { setUnitsProject } from "./src/lib/metreUnits.js"; export { installEpsgRegistry } from "./src/lib/crsDefs.js";', resolveDir: root, loader: "js" },
+    bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", plugins: [stubStore], external: ["react", "react-dom", "three", "lucide-react", "@phosphor-icons/react"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" })).outputFiles[0].text);
+  const Q = await import(pathToFileURL(q).href);
+  Q.installEpsgRegistry(JSON.parse(fs.readFileSync(path.join(root, "src/lib/epsgRegistry.json"), "utf8")));
+  const shell = { id: "s1", name: "Shell", positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] };
+  const open = (project) => { Q.setUnitsProject(project); return renderToStaticMarkup(React.createElement(Q.SurfaceQueryModal, { surfaces: [shell], onClose() {} })); };
+  assert.ok(open(FEET).includes(REASON));
+  assert.ok(!open(FEET).includes("Sweep"));
+  for (const [name, project] of Object.entries(OTHERS)) { assert.ok(!open(project).includes(REASON), name); assert.ok(open(project).includes("Sweep"), name); }
+  const geo = fs.readFileSync(path.join(root, "src/modules/GeophysicsModule.jsx"), "utf8").replace(/\r\n/g, "\n");
+  assert.match(geo, /const evaluateOnHoles = async \(model\) => \{\n\s*if \(evaluatingRef\.current\) return;\n\s*if \(metresBlock\(\)\)/);
 });
