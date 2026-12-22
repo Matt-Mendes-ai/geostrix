@@ -17275,5 +17275,6 @@
   "Some surveys are for inversion and need no grid.": "Certains levés servent à l'inversion et n'ont pas besoin de grille.",
   "Shells from Undrilled zones, and planned holes.": "Enveloppes de Zones non forées et sondages planifiés.",
   "You mean to drill those shells.": "Vous comptez forer ces enveloppes.",
-  "It doesn't check that a hole reaches them.": "Il ne vérifie pas qu'un sondage les atteint."
+  "It doesn't check that a hole reaches them.": "Il ne vérifie pas qu'un sondage les atteint.",
+  "A search direction, not evidence of a structure.": "Une direction de recherche, pas un indice de structure."
 }
