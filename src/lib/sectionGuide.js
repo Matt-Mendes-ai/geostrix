@@ -7,7 +7,8 @@
 export function sectionGuideCheck({ collars, traces, visibleHoles }) {
   const C = collars || [], T = traces || [];
   if (!C.length) return { ok: false, kind: "empty" };
-  const bad = C.filter((c) => !(Number.isFinite(+c?.x) && Number.isFinite(+c?.y)) || c?.x === null || c?.y === null || c?.x === "" || c?.y === "").length;
+  const none = (v) => v === null || String(v).trim() === ""; // TASKS.csv #5391: +"  " is 0
+  const bad = C.filter((c) => !(Number.isFinite(+c?.x) && Number.isFinite(+c?.y)) || none(c?.x) || none(c?.y)).length;
   if (bad) return { ok: false, kind: "coords", n: bad };
   if (!T.length) return { ok: false, kind: "untraceable" };
   if (!T.some((t) => (visibleHoles || {})[t.hole_id] !== false)) return { ok: false, kind: "hidden" };
