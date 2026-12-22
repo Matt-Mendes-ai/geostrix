@@ -47,7 +47,7 @@ import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickEl
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
-import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes } from "../lib/longAssays.js"; // TASKS.csv #623
+import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes, longElementCells } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
@@ -737,13 +737,15 @@ export default function GeochemModule() {
     const textCodes = { bdl: 0, nodl: 0, na: 0, nodlCols: new Set() }; // #2158
     // #1648 — each column's largest positive value, once: a negative code at that size is its upper limit
     const colMaxCache = new Map();
-    const posMaxOf = (header) => { let m = colMaxCache.get(header); if (m === undefined) { m = columnPositiveMax(modal.allRows, header); colMaxCache.set(header, m); } return m; }; // #2336
+    let longColumns = null; // #5373: a hand-mapped long file has no column per element, so each element's cells stand for one
+    const columnOf = (header) => (longColumns ? [longColumns.get(isElementColumn(header)) || [], mapping.value] : [modal.allRows || [], header]);
+    const posMaxOf = (header) => { let m = colMaxCache.get(header); if (m === undefined) { m = columnPositiveMax(...columnOf(header)); colMaxCache.set(header, m); } return m; }; // #2336
     const colMaxOf = (header) => (modal.overLimitCodes === false ? 0 : posMaxOf(header));
     const oxideNotes = new Set(); // #403
     const oxideCache = new Map(); // #583 — per header, not per cell (2.3 M lookups on a 190,000-row file)
     const oxideOf = (header) => { let o = oxideCache.get(header); if (o === undefined) { o = oxideOfHeader(header) || null; oxideCache.set(header, o); } return o; };
     const dlCache = new Map(); // #2158 — each column's detection limit, once
-    const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { d = columnDetectionLimit((modal.allRows || []).map((r) => r[header])); dlCache.set(header, d); } return d; };
+    const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { const [col, key] = columnOf(header); d = columnDetectionLimit(col.map((r) => r[key])); dlCache.set(header, d); } return d; };
     const read = (raw, sym, header) => {
       const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header)); // posMax: #2336
       if (c.kind === "txt_bdl") textCodes.bdl++; else if (c.kind === "txt_bdl_nodl") { textCodes.nodl++; textCodes.nodlCols.add(sym); } else if (c.kind === "na_text") textCodes.na++; // #2158
@@ -804,7 +806,7 @@ export default function GeochemModule() {
     const zeroAsBdl = (cell, sym, header) => {
       if (zeroMode !== "bdl" || sym === LOI /* #2887 — a zero LOI is measured */ || parseAssayValue(cell) !== 0) return null;
       let L = zeroLimits.get(header);
-      if (L === undefined) { L = Infinity; for (const r of allRows) { const x = parseAssayValue(format === "wide" ? r[header] : r[mapping.value]); if (x > 0 && x < L) L = x; } zeroLimits.set(header, L); }
+      if (L === undefined) { L = Infinity; const [col, key] = columnOf(header); for (const r of col) { const x = parseAssayValue(r[key]); if (x > 0 && x < L) L = x; } zeroLimits.set(header, L); }
       if (!Number.isFinite(L)) { zeroNoLimit++; return { v: null, q: null }; }
       zeroBdl++;
       return read(`<${L}`, sym, header);
@@ -922,7 +924,9 @@ export default function GeochemModule() {
       const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${num(r[mapping.from])}|${num(r[mapping.to])}`, qcCols.sample_id); // #5353
       const symOf = (r) => { const s = isElementColumn(String(r[mapping.analyte] ?? "")); return s && chosen.some((c) => c.symbol === s) ? s : null; };
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
-      const best = pickLongCells(picked, { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method }, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode);
+      const pickCols = { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method };
+      longColumns = longElementCells(picked, pickCols, symOf); // #5373
+      const best = pickLongCells(picked, pickCols, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode, (r) => posMaxOf(String(r[mapping.analyte] ?? "")));
       longPicks = best.report;
       longPicks.unknownAnalyte = picked.reduce((n, r) => n + (isElementColumn(String(r[mapping.analyte] ?? "")) ? 0 : 1), 0); // #5372: a row left out is always said
       picked.forEach((r) => {

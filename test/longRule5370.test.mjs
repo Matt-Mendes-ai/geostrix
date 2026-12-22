@@ -37,7 +37,7 @@ test("#5370 over range gives way to the re-assay, a lab re-run never wins, and a
   assert.deepEqual(pick([row("-0.5"), row("3")]).cells, ["-0.5"]); // below detection, the dialog's default: the first result
   assert.deepEqual(pick([row(""), row("-999"), row("ND")]).cells, ["ND"]); // no result: the cell that says why
   assert.deepEqual(pick([row(""), row("-999")]).cells, ["-999"]);
-  assert.deepEqual(pick([row("", "LDL")]).cells, [""]);
+  assert.deepEqual(pick([row("", "LDL")]).cells, ["BDL"]); // #5373: flagged below detection with no number
 });
 
 test("#5370 importing the same file again replaces what the old import stored", () => {
@@ -61,7 +61,8 @@ test("#5370 the change report compares each sample with itself on a shared inter
 test("#5370 the dialog's route uses the rule, and has a flag column to choose", () => {
   const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const geochem = read("src/modules/GeochemModule.jsx");
-  assert.match(geochem, /pickLongCells\(picked, \{ value: mapping\.value, flag: mapping\.flag \?\? named\?\.flag, method: mapping\.method \|\| named\?\.method \}, .*negativeMode\)/);
+  assert.match(geochem, /pickCols = \{ value: mapping\.value, flag: mapping\.flag \?\? named\?\.flag, method: mapping\.method \|\| named\?\.method \}/);
+  assert.match(geochem, /pickLongCells\(picked, pickCols, .*negativeMode,/);
   assert.match(geochem, /flag: detectLongAssay\(headers\)\?\.flag \|\| ""/);
   assert.match(read("src/components/AssayImportModal.jsx"), /setMapping\("flag", e\.target\.value\)/);
 });
