@@ -6,6 +6,7 @@ import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343
 import { onSectionData, sendSectionSnapshot, sendSectionContacts, saveFile, savePDF, canvasPngBytes, onSectionResnap } from "../lib/desktop.js"; // onSectionResnap: TASKS.csv #1485
 import { solveOrientationToTarget } from "../lib/holePlanning.js"; // TASKS.csv #395
 import { snapTargets, snapClick, moveVertex, deleteVertex, insertVertex, nearestSegment, setTieVertex, copyGhostString, onSectionPlane, contactsKey, sectionHasUnsaved } from "../lib/sectionDigitise.js"; // TASKS.csv #519; copyGhostString: #1059
+import { relinkContacts, relinkPoints } from "../lib/projectFields.js"; // TASKS.csv #5343
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { sectionPaper } from "../lib/pageFormats.js"; // TASKS.csv #1143
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -226,8 +227,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       const x = d.draft;
       if (!x) return;
       draftSent.current = true;
-      setContacts(x.contacts || []);
-      if (x.drawPoints?.length) { setKindPick(x.kind || "contact"); setUnitPick(x.unit || ""); setDrawPoints(x.drawPoints); setDrawing(true); }
+      setContacts(relinkContacts(x.contacts, d.section) || []);
+      if (x.drawPoints?.length) { setKindPick(x.kind || "contact"); setUnitPick(x.unit || ""); setDrawPoints(relinkPoints(x.drawPoints, d.section)); setDrawing(true); }
     };
     const off = onSectionData((d0) => { if (!tabId || d0.id !== tabId) return; const d = unpackSectionPayload(d0); /* #2343 */ /* #1303 — other tabs share this window */ if (d.refreshOnly) { setData((prev) => ({ ...d, contacts: prev?.contacts })); const r = document.documentElement.dataset; r.sectionRefreshes = String((Number(r.sectionRefreshes) || 0) + 1); return; } setData(d); if (!unsavedRef.current) { setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); } /* #1323 — reopening the section must not wipe lines not saved yet */ takeLabels(d); });
     if (initial) { setData(initial); setContacts(initial.contacts || []); setSavedKey(initial.savedContactsKey ?? contactsKey(initial.contacts)); takeDraft(initial); takeLabels(initial); } // #1303 — from the tab host; savedContactsKey: #1323, a popped-out section keeps its unsaved state
@@ -351,6 +352,15 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const tagExplicit = data?.unitTags?.explicit || []; // TASKS.csv #811 — a line drawn for an explicit surface is one of its hard lines
   // TASKS.csv #1193 — a surface and a logged unit can share a name: "VCL" was listed twice and both fed the explicit surface. A line now says which it is for.
   const pickName = unitPick.replace(/^e:/, ""), pickExplicit = unitPick.startsWith("e:") || (tagExplicit.includes(unitPick) && !lithoUnits.includes(unitPick));
+  // TASKS.csv #5343 — the line was recut: what this window holds (saved or not) stays on its ground, the saved copy too so nothing turns unsaved by it
+  const line = data?.section;
+  useEffect(() => {
+    if (!line) return;
+    setContacts((p) => relinkContacts(p, line));
+    setDrawPoints((p) => relinkPoints(p, line));
+    setPlanPts((p) => relinkPoints(p, line));
+    setSavedKey((k) => contactsKey(relinkContacts(JSON.parse(k), line)));
+  }, [line?.ax, line?.ay, line?.bx, line?.by]);
   // TASKS.csv #5339 — the main window keeps what is not saved yet (in the project, so it is unsaved work and reaches the recovery copy)
   useEffect(() => {
     if (!data?.id || (!unsaved && !draftSent.current)) return undefined;

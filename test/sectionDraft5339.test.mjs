@@ -35,7 +35,7 @@ test("the draft comes back from the recovery copy", () => {
 test("the section window reports its lines, the main window keeps them, and a reopened section gets them", () => {
   assert.match(read("src/components/SectionWindow.jsx"), /draft: unsaved \?/);
   assert.match(read("src/App.jsx"), /setSectionDraft\(id, draft\)/);
-  assert.match(read("src/modules/ViewerModule.jsx"), /draft: store\.project\.sectionDrafts\?\.\[s\.id\]|draft: project\.sectionDrafts\?\.\[s\.id\]/);
+  assert.match(read("src/modules/ViewerModule.jsx"), /draft: relinkDraft\(store\.project\.sectionDrafts\?\.\[s\.id\], s\)/);
   assert.match(read("src/components/SectionTabs.jsx"), /draft: null/);
   assert.match(read("electron/main.js"), /"section-contacts", \{ id, draft: null \}/);
 });
