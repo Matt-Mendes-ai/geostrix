@@ -17185,5 +17185,9 @@
   "Fence series box removed: draw it again.": "Se quitó el recuadro de la serie de secciones: dibújelo de nuevo.",
   "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "{n} elemento(s) eliminado(s) no se pueden recuperar: Deshacer se quedó sin memoria para ellos.",
   "\"{label}\" was not added: its interpretation was deleted.": "\"{label}\" no se agregó: se eliminó su interpretación.",
-  "The model is in \"{name}\", where its run started.": "El modelo está en \"{name}\", donde empezó su corrida."
+  "The model is in \"{name}\", where its run started.": "El modelo está en \"{name}\", donde empezó su corrida.",
+  "File changed": "Archivo modificado",
+  "\"{file}\" was changed elsewhere.": "«{file}» se modificó en otro lugar.",
+  "Save a copy…": "Guardar una copia…",
+  "Overwrite": "Sobrescribir"
 }

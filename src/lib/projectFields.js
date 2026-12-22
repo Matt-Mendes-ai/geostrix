@@ -20,11 +20,14 @@ import { migrateCollarFields } from "./collarFieldMigrate.js"; // TASKS.csv #521
 // the plain array, so those files stay as they were.
 const TERRAIN_COMPACT_MIN = 201 * 201;
 export function compactTerrain(t) {
+  if (t && ArrayBuffer.isView(t.elevations) && t.elevations.length < TERRAIN_COMPACT_MIN) return { ...t, elevations: Array.from(t.elevations) }; // #5320 — JSON writes a typed array as an object
   if (!t || !t.elevations || t.elevations.length < TERRAIN_COMPACT_MIN) return t;
   const { elevations, ...rest } = t;
   return { ...rest, elevationsF32: f32ToB64(elevations) };
 }
 export function expandTerrain(t) {
+  // #5320 — repair a file saved with its elevations as {"0":…}: integer keys, so the values come in order
+  if (t?.elevations && typeof t.elevations === "object" && !Array.isArray(t.elevations) && !ArrayBuffer.isView(t.elevations)) return { ...t, elevations: Object.values(t.elevations) };
   if (!t || !t.elevationsF32) return t ?? null;
   const { elevationsF32, ...rest } = t;
   return { ...rest, elevations: Array.from(b64ToF32(elevationsF32)) };
@@ -362,6 +365,7 @@ export function fieldsFromPayload(data, name, dropped = []) {
     if (!fieldShapeOk(raw, f.empty())) { dropped.push(f.key); out[f.key] = f.empty(); continue; }
     out[f.key] = f.load ? f.load(data, name) : raw || f.empty();
   }
+  keepUnknown(data, out); // #5327
   out.activeLayoutPageId = resolveActivePage(out.layoutPages, data.activeLayoutPageId);
   out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
   // TASKS.csv #5177 — an intercept id of a hole with a colon made before the hole part was escaped is read against the file's own collars (here, not in FIELDS: the format is unchanged)
@@ -401,8 +405,23 @@ export async function expandPayloadSliced(data, pause = budgetPause()) {
 // The file / autosave / stashed-tab payload from live values (only the fields in FIELDS are written).
 export function payloadFromFields(live) {
   const out = { version: PROJECT_VERSION };
-  for (const f of FIELDS) out[f.key] = f.save ? f.save(live[f.key]) : live[f.key];
-  return out;
+  for (const f of FIELDS) { const v = savedValue(live, f.key); out[f.key] = f.save ? f.save(v) : v; }
+  return { ...out, ...live.project?.keptFields };
+}
+
+// TASKS.csv #5327 — a top-level field of a CURRENT file that this build does not know rides on `project` (so it follows the project through tabs, renames and the autosave) and is written back where
+// it was. Older files are left to their own migrations, and the autosave's own entries are not fields.
+const NOT_FIELDS = new Set(["version", "activeLayoutPageId", "backgroundTabs", "autosavedAt", "activeFilePath", "newerFormat"]);
+function keepUnknown(data, out) {
+  if (data.version !== PROJECT_VERSION) return;
+  const known = new Set(FIELDS.map((f) => f.key));
+  const rest = Object.entries(data).filter(([k]) => !known.has(k) && !NOT_FIELDS.has(k));
+  if (rest.length) out.project = { ...out.project, keptFields: Object.fromEntries(rest) };
+}
+function savedValue(live, key) {
+  if (key !== "project" || !live.project?.keptFields) return live[key];
+  const { keptFields, ...project } = live.project;
+  return project;
 }
 
 // TASKS.csv #1975 — the project as JSON text, each field's saved form cached by the identity of its value: the 60 s autosave of a
@@ -422,9 +441,10 @@ export function cachedJson(value, make) {
 export function projectParts(live, extra = {}) {
   const parts = [["version", JSON.stringify(PROJECT_VERSION)]];
   for (const f of FIELDS) {
-    const j = cachedJson(live[f.key], f.save || ((v) => v));
+    const j = cachedJson(savedValue(live, f.key), f.save || ((v) => v));
     if (j !== undefined) parts.push([f.key, j]);
   }
+  extra = { ...live.project?.keptFields, ...extra };
   for (const [k, v] of Object.entries(extra)) { const j = JSON.stringify(v); if (j !== undefined) parts.push([k, j]); }
   return parts;
 }
@@ -442,13 +462,14 @@ export async function projectPartsSliced(live, extra = {}, pause = nextTask) {
 async function slicedParts(live, extra, pause) {
   const parts = [["version", JSON.stringify(PROJECT_VERSION)]];
   for (const f of FIELDS) {
-    const v = live[f.key], cold = v !== null && typeof v === "object" && !fieldJson.has(v);
+    const v = savedValue(live, f.key), cold = v !== null && typeof v === "object" && !fieldJson.has(v);
     if (cold && f.tables) for (const rows of f.tables(v)) { if (Array.isArray(rows)) await compactTableSliced(rows, pause); else if (isTable(rows)) await tableOps.compactFromTableSliced(rows, pause); /* #3424 */ }
     const j = cachedJson(v, f.save || ((x) => x));
     if (j !== undefined) parts.push([f.key, j]);
     if (cold && f.tables && tableOps.forgetCompact) for (const rows of f.tables(v)) if (isTable(rows)) tableOps.forgetCompact(rows); // #3140: the text is cached: not a second copy of it
     if (cold) await pause();
   }
+  extra = { ...live.project?.keptFields, ...extra };
   for (const [k, v] of Object.entries(extra)) { const j = JSON.stringify(v); if (j !== undefined) parts.push([k, j]); }
   return parts;
 }

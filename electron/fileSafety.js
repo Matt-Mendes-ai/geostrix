@@ -14,6 +14,7 @@
 // aside to "autosave.unreadable-<timestamp>.json" and the caller is told where.
 const fs = require("node:fs");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 
 // TASKS.csv #469 — the fallback used to delete the temp file in a `finally`, i.e. even when the copy
 // FAILED (disk full half-way through): the target was left truncated and the only complete copy was gone.
@@ -23,9 +24,24 @@ const path = require("node:path");
 // TASKS.csv #4647 — the temp name is this write's own (two writes in one millisecond shared one, and the second found it gone), and it is
 // created only if not there ("wx"); a failed copy names a kept file only after finding it.
 let tmpCount = 0;
+// TASKS.csv #5328 — the new bytes are on the disk before they replace the old file, so a power cut leaves the old or the new, never an empty one. A drive that cannot flush (some network shares) is
+// passed over; any other failure (no space found only now, a disk error) fails the save.
+const CANNOT_FLUSH = new Set(["ENOTSUP", "EPERM", "EINVAL", "ENOSYS", "EISDIR"]);
+async function flushToDisk(file, fsp) {
+  let handle;
+  try { handle = await fsp.open(file, "r+"); await handle.sync(); }
+  catch (err) { if (!CANNOT_FLUSH.has(err.code)) throw err; }
+  finally { await handle?.close().catch(() => {}); }
+}
+// TASKS.csv #5328 — Windows sign-out or shutdown: with unsaved work the recovery copy is asked for at once and the sign-out held (Windows shows GeoStrix as the program holding it up, with a way back)
+function holdSessionEnd(event, unsaved, writeCopy) {
+  if (!unsaved) return;
+  writeCopy();
+  event.preventDefault();
+}
 async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises) {
   const tmp = `${filePath}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
-  try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); }
+  try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); await flushToDisk(tmp, fsp); }
   catch (err) { if (err.code !== "EEXIST") await fsp.unlink(tmp).catch(() => {}); throw err; }
   try { await fsp.rename(tmp, filePath); return; } catch (_) { /* target locked (viewer, sync client): copy instead */ }
   try { await fsp.copyFile(tmp, filePath); }
@@ -65,6 +81,40 @@ function withFileTurn(filePath, fn) {
   return run;
 }
 
+// TASKS.csv #5319 — what each project file looked like when it was opened or last written (time, size, a hash of its bytes), so a save can tell that another computer (OneDrive, a network drive)
+// changed it since. The time alone is not enough (a sync client re-stamps files), so the content decides; the hash is made after the call returns and only awaited when the time differs, and it
+// is taken in pieces so a large project does not hold the main process.
+const HASH_PIECE = 4 << 20;
+async function hashBytes(buf) {
+  const h = createHash("sha1");
+  for (let i = 0; i < buf.length; i += HASH_PIECE) { h.update(buf.subarray(i, i + HASH_PIECE)); if (i + HASH_PIECE < buf.length) await new Promise(setImmediate); }
+  return h.digest("hex");
+}
+const hashFile = (filePath) => new Promise((resolve, reject) => { const h = createHash("sha1"); fs.createReadStream(filePath, { highWaterMark: HASH_PIECE }).on("data", (d) => h.update(d)).on("error", reject).on("end", () => resolve(h.digest("hex"))); });
+function createSeenFiles(fsp = fs.promises) {
+  const seen = new Map();
+  return {
+    // `bytes`: what was read or written; `stamp`: the file's stat taken before a read (a change during it then shows), else taken now
+    async note(key, filePath, bytes, stamp) {
+      const st = stamp || await fsp.stat(filePath).catch(() => null);
+      if (!st) return void seen.delete(key);
+      const hash = hashBytes(bytes); hash.catch(() => {});
+      seen.set(key, { mtimeMs: st.mtimeMs, size: st.size, hash });
+    },
+    async changed(key, filePath) {
+      const was = seen.get(key);
+      if (!was) return false; // never seen here: nothing to compare with
+      const st = await fsp.stat(filePath).catch(() => null);
+      if (!st) return false; // gone: writing it again loses nothing
+      if (st.size !== was.size) return true;
+      if (st.mtimeMs === was.mtimeMs) return false;
+      if (await hashFile(filePath) !== await was.hash) return true;
+      was.mtimeMs = st.mtimeMs; // only re-stamped
+      return false;
+    },
+  };
+}
+
 const PROJECT_FILE = /\.geostrix(\.json)?$/i;
 // TASKS.csv #4644 — `project` marks a project write whatever the file is called (older .geox.json / .json names too). Only a missing file
 // means there is nothing to keep: any other failure throws, and the .bak that was there stays (the new one is made beside it, then moved
@@ -89,4 +139,4 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };
+module.exports = { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };

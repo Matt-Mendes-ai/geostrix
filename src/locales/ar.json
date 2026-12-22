@@ -17185,5 +17185,9 @@
   "Fence series box removed: draw it again.": "أُزيل مربع سلسلة المقاطع: ارسمه من جديد.",
   "{n} deleted item(s) can't come back: Undo ran out of memory for them.": "تعذرت استعادة {n} من العناصر المحذوفة: نفدت ذاكرة التراجع المخصصة لها.",
   "\"{label}\" was not added: its interpretation was deleted.": "لم تتم إضافة \"{label}\": حُذف تفسيره.",
-  "The model is in \"{name}\", where its run started.": "النموذج موجود في \"{name}\" حيث بدأ تشغيله."
+  "The model is in \"{name}\", where its run started.": "النموذج موجود في \"{name}\" حيث بدأ تشغيله.",
+  "File changed": "تغيّر الملف",
+  "\"{file}\" was changed elsewhere.": "تغيّر «{file}» في مكان آخر.",
+  "Save a copy…": "حفظ نسخة…",
+  "Overwrite": "استبدال"
 }

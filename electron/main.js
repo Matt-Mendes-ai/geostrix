@@ -34,7 +34,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { autoUpdater } = require("electron-updater");
 
 // User-reported bug: connecting the database tool (Tools > Connect to database) to a local Postgres
@@ -486,6 +486,8 @@ function createMainWindow() {
       } finally { closeAsking = false; closeConfirmed = false; }
     })();
   });
+  // #5328 — Windows signing out or shutting down
+  mainWindow.on("query-session-end", (e) => holdSessionEnd(e, rendererDirty || sectionUnsaved.size > 0, () => mainWindow?.webContents.send("session-ending")));
   mainWindow.on("closed", () => {
     mcpLost("closed"); // #3992
     mainWindow = null;
@@ -837,29 +839,36 @@ ipcMain.handle("export-pdf-data", async (ev, { preferCSSPageSize } = {}) => {
 // overwrite; after a restart the set is empty and the renderer falls back to the dialog.
 const userChosenPaths = new Set();
 const pathKey = (p) => path.normalize(String(p || "")).toLowerCase();
-async function writeChosenFile(filePath, content, encoding, project) {
+const seenFiles = createSeenFiles(); // #5319 — per window: each compares a save with what it opened or wrote itself
+const seenKey = (ev, filePath) => `${ev.sender.id}|${pathKey(filePath)}`;
+async function writeChosenFile(filePath, content, encoding, project, seenAs, check) {
   // TASKS.csv #4812 — a project neither Open would read back is not written over the one on disk (bytes, not characters)
   const bytes = project && typeof content === "string" ? Buffer.byteLength(content, "utf8") : 0;
   if (bytes > MAX_OPEN_BYTES) throw Object.assign(new Error(`This project is ${Math.ceil(bytes / 1048576)} MB, more than GeoStrix opens (512 MB), so it was not saved. The file on disk is unchanged. Remove large grids, block models or surfaces, or split the project.`), { tooLarge: true });
   return withFileTurn(filePath, async () => { // #4641 — one write of a file at a time, the backup included
+    // #5319 — inside the file's turn, so our own writes are never taken for someone else's
+    if (check && await seenFiles.changed(seenAs, filePath)) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
     // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
     let backup; // #4644 — no backup of a project, no write
     try { backup = await backupBeforeOverwrite(filePath, { project }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+    if (project && typeof content === "string") content = Buffer.from(content, "utf8"); // #5319 — the bytes written are the bytes remembered
     // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
     if (ArrayBuffer.isView(content)) await writeFileAtomic(filePath, Buffer.from(content.buffer, content.byteOffset, content.byteLength));
     else if (content instanceof ArrayBuffer) await writeFileAtomic(filePath, Buffer.from(content));
     else if (encoding === "base64") await writeFileAtomic(filePath, Buffer.from(content, "base64"));
     else await writeFileAtomic(filePath, content, "utf8");
+    if (project && ArrayBuffer.isView(content)) await seenFiles.note(seenAs, filePath, content);
     return backup;
   });
 }
 const MAX_OPEN_BYTES = 512 * 1024 * 1024;
-ipcMain.handle("save-file-to", async (_ev, { filePath, content, encoding, project }) => {
+ipcMain.handle("save-file-to", async (ev, { filePath, content, encoding, project, overwrite }) => {
   if (!filePath || !userChosenPaths.has(pathKey(filePath))) return { ok: false, notAllowed: true, error: "Choose where to save first." };
   try {
-    const backup = await writeChosenFile(filePath, content, encoding, project);
+    const backup = await writeChosenFile(filePath, content, encoding, project, seenKey(ev, filePath), project && !overwrite);
     return { ok: true, filePath, backup };
   } catch (err) {
+    if (err?.changed) return { ok: false, changed: true, filePath };
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
     if (err?.tooLarge) return { ok: false, tooLarge: true, filePath, error: err.message };
     throw err;
@@ -883,7 +892,7 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
   // the temp copy is removed (a project keeps it, #469, and the message says where).
   if (project) newProjectWrites.add(pathKey(filePath));
   try {
-    const backup = await writeChosenFile(filePath, content, encoding, project);
+    const backup = await writeChosenFile(filePath, content, encoding, project, seenKey(ev, filePath));
     return { ok: true, filePath, backup };
   } catch (err) {
     if (err?.backupFailed) return { ok: false, backupFailed: true, filePath, error: err.message };
@@ -908,7 +917,9 @@ ipcMain.handle("open-file", async (ev, { filters }) => {
   // and could exhaust memory (the renderer then parses it again).
   const { size } = await fs.promises.stat(filePaths[0]);
   if (size > MAX_OPEN_BYTES) return { ok: false, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
-  const content = await fs.promises.readFile(filePaths[0], "utf8");
+  const stamp = await fs.promises.stat(filePaths[0]), bytes = await fs.promises.readFile(filePaths[0]);
+  const content = bytes.toString("utf8");
+  await seenFiles.note(seenKey(ev, filePaths[0]), filePaths[0], bytes, stamp); // #5319
   userChosenPaths.add(pathKey(filePaths[0])); // #553 — an opened project can be saved back in place
   return { ok: true, filePath: filePaths[0], content, name: path.basename(filePaths[0]) };
 });
@@ -1885,14 +1896,16 @@ app.on("second-instance", (_e, argv) => {
 });
 // #914 — the window asks once it is ready (and again on "launch-file"); the path counts as one the user chose, so
 // Save writes back to it, as after File > Open (#553)
-ipcMain.handle("take-launch-file", async () => {
+ipcMain.handle("take-launch-file", async (ev) => {
   const file = pendingLaunchFiles.shift(); // #983 — one per call; `more` says another is waiting
   if (!file) return { ok: false };
   const more = pendingLaunchFiles.length > 0;
   try {
     const { size } = await fs.promises.stat(file);
     if (size > MAX_OPEN_BYTES) return { ok: false, more, error: `That file is ${Math.round(size / 1048576)} MB — larger than GeoStrix opens (512 MB).` };
-    const content = await fs.promises.readFile(file, "utf8");
+    const stamp = await fs.promises.stat(file), bytes = await fs.promises.readFile(file);
+    const content = bytes.toString("utf8");
+    await seenFiles.note(seenKey(ev, file), file, bytes, stamp); // #5319
     userChosenPaths.add(pathKey(file));
     return { ok: true, more, filePath: file, content, name: path.basename(file) };
   } catch (err) { return { ok: false, more, error: err.message }; }

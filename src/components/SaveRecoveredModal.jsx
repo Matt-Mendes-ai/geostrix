@@ -6,18 +6,20 @@ import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { overlay, backdropProps } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
 
-export default function SaveRecoveredModal({ file, onAnswer }) {
+// TASKS.csv #5319 — `changed`: the same three answers for a file another computer changed since it was opened
+export default function SaveRecoveredModal({ file, changed, onAnswer }) {
+  const title = changed ? tr("File changed") : tr("Save recovered work");
   useFocusTrap();
   useEscapeKey(() => onAnswer("cancel"));
   return (
     <div style={overlay} {...backdropProps(() => onAnswer("cancel"))}>
-      <div role="dialog" aria-modal="true" aria-label={tr("Save recovered work")} onClick={(e) => e.stopPropagation()} style={{ width: 420, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, padding: 16, boxShadow: "0 12px 32px rgba(0,0,0,0.3)" }}>
-        <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-text)", fontWeight: 600, marginBottom: 10 }}>{tr("Save recovered work")}</div>
-        <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{tr("Save this recovered work over \"{file}\" (which holds your last save), or keep both and save it as a new file?", { file })}</div>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} style={{ width: 420, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, padding: 16, boxShadow: "0 12px 32px rgba(0,0,0,0.3)" }}>
+        <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-text)", fontWeight: 600, marginBottom: 10 }}>{title}</div>
+        <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{changed ? tr("\"{file}\" was changed elsewhere.", { file }) : tr("Save this recovered work over \"{file}\" (which holds your last save), or keep both and save it as a new file?", { file })}</div>
         <div style={{ display: "flex", gap: 8, marginTop: 14, justifyContent: "flex-end", flexWrap: "wrap" }}>
           <button className="gs-btn" type="button" data-testid="save-recovered-cancel" onClick={() => onAnswer("cancel")}>{tr("Cancel")}</button>
-          <button className="gs-btn" type="button" data-testid="save-recovered-new" onClick={() => onAnswer("new")}>{tr("Save as a new file…")}</button>
-          <button className="gs-btn gs-btn--primary" type="button" data-testid="save-recovered-over" onClick={() => onAnswer("over")}>{tr("Save over it")}</button>
+          <button className={changed ? "gs-btn gs-btn--primary" : "gs-btn"} data-autofocus={changed || undefined} type="button" data-testid="save-recovered-new" onClick={() => onAnswer("new")}>{changed ? tr("Save a copy…") : tr("Save as a new file…")}</button>
+          <button className={changed ? "gs-btn" : "gs-btn gs-btn--primary"} type="button" data-testid="save-recovered-over" onClick={() => onAnswer("over")}>{changed ? tr("Overwrite") : tr("Save over it")}</button>
         </div>
       </div>
     </div>
