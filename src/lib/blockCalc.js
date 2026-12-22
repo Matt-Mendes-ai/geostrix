@@ -4,6 +4,7 @@
 // components/BlockCalculatorModal.jsx. No default formula, price, recovery or penalty (#264): the formula is the user's.
 // A block gets a value only where every input the formula reads has one; elsewhere it is left out, never zero. A formula that gives no
 // number there (a division by zero, a blank comparison) leaves the block out too, and both are counted.
+import { isGeomlSpread } from "./blockModelExport.js"; // TASKS.csv #5345
 import { compileCalc } from "./calcExpr.js";
 import { blockModelLattice } from "./estimationMeta.js";
 import { sameLattice } from "./densityFromModel.js";
@@ -22,7 +23,7 @@ export const isCalcVar = (s) => typeof s === "string" && /^[A-Za-z_][A-Za-z0-9_]
 // a model's variable: its element (Fe, SiO2, LOI), else its property, else the first word of its name; made a valid name, unique among taken
 export function calcVarFor(model, taken = []) {
   const first = (t) => String(t || "").trim().split(/\s+/)[0];
-  const raw = String(model?.params?.element || first(model?.property) || first(model?.name) || "m");
+  const raw = String((isGeomlSpread(model) && model.params?.element ? `P90_P10_${model.params.element}` : model?.params?.element) /* #5345 */ || first(model?.property) || first(model?.name) || "m");
   let base = raw.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "m";
   if (/^[0-9]/.test(base)) base = `m_${base}`;
   if (RESERVED.has(base.toLowerCase())) base = `${base}_m`;

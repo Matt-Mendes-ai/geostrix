@@ -7,6 +7,7 @@
 // density: t/m3, required (no default, as #264: a tonnage at an assumed density reads as measured).
 // unit: the value's unit ("ppm", "g/t", "ppb", "%", ...) — decides the metal column, or none for anything else.
 
+import { isGeomlNotGrade } from "./blockModelExport.js"; // TASKS.csv #5345
 import { unitBasis } from "./geochem.js"; // TASKS.csv #2487
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
 
@@ -32,7 +33,7 @@ const PRECIOUS = new Set(["Au", "Ag", "Pt", "Pd"]);
 const TROY_OZ_G = 31.1034768;
 const ROUND_GPT = [0.1, 0.3, 0.5, 1, 2, 5, 10, 20];
 export const NOT_GRADE_SOURCE = /^support-index-|^kriging-variance$/;
-export const isGradeTonnageModel = (model) => !NOT_GRADE_SOURCE.test(String(model?.source || ""));
+export const isGradeTonnageModel = (model) => !NOT_GRADE_SOURCE.test(String(model?.source || "")) && !isGeomlNotGrade(model);
 // TASKS.csv #1592 (review #1497, Lawyers) — the block-model card's grade-tonnage icon: an OMF or UBC import whose values are 'Not stated'
 // is a geophysics model (Lawyers' MVI amplitude gave '81,156,250,000 m3 at mean grade 0.005'), so it gets a table only once the user
 // states its values as something other than a geophysical property ('Other…', e.g. 'Au g/t'). Estimates, geoML and other imports

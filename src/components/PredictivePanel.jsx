@@ -29,6 +29,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import StepPane, { StepChoices } from "./StepPane.jsx"; // TASKS.csv #4070 — the panel as steps
 import MoreFold from "./MoreFold.jsx";
+import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #638 — the Predictive tab (Matt: "a predictive modelling tab that will also do all modelling, but with its own
 // geoML tools. That way I can compare both models in app"). It drives the optional geoML add-on (addons/geoml, GPL-3.0):
@@ -283,7 +284,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           const wall = body.closingShare > 0 ? "artificial" : "natural";
           R.surface("bodies", { name: `geoML — ${name} body`, positions: body.positions, indices: body.indices, type: "unit_body", closure: wall, color: "#d98c3a", opacity: 0.55,
             params: { tool: "geoML enclosed body", unit: [...unit], model: res.model, quality, seconds: res.seconds, levelPct: bodyPct, volumeM3: Math.round(body.volumeM3), bodies: body.bodies, voids: body.voids, blockM: b.cell, closingShare: +body.closingShare.toFixed(3), droppedSpecks: body.droppedSpecks, ...(chk ? { interceptsInside: { points: chk.inside, of: chk.points, intercepts: chk.reached, ofIntercepts: chk.spans } } : {}), cutAtGround: true } });
-          const bv = { k: body.bodies, name, v: Number(body.volumeM3.toPrecision(3)).toLocaleString(), p: bodyPct, c: b.cell, w: (body.closingShare > 0 ? tr("; part of its boundary is the model's edge") : "") + (cutAtTopo ? "" : tr("; not cut at the ground")) };
+          const bv = { k: body.bodies, name, v: fig(Number(body.volumeM3.toPrecision(3)).toLocaleString()), p: bodyPct, c: b.cell, w: (body.closingShare > 0 ? tr("; part of its boundary is the model's edge") : "") + (cutAtTopo ? "" : tr("; not cut at the ground")) };
           parts.push(body.bodies === 1 ? tr("closed body of {name}: {v} m³ at {p}% ({c} m blocks){w}", bv) : tr("{k} closed bodies of {name}: {v} m³ at {p}% ({c} m blocks){w}", bv));
           if (chk) parts.push(chk.pointShare >= 0.5 ? tr("{a} of {n} intercepts inside it", { a: chk.reached, n: chk.spans }) : tr("WARNING: only {a} of {n} intercepts are inside: it does not enclose the unit", { a: chk.reached, n: chk.spans }));
         } else parts.push(tr("no closed body: nowhere at {p}%", { p: bodyPct }));
@@ -358,7 +359,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
         const made = gradeShells(b, { cutoffs: cuts, bands: bandsOn, dropped: r.outOfRange, groundAt: cutAtTopo ? gclip.ground : null, samples: gclip.points });
         const tag = (k) => (k === "p10" ? " (P10)" : k === "p90" ? " (P90)" : "");
         for (const s of made) {
-          const u = unitTxt, sv = { element, cutoff: s.cutoff, unit: u, v: Number(s.body.volumeM3.toPrecision(3)).toLocaleString(), a: s.inside?.inside ?? 0, n: s.inside?.of ?? 0 };
+          const u = unitTxt, sv = { element, cutoff: s.cutoff, unit: u, v: fig(Number(s.body.volumeM3.toPrecision(3)).toLocaleString()), a: s.inside?.inside ?? 0, n: s.inside?.of ?? 0 };
           const far = s.farLeftOut ? tr("{k} blocks over {cutoff}{unit} left out: no such sample within 2 blocks", { ...sv, k: s.farLeftOut.toLocaleString() }) : ""; // TASKS.csv #4106
           if (!(s.body.positions.length && s.body.closed)) { // #5067 — an empty threshold, specks too small to keep, or a shell that did not close
             const why = shellEmptyReason(s.body);

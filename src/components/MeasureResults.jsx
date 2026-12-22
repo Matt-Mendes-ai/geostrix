@@ -8,6 +8,7 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #5298 — a plane is s
 import { measurePlane, planeStructureRow, planeSetChange } from "../lib/cloudPlane.js"; // TASKS.csv #5298
 import { measureTool } from "../lib/viewer/measureSnap.js";
 import { cloudPointOf, planeMarkers } from "../lib/viewer/planeTool.js"; // TASKS.csv #5298 — on the 3D view while the card is open
+import { mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 
 // TASKS.csv #121 — measurement tool math. segmentStats mirrors buildSectionPayload's own azimuth
@@ -64,7 +65,8 @@ function fmtArea(m2) {
 export default function MeasureResults(props) {
   return typeof document === "undefined" ? <MeasureCard {...props} /> : createPortal(<MeasureCard {...props} />, document.body);
 }
-function MeasureCard({ mode, pts, onClear, onSwitchMode, onPts }) {
+function MeasureCard({ mode, pts: raw, onClear, onSwitchMode, onPts }) {
+  const k = mapUnitMetres(), pts = k === 1 ? raw : raw.map((p) => ({ ...p, x: p.x * k, y: p.y * k })); // TASKS.csv #5334 — lengths and areas in metres when the map is in feet
   const box = { display: "flex", alignItems: "center", gap: 10, position: "fixed", right: 16, bottom: 40, zIndex: 30, maxWidth: "min(640px, 60vw)", flexWrap: "wrap", boxShadow: "0 4px 14px rgba(0,0,0,0.12)", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "5px 10px" };
   const clearBtn = { display: "flex", alignItems: "center", gap: 3, cursor: "pointer", color: "var(--color-danger-icon)", fontSize: "var(--font-size-sm)", flexShrink: 0 };
   const pillWrap = { display: "flex", alignItems: "center", gap: 2, background: "#e8eaed", borderRadius: 5, padding: 2, flexShrink: 0 };
@@ -98,7 +100,7 @@ function MeasureCard({ mode, pts, onClear, onSwitchMode, onPts }) {
       {tr(onAxis.length === 1 ? "{n} point is on a hole's axis ({where}); Shift-click keeps the surface point" : "{n} points are on a hole's axis ({where}); Shift-click keeps the surface point", { n: onAxis.length, where })}
     </span>
   );
-  if (mode === "plane") return <PlaneCard {...{ box, modeSwitch, clearBtn, pts, onClear, onPts }} />;
+  if (mode === "plane") return <PlaneCard {...{ box, modeSwitch, clearBtn, pts: raw, onClear, onPts }} />;
   if (mode === "distance") {
     if (pts.length < 2) {
       return (

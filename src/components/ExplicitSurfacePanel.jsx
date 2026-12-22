@@ -36,6 +36,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4070
 import { usePaneIntent } from "../lib/guide/usePaneIntent.js"; import { explicitIntent } from "../lib/guide/paneIntent.js"; // TASKS.csv #4033
+import { fig, figuresOff } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 const MAX_POINTS = 800; // ~0.4 s to solve on a laptop (1,200 took 1.2 s); section lines are thinned to fit
 // TASKS.csv #902 — the Unit select's "New unit..." value: a private-use character, not the NUL it used to be (a NUL byte made
@@ -953,13 +954,13 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     if (!up || !lo) { setIsoNote({ warn: true, text: tr("Build \"{upper}\" and \"{lower}\" first.", { upper: def.name, lower: pileBase.name }) }); return; }
     const r = isopachBetween(up, lo);
     if (!r) { setIsoNote({ warn: true, text: tr("\"{upper}\" and \"{lower}\" do not overlap anywhere in plan.", { upper: def.name, lower: pileBase.name }) }); return; }
-    const cellM = Math.round(r.cellM * 10) / 10, m3 = (v) => Math.round(v).toLocaleString();
+    const cellM = Math.round(r.cellM * 10) / 10, m3 = (v) => fig(Math.round(v).toLocaleString());
     const colour = rasterColourFields(r.grid.values, r.grid.nx, r.grid.ny, { palette: "viridis", stretch: "p2-98", invert: false });
     const z = elevationOf(def);
     addRaster({
       name: `Thickness ${def.name} to ${pileBase.name} ${cellM} m`, bbox: r.bbox, ...colour, ...(Number.isFinite(z) ? { elevation: z } : {}),
       grid: { nx: r.grid.nx, ny: r.grid.ny, x0: r.grid.x0, yTop: r.grid.yTop, dx: r.grid.dx, dy: r.grid.dy, values: f32ToB64(r.grid.values), valid: r.cells },
-      provenance: { tool: "Isopach between two explicit tops (the vertical distance from the upper top down to the next top under it, per map cell; negative where they cross)", upper: def.name, lower: pileBase.name, cellM, cells: r.cells, negativeCells: r.negativeCells, volumeM3: Math.round(r.volumeM3), ...(r.supported ? { supportedVolumeM3: Math.round(r.supported.volumeM3) } : {}) },
+      provenance: { tool: "Isopach between two explicit tops (the vertical distance from the upper top down to the next top under it, per map cell; negative where they cross)", upper: def.name, lower: pileBase.name, cellM, cells: r.cells, negativeCells: r.negativeCells, ...(figuresOff() ? {} : { volumeM3: Math.round(r.volumeM3), ...(r.supported ? { supportedVolumeM3: Math.round(r.supported.volumeM3) } : {}) }) },
     });
     setIsoNote({ warn: r.negativeCells > 0, text: tr("Thickness from \"{upper}\" down to \"{lower}\": {min} to {max} m, mean {mean} m, over {n} cells of {c} m; {v} m³ where both cover. In Maps > GeoTIFF / GXF and StrixViewer.", { upper: def.name, lower: pileBase.name, min: r.min.toFixed(1), max: r.max.toFixed(1), mean: r.mean.toFixed(1), n: r.cells.toLocaleString(), c: cellM, v: m3(r.volumeM3) })
       + (r.supported ? ` ${tr("Inside both tops' inputs (where neither is extrapolated): {v} m³ over {n} cells.", { v: m3(r.supported.volumeM3), n: r.supported.cells.toLocaleString() })}` : "")

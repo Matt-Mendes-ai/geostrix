@@ -12,6 +12,7 @@ import { resultClosure, surfaceClosure } from "../lib/solidChoices.js"; // TASKS
 import { smallSel } from "../lib/sidebarStyles.js";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
+import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 const { note, label, warn } = stepDialogStyles;
 const big = (v) => Math.round(v).toLocaleString();
@@ -149,7 +150,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
     { key: "result", label: tr("Result"), render: () => (done ? (
       <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ fontWeight: 600 }}>{tr("Added \"{name}\".", { name: done.name })}</div>
-        <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("Volume"), value: `${big(done.volumeM3)} m³` }, { label: tr("Closed"), value: done.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: done.boundaryEdges }), level: done.closed ? undefined : "some" }, done.components > 1 && { label: tr("Bodies"), value: String(done.components) }]} /></div>
+        <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("Volume"), value: `${fig(big(done.volumeM3))} m³` }, { label: tr("Closed"), value: done.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: done.boundaryEdges }), level: done.closed ? undefined : "some" }, done.components > 1 && { label: tr("Bodies"), value: String(done.components) }]} /></div>
         {done.notes.map((n) => <div key={n} style={warn}>{n}</div>)}
       </div>
     ) : <div style={note}>{tr("Nothing added yet.")}</div>), primary: { label: tr("Done"), onClick: onClose } },

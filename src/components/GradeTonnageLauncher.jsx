@@ -9,8 +9,9 @@ import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
 import { stampEpsg } from "../lib/provenance.js"; // TASKS.csv #2195
 import { tonnageModels, openingModel, isGradeEstimate } from "../lib/tonnageModels.js"; // TASKS.csv #3594 — in lib, testable
+import { metresOnlyDialog } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
-const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx"));
+const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage"))));
 
 export { isGradeEstimate };
 

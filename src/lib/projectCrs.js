@@ -112,6 +112,11 @@ export function medianPoint(points) {
   const xs = pts.map((c) => c.x).sort((a, b) => a - b), ys = pts.map((c) => c.y).sort((a, b) => a - b);
   return { x: xs[xs.length >> 1], y: ys[ys.length >> 1] };
 }
+// TASKS.csv #5334 — where a project in feet is: the middle of its holes, samples, terrain or map layers, as { lon, lat }, for the move to metres
+export function footCentre({ collars, surfaceSamples, terrain, mapLayers } = {}, epsg) {
+  const b = terrain?.bbox, layer = (mapLayers || []).flatMap((l) => (l.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((p) => ({ x: p?.[0], y: p?.[1] }))));
+  return collarCentreLonLat(collars, epsg) || collarCentreLonLat(surfaceSamples, epsg) || (Array.isArray(b) ? collarCentreLonLat([{ x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }], epsg) : null) || collarCentreLonLat(layer, epsg);
+}
 export function collarCentreLonLat(collars, epsg) {
   const pts = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y));
   if (!pts.length || !epsg) return null;

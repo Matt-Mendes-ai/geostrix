@@ -33,7 +33,7 @@ test("#3775 (2) the hover tip is cleared when the camera moves; (4) the cluster 
 });
 
 test("#3779 (1) the volumes in the notices are rounded as the surface card rounds them (three figures)", () => {
-  assert.equal(((vm + read("../src/modules/viewer/importSolid.js")).match(/v: Number\(w\.volume\.toPrecision\(3\)\)\.toLocaleString\(\)/g) || []).length, 2); // Link outlines: in viewer/importSolid.js since #5298
+  assert.equal(((vm + read("../src/modules/viewer/importSolid.js")).match(/v: fig\(Number\(w\.volume\.toPrecision\(3\)\)\.toLocaleString\(\)\)/g) || []).length, 2); // Link outlines: in viewer/importSolid.js since #5298
   assert.doesNotMatch(vm, /Math\.round\(w\.volume\)\.toLocaleString\(\)/);
   assert.equal(Number((24550862).toPrecision(3)).toLocaleString("en-US"), "24,600,000"); // the card's 'Volume: 24,600,000 m³'
 });

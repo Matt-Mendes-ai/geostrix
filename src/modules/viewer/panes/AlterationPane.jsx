@@ -10,6 +10,7 @@ import { t as tr } from "../../../lib/i18n.js";
 import { isNotLogged } from "../../../lib/notLogged.js";
 import { alterationResult } from "../../../lib/paneSteps.js";
 import { smallSel } from "../../../lib/sidebarStyles.js";
+import { fig } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
 
 export default function AlterationPane({ altCustomLayers, altPointLayers = [], altPoint = null, implicitSurfaces, altEmpty, altGroupOf, altGroups, altLoggedM, altNumericFields, altSource, altSourceCodes, altVocab, altVocabFields, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, miniField, paneHeader, runAlterationModel, setAltSource, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, storeLayers, toolPane }) {
   return (<>
@@ -88,7 +89,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
                 ar.farShare != null ? { label: tr("Far from the logs"), value: pct(ar.farShare), level: ar.farShare >= 0.5 ? "high" : ar.farShare >= 0.05 ? "some" : undefined } : null,
                 ar.beyondShare != null ? { label: tr("Beyond the drilling"), value: pct(ar.beyondShare), level: ar.beyondShare >= 0.5 ? "high" : ar.beyondShare >= 0.05 ? "some" : undefined } : null,
                 { label: tr("Envelope"), value: ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
-                ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Far from the logs") : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${Number(ar.volumeM3).toLocaleString()} m³` } : null, /* #4205 */
+                ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Far from the logs") : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${fig(Number(ar.volumeM3).toLocaleString())} m³` } : null, /* #4205 */
               ]} /> }}
               fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), alterationCellSize, 0], [tr("Search"), alterationSearchRadius, 0]])} data-fine-tune="alteration">
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>

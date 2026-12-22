@@ -17,6 +17,7 @@ import { MAX_BLOCKS, gridBlockCount, cellToFit } from "../../lib/estimationMeta.
 import { indicatorPoints, ENVELOPE_TARGET_TRIANGLES } from "../../lib/viewer/shellEnvelope.js";
 import { meshOfPost } from "../../lib/viewer/shellPost.js";
 import { holeYear, newHoleIds, domainPlaneSearch } from "../../lib/viewer/domainUpdate.js"; // domainPlaneSearch: #3876 (#3674)
+import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 
 // how many holes, and which, were drilled from `firstYear` on (for the pane's line)
 export function holesFromYear(collars, firstYear) {
@@ -111,11 +112,11 @@ export async function runDomainUpdate(ctx, { surfaceId, firstYear, select = null
   setImplicitSurfaces((p) => [...p, { id, name, visible: true, vertexCount: mc.vertices.length, faceCount: mc.faces.length, type: "mineralization_envelope", relationships: [], closure: "natural", params }]);
   if (sel.mode !== "year") say(notice("Updated \"{name}\" with {what} ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. Volume {old} -> {new} Mm³: {add} added, {rem} removed.", {
     name: surf.name, what: sel.mode === "list" ? tr("the {n} chosen hole(s)", { n: newHoles.length }) : tr("the {n} hole(s) dated {date} or later", { n: newHoles.length, date: sel.date }), near: newHolesNear.size, agree: count("agrees"), outside: count("grade outside"), weaker: count("weaker inside"), dis: count("disagrees"),
-    old: (rep.oldM3 / 1e6).toFixed(1), new: (rep.newM3 / 1e6).toFixed(1), add: (rep.addedM3 / 1e6).toFixed(2), rem: (rep.removedM3 / 1e6).toFixed(2) }));
+    old: fig((rep.oldM3 / 1e6).toFixed(1)), new: fig((rep.newM3 / 1e6).toFixed(1)), add: fig((rep.addedM3 / 1e6).toFixed(2)), rem: fig((rep.removedM3 / 1e6).toFixed(2)) }));
   else say(notice("Updated \"{name}\" with the {n} hole(s) drilled from {year} on ({near} near it): {agree} agree with it, {outside} have more grade just outside it than its own holes, {weaker} are weaker inside it, {dis} both. {a} composite(s) at or above {cutoff} {unit} lie just outside it ({am} m), {b} below it inside it ({bm} m). Volume {old} -> {new} Mm³: {add} added, {rem} removed. Its own holes: {ri} % at or above inside it, {ro} % just outside.", {
     name: surf.name, n: newHoles.length, year: firstYear, near: newHolesNear.size, agree: count("agrees"), outside: count("grade outside"), weaker: count("weaker inside"), dis: count("disagrees"),
     a: rep.atCutOutside.n, am: Math.round(rep.atCutOutside.m), b: rep.belowInside.n, bm: Math.round(rep.belowInside.m), cutoff, unit: unitL,
-    old: (rep.oldM3 / 1e6).toFixed(1), new: (rep.newM3 / 1e6).toFixed(1), add: (rep.addedM3 / 1e6).toFixed(2), rem: (rep.removedM3 / 1e6).toFixed(2), ri: pct(rep.reference.insideShare), ro: pct(rep.reference.outsideShare) }));
+    old: fig((rep.oldM3 / 1e6).toFixed(1)), new: fig((rep.newM3 / 1e6).toFixed(1)), add: fig((rep.addedM3 / 1e6).toFixed(2)), rem: fig((rep.removedM3 / 1e6).toFixed(2)), ri: pct(rep.reference.insideShare), ro: pct(rep.reference.outsideShare) }));
   if (plane) say(notice("The new holes' grade was spread along \"{name}\"'s own plane (dip {dip}° towards {az}°): {a} x {b} x {c} m, the volume of a {r} m sphere.", { name: surf.name, dip: Math.round(plane.trend.dip), az: Math.round(plane.trend.dipAzimuth), a: Math.round(plane.axesM[0]), b: Math.round(plane.axesM[1]), c: Math.round(plane.axesM[2]), r: Math.round(2 * S) })); // #3876 (#3674)
   if (holes.length) say(notice("The holes against \"{name}\": {list}.", { name: surf.name, list: holes.slice(0, 12).map((h) => tr("{hole} {status} (inside {i} %, just outside {o} %)", { hole: h.hole_id, status: tr(h.status), i: pct(h.insideShare), o: pct(h.outsideShare) })).join("; ") + (holes.length > 12 ? "; …" : "") }));
   return id;
