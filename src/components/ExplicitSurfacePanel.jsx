@@ -339,7 +339,8 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   // TASKS.csv #3115 — the status line is the selected surface's own: each surface's last message is kept, so opening another whose build
   // is current (nothing rebuilds, nothing is said) no longer shows the previous surface's text under it, as after a pile rebuild
   const statusOf = useRef(new Map()), statusSeen = useRef(null), builtStatusOf = useRef(new Map()); // builtStatusOf: #5348
-  if (status !== statusSeen.current) { statusSeen.current = status; if (status && def?.id) { statusOf.current.set(def.id, status); if (status.built) builtStatusOf.current.set(def.id, status); } }
+  if (status !== statusSeen.current) { statusSeen.current = status; if (status && def?.id) statusOf.current.set(def.id, status); }
+  if (status?.built && def?.id && statusOf.current.get(def.id) === status) builtStatusOf.current.set(def.id, status); // #5348
   const shownStatus = def ? statusOf.current.get(def.id) ?? null : null;
   const sectionImagesRef = useRef(sectionImages); // #824
   sectionImagesRef.current = sectionImages;
