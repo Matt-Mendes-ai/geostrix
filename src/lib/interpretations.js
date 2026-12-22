@@ -124,6 +124,20 @@ export function visibilityPlan(I, live) {
   return { show, hide };
 }
 
+// TASKS.csv #5302 — what one side of Compare shows: id -> shown, for every output an interpretation owns (one made while the active one is active and
+// not yet listed is the active one's); shared outputs are not in the map (drawn as they are). The active side keeps its outputs as they are now;
+// another side shows its own less those it had hidden. live as above.
+export function sideVisibility(I, id, live) {
+  const out = new Map();
+  if (!I) return out;
+  const own = owners(I), mine = new Set(outputsOf(live)), rec = I.list.find((r) => r.id === id), off = new Set(rec?.hidden || []);
+  for (const [oid, v] of visibleOf(live)) {
+    const o = own.get(oid) ?? (mine.has(oid) ? I.active : undefined);
+    if (o !== undefined) out.set(oid, o === id && (id === I.active ? v : !off.has(oid)));
+  }
+  return out;
+}
+
 // the active record's settings brought in step with the live ones (the 3D view's) -> the field, or I itself when nothing changed
 export function withActiveSettings(I, settings) {
   const act = I?.list.find((r) => r.id === I.active);
@@ -181,6 +195,18 @@ export function unpackBlock(stored) {
   const r = stored?.resolution;
   if (!stored?.ids || !Array.isArray(r)) return null;
   return { extent: stored.extent, resolution: r, labels: stored.labels, ids: zFirst(unpackIds(stored.ids, r[0] * r[1] * r[2]), r, true), origin: stored.origin };
+}
+
+// TASKS.csv #5302 / #5303 — the one reader of an interpretation's solved block, for the comparison and the deciding-hole score.
+// interp: a record of the field (or its block alone). -> null when it has none, else
+//   { dims: [nx, ny, nz], origin: { x, y, z } world E / N / elevation of the grid's low corner, cell: [dx, dy, dz] in metres,
+//     units: unit labels, codes: Uint8Array of nx * ny * nz, code k = units[k - 1], 0 = no unit (above every top, or outside);
+//     cell (ix, iy, iz) is codes[(ix * ny + iy) * nz + iz], its centre at origin + (i + 0.5) * cell, as modelCheck.js blockToCells }
+export function unitBlockOf(interp) {
+  const b = unpackBlock(interp?.block && "ids" in interp.block ? interp.block : interp);
+  if (!b || !Array.isArray(b.extent) || b.resolution.length !== 3) return null;
+  const [nx, ny, nz] = b.resolution, [x0, x1, y0, y1, z0, z1] = b.extent, o = b.origin || { x: 0, y: 0, z: 0 };
+  return { dims: [nx, ny, nz], origin: { x: o.x + x0, y: o.y + y0, z: o.z + z0 }, cell: [(x1 - x0) / nx, (y1 - y0) / ny, (z1 - z0) / nz], units: [...(b.labels || [])], codes: b.ids };
 }
 
 // the session's full solved models per interpretation (a switch brings back its "last model" while the app is open; the file keeps the compact block)

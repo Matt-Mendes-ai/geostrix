@@ -1,0 +1,27 @@
+// TASKS.csv #5217 B1 (O2: an action does nothing, or says nothing) — the findings of the live sweep (scripts/walkthroughs/silentButtons.mjs, on Macpass and WA lode gold): 0 clicks that
+// changed nothing, and 8 buttons that were disabled with no reason a person or a screen reader could get. Each now says why; the sweep itself stays under scripts/walkthroughs for the release loop.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+test("a step dialog's disabled primary is tied to the hint that says why (title + described by)", () => {
+  const s = src("src/components/StepDialog.jsx");
+  assert.match(s, /id=\{hintId\}/); assert.match(s, /aria-describedby=\{p\.disabled && step\.hint \? hintId : undefined\}/); assert.match(s, /title=\{p\.disabled && step\.hint \? step\.hint : undefined\}/);
+});
+test("the Section image / Georeferencer image step, and both Isocon steps, say what is missing", () => {
+  for (const f of ["src/components/GeoreferencerModal.jsx", "src/components/SectionGeorefModal.jsx"]) assert.match(src(f), /primary: \{ label: tr\("Next: points"\), disabled: !img \}[^\n]*hint: img \? "" : tr\("Choose an image\."\)|hint: img \? "" : tr\("Choose an image\."\)/, f);
+  const i = src("src/components/IsoconTool.jsx");
+  assert.match(i, /hint: precursorIds\.size && alteredIds\.size \? "" : tr\("Pick both groups\."\)/); assert.match(i, /hint: immobile\.size \? "" : tr\("Pick an immobile element\."\)/);
+});
+test("Reproject, Theme view and Reload from database give their reason when disabled", () => {
+  assert.match(src("src/modules/CartographyModule.jsx"), /title=\{[^}]*tr\("Choose a layer…"\)/);
+  assert.match(src("src/modules/CartographyModule.jsx"), /!objFrom \? tr\("No CRS chosen"\) : [^?]*project\.epsg\) \? tr\("Already the project CRS"\)/, "the two CRS cases say their own reason, not the picker's label");
+  assert.match(src("src/modules/LayoutModule.jsx"), /label="Theme view"[^\n]*disabledReason=/);
+  assert.match(src("src/modules/viewer/ViewerParts.jsx"), /aria-description=\{reloadDbCount \? undefined : tr\("Nothing to reload yet"\)\}/);
+});
+test("the walkthrough is kept for the release loop and says how it passes", () => {
+  assert.ok(existsSync(new URL("../scripts/walkthroughs/silentButtons.mjs", import.meta.url)));
+  const w = src("scripts/walkthroughs/silentButtons.mjs");
+  assert.match(w, /setInterceptFileChooserDialog/); assert.match(w, /Input\.dispatchMouseEvent/); assert.match(w, /process\.exit\(findings\.length \? 1 : 0\)/);
+});

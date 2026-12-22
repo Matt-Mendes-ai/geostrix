@@ -25,6 +25,9 @@ import { ABOVE_TOPS } from "../../lib/aboveTops.js";
 import { notice } from "../../lib/notices.js";
 import { noCollarsNotice } from "../../lib/noCollars.js";
 import { t as tr } from "../../lib/i18n.js";
+import { compareNow } from "./compareState.js"; // TASKS.csv #5302
+import { unitBlockOf, sideVisibility, lastModels } from "../../lib/interpretations.js";
+import { labelAt, NONE } from "../../lib/interpretationCompare.js";
 
 const plannedHoleTrace = (hole) => plannedTrace(hole); // as ViewerModule's (TASKS.csv #188 / #524)
 
@@ -33,6 +36,21 @@ export function makeSectionPayload(c) {
   // TASKS.csv #759 — the last model's units on this section as a picture (drawn behind the holes in the section
   // window): exact when the run evaluated this saved section on this same line, else read from the model's block at its
   // cell size, and said so. Nodes above the ground are left out. Coordinates: world E / N / elevation.
+  // TASKS.csv #5302 — one interpretation's units on the line from its compact block (lib/interpretations.js unitBlockOf), for Compare
+  const blockBackdropFor = (u, name, colourOf, a, b, showTerrain, corridor) => {
+    const groundAt = terrain && showTerrain ? (x, y) => terrainGroundAt(terrain, x, y) : null;
+    const tracePts = tracesRef.current.flatMap((t) => t.wx.map((x, i) => ({ x, y: t.wy[i], z: t.wz[i] })));
+    const [zl, zh] = sectionZRange(tracePts, a, b, corridor, u.origin.z, u.origin.z + u.dims[2] * u.cell[2]);
+    const grid = sectionGrid(a, b, zl, zh, { maxPts: 40000, minSpacing: Math.max(1, Math.min(u.cell[0], u.cell[2]) / 2), groundAt });
+    if (!grid) return null;
+    const units = grid.nodes.map((n) => { const v = labelAt(u, n.x, n.y, n.z); return v === NONE ? null : v; });
+    if (!units.some((v) => v != null)) return null;
+    const cv = document.createElement("canvas");
+    cv.width = grid.nx; cv.height = grid.ny;
+    cv.getContext("2d").putImageData(new ImageData(sectionPixels(grid, units, colourOf), grid.nx, grid.ny), 0, 0);
+    const seen = [...new Set(units.filter((v) => v != null))];
+    return { name: `Model: ${name}`, source: `read from the model's block (cells about ${Math.round(u.cell[0])} x ${Math.round(u.cell[2])} m)`, len: grid.len, z0: grid.z0, z1: grid.z1, dataUrl: cv.toDataURL("image/png"), legend: seen.map((v) => [`Model: ${v}`, colourOf(v)]) };
+  };
   const modelBackdropFor = (a, b, secId, showTerrain, corridor) => {
     const lb = lastLithBlock;
     if (!lb?.block) return null;
@@ -231,13 +249,14 @@ export function makeSectionPayload(c) {
     // now see the surface they are correcting on the section they draw contacts on, the Leapfrog/Micromine
     // edit loop. Segments come back in section coordinates (l along the line, z elevation), clipped to the
     // drawn extent. Scene -> world: E = x + ox, N = oy - z, Z = y + oz.
-    const surfaceTraces = [];
-    {
+    // TASKS.csv #5302 — shown(id, mesh): which meshes are cut (the visible ones; with Compare, one side's)
+    const cutTraces = (shown) => {
+      const surfaceTraces = [];
       const o = originRef.current;
       const nx = -secUy, ny = secUx; // horizontal normal of the section plane
       const nameOf = Object.fromEntries((implicitSurfaces || []).map((sf) => [sf.id, sf.name]));
       Object.entries(implicitMeshesRef.current || {}).forEach(([id, mesh]) => {
-        if (!mesh?.visible || !mesh.geometry?.attributes?.position) return;
+        if (!mesh || !shown(id, mesh) || !mesh.geometry?.attributes?.position) return;
         const pos = mesh.geometry.attributes.position.array;
         const index = mesh.geometry.index ? mesh.geometry.index.array : null;
         const triCount = index ? index.length / 3 : pos.length / 9;
@@ -258,7 +277,9 @@ export function makeSectionPayload(c) {
         }
         if (segs.length) surfaceTraces.push({ id, name: nameOf[id] || String(mesh.userData?.tip || id).split("\n")[0], color: `#${(mesh.material?.color?.getHex?.() ?? 0xc8a24a).toString(16).padStart(6, "0")}`, segs });
       });
-    }
+      return surfaceTraces;
+    };
+    const surfaceTraces = cutTraces((id, mesh) => mesh.visible);
     // TASKS.csv #395 — planned holes within the corridor, drawn dashed on the section (targeting is done on
     // sections: the next hole goes under the last intercept).
     const plannedOnSection = [];
@@ -274,7 +295,17 @@ export function makeSectionPayload(c) {
     if (modelBackdrop) modelBackdrop.legend.forEach((it) => legendItems.push(it));
     const assayLegend = barSets.assayLanes ? [] /* #4002 — bars in the elements' hues: their scale is keyed instead */ : assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements, assayStyle, displayUnits: project?.displayUnits }); // #3236 // #1475 — the section window keys the grades it draws
     const scatter = corridorScatter({ geophysPts: layerVisible.geophys_pts ? layers.geophys_pts : null, geophysStyle: { stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax, surveys: geophysSurveys /* #1587 */ }, samples: layerVisible.surface_samples ? placedSurfaceSamples : null }, a, b, corridor); // #1807
-    return { azimuth, holes, intervals, points, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
+    // TASKS.csv #5302 — with Compare open, the section twice (SectionWindow draws A above B): each side's modelled units from its solved block,
+    // its own surfaces and block models; what the two share is on both
+    const cmp = compareNow();
+    const compare = cmp.on && cmp.I ? [cmp.a, cmp.b].map((id) => {
+      const rec = cmp.I.list.find((r) => r.id === id), u = unitBlockOf(rec);
+      const vis = sideVisibility(cmp.I, id, { surfaces: implicitSurfaces || [], voxels: voxelModels || [] });
+      const colours = lastModels.get(id) || (id === cmp.I.active && lastLithBlock) || { units: [] };
+      return { name: rec?.name || "", draw: { modelBackdrop: u && blockBackdropFor(u, rec.name, (v) => lithUnitColor(colours, v), a, b, showTerrain, corridor),
+        surfaceTraces: cutTraces((sid, mesh) => (vis.has(sid) ? vis.get(sid) : mesh.visible)), voxelSlices: voxelSlices.filter((v) => vis.get(v.id) !== false) } };
+    }) : null;
+    return { compare, azimuth, holes, intervals, points, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
 }

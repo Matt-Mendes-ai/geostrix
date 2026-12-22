@@ -71,6 +71,61 @@ export async function linkWireframe(c, name) {
   } catch (e) { setNotices((p) => [...p, e]); }
 }
 
+// TASKS.csv #5302 — Clip to a boundary (#4733) and Offset copy (#895) of a model surface, moved here from ViewerModule.jsx as they were (the startup
+// bundle). c: the viewer's state and setters they use.
+export async function makeClippedSurface(c, s) {
+  const { boundaries, clipIn, surfaceWorldMesh, setNotices, originRef, implicitGroupRef, implicitMeshesRef, setImplicitSurfaces } = c;
+  const b = (boundaries || []).find((x) => x.id === clipIn[s.id]);
+  const m = surfaceWorldMesh(s.id);
+  if (!b || !m) return;
+  try {
+    const [{ clipSurfaceToArea }, { pointInBoundary }] = await Promise.all([import("../../lib/clipMesh.js"), import("../../lib/pointInPolygon.js")]); // #4733: on use
+    const r = clipSurfaceToArea(m.positions, m.indices, (x, y) => pointInBoundary(x, y, b.polylines));
+    if (!r.indices.length) { setNotices((p) => [...p, notice("\"{name}\" has no part inside \"{b}\": nothing to keep.", { name: s.name, b: b.name })]); return; }
+    const o = originRef.current, scene = new Float32Array(r.positions.length);
+    for (let i = 0; i < r.positions.length; i += 3) { scene[i] = r.positions[i] - o.x; scene[i + 1] = r.positions[i + 2] - o.z; scene[i + 2] = o.y - r.positions[i + 1]; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
+    geo.setIndex(new THREE.BufferAttribute(r.indices, 1));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x6bb38a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
+    const name = tr("{name} inside {b}", { name: s.name, b: b.name });
+    mesh.userData = { tip: `${name}\n${scene.length / 3} vertices` };
+    implicitGroupRef.current?.add(mesh);
+    const id = `impl_${Date.now()}_clip`;
+    implicitMeshesRef.current[id] = mesh;
+    setImplicitSurfaces((p) => [...p, { id, name, visible: true, vertexCount: scene.length / 3, faceCount: r.indices.length / 3, type: s.type === "explicit_surface" ? "other" : s.type, relationships: [], closure: null,
+      params: { tool: "surface clipped to a boundary", from: s.name, boundary: b.name, trianglesSplit: r.split, trianglesRemoved: r.removed, builtAt: new Date().toISOString() } }]);
+    setNotices((p) => [...p, notice("Made \"{name}\": the part of \"{src}\" inside \"{b}\" ({split} triangles cut at the boundary, {removed} outside left out). The original is unchanged.", { name, src: s.name, b: b.name, split: r.split, removed: r.removed })]);
+  } catch (e) { setNotices((p) => [...p, e]); }
+}
+export async function makeOffsetSurface(c, s) {
+  const { offsetIn, surfaceWorldMesh, setNotices, originRef, implicitGroupRef, implicitMeshesRef, setImplicitSurfaces } = c;
+  const o2 = offsetIn[s.id] || {}, d = Number(o2.d), mode = o2.mode === "vertical" ? "vertical" : "normal";
+  const m = surfaceWorldMesh(s.id);
+  if (!m || !Number.isFinite(d) || d === 0) return;
+  try {
+    const { offsetSurface } = await import("../../lib/offsetSurface.js");
+    const r = offsetSurface(m.positions, m.indices, d, { mode });
+    const o = originRef.current, scene = new Float32Array(r.positions.length);
+    for (let i = 0; i < r.positions.length; i += 3) { scene[i] = r.positions[i] - o.x; scene[i + 1] = r.positions[i + 2] - o.z; scene[i + 2] = o.y - r.positions[i + 1]; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(scene, 3));
+    geo.setIndex(new THREE.BufferAttribute(r.indices, 1));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x5a9bd4, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
+    const ds = `${d > 0 ? "+" : ""}${d}`;
+    const name = tr("{name} offset {d} m{v}", { name: s.name, d: ds, v: mode === "vertical" ? tr(" (vertical)") : "" });
+    mesh.userData = { tip: `${name}\n${scene.length / 3} vertices` };
+    implicitGroupRef.current?.add(mesh);
+    const id = `impl_${Date.now()}_offset`;
+    implicitMeshesRef.current[id] = mesh;
+    setImplicitSurfaces((p) => [...p, { id, name, visible: true, vertexCount: scene.length / 3, faceCount: r.indices.length / 3, type: "other", relationships: [], closure: null,
+      params: { tool: "offset copy of a surface", from: s.name, distanceM: d, direction: mode === "vertical" ? "vertical (z + distance)" : "along the surface normal at each vertex (positive = upper side)", builtAt: new Date().toISOString() } }]);
+    setNotices((p) => [...p, notice("Made \"{name}\": a copy of \"{src}\" moved {d} m {how}. It is a construction: it follows the original's shape, not data of its own; where the original folds tighter than the offset, the copy can cross itself.", { name, src: s.name, d: ds, how: mode === "vertical" ? tr("vertically") : tr("along its normal (upper side positive)") })]);
+  } catch (e) { setNotices((p) => [...p, e]); }
+}
+
 export async function importSolidFile(c, file, extras = []) {
   const { setTaskProgress, startProjectJob, setNotices, project, importStateRef, originRef, implicitMeshesRef, implicitGroupRef, setImplicitSurfaces, fitBox } = c;
     if (!file) return;
