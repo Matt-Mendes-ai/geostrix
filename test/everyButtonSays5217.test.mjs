@@ -16,6 +16,7 @@ test("the Section image / Georeferencer image step, and both Isocon steps, say w
 });
 test("Reproject, Theme view and Reload from database give their reason when disabled", () => {
   assert.match(src("src/modules/CartographyModule.jsx"), /title=\{[^}]*tr\("Choose a layer…"\)/);
+  assert.match(src("src/modules/CartographyModule.jsx"), /!objFrom \? tr\("No CRS chosen"\) : [^?]*project\.epsg\) \? tr\("Already the project CRS"\)/, "the two CRS cases say their own reason, not the picker's label");
   assert.match(src("src/modules/LayoutModule.jsx"), /label="Theme view"[^\n]*disabledReason=/);
   assert.match(src("src/modules/viewer/ViewerParts.jsx"), /aria-description=\{reloadDbCount \? undefined : tr\("Nothing to reload yet"\)\}/);
 });

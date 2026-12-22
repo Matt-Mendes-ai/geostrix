@@ -17142,8 +17142,9 @@
   "Saved in Geological Mapping.": "Enregistré dans Cartographie géologique.",
   "Dip directions need the right heading.": "Les directions de pendage demandent le bon cap.",
   "Marks in 3D": "Repères en 3D",
-  "Choose an image.": "Choose an image.",
-  "Pick both groups.": "Pick both groups.",
-  "Pick an immobile element.": "Pick an immobile element.",
-  "Nothing to reload yet": "Nothing to reload yet"
+  "Choose an image.": "Choisissez une image.",
+  "Pick both groups.": "Choisissez les deux groupes.",
+  "Pick an immobile element.": "Choisissez un élément immobile.",
+  "Nothing to reload yet": "Rien à recharger pour l'instant",
+  "Already the project CRS": "C'est déjà le SCR du projet"
 }
