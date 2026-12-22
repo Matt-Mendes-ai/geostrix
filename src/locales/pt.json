@@ -9931,7 +9931,7 @@
   "Equivalent-source cell size": "Tamanho de célula das fontes equivalentes",
   "Euler deconvolution (source depths)": "Deconvolução de Euler (profundidade das fontes)",
   "Euler window size": "Tamanho da janela de Euler",
-  "Fewer than 10 readings to grid.": "Menos de 10 leituras para gerar a malha.",
+  "Fewer than 10 readings.": "Menos de 10 leituras.",
   "Grid at elevation (m)": "Malha na cota (m)",
   "Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward": "Gerar a malha das leituras em um só nível com fontes equivalentes (Harmonica): leituras em alturas diferentes ficam numa superfície; um nível mais alto continua para cima",
   "Grid with equivalent sources": "Gerar malha com fontes equivalentes",

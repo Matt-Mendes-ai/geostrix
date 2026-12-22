@@ -9931,7 +9931,7 @@
   "Equivalent-source cell size": "Maille des sources équivalentes",
   "Euler deconvolution (source depths)": "Déconvolution d'Euler (profondeur des sources)",
   "Euler window size": "Taille de fenêtre d'Euler",
-  "Fewer than 10 readings to grid.": "Moins de 10 lectures à mailler.",
+  "Fewer than 10 readings.": "Moins de 10 lectures.",
   "Grid at elevation (m)": "Grille à l'altitude (m)",
   "Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward": "Mailler les lectures sur un seul niveau avec des sources équivalentes (Harmonica) : des lectures à des hauteurs différentes se retrouvent sur une surface ; un niveau plus haut prolonge vers le haut",
   "Grid with equivalent sources": "Mailler avec des sources équivalentes",

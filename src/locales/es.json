@@ -9931,7 +9931,7 @@
   "Equivalent-source cell size": "Tamaño de celda de fuentes equivalentes",
   "Euler deconvolution (source depths)": "Deconvolución de Euler (profundidad de fuentes)",
   "Euler window size": "Tamaño de ventana de Euler",
-  "Fewer than 10 readings to grid.": "Menos de 10 lecturas para grillar.",
+  "Fewer than 10 readings.": "Menos de 10 lecturas.",
   "Grid at elevation (m)": "Grilla a la cota (m)",
   "Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward": "Grillar las lecturas en un solo nivel con fuentes equivalentes (Harmonica): lecturas a distintas alturas quedan en una superficie; un nivel más alto continúa hacia arriba",
   "Grid with equivalent sources": "Grillar con fuentes equivalentes",

@@ -9931,7 +9931,7 @@
   "Equivalent-source cell size": "حجم خلية المصادر المكافئة",
   "Euler deconvolution (source depths)": "تفكيك أويلر (أعماق المصادر)",
   "Euler window size": "حجم نافذة أويلر",
-  "Fewer than 10 readings to grid.": "أقل من 10 قراءات لحساب الشبكة.",
+  "Fewer than 10 readings.": "أقل من 10 قراءات.",
   "Grid at elevation (m)": "الشبكة عند الارتفاع (م)",
   "Grid the readings on one level with equivalent sources (Harmonica): readings at different heights end on one surface; a higher level continues upward": "حساب شبكة القراءات على مستوى واحد بالمصادر المكافئة (Harmonica): تنتهي القراءات المأخوذة على ارتفاعات مختلفة على سطح واحد؛ والمستوى الأعلى يستمر علوياً",
   "Grid with equivalent sources": "حساب الشبكة بالمصادر المكافئة",
