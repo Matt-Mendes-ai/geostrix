@@ -40,7 +40,7 @@ import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../l
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
 const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx")); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
 import { LABEL_KINDS, labelShow, floatLabelKind, labelsPatch, labelsPatchAll, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
-import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { sectionNoAim } from "../lib/metresBlock.js"; // TASKS.csv #5362
 // TASKS.csv #5334 — metres in one map unit, sent with the section (this window has no project): the distances along and off the line are in it, depths are metres
 const unitOf = (section) => section?.unitM || 1;
 const inM = (v, section) => (v == null || unitOf(section) === 1 ? v : Math.round(v * unitOf(section)));
@@ -416,7 +416,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       return [...p, pt];
     });
   };
-  const noAim = data?.noAim || metresBlock(); // TASKS.csv #5362
+  const noAim = sectionNoAim(data); // TASKS.csv #5362
+  useEffect(() => { setPlanning(false); setPlanPts([]); }, [noAim]); // the project moved to or from metres: clicks in the old one are dropped
   const planSolution = !noAim && planPts.length === 2 ? solveOrientationToTarget(planPts[0], planPts[1]) : null;
   const startPlanning = () => { setDrawing(false); setDrawPoints([]); setPlanning(true); setPlanPts([]); };
   const cancelPlanning = () => { setPlanning(false); setPlanPts([]); };

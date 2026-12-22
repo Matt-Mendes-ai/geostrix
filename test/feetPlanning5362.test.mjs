@@ -97,16 +97,69 @@ test("the planned-hole pane says why; typing a hole stays, solving and the check
 
 test("every other route to a planned hole is shut too", () => {
   const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
-  for (const f of ["components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/SectionWindow.jsx", "components/DesignLinesPane.jsx", "components/EvidenceOverlayPane.jsx",
+  for (const f of ["components/PlannedHoleParts.jsx", "components/PlannedHoleTargeting.jsx", "components/DesignLinesPane.jsx", "components/EvidenceOverlayPane.jsx",
     "components/UndrilledZonesPane.jsx", "components/DrillProgramSection.jsx"]) assert.match(read(f), /metresBlock\(\)/, f);
   assert.match(read("modules/ViewerModule.jsx").replace(/\r\n/g, "\n"), /const exportPiercePoints = useCallback\(async \(\) => \{\n\s*if \(metresBlock\(\)\)/);
 });
 
-test("a popped-out section has no project of its own: the block travels with the section", () => {
-  const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
-  assert.match(read("modules/viewer/sectionPayload.js"), /return \{ noAim: metresBlock\(\), compare/);
+// The window has no project of its own, so the reason is followed from the 3D View's opener, through the packing and the main process's own
+// section handlers, to what each kind of window holds. A pin on each side's source missed that the 3D View copies named fields and dropped it.
+const sentToMain = [];
+async function opener() {
+  const file = path.join(dir, "open.mjs");
+  const src = ["desktop", "sectionPack", "metresBlock", "metreUnits", "crsDefs"].map((m) => `export * from "./src/lib/${m}.js";`).join("");
+  fs.writeFileSync(file, (await build({ stdin: { contents: src, resolveDir: root, loader: "js" }, bundle: true, write: false, format: "esm", platform: "node",
+    external: ["proj4", "papaparse", "xlsx", "three"], logLevel: "error" })).outputFiles[0].text);
+  globalThis.window = { desktop: { openSectionWindow: async (p) => { sentToMain.push(p); return {}; } } };
+  const S = await import(pathToFileURL(file).href);
+  delete globalThis.window;
+  S.installEpsgRegistry(JSON.parse(fs.readFileSync(path.join(root, "src/lib/epsgRegistry.json"), "utf8")));
+  return S;
+}
+function mainProcess() { // electron/main.js's section handlers as written, over a window that keeps what it is sent
+  const main = fs.readFileSync(path.join(root, "electron/main.js"), "utf8");
+  const code = main.slice(main.indexOf("const sectionPayloads = new Map();"), main.indexOf("// push updated section data"));
+  const on = {}, windows = [];
+  class Win {
+    constructor() { this.got = []; this.webContents = { send: (channel, d) => { if (channel === "section-data") this.got.push(d); }, isLoading: () => false }; windows.push(this); }
+    on() {} loadURL() {} focus() {} close() {} isDestroyed() { return false; } isMinimized() { return false; }
+    static fromWebContents(wc) { return windows.find((w) => w.webContents === wc); }
+  }
+  const ipcMain = { handle: (name, f) => { on[name] = f; }, on: (name, f) => { on[name] = f; } };
+  new Function("BrowserWindow", "ipcMain", "path", "__dirname", "resolveUrl", "maxSectionTabs", "maxSectionWindows", "require", code)(
+    Win, ipcMain, path, root, (u) => u, () => 16, () => 8, () => ({ totalmem: () => 16e9 }));
+  return { on, windows };
+}
+
+test("the reason reaches every kind of section window: opened, redrawn, reloaded, popped out; metres aim as before", async () => {
+  const S = await opener();
+  for (const [name, project, want] of [["feet", FEET, REASON], ...Object.entries(OTHERS).map(([n, p]) => [n, p, null])]) {
+    S.setUnitsProject(project);
+    const { on, windows } = mainProcess();
+    const open = async (extra) => { sentToMain.length = 0; await S.openSectionWindow({ id: "s1", title: "A", section: {}, holes: [], intervals: [], ...extra }); await on["open-section-window"]({}, sentToMain[0]); };
+    const says = (d, how) => { assert.ok(d, `${name}: ${how}`); assert.equal(S.sectionNoAim(S.unpackSectionPayload(d)), want, `${name}: ${how}`); };
+    await open({}); says(windows[0].got.at(-1), "opened");
+    await open({ refreshOnly: true, noAim: want ? null : REASON }); says(windows[0].got.at(-1), "redrawn, with a stale value from the caller");
+    await open({}); says(windows[0].got.at(-1), "reopened while open");
+    says(on["get-section-data"]({ sender: windows[0].webContents })[0], "reloaded");
+    await on["section-tab-popout"]({}, { ...S.unpackSectionPayload(windows[0].got.at(-1)), contacts: [], savedContactsKey: "" });
+    says(on["get-section-data"]({ sender: windows[1].webContents })[0], "popped out");
+  }
+  S.setUnitsProject(OTHERS.metre);
+  assert.equal(S.sectionNoAim({ id: "s1" }), REASON, "a section that does not say cannot be told, so nothing is solved");
+  assert.equal(S.sectionNoAim(null), null, "no section yet");
+});
+
+test("one way to a window; the window reads it from there, and an open one is sent again when the project moves to or from metres", () => {
+  const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8").replace(/\r\n/g, "\n");
+  const files = fs.readdirSync(path.join(root, "src"), { recursive: true }).map((f) => String(f).replace(/\\/g, "/")).filter((f) => /\.jsx?$/.test(f));
+  assert.deepEqual(files.filter((f) => read(f).includes(".openSectionWindow(")), ["lib/desktop.js"]);
+  const viewer = read("modules/ViewerModule.jsx");
+  assert.equal(viewer.match(/openSectionWindow\(/g).length, 1);
+  assert.match(viewer, /const aimOff = !!metresBlock\(project\);[\s\S]{0,400}reopenSection\(s, \{ quiet: true, history: true \}\)/);
   const win = read("components/SectionWindow.jsx");
-  assert.match(win, /const noAim = data\?\.noAim \|\| metresBlock\(\);/);
+  assert.match(win, /const noAim = sectionNoAim\(data\);/);
+  assert.match(win, /useEffect\(\(\) => \{ setPlanning\(false\); setPlanPts\(\[\]\); \}, \[noAim\]\);/);
   assert.match(win, /const planSolution = !noAim && planPts\.length === 2 \?/);
   assert.match(win, /<button onClick=\{startPlanning\} disabled=\{!!noAim\}/);
   assert.match(win, /\{noAim && <div role="note"/);

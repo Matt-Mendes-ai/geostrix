@@ -5504,6 +5504,15 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (was.seq === store.historySeq) return;
     for (const s of sections || []) if (was.sections?.find((x) => x.id === s.id) !== s) reopenSection(s, { quiet: true, history: true });
   }, [sections, store.historySeq]); // reopenSection is read at that moment
+  // TASKS.csv #5362 — the project moved to or from metres: open section windows are sent again, so aiming follows (a closed one is not opened)
+  const aimOff = !!metresBlock(project);
+  const wasAimOff = useRef(aimOff);
+  useEffect(() => {
+    if (wasAimOff.current === aimOff) return undefined;
+    wasAimOff.current = aimOff;
+    const t = setTimeout(() => { for (const s of sections || []) reopenSection(s, { quiet: true, history: true }); }, 800);
+    return () => clearTimeout(t);
+  }, [aimOff]); // sections / reopenSection are read at that moment
   // ... and open section windows follow an explicit surface's rebuild: their surface traces are redrawn quietly (a
   // closed window is not reopened, the focus stays where it is, what is being drawn there is kept)
   const explicitBuildKey = (implicitSurfaces || []).filter((x) => x.type === "explicit_surface").map((x) => `${x.id}:${x.params?.builtAt || ""}`).join("|");

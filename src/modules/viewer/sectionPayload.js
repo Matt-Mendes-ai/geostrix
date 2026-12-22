@@ -28,7 +28,6 @@ import { t as tr } from "../../lib/i18n.js";
 import { compareNow } from "./compareState.js"; // TASKS.csv #5302
 import { unitBlockOf, sideVisibility, lastModels } from "../../lib/interpretations.js";
 import { labelAt, NONE } from "../../lib/interpretationCompare.js";
-import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5362: a popped-out section reads this, it has no project
 
 const plannedHoleTrace = (hole) => plannedTrace(hole); // as ViewerModule's (TASKS.csv #188 / #524)
 
@@ -306,7 +305,7 @@ export function makeSectionPayload(c) {
       return { name: rec?.name || "", draw: { modelBackdrop: u && blockBackdropFor(u, rec.name, (v) => lithUnitColor(colours, v), a, b, showTerrain, corridor),
         surfaceTraces: cutTraces((sid, mesh) => (vis.has(sid) ? vis.get(sid) : mesh.visible)), voxelSlices: voxelSlices.filter((v) => vis.get(v.id) !== false) } };
     }) : null;
-    return { noAim: metresBlock(), compare, azimuth, holes, intervals, points, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
+    return { compare, azimuth, holes, intervals, points, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
 }

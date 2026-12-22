@@ -1,5 +1,6 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
+import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5362
 // Bridges to Electron when available; degrades gracefully in a plain browser (dev in Vite).
 const d = typeof window !== "undefined" ? window.desktop : null;
 
@@ -103,6 +104,7 @@ export async function closeSectionWindows() {
 }
 
 export async function openSectionWindow(payload) {
+  payload = { ...payload, noAim: metresBlock() }; // #5362: every window is opened and redrawn through here; set here, no caller can drop it
   if (d) return d.openSectionWindow((await import("./sectionPack.js")).packSectionPayload(payload)); // #2343 — the bulk as columns / typed arrays
   // browser fallback: new tab won't share memory; we stash in sessionStorage keyed by id. Reuses the
   // caller-supplied id (matching its store.sections entry) when given one, so contacts drawn in the new
