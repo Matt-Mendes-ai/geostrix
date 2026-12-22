@@ -51,3 +51,12 @@ test("#5209 a project tab switch drops an armed section and the guide card", () 
   const src = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(src, /sectionTabRef\.current = store\.activeTabId;\s*cancelSection\(\); setSectionGuide\(null\);/);
 });
+
+// TASKS.csv #5391 (Codex audit 2, A2-001) — Number("  ") is 0, so spaces passed as a coordinate
+test("a coordinate that is only spaces, tabs or a non-breaking space is not a coordinate", () => {
+  const traces = [{ hole_id: "A" }];
+  for (const blank of ["  ", "\t", "\u00a0"]) {
+    for (const collar of [{ hole_id: "A", x: blank, y: 4 }, { hole_id: "A", x: 3, y: blank }]) assert.deepEqual(sectionGuideCheck({ collars: [collar], traces, visibleHoles: {} }), { ok: false, kind: "coords", n: 1 }, JSON.stringify(blank));
+  }
+  assert.deepEqual(sectionGuideCheck({ collars: [{ hole_id: "A", x: " 3 ", y: "4" }], traces, visibleHoles: {} }), { ok: true });
+});
