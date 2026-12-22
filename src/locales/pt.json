@@ -17196,5 +17196,7 @@
   "Type the dip direction too.": "Digite também a direção do mergulho.",
   "Assumes a flat body.": "Pressupõe um corpo horizontal.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "{n} furo(s) a menos de {d}° do corpo ficaram de fora: {holes}.",
-  "Sensitive to the dip": "Sensível ao mergulho"
+  "Sensitive to the dip": "Sensível ao mergulho",
+  "Depths, heights and typed distances are unchanged.": "Profundidades, alturas e distâncias digitadas não mudam.",
+  "Depths and heights are in metres: choose a CRS in metres. For a copy, use": "As profundidades e as alturas estão em metros: escolha um CRS em metros. Para uma cópia, use"
 }

@@ -17196,5 +17196,7 @@
   "Type the dip direction too.": "اكتب اتجاه الميل أيضًا.",
   "Assumes a flat body.": "يفترض جسمًا أفقيًا.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "استُبعد {n} من ثقوب الحفر على أقل من {d}° من الجسم: {holes}.",
-  "Sensitive to the dip": "حساس لزاوية الميل"
+  "Sensitive to the dip": "حساس لزاوية الميل",
+  "Depths, heights and typed distances are unchanged.": "لا تتغير الأعماق والارتفاعات والمسافات المكتوبة.",
+  "Depths and heights are in metres: choose a CRS in metres. For a copy, use": "الأعماق والارتفاعات بالأمتار: اختر نظام إحداثيات بالأمتار. للحصول على نسخة، استخدم"
 }

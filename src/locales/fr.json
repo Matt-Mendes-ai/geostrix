@@ -17196,5 +17196,7 @@
   "Type the dip direction too.": "Saisissez aussi la direction de pendage.",
   "Assumes a flat body.": "Suppose un corps à plat.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "{n} sondage(s) à moins de {d}° du corps écartés : {holes}.",
-  "Sensitive to the dip": "Sensible au pendage"
+  "Sensitive to the dip": "Sensible au pendage",
+  "Depths, heights and typed distances are unchanged.": "Les profondeurs, les hauteurs et les distances saisies ne changent pas.",
+  "Depths and heights are in metres: choose a CRS in metres. For a copy, use": "Les profondeurs et les hauteurs sont en mètres : choisissez un SCR en mètres. Pour une copie, utilisez"
 }

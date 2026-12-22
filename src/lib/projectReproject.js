@@ -24,7 +24,7 @@ export { movePlan } from "./planKept.js"; // TASKS.csv #4670 — for the store's
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 
 import { moveDesignsAndPicks } from "./reprojectDesign.js"; // TASKS.csv #4688, #4689
-import { moveKept } from "./reprojectKept.js"; // TASKS.csv #5311
+import { moveKept, unitScale } from "./reprojectKept.js"; // TASKS.csv #5311; unitScale: #5333
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -215,8 +215,11 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   if (live.voxelModels?.length) {
     let worst = 0;
     f.voxelModels = live.voxelModels.map((m) => {
-      const cells = (m.cells || []).map((c) => { const [x, y] = xy(c.x, c.y); return { ...c, x, y }; });
       const c0 = m.cells?.[0];
+      // TASKS.csv #5333 — a block's plan size is in the CRS's unit as its centre is: from a foot CRS the centres came 3.28 times closer and the blocks kept
+      // their size, so they overlapped. Its height is a height: kept.
+      const k = (c0 && fin(c0.x) && fin(c0.y) && unitScale(T, c0.x, c0.y)) || 1;
+      const cells = (m.cells || []).map((c) => { const [x, y] = xy(c.x, c.y); return k === 1 ? { ...c, x, y } : { ...c, x, y, ...(fin(c.dx) ? { dx: c.dx * k } : {}), ...(fin(c.dy) ? { dy: c.dy * k } : {}) }; });
       if (c0 && fin(c0.x) && fin(c0.y)) worst = Math.max(worst, convergence(c0.x, c0.y));
       let params = m.params;
       if (params) {
@@ -331,6 +334,12 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       return { ...g, params: { ...g.params, anisotropy: { ...a, dipAzimuth: az(cx, cy, a.dipAzimuth) } } };
     });
   }
+
+  // TASKS.csv #5333 — another unit of length (a US foot state plane to UTM): easting, northing, block plan sizes, the fence box and the evidence cells
+  // change; what the project keeps as typed is said: hole depths and heights (metres here), search ellipsoid ranges, trend and model settings, design
+  // line lengths and radii, distance evidence limits. Which unit a person typed them in cannot be told from the number.
+  const at0 = cxy || (fin(live.voxelModels?.[0]?.cells?.[0]?.x) ? [live.voxelModels[0].cells[0].x, live.voxelModels[0].cells[0].y] : null);
+  if (at0 && ![1, null].includes(unitScale(T, at0[0], at0[1]))) notes.push(tr("Depths, heights and typed distances are unchanged."));
 
   f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}) }; // #615
   if (maxRot > 0.005) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));

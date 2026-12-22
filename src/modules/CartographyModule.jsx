@@ -108,6 +108,8 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   // TASKS.csv #3339 — the CRS's area of use, from the EPSG registry (loaded on use), for the landing note
   const [, setRegTick] = useState(0);
   useEffect(() => { if (!newCrs) return undefined; const off = onEpsgRegistry(() => setRegTick((n) => n + 1)); loadEpsgRegistry().catch(() => {}); return off; }, [!!newCrs]);
+  // TASKS.csv #5333 — a metre project is not moved into a foot CRS: depths and heights stay metres, so a 200 m hole at -45 drew 141 ft east, not 464
+  const offMetric = !!changing && metric === true && !isGeographic(newCrs) && isMetricProjectedEpsg(newCrs) === false;
   const setOnly = () => { setEpsg(Number(newCrs)); setMsg({ ok: true, text: tr("Project CRS set to {v}. No coordinates were changed.", { v: nameOf(newCrs) }) }); setNewCrs(null); };
   const moveAll = async () => {
     // TASKS.csv #528 — one click moved every object and cleared Undo, picked from a long list of look-alike names
@@ -313,6 +315,10 @@ export default function CartographyModule({ embedded = false, forcePane = null }
               <div role="alert" style={{ ...note, color: "var(--color-warn-text-strong)" }}>
                 {tr("{v} is geographic (degrees). The 3D view, depths and grids work in metres, so the project needs a projected CRS: {suggest}. To hand data to someone in WGS 84, use", { v: nameOf(newCrs), suggest: (() => { /* #2465 — where the collars are, not British Columbia everywhere */ const at = project?.crsSet !== false && project?.epsg ? collarCentreLonLat(store.collars, project.epsg) : null; const c = at ? crsCandidatesAt(at.lon, at.lat).slice(0, 2).map((x) => x.name) : []; return c.length ? tr("where the collars are, for example {names}", { names: c.join(tr(" or ")) }) : tr("a UTM zone or the national grid of the area"); })() })}{" "}<b>{tr("A file")}</b>{" "}{tr("in the ribbon above: it writes a reprojected copy and leaves the project as it is.")}</div>
             )}
+            {offMetric && hasData && project.crsSet !== false && (
+              <div role="alert" style={{ ...note, color: "var(--color-warn-text-strong)" }}>
+                {tr("Depths and heights are in metres: choose a CRS in metres. For a copy, use")}{" "}<b>{tr("A file")}</b>.</div>
+            )}
             {/* TASKS.csv #2291 (review #2174) — the status-bar dialog's landing check, here too: the pane set GDA94 / MGA 51 on a local mine grid
                 with no word, and the 245 collars "were" in the Southern Ocean */}
             {(changing || project.crsSet === false) && newCrs && !isGeographic(newCrs) && (store.collars || []).length > 0 && (() => {
@@ -353,11 +359,11 @@ export default function CartographyModule({ embedded = false, forcePane = null }
               hasData && project.crsSet !== false ? ( /* #615 — "reproject FROM" an unchosen placeholder means nothing: only set the label */
                 <>
                   <div style={note}>{tr("The project already holds data in {v}. What should happen to it?", { v: nameOf(project.epsg) })}</div>
-                  <label style={{ ...note, display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer" }}>
+                  {!offMetric && <><label style={{ ...note, display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer" }}>
                     <input type="checkbox" checked={rotate} onChange={(e) => setRotate(e.target.checked)} style={{ marginTop: 3 }} />
                     <span>{tr("Turn azimuths and dip directions with grid north, so holes and structures keep pointing the same way on the ground (recommended).")}</span>
                   </label>
-                  <button className="gs-btn gs-btn--primary" disabled={busy} onClick={moveAll}>{busy ? <Loader2 size={14} className="spin" /> : <Globe2 size={14} />}{" "}{tr("Reproject all data to {v}", { v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }) })}</button>
+                  <button className="gs-btn gs-btn--primary" disabled={busy} onClick={moveAll}>{busy ? <Loader2 size={14} className="spin" /> : <Globe2 size={14} />}{" "}{tr("Reproject all data to {v}", { v: crsName(newCrs) || tr("EPSG:{newCrs}", { newCrs }) })}</button></>}
                   <button className="gs-btn" disabled={busy} onClick={setOnly} title={tr("Use this when the label was wrong: the coordinates already ARE in the new CRS")}>{tr("Only change the label (the data is already in it)")}</button>
                 </>
               ) : (

@@ -17196,5 +17196,7 @@
   "Type the dip direction too.": "Escriba también la dirección de manteo.",
   "Assumes a flat body.": "Supone un cuerpo horizontal.",
   "{n} hole(s) within {d}° of the body left out: {holes}.": "{n} sondaje(s) a menos de {d}° del cuerpo quedan fuera: {holes}.",
-  "Sensitive to the dip": "Sensible al manteo"
+  "Sensitive to the dip": "Sensible al manteo",
+  "Depths, heights and typed distances are unchanged.": "Las profundidades, las alturas y las distancias escritas no cambian.",
+  "Depths and heights are in metres: choose a CRS in metres. For a copy, use": "Las profundidades y las alturas están en metros: elija un CRS en metros. Para una copia, use"
 }
