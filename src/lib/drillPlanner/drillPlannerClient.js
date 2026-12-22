@@ -7,6 +7,7 @@
 // listener is in place before anything else starts, so the same-thread fallback can be cancelled too and never resolves after it. A group of workers
 // (runProgram) has one controller linked to the caller's: the first failure stops the others and its own error is the one thrown.
 import { t as tr } from "../i18n.js";
+import { metresBlock } from "../metresBlock.js"; // TASKS.csv #5362
 
 const cancelled = () => Object.assign(new Error("Cancelled."), { cancelled: true });
 const tick = () => new Promise((r) => setTimeout(r, 0)); // let the interface take its events (a Cancel click) between slices of same-thread work
@@ -54,6 +55,7 @@ async function runInline(job, { onProgress, stop }) {
 }
 
 export function runPlanner(job, { onProgress, signal } = {}) {
+  if (metresBlock()) return Promise.reject(new Error(metresBlock())); // TASKS.csv #5362
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(cancelled()); return; }
     let worker = null, settled = false, heard = false;
@@ -94,6 +96,7 @@ export function runPlanner(job, { onProgress, signal } = {}) {
 // #3962 (speed) — a program with its first pass spread over several workers (half the cores, at most 4, as the sidecar's BLAS cap): each
 // scores a share of the candidates exactly as one worker would, then one worker picks the program from those scores. The same program.
 export async function runProgram(job, { onProgress, signal, workers = null } = {}) {
+  if (metresBlock()) throw new Error(metresBlock()); // TASKS.csv #5362
   const cores = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 2;
   const k = Math.max(1, Math.min(4, workers ?? Math.floor(cores / 2), Math.ceil(job.candidates.length / 100)));
   const shares = Array.from({ length: k }, () => []);

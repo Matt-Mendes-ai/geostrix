@@ -17,7 +17,7 @@ test("#4073 every setting of the variogram dialog is in its step", () => assert.
 test("#4073 on the shared shell: three steps, Compute variogram the one primary", () => {
   assert.ok(m.includes('<StepDialog title={tr("Variogram — spatial continuity")}'));
   for (const k of ['tr("Data")', 'tr("Model")', 'tr("Run")', 'tr("Next: model")', 'tr("Next: run")', 'tr("Compute variogram")']) assert.ok(m.includes(k), k);
-  assert.ok(m.includes("onClick: run, disabled: !canRun") && m.includes("const canRun = !(running || !symbols.length || !uns.ready);"));
+  assert.ok(m.includes("onClick: run, disabled: !canRun") && m.includes("const canRun = !(running || !symbols.length || !uns.ready || metresBlock() /* #5340 */);"));
   assert.ok(!m.includes("gs-btn--primary") && !m.includes("useFocusTrap") && !m.includes("useEscapeKey"));
 });
 

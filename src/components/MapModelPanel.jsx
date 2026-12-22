@@ -28,6 +28,7 @@ import { desurveyHole, pointOnTrace } from "../lib/desurvey.js"; // TASKS.csv #5
 import { faultLikeName } from "../lib/layers.js";
 import { useMcpMapModel } from "./useMcpMapModel.js"; // TASKS.csv #4053
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
 const ROLES = ["stratigraphic", "intrusion", "cross-cutting", "other"];
 const roleLabel = (r) => ({ stratigraphic: tr("stratigraphic"), intrusion: tr("intrusion"), "cross-cutting": tr("cross-cutting"), other: tr("other (left out)") }[r] || r);
@@ -396,7 +397,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
       {noOrient && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4, lineHeight: 1.4 }}>{noOrientMsg}</div>}{/* #1604 */}
           </>) },
         ]}
-        action={{ label: busy ? tr("Running…") : tr("Build the model (GemPy)"), onClick: () => onRun({ layer: effLayer /* #3936: merged units, if the cut was taken */, field: unitField, order, breaks: runBreaks /* #4001 */, facies: runFacies, bedding, planes, faults: runFaults /* #3985 — merged pieces as one trace */, relation, leftOut, onFit: setFit /* #3989 */, holeCodes: useHoles && holeCount > 0 ? codeUnit : null, fullDetail }), disabled: busy || !groundAt || order.length < 2 || noOrient,
+        needsMetres action={{ label: busy ? tr("Running…") : tr("Build the model (GemPy)"), onClick: () => onRun({ layer: effLayer /* #3936: merged units, if the cut was taken */, field: unitField, order, breaks: runBreaks /* #4001 */, facies: runFacies, bedding, planes, faults: runFaults /* #3985 — merged pieces as one trace */, relation, leftOut, onFit: setFit /* #3989 */, holeCodes: useHoles && holeCount > 0 ? codeUnit : null, fullDetail }), disabled: busy || !groundAt || order.length < 2 || noOrient,
           attrs: { "data-mcp": "map-run" } /* #4053 — the AI app's model_from_map presses it (useMcpMapModel asks for this step first) */ }}
         result={{ key: fit && !busy ? fit : null, body: fit && !busy ? <MapFitCard fit={fit} shown={showDiff} onShow={(on) => { setShowDiff(on); fit.show(on); }} /> : null }}
         fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="mapmodel">
@@ -446,7 +447,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
             </select></div>
           )}
           <button onClick={() => { setBodyMsg(null); Promise.resolve(onBuildBodies?.({ layer, field: unitField, units: bodyUnits, depthM: Number(bodyDepth), wallDip: bodyShape === "sheet" ? 90 : bodyDip, flare: bodyFlare, sheet: bodyShape === "sheet" ? { dip: Number(sheetDip), dipDir: Number(sheetDipDir) } : null /* #2642 */, logs: lithoRows?.length ? { codeUnit, litho: lithoRows } : null /* #2663; plugs and stocks too: #2819 */ })).then((r) => r && setBodyMsg(r)).catch(() => {}); }}
-            disabled={!groundAt || !bodyUnits.length || !(Number(bodyDepth) >= 10) || !sheetOk} title={groundAt ? "" : tr("Needs a terrain: the top of each body is the ground. Offline, Geophysics > Block models > Terrain from the model's top makes one.")}
+            disabled={!groundAt || !bodyUnits.length || !(Number(bodyDepth) >= 10) || !sheetOk || !!metresBlock()} title={groundAt ? "" : tr("Needs a terrain: the top of each body is the ground. Offline, Geophysics > Block models > Terrain from the model's top makes one.")}
             className="gs-btn gs-btn--block" style={{ justifyContent: "center" }}>
             {tr("Build intrusion bodies")}
           </button>

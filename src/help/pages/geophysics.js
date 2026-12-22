@@ -16,6 +16,9 @@ export default [
     keys: ["Source CRS", "Import CSV…", "Grid to raster (IDW, minimum curvature, spline)…"],
     strip: ["Open Osborne", "Point survey", "Generate raster", "Find in Maps"], // TASKS.csv #4403 — bundled: a point survey and its grid
     summary: "Imports magnetics, gravity, radiometrics, EM, IP or any value measured at points, from CSV or .xyz files, and draws it as coloured points in 3D.",
+    when: "When readings measured at points need to be seen in 3D or gridded.", // TASKS.csv #5217 — the gravity lesson: when to use it, what it needs, what you get
+    needs: "A CSV or .xyz file with x, y and a value. The Blake River sample has 7,810 gravity stations, a published Bouguer grid and no drillholes.",
+    result: "Coloured points and, from step 3, Grid, a raster. With Blake River, compare your grid with the published one in 3D: they won't match exactly, because the method and settings differ.",
     more: "Each file becomes its own survey with a method, units and a meaning for z. From here a survey can be diurnally corrected on import, gridded to a raster, declustered (Voronoi), reduced (gravity) and handed to Mag / gravity inversion. A file with cell indices or cell-centre columns is a block model. IP or resistivity line readings with electrode positions go to DC resistivity / IP line. GeoStrix warns when most points sit well below the ground.",
     notFor: [ // TASKS.csv #4546: what the cautions and Use instead say is not said again here
       "Gridded data goes to Maps > GeoTIFF / GXF.",

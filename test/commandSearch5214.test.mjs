@@ -57,9 +57,9 @@ test("ties: the current tab first, Basic before Advanced", () => {
   assert.equal(r2[0].tab, "geochem");
 });
 
-test("empty query: the eight tasks", () => {
+test("empty query: the ten tasks", () => {
   const r = rank("", ALL, {});
-  assert.deepEqual(r.map((c) => c.name), ["Import drilling", "View holes", "Make sections", "Build a model", "Analyse geochemistry", "Estimate grade", "Make maps", "Export"]);
+  assert.deepEqual(r.map((c) => c.name), ["Import drilling", "View holes", "Make sections", "Build a model", "Analyse geochemistry", "Estimate grade", "Work with geophysics", "Plan drilling", "Make maps", "Export"]);
 });
 
 test("a tool that needs data says so and its button recovers", () => {

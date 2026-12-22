@@ -10,7 +10,7 @@ import { isNotRecorded } from "../../lib/notRecorded.js"; // TASKS.csv #3267
 import { interbeds, planeDipDeg, planeMisfitM, looksLikeFlatPile, runsLieFlat } from "../../lib/pileTops.js"; // TASKS.csv #2927; #3262; #3263
 import { stackCellCheck, medianStackThickness } from "../../lib/stackResolution.js"; // TASKS.csv #2905; medianStackThickness: #2922
 import { suspectElevationIds } from "../../lib/collarElevationTrust.js"; // TASKS.csv #2918 (the #3004 rule)
-import { invalidCounts, columnsText, nothingLeftText } from "../../lib/modellingNothingLeft.js"; // TASKS.csv #4024
+import { invalidCounts, columnsText, nothingLeftParts } from "../../lib/modellingNothingLeft.js"; // TASKS.csv #4024
 import { estimateOrientationFromPoints } from "../../lib/viewer/contactOrientation.js"; // TASKS.csv #3766 — a least-spread plane, out of ViewerModule
 import { trendRatioText, trendBasis, trendScales } from "../../lib/trend.js"; // TASKS.csv #2423; basis / scales: #3062
 import { flatSearchTrend } from "../../lib/estimationShape.js"; // TASKS.csv #3062
@@ -21,6 +21,7 @@ import { modelGround, boxTallerThanDrilling, groundAtInFrame } from "../../lib/m
 import { roundVolume, loggedVolumeCheck, areaPerHole } from "../../lib/volumeCheck.js"; // TASKS.csv #2530; areaPerHole: #2919
 import { taskSlot, rampProgress } from "../../lib/taskSlot.js"; // TASKS.csv #2379; rampProgress: #2383
 import { landed, isProjectGone, noJob } from "../../lib/projectJobs.js"; // TASKS.csv #3953 — a run delivers only into the project it started in
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 import { stackOrderFromHoles, stackRepeats } from "../../lib/stackOrderFromHoles.js"; // TASKS.csv #2382; repeats: #2532
 import { foldedLayers } from "../../lib/foldedLayers.js"; // TASKS.csv #5244
 import { foldAxis } from "../../lib/foldTrend.js"; // TASKS.csv #5251
@@ -89,6 +90,7 @@ import { findNumericSource, sourceAssays, logPoints, unlogGrid } from "../../lib
 import { askConfirm, askChoice } from "../../lib/confirmDialog.js"; // TASKS.csv #3957; askChoice: #3994
 import { holesOrderPlan, movesText } from "../../lib/holesOrder.js"; // TASKS.csv #3994
 import { setLastShellCells } from "../../lib/lastShellCells.js"; // TASKS.csv #3932 batch 3
+import { spacingStep, unestimatedStep, noneInsideNotice } from "./runNextSteps.js"; // TASKS.csv #5217 B4
 import { arrMin, arrMax } from "../../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 import { sheetPoints } from "../../lib/faultSheetPoints.js"; // TASKS.csv #5258
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
@@ -341,7 +343,7 @@ export function createModellingRuns(ctx, mcRef) {
       held.push(notice("\"{label}\": no usable orientation was left after removing invalid ones, so its dip was estimated from its contact points (≈ {dip}°/≈ {azimuth}°).", { label: specs[k].label, dip: Math.round(e.dip), azimuth: Math.round(e.azimuth) }));
     }
     if (anyFix(inputCheck.fixes)) held.push(inputCheckNotice(inputCheck.fixes));
-    if (!specs.length) { setNotices((p) => [...p, ...held, withCode(errorNotice(nothingLeftText(why)), "nothing-left", { reasons: why.map((r) => ({ ...r, unit: unitOfLabel(r.label) })) })]); return; } // code: #4034 // ...held: #2918's, said before it
+    if (!specs.length) { setNotices((p) => [...p, ...held, withCode(describeError({ ...nothingLeftParts(why), next: why.length ? tr("Add contacts for those units or choose others, then run again.") : null }), "nothing-left", { reasons: why.map((r) => ({ ...r, unit: unitOfLabel(r.label) })) })]); return; } // code: #4034 // ...held: #2918's, said before it
     // TASKS.csv #762 — the picks themselves, before the solve (GemPy's condition number was measured blind to most of this)
     // TASKS.csv #2539 (review #2486) — an orientation the run estimated itself (no structure pick) is not a pick to 'fix or exclude': worded apart
     // #5244 — on folded layers a top cut twice down a hole is the fold, which the run has already said: not a pick to fix
@@ -2624,13 +2626,13 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const hc = vol.watertight && loggedBody ? loggedVolumeCheck(codeRuns, auto.spacing, aph) : null; if (hc?.areaM2) setNotices((p) => [...p, notice("A hand check on \"{label}\": {m} m of it logged in {n} hole(s), times the {a} m² each hole stands for (the hull of those holes, {h} holes inside it), is about {v} m³ (logged lengths, not true thicknesses). The envelope's {e} m³ follows its {cell} m cells and {r} m search.", { label, m: Math.round(hc.metres).toLocaleString(), n: hc.holes, a: Math.round(hc.areaM2).toLocaleString(), h: hc.hullHoles, v: fig(roundVolume(hc.m3).toLocaleString()), e: fig(roundVolume(vol.volumeM3).toLocaleString()), cell: cellZ !== cell ? cellText : cell.toFixed(1), r: Math.round(radius) })]);
           else if (hc) setNotices((p) => [...p, notice("A hand check on \"{label}\": {m} m of it logged in {n} hole(s), times the {s} m hole spacing squared, is about {v} m³ (logged lengths, not true thicknesses). The envelope's {e} m³ follows its {cell} m cells and {r} m search.", { label, m: Math.round(hc.metres).toLocaleString(), n: hc.holes, s: Math.round(hc.spacingM), v: fig(roundVolume(hc.m3).toLocaleString()), e: fig(roundVolume(vol.volumeM3).toLocaleString()), cell: cellZ !== cell ? cellText : cell.toFixed(1) /* #2384 */, r: Math.round(radius) })]); }
         const sayBeyond = !!(beyondSp && beyondSp.inside && beyondSp.share >= 0.05); // #2757
-        if (sayBeyond) setNotices((p) => [...p, (beyondSp.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one hole spacing ({s} m) from any logged interval, so its shape there comes from the {r} m search and the cells, not logged rock.", { label, p: Math.round(beyondSp.share * 100), s: Math.round(auto.spacing), r: Math.round(radius) }))]);
+        if (sayBeyond) setNotices((p) => [...p, (beyondSp.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one hole spacing ({s} m) from any logged interval, so its shape there comes from the {r} m search and the cells, not logged rock.", { label, p: Math.round(beyondSp.share * 100), s: Math.round(auto.spacing), r: Math.round(radius) }) + ` ${spacingStep(auto.spacing, cell)}`.trimEnd())]);
         // #1740's line too when its distance is shorter than the spacing (it then also counts the gaps between holes)
         if (farLogs.inside && (!sayBeyond || farLogs.dist < 0.9 * auto.spacing)) { // #1740 — half or more of it far from the logs: a warning, not a grey note
-          const farText = tr("\"{label}\": {p}% of its volume lies farther than {d} m from any logged interval: that part is the {r} m search reaching between holes, not logged rock.", { label, p: Math.round(farLogs.share * 100), d: Math.round(farLogs.dist), r: Math.round(radius) });
+          const farText = tr("\"{label}\": {p}% of its volume lies farther than {d} m from any logged interval: that part is the {r} m search reaching between holes, not logged rock.", { label, p: Math.round(farLogs.share * 100), d: Math.round(farLogs.dist), r: Math.round(radius) }) + ` ${spacingStep(farLogs.dist, cell)}`.trimEnd();
           setNotices((p) => [...p, farLogs.share >= 0.5 ? errorNotice(farText) : notice(farText)]);
         }
-        if (haloMisses) setNotices((p) => [...p, errorNotice(tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from: the indicator reached {iso} away from the logs, so the envelope is mostly not where {code} was logged.", { label, n: contain.inside, m: contain.above, code: altValue, iso }))]); // #1740
+        if (haloMisses) setNotices((p) => [...p, describeError({ what: tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from: the indicator reached {iso} away from the logs, so the envelope is mostly not where {code} was logged.", { label, n: contain.inside, m: contain.above, code: altValue, iso }), next: tr("A smaller cell or a shorter search may bring more of them inside.") })]); // #1740
         else if (contain) setNotices((p) => [...p, withheld
           ? errorNotice(tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from, so it is NOT that unit; its volume and tonnage are withheld. The indicator reached {iso} away from the logs ({cell} m cells, {r} m search): try a smaller cell and a shorter search.", { label, n: contain.inside, m: contain.above, code: altValue, iso, cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, r: Math.round(radius) }))
           : notice("\"{label}\" contains {n} of the {m} sample points of {code} it was built from{v}.", { label, n: contain.inside, m: contain.above, code: altValue, v: contain.inside < contain.above ? tr(" ({k} outside: logged intervals the body does not reach)", { k: contain.above - contain.inside }) : "" })]); // #1683
@@ -2954,7 +2956,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const srcAssays = numericIncludeQAQC ? srcRows : excludeQAQC(srcRows);
         // TASKS.csv #4215 (Kendal review, a regression of #3788 by another door) — an element mostly below detection, shelled at or below its limit: said
         const belowDl = numSrc ? null : belowDetection(srcAssays, symbol, unit, elementUnits);
-        if (belowDl && belowDl.share >= MOSTLY_BELOW && belowDl.dl != null && numericCutoff <= belowDl.dl) jobNotices((q) => [...q, errorNotice(`"${taskLabel}": ` + belowCutoffText(symbol, belowDl, unitL))]);
+        if (belowDl && belowDl.share >= MOSTLY_BELOW && belowDl.dl != null && numericCutoff <= belowDl.dl) jobNotices((q) => [...q, describeError({ what: `"${taskLabel}": ` + belowCutoffText(symbol, belowDl, unitL), next: belowDl.share < 1 ? tr("Set a cut-off above {dl} {unit}.", { dl: belowDl.dl, unit: unitL }) : null })]);
         // TASKS.csv #2417 / #2542 — the unsampled metres inside the sampled holes: not known (left out) or barren at a typed value; under
         // 60 % sampled the panel asks. Assay elements only (a downhole log or a layer field is read as logged).
         let unsFill = null, unsParams = null;
@@ -3448,15 +3450,14 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #1735 — said after the result, in numbers: a shell that holds none of its own composites is not where the grade is
         if (inShell.above && inShell.inside < inShell.above) {
           const mh = Math.max(1, numericMinHoles);
-          if (inShell.inside === 0) setNotices((p) => [...p, notice((mh > 1 ? "\"{label}\" contains NONE of the {above} composite(s) at/above {cutoff} {unit}: with Min holes {minHoles} the blocks around them had too few holes and were not estimated, so the shell closed where {minHoles} holes converge, away from the samples. Its volume is not the mineralization. Run with Min holes 1 (its blocks are flagged as informed by one hole) or a wider search to see where the grade was drilled."
-              : "\"{label}\" contains NONE of the {above} composite(s) at/above {cutoff} {unit}: no block around them was estimated (the search radius), so the shell is not where the grade was drilled."),
-            { label, above: inShell.above, outside: inShell.outside + inShell.noData, noData: inShell.noData, cutoff: numericCutoff, unit: unitL, minHoles: mh })]);
+          if (inShell.inside === 0) setNotices((p) => [...p, noneInsideNotice({ label, above: inShell.above, outside: inShell.outside + inShell.noData, noData: inShell.noData, cutoff: numericCutoff, unit: unitL, minHoles: mh })]);
             // TASKS.csv #3010 (WA iron review) — two causes, each said for its own composites: blocks not estimated (Min holes, the search) and
             // blocks estimated BELOW the cutoff (a cell and a search that average a 2 m sample with its neighbours): 448 of the review's 464
             // were the second kind, all blamed on the first
             // TASKS.csv #3580 — a shell that misses most of them stays on screen (an error notice is not dismissed by itself): Matt's Macpass shell held
             // 731 of 1,595 and the grey note went by unread
           else setNotices((p) => [...p, { level: inShell.inside * 2 < inShell.above ? "error" : "info", text: [inShell.noData ? tr("\"{label}\" leaves {n} of its {above} composite(s) at/above {cutoff} {unit} outside the shell, on blocks the Min holes rule ({minHoles}) or the search radius left unestimated.", { label, n: inShell.noData, above: inShell.above, cutoff: numericCutoff, unit: unitL, minHoles: mh }) : "",
+              inShell.noData ? unestimatedStep({ minHoles: mh, searchM: numericSearchRadius, envelope: anyEnv }) : "",
               inShell.outside ? tr("\"{label}\": {n} of its {above} composite(s) at/above {cutoff} {unit} sit on blocks estimated below it: the {cell} cells and the search dilute high samples thinner than a cell. A smaller cell (or one flatter across the bedding) keeps more.", { label, n: inShell.outside, above: inShell.above, cutoff: numericCutoff, unit: unitL, cell: anisotropy.enabled && !anisotropy.flat ? `${trendCellText(trendCellM(anisotropy.trend, cs))} m` : cz ? `${cs} × ${cs} × ${cz} m` : `${cs} m` }) : ""].filter(Boolean).join(" "), }]);
         }
         // TASKS.csv #533 — say what the cap did: samples cut and share of metal removed (on the same QC-excluded raw samples)
@@ -3477,5 +3478,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
     }, 40);
   }; // anisotropy/domains/modelDomainId: TASKS.csv #273
 
-  return { runAlterationModel, runImplicitModel, runNumericModel, runStackModel, runMapModel, runStructuralModel, runVeinModel, runFittedModel /* #2640 Stage 2 */ };
+  // TASKS.csv #5340 — the one way in for the panes, Ctrl+K, the guide, the AI tools and a re-run: a project not in metres builds nothing and says why
+  const inMetres = (run) => (...args) => { const why = metresBlock(); if (!why) return run(...args); setNotices((p) => [...p, errorNotice(why)]); return undefined; };
+  const all = { runAlterationModel, runImplicitModel, runNumericModel, runStackModel, runMapModel, runStructuralModel, runVeinModel, runFittedModel /* #2640 Stage 2 */ };
+  return Object.fromEntries(Object.entries(all).map(([name, run]) => [name, inMetres(run)]));
 }

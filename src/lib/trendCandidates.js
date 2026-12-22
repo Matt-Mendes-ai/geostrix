@@ -14,6 +14,7 @@ import { samplesTrendByArea, samplesTrend } from "./samplesTrend.js";
 import { planeVsDrilling } from "./drillingPlane.js";
 import { fitPlane } from "./vein.js";
 import { t as tr } from "./i18n.js";
+import { inMetresXY, figuresOff } from "./metreUnits.js"; // TASKS.csv #5367
 
 export const MAX_CANDIDATES = 4, PER_SOURCE = 2, AGREE_DEG = 20, MIN_PICKS = 3, MIN_TOPS = 3, FEW_READINGS = 10, FAR_M = 1000;
 export const STRENGTH_RATIOS = { gentle: 2, medium: 3, strong: 5 }; // Step 3, 'How strongly?': medium is the start
@@ -100,7 +101,7 @@ function fromModels(surfaces) {
   const out = [], byName = new Map();
   for (const s of surfaces || []) byName.set(s?.name ?? s?.id, s);
   for (const s of byName.values()) {
-    const pts = (s?.pts || []).filter(finite);
+    const pts = inMetresXY((s?.pts || []).filter(finite)); // #5367
     if (pts.length < 3) continue;
     const fit = fitPlane(pts);
     if (fit && fit.collinearity < 0.02) continue; // along a line: no plane
@@ -178,7 +179,7 @@ function fromMap(mapContacts) {
 export function trendCandidates({ structures = [], surfaces = [], units = [], grade = null, drillingPts = null, mapContacts = [], max = MAX_CANDIDATES } = {}) {
   const drill = (drillingPts || []).filter(finite);
   const zone = drill.length ? drill.reduce((b, p) => ({ x0: Math.min(b.x0, p.x), x1: Math.max(b.x1, p.x), y0: Math.min(b.y0, p.y), y1: Math.max(b.y1, p.y) }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }) : null;
-  const all = [...fromStructures(structures, zone), ...fromModels(surfaces), ...fromContacts(units, drill), ...fromGrade(grade, drill), ...fromMap(mapContacts)];
+  const all = [...fromStructures(structures, zone), ...fromModels(surfaces), ...(figuresOff() ? [] /* #5367: tops and grades sit on hole paths, wrong in feet */ : [...fromContacts(units, drill), ...fromGrade(grade, drill)]), ...fromMap(mapContacts)];
   // two independent candidates (different sources) within AGREE_DEG of each other agree: the strongest support a beginner can be shown
   for (const c of all) c.agreesWith = [];
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
@@ -242,7 +243,7 @@ export const LINE_DEG = 5, FLAT_DIP = 2; // three points within 5° of a line fi
 // pts: three { x, y, z } (east, north, up) -> a candidate like the typed one ({ id: "typed", source: "points", dip, dipAzimuth, words, numbers,
 // note }) or { error } said plainly: too few, the same place, or nearly in a line
 export function planeFromThreePoints(pts) {
-  const P = (pts || []).filter((p) => [p?.x, p?.y, p?.z].every(Number.isFinite));
+  const P = inMetresXY((pts || []).filter((p) => [p?.x, p?.y, p?.z].every(Number.isFinite))); // #5367
   if (P.length < 3) return { error: tr("Click three points: {n} so far.", { n: P.length }) };
   const [a, b, c] = P;
   const u = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, v = { x: c.x - a.x, y: c.y - a.y, z: c.z - a.z };
@@ -260,7 +261,7 @@ export function planeFromThreePoints(pts) {
 // a surface's points -> its best-fit plane, with how far the surface strays from it (RMS off the plane over its extent) as the strength;
 // along a line: { error }
 export function surfaceTrend(name, pts, { closed = false } = {}) { // closed: #4209
-  const P = (pts || []).filter(finite);
+  const P = inMetresXY((pts || []).filter(finite)); // #5367
   if (P.length < 3) return { error: tr("{name} has too few points to fit a plane.", { name: name || tr("the surface") }) };
   const fit = fitPlane(P);
   if (fit && fit.collinearity < 0.02) return { error: tr("{name} lies along a line, so it doesn't fix a plane.", { name: name || tr("the surface") }) };

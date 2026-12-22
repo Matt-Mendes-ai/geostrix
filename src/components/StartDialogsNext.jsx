@@ -7,7 +7,7 @@ import { t as tr } from "../lib/i18n.js";
 import MoreFold from "./MoreFold.jsx";
 import { suggestionFor } from "../lib/nextStepsNow.js";
 import { nextPrefs } from "../lib/nextStepsPrefs.js";
-import { runSteps, setObjective } from "../lib/startChecklistTasks.js";
+import { runAct, setObjective } from "../lib/startChecklistTasks.js";
 
 const link = { background: "none", border: "none", padding: 0, color: "var(--color-primary)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
 const line = { display: "flex", flexDirection: "column", gap: 2 };
@@ -31,7 +31,7 @@ export default function NextRow({ store, objective, guideOpen = false, onDone })
           <div style={{ fontWeight: 600 }}>{tr("Next: {name}", { name: tr(step.label) })}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ flex: 1, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{step.evidence}</span>
-            <button className="gs-btn" type="button" data-next-go="" onClick={() => { setObjective(step.row); runSteps(step.act); onDone?.(); }}>{tr(step.btn)}</button>
+            <button className="gs-btn" type="button" data-next-go="" onClick={() => { setObjective(step.row); runAct(step.act, store); onDone?.(); }}>{tr(step.btn)}</button>
             <button data-btn-own="" type="button" style={link} data-next-later="" onClick={() => nextPrefs.notNow(key, step.id, step.sig)}>{tr("Not now")}</button>
           </div>
           <MoreFold key={step.id} summary={tr("Why")} style={{ marginBottom: 0 }}>

@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { installEpsgRegistry, epsgRegistryLoaded } from "../src/lib/crsDefs.js";
+import { installEpsgRegistry, epsgRegistryLoaded, getProj4DefSync, isGeographicCrs, isMetricProjectedEpsg } from "../src/lib/crsDefs.js";
 import { pointTransform } from "../src/lib/reproject.js";
-import { figuresOff, fig, inFeet, isFootCrs, mapUnit, mapUnitMetres, metresPerUnit, setUnitsProject } from "../src/lib/metreUnits.js";
+import { figuresOff, fig, inFeet, isFootCrs, mapUnit, mapUnitMetres, metresPerUnit, NOT_METRES, setUnitsProject } from "../src/lib/metreUnits.js";
 import { withoutFigures } from "../src/lib/withoutFigures.js";
 import { computeMeshVolume, computeTonnage } from "../src/lib/volumetrics.js";
 import { gradeTonnageTable } from "../src/lib/gradeTonnage.js";
@@ -22,6 +22,7 @@ import { surfaceCompareRows } from "../src/lib/tableExports.js";
 import { scaleBarLabel } from "../src/lib/scaleBarLabel.js";
 import { chooseScaleBar } from "../src/lib/figureScale.js";
 import { niceScaleBar } from "../src/lib/surfacePlan.js";
+import { crsProblem } from "../src/lib/inversion.js";
 import { blockModelCsvTextSync } from "../src/lib/blockModelExport.js";
 import { groundArea } from "../src/lib/groundArea.js";
 import { boundaryAreaHectares } from "../src/lib/geoprocessing.js";
@@ -33,12 +34,37 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").re
 const at = (epsg, k) => (epsg === M ? [500000 + 100 * k, 150000] : pointTransform(M, FT)(500000 + 100 * k, 150000));
 const collars = (epsg) => [0, 1].map((k) => ({ hole_id: `DH-23-00${k + 1}`, x: at(epsg, k)[0], y: at(epsg, k)[1], z: 500, azimuth: 90, dip: 45, length: 200 }));
 
-test("before the EPSG registry is read a foot code is not known: figures wait; a known metric code and an unset CRS do not", () => {
+test("whether figures are withheld is the same before the EPSG registry is read as after it, for every code: a metre project never waits, a foot one is never missed", () => {
   assert.equal(epsgRegistryLoaded(), false);
-  assert.equal(figuresOff(foot), true);
-  assert.equal(figuresOff({ epsg: 26910, crsSet: true }), false);
-  assert.equal(figuresOff({ epsg: 3156, crsSet: false }), false, "the placeholder is not the project's CRS");
-  installEpsgRegistry(JSON.parse(read("src/lib/epsgRegistry.json")));
+  const reg = JSON.parse(read("src/lib/epsgRegistry.json")), codes = Object.keys(reg.codes).map(Number).sort((a, b) => a - b);
+  const known = new Set(codes.filter((c) => getProj4DefSync(c))), off = (c) => figuresOff({ epsg: c, crsSet: true });
+  const before = new Map(codes.concat(999999).map((c) => [c, off(c)])), asText = off("2285");
+  installEpsgRegistry(reg);
+  const bad = codes.filter((c) => !known.has(c) && isMetricProjectedEpsg(c) === false), list = [];
+  for (let i = 0, last = 0; i < bad.length;) { // the encoding NOT_METRES' comment describes, the longer run first
+    let gap = 1, more = 0;
+    for (const s of [1, 2]) { let j = i; while (bad[j + 1] === bad[j] + s) j++; if (j - i > more) { gap = s; more = j - i; } }
+    if (gap === 2 && more < 2) more = 0;
+    list.push((bad[i] - last).toString(36) + (more ? (gap === 1 ? "+" : "*") + more.toString(36) : ""));
+    i += more + 1; last = bad[i - 1];
+  }
+  assert.ok(NOT_METRES === list.join(" "), `src/lib/epsgRegistry.json changed, so the list of codes that are not in metres is out of date. Replace NOT_METRES in src/lib/metreUnits.js with:\n${list.join(" ")}\n`);
+  assert.deepEqual([26910, 27700, 2154, 3400, 2056, 24878, 999999].map((c) => before.get(c)), Array(7).fill(false), "UTM, British National Grid, Lambert-93, Alberta 10TM, Swiss LV95, PSAD56, unknown");
+  assert.deepEqual([FT, 2222, 4326, 4277].map((c) => before.get(c)).concat(asText), Array(5).fill(true), "US survey feet, feet, degrees");
+  assert.equal(figuresOff({ epsg: FT, crsSet: false }), false, "the placeholder is not the project's CRS");
+  const differ = codes.filter((c) => before.get(c) !== off(c));
+  assert.ok(!differ.length, `volumes are withheld differently before and after the registry is read for EPSG ${differ.slice(0, 20).join(", ")}: compare NOT_METRES in src/lib/metreUnits.js with src/lib/epsgRegistry.json`);
+});
+
+test("an old grid in yards or links is neither feet nor degrees: its volumes are withheld, and the banner asks for metres and finds the place", () => {
+  for (const c of [27291, 24371, 30200, 3140]) {
+    const p = { epsg: c, crsSet: true }, k = metresPerUnit(c);
+    assert.deepEqual([figuresOff(p), inFeet(p), isGeographicCrs(c), k > 0.2 && k < 0.92], [true, false, false, true], `EPSG:${c}`);
+  }
+  const [x, y] = pointTransform(4326, 27291)(175.5, -39), at = footCentre({ collars: [{ x, y }] }, 27291);
+  assert.ok(Math.abs(at.lon - 175.5) < 1e-4 && Math.abs(at.lat + 39) < 1e-4);
+  assert.match(crsProblem(27291), /is not in metres\./); assert.match(crsProblem(FT), /is not in metres\./); assert.match(crsProblem(4326), /is geographic \(degrees\)\./);
+  assert.match(read("src/components/DegreesProjectBanner.jsx"), /!degrees \? tr\("Needs a CRS in metres\."\) : tr\("Use a coordinate system in metres\. In latitude and longitude/);
 });
 
 test("the one check: feet and degrees withhold, metres and an unknown code do not", () => {

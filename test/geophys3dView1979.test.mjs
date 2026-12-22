@@ -11,7 +11,7 @@ test("App shows the one ViewerModule, bare, while Geophysics asks for it, and ke
   assert.match(a, /const viewerShown = !!VIEWER_MODES\[active\] \|\| \(active === "geophysics" && geo3d\);/);
   assert.match(a, /<FreezeStore frozen=\{!viewerShown\}>/);
   assert.match(a, /visible=\{viewerShown\} bare=\{!VIEWER_MODES\[active\]\}/);
-  assert.match(a, /<GeophysicsModule onMain3d=\{setGeo3d\} \/>/);
+  assert.match(a, /<GeophysicsModule key=\{activeTabId\} onMain3d=\{setGeo3d\} \/>/); // keyed since #5363
   assert.equal((a.match(/<MemoViewerModule /g) || []).length, 1); // still one instance
 });
 

@@ -10,6 +10,8 @@ import { useStore } from "../lib/store.jsx";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4087 — the explanations behind a closed More
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { MetresNote } from "./MetresOnly.jsx";
 
 // TASKS.csv #119 — the two planning tools #188 did not build, rendered inside an expanded planned-hole
 // row in the Targeting sidebar. Deliberately a SEPARATE component file rather than more code inside
@@ -32,12 +34,12 @@ const btn = { display: "flex", alignItems: "center", justifyContent: "center", g
 const sectionHdr = { fontSize: "var(--font-size-xs)", fontWeight: 600, color: "var(--color-text-secondary)", textTransform: "uppercase", letterSpacing: 0.3, marginBottom: 5 };
 const rowStyle = { display: "flex", gap: 4, marginBottom: 5 };
 
-function TargetField({ label, value, onChange }) {
+function TargetField({ label, value, onChange, disabled = false }) {
   return (
     <label style={fieldWrap}>
       {label}
       <NumberInput
-        allowEmpty value={value ?? null} placeholder="—" /* #3926 — '0,05' read as 0.05 */
+        disabled={disabled} allowEmpty value={value ?? null} placeholder="—" /* #3926 — '0,05' read as 0.05 */
         onChange={(v) => onChange(v)}
         style={inputStyle}
       />
@@ -78,23 +80,24 @@ const TRACK_COLOR_FALLBACK = "var(--color-text)";
 export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, collars, survey }) {
   const { desurveyMethod, plannedHoles, addPlannedHole } = useStore(); // TASKS.csv #135 — the as-drilled trace must match the 3D view
   const [tab, setTab] = useState(null); // null | "target" | "actual"
+  const blocked = metresBlock(); // TASKS.csv #5362: nothing is solved, tracked or branched from a path that is wrong
   // TASKS.csv #5232 — tracking the linked drilled hole against the target radius and max bend (lib/dirTrack.js, loaded on demand: nothing in the startup bundle)
   const [track, setTrack] = useState(null);
   useEffect(() => {
-    if (!hole.target || !(hole.tol > 0 || hole.asDrilledHoleId)) { setTrack(null); return undefined; }
+    if (blocked || !hole.target || !(hole.tol > 0 || hole.asDrilledHoleId)) { setTrack(null); return undefined; }
     let live = true;
     import("../lib/dirTrack.js").then((m) => { if (live) setTrack(m.trackPlannedHole(hole, { collars, survey, method: desurveyMethod, plannedPts })); });
     return () => { live = false; };
-  }, [hole, collars, survey, desurveyMethod, plannedPts]);
+  }, [hole, collars, survey, desurveyMethod, plannedPts, blocked]);
 
   // TASKS.csv #5232 phase 2 — Branch off: a daughter hole from the kick-off depth (lib/daughter.js, on demand); the advice is where one bend still reaches the target
   const [kit, setKit] = useState(null), [advice, setAdvice] = useState(null), [kop, setKop] = useState(null);
   useEffect(() => {
-    if (tab !== "actual") return undefined;
+    if (tab !== "actual" || blocked) return undefined;
     let live = true;
     import("../lib/daughter.js").then((m) => { if (live) { setKit(m); setAdvice(m.adviseFor(hole, { collars, survey, method: desurveyMethod })); } });
     return () => { live = false; };
-  }, [tab, hole, collars, survey, desurveyMethod]);
+  }, [tab, hole, collars, survey, desurveyMethod, blocked]);
 
   const target = hole.target || null;
   const targetComplete = target && Number.isFinite(target.x) && Number.isFinite(target.y) && Number.isFinite(target.z);
@@ -209,10 +212,10 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
           </div>
           {/* TASKS.csv #5232 — the ring drawn at the target, and the bend the run can deliver; both saved with the hole */}
           <div style={rowStyle}>
-            <TargetField label={tr("Target radius (m)")} value={hole.tol} onChange={(v) => onUpdate(hole.id, { tol: v })} />
+            <TargetField disabled={!!blocked} label={tr("Target radius (m)")} value={hole.tol} onChange={(v) => onUpdate(hole.id, { tol: v })} />
             <TargetField label={tr("Max bend °/30 m")} value={hole.maxDls} onChange={(v) => onUpdate(hole.id, { maxDls: v })} />
           </div>
-          {!targetComplete ? (
+          {blocked ? <MetresNote /> : !targetComplete ? (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Fill in all three coordinates to solve.")}</div>
           ) : !solved ? (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{tr("The target is the collar itself — no direction is defined.")}</div>
@@ -258,13 +261,14 @@ export default function PlannedHoleTargeting({ hole, onUpdate, plannedPts, colla
           <CollarPicker ids={traceable.ids} value={drilledId} onChange={(id) => onUpdate(hole.id, { asDrilledHoleId: id || null })} first={tr("— not drilled yet —")} ariaLabel={tr("As-drilled hole")} style={{ ...inputStyle, marginBottom: 6, cursor: "pointer" }} />
           {traceable.left > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{tr("{n} collar(s) with no survey or direction are not listed.", { n: traceable.left })}</div>}
           {drilledId && track && track.state !== "plan" && <TrackLine track={track} hold={!!hole.trackHold} onHold={(v) => onUpdate(hole.id, { trackHold: v })} />}{/* TASKS.csv #5232 */}
+          {blocked && <MetresNote />}
           <div style={{ display: "flex", alignItems: "flex-end", gap: 6, marginBottom: 6 }}>{/* TASKS.csv #5232 phase 2 */}
             <TargetField label={tr("Kick-off (m)")} value={kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2))} onChange={setKop} />
             <button type="button" className="gs-btn" disabled={!kit} title={tr("New hole at the kick-off")} onClick={() => { const d = kit.branchOff(hole, kop ?? (advice?.best ? Math.round(advice.best.md) : Math.round((Number(hole.length) || 0) / 2)), { holes: plannedHoles, collars, survey, method: desurveyMethod }); addPlannedHole(d); }}>{tr("Branch off")}</button>
           </div>
           {advice && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{advice.range ? tr("Kick off {from}-{to}, best {md} m", { from: Math.round(advice.range[0]), to: Math.round(advice.range[1]), md: Math.round(advice.best.md) }) : tr("No kick-off")}</div>}
           <React.Suspense fallback={null}><SurveyWatch /></React.Suspense>{/* #5232 phase 5 */}
-          {drilledId && !comparison && (
+          {!blocked && drilledId && !comparison && (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{tr("No trace for {drilledId}: check its collar azimuth and dip.", { drilledId })}</div>
           )}
           {comparison && (

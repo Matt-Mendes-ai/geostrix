@@ -76,7 +76,7 @@ test("the loader sets the CRS on an empty project, adds the survey with its meth
   const text = notes.map((n) => n.text);
   assert.ok(text.some((t) => /Loaded the Blake River gravity sample.*7,810 gravity stations/.test(t)), text.join(" | "));
   assert.ok(text.some((t) => /Project CRS set to NAD83 \/ UTM zone 17N \(EPSG:26917\)/.test(t)));
-  if (!calls.rasters.length) assert.ok(text.some((t) => /The Blake River grid could not be loaded/.test(t)));
+  if (!calls.rasters.length) assert.ok(text.some((t) => /The Blake River grid didn't load/.test(t)));
   else assert.deepEqual([calls.rasters[0].surveyMethod, calls.rasters[0].units], ["grav", "mGal"]);
   // loading it twice replaces the survey, it does not double it
   await loadBlakeRiver(readFile, store, { crsSet: true, epsg: BLAKE_EPSG });

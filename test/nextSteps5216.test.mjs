@@ -145,7 +145,8 @@ test("the Next row: one line with the evidence, the Tasks row's own button, Not 
     nextPrefs.showAll("proj-B");
   } finally { rmSync(dir, { recursive: true, force: true }); }
   const src = read("src/components/StartDialogsNext.jsx");
-  assert.match(src, /setObjective\(step\.row\); runSteps\(step\.act\)/, "the button runs the Tasks row's own route: nothing else");
+  assert.match(src, /setObjective\(step\.row\); runAct\(step\.act, store\)/, "the button runs the check's own route: nothing else");
+  assert.match(read("src/lib/startChecklistTasks.js"), /runAct = \(act, store\) => \(act\.tool \? import\("\.\/startChecklistFind\.js"\)[^\n]*: runSteps\(act\)\)/, "#5217: a control inside a pane goes by Find's route");
   assert.doesNotMatch(src, /autoFocus|\.focus\(|setTimeout|animation|role="alert"|aria-live/, "no focus taken, no motion, no announcement");
 });
 
@@ -282,7 +283,7 @@ const quiet = (s) => { rememberQc(s, { error: 0, warning: 0 }); return s; }; // 
 const logRows = (holeIds) => holeIds.flatMap((h) => [{ hole_id: h, from: 0, to: 10, value: "AND" }, { hole_id: h, from: 10, to: 20, value: "BAS" }]);
 
 test("S2 adds the heavier checks in their groups, in the note's order (grade last of the task steps; no Save, no guide: Main's calls)", () => {
-  assert.deepEqual(CHECKS.map((c) => c.id), ["empty", "crs", "survey", "qc", "hidden", "sections", "layout", "model", "geochem", "grade"]);
+  assert.deepEqual(CHECKS.map((c) => c.id), ["empty", "crs", "survey", "gridCrs", "qc", "hidden", "sections", "layout", "model", "geochem", "grade", "surveyGrid", "targets"]); // #5217 B5 appended geophysics and targeting after the drilling steps
   const g = Object.fromEntries(CHECKS.map((c) => [c.id, c.group]));
   assert.deepEqual([g.qc, g.hidden, g.model, g.geochem, g.grade], ["hygiene", "hygiene", "task", "task", "task"]);
 });
@@ -413,6 +414,6 @@ test("Find: the suggestion leads an empty box or a search for next / what now, t
   assert.match(src, /\(lead \? \[lead, \.\.\.ranked\] : ranked\)/, "the suggestion is the first line");
   assert.match(src, /const start = lead \? 1 : 0, sel = /, "the selection starts after it");
   assert.match(src, /go\(found\[sel\]\)/);
-  assert.match(src, /if \(c\.kind === "next"\) \{ setObjective\(c\.step\.row\); runSteps\(c\.step\.act\); setOpen\(false\); return; \}/);
+  assert.match(src, /if \(c\.kind === "next"\) \{ setObjective\(c\.step\.row\); runAct\(c\.step\.act, store\); setOpen\(false\); return; \}/);
   assert.match(src, /const need = c\.kind === "next" \? null : statusOf\(c, store\)/, "a suggestion is not a tool that needs data");
 });

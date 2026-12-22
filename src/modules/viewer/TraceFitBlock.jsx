@@ -5,6 +5,8 @@ import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { smallSel } from "../../lib/sidebarStyles.js";
 import MoreFold from "../../components/MoreFold.jsx";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5367
+import { MetresNote } from "../../components/MetresOnly.jsx";
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
 const warn = { ...note, color: "var(--color-warn-text)" };
@@ -31,8 +33,9 @@ export default function TraceFitBlock({ id, name, fit: f, sel = {}, hasZ = false
     <div data-trace-fit={id} style={{ ...note, paddingLeft: 12, marginBottom: 4 }}>
       {f.usedMapDip
         ? <div>{f.mapSource === "map" ? tr("Dip {dip}° → {dipDir}°, from the line's attributes.", { dip, dipDir: dd }) : tr("Dip {dip}° → {dipDir}°, the default (not measured).", { dip, dipDir: dd })}</div>
+        : metresBlock() ? <MetresNote /> /* TASKS.csv #5367: fitted from the trace with eastings in feet, so not shown */
         : <div>{tr("Dip {dip}° → {dipDir}° ± {err}°, RMS {rms} m, {points} ({source}).", { dip, dipDir: dd, err: Math.round(pl.dipErrorDeg ?? 0), rms: r1(pl.rms ?? 0), points: points(f.points), source: sourceWord(f.source) })}</div>}
-      {problem && <div style={warn}>{problemWord(problem, f)}</div>}
+      {problem && !metresBlock() && <div style={warn}>{problemWord(problem, f)}</div>}
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
         {pl.ok && problem && !sel.mapDip && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setSel({ mapDip: true })}>{tr("Use the map or default dip")}</button>}
         {pl.ok && sel.mapDip && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setSel({ mapDip: false })}>{tr("Use the fitted dip")}</button>}
@@ -52,7 +55,7 @@ export default function TraceFitBlock({ id, name, fit: f, sel = {}, hasZ = false
           </select></label>
         {f.dropped > 0 && <div>{tr("Points off the terrain, left out: {n}.", { n: f.dropped })}</div>}
         {order > 1 && !surf && <div style={warn}>{tr("Too few points for an order {n} surface: the plane is used.", { n: order })}</div>}
-        {surf && <div>{tr("Residuals: {rms} m typical, {worst} m worst, {terms} coefficients from {points}.", { rms: r1(surf.rms), worst: r1(surf.worst), terms: surf.terms, points: points(surf.n) })}</div>}
+        {surf && !metresBlock() && <div>{tr("Residuals: {rms} m typical, {worst} m worst, {terms} coefficients from {points}.", { rms: r1(surf.rms), worst: r1(surf.worst), terms: surf.terms, points: points(surf.n) })}</div>}
         {surf?.caution.includes("overfit") && <div style={warn}>{tr("Few points for this order: the surface may follow noise rather than the fault.")}</div>}
         {surf?.caution.includes("line") && <div style={warn}>{tr("The points lie along one line, so the surface across it is not fixed by them.")}</div>}
         {surf?.caution.includes("extrapolates") && <div style={warn}>{tr("A higher order bends where there are no points: do not trust it beyond the line.")}</div>}

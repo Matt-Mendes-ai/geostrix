@@ -83,6 +83,7 @@ import { outlineLinkCandidates } from "../lib/viewer/outlineLink.js"; // TASKS.c
 import { viewKeyZoom } from "../lib/viewer/viewKeys.js"; // TASKS.csv #2788
 import { applyViewDirection } from "../lib/viewer/viewDirections.js"; import { useViewDirectionKeys } from "./viewer/useViewDirectionKeys.js"; // TASKS.csv #4005 — T / B / N / S / E / W
 import { t as tr } from "../lib/i18n.js";
+import { nothingToShow } from "./viewer/nothingToShow.js"; // TASKS.csv #5368
 import EmptyViewerBody from "./viewer/EmptyViewerBody.jsx"; // TASKS.csv #1448
 import { featureCountText } from "../lib/featureCount.js"; // #1448 — "77 polygons", translated
 import { buildGridGroup, gridPlacement } from "../lib/viewer/gridGroup.js"; // #1405; moved out, placed and labelled: #2211
@@ -206,7 +207,8 @@ import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - share
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { noticeText, noticeLevel, errorNotice, notice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { noticeText, noticeLevel, notice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { assayMarkersFailed, surfaceSamplesFailed, surveyPointsNotLoaded, surveyPointsNotDrawn, renameRefused } from "../lib/viewerErrors.js"; // TASKS.csv #5217 B4b
 let geophysPtsLib = null; // TASKS.csv #3309 — lib/viewer/geophysPts.js (survey points; makeSurveyColorer #451), loaded on the first survey drawn
 import { searchEllipsoidBasis, searchEllipsoidDistSq, voxelCellShown, sampleTerrainElevation, terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #445
 import { assaySizeFor, assayPassesCutoff } from "../lib/viewer/assaySize.js"; // #1533 — moved out
@@ -241,7 +243,7 @@ const SectionGuideCard = lazyPart(() => import("./viewer/ViewerPartsSectionGuide
 import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
-import { fig, mapUnitMetres, metresOnly } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
+import { fig, mapUnitMetres, metresOnly, acrossLabel } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
 import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole, pointInDomain } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
@@ -290,6 +292,7 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
 const SurfaceElementBasis = retryLazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
@@ -785,6 +788,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [sectionMode, setSectionMode] = useState(false);
   const sectionPts = useRef([]);
   const [sectionPreview, setSectionPreview] = useState(null);
+  const launchSectionRef = useRef(null); // TASKS.csv #5374 — the second click makes the section with what is set then (buffer, layers, hidden holes), not with what was set when the tool went on
   const [sectionCorridor, setSectionCorridor] = useState(100);
   // TASKS.csv #393 — a section typed by centre / azimuth / length (blank centre = the data's centre).
 
@@ -3918,6 +3922,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   }).filter(Boolean), [implicitSurfaces, toolPane]);
   useEffect(() => { if (toolPane !== "plan") worldMeshCache.current = new WeakMap(); }, [toolPane]); // #5277
   const exportPiercePoints = useCallback(async () => {
+    if (metresBlock()) { setNotices((p) => [...p, { text: metresBlock(), level: "error" }]); return; } // TASKS.csv #5362
     const { piercePoints: surfacePierces, piercePointRows } = await import("../lib/piercePoints.js"); // TASKS.csv #1009; on use: #3996
     const rows = piercePointRows(plannedHoles.map((hole) => ({ hole, pierces: surfacePierces(plannedHoleTrace(hole), pierceSurfaces) }))).map((r) => ({ ...r, crs: crsCell(project) })); /* #1053 — the CRS of x / y, as a column (#1064) */
     if (!rows.length) { setNotices((p) => [...p, notice("The planned holes cross none of the visible modelled surfaces.")]); return; }
@@ -4023,14 +4028,14 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
               (t) => placeAssayMarker(t, shape, look.at, a, assaySizeFor(v, ranges[sym], style), offX, offZ), // #306 size
               () => lazyTip({ row: a, holeId: c.hole_id }, () => `${c.hole_id}\n${sym}: ${resultText(a, sym, gradeText)} ${elementUnits[sym] ? gradeUnitLabel(sym, elementUnits[sym]) : ""}${px ? " (pXRF)" : ""}\n${+a.from.toFixed(2)}–${+a.to.toFixed(2)} m`)); // #1500; #2365 as stored
           });
-        } catch (err) { errors.push(`${c.hole_id}: ${err.message}`); }
+        } catch (err) { errors.push({ id: c.hole_id, message: err.message }); }
       });
       batcher.finish(into);
       buildLayerBatches(into); // the families under 24 markers, this element's only
     });
     setAssayLod(g, assayKeptRef.current, g.userData.lodOn); // #3144 — new elements too
     applyHoleVisibilityRef.current?.(); // #3253 — an element switched on: its markers in the checked holes only
-    if (errors.length) setNotices((pv) => [...pv, errorNotice(tr("{errors} hole(s) failed to draw assay markers: {v}", { errors: errors.length, v: errors.slice(0, 3).join(" · ") }))]);
+    if (errors.length) setNotices((pv) => [...pv, assayMarkersFailed(errors)]);
   };
   const buildAssaySpheresRef = useRef(buildAssaySpheres);
   buildAssaySpheresRef.current = buildAssaySpheres;
@@ -4046,7 +4051,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // scene x = world x - ox, scene y = elevation - oz, scene z = -(northing - oy): the drillholes' convention
     const rows = (layers.geophys_pts || []).filter((r) => Number.isFinite(r.z) && isRowVisibleForBuild("geophys_pts", r)); // #431; #365 — no elevation = not drawn
     if (!geophysPtsLib) { // #3309 — out of the startup bundle (#3159): loaded when there is a survey to draw, then built
-      if (rows.length) import("../lib/viewer/geophysPts.js").then((m) => { geophysPtsLib = m; buildGeophysPtsRef.current(); }).catch((err) => setNotices((pv) => [...pv, errorNotice(tr("The survey points could not be drawn: {v}", { v: err?.message || err }))]));
+      if (rows.length) import("../lib/viewer/geophysPts.js").then((m) => { geophysPtsLib = m; buildGeophysPtsRef.current(); }).catch((err) => setNotices((pv) => [...pv, surveyPointsNotLoaded(rows, err)]));
       return;
     }
     const { syncGeophysPts, geophysTipText } = geophysPtsLib;
@@ -4061,7 +4066,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // per survey as makeSurveyColorer's (#451 / #122 / #1587)
     try {
       syncGeophysPts(g, rows, { opts: { stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax }, surveys: geophysSurveys, style: st, proto, minR: minSymbolRadiusM(mpp, GEOPHYS_MIN_PX), origin: originRef.current, tipOf: (row) => geophysTipText(row, geophysSurveysRef.current) });
-    } catch (err) { setNotices((pv) => [...pv, errorNotice(tr("{errors} geophysics point(s) failed to render: {v}", { errors: rows.length, v: err.message }))]); }
+    } catch (err) { setNotices((pv) => [...pv, surveyPointsNotDrawn(rows, err)]); }
   };
   const geophysSymbolMppRef = useRef(NaN); // TASKS.csv #2849 — the metres-per-pixel the survey points were sized for
   const geophysZoomRef = useRef({ key: null, at: 0 });
@@ -4107,11 +4112,11 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         const mapped = mappedOfSample(an, layerStyles.surface_anomaly, j, surfaceElementUnits); // #1821
         mesh.userData = sampleUserData(row, mapped, surfaceElementUnits); // #1500 — the tip when read
         g.add(mesh);
-      } catch (err) { errors.push(err.message); }
+      } catch (err) { errors.push({ id: row.sample_id, message: err.message }); }
     });
     buildLayerBatches(g);
     { const lg = layerGroupsRef.current.sample_labels; if (lg) syncTextLabels(lg, sampleLabelItems(placedSurfaceSamples, layerStyles.surface_samples?.label || "none", { ox, oy, oz, units: surfaceElementUnits /* #2641 */ }), makeTextSprite, Math.max(minR, 1.8) * 2); } // TASKS.csv #1443 — a label beside each sample (id or one element's value), decluttered each frame
-    if (errors.length) setNotices((pv) => [...pv, errorNotice(tr("{errors} surface sample(s) failed to render: {v}", { errors: errors.length, v: errors.slice(0, 3).join(" · ") }))]);
+    if (errors.length) setNotices((pv) => [...pv, surfaceSamplesFailed(errors)]);
   };
   const surfaceSymbolMppRef = useRef(NaN); // TASKS.csv #1597 — the metres-per-pixel the surface symbols were sized for
   const surfaceZoomRef = useRef({ key: null, at: 0 });
@@ -4199,6 +4204,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // don't touch geometry at all. Keying the cache on the geometry's own uuid means a metadata edit
   // re-serialises nothing; only a genuinely new/regenerated mesh pays the conversion.
   const surfaceGeomCacheRef = useRef({});
+  const restoredSaid = useRef(new Set()); // TASKS.csv #5364 — the project tabs already told what was restored: every switch back rebuilds, and said it again
   useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices }); // TASKS.csv #3494
 
   useEffect(() => {
@@ -4266,7 +4272,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     });
     surfaceHydrationRef.current = { seq: viewerUiStateSeq, installed: restored, pending: true }; // pending: #1527, cleared by the mirror below
     setImplicitSurfaces(restored);
-    if (restored.length) {
+    if (restored.length && !restoredSaid.current.has(store.activeTabId)) {
+      restoredSaid.current.add(store.activeTabId);
       setNotices((p) => [...p, notice(restored.length > 1 ? "Restored {restored} generated surfaces from the project file, with the parameters that produced them (see each surface's \"Parameters used\")." : "Restored {restored} generated surface from the project file, with the parameters that produced it (see its \"Parameters used\").", { restored: restored.length })]);
     }
     // `generatedSurfaces` is in the deps so a project whose surfaces arrive in a later commit than the
@@ -5078,7 +5085,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!w) return;
     const world = { x: w.x, y: w.y };
     sectionPts.current.push(world); sectionStartZ.current = w.z ?? 0;
-    if (sectionPts.current.length === 2) { launchSection(); sectionPts.current = []; setSectionMode(false); setSectionPreview(null); }
+    if (sectionPts.current.length === 2) { launchSectionRef.current(); sectionPts.current = []; setSectionMode(false); setSectionPreview(null); }
     else setSectionPreview({ a: world });
   }, [sectionMode, pickHits, groundPointFromHits]);
   // TASKS.csv #5209 / #5210 — after the first click a line follows the pointer and the Buffer read-out counts holes along it; neither re-renders this component
@@ -5411,7 +5418,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // (on use, like sectionDigitise.js #903), not at startup; this already returned a promise
   const openSectionOrSay = async (sent) => { const payload = { ...sent, section: { ...sent.section, unitM: mapUnitMetres() } /* #5334 */, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max })]); return r; }); };
   // TASKS.csv #759 — the section payload and its model backdrop, in viewer/sectionPayload.js since #3996 (loaded with the first section)
-  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, tracks: planTracksRef.current /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ })(...args);
+  const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload({ assayRowShown /* #5356 */, lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, tracks: planTracksRef.current /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ })(...args);
 
   // TASKS.csv #525 — a LEVEL PLAN: what the plane z = rl cuts and the slab rl ± half holds (hole runs, logs, assays, structures, pierces,
   // block-model cells, model surfaces, planned holes), as a section draws them (layerPrimitivesFor). #3137 — built a slice at a time in
@@ -5441,7 +5448,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const launchSection = async () => {
     const [a, b] = sectionPts.current;
     const corridor = sectionCorridor;
-    const { azimuth, holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, compare, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, corridor); // scatter: #1807
+    const { azimuth, holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, compare, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, numberChoices /* #5356 */, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, corridor); // scatter: #1807
     const id = `sect_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     // TASKS.csv #1960 (Vulcan review) — two E-W sections were both 'Section 90°': the window's tabs and the linker's refusal
     // could not tell them apart. A second section at the same azimuth takes (2), (3) ...
@@ -5456,25 +5463,27 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // to an actual litho unit, tagged as that unit's upper contact, is what #98 needs to feed drawn
     // contacts into 3D surface generation as real interface points later).
     const sectionImgs = await sectionImagesFor(a, b, corridor);
-    openSectionOrSay({ id, title: name, mineralBars, barKeyRows, compare /* #5302 */, section: { ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: [], lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
+    openSectionOrSay({ id, title: name, mineralBars, barKeyRows, numberChoices, compare /* #5302 */, section: { ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: [], lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings({ id, ax: a.x, ay: a.y, bx: b.x, by: b.y }, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections) }); // #519; outlineNames: #874
   };
+  launchSectionRef.current = launchSection; // #5374
 
   const reopenSection = useCallback(async (s, { quiet = false, history = false } = {}) => { // quiet: TASKS.csv #876 — refresh an open window only; history: #5347
     const a = { x: s.ax, y: s.ay }, b = { x: s.bx, y: s.by };
-    const { holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, compare, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, s.corridor, s.holeAsked ? { ...(s.scope || {}), holeAsked: s.holeAsked } : (s.scope || {}), s.id); // scatter: #1807; holeAsked: #3680
+    const { holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, compare, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, numberChoices, numberLogs /* #5356 */, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, s.corridor, { ...(s.holeAsked ? { ...(s.scope || {}), holeAsked: s.holeAsked } : (s.scope || {})), numberKeys: [...(s.labels?.numbers?.left || []), ...(s.labels?.numbers?.right || [])] }, s.id); // scatter: #1807; holeAsked: #3680
     const sectionImgs = await sectionImagesFor(a, b, s.corridor);
-    openSectionOrSay({ id: s.id, title: s.name, mineralBars, barKeyRows, compare /* #5302 */, hiddenHoleCount: Object.values(visibleHoles).filter((v) => v === false).length /* #3680 */, section: { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, azimuth: s.azimuth, corridor: s.corridor, lengthM: s.lengthM, zTop: s.zTop, zBottom: s.zBottom /* #4315 */ }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: s.contacts || [], draft: relinkDraft(store.project.sectionDrafts?.[s.id], s) /* #5339; #5343: placed on this line, which Undo or a recut may have moved */, labels: s.labels || null, lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
+    openSectionOrSay({ id: s.id, title: s.name, mineralBars, barKeyRows, numberChoices, numberLogs, compare /* #5302 */, hiddenHoleCount: Object.values(visibleHoles).filter((v) => v === false).length /* #3680 */, section: { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, azimuth: s.azimuth, corridor: s.corridor, lengthM: s.lengthM, zTop: s.zTop, zBottom: s.zBottom /* #4315 */ }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: s.contacts || [], draft: relinkDraft(store.project.sectionDrafts?.[s.id], s) /* #5339; #5343: placed on this line, which Undo or a recut may have moved */, labels: s.labels || null, lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings(s, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections), ...(quiet ? { refreshOnly: true, ifOpen: true } : {}), ...(history ? { history: true } : {}) }); // #519 — the neighbouring sections' strings; outlineNames: #874; quiet: #876
   }, [structurePicksWithHoleAttitude, layers, layerVisible, customLayers, customVisible, assays, assayVisible, assayDisplayElements, assayStyle, assayRowShown /* #2362 */, isRowVisible, layerStyles /* #4002 — the bars */, effectiveColor, effectiveLabel, numericLayerColor, litho_units, sectionUnitTags, terrain, voxelModels, implicitSurfaces, plannedHoles, sections, sectionImages, lastLithBlock, pierceSurfaces, placedSurfaceSamples, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax /* #1807 */, mapLayers, rasters /* #4041 */]); // pierceSurfaces: #1010
 
   // TASKS.csv #876 — the section window's ‹ › (previous / next parallel section) and Refresh
   const sectionStepRef = useRef(null);
-  sectionStepRef.current = async ({ id, step, refresh, by, corridor, offsetM, extent }) => { // offsetM: #3977, dragged on the overview
+  sectionStepRef.current = async ({ id, step, refresh, by, corridor, offsetM, extent, numberLabels }) => { // offsetM: #3977, dragged on the overview
     const s = (sections || []).find((x) => x.id === id);
     if (!s) return;
     const { withSectionExtent, extentOf } = await import("../lib/sectionExtent.js"); // TASKS.csv #4315 — Length / Top / Bottom set in the window
     if (extent) { const next = withSectionExtent(s, extent); upsertSection(next); reopenSection(next); return; }
+    if (numberLabels) { const next = { ...s, labels: numberLabels }; upsertSection(next); reopenSection(next); return; } // #5356 — other logs chosen in the window: their values are sent
     // TASKS.csv #1131 — the buffer changed in the section window: saved with the section and the window redrawn
     if (corridor != null) { const c = Math.max(1, Math.min(5000, Number(corridor) || 0)); const next = { ...s, corridor: c }; upsertSection(next); reopenSection(next); return; }
     if (refresh) { reopenSection(s); return; }
@@ -5502,6 +5511,15 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (was.seq === store.historySeq) return;
     for (const s of sections || []) if (was.sections?.find((x) => x.id === s.id) !== s) reopenSection(s, { quiet: true, history: true });
   }, [sections, store.historySeq]); // reopenSection is read at that moment
+  // TASKS.csv #5362 — the project moved to or from metres: open section windows are sent again, so aiming follows (a closed one is not opened)
+  const aimOff = !!metresBlock(project);
+  const wasAimOff = useRef(aimOff);
+  useEffect(() => {
+    if (wasAimOff.current === aimOff) return undefined;
+    wasAimOff.current = aimOff;
+    const t = setTimeout(() => { for (const s of sections || []) reopenSection(s, { quiet: true, history: true }); }, 800);
+    return () => clearTimeout(t);
+  }, [aimOff]); // sections / reopenSection are read at that moment
   // ... and open section windows follow an explicit surface's rebuild: their surface traces are redrawn quietly (a
   // closed window is not reopened, the focus stays where it is, what is being drawn there is kept)
   const explicitBuildKey = (implicitSurfaces || []).filter((x) => x.type === "explicit_surface").map((x) => `${x.id}:${x.params?.builtAt || ""}`).join("|");
@@ -5563,7 +5581,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       const { renameProblem, renameConflicts, mapCustomLayers, renameInRows } = await loadHoleEdit();
       const next = String(name ?? "").trim(), bad = renameProblem(collars, holeId, next);
       if (bad === "same" || (!next && name == null)) return;
-      if (bad) { setNotices((p) => [...p, errorNotice(tr(bad === "exists" ? "Can't rename {hole}: a hole called {next} already exists." : "Can't rename {hole}: the new id is empty.", { hole: holeId, next }))]); return; }
+      if (bad) { setNotices((p) => [...p, renameRefused(bad, holeId, next)]); return; }
       const hit = renameConflicts({ collars, survey, layers, assays, customLayers }, next); // TASKS.csv #5176 — rows kept without a collar would merge into this hole
       if (hit.total && !await confirmDestructive(tr("{next} has {total} rows but no collar. Merge {hole} into it?", { next, total: hit.total, hole: holeId }), { undoable: true })) return;
       renameHole(holeId, next); setCustomLayers((p) => mapCustomLayers(p, (rows) => renameInRows(rows, holeId, next))); // the viewer's own copy of the custom layers too (it mirrors them to the store)
@@ -5758,7 +5776,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>{/* #1258 */}
           <label style={{ ...miniField, flex: 1 }}>{tr("Azimuth (°)")}<NumberInput step={1} value={sliceSeriesAzimuth} onChange={(v) => setSliceSeriesAzimuth((v % 360 + 360) % 360)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
           </label>
-          <label style={{ ...miniField, flex: 1 }}>{tr("Width (m)")}<NumberInput min={1} step={10} value={sliceSeriesWidth} onChange={(v) => setSliceSeriesWidth(v)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
+          <label style={{ ...miniField, flex: 1 }}>{acrossLabel(tr("Width (m)"))}<NumberInput min={1} step={10} value={sliceSeriesWidth} onChange={(v) => setSliceSeriesWidth(v)} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 6px", color: "var(--color-text)", fontSize: "var(--font-size-sm)" }} />
           </label>
         </div>
         <FenceOptions {...{ voxelModels, tracesRef, tracesSeq, visibleHoles }} azimuth={sliceSeriesAzimuth} width={sliceSeriesWidth} cover={fenceCoverModels} setCover={setFenceCoverModels} labelStyle={{ ...miniField, flexDirection: "row" } /* #4070 part 5: Area and the cover tick on one line each */} area={fenceArea} setArea={setFenceArea} boundaries={boundaries} topView={() => sectionTopView(camState.current, cameraRef.current, null) /* #4004: not "Draw section: click the two ends"; the pane says drag */} view={{ scene: sceneRef, camera: cameraRef, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef }} /* #3971 */ />
@@ -6448,7 +6466,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             no drillholes yet) is not "nothing loaded"; the card sat on top of exactly what was imported. */}
         {/* TASKS.csv #848 — nor is a soil / stream-sediment program with no drilling (the card covered the samples) */}
         {/* TASKS.csv #1327 — nor is a survey or block model with no drilling; and it can always be closed */}
-        {!emptyCardClosed && !collars.length && !terrain && !rasters.length && !mapLayers.length && !surfaceStructures.length && !surfaceSamples.length && !voxelModels.length && !Object.values(layers).some((a) => a?.length) && (
+        {/* TASKS.csv #5368 — nor is anything else the view draws without holes: a solid, a surface, planned holes, design lines, a section */}
+        {!emptyCardClosed && nothingToShow({ collars, terrain, layers, rasters, mapLayers, surfaceStructures, surfaceSamples, voxelModels, implicitSurfaces, generatedSurfaces, explicitSurfaces, omfObjects, boundaries, plannedHoles, designLines, designStrings, sections }) && ( // #5368
           <EmptyState
             onClose={() => setEmptyCardClosed(true)}
             headline={mode === "surface" ? tr("Geology maps in 3D") : mode === "modelling" ? tr("Load drill holes or a geology map to model") : mode === "targeting" ? tr("Load drill holes first to plan targets") : tr("Drill holes in 3D")} /* #567 */

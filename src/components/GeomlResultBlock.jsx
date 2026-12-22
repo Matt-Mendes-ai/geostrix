@@ -7,13 +7,13 @@ import { t as tr } from "../lib/i18n.js";
 import { subscribeResult, getResult, addGroup, undoGroup, clearResult } from "../lib/geomlResult.js";
 
 // the words of each group's button: the other tools' where the idea is the same (Add unit volumes (closed), Add as block model)
-export const groupLabel = (kind) => (kind === "bodies" ? tr("Add unit volumes (closed)") : kind === "shells" ? tr("Add grade shells (closed)") : kind === "contact" ? tr("Add the contact surface") : tr("Add as block model"));
+export const groupLabel = (kind) => (kind === "bodies" ? tr("Add unit volumes (closed)") : kind === "shells" ? tr("Add grade shells (closed)") : kind === "contact" ? tr("Add the contact surface") : kind === "range" ? tr("Add P10–P90 range") /* #5344 */ : tr("Add as block model"));
 
 export default function GeomlResultBlock({ addSurface, addVoxelModel, removeSurface, removeVoxelModel, sticky = true, pBtn }) {
   const res = useSyncExternalStore(subscribeResult, getResult);
   const [open, setOpen] = useState(() => (typeof window === "undefined" ? true : window.innerHeight >= 700));
   if (!res) return null;
-  const order = ["bodies", "shells", "contact", "blocks"];
+  const order = ["bodies", "shells", "contact", "blocks", "range"];
   const groups = [...res.groups].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   return (
     <>

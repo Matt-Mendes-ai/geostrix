@@ -16,6 +16,7 @@ import { defaultDrapeElevation } from "../lib/drapeElevation.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4088
 import { useMcpHoleGrid } from "./useMcpValueGrid.js"; // TASKS.csv #4093 (batch 5): grid_hole_values
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const KEY = "value";
 
@@ -114,7 +115,7 @@ export default function HoleValueGridPanel() {
     // TASKS.csv #4088 — the result in numbers, as the soil grid's (the long sentence is gone: its facts are rows, its explanations tooltips)
     const rowsOut = [
       { label: tr("Holes gridded"), value: res.points.toLocaleString(), title: coded && st === "thick" ? tr("A hole logged without the chosen code(s) counts as 0 m thick; a hole not logged in the layer has no value.") : undefined },
-      { label: tr("Cell (m)"), value: res.cellM },
+      { label: acrossLabel(tr("Cell (m)")), value: res.cellM },
       { label: tr("Cells with a value"), value: `${res.valid.toLocaleString()} / ${(grid.nx * grid.ny).toLocaleString()}` },
       log && res.nonPositive ? { label: tr("Left out of the log10 grid"), value: res.nonPositive, level: "some", title: tr("Zero or negative values.") } : null,
       placeAt === "collar" && advice && advice.padHoles > 0 ? { label: tr("Holes sharing a collar point"), value: advice.padHoles.toLocaleString(), level: "some", title: tr("Their values are combined there, one cell for each pad.") } : null,
@@ -170,8 +171,8 @@ export default function HoleValueGridPanel() {
         <option value="idw">{tr("IDW")}</option><option value="mincurv">{tr("Minimum curvature")}</option><option value="natneigh">{tr("Natural neighbour")}</option>
       </select></label>
       <div style={{ display: "flex", gap: 5 }}>
-        <label style={lbl}>{tr("Cell (m)")}<NumberInput allowEmpty min="1" value={cell} placeholder={suggestion ? String(suggestion.cellM) : ""} onChange={(v) => setCell(v == null ? "" : String(v))} style={inp} /></label>
-        <label style={lbl}>{tr("Blank beyond (m)")}<NumberInput allowEmpty min="0" value={blank} placeholder={suggestion ? String(suggestion.blankM) : ""} onChange={(v) => setBlank(v == null ? "" : String(v))} style={inp} /></label>
+        <label style={lbl}>{acrossLabel(tr("Cell (m)"))}<NumberInput allowEmpty min="1" value={cell} placeholder={suggestion ? String(suggestion.cellM) : ""} onChange={(v) => setCell(v == null ? "" : String(v))} style={inp} /></label>
+        <label style={lbl}>{acrossLabel(tr("Blank beyond (m)"))}<NumberInput allowEmpty min="0" value={blank} placeholder={suggestion ? String(suggestion.blankM) : ""} onChange={(v) => setBlank(v == null ? "" : String(v))} style={inp} /></label>
       </div>
       {fewSites && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("{k} sites: few for a grid.", { n: samples.length.toLocaleString(), k: sites.sites.toLocaleString() })}</div>}{/* TASKS.csv #4275 */}
       {st !== "firstOver" && !coded && <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-xs)", cursor: "pointer" }}><input type="checkbox" checked={log} onChange={(e) => setLogChoice(e.target.checked)} />{tr("Interpolate log10 of the values")}</label>}

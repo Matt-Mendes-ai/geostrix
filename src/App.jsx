@@ -488,7 +488,8 @@ export default function App() {
   // to jump back to the main window.
   useEffect(() => {
     // TASKS.csv #395 — the same relay also carries a planned hole designed on a section.
-    const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent }) => {
+    const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent, numberLabels }) => {
+      if (numberLabels) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, numberLabels } })); return; } // #5356
       if (step || refresh || corridor != null || extent) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, step, refresh, by, corridor, offsetM /* #3977 — dragged on the overview */, extent /* #4315 */ } })); return; } // TASKS.csv #876 — ViewerModule opens / refreshes it; by / corridor: #1131
       if (plannedHole) addPlannedHole(plannedHole); else if (labels) setSectionLabels(id, labels); else if (draft !== undefined) setSectionDraft(id, draft); /* #5339 */ else setSectionContacts(id, contacts);
     }); // labels: #823
@@ -761,9 +762,9 @@ export default function App() {
         <ErrorBoundary scope="module" key={active} label={active} onSave={saveProject}>
           <Suspense fallback={<div style={{ padding: 20, color: "var(--color-text-muted)", fontSize: "var(--font-size-lg)" }}>{tr("Loading…")}</div>}>
             {active === "geochem" && <GeochemModule />}
-            {active === "geophysics" && <GeophysicsModule onMain3d={setGeo3d} />}
+            {active === "geophysics" && <GeophysicsModule key={activeTabId} onMain3d={setGeo3d} />}{/* #5363 — keyed: a new or other project starts with none of the last one's messages */}
             {active === "maps" && <MapsModule />}
-            {active === "layout" && <LayoutModule />}
+            {active === "layout" && <LayoutModule key={activeTabId} />}
           </Suspense>
         </ErrorBoundary>
       </div>
@@ -859,7 +860,10 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   // — most importantly ViewerModule.jsx — along for that same ride.
   const liveCursor = useCursorValue();
   // TASKS.csv #3235 — off the world views (Layout, Geochem…) the shared cursor is stale or a page position: E / N / Z read "—" there
-  const cursor = worldCursor ? liveCursor : { x: null, y: null, z: null };
+  // TASKS.csv #5354 — a position read before the CRS changed is in the old coordinates: "—" (and no lat / lon) from the same draw as the new EPSG, until the mouse moves
+  const [before, setBefore] = useState({ epsg: project.epsg, at: null });
+  if (before.epsg !== project.epsg) setBefore({ epsg: project.epsg, at: liveCursor });
+  const cursor = worldCursor && liveCursor !== before.at ? liveCursor : { x: null, y: null, z: null };
   const taskProgress = useTaskProgressValue();
   const fmt = (v) => (v == null ? "—" : fmtNum(v, { maximumFractionDigits: 1 }));
   const pyColor = pyStatus === "connected" ? "#e2a63c" : pyStatus === "checking" || pyStatus === "standby" ? "#55606e" : "#94a1b0";

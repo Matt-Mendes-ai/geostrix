@@ -631,7 +631,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           { key: "place", label: tr("Place"), question: tr("Where is the line?"), body: placeStep },
           { key: "fit", label: tr("Fit"), question: tr("How far do you trust each reading?"), body: fitStep },
         ] : [{ key: "line", label: tr("Line"), question: tr("Which line, which columns?"), body: lineStep }]}
-        action={file ? { label: running ? tr("Inverting…") : tr("Invert"), onClick: run, disabled: running, icon: <Play size={14} /> } : null}
+        needsMetres action={file ? { label: running ? tr("Inverting…") : tr("Invert"), onClick: run, disabled: running, icon: <Play size={14} /> } : null}
         result={last ? { key: last, body: (<>
           <StepNumbers rows={[
             last.imported ? { label: tr("Fit"), value: tr("not in the files") } : { label: tr("Resistivity fit"), value: tr("{x}× the target", { x: dcResult.chi.toFixed(2) }), level: fitLevel(dcResult), title: dcResult.shown },

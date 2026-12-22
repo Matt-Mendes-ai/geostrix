@@ -86,6 +86,8 @@ import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — th
 import { DriftSelect, driftLabel } from "./GradeEstimationDrift.jsx"; // TASKS.csv #4964
 import { useMcpEstimate } from "./useMcpEstimate.js"; // TASKS.csv #3932 batch 3 — an AI app's build_grade_estimate runs this dialog
 import { fig, metresOnlyDialog } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "./MetresOnly.jsx";
 export { estimateSettingsKey };
 // TASKS.csv #3273 — a semivariance with separators (22,800,000, not 22800000)
 const fmtSemi = (v) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(+v.toPrecision(3)));
@@ -556,6 +558,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     setWeakFitAsk(null); // #3273
     if (seenRerun.current === rerun) { weakFitAccepted.current = false; weakOkMembers.current.clear(); } // #4857 — answers carry over only to the runs they start
     seenRerun.current = rerun;
+    if (metresBlock(project)) { setError(metresBlock(project)); return; } // TASKS.csv #5340
     if (!collars.length) { setError(tr("No collars loaded — nothing to estimate from.")); return; }
     // TASKS.csv #676 — with fewer samples than holes, no block can ever reach the hole rule (it just reported 0 blocks)
     // #4703 — nor can one with fewer samples allowed (Max samples, or the per-hole cap over every hole) than Min samples
@@ -1013,7 +1016,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const col = { display: "flex", flexDirection: "column", gap: 14, width: "100%" };
   const row = { display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" };
   const runLabel = running ? (stage ? tr("Running {el}… {v}", { el: stage, v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" }) /* #3014 */ : tr("Running… {v}", { v: progress != null ? Math.round(progress * 100) + "%" + timeLeft(progress) : "" })) : result ? (added ? tr("Added ✓") : result.params?.set ? tr("Add the set ({n} block models)", { n: result.params.set.elements.length }) /* #3014 */ : result.supportCounts ? tr("Add as block model ({pct}% interpolated)", { pct: Math.round((100 * surroundedOf(result.supportCounts)) / Math.max(1, result.blocksEstimated)) }) /* #4213 */ : tr("Add as block model")) : tr("Run estimation");
-  const canRun = !(!bounds || overLimit || reachPending || running || !symbol || !uns.ready /* #2417 */);
+  const canRun = !(!bounds || overLimit || reachPending || running || !symbol || !uns.ready /* #2417 */ || metresBlock(project) /* #5340 */);
   const helpCard = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
@@ -1219,6 +1222,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 <label style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>
                   <input type="checkbox" checked={planePref} onChange={(e) => setPlanePref(e.target.checked)} style={{ marginTop: 2 }} />{tr("Search along the samples' plane")}
                 </label>
+                {planeTrend && <div>{tr("A search direction, not evidence of a structure.")}</div>}{/* TASKS.csv #5350 */}
                 {planeTrend ? tr(planeFit.cutoff.from === "shell" ? "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), the cut-off of the grade shell \"{shell}\", as the grade shell searches. Untick for a sphere." : "Along the plane of the {n} samples at or above {cutoff} {unit} ({dip}° towards {dir}°, {holes} holes), their 90th percentile, as the grade shell searches. Untick for a sphere.", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit, dip: Math.round(planeTrend.dip), dir: Math.round(planeTrend.dipAzimuth), holes: planeFit.holes, shell: planeFit.cutoff.name })
                   : planePref && planeFit?.drilling?.drilling ? tr("No plane: the {n} samples at or above {cutoff} {unit} lie on {dip}° towards {dir}°, but that is the shape of the drilling: all {all} samples, grade ignored, lie on {adip}° towards {adir}° ({ang}° away; random draws of as many reach {draw}°), and {k} of the {h} holes run within 30° of it, so cannot test its dip. The search is a sphere of the same volume; for a plane, choose a structural trend (Model settings).", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit, dip: Math.round(planeFit.rejected.dip), dir: Math.round(planeFit.rejected.dipAzimuth), all: planeFit.drilling.all.n.toLocaleString(), adip: Math.round(planeFit.drilling.all.dip), adir: Math.round(planeFit.drilling.all.dipAzimuth), ang: Math.round(planeFit.drilling.angleDeg), draw: Math.round(planeFit.drilling.drawDeg), k: planeFit.drilling.within, h: planeFit.drilling.holes }) /* #3782 */
                   : planePref && planeFit ? tr("No plane: {n} samples at or above {cutoff} {unit} from {holes} holes, and a plane needs 30 from 4 holes in one drilled area, not along a line. The search is a sphere.", { n: planeFit.n.toLocaleString(), cutoff: planeFit.cutoff.value, unit: gradeUnitLabel(symbol, unit), holes: planeFit.holes }) : null}
@@ -1356,6 +1360,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
       </div>) },
     { key: "run", label: tr("Run"), primary: { label: <><Play size={14} /> {runLabel}</>, onClick: result && !running ? addToProject : run, disabled: running ? true : result ? false : !canRun }, render: () => (
       <div style={col}>
+          {metresBlock(project) && <MetresNote />}
           {gridPreview && (
             <div style={{ fontSize: "var(--font-size-sm)", color: overLimit ? "var(--color-danger-icon-strong)" : "var(--color-text-muted)" }}>{tr("Grid: {nx} × {ny} × {nz} = {totalBlocksPreview} blocks{v}", { nx: gridPreview.nx, ny: gridPreview.ny, nz: gridPreview.nz, totalBlocksPreview: totalBlocksPreview.toLocaleString(),
               v: (reachPending ? (reachSolid || reachRz || reachArgs?.metric /* #2696: an ellipsoid has no one radius */ ? tr(", counting the blocks within reach of the drilling…") : tr(", counting the blocks within {r} m of the drilling…", { r: reachRadius }))

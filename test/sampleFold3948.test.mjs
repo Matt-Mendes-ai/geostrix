@@ -43,7 +43,7 @@ test("the card (#4094): the samples are one table with one gold button, every ro
 test("RasterModule has no empty card of its own any more, and its strings are gone from every locale", () => {
   const r = read("../src/modules/RasterModule.jsx");
   assert.doesNotMatch(r, /<EmptyState|EmptyState\.jsx|<DropDiagram|dragOver|ge-main/);
-  assert.match(read("../src/modules/MapsModule.jsx"), /\{pane === "raster" && <RasterModule embedded \/>\}/); // its only mount
+  assert.match(read("../src/modules/MapsModule.jsx"), /\{pane === "raster" && <RasterModule key=\{activeTabId\} embedded \/>\}/); // its only mount, keyed since #5363
   const gone = ["No rasters yet", "Import GeoTIFF / GXF…", "Reprojected to the project CRS on import.", "Drop a GeoTIFF or grid here", "A georeferenced image or grid",
     "A GeoTIFF or a grid dropped here is draped over the terrain.", "Drag your GeoTIFF or grid here to start.", "Drop GeoTIFF / .gxf / .grd files to import",
     "Imagery, geology maps and geophysical grids, draped over the terrain in {sv}.", "{rasters} raster loaded", "{rasters} rasters loaded",

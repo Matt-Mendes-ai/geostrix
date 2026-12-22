@@ -35,6 +35,8 @@ import { programCsvText } from "../lib/drillPlanner/programExport.js";
 import { version as APP_VERSION } from "../../package.json";
 import NumberInput from "./NumberInput.jsx";
 import MoreFold from "./MoreFold.jsx"; // #3962: the detail behind More (Matt: less text first)
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { MetresNote } from "./MetresOnly.jsx";
 
 const label = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
 const row = { display: "flex", gap: 4, marginBottom: 6, alignItems: "flex-end" };
@@ -195,6 +197,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
   const above = result ? Math.max(0, result.line) : 0;
 
   const addHoles = (n, only = null) => {
+    if (metresBlock()) return; // TASKS.csv #5362
     if (!result || !n) return;
     const pick = (only ? rows.filter(({ h }) => only.has(h.id)) : rows.slice(0, n)), names = namesFor(pick.length);
     const stamp = modelStamp(result.src, result.model, result.values), date = new Date().toISOString(); // #5122: the grade model the run was made with, not the one picked since
@@ -220,7 +223,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
     saveFile({ suggestedName: `drill_program_${result.src.element}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content });
   };
 
-  const off = busy || busyElsewhere;
+  const off = busy || busyElsewhere || !!metresBlock(); // TASKS.csv #5362
   return (
     <div data-drill-program="" style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--color-divider)" }}>
       <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", fontWeight: 600, marginBottom: 2 }}>{tr("Drill program")}</div>
@@ -288,7 +291,8 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
           <button type="button" onClick={() => abort.current?.abort()} className="gs-btn gs-btn--sm" style={{ width: "auto" }}>{tr("Cancel")}</button>
         </div>
       ) : (
-        <button type="button" onClick={suggest} disabled={off || dipsBad} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Suggest a program")}</button>
+        <>{metresBlock() && <MetresNote />}
+        <button type="button" onClick={suggest} disabled={off || dipsBad} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Suggest a program")}</button></>
       )}
       {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-text)", lineHeight: 1.4 }}>{error}</div>}
       {programs.length > 0 && (

@@ -1,4 +1,4 @@
-import { mapUnit } from "./metreUnits.js"; // TASKS.csv #5334
+import { otherUnit } from "./metreUnits.js"; // TASKS.csv #5334
 // TASKS.csv #311 — the ONE place figure-scale maths lives.
 //
 // Why this file exists at all: before #311 the "how many real metres does one pixel cover"
@@ -87,7 +87,8 @@ export function chooseScaleBar(metresPerPixel, maxBarPx) {
 // Only ever fed 1/2/5 x 10^n values, so one decimal place is always enough to be exact (2.5 km,
 // 0.5 m) and a value is never silently rounded into a lie.
 export function formatDistance(metres) {
-  if (mapUnit() === "ft") return `${Number(metres.toFixed(3))} ft`; // TASKS.csv #5334
+  const other = otherUnit(Number(metres.toFixed(3))); // TASKS.csv #5334, #5366
+  if (other) return other;
   if (metres >= 1000) {
     const km = metres / 1000;
     return `${km % 1 === 0 ? km : km.toFixed(1)} km`;

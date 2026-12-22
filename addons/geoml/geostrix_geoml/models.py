@@ -22,6 +22,9 @@ MAX_BLOCKS_OUT = 100_000  # GeoStrix's 3D-view cell budget
 # job 146 s instead of 63 (its blocks 72 s instead of 16) with the same probabilities, the grade model's 75 s instead of 38, its
 # P10 / P90 15 % of the mean grade wider on #4043's reference. Off, 0.10.15 gives 0.9.3's grade model (within 0.1 %) at 0.9.3's speed; whether the wider
 # spread is worth twice the time is a separate decision (TASKS.csv #4055).
+# TASKS.csv #5344 (Matt's decision, 2026-12-22) — without it the P10 - P90 range is too narrow: on made-up fields whose true grades are known it held
+# them in about half of the blocks, not 80 %. The average stays as it is (off); a grade job with "range_only" predicts the same trained model
+# again with it on, and gives the P10 and P90 alone.
 FULL_VARIANCE = False
 # TASKS.csv #4055 — geoML's early stop (GPOptions.training_tolerance: the smoothed bound's gain over 20 iterations against the gain since
 # the start) is off: the bound flattens while the model still moves. At geoML's suggested 0.01 the reference grade model stopped at 183
@@ -41,7 +44,7 @@ GRADE_KERNEL = "exponential"
 _TRAINED = {}
 _PREDICT_ONLY = {
     "domain": {"block_size", "max_blocks", "bounds", "pad", "pad_z", "surface_block", "refine_levels", "check_points", "held_out"},
-    "grade": {"block_size", "max_blocks", "bounds", "pad", "simulations"},
+    "grade": {"block_size", "max_blocks", "bounds", "pad", "simulations", "range_only"},
 }
 
 
@@ -174,6 +177,27 @@ def _train(geoml, model, iterations, progress, lo, hi, label):
     with geoml.progress(report):
         model.train_full(max_iter=iterations)
     return len(model.training_log) - before
+
+
+def _predict(geoml, model, grid, n_sim, full, progress, lo, hi):
+    """TASKS.csv #5344 — one prediction of the grade blocks, its progress from geoML's own reports; `full`: with the variance the inducing points
+    leave out (GPOptions.full_variance, read at each prediction). The option goes back, so the kept model's next average is the same."""
+    label, last = "P10-P90 range" if full else "Block model", [0.0]
+
+    def report(ev):
+        if ev.task != "predict" or ev.within or not ev.total:
+            return
+        now = time.time()
+        if now - last[0] >= 0.5 or ev.done == ev.total:
+            last[0] = now
+            progress(lo + (hi - lo) * ev.done / ev.total, f"{label}: {round(100 * ev.done / ev.total)} %")
+    was = model.options.full_variance
+    model.options.full_variance = full or was
+    try:
+        with geoml.progress(report):
+            model.predict(grid, n_sim=n_sim)
+    finally:
+        model.options.full_variance = was
 
 
 def _focused_points(dense, n_other):
@@ -427,7 +451,8 @@ def run_grade(p, progress):
     reused = bool(kept and kept[0] == key)
     if reused:  # #4055 — the same samples and settings as the last run: its trained model, re-predicted
         g = kept[1]
-        progress(0.75, "Training skipped: the same samples and settings as the last run")
+        if not p.get("range_only"):
+            progress(0.75, "Training skipped: the same samples and settings as the last run")
     else:
         _TRAINED.pop("grade", None)  # the last one's memory back before training another
         g = _grade_train(geoml, p, name, progress)
@@ -439,13 +464,15 @@ def run_grade(p, progress):
     lo, hi = c.min(0) - pad, c.max(0) + pad
     if p.get("bounds"):
         b = p["bounds"]; lo, hi = np.array(b[:3], float), np.array(b[3:], float)
-    progress(0.8, "Predicting the block model")
+    only = bool(p.get("range_only"))  # #5344
+    at = 0.05 if only and reused else 0.8
+    progress(at, "Predicting the P10-P90 range" if only else "Predicting the block model")
     n, cell = _grid(lo, hi, float(p.get("block_size", 20.0)), int(p.get("max_blocks", MAX_BLOCKS_OUT)))
     grid = geoml.data.BlockSet3D(start=list(lo + cell / 2), n=list(n), step=[cell] * 3, discretization=(2, 2, 2), max_levels=1)
     # #4055 — the simulations' draws start from the same seed whether the model was just trained or kept from the last run, so a kept
     # model re-predicted gives what training it again would
     geoml.set_seed(int(p.get("seed", 1234)) + 1)
-    model.predict(grid, n_sim=int(p.get("simulations", 20)))
+    _predict(geoml, model, grid, int(p.get("simulations", 20)), only, progress, at, 0.98)
     xyz = np.asarray(grid.coordinates)
 
     def get(path):
@@ -455,15 +482,15 @@ def run_grade(p, progress):
             return None
     pred, disp, sims = get("prediction"), get("dispersion"), get("simulations")
     blocks = {"cell": cell, "n": [int(v) for v in n], "x": xyz[:, 0].round(2).tolist(), "y": xyz[:, 1].round(2).tolist(), "z": xyz[:, 2].round(2).tolist(),
-              "prediction": None if pred is None else pred.round(5).tolist()}
-    if disp is not None:
+              "prediction": None if pred is None or only else pred.round(5).tolist()}  # #5344: the range's own average is not the model's grade
+    if disp is not None and not only:
         blocks["dispersion"] = disp.round(5).tolist()  # geoML's spread of the back-transformed grade
     if sims is not None and sims.ndim == 2 and sims.shape[1] > 1:  # P10 / P90 from the simulations, in grade units
         blocks["p10"] = np.percentile(sims, 10, axis=1).round(5).tolist()
         blocks["p90"] = np.percentile(sims, 90, axis=1).round(5).tolist()
     out = {"kind": "grade", "element": name, "seconds": round(time.time() - t0, 1), "composites": int(pts.n_data), "inducing_points": n_ind, "blocks": blocks,
            "range": _range_report(tr, rng), "trend_applied": bool(p.get("trend")), "data_warnings": data_warnings,  # #673 / #692
-           "iterations": g["iterations"], "reused_training": reused, "kernel": g.get("kernel")}  # #4055, #4106
+           "iterations": g["iterations"], "reused_training": reused, "kernel": g.get("kernel"), "range_only": only}  # #4055, #4106, #5344
     progress(1.0, "Done")
     return out
 

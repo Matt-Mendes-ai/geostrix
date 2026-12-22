@@ -15,6 +15,7 @@ import { percentile } from "../lib/arrayStats.js";
 import { t as tr } from "../lib/i18n.js";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the soundings as steps
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
@@ -291,7 +292,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
             </label>
           ))}
           <label style={row}>{tr("Sensor height above the ground (m)")}<NumberInput allowEmpty style={num} min={0} step={0.05} value={s.height} placeholder={tr("required")} aria-label={tr("Sensor height (m)")} onChange={(v) => set({ height: (v == null ? "" : String(v)) })} /></label>
-          {st.raw && <label style={row}>{tr("One sounding per (m of path)")}<NumberInput allowEmpty style={num} min={0.1} step={0.5} value={s.spacing} aria-label={tr("Sounding spacing (m)")} onChange={(t) => { const v = (t == null ? "" : String(t)); setSt((o) => ({ ...o, ...resampled(o.raw, o.survey, v), settings: { ...o.settings, spacing: v }, result: null, pick: null })); }} /></label>}
+          {st.raw && <label style={row}>{acrossLabel(tr("One sounding per (m of path)"))}<NumberInput allowEmpty style={num} min={0.1} step={0.5} value={s.spacing} aria-label={acrossLabel(tr("Sounding spacing (m)"))} onChange={(t) => { const v = (t == null ? "" : String(t)); setSt((o) => ({ ...o, ...resampled(o.raw, o.survey, v), settings: { ...o.settings, spacing: v }, result: null, pick: null })); }} /></label>}
         </div>
       )}
           </>) },

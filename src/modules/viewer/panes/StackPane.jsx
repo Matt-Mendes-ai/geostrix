@@ -174,7 +174,7 @@ export default function StackPane({ removeImplicitSurface, unitField /* #5301 */
                   </>)}
                 </>) },
               ]}
-              action={{ label: implicitBusy ? tr("Building…") : tr(stackUnits.length === 1 ? "Build stack ({n} unit)" : "Build stack ({n} units)", { n: stackUnits.length }), onClick: clusterGuard(() => runStackModel(stackUnits, { method: stackMethod })) /* #4122 */,
+              needsMetres action={{ label: implicitBusy ? tr("Building…") : tr(stackUnits.length === 1 ? "Build stack ({n} unit)" : "Build stack ({n} units)", { n: stackUnits.length }), onClick: clusterGuard(() => runStackModel(stackUnits, { method: stackMethod })) /* #4122 */,
                 disabled: stackUnits.length < 2 || implicitBusy, icon: <Layers3 size={14} />, title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : stackUnits.length < 2 ? tr("Choose at least two units for the stack first.") : null) }}
               result={{ key: sr?.runId ?? null, body: sr && <><StepNumbers rows={[
                 { label: tr("Surfaces"), value: sr.n.toLocaleString(), title: sr.names.join(", ") },

@@ -13,6 +13,7 @@ import { fenceTracesOf } from "../../lib/holeFilter.js"; // TASKS.csv #3561
 import { fetchAreaChoices } from "../../lib/fetchAreas.js";
 import { fenceLinesInBox, areaBox, boxCorners, boxFromCorners, moveCorner } from "../../lib/fenceBox.js";
 import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #4004 — #3954's Margin (m) for a boundary or claim
+import { acrossLabel } from "../../lib/metreUnits.js"; // TASKS.csv #5340
 
 // the box on the view (an outline and its four corner handles, over everything), and the pointer: a corner dragged, or a new box drawn
 function useBoxOnView(view, box, azimuth, drawing, level, onBox, onCancel) {
@@ -123,8 +124,8 @@ export default function FenceOptions({ voxelModels, tracesRef, tracesSeq, visibl
       </label>
       {(drawing || area?.kind === "box") && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6 }}>{drawing ? tr("Drawing: drag a box on the view (or on Maps › Fence box), Esc to cancel.") /* #4004; #4040 */ : tr("Drag a corner to change it.")}</div>}
       {area?.kind === "boundary" && ( /* TASKS.csv #4004 — the box round a boundary or claim, widened by a margin on every side (0 allowed) */
-        <label style={{ ...labelStyle, display: "flex", gap: 6, alignItems: "center" }}>{tr("Margin (m)")}
-          <NumberInput value={area.margin || 0} min={0} step={50} onChange={(m) => setArea?.({ ...area, margin: Math.max(0, Number(m) || 0) })} aria-label={tr("Margin (m)")} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
+        <label style={{ ...labelStyle, display: "flex", gap: 6, alignItems: "center" }}>{acrossLabel(tr("Margin (m)"))}
+          <NumberInput value={area.margin || 0} min={0} step={50} onChange={(m) => setArea?.({ ...area, margin: Math.max(0, Number(m) || 0) })} aria-label={acrossLabel(tr("Margin (m)"))} style={{ width: 64, fontSize: "var(--font-size-sm)" }} />
         </label>
       )}
       <label style={{ ...labelStyle, display: "flex", gap: 6, alignItems: "center" }}><input type="checkbox" checked={cover} onChange={(e) => setCover(e.target.checked)} />{tr("Also cover the visible block models")}</label>

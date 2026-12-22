@@ -39,7 +39,6 @@ const ELEMENT_SCAN_CHUNKED_ROWS = 50000; // #2164 — below this the element col
 import { saveFile, loadSampleFiles } from "../lib/desktop.js"; // loadSampleFiles: TASKS.csv #391
 import { assayImportFindings } from "../lib/assayImportFindings.js"; // TASKS.csv #2498
 import { ambiguousDatesText } from "../lib/dateColumns.js"; // TASKS.csv #3200; #4161 — one sentence, two imports
-import { idsText } from "../lib/certificateFlags.js"; // TASKS.csv #4195
 import { duplicateParents } from "../lib/duplicateParents.js"; // TASKS.csv #4195
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns, assayAttrs, assayDateReaders } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
@@ -49,12 +48,13 @@ import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickEl
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
-import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit } from "../lib/longAssays.js"; // TASKS.csv #623
+import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3698 — g/t for a precious metal stored in ppm, in the X-Y axis lists
-import { notReadNote, headerUnit } from "../lib/assayCells.js"; // TASKS.csv #4673, #4678
+import { headerUnit } from "../lib/assayCells.js";
+import { certificateSkipped, certificateShort, unitNotRead, noSampleMatch, over100, cellsNotRead, dropRefused, missingElements, boxNotFitted } from "../lib/geochemErrors.js"; // TASKS.csv #5217 B4b, #4678
 import { assayFileSummary, removeAssayFile, removeAssayElement, carbonateShare, VOLCANIC_DIAGRAMS, LOI, isLoiHeader, readLoiCell, projectKeepsOxide, unitBasis, oxideAliases } from "../lib/geochem.js"; // oxideAliases: #2914; // LOI: #2734; // TASKS.csv #624; carbonateShare: #1392
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #624
 import ElementBasisSelect from "../components/ElementBasisSelect.jsx"; // TASKS.csv #2627
@@ -608,22 +608,22 @@ export default function GeochemModule() {
       if (!isLabCertificateText(text)) { skipped.push(f.name); continue; }
       parsed.push(parseLabCertificate(text, f.name));
     }
-    if (skipped.length) setNotices((p) => [...p, errorNotice(tr("Not a lab certificate (no \"<id> - Finalized\" title with SAMPLE / DESCRIPTION rows), skipped: {skipped}.", { skipped: skipped.join(", ") }))]);
+    if (skipped.length) setNotices((p) => [...p, certificateSkipped(skipped)]);
     if (!parsed.length) return;
     const short = shortNote(parsed); // #4721
-    if (short) setNotices((p) => [...p, errorNotice(short)]);
+    if (short) setNotices((p) => [...p, certificateShort(short)]);
     const all = combineCertificates(parsed);
     const join = joinCertificatesToAssays(all.rows, assays);
     const noCert = assaysWithoutCertificate(all.rows, assays, (a) => !isPxrfRow(a) && classifyQAQCRow(a) === "regular"); // #2024 — the drill side
     const sheetCerts = sheetCertificatesNotGiven(assays, parsed.map((p) => p.meta), (a) => !isPxrfRow(a) && classifyQAQCRow(a) === "regular"); // #2764
     if (!join.matched.length) {
-      setNotices((p) => [...p, errorNotice(tr("None of the {rows} certificate samples matches a loaded assay's sample id{v}.{surf}", { rows: all.rows.length.toLocaleString(), surf: surfaceSamples.length ? tr(" For surface samples, use Surface QAQC.") /* #4158 (5) */ : "", v: join.assaysWithoutId ? tr(" ({assaysWithoutId} assay rows carry no sample id — import the drill samples with their sample-number column)", { assaysWithoutId: join.assaysWithoutId.toLocaleString() }) : "" }) + (join.unmatched.length ? " " + tr("Not matched: {ids}.", { ids: idsText(join.unmatched.map((u) => u.sample_id)) }) : "") /* #4195 */)]);
+      setNotices((p) => [...p, noSampleMatch({ files: parsed.map((c) => c.meta.file), surface: surfaceSamples.length > 0, noId: join.assaysWithoutId, read: all.rows.length, unmatched: join.unmatched.map((u) => u.sample_id) })]); // #4195: the ids behind More
       return;
     }
     const columns = parsed.flatMap((p) => p.columns).filter((c, i, a) => a.findIndex((x) => x.header === c.header) === i);
     // #4673 — no dialog asks here, so a certificate column in a unit that is not read (oz/t) is left out and said
     const picked = pickElementColumns(all.headers.filter((h) => h !== "sample_id" && h !== "certificate"), all.rows), elementCols = picked.filter((e) => !headerUnit(e.header)?.unknown);
-    if (picked.length > elementCols.length) setNotices((p) => [...p, errorNotice(tr("{list}: unit not read.", { list: picked.filter((e) => !elementCols.includes(e)).map((e) => e.header).join(", ") }))]);
+    if (picked.length > elementCols.length) setNotices((p) => [...p, unitNotRead(picked.filter((e) => !elementCols.includes(e)).map((e) => e.header), parsed.map((c) => c.meta.file))]);
     // value check + what the certificates could add
     let mismatchCount = 0, fillable = 0; const mismatchExamples = [], fillElements = new Set();
     for (const { cert, assay } of join.matched) {
@@ -729,7 +729,7 @@ export default function GeochemModule() {
     // unit the dialog says (ppm under a _pct name), and converting it would damage the project's earlier, correct values. The dialog stays open.
     const badConv = format === "wide" ? conversionsOver100(allRows, converted) : [];
     if (badConv.length) {
-      setNotices((p) => [...p, errorNotice(tr("Not imported: set the unit of {list} in the dialog (the project has them in {units}) and import again; as set, they would convert to over 100 %.", { list: badConv.map((b) => tr("{header} ({n} value(s), up to {max} {unit})", { header: b.header, n: b.n.toLocaleString(), max: b.max.toLocaleString(), unit: b.unit })).join(", "), units: [...new Set(badConv.map((b) => existingUnit[b.symbol]))].join(", ") }))]);
+      setNotices((p) => [...p, over100({ file: modal.fileName, list: badConv.map((b) => tr("{header} ({n} value(s), up to {max} {unit})", { header: b.header, n: b.n.toLocaleString(), max: b.max.toLocaleString(), unit: b.unit })).join(", "), units: [...new Set(badConv.map((b) => existingUnit[b.symbol]))] })]);
       return;
     }
     // TASKS.csv #333 — negative lab/database codes resolved at import (see readAssayCell).
@@ -919,12 +919,15 @@ export default function GeochemModule() {
       skippedNoDepth = before - rows.length;
     } else {
       const byInterval = new Map();
-      allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod).forEach((r) => {
+      const picked = allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod);
+      const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${num(r[mapping.from])}|${num(r[mapping.to])}`, qcCols.sample_id); // #5353
+      picked.forEach((r) => {
         const sym = isElementColumn(String(r[mapping.analyte] ?? ""));
         if (!sym || !chosen.find((c) => c.symbol === sym)) return;
         const hole = String(r[mapping.hole_id] ?? "").trim(), from = num(r[mapping.from]), to = num(r[mapping.to]);
-        const key = `${hole}|${from}|${to}`;
+        const { key, id } = groupOf(r);
         if (!byInterval.has(key)) byInterval.set(key, tagQC({ hole_id: hole, from, to, values: {}, source: modal.isPxrf ? "pXRF" : "assay", ...(modal.fileName ? { srcFile: modal.fileName } : {}) }, r)); // srcFile: #624
+        if (id && !byInterval.get(key).sample_id) byInterval.get(key).sample_id = id; // the interval's first row had none
         let { v, q, kind } = zeroAsBdl(r[mapping.value], sym, String(r[mapping.analyte] ?? "")) || read(r[mapping.value], sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
         if (kind === "bad_text") { const t = byInterval.get(key); (t.notRead ||= {})[sym] = r[mapping.value]; } // #4678
         if (v == null && blankMode === "bdl" && isBlankAssayCell(r[mapping.value])) ({ v, q } = blankAsBdl(sym, String(r[mapping.analyte] ?? "")) || { v, q }); // #502
@@ -1031,8 +1034,8 @@ export default function GeochemModule() {
     const { head: extraHead, tail: extraTail } = splitNoticeLines(extra, 60, 40);
     import("../lib/dataQC.js").then(({ importCheckSummary }) => { const msg = importCheckSummary(rows, collars, store.survey, tr("assay rows")); if (msg) setNotices((p) => [...p, msg]); }).catch(() => {}); // TASKS.csv #1268
     setNotices((p) => { const n0 = notice(chosen.length === 1 ? "Loaded {rows} {v} intervals (1 element).{v2}" : "Loaded {rows} {v} intervals ({chosen} elements).{v2}", /* #2201 */ { rows: rows.length, v: modal.isPxrf ? tr("pXRF") : tr("assay"), chosen: chosen.length, v2: extraHead.length ? " " + extraHead.join(" ") : "" }); return [...p, extraTail.length ? { ...n0, more: extraTail.join(" ") } : n0]; });
-    const unread = notReadNote([...rows, ...unreadRepeats]); // #4678 — its own notice, kept until closed
-    if (unread) setNotices((p) => [...p, errorNotice(unread)]);
+    const unread = cellsNotRead([...rows, ...unreadRepeats], modal.fileName); // #4678 — its own notice, kept until closed
+    if (unread) setNotices((p) => [...p, unread]);
     setAssayModal(null);
   };
 
@@ -1159,7 +1162,7 @@ export default function GeochemModule() {
     // TASKS.csv #3217 (surface follow-up) — a conversion that would put readings over 100 % is refused before anything is written; the dialog stays open
     const badConv = conversionsOver100(allRows, converted);
     if (badConv.length) {
-      setNotices((p) => [...p, errorNotice(tr("Not imported: set the unit of {list} in the dialog (the project has them in {units}) and import again; as set, they would convert to over 100 %.", { list: badConv.map((b) => tr("{header} ({n} value(s), up to {max} {unit})", { header: b.header, n: b.n.toLocaleString(), max: b.max.toLocaleString(), unit: b.unit })).join(", "), units: [...new Set(badConv.map((b) => existingUnit[b.symbol]))].join(", ") }))]);
+      setNotices((p) => [...p, over100({ file: modal.fileName, list: badConv.map((b) => tr("{header} ({n} value(s), up to {max} {unit})", { header: b.header, n: b.n.toLocaleString(), max: b.max.toLocaleString(), unit: b.unit })).join(", "), units: [...new Set(badConv.map((b) => existingUnit[b.symbol]))] })]);
       return;
     }
     let negBdl = 0, negMissing = 0;
@@ -1310,8 +1313,8 @@ export default function GeochemModule() {
     const back = goBackAfterSurface(); // #3046 (1) — the notice says where the samples are seen
     setNotices((p) => [...p, back ? notice(chosen.length === 1 ? "Loaded {rows} surface samples (1 element): back on the Geological Mapping tab, where they are drawn.{v}" : "Loaded {rows} surface samples ({chosen} elements): back on the Geological Mapping tab, where they are drawn.{v}", { rows: rows.length, chosen: chosen.length, v: extra ? " " + extra : "" })
       : notice(chosen.length === 1 ? "Loaded {rows} surface samples (1 element). Switch to StrixViewer to see them.{v}" : "Loaded {rows} surface samples ({chosen} elements). Switch to StrixViewer to see them.{v}", /* #2201 */ { rows: rows.length, chosen: chosen.length, v: extra ? " " + extra : "" })]);
-    const unread = notReadNote(rows); // #4678
-    if (unread) setNotices((p) => [...p, errorNotice(unread)]);
+    const unread = cellsNotRead(rows, modal.fileName, { surface: true }); // #4678
+    if (unread) setNotices((p) => [...p, unread]);
     setSurfaceModal(null);
   };
 
@@ -1328,7 +1331,7 @@ export default function GeochemModule() {
     // #2016 — a sample shapefile (with its .dbf / .prj / .cpg), GeoPackage or KML too
     const files = SHP_GROUP(Array.from(e.dataTransfer.files || [])).filter((f) => f.name.toLowerCase().endsWith(".csv") || isXlsxName(f.name) || VECTOR_FILE.test(f.name)); // #605
     const skipped = e.dataTransfer.files.length - files.length;
-    if (!files.length) { setNotices((p) => [...p, errorNotice(tr("Only .csv, .xlsx, shapefile (.shp / .zip), GeoPackage or KML files can be dropped in directly."))]); return; }
+    if (!files.length) { setNotices((p) => [...p, dropRefused(Array.from(e.dataTransfer.files || [], (f) => f.name))]); return; }
     if (skipped) setNotices((p) => [...p, notice("{skipped} other file(s) skipped.", { skipped })]);
     if (store.projectLoading && store.whenProjectLoaded) { setNotices((p) => [...p, notice("The project is still loading: the files are read when it has loaded.")]); store.whenProjectLoaded().then(() => enqueueLatest(files)); return; } // #3931
     enqueueAssayFiles(files); // #1652 — one after another (several at once all opened the one dialog)
@@ -1351,7 +1354,7 @@ export default function GeochemModule() {
       const majors = partialMajorsFor(els, method.requires);
       if (majors.length && !await askConfirm(tr("Aqua regia leaves {list} short: the layer would show the digestion, not the rock. Write it anyway?", { list: majors.map(([s]) => s).join(", ") }))) return;
     }
-    if (missing.length) { setNotices((p) => [...p, errorNotice(tr("{label}: missing {missing}.", { label: tr(method.label), missing: missing.join(", ") }))]); return; }
+    if (missing.length) { setNotices((p) => [...p, missingElements(tr(method.label), missing)]); return; }
     // TASKS.csv #2352 — a volcanic classifier on a logged project asks first which logged codes are volcanic (14 of Jensen's 19 intervals on
     // the WA uranium sample were tholeiitic basalt on lignite); a code starts ticked only when its name reads as a volcanic rock
     if (method.volcanicOnly && !volcanic && (layers.litho || []).length) {
@@ -1394,7 +1397,7 @@ export default function GeochemModule() {
       const codes = new Set(altSetup.fitCodes || []);
       const pts = labRows.filter((a) => codes.has(loggedCodeAt(a, altByHole))).map((a) => { const q = DIAGRAMS.boxplot.project(a, assayUnits); return q ? { ai: q.y, ccpi: q.x } : null; }).filter(Boolean);
       fitted = fitLeastAlteredBox(pts);
-      if (!fitted) { setNotices((p) => [...p, errorNotice(tr("Choose more codes, or a protolith: a least-altered box needs at least 5 lab samples with Na, K, Mg, Ca and Fe, and only {n} lie in {codes}.", { n: pts.length, codes: [...codes].join(", ") || "—" }))]); return; }
+      if (!fitted) { setNotices((p) => [...p, boxNotFitted(tr(method.label), pts.length, [...codes])]); return; }
     }
     const rows = labRows.map((a) => {
       let opts;

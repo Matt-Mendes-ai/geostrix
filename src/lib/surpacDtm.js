@@ -6,7 +6,9 @@
 //                TRISOLATION, n, neighbours=..., validated=..., closed=...   one shell of that object
 //                triangle number, point 1, point 2, point 3, neighbour 1, 2, 3, ...
 //                END
-//   point numbers count the .str's point records from 1, in file order (a record with string number 0 ends a segment and is not a point).
+//   point numbers count every record of the .str after its two header records, from 1, null records (string number 0, a segment end) included:
+//   Surpac's file format notes, Appendix D (TASKS.csv #5376, reported by Michael Headlam, GitHub issue 28). The END record is not a point.
+//   A triangle's points are read 1, 3, 2: the file gives Y before X, and going to east, north turns the facing round (outward stays outward).
 // Binary .dtm / .str files (Surpac can save either) are refused with the way out. Pure: text in, the solid parts importSolidFile takes out
 // ({ parts: [{ layer, positions: Float64Array (world E, N, Z), indices: Uint32Array }], triangleCount, vertexCount, format, note }).
 
@@ -65,8 +67,9 @@ export function surpacStrPoints(text) {
     if (!l) continue;
     const f = l.split(",");
     const sn = Number(f[0]);
-    if (!Number.isFinite(sn)) continue;
-    if (sn === 0) { if (f.some((v) => /^\s*END\s*$/i.test(v))) break; continue; }
+    if (sn === 0 && f.some((v) => /^\s*END\s*$/i.test(v))) break;
+    // #5376 — a null or unreadable record is no point a triangle can use, but it takes its number
+    if (!Number.isFinite(sn) || sn === 0) { out.push(NaN, NaN, NaN); continue; }
     const y = Number(f[1]), x = Number(f[2]), z = Number(f[3]);
     // an unreadable point still takes its number, so the triangles after it keep pointing at the right points
     out.push(Number.isFinite(x) ? x : NaN, Number.isFinite(y) ? y : NaN, Number.isFinite(z) ? z : 0);
@@ -78,12 +81,13 @@ export function surpacStrPoints(text) {
 export function surpacDtmSolid(dtm, strText, baseName = "Surpac DTM") {
   const pts = surpacStrPoints(strText), nPts = pts.length / 3;
   if (!dtm.objects.length) throw new Error("no triangles in the DTM");
-  let bad = 0, maxRef = 0;
+  let bad = 0, flat = 0, maxRef = 0;
   const parts = dtm.objects.map((o) => {
     const map = new Map(), local = [], idx = [];
     for (const s of o.shells) {
       for (let k = 0; k + 2 < s.faces.length; k += 3) {
-        const tri = [s.faces[k], s.faces[k + 1], s.faces[k + 2]];
+        const tri = [s.faces[k], s.faces[k + 2], s.faces[k + 1]]; // #5376 — facing, see the header
+        if (tri[0] === tri[1] || tri[1] === tri[2] || tri[0] === tri[2]) { flat++; continue; }
         if (tri.some((p) => p > nPts || !Number.isFinite(pts[3 * (p - 1)]))) { bad++; maxRef = Math.max(maxRef, ...tri); continue; }
         for (const p of tri) {
           let j = map.get(p);
@@ -101,6 +105,7 @@ export function surpacDtmSolid(dtm, strText, baseName = "Surpac DTM") {
   // one wording for one or many (#1116: no plural endings glued on)
   const note = [`objects: ${parts.length}, trisolations: ${shells}`,
     bad ? `triangles skipped (points missing from the string file): ${bad}` : "",
+    flat ? `triangles left out (a corner repeated): ${flat}` : "",
     dtm.skipped ? `unreadable records: ${dtm.skipped}` : ""].filter(Boolean).join(", ");
   return { parts: parts.map(({ shells: _s, ...p }) => p), triangleCount, vertexCount: parts.reduce((s, p) => s + p.positions.length / 3, 0), format: "Surpac DTM", note, skippedTriangles: bad };
 }

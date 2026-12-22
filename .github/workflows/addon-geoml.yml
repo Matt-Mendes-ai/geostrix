@@ -58,6 +58,10 @@ jobs:
       - name: Check probability test
         working-directory: addons/geoml
         run: python tests/test_check_probability.py
+      # TASKS.csv #5344 — the P10-P90 range holds more of a known truth, and the grade stays the same to the last digit (about a minute)
+      - name: P10-P90 range test
+        working-directory: addons/geoml
+        run: python tests/test_range.py
       - name: PyInstaller with a bootloader compiled here (as the main engine, #456)
         env:
           PYINSTALLER_COMPILE_BOOTLOADER: "1"

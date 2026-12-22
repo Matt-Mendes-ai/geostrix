@@ -22,6 +22,7 @@ import { trendRatioText } from "../../lib/trend.js";
 import { paramRows } from "../../lib/paramRows.js";
 import NumberInput from "../../components/NumberInput.jsx";
 import { candidatePredecessors } from "../../lib/surfaceLineage.js";
+import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 
 const ModellingPanes = retryLazy(() => import("./ModellingPanes.jsx"));
 const MapModelPanel = retryLazy(() => import("../../components/MapModelPanel.jsx")); // TASKS.csv #817
@@ -78,6 +79,7 @@ const SURFACE_TYPES = [
   { key: "explicit_surface_kept", label: "Explicit surface — kept version (frozen)" }, // TASKS.csv #878
   { key: "other", label: "Other" },
 ];
+const NarrowRangeNote = lazyPart(() => import("../../components/NarrowRangeNote.jsx")); // TASKS.csv #5344
 const ClosureNote = lazyPart(() => import("./ClosureNote.jsx")); // TASKS.csv #1689; #3961: lazy (an artificially closed surface's card)
 const SurfaceTonnage = lazyModal(() => import("./SurfaceTonnage.jsx")); // TASKS.csv #1690; #3159: lazy, it brought gradeTonnage.js into startup
 const SculptPanel = lazyModal(() => import("../../components/SculptPanel.jsx")); // TASKS.csv #476 // TASKS.csv #145
@@ -340,7 +342,7 @@ export default function ModellingSidebar(props) {
                       non-watertight mesh (e.g. a clipped-open surface, a fault plane, a draped contact
                       sheet) still shows the raw divergence-theorem number but flags it rather than
                       presenting it with false confidence. */}
-                  <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 10, marginBottom: 4, borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>{tr("Volume & tonnage")}</div>
+                  <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: 10, marginBottom: 4, borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>{tr("Volume & tonnage")}</div>{s.params?.shellOf && <NarrowRangeNote of={s} />}
                   {implicitMeshesRef.current[s.id]?.userData?.lod && lodSeq >= 0 && ( /* TASKS.csv #795 */
                     <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Drawn with {n} of {m} triangles to keep the view smooth; volumes, sections and exports use the full mesh.", { n: Math.round(implicitMeshesRef.current[s.id].userData.lod.triangles).toLocaleString(), m: Math.round(implicitMeshesRef.current[s.id].userData.lod.full).toLocaleString() })}</div>
                   )}
@@ -449,7 +451,7 @@ export default function ModellingSidebar(props) {
                       <select value={offsetIn[s.id]?.mode || "normal"} onChange={(e) => setOffsetIn((p) => ({ ...p, [s.id]: { ...p[s.id], mode: e.target.value } }))} style={{ ...smallSel, flex: 1, minWidth: 0 }} aria-label={tr("Offset direction")}>
                         <option value="normal">{tr("along its normal")}</option><option value="vertical">{tr("vertically")}</option>
                       </select>
-                      <button onClick={() => makeOffsetSurface(s)} disabled={!(Number(offsetIn[s.id]?.d) !== 0 && Number.isFinite(Number(offsetIn[s.id]?.d)))} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "3px 7px" }}>{tr("Make")}</button>
+                      <button onClick={() => makeOffsetSurface(s)} disabled={!(Number(offsetIn[s.id]?.d) !== 0 && Number.isFinite(Number(offsetIn[s.id]?.d))) || (offsetIn[s.id]?.mode !== "vertical" && !!metresBlock())} title={offsetIn[s.id]?.mode !== "vertical" ? metresBlock() || undefined : undefined} className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "3px 7px" }}>{tr("Make")}</button>
                     </div>
                   )}
                   {(boundaries || []).length > 0 && ( // TASKS.csv #895 — a copy cut to a project boundary

@@ -11,6 +11,7 @@ import { activateOnKey } from "../../../lib/a11y.js";
 import { t as tr } from "../../../lib/i18n.js";
 import { isCrossCuttingRole } from "../../../lib/layers.js";
 import { runResult } from "../../../lib/paneSteps.js";
+import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
 
 export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, toolPane }) {
   return (<>
@@ -55,7 +56,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
         {leftOutNote}
                 </>) },
               ]}
-              action={{ label: implicitBusy ? tr("Building surfaces…") : tr("Build surfaces") /* #4070: a model-making primary says Build + what */, onClick: clusterGuard(() => runImplicitModel(implicitTarget)) /* #4122 */, disabled: !implicitTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
+              needsMetres action={{ label: implicitBusy ? tr("Building surfaces…") : tr("Build surfaces") /* #4070: a model-making primary says Build + what */, onClick: clusterGuard(() => runImplicitModel(implicitTarget)) /* #4122 */, disabled: !implicitTarget || implicitBusy, icon: <Layers3 size={14} aria-hidden="true" />,
                 title: gempyTitle(!collars.length ? tr("No holes with collars yet: import collars first.") : !implicitTarget ? tr("Choose a unit first.") : null) }}
               result={{ key: ir?.runId ?? null, body: ir && <StepNumbers rows={[
                 { label: tr("Surfaces"), value: ir.n.toLocaleString(), title: ir.names.join(", ") },
@@ -99,7 +100,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
               return (
                 <button
                   onClick={() => runImplicitModel(implicitTarget, { ensemble: { n: Math.min(50, Math.max(3, Number(sensN) || 8)), sigmaPos: sp, sigmaDeg: sd, budgetS: Math.max(10, Number(sensBudget) || 300) } })}
-                  disabled={!ready}
+                  disabled={!ready || !!metresBlock()}
                   title={!implicitTarget ? tr("Choose a unit above first") : (sensSigmaPos === "" || sensSigmaDeg === "") ? tr("Enter both sigmas — there is deliberately no default") : tr("Run the model, then the realizations")}
                   className="gs-btn gs-btn--block" style={{ marginBottom: 0, justifyContent: "center", opacity: ready ? 1 : 0.5, cursor: ready ? "pointer" : "default" }}
                 >{tr("Build with sensitivity spread")}</button>

@@ -20,6 +20,7 @@ import { StepNumbers } from "./StepPane.jsx";
 import MoreFold from "./MoreFold.jsx";
 import DialogHelpCard from "./DialogHelpCard.jsx";
 import { useMcpLevelling } from "./useMcpLevelling.js"; // TASKS.csv #4093 (batch 5): level_surveys
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 
 const ctl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
@@ -96,7 +97,7 @@ export default function LevellingPanel({ onClose }) {
       {fit.ties?.ok && <TieScatterPlot data={tieScatter(fit, symbol)} reference={reference} survey={survey} unit={unit} />}{/* TASKS.csv #2981 */}
       <MoreFold summary={tr("Fine-tune…")} data-fine-tune="levelling">
         <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 6 }}>
-          <label style={ctl}>{tr("Same site (m)")}<NumberInput min={1} step={5} value={radiusM} onChange={(v) => setRadiusM(v)} style={{ ...sel, marginTop: 4, width: 70 }} wrapStyle={{ display: "flex" }} /></label>
+          <label style={ctl}>{acrossLabel(tr("Same site (m)"))}<NumberInput min={1} step={5} value={radiusM} onChange={(v) => setRadiusM(v)} style={{ ...sel, marginTop: 4, width: 70 }} wrapStyle={{ display: "flex" }} /></label>
           {canHuber && ( /* TASKS.csv #2000 — regression levelling on the same ties */
             <label style={{ ...note, display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer" }}>
               <input type="checkbox" checked={method === "huber"} onChange={(e) => setMethodPick(e.target.checked ? "huber" : null)} />

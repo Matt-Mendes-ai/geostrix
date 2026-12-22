@@ -15,6 +15,8 @@ import { buildVoxelLookup, sampleModelOnHoles, holesInBlockModel } from "../lib/
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "./MetresOnly.jsx";
 
 // TASKS.csv #146 — DISTANCE-TO-SURFACE / POINT-IN-DOMAIN QUERY AND REPORTING.
 //
@@ -168,6 +170,10 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
       <div style={note}><b>{tr("Sweep step")}</b> {tr("Step of the closest-approach sweep along each trace. It limits only that number's precision: pierce depths and metres inside are exact intersections. Coarser is faster.")}</div>
     </details>
   );
+  if (metresBlock()) { // TASKS.csv #5340: every figure here is read along a hole's path or across and up
+    return <StepDialog title={heading} onClose={onClose} help={help} width="min(560px, 96vw)" at={0} onAt={() => {}}
+      steps={[{ key: "units", label: heading, render: () => <MetresNote />, primary: { label: tr("Close"), onClick: onClose } }]} />;
+  }
   if (!surfaces.length) {
     return <StepDialog title={heading} onClose={onClose} help={help} width="min(560px, 96vw)" at={0} onAt={() => {}}
       steps={[{ key: "none", label: heading, render: () => <div style={note}>{tr("No generated surfaces yet: build one in 3D Modelling.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
