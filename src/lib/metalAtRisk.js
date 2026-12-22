@@ -6,10 +6,13 @@
 // length (or 1 when unweighted); metal = value x weight.
 // -> { n, total (metal), metres, rows: [{ kind: "n" | "pct", top, n, grade (the lowest grade among them), metres, pctMetal, capRemovesPct }] }
 // capRemovesPct: the share of the total metal a cap AT that grade removes (the metal above it), so a cap is chosen where the loss is seen.
+// `over` (TASKS.csv #5316): the segments made of overlapping results, [{ v (their mean, as in values), w, parts }]. A top cut applies to each
+// result before they are averaged, so under a cap such a segment can lose more than its mean suggests: capLoss is that extra grade.
+export const capLoss = (o, cap) => Math.min(o.v, cap) - o.parts.reduce((t, x) => t + Math.min(x, cap), 0) / o.parts.length;
 const TOP_N = [1, 2, 3, 5, 10, 20, 50, 100];
 const TOP_PCT = [0.1, 0.5, 1, 2.5, 5, 10];
 
-export function metalAtRisk(values, weights) {
+export function metalAtRisk(values, weights, over = []) {
   const n = values?.length || 0;
   let total = 0, metres = 0;
   for (let i = 0; i < n; i++) { const w = weights ? weights[i] : 1; if (!(w > 0) || !(values[i] > 0)) continue; total += values[i] * w; metres += w; }
@@ -36,15 +39,16 @@ export function metalAtRisk(values, weights) {
   for (const r of rows) {
     let removed = 0;
     for (let i = n - 1; i >= 0 && values[i] > r.grade; i--) removed += (values[i] - r.grade) * wOf(i);
+    for (const o of over) removed += capLoss(o, r.grade) * o.w; // #5316
     r.capRemovesPct = (100 * removed) / total;
-    const mc = meanCvAtCap(values, weights, r.grade); // TASKS.csv #3758 — the mean and the CV the cap leaves
+    const mc = meanCvAtCap(values, weights, r.grade, over); // TASKS.csv #3758 — the mean and the CV the cap leaves
     r.meanCapped = mc.mean; r.cvCapped = mc.cv;
   }
   return { n, total, metres, rows, uncut: meanCvAtCap(values, weights, Infinity) };
 }
 
 // the share of the total metal in the samples at or above `cut` (the Above cut-off table's '% of metal') -> number | null
-export function metalShareAbove(values, weights, cut) {
+export function metalShareAbove(values, weights, cut, over = []) {
   let total = 0, above = 0;
   for (let i = 0; i < (values?.length || 0); i++) {
     const v = values[i], w = weights ? weights[i] : 1;
@@ -52,6 +56,7 @@ export function metalShareAbove(values, weights, cut) {
     total += v * w;
     if (v >= cut) above += v * w;
   }
+  for (const o of over) if (o.v < cut && o.parts.some((x) => x >= cut)) above += Math.max(0, o.v) * o.w; // #5316 — one result at the cut is enough
   return total > 0 ? (100 * above) / total : null;
 }
 
@@ -69,14 +74,16 @@ export function capRemoves(values, weights, cap) {
 
 // TASKS.csv #3758 (#3746 next steps) — the mean and the coefficient of variation (sd / mean, weighted by length) of the samples with a cap at `cap` (Infinity: uncut): the
 // pair the nuggety-grade papers read against the cap (the mean falls and the CV settles as the spikes are cut). Samples with a weight and a finite value; zeros count.
-export function meanCvAtCap(values, weights, cap = Infinity) {
+export function meanCvAtCap(values, weights, cap = Infinity, over = []) {
   let w = 0, m = 0;
   const n = values?.length || 0;
   for (let i = 0; i < n; i++) { const wi = weights ? weights[i] : 1, v = values[i]; if (!(wi > 0) || !Number.isFinite(v)) continue; const x = Math.min(Math.max(v, 0), cap); w += wi; m += x * wi; }
+  for (const o of over) m -= capLoss(o, cap) * o.w; // #5316
   if (!(w > 0)) return { mean: null, cv: null };
   const mean = m / w;
   let ss = 0;
   for (let i = 0; i < n; i++) { const wi = weights ? weights[i] : 1, v = values[i]; if (!(wi > 0) || !Number.isFinite(v)) continue; const x = Math.min(Math.max(v, 0), cap) - mean; ss += wi * x * x; }
+  for (const o of over) { const x0 = Math.min(Math.max(o.v, 0), cap); ss += o.w * ((x0 - capLoss(o, cap) - mean) ** 2 - (x0 - mean) ** 2); }
   return { mean, cv: mean > 0 ? Math.sqrt(ss / w) / mean : null };
 }
 

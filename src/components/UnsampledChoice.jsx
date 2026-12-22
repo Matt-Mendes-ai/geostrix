@@ -68,7 +68,7 @@ export default function UnsampledChoice({ u, style = null, selStyle = null }) {
   const offer = mode === "log" && logSource ? logFactorOffer(logSource.label, symbol, unit) : null; // #2721 (b): offered, stated, never applied by itself
   if (!info.holes) return null;
   const pct = Math.round(info.share * 100), low = info.share < ASK_BELOW_SHARE;
-  const sel = selStyle || { fontSize: "var(--font-size-sm)" };
+  const sel = { ...(selStyle || { fontSize: "var(--font-size-sm)" }), maxWidth: "100%", minWidth: 0 }; // #5217 B3: never wider than the pane, whatever the longest option says
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", ...(style || {}) }}>
       <label style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }} title={tr("Core is often left unsampled because it looked barren. Read as not known, those metres are left out and nearby grades carry into them. Holes with no sample of the element are filled only if ticked under \"barren\".")}>

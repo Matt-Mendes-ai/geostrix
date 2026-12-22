@@ -1291,11 +1291,12 @@ function mlsLinear(used, cx, cy, cz) {
   const M = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const rhs = [0, 0, 0, 0];
   let vMin = Infinity, vMax = -Infinity, scale = 0;
+  const wMax = largestWeight(used); // #5315
   for (let i = 0; i < used.length; i++) {
     const s = used[i];
     const p = s.p;
     const b = [1, p.x - cx, p.y - cy, p.z - cz];
-    const w = s.len / s.d2;
+    const w = s.len / s.d2 / wMax;
     for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) M[r * 4 + c] += w * b[r] * b[c];
       rhs[r] += w * b[r] * s.value;
@@ -1312,6 +1313,14 @@ function mlsLinear(used, cx, cy, cz) {
   return { value: a < vMin ? vMin : a > vMax ? vMax : a, rank: 3 };
 }
 
+// TASKS.csv #5315 — the fits are made on weights divided by the largest one. A fit is the same whatever the weights are multiplied by, but the
+// singularity test (below) is not: length / distance² is tiny at a few hundred metres, and a good system read as singular.
+function largestWeight(used) {
+  let w = 0;
+  for (let i = 0; i < used.length; i++) { const v = used[i].len / used[i].d2; if (v > w) w = v; }
+  return w > 0 && Number.isFinite(w) ? w : 1;
+}
+
 // TASKS.csv #516 — the linear trend fitted inside the samples' OWN subspace when they don't span 3D: holes drilled
 // on one section give coplanar samples, and the 4-parameter fit is singular whatever the data. The weighted
 // spread of the sample offsets is eigen-decomposed (3x3 Jacobi); axes with real spread are kept (a plane = 2, a
@@ -1323,7 +1332,8 @@ function mlsReduced(used, cx, cy, cz) {
   if (n < 2) return null;
   let W = 0; const m = [0, 0, 0];
   const off = used.map((s) => [s.p.x - cx, s.p.y - cy, s.p.z - cz]);
-  const w = used.map((s) => s.len / s.d2);
+  const wMax = largestWeight(used); // #5315
+  const w = used.map((s) => s.len / s.d2 / wMax);
   for (let i = 0; i < n; i++) { W += w[i]; for (let k = 0; k < 3; k++) m[k] += w[i] * off[i][k]; }
   for (let k = 0; k < 3; k++) m[k] /= W;
   const C = [0, 0, 0, 0, 0, 0, 0, 0, 0];

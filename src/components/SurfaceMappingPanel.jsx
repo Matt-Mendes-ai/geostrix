@@ -889,10 +889,10 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         <button onClick={() => { setStructMsg(null); setPendingStruct({ name: tr("Surface samples"), rows: sampleStructs.rows, headers: sampleStructs.headers, cols: sampleStructs.cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ }); }} className="gs-btn gs-btn--block" title={tr("Samples already in the project with a Strike and a Dip: check the columns, then add them as outcrop measurements at their positions.")}>
           <Compass size={14} />{" "}{tr("Add the {n} sample(s) with a strike and dip as structures", { n: sampleStructs.n })}</button>
       )}
-      <div style={{ display: "flex", gap: 6, marginTop: -2, marginBottom: 8 }}>{/* TASKS.csv #1719 — start mapping without a file */}
-        <button onClick={() => setTyping((t) => (t ? null : {}))} className="gs-btn gs-btn--block" style={{ marginBottom: 0, flex: 1, justifyContent: "center" }} aria-expanded={!!typing}>{tr("Add a measurement")}</button>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: -2, marginBottom: 8 }}>{/* TASKS.csv #1719 — start mapping without a file; #5217 B3: wraps to two lines in a narrow pane */}
+        <button onClick={() => setTyping((t) => (t ? null : {}))} className="gs-btn gs-btn--block" style={{ marginBottom: 0, flex: "1 1 120px", justifyContent: "center" }} aria-expanded={!!typing}>{tr("Add a measurement")}</button>
         <button onClick={() => saveFile({ quiet: "success", suggestedName: "outcrop_measurements_template.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: "Station,Easting,Northing,Elevation,Type,Dip,Dip direction,Strike,Comments\r\n" })}
-          title={tr("A CSV with the column headers this importer reads, to fill in a spreadsheet")} className="gs-btn gs-btn--block" style={{ marginBottom: 0, flex: 1, justifyContent: "center" }}>{tr("Template CSV")}</button>
+          title={tr("A CSV with the column headers this importer reads, to fill in a spreadsheet")} className="gs-btn gs-btn--block" style={{ marginBottom: 0, flex: "1 1 120px", justifyContent: "center" }}>{tr("Template CSV")}</button>
       </div>
       {typing && (
         <div style={card}>
