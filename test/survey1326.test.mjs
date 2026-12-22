@@ -100,6 +100,6 @@ test("#1326 local grid numbers against map coordinates", () => {
 test("#1327 the card closes, and does not claim nothing is loaded when a survey is", async () => {
   const { readFileSync } = await import("node:fs");
   const v = readFileSync("src/modules/ViewerModule.jsx", "utf8");
-  assert.match(v, /!emptyCardClosed && !collars\.length[^\n]*!voxelModels\.length && !Object\.values\(layers\)\.some/);
+  assert.match(v, /!emptyCardClosed && nothingToShow\(\{ collars, terrain, layers,[^\n}]*voxelModels/); // what counts is in viewer/nothingToShow.js (#5368)
   assert.match(v, /onClose=\{\(\) => setEmptyCardClosed\(true\)\}/);
 });
