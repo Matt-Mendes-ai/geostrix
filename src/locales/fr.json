@@ -8763,7 +8763,6 @@
   "This surface's mesh is not in the view.": "Le maillage de cette surface n'est pas dans la vue.",
   "Clip by a surface": "Couper par une surface",
   "Surface to clip by": "Surface par laquelle couper",
-  "— no surface to clip by —": "— aucune surface par laquelle couper —",
   "keep {side}": "garder {side}",
   "Clip": "Couper",
   "The terrain is sampled on a {n}-point grid over the solid's extent.": "Le terrain est échantillonné sur une grille de {n} points sur l'étendue du solide.",

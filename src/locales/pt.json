@@ -8763,7 +8763,6 @@
   "This surface's mesh is not in the view.": "A malha desta superfície não está na vista.",
   "Clip by a surface": "Recortar por uma superfície",
   "Surface to clip by": "Superfície pela qual recortar",
-  "— no surface to clip by —": "— nenhuma superfície pela qual recortar —",
   "keep {side}": "manter {side}",
   "Clip": "Recortar",
   "The terrain is sampled on a {n}-point grid over the solid's extent.": "O terreno é amostrado numa grade de {n} pontos sobre a extensão do sólido.",
