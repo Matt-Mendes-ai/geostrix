@@ -175,7 +175,7 @@ test("an inversion is not started in feet; elsewhere the engine is asked as befo
 test("the variogram, geoML, surface solids, structure fit and domain update ask for metres too", () => {
   const read = (f) => fs.readFileSync(path.join(root, "src", f), "utf8");
   for (const f of ["components/PredictivePanel.jsx", "components/InversionPanel.jsx", "components/DcipPanel.jsx"]) assert.match(read(f), /needsMetres action=\{/, f);
-  for (const f of ["components/PredictivePanel.jsx", "components/SurfaceSolidsPanel.jsx", "components/StructFitPanel.jsx", "modules/viewer/DomainUpdateSection.jsx", "components/Dcip3dPanel.jsx", "components/Dcip3dArrayPanel.jsx", "components/InversionPanel.jsx", "components/VariogramModal.jsx"])
+  for (const f of ["components/PredictivePanel.jsx", "components/SurfaceSolidsPanel.jsx", "components/StructFitPanel.jsx", "modules/viewer/DomainUpdateSection.jsx", "components/Dcip3dPanel.jsx", "components/Dcip3dArrayPanel.jsx", "components/InversionPanel.jsx", "components/VariogramModal.jsx", "modules/GeophysicsModule.jsx"])
     assert.match(read(f), /metresBlock\(\)/, f);
 });
 

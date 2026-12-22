@@ -173,6 +173,8 @@ import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 �
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import { fig, metresOnlyDialog, acrossLabel, mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { MetresNote } from "../components/MetresOnly.jsx";
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths
 const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx").then(metresOnlyDialog(() => tr("Grade-tonnage")))); // TASKS.csv #1052 — loaded when opened
 
@@ -498,6 +500,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // (the nearest point within the distance, or the inverse-distance mean of the points within it), a numeric layer 'On holes: <survey>'
   // that Downhole logs ('against a model'), the strip logs and sections read like a block model evaluated onto the holes (#323)
   const sampleSurveyAlongHoles = async (key) => {
+    if (metresBlock()) return; // TASKS.csv #5340: the nearest point is found across and up
     if (holeBusy) return;
     if (!(collars || []).some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z))) { setError(tr("No drillholes can be placed: the project has no collar coordinates. Import the collars to sample \"{key}\" along the holes.", { key })); return; }
     const pts = rows.filter((r) => surveyKey(r) === key);
@@ -2958,7 +2961,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                     </select>
                   </div>
                   {holeSuggest && <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{holeSuggest.sectionSpacing ? tr("Defaults from the cloud: sections about {l} m apart, so the distance is three quarters of that; the step, a quarter of the {s} m spacing.", { l: Math.round(holeSuggest.sectionSpacing), s: +holeSuggest.spacing.toFixed(1) }) : tr("Defaults from the cloud's spacing ({s} m): a distance of 1.5 spacings and a step of a quarter spacing.", { s: +holeSuggest.spacing.toFixed(1) })}</div>}
-                  <button className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0, justifyContent: "center" }} disabled={holeBusy} onClick={() => sampleSurveyAlongHoles(legendKey)}>{holeBusy ? tr("Sampling…") : tr("Add as a downhole layer")}</button>
+                  {metresBlock() && <MetresNote />}
+                  <button className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0, justifyContent: "center" }} disabled={holeBusy || !!metresBlock()} onClick={() => sampleSurveyAlongHoles(legendKey)}>{holeBusy ? tr("Sampling…") : tr("Add as a downhole layer")}</button>
                 </>}
               </div>
             )}
