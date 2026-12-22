@@ -5459,12 +5459,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings({ id, ax: a.x, ay: a.y, bx: b.x, by: b.y }, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections) }); // #519; outlineNames: #874
   };
 
-  const reopenSection = useCallback(async (s, { quiet = false } = {}) => { // quiet: TASKS.csv #876 — refresh an open window only
+  const reopenSection = useCallback(async (s, { quiet = false, history = false } = {}) => { // quiet: TASKS.csv #876 — refresh an open window only; history: #5347
     const a = { x: s.ax, y: s.ay }, b = { x: s.bx, y: s.by };
     const { holes, intervals, points, assayBelow, planes, elevationProfile, elevationProfileWide /* #4612 */, legendItems, assayLegend /* #1769 */, voxelSlices, compare, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts, mineralBars, barKeyRows /* #4002 */ } = await buildSectionPayload(a, b, s.corridor, s.holeAsked ? { ...(s.scope || {}), holeAsked: s.holeAsked } : (s.scope || {}), s.id); // scatter: #1807; holeAsked: #3680
     const sectionImgs = await sectionImagesFor(a, b, s.corridor);
     openSectionOrSay({ id: s.id, title: s.name, mineralBars, barKeyRows, compare /* #5302 */, hiddenHoleCount: Object.values(visibleHoles).filter((v) => v === false).length /* #3680 */, section: { ax: s.ax, ay: s.ay, bx: s.bx, by: s.by, azimuth: s.azimuth, corridor: s.corridor, lengthM: s.lengthM, zTop: s.zTop, zBottom: s.zBottom /* #4315 */ }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: s.contacts || [], draft: relinkDraft(store.project.sectionDrafts?.[s.id], s) /* #5339; #5343: placed on this line, which Undo or a recut may have moved */, labels: s.labels || null, lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
-      ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings(s, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections), ...(quiet ? { refreshOnly: true, ifOpen: true } : {}) }); // #519 — the neighbouring sections' strings; outlineNames: #874; quiet: #876
+      ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings(s, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections), ...(quiet ? { refreshOnly: true, ifOpen: true } : {}), ...(history ? { history: true } : {}) }); // #519 — the neighbouring sections' strings; outlineNames: #874; quiet: #876
   }, [structurePicksWithHoleAttitude, layers, layerVisible, customLayers, customVisible, assays, assayVisible, assayDisplayElements, assayStyle, assayRowShown /* #2362 */, isRowVisible, layerStyles /* #4002 — the bars */, effectiveColor, effectiveLabel, numericLayerColor, litho_units, sectionUnitTags, terrain, voxelModels, implicitSurfaces, plannedHoles, sections, sectionImages, lastLithBlock, pierceSurfaces, placedSurfaceSamples, geophysPtsStops, geophysPtsColorMode, geophysPtsMin, geophysPtsMax /* #1807 */, mapLayers, rasters /* #4041 */]); // pierceSurfaces: #1010
 
   // TASKS.csv #876 — the section window's ‹ › (previous / next parallel section) and Refresh
@@ -5493,6 +5493,14 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     window.addEventListener("geostrix-section-step", on);
     return () => window.removeEventListener("geostrix-section-step", on);
   }, []);
+  // TASKS.csv #5347 — an Undo / Redo changes a section under its open window: that window is sent it (a closed one is not opened)
+  const beforeStep = useRef({ sections, seq: store.historySeq });
+  useEffect(() => {
+    const was = beforeStep.current;
+    beforeStep.current = { sections, seq: store.historySeq };
+    if (was.seq === store.historySeq) return;
+    for (const s of sections || []) if (was.sections?.find((x) => x.id === s.id) !== s) reopenSection(s, { quiet: true, history: true });
+  }, [sections, store.historySeq]); // reopenSection is read at that moment
   // ... and open section windows follow an explicit surface's rebuild: their surface traces are redrawn quietly (a
   // closed window is not reopened, the focus stays where it is, what is being drawn there is kept)
   const explicitBuildKey = (implicitSurfaces || []).filter((x) => x.type === "explicit_surface").map((x) => `${x.id}:${x.params?.builtAt || ""}`).join("|");
