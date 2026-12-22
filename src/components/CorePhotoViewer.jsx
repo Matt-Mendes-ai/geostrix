@@ -14,6 +14,7 @@ import { loadThumb, peekThumb } from "../lib/corePhotos/thumbs.js";
 import { useRootAccess, grantFolder, locateFolder } from "../lib/corePhotos/rootAccess.js";
 import { photosOfHole } from "../lib/corePhotos/records.js";
 import AlphaBetaPanel from "./CorePhotoAlphaBeta.jsx"; // #5297
+import NumberInput from "./NumberInput.jsx"; // TASKS.csv #5398
 import { depthAt, rowAt, rowsOf } from "../lib/corePhotos/alphaBetaPick.js";
 import { useMarksPref, setMarksOn } from "../lib/corePhotos/marksPref.js";
 
@@ -126,7 +127,7 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
                 <button type="button" className="gs-btn gs-btn--sm" disabled={at >= list.length - 1} onClick={() => step(1)}>{tr("Next")}</button>
                 <span data-photo-caption="">{hole} · {num(cur.from)}–{num(cur.to)} m{cur.label ? ` · ${cur.label}` : ""} · {name} · {at + 1}/{list.length}</span>
                 <span style={{ flex: 1 }} />
-                <label style={{ display: "flex", gap: 4, alignItems: "center" }}>{tr("Rows")}<input data-photo-rows="" type="number" min="1" max="30" value={rows} onChange={(e) => setRows(e.target.value)} disabled={!root} style={{ width: 48 }} /></label>
+                <label data-photo-rows="" style={{ display: "flex", gap: 4, alignItems: "center" }}>{tr("Rows")}<NumberInput min={1} max={30} step={1} value={rows} onChange={setRows} disabled={!root} style={{ width: 48 }} />{/* TASKS.csv #5398 — it could not be emptied */}</label>
                 <button type="button" className="gs-btn gs-btn--sm" onClick={turn} disabled={!root}>{tr("Rotate 90°")}</button>
                 <button type="button" className="gs-btn gs-btn--sm" aria-pressed={zoom} onClick={() => setZoom((z) => !z)}>{zoom ? tr("Fit") : tr("Zoom in")}</button>
                 <button type="button" className="gs-btn gs-btn--sm" onClick={original} disabled={!open}>{tr("Open original")}</button>
