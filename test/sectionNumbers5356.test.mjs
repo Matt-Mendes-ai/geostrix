@@ -85,3 +85,28 @@ test("numbers outside the frame are not in the section: neither shown nor counte
   const r = layoutNumbers({ holes, ...cols, size, widthOf, inside: (_x, y) => y <= 300 });
   assert.equal(r.items.length + sum(r.leftOut), 5);
 });
+
+test("holes drawn on top of each other get no numbers (nobody could tell whose), and they are counted", () => {
+  const holes = [vertical("H1", 200, { a: dense(4), b: dense(4) }), vertical("H2", 201, { a: dense(4), b: dense(4) }), vertical("H3", 500, { a: dense(4) })];
+  const r = layoutNumbers({ holes, ...cols, size, widthOf });
+  balanced(r, holes);
+  assert.deepEqual([...new Set(r.items.map((i) => i.hole))], ["H3"]);
+});
+
+test("a fan from one collar keeps its numbers where the holes have parted; a number never stands across another hole", () => {
+  const fan = (id, endX) => ({ id, pts: [{ md: 0, x: 300, y: 100 }, { md: 100, x: endX, y: 500 }], reach: { "-1": 5, "1": 5 }, headBottom: 80, rows: { a: dense(10), b: dense(10) } });
+  const holes = [fan("F1", 60), fan("F2", 540)];
+  const r = layoutNumbers({ holes, ...cols, size, widthOf });
+  balanced(r, holes);
+  for (const h of ["F1", "F2"]) for (const k of ["a", "b"]) assert.ok(r.items.filter((i) => i.hole === h && i.key === k).length >= 6, `${h} ${k}`);
+  const xAt = (pts, y) => pts[0].x + ((pts[1].x - pts[0].x) * (y - pts[0].y)) / (pts[1].y - pts[0].y);
+  for (const i of r.items) {
+    const other = holes.find((h) => h.id !== i.hole), x = xAt(other.pts, i.y), x0 = i.anchor === "end" ? i.x - widthOf(i.text) : i.x, x1 = x0 + widthOf(i.text);
+    assert.ok(x < x0 || x > x1, "clear of the other hole");
+  }
+});
+
+test("the screen's choice is kept for the exports while the figure is not zoomed in (the zoom is an object, never falsy)", async () => {
+  const w = (await import("node:fs")).readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  assert.match(w, /if \(!printing && !\(zoom\?\.k > 1\) && numberKeep\) numberKeep\.current = /);
+});

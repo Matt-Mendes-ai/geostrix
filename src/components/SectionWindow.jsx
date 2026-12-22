@@ -1601,7 +1601,7 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
           const size = fs(9), chosenAt = Math.max(size, 9 * numberScale);
           const byHole = {};
           numberCols.flat().forEach((l) => l.rows.forEach((r) => { ((byHole[r.hole_id] ||= {})[l.key] ||= []).push(r); }));
-          const items = holes.filter((h) => byHole[h.hole_id] && h.trace?.length > 1).map((h) => {
+          const items = holes.filter((h) => h.trace?.length > 1) /* every hole: a number must not stand across a neighbour, with data or not */.map((h) => {
             const pts = h.trace.map((p) => ({ md: p.md, x: sx(along(p.x, p.y)), y: sz(p.z) }));
             const [nx] = screenNormal(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
             const reach = { "-1": ribbonReach, "1": ribbonReach };
@@ -1609,12 +1609,12 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
             if (mLanes) barsOn(sideOf(h.hole_id));
             if (aLanes) barsOn(aSide(h.hole_id));
             const name = holeLabelBoxes.find((b) => b.key === `${h.hole_id}|collar`);
-            return { id: h.hole_id, pts, reach, headBottom: Math.min(pts[0].y, name ? name.y - name.h : pts[0].y) - 3, rows: byHole[h.hole_id] };
+            return { id: h.hole_id, pts, reach, headBottom: Math.min(pts[0].y, name ? name.y - name.h : pts[0].y) - 3, rows: byHole[h.hole_id] || {} };
           });
           const out = layoutNumbers({ holes: items, left: numberCols[0], right: numberCols[1], size: chosenAt, widthOf: (t) => labelWidth(t, chosenAt), inside: (x, y) => inPlot([x, y]),
             avoid: [...holeLabelBoxes, ...axisLabelBoxes].map((b) => ({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, y0: b.y - b.h, y1: b.y })),
             keep: printing && size <= (numberKeep?.current?.size || 0) * 1.05 ? numberKeep.current.ids : null }); // the screen's choice, unless this export's text is larger still
-          if (!printing && !zoom && numberKeep) numberKeep.current = { ids: new Set(out.items.map((i) => i.id)), size: chosenAt };
+          if (!printing && !(zoom?.k > 1) && numberKeep) numberKeep.current = { ids: new Set(out.items.map((i) => i.id)), size: chosenAt };
           const lost = Object.values(out.leftOut).reduce((s, n) => s + n, 0);
           numbersOutRef.current = lost;
           const box = (x, y, w, key) => <rect key={key} x={x} y={y - size * 0.55} width={w} height={size * 1.1} fill="#ffffff" fillOpacity="0.85" />;

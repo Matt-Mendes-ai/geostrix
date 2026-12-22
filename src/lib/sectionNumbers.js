@@ -28,15 +28,16 @@ function pointAt(pts, md, side) {
   }
   return null;
 }
-// how far apart two traces are across the page where they stand side by side (Infinity: never at the same height)
+// where a trace crosses the height y (null: it does not reach it)
+function xAt(pts, y) {
+  for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; if (y >= Math.min(p.y, q.y) && y <= Math.max(p.y, q.y)) return q.y === p.y ? p.x : p.x + ((q.x - p.x) * (y - p.y)) / (q.y - p.y); }
+  return null;
+}
+// how far apart two traces usually are across the page where they stand side by side (Infinity: never at the same height). The middle value,
+// not the least: a fan from one collar, or two holes that cross, have room further down
 function acrossGap(a, b) {
-  const xAt = (pts, y) => {
-    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], q = pts[i]; if (y >= Math.min(p.y, q.y) && y <= Math.max(p.y, q.y)) return q.y === p.y ? p.x : p.x + ((q.x - p.x) * (y - p.y)) / (q.y - p.y); }
-    return null;
-  };
-  let gap = Infinity;
-  for (const p of [...a, ...b]) { const xa = xAt(a, p.y), xb = xAt(b, p.y); if (xa != null && xb != null) gap = Math.min(gap, Math.abs(xb - xa)); }
-  return gap;
+  const gaps = [...a, ...b].map((p) => { const xa = xAt(a, p.y), xb = xAt(b, p.y); return xa != null && xb != null ? Math.abs(xb - xa) : null; }).filter((v) => v != null).sort((p, q) => p - q);
+  return gaps.length ? gaps[gaps.length >> 1] : Infinity;
 }
 
 // holes: [{ id, pts: [{ md, x, y }], reach: { "-1", "1" } (ribbons and bars), headBottom, rows: { key: [{ md, value, text }] } }]
@@ -81,17 +82,23 @@ export function layoutNumbers({ holes, left = [], right = [], size, widthOf, ins
       boxes.push({ x0: hx - size * 0.6, x1: hx + size * 0.6, y0: q.h.headBottom - len, y1: q.h.headBottom });
       const values = c.rows.map((r) => r.value).filter(Number.isFinite), hi = arrMax(values), lo = arrMin(values);
       const first = new Set([c.rows.find((r) => r.value === hi), c.rows.find((r) => r.value === lo)].filter(Boolean));
+      // another hole between this one and its number, or under it: nobody could tell whose it is
+      const crowded = (p, box) => plan.some((o) => {
+        if (o === q) return false;
+        const x = xAt(o.h.pts, (box.y0 + box.y1) / 2);
+        return x != null && x > Math.min(p.x, box.x0) - o.h.reach[-1] && x < Math.max(p.x, box.x1) + o.h.reach[1];
+      });
       for (const r of c.rows) {
         const x = r.p.x + r.p.nx * at, y = r.p.y + r.p.ny * at;
-        cand.push({ id: `${c.key}|${q.h.id}|${r.i}`, hole: q.h.id, key: c.key, x, y, anchor: side < 0 ? "end" : "start", text: r.text, pri: first.has(r) ? 0 : 1, md: r.md,
-          box: { x0: side < 0 ? x - c.w : x, x1: side < 0 ? x : x + c.w, y0: y - size * 0.575, y1: y + size * 0.575 } });
+        const box = { x0: side < 0 ? x - c.w : x, x1: side < 0 ? x : x + c.w, y0: y - size * 0.575, y1: y + size * 0.575 };
+        cand.push({ crowded: crowded(r.p, box), box, id: `${c.key}|${q.h.id}|${r.i}`, hole: q.h.id, key: c.key, x, y, anchor: side < 0 ? "end" : "start", text: r.text, pri: first.has(r) ? 0 : 1, md: r.md });
       }
     }
   }
   const items = [];
   cand.sort((a, b) => a.pri - b.pri || a.md - b.md);
   for (const c of cand) {
-    if (keep ? !keep.has(c.id) : boxes.some((b) => overlaps(b, c.box))) { lose(c.key); continue; }
+    if (keep ? !keep.has(c.id) : c.crowded || boxes.some((b) => overlaps(b, c.box))) { lose(c.key); continue; }
     boxes.push(c.box);
     items.push({ id: c.id, hole: c.hole, key: c.key, x: c.x, y: c.y, anchor: c.anchor, text: c.text });
   }
