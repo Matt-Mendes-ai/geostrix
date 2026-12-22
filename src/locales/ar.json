@@ -17288,8 +17288,9 @@
   "No range; grade kept.": "لا نطاق؛ بقي المحتوى.",
   "About {t} more, up to 3.5 GB of memory.": "نحو {t} إضافية، وحتى 3.5 غيغابايت من الذاكرة.",
   "Bent line": "خط منكسر",
-  "View only: no models or surfaces.": "للعرض فقط: بلا نماذج أو أسطح.",
-  "Click the line, then Done.": "انقر على طول الخط ثم اضغط تم.",
-  "Turn over 90°: use two sections.": "انعطاف يتجاوز 90°: ارسمه كمقطعين.",
-  "Legs too short for this buffer.": "الأضلاع أقصر من أن تناسب هذا النطاق."
+  "Holes only.": "الآبار فقط.",
+  "Click points.": "انقر النقاط.",
+  "Turn over 90°.": "انعطاف فوق 90°.",
+  "Legs too short.": "الأضلاع قصيرة جدًا.",
+  "other CRS": "نظام إحداثيات آخر"
 }

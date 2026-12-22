@@ -17288,8 +17288,9 @@
   "No range; grade kept.": "Sin rango; se conserva la ley.",
   "About {t} more, up to 3.5 GB of memory.": "Unos {t} más, hasta 3,5 GB de memoria.",
   "Bent line": "Línea quebrada",
-  "View only: no models or surfaces.": "Solo lectura: sin modelos ni superficies.",
-  "Click the line, then Done.": "Haz clic a lo largo de la línea y luego Listo.",
-  "Turn over 90°: use two sections.": "Un giro supera 90°: dibuja dos secciones.",
-  "Legs too short for this buffer.": "Tramos demasiado cortos para este margen."
+  "Holes only.": "Solo sondajes.",
+  "Click points.": "Haz clic en puntos.",
+  "Turn over 90°.": "Giro de más de 90°.",
+  "Legs too short.": "Tramos demasiado cortos.",
+  "other CRS": "otro SRC"
 }

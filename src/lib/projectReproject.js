@@ -205,9 +205,10 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   // TASKS.csv #3678 — a bent line: every vertex, its two ends with them
   if (live.bentSections?.length) {
     f.bentSections = live.bentSections.map((s) => {
+      if (s.crsOff || (s.epsg && s.epsg !== fromEpsg)) return s; // its points are not in the CRS being left
       const vertices = (s.vertices || []).map((v) => { const [x, y] = xy(v.x, v.y); return { ...v, x, y }; });
       const a = vertices[0], b = vertices.at(-1);
-      return { ...s, vertices, ...(a ? { ax: a.x, ay: a.y, bx: b.x, by: b.y } : {}) };
+      return { ...s, epsg: toEpsg, vertices, ...(a ? { ax: a.x, ay: a.y, bx: b.x, by: b.y } : {}) };
     });
     count("sections", f.bentSections.length);
   }

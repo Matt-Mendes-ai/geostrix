@@ -158,7 +158,7 @@ export function unrollLine(path, line) {
 }
 
 // a new record from the clicked points (named "<label> n"), or why not: fewer than three distinct points, or a turn over 90 degrees
-export function bentSectionFrom(points, corridor, taken, label) {
+export function bentSectionFrom(points, corridor, taken, label, epsg) {
   const path = sectionPath(points);
   if (!path || path.legs.length < 2) return { error: "points" };
   const problems = pathProblems(path, corridor);
@@ -166,5 +166,5 @@ export function bentSectionFrom(points, corridor, taken, label) {
   let n = 1;
   while (taken.some((s) => s.name === `${label} ${n}`)) n++;
   const vertices = path.points, a = vertices[0], b = vertices.at(-1);
-  return { section: { id: `bent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: `${label} ${n}`, vertices, ax: a.x, ay: a.y, bx: b.x, by: b.y, corridor }, short: problems.short.length > 0 };
+  return { section: { id: `bent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: `${label} ${n}`, ...(epsg ? { epsg } : {}), vertices, ax: a.x, ay: a.y, bx: b.x, by: b.y, corridor }, short: problems.short.length > 0 };
 }

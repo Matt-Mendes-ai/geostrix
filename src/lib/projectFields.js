@@ -369,6 +369,8 @@ export function fieldsFromPayload(data, name, dropped = []) {
     out[f.key] = f.load ? f.load(data, name) : raw || f.empty();
   }
   keepUnknown(data, out); // #5327
+  // TASKS.csv #3678 — a bent section in another CRS than the project's: settled once the list is shown (lib/bentCrs.js)
+  if (out.bentSections?.length) out.bentSections = out.bentSections.map((s) => (s?.epsg && out.project?.epsg && s.epsg !== out.project.epsg ? { ...s, crsCheck: true } : s));
   // TASKS.csv #5343 — a file saved after a Length change holds lines at their old l: repaired on open (the unsaved ones too)
   if (Array.isArray(out.sections)) {
     out.sections = out.sections.map(relinkSection);
