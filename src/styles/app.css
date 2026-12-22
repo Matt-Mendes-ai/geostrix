@@ -526,13 +526,14 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
   .ge-section-toolbar, .ge-section-chips, .ge-section-tabbar, .ge-section-overview { display: none !important; } /* overview: #3977, its inset goes in the figure */
   .ge-section-host { height: auto !important; display: block !important; } /* #1303 — only the shown tab prints: the others are display: none */
   .ge-section-panes, .ge-section-pane { height: auto !important; }
-  .ge-section-body { padding: 0 !important; height: auto !important; overflow: visible !important; flex: none !important; }
+  .ge-section-body { padding: 1cm !important; box-sizing: border-box; height: auto !important; overflow: visible !important; flex: none !important; }
   /* TASKS.csv #1143 — one figure on one page. The SVG is width: 100% with a viewBox, so a section taller than the paper
      ran on to a second page: it now takes the page's height too and the viewBox fits it inside, proportions kept. vh is
-     the paper while printing, whatever its size or orientation; a fixed 205 mm came out 10 % too tall under print scaling. */
+     the paper while printing, whatever its size or orientation; a fixed 205 mm came out 10 % too tall under print scaling.
+     The page has no printer margin (electron/main.js): the 1 cm around the figure is the body's own white padding. */
   div:has(> .ge-section-body) { height: auto !important; display: block !important; }
   .ge-section-body > :not(svg) { display: none !important; }
-  .ge-section-body > svg { display: block; width: 100% !important; height: 98vh !important; break-inside: avoid; border-radius: 0 !important; }
+  .ge-section-body > svg { display: block; width: 100% !important; height: calc((100vh - 2cm) * 0.98) !important; break-inside: avoid; border-radius: 0 !important; }
 }
 
 /* AttributeTableModal.jsx — editable cell focus ring, so it's clear a cell is being typed into */

@@ -803,6 +803,9 @@ const pickSavePath = async (win, opts) => {
 };
 
 // ---------- PDF export ----------
+// printToPDF reads top / bottom / left / right (inches), not the names print() uses: left out, a 1 cm margin was filled with the window's dark
+// background. For a print with no @page of its own (the section window); the Layout's @page sets its margins itself
+const NO_MARGINS = { top: 0, bottom: 0, left: 0, right: 0 };
 const PDF_PAGE_SIZES = new Set(["A0", "A1", "A2", "A3", "A4", "A5", "Legal", "Letter", "Tabloid"]); // TASKS.csv #398; A0-A2: #3383 (7), names printToPDF takes
 ipcMain.handle("export-pdf", async (ev, { suggestedName, pageSize, landscape, preferCSSPageSize }) => {
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow; // #474 — the calling window, not whichever has focus
@@ -816,7 +819,7 @@ ipcMain.handle("export-pdf", async (ev, { suggestedName, pageSize, landscape, pr
     printBackground: true,
     landscape: landscape !== false,
     pageSize: PDF_PAGE_SIZES.has(pageSize) ? pageSize : "A4",
-    margins: { marginType: "none" }, // the layout page is already drawn at exactly the paper size
+    ...(preferCSSPageSize ? { margins: { marginType: "none" } } : { margins: NO_MARGINS }), // the Layout call is unchanged; the section keeps its own white padding (app.css)
     // TASKS.csv #908 — the Layout print root sets every page's size with @page; without this Chromium scales the
     // document to fit ITS paper (0.3 % off on A4: a 1:5,000 plot was not 1:5,000). The section pop-out's export
     // (no @page) keeps the paper size above.
