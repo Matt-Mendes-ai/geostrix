@@ -82,6 +82,7 @@ import { outlineLinkCandidates } from "../lib/viewer/outlineLink.js"; // TASKS.c
 import { viewKeyZoom } from "../lib/viewer/viewKeys.js"; // TASKS.csv #2788
 import { applyViewDirection } from "../lib/viewer/viewDirections.js"; import { useViewDirectionKeys } from "./viewer/useViewDirectionKeys.js"; // TASKS.csv #4005 — T / B / N / S / E / W
 import { t as tr } from "../lib/i18n.js";
+import { nothingToShow } from "./viewer/nothingToShow.js"; // TASKS.csv #5368
 import EmptyViewerBody from "./viewer/EmptyViewerBody.jsx"; // TASKS.csv #1448
 import { featureCountText } from "../lib/featureCount.js"; // #1448 — "77 polygons", translated
 import { buildGridGroup, gridPlacement } from "../lib/viewer/gridGroup.js"; // #1405; moved out, placed and labelled: #2211
@@ -6450,7 +6451,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             no drillholes yet) is not "nothing loaded"; the card sat on top of exactly what was imported. */}
         {/* TASKS.csv #848 — nor is a soil / stream-sediment program with no drilling (the card covered the samples) */}
         {/* TASKS.csv #1327 — nor is a survey or block model with no drilling; and it can always be closed */}
-        {!emptyCardClosed && !collars.length && !terrain && !rasters.length && !mapLayers.length && !surfaceStructures.length && !surfaceSamples.length && !voxelModels.length && !Object.values(layers).some((a) => a?.length) && (
+        {/* TASKS.csv #5368 — nor is anything else the view draws without holes: a solid, a surface, planned holes, design lines, a section */}
+        {!emptyCardClosed && nothingToShow({ collars, terrain, layers, rasters, mapLayers, surfaceStructures, surfaceSamples, voxelModels, implicitSurfaces, generatedSurfaces, explicitSurfaces, omfObjects, boundaries, plannedHoles, designLines, designStrings, sections }) && ( // #5368
           <EmptyState
             onClose={() => setEmptyCardClosed(true)}
             headline={mode === "surface" ? tr("Geology maps in 3D") : mode === "modelling" ? tr("Load drill holes or a geology map to model") : mode === "targeting" ? tr("Load drill holes first to plan targets") : tr("Drill holes in 3D")} /* #567 */
