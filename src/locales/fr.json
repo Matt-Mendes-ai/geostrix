@@ -13656,7 +13656,7 @@
   " Check the strike convention of {mismatches} row(s): their strike and dip direction are not 90° apart (right-hand rule); the dip direction was used.": " Vérifiez la convention de direction de {mismatches} ligne(s) : leur direction et leur azimut de pendage ne sont pas à 90° (règle de la main droite) ; l'azimut de pendage a été utilisé.",
   "{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}": "{fileName} : rien d'ajouté : aucune ligne n'a à la fois une valeur et un intervalle (De et À) ou une Profondeur à dessiner le long des sondages.{v}",
   "{n} more code(s) in {cols} on {m} interval(s) are not drawn (coloured by {first}); all are kept as all_codes, shown by Identify.": "{n} code(s) de plus dans {cols} sur {m} intervalle(s) ne sont pas dessinés (colorés par {first}) ; tous sont gardés dans all_codes, affiché par Identifier.",
-  "Check {n} row(s) with a blank hole id: each took the hole id of the row above, continuing its depths.": "Vérifiez {n} ligne(s) sans identifiant de sondage : chacune a pris celui de la ligne du dessus, en continuant ses profondeurs.",
+  "Check {n} row(s) with a blank hole id: each took the hole id of the row above.": "Vérifiez {n} ligne(s) sans identifiant de sondage : chacune a pris celui de la ligne du dessus.",
   "Import each group as its own file: the {col} column names more than one coordinate system ({list}).": "Importez chaque groupe dans un fichier à part : la colonne {col} nomme plus d'un système de coordonnées ({list}).",
   "{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.": "{file} : vérifiez EPSG:{code} sur la carte, puis utilisez-le : les noms de colonnes disent que ces collets y sont. Aucune conversion n'est faite.",
   "{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.": "{file} : choisissez la zone où tombent ces collets : les noms de colonnes {cols} disent {grid}, mais pas la zone. Aucune conversion n'est faite.",
@@ -17144,5 +17144,6 @@
   "Marks in 3D": "Repères en 3D",
   "interpretations": "interprétations",
   "Delete \"{name}\" and its model outputs?": "Supprimer « {name} » et les résultats de son modèle ?",
-  "Kept apart as {names}.": "Conservées à part sous {names}."
+  "Kept apart as {names}.": "Conservées à part sous {names}.",
+  "Unmatched picks: {n}.": "Picks sans correspondance : {n}."
 }

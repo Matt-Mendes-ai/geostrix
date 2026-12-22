@@ -13656,7 +13656,7 @@
   " Check the strike convention of {mismatches} row(s): their strike and dip direction are not 90° apart (right-hand rule); the dip direction was used.": " تحقق من اصطلاح المضرب في {mismatches} صف: لا يفصل 90° بين المضرب واتجاه الميل (قاعدة اليد اليمنى)؛ واستُخدم اتجاه الميل.",
   "{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}": "{fileName}: لم يُضف شيء: لا صف فيه قيمة ومجال (من وإلى) أو عمق معاً لرسمه على امتداد الثقوب.{v}",
   "{n} more code(s) in {cols} on {m} interval(s) are not drawn (coloured by {first}); all are kept as all_codes, shown by Identify.": "لا تُرسم {n} رموز إضافية في {cols} على {m} مجال (ملوّنة حسب {first})؛ وتُحفظ كلها في all_codes ويعرضها التعريف.",
-  "Check {n} row(s) with a blank hole id: each took the hole id of the row above, continuing its depths.": "تحقق من {n} صف بلا معرّف ثقب: أخذ كل منها معرّف الصف الذي فوقه مكملاً أعماقه.",
+  "Check {n} row(s) with a blank hole id: each took the hole id of the row above.": "تحقق من {n} صف بلا معرّف ثقب: أخذ كل منها معرّف الصف الذي فوقه.",
   "Import each group as its own file: the {col} column names more than one coordinate system ({list}).": "استورد كل مجموعة كملف مستقل: يذكر العمود {col} أكثر من نظام إحداثيات ({list}).",
   "{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.": "{file}: تحقق من EPSG:{code} على الخريطة ثم استخدمه: تقول أسماء الأعمدة إن هذه الفوهات به. لا يجري أي تحويل.",
   "{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.": "{file}: اختر النطاق الذي تقع فيه هذه الفوهات: تقول أسماء الأعمدة {cols} إنها {grid} دون ذكر النطاق. لا يجري أي تحويل.",
@@ -17144,5 +17144,6 @@
   "Marks in 3D": "علامات في 3D",
   "interpretations": "التفسيرات",
   "Delete \"{name}\" and its model outputs?": "هل تريد حذف \"{name}\" ومخرجات نموذجه؟",
-  "Kept apart as {names}.": "حُفظت منفصلة باسم {names}."
+  "Kept apart as {names}.": "حُفظت منفصلة باسم {names}.",
+  "Unmatched picks: {n}.": "التقاطات غير مطابقة: {n}."
 }

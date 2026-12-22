@@ -13656,7 +13656,7 @@
   " Check the strike convention of {mismatches} row(s): their strike and dip direction are not 90° apart (right-hand rule); the dip direction was used.": " Revise la convención del rumbo de {mismatches} fila(s): su rumbo y su dirección de inclinación no están a 90° (regla de la mano derecha); se usó la dirección de inclinación.",
   "{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}": "{fileName}: no se añadió nada: ninguna fila tiene a la vez un valor y un intervalo (Desde y Hasta) o una Profundidad para dibujar en los sondajes.{v}",
   "{n} more code(s) in {cols} on {m} interval(s) are not drawn (coloured by {first}); all are kept as all_codes, shown by Identify.": "{n} código(s) más en {cols} en {m} intervalo(s) no se dibujan (coloreados por {first}); todos se guardan como all_codes, que muestra Identificar.",
-  "Check {n} row(s) with a blank hole id: each took the hole id of the row above, continuing its depths.": "Revise {n} fila(s) sin ID de sondaje: cada una tomó el ID de la fila de arriba, continuando sus profundidades.",
+  "Check {n} row(s) with a blank hole id: each took the hole id of the row above.": "Revise {n} fila(s) sin ID de sondaje: cada una tomó el ID de la fila de arriba.",
   "Import each group as its own file: the {col} column names more than one coordinate system ({list}).": "Importe cada grupo como un archivo aparte: la columna {col} nombra más de un sistema de coordenadas ({list}).",
   "{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.": "{file}: revise EPSG:{code} en el mapa y luego úselo: los nombres de columna indican que estos collares están en él. No se hace conversión.",
   "{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.": "{file}: elija la zona donde caen estos collares: los nombres de columna {cols} dicen {grid}, pero no la zona. No se hace conversión.",
@@ -17144,5 +17144,6 @@
   "Marks in 3D": "Marcas en 3D",
   "interpretations": "interpretaciones",
   "Delete \"{name}\" and its model outputs?": "¿Eliminar «{name}» y los resultados de su modelo?",
-  "Kept apart as {names}.": "Guardadas aparte como {names}."
+  "Kept apart as {names}.": "Guardadas aparte como {names}.",
+  "Unmatched picks: {n}.": "Picks sin coincidencia: {n}."
 }

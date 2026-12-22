@@ -13656,7 +13656,7 @@
   " Check the strike convention of {mismatches} row(s): their strike and dip direction are not 90° apart (right-hand rule); the dip direction was used.": " Verifique a convenção da direção de {mismatches} linha(s): a direção e o sentido do mergulho não estão a 90° (regra da mão direita); usou-se o sentido do mergulho.",
   "{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}": "{fileName}: nada adicionado: nenhuma linha tem ao mesmo tempo um valor e um intervalo (De e Até) ou uma Profundidade para desenhar nos furos.{v}",
   "{n} more code(s) in {cols} on {m} interval(s) are not drawn (coloured by {first}); all are kept as all_codes, shown by Identify.": "{n} código(s) a mais em {cols} em {m} intervalo(s) não são desenhados (coloridos por {first}); todos ficam como all_codes, mostrados por Identificar.",
-  "Check {n} row(s) with a blank hole id: each took the hole id of the row above, continuing its depths.": "Verifique {n} linha(s) sem ID de furo: cada uma tomou o ID da linha de cima, continuando suas profundidades.",
+  "Check {n} row(s) with a blank hole id: each took the hole id of the row above.": "Verifique {n} linha(s) sem ID de furo: cada uma tomou o ID da linha de cima.",
   "Import each group as its own file: the {col} column names more than one coordinate system ({list}).": "Importe cada grupo como um arquivo separado: a coluna {col} indica mais de um sistema de coordenadas ({list}).",
   "{file}: check EPSG:{code} on the map, then use it: the column names say these collars are in it. No conversion is made.": "{file}: verifique o EPSG:{code} no mapa e depois use-o: os nomes das colunas dizem que estes colares estão nele. Não há conversão.",
   "{file}: pick the zone where these collars land: the {cols} column names say {grid}, but not which zone. No conversion is made.": "{file}: escolha a zona onde estes colares caem: os nomes das colunas {cols} dizem {grid}, mas não a zona. Não há conversão.",
@@ -17144,5 +17144,6 @@
   "Marks in 3D": "Marcas em 3D",
   "interpretations": "interpretações",
   "Delete \"{name}\" and its model outputs?": "Excluir \"{name}\" e os resultados do modelo?",
-  "Kept apart as {names}.": "Mantidas à parte como {names}."
+  "Kept apart as {names}.": "Mantidas à parte como {names}.",
+  "Unmatched picks: {n}.": "Picks sem correspondência: {n}."
 }
