@@ -2,6 +2,7 @@
 // and that change the answer (when the gate times start, and the data's unit), each guessed with its reason; the system's waveform from a
 // preset (approximate: the real numbers are in the survey's logistics report); the job request (lib: python-sidecar/app/geophys/tem1d.py
 // run_job); and the finished stations gathered from the progress events, so a cancelled run keeps them.
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
 import { channelMatrix } from "./temLines.js";
 import { layerMid } from "./fdem.js";
 import { loopEquivalentRadius, loopCentroid } from "./cronePem.js"; // TASKS.csv #4132
@@ -89,6 +90,9 @@ export const isBUnit = (unit) => Object.prototype.hasOwnProperty.call(B_UNITS, u
 // loop area (TXAREA, or LSIDE x LSIDEACROSS; a Crone file's loop corners) gives the central loop's radius, TXTURNS the turns, TURNOFF (ms) the
 // ramp-off, ONTIME (ms) the on-time and BFREQ (Hz) the base frequency; BFIELD or the units say B-field.
 // -> { ground, bfield, unit ("pT/A" | "nT/A" | null), loopR (m) | null, turns, onMs | null, rampUs | null, baseFreq | null }
+// TASKS.csv #5352 — metres in one unit of the file's positions as they stand: the project's unit once they are its coordinates (its own, or tied to
+// them); a local grid not tied yet is in metres. The loop's radius, a receiver's offset and the stations' spacing go to the engine in metres.
+export const positionMetres = (data) => (data?.localGrid && data.placed !== "tie" ? 1 : mapUnitMetres());
 export function fileSystemGuess(data) {
   const H = data?.header || {};
   const num = (k) => { const v = Number(String(H[k] ?? "").trim()); return String(H[k] ?? "").trim() !== "" && Number.isFinite(v) ? v : null; };
@@ -96,7 +100,7 @@ export function fileSystemGuess(data) {
   const bUnit = /^nT\/A$/i.test(u) ? "nT/A" : /^pT\/A$/i.test(u) ? "pT/A" : null;
   const bfield = !!bUnit || /^(yes|y|true|1)$/i.test(String(H.BFIELD || "").trim());
   const area = num("TXAREA") > 0 ? num("TXAREA") : num("LSIDE") > 0 && num("LSIDEACROSS") > 0 ? num("LSIDE") * num("LSIDEACROSS") : null;
-  const loopR = loopEquivalentRadius(data?.loop) || (area ? Math.sqrt(area / Math.PI) : null);
+  const loopR = loopEquivalentRadius(data?.loop) * positionMetres(data) || (area ? Math.sqrt(area / Math.PI) : null);
   // TASKS.csv #4140 — a fixed loop's centre (of its area, in the file's coordinates), when the file gives the corners: each receiver
   // is then modelled at its own distance from it (an in-loop survey's receivers are not at the centre)
   const lp = Array.isArray(data?.loop) && data.loop.length >= 3 ? data.loop.filter((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y)) : [];
@@ -223,14 +227,15 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
   }
   const hcol = heightsCol ? data.get(heightsCol) : null;
   const rxc = rxCol && hcol ? data.get(rxCol) : null;
+  const u = positionMetres(data); // #5352
   const request = {
     system: bField ? { ...system, quantity: "B" } : system, moments: ms.map((mo) => ({ gates: mo.gates, waveform: mo.waveform || null, ...(mo.widths ? { widths: mo.widths } : {}), ...(Number(mo.baseFreq) > 0 ? { baseFreq: Number(mo.baseFreq) } : {}) })),
     data: dataRows, ...(std ? { std } : {}), errRel, layers, lateral,
     heights: hcol ? pick.map((i) => (Number.isFinite(hcol[i]) && hcol[i] >= 0 && hcol[i] <= 300 ? +hcol[i].toFixed(2) : null)) : undefined,
-    line: pick.map((i) => String(data.line[i])), x: pick.map((i) => data.x[i]), y: pick.map((i) => data.y[i]),
+    line: pick.map((i) => String(data.line[i])), x: pick.map((i) => data.x[i] * u), y: pick.map((i) => data.y[i] * u),
   };
   if (!request.heights) delete request.heights;
-  if (loopCentre && system?.geom === "loop") request.rxOffset = pick.map((i) => +Math.hypot(data.x[i] - loopCentre.x, data.y[i] - loopCentre.y).toFixed(2)); // #4140
+  if (loopCentre && system?.geom === "loop") request.rxOffset = pick.map((i) => +(Math.hypot(data.x[i] - loopCentre.x, data.y[i] - loopCentre.y) * u).toFixed(2)); // #4140
   // TASKS.csv #3486 — the neighbour tie (the engine's second pass) skips a neighbour farther than gapM along the line: 100 m by default. Three
   // times the picked stations' median spacing instead, at most 500 m: measured on the USGS 2016 SkyTEM file, a tie across 727 m (every 20th
   // station) made the fit worse (chi 0.98 -> 3.22, models within x2 of the USGS's 92 -> 74 %), so a sparse first look ties nothing; at 146 m
@@ -240,7 +245,7 @@ export function buildTemRequest(data, { moments, timeZero = "rampEnd", unit = "p
     for (let k = 1; k < pick.length; k++) {
       const a = pick[k - 1], b = pick[k];
       if (String(data.line[a]) !== String(data.line[b])) continue;
-      const d = Math.hypot(data.x[b] - data.x[a], data.y[b] - data.y[a]);
+      const d = Math.hypot(data.x[b] - data.x[a], data.y[b] - data.y[a]) * u;
       if (d > 0 && Number.isFinite(d)) gaps.push(d);
     }
     gaps.sort((p, q) => p - q);

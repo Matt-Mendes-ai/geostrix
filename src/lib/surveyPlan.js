@@ -11,6 +11,7 @@
 // confluence (so the site samples that link only), for the chosen Strahler orders and catchment-area range.
 // Numbering: prefix + running number; a QC slot (standard / blank / field duplicate / custom) after every N samples,
 // each type on its own rate - the numbers are reserved in the stream, so the inserts are actually inserted.
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
 import { pointInRings } from "./mapLayers.js";
 import { gridGeometry, strahler, downstreamOf } from "./hydrology.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
@@ -60,7 +61,7 @@ export function soilGrid(polygon, { azimuth = 0, lineSpacing = 100, stationSpaci
 // Stream sites above confluences. route: hydrology routeTerrain(); polygon optional ([[x,y]...]).
 // -> [{ x, y, order, areaKm2, cell }]
 export function streamSites(route, terrain, { minAreaKm2 = 0.5, maxAreaKm2 = 50, orders = [1, 2], polygon = null, streamKm2 = null } = {}) {
-  const g = gridGeometry(terrain), cellKm2 = (g.dx * g.dy) / 1e6;
+  const g = gridGeometry(terrain), u = mapUnitMetres(), cellKm2 = (g.dx * u * (g.dy * u)) / 1e6; // u: #5352
   const minCells = Math.max(2, Math.round((streamKm2 ?? Math.min(minAreaKm2, 0.5)) / cellKm2));
   const so = strahler(route.dir, route.acc, route.order, g.w, minCells);
   const want = new Set(orders), out = [];

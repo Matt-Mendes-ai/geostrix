@@ -37,6 +37,6 @@ export function isNoData(maskBytes, i) {
 // Human-readable line for the import message.
 export function noDataNote(fill) {
   if (!fill.filledCount) return "";
-  return tr(" {filledPct}% of the grid ({filledCount} cells) has no source data (reprojection corners, or tiles that failed to download). Those cells are left out: no 3D surface and no ground there for modelling, inversions or collar checks; only draped map layers sit at the mean elevation {fillValue} m.", { filledPct: fill.filledPct.toFixed(1), filledCount: fill.filledCount.toLocaleString(), fillValue: fill.fillValue.toFixed(0) });
+  return tr(" {filledPct}% of the grid ({filledCount} cells) has no source data (reprojection corners, or tiles that failed to download). Those cells are left out: no 3D surface or ground there; only draped map layers sit at the mean elevation {fillValue} m.", { filledPct: fill.filledPct.toFixed(1), filledCount: fill.filledCount.toLocaleString(), fillValue: fill.fillValue.toFixed(0) });
 }
 

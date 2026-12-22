@@ -57,7 +57,7 @@ test("a thrown message comes back as an error, not a hang", async () => {
 test("wired: runFilter awaits the worker; the worker file is the one Vite bundles", () => {
   const m = readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
   assert.match(m, /const \{ applyGridFilterAsync \} = await import\("\.\.\/lib\/gridFilterClient\.js"\);/);
-  assert.match(m, /const out = await applyGridFilterAsync\(\{ nx: g\.nx, ny: g\.ny, dx: g\.dx, dy: g\.dy, values \}, filt\.kind,/);
+  assert.match(m, /const out = await applyGridFilterAsync\(\{ \.\.\.gm, values \}, filt\.kind,/);
   const c = readFileSync(new URL("../src/lib/gridFilterClient.js", import.meta.url), "utf8");
   assert.match(c, /new Worker\(new URL\("\.\/gridFilter\.worker\.js", import\.meta\.url\), \{ type: "module" \}\)/);
 });

@@ -36,3 +36,11 @@ export function placeEulerSolutions(d, { levelM = null, groundAt = null } = {}) 
   }
   return { z, placed: byLevel + byTerrain, byLevel, byTerrain, missing };
 }
+
+// TASKS.csv #5352 — Euler's depth comes out in the unit of the grid's cells, so the engine is given metres (k: metres in one unit of the project's
+// coordinates, 1 in a metre project) and the solutions' x and y go back to the project's unit. g: the raster's grid; windowM: metres, blank = 10 cells.
+export function eulerRequest(g, k, { si, windowM = null } = {}) {
+  const dx = g.dx * k, dy = g.dy * k;
+  return { op: "euler", nx: g.nx, ny: g.ny, dx, dy, x0: g.x0 * k, yTop: g.yTop * k, values: g.values, structural_index: Number(si), window: Number(windowM) > 0 ? Number(windowM) : Math.round(10 * Math.max(dx, dy)), observation_elevation: 0 };
+}
+export const eulerOnMap = (d, k) => (k === 1 ? d : { ...d, x: d.x.map((v) => v / k), y: d.y.map((v) => v / k) });

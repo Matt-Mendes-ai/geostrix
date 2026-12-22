@@ -2,6 +2,7 @@
 // drainage ranking and the follow-up reaches, for ONE sample type at a time (active sediment, moss mat, heavy-mineral
 // concentrate, BLEG and water are different measurements and are never ranked together - Fletcher & Day 1989 on how
 // hydraulic sorting makes gold in sediments depend on site and fraction; Matysek & Day 1988 on moss mats).
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
 import { gridGeometry, snapSite, subcatchments, siteTree, hawkes, reachUpstream, strahler, streamPolylines } from "./hydrology.js";
 import { valueIn } from "./geochem.js";
 import { quantileSorted, surfaceThresholdIn } from "./thresholds.js"; // surfaceThresholdIn: #5140
@@ -15,7 +16,7 @@ export const DEFAULT_CATCHMENT_OPTS = { medium: "stream sediment", symbol: null,
 // samples: the project's surface samples; route: hydrology routeTerrain result; terrain; opts; ctx { units, thresholds, mapLayers }
 export function analyseCatchments(samples, route, terrain, opts, { units = {}, thresholds = [], mapLayers = [] } = {}) {
   const o = { ...DEFAULT_CATCHMENT_OPTS, ...opts };
-  const g = gridGeometry(terrain), cellKm2 = (g.dx * g.dy) / 1e6;
+  const g = gridGeometry(terrain), u = mapUnitMetres(), cellKm2 = (g.dx * u * (g.dy * u)) / 1e6; // u: #5352 — square feet read 10.8 times the area
   const minCells = Math.max(2, Math.round(o.minAreaKm2 / cellKm2));
   const unit = units[o.symbol] || "ppm";
   const notes = [];
@@ -67,7 +68,7 @@ export function analyseCatchments(samples, route, terrain, opts, { units = {}, t
     const areaKm2 = tree.total[k] * cellKm2;
     const lith = mix ? [...mix[k].entries()].sort((a, b) => b[1] - a[1]).map(([u, n]) => ({ unit: u, pct: (100 * n) / Math.max(1, tree.total[k]) })) : null;
     return {
-      k, sampleIndex: i, sample_id: s.sample_id, x: s.x, y: s.y, value: v, placed: true, cell: c, moved: placed[k].moved,
+      k, sampleIndex: i, sample_id: s.sample_id, x: s.x, y: s.y, value: v, placed: true, cell: c, moved: placed[k].moved * u,
       areaKm2, ownKm2: tree.own[k] * cellKm2, order: so[c], down: tree.down[k], upstream: tree.kids[k],
       productivity: hawkes(v, background, areaKm2), anomalous: threshold != null && v != null && v >= threshold, lith,
     };
@@ -81,7 +82,7 @@ export function analyseCatchments(samples, route, terrain, opts, { units = {}, t
     if (r.followUp) {
       const path = reachUpstream(r.cell, route.dir, route.acc, g.w, g.h, minCells, (cc) => cc !== r.cell && isSiteCell(cc));
       r.reach = path.map((cc) => g.toXY(cc));
-      r.reachM = r.reach.reduce((a, p, j) => (j ? a + Math.hypot(p[0] - r.reach[j - 1][0], p[1] - r.reach[j - 1][1]) : 0), 0);
+      r.reachM = r.reach.reduce((a, p, j) => (j ? a + Math.hypot(p[0] - r.reach[j - 1][0], p[1] - r.reach[j - 1][1]) * u : 0), 0);
     }
   });
   const ranked = results.filter((r) => r.placed && r.productivity != null).sort((a, b) => b.productivity - a.productivity);

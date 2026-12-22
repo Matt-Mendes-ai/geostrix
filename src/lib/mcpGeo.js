@@ -11,6 +11,8 @@ import { localDate } from "./localDate.js";
 import { rasterMethodOf, rasterUnitOf } from "./rasterMethod.js";
 import { SURVEY_METHODS, surveyKey } from "./geophysSurveys.js";
 import { t as tr } from "./i18n.js";
+import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
+import { madeInFeet } from "./feetGrids.js"; // TASKS.csv #5352
 
 class GeoToolError extends Error { constructor(m) { super(m); this.toolMessage = true; } } // its message is for the app (mcpTools runTool, runChange)
 const fail = (m) => { throw new GeoToolError(m); };
@@ -25,8 +27,9 @@ export function listRastersSurveys(snap) {
     return {
       id: str(r.id, 60), name: str(r.name, 120), kind: r.grid ? "grid" : "picture",
       ...(m ? { method: SURVEY_METHODS[m].label } : {}), ...(rasterUnitOf(r) ? { unit: str(rasterUnitOf(r), 24) } : {}),
-      ...(r.grid ? { cells: `${r.grid.nx} x ${r.grid.ny}`, cell_m: sig(r.grid.dx) } : {}),
+      ...(r.grid ? { cells: `${r.grid.nx} x ${r.grid.ny}`, cell_m: sig(r.grid.dx * mapUnitMetres()) /* #5352 */ } : {}),
       visible: r.visible !== false, ...(r.provenance?.tool ? { made_by: str(r.provenance.tool, 100) } : r.filter?.label ? { made_by: str(r.filter.label, 100) } : {}),
+      ...(madeInFeet(r, snap.project) ? { warning: "Made in feet by an earlier version: its values may be wrong. Run the filter again." } : {}), // #5352
     };
   });
   const counts = new Map();
