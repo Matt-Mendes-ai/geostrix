@@ -1698,7 +1698,7 @@
   "{overReplaced} over-range result(s) replaced by the sample's ore-grade re-assay.": "{overReplaced} resultado(s) sobre el rango reemplazado(s) por el reensaye de alta ley de la muestra.",
   "{overKept} over-range result(s) with no re-assay kept as '>limit'.": "{overKept} resultado(s) sobre el rango sin reensaye conservado(s) como '>límite'.",
   "{reruns} lab re-run(s) not used (the original result is kept; re-runs are a QC check).": "{reruns} repetición(es) de laboratorio no usada(s) (se conserva el resultado original; las repeticiones son un control de calidad).",
-  "{conflicts} sample(s) with two different methods for one element: the first in the file is used.": "{conflicts} muestra(s) con dos métodos distintos para un elemento: se usa el primero del archivo.",
+  "{conflicts} sample(s) with two results for one element: the first in the file is used.": "{conflicts} muestra(s) con dos resultados para un elemento: se usa el primero del archivo.",
   "{unknownAnalyte} row(s) with an analyte that is not an element were skipped.": "Se omitieron {unknownAnalyte} fila(s) con un analito que no es un elemento.",
   "marchingCubes: origin/spacing must be finite numbers": "marchingCubes: el origen/espaciamiento debe ser un número finito",
   "marchingCubes: isoLevel must be a finite number": "marchingCubes: isoLevel debe ser un número finito",
