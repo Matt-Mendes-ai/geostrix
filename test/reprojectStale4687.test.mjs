@@ -16,7 +16,7 @@ import { payloadFromFields, emptyFields } from "../src/lib/projectFields.js";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.window = globalThis;
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-globalThis.__geostrixConfirm = { host: (q) => q.resolve(q.kind === "confirm" ? true : q.kind === "choice" ? null : undefined), waiting: [], started: true, expired: false };
+globalThis.__geostrixConfirm = { host: (q) => q.resolve(q.kind === "confirm" ? true : q.kind === "choice" ? (q.choices.some((c) => c.value === "discard") ? "discard" : null) : undefined), waiting: [], started: true, expired: false };
 let fileContent = null, saved = null;
 globalThis.window.desktop = {
   saveFile: async ({ content }) => { saved = content; return { ok: true, filePath: "C:/tmp/b.geostrix.json" }; },

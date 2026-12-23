@@ -29,7 +29,7 @@ for (const yes of [true, false]) {
       let landed; await m.run(() => { landed = job.landing(); }, 60); // A's job finishes: A is marked unsaved and waits
       assert.equal(m.s.workspaceTabs[0].dirty, true);
       await m.run(() => m.s.newWorkspaceTab(), 200); // and a tab is added
-      await m.run(() => asked[0].resolve(yes), 200);
+      await m.run(() => asked[0].resolve(yes ? "discard" : "cancel"), 200); // Save / Don't save / Cancel since #5429
       await p;
       const a = m.s.workspaceTabs[0];
       assert.deepEqual(ids(m), yes ? ["A", undefined] : ["A", "B", undefined]);
@@ -46,9 +46,9 @@ test("the tab being closed changed while the question was up: it is asked about 
     hold();
     let p; await m.run(() => { p = m.s.closeWorkspaceTab(m.s.activeTabId); });
     await m.run(() => m.s.setCollars(collar("B2")));
-    await m.run(() => asked[0].resolve(true), 200);
+    await m.run(() => asked[0].resolve("discard"), 200);
     assert.equal(asked.length, 2, "asked about what changed");
-    await m.run(() => asked[1].resolve(false), 200);
+    await m.run(() => asked[1].resolve("cancel"), 200);
     await p;
     assert.deepEqual(ids(m), ["A", "B2"]);
   } finally { await m.unmount(); }

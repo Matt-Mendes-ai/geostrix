@@ -13,10 +13,10 @@ export function commitTyping(doc = globalThis.document) {
 // What a menu action that writes a file waits for. The exports take the box being typed in; Save and Save as also apply an open window's edits (#5428).
 // -> null: go on now. A promise: true to go on once the screen has the values, false: nothing is saved.
 export function readyForFile(action, doc = globalThis.document) {
-  if (!/^(save-project|export-)/.test(action)) return null;
+  if (!/^(save-|export-)/.test(action)) return null;
   const typed = commitTyping(doc);
   const apply = () => {
-    const applied = /^save-project/.test(action) ? applyHeld() : null;
+    const applied = /^save-/.test(action) ? applyHeld() : null;
     if (applied === null) return true;
     return applied ? new Promise((resolve) => setTimeout(() => resolve(true), 0)) : false;
   };

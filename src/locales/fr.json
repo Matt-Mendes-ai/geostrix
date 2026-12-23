@@ -7773,7 +7773,6 @@
   "Linear": "Linéaire",
   "Log (each decade the same share of the colours)": "Logarithmique (chaque décade la même part des couleurs)",
   "These values span {d} decades: on a linear scale most points share the lowest colours. A log scale spreads them.": "Ces valeurs couvrent {d} décades : sur une échelle linéaire, la plupart des points partagent les couleurs les plus basses. Une échelle logarithmique les étale.",
-  "Close \"{name}\" without saving? Unsaved changes will be lost.": "Fermer « {name} » sans enregistrer ? Les modifications non enregistrées seront perdues.",
   "log scale": "échelle log",
   "This will create {n} sections. Continue?": "Cela créera {n} coupes. Continuer ?",
   "Also cover the visible block models": "Couvrir aussi les modèles de blocs visibles",
@@ -14670,7 +14669,6 @@
   "Cancel — I'll save first": "Annuler — j'enregistre d'abord",
   "Install without saving": "Installer sans enregistrer",
   "This project has unsaved changes.": "Ce projet a des modifications non enregistrées.",
-  "Autosave keeps a periodic snapshot, but it may not include your most recent edits. Quit anyway?": "L'enregistrement automatique garde une copie périodique, mais elle peut ne pas contenir vos dernières modifications. Quitter quand même ?",
   "Quit Without Saving": "Quitter sans enregistrer",
   "% of the logged metres ({n})": "% des mètres consignés ({n})",
   "Add all units": "Ajouter toutes les unités",
@@ -17299,5 +17297,8 @@
   "Keep editing": "Continuer l’édition",
   "Don't save": "Ne pas enregistrer",
   "The table has unsaved changes.": "Le tableau contient des modifications non enregistrées.",
-  "Close and lose the points you placed?": "Fermer et perdre les points placés ?"
+  "Close and lose the points you placed?": "Fermer et perdre les points placés ?",
+  "Unsaved changes in:": "Modifications non enregistrées dans :",
+  "Autosave may not have your latest edits.": "L’enregistrement automatique peut ne pas contenir vos dernières modifications.",
+  "\"{name}\" has unsaved changes.": "« {name} » contient des modifications non enregistrées."
 }

@@ -87,7 +87,7 @@ test("#3995 main.js: the three questions ask the window (a hung renderer still r
   // (2) quit without saving, one set of questions at a time, the confirmed close let through
   assert.match(m, /let closeAsking = false, closeConfirmed = false;/);
   assert.match(m, /if \(!rendererDirty && !\[\.\.\.sectionTabs\.keys\(\)\]\.some\(\(id\) => sectionUnsaved\.has\(id\)\)\) return; \/\/ nothing to ask: it closes as it is/, "no question: the close is not held");
-  assert.match(m, /buttons: \[\{ label: "Quit Without Saving", value: "quit" \}, \{ label: "Cancel", value: "cancel", primary: true \}\], cancelValue: "cancel"/, "Cancel is the default");
+  assert.match(m, /buttons: \[\{ label: "Cancel", value: "cancel" \}, \{ label: "Quit Without Saving", value: "quit" \}, \{ label: "Save", value: "save", primary: true, needsWindow: true \}\], cancelValue: "cancel"/, "Save is the default; Escape still cancels (#5429)");
   assert.match(m, /if \(closeAsking\) return; \/\/ a second click on the X while the question is up/);
   assert.match(m, /closeConfirmed = true;\n\s+mainWindow\.close\(\);\n\s+\} finally \{ closeAsking = false; closeConfirmed = false; \}/);
   // (3) sections with unsaved lines: on the main window's close and on a section window's own

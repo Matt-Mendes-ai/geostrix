@@ -8,16 +8,17 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, session, shell, protocol, cli
 // event. Fixed at the source (see mainWindow.on("close", ...) below) with a real, always-visible native
 // confirm dialog instead, driven by a dirty-state flag the renderer now pushes over IPC.
 let rendererDirty = false;
+let dirtyNames = []; // TASKS.csv #5429 — the changed projects, sent only when one of them is not the one shown: the close question names them
 // TASKS.csv #3995 — the three questions the main process asks the person (install an update with unsaved work, quit without saving, close section windows with unsaved lines) are put in the
 // window's in-app dialog (electron/mainAsk.js: an IPC round trip), and in the OS box only when the window cannot answer (hung, gone, no dialog host): quitting a hung app still works.
 // STAY NATIVE ON PURPOSE (each says why where it is): the crashed renderer ('GeoStrix stopped': nothing in-app can draw), a network folder (\\host may be sent sign-in details), an AI app's
 // request to read / change the project and its download request (security questions: an OS dialog cannot be drawn, clicked or answered by page content or a script in the renderer, which is the
 // point of asking there). The 'may these sections close?' check a project load makes is in-app too since #4000 (an async invoke; it was a synchronous call that could only show an OS box).
 const nativeAsk = async (win, spec) => {
-  const i = (v) => spec.buttons.findIndex((b) => b.value === v);
+  const buttons = spec.buttons.filter((b) => !b.needsWindow), at = (v) => buttons.findIndex((b) => b.value === v); // #5429 — no Save from the OS box: the window that would save cannot answer
   const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: "warning", title: spec.title, message: spec.message, detail: spec.detail || undefined, noLink: true,
-    buttons: spec.buttons.map((b) => b.label), defaultId: Math.max(0, spec.buttons.findIndex((b) => b.primary)), cancelId: Math.max(0, i(spec.cancelValue)) });
-  return spec.buttons[r.response]?.value ?? spec.cancelValue;
+    buttons: buttons.map((b) => b.label), defaultId: buttons.some((b) => b.primary) ? buttons.findIndex((b) => b.primary) : Math.max(0, at(spec.cancelValue)), cancelId: Math.max(0, at(spec.cancelValue)) });
+  return buttons[r.response]?.value ?? spec.cancelValue;
 };
 const { createAsker } = require("./mainAsk.js"); // TASKS.csv #3995 — the main process's questions in the window's own dialog, native when it cannot answer
 const askRenderer = createAsker({ ipc: ipcMain, nativeAsk }); // after its require: the other order threw 'Cannot access createAsker before initialization' and the app never started
@@ -472,11 +473,11 @@ function createMainWindow() {
         if (rendererDirty) {
           const answer = await askRenderer(mainWindow, {
             title: "Unsaved changes",
-            message: "This project has unsaved changes.",
-            detail: "Autosave keeps a periodic snapshot, but it may not include your most recent edits. Quit anyway?",
-            buttons: [{ label: "Quit Without Saving", value: "quit" }, { label: "Cancel", value: "cancel", primary: true }], cancelValue: "cancel",
+            ...(dirtyNames.length ? { message: "Unsaved changes in:", detail: dirtyNames.join(", ") } : { message: "This project has unsaved changes.", detail: "Autosave may not have your latest edits." }),
+            buttons: [{ label: "Cancel", value: "cancel" }, { label: "Quit Without Saving", value: "quit" }, { label: "Save", value: "save", primary: true, needsWindow: true }], cancelValue: "cancel",
           });
-          if (answer !== "quit") return;
+          if (answer === "save") { if (!mainWindow || mainWindow.isDestroyed() || !(await saveForClose(mainWindow))) return; }
+          else if (answer !== "quit") return;
           rendererDirty = false;
         }
         if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -495,7 +496,20 @@ function createMainWindow() {
   });
 }
 
-ipcMain.on("set-dirty-state", (_e, dirty) => { rendererDirty = !!dirty; });
+ipcMain.on("set-dirty-state", (_e, dirty, names) => { rendererDirty = !!dirty; dirtyNames = Array.isArray(names) ? names.slice(0, 12).map((n) => String(n).slice(0, 80)) : []; });
+
+// TASKS.csv #5429 — Save on the close question: the window saves (asking where for a new project) and says whether all of it is on disk. No time limit: a file dialog can be up.
+// A window that dies or hangs meanwhile answers no, and GeoStrix stays open.
+function saveForClose(win) {
+  return new Promise((resolve) => {
+    const wc = win.webContents;
+    const done = (ok) => { ipcMain.removeListener("saved-for-close", onDone); wc.removeListener("render-process-gone", gone); wc.removeListener("unresponsive", gone); resolve(ok); };
+    const onDone = (e, ok) => { if (e.sender === wc) done(ok === true); };
+    const gone = () => done(false);
+    ipcMain.on("saved-for-close", onDone); wc.on("render-process-gone", gone); wc.on("unresponsive", gone);
+    wc.send("menu", "save-for-close");
+  });
+}
 
 // ---------- TASKS.csv #598 — Help > Report a problem ----------
 // No server (offline + privacy pillars): the renderer builds a zip the USER sends. These handlers give it what only

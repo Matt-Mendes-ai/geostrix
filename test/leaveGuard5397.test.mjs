@@ -109,7 +109,7 @@ test("the box being typed in is left so it reads its text, and gets the focus ba
 
 test("wiring: Save, Save as and the exports take the box first; the app's close asks about a window's own edits", () => {
   const app = read("src/App.jsx");
-  assert.match(app, /const ready = readyForFile\(action\); if \(ready\) ready\.then\(\(go\) => \{ if \(go\) menuRef\.current\(action\); \}\)/);
+  assert.match(app, /const ready = readyForFile\(action\); if \(ready\) ready\.then\(\(go\) => \{ if \(go\) menuRef\.current\(action\); /);
   assert.match(app, /const anyDirty = [^\n]*useUnsavedHeld\(\)|const held = useUnsavedHeld\(\);[\s\S]{0,200}const anyDirty = [^\n]*held/);
 });
 

@@ -40,7 +40,7 @@ import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
 import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings, setFormationMeanings /* #5278 */ } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
 import { titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv #3611 / #3612 — the project's title, apart from its file's name
-import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
+import { askConfirm, askChoice } from "./confirmDialog.js"; // TASKS.csv #3957
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
@@ -1686,6 +1686,29 @@ export function StoreProvider({ children }) {
     if (tabId === activeTabId && !(await sectionWindowsMayClose())) return; // #2620 — closing the shown project closes its section windows
     await closeNow(tabId, null);
   });
+  // TASKS.csv #5429 — saves one tab for a close: shown first, so a Save As dialog is about the project on screen. -> true: it is on disk, unchanged since
+  const saveTab = useLatestCallback(async (tabId) => {
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    if (autosaveTabsRef.current.activeTabId !== tabId) {
+      await switchToTab(tabId); await whenProjectLoaded(); await settle();
+      if (autosaveTabsRef.current.activeTabId !== tabId) return false;
+    }
+    const res = await saveProject();
+    if (!res.ok && (res.error || res.inUse)) (await saveLazy()).saveFailed(res, () => saveProject({ saveAs: true }));
+    await settle();
+    return !!res.ok && !autosaveTabsRef.current.activeTabDirty;
+  });
+  // Save on the app's close question: every tab with unsaved changes, one at a time. -> true: none is left unsaved
+  const saveAllForClose = useLatestCallback(async () => {
+    const tried = new Set();
+    for (;;) {
+      const { workspaceTabs: tabs, activeTabId: shown, activeTabDirty: dirty } = autosaveTabsRef.current;
+      const id = dirty ? shown : tabs.find((t) => t.id !== shown && t.dirty)?.id;
+      if (!id) return true;
+      if (tried.has(id) || !(await saveTab(id))) return false;
+      tried.add(id);
+    }
+  });
   // TASKS.csv #4743 — on the tabs as they are NOW (a question waits: a job can finish, a project can be opened meanwhile). `agreed`: the
   // tab's change count the person said to discard; changed since, they are asked again
   const closeNow = useLatestCallback(async (tabId, agreed) => {
@@ -1693,7 +1716,11 @@ export function StoreProvider({ children }) {
     if (!tab) return;
     const dirty = tabId === activeTabId ? activeTabDirty : tab.dirty, edits = editsRef.current.get(tabId) || 0;
     if (dirty && agreed !== edits) {
-      if (await askConfirm(tr("Close \"{name}\" without saving? Unsaved changes will be lost.", { name: tabId === activeTabId ? project.name : tab.name }))) await closeNow(tabId, edits);
+      // TASKS.csv #5429 — Save is offered here as on the app's close
+      const answer = await askChoice(tr("\"{name}\" has unsaved changes.", { name: tabId === activeTabId ? project.name : tab.name }),
+        [{ label: tr("Cancel"), value: "cancel" }, { label: tr("Don't save"), value: "discard" }, { label: tr("Save"), value: "save", primary: true }]);
+      if (answer === "discard") await closeNow(tabId, edits);
+      else if (answer === "save" && await saveTab(tabId)) await closeNow(tabId, null);
       return;
     }
     const remaining = workspaceTabs.filter((t) => t.id !== tabId);
@@ -2321,7 +2348,7 @@ export function StoreProvider({ children }) {
     stripLogRequest, requestStripLogRedraw, clearStripLogRequest, // TASKS.csv #3873 (a)
     layoutPrintRequest, requestLayoutPrint, // TASKS.csv #908
     newProject, saveProject, openProject,
-    workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, projectLoading, whenProjectLoaded /* #3931 */,
+    workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, saveAllForClose, projectLoading, whenProjectLoaded /* #3931 */,
     checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws
     getProjectToken, isSameProject, addVoxelModelToTab, // #466

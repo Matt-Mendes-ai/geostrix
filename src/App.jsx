@@ -6,7 +6,7 @@ import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.cs
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
 import { readyForFile } from "./lib/commitTyping.js"; // TASKS.csv #5399
-import { useUnsavedHeld } from "./lib/leaveGuard.js"; // TASKS.csv #5397
+import { useUnsavedHeld, unsavedHeld } from "./lib/leaveGuard.js"; // TASKS.csv #5397
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
 import { onDataTableOpen } from "./lib/dataTableRequests.js"; // TASKS.csv #3563
@@ -32,7 +32,7 @@ const UpdatePrompt = retryLazy(() => import("./components/UpdatePrompt.jsx")); /
 import { activateOnKey } from "./lib/a11y.js"; // TASKS.csv #296 — keyboard-reachable icon-only controls
 import { DESURVEY_METHODS } from "./lib/desurvey.js"; // TASKS.csv #135 — status-bar desurvey-method picker
 import { closeSectionWindows, onMcpRequest, mcpStatus, onMcpStatus, saveLazy } from "./lib/desktop.js"; // TASKS.csv #2516; the AI App Access pieces: #3190
-import { EXPORT_RESULT_EVENT, onMenu, onSectionSnapshot, onSectionContacts, takeLaunchFile, onLaunchFile, pythonHealth, isSidecarRunning, onUpdaterEvent, downloadUpdate, installUpdate, isDesktop, setDirtyState, captureWindow, problemReportInfo } from "./lib/desktop.js";
+import { EXPORT_RESULT_EVENT, onMenu, onSectionSnapshot, onSectionContacts, takeLaunchFile, onLaunchFile, pythonHealth, isSidecarRunning, onUpdaterEvent, downloadUpdate, installUpdate, isDesktop, setDirtyState, savedForClose, captureWindow, problemReportInfo } from "./lib/desktop.js";
 import ViewerModule from "./modules/ViewerModule.jsx";
 // TASKS.csv #438 — memoised so a store write while the viewer is hidden (FreezeStore below) skips it entirely
 const MemoViewerModule = React.memo(ViewerModule);
@@ -146,7 +146,7 @@ export default function App() {
   useEffect(() => { prewarmAdaptiveMesh(store.terrain); }, [store.terrain]); // TASKS.csv #3588 (8) — the 3D View's adaptive terrain mesh built in a worker from the moment the terrain exists, wherever the user is (the viewer's own effect ran only once it was shown)
   const {
     saveProject, openProject, addLayoutImage, requestedModule, moduleRequestSeq, setSectionContacts, setSectionDraft, setSectionLabels, addPlannedHole,
-    workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, project,
+    workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, saveAllForClose, project,
     checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
     jobNotes = [], dismissJobNote, // TASKS.csv #3953 — a long job's word about its project (cancelled, waiting in another tab, added)
     saveChoice, answerSaveChoice, // TASKS.csv #3638 — the 'save over the recovered file?' question
@@ -385,6 +385,11 @@ export default function App() {
     // TASKS.csv #467 / #4643 / #4644 — say why it was not saved
     else if (res.error || res.inUse) (await saveLazy()).saveFailed(res, () => doSave({ saveAs: true }));
   }, [saveProject]);
+  // TASKS.csv #5429 — Save on the close question: the main process closes only when told all of it is on disk
+  const doSaveForClose = useCallback(async () => {
+    let ok = false;
+    try { ok = (await saveAllForClose()) && !unsavedHeld(); } finally { savedForClose(ok); }
+  }, [saveAllForClose]);
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
   const warnDropped = async (res) => { if (res?.dropped?.length || res?.tieSingular) (await saveLazy()).openNotes(res); };
@@ -532,6 +537,7 @@ export default function App() {
       else if (action === "open-project") doOpen();
       else if (action === "save-project") doSave();
       else if (action === "save-project-as") doSave({ saveAs: true }); // #553
+      else if (action === "save-for-close") doSaveForClose(); // TASKS.csv #5429
       else if (action === "shortcuts") setShortcutsTab("shortcuts");
       else if (action === "help") openHelp(null); // #1966
       else if (action === "about") setShortcutsTab("about");
@@ -547,8 +553,8 @@ export default function App() {
     };
     menuRef.current = run;
     // TASKS.csv #5399 / #5428 — what is being typed, and an open data table's edits on Save, are taken before the project is read; the handler of the render after that runs it
-    return onMenu((action) => { const ready = readyForFile(action); if (ready) ready.then((go) => { if (go) menuRef.current(action); }); else run(action); });
-  }, [doNew, doOpen, doSave, doExportPdf, doExportKmz, runGeoh5Export, runOmfExport, undoSay, redoSay, requestSampleProject]);
+    return onMenu((action) => { const ready = readyForFile(action); if (ready) ready.then((go) => { if (go) menuRef.current(action); else if (action === "save-for-close") savedForClose(false); }); else run(action); });
+  }, [doNew, doOpen, doSave, doSaveForClose, doExportPdf, doExportKmz, runGeoh5Export, runOmfExport, undoSay, redoSay, requestSampleProject]);
 
   // TASKS.csv #31 — Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z (also Ctrl+Y for redo, a common Windows habit).
   // Deliberately a plain window keydown listener rather than an Electron menu accelerator (see the
@@ -587,10 +593,12 @@ export default function App() {
   // the original beforeunload handler below, since a real browser DOES show a working native prompt.
   const held = useUnsavedHeld(); // TASKS.csv #5397 — a window with edits of its own (the data table) counts too
   const anyDirty = activeTabDirty || workspaceTabs.some((t) => t.id !== activeTabId && t.dirty) || held;
+  const otherDirty = workspaceTabs.filter((t) => t.id !== activeTabId && t.dirty).map((t) => t.name); // #5429 — named in the close question
+  const dirtyNames = otherDirty.length ? [...(activeTabDirty ? [project.name] : []), ...otherDirty] : [];
   useEffect(() => {
     if (!isDesktop) return;
-    setDirtyState(anyDirty);
-  }, [anyDirty]);
+    setDirtyState(anyDirty, dirtyNames);
+  }, [anyDirty, dirtyNames.join("\n")]);
   useEffect(() => {
     if (isDesktop) return;
     const onBeforeUnload = (e) => { if (anyDirty) { e.preventDefault(); e.returnValue = ""; } };
