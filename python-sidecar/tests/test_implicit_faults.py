@@ -43,7 +43,7 @@ def test_fault_offsets_the_contact():
     # TASKS.csv #5528 — and the surface itself is broken there: two flat sheets that reach the fault, nothing strung between them (it had 32 vertices there)
     top = faulted.surfaces[1]
     v, f = np.asarray(top.vertices), np.asarray(top.faces)
-    assert faulted.remeshed == {"split": ["top"], "filled": [], "ramped": [], "torn": []} and plain.remeshed == {"split": [], "filled": ["top"], "ramped": [], "torn": []}, (faulted.remeshed, plain.remeshed)
+    assert faulted.remeshed == {"split": ["top"], "filled": [], "ramped": []} and plain.remeshed == {"split": [], "filled": ["top"], "ramped": []}, (faulted.remeshed, plain.remeshed)
     # #5529 — without the fault GemPy's own mesh had a 67 x 67 m hole at (517, 517) where the field crosses the contact's value: filled
     p, g = np.asarray(plain.surfaces[0].vertices), np.asarray(plain.surfaces[0].faces)
     assert abs(np.cross(p[g[:, 1]] - p[g[:, 0]], p[g[:, 2]] - p[g[:, 0]])[:, 2].sum() / 2 - 1e6) < 1, "one sheet over the whole box"
@@ -51,6 +51,18 @@ def test_fault_offsets_the_contact():
     assert np.ptp(v[f][:, :, 2], axis=1).max() < 5
     assert abs(v[v[:, 2] > 550][:, 0].max() - 500) < 1 and abs(v[v[:, 2] < 550][:, 0].min() - 500) < 1
     assert sorted(set(faulted.block["ids"])) == sorted(set(plain.block["ids"])) == [1, 2]
+
+
+def test_coarse_block():
+    """TASKS.csv #5528 — at the app's default Resolution (cells of 85 m and more) the surface is broken at the fault all the same: it is meshed on its own
+    nodes, which come back neither in the block nor among the exact points."""
+    r = _req(True).model_dump()
+    r["resolution"], r["evaluate_at"] = [12, 12, 8], [[450.0, 500.0, 560.0], [550.0, 500.0, 560.0]]
+    o = implicit_model(ImplicitModelRequest(**r))
+    v = np.asarray(o.surfaces[1].vertices)
+    assert o.remeshed["split"] == ["top"] and not ((v[:, 2] > 502) & (v[:, 2] < 575)).any(), o.remeshed
+    assert len(o.block["ids"]) == 12 * 12 * 8 and o.evaluated == [2, 1], o.evaluated  # 560 m: under the top on the west side, above it on the east
+    print("coarse block: broken at the fault, block and exact points as before")
 
 
 def _stack_req(offsets=None, second_fault=False, f1_offsets_f2=False):
@@ -91,5 +103,6 @@ def test_fault_offsets_choice():
 
 if __name__ == "__main__":
     test_fault_offsets_the_contact()
+    test_coarse_block()
     test_fault_offsets_choice()
     print("ALL PASSED")
