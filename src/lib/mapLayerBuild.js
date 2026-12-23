@@ -53,15 +53,15 @@ export function buildLayer(parsed, { sourceName, projectEpsg, qml, sourceOverrid
   let crsNote;
   if (mineSrc) { // #2684
     const T = mineSource.kind === "tie" && dst ? mineChoiceToProject(mineSource, dst) : null;
-    if (T) transform = (x, y) => { const r = T(x, y); return Number.isFinite(r[0]) && Number.isFinite(r[1]) ? r : [x, y]; };
+    if (T) transform = T;
     const grid = mineSource.name ? ` (${mineSource.name})` : "";
     crsNote = mineSource.kind === "tie" ? (T ? `read on the project's mine grid${grid} (the Source CRS set), into EPSG:${dst} through its tie` : `the mine grid${grid} could not be brought into EPSG:${dst ?? "?"}: kept its own numbers`)
       : mineSource.kind === "local" ? `read as the project's local grid${grid} (the Source CRS set): its numbers kept` : "no mine grid in the project to read it on: kept its own numbers";
   } else if (tie && src && (Number(src) === Number(tie.epsg) || getProj4DefSync(src))) { // #2320
-    transform = (x, y) => { const r = fileToLocal(tie, x, y, src); return r ? [r.x, r.y] : [x, y]; };
+    transform = (x, y) => { const r = fileToLocal(tie, x, y, src); return r ? [r.x, r.y] : [NaN, NaN]; };
     crsNote = `brought into the local grid through its tie to EPSG:${tie.epsg} (from EPSG:${src})`;
   } else if (src && dst && src !== dst && getProj4DefSync(src) && getProj4DefSync(dst)) {
-    transform = (x, y) => { const r = reprojectXY(x, y, src, dst); return r ? [r.x, r.y] : [x, y]; };
+    transform = (x, y) => { const r = reprojectXY(x, y, src, dst); return r ? [r.x, r.y] : [NaN, NaN]; };
     const datum = datumNote(src, dst); // #1244 — NAD27 and the like: how good the shift is; with dst, NAD83 <-> CSRS (#4159)
     crsNote = `reprojected ${crsLabel(src)} → ${crsLabel(dst)}${datum ? ` ⚠ ${datum}` : ""}`; // names: #2774
   } else if (src && dst && src !== dst) {
@@ -84,7 +84,7 @@ export function buildLayer(parsed, { sourceName, projectEpsg, qml, sourceOverrid
       let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
       for (const part of (f.parts && f.parts.length ? f.parts : [f.geometry || []])) for (const pt of part) { const x = pt[0], y = pt[1]; if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }
       if (!Number.isFinite(a)) return false;
-      const cs = [tf(a, b), tf(a, d), tf(c, b), tf(c, d)];
+      const cs = [tf(a, b), tf(a, d), tf(c, b), tf(c, d)].filter((q) => Number.isFinite(q[0]) && Number.isFinite(q[1])); // a corner the CRS cannot hold: #5425
       const xs = cs.map((q) => q[0]), ys = cs.map((q) => q[1]);
       return Math.max(...xs) >= clipTo[0] && Math.min(...xs) <= clipTo[2] && Math.max(...ys) >= clipTo[1] && Math.min(...ys) <= clipTo[3];
     });
@@ -93,6 +93,8 @@ export function buildLayer(parsed, { sourceName, projectEpsg, qml, sourceOverrid
   }
   const norm = normalizeMapLayer(parsed, transform);
   if (!norm.features.length) return null;
+  // TASKS.csv #5425 — with the CRS note, so every map route says it (English, as the note: it is kept with the layer)
+  if (norm.damaged) { const at = [...new Set(norm.damaged.map((d) => d.feature))]; crsNote += `; ${norm.damaged.length} damaged part(s) left out: features ${at.slice(0, 5).join(", ")}${at.length > 5 ? ", …" : ""}`; }
   const qmlField = findField(norm.fields, qml?.field);
   let styleField = qmlField || guessStyleField(norm.fields);
   if (!qmlField && styleField && isIdField(norm.features, styleField)) styleField = norm.fields.find((f) => f !== styleField && !isIdField(norm.features, f)) || styleField; // #1600 - not a sample number

@@ -66,7 +66,7 @@ test("wired: the boundary, claim, Geological Mapping and 3D View routes say it",
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const g = read("modules/GeophysicsModule.jsx");
   assert.match(g, /const hurt = damagedSaid\(\[\.\.\.\(gj\?\.damaged \|\| \[\]\)\.filter\(\(d\) => d\.why !== "point"\), \.\.\.damaged\]\);/);
-  assert.equal((g.match(/hurt\?\.text\]\.filter\(Boolean\)\.join\("; "\)/g) || []).length, 2, "with and without a CRS in the file");
+  assert.equal((g.match(/hurt\?\.text\]\.filter\(Boolean\)\.join\("; "\)/g) || []).length, 3, "with and without a CRS in the file, and a KML (#5425)");
   assert.equal((g.match(/withFailures\(msg, failed, [^;]*batch\.more\)/g) || []).length, 2, "boundaries and claims");
   assert.match(read("components/SurfaceMappingPanel.jsx"), /const hurt = damagedSaid\(layers\.damaged\);/);
   assert.match(read("modules/viewer/importPipelineImpl.js"), /if \(layers\.damaged\?\.length\) \{ const hurt = [^\n]*damagedSaid\(layers\.damaged\)/);

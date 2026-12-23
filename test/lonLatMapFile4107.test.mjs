@@ -47,7 +47,7 @@ test("the file-name helpers", () => {
 test("the pipeline's importAsMapLayer reaches it, and sendToMapLayers takes the file's own CRS where a shapefile has a .prj", () => {
   const pipe = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.match(pipe, /if \(LONLAT_MAP_FILE\.test\(file\.name\)\) \{ addLonLatFile\(file\); return; \}/);
-  assert.match(pipe, /const addLonLatFile = async \(file\) => \{\n\s+try \{\n\s+const layers = await lonLatMapLayers\(file\);[\s\S]*?for \(const l of layers\) await sendToMapLayers\(file, l\);/);
+  assert.match(pipe, /const addLonLatFile = async \(file\) => \{\r?\n\s+try \{\r?\n\s+const layers = await lonLatMapLayers\(file\);[\s\S]*?for \(const l of layers\) await sendToMapLayers\(file, l\);/);
   assert.doesNotMatch(pipe, /tr\("no points, lines or polygons in this file"\)/, "no new words in the notices (the word ceiling, #3899): the existing 'no usable line / polygon features' notice is reused");
   assert.match(pipe, /const declared = parsed\.declaredEpsg \?\? guessEpsgFromPrjWkt\(parsed\.prjWkt\);/);
   assert.match(pipe, /buildLayer\(\{ \.\.\.parsed, epsg: declared \}/);
