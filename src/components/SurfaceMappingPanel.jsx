@@ -20,7 +20,7 @@ import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing,
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
 import { askAdoptCrs, placeIn, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
-import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ } from "../lib/mapLayers.js";
+import { parseQmlStyle, autoCategories, applyQmlToCategories, STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS, /* #2266 */ roundedDegrees, } from "../lib/mapLayers.js";
 import { guessStructureColumns, parseStructureRows, bestStationColumn /* #1826 */, STRUCTURE_CLASSES, structureClass, structureCodeKey, convertEach /* #5004 */ } from "../lib/mapStructures.js"; // TASKS.csv #3590
 import { downholeTableColumns, structureCodeColumn } from "../lib/downholeTableGuess.js"; // TASKS.csv #1722
 import { binaryKind, readStructureWorkbook, structureRowsFromSamples } from "../lib/structureTable.js"; // TASKS.csv #3842
@@ -538,7 +538,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const p = pendingStruct;
     if (!p) return;
     const north = p.north || { ref: "grid", date: "" }; // #547
-    if (north.ref === "magnetic" && !north.date) { setStructMsg({ ok: false, text: tr("Enter the date the measurements were taken — the magnetic declination depends on it.") }); return; }
+    if (north.ref === "magnetic" && !north.date) { setStructMsg({ ok: false, text: tr("Enter the measurement date (for magnetic declination).") }); return; }
     if (!p.cols.x || !p.cols.y || !p.cols.dip || (!p.cols.dipDir && !p.cols.strike)) {
       setStructMsg({ ok: false, text: tr("Pick at least easting, northing, dip, and either dip direction or strike.") });
       return;
@@ -765,8 +765,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
                 aria-label={tr("Zoom the plan to \"{name}\"", { name: l.name })} title={tr("Zoom the plan to \"{name}\"", { name: l.name })} onClick={() => { goToModule("maps"); requestPlanZoom(l.bbox); }} />}
               <Trash2 aria-label={tr("Remove map layer \"{name}\"", { name: l.name })} title={tr("Remove map layer \"{name}\"", { name: l.name })} role="button" tabIndex={0} onKeyDown={activateOnKey} size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} onClick={async () => { if (await askConfirm(tr("Remove \"{name}\"?", { name: l.name }))) removeMapLayer(l.id); }} />
             </div>
+            {roundedDegrees(l) && <div role="status" style={{ ...row, fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Rounded when saved: import again.")}</div>}
             <label style={{ ...row, cursor: terrain ? "pointer" : "default", opacity: terrain ? 1 : 0.45 }}>
-              <input type="checkbox" checked={l.drapeMode === "terrain" && !!terrain} disabled={!terrain} title={!terrain && l.drapeMode === "terrain" ? tr("Flat for now: it drapes on the terrain once one is loaded.") : undefined} /* #1606 */
+              <input type="checkbox" checked={l.drapeMode === "terrain" && !!terrain} disabled={!terrain} title={!terrain && l.drapeMode === "terrain" ? tr("Drapes once a terrain is loaded.") : undefined} /* #1606 */
                 onChange={(e) => updateMapLayer(l.id, { drapeMode: e.target.checked ? "terrain" : "flat" })} />
               <span style={{ color: "var(--color-text-caption)" }}>{tr("Drape on terrain{v}", { v: !terrain ? tr(" (make one in Maps > Terrain first)") /* #1824; one direction, as the Surface structures text (#3381) */ : "" })}</span>
             </label>

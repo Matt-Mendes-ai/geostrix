@@ -85,7 +85,7 @@ export default [
       { says: "Pick at least easting, northing, dip, and either dip direction or strike.", do: "Match the missing columns.", more: "The same mistake shows as No rows had usable coordinates and dip (check the number format; quadrant bearings and text in a dip direction are not read), as Skipped 6 row(s): no azimuth or dip (fix those rows in the source and import again), and, for a MapInfo table, as Select the .TAB together with its .MAP, .ID and .DAT files." },
       { says: "14 dip direction(s) derived from strike by the right-hand rule.", do: "Check your strikes follow the right-hand rule.", more: "Those rows had a strike but no dip direction. If not, the dips face the wrong way." },
       { says: "7 row(s) have a strike and dip direction not 90° apart: the dip direction was used. …", do: "Check those rows in the notebook for left-hand-rule strikes." },
-      { says: "Enter the date the measurements were taken — the magnetic declination depends on it.", do: "Type the date under Measured on." },
+      { says: "Enter the measurement date (for magnetic declination).", do: "Type the date under Measured on." },
       { says: "The project has no coordinate system yet, so true / magnetic north can't be converted to grid north. Choose the project CRS first.", do: "Set the project CRS, then import again." },
     ],
     howto: {

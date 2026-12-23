@@ -1297,7 +1297,8 @@ export function gridToSurveyRows(raster, maxPoints = 20000) {
     if (n <= cap) break;
   }
   const rows = [];
-  for (const k of picked) if (k >= 0) rows.push({ x: +(g.x0 + (k % g.nx) * g.dx).toFixed(3), y: +(g.yTop - Math.floor(k / g.nx) * g.dy).toFixed(3), value: vals[k], _src: `${raster.name} (grid)` });
+  const dp = Math.abs(g.x0) <= 360 && Math.abs(g.yTop) <= 90 ? 7 : 3; // cells in longitude / latitude: 3 decimals are about 100 m (#5460)
+  for (const k of picked) if (k >= 0) rows.push({ x: +(g.x0 + (k % g.nx) * g.dx).toFixed(dp), y: +(g.yTop - Math.floor(k / g.nx) * g.dy).toFixed(dp), value: vals[k], _src: `${raster.name} (grid)` });
   return { rows, stride, spacing: [g.dx * stride, g.dy * stride] };
 }
 

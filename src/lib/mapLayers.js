@@ -22,6 +22,7 @@ import { lineWidthPx } from "./lineWidth.js"; // TASKS.csv #5230
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
 import { assignCodeColours } from "./codeColour.js"; // TASKS.csv #4244
 import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
+import { isGeographicCrs } from "./crsDefs.js"; // roundedDegrees, #5460
 
 // ---------- .qml (QGIS layer style) ----------
 
@@ -149,13 +150,28 @@ export function guessStyleField(fields) {
 
 // ---------- normalizing an imported vector layer ----------
 
+const r2 = (v) => Math.round(v * 100) / 100, r7 = (v) => Math.round(v * 1e7) / 1e7;
+const degreesRange = (x, y) => Math.abs(x) <= 360 && Math.abs(y) <= 90;
+// a vertex as it is stored: metres to 1 cm, longitude / latitude to 7 decimals (#5460)
+export const roundXY = (x, y) => (degreesRange(x, y) ? [r7(x), r7(y)] : [r2(x), r2(y)]);
+// a layer from a file in longitude / latitude, saved while vertices were still cut to 2 decimals: every one is in range and has no third decimal,
+// and some have a second one (a graticule or a box drawn in round steps has none). A file with no CRS of its own cannot be told apart: false.
+export function roundedDegrees(layer) {
+  if (!layer?.sourceEpsg || !isGeographicCrs(layer.sourceEpsg)) return false;
+  let fine = 0;
+  for (const f of layer.features || []) for (const part of f.parts || []) for (const [x, y] of part) {
+    if (!degreesRange(x, y) || Math.abs(x - r2(x)) > 1e-9 || Math.abs(y - r2(y)) > 1e-9) return false;
+    if (Math.abs(x * 10 - Math.round(x * 10)) > 1e-6 || Math.abs(y * 10 - Math.round(y * 10)) > 1e-6) fine++;
+  }
+  return fine >= 3;
+}
+
 // `layer`: parser output { name, features: [{ geometry, parts, attributes }], geomType, epsg }.
 // `transform(x, y)` -> [x, y] reprojects into the project CRS (identity when the CRS already matches).
 // Coordinates are stored rounded to 1 cm (same precision decision as store.jsx's generatedSurfaces) —
 // hand-digitized map vertices carry 17 significant digits of noise otherwise. A vertex that reads as longitude / latitude keeps 7 decimals:
 // 2 of them are about 1 km (#5447). A small local grid gets the extra digits too, which costs nothing but text.
 export function normalizeMapLayer(layer, transform = (x, y) => [x, y]) {
-  const r2 = (v) => Math.round(v * 100) / 100, r7 = (v) => Math.round(v * 1e7) / 1e7;
   let xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
   const features = [];
   let withZ = 0, nonZeroZ = 0; // TASKS.csv #1601 — vertices carrying their own elevation (GeoJSON [x, y, z], GPX <ele>)
@@ -169,9 +185,8 @@ export function normalizeMapLayer(layer, transform = (x, y) => [x, y]) {
       if (tx < xmin) xmin = tx; if (tx > xmax) xmax = tx;
       if (ty < ymin) ymin = ty; if (ty > ymax) ymax = ty;
       const zz = Number.isFinite(z) ? z : pi === 0 && Number.isFinite(f.zs?.[vi]) ? f.zs[vi] : Number.isFinite(f.z) ? f.z : null; // GPX: f.z (waypoint), f.zs (track)
-      const r = Math.abs(tx) <= 360 && Math.abs(ty) <= 90 ? r7 : r2;
-      if (zz != null) { withZ++; if (zz !== 0) nonZeroZ++; return [r(tx), r(ty), r2(zz)]; }
-      return [r(tx), r(ty)];
+      if (zz != null) { withZ++; if (zz !== 0) nonZeroZ++; return [...roundXY(tx, ty), r2(zz)]; }
+      return roundXY(tx, ty);
     }));
     if (!parts.length) return;
     features.push({ parts, attributes: f.attributes || {} });

@@ -31,6 +31,7 @@ import { computeMeshVolume } from "./volumetrics.js";
 import { roundVolume } from "./volumeCheck.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
 import { arrMin, arrMax } from "./arrayStats.js";
+import { roundXY } from "./mapLayers.js";
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -161,7 +162,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
         ...ft,
         parts: (ft.parts || []).map((part) => part.map(([px, py, ...rest]) => {
           const [x, y] = xy(px, py);
-          const rx = Math.round(x * 100) / 100, ry = Math.round(y * 100) / 100; // 1 cm, as at import (mapLayers.js)
+          const [rx, ry] = roundXY(x, y); // as at import; a move into degrees keeps 7 decimals (#5460)
           if (rx < x0) x0 = rx; if (rx > x1) x1 = rx; if (ry < y0) y0 = ry; if (ry > y1) y1 = ry;
           return [rx, ry, ...rest];
         })),
@@ -254,7 +255,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < v.length; i += 3) {
         const [x, y] = xy(v[i], v[i + 1]);
-        out[i] = Math.round(x * 100) / 100; out[i + 1] = Math.round(y * 100) / 100; out[i + 2] = v[i + 2];
+        [out[i], out[i + 1]] = roundXY(x, y); out[i + 2] = v[i + 2];
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
       let params = s.params;
