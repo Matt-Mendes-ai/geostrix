@@ -17295,5 +17295,7 @@
   "Click points.": "Cliquez des points.",
   "Turn over 90°.": "Virage de plus de 90°.",
   "Legs too short.": "Segments trop courts.",
-  "other CRS": "autre SCR"
+  "other CRS": "autre SCR",
+  "Unrolled along a bent line · {v2}{v3} · elevation in m": "Déroulée le long d'une ligne brisée · {v2}{v3} · élévation en m",
+  "Unrolled along a bent line · {v2}{v3} · RL in m": "Déroulée le long d'une ligne brisée · {v2}{v3} · RL en m"
 }
