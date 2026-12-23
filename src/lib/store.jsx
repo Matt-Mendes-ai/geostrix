@@ -1811,6 +1811,17 @@ export function StoreProvider({ children }) {
   });
   const startProjectJob = useCallback((o) => jobsRef.current.start(o), []);
   const dismissJobNote = useCallback((id) => setJobNotes((p) => p.filter((n) => n.id !== id)), []);
+  // TASKS.csv #5436 — several files or records imported one after another belong to the project they started in. const gone = startBatch(); then
+  // gone() before each next one (and after an await, before anything is added): true once another project is shown, said once unless quiet.
+  const startBatch = useCallback(() => {
+    const tok = getProjectToken();
+    let told = false;
+    return (quiet = false) => {
+      if (isSameProject(tok)) return false;
+      if (!told && !quiet) { told = true; setJobNotes((p) => [...p.slice(-2), { id: `batch_${Date.now()}`, level: "warning", text: tr("Another project was opened: what was still waiting to be imported was left out.") }]); }
+      return true;
+    };
+  }, [getProjectToken, isSameProject]);
   // After each render: the shown tab holds the live key; a key no tab holds any more is a project closed (its tab gone) or replaced (its tab holds
   // another now: File > Open into the empty tab, a reprojection): its jobs are cancelled. Then the jobs waiting for the shown project land.
   useLayoutEffect(() => {
@@ -2363,6 +2374,7 @@ export function StoreProvider({ children }) {
     checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
+    startBatch, // #5436
     startProjectJob, jobNotes, dismissJobNote, tabIdOfProjectKey, // #3953; tabIdOfProjectKey: #3963
     viewSynced, viewWanted, // #5337
     undo, redo, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, historySeq, undoCheckpoint: commitUndoBurst, // #3184

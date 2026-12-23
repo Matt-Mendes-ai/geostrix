@@ -18,9 +18,10 @@ import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5217 B
 export const OMF_MAX_MB = 1024, BIG_BLOCKS = 500000;
 export const isOmfName = (name) => /\.omf$/i.test(String(name || ""));
 
-// env: { project, cellBudget, addOmfObject, addVoxelModel, setNotices, confirm, read } (read: the reader, replaceable in tests)
+// env: { project, cellBudget, addOmfObject, addVoxelModel, setNotices, confirm, read, gone } (read: the reader, replaceable in tests; gone: #5436,
+// true once another project is shown: nothing is added)
 export async function importOmfFile(file, env) {
-  const { project, cellBudget = null, addOmfObject, addVoxelModel, setNotices, confirm = (m) => askConfirm(m), read = omfToProjectObjectsAsync } = env;
+  const { project, cellBudget = null, addOmfObject, addVoxelModel, setNotices, confirm = (m) => askConfirm(m), read = omfToProjectObjectsAsync, gone = () => false } = env;
   const say = (n) => setNotices((p) => [...p, n]);
   const mb = file.size / 1048576;
   if (mb > OMF_MAX_MB) { say(errorNotice(tr("{name} is {mb} MB, more than the {cap} MB an OMF can be read here in one go. Export a smaller area or fewer elements from the program that wrote it.", { name: file.name, mb: fmtNum(Math.round(mb)), cap: fmtNum(OMF_MAX_MB) }))); return { added: 0 }; }
@@ -37,6 +38,7 @@ export async function importOmfFile(file, env) {
   if (blocks > BIG_BLOCKS && !(await confirm(tr("\"{name}\" holds {n} blocks, about {gb} GB of memory while open, which can slow a laptop. Import it? (A lower cell budget coarsens it.)", { name: file.name, n: blocks.toLocaleString(), gb: (blocks * 0.4e-6).toFixed(1) })))) {
     say(notice(tr("\"{name}\" was not imported.", { name: file.name }))); return { added: 0 };
   }
+  if (gone()) return { added: 0 }; // #5436
   res.omfObjects.forEach((o) => addOmfObject(o));
   res.voxelModels.forEach((m) => addVoxelModel(m));
   const count = (k) => res.omfObjects.filter((o) => o.kind === k).length;

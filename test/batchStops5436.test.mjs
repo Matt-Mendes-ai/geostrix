@@ -1,0 +1,32 @@
+// TASKS.csv #5436 — several files or records imported one after another belong to the project they started in: with another one shown, the batch
+// stops. Before, a question taken down read as Cancel for its own item and the loop went on into the project now shown.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { app, asked, asks, tables, cleanUp } from "./helpers/dbReloadHarness.mjs";
+import { importOmfFile } from "../src/modules/viewer/omfImport.js";
+
+test.after(cleanUp);
+
+test("a database reload asks nothing more and loads nothing once another project is shown", async () => {
+  const rows = () => [{ hole_id: "SYN-1", depth: 5, value: "A" }];
+  tables.pick_tbl = rows(); tables.vein_tbl = rows();
+  const a = await app({ collars: [{ hole_id: "SYN-1", x: 500000, y: 6200000, z: 1000, length: 100 }] });
+  for (const t of ["pick_tbl", "vein_tbl"]) await a.dialogImport(asked(t, "custom", { hole_id: "hole_id", depth: "depth", value: "value" }, {}));
+  a.state.customLayers = a.state.customLayers.map((l) => ({ ...l, rows: l.rows.map((r) => ({ ...r, value: "edited" })) }));
+  tables.pick_tbl = tables.vein_tbl = [...rows(), { hole_id: "SYN-1", depth: 9, value: "B" }];
+  const before = JSON.stringify(a.state.customLayers);
+  asks.said.length = 0;
+  Object.defineProperty(asks, "answer", { configurable: true, get: () => { a.state.moved = true; return null; } }); // taken down: the project changed
+  await a.reload();
+  assert.equal(asks.said.length, 1, "the second table is not asked about");
+  assert.equal(JSON.stringify(a.state.customLayers), before);
+});
+
+test("an OMF read after another project was shown adds nothing", async () => {
+  const added = [];
+  const env = { project: { epsg: 26909, crsSet: true }, addOmfObject: (o) => added.push(o), addVoxelModel: (m) => added.push(m), setNotices: () => {},
+    read: async () => ({ omfObjects: [{ kind: "points" }], voxelModels: [{ cells: [] }] }) };
+  const file = { name: "syn.omf", size: 10, arrayBuffer: async () => new ArrayBuffer(10) };
+  assert.deepEqual(await importOmfFile(file, { ...env, gone: () => true }), { added: 0 });
+  assert.equal(added.length, 0);
+});

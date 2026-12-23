@@ -116,7 +116,7 @@ const GRAVITY_UNIT_RE = /^(mgal|µgal|μgal|ugal)$/i; // TASKS.csv #2947 — gri
 const failedErr = (what, err, details) => { const n = failedNotice(what, err, details); return { info: false, text: n.text, more: n.more, raw: String(err?.message ?? err ?? "").trim() }; };
 
 export default function RasterModule({ embedded = false } = {}) {
-  const { assays = [], assayElements = [], rasters, addRaster, updateRaster, removeRaster, moveRaster /* #2853 */, terrain, project, collars, survey = [] /* #2126 */, boundaries, setLayers, projectIsEmpty, setEpsg, surfaceSamples = [], voxelModels = [], updateGeophysSurvey, geophysSurveys = {}, layers = {} /* #2868 — the survey stations */, startProjectJob /* #3953 */ } = useStore(); // voxelModels: #1856 // projectIsEmpty/setEpsg: #607; updateGeophysSurvey: #1985
+  const { assays = [], assayElements = [], rasters, addRaster, updateRaster, removeRaster, moveRaster /* #2853 */, terrain, project, collars, survey = [] /* #2126 */, boundaries, setLayers, projectIsEmpty, setEpsg, surfaceSamples = [], voxelModels = [], updateGeophysSurvey, geophysSurveys = {}, layers = {} /* #2868 — the survey stations */, startProjectJob /* #3953 */, startBatch /* #5436 */ } = useStore(); // voxelModels: #1856 // projectIsEmpty/setEpsg: #607; updateGeophysSurvey: #1985
   const setTaskProgress = useSetTaskProgress(); // TASKS.csv #3976 — the fetch's bar in the status bar
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
   // TASKS.csv #326 — a data grid's nodes as survey points (Geophysics -> Point cloud / Inversion). Replaces
@@ -590,9 +590,9 @@ export default function RasterModule({ embedded = false } = {}) {
     if (said.length) setError({ info: true, text: said.join(" ") });
     if (set.images.length > 1) { // TASKS.csv #4253 (10) — one at a time, and one notice for the set: each file's first sentence (a failure whole, a CRS that was assumed whole), not the last file's 150 words
       (async () => {
-        const out = [];
-        for (const { file, world, xml, prj, gi } of set.images) await importRaster(file, world, xml, prj, out, gi);
-        if (!out.length) return;
+        const out = [], gone = startBatch(); // #5436
+        for (const { file, world, xml, prj, gi } of set.images) { if (gone()) return; await importRaster(file, world, xml, prj, out, gi); }
+        if (!out.length || gone()) return;
         const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));
         setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" "), more: out.filter((o) => o.raw).map((o) => `${o.file}: ${o.raw}`).join("\n") || undefined }); // #5288 — each failed file's message
       })();

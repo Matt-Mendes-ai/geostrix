@@ -43,7 +43,7 @@ export async function app(start = {}) {
   const set = (key) => (f) => { state[key] = typeof f === "function" ? f(state[key]) : f; };
   const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, customLayers: state.customLayers, project: state.project }; }, set current(v) { state.project = v.project; } };
   const run = (importModal) => {
-    const ctx = any({ importModal, project: state.project, collars: state.collars, dbImports: state.dbImports, importStateRef, layerGroupsRef: { current: {} },
+    const ctx = any({ startBatch: () => () => !!state.moved /* #5436: another project is shown */, importModal, project: state.project, collars: state.collars, dbImports: state.dbImports, importStateRef, layerGroupsRef: { current: {} },
       sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCollars: set("collars"), setSurvey: set("survey"), setDbImports: set("dbImports"), setCustomLayers: set("customLayers"), setNotices: set("notices"),
       connectDb: async () => ({ ok: true, id: "live" }), dbConnections: [{ name: "syn", engine: "postgres" }] });
     const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: [] }, importQueueTotalRef: { current: 0 }, importActiveRef: { current: false },

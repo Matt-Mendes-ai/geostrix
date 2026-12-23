@@ -4850,7 +4850,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     connectDb: store.connectDb, dbConnections: store.dbConnections, dbImports: store.dbImports, setDbImports: store.setDbImports, // TASKS.csv #1963
     addBoundary,
     addRaster,
-    getProjectToken, isSameProject, // TASKS.csv #5436
+    startBatch: store.startBatch, // TASKS.csv #5436
     buildDefer, // #3544
     collars,
     goToModule, // TASKS.csv #917
