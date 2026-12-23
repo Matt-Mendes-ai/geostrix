@@ -16755,6 +16755,8 @@
   "{name}: {w} × {h} px, not {w2} × {h2}.": "{name}: {w} × {h} بكسل، وليس {w2} × {h2}.",
   " Offset {o}, ÷ {q}, baseline {b}.": " الإزاحة {o}، ÷ {q}، خط أساس المعالجة {b}.",
   "{pct}% pixels at 1: offset applied?": "{pct}% من البكسلات عند 1: هل طُبّقت الإزاحة من قبل؟",
+  "Uneven or shared band noise, or ground that changes from pixel to pixel.": "ضجيج متفاوت أو مشترك بين النطاقات، أو أرض تتغير من بكسل إلى آخر.",
+  "Noise: can't be judged here.": "الضجيج: لا يمكن تقديره هنا.",
   "Noise alone reaches {d}.": "الضوضاء وحدها تبلغ {d}.",
   "Use {d}": "استخدم {d}",
   "Use a file": "استخدام ملف",

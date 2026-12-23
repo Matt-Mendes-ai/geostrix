@@ -164,7 +164,7 @@ export function noiseDepth(bands, wlIn, { isNoData = () => false, samples = 2000
   const edge = 1.15 * (1 + Math.sqrt(m / X.length)) ** 2;
   let k = 0;
   while (k < order.length && values[order[k]] > edge * values[order[k + ((order.length - k) >> 1)]]) k++;
-  if (order.length - k < NOISE_MIN_LEFT) return null;
+  if (order.length - k < NOISE_MIN_LEFT) return { sigma: null, depth: null };
   const res = new Float64Array(X.length * m);
   X.forEach((x, p) => {
     for (let c = 0; c < k; c++) { const u = vectors[order[c]]; let d = 0; for (let i = 0; i < m; i++) d += u[i] * x[i]; for (let i = 0; i < m; i++) x[i] -= d * u[i]; }

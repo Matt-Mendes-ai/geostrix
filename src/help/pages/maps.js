@@ -273,7 +273,7 @@ export default [
     notFor: [],
     fields: [
       { name: "Feature", gist: "which wavelengths", what: "The window that is searched.", choose: "2200 nm for white mica and clays, 2330 nm for chlorite and carbonate, 900 nm for iron oxides." },
-      { name: "Minimum depth", gist: "blank below it", what: "Below it the wavelength is left blank.", choose: "Keep 0.02, or take the offered figure when noise alone reaches more." },
+      { name: "Minimum depth", gist: "blank below it", what: "Below it the wavelength is left blank.", choose: "Keep 0.02, or take the offered figure when noise alone reaches more. \"Can't be judged\" (uneven or shared band noise, or ground changing pixel to pixel) doesn't mean the noise is low." },
     ],
     warnings: [{ says: "The file does not say its band wavelengths.", do: "Load its ENVI header (.hdr) or paste the list." }],
     howto: {

@@ -16755,6 +16755,8 @@
   "{name}: {w} × {h} px, not {w2} × {h2}.": "{name}: {w} × {h} px, não {w2} × {h2}.",
   " Offset {o}, ÷ {q}, baseline {b}.": " Offset {o}, ÷ {q}, linha de base {b}.",
   "{pct}% pixels at 1: offset applied?": "{pct}% dos pixels em 1: deslocamento já aplicado?",
+  "Uneven or shared band noise, or ground that changes from pixel to pixel.": "Ruído desigual ou partilhado entre bandas, ou terreno que muda de píxel para píxel.",
+  "Noise: can't be judged here.": "Ruído: não se pode avaliar aqui.",
   "Noise alone reaches {d}.": "O ruído sozinho atinge {d}.",
   "Use {d}": "Usar {d}",
   "Use a file": "Usar um arquivo",
