@@ -67,10 +67,19 @@ export function worldBoxOf(V) {
   for (let i = 0; i + 2 < V.length; i += 3) for (let k = 0; k < 3; k++) { const v = V[i + k]; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; }
   return b[0] <= b[3] ? b : null;
 }
+// TASKS.csv #5448 — a header states what the surface stored, nothing else: a value it has not (left out, null, or a NaN) leaves its piece of the line out
+const has = (v) => v != null && v !== "" && !(typeof v === "number" && !Number.isFinite(v));
+const pc = (v, f) => (has(v) ? f(v) : null); // a piece of a line, or none
+const bar = (...pieces) => pieces.filter(Boolean).join(" | ");
+const fx = (v, d) => (typeof v === "number" ? v.toFixed(d) : v);
+// the numeric Grade shell of GeoStrix, by its own name: an element alone is also on geoML shells, domain updates, stopes and pits, which got its header
+const OWN_SHELL = "numeric grade shell";
 export function provenanceLines(name, provenance, extra = {}) {
   const off = figuresOff(); // TASKS.csv #5334 — a project not in metres: the stamp without its volumes, and why
   if (off) { provenance = withoutFigures(provenance); extra = withoutFigures(extra); }
   provenance = rangeNamed(provenance); // #5346
+  if (provenance) provenance = Object.fromEntries(Object.entries(provenance).map(([k, v]) => [k, typeof v === "number" && !Number.isFinite(v) ? null : v])); // #5448
+  if (provenance?.sourceParams) provenance = { ...provenance, sourceParams: rangeNamed(provenance.sourceParams) }; // a fault block's
   const out = [
     NOT_A_RESOURCE, // TASKS.csv #1053 — was its own sentence, without the NI 43-101 / JORC clause
     `Surface: ${name}${extra.appVersion ? ` | GeoStrix ${extra.appVersion}` : ""}`, // #1053 — the caller passes the version
@@ -110,10 +119,12 @@ export function provenanceLines(name, provenance, extra = {}) {
   // (element/cutoff/method/...). Every GemPy-generated surface and the #272 alteration halo now carry a
   // params block too, with a different shape, so the lines are emitted per available field instead of
   // per assumed field — an implicit surface exported with no cutoff no longer stamps "cutoff: undefined".
-  if (provenance && provenance.tool && provenance.element == null) {
+  const own = provenance?.tool === OWN_SHELL; // #5448
+  if (provenance && !own) {
     const q = provenance;
-    out.push(`Tool: ${q.tool}`);
-    if (q.surface) out.push(`Surface: ${q.surface} | interface points: ${q.sourcePoints} | orientations: ${q.orientations}`);
+    out.push(`Tool: ${q.tool || "not recorded"}`);
+    if (has(q.element)) out.push(bar(`Element: ${q.element}${pc(q.unit ?? q.gradeUnit, (u) => ` (${u})`) || ""}`, pc(q.cutoff, (c) => `cutoff: ${c}`)));
+    if (q.surface) out.push(bar(`Surface: ${q.surface}`, pc(q.sourcePoints, (n) => `interface points: ${n}`), pc(q.orientations, (n) => `orientations: ${n}`)));
     if (q.target && q.isoLevel != null) out.push(`Alteration assemblage: ${q.target} | indicator iso-level: ${q.isoLevel}`);
     // TASKS.csv #144 — the vein/dyke tool's params have their own shape (no iso-level, no element), and
     // the numbers that matter for auditing a vein are the attitude, the TRUE-vs-downhole thickness and
@@ -122,22 +133,24 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.construction && q.target) {
       out.push(`Vein/dyke: ${q.target} — this file is the ${q.part || "surface"} of a paired hangingwall/footwall model`);
       out.push(`Construction: ${q.construction}`);
-      out.push(`Reference attitude: ${q.dip?.toFixed ? q.dip.toFixed(1) : q.dip} dip / ${q.dipDir?.toFixed ? q.dipDir.toFixed(1) : q.dipDir} dip direction (${q.attitudeSource})${q.rmsOffReferencePlaneM != null ? ` | intercept midpoints scatter ${q.rmsOffReferencePlaneM.toFixed(1)} m RMS off that plane` : ""}`);
-      out.push(`TRUE thickness (corrected for oblique intersection): ${q.trueThicknessMinM?.toFixed(2)}–${q.trueThicknessMaxM?.toFixed(2)} m, mean ${q.trueThicknessMeanM?.toFixed(2)} m | mean DOWNHOLE length was ${q.downholeThicknessMeanM?.toFixed(2)} m`);
-      out.push(`Paired intercepts: ${q.intercepts} | grid: ${q.cellSizeM?.toFixed(1)} m cells${q.cellSizeAuto ? " (auto)" : ""}, ${Math.round(q.searchRadiusM)} m in-plane search${q.searchRadiusAuto ? " (auto)" : ""}${q.gridCoarsened ? ", coarsened to stay under the grid limit" : ""}, ${q.informedNodes} informed nodes`);
-      out.push(`Hangingwall and footwall cannot cross: both are offsets of one midplane by ±half a non-negative thickness field (minimum modelled thickness ${q.minSeparationM?.toFixed(3)} m${q.pinchOut ? ", the vein pinches out to zero" : ""}).`);
-      if (q.contactResidualRmsM != null) out.push(`Fit at the logged contacts: ${q.contactResidualRmsM.toFixed(2)} m RMS (max ${q.contactResidualMaxM?.toFixed(2)} m) — measured AT the intercepts, where an inverse-distance field nearly reproduces its own data.`);
-      if (q.midplaneLooRmsM != null) out.push(`Leave-one-out cross-validation of the midplane: ${q.midplaneLooRmsM.toFixed(1)} m RMS (worst ${q.midplaneLooMaxM?.toFixed(1)} m) against a ${Math.round(q.searchRadiusM)} m search radius${q.incoherentSheet ? " — NO predictive skill at this hole spacing: these intercepts are not one continuous sheet" : ""}`);
+      if (has(q.dip) && has(q.dipDir)) out.push(bar(`Reference attitude: ${fx(q.dip, 1)} dip / ${fx(q.dipDir, 1)} dip direction${pc(q.attitudeSource, (s) => ` (${s})`) || ""}`, pc(q.rmsOffReferencePlaneM, (v) => `intercept midpoints scatter ${v.toFixed(1)} m RMS off that plane`)));
+      if (has(q.trueThicknessMinM) && has(q.trueThicknessMaxM)) out.push(bar(`TRUE thickness (corrected for oblique intersection): ${q.trueThicknessMinM.toFixed(2)}–${q.trueThicknessMaxM.toFixed(2)} m${pc(q.trueThicknessMeanM, (v) => `, mean ${v.toFixed(2)} m`) || ""}`, pc(q.downholeThicknessMeanM, (v) => `mean DOWNHOLE length was ${v.toFixed(2)} m`)));
+      const grid = [pc(q.cellSizeM, (v) => `${fx(v, 1)} m cells${q.cellSizeAuto ? " (auto)" : ""}`), pc(q.searchRadiusM, (v) => `${Math.round(v)} m in-plane search${q.searchRadiusAuto ? " (auto)" : ""}`), q.gridCoarsened && "coarsened to stay under the grid limit", pc(q.informedNodes, (v) => `${v} informed nodes`)].filter(Boolean).join(", ");
+      if (has(q.intercepts) || grid) out.push(bar(pc(q.intercepts, (n) => `Paired intercepts: ${n}`), grid && `grid: ${grid}`));
+      out.push(`Hangingwall and footwall cannot cross: both are offsets of one midplane by ±half a non-negative thickness field${pc(q.minSeparationM, (v) => ` (minimum modelled thickness ${v.toFixed(3)} m${q.pinchOut ? ", the vein pinches out to zero" : ""})`) || ""}.`);
+      if (has(q.contactResidualRmsM)) out.push(`Fit at the logged contacts: ${q.contactResidualRmsM.toFixed(2)} m RMS${pc(q.contactResidualMaxM, (v) => ` (max ${v.toFixed(2)} m)`) || ""} — measured AT the intercepts, where an inverse-distance field nearly reproduces its own data.`);
+      if (has(q.midplaneLooRmsM)) out.push(`Leave-one-out cross-validation of the midplane: ${q.midplaneLooRmsM.toFixed(1)} m RMS${pc(q.midplaneLooMaxM, (v) => ` (worst ${v.toFixed(1)} m)`) || ""}${pc(q.searchRadiusM, (v) => ` against a ${Math.round(v)} m search radius`) || ""}${q.incoherentSheet ? " — NO predictive skill at this hole spacing: these intercepts are not one continuous sheet" : ""}`);
       if (q.nominalHwFwLabels) out.push(`This structure is near-vertical, so "hangingwall" and "footwall" are nominal labels.`);
       out.push(`Away from the drillholes this vein's shape, thickness and extent are the interpolation's, not the data's — it is an interpretation, not a measurement.`);
     }
     if (q.relation) out.push(`Unit relationship: ${q.relation === "erode" ? "erode (each unit truncates those below — unconformity)" : "onlap (conformable pile, one shared interpolated field)"}`);
     if (q.resolution) out.push(`Model grid resolution: ${q.resolution.join(" x ")} cells`);
     if (q.gempyRange != null) out.push(`GemPy potential-field range: ${q.gempyRange}${q.gempyRangeDefault != null ? ` (GemPy default ${q.gempyRangeDefault}${q.gempyRangeMultiplier ? `, multiplier ${q.gempyRangeMultiplier}` : ", used as-is"})` : ""}${q.gempyCO != null ? ` | c_o: ${q.gempyCO}` : ""}`);
-    if (q.method) out.push(`Interpolation: ${q.method} | search radius: ${Math.round(q.searchRadiusM)} m${q.searchRadiusAuto ? " (auto, from hole spacing)" : ""} | cell size: ${q.cellSizeM.toFixed ? q.cellSizeM.toFixed(2) : q.cellSizeM} m${q.cellSizeAuto ? " (auto)" : ""}${q.cellSizeCoarsened ? " — coarsened to stay under the grid limit" : ""}`);
+    if (q.method) out.push(bar(`Interpolation: ${q.method}`, pc(q.searchRadiusM, (v) => `search radius: ${Math.round(v)} m${q.searchRadiusAuto ? " (auto, from hole spacing)" : ""}`), pc(q.cellSizeM, (v) => `cell size: ${fx(v, 2)} m${q.cellSizeAuto ? " (auto)" : ""}${q.cellSizeCoarsened ? " — coarsened to stay under the grid limit" : ""}`)));
+    else if (!q.construction) for (const [k, said] of [["cellSizeM", "Cell size"], ["searchRadiusM", "Search radius"], ["dip", "Dip"], ["dipDir", "Dip direction"], ["attitudeSource", "Attitude from"], ["contactResidualRmsM", "RMS off the points (m)"], ["target", "Of"]]) if (has(q[k]) && !(k === "target" && q.isoLevel != null)) out.push(`${said}: ${fieldText(q[k])}${/^(cell|search)/.test(k) ? " m" : ""}`); // #5448 — these were known to no line without a method or a vein
     if (q.holeSpacingM != null) out.push(`Median hole spacing behind those auto values: ${Math.round(q.holeSpacingM)} m`);
     if (q.anisotropy) out.push(anisotropyLine(q.anisotropy)); // #674 — the #650 trend shape printed "undefined"
-    if (q.searchEllipsoid) out.push(`Search ellipsoid: ${q.searchEllipsoid.azimuth}/${q.searchEllipsoid.dip} deg, ranges ${q.searchEllipsoid.major}/${q.searchEllipsoid.semiMajor}/${q.searchEllipsoid.minor} m, min neighbours ${q.searchEllipsoid.minSamples}`);
+    if (q.searchEllipsoid) out.push(`Search ellipsoid: ${q.searchEllipsoid.azimuth}/${q.searchEllipsoid.dip} deg, ranges ${q.searchEllipsoid.major}/${q.searchEllipsoid.semiMajor}/${q.searchEllipsoid.minor} m${pc(q.searchEllipsoid.minSamples, (n) => `, min neighbours ${n}`) || ""}`);
     if (q.domain) out.push(`Model domain: ${q.domain}${q.clippedToDomain ? " (output mesh clipped to it)" : " (input points restricted to it)"}`);
     // #1053 — this is the solve grid's box relative to the scene origin (and, under a trend, in the warped frame): it
     // cannot be compared with the exported coordinates, so it says so; the mesh's own box is the "Mesh extent" line
@@ -148,29 +161,34 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
     constructionLines(q).forEach((l) => out.push(l)); // TASKS.csv #862
     // #862 — and every field no line above knows, so a tool added later never leaves with only "Tool: ..."
-    const rest = Object.keys(q).filter((k) => !PRINTED.has(k) && !constructionKeys(q).has(k) && q[k] != null && q[k] !== "" && typeof q[k] !== "function");
+    const rest = Object.keys(q).filter((k) => (!PRINTED.has(k) || (k === "inputs" && !q.inputs?.points && !Array.isArray(q.inputs)) /* a pit's prices and costs */) && !constructionKeys(q).has(k) && !(has(q.element) && ["element", "cutoff", q.unit == null ? "gradeUnit" : "unit"].includes(k)) && has(q[k]) && typeof q[k] !== "function");
     if (rest.length) out.push(`Other parameters: ${rest.map((k) => `${k} = ${fieldText(q[k])}`).join(" | ")}`);
   } else if (provenance) {
     const q = provenance;
     out.push(`Tool: ${q.tool}`);
-    out.push(`Element: ${q.element} (${q.unit}) | cutoff: ${q.cutoff}`);
-    out.push(`Method: ${q.method} | search radius: ${Math.round(q.searchRadiusM)} m${q.searchRadiusWasUnlimited ? " (entered as unlimited)" : ""} | cell size: ${q.cellSizeM} m | padding: ${q.paddingM} m`);
+    out.push(bar(pc(q.element, (e) => `Element: ${e}${pc(q.unit, (u) => ` (${u})`) || ""}`), pc(q.cutoff, (c) => `cutoff: ${c}`)));
+    out.push(bar(pc(q.method, (m) => `Method: ${m}`), pc(q.searchRadiusM, (v) => `search radius: ${Math.round(v)} m${q.searchRadiusWasUnlimited ? " (entered as unlimited)" : ""}`), pc(q.cellSizeM, (v) => `cell size: ${v} m`), pc(q.paddingM, (v) => `padding: ${v} m`)));
     // TASKS.csv #262 — min coverage is a real estimation parameter (it decides whether a half-missing-core
     // composite counts as a full sample), so it belongs in the audit trail alongside the composite length.
-    out.push(`Compositing: ${q.composited ? `${q.compositeLengthM} m${q.minCoverage != null ? `, min coverage ${Math.round(q.minCoverage * 100)}%` : ""}` : "none (raw intervals)"} | high-grade cap: ${q.capValue == null ? "none" : q.capValue} | min distinct holes: ${q.minHoles} | QC samples: ${q.includeQAQC ? "included" : "excluded"}`);
-    out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? " (part of the boundary is the search-radius wall, NOT a grade boundary — volume depends on the search radius)" : ""}`);
-    out.push(`Sample points: ${q.samplePoints} | cells estimated: ${q.cellsEstimated}${q.singleHoleCells ? ` (${q.singleHoleCells} informed by a single hole)` : ""}`);
+    out.push(bar(q.composited == null ? null : `Compositing: ${q.composited ? `${pc(q.compositeLengthM, (v) => `${v} m`) || "yes"}${q.minCoverage != null ? `, min coverage ${Math.round(q.minCoverage * 100)}%` : ""}` : "none (raw intervals)"}`, q.capValue === undefined ? null : `high-grade cap: ${q.capValue == null ? "none" : q.capValue}`, pc(q.minHoles, (n) => `min distinct holes: ${n}`), q.includeQAQC == null ? null : `QC samples: ${q.includeQAQC ? "included" : "excluded"}`));
+    if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? " (part of the boundary is the search-radius wall, NOT a grade boundary — volume depends on the search radius)" : ""}`);
+    out.push(bar(pc(q.samplePoints, (n) => `Sample points: ${n}`), pc(q.cellsEstimated, (n) => `cells estimated: ${n}${q.singleHoleCells ? ` (${q.singleHoleCells} informed by a single hole)` : ""}`)));
     if (q.anisotropy) out.push(anisotropyLine(q.anisotropy)); // #674
     if (q.searchEllipsoidM) out.push(`Search ellipsoid semi-axes along the trend: ${q.searchEllipsoidM.join(" x ")} m (the block model's ellipsoid for the same radius)`);
-    if (q.meanGradeInShell != null) out.push(`Mean interpolated grade inside the shell: ${q.meanGradeInShell.toFixed(3)} ${q.unit} (not a resource grade)`);
-    out.push(`Generated: ${q.generatedAt}`);
+    if (q.searchPlanes?.some(Boolean)) out.push(`Search planes, one per drilled area: ${fieldText(q.searchPlanes)}`); // #5448 — these three were in the shell's record and not in its file
+    if (q.variogram) out.push(`Variogram: ${fieldText(q.variogram)}`);
+    if (q.truncatedBy?.length) out.push(`Cut after it was made by: ${q.truncatedBy.map((c) => c?.cutter).filter(Boolean).join(", ") || "another surface"}`);
+    if (has(q.meanGradeInShell)) out.push(`Mean interpolated grade inside the shell: ${q.meanGradeInShell.toFixed(3)}${pc(q.unit, (u) => ` ${u}`) || ""} (not a resource grade)`);
+    if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
+    for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1); // a line with no piece left
   }
   // #674 — "No anisotropy" only when there was none (it followed the trend line above whenever a trend was used)
-  const anis = provenance?.anisotropy;
+  const anis = provenance?.anisotropy || (own && provenance.searchPlanes?.some(Boolean));
+  const modelled = /^geoML\b/.test(provenance?.tool || "") || !!provenance?.indicatorSearch; // #5448 — fitted by a covariance or searched along a plane: neither "no anisotropy" nor "no variogram" holds
   // #862 — a hand-built construction is not an interpolation: the grade-shell closing line ("No anisotropy, no
   // variogram...") read as if one had been run
   if (provenance && constructionKind(provenance)) out.push(`A geological interpretation built from the inputs listed above, not an estimate: no variogram, no classification, no dilution or recovery. Must not be reported publicly as a Mineral Resource under NI 43-101 or JORC.`);
-  else out.push(`${anis ? "" : "No anisotropy, "}${anis ? "No" : "no"} variogram, no classification, no dilution or recovery. Must not be reported publicly as a Mineral Resource under NI 43-101 or JORC.`);
+  else out.push(`${[!anis && !modelled && "no anisotropy", !modelled && !(own && provenance.variogram) && "no variogram", "no classification"].filter(Boolean).join(", ").replace(/^n/, "N")}, no dilution or recovery. Must not be reported publicly as a Mineral Resource under NI 43-101 or JORC.`);
   return out;
 }
 
@@ -184,9 +202,16 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
   "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
+// #5448 — a stored value without what it does not hold: a null or NaN inside an object goes, in a list (where its place counts) it reads n/a
+function stated(v) {
+  if (Array.isArray(v)) return v.map((x) => (has(x) ? stated(x) : "n/a"));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => has(x)).map(([k, x]) => [k, stated(x)]));
+  return v;
+}
 // one value as text, short enough for a header line
 function fieldText(v) {
   let s;
+  v = stated(v);
   if (Array.isArray(v)) s = v.map((x) => (x && typeof x === "object" ? JSON.stringify(x) : String(x))).join(", ");
   else if (typeof v === "object") s = JSON.stringify(v);
   else s = String(v);
@@ -221,27 +246,28 @@ function constructionLines(q) {
     if (q.drawnLines) inputs.push(`${q.drawnLines} line(s) digitized on section images`);
     if (q.importedLines) inputs.push(`${q.importedLines} string(s) imported from DXF`);
     if (q.downholeGuide) { const g = q.downholeGuide; inputs.push(`${g.lines} downhole dip guide line(s) through ${g.picksMatched} pick(s), from ${g.type === "contact" ? "contact / bedding" : g.type ? `"${g.type}"` : "any"} measurements within ${g.windowM} m, ${g.reachM} m along dip and strike (CONSTRUCTED, not observed)`); }
-    out.push(`Inputs: ${inputs.join(", ")} — ${q.points} distinct points used`);
-    out.push(`Method: thin-plate spline passing exactly through every input point, fitted ${/^over /.test(q.frame || "") ? q.frame : `as ${q.frame || "elevation over the map"}`}; solver misfit at the inputs ${q.maxMisfitM} m (exact by construction, so it says nothing about accuracy away from them)`);
+    out.push(`Inputs: ${inputs.join(", ")}${pc(q.points, (n) => ` — ${n} distinct points used`) || ""}`);
+    if (/^triangulated/.test(q.tool || "")) out.push("Method: triangulated in plan through every input point: no fit, no smoothing, nothing beyond the points"); // #5448 — it named the spline
+    else out.push(`Method: thin-plate spline passing exactly through every input point, fitted ${/^over /.test(q.frame || "") ? q.frame : `as ${q.frame || "elevation over the map"}`}; ${pc(q.maxMisfitM, (v) => `solver misfit at the inputs ${v} m `) || ""}(exact by construction, so it says nothing about accuracy away from them)`);
     out.push(q.looRmsM != null ? `Leave-one-out at the inputs: ${q.looRmsM} m RMS, worst ${q.looMaxM} m (${q.looConstructed ? `over the ${q.looObserved} observed inputs, each predicted from all the others, the ${q.looConstructed} constructed guide points included` : "each point predicted from all the others"})` : `Leave-one-out at the inputs: not computed (over 300 points)`);
-    if (q.overshootM != null) out.push(`Overshoot beyond the inputs' elevation range inside their outline: ${q.overshootM} m | extrapolated beyond the inputs: ${q.extrapolatedPct}% of the surface, up to ${n(q.furthestFromInputM)} m from the nearest input | margin around the inputs: ${q.marginM} m`);
+    if (q.overshootM != null) out.push(`Overshoot beyond the inputs' elevation range inside their outline: ${q.overshootM} m${pc(q.extrapolatedPct, (v) => ` | extrapolated beyond the inputs: ${v}% of the surface, up to ${n(q.furthestFromInputM)} m from the nearest input`) || ""}${pc(q.marginM, (v) => ` | margin around the inputs: ${v} m`) || ""}`);
     out.push(`Cut at the terrain: ${q.cutAtTerrain ? "yes" : "no"}`);
     if (q.trend) out.push(`Structural trend${q.trend.name ? ` "${q.trend.name}"` : ""}: the spline is ${q.trend.ratio} times smoother along ${q.trend.alongAzimuthDeg} deg (the trend's major axis in the surface's plane) than across; still exact at every input`); // #881
   } else if (kind === "wireframe") {
     const secs = Array.isArray(q.sections) ? q.sections : [];
-    out.push(`Body: ${q.body} | linked outlines on ${secs.length} section(s): ${secs.join(", ")} | resampled to ${q.pointsPerOutline} points per outline`);
+    out.push(`${pc(q.body, (v) => `Body: ${v} | `) || ""}linked outlines on ${secs.length} section(s): ${secs.join(", ")} | resampled to ${q.pointsPerOutline} points per outline`);
     out.push(`Ends: ${q.ends || "flat caps on the first and last outline"} | between outlines the solid is straight-line interpolation, nothing else is inferred`);
     if (q.volumeM3 != null) out.push(`Volume when built: ${n(q.volumeM3)} m3`);
     if (q.tiedOutlines) out.push(`Tie points: ${q.tiedOutlines} outline(s) carry one; tied neighbours are paired tie to tie`); // #874
     if (q.foldedStrips) out.push(`WARNING: ${q.foldedStrips} strip quad(s) between outlines are folded (points that did not pair up): the volume there is unreliable`);
   } else if (kind === "veinSolid") {
     const t = q.trueThicknessM || {};
-    out.push(`Walls: hangingwall "${q.hangingwall}", footwall "${q.footwall}" | attitude ${q.attitude}`);
-    out.push(`TRUE thickness between the walls: ${t.min}–${t.max} m, mean ${t.mean} m | grid ${q.gridCellM} m cells (edges are stepped at that size) | ${q.nodesWhereWallsMeet || 0} node(s) where the walls meet or cross, left out`);
-    out.push(`Ends: ${q.ends}`);
+    out.push(`Walls: hangingwall "${q.hangingwall}", footwall "${q.footwall}"${pc(q.attitude, (v) => ` | attitude ${v}`) || ""}`);
+    out.push(`TRUE thickness between the walls: ${n(t.min, 2)}–${n(t.max, 2)} m, mean ${n(t.mean, 2)} m${pc(q.gridCellM, (v) => ` | grid ${v} m cells (edges are stepped at that size)`) || ""} | ${q.nodesWhereWallsMeet || 0} node(s) where the walls meet or cross, left out`);
+    if (q.ends) out.push(`Ends: ${q.ends}`);
     if (q.volumeM3 != null) out.push(`Volume when built: ${n(q.volumeM3)} m3`);
   } else if (kind === "unitVolume") {
-    out.push(`Unit: ${q.unit} | implicit model: ${q.model}${q.builtAt ? ` (run ${q.builtAt})` : ""}`);
+    out.push(`Unit: ${q.unit || "not recorded"} | implicit model: ${q.model || "not recorded"}${q.builtAt ? ` (run ${q.builtAt})` : ""}`);
     // TASKS.csv #5231 — a layer-cake unit is the slab between its tops, not a count of blocks
     if (q.slab) out.push(`Volume = the slab between the layer-cake's gridded tops (roof on the unit's top, floor on the next top down, cut at the ground and the model box): ${n(q.shellVolumeM3)} m3`);
     else out.push(`Volume = a COUNT of model blocks: ${n(q.cells)} cells x ${q.cellVolumeM3} m3 = ${n(q.cellsVolumeM3)} m3 | the shell around those blocks encloses ${n(q.shellVolumeM3)} m3`);
@@ -259,9 +285,9 @@ function constructionLines(q) {
 export function anisotropyLine(a) {
   if (a.dipAzimuth != null) {
     const r = a.ratios || {};
-    return `Structural trend${a.trend ? ` "${a.trend}"` : ""}: dip ${a.dip} deg towards ${a.dipAzimuth} deg, pitch ${a.pitch} deg (from the right-hand-rule strike towards down dip), ratios ${r.max} : ${r.int} : ${r.min} (along pitch : across in the plane : across the plane)`;
+    return `Structural trend${a.trend ? ` "${a.trend}"` : ""}: dip ${a.dip} deg towards ${a.dipAzimuth} deg, ${has(a.pitch) ? `pitch ${a.pitch} deg (from the right-hand-rule strike towards down dip), ` : ""}${has(r.max) && has(r.int) && has(r.min) ? `ratios ${r.max} : ${r.int} : ${r.min} (along pitch : across in the plane : across the plane)` : "ratios not recorded"}`;
   }
-  return `Anisotropy trend: ${a.azimuth}/${a.dip} deg, ranges ${a.major}/${a.semiMajor}/${a.minor} m`;
+  return [a.azimuth, a.dip, a.major, a.semiMajor, a.minor].every(has) ? `Anisotropy trend: ${a.azimuth}/${a.dip} deg, ranges ${a.major}/${a.semiMajor}/${a.minor} m` : `Anisotropy trend: ${fieldText(a)}`;
 }
 
 // TASKS.csv #1072 (review #1016, performance #5) — the OBJ and DXF text is built in chunks of CHUNK entities from the flat
