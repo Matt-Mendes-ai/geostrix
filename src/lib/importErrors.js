@@ -2,6 +2,7 @@
 // what to do next, and the file and the raw message behind More. Used by the import code, which is itself loaded on use, so this adds nothing to startup.
 import { describeError } from "./describeError.js"; // its own file, used by lazy flows only (startup +0)
 import { t as tr } from "./i18n.js";
+import { createElement, Fragment } from "react";
 
 const nameOf = (f) => (typeof f === "string" ? f : f?.name || "");
 const textOf = (e) => (typeof e === "string" ? e : e?.message || String(e ?? ""));
@@ -14,4 +15,12 @@ export function readFailure(reads, { affected } = {}) { // affected: undefined s
     what: tr("Couldn't read {name}.", { name: cutNames(names) }), affected: affected === undefined ? tr("Nothing was imported.") : affected, next: tr("Check the file and try again."),
     details: reads.length === 1 ? { file: names[0], message: textOf(reads[0].error) } : { file: names.join(", "), message: reads.map((r, i) => `${names[i]}: ${textOf(r.error)}`).join("\n") },
   });
+}
+
+// A pane's message with the files it could not read. more: text said besides (damaged parts, #5418). readFailure's details are a React element,
+// so the two sit beside each other behind More: joined as strings they read "[object Object]" (#5447).
+export function withFailures(msg, bad, info, more = "") {
+  if (!bad.length) return { info, text: msg, more };
+  const n = readFailure(bad, { affected: null });
+  return { info: false, text: [msg, n.text].filter(Boolean).join(" "), more: more ? createElement(Fragment, null, n.more, `\n${more}`) : n.more };
 }
