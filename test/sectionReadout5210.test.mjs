@@ -57,6 +57,6 @@ test("#5210 a wider buffer: the next round value that reaches a hole, counted by
 
 test("#5210 the section payload takes its holes from that same function", () => {
   const src = readFileSync(new URL("../src/modules/viewer/sectionPayload.js", import.meta.url), "utf8");
-  assert.match(src, /selectSectionTraces\(/);
+  assert.match(src, /\|\| selectSectionTraces\)\(/); // #3678: a bent line brings its own selection, else this one
   assert.doesNotMatch(src, /const nearBox =/);
 });

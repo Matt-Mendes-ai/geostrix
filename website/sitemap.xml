@@ -10,6 +10,9 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/"/>
   </url>
   <url>
+    <loc>https://geostrix.com/features</loc>
+  </url>
+  <url>
     <loc>https://geostrix.com/es/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/"/>

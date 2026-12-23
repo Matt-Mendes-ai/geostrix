@@ -34,8 +34,8 @@ test("the frame spans the holes' in-buffer runs past either end; the corner coor
   assert.match(w, /const sx = \(l\) => PAD \+ \(l - win\.L0\) \* hScale;/);
   assert.match(w, /const invSx = \(screenX\) => win\.L0 \+ \(screenX - PAD\) \/ hScale;/);
   assert.match(w, /niceTicks\(win\.L0, win\.L1, 8\)\.filter\(\(l\) => l >= win\.L0 && l <= win\.L1\)/);
-  assert.match(w, /Math\.round\(ax \+ win\.L0 \* ux\)/);
-  assert.match(w, /Math\.round\(ax \+ win\.L1 \* ux\)/);
+  assert.match(w, /const e0 = endXY\(win\.L0\), e1 = endXY\(win\.L1\);/); // #3678: the world position of the frame's ends, along the bends on a bent line
+  assert.match(w, /const endXY = \(l\) => \(bentPath \? atDistance\(bentPath, l\) : \{ x: ax \+ l \* ux, y: ay \+ l \* uy \}\);/);
   // the same along-the-line arithmetic: a hole 90 m past B on a 1,089 m line widens the axis to 1,179 m
   const len = 1089, ux = 1, uy = 0, ax = 0, ay = 0;
   let minL = 0, maxL = len;

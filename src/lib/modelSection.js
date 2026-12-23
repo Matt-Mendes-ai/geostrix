@@ -5,7 +5,7 @@
 // A vertical grid on the section line a -> b over elevations [z0, z1], at >= minSpacing metres and at most ~maxPts
 // nodes. Nodes above the ground (groundAt(x, y) -> elevation or NaN) are left out: the model above the terrain is air.
 // Row 0 is the TOP (highest z), matching image row order; i runs from a to b.
-export function sectionGrid(a, b, z0, z1, { maxPts = 4000, minSpacing = 2, groundAt = null } = {}) {
+export function sectionGrid(a, b, z0, z1, { maxPts = 4000, minSpacing = 2, groundAt = null, at = null /* #3678: a bent line: l -> { x, y } */ } = {}) {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   if (!(len > 0) || !(z1 > z0)) return null;
   const step = Math.max(minSpacing, Math.sqrt((len * (z1 - z0)) / maxPts));
@@ -14,7 +14,7 @@ export function sectionGrid(a, b, z0, z1, { maxPts = 4000, minSpacing = 2, groun
   const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
   const nodes = [];
   for (let i = 0; i < nx; i++) {
-    const l = (i + 0.5) * dl, x = a.x + ux * l, y = a.y + uy * l;
+    const l = (i + 0.5) * dl, { x, y } = at ? at(l) : { x: a.x + ux * l, y: a.y + uy * l };
     const g = groundAt ? groundAt(x, y) : NaN;
     for (let j = 0; j < ny; j++) {
       const z = z1 - (j + 0.5) * dz;
