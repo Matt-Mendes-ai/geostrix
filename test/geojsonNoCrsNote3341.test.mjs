@@ -25,7 +25,7 @@ test("a 'crs' member naming a code and a plain lon / lat file are told apart", (
 
 test("the boundary import words its note from what was done", () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /if \(gj\?\.notDegrees \|\| gj\?\.crsUnknown\) \{\n        const placed = placedEarly \|\| await plainSourceTransform\(\);/); // #4799: a CRS named but unknown takes the same road
+  assert.match(g, /if \(gj\?\.notDegrees \|\| gj\?\.crsUnknown\) \{\n        const placed = placedEarly \|\| await plainSourceTransform\(batch\);/); // #4799: a CRS named but unknown takes the same road
   assert.match(g, /tr\("the file names no CRS and is not in degrees: taken as the project's \{dst\}\. Check where it lies, or set its Source CRS and re-import"/);
-  assert.match(g, /tr\("its 'crs' member names EPSG:\{src\}: read in it and reprojected to the project's \{dst\}"/);
+  assert.match(g, /const note = \[withLonLatSource\(await crsNoteOf\(src, target, tie\)\)/); // #5417 — the CRS the file names, said by what was done
 });
