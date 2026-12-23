@@ -134,3 +134,17 @@ test("a below-detection result adds no more than background to hot spots, the in
   const z = sampleValues(s, { kind: "element", symbol: "Au" }, units);
   assert.ok(z[30].value <= 0);
 });
+
+test("the plan map draws below detection in a row of its own, so its lowest class does not say it too", () => {
+  const detected = Array.from({ length: 100 }, (_, i) => Math.round((i + 1) * 4) / 10);
+  const s = table([...detected, ...Array(30).fill("<30")]);
+  for (const cfg of [{}, { scheme: "custom", custom: { Au: { breaks: { "*": [10, 35] } } } }]) {
+    const a = classes(s, cfg), plan = planClassOf(a, s, "Au", isBelowDetection);
+    assert.match(a.classes[0].label, /or below detection/); // the 3D view and the files have no row of their own
+    assert.doesNotMatch(plan.labels[0], /below detection/);
+    assert.equal(plan.labels.length, a.classes.length);
+    assert.deepEqual(plan.labels.slice(1), a.classes.slice(1).map((c) => c.label));
+  }
+  const src = readFileSync(new URL("../src/components/SurfacePlanMap.jsx", import.meta.url), "utf8");
+  assert.equal((src.match(/pc\.labels\[k\]/g) || []).length, 2, "both legends of the map");
+});
