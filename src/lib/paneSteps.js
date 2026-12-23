@@ -50,6 +50,9 @@ export const WALL_WITHHOLD = 0.2; // Main: a fifth, so a shell near a quarter is
 export const wallShareOf = (surface) => Math.max(Number(surface?.params?.wallShare) || 0, Number(surface?.params?.wallAreaShare) || 0);
 export const volumeWithheld = (surface) => surface?.closure === "artificial" && wallShareOf(surface) > WALL_WITHHOLD;
 
+// TASKS.csv #5521 — a shell that holds under half of its own composites: its volume is no measure of the grade (131,000 m3 of a 1.57 Mm3 lens was printed)
+export const shellMisses = (surface) => { const c = surface?.params?.compositesInShell; return !!(c && c.above && c.inside * 2 < c.above); };
+
 // step 4: the numbers of one shell from its record. surface: { params: { compositesInShell, beyondDrilling, ... }, surfaceSupportCounts }; volume: { volumeM3,
 // watertight } or null. -> { inside, above, insideLow, beyond, beyondLevel, interpolated, volumeM3, open, okCounts } (okCounts: #4112, a kriged shell)
 export function shellResult(surface, volume) {
@@ -59,7 +62,7 @@ export function shellResult(surface, volume) {
   const total = sc ? Object.values(sc).reduce((t, x) => t + (Number(x) || 0), 0) : 0;
   const beyond = Number.isFinite(p.beyondDrilling?.share) ? p.beyondDrilling.share : null;
   return {
-    inside: cs ? cs.inside : null, above: cs ? cs.above : null, insideLow: !!(cs && cs.above && cs.inside * 2 < cs.above),
+    inside: cs ? cs.inside : null, above: cs ? cs.above : null, insideLow: shellMisses(surface), finer: p.thinCells || null, // finer: #5521, the cells its thickness asks for
     beyond, beyondLevel: beyond == null ? null : beyond >= 0.5 ? "high" : beyond >= 0.05 ? "some" : "low", // the run's own thresholds (#2757: a notice from 5 %, an error from 50 %)
     interpolated: total ? (Number(sc.interpolated) || 0) / total : null,
     volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) && !volumeWithheld(surface) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,

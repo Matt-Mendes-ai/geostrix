@@ -17,7 +17,7 @@ import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { gradeRunScope, gradeRunIntervals } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069, #5071
 import { mergeTouchingIntervals } from "../../../lib/viewer/intervals.js"; // TASKS.csv #5075
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
-import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
+import { volumeWithheld, shellMisses } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
 import { faultPlan, minutesOf } from "../../../lib/auto/autoFault.js";
 import { gempyRate } from "../../../lib/gempyLimits.js";
@@ -393,7 +393,7 @@ export const GRADE = {
   auto(ctx, sym) {
     const scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep); // #5069 — the checked holes only, when the run reads only them
     const samples = gradeSamples(ctx, sym, true, scope), unit = elementUnit(ctx, sym);
-    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell() });
+    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell(), trend: !!ctx.gradeTrend });
     if (!gs.ok) return gs;
     const bm = autoBlockModel({ collars: scope.collars, samples, hasDensity: ctx.hasDensity });
     if (!bm.ok) return bm;
@@ -416,7 +416,7 @@ export const GRADE = {
     else if (saved?.mode === "barren" && saved.value != null && saved.value !== "") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).", { v: saved.value, unit }) });
     else if (saved?.mode !== "log") { const d = barrenDefault(scope.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
     // the grade shell's own settings, in the order api.numeric lists them: metal, cut-off, cell across, cell height, search radius, holes
-    return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, "", gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
+    return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, gs.values.cellHeight ?? "" /* #5521 */, gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
   },
   prepare(api, v) {
     v.list.forEach((x, i) => api.numeric.set[i](x));
@@ -447,10 +447,11 @@ export const GRADE = {
       const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
       if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
       else if (volumeWithheld(s)) out.push(tr("Closed at the search radius: no volume.")); // #4257 — the volume would be mostly the search radius's
+      else if (shellMisses(s)) out.push(tr("Holds {n} of {m} composites: no volume.", { n: fmtNum(s.params.compositesInShell.inside), m: fmtNum(s.params.compositesInShell.above) })); // #5521
       else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fig(fmtNum(Number(vol.toPrecision(3)))) }));
-      if (s.closure === "artificial" && !volumeWithheld(s)) out.push(tr("Part of this shell is closed at the search radius: its volume depends on that radius too."));
+      if (s.closure === "artificial" && !volumeWithheld(s) && !shellMisses(s)) out.push(tr("Partly closed at the search radius: the volume depends on it."));
     }
-    out.push(tr("A picture of where the grade is, not a resource estimate. Tonnes are in All tools."));
+    out.push(tr("Where the grade is, not a resource estimate. Tonnes are in All tools."));
     return out;
   },
   actions: [{ label: "Set a trend", run: (api) => api.openPane("settings") }],

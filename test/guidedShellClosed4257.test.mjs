@@ -61,9 +61,9 @@ test("#4257 a shell mostly closed at the search radius gets no volume; a little 
   const api = (geo) => ({ meshOf: () => ({ geometry: geo }), numeric: { now: ["Cu", 240, 25, "", 200, 2] } });
   const held = GRADE.result([big], {}, api(closedBox()));
   assert.ok(held.includes("Closed at the search radius: no volume."), JSON.stringify(held));
-  assert.ok(!held.some((l) => /m³ above the cut-off|Part of this shell is closed/.test(l)), JSON.stringify(held));
+  assert.ok(!held.some((l) => /m³ above the cut-off|Partly closed/.test(l)), JSON.stringify(held));
   const kept = GRADE.result([small], {}, api(closedBox()));
-  assert.ok(kept.some((l) => /m³ above the cut-off/.test(l)) && kept.some((l) => /Part of this shell is closed at the search radius/.test(l)), JSON.stringify(kept));
+  assert.ok(kept.some((l) => /m³ above the cut-off/.test(l)) && kept.some((l) => /Partly closed at the search radius/.test(l)), JSON.stringify(kept));
   const pane = readFileSync(new URL("../src/modules/viewer/panes/GradeShellPane.jsx", import.meta.url), "utf8");
   assert.match(pane, /value: res\.withheld \? tr\("Withheld"\)/);
   assert.match(pane, /title: res\.withheld \? tr\("Closed at the search radius: no volume\."\)/);

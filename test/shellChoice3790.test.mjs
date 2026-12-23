@@ -23,7 +23,7 @@ test("the largest shell of the element is the comparison, whatever its age", () 
 });
 test("wired: the proposal reads the same rule and small volumes print in m³", () => {
   const e = fs.readFileSync(new URL("../src/lib/estimatePlane.js", import.meta.url), "utf8");
-  assert.match(e, /if \(!best \|\| v >= bestV\)/);
+  assert.match(e, /if \(!best \|\| \(ok && !bestOk\) \|\| \(ok === bestOk && v >= bestV\)\)/);
   const g = fs.readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
   assert.match(g, /shellCmp\.shellM3 < 1e4/);
 });

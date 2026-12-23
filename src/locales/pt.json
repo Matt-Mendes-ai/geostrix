@@ -3263,7 +3263,7 @@
   " {k} bodies that only one hole's composites at the cut-off hold were kept within {r} m of them (half the hole spacing): {v} m³ less.": " {k} corpos sustentados apenas pelos compósitos acima do teor de corte de um furo foram mantidos a até {r} m deles (metade do espaçamento entre furos): {v} m³ a menos.",
   "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.": "Células de {c} x {c} m e uma busca de {r} m: as configurações padrão do GeoStrix para o envelope de teor, porque seus dados não deram um espaçamento de furos claro (menos de três locais de furo com teores). Altere-as no painel do envelope de teor.",
   "Cells {c} x {c} m: half your {s} m drill spacing ({w} m) would need more blocks than the {b}-block budget here, so the cells are the finest that fit.": "Células de {c} x {c} m: metade do seu espaçamento de furos de {s} m ({w} m) precisaria aqui de mais blocos que o orçamento de {b} blocos, então as células são as mais finas que cabem.",
-  "Cells {c} x {c} m: about half your {s} m drill spacing (the median distance between the drill sites that carry grades), so the shell bends between holes, not only at them.": "Células de {c} x {c} m: cerca de metade do seu espaçamento de furos de {s} m (a distância mediana entre os locais de furo que têm teores), para que o envelope se curve entre os furos, não só neles.",
+  "Cells {c} x {c} m: about half your {s} m drill spacing.": "Células de {c} x {c} m: cerca de metade do seu espaçamento de furos de {s} m.",
   "Search {r} m: about three drill spacings, so each block reaches the holes round it.": "Busca de {r} m: cerca de três espaçamentos de furos, para que cada bloco alcance os furos ao seu redor.",
   "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in one area, not the {d} the drilled ground would need.": "A malha cobre só o terreno dentro da busca dos teores acima do teor de corte: {n} blocos em uma área, não os {d} que o terreno perfurado precisaria.",
   "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in {a} areas, not the {d} the drilled ground would need.": "A malha cobre só o terreno dentro da busca dos teores acima do teor de corte: {n} blocos em {a} áreas, não os {d} que o terreno perfurado precisaria.",
@@ -15951,8 +15951,8 @@
   "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "O testemunho não amostrado dentro dos furos amostrados é lido como estéril a 0: nenhuma amostra está acima de zero.",
   "It follows the trend helper's trend.": "Segue a tendência do assistente de tendências.",
   "Closed at the search radius: no volume.": "Fechado no raio de busca: sem volume.",
-  "A picture of where the grade is, not a resource estimate. Tonnes are in All tools.": "Uma imagem de onde está o teor, não uma estimativa de recursos. As toneladas estão em Todas as ferramentas.",
-  "Part of this shell is closed at the search radius: its volume depends on that radius too.": "Parte desta casca é fechada no raio de busca: seu volume também depende desse raio.",
+  "Where the grade is, not a resource estimate. Tonnes are in All tools.": "Onde está o teor, não uma estimativa de recursos. As toneladas estão em Todas as ferramentas.",
+  "Partly closed at the search radius: the volume depends on it.": "Fechada em parte no raio de busca: o volume depende dele.",
   "Open where the data runs out: no volume (Fine-tune: close it)": "Aberta onde os dados acabam: sem volume (Ajuste fino: fechá-la)",
   "Surface share between samples of two or more holes": "Parte da superfície entre amostras de dois ou mais furos",
   "Imported {mapped} point(s) from \"{fileName}\"{v}.{zNote}{doorNote}{reprojectNote}{dcNote}": "{mapped} ponto(s) importado(s) de \"{fileName}\"{v}.{zNote}{doorNote}{reprojectNote}{dcNote}",
@@ -17394,5 +17394,7 @@
   "Rim short of the ground: {v}": "Borda sem alcançar o terreno: {v}",
   "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado em {n} aresta(s) fora da superfície.",
   "holes with no estimate: {k}": "furos sem estimativa: {k}",
-  "{n} kept above it, by samples.": "{n} mantidos acima dele, junto a amostras."
+  "{n} kept above it, by samples.": "{n} mantidos acima dele, junto a amostras.",
+  "Cells {c} m: the body above the cut-off is about {t} m thick.": "Células de {c} m: o corpo acima do teor de corte tem cerca de {t} m de espessura.",
+  "Holds {n} of {m} composites: no volume.": "Contém {n} de {m} compósitos: sem volume."
 }

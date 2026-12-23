@@ -268,7 +268,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [shellPick, setShellPick] = useState(() => keep("shellId", "", (id) => !id || (volumeShells || []).some((v) => v.id === id)));
   const [shellDefaultOff, setShellDefaultOff] = useState(() => keep("shellDefaultOff", false));
   const gradeShell = useMemo(() => gradeShellOf(volumeShells, symbol), [volumeShells, symbol]);
-  const shellAuto = !shellPick && !!gradeShell && !shellDefaultOff;
+  const shellAuto = !shellPick && !!gradeShell && !gradeShell.notByDefault /* #5521 */ && !shellDefaultOff;
   const shellId = shellPick || (shellAuto ? gradeShell.id : "");
   const setShellId = (id) => { setShellPick(id); setShellDefaultOff(!id); }; // a pick turns the default's 'off' back to none; '— none —' is the switch off
   // TASKS.csv #1570 (review #1497, Lawyers) — the grid spanned the whole district even when the estimate was restricted to one solid

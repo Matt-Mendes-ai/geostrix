@@ -3263,7 +3263,7 @@
   " {k} bodies that only one hole's composites at the cut-off hold were kept within {r} m of them (half the hole spacing): {v} m³ less.": " {k} corps que seuls les composites d'un sondage au-dessus de la teneur de coupure soutiennent ont été gardés à moins de {r} m d'eux (la moitié de l'espacement des sondages) : {v} m³ de moins.",
   "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.": "Cellules de {c} x {c} m et une recherche de {r} m : les réglages standard de GeoStrix pour l'enveloppe de teneur, car vos données n'ont pas donné d'espacement de sondages clair (moins de trois emplacements de sondage avec des teneurs). Modifiez-les dans le panneau de l'enveloppe de teneur.",
   "Cells {c} x {c} m: half your {s} m drill spacing ({w} m) would need more blocks than the {b}-block budget here, so the cells are the finest that fit.": "Cellules de {c} x {c} m : la moitié de votre espacement de sondages de {s} m ({w} m) demanderait ici plus de blocs que le budget de {b} blocs, donc les cellules sont les plus fines qui tiennent.",
-  "Cells {c} x {c} m: about half your {s} m drill spacing (the median distance between the drill sites that carry grades), so the shell bends between holes, not only at them.": "Cellules de {c} x {c} m : environ la moitié de votre espacement de sondages de {s} m (la distance médiane entre les emplacements de sondage qui portent des teneurs), pour que l'enveloppe se courbe entre les sondages, pas seulement à leur endroit.",
+  "Cells {c} x {c} m: about half your {s} m drill spacing.": "Cellules de {c} x {c} m : environ la moitié de votre espacement de sondages de {s} m.",
   "Search {r} m: about three drill spacings, so each block reaches the holes round it.": "Recherche de {r} m : environ trois espacements de sondages, pour que chaque bloc atteigne les sondages qui l'entourent.",
   "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in one area, not the {d} the drilled ground would need.": "La grille ne couvre que le terrain à portée de recherche des teneurs au-dessus de la teneur de coupure : {n} blocs dans une zone, au lieu des {d} que demanderait le terrain foré.",
   "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in {a} areas, not the {d} the drilled ground would need.": "La grille ne couvre que le terrain à portée de recherche des teneurs au-dessus de la teneur de coupure : {n} blocs dans {a} zones, au lieu des {d} que demanderait le terrain foré.",
@@ -15951,8 +15951,8 @@
   "Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.": "La carotte non échantillonnée dans les sondages échantillonnés est lue comme stérile à 0 : aucun échantillon n'est au-dessus de zéro.",
   "It follows the trend helper's trend.": "Elle suit la tendance de l'assistant de tendance.",
   "Closed at the search radius: no volume.": "Fermé au rayon de recherche : pas de volume.",
-  "A picture of where the grade is, not a resource estimate. Tonnes are in All tools.": "Une image de l'emplacement de la teneur, pas une estimation de ressources. Les tonnes sont dans Tous les outils.",
-  "Part of this shell is closed at the search radius: its volume depends on that radius too.": "Une partie de cette enveloppe est fermée au rayon de recherche : son volume dépend aussi de ce rayon.",
+  "Where the grade is, not a resource estimate. Tonnes are in All tools.": "Où se trouve la teneur, pas une estimation de ressources. Les tonnes sont dans Tous les outils.",
+  "Partly closed at the search radius: the volume depends on it.": "Fermée en partie au rayon de recherche : le volume en dépend.",
   "Open where the data runs out: no volume (Fine-tune: close it)": "Ouverte là où les données s'arrêtent : pas de volume (Réglage fin : la fermer)",
   "Surface share between samples of two or more holes": "Part de la surface entre des échantillons de deux sondages ou plus",
   "Imported {mapped} point(s) from \"{fileName}\"{v}.{zNote}{doorNote}{reprojectNote}{dcNote}": "{mapped} point(s) importé(s) depuis « {fileName} »{v}.{zNote}{doorNote}{reprojectNote}{dcNote}",
@@ -17394,5 +17394,7 @@
   "Rim short of the ground: {v}": "Bord sous le terrain : {v}",
   "Approximate cut at {n} edge(s) beyond the surface.": "Coupe approximative sur {n} arête(s) hors de la surface.",
   "holes with no estimate: {k}": "sondages sans estimation : {k}",
-  "{n} kept above it, by samples.": "{n} gardés au-dessus, près d'échantillons."
+  "{n} kept above it, by samples.": "{n} gardés au-dessus, près d'échantillons.",
+  "Cells {c} m: the body above the cut-off is about {t} m thick.": "Cellules de {c} m : le corps au-dessus de la teneur de coupure fait environ {t} m d'épaisseur.",
+  "Holds {n} of {m} composites: no volume.": "Contient {n} composites sur {m} : pas de volume."
 }

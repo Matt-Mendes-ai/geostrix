@@ -11,7 +11,7 @@ test("Estimation: the default is the closed grade shell; a picked volume wins; '
   const e = rd("components/GradeEstimationModal.jsx");
   assert.match(e, /const \[shellPick, setShellPick\] = useState\(\(\) => keep\("shellId", ""/);
   assert.match(e, /const \[shellDefaultOff, setShellDefaultOff\] = useState\(\(\) => keep\("shellDefaultOff", false\)\);/);
-  assert.match(e, /const shellAuto = !shellPick && !!gradeShell && !shellDefaultOff;/);
+  assert.match(e, /const shellAuto = !shellPick && !!gradeShell && !gradeShell\.notByDefault [^;]*&& !shellDefaultOff;/);
   assert.match(e, /const shellId = shellPick \|\| \(shellAuto \? gradeShell\.id : ""\);/);
   assert.match(e, /const setShellId = \(id\) => \{ setShellPick\(id\); setShellDefaultOff\(!id\); \};/);
   assert.match(e, /shellId: shellPick, shellDefaultOff \/\* #3706 \*\//);

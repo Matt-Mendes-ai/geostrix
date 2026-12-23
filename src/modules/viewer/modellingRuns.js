@@ -3046,7 +3046,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3062 — the cell height on its own (blank = cubic), as Estimation's; under a structural trend the cell stays the cube in
         // its frame (#3010). cellOf(c): the grid's cell for a real E x N of c. In a flat search's warp E / N and Z scale apart (dip 0: the
         // warp stays axis-aligned), so the grid's cell is the typed one in real metres.
-        const cz = !anisotropy.enabled || anisotropy.flat ? (Number(numericCellHeight) > 0 ? Math.max(0.25, Number(numericCellHeight)) : null) : null;
+        let cz = !anisotropy.enabled || anisotropy.flat ? (Number(numericCellHeight) > 0 ? Math.max(0.25, Number(numericCellHeight)) : null) : null;
         const cellOf = (c) => (anisotropy.flat ? { dx: c * gsScl.major, dy: c * gsScl.major, dz: (cz ?? c) * gsScl.minor } : { dx: c, dy: c, dz: anisotropy.enabled ? c : cz ?? c });
         const boxBlocks = (b, c) => { const g = cellOf(c), n = (a, z, d) => Math.max(1, Math.round((z - a) / Math.max(0.01, d))); return n(b.xmin, b.xmax, g.dx) * n(b.ymin, b.ymax, g.dy) * n(b.zmin, b.zmax, g.dz); }; // gridBlockCount per axis
         const blocksOf = (c) => gridBoxes.reduce((s, b) => s + boxBlocks(b.bounds, c), 0); // #3580 (a): over the drilled clusters' boxes (gridBoxes, below)
@@ -3089,6 +3089,19 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const ramInfo = await problemReportInfo().catch(() => null), shellRamGB = ramInfo?.memoryGB?.total > 0 ? ramInfo.memoryGB.total : null;
         const shellBudgets = shellBudgetsFor((mb) => fetchFits(mb, shellRamGB)), maxBudget = shellBudgets[shellBudgets.length - 1];
         const blockBudget = Math.min(maxBudget, Math.max(MAX_BLOCKS, Number(numericMaxBlocks) || MAX_BLOCKS));
+        // TASKS.csv #5521 — a body thinner than two of these cells (lib/viewer/thinBodyCells.js): the untouched default runs at the cells its thickness asks
+        // for, within the budget; cells the user chose stay, and the Result step offers those
+        const gsSampleSpacing = (await import("../../lib/sampleSpacing.js")).sampleSpacing(points)?.medianM; // #3654 (4), below
+        let thinCells = null, thinRan = false;
+        if (!anisotropy.enabled && !envelopeMode) {
+          const czSet = cz, tl = await import("../../lib/viewer/thinBodyCells.js");
+          thinCells = tl.thinBodyCells(points, numericCutoff, { cellM: cs, spacingM: gsSampleSpacing, searchM: numericSearchRadius > 0 ? numericSearchRadius : 200, maxBlocks: Math.min(tl.THIN_MAX_BLOCKS, blockBudget), groups: drilledBoxList.map((g) => g.idx.map((i) => points[i])),
+            blocksOf: (c, h) => { cz = h; gridBoxes = boxesAt(c); return blocksOf(c); } });
+          cz = czSet;
+          if (thinCells && thinCells.cell >= cs && thinCells.cellHeight >= (cz ?? cs)) thinCells = null; // already as fine
+          if (thinCells && numericCellSize === NUMERIC_CELL_DEFAULT && cz == null) { cs = thinCells.cell; cz = thinCells.cellHeight; thinRan = true; }
+          gridBoxes = boxesAt(cs);
+        }
         let blocksNeeded = blocksOf(cs);
         // TASKS.csv #1416 (review #1352, Silvertip) — the untouched default (10 m) failed on Silvertip's three pads (2,152,305 blocks): as
         // Grade estimation does, it now runs at the cell size that fits the budget and says so; a cell size the user chose still stops here
@@ -3129,7 +3142,6 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3654 (4) — the spacing at the samples, as the pane's search is taken from (#3580: lib/sampleSpacing.js): the share 'beyond
         // the drilling' was said against the 15 m between Tom West's collar sites beside a search from its 24 m between samples. The sites'
         // spacing stays the fallback (no two holes' samples within reach of each other).
-        const gsSampleSpacing = (await import("../../lib/sampleSpacing.js")).sampleSpacing(points)?.medianM;
         const gsSpacing = gsSampleSpacing > 0 ? gsSampleSpacing : (await import("../../lib/holeSpacing.js")).holeSpacingSummary(gsCollars)?.medianM || autoHaloParams(gsCollars, tracesRef.current || null).spacing;
         // TASKS.csv #3580 (b) — with no trend warp and no log values the cut, the iso-surface and the counts run in the worker after the estimate
         // (lib/viewer/shellPost.js): the window gets the mesh and the counts, not the grid. The ground goes per column of each box's lattice.
@@ -3385,6 +3397,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           singleHoleCells: gridSum.singleHoleCells, meanGradeInShell, ...(gridSum.okCounts ? { okCounts: gridSum.okCounts } : {}), // okCounts: #4112 — a kriged shell's negative weights, clamps, fallbacks
           ...(grids.length > 1 ? { drilledAreas: { grids: grids.length, nodes: boxTotal, wholeBoxNodes: boxBlocks(bounds, cs), note: "one grid per drilled cluster: the box round all the samples would have had wholeBoxNodes" } } : {}),
           ...(!envelopeMode ? { gradeAreas: { grids: gridBoxes.length, nodes: boxTotal, drilledNodes: drilledBoxList.reduce((n, b) => n + boxBlocks(b.bounds, cs), 0), note: "the grid only round the composites at or above the cut-off, within the search and the pad of them ; drilledNodes: the drilled clusters' boxes" } } : {}), // #3922
+          ...(thinCells && !thinRan ? { thinCells } : {}), // #5521 — the cells its thickness asks for, when it ran at coarser ones
           compositesInShell: inShell, // #1735 — { above, inside, outside, noData }: the at/above-cutoff composites against the shell
           ...(alongHoles ? { alongHoles } : {}), // #3785
           ...(gsBeyond ? { beyondDrilling: { share: +gsBeyond.share.toFixed(3), holeSpacingM: Math.round(gsSpacing), spacingAt: gsSampleSpacing > 0 ? "samples" : "collars" } } : {}), // #2757; spacingAt: #3654 (4)
@@ -3448,6 +3461,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           : "Only {p}% of the grid lies within the search radius of a sample, but the iso-surface needs every node of the box, so the block budget counts the empty part too (Estimation counts only reachable blocks). The default {cs} m cells need {n} blocks here, over the largest budget.",
         { p: sharePct(budgetAdvice.pct), b: budgetAdvice.budget?.toLocaleString(), cost: budgetAdvice.budget ? tr(gradeShellBudgetNote(budgetAdvice.budget)) : "", cs: NUMERIC_CELL_DEFAULT, n: budgetAdvice.needed.toLocaleString() }), level: "info" }]);
         // TASKS.csv #2882 — the advice offered in the pane too, as a button (the over-budget hint's way, #625): that budget and the default cell
+        if (thinRan) { setNotices((p) => [...p, { ...notice("Cells {c} m: the body above the cut-off is about {t} m thick.", { c: `${cs} × ${cs} × ${cz}`, t: thinCells.thickM }), level: "info" }]); } // #5521
         if (budgetAdvice?.budget || cellRefit) setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true, budget: budgetAdvice.budget, cell: NUMERIC_CELL_DEFAULT } : {}), ...(cellRefit ? { ranAt: cs, ranBudget: blockBudget } : {}) }); // ranAt: #3651
         if (gsBeyond && gsBeyond.inside && gsBeyond.share >= 0.05) setNotices((p) => [...p, (gsBeyond.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one sample spacing ({s} m) from any sample, so its shape there comes from the search and the cells, not assayed rock.", { label, p: Math.round(gsBeyond.share * 100), s: Math.round(gsSpacing) }))]); // #2757
         // #2059 — which holes it was modelled from, when not all of them

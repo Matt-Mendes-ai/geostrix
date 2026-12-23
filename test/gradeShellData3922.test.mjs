@@ -40,7 +40,8 @@ test("two drill clusters far apart do not coarsen the cell, nor stretch the sear
   assert.equal(two.values.areas, 2); // a grid round each cluster's grades, not one over the 6 km between them
   assert.ok(two.values.blocks <= 2.2 * one.values.blocks, `${two.values.blocks} vs ${one.values.blocks}`);
   const why = Object.fromEntries(two.reasons.map((r) => [r.field, r.text]));
-  assert.match(why.cellSize, /^Cells 20 x 20 m: about half your 40 m drill spacing/);
+  assert.deepEqual([one.values.cellHeight, two.values.cellHeight], [10, 10]); // #5521: half the 20 m lens
+  assert.match(why.cellSize, /^Cells 20 x 20 x 10 m: the body above the cut-off is about 20 m thick/);
   assert.match(why.searchRadius, /^Search 120 m: about three drill spacings/);
 });
 

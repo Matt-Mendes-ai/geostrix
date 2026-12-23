@@ -175,9 +175,9 @@ test("#3909 Grade model: the cut-off from the grades, cells and search from the 
   const [sym, cutoff, cell, height, radius, minHoles] = r.values.list;
   assert.equal(sym, "Au");
   assert.ok(cutoff > 0.1 && cutoff < 1);
-  assert.deepEqual([cell, height, radius, minHoles], [20, "", 120, 2]); // #3922: half the 40 m drill spacing, three spacings (read from the data again)
+  assert.deepEqual([cell, height, radius, minHoles], [20, 9, 120, 2]); // #5521: the slab is 18-20 m thick; #3922: half the 40 m drill spacing, three spacings (read from the data again)
   assert.equal(r.values.fromData, true);
-  assert.ok(r.reasons.some((x) => x.field === "cutoff") && r.reasons.some((x) => x.field === "cellSize" && /^Cells 20 x 20 m: about half your 40 m drill spacing/.test(x.text)) && r.reasons.some((x) => x.field === "searchRadius"));
+  assert.ok(r.reasons.some((x) => x.field === "cutoff") && r.reasons.some((x) => x.field === "cellSize" && /^Cells 20 x 20 x 9 m: the body above the cut-off is about \d+ m thick/.test(x.text)) && r.reasons.some((x) => x.field === "searchRadius"));
   assert.equal(r.notes.filter((n) => /no density/.test(n)).length, 1); // said once
   assert.ok(r.notes.some((n) => /No trend is set/.test(n)));
   assert.ok(GRADE.auto({ ...ctx, gradeTrend: true }, "Au").reasons.some((x) => x.field === "trend"));
