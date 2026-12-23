@@ -35,6 +35,7 @@
   function count() { if (counter) counter.textContent = message.value.length + " / " + message.maxLength; }
   message.addEventListener("input", count);
   count();
+  if (location.hash === "#sponsorship") form.elements.category.value = "Sponsorship"; // from the "Become a Sponsor" bar
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();

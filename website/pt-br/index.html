@@ -28,21 +28,25 @@
   <meta property="og:url" content="https://geostrix.com/pt-br/">
   <meta property="og:locale" content="pt_BR">
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#main">Pular para o conteúdo</a>
+  <a class="sponsor-bar" href="/pt-br/contact.html#sponsorship">Seja um patrocinador</a>
   <header class="site">
+    <nav class="links-out" aria-label="GeoStrix em outros sites">
+      <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI">YouTube</a>
+      <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
+      <a href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
+    </nav>
     <div class="wrap">
       <a class="brand" href="/pt-br/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span>Geo<span class="strix">Strix</span></span></a>
       <nav>
-        <a class="hide-xs" href="#features">Recursos</a>
+        <a class="hide-xs" href="/pt-br/features.html">Recursos</a>
+        <a class="hide-sm" href="#first-hour">Começar</a>
+        <a class="hide-sm" href="/pt-br/help/">Manual</a>
+        <a class="hide-sm" href="#test">Ajude a testar</a>
+        <a class="hide-sm hide-md" href="/pt-br/contact.html">Contato</a>
         <a href="#download">Baixar</a>
-        <a class="hide-sm" href="#support">Suporte</a>
-        <a class="hide-xs" href="/pt-br/help/">Manual</a>
-        <a class="hide-sm hide-md" href="https://www.youtube.com/@GeoStrix-AI">Tutoriais</a>
-        <a class="hide-sm" href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a>
-        <a class="hide-sm hide-md" href="https://xplorahub.com/organisations/geostrix">XploraHub</a>
-        <a class="hide-sm" href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>
-        <a class="hide-sm" href="/pt-br/contact.html">Contato</a>
       </nav>
       <div class="lang" role="navigation" aria-label="Language / Idioma">
         <a href="/" hreflang="en" lang="en" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
@@ -55,7 +59,7 @@
   </header>
 
   <main id="main">
-    <section class="hero">
+    <section class="hero hero-new">
       <div class="brandmark">
         <img src="/img/owl-240.webp" width="240" height="236" alt="">
         <p class="wordmark" lang="en" dir="ltr" role="img" aria-label="GeoStrix"><span>Geo</span><span>Strix</span></p>
@@ -65,9 +69,9 @@
         <div>
           <span class="dl-badge" data-downloads-badge><span data-n></span></span>
           <h1>Software 3D para <span>exploração mineral</span>, gratuito para todos</h1>
-          <p class="lead">Furos de sondagem, geoquímica, geofísica, modelagem e planejamento de sondagem em um só lugar — em um notebook comum, offline, sem conta e sem licença para comprar.</p>
+          <p class="lead">Dos seus furos ao próximo alvo, em um notebook comum. Funciona offline, sem conta e sem licença para comprar.</p>
           <a class="btn primary" data-download href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">Baixar para Windows</a>
-          <a class="btn ghost" href="https://github.com/Matt-Mendes-ai/geostrix">Ver o código-fonte</a>
+          <a class="btn ghost" href="#first-hour">Veja como começar</a>
           <div class="dl-note" data-version>Windows 10 / 11 (64 bits) · cerca de 240 MB · gratuito e de código aberto (MIT)</div>
           <div class="dl-note hero-linux" data-linux hidden>Linux (beta): <a data-linux-deb href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">.deb</a> · <a data-linux-appimage href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">AppImage</a></div>
         </div>
@@ -75,94 +79,91 @@
       </div>
     </section>
 
-    <section>
+    <section class="facts" aria-label="Em resumo">
       <div class="wrap">
-        <h2>Por que o GeoStrix</h2>
-        <p class="sub">O GeoStrix foi criado para apoiar a exploração mineral em todo lugar, principalmente onde os recursos são escassos.</p>
-        <div class="pillars">
-          <div class="card"><h3>Feito para exploração</h3><p>Pensado para geólogos de exploração: furos, geoquímica e geofísica se juntam para responder uma só pergunta — onde sondar em seguida.</p></div>
-          <div class="card"><h3>Fácil de usar</h3><p>Arraste seus arquivos e o GeoStrix os reconhece, verifica os dados e explica o que fez em linguagem simples.</p></div>
-          <div class="card"><h3>Leve o bastante para um computador simples</h3><p>Roda em um notebook comum, sem hardware especial e sem conexão com a internet.</p></div>
-        </div>
+        <p><strong>Gratuito e de código aberto</strong>Licença MIT</p>
+        <p><strong>Seus dados ficam com você</strong>Sem conta, sem telemetria</p>
+        <p><strong>Roda em um notebook simples</strong>Sem placa de vídeo especial</p>
+        <p><strong>Cinco idiomas</strong>PT, EN, ES, FR, AR</p>
       </div>
     </section>
 
-    <section class="alt" id="features">
-      <div class="wrap">
-        <h2>O que ele faz</h2>
-        <p class="sub">Importe arquivos CSV e Excel, shapefiles, GeoPackages, GeoTIFFs, DXF, OMF, GOCAD, LAS e do Google Earth, conecte-se diretamente a um banco de dados PostgreSQL ou MySQL, ou comece com um de mais de uma dúzia de projetos de exemplo reais do Canadá, da Austrália e da Finlândia.</p>
-        <div class="features">
-          <div><h3>Furos em 3D</h3><p>Bocas de furo, medidas de desvio e todo tipo de descrição, corrigidos pelo desvio e com topografia: seções por qualquer linha ou furo, com zoom e desenho, séries de seções, plantas de nível, diagramas em cerca, perfis de furo e verificação de dados.</p></div>
-          <div><h3>Geoquímica</h3><p>Análises, pXRF e importação de bancos de dados; diagramas de classificação e de alteração, elementos calculados, isocon, estatística, compositagem, melhores interceptos, mapas de teor × espessura e QA/QC.</p></div>
-          <div><h3>Solos e sedimentos de corrente</h3><p>Planeje malhas e pontos de amostragem com suas inserções de controle (GPX, KML, fichas de campo); limiares por populações, nivelamento de campanhas e domínios; bacias a partir da topografia com correção de diluição e ranking de drenagens; levantamentos públicos do governo para a sua área.</p></div>
-          <div><h3>Geofísica</h3><p>Levantamentos pontuais, grids, modelos de voxels e OMF; inversão magnética (inclusive vetorial) e gravimétrica, resistividade DC / IP em 2D, inversão TEM e FDEM em 1D, sondagens MT e gamaespectrometria.</p></div>
-          <div><h3>Imagens de satélite e mapas</h3><p>Imagens Sentinel-2 gratuitas, índices de óxidos de ferro, argilas e ASTER sílica / carbonato / máfico, topografia, geologia do Macrostrat para qualquer área, mapas escaneados georreferenciados, mapas geológicos e estruturas de afloramento com símbolos do USGS, camadas web e títulos minerários, em qualquer sistema de coordenadas.</p></div>
-          <div><h3>Modelagem</h3><p>Um guia passo a passo para o seu primeiro modelo; superfícies implícitas e pilhas estratigráficas (GemPy), modelos só a partir do mapa geológico, falhas a partir de todo tipo de evidência, superfícies explícitas traçadas pelos seus próprios pontos e linhas, alteração, veios e diques, envoltórias de teor, estereogramas, estimativas em modelos de blocos (inclusive krigagem) e modelos geoML com incerteza.</p></div>
-          <div><h3>Definição de alvos e planejamento de sondagem</h3><p>Sobreposição de evidências e pesos de evidência, partes não sondadas de uma unidade modelada, e um planejador de campanhas: furos planejados verificados, explicados e exportados para CSV, KML e GPS.</p></div>
-          <div><h3>Pranchas e exportações</h3><p>Pranchas prontas para impressão com legendas, escalas, tabelas de furos e vistas 3D, salvas como modelos e exportadas em PDF ou PNG, e o projeto inteiro para o Google Earth em um único arquivo KMZ.</p></div>
-          <div><h3>Fácil de começar</h3><p>Uma janela de início leva você da topografia aos furos em dois passos, um projeto de exemplo abre com um clique e o texto é grande por padrão.</p></div>
-          <div><h3>Funciona com o Claude</h3><p>Ative o Acesso de aplicativos de IA e pergunte ao Claude sobre o seu projeto, ou deixe que ele crie seções, superfícies e envoltórias de teor para você. Desligado até você ligar, alterações só se você permitir, e cada uma pode ser desfeita.</p></div>
-          <div><h3>Cinco idiomas</h3><p>Português, inglês, espanhol, francês e árabe, com layout completo da direita para a esquerda no árabe. O GeoStrix abre no idioma do seu computador.</p></div>
-          <div><h3>Seus dados continuam seus</h3><p>Sem conta, sem telemetria, sem nuvem. Os projetos são arquivos no seu computador. <a href="/pt-br/privacy.html">Privacidade</a></p></div>
-        </div>
-        <p class="credit">A modelagem implícita usa o <a href="https://github.com/cgre-aachen/gempy">GemPy</a>, de código aberto sob a licença EUPL 1.2.</p>
-      </div>
-    </section>
-
-    <section>
+    <section id="features">
       <div class="wrap wide">
-        <h2>Por dentro do GeoStrix</h2>
-        <p class="sub">Mostrado com o projeto de exemplo Harry: 37 furos reais do banco de dados público ARIS da Colúmbia Britânica (relatório 37584), que o GeoStrix baixa quando você pede.</p>
-        <div class="carousel" data-carousel aria-roledescription="carrossel" aria-label="Capturas de tela do GeoStrix">
-          <div class="slides">
-            <figure class="slide" aria-roledescription="slide" aria-label="1 de 6">
-              <a href="/img/3dview-models.webp"><img src="/img/3dview-models.webp" width="1911" height="883" alt="Visualização 3D do GeoStrix com o projeto de exemplo: furos com planos estruturais e litologia, entre modelos de blocos gerados a partir da sondagem, incluindo uma estimativa de ouro por inverso da distância em azul"></a>
-              <figcaption>A visualização 3D: furos, planos estruturais e modelos de blocos gerados a partir da sondagem, incluindo uma estimativa de ouro por inverso da distância (azul), com a lista de camadas e a legenda.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="slide" aria-label="2 de 6">
-              <div class="pair">
-                <a href="/img/spectral-ferric.webp"><img src="/img/spectral-ferric.webp" width="1326" height="675" loading="lazy" alt="Índice de ferro férrico (vermelho / azul) do Sentinel-2 sobre o projeto Fireweed: encostas com óxidos de ferro em amarelo e verde, vegetação e terreno escuro em branco"></a>
-                <a href="/img/spectral-truecolour.webp"><img src="/img/spectral-truecolour.webp" width="1321" height="673" loading="lazy" alt="Imagem Sentinel-2 em cor verdadeira da mesma área: encostas alaranjadas e oxidadas à direita, vales verdes e um pequeno lago"></a>
-              </div>
-              <figcaption>Mapeamento de alteração por satélite, em outro projeto (Fireweed): o índice de ferro férrico do Sentinel-2 (esquerda) ao lado da imagem em cor verdadeira (direita). As encostas oxidadas, com óxidos de ferro, se destacam em amarelo; a vegetação e o terreno escuro ficam de fora (em branco).</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="slide" aria-label="3 de 6">
-              <div class="pair">
-                <a href="/img/tadpole.webp"><img src="/img/tadpole.webp" width="685" height="655" loading="lazy" alt="Diagrama de girinos (tadpole) do furo 17HR-268: medidas estruturais plotadas por profundidade contra o ângulo com o eixo do testemunho, com caudas de direção de mergulho, uma coluna litológica e uma trilha de frequência"></a>
-                <a href="/img/stereonet.webp"><img src="/img/stereonet.webp" width="649" height="744" loading="lazy" alt="Estereograma de áreas iguais com 578 medidas estruturais de furo, sua orientação média e estatística de Fisher"></a>
-              </div>
-              <figcaption>Estrutural: um diagrama de girinos (tadpole) ao longo do furo (esquerda) e um estereograma de áreas iguais com a orientação média e a estatística de Fisher (direita). As medidas estruturais do projeto de exemplo são ilustrativas.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="slide" aria-label="4 de 6">
-              <a href="/img/ternary.webp"><img src="/img/ternary.webp" width="618" height="543" loading="lazy" alt="Diagrama ternário de Al2O3, FeOt mais TiO2 e MgO para cada intervalo analisado, colorido pela litologia descrita, com uma dica mostrando o furo, a profundidade e o tipo de rocha de uma amostra"></a>
-              <figcaption>Um ternário Al₂O₃ – (FeOt + TiO₂) – MgO de cada intervalo analisado, colorido pela litologia descrita. Aponte para uma amostra para ver o furo, a profundidade e o tipo de rocha.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="slide" aria-label="5 de 6">
-              <a href="/img/geochem.webp"><img src="/img/geochem.webp" width="1400" height="788" loading="lazy" alt="Diagrama alteration box plot: índice de alteração de Ishikawa contra o índice clorita-carbonato-pirita, com as amostras classificadas por tendência de alteração"></a>
-              <figcaption>Alteration box plot (Large et al. 2001), classificado segundo a litologia descrita.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="slide" aria-label="6 de 6">
-              <a href="/img/striplog.webp"><img src="/img/striplog.webp" width="760" height="769" loading="lazy" alt="Perfil do furo 17HR-272 com litologia, susceptibilidade magnética, alteração, veios, RQD e ouro"></a>
-              <figcaption>Perfil de furo: todas as descrições e análises ao longo de um furo.</figcaption>
-            </figure>
+        <h2>Dos seus dados ao próximo furo</h2>
+        <div class="steps-new">
+        <div class="step">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">1</span>
+            <h3>Traga os seus furos</h3>
+            <p>Arraste seus arquivos e o GeoStrix reconhece as colunas e verifica os dados. Ainda não tem arquivos? Abra um projeto de exemplo real com um clique.</p>
+            <a href="/pt-br/help/tutorial-import-your-files.html">Importe seus próprios arquivos</a>
           </div>
-          <div class="controls" hidden>
-            <button type="button" class="nav prev" aria-label="Imagem anterior">&#8249;</button>
-            <div class="dots"></div>
-            <button type="button" class="pause" aria-label="Pausar a apresentação">Pausar</button>
-            <button type="button" class="nav next" aria-label="Próxima imagem">&#8250;</button>
-          </div>
+          <a class="step-shot" href="/img/new-start.webp"><img src="/img/new-start.webp" width="1280" height="672" loading="lazy" alt="Tela inicial do GeoStrix: uma lista de projetos de exemplo com o tipo de depósito e o conteúdo, e um lugar para soltar um arquivo de bocas de furo"></a>
         </div>
-        <p class="muted small">Clique em uma imagem para abri-la em tamanho real. As capturas mostram o aplicativo em inglês.</p>
+        <div class="step flip">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">2</span>
+            <h3>Desenhe uma seção</h3>
+            <p>Clique em dois pontos atravessando os furos. A seção abre com os logs, a escala e a legenda, pronta para uma prancha ou um PDF.</p>
+            <a href="/pt-br/help/tutorial-sections-and-layout.html">Desenhe uma seção</a>
+          </div>
+          <a class="step-shot" href="/img/new-section.webp"><img src="/img/new-section.webp" width="1035" height="505" loading="lazy" alt="Seção transversal por onze furos coloridos por litologia, com o contorno de uma envoltória de ouro e uma barra de escala"></a>
+        </div>
+        <div class="step">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">3</span>
+            <h3>Construa um modelo</h3>
+            <p>Camadas de rocha, veios, falhas ou teores. O GeoStrix pode escolher os parâmetros a partir dos seus furos, e diz o que escolheu e por quê.</p>
+            <a href="/pt-br/help/tutorial-build-a-model.html">Construa uma envoltória de teor</a>
+          </div>
+          <a class="step-shot" href="/img/new-model.webp"><img src="/img/new-model.webp" width="746" height="352" loading="lazy" alt="Uma envoltória de ouro em torno dos furos, ao lado de um painel intitulado O que escolhi e por quê (em inglês) que explica o teor de corte, o tamanho da célula e a distância de busca"></a>
+        </div>
+        <div class="step flip">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">4</span>
+            <h3>Planeje o próximo furo</h3>
+            <p>Clique em uma boca de furo e em um alvo na seção. Você obtém o azimute, a inclinação e o comprimento, e exporta o programa para CSV, KML ou GPS.</p>
+            <a href="/pt-br/help/tutorial-plan-a-hole.html">Planeje um furo</a>
+          </div>
+          <a class="step-shot" href="/img/new-plan.webp"><img src="/img/new-plan.webp" width="1125" height="555" loading="lazy" alt="Um furo planejado desenhado em linha tracejada numa seção, com o azimute, a inclinação e o comprimento acima"></a>
+        </div>
+        </div>
+        <p class="muted small">Imagens: a amostra de ouro em veios da Austrália Ocidental, com o aplicativo em inglês. Dados de furos do WAMEX, © State of Western Australia (Department of Energy, Mines, Industry Regulation and Safety) 2024, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, reorganizados pelo GeoStrix.</p>
       </div>
     </section>
 
     <section class="alt">
-      <div class="wrap">
-        <div class="notice">
-          <h2>Uma ferramenta de exploração, não um software de estimativa de recursos</h2>
-          <p>As ferramentas de teor do GeoStrix usam interpolação por vizinho mais próximo, inverso da distância ou mínimos quadrados móveis, sem krigagem, classificação, diluição ou recuperação. Nada do que ele produz é um Recurso Mineral segundo o NI 43-101, o JORC ou qualquer código equivalente; a divulgação pública de tonelagem ou teor exige uma estimativa feita por uma Pessoa Qualificada.</p>
+      <div class="wrap more">
+        <div>
+          <h2>E muito mais</h2>
+          <p>Geoquímica, geofísica e inversão, solos e sedimentos de corrente, imagens de satélite, mapeamento geológico, geração de alvos e pranchas prontas para imprimir.</p>
         </div>
+        <a class="btn outline" href="/pt-br/features.html">Ver todos os recursos</a>
+      </div>
+    </section>
+
+    <section id="first-hour">
+      <div class="wrap">
+        <h2>Sua primeira hora</h2>
+        <p class="sub">Cinco tutoriais curtos e escritos, com exemplos que você abre no próprio GeoStrix. É o seu primeiro software 3D? Comece aqui.</p>
+        <ol class="lessons"><li><a href="/pt-br/help/tutorial-open-a-sample.html"><strong>Instale o GeoStrix e abra um exemplo</strong><span>10 min</span></a></li><li><a href="/pt-br/help/tutorial-import-your-files.html"><strong>Traga seus próprios arquivos</strong><span>15 min</span></a></li><li><a href="/pt-br/help/tutorial-sections-and-layout.html"><strong>Desenhe uma seção e coloque-a em uma prancha</strong><span>10 min</span></a></li><li><a href="/pt-br/help/tutorial-build-a-model.html"><strong>Faça uma envoltória de teor</strong><span>5 min</span></a></li><li><a href="/pt-br/help/tutorial-plan-a-hole.html"><strong>Planeje um furo</strong><span>8 min</span></a></li></ol>
+        <p class="small"><a href="/pt-br/help/">Todos os tutoriais e o manual</a> · <a href="https://www.youtube.com/@GeoStrix-AI">Vídeos no YouTube</a></p>
+      </div>
+    </section>
+
+    <section class="test" id="test">
+      <div class="wrap two">
+        <div>
+          <h2>Ajude-nos a testar o GeoStrix</h2>
+          <p>O GeoStrix melhora quando geólogos em atividade o testam em tarefas reais. Não é preciso saber programar, e uma hora já basta.</p>
+          <a class="btn primary" href="/pt-br/contact.html">Conte o que você encontrou</a>
+        </div>
+        <ol class="steps">
+          <li><strong>Escolha uma tarefa que você conhece bem.</strong> Importe uma campanha de sondagem, desenhe uma seção, estime teores.</li>
+          <li><strong>Faça-a no GeoStrix.</strong> Use seus próprios dados, que ficam no seu computador, ou um exemplo.</li>
+          <li><strong>Conte o que aconteceu.</strong> O que falhou, o que confundiu e o que faltaria para você usá-lo no trabalho.</li>
+        </ol>
       </div>
     </section>
 
@@ -170,45 +171,54 @@
       <div class="wrap two">
         <div>
           <h2>Baixar</h2>
-          <p>O GeoStrix é gratuito e de código aberto sob a licença MIT. O instalador inclui tudo, inclusive o motor Python usado na modelagem implícita e nas inversões. Ele se atualiza sozinho quando sai uma nova versão.</p>
+          <p>Um único instalador com tudo incluído. Ele se atualiza sozinho quando sai uma nova versão.</p>
           <a class="btn primary" data-download href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">Baixar para Windows</a>
           <p class="dl-note muted" data-version>Windows 10 / 11 (64 bits) · cerca de 240 MB</p>
-          <p class="small"><a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Getting-Started.pdf">Primeiros passos (PDF, em inglês)</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Reference.pdf">Referência (PDF, em inglês)</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf">Manual completo (PDF, em inglês)</a> · <a href="/pt-br/help/">Ler online</a></p>
           <div class="linux-dl" data-linux hidden>
             <p class="small"><strong>Linux (beta):</strong> <a data-linux-deb href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">.deb</a> para Ubuntu / Debian <span class="nowrap">· <a data-linux-appimage href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">AppImage</a></span></p>
             <p class="muted small">Sem assinatura e sem atualizações automáticas. Instale com <code data-linux-cmd>sudo apt install ./GeoStrix-…-linux-beta.deb</code></p>
           </div>
           <p class="muted small" data-downloads hidden></p>
           <p class="muted small phone-only">O GeoStrix é um aplicativo para desktop Windows (e Linux, em beta): abra esta página no seu computador para instalá-lo.</p>
-          <p class="muted small">Requer Windows 10 ou 11 (64 bits), ou um Linux de 64 bits (glibc 2.35 ou superior, p. ex. Ubuntu 22.04 ou mais recente), e cerca de 800 MB de espaço em disco. Roda em um notebook comum com placa de vídeo integrada e funciona offline depois de instalado.</p>
-          <p class="muted small">Sem permissão de administrador? Escolha “Somente para mim” ao instalar.</p>
-          <p class="muted small">O aplicativo está em português do Brasil, inglês, espanhol, francês e árabe. Ele abre no idioma do seu computador, e você pode trocá-lo quando quiser na barra de status, na parte de baixo da janela.</p>
-          <p class="muted small">Todas as versões, suas somas de verificação (SHA256SUMS.txt) e o código-fonte completo estão no <a href="https://github.com/Matt-Mendes-ai/geostrix/releases">GitHub</a>.</p>
-          <p class="muted small"><a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Política de assinatura de código</a> (em inglês) · <a href="/pt-br/privacy.html">Política de privacidade</a> · Para desinstalar: Configurações do Windows → Aplicativos → Aplicativos instalados → GeoStrix → Desinstalar (seus arquivos de projeto são mantidos).</p>
         </div>
-        <div>
-          <h3>Se o Windows mostrar um aviso</h3>
-          <p class="muted mid">O GeoStrix tem assinatura de código: o Windows mostra como editor <strong>Open Source Developer Matheus Mendes de Albuquerque</strong>, que desenvolve o GeoStrix. Como o certificado é novo, o Windows SmartScreen ou o seu antivírus ainda podem bloquear um instalador novo na primeira vez:</p>
-          <ol class="steps">
-            <li>Em “O Windows protegeu o computador”, clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.</li>
-            <li>Se nada acontecer, o antivírus pode ter colocado o arquivo em quarentena: restaure-o da quarentena, ou clique com o botão direito nele → <strong>Propriedades</strong> → marque <strong>Desbloquear</strong>.</li>
-            <li>As atualizações instaladas pelo próprio GeoStrix não são afetadas.</li>
-          </ol>
+        <div class="folds">
+          <details>
+            <summary>Se o Windows mostrar um aviso</summary>
+            <p>O GeoStrix tem assinatura de código: o Windows mostra como editor <strong>Open Source Developer Matheus Mendes de Albuquerque</strong>, que desenvolve o GeoStrix. Como o certificado é novo, o Windows SmartScreen ou o seu antivírus ainda podem bloquear um instalador novo na primeira vez:</p>
+            <ol class="steps">
+              <li>Em “O Windows protegeu o computador”, clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.</li>
+              <li>Se nada acontecer, o antivírus pode ter colocado o arquivo em quarentena: restaure-o da quarentena, ou clique com o botão direito nele → <strong>Propriedades</strong> → marque <strong>Desbloquear</strong>.</li>
+              <li>As atualizações instaladas pelo próprio GeoStrix não são afetadas.</li>
+            </ol>
+          </details>
+          <details>
+            <summary>O que o seu computador precisa ter</summary>
+            <p>Windows 10 ou 11 (64 bits), ou um Linux de 64 bits (glibc 2.35 ou superior, p. ex. Ubuntu 22.04 ou mais recente), e cerca de 800 MB de espaço em disco. Placa de vídeo integrada é suficiente.</p>
+            <p>Sem permissão de administrador? Escolha “Somente para mim” ao instalar.</p>
+          </details>
+          <details>
+            <summary>Manuais para imprimir (PDF, em inglês)</summary>
+            <p><a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Getting-Started.pdf">Primeiros passos</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Reference.pdf">Referência</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf">Manual completo</a></p>
+          </details>
+          <details>
+            <summary>Versões anteriores, somas de verificação e desinstalação</summary>
+            <p>Todas as versões, suas somas de verificação (SHA256SUMS.txt) e o código-fonte completo estão no <a href="https://github.com/Matt-Mendes-ai/geostrix/releases">GitHub</a>. <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">Política de assinatura de código</a> (em inglês).</p>
+            <p>Para desinstalar: Configurações do Windows → Aplicativos → Aplicativos instalados → GeoStrix → Desinstalar. Seus arquivos de projeto são mantidos.</p>
+          </details>
         </div>
       </div>
     </section>
 
     <section class="alt" id="support">
-      <div class="wrap two">
-        <div>
-          <h2>Suporte</h2>
-          <p>Encontrou um erro ou tem uma ideia? Escreva para <a href="mailto:support@geostrix.com">support@geostrix.com</a>, ou abra uma issue no <a href="https://github.com/Matt-Mendes-ai/geostrix/issues">GitHub</a>. No GeoStrix, <strong>Ajuda → Relatar um problema</strong> reúne sua descrição, uma imagem da janela e os detalhes técnicos em um arquivo zip e abre o e-mail para você — é só anexar o arquivo e enviar.</p>
-          <p><a class="btn primary" href="/pt-br/contact.html">Envie uma mensagem</a></p>
+      <div class="wrap">
+        <div class="pillars">
+          <div class="card"><h3>Precisa de ajuda?</h3><p>Escreva para <a href="mailto:support@geostrix.com">support@geostrix.com</a> ou <a href="/pt-br/contact.html">envie uma mensagem</a>.</p></div>
+          <div class="card"><h3>Encontrou um erro?</h3><p>No GeoStrix, use <strong>Ajuda → Relatar um problema</strong>, ou abra uma issue no <a href="https://github.com/Matt-Mendes-ai/geostrix/issues">GitHub</a>.</p></div>
+          <div class="card"><h3>Quer mexer no código?</h3><p>Ele está no <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a> sob a licença MIT. Comece com uma issue.</p></div>
         </div>
-        <div>
-          <h2>Código aberto</h2>
-          <p>O código está no <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a> sob a licença MIT: use, estude, modifique. Contribuições são bem-vindas — comece com uma issue.</p>
-          <p>Os tutoriais em vídeo estão no <a href="https://www.youtube.com/@GeoStrix-AI">canal do GeoStrix no YouTube</a>, e as novidades no <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>.</p>
+        <div class="notice notice-new">
+          <h2>Para exploração, não para declarar recursos</h2>
+          <p>As estimativas de teor do GeoStrix não incluem classificação de recursos, diluição nem recuperação. Nada do que ele produz é um Recurso Mineral segundo o NI 43-101, o JORC ou qualquer código equivalente; a divulgação pública de tonelagem ou teor exige uma estimativa feita por uma Pessoa Qualificada.</p>
         </div>
       </div>
     </section>
@@ -216,21 +226,23 @@
     <section id="about">
       <div class="wrap">
         <h2>Quem faz o GeoStrix</h2>
-        <p><a href="https://www.linkedin.com/in/matt-mendes-83639737/">Matt Mendes</a>, geólogo, fundador e desenvolvedor do GeoStrix.</p>
-      </div>
-    </section>
-
-    <section class="alt" id="contributors">
-      <div class="wrap">
-        <h2>Colaboradores</h2>
-        <p><a href="https://www.linkedin.com/in/edward-mandabajan-2824b249/">Edward Mandabajan</a>, geólogo de exploração, que colaborou nas ferramentas de seções e no georreferenciador de mapas.</p>
-        <p><a href="https://www.linkedin.com/in/trevorsmithgeo/">Trevor Smith</a>, geólogo de exploração, que colaborou na facilidade de uso e na interface.</p>
-        <p><a href="https://www.linkedin.com/in/rui-moura-1b765856/">Rui Moura</a>, geólogo e professor, que contribuiu com a ideia de ajustar planos de falha a vales traçados no Google Earth.</p>
-        <p><a href="https://www.linkedin.com/in/glayton-dias-18244b31/">Glayton Dias</a>, geólogo de exploração, que contribuiu com a ideia de importar colunas de análises equivalentes e totais (AuEq, AgEq, TREO).</p>
-        <p><a href="https://www.linkedin.com/in/riccardo-p-2110a7454/">Riccardo Pagotto</a>, geólogo de exploração, que contribuiu com as ideias de fotos de testemunhos ao longo dos furos, o registro de testemunho orientado e as nuvens de pontos.</p>
-        <p><a href="https://www.linkedin.com/in/simranjeet-kaur-642959273/">Simranjeet Kaur</a>, profissional de geologia de exploração, que colaborou na modelagem de camadas de carvão.</p>
-        <p><a href="https://www.linkedin.com/in/michaelheadlam123/">Michael Headlam</a>, geólogo-chefe na MSH Geo Services AB, que contribuiu com a ideia de importar sólidos do Surpac.</p>
-        <p><a href="https://www.linkedin.com/in/grant-boxer-89117918/">Grant Boxer</a>, geólogo consultor, que contribuiu com os métodos de processamento de Sentinel-2 do seu plugin para QGIS.</p>
+        <div class="founder">
+          <p class="founder-name">Matt Mendes</p>
+          <p class="founder-role">Geólogo, fundador e desenvolvedor do GeoStrix</p>
+          <a href="https://www.linkedin.com/in/matt-mendes-83639737/">Matt no LinkedIn</a>
+        </div>
+        <h3 class="with">Com ideias e ajuda de</h3>
+        <ul class="people" id="contributors">
+          <li><a href="https://www.linkedin.com/in/edward-mandabajan-2824b249/">Edward Mandabajan</a>, geólogo de exploração, que colaborou nas ferramentas de seções e no georreferenciador de mapas.</li>
+          <li><a href="https://www.linkedin.com/in/trevorsmithgeo/">Trevor Smith</a>, geólogo de exploração, que colaborou na facilidade de uso e na interface.</li>
+          <li><a href="https://www.linkedin.com/in/rui-moura-1b765856/">Rui Moura</a>, geólogo e professor, que contribuiu com a ideia de ajustar planos de falha a vales traçados no Google Earth.</li>
+          <li><a href="https://www.linkedin.com/in/glayton-dias-18244b31/">Glayton Dias</a>, geólogo de exploração, que contribuiu com a ideia de importar colunas de análises equivalentes e totais (AuEq, AgEq, TREO).</li>
+          <li><a href="https://www.linkedin.com/in/riccardo-p-2110a7454/">Riccardo Pagotto</a>, geólogo de exploração, que contribuiu com as ideias de fotos de testemunhos ao longo dos furos, o registro de testemunho orientado e as nuvens de pontos.</li>
+          <li><a href="https://www.linkedin.com/in/simranjeet-kaur-642959273/">Simranjeet Kaur</a>, profissional de geologia de exploração, que colaborou na modelagem de camadas de carvão.</li>
+          <li><a href="https://www.linkedin.com/in/michaelheadlam123/">Michael Headlam</a>, geólogo-chefe na MSH Geo Services AB, que contribuiu com a ideia de importar sólidos do Surpac.</li>
+          <li><a href="https://www.linkedin.com/in/grant-boxer-89117918/">Grant Boxer</a>, geólogo consultor, que contribuiu com os métodos de processamento de Sentinel-2 do seu plugin para QGIS.</li>
+        </ul>
+        <p class="credit">A modelagem implícita usa o <a href="https://github.com/cgre-aachen/gempy">GemPy</a>, de código aberto sob a licença EUPL 1.2.</p>
       </div>
     </section>
   </main>
@@ -249,6 +261,5 @@
     </div>
   </footer>
   <script src="/download.js" defer></script>
-  <script src="/gallery.js" defer></script>
 </body>
 </html>

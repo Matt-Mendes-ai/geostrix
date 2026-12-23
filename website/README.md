@@ -2,12 +2,12 @@
 
 The GeoStrix website: plain HTML + CSS, no build step, no framework, no cookies, no tracking (TASKS.csv #597).
 
-- `index.html` — home: the four steps, your first hour, help us test, download, support (new layout 2026-12-22, English first: es, pt-br, fr and ar still have the older page)
-- `features.html` — every feature and the slideshow (English only so far; the other languages have both on their home page)
+- `index.html` — home: the four steps, your first hour, help us test, download, support (new layout 2026-12-22)
+- `features.html` — every feature and the slideshow
 - `privacy.html` — privacy policy (keep in step with `../PRIVACY.md`)
 - `contact.html` + `contact.js` — the contact form, which posts to `/api/contact` (`../worker/contact.js`, see "Contact form" below)
-- `es/`, `pt-br/`, `fr/` and `ar/` — the same two pages in Spanish (Latin American), Brazilian Portuguese, French
-  and Arabic. **Any change to `index.html` or `privacy.html` needs the same change in all four translations.** Each
+- `es/`, `pt-br/`, `fr/` and `ar/` — the same four pages in Spanish (Latin American), Brazilian Portuguese, French
+  and Arabic. **Any change to `index.html`, `features.html`, `contact.html` or `privacy.html` needs the same change in all four translations.** Each
   page links its other languages (`hreflang` in `<head>`, the EN · ES · PT · FR · AR switcher in the header, and
   `sitemap.xml`) and uses root-absolute paths (`/style.css`, `/img/…`) so the subfolders share one set of files.
   The translated privacy pages say the English one prevails.
