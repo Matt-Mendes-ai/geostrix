@@ -467,21 +467,39 @@ def plate_fraction(mesh, plate, local, sub=None):
     return frac
 
 
+def _one_lattice(ctr, half):
+    """True when every cell has one size and they sit on one grid: the nearest centre is then the cell that holds a point."""
+    size = 2 * half[0]
+    if np.any(np.abs(2 * half - size) > 1e-6 * size) or np.any(size <= 0):
+        return False
+    n = (ctr - ctr[0]) / size
+    return bool(np.all(np.abs(n - np.round(n)) < 0.01))
+
+
 def model_contrast(mesh, cells, local, sub=None):
+    """The contrast per mesh cell: model_on_mesh's first answer."""
+    return model_on_mesh(mesh, cells, local, sub)[0]
+
+
+def model_on_mesh(mesh, cells, local, sub=None):
     """TASKS.csv #760 — a geology model's property contrast on the forward mesh.
 
     cells: [[x, y, z, dx, dy, dz, contrast], ...] (project metres, cell centres and sizes; only cells whose unit
     differs from the background are sent). Each mesh cell near the model is sampled at sub^3 points; a point takes
-    the contrast of the model cell that contains it (nearest centre, then a containment test, so a point in a
-    gap of the model - above its tops, outside its box - is background). The mesh value is the mean over the
-    points: a model cell smaller than a mesh cell, or a contact through one, keeps its share of the volume.
-    Returns (contrast per mesh cell, sample points that fell in a model cell).
+    the contrast of the model cell that contains it, and a point in a gap of the model (above its tops, outside its
+    box) is background. The mesh value is the mean over the points: a model cell smaller than a mesh cell, or a
+    contact through one, keeps its share of the volume.
+    TASKS.csv #5492 (Codex inversion review INV-01) - cells on one grid are found by the nearest centre, as before.
+    Otherwise (sub-blocks) the nearest centre of a point in a big cell can be a small neighbour's, and a sub-blocked
+    slab lost 31 %. Those are laid on the mesh exactly, by their faces (_paint_faces): no sampling, so a thin block keeps its
+    volume; where cells overlap the smallest one counts. Only a model with too many different faces is sampled.
+    Returns (contrast per mesh cell, |contrast| per mesh cell: opposite contrasts in one cell do not cancel there).
     """
     from scipy.spatial import cKDTree
     c = np.asarray(cells, dtype=float)
-    out = np.zeros(mesh.n_cells)
+    out, mag = np.zeros(mesh.n_cells), np.zeros(mesh.n_cells)
     if not len(c):
-        return out
+        return out, mag
     ctr = c[:, :3] - local
     half = c[:, 3:6] / 2
     val = c[:, 6]
@@ -497,9 +515,15 @@ def model_contrast(mesh, cells, local, sub=None):
     near = np.all((cc + h / 2 >= lo) & (cc - h / 2 <= hi), axis=1)
     idx = np.nonzero(near)[0]
     if not len(idx):
-        return out
-    tree = cKDTree(ctr)
+        return out, mag
     g = (np.arange(sub) + 0.5) / sub - 0.5
+    equal = _one_lattice(ctr, half)
+    painted = None if equal else _paint_faces(mesh, ctr, half, val, idx)
+    if painted is None:
+        painted = _paint_cells(mesh, ctr, half, val, idx, g, keep_ties=equal)
+    if painted is not None:
+        return painted
+    tree = cKDTree(ctr)
     offs = np.stack(np.meshgrid(g, g, g, indexing="ij"), axis=-1).reshape(-1, 3)
     step = max(1, 2_000_000 // len(offs))
     for start in range(0, len(idx), step):
@@ -509,7 +533,116 @@ def model_contrast(mesh, cells, local, sub=None):
         inside = np.all(np.abs(pts - ctr[j]) <= half[j] + 1e-9, axis=1)
         v = np.where(inside, val[j], 0.0).reshape(len(k), len(offs))
         out[k] = v.mean(axis=1)
-    return out
+        mag[k] = np.abs(v).mean(axis=1)
+    return out, mag
+
+
+def _paint_faces(mesh, ctr, half, val, idx, limit=300_000_000):
+    """model_on_mesh for cells of any size, exact: the mesh is cut at every face of the cells, so each piece lies in one cell or in none.
+    The largest cell is painted first. None when the faces would cut more than `limit` pieces (cells on no common grid)."""
+    shape, tol = tuple(len(h) for h in mesh.h), 1e-6
+    ijk = np.unravel_index(idx, shape, order="F")
+    lo = [int(a.min()) for a in ijk]
+    n = [int(a.max()) + 1 - l for a, l in zip(ijk, lo)]
+    edges, starts, first, last = [], [], [], []
+    for a, nodes in enumerate((mesh.nodes_x, mesh.nodes_y, mesh.nodes_z)):
+        nodes = nodes[lo[a]:lo[a] + n[a] + 1]
+        f0, f1 = (np.clip(ctr[:, a] + s * half[:, a], nodes[0], nodes[-1]) for s in (-1, 1))
+        faces = np.unique(np.r_[f0, f1])
+        i = np.clip(np.searchsorted(nodes, faces), 1, len(nodes) - 1)
+        faces = faces[np.minimum(np.abs(faces - nodes[i - 1]), np.abs(faces - nodes[i])) > tol]  # a face on a node is the node
+        faces = faces[np.r_[True, np.diff(faces) > tol]] if len(faces) else faces
+        e = np.unique(np.r_[nodes, faces])
+        edges.append(e)
+        starts.append(np.searchsorted(e, nodes))
+        near = lambda f: np.clip(np.searchsorted(e, f - 2 * tol), 0, len(e) - 1)
+        first.append(near(f0))
+        last.append(near(f1))
+    if math.prod(len(e) - 1 for e in edges) > limit:
+        return None
+    first, last = np.stack(first, axis=1), np.stack(last, axis=1)
+    order = np.argsort(-np.prod(half, axis=1), kind="stable")
+    order = order[np.all(last[order] > first[order], axis=1)]
+    first, last, val = first[order], last[order], val[order]
+    wx, wy, wz = (np.diff(e) for e in edges)
+    out, mag = np.zeros(shape), np.zeros(shape)
+    plane, k0 = len(wx) * len(wy), 0
+    while k0 < n[2]:  # bounded memory: at most ~20M pieces at once, or one mesh layer
+        k1 = k0 + 1
+        while k1 < n[2] and (starts[2][k1 + 1] - starts[2][k0]) * plane <= 20_000_000:
+            k1 += 1
+        z0, z1 = int(starts[2][k0]), int(starts[2][k1])
+        v = np.zeros((len(wx), len(wy), z1 - z0))
+        here = (first[:, 2] < z1) & (last[:, 2] > z0)
+        a, b = np.maximum(first[here] - [0, 0, z0], 0), last[here] - [0, 0, z0]
+        for (i0, j0, m0), (i1, j1, m1), q in zip(a.tolist(), b.tolist(), val[here].tolist()):
+            v[i0:i1, j0:j1, m0:m1] = q
+        v *= wx[:, None, None]
+        v *= wy[None, :, None]
+        v *= wz[None, None, z0:z1]
+        box = (slice(lo[0], lo[0] + n[0]), slice(lo[1], lo[1] + n[1]), slice(lo[2] + k0, lo[2] + k1))
+        for into in (out, mag):
+            s = v if into is out else np.abs(v, out=v)
+            for axis, st in enumerate((starts[0][:-1], starts[1][:-1], starts[2][k0:k1] - z0)):
+                s = np.add.reduceat(s, st, axis=axis)
+            into[box] = s
+        k0 = k1
+    return out.ravel(order="F") / mesh.cell_volumes, mag.ravel(order="F") / mesh.cell_volumes
+
+
+def _paint_cells(mesh, ctr, half, val, idx, g, keep_ties=False):
+    """model_on_mesh by sampling, for cells of any size (tensor mesh). The sample points are a grid of their own, so a cell holds one run of them per axis.
+    keep_ties: None when a sample point lies on a cell face, where two equal cells both hold it and the nearest-centre search has its own choice
+    (the numbers of an equal-celled model stay the same to the last digit; 800,000 cells take seconds in place of two minutes)."""
+    sub, shape = len(g), tuple(len(h) for h in mesh.h)
+    ijk = np.unravel_index(idx, shape, order="F")
+    lo = [int(a.min()) for a in ijk]
+    n = [int(a.max()) + 1 - l for a, l in zip(ijk, lo)]
+    at = [(c[l:l + m, None] + g[None, :] * h[l:l + m, None]).ravel()
+          for c, h, l, m in zip((mesh.cell_centers_x, mesh.cell_centers_y, mesh.cell_centers_z), mesh.h, lo, n)]
+    if keep_ties:
+        for a, p in enumerate(at):
+            face = np.unique(np.r_[ctr[:, a] - half[:, a], ctr[:, a] + half[:, a]])
+            i = np.clip(np.searchsorted(face, p), 1, len(face) - 1)
+            if np.any(np.minimum(np.abs(p - face[i - 1]), np.abs(p - face[i])) < 1e-7):
+                return None
+    first = np.stack([np.searchsorted(p, ctr[:, a] - half[:, a] - 1e-9, side="left") for a, p in enumerate(at)], axis=1)
+    last = np.stack([np.searchsorted(p, ctr[:, a] + half[:, a] + 1e-9, side="right") for a, p in enumerate(at)], axis=1)
+    order = np.argsort(-np.prod(half, axis=1), kind="stable")
+    order = order[np.all(last[order] > first[order], axis=1)]
+    first, last, val = first[order], last[order], val[order]
+    out, mag = np.zeros(shape), np.zeros(shape)
+    layers = max(1, 20_000_000 // (n[0] * n[1] * sub ** 3))  # bounded memory: at most ~20M sample points at once
+    for k0 in range(0, n[2], layers):
+        k1 = min(n[2], k0 + layers)
+        z0, z1 = k0 * sub, k1 * sub
+        v = np.zeros((n[0] * sub, n[1] * sub, z1 - z0))
+        here = (first[:, 2] < z1) & (last[:, 2] > z0)
+        a, b = np.maximum(first[here] - [0, 0, z0], 0), last[here] - [0, 0, z0]
+        for (i0, j0, m0), (i1, j1, m1), q in zip(a.tolist(), b.tolist(), val[here].tolist()):
+            v[i0:i1, j0:j1, m0:m1] = q
+        v = v.reshape(n[0], sub, n[1], sub, k1 - k0, sub).transpose(0, 2, 4, 1, 3, 5).reshape(n[0], n[1], k1 - k0, sub ** 3)
+        box = (slice(lo[0], lo[0] + n[0]), slice(lo[1], lo[1] + n[1]), slice(lo[2] + k0, lo[2] + k1))
+        out[box] = v.mean(axis=3)
+        mag[box] = np.abs(v, out=v).mean(axis=3)
+    return out.ravel(order="F"), mag.ravel(order="F")
+
+
+def _model_lost(mesh, actv, cells, local, mag, want):
+    """TASKS.csv #5492 - what of the model's |contrast| x volume is not modelled, by cause, as shares of what was sent: outside the mesh
+    (exact, from the boxes), above the ground (in the air, or over the mesh, whose top is the highest ground), and overlapOrThin (the rest:
+    the same place in two cells counts once, and a cell much thinner than a mesh cell can fall between the samples of a sampled model)."""
+    if not want > 0:
+        return None
+    ctr, half = cells[:, :3] - local, cells[:, 3:6] / 2
+    m0 = np.asarray(mesh.origin, dtype=float)
+    m1 = m0 + np.array([h.sum() for h in mesh.h])
+    held = np.prod(np.clip(np.minimum(ctr + half, m1) - np.maximum(ctr - half, m0), 0, None), axis=1)
+    over = 4 * half[:, 0] * half[:, 1] * np.clip(ctr[:, 2] + half[:, 2] - np.maximum(ctr[:, 2] - half[:, 2], m1[2]), 0, None)
+    share = lambda volume: float(np.sum(np.abs(cells[:, 6]) * volume)) / want
+    over, held = share(over), share(held)
+    w = mag * mesh.cell_volumes / want
+    return {"outside": max(0.0, 1 - held - over), "aboveGround": over + float(w[~actv].sum()), "overlapOrThin": max(0.0, held - float(w.sum()))}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -629,7 +762,7 @@ def run_job(req, progress, ram_cap_bytes):
         if req.get("model"):
             # TASKS.csv #760 — a geology model (unit properties entered by the user) against the survey: no inversion
             progress({"stage": "forward", "message": "Placing the geology model on the mesh", "iter": 1, "maxIter": 1})
-            mc = model_contrast(mesh, req["model"]["cells"], local)
+            mc, mc_abs = model_on_mesh(mesh, req["model"]["cells"], local)
             pred = _forward_nonzero(method, mesh, actv, st, field, [mc])[0]
             cells = np.asarray(req["model"]["cells"], dtype=float)
             want = float(np.sum(np.abs(cells[:, 6]) * cells[:, 3] * cells[:, 4] * cells[:, 5]))
@@ -637,7 +770,8 @@ def run_job(req, progress, ram_cap_bytes):
             run = {"predicted": pred.tolist(), "modelCells": int((np.abs(mc[actv]) > 0).sum()),
                    # contrast x volume the mesh holds below ground / what was sent: ~1 = the model is represented;
                    # below 1 = part of it is above the terrain (inactive) or outside the mesh
-                   "volumeRatio": float(np.sum(np.abs(mc[actv]) * vol[actv]) / want) if want > 0 else None}
+                   "volumeRatio": float(np.sum(np.abs(mc[actv]) * vol[actv]) / want) if want > 0 else None,
+                   "lost": _model_lost(mesh, actv, cells, local, mc_abs, want)}
             if len(obs) == len(pred):
                 offset = float(np.mean(obs - pred))  # #366 — the data's arbitrary base level
                 r = obs - pred - offset

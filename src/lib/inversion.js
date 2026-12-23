@@ -204,6 +204,16 @@ export function trueDeclination(gridDeg, convergence) {
   return ((((gridDeg - (Number(convergence) || 0)) % 360) + 360) % 360);
 }
 
+// TASKS.csv #5492 — the shares of a block model's contrast that never reached the forward model, by cause (run.lost: above the terrain, outside
+// the mesh, in blocks that overlap or are too thin), each named only when it is one: the message blamed the terrain for blocks lost to the lookup.
+// -> { aboveGround?, outside?, overlapOrThin? } in whole %; {} below 10 % in all
+export function modelLostShares(run) {
+  const l = run?.lost, out = {};
+  if (!l || l.outside + l.aboveGround + l.overlapOrThin < 0.1) return out;
+  for (const k of ["aboveGround", "outside", "overlapOrThin"]) if (l[k] >= 0.02) out[k] = Math.round(100 * l[k]);
+  return out;
+}
+
 // Plain words for the vector inversion's direction summary: where the strongest cells point, and whether that is
 // far enough from today's field for remanence to matter. Thresholds are deliberately coarse: a direction from a
 // potential-field inversion is an estimate, not a palaeomagnetic measurement.

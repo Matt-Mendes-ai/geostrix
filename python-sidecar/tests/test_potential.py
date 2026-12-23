@@ -9,6 +9,7 @@ directly: venv python tests/test_potential.py). These are the #321 panel's own a
 import math
 import os
 import sys
+import time
 
 import numpy as np
 
@@ -642,6 +643,154 @@ def test_plan_station_ground_vertices_4131():
     p = P.plan(dict(base, stations=st.tolist(), topo=np.vstack([topo, own]).tolist()), int(1.5e9))
     print("plan (station ground as vertices):", clear(p), p["clearance"])
     assert not clear(p) and abs(p["clearance"]["min"] - 0.5) < 1e-6
+
+
+def _old_model_contrast(mesh, cells, local, sub):
+    """model_contrast as it was before #5492 (the nearest cell centre only): right where the cells are equal and aligned."""
+    from scipy.spatial import cKDTree
+    c = np.asarray(cells, dtype=float)
+    ctr, half = c[:, :3] - local, c[:, 3:6] / 2
+    g = (np.arange(sub) + 0.5) / sub - 0.5
+    offs = np.stack(np.meshgrid(g, g, g, indexing="ij"), axis=-1).reshape(-1, 3)
+    pts = (mesh.cell_centers[:, None, :] + offs[None] * mesh.h_gridded[:, None, :]).reshape(-1, 3)
+    _, j = cKDTree(ctr).query(pts)
+    inside = np.all(np.abs(pts - ctr[j]) <= half[j] + 1e-9, axis=1)
+    return np.where(inside, c[j, 6], 0.0).reshape(mesh.n_cells, -1).mean(axis=1)
+
+
+def _brute_contrast(mesh, cells, local, sub):
+    """Every sample point against every box: the smallest box that holds it."""
+    c = np.asarray(cells, dtype=float)
+    c = c[np.argsort(np.prod(c[:, 3:6], axis=1), kind="stable")]
+    ctr, half = c[:, :3] - local, c[:, 3:6] / 2
+    g = (np.arange(sub) + 0.5) / sub - 0.5
+    offs = np.stack(np.meshgrid(g, g, g, indexing="ij"), axis=-1).reshape(-1, 3)
+    out = np.zeros(mesh.n_cells)
+    for i in range(mesh.n_cells):
+        pts = mesh.cell_centers[i] + offs * mesh.h_gridded[i]
+        hold = np.all(np.abs(pts[:, None, :] - ctr[None]) <= half[None] + 1e-9, axis=2)
+        out[i] = np.where(hold.any(axis=1), c[hold.argmax(axis=1), 6], 0.0).mean()
+    return out
+
+
+def _cube_mesh(n=12, h=25.0):
+    import discretize
+    return discretize.TensorMesh([[(h, n)], [(h, n)], [(h, n)]], origin=[-n * h / 2, -n * h / 2, -n * h])
+
+
+def _slab_cells(contrast):
+    """A 50 m slab dipping 50 degrees: all in 5 m blocks, and with 20 m parents where a parent is all inside (as mine models are exported)."""
+    nrm = np.array([math.sin(math.radians(50)), 0, math.cos(math.radians(50))])
+    g = (np.arange(4) + 0.5) * 5 - 10
+    off = np.stack(np.meshgrid(g, g, g, indexing="ij"), axis=-1).reshape(-1, 3)
+    fine, sub = [], []
+    for x in np.arange(-110, 111, 20):
+        for y in np.arange(-90, 91, 20):
+            for z in np.arange(-190, -29, 20):
+                q = np.array([x, y, z]) + off
+                w = np.abs((q - np.array([0, 0, -110])) @ nrm) <= 25
+                small = [[*r, 5, 5, 5, contrast] for r in q[w].tolist()]
+                fine += small
+                sub += [[float(x), float(y), float(z), 20, 20, 20, contrast]] if w.all() else small
+    return fine, sub
+
+
+def test_model_of_unequal_cells_5492():
+    """TASKS.csv #5492 (Codex inversion review INV-01) — the contrast was looked up at the NEAREST cell centre, which for a point in a big block
+    next to small ones is a small one that does not hold it: part of the body was left out. A point takes the box that holds it."""
+    st = _grid_stations(9, 50.0, 15.0)
+    base = {"kind": "forward", "stations": st.tolist(), "topo": _grid_stations(7, 150.0, 0.0).tolist(), "mesh": {"coreCell": 25, "depth": 300, "padCells": 3}}
+    run = lambda cells, **o: P.run_job({**base, "method": "grav", **o, "model": {"cells": cells}}, lambda e: None, ram_cap_bytes=int(1.5e9))["runs"][0]
+    run_at = run
+    run = lambda cells, **o: run_at([[r[0] + 500000.0, r[1] + 6250000.0, *r[2:]] for r in cells], **o)  # around the stations
+    bar = lambda a, b: [[-150 + a / 2, 0, -100, a, 100, 100, 0.35], [150 - b / 2, 0, -100, b, 100, 100, 0.35]]
+    ref = run(bar(150, 150))
+    for a, b in ((200, 100), (250, 50), (295, 5)):
+        r = run(bar(a, b))
+        print(f"bar split {a} + {b} m: kept {r['volumeRatio']:.4f}, max diff {np.abs(np.array(r['predicted']) - np.array(ref['predicted'])).max():.2e} mGal")
+        assert abs(r["volumeRatio"] - 1) < 1e-9 and np.allclose(r["predicted"], ref["predicted"], rtol=0, atol=1e-9)
+    for method, contrast, extra in (("grav", 0.35, {}), ("mag", 0.05, {"field": {"strength": 57000, "inclination": 75, "declination": 18}})):
+        fine, sub = _slab_cells(contrast)
+        f, s = run(fine, method=method, **extra), run(sub, method=method, **extra)
+        x, y, z, dx, *rest = fine[0]  # one block cut in two: no longer equal cells, so laid exactly as the sub-blocked model is
+        cut = run([[x - dx / 4, y, z, dx / 2, *rest], [x + dx / 4, y, z, dx / 2, *rest], *fine[1:]], method=method, **extra)
+        off = lambda q: np.abs(np.array(q["predicted"]) - np.array(s["predicted"])).max() / np.abs(s["predicted"]).max()
+        d = off(cut)
+        print(f"sub-blocked slab, {method}: {len(fine)} blocks kept {f['volumeRatio']:.3f}, {len(sub)} blocks kept {s['volumeRatio']:.3f}, max diff {d:.1e} of the peak ({100 * off(f):.1f} % to the equal blocks, sampled)")
+        assert abs(s["volumeRatio"] - 1) < 1e-9 and d < 1e-9 and off(f) < 0.03
+    # what is lost is said by cause, as shares of what was sent
+    up = run([[0, 0, 0, 100, 100, 100, 0.35], [0, 0, -75, 50, 50, 50, 0.35]])
+    print("half above the ground:", up["lost"])
+    assert up["lost"]["aboveGround"] > 0.4 and up["lost"]["outside"] < 1e-9 and up["lost"]["overlapOrThin"] < 0.01
+    deep = run([[0, 0, -100, 100, 100, 100, 0.35], [0, 0, -5000, 100, 100, 100, 0.35]])
+    print("half below the mesh:", deep["lost"])
+    assert abs(deep["lost"]["outside"] - 0.5) < 1e-6 and deep["lost"]["aboveGround"] < 0.01 and deep["lost"]["overlapOrThin"] < 0.01
+    twice = run([[0, 0, -100, 100, 100, 100, 0.35], [0, 0, -100, 100, 100, 100, 0.35]])
+    print("the same box twice:", twice["lost"])
+    assert abs(twice["lost"]["overlapOrThin"] - 0.5) < 1e-6 and twice["lost"]["aboveGround"] < 0.01 and twice["lost"]["outside"] < 1e-9
+
+
+def test_model_contrast_lookup_5492():
+    mesh, zero = _cube_mesh(), np.zeros(3)
+    # equal, aligned cells with holes between them: exactly the numbers of before, also with flat blocks
+    rng = np.random.default_rng(5492)
+    for size in ((20.0, 20.0, 20.0), (30.0, 20.0, 5.0), (25.0, 25.0, 12.5), (23.125, 25.0, 25.0)):  # the last: sample points on the faces
+        ax = [np.arange(-100, 100, s) + s / 2 for s in size]
+        ctr = np.stack(np.meshgrid(*ax, indexing="ij"), axis=-1).reshape(-1, 3) - np.array([0, 0, 150.0])
+        ctr = ctr[rng.random(len(ctr)) < 0.6]
+        painted = P._paint_cells(mesh, ctr, np.tile(size, (len(ctr), 1)) / 2, np.ones(len(ctr)), np.arange(mesh.n_cells), np.array([-0.375, -0.125, 0.125, 0.375]), keep_ties=True)
+        assert (painted is None) == (size[0] == 23.125)
+        cells = np.c_[ctr, np.tile(size, (len(ctr), 1)), rng.uniform(-0.5, 0.5, len(ctr))]
+        assert np.array_equal(P.model_contrast(mesh, cells, zero, sub=4), _old_model_contrast(mesh, cells, zero, 4)), "equal cells: bit for bit"
+    # boxes of every size, some over others: laid by their faces, against every box tried for every cubic metre: the smallest that holds it
+    small, m = _cube_mesh(8, 10.0), 200
+    size = np.round(np.exp(rng.uniform(np.log(1), np.log(60), (m, 3))))
+    low = np.round(np.c_[rng.uniform(-60, 40, (m, 2)), rng.uniform(-90, -5, m)])
+    whole = np.c_[low + size / 2, size, rng.uniform(-0.5, 0.5, m)]
+    a, b = P.model_contrast(small, whole, zero), _brute_contrast(small, whole, zero, 10)
+    print(f"200 random boxes, exact: max diff to every cubic metre {np.abs(a - b).max():.1e}")
+    assert np.allclose(a, b, rtol=0, atol=1e-12)
+    # sheets thinner than any sampling keep their volume, wherever they lie (sampled, 5 to 270 % of it)
+    for thick in (0.5, 1.0, 2.0, 5.0):
+        for z in (-150.0, -151.3):
+            sheet = np.array([[x, y, z, 10, 10, thick, 0.1] for x in np.arange(-95, 96, 10.0) for y in np.arange(-95, 96, 10.0)] + [[0, 0, -250, 20, 20, 20, 0.1]])
+            kept = (P.model_contrast(mesh, sheet, zero) * mesh.cell_volumes).sum() / (sheet[:, 6] * np.prod(sheet[:, 3:6], axis=1)).sum()
+            assert abs(kept - 1) < 1e-9, (thick, z, kept)
+    # too many faces: sampled, the same rule
+    n = 250
+    cells = np.c_[rng.uniform(-130, 130, (n, 2)), rng.uniform(-280, -20, n), np.exp(rng.uniform(np.log(4), np.log(180), (n, 3))), rng.uniform(-0.5, 0.5, n)]
+    assert P._paint_faces(mesh, cells[:, :3], cells[:, 3:6] / 2, cells[:, 6], np.arange(mesh.n_cells), limit=1000) is None
+    a = P._paint_cells(mesh, cells[:, :3], cells[:, 3:6] / 2, cells[:, 6], np.arange(mesh.n_cells), np.array([-0.375, -0.125, 0.125, 0.375]))[0]
+    b = _brute_contrast(mesh, cells, zero, 4)
+    print(f"250 random boxes, sampled: max diff to trying every box {np.abs(a - b).max():.1e}")
+    assert np.allclose(a, b, rtol=0, atol=1e-12)
+    # rows of equal blocks shifted against each other (a brick wall)
+    wall = np.array([[x + (10 * (k % 2)), y, -150 + 5.0 * k, 20, 100, 5, 0.3] for k in range(20) for x in np.arange(-80, 81, 20.0) for y in (-50.0, 50.0)])
+    assert np.allclose(P.model_contrast(_cube_mesh(8), wall, zero), _brute_contrast(_cube_mesh(8), wall, zero, 10), rtol=0, atol=1e-12)
+    # an open gap between two boxes stays background
+    gap = P.model_contrast(mesh, [[-100, 0, -150, 100, 100, 100, 0.3], [80, 0, -150, 40, 100, 100, 0.3]], zero, sub=5)
+    assert (gap[(np.abs(mesh.cell_centers[:, 0]) < 40)] == 0).all()
+
+
+def test_model_contrast_speed_5492():
+    """800,000 equal blocks, and a sub-blocked model of 700,000, on a 60 x 60 x 30 mesh: seconds."""
+    import discretize
+    mesh = discretize.TensorMesh([[(25.0, 60)], [(25.0, 60)], [(25.0, 30)]], origin=[-750, -750, -750])
+    ax = lambda n, s: (np.arange(n) - (n - 1) / 2) * s
+    big = np.stack(np.meshgrid(ax(100, 15.0), ax(100, 15.0), ax(80, 9.0) - 370, indexing="ij"), axis=-1).reshape(-1, 3)
+    equal = np.c_[big, np.tile([15.0, 15.0, 9.0], (len(big), 1)), np.full(len(big), 0.1)]
+    par = np.stack(np.meshgrid(ax(50, 20.0), ax(50, 20.0), ax(34, 20.0) - 370, indexing="ij"), axis=-1).reshape(-1, 3)
+    split = np.abs(par @ np.array([0.7, 0, 0.7]) + 260) < 25
+    g = np.array([-7.5, -2.5, 2.5, 7.5])
+    off = np.stack(np.meshgrid(g, g, g, indexing="ij"), axis=-1).reshape(-1, 3)
+    small = (par[split][:, None, :] + off[None]).reshape(-1, 3)
+    mixed = np.r_[np.c_[par[~split], np.full((int((~split).sum()), 3), 20.0), np.full(int((~split).sum()), 0.1)], np.c_[small, np.full((len(small), 3), 5.0), np.full(len(small), 0.1)]]
+    for name, cells in (("equal", equal), ("sub-blocked", mixed)):
+        t = time.time()
+        out = P.model_contrast(mesh, cells, np.zeros(3))
+        kept = (out * mesh.cell_volumes).sum() / (cells[:, 6] * np.prod(cells[:, 3:6], axis=1)).sum()
+        print(f"{name}: {len(cells)} blocks in {time.time() - t:.1f} s, kept {kept:.4f}")
+        assert abs(kept - 1) < 0.02 and time.time() - t < 90
 
 
 if __name__ == "__main__":

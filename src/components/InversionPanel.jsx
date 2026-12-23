@@ -28,7 +28,7 @@ import { toLonLat } from "../lib/reproject.js";
 import { igrfField, decimalYear, igrfYearRange } from "../lib/igrf.js"; // igrfYearRange: TASKS.csv #2563
 import {
   gridDeclination, terrainElevationAt, terrainPoints, thinStationIndices, crsProblem, formatBytes,
-  fitVerdict, resultToVoxelModel, trueDeclination, remanenceText, simpegMagFloorHint, sequentialStops, spectrumStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
+  fitVerdict, resultToVoxelModel, trueDeclination, remanenceText, modelLostShares, simpegMagFloorHint, sequentialStops, spectrumStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
   forwardMapValues, residualScale, // TASKS.csv #537
   withStationGround, // TASKS.csv #4131
   surveyNameForGround, // TASKS.csv #4138
@@ -936,7 +936,7 @@ function FitView({ last, method, mapSize = 78 }) {
         {runs[0]?.thinnerThanCell && <div style={small}>{tr("The plate is thinner than a mesh cell, so it is represented by partly filled cells (modelled volume {v}% of the plate's true volume{v2}).", { v: Math.round((runs[0].volumeRatio || 0) * 100), v2: runs.length > 1 ? ` at ${runs[0].dip}°` : "" })}</div>}
         {result.body !== "model" && runs.some((r) => r.volumeRatio != null && r.volumeRatio < 0.9) && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Part of the plate is above the ground or outside the mesh at some dips ({v}% modelled at worst): those responses are for a smaller body.", { v: Math.round(arrMin(runs.map((r) => r.volumeRatio ?? 1)) * 100) })}</div>}
         {runs.length === 1 && <PointMaps stations={st} observed={obs} predicted={forwardMapValues(obs, runs[0]).predicted} unit={unit} size={mapSize} predictedOnly={!!last.meta?.plannedGrid} />}
-        {runs.length === 1 && !last.meta?.plannedGrid && Number.isFinite(runs[0].baseLevel) && <div style={small}>{tr("Predicted map shown with the base level ({baseLevel} {unit}) added, so it is on the data's level and the residual map is what the RMS above measures.", { baseLevel: runs[0].baseLevel.toFixed(2), unit })}</div>}
+        {runs.length === 1 && !last.meta?.plannedGrid && Number.isFinite(runs[0].baseLevel) && <div style={small}>{tr("Predicted map shown with the base level ({baseLevel} {unit}) added, on the data's level; the residual map is what the RMS above measures.", { baseLevel: runs[0].baseLevel.toFixed(2), unit })}</div>}
       </div>
     );
   }
@@ -965,9 +965,11 @@ function GeoModelFit({ run, rmsObserved, geo, unit }) {
   const left = rmsObserved > 0 && Number.isFinite(run.rmsResidual) ? run.rmsResidual / rmsObserved : null;
   return (
     <>
-      <div role="status" style={{ ...small, color: "var(--color-text-secondary)" }}>{tr("RMS about the mean {v} {unit}; after the model and a base level of {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} A good fit does not prove the model; a poor one disproves it.", { v: rmsObserved?.toFixed(2), unit, v2: run.baseLevel?.toFixed(2), v3: run.rmsResidual?.toFixed(2), v4: left != null ? tr(" ({v}% of it)", { v: Math.round(100 * left) }) : "", v5: Number.isFinite(run.correlation) ? tr("; correlation between the data and the model's response {correlation}", { correlation: run.correlation.toFixed(2) }) : "", v6: left != null && (left < 0.5 ? tr(" The model explains most of the anomaly with these properties.") : left < 0.9 ? tr(" The model explains part of the anomaly.") : left <= 1.02 ? tr(" The model explains almost none of the anomaly.") : tr(" The model's response makes the fit WORSE than no model at all: its anomaly is in the wrong place or far too strong.")) })}</div>
+      <div role="status" style={{ ...small, color: "var(--color-text-secondary)" }}>{tr("RMS about the mean {v} {unit}; after the model and a base level of {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} A good fit does not prove the model; a poor one disproves it.", { v: rmsObserved?.toFixed(2), unit, v2: run.baseLevel?.toFixed(2), v3: run.rmsResidual?.toFixed(2), v4: left != null ? tr(" ({v}% of it)", { v: Math.round(100 * left) }) : "", v5: Number.isFinite(run.correlation) ? tr("; correlation between the data and the model's response {correlation}", { correlation: run.correlation.toFixed(2) }) : "", v6: left != null && (left < 0.5 ? tr(" The model explains most of the anomaly with these properties.") : left < 0.9 ? tr(" The model explains part of the anomaly.") : left <= 1.02 ? tr(" The model explains almost none of the anomaly.") : tr(" The fit is WORSE than with no model: its anomaly is in the wrong place or far too strong.")) })}</div>
       {geo && <div style={small}>{tr("{modelName}: {v}; background {background}. {cells} mesh cells carry the model.", { modelName: geo.modelName, v: geo.units.map((u) => tr("{unit} {value} (contrast {contrast})", { unit: u.label, value: u.value, contrast: (u.contrast >= 0 ? "+" : "") + +u.contrast.toPrecision(3) })).join(", "), background: geo.background, cells: run.modelCells.toLocaleString() })}</div>}
-      {run.volumeRatio != null && run.volumeRatio < 0.9 && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Only {v}% of the contrast is on the mesh underground; the rest is above the terrain or outside. Deepen the model or check the terrain.", { v: Math.round(100 * run.volumeRatio) })}</div>}
+      {Object.entries(modelLostShares(run)).map(([cause, v]) => (
+        <div key={cause} role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{cause === "aboveGround" ? tr("{v}% of the contrast is above the terrain, left out.", { v }) : cause === "outside" ? tr("{v}% of the contrast is outside the mesh: deepen the model.", { v }) : tr("{v}% of the contrast is in overlapping or very thin blocks.", { v })}</div>
+      ))}
     </>
   );
 }
@@ -1006,7 +1008,7 @@ function DipSweep({ runs, unit }) {
         <path d={runs.map((q, i) => `${i ? "L" : "M"}${x(i)},${y(q.rmsResidual)}`).join(" ")} fill="none" stroke="var(--color-accent)" strokeWidth={1.5} />
         {runs.map((q, i) => <g key={i}><circle cx={x(i)} cy={y(q.rmsResidual)} r={2.2} fill="var(--color-accent)" /><text x={x(i)} y={H - 3} textAnchor="middle" style={{ fontSize: 10, fill: "var(--color-text-muted)" }}>{q.dip}°</text></g>)}
       </svg>
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Best fit at {dip}° (residual RMS {lo} {unit}, after removing a best-fit base level of {v} {unit}). {v2}", { dip: best.dip, lo: lo.toFixed(2), unit, v: best.baseLevel?.toFixed(1), v2: spread < 0.05 ? tr("The curve is almost flat — these data cannot tell the dip of this body.") : tr("Residual varies {v}% across dips.", { v: (spread * 100).toFixed(0) }) })}
+      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Best fit at {dip}° (residual RMS {lo} {unit}, after removing a best-fit base level of {v} {unit}). {v2}", { dip: best.dip, lo: lo.toFixed(2), unit, v: best.baseLevel?.toFixed(1), v2: spread < 0.05 ? tr("The curve is almost flat: these data cannot tell this body's dip.") : tr("Residual varies {v}% across dips.", { v: (spread * 100).toFixed(0) }) })}
       </div>
     </>
   );
