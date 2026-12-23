@@ -66,7 +66,7 @@ test("a full-row box (style width 100%) fills its row again: the wrapper becomes
   assert.match(n, /const fullRow = style\?\.width === "100%";/);
   // the wrapper's style as NumberInput builds it, evaluated for the three cases
   const expr = n.match(/<span style=\{(\{ display: fullRow[^\n]*?\})\}>/)[1];
-  const wrap = (style, wrapStyle = null) => new Function("style", "wrapStyle", `const fullRow = style?.width === "100%"; return (${expr});`)(style, wrapStyle);
+  const wrap = (style, wrapStyle = null) => new Function("style", "wrapStyle", `const fullRow = style?.width === "100%", own = {}; return (${expr});`)(style, wrapStyle);
   assert.deepEqual(wrap({ width: "100%" }), { display: "flex", flexDirection: "column", gap: 2, width: "100%" });
   assert.deepEqual(wrap({ width: 46 }), { display: "inline-flex", flexDirection: "column", gap: 2 });
   assert.deepEqual(wrap({ width: "100%" }, { flex: 1, width: "auto" }), { display: "flex", flexDirection: "column", gap: 2, width: "auto", flex: 1 });
