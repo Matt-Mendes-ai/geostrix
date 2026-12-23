@@ -16,6 +16,7 @@ import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; /
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
+import { createWriterBinding } from "./boundWriters.js"; // TASKS.csv #5487
 import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
@@ -1353,6 +1354,8 @@ export function StoreProvider({ children }) {
   const projectKeyRef = useRef(null);
   if (!projectKeyRef.current) projectKeyRef.current = newProjectKey();
   const tabKeysRef = useRef(new Map()); // tab id -> its project's key (the shown tab's is set after each render, below)
+  const bindRef = useRef(null); // TASKS.csv #5487 — the writers of the shown project (lib/boundWriters.js)
+  if (!bindRef.current) bindRef.current = createWriterBinding(projectKeyRef);
   const restoreKeyRef = useRef(null); // a tab coming forward keeps its key: set just before its payload is loaded
   // TASKS.csv #3963 — the tab that holds a project (null once it is closed): where a job's early notices go, whichever tab is shown now
   const tabIdOfProjectKey = useCallback((key) => (key == null ? null : key === projectKeyRef.current ? activeTabIdRef.current : [...tabKeysRef.current].find(([, k]) => k === key)?.[0] || null), []);
@@ -2402,5 +2405,6 @@ export function StoreProvider({ children }) {
     // TASKS.csv #3110 — a NEW calculated element's Add (GeochemModule): its own undo step, holding a token instead of the old assay table
     setAssaysWithInverse: (next, symbol) => { commitUndoBurst(); undoIntent.current = { next, token: calcUndoToken(next, symbol) }; setAssays(next); },
   };
+  bindRef.current(value); // TASKS.csv #5487
   return <StoreContext.Provider value={value}><ProjectJobsContext.Provider value={startProjectJob}>{children}</ProjectJobsContext.Provider></StoreContext.Provider>; // #3953
 }
