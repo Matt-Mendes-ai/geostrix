@@ -176,6 +176,7 @@ import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 â€
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import FeetGridNote from "../components/FeetGridNote.jsx"; // TASKS.csv #5352
+import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { fig, metresOnlyDialog, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../components/MetresOnly.jsx";
@@ -3680,7 +3681,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </label>
         )}
         {voxelModels.map((v) => (
-          <VoxelModelRow key={v.id} withSet={bmWithSet} /* #3014 part c */ epsg={stampEpsg(project)} /* #1052 */ others={voxelModels} /* #1808 */ model={v} onUpdate={updateVoxelModel} onRemove={removeVoxelModel} onEvaluate={evaluateOnHoles} onExportPackage={exportModelPackage} onShell={(m, opts = {}) => { goToModule("viewer"); requestModuleAction("voxel-shell", { id: m.id, model: m, largestOnly: !!opts.largestOnly }); }} /* #1780; largestOnly: #1840 */ onTerrain={terrainFromModelTop} /* #1806 */ onReciprocal={reciprocalCopy} /* #3809 */ getEpsg={() => ensureExportCrs(project)} /* #1021 */ csvNames={bmNames} stampChoice={bmStamp} />
+          <React.Fragment key={v.id}><DrawnWrongNote of={v} />{/* #5393 */}<VoxelModelRow withSet={bmWithSet} /* #3014 part c */ epsg={stampEpsg(project)} /* #1052 */ others={voxelModels} /* #1808 */ model={v} onUpdate={updateVoxelModel} onRemove={removeVoxelModel} onEvaluate={evaluateOnHoles} onExportPackage={exportModelPackage} onShell={(m, opts = {}) => { goToModule("viewer"); requestModuleAction("voxel-shell", { id: m.id, model: m, largestOnly: !!opts.largestOnly }); }} /* #1780; largestOnly: #1840 */ onTerrain={terrainFromModelTop} /* #1806 */ onReciprocal={reciprocalCopy} /* #3809 */ getEpsg={() => ensureExportCrs(project)} /* #1021 */ csvNames={bmNames} stampChoice={bmStamp} /></React.Fragment>
         ))}
 
         <div style={{ marginTop: 16, fontSize: "var(--font-size-base)", color: "var(--color-text-caption)", lineHeight: 1.6 }}>

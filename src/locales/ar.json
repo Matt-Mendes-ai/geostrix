@@ -17289,5 +17289,9 @@
   "3D DXF: on the section line, in project coordinates": "DXF ثلاثي الأبعاد: على خط المقطع، بإحداثيات المشروع",
   "Too many blocks for DXF: {names}": "كتل كثيرة جدًا على DXF: {names}",
   "3D DXF": "DXF ثلاثي الأبعاد",
-  "Needs {n} samples.": "يلزم {n} عينات."
+  "Needs {n} samples.": "يلزم {n} عينات.",
+  "Built while holes were drawn wrong. Run again.": "أُنشئ حين كانت الثقوب مرسومة خطأً. أعد تشغيله.",
+  "The project was in feet when this was built, so the hole paths it was built from were wrong. Build it again from the moved holes.": "كان المشروع بالأقدام عند إنشائه، لذا كانت مسارات الثقوب المستخدمة خاطئة. أعد إنشاءه من الثقوب المنقولة.",
+  "The project was in feet when this was built, so the hole paths were wrong. It records no source and may have been built from them: build it again from the moved holes.": "كان المشروع بالأقدام عند إنشائه، لذا كانت مسارات الثقوب خاطئة. لا يسجّل مصدره وقد يكون بُني منها: أعد إنشاءه من الثقوب المنقولة.",
+  "Built while holes were drawn wrong: run them again: {names}.": "أُنشئت حين كانت الثقوب مرسومة خطأً؛ أعد تشغيلها: {names}."
 }

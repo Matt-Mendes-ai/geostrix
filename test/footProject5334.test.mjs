@@ -141,7 +141,7 @@ test("the move works a surface's own volume out again from the moved mesh, keeps
   assert.ok(Math.abs(p[1].volumeM3 - 1e6) < 2000); assert.deepEqual([p[1].oreTonnes, p[1].stripRatio], [undefined, undefined]);
   assert.equal(p[2].volumeM3, undefined, "a figure that is not the mesh's own volume is not replaced by it");
   assert.equal(p[3].volumeM3, undefined, "an open mesh has none");
-  const note = report.notes.filter((n) => /Solid/.test(n));
+  const note = report.notes.filter((n) => /Solid/.test(n) && !/^Built while/.test(n)); // #5393 names what to run again in a note of its own
   assert.equal(note.length, 1); assert.match(note[0], /Solid B, Solid C, Solid D/); assert.doesNotMatch(note[0], /Solid A|Solid E/);
   const same = reprojectProject({ project: metre, collars: collars(M), generatedSurfaces: [s("A", { volumeM3: 7, oreTonnes: 3 })] }, M, 32610);
   assert.deepEqual([same.fields.generatedSurfaces[0].params.volumeM3, same.fields.generatedSurfaces[0].params.oreTonnes], [7, 3], "metres to metres: as before");

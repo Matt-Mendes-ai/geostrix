@@ -26,6 +26,7 @@ import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
 import { moveDesignsAndPicks } from "./reprojectDesign.js"; // TASKS.csv #4688, #4689
 import { moveKept, unitScale } from "./reprojectKept.js"; // TASKS.csv #5311; unitScale: #5333
 import { stampLengths } from "./feetGrids.js"; // TASKS.csv #5352
+import { markDrawnWrong } from "./drawnWrong.js"; // TASKS.csv #5393
 import { computeMeshVolume } from "./volumetrics.js";
 import { roundVolume } from "./volumeCheck.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
@@ -375,6 +376,11 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   if (at0 && ![1, null].includes(unitScale(T, at0[0], at0[1]))) notes.push(tr("Typed distances are unchanged."));
 
   f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}) }; // #615
+  // TASKS.csv #5393 — what was built from hole paths drawn wrong in feet says so on itself, and is named
+  const wrong = markDrawnWrong(fromEpsg, { surfaces: live.generatedSurfaces, models: live.voxelModels }, f);
+  if (wrong.generatedSurfaces) f.generatedSurfaces = wrong.generatedSurfaces;
+  if (wrong.voxelModels) f.voxelModels = wrong.voxelModels;
+  if (wrong.names.length) notes.push(tr("Built while holes were drawn wrong: run them again: {names}.", { names: wrong.names.slice(0, 3).join(", ") + (wrong.names.length > 3 ? ` +${wrong.names.length - 3}` : "") }));
   if (maxRot > 0.005) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));
   return { fields: f, report: { counts, notes, maxRotationDeg: maxRot } };
 }

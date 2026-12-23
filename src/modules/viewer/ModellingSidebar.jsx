@@ -14,6 +14,7 @@ import { SOLID_IMPORT_EXTENSIONS } from "../../lib/solidImportMeta.js";
 import { surfaceBaseLook } from "../../lib/surfaceStyle.js";
 import { activateOnKey, iconAction } from "../../lib/a11y.js";
 import AssayStaleBadge from "../../components/AssayStaleBadge.jsx";
+import DrawnWrongNote from "../../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { SUPPORT_COLORS } from "../../lib/estimationConsts.js";
 import { isMetricProjectedEpsg } from "../../lib/crsDefs.js";
 import { tx } from "../../lib/i18nRich.js";
@@ -251,6 +252,7 @@ export default function ModellingSidebar(props) {
                 <X size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmRemoveSurface(s)) removeImplicitSurface(s.id); }, tr("Remove surface \"{name}\"", { name: s.name }))} />
               </div>
               {stale && <div style={{ padding: "0 8px 6px", fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{stale}</div>}
+              <DrawnWrongNote of={s} />{/* #5393 */}
               {expanded && (
                 <div style={{ padding: "0 8px 8px", borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>
                   {/* TASKS.csv #91/#92 — data-support display for surfaces that carry a classification. */}

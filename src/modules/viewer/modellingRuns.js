@@ -826,6 +826,7 @@ export function createModellingRuns(ctx, mcRef) {
         solveSeconds: Math.round(baseSolveSeconds * 10) / 10, // #2383 — what this run cost, for the next one of its size
         // TASKS.csv #1101 — the points and orientations this run sent for this surface (world, unwarped, with nuggets)
         runId, inputs: captureInputs(spec, sidecarSpecs[specIndex], originRef.current),
+        builtFrom: stackOpts.fromMap ? "map" : "holes", // TASKS.csv #5393
         ...(stackOpts.incropStack?.key ? { stack: stackOpts.incropStack.key } : {}), // TASKS.csv #5253 — the Strat. stack it came from
         ...(res.faultOffsets ? { faultOffsets: res.faultOffsets } : {}), // #1054 — which units each fault offset in this run
       };
