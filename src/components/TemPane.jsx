@@ -15,6 +15,8 @@ import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the 
 import { smallSel } from "../lib/sidebarStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spread (#371)
 import TemInvertPanel from "./TemInvertPanel.jsx"; // TASKS.csv #3440 step 3 — the 1D inversion
+import { useStore } from "../lib/store.jsx";
+import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
 import TemGridTie from "./TemGridTie.jsx"; // TASKS.csv #4058 — a file on a local grid asks for its tie to the map
 import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
@@ -35,7 +37,6 @@ const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "s
 const VIR = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
 const gateColour = (k, m) => VIR[Math.round((m > 1 ? k / (m - 1) : 0) * (VIR.length - 1))];
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString());
-let LAST = null; // the pane's state between visits (the tab unmounts it)
 
 // the channels stacked along one line: log10 of each gate's positive readings against the distance along the line
 function Profiles({ line, mat, sel, onPick }) {
@@ -93,11 +94,11 @@ function Decay({ times, vals, fit }) {
 }
 
 export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, addBoundary, rasters, project, setEpsg, projectIsEmpty, onClose }) {
-  const [st, setSt] = useState(() => LAST);
+  const { getProjectToken } = useStore();
+  const [st, save] = useKeptPane(scopeOf(getProjectToken()), "tem.pane", null); // between visits, per project (#5477)
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
-  const save = (next) => { LAST = next; setSt(next); };
   const data = st?.data;
   const stepResp = !!data?.stepResponse; // TASKS.csv #4079 — a Crone .STP is the step response; #4141: tau offered (scale-free), the 1D inversion not (no normalization)
   const needsTie = !!data?.localGrid && !data.placed; // TASKS.csv #4058 — a local-grid file stays off the map until it is tied

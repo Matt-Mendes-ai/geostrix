@@ -6,6 +6,8 @@ import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Radio, Upload } from "./icons.js";
 import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
+import { useStore } from "../lib/store.jsx";
+import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spread (#371)
 import { readDownholeEm, downholeEmKind, matchEmHoles, emLayerRows, defaultChannel, symlog, sortComps, holesFromLayers } from "../lib/downholeEm.js";
 
@@ -16,7 +18,7 @@ const gateColour = (k, m) => VIR[Math.round((m > 1 ? k / (m - 1) : 0) * (VIR.len
 const COMP_COLOUR = { A: "#1f77b4", Z: "#1f77b4", U: "#d95f02", X: "#d95f02", V: "#1b9e77", Y: "#1b9e77" };
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString());
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
-let LAST = null; // the pane's state between visits (the tab unmounts it)
+const NONE = { files: [], assign: {}, key: null, comp: null, depth: null, ch: null };
 
 // one hole's channels down the hole: depth runs down; each gate is a line of its readings on a signed log-like scale. Click for a depth.
 function Profiles({ stations, nch, units, sel, onPick }) {
@@ -83,11 +85,11 @@ function Decay({ rows, times, nch, units }) {
 }
 
 export default function BoreholeEmPane({ collars, customLayers, setCustomLayers, pendingFiles = null, onPendingDone = null, onClose }) {
-  const [st, setSt] = useState(() => LAST || { files: [], assign: {}, key: null, comp: null, depth: null, ch: null });
+  const { getProjectToken } = useStore();
+  const [st, save] = useKeptPane(scopeOf(getProjectToken()), "bhem.pane", NONE); // between visits, per project (#5477)
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
-  const save = (next) => { LAST = next; setSt(next); };
   const holeIds = useMemo(() => (collars || []).map((c) => String(c.hole_id)).filter(Boolean), [collars]);
 
   // every hole of the files read this session (each one a source), then the project's layers that came from this reader

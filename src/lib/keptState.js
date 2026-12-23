@@ -48,6 +48,14 @@ export function useKeptResult(scope, key) {
   return keptIn(scope).get(key) ?? null;
 }
 
+// TASKS.csv #5477 — a pane's whole state, per project: as useKeptState, but written at once under the project it was rendered for, so a run that ends
+// after the pane has gone (another project tab) is there when that project is shown again, and never on screen with another one. set: as useState's
+export function useKeptPane(scope, key, initial) {
+  useKeptResult(scope, key); // hears every write
+  const read = () => keptIn(scope).get(key) ?? initial;
+  return [read(), (next) => setKept(scope, key, typeof next === "function" ? next(read()) : next)];
+}
+
 // The store's getProjectToken() -> the scope of the project now in this tab. #5337: its key, which the project keeps when its tab is shown again
 // (the load counter moves on every tab switch, so what a finished run left for its panel was not found again); tab and counter without one
 export const scopeOf = (token) => token?.key || `${token?.tabId}:${token?.seq}`;
