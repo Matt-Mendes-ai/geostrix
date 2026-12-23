@@ -1,5 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { isLoiHeader, oxideOfHeader, isAllNinesCode, readAssayCell, isBlankAssayCell, parseAssayValue, BDL_TEXT } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
+import { isLoiHeader, oxideOfHeader, isAllNinesCode, readAssayCell, isBlankAssayCell, parseAssayValue, BDL_TEXT, NOT_ASSAYED_TEXT } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
 import { headerUnit, splitAssay } from "./assayCells.js"; // TASKS.csv #4753
 import { qcColumns } from "./assayQcColumns.js"; // TASKS.csv #5353 — the Sample ID column, named as the import dialog names it
 // TASKS.csv #623 — LONG-format assay exports: one row per sample per element (analyte + value + units, often a
@@ -18,6 +18,7 @@ import { qcColumns } from "./assayQcColumns.js"; // TASKS.csv #5353 — the Samp
 //  * a lab RE-RUN (method named …rerun / repeat / RR) never replaces the original result (counted: they are
 //    lab repeats, a QC check, not a better number);
 //  * otherwise the first result in the file is kept, and the conflict is counted.
+// Only a measured number is a re-assay (#5412): '>10' beside '<0.01' is kept as '>10' and counted as a conflict.
 // Below detection: flag LDL / BDL / '<', or a negative value (the database convention: -0.005 = '<0.005').
 const VALUE_ALIASES = ["concentration", "conc", "value", "result", "abundance", "assay_value", "result_value", "grade"];
 const ANALYTE_ALIASES = ["analyte", "element", "analyte_code", "element_code"];
@@ -96,10 +97,12 @@ function pickResult(list, rep) {
   const originals = list.filter((x) => !x.rerun);
   rep.reruns += list.length - originals.length;
   const pool = originals.length ? originals : list;
-  const inRange = pool.filter((x) => x.qual !== ">");
-  if (inRange.length < pool.length) { if (inRange.length) rep.overReplaced++; else rep.overKept++; }
-  if (inRange.length > 1) rep.conflicts++;
-  return inRange[0] || pool[0];
+  const over = pool.filter((x) => x.qual === ">"), measured = pool.filter((x) => !x.qual);
+  if (over.length && !measured.length) { rep.overKept++; if (over.length < pool.length) rep.conflicts++; return over[0]; } // #5412
+  const inRange = over.length ? measured : pool;
+  if (over.length) rep.overReplaced++;
+  if (inRange.length > 1 || (over.length && over.length + measured.length < pool.length)) rep.conflicts++;
+  return inRange[0];
 }
 // TASKS.csv #2943 (split from #2734, which read LOI in wide files) — a loss-on-ignition analyte (LOI, LOI1000, 'LOI 1000', LOI_TOTAL) is kept as
 // its own column (LOI_pct, LOI1000_pct) in weight per cent, so the wide import takes it as the LOI field (several: the total, then LOI1000, then
@@ -131,16 +134,19 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
     const method = c.method ? String(r[c.method] ?? "").trim() : "";
     if (method) { const m = report.methods.get(sym) || new Map(); m.set(method, (m.get(method) || 0) + 1); report.methods.set(sym, m); }
     const flag = c.flag ? r[c.flag] : "";
-    let num = typeof raw === "number" ? raw : parseFloat(String(raw ?? "").replace(/^[<>]\s*/, ""));
     const text = String(raw ?? "").trim() || (isUnderFlag(flag) ? "BDL" : ""); // #5373: flagged below detection, with no number
-    let qual = signOf(flag, text);
+    // #5412 — a number only as the wide reader reads one, the whole cell ('<=0.05' yes; '12abc', '1.00-1.25', '2.5 ppb' no). What is no
+    // number is written through, so the wide import reads it as it reads a wide file's: BDL, not assayed (clears) or unreadable (listed)
+    const cell = typeof raw === "number" ? (Number.isFinite(raw) ? { v: raw } : null) : splitAssay(text);
+    const add = (x) => { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, qual: null, unit, method, rerun: isRerun(method), ...x }); };
     // an all-nines value (-99, -999, -9999) is a no-data sentinel, not '<999' (#3196's rule on this route): kept aside, never chosen over a result
-    if (Number.isFinite(num) && isAllNinesCode(num)) { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, sentinel: num, qual: null, unit, method, rerun: isRerun(method) }); continue; }
+    if (cell && isAllNinesCode(cell.v)) { add({ sentinel: cell.v }); continue; }
     // #4753 — in a unit that is not the column's and not one read: kept as written, so the import lists it as not read
-    if (odd) { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, unread: `${text} ${odd}`, qual: null, unit, method, rerun: isRerun(method) }); continue; }
-    if (Number.isFinite(num) && num < 0) { num = Math.abs(num); qual = "<"; } // the database's below-detection sign
-    if (!s.results.has(sym)) s.results.set(sym, []);
-    s.results.get(sym).push({ num, qual, unit, method, rerun: isRerun(method), bdl: BDL_TEXT.test(text) ? text : null });
+    if (odd && text && !NOT_ASSAYED_TEXT.test(text)) { add({ unread: `${text} ${odd}` }); continue; }
+    if (!cell) { add(BDL_TEXT.test(text) ? { bdl: text } : NOT_ASSAYED_TEXT.test(text) ? { na: text } : text ? { unread: text } : {}); continue; }
+    let num = cell.v, qual = signOf(flag, text);
+    if (num < 0) { num = Math.abs(num); qual = "<"; } // the database's below-detection sign
+    add({ num, qual });
   }
   const symbols = new Set();
   const out = [];
@@ -153,9 +159,9 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
       // only no-data codes for this element: the code is written through, so the wide import reads it as not assayed (said in its dialog; a re-import
       // clears an earlier value), as it does for a wide file
       if (!usable.length) {
-        const ur = list.find((x) => x.unread), bd = list.find((x) => x.bdl), sn = list.find((x) => x.sentinel != null);
+        const ur = list.find((x) => x.unread), bd = list.find((x) => x.bdl), sn = list.find((x) => x.sentinel != null), na = list.find((x) => x.na);
         // #5373 — "<LOD" / BDL is written through too: the wide import reads it at half the column's limit, or says the column states none
-        if (ur || bd || sn) { row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = ur ? ur.unread : bd ? bd.bdl : String(sn.sentinel); if (!ur && !bd) report.noData++; report.units.set(sym, colUnit); }
+        if (ur || bd || sn || na) { row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = ur ? ur.unread : bd ? bd.bdl : sn ? String(sn.sentinel) : na.na; if (!ur && !bd && sn) report.noData++; report.units.set(sym, colUnit); }
         continue;
       }
       const chosen = pickResult(usable, report);

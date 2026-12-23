@@ -950,6 +950,7 @@ export default function GeochemModule() {
         const cell = best.cells.get(r);
         let { v, q, kind } = zeroAsBdl(cell, sym, String(r[mapping.analyte] ?? "")) || read(cell, sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
         if (kind === "bad_text") { const t = byInterval.get(key); (t.notRead ||= {})[sym] = cell; } // #4678
+        if (kind === "neg_missing" || kind === "na_text") (byInterval.get(key).cleared ||= []).push(sym); // #5412 — as a wide file (#3196): the earlier value goes
         if (v == null && blankMode === "bdl" && isBlankAssayCell(cell)) ({ v, q } = blankAsBdl(sym, String(r[mapping.analyte] ?? "")) || { v, q }); // #502
         if (v != null) {
           const target = byInterval.get(key);
