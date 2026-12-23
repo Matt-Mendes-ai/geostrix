@@ -39,6 +39,7 @@ async function app() {
     return React.createElement(Modal, { title: "t", rows: s.collars, onSave: (rows) => s.setCollars(rows), onClose: () => setOpen(false), owner: m.owner || { getProjectToken: s.getProjectToken, isSameProject: s.isSameProject } });
   }
   const r = TestRenderer.create(React.createElement(StoreProvider, null, React.createElement(Probe)), { unstable_isConcurrent: true });
+  for (let i = 0; i < 200 && !m.s; i++) await wait(25); // until the store is up: a fixed 60 ms failed on a busy machine, and the open timers then kept the file from ending
   await wait(60);
   asked.length = 0;
   m.run = async (fn, ms = 150) => { const v = fn(); await wait(ms); return v; };
