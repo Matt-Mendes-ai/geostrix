@@ -17328,5 +17328,6 @@
   "Close and lose the points you placed?": "Fermer et perdre les points placés ?",
   "Unsaved changes in:": "Modifications non enregistrées dans :",
   "Autosave may not have your latest edits.": "L’enregistrement automatique peut ne pas contenir vos dernières modifications.",
-  "\"{name}\" has unsaved changes.": "« {name} » contient des modifications non enregistrées."
+  "\"{name}\" has unsaved changes.": "« {name} » contient des modifications non enregistrées.",
+  "Another project is shown now: this table was not saved.": "Un autre projet est affiché : ce tableau n'a pas été enregistré."
 }

@@ -17328,5 +17328,6 @@
   "Close and lose the points you placed?": "هل تريد الإغلاق وفقدان النقاط التي وضعتها؟",
   "Unsaved changes in:": "تغييرات غير محفوظة في:",
   "Autosave may not have your latest edits.": "قد لا يتضمن الحفظ التلقائي أحدث تعديلاتك.",
-  "\"{name}\" has unsaved changes.": "يحتوي «{name}» على تغييرات غير محفوظة."
+  "\"{name}\" has unsaved changes.": "يحتوي «{name}» على تغييرات غير محفوظة.",
+  "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول."
 }

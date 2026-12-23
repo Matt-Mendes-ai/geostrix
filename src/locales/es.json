@@ -17328,5 +17328,6 @@
   "Close and lose the points you placed?": "¿Cerrar y perder los puntos colocados?",
   "Unsaved changes in:": "Cambios sin guardar en:",
   "Autosave may not have your latest edits.": "El autoguardado puede no tener sus últimos cambios.",
-  "\"{name}\" has unsaved changes.": "«{name}» tiene cambios sin guardar."
+  "\"{name}\" has unsaved changes.": "«{name}» tiene cambios sin guardar.",
+  "Another project is shown now: this table was not saved.": "Ahora se muestra otro proyecto: esta tabla no se guardó."
 }
