@@ -178,14 +178,17 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const addParsed = (parsed, sourceName, opts = {}) => { queued.push({ parsed, sourceName, opts }); };
     let colourAt = mapLayers.length, layersAdded = 0;
     const tableOnly = []; // #1325 — attribute tables: nothing wrong with them, but nothing to draw
+    let gone = false; // #5436 — another project is shown: nothing more of this drop is added
     const addNow = async (parsed, sourceName, { wgs84 = false } = {}) => {
+      if (gone) return;
       // TASKS.csv #1250 — "wj — wj (points)": a family name that repeats the file name reads "wj — points", as the other importers' do
       if (parsed.name && String(parsed.name).startsWith(`${sourceName} (`)) parsed = { ...parsed, name: parsed.name.slice(sourceName.length + 2).replace(/\)$/, "") };
       const qml = qmlByBase[sourceName.toLowerCase()] || soleQml || null;
       // #1106 — a GPX / GeoJSON file is in longitude / latitude: never offered as the project CRS (not metric)
       const mineSrc = isMineSource(mapSourceEpsg), srcOv = wgs84 && mineSrc ? "" : mapSourceEpsg; // #2684 — a GPX / GeoJSON / KML is longitude / latitude, never on the mine grid
-      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs({ isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, at: isFootCrs(mapSourceEpsg || parsed.epsg) ? placeIn(mapSourceEpsg || parsed.epsg, (parsed.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((q) => ({ x: q?.[0], y: q?.[1] })))) : null, // #5334
+      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs( /* #5436 taken down: below */ { isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, at: isFootCrs(mapSourceEpsg || parsed.epsg) ? placeIn(mapSourceEpsg || parsed.epsg, (parsed.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((q) => ({ x: q?.[0], y: q?.[1] })))) : null, // #5334
         crsUnset: project?.crsSet === false && !project?.localGrid && !projectEpsg /* #4160 */ });
+      if (adopted === undefined) { gone = true; return; } // #5436 taken down
       if (adopted) { setEpsg(adopted); projectEpsg = adopted; done.push(tr("project CRS set to EPSG:{epsg}", { epsg: adopted })); }
       empty = false;
       // #1715 — clipped to the project area (collars, surface samples) when there is one
@@ -376,6 +379,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       }
       for (const t of tables) if (keep.has(t.name)) for (const q of t.items) await addNow(q.parsed, q.sourceName, q.opts);
       release();
+      if (gone) { setBusy(false); setMapMsg(null); return; }
     }
     // TASKS.csv #1248 — a file no branch above takes vanished without a word
     for (const f of files) if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) failed.push(tr("{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.", { name: f.name })); // #1600

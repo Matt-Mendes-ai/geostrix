@@ -134,6 +134,7 @@ export function makeImportPipeline(ctx, h) {
   const {
     addBoundary,
     addRaster,
+    getProjectToken, isSameProject, // TASKS.csv #5436
     buildDefer, // TASKS.csv #3544 — the queue holds the drillhole build until its end
     collars,
     goToModule,
@@ -196,7 +197,8 @@ export function makeImportPipeline(ctx, h) {
       if (!foot) /* said by unsetProjectCrs */ setNotices((p) => [...p, notice("Project CRS set to {v} (EPSG:{d}), the CRS {fileName} declares.", { v: crsName(d), d, fileName })]);
       return d;
     }
-    const d = await askAdoptCrs({ isEmpty: live.projectIsEmpty, currentEpsg: live.project?.epsg, declaredEpsg: declared, fileName, at });
+    const d = await askAdoptCrs({ isEmpty: live.projectIsEmpty, currentEpsg: live.project?.epsg, declaredEpsg: declared, fileName, at }); // #5436 taken down: below
+    if (d === undefined) return undefined; // #5436 taken down
     if (!d || !live.setEpsg) { const t = projectTargetEpsg(live.project); return t == null ? null : Number(t); } // #4160 — not the placeholder
     live.setEpsg(d);
     // the rest of this import (and of a queued drop, until the next render refreshes the ref) sees it now
@@ -207,7 +209,7 @@ export function makeImportPipeline(ctx, h) {
 
   const sendToMapLayers = async (file, parsed) => { // async: the CRS question may be asked first (#3957)
     const declared = parsed.declaredEpsg ?? guessEpsgFromPrjWkt(parsed.prjWkt); // declaredEpsg: a KML / GPX / GeoJSON's own CRS, in place of a .prj (#4107)
-    await adoptCrsIfEmpty(declared, file.name, partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []])))); // #607; the box: #4096
+    if ((await adoptCrsIfEmpty(declared, file.name, partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]))))) === undefined) return; // #5436 taken down
     const live = importStateRef.current;
     const sourceName = lonLatSourceName(file.name);
     let layer = buildLayer({ ...parsed, epsg: declared }, { sourceName, projectEpsg: projectTargetEpsg(live.project), tie: tieOf(live.project) /* #2320 */, mineGrid: mineGridOf(live.project), collars: live.collars /* #2586 */, qml: null, sourceOverride: null });
@@ -286,7 +288,8 @@ export function makeImportPipeline(ctx, h) {
     if (/\.(tiff?|gxf|grd|ers)$/.test(name)) { // grd: #1347; ers: #4066
       try {
         const live = importStateRef.current;
-        const chooseProjectEpsg = async (src, cur) => (await adoptCrsIfEmpty(src, file.name)) || cur; // #607
+        const tok = getProjectToken(); // #5436 — the project the file was picked in
+        const chooseProjectEpsg = async (src, cur) => (isSameProject(tok) ? (await adoptCrsIfEmpty(src, file.name)) || cur : cur); // #607; #5436 taken down: stopped after the read
         // TASKS.csv #2901 — the side files dropped with it, read as the raster pane, the Maps plan drop and the Geophysics tab read them
         const rasterLib = await loadRaster();
         // TASKS.csv #4066 — an ER Mapper header picked in the Browser panel: its data file (same name, no extension) is read from the same folder
@@ -294,6 +297,7 @@ export function makeImportPipeline(ctx, h) {
         const worldFile = side.world ? rasterLib.parseWorldFile(await side.world.text(), side.world.name) : null;
         const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
         const { raster, msg } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
+        if (!isSameProject(tok)) return; // #5436 — another project was shown while it was read or asked about
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
         addRaster({ ...raster, elevation: drape.z });
         setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) }), ...(unread ? [asFailure(notice("\"{file}\" not read.", { file: unread }))] : [])]); // unread: #4277
@@ -735,7 +739,7 @@ export function makeImportPipeline(ctx, h) {
       const mineSrc = isMineSource(sourceEpsg), srcEpsg = mineSrc ? "" : sourceEpsg;
       // TASKS.csv #4096 — several codes in the column: the one most rows use (the others are converted into it below), not none
       const declaredEpsg = declaredCollarEpsg(rows.map((r) => r._rowEpsg), srcEpsg);
-      if (declaredEpsg) await adoptCrsIfEmpty(declaredEpsg, fileName, null, rows);
+      if (declaredEpsg && (await adoptCrsIfEmpty(declaredEpsg, fileName, null, rows)) === undefined) return null; // #5436 taken down
       const liveProject = importStateRef.current.project || project; // stale-closure fix, see liveCollars below
       // TASKS.csv #2288 — a local-grid project (#2180): rows that declare a CRS go INTO the grid through its tie; with no tie they stay as
       // they are (never 'reprojected' into the placeholder EPSG), and the notice says which

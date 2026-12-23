@@ -267,7 +267,9 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       try { files.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
     }
     const stated = files.find((x) => x.epsg)?.epsg;
-    const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: files.find((x) => x.epsg)?.name || "" }); // #4966
+    const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: files.find((x) => x.epsg)?.name || "" }); // #4966
+    if (!crs) return; // #5436 taken down
+    const { adopted, target } = crs;
     if (adopted) setEpsg(adopted);
     const dst = Number(target); // #2242 — no reprojection INTO the placeholder while the CRS is not set
     const to = (x, y, from) => { if (!from || !dst || from === dst) return [x, y]; const q = reprojectXY(x, y, from, dst); return q ? [q.x, q.y] : [x, y]; };

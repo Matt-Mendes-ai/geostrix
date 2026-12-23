@@ -156,7 +156,9 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
       }
       if (!parsed.length) { setMsg({ info: false, text: failed.join(" ") }); return; }
       const first = parsed.find((e) => Number.isFinite(e.lat) && Number.isFinite(e.lon));
-      const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: first ? 4326 : null, fileName: files[0].name, at: first ? { lon: first.lon, lat: first.lat } : null }); // #4966 — never the placeholder
+      const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: first ? 4326 : null, fileName: files[0].name, at: first ? { lon: first.lon, lat: first.lat } : null }); // #4966 — never the placeholder
+      if (!crs) return; // #5436 taken down
+      const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
       const toXY = (lon, lat) => reprojectXY(lon, lat, 4326, target);
       const name = mtSurveyName(parsed);

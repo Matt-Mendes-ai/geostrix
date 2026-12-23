@@ -74,18 +74,19 @@ export async function askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg, fileName
   if (isGeographicCrs(d) && !at) return null; // #2833 — degrees never become the project CRS
   const foot = isFootCrs(d);
   if (foot && !at) at = areaCentre(d); // #5334
+  // TASKS.csv #5436 — undefined: the question was taken down (another project is shown) and the importer does nothing more. Not null: that is Cancel, which acts.
+  const answer = async (text, yes) => { const a = await confirm(text); return a === null ? undefined : a ? yes : null; };
   if (at && (foot || isGeographicCrs(d))) {
     const m = crsCandidatesAt(at.lon, at.lat)[0];
     if (!m || m.code === cur) return null;
-    if (foot) return (await confirm(tr("{file} is in feet.\n\nOK: use {name}.\nCancel: keep {cur}.", { file: fileName, name: m.name, cur: crsName(cur) || `EPSG:${cur}` }))) ? m.code : null;
-    return (await confirm(tr("This project is empty and its CRS is {cur} (EPSG:{code}).\n{file} is in latitude and longitude, which cannot be a project CRS.\n\nOK: use {name} (EPSG:{m}) for this area and reproject the data into it.\nCancel: keep EPSG:{code}.", { cur: crsName(cur) || "?", code: cur, file: fileName, name: m.name, m: m.code }))) ? m.code : null;
+    if (foot) return answer(tr("{file} is in feet.\n\nOK: use {name}.\nCancel: keep {cur}.", { file: fileName, name: m.name, cur: crsName(cur) || `EPSG:${cur}` }), m.code);
+    return answer(tr("This project is empty and its CRS is {cur} (EPSG:{code}).\n{file} is in latitude and longitude, which cannot be a project CRS.\n\nOK: use {name} (EPSG:{m}) for this area and reproject the data into it.\nCancel: keep EPSG:{code}.", { cur: crsName(cur) || "?", code: cur, file: fileName, name: m.name, m: m.code }), m.code);
   }
-  const ok = await confirm(
+  return answer(
     `This project is empty and its CRS is ${crsName(cur) || "?"} (EPSG:${cur}).\n` +
     `${fileName} is in ${crsName(d)} (EPSG:${d}).\n\n` +
     `OK — use EPSG:${d} as the project CRS (the data keeps its own coordinates).\n` +
-    `Cancel — keep EPSG:${cur} and reproject the data into it.`);
-  return ok ? d : null;
+    `Cancel — keep EPSG:${cur} and reproject the data into it.`, d);
 }
 
 // TASKS.csv #4966 — one source for an importer's CRS: on a new project the status bar said "CRS: not set" while the FDEM import asked
@@ -97,6 +98,7 @@ export async function adoptImportCrs({ project, projectIsEmpty, declaredEpsg, fi
   const base = projectTargetEpsg(project), current = base == null ? null : Number(base);
   if (!declaredEpsg) return { adopted: null, target: current };
   const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: current, declaredEpsg, fileName, at, crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false && !project?.localGrid }, confirm);
+  if (adopted === undefined) return null; // #5436 taken down: no CRS to import into
   return { adopted: adopted ?? null, target: adopted ?? current };
 }
 
@@ -118,6 +120,7 @@ export function projectEpsgChooser({ isEmpty, setEpsg, fileName, notify, live = 
       at = { lon: (x0 + x1) / 2, lat: (y0 + y1) / 2 };
     }
     const d = await askAdoptCrs({ isEmpty, currentEpsg, declaredEpsg: sourceEpsg, fileName, at, crsUnset }, ...(confirm ? [confirm] : []));
+    // #5436 taken down: d is undefined, and the importer's own project check drops the file
     if (live && !live()) return currentEpsg; // the question is a dialog now: the project may have changed while it was open (#3957 + #3963)
     if (!d) return currentEpsg;
     setEpsg(d);

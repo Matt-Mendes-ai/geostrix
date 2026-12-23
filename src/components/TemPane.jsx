@@ -146,7 +146,9 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       const d = readTemText(text, file.name);
       if (d.localGrid && project?.crsSet === false && project?.localGrid) d.placed = "project"; // #4058 — a local-grid project takes a local-grid file as it is
       // positions into the project CRS: a Workbench file's own EPSG; a Geosoft .xyz or CSV's X / Y are taken as the project's
-      const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: d.epsg, fileName: file.name }); // #4966 — never the placeholder
+      const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: d.epsg, fileName: file.name }); // #4966 — never the placeholder
+      if (!crs) return; // #5436 taken down
+      const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
       if (d.epsg && target && Number(d.epsg) !== Number(target)) {
         for (let i = 0; i < d.n; i++) { const q = reprojectXY(d.x[i], d.y[i], d.epsg, target); d.x[i] = q ? q.x : NaN; d.y[i] = q ? q.y : NaN; }
