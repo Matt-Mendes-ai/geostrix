@@ -58,6 +58,26 @@ jobs:
       - name: GemPy threaded evaluation (#4027)
         working-directory: python-sidecar
         run: python tests/test_gempy_threads.py
+      # TASKS.csv #5434 — these ran in no workflow; test/engineTestsInCi5434 now fails when a test file runs nowhere. About 3 min together.
+      - name: Jobs, packages, potential-field tools, structure fit and 3D DC/IP tests
+        working-directory: python-sidecar
+        run: |
+          python tests/test_job_states.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tests/test_job_results.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tests/test_implicit_packages.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tests/test_implicit_surface_detail.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tests/test_pfields.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tests/test_structfit.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tests/test_warm_jobs.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python tests/test_dcip3d.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       # TASKS.csv #557 — the live API checks (token / host guards, 409, cancel, result shape) ran nowhere, and
       # nothing ran one job of each kind through the HTTP + job-process path. A server from source here; the
       # release workflow runs the same two scripts against the frozen exe.

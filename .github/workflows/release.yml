@@ -126,6 +126,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           venv\Scripts\python.exe tests/test_em1d.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          # TASKS.csv #5434 — the quick ones of those that ran nowhere, and the 3D DC/IP solve (about 90 s; the rest run in sidecar.yml)
+          venv\Scripts\python.exe tests/test_job_states.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          venv\Scripts\python.exe tests/test_job_results.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          venv\Scripts\python.exe tests/test_implicit_packages.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          venv\Scripts\python.exe tests/test_implicit_surface_detail.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          venv\Scripts\python.exe tests/test_dcip3d.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Freeze the Python sidecar
         run: npm run build:sidecar
       # TASKS.csv #557 — run the FROZEN engine, not just the venv it was built from. Freeze-only failures are
