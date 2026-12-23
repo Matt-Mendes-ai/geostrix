@@ -24,12 +24,18 @@ export default function NumberInput({ value, onChange, min = null, max = null, s
   // #3926 G6 — a box styled width: 100% (Layout's and the dialogs' full-row boxes) took its own line at full width; inside an inline wrapper it shrank
   // beside its label, so the wrapper fills the row then. wrapStyle still has the last word.
   const fullRow = style?.width === "100%";
+  // TASKS.csv #5433 — a flex given for the box is the wrapper's: on the input, inside the wrapper's column, a 70 px basis was its height.
+  // A box that grows or shrinks with its row then fills the wrapper; "none" keeps the width given.
+  const { flex, flexBasis, flexGrow, flexShrink, ...box } = style || {};
+  const flexOf = Object.fromEntries(Object.entries({ flex, flexBasis, flexGrow, flexShrink }).filter(([, v]) => v != null));
+  const follows = flex != null ? flex !== "none" && flex !== "0 0 auto" : flexGrow > 0;
+  const own = follows ? { ...flexOf, minWidth: error ? 140 : box.minWidth ?? 0 /* room for the refusal's sentence */ } : flexOf;
   return (
-    <span style={{ display: fullRow ? "flex" : "inline-flex", flexDirection: "column", gap: 2, ...(fullRow ? { width: "100%" } : {}), ...(wrapStyle || {}) }}>
+    <span style={{ display: fullRow ? "flex" : "inline-flex", flexDirection: "column", gap: 2, ...(fullRow ? { width: "100%" } : {}), ...own, ...(wrapStyle || {}) }}>
       <input id={id} type="text" inputMode="decimal" value={text} placeholder={placeholder} disabled={disabled} title={title} aria-label={ariaLabel} aria-invalid={error ? true : undefined}
         onChange={(e) => { editing.current = true; setText(e.target.value); if (error) setError(null); }} onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(e.currentTarget.value); } else if (e.key === "ArrowUp") { e.preventDefault(); nudge(1); } else if (e.key === "ArrowDown") { e.preventDefault(); nudge(-1); } }}
-        style={{ ...style, ...(error ? { borderColor: "var(--color-danger-solid)" } : {}) }} />
+        style={{ ...box, ...(follows ? { width: "100%", boxSizing: "border-box" } : {}), ...(error ? { borderColor: "var(--color-danger-solid)" } : {}) }} />
       {error && <span role="alert" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-solid)", lineHeight: 1.3, maxWidth: 220 }}>{error}</span>}
     </span>
   );

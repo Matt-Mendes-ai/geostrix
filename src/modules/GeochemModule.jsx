@@ -2076,7 +2076,7 @@ function AssayRemovePanel({ assays, assayElements, setAssays, setAssayElements, 
     if (!await confirmDestructive(f.shared ? tr("Remove {label} ({intervals} interval(s); {shared} that also came from another file are kept)?", { label, intervals: (f.intervals - f.shared).toLocaleString(), shared: f.shared.toLocaleString() }) /* #2202 */ : tr("Remove {label} ({intervals} interval(s))?", { label, intervals: f.intervals.toLocaleString() }), { undoable: true })) return;
     const r = removeAssayFile(assays, f.file);
     setAssays(r.assays); dropUnusedElements(r.assays);
-    setNotices((p) => [...p, notice("Removed {removed} assay interval(s) from {label}.{v} Ctrl+Z to undo.", { removed: r.removed.toLocaleString(), label, v: r.keptShared ? tr(" {keptShared} interval(s) also came from another file and were kept (their values can't be separated by file).", { keptShared: r.keptShared.toLocaleString() }) : "" })]);
+    setNotices((p) => [...p, notice("Removed {removed} assay interval(s) from {label}.{v} Ctrl+Z to undo.", { removed: r.removed.toLocaleString(), label, v: (r.keptShared ? tr(" {keptShared} interval(s) also came from another file and were kept (their values can't be separated by file).", { keptShared: r.keptShared.toLocaleString() }) : "") + (r.keptOlder ? " " + tr("{n} interval(s) keep their older values.", { n: r.keptOlder.toLocaleString() }) : "") /* #5380 */ })]);
   };
   const removeElement = async (sym) => {
     if (!await confirmDestructive(tr("Remove {sym} from every assay interval?", { sym }), { undoable: true })) return;

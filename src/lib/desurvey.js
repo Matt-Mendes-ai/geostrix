@@ -371,7 +371,8 @@ export function desurveyStations(collar, survey, method) {
 export function pointOnTrace(pts, md) {
   if (!pts || !pts.length) return null;
   for (let i = 0; i < pts.length - 1; i++) {
-    if (md >= pts[i].md - 0.01 && md <= pts[i + 1].md + 0.01) {
+    // TASKS.csv #5426 — the 1 cm allowance is for the two ends only: at a station, the segment that holds the depth
+    if (md >= pts[i].md - (i === 0 ? 0.01 : 0) && md <= pts[i + 1].md + (i === pts.length - 2 ? 0.01 : 0)) {
       const span = pts[i + 1].md - pts[i].md, t = span <= 0 ? 0 : (md - pts[i].md) / span;
       return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * t, y: pts[i].y + (pts[i + 1].y - pts[i].y) * t, z: pts[i].z + (pts[i + 1].z - pts[i].z) * t };
     }

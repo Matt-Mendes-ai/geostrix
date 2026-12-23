@@ -2,7 +2,11 @@
 // interval weighted by length x density (NB23-023 70.50-84.20 m: 12.53 % Zn by length, 14.90 % by length x density): a dense sulphide
 // sample carries more metal per metre than a light one. Pure functions; the layer is the project's Specific gravity layer ({ hole_id, from, to, value } rows, t/m3).
 
+import { t as tr } from "./i18n.js";
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3682 — the ONE density range (the project's, 1-6 t/m3 by default): this file kept a density range of its own after #3587 and accepted what Data QC flags
+
+// TASKS.csv #5426 — said at both "Weight grades by" boxes: core is measured on a short stick that stands for its sample
+export const densityReadingNote = () => tr("A density reading counts for the whole sample it lies in.");
 
 // the project's density rows as a lookup: (hole, from, to) -> the length-weighted mean density over the sg rows overlapping that span, or null
 // when none does. Rows with no usable value (blank, <= 0, outside the project's density range) are not readings. range: { min, max } (densityRangeOf(project)).

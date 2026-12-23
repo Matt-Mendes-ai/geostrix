@@ -90,7 +90,7 @@ export default function CatchmentsPanel({ onClose }) {
     const ex = await exportCrs(project); if (!ex) return; // #2322 — a tied local grid: through its tie
     const { epsg } = ex, T = pointTransform(epsg, 4326), P = exportXY(ex.tie);
     if (!T) { setMsg(tr("EPSG:{epsg} could not be converted to latitude / longitude, so no GPS file was written.", { epsg })); return; }
-    saveFile({ suggestedName: `follow_up_${opts.symbol}.gpx`, filters: [{ name: "GPX", extensions: ["gpx"] }], content: followUpGpx(a, (x, y) => T(...P(x, y)), `Follow-up reaches: ${opts.symbol} in ${opts.medium}`) });
+    saveFile({ suggestedName: `follow_up_${opts.symbol}.gpx`, threeD: false, filters: [{ name: "GPX", extensions: ["gpx"] }], content: followUpGpx(a, (x, y) => T(...P(x, y)), `Follow-up reaches: ${opts.symbol} in ${opts.medium}`) });
   };
   // TASKS.csv #854 — the catchment grid for QGIS: class / site rank / productivity per cell
   const exportTif = async () => {

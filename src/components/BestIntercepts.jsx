@@ -44,7 +44,7 @@ import { projectCredits } from "../lib/credits.js"; // TASKS.csv #3854
 import { holeTotals, holeTotalsDisplay, holeExtraMeans, holeExtraCoverage } from "../lib/accumulation.js"; // TASKS.csv #2419 — Total per hole; holeExtraMeans: #3566
 import { compositeSources } from "../lib/compositeSources.js"; // TASKS.csv #3584; a source of its own: #3744 / #3750
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
-import { densityLookup } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
+import { densityLookup, densityReadingNote } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { eligibleRows, gradeMax, gradeQuantile, sourceRowsOf } from "../lib/interceptSuggest.js"; // TASKS.csv #3752 — the length-weighted percentile, as Grade stats reads it; #5143 / #5144
 import { toFixedHalfUp } from "../lib/numberFormat.js"; // TASKS.csv #3754 (9)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -488,7 +488,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             </label>
             <label style={fieldLabel} title={tr("Hide intercepts below this grade × length (e.g. gram-metres). 0 shows all.")}>{tr("Min grade × length")} ({dispUnit} × m){/* #5139 — typed in the unit shown, kept in the stored one, as the cut-off */}<NumberInput min="0" value={shownBox(minGradeLen)} onChange={(v) => setMinGradeLen(Math.max(0, toStored(v ?? 0)))} style={inp} />
             </label>
-            {density && <label style={fieldLabel} title={tr("Weight grades by metres, or by metres × each sample's density (Specific gravity layer). No density: the others' mean.")}>{tr("Weight grades by")}
+            {density && <label style={fieldLabel} title={`${tr("Weight grades by metres, or by metres × each sample's density (Specific gravity layer). No density: the others' mean.")} ${densityReadingNote()}`}>{tr("Weight grades by")}
               <select value={weightBy} onChange={(e) => setWeightBy(e.target.value)} style={inp} aria-label={tr("Weight grades by")}>
                 <option value="length">{tr("Length")}</option>
                 <option value="density">{tr("Length × density")}</option>

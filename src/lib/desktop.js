@@ -1,6 +1,6 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { b64ToBytes } from "./base64.js"; // TASKS.csv #1114
-import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5362
+import { metresBlock, figureWarning, moveWay } from "./metresBlock.js"; // TASKS.csv #5362
 // Bridges to Electron when available; degrades gracefully in a plain browser (dev in Vite).
 const d = typeof window !== "undefined" ? window.desktop : null;
 
@@ -43,7 +43,15 @@ const announce = (detail) => { try { if (typeof window !== "undefined") window.d
 export const safeFileName = (s, fallback = "grid") => String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || fallback;
 
 // TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
-export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid }) {
+export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false }) {
+  // TASKS.csv #5393 — one rule for every 3D file: in a project not in metres it would set feet (or degrees) beside metres. Every writer of
+  // anything but a table, a picture, a settings file or the project itself says threeD true or false (test/threeDExports5393.test.mjs)
+  const no = threeD ? metresBlock() : null;
+  if (no) {
+    const error = `${no} ${moveWay()}`;
+    if (quiet !== true) announce({ ok: false, filePath: null, error, name: suggestedName });
+    return { ok: false, error };
+  }
   // TASKS.csv #1097 — a UTF-8 byte-order mark on every exported CSV, so Excel on Windows reads accents, "°", "±" and "²"
   // as written instead of "Â°" (GeoStrix's own importer strips it, as do GDAL / QGIS)
   if (/\.csv$/i.test(suggestedName || "") && encoding !== "base64" && typeof content === "string" && !content.startsWith("﻿")) content = "﻿" + content;
@@ -106,7 +114,7 @@ export async function closeSectionWindows() {
 }
 
 export async function openSectionWindow(payload) {
-  payload = { ...payload, noAim: metresBlock() }; // #5362: every window is opened and redrawn through here; set here, no caller can drop it
+  payload = { ...payload, noAim: metresBlock(), wrongPaths: figureWarning() }; // #5393; #5362: every window is opened and redrawn through here; set here, no caller can drop it
   if (d) return d.openSectionWindow((await import("./sectionPack.js")).packSectionPayload(payload)); // #2343 — the bulk as columns / typed arrays
   // browser fallback: new tab won't share memory; we stash in sessionStorage keyed by id. Reuses the
   // caller-supplied id (matching its store.sections entry) when given one, so contacts drawn in the new

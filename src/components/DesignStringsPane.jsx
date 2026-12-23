@@ -338,7 +338,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
 
   // ---------- files ----------
   const exportCsv = () => saveFile({ suggestedName: "design_strings.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(stringRows(designStrings).map((r) => ({ ...r, crs: crsCell(project) }))) });
-  const exportDxf = () => saveFile({ suggestedName: "design_strings.dxf", filters: [{ name: "DXF", extensions: ["dxf"] }], content: buildDXF({ comment: dxfNotes(project, "Mine Design strings"), features: stringFeatures(designStrings), geomType: "line", layerOf: (f) => f.attributes.name, colorOf: (f) => f.attributes.color }) });
+  const exportDxf = () => saveFile({ suggestedName: "design_strings.dxf", threeD: true, filters: [{ name: "DXF", extensions: ["dxf"] }], content: buildDXF({ comment: dxfNotes(project, "Mine Design strings"), features: stringFeatures(designStrings), geomType: "line", layerOf: (f) => f.attributes.name, colorOf: (f) => f.attributes.color }) });
   const importDxf = async (file) => {
     if (!file) return;
     try {

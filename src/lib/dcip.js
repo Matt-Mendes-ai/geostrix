@@ -255,6 +255,27 @@ export function dataFitRows(readings, obs, pred, std) {
 export function worstReadings(rows, k = 3) {
   return rows.filter((x) => x.r != null && Math.abs(x.r) > k).sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
 }
+// TASKS.csv #5403 — a potential electrode on a current electrode (or both potential electrodes as far from it) gives no
+// geometric factor, and one such reading refused the whole run: it is left out. a, b, m, n: positions along the line,
+// null = at infinity
+export function noGeometricFactor([a, b, m, n]) {
+  const t = [[a, m, 1], [a, n, -1], [b, m, -1], [b, n, 1]].map(([p, q, sign]) => (p == null || q == null ? 0 : sign / Math.abs(p - q)));
+  return !t.every(Number.isFinite) || Math.abs(t[0] + t[1] + t[2] + t[3]) <= 1e-9 * Math.max(Math.abs(t[0]), Math.abs(t[1]), Math.abs(t[2]), Math.abs(t[3]));
+}
+// The readings a run takes, the values in step with them; keep = their places in the line
+export function leaveOutNoFactor(line) {
+  const keep = line.readings.map((r, i) => (noGeometricFactor(r) ? -1 : i)).filter((i) => i >= 0);
+  const left = line.readings.length - keep.length;
+  const pick = (a) => (left && a ? keep.map((i) => a[i]) : a);
+  return { keep, left, readings: pick(line.readings), rho: pick(line.rho), ip: pick(line.ip), err: pick(line.err) };
+}
+// The run's per-reading results back against every reading of the line (null for one left out)
+export function spreadResult(result, keep, total) {
+  if (keep.length === total) return result;
+  const at = (a) => { const out = new Array(total).fill(null); keep.forEach((i, k) => { out[i] = a[k]; }); return out; };
+  const one = (r) => ({ ...r, ...(r.predicted ? { predicted: at(r.predicted) } : {}), ...(r.standardDeviation ? { standardDeviation: at(r.standardDeviation) } : {}) });
+  return { ...one(result), ...(result.ip ? { ip: one(result.ip) } : {}) };
+}
 // 5 significant digits: enough for a residual plot, a fraction of the JSON of a full double
 const sig5 = (arr) => (Array.isArray(arr) ? arr.map((v) => (Number.isFinite(v) ? Number(v.toPrecision(5)) : null)) : undefined);
 

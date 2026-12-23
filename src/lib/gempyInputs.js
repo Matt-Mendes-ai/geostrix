@@ -1,3 +1,4 @@
+import { inputsElsewhere } from "./oldInputs.js";
 // TASKS.csv #1101 (review #1016, Leapfrog-style implicit modeller) — the interface points and orientations a GemPy run
 // actually sent, kept on each surface and written out in GemPy's own table layout. The only related file was the Boundary
 // intercepts CSV: every logged top, one code at a time, without the groups / modelling codes, drawn section contacts,
@@ -72,8 +73,9 @@ export function gempyInputCsvs(surfaces) {
 // the surfaces of the same run as `surf` (a stack registers each of its units with one params.runId), in list order
 export function runSurfaces(all, surf) {
   const id = surf?.params?.runId;
-  if (!id) return surf?.params?.inputs ? [surf] : [];
-  return (all || []).filter((s) => s.params?.runId === id && s.params?.inputs);
+  const kept = (s) => s.params?.inputs && !inputsElsewhere(s); // TASKS.csv #5401: points left in an old CRS are not written out
+  if (!id) return surf && kept(surf) ? [surf] : [];
+  return (all || []).filter((s) => s.params?.runId === id && kept(s));
 }
 
 // TASKS.csv #1101 — the "Model inputs" package of one run: the two GemPy tables and a provenance.txt (its stamp lines,
