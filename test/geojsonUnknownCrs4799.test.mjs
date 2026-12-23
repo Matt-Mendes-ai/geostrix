@@ -45,9 +45,9 @@ test("the boundary converter never reprojects such a layer from 4326: its points
 
 test("wired: the Boundaries import uses the pane's Source CRS for such a file, or stops naming it", () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(g, /const placedEarly = gj\?\.crsUnknown \? await plainSourceTransform\(\) : null;/);
+  assert.match(g, /const placedEarly = gj\?\.crsUnknown \? await plainSourceTransform\(batch\) : null;/);
   assert.match(g, /if \(gj\?\.crsUnknown && !placedEarly\) throw new Error\(tr\("Unknown CRS \\"\{name\}\\": set the Source CRS\.", \{ name: gj\.crsUnknown \}\)\);/);
-  assert.match(g, /if \(gj\?\.notDegrees \|\| gj\?\.crsUnknown\) \{\n\s+const placed = placedEarly \|\| await plainSourceTransform\(\);/);
+  assert.match(g, /if \(gj\?\.notDegrees \|\| gj\?\.crsUnknown\) \{\n\s+const placed = placedEarly \|\| await plainSourceTransform\(batch\);/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const loc = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     assert.ok(loc["Unknown CRS \"{name}\": set the Source CRS."], lang);

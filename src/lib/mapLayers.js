@@ -16,6 +16,7 @@
 // the ground everywhere at the terrain's own resolution, costs one draw call however many polygons the
 // map has, and handles holes and multipart units for free via the even-odd fill rule. The cost is a
 // finite texel size, chosen per layer below (~1 m/px, capped).
+import { placeParts } from "./damagedParts.js"; // TASKS.csv #5425
 import { graduatedClassKey } from "./mapGraduated.js"; // TASKS.csv #1600
 import { lineWidthPx } from "./lineWidth.js"; // TASKS.csv #5230
 import { isNoValue } from "./nullText.js"; // TASKS.csv #4246
@@ -157,16 +158,19 @@ export function normalizeMapLayer(layer, transform = (x, y) => [x, y]) {
   let xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
   const features = [];
   let withZ = 0, nonZeroZ = 0; // TASKS.csv #1601 — vertices carrying their own elevation (GeoJSON [x, y, z], GPX <ele>)
-  (layer.features || []).forEach((f) => {
+  const damaged = []; // TASKS.csv #5425 — parts with a point the project's CRS cannot hold: not kept as NaN
+  (layer.features || []).forEach((f, n) => {
     const srcParts = f.parts && f.parts.length ? f.parts : [f.geometry || []];
-    const parts = srcParts.map((part, pi) => part.map(([x, y, z], vi) => {
-      const [tx, ty] = transform(x, y);
+    const { pieces, bad } = placeParts(srcParts, (v, pi, vi) => { const [x, y] = transform(v[0], v[1]); return { x, y, v, pi, vi }; }, { ring: layer.geomType === "polygon", rings: f.rings });
+    for (const { k, hole } of bad) damaged.push({ feature: f.ref ?? n + 1, part: f.rings?.[k]?.[1] ?? k + 1, hole: !!hole });
+    const parts = pieces.map(({ pts }) => pts.map(({ x: tx, y: ty, v, pi, vi }) => {
+      const z = v[2];
       if (tx < xmin) xmin = tx; if (tx > xmax) xmax = tx;
       if (ty < ymin) ymin = ty; if (ty > ymax) ymax = ty;
       const zz = Number.isFinite(z) ? z : pi === 0 && Number.isFinite(f.zs?.[vi]) ? f.zs[vi] : Number.isFinite(f.z) ? f.z : null; // GPX: f.z (waypoint), f.zs (track)
       if (zz != null) { withZ++; if (zz !== 0) nonZeroZ++; return [r2(tx), r2(ty), r2(zz)]; }
       return [r2(tx), r2(ty)];
-    })).filter((p) => p.length);
+    }));
     if (!parts.length) return;
     features.push({ parts, attributes: f.attributes || {} });
   });
@@ -180,6 +184,7 @@ export function normalizeMapLayer(layer, transform = (x, y) => [x, y]) {
     fields,
     bbox: features.length ? [xmin, ymin, xmax, ymax] : null,
     ...(withZ ? { hasZ: true } : {}), // #1601
+    ...(damaged.length ? { damaged } : {}), // #5425
   };
 }
 

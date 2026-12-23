@@ -28,7 +28,7 @@ import { toLonLat } from "../lib/reproject.js";
 import { igrfField, decimalYear, igrfYearRange } from "../lib/igrf.js"; // igrfYearRange: TASKS.csv #2563
 import {
   gridDeclination, terrainElevationAt, terrainPoints, thinStationIndices, crsProblem, formatBytes,
-  fitVerdict, resultToVoxelModel, trueDeclination, remanenceText, simpegMagFloorHint, sequentialStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
+  fitVerdict, resultToVoxelModel, trueDeclination, remanenceText, simpegMagFloorHint, sequentialStops, spectrumStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
   forwardMapValues, residualScale, // TASKS.csv #537
   withStationGround, // TASKS.csv #4131
   surveyNameForGround, // TASKS.csv #4138
@@ -430,7 +430,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
         const absMax = Math.max(Math.abs(vmin), Math.abs(vmax));
         const where = addVoxelModelToTab(projectToken, {
           ...model,
-          stops: method === "mag" ? sequentialStops(Math.max(0, vmin), vmax) : divergingStops(absMax),
+          stops: method === "mag" ? spectrumStops(Math.max(0, vmin), vmax) : divergingStops(absMax),
           colorMode: "continuous",
           supportCutoff: Number(adv.supportCutoff) || 0,
           // TASKS.csv #368 — what was actually applied: the bounds (the susceptibility default lower = 0 was

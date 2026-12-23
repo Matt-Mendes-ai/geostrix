@@ -27,7 +27,7 @@ export function compositeShare(pv, fromCol, toCol, lengthM) {
   const a = (pv.headers || []).indexOf(fromCol), b = (pv.headers || []).indexOf(toCol), L = Number(lengthM);
   if (a < 0 || b < 0 || !(L > 0)) return { share: 1, meanM: null, seen: 0 };
   let sum = 0, n = 0;
-  for (const r of pv.sample || []) { const f = Number(r[a]), t = Number(r[b]); if (Number.isFinite(f) && Number.isFinite(t) && t > f) { sum += t - f; n++; } }
+  for (const r of pv.sample || []) { const f = Number(String(r[a]).replace(",", ".")), t = Number(String(r[b]).replace(",", ".")); /* 0,5: #5424 */ if (Number.isFinite(f) && Number.isFinite(t) && t > f) { sum += t - f; n++; } }
   if (!n) return { share: 1, meanM: null, seen: 0 };
   const meanM = sum / n;
   return { share: Math.min(1, meanM / L), meanM, seen: n };

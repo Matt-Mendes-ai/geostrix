@@ -87,7 +87,7 @@ export function preciousReadsPpb(symbol, header, rows, max) {
   const median = v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
   return median > 1 ? { median, max } : null;
 }
-const DESCRIPTIVE_COLUMN = /\b(status|certificate|cert|laboratory|lab|method|workflow|date|completed|analys(is|ed)|comment|flag|qc|batch|job|lod|dl|plot)\b/i;
+export const DESCRIPTIVE_COLUMN = /\b(status|certificate|cert|laboratory|lab|method|workflow|date|completed|analys(is|ed)|comment|flag|qc|batch|job|lod|dl|plot)\b/i;
 // stats (optional, #2164): Map(header -> { n, max }) counted beforehand in chunks (assayColumnScan.js elementColumnStats)
 // TASKS.csv #2734 (split from #2316) — loss on ignition (LOI, LOI1000_XRF_pct, LOITOTAL, LOI371, LOI650, 'LOI (%)'): not an element, but kept
 // beside them as the field 'LOI' in wt% (Identify, colour by, filters, the oxide totals). With several, the total, then LOI1000, then plain
@@ -302,6 +302,10 @@ export function columnDetectionLimit(cells) {
     if (c?.q === "<") { if (c.v > 0) lt.set(c.v, (lt.get(c.v) || 0) + 1); continue; }
     if (c && !c.q && c.v < 0 && c.v > -1) neg.set(-c.v, (neg.get(-c.v) || 0) + 1);
   }
+  return limitOfCounts(lt, neg);
+}
+// from the counts (limit -> cells): the '<x' limits, else the small negative codes' sizes. Also the composite on import, which counts as it reads (#5423)
+export function limitOfCounts(lt, neg) {
   const top = (m) => { let best = null, n = -1; m.forEach((c, x) => { if (c > n || (c === n && x < best)) { best = x; n = c; } }); return best; };
   return lt.size ? top(lt) : neg.size ? top(neg) : null;
 }
@@ -455,23 +459,35 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
   incoming.forEach((r) => { const k = key(r), id = idOf(r); if (id) fileIds.set(k, fileIds.has(k) && fileIds.get(k) !== id ? null : id); });
   const taken = new Set();
   const next = (list) => { while (list?.length && taken.has(list[0])) list.shift(); return list?.shift(); };
-  const match = (r, k) => {
-    const e = existing.get(k), id = idOf(r);
-    if (!e) return undefined;
-    if (!id) return next(e.all);
-    // one sample on each side is the same sample, its ID added or changed; with several, an ID nobody there has is a new sample
-    const several = fileIds.get(k) === null || [...e.ids.keys()].filter(Boolean).length > 1;
-    return next(e.ids.get(id)) ?? next(e.ids.get("")) ?? (several ? undefined : next(e.all));
-  };
+  // TASKS.csv #5413 — exact IDs first across the whole file, then the other named rows, then the unnamed ones: row by row, an unnamed row took
+  // the sample a later row names. Where the file has both kinds on an interval, "no ID" is matched like an ID, and with several samples there
+  // an unnamed row left over is not guessed: it is its own row, and counted (unplaced)
+  const kinds = new Map(); // key -> 1 (named rows) | 2 (unnamed) | 3 (both)
+  incoming.forEach((r) => { const k = key(r); kinds.set(k, (kinds.get(k) || 0) | (idOf(r) ? 1 : 2)); });
+  const picked = new Map(); // place in `incoming` -> place in `out`
+  let unplaced = 0;
+  const pass = (wants, find) => incoming.forEach((r, n) => {
+    if (picked.has(n)) return;
+    const k = key(r), e = existing.get(k), id = idOf(r);
+    if (!e || !wants(id)) return;
+    const i = find(e, id, k);
+    if (i != null) { picked.set(n, i); taken.add(i); }
+  });
+  pass(() => true, (e, id, k) => (id || kinds.get(k) === 3 ? next(e.ids.get(id)) : undefined));
+  // one sample on each side is the same sample, its ID added or changed; with several, an ID nobody there has is a new sample
+  pass((id) => id, (e, id, k) => next(e.ids.get("")) ?? (fileIds.get(k) === null || [...e.ids.keys()].filter(Boolean).length > 1 ? undefined : next(e.all)));
+  pass((id) => !id, (e, id, k) => {
+    if (kinds.get(k) === 3 && e.all.length > 1) { unplaced++; return undefined; }
+    return next(e.all);
+  });
   const seen = new Map(); // key -> occurrences so far in `incoming`
   let merged = 0, added = 0, repeatedInFile = 0;
-  incoming.forEach((r) => {
+  incoming.forEach((r, at) => {
     const k = key(r);
     const n = seen.get(k) || 0;
     seen.set(k, n + 1);
     if (n > 0) repeatedInFile++;
-    const i = match(r, k);
-    if (i != null) taken.add(i);
+    const i = picked.get(at);
     if (i == null) { if (r.cleared) { const { cleared, ...rest } = r; out.push(rest); } else out.push(r); added++; return; } // cleared: #3196
     const old = out[i];
     const quals = { ...(old.qualifiers || {}) };
@@ -501,7 +517,7 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
     out[i] = next;
     merged++;
   });
-  return { rows: out, merged, added, repeatedInFile };
+  return { rows: out, merged, added, repeatedInFile, unplaced };
 }
 
 // TASKS.csv #624 — which imported file(s) an assay interval came from, so a file can be removed again ("currently

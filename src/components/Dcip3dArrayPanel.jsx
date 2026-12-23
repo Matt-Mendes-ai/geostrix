@@ -8,7 +8,7 @@ import { Play, Box, Upload } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
 import { voxel3dModels } from "../lib/dcip3d.js";
-import { voxKinds, addedText, VoxelChoice } from "./Dcip3dPanel.jsx"; // TASKS.csv #1978
+import { voxKinds, addedText, aboveTargetHint, VoxelChoice } from "./Dcip3dPanel.jsx"; // TASKS.csv #1978
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
@@ -107,18 +107,18 @@ export default function Dcip3dArrayPanel({ numInput }) {
     const res = await startInversionJob(req, { label: tr("3D DC/IP inversion ({name})", { name: base }), dcip3d: true }, {
       kind: "dcip3d", setTaskProgress, startJob: startProjectJob, // #3953 — into its own project only
       onDone: (result) => {
-        const cut = Number(o.cutoff) || 0, maxCell = 2 * req.mesh.core;
+        const cut = Number(o.cutoff) || 0;
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, ...(result.ip ? { ip: { phiD: result.ip.phi_d, target: result.ip.target, reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations } } : {}) },
           solver: result.solver, versions: result.versions, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
         // TASKS.csv #1978 — Observed and / or Extrapolated, as the 2D lines' "3D voxels"; the comparison below uses the observed one when made
-        const made = voxel3dModels(result, { cut, maxCell, kinds: voxKinds(o), params: runParams,
+        const made = voxel3dModels(result, { cut, request: req, kinds: voxKinds(o), params: runParams,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion of ${base}`], ["chargeability", "ip", `Chargeability (${ipUnitLabel})`, `Chargeability (${ipUnitLabel}) — 3D inversion of ${base}`]] });
         const models = {};
         for (const m of made) { addVoxelModelToTab(token, m.model); if (!models[m.field] || m.kind === "observed") models[m.field] = m.model; }
         setMade(models);
         const fit = result.phi_d / result.target;
         setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", {
-          t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + (fit > 1.5 ? " " + tr("The fit did not reach the target: more iterations, a smaller cell or a larger uncertainty, or bad readings the flags missed.") : "") });
+          t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core) }); // #5395
       },
     });
     if (!res.ok) setMsg({ ok: false, text: res.error });
@@ -136,7 +136,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
     if (!made?.[field] || !b) return null;
     const conductivity = field === "resistivity" && /conduct|\(con\)|\.con\b|S\/m/i.test(`${b.property || ""} ${b.name}`); // a UBC .con model: 1 / conductivity
     const bCells = conductivity ? b.cells.map((c) => ({ ...c, value: c.value > 0 ? 1 / c.value : NaN })) : b.cells;
-    return compareBlockModels(made[field].cells, bCells, { log: field === "resistivity", minSupport: made[field].supportCutoff || null });
+    return compareBlockModels(made[field].cells, bCells, { log: field === "resistivity", minSupport: made[field].params?.supportCutoff || null }); // #5395: the block carries its cut in params
   };
   return (
     <div style={{ marginTop: 14 }}>

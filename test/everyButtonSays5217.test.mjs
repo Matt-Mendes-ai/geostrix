@@ -7,7 +7,7 @@ const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("a step dialog's disabled primary is tied to the hint that says why (title + described by)", () => {
   const s = src("src/components/StepDialog.jsx");
-  assert.match(s, /id=\{hintId\}/); assert.match(s, /aria-describedby=\{p\.disabled && step\.hint \? hintId : undefined\}/); assert.match(s, /title=\{p\.disabled && step\.hint \? step\.hint : undefined\}/);
+  assert.match(s, /id=\{hintId\}/); assert.match(s, /aria-describedby=\{p\.disabled && step\.hint \? hintId : undefined\}/); assert.match(s, /title=\{p\.disabled && step\.hint \? step\.hint : p\.title\}/);
 });
 test("the Section image / Georeferencer image step, and both Isocon steps, say what is missing", () => {
   for (const f of ["src/components/GeoreferencerModal.jsx", "src/components/SectionGeorefModal.jsx"]) assert.match(src(f), /primary: \{ label: tr\("Next: points"\), disabled: !img \}[^\n]*hint: img \? "" : tr\("Choose an image\."\)|hint: img \? "" : tr\("Choose an image\."\)/, f);
