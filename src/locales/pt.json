@@ -17293,5 +17293,6 @@
   "Built while holes were drawn wrong. Run again.": "Criado quando os furos eram desenhados errado. Gere novamente.",
   "The project was in feet when this was built, so the hole paths it was built from were wrong. Build it again from the moved holes.": "O projeto estava em pés quando isto foi criado, então as trajetórias usadas estavam erradas. Crie novamente a partir dos furos movidos.",
   "The project was in feet when this was built, so the hole paths were wrong. It records no source and may have been built from them: build it again from the moved holes.": "O projeto estava em pés quando isto foi criado, então as trajetórias estavam erradas. Não registra a origem e pode ter sido criado a partir delas: crie novamente a partir dos furos movidos.",
-  "Built while holes were drawn wrong: run them again: {names}.": "Criados quando os furos eram desenhados errado; gere novamente: {names}."
+  "Built while holes were drawn wrong: run them again: {names}.": "Criados quando os furos eram desenhados errado; gere novamente: {names}.",
+  "Use “Move to” in the bar at the top.": "Use “Mover para” na barra superior."
 }

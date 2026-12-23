@@ -111,7 +111,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
     const { epsg, tie } = ex, T = pointTransform(epsg, 4326), P = exportXY(tie);
     if (!T) { setMsg(tr("EPSG:{epsg} could not be converted to latitude / longitude, so no GPS file was written.", { epsg })); return; }
     const b = bearingFor(epsg, tie); // #1024 — with the CRS just chosen, if it was asked for
-    saveFile({ suggestedName: `survey_plan.${ext}`, filters: [{ name: kind, extensions: [ext] }], content: build((x, y) => T(...P(x, y)), epsg, titleFor(b, tie), b) });
+    saveFile({ suggestedName: `survey_plan.${ext}`, threeD: false, filters: [{ name: kind, extensions: [ext] }], content: build((x, y) => T(...P(x, y)), epsg, titleFor(b, tie), b) });
   };
 
   // TASKS.csv #4087 — on the shared step shell (StepDialog, #4073): Area (a soil grid or stream sites, and where), Grid / Streams (the spacing or the stream

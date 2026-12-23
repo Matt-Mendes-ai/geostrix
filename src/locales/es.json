@@ -17293,5 +17293,6 @@
   "Built while holes were drawn wrong. Run again.": "Creado cuando los sondajes se dibujaban mal. Vuelva a generarlo.",
   "The project was in feet when this was built, so the hole paths it was built from were wrong. Build it again from the moved holes.": "El proyecto estaba en pies cuando se creó, así que las trayectorias usadas eran erróneas. Vuelva a crearlo con los sondajes trasladados.",
   "The project was in feet when this was built, so the hole paths were wrong. It records no source and may have been built from them: build it again from the moved holes.": "El proyecto estaba en pies cuando se creó, así que las trayectorias eran erróneas. No registra su origen y puede haberse creado a partir de ellas: vuelva a crearlo con los sondajes trasladados.",
-  "Built while holes were drawn wrong: run them again: {names}.": "Creados cuando los sondajes se dibujaban mal; vuelva a generarlos: {names}."
+  "Built while holes were drawn wrong: run them again: {names}.": "Creados cuando los sondajes se dibujaban mal; vuelva a generarlos: {names}.",
+  "Use “Move to” in the bar at the top.": "Use «Mover a» en la barra superior."
 }

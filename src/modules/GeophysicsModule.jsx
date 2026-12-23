@@ -285,7 +285,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const { buildModelExportZip } = await import("../lib/modelExport.js");
     const r = await buildModelExportZip(bmWithSet ? withSetColumns(model, voxelModels) : model, epsg); // #3014 part c — the OMF carries the set's arrays
     if (r.error) { setVoxelError({ text: tr("Could not export \"{name}\": {error}", { name: model.name, error: r.error }) }); return; }
-    const res = await saveFile({ quiet: "success", suggestedName: `${r.base}_export.zip`, filters: [{ name: "Zip", extensions: ["zip"] }], content: r.zip /* #1040 bytes */ });
+    const res = await saveFile({ quiet: "success", suggestedName: `${r.base}_export.zip`, threeD: true, filters: [{ name: "Zip", extensions: ["zip"] }], content: r.zip /* #1040 bytes */ });
     if (res?.ok) setVoxelError({ info: true, text: tr("Exported \"{name}\": {files} files ({n} depth slices).{v}", { name: model.name, files: r.files.length, n: r.files.filter((f) => f.endsWith(".tif")).length, v: r.warnings.length ? " " + r.warnings.join(" ") : "" }) });
   };
   // TASKS.csv #2248 (review #2174) — 'Evaluate onto the drillholes' showed nothing while it ran (31 s under load on a 36,267-cell
@@ -3768,7 +3768,7 @@ async function exportBlockModelCSV(model, epsg, names = "datamine", stampChoice 
     const { buildZip } = await import("../lib/shapefile.js");
     const enc = new TextEncoder();
     const zip = buildZip(stampBeside(csv, stamp, base).map((f) => ({ name: f.name, data: enc.encode(f.text) })));
-    saveFile({ suggestedName: `${base}.zip`, filters: [{ name: "Zip (CSV + provenance)", extensions: ["zip"] }], content: zip });
+    saveFile({ suggestedName: `${base}.zip`, threeD: false, filters: [{ name: "Zip (CSV + provenance)", extensions: ["zip"] }], content: zip });
     return;
   }
   saveFile({ suggestedName: `${base}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(csv, stamp), encoding: "text" });
@@ -3777,7 +3777,7 @@ async function exportBlockModelCSV(model, epsg, names = "datamine", stampChoice 
 async function exportBlockModelVTK(model, epsg) {
   const { blockModelToVtk } = await import("../lib/vtkExport.js");
   const { bytes } = blockModelToVtk(model, `v${APP_VERSION} | EPSG:${epsg ?? "?"}${model.property ? `, ${model.property}` : ""}${model.params?.coarsenedFrom ? ` | block-averaged ${model.params.coarsenedFrom.factors.join("x")} on import` : ""}`); // #1095
-  saveFile({ suggestedName: `${String(model.name || "block_model").replace(/[^\w\- ]/g, "").slice(0, 80)}.vtk`, filters: [{ name: "VTK (legacy)", extensions: ["vtk"] }], content: bytes /* #1040 bytes */ });
+  saveFile({ suggestedName: `${String(model.name || "block_model").replace(/[^\w\- ]/g, "").slice(0, 80)}.vtk`, threeD: true, filters: [{ name: "VTK (legacy)", extensions: ["vtk"] }], content: bytes /* #1040 bytes */ });
 }
 // TASKS.csv #711 — what an imported volume's values can be (the units the rest of the app uses)
 // TASKS.csv #1779 (review #1646, Kodiak) — chargeability in both conventions: the integral Mx in ms (SJ Geophysics and many contractors:

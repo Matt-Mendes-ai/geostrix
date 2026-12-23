@@ -17293,5 +17293,6 @@
   "Built while holes were drawn wrong. Run again.": "Construit quand les sondages étaient mal tracés. Relancez-le.",
   "The project was in feet when this was built, so the hole paths it was built from were wrong. Build it again from the moved holes.": "Le projet était en pieds à sa construction : les traces utilisées étaient fausses. Reconstruisez-le à partir des sondages déplacés.",
   "The project was in feet when this was built, so the hole paths were wrong. It records no source and may have been built from them: build it again from the moved holes.": "Le projet était en pieds à sa construction : les traces étaient fausses. Sa source n’est pas notée et il a pu en être tiré : reconstruisez-le à partir des sondages déplacés.",
-  "Built while holes were drawn wrong: run them again: {names}.": "Construits quand les sondages étaient mal tracés ; relancez-les : {names}."
+  "Built while holes were drawn wrong: run them again: {names}.": "Construits quand les sondages étaient mal tracés ; relancez-les : {names}.",
+  "Use “Move to” in the bar at the top.": "Utilisez « Déplacer vers » dans la barre du haut."
 }

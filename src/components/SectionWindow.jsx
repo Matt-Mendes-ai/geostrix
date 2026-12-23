@@ -209,6 +209,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const numberKeepRef = useRef(null), compareKeepRef = useRef(null); // #5356 — the numbers chosen on screen: every export draws the same ones
   const [dxfLeftOut, setDxfLeftOut] = useState([]); // TASKS.csv #5357 — block models the last DXF could not outline
   useEffect(() => setDxfLeftOut([]), [rawData]);
+  const [dxfNo, setDxfNo] = useState(""); // TASKS.csv #5393
   const holeCount = (data?.holes || []).length, labelsShown = labelShow(labels, holeCount); // TASKS.csv #3968
   const changeLabels = (patch) => setLabels((p) => {
     const next = { ...p, ...patch };
@@ -502,11 +503,15 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   };
   // TASKS.csv #5357 — what the window shows as DXF: flat at 1:1, or stood on its line in project coordinates (lib/sectionDxf.js, loaded on use)
   const exportDXF = async (mode) => {
+    // #5393 — flat or standing, the holes it draws are in the wrong place in feet or degrees
+    const no = noAim ? `${noAim} ${tr("Use “Move to” in the bar at the top.")}` : "";
+    setDxfNo(no);
+    if (no) return;
     const { sectionDxf } = await import("../lib/sectionDxf.js");
     const { dxf, leftOut } = sectionDxf(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data,
       { mode, contacts, labels, gradeLabels: { mode: gradeLabelMode, cutoffs: interceptCutoffs }, numberKeep: numberKeepRef.current?.ids, numbersOmitted: numbersLeftOut });
     setDxfLeftOut(leftOut);
-    return saveFile({ suggestedName: `${baseName}${mode === "3d" ? "_3d" : ""}.dxf`, filters: [{ name: "DXF", extensions: ["dxf"] }], content: dxf });
+    return saveFile({ threeD: true, suggestedName: `${baseName}${mode === "3d" ? "_3d" : ""}.dxf`, filters: [{ name: "DXF", extensions: ["dxf"] }], content: dxf });
   };
 
   // TASKS.csv #1230 — the toolbar keeps its height while drawing: fewer controls would otherwise move the section the other way
@@ -638,6 +643,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           {stepping && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Building the section…")}</span>}{/* #2210 */}
           {!(data.holes?.length > 0) && data.hiddenHoleCount > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr(data.hiddenHoleCount === 1 ? "No hole is drawn: {n} hole is unchecked in the Holes list (show it, or move the line)" : "No hole is drawn: {n} holes are unchecked in the Holes list (show them, or move the line)", { n: data.hiddenHoleCount })}</span>}{/* #3680 */}
           {numbersLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{numbersOmitted(numbersLeftOut)}</span>}{/* #5356 */}
+          {dxfNo && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{dxfNo}</span>}{/* #5393 */}
           {dxfLeftOut.length > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Too many blocks for DXF: {names}", { names: dxfLeftOut.join(", ") })}</span>}{/* #5357 */}
           {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("Narrow buffer or raise VE.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
           {fitWhole && fitTextPx != null && fitTextPx < 7 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }} title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}

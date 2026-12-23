@@ -43,7 +43,15 @@ const announce = (detail) => { try { if (typeof window !== "undefined") window.d
 export const safeFileName = (s, fallback = "grid") => String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || fallback;
 
 // TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
-export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid }) {
+export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false }) {
+  // TASKS.csv #5393 — one rule for every 3D file: in a project not in metres it would set feet (or degrees) beside metres. Every writer of
+  // anything but a table, a picture, a settings file or the project itself says threeD true or false (test/threeDExports5393.test.mjs)
+  const no = threeD ? metresBlock() : null;
+  if (no) {
+    const error = `${no} ${tr("Use “Move to” in the bar at the top.")}`;
+    if (quiet !== true) announce({ ok: false, filePath: null, error, name: suggestedName });
+    return { ok: false, error };
+  }
   // TASKS.csv #1097 — a UTF-8 byte-order mark on every exported CSV, so Excel on Windows reads accents, "°", "±" and "²"
   // as written instead of "Â°" (GeoStrix's own importer strips it, as do GDAL / QGIS)
   if (/\.csv$/i.test(suggestedName || "") && encoding !== "base64" && typeof content === "string" && !content.startsWith("﻿")) content = "﻿" + content;

@@ -54,25 +54,25 @@ export async function exportImplicitSurface(c, id, format) {
         if (!run.length) { setNotices((p) => [...p, asFailure(notice("This surface was made before GeoStrix kept a run's inputs: run it again to export them."))]); return; }
         const enc = new TextEncoder();
         const files = gempyInputFiles(run, provenanceLines(surf.name, prov, extra)).map((f) => ({ name: f.name, data: enc.encode(f.text) }));
-        res = await saveFile({ quiet: true, suggestedName: `${baseName}_model_inputs.zip`, filters: [{ name: "ZIP", extensions: ["zip"] }], content: buildZip(files) });
+        res = await saveFile({ quiet: true, suggestedName: `${baseName}_model_inputs.zip`, threeD: false, filters: [{ name: "ZIP", extensions: ["zip"] }], content: buildZip(files) });
       } else if (format === "obj") {
         const content = exportSurfaceOBJ(surf.name, mesh.geometry, originRef.current, prov, extra, { bytes: true }); // #1072 — UTF-8 bytes, not one huge string
-        res = await saveFile({ quiet: true, suggestedName: `${baseName}.obj`, filters: [{ name: "Wavefront OBJ", extensions: ["obj"] }], content });
+        res = await saveFile({ quiet: true, suggestedName: `${baseName}.obj`, threeD: true, filters: [{ name: "Wavefront OBJ", extensions: ["obj"] }], content });
       } else if (format === "ts") { // TASKS.csv #3149 (#2928 (7)) — GOCAD TSurf, side 5's writer
-        res = await saveFile({ quiet: true, suggestedName: `${baseName}.ts`, filters: [{ name: "GOCAD TSurf", extensions: ["ts"] }], content: exportSurfaceTS(surf.name, mesh.geometry, originRef.current, prov, extra, { bytes: true }) });
+        res = await saveFile({ quiet: true, suggestedName: `${baseName}.ts`, threeD: true, filters: [{ name: "GOCAD TSurf", extensions: ["ts"] }], content: exportSurfaceTS(surf.name, mesh.geometry, originRef.current, prov, extra, { bytes: true }) });
       } else if (format === "dxf") {
         const w = hull ? sceneVertsToWorld(mesh.geometry, originRef.current) : null;
         const content = exportSurfaceDXF(surf.name, mesh.geometry, originRef.current, prov, extra, { bytes: true, supported: w ? supportedOf(w.vertices, w.indices) : null }); // #1072; supported: #1103
-        res = await saveFile({ quiet: true, suggestedName: `${baseName}.dxf`, filters: [{ name: "AutoCAD DXF", extensions: ["dxf"] }], content });
+        res = await saveFile({ quiet: true, suggestedName: `${baseName}.dxf`, threeD: true, filters: [{ name: "AutoCAD DXF", extensions: ["dxf"] }], content });
       } else if (format === "glb") {
         const buf = await exportSurfaceGLTF(surf.name, mesh.geometry, originRef.current, prov, extra);
-        res = await saveFile({ quiet: true, suggestedName: `${baseName}.glb`, filters: [{ name: "glTF Binary", extensions: ["glb"] }], content: new Uint8Array(buf) /* #1040 bytes */ });
+        res = await saveFile({ quiet: true, suggestedName: `${baseName}.glb`, threeD: true, filters: [{ name: "glTF Binary", extensions: ["glb"] }], content: new Uint8Array(buf) /* #1040 bytes */ });
       } else if (format === "vtk") {
         // TASKS.csv #798 — legacy VTK polydata for ParaView / PyVista (pv.read)
         const { surfaceToVtk } = await import("../../lib/vtkExport.js");
         const { vertices, indices } = sceneVertsToWorld(mesh.geometry, originRef.current);
         const content = surfaceToVtk(surf.name, vertices, indices, `v${APP_VERSION} | ${epsg ? `EPSG:${epsg}` : "local grid, no CRS"}${surf.editCount > 0 ? `, hand-edited ${surf.editCount} time(s)` : ""}`, supportedOf(vertices, indices)); // #1103
-        res = await saveFile({ quiet: true, suggestedName: `${baseName}.vtk`, filters: [{ name: "VTK (legacy)", extensions: ["vtk"] }], content, encoding: "text" });
+        res = await saveFile({ quiet: true, suggestedName: `${baseName}.vtk`, threeD: true, filters: [{ name: "VTK (legacy)", extensions: ["vtk"] }], content, encoding: "text" });
       } else if (format === "omf") {
         // TASKS.csv #411 — OMF v1 for Leapfrog / Datamine / Vulcan / Micromine (writer loaded on first use)
         const { writeOMF } = await import("../../lib/omfWriter.js");
@@ -81,7 +81,7 @@ export async function exportImplicitSurface(c, id, format) {
         // is the Leapfrog / Datamine / Vulcan hand-off, and its description was one line
         const desc = provenanceLines(surf.name, prov, extra).join("\n");
         const bytes = await writeOMF({ name: surf.name, description: desc, elements: [{ type: "surface", name: surf.name, description: desc, vertices: vertices.flat(), triangles: indices.flat(), ...(() => { const sp = supportedOf(vertices, indices); return sp ? { data: [{ name: "supported", description: "1 = within the inputs, 0 = extrapolated beyond them", values: Array.from(sp), location: "faces" }] } : {}; })() }] });
-        res = await saveFile({ quiet: true, suggestedName: `${baseName}.omf`, filters: [{ name: "Open Mining Format", extensions: ["omf"] }], content: bytes /* #1040 bytes */ });
+        res = await saveFile({ quiet: true, suggestedName: `${baseName}.omf`, threeD: true, filters: [{ name: "Open Mining Format", extensions: ["omf"] }], content: bytes /* #1040 bytes */ });
       }
       if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p, notice("Exported \"{name}\" as {format} (real-world coordinates).", { name: surf.name, format: format === "ts" ? "GOCAD TSurf" : format.toUpperCase() })]);
