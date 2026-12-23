@@ -3707,9 +3707,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     });
   }, [implicitSurfaces]);
   // TASKS.csv #885 — an explicit surface is rebuilt from its picks, which go with it and come back with Ctrl+Z
-  const confirmRemoveSurface = async (s) => (s.type === "explicit_surface"
-    ? await confirmDestructive(tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }), { undoable: true })
-    : await confirmDestructive(tr("Remove surface \"{name}\"?", { name: s.name }), { recover: tr("getting it back means re-running the model.") }));
+  // TASKS.csv #5453 — every removed surface comes back with Ctrl+Z (#3494), so no question says it cannot be undone
+  const confirmRemoveSurface = (s) => confirmDestructive(s.type === "explicit_surface"
+    ? tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }) : tr("Remove surface \"{name}\"?", { name: s.name }), { undoable: true });
   const removeImplicitSurface = useCallback((id) => {
     stashSurface({ grave: surfaceGrave.current, meshes: implicitMeshesRef.current, group: implicitGroupRef.current, surfaces: surfacesNowRef.current }, id); // TASKS.csv #3494 — kept for Undo, not disposed (dropDrawLod: #795, inside)
     // TASKS.csv #83 — drop any relationship pointing AT the surface being removed too, so the

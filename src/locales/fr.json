@@ -5626,7 +5626,6 @@
   "Remove \"{u}\" from the stratigraphic stack": "Retirer « {u} » de la pile stratigraphique",
   "Remove fault \"{k}\" from the stack": "Retirer la faille « {k} » de la pile",
   "Remove surface \"{name}\"?": "Retirer la surface « {name} » ?",
-  "getting it back means re-running the model.": "la récupérer signifie relancer le modèle.",
   "Zoom to surface \"{name}\"": "Zoomer sur la surface « {name} »",
   "Remove surface \"{name}\"": "Retirer la surface « {name} »",
   "Remove this relationship from surface \"{name}\"": "Retirer cette relation de la surface « {name} »",

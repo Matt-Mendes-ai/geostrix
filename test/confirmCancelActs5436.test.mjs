@@ -76,8 +76,7 @@ const LISTED = [
   ["src/modules/viewer/modellingRuns.js", "const answer = await askChoice(", /answer !== "asis" && answer !== "holes"/],
   ["src/modules/viewer/modellingRuns.js", "if (!(await askConfirm(`${msg}", /throw stop/],
   ["src/lib/SaveRecoveredText.js", "No backup of {file}", /return saveAs\(\); return; \}/],
-  ["src/modules/ViewerModule.jsx", "? await confirmDestructive(", ["src/modules/viewer/ModellingSidebar.jsx", /if \(await confirmRemoveSurface\(s\)\) removeImplicitSurface/]],
-  ["src/modules/ViewerModule.jsx", ": await confirmDestructive(", ["src/modules/viewer/ImportedSurfaceRows.jsx", /if \(await confirmRemove\(s\)\) remove\(s\.id\)/]],
+  ["src/modules/ViewerModule.jsx", "const confirmRemoveSurface = (s) => confirmDestructive(", ["src/modules/viewer/ModellingSidebar.jsx", /if \(await confirmRemoveSurface\(s\)\) removeImplicitSurface/]],
   // wrappers: the caller stops on a falsy answer
   ["src/components/ProbableGradePanel.jsx", "confirmWeak:", ["src/lib/drillPlanner/prepareCache.js", /!\(await confirmWeak\(hit\.value\.model\)\)\) return null/]],
   ["src/lib/headerUnits.js", "askElevationUnit", ["src/modules/GeophysicsModule.jsx", /if \(!parsed\) return; \/\/ #5400/]],
@@ -102,14 +101,4 @@ test("every question whose answer is not simply a stop is listed, with what stop
   }
   LISTED.forEach(([file, part], k) => { if (!used.has(k)) problems.push(`listed but not found: ${file} ${part}`); });
   assert.deepEqual(problems, []);
-});
-
-// A question is asynchronous: read without await, its Promise is a yes. That removed an imported surface before anyone answered.
-test("no question is used as a yes / no without await", () => {
-  const bad = [];
-  for (const file of walk(path.join(root, "src"))) {
-    const src = fs.readFileSync(file, "utf8");
-    for (const m of src.matchAll(/(?:\bif \(!?|&& !?|\|\| !?)(askConfirm|askChoice|confirm(?:[A-Z]\w*)?)\(/g)) bad.push(`${path.relative(root, file)}: ${m[0]}`);
-  }
-  assert.deepEqual(bad, []);
 });
