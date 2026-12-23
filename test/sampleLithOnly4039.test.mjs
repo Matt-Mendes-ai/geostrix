@@ -44,8 +44,8 @@ test("every bundled sample table with a litho.csv is lithology-led, and the ones
   const table = impl.slice(impl.indexOf("const SAMPLES = {"), impl.indexOf("const loadSampleProject"));
   const entries = [...table.matchAll(/^ {4}([a-z_]+): \{[\s\S]*?files: \[([^\]]*)\]/gm)].map((m) => [m[1], [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1])]);
   const by = Object.fromEntries(entries);
-  for (const id of ["harry", "woodjam", "silvertip", "wa_uranium", "wa_iron", "wa_lead_zinc", "wa_zinc_copper", "wa_gold", "qld_century"]) assert.equal(hasLithology(by[id]), true, id);
-  for (const id of ["yk_macpass", "geomet", "qc_rouyn_noranda"]) assert.equal(hasLithology(by[id]), false, id);
+  for (const id of ["harry", "woodjam", "silvertip", "wa_uranium", "wa_iron", "wa_lead_zinc", "wa_zinc_copper", "wa_gold", "qld_century", "qc_rouyn_noranda"]) assert.equal(hasLithology(by[id]), true, id);
+  for (const id of ["yk_macpass", "geomet"]) assert.equal(hasLithology(by[id]), false, id);
 });
 
 test("the pipeline asks the rule at commit time, not inside a state updater (which runs after the queue has ended)", () => {
