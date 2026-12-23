@@ -2299,7 +2299,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       raycasterRef.current.params.Line.threshold = Math.max(0.5, 4 * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 1)); // #2673 — a line within ~4 px is hit (was 1 m)
       const hoverHits = pickHits(raycasterRef.current);
       const worldPt = worldPointFromHits(raycasterRef.current, hoverHits);
-      if (worldPt) setCursor(worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
+      setCursor(!worldPt ? { x: null, y: null, z: null } /* #5535 */ : worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
       hoverFirstCorner(interpretGroupRef.current, interpretRef.current, worldPt, originRef.current, CLOSE_PX * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 0)); // #2682; the reach in pixels: #4254 — a click here closes the unit polygon
       // hover tooltip on layer objects — real bug fixed here: intersectObjects() is given the raw
       // mesh children directly, and Raycaster skips only an object whose OWN .visible is false: a hidden layer's intervals were
