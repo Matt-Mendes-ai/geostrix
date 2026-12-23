@@ -17302,5 +17302,6 @@
   "{fileName}: choose feet or metres. Nothing was imported.": "{fileName}: اختر أقدامًا أو أمتارًا. لم يُستورد شيء.",
   "Converted to metres.": "تُحوَّل إلى الأمتار.",
   "{cols} in feet: check Source CRS.": "{cols} بالأقدام: تحقّق من نظام الإحداثيات المصدر.",
-  "{fileName}: elevations in feet?": "{fileName}: هل المناسيب بالأقدام؟"
+  "{fileName}: elevations in feet?": "{fileName}: هل المناسيب بالأقدام؟",
+  "{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.": "{table}: نقل {n} من ثقوب الحفر حتى {d} {unit}؟ تحقّق من نظام الإحداثيات."
 }

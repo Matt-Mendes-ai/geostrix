@@ -1169,6 +1169,14 @@ export function makeImportPipeline(ctx, h) {
       from = Number(data.gridEpsg || (!isMineSource(data.sourceEpsg) && data.sourceEpsg) || live()?.epsg) || null;
     }
     const t = transformImportRows(out.allRows, data.mapping, { units: plan.units, grid, zShift });
+    // an old record has neither gridEpsg nor a Source CRS: if the project's CRS changed since, these numbers are in the old one, so a reload
+    // that would move holes asks first (#5406)
+    if (grid && data.reload && !data.gridEpsg && !(data.sourceEpsg && !isMineSource(data.sourceEpsg))) {
+      const at = new Map((importStateRef.current.collars || []).map((c) => [String(c.hole_id), c]));
+      const moves = t.rows.map((r) => { const c = at.get(String(r[data.mapping.hole_id] ?? "").trim()); return c ? Math.hypot(Number(r[data.mapping.x]) - c.x, Number(r[data.mapping.y]) - c.y) : 0; }).filter((d) => d > 1);
+      const unit = isFootCrs(live()?.epsg) ? "ft" : "m", d = Math.round(moves.reduce((max, v) => Math.max(max, v), 0)).toLocaleString();
+      if (moves.length && !(await askConfirm(tr("{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.", { table: data.dbSource?.table, n: moves.length.toLocaleString(), d, unit })))) return null;
+    }
     setNotices((p) => [...p, `${data.fileName}:${feet ? " " + tr("{fields}: converted from feet.", { fields: feetNames(plan) }) : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: from ?? live()?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
     // a project whose CRS changed since: the commit converts from the control points' own, as for any file with a Source CRS
     const moved = from && from !== Number(live()?.epsg) ? { sourceEpsg: String(from) } : {};

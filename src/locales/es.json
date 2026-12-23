@@ -17302,5 +17302,6 @@
   "{fileName}: choose feet or metres. Nothing was imported.": "{fileName}: elija pies o metros. No se importó nada.",
   "Converted to metres.": "Se convierte a metros.",
   "{cols} in feet: check Source CRS.": "{cols} en pies: revise el SRC de origen.",
-  "{fileName}: elevations in feet?": "{fileName}: ¿cotas en pies?"
+  "{fileName}: elevations in feet?": "{fileName}: ¿cotas en pies?",
+  "{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.": "{table}: ¿mover {n} sondaje(s) hasta {d} {unit}? Revise el SRC."
 }

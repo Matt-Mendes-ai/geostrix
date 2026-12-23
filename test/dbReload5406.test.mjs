@@ -18,7 +18,11 @@ globalThis.window = { desktop: { dbLiveQuery: async (id, sql) => {
   return { ok: true, rows: rows.map((r) => ({ ...r })), fields: Object.keys(rows[0] || {}) };
 } } };
 
+const asks = { said: [], answer: false }; // the in-app question, answered by the test
+globalThis.__asks5406 = asks;
 const stubs = { name: "assets", setup(b) {
+  b.onResolve({ filter: /confirmDialog\.js$/ }, () => ({ path: "confirm", namespace: "ask" }));
+  b.onLoad({ filter: /.*/, namespace: "ask" }, () => ({ loader: "js", contents: 'export const askConfirm = async (m) => { globalThis.__asks5406.said.push(m); return globalThis.__asks5406.answer; }; export const askChoice = async () => null; export const hostMayAppear = () => {}; export const askText = async () => null; export const askAlert = async () => {};' }));
   b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: 'export default "";', loader: "js" }));
 } };
@@ -101,4 +105,44 @@ test("#5406 a record made before the control points' CRS was kept reloads into t
   const again = await app({ dbImports: old });
   await again.reload();
   assert.deepEqual(places(again.state.collars), places(first.state.collars), again.state.notices.join(" | "));
+});
+
+const oldRecord = (records) => records.map((r) => ({ ...r, choices: { ...r.choices, gridEpsg: undefined } }));
+const inCrs = (collars, to) => collars.map((c) => { const p = reprojectXY(c.x, c.y, 26909, to); return { ...c, x: p.x, y: p.y }; });
+
+test("#5406 an old record in a project whose CRS changed since: the reload asks before moving holes", async () => {
+  const first = await app();
+  await first.dialogImport(asked("collar_tbl", "collars", collarMap, collarChoices));
+  const project = { name: "Synthetic", epsg: 26910, crsSet: true }, held = inCrs(first.state.collars, 26910);
+  const start = () => ({ collars: held.map((c) => ({ ...c })), project: { ...project }, dbImports: oldRecord(first.state.dbImports) });
+  asks.said.length = 0; asks.answer = false;
+  const no = await app(start());
+  await no.reload();
+  assert.equal(asks.said.length, 1, no.state.notices.join(" | "));
+  assert.match(asks.said[0], /collar_tbl: move 2 hole\(s\) up to [\d,.]+ m\? Check the CRS\./);
+  assert.deepEqual(places(no.state.collars), places(held), "declined: nothing moved");
+  assert.match(no.state.notices.at(-1).text, /Nothing was imported/);
+  asks.said.length = 0; asks.answer = true;
+  const yes = await app(start());
+  await yes.reload();
+  assert.equal(asks.said.length, 1);
+  assert.deepEqual(places(yes.state.collars).map((c) => c.slice(0, 3)), places(first.state.collars).map((c) => c.slice(0, 3)), "accepted: the table's values through the grid");
+});
+
+test("#5406 no question where nothing would move, or where the record holds the CRS", async () => {
+  const first = await app();
+  await first.dialogImport(asked("collar_tbl", "collars", collarMap, collarChoices));
+  asks.said.length = 0; asks.answer = false;
+  const same = await app({ collars: first.state.collars, dbImports: oldRecord(first.state.dbImports) });
+  await same.reload();
+  const changed = await app({ collars: inCrs(first.state.collars, 26910), project: { name: "Synthetic", epsg: 26910, crsSet: true }, dbImports: first.state.dbImports });
+  await changed.reload();
+  assert.deepEqual(asks.said, []);
+});
+
+test("#5406 reloading again gives the same coordinates: no shift or unit is applied twice", async () => {
+  const one = await app();
+  await one.dialogImport(asked("collar_tbl", "collars", collarMap, collarChoices));
+  const want = places(one.state.collars);
+  for (let k = 0; k < 3; k++) { await one.reload(); assert.deepEqual(places(one.state.collars), want, `reload ${k + 1}`); }
 });
