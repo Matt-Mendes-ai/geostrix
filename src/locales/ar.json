@@ -17383,5 +17383,7 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "\"{name}\" مفتوح ({n} حافة): قص فقط، والحجم غير موثوق.",
   "Nothing left: no copy.": "لا شيء يبقى: لا نسخة.",
   "Rim short of the ground: {v}": "الحافة دون الأرض: {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح."
+  "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح.",
+  "Wallaby underground gold (WAMEX report A124711, CC BY 4.0): 98 holes fanned from mine levels about 1.2 km down, 40 drilled upward, with logs, oriented structures and gold assays — nothing synthesized.": "ذهب تحت الأرض في Wallaby (تقرير WAMEX A124711، CC BY 4.0): 98 ثقبًا مروحيًا من مستويات المنجم على عمق نحو 1.2 كم، منها 40 صاعدًا، مع سجلات وتراكيب موجّهة وتحاليل ذهب — لا شيء مُصطنع.",
+  "Underground gold": "ذهب تحت الأرض"
 }

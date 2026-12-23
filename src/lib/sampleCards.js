@@ -32,6 +32,7 @@ export async function askSampleDownload(which, statusOf = sampleStatus, dispatch
 //   qld_century    37 holes with surveys, logs and assays, 730 soils and a magnetic grid: drilling, Geochem and Geophysics in one
 //   wa_iron        147 holes with logs, assays, downhole density / gamma / susceptibility and a magnetic grid (a bulk commodity)
 //   wa_zinc_copper 32 holes with alteration and sulphide logs, plus soils and stream sediments
+//   wa_wallaby     98 underground holes from mine levels, 40 upward, with logs, oriented structures and gold (#5457)
 //   silvertip      9 deep holes with real logs, oriented core and assays, rock / soil / stream samples — rich, but a BC download
 //   harry          37 holes with assays (some interval layers synthesized) — a BC download
 //   woodjam        19 holes, IP and ZTEM — a 10 MB download of the copy GeoStrix hosts (#4322)
@@ -44,7 +45,7 @@ export async function askSampleDownload(which, statusOf = sampleStatus, dispatch
 //   blake          gravity only, no holes
 //   osborne        airborne magnetics only (a point survey and a grid), no holes: #2006
 //   geomet         118 holes reconstructed from sample positions, local grid, no CRS: #2006
-export const SAMPLE_RANK = ["wa_gold", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "gsq_edinburgh_park", "gsq_cloncurry", "gsq_altia_south", "gsq_black_mountain", "gsq_carbo_creek", "silvertip", "harry", "woodjam", "qc_rouyn_noranda", "wa_lead_zinc", "wa_uranium", "mount_raymond", "perk", "fi_lapland", "blake", "osborne", "geomet"];
+export const SAMPLE_RANK = ["wa_gold", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "wa_wallaby", "gsq_edinburgh_park", "gsq_cloncurry", "gsq_altia_south", "gsq_black_mountain", "gsq_carbo_creek", "silvertip", "harry", "woodjam", "qc_rouyn_noranda", "wa_lead_zinc", "wa_uranium", "mount_raymond", "perk", "fi_lapland", "blake", "osborne", "geomet"];
 // Surface Geology: the mapping samples first, best first (bundled with a terrain and structures, then the downloads)
 export const SURFACE_LEAD = ["qc_rouyn_noranda", "mount_raymond", "perk", "silvertip"];
 // TASKS.csv #3948 (Matt, 2026-11-21: "fold the samples ... Show Macpass and Mount Raymond"), then #4094 (2026-11-25: "the list"): the 3D View's first pick is Macpass
@@ -69,6 +70,7 @@ export function sampleCardsFor(mode) {
   cards.push({ id: "wa_lead_zinc" }); // TASKS.csv #3107
   cards.push({ id: "wa_zinc_copper" }); // TASKS.csv #3107; the height note: #3884
   cards.push({ id: "wa_gold" }); // TASKS.csv #3107
+  cards.push({ id: "wa_wallaby" }); // TASKS.csv #5457 — the first underground sample
   // TASKS.csv #3496 — Fireweed Metals Corp.'s Macpass drilling, used with their permission: the credit they chose follows the card's text, untranslated
   cards.push({ id: "yk_macpass" });
   cards.push({ id: "fi_lapland" }); // TASKS.csv #3107
@@ -105,6 +107,7 @@ const SOURCE_LINE = {
   yk_macpass: () => tr("Macpass (Fireweed Metals Corp., Yukon): 559 holes drilled 1952-2023 on the Macpass project, with down-hole surveys, 32,546 sampled intervals (Ag, Pb, Zn) and 32,498 bulk densities — nothing synthesized.") + " " + MACPASS_CREDIT,
   qld_century: () => tr("Century (Geological Survey of Queensland, CC BY 4.0): 37 holes from 1992 on a shale-hosted zinc-lead-silver deposit, with lithology and assays, 730 soil samples and Geoscience Australia's magnetic grid — nothing synthesized."),
   wa_iron: () => tr("WA bedded iron (WAMEX report A119232): 147 shallow holes from 2018, with Geoscience Australia's magnetic grid — nothing synthesized."),
+  wa_wallaby: () => tr("Wallaby underground gold (WAMEX report A124711, CC BY 4.0): 98 holes fanned from mine levels about 1.2 km down, 40 drilled upward, with logs, oriented structures and gold assays — nothing synthesized."),
   wa_zinc_copper: () => tr("WA zinc-copper (WAMEX report A77713): 32 holes from 2007 on sulphide prospects in felsic volcanic rocks, with logs and assays, and 157 soil and 46 stream-sediment samples — nothing synthesized."),
   silvertip: () => tr("From BC's public assessment reports, downloaded from the Province's servers the first time you open them (BC's terms do not let GeoStrix include them): Silvertip (report #42807): 9 deep holes from 2024 with logs, oriented core and assays, and rock, soil and stream-sediment samples; Harry (report #37584): 37 holes with collars, lithology and assays; Perk-Rocky (report #42317): 2024 surface mapping (the geological map, structures and outcrop measurements as delivered) on a Copernicus terrain, to model from the map."),
   qc_rouyn_noranda: () => tr("Rouyn-Noranda (Quebec's SIGEOM, CC BY 4.0): the geology, 299 structural measurements and 280 historical drillhole traces of a 7 km block of the Abitibi, on a terrain, inside the Blake River gravity sample — nothing synthesized."),
@@ -125,7 +128,7 @@ SOURCE_LINE.harry = SOURCE_LINE.perk = SOURCE_LINE.silvertip;
 SOURCE_LINE.woodjam = () => tr("Woodjam (BC assessment report 41597): 19 diamond holes from 2023, six IP lines and the ZTEM 3D inversion — nothing synthesized.");
 export const sampleSource = (id) => (SOURCE_LINE[id] ? SOURCE_LINE[id]() : "");
 // the whole list at once (the order of the old footnote), for the tests and the licence page
-export const sampleFootnote = () => [tr("No data of your own yet? Try a sample project."), ...["wa_gold", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "gsq_edinburgh_park", "gsq_cloncurry", "gsq_altia_south", "gsq_black_mountain", "gsq_carbo_creek", "silvertip", "woodjam", "qc_rouyn_noranda", "wa_lead_zinc", "wa_uranium", "mount_raymond", "fi_lapland", "blake", "osborne", "geomet"].map(sampleSource)].join("\n");
+export const sampleFootnote = () => [tr("No data of your own yet? Try a sample project."), ...["wa_gold", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "wa_wallaby", "gsq_edinburgh_park", "gsq_cloncurry", "gsq_altia_south", "gsq_black_mountain", "gsq_carbo_creek", "silvertip", "woodjam", "qc_rouyn_noranda", "wa_lead_zinc", "wa_uranium", "mount_raymond", "fi_lapland", "blake", "osborne", "geomet"].map(sampleSource)].join("\n");
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // TASKS.csv #4094 (Matt, 2026-11-25: "better organize them", chose "the list") — what each sample really holds, for the empty 3D View's table. The six icons are
@@ -139,6 +142,7 @@ export const sampleFootnote = () => [tr("No data of your own yet? Try a sample p
 export const SAMPLE_ICONS = ["holes", "assays", "geophysics", "mapping", "surface", "terrain"];
 export const SAMPLE_CONTENTS = {
   wa_gold: { name: "WA lode gold", style: "lode", dir: "wa_gold", mb: 1.7, has: { holes: { files: ["collars.csv"], n: 66 }, assays: { files: ["assays.csv"], n: 14664 } }, facts: [["holes", 66], ["logs"], ["assays", 14664], ["structures"]] },
+  wa_wallaby: { name: "Wallaby", style: "ugGold", dir: "wa_wallaby", mb: 1.2, has: { holes: { files: ["collars.csv"], n: 98 }, assays: { files: ["assays.csv"], n: 13098 } }, facts: [["holes", 98], ["assays", 13098], ["structures"]] },
   yk_macpass: { name: "Macpass", style: "znpbag", dir: "yk_macpass", mb: 3, has: { holes: { files: ["collars.csv"], n: 559 }, assays: { files: ["assays.csv"], n: 32546 } }, facts: [["holes", 559], ["assays", 32546], ["density"]] },
   qld_century: { name: "Century", style: "shale", dir: "qld_century", mb: 0.3, has: { holes: { files: ["collars.csv"], n: 37 }, assays: { files: ["assays.csv"], n: 1532 }, geophysics: { files: ["tmi_80m.tif"] }, surface: { files: ["soils.csv"], n: 730 } }, facts: [["holes", 37], ["assays"], ["soils", 730], ["magnetics"]] },
   wa_iron: { name: "WA iron", style: "iron", dir: "wa_iron", mb: 1, has: { holes: { files: ["collars.csv"], n: 147 }, assays: { files: ["assays.csv"], n: 4157 }, geophysics: { files: ["tmi_80m.tif", "logs.csv"] } }, facts: [["holes", 147], ["logs"], ["densityGamma"], ["magnetics"]] },
@@ -166,7 +170,7 @@ export const SAMPLE_CONTENTS = {
 };
 // the short deposit-style phrases, whole and translated (the README / card wording; no style is assumed for a sample that does not state one)
 export const sampleStyle = (key) => ({
-  lode: tr("Lode gold"), znpbag: tr("Zn-Pb-Ag, Selwyn Basin"), shale: tr("Shale-hosted Zn-Pb-Ag"), iron: tr("Bedded iron under cover"), volcanic: tr("Zn-Cu sulphides in volcanics"),
+  lode: tr("Lode gold"), ugGold: tr("Underground gold"), znpbag: tr("Zn-Pb-Ag, Selwyn Basin"), shale: tr("Shale-hosted Zn-Pb-Ag"), iron: tr("Bedded iron under cover"), volcanic: tr("Zn-Cu sulphides in volcanics"),
   agpbzn: tr("Ag-Pb-Zn, northern BC"), gold: tr("Gold, BC"), camp: tr("Volcanic-belt camp"), carbonate: tr("Carbonate-hosted Pb-Ag-Zn"), palaeochannel: tr("Palaeochannel uranium"),
   mapSediments: tr("Mapping, Paleozoic sediments"), mapBc: tr("Mapping, central BC"), greenstone: tr("Greenstone belt, rock geochemistry"), voltBelt: tr("Volcanic belt, gravity"),
   sill: tr("Sill complex, magnetics"), research: tr("Research dataset"), ipZtem: tr("IP and ZTEM, central BC"),

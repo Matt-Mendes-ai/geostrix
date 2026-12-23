@@ -17383,5 +17383,7 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "\"{name}\" está aberto ({n} arestas): só recortar, volume pouco fiável.",
   "Nothing left: no copy.": "Nada restaria: sem cópia.",
   "Rim short of the ground: {v}": "Borda sem alcançar o terreno: {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado em {n} aresta(s) fora da superfície."
+  "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado em {n} aresta(s) fora da superfície.",
+  "Wallaby underground gold (WAMEX report A124711, CC BY 4.0): 98 holes fanned from mine levels about 1.2 km down, 40 drilled upward, with logs, oriented structures and gold assays — nothing synthesized.": "Ouro subterrâneo de Wallaby (relatório WAMEX A124711, CC BY 4.0): 98 furos em leque a partir de níveis da mina a cerca de 1,2 km de profundidade, 40 ascendentes, com descrições, estruturas orientadas e análises de ouro — nada sintetizado.",
+  "Underground gold": "Ouro subterrâneo"
 }

@@ -1679,6 +1679,13 @@ export function makeImportPipeline(ctx, h) {
       files: ["collars.csv", "survey.csv", "litho.csv", "weath.csv", "alt.csv", "vein.csv", "structure.csv"],
       notice: "WA lode gold (WAMEX report A122506): 66 inclined holes from 2018-2019 on a gold prospect east of Kalgoorlie, with lithology, alteration, veining, oriented structures and 14,664 gold assays — nothing synthesized.",
     },
+    // TASKS.csv #5457 — WAMEX report A124711, underground: upholes keep positive dips; the azimuth_true column is turned to grid north
+    wa_wallaby: {
+      dir: "wa_wallaby", epsg: 28351, crs: "GDA94 / MGA zone 51",
+      files: ["collars.csv", "survey.csv", "litho.csv", "alt.csv", "mnlgy.csv", "geotech.csv", "structure.csv"],
+      notice: sampleSource("wa_wallaby"),
+      dipsStated: ["survey.csv"],
+    },
     // TASKS.csv #3496 — Fireweed Metals' Macpass drilling (Yukon), used with their permission; its assays are loaded by the caller (lib/sampleWa.js); credit: shown as its own notice
     yk_macpass: {
       dir: "yk_macpass", epsg: 26909, crs: "NAD83 / UTM zone 9N",
