@@ -303,6 +303,58 @@ def test_mesh_uses_no_deprecated_discretize():
         print(f"  same mesh as refine_tree_xyz: {new.n_cells} cells")
 
 
+def test_smoothing_floor():
+    """TASKS.csv #5411: a cell finer than half the electrode spacing smooths over half the spacing; at half the spacing and
+    coarser, and without a spacing in the request, the run is the same to the last digit."""
+    q = lambda core, spacing=100.0: {"mesh": {"core": core}, "spacing": spacing}
+    assert D.smoothing_metres(q(100.0)) is None and D.smoothing_metres(q(50.0)) is None
+    assert D.smoothing_metres(q(45.0)) == 50.0 and D.smoothing_metres(q(12.5)) == 50.0
+    assert D.smoothing_metres({"mesh": {"core": 10.0}}) is None and D.smoothing_metres(q(10.0, 0)) is None
+    rows, chain = _readings(dipole=True)
+    rows, chain = rows[: len(rows) // 3], chain[: len(chain) // 3]  # one line
+    rho = [100.0 + 30.0 * np.sin(i) for i in range(len(rows))]
+    base = _req(rows, chain, rho=rho, maxIter=2, chargeability=[10.0] * len(rows), ipUncertainty={"percent": 3, "floor": 0.3})
+    from simpeg import regularization
+    made, real = [], regularization.WeightedLeastSquares
+
+    def keep(*a, **kw):
+        made.append(real(*a, **kw))
+        return made[-1]
+
+    # the smoothing length in metres of every regularization a run builds (resistivity, then chargeability)
+    lengths = lambda: {round(float(np.sqrt(getattr(r, f"alpha_{k}") / r.alpha_s)), 6) for r in made for k in "xyz"}
+
+    def run(**kw):
+        made.clear()
+        regularization.WeightedLeastSquares = keep
+        try:
+            return D.run_job({**base, **kw}, lambda e: None)
+        finally:
+            regularization.WeightedLeastSquares = real
+
+    plain = run()
+    assert lengths() == {12.5}  # SimPEG's own: a cell's height
+    same = run(spacing=50.0)  # 25 m cells: half of 50
+    assert lengths() == {12.5}
+    fine = run(spacing=100.0)  # finer than half of 100
+    assert lengths() == {50.0} and len(made) >= 2
+    assert same["cells"] == plain["cells"] and "smoothingM" not in same["mesh"]
+    assert fine["mesh"]["smoothingM"] == 50.0 and fine["cells"]["resistivity"] != plain["cells"]["resistivity"]
+    assert fine["cells"]["chargeability"] != plain["cells"]["chargeability"]
+    import json
+    from app.main import _validate_dcip3d
+    wire = json.loads(json.dumps(base, default=float))  # as the server receives it: plain numbers
+    _validate_dcip3d({**wire, "spacing": 100.0})
+    for bad in ("100", 0, -50.0, float("nan")):
+        try:
+            _validate_dcip3d({**wire, "spacing": bad})
+        except Exception as e:
+            assert "spacing" in str(getattr(e, "detail", e)), e
+        else:
+            raise AssertionError(f"accepted spacing {bad!r}")
+    print("smoothing floor: ok")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

@@ -15,6 +15,7 @@ Input (built by the app from the saved lines, src/lib/dcip3d.js):
   mesh      {core (m), depth (m below the electrodes where core-sized cells stop)}, maxIter, geometricFactor "flat" | "draped"
             | "perReading" (TASKS.csv #1967: geometricFactorPerReading, one factor per reading in request order, for a 3D array
             whose electrodes carry their own coordinates and whose file gives each reading's factor; chain is then null)
+  spacing   the electrode spacing (m), optional: cells finer than half of it are smoothed over half of it (#5411)
 Method, as prototyped in #643 and as the 2D inversion does it:
   * TreeMesh: core x core x core/2 cells at the electrodes, 2x core cells to `depth` under every line, the surface
     refined, ~2 km padding; cells above the ground inactive (air);
@@ -314,6 +315,21 @@ def data_std(req, rho, charge, order):
     return std, (ip_std if charge is not None else None)
 
 
+# TASKS.csv #5411 — a cell finer than half the electrode spacing alternated from electrode to electrode: the data cannot
+# resolve it, and SimPEG's smoothing length (a cell's height) shrinks with the cell. Such a run smooths over half the spacing,
+# what a spacing-sized cell does by default; at half the spacing and coarser nothing changes. req["spacing"]: the survey's
+# electrode spacing (m), the figure the default cell comes from. -> the smoothing length in metres, or None (SimPEG's own)
+def smoothing_metres(req):
+    spacing, core = req.get("spacing"), float(req["mesh"]["core"])
+    return float(spacing) / 2 if spacing and core < float(spacing) / 2 * (1 - 1e-6) else None
+
+
+# SimPEG counts a smoothing length in the mesh's smallest edge (here half the core cell, its height), not in metres: the one
+# place that converts
+def length_scales(mesh, metres):
+    return {f"length_scale_{k}": metres / float(mesh.edge_lengths.min()) for k in "xyz"}
+
+
 def run_job(req, progress, cap_bytes=None):
     t0 = time.time()
     progress({"stage": "loading", "message": "Loading SimPEG"})
@@ -446,7 +462,9 @@ def run_job(req, progress, cap_bytes=None):
         return (choice["model"] if choice else mm), history, fit_target.fit_report(choice)
 
     progress({"stage": "dc", "iter": 0, "maxIter": max_iter, "message": "Inverting resistivity in 3D"})
-    reg = regularization.WeightedLeastSquares(mesh, active_cells=active, reference_model=m0)
+    smooth = smoothing_metres(req)  # #5411
+    scales = {} if smooth is None else length_scales(mesh, smooth)
+    reg = regularization.WeightedLeastSquares(mesh, active_cells=active, reference_model=m0, **scales)
     opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=np.log(1e-5), upper=np.log(1e2), cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0)
     m_dc, hist_dc, fit_dc = inv_run(data_misfit.L2DataMisfit(data=dc_data, simulation=sim), reg, opt, m0, "dc", float(len(rho)),
                                     phi_fn=lambda mm: float(np.sum(((rho - sim.dpred(mm)) / std) ** 2)),
@@ -472,7 +490,7 @@ def run_job(req, progress, cap_bytes=None):
         G_ip = -J / pred[:, None]  # Seigel, see the header
         ip_sim = _linear_class()(G=G_ip[ip_keep], model_map=maps.IdentityMap(nP=n_act))
         ip_data = sdata.Data(ip_sim.survey, dobs=eta_obs[ip_keep], standard_deviation=ip_std[ip_keep])
-        ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act))
+        ip_reg = regularization.WeightedLeastSquares(mesh, active_cells=active, mapping=maps.IdentityMap(nP=n_act), **scales)
         ip_opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=0.0, upper=1.0, cg_maxiter=10, cg_atol=1e-3, cg_rtol=0.0)
         n_ip = int(ip_keep.sum())
         m_ip, hist_ip, fit_ip = inv_run(data_misfit.L2DataMisfit(data=ip_data, simulation=ip_sim), ip_reg, ip_opt, np.full(n_act, 1e-3), "ip", float(n_ip),
@@ -499,7 +517,7 @@ def run_job(req, progress, cap_bytes=None):
         "predicted": pred[back].tolist(), "standardDeviation": std[back].tolist(), "phi_d": phi_d, "target": float(len(rho)),
         "reachedTarget": phi_d <= 1.05 * len(rho), "history": hist_dc, "iterations": len(hist_dc), "fitChoice": fit_dc,
         "ip": ({k: v for k, v in out_ip.items() if k != "model"} if out_ip else None),
-        "mesh": {"cells": int(mesh.n_cells), "nActive": n_act, "core": float(req["mesh"]["core"]), "depth": depth, "kept": int(keep.sum()), "sources": n_src},
+        "mesh": {"cells": int(mesh.n_cells), "nActive": n_act, "core": float(req["mesh"]["core"]), "depth": depth, "kept": int(keep.sum()), "sources": n_src, **({} if smooth is None else {"smoothingM": smooth})},
         "geometricFactor": gf_mode, "solver": solver_name(), "seconds": time.time() - t0,
     }
     import simpeg
