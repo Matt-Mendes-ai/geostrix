@@ -902,6 +902,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   // #391 — interpolation no longer uses Python (#406); the README the old text pointed at isn't installed
   const pyLabel = (pyStatus === "connected" ? tr("Python engine: running") : pyStatus === "checking" ? tr("Python engine: checking…") : pyStatus === "standby" ? tr("Python engine: idle — starts when implicit modelling or a geophysics inversion needs it") : tr("Python engine: not available"))
     + tr(" — click for what it does and what to do if it won't start");
+  const pyShort = `${tr("Py:")} ${pyStatus === "connected" ? tr("on") : pyStatus === "checking" ? "…" : pyStatus === "standby" ? tr("idle") : tr("off")}`; // #5444: the name starts with the words shown
   const pct = taskProgress ? Math.max(0, Math.min(100, Math.round(taskProgress.pct ?? 0))) : 0;
   return (
     <div className="ge-status">
@@ -947,9 +948,9 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
           style={{ background: "none", border: "none", color: "var(--color-warn-text)", padding: 0, font: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
           <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--color-warn-text)", display: "inline-block" }} />{label}
         </button>); })()}
-      <button data-btn-own="" type="button" onClick={() => onPython?.()} title={pyLabel} aria-label={pyLabel}
+      <button data-btn-own="" type="button" onClick={() => onPython?.()} title={pyLabel} aria-label={`${pyShort}. ${pyLabel}`}
         style={{ background: "none", border: "none", color: "inherit", padding: 0, font: "inherit", cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}>
-        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: pyColor, display: "inline-block" }} />{tr("Py:")}{" "}{pyStatus === "connected" ? tr("on") : pyStatus === "checking" ? "…" : pyStatus === "standby" ? tr("idle") : tr("off")}
+        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: "50%", background: pyColor, display: "inline-block" }} />{pyShort}
       </button>
       {taskProgress && (
         <span title={taskProgress.label} style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--color-success-fg)" }}>

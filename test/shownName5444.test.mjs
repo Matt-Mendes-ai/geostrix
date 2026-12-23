@@ -37,3 +37,10 @@ test("#5444 Fit is named by what it shows", () => {
   assert.doesNotMatch(line, /aria-label/);
   assert.match(line, /title=\{/);
 });
+
+// The status bar's Python chip, found by the same sweep in the running app
+test("#5444 the Python chip is named by the words it shows", async () => {
+  const app = (await import("node:fs")).readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.match(app, /title=\{pyLabel\} aria-label=\{`\$\{pyShort\}\. \$\{pyLabel\}`\}/);
+  assert.match(app, /const pyShort = `\$\{tr\("Py:"\)\} /);
+});
