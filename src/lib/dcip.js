@@ -260,7 +260,7 @@ export function worstReadings(rows, k = 3) {
 // null = at infinity
 export function noGeometricFactor([a, b, m, n]) {
   const t = [[a, m, 1], [a, n, -1], [b, m, -1], [b, n, 1]].map(([p, q, sign]) => (p == null || q == null ? 0 : sign / Math.abs(p - q)));
-  return !t.every(Number.isFinite) || Math.abs(t[0] + t[1] + t[2] + t[3]) <= 1e-9 * Math.max(...t.map(Math.abs));
+  return !t.every(Number.isFinite) || Math.abs(t[0] + t[1] + t[2] + t[3]) <= 1e-9 * Math.max(Math.abs(t[0]), Math.abs(t[1]), Math.abs(t[2]), Math.abs(t[3]));
 }
 // The readings a run takes, the values in step with them; keep = their places in the line
 export function leaveOutNoFactor(line) {

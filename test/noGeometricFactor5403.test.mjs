@@ -2,7 +2,8 @@
 // out of the run, 2D and 3D, and counted; the engine refused the whole run.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { noGeometricFactor, leaveOutNoFactor, spreadResult } from "../src/lib/dcip.js";
+import { noGeometricFactor, leaveOutNoFactor, spreadResult, ipRequest } from "../src/lib/dcip.js";
+import { outsideDataRange } from "../src/lib/inversion.js";
 import { lineIn3d, build3dRequest } from "../src/lib/dcip3d.js";
 
 test("#5403: which readings have no geometric factor", () => {
@@ -47,4 +48,13 @@ test("#5403: a 3D run leaves the reading out of its line and counts it", () => {
   assert.deepEqual(req.chargeability, [4, 6]);
   assert.deepEqual(req.uncertainty.floorPerReadingPercent, [7, 9]);
   assert.equal(entry.readings.length, 3); // the saved line is untouched
+});
+
+test("#5403: the chargeability sent stays in step, and the reading left out does not widen the data's range", () => {
+  const line = { readings, rho: [100, 100000, 200], ip: [4, 5, null] };
+  const cut = leaveOutNoFactor(line);
+  assert.deepEqual(ipRequest(cut.ip), { chargeability: [4, 0], ipUse: [true, false] }); // #2704
+  const model = [150, 5000];
+  assert.equal(outsideDataRange(model, line.rho).above, 0); // the unused reading would hide the far-off cell
+  assert.equal(outsideDataRange(model, cut.rho).above, 1);
 });

@@ -729,7 +729,8 @@ function SectionResult({ last, cutoff, epsg, large = false }) {
   const reach = useMemo(() => (c.doi && !doiFailed ? { doi: columnReach(c, (i) => c.doi[i] <= doiT), sup: columnReach(c, (i) => c.support[i] >= cutoff) } : null), [c, doiT, cutoff, doiFailed]);
   const verdict = fitVerdict(result);
   // TASKS.csv #2072 — a fit to the data does not vouch for every cell: model resistivities the data see, far outside the data's own range
-  const rangeCheck = useMemo(() => (c.resistivity ? outsideDataRange(c.resistivity, last.obs?.rho, env.map((v) => v >= cutoff)) : null), [c, last.obs, env, cutoff]);
+  const used = useMemo(() => (last.obs ? leaveOutNoFactor(last.obs).rho : null), [last.obs]); // #5403 — the range of the readings the run used
+  const rangeCheck = useMemo(() => (c.resistivity ? outsideDataRange(c.resistivity, used, env.map((v) => v >= cutoff)) : null), [c, used, env, cutoff]);
   const outside = rangeCheck ? rangeCheck.below + rangeCheck.above : 0;
   const imported = result.imported || result.mesh?.imported || null; // TASKS.csv #1348 — a contractor's inversion: no fit to judge, no data kept
   const W = 320, H = 150;
@@ -777,7 +778,7 @@ function SectionResult({ last, cutoff, epsg, large = false }) {
       <div style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>
         {[["observed", tr("Add observed voxel")], ["extrapolated", tr("Add extrapolated voxel (to {v} m)", { v: (z1 - z0).toFixed(0) })]].map(([k, label]) => (
           <button className="gs-btn" style={{ flex: 1 }} key={k} onClick={() => {
-            const ms = lineVoxelModels(result, last.geom, { name: last.name, thick: last.thick || c.ds[0] || 10, cut: cutoff, params: { tool: "2D DC resistivity / IP inversion (SimPEG)", line: last.name, versions: result.versions, inverted: last.restored || "this session" }, kinds: [k], dataRho: last.obs?.rho }); // dataRho: #2072
+            const ms = lineVoxelModels(result, last.geom, { name: last.name, thick: last.thick || c.ds[0] || 10, cut: cutoff, params: { tool: "2D DC resistivity / IP inversion (SimPEG)", line: last.name, versions: result.versions, inverted: last.restored || "this session" }, kinds: [k], dataRho: used }); // dataRho: #2072
             ms.forEach((m) => addVoxelModel(m));
             setNote(tr("Added {v} to Block models.", { v: ms.map((m) => `"${m.name}"`).join(" and ") }));
           }}
