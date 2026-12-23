@@ -1,4 +1,4 @@
-// TASKS.csv #5487 (stage 1: log only) — the store's writers know which project they were taken for (lib/boundWriters.js).
+// TASKS.csv #5487 — the store's writers know which project they were taken for (lib/boundWriters.js).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -6,10 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { APP_LEVEL, createWriterBinding } from "../src/lib/boundWriters.js";
+import { INTO, LATE } from "../src/lib/lateWriter.js";
 
-test("writers keep their identity while one project is shown; a stale one still writes and is reported", () => {
+test("writers keep their identity while one project is shown; a stale one is reported and handed on", () => {
   const keyRef = { current: "A" }, said = [], wrote = [];
-  const bind = createWriterBinding(keyRef, (n) => said.push(n));
+  const handed = [], bind = createWriterBinding(keyRef, (n, visit, fn, args) => handed.push([n, visit.key, args[0]]), (n) => said.push(n));
   let gets = 0;
   const save = () => "saved";
   const value = () => bind({ setCollars: (v) => wrote.push(v), saveProject: save, count: 3, get survey() { gets++; return []; } });
@@ -23,7 +24,8 @@ test("writers keep their identity while one project is shown; a stale one still 
   assert.notEqual(b.setCollars, a1.setCollars, "another project: another writer");
   a1.setCollars(2);
   assert.deepEqual(said, ["setCollars"]);
-  assert.deepEqual(wrote, [1, 2], "log only: the write still happens");
+  assert.deepEqual(wrote, [1], "the shown project is not written");
+  assert.deepEqual(handed, [["setCollars", "A", 2]], "the write goes to the store's handler, with the project it was for");
   b.setCollars(3);
   assert.equal(b.saveProject, save, "an app-level function is left as it is");
   keyRef.current = "A";
@@ -72,4 +74,12 @@ test("the real store: every function is a writer or app-level, and every writer 
     for (const name of writers) { try { const r = value[name](); r?.catch?.(() => {}); } catch { /* no arguments: only the report matters here */ } }
   } finally { console.warn = warn; }
   assert.deepEqual(writers.filter((n) => !said.has(n)), []);
+});
+
+test("the real store: every writer has a declared late behaviour (lib/lateWriter.js), and the table names none that is gone", async () => {
+  const value = await storeValue();
+  const writers = Object.keys(value).filter((k) => typeof Object.getOwnPropertyDescriptor(value, k).value === "function" && !APP_LEVEL.has(k));
+  assert.deepEqual(writers.filter((n) => !LATE[n] && !INTO.has(n)), [], "a new store writer: add it to INTO (runs against its own project's fields) or to LATE");
+  assert.deepEqual([...Object.keys(LATE), ...INTO].filter((n) => !writers.includes(n)), [], "named in the table, but not a writer of the store");
+  assert.deepEqual(Object.keys(LATE).filter((n) => INTO.has(n)), []);
 });

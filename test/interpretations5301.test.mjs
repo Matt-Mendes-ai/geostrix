@@ -156,7 +156,7 @@ test("#5301 wiring: one Undo step per switch, never a model run; loaded lazily, 
   assert.doesNotMatch(vm, /from "\.\.\/lib\/interpretations\.js"/, "the logic is not in the startup chunk");
   assert.match(pane, /\{clusterNote\(true\) \/\* #3268; one line \(#4070\) \*\/\}<InterpretationBar surfaces=\{implicitSurfaces\} removeSurface=\{removeImplicitSurface\} unitField=\{unitField\} \/\* #5301 \*\/ \/>/, "under the cluster note");
   assert.match(bar, /isStaleStamp\(act\?\.block\?\.built, now\) && <span/, "#5301b: a block solved from logs that have changed since is marked");
-  assert.match(store, /const \[interpretations, setInterpretations\] = useState\(null\);/);
+  assert.match(store, /const \[interpretations, setInterpretations\] = useBoxField\(box, "interpretations", null\);/);
   assert.match(read("../src/lib/undoLabels.js"), /case "interpretations": return tr\("interpretations"\);/);
 });
 

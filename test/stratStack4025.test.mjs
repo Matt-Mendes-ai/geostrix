@@ -39,7 +39,7 @@ test("#4025 setStackUnits / setStackBreaks over the one field: a value or a func
 
 test("#4025 wiring: the store holds it, ViewerModule reads and sets it through the store, Ctrl+Z names it", () => {
   const store = read("../src/lib/store.jsx"), vm = viewerWithSidebar();
-  assert.match(store, /const \[stratStack, setStratStack\] = useState\(emptyStack\);/);
+  assert.match(store, /const \[stratStack, setStratStack\] = useBoxField\(box, "stratStack", emptyStack\);/);
   assert.match(store, /stratStack: \[stratStack, setStratStack\]/);
   assert.match(store, /\n {4}stratStack, setStratStack, \/\/ TASKS\.csv #4025/);
   assert.match(vm, /const stackUnits = stratStack\.units, stackBreaks = stratStack\.breaks;/);

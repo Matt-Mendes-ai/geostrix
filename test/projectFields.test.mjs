@@ -35,7 +35,7 @@ test("#448 store.jsx wires exactly the table's fields to their own state", () =>
   for (const [k, value, setter] of pairs) {
     assert.equal(value, k, `${k} is paired with ${value}`);
     assert.equal(setter, `set${k[0].toUpperCase()}${k.slice(1)}`, `${k} is paired with ${setter}`);
-    assert.match(src, new RegExp(`const \\[${k}, ${setter}\\] = useState\\(`), `${k}: no useState`);
+    assert.match(src, new RegExp(`const \\[${k}, ${setter}\\] = useBoxField\\(box, "${k}", `), `${k}: no state of its own, under its own name (#5487)`);
   }
   // the generated paths really are used (not a table beside the old hand-written lists)
   for (const use of ["payloadFromFields(liveRef.current)", "const vals = fieldsFromPayload(data, fallbackName, dropped)", "applyLoadedFields(vals)", "setFields(vals)" /* #3493: loadProjectPayload -> applyLoadedFields */, "setFields(emptyFields())", "extraDirtyValues(live)", "UNDO_KEYS.map((k) => live[k])", "autosaveRef.current = { ...live, hasWork }"]) assert.ok(src.includes(use), use);

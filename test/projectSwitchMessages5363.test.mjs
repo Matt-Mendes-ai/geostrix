@@ -10,7 +10,7 @@ const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")
 test("Geophysics, Layout and the Maps panes start afresh when the project tab changes", () => {
   const app = src("App.jsx"), maps = src("modules/MapsModule.jsx");
   assert.match(app, /<GeophysicsModule key=\{activeTabId\}/);
-  assert.match(app, /<LayoutModule key=\{activeTabId\}/);
+  assert.match(app, /<LayoutModule key=\{store\.getProjectToken\(\)\.key\}/);
   for (const m of ["RasterModule", "GeophysicsModule", "CartographyModule"]) assert.match(maps, new RegExp(`<${m} key=\\{activeTabId\\}`), `Maps: ${m}`);
   assert.match(maps, /\bactiveTabId \} = useStore\(\)/);
 });

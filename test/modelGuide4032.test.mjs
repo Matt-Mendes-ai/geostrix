@@ -51,7 +51,7 @@ test("#4032 the edits: route, skip / unskip, the step it was on; no change retur
 
 test("#4032 wiring: the store holds it and hands out the field and its setters", () => {
   const store = read("../src/lib/store.jsx");
-  assert.match(store, /const \[modelGuide, setModelGuide\] = useState\(emptyGuide\);/);
+  assert.match(store, /const \[modelGuide, setModelGuide\] = useBoxField\(box, "modelGuide", emptyGuide\);/);
   assert.match(store, /const guideSet = useMemo\(\(\) => guideSetters\(setModelGuide\), \[\]\);/);
   assert.match(store, /modelGuide: \[modelGuide, setModelGuide\]/);
   assert.match(store, /\n {4}modelGuide, setModelGuide, \.\.\.guideSet, /);

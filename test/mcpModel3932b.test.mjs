@@ -162,7 +162,7 @@ test("#3932b make_sheet and add_best_intercepts are tracked: a Layout page is an
   for (const k of ['changed: "layout page", name: r.name', 'changed: "layout page", name: tr("Best intercepts")']) assert.match(src, new RegExp(`tracked: true, data: \\{ ${k.replace(/[()".]/g, "\\$&")}`), k);
   assert.doesNotMatch(src, /tracked: false, data: \{ changed: "layout page"/);
   const store = read("../src/lib/store.jsx");
-  assert.match(store, /const pageStep = \(\) => \{ commitUndoBurst\(\); undoOwnStep\.current = true; \};/, "adding a page is a step of its own");
+  assert.match(store, /const pageStep = \(\) => \{ if \(box\.into\) return; commitUndoBurst\(\); undoOwnStep\.current = true; \};/, "adding a page is a step of its own");
 });
 
 test("#3932b StrixViewer: the hook answers from any tab, the guided card and the AI tools share one api, nothing of it is in the startup chunk", () => {

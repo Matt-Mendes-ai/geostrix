@@ -793,7 +793,7 @@ export default function App() {
             {active === "geochem" && <GeochemModule />}
             {active === "geophysics" && <GeophysicsModule key={activeTabId} onMain3d={setGeo3d} />}{/* #5363 — keyed: a new or other project starts with none of the last one's messages */}
             {active === "maps" && <MapsModule />}
-            {active === "layout" && <LayoutModule key={activeTabId} />}
+            {active === "layout" && <LayoutModule key={store.getProjectToken().key} /* #5487 — by project, not tab: one opened into the same tab starts with none of the last one's listeners */ />}
           </Suspense>
         </ErrorBoundary>
       </div>

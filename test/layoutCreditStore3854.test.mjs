@@ -84,7 +84,7 @@ test("one place: Layout no longer wraps it, and nothing outside the store adds p
   const src = (f) => readFileSync(path.join(here, "..", "src", f), "utf8");
   const store = src("lib/store.jsx");
   assert.match(store, /const credited = creditedNow\(rawPages\), pages = credited \|\| rawPages;/);
-  assert.match(store, /if \(!credited\) creditLater\(withIds\.map\(\(p\) => p\.id\)\);/);
+  assert.match(store, /if \(!credited && !box\.into\) creditLater\(withIds\.map\(\(p\) => p\.id\)\);/);
   assert.match(store, /const bare = \{ name: "", elements: addViewportToPage\(\[\], mkView[^\n]*pg = creditedNow\(\[bare\]\)\?\.\[0\]/, "the viewport's own new page (#3451) too");
   // the credit's code is not in the startup bundle: the store loads it, it does not import it
   assert.doesNotMatch(store, /^import [^\n]*from "\.\/(credits|creditLine|layoutCredits)\.js"/m);

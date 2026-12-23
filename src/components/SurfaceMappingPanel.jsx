@@ -87,7 +87,7 @@ const HelpLink = ({ id, name }) => <button data-btn-own="" type="button" classNa
 export default function SurfaceMappingPanel({ pBtn, numInput, part = null, handedFiles = null, onHandedTaken = null }) { // part: "maps" | "structures" | null = both (TASKS.csv #458)
   const {
     project, terrain, projectIsEmpty, setEpsg, // #607
-    mapLayers, addMapLayer, updateMapLayer, removeMapLayer, goToModule /* #2793 */,
+    mapLayers, addMapLayer, updateMapLayer, removeMapLayer, goToModule /* #2793 */, startBatch /* #5487 */,
     surfaceStructures, addSurfaceStructureSet, updateSurfaceStructureSet, removeSurfaceStructureSet,
   collars = [], /* #1325 */ surfaceSamples = [], /* #1715 */ survey = [], layers = {}, desurveyMethod, viewerUiState, /* #1719 */ setStructureCodeClasses /* #2266 */, setStructureSymbolByType /* #3094 */, modellingCodes /* #2407 */, setModellingCodes /* #2956 */ } = useStore();
   const mapInput = useRef(null);
@@ -165,6 +165,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setBusy(true); setMapMsg(null);
+    const here = startBatch(); // #5487 — the layers go to the project the files were picked in; so does what is said of them
     const lower = (f) => f.name.toLowerCase();
     const base = (f) => f.name.replace(/\.[^.]+$/, "");
     const qmlFiles = files.filter((f) => lower(f).endsWith(".qml"));
@@ -396,7 +397,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const summary = done.length > 6 ? tr("Imported {n} layers.", { n: layersAdded }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : done.length ? tr("Imported {done}.", { done: done.join("; ") }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : "";
     const tablesNote = tableOnly.length ? tr("{n} attribute table(s) have no map objects, so they were not added: {names}. Import them from the tab their data belongs to.", { n: tableOnly.length, names: tableOnly.join(", ") }) : "";
     const readMsg = readErrs.length ? readFailure(readErrs, { affected: null }) : null;
-    setMapMsg({ ok: !failed.length && !readMsg, text: [summary, tablesNote, failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "", readMsg?.text].filter(Boolean).join(" "), more: joinMore([readMsg?.more, ...hurtMore]) });
+    if (!here(true)) setMapMsg({ ok: !failed.length && !readMsg, text: [summary, tablesNote, failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "", readMsg?.text].filter(Boolean).join(" "), more: joinMore([readMsg?.more, ...hurtMore]) });
   };
 
   const applyQmlToLayer = async (file) => {

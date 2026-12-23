@@ -31,8 +31,8 @@ test("no page action clears the history; an add or a delete is a step of its own
   const body = (name) => { const at = s.indexOf(`const ${name} = useLatestCallback(`); assert.ok(at >= 0, name); return s.slice(at, s.indexOf("\n  });\n", at)); };
   for (const fn of ["switchLayoutPage", "addLayoutPage", "addLayoutPages", "deleteLayoutPage"]) assert.ok(!body(fn).includes("clearUndoHistory"), `${fn} clears the undo history`);
   for (const fn of ["addLayoutPage", "addLayoutPages", "deleteLayoutPage"]) assert.match(body(fn), /pageStep\(\);/, fn);
-  assert.match(s, /const pageStep = \(\) => \{ commitUndoBurst\(\); undoOwnStep\.current = true; \};/); // the edit before it is its own step
-  assert.match(body("deleteLayoutPage"), /if \(!layoutPages\.some\(\(p\) => gone\.has\(p\.id\)\)\) return;/); // nothing deleted: no step
+  assert.match(s, /const pageStep = \(\) => \{ if \(box\.into\) return; commitUndoBurst\(\); undoOwnStep\.current = true; \};/); // the edit before it is its own step
+  assert.match(body("deleteLayoutPage"), /if \(!liveRef\.current\.layoutPages\.some\(\(p\) => gone\.has\(p\.id\)\)\) return;/); // nothing deleted: no step
   // the watcher commits the page step as soon as it lands, so a drag right after it is not folded into it
   assert.match(s, /if \(undoOwnStep\.current\) \{ undoOwnStep\.current = false; const step = undoBeforeBurst\.current; commitUndoBurst\(\); lastOwnStep\.current = step; return; \}/);
   // an AI app's label, given after the change settled, still names that step (mcpActions: undoCheckpoint(label) after the action)

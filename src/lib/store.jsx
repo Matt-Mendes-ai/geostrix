@@ -17,6 +17,7 @@ import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
 import { createWriterBinding } from "./boundWriters.js"; // TASKS.csv #5487
+import { createFieldBox, createRevisions, useBoxField } from "./lateWrites.js"; // TASKS.csv #5487
 import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
@@ -166,7 +167,11 @@ function fileNameToProjectName(fileName) {
 const sayAutosave = (detail) => { try { window.dispatchEvent(new CustomEvent("geostrix:autosaved", { detail })); } catch { /* no window */ } };
 
 export function StoreProvider({ children }) {
-  const [project, setProject] = useState({ name: "Untitled project", epsg: 3156, crsSet: false }); // 3156 = NAD83 UTM 9N, a placeholder until crsSet (#615)
+  // TASKS.csv #5487 — the project fields' setters, which a late write points at its own project's fields; and the change counts
+  const lateRef = useRef(null); if (!lateRef.current) lateRef.current = { box: createFieldBox(), writer: null, revs: createRevisions() };
+  const { box } = lateRef.current;
+  useEffect(() => { import("./lateWriter.js").then((m) => { lateRef.current.writer ||= m.createLateWriter(); }).catch(() => { /* a late write is then left out, never put in the shown project */ }); }, []);
+  const [project, setProject] = useBoxField(box, "project", { name: "Untitled project", epsg: 3156, crsSet: false }); // 3156 = NAD83 UTM 9N, a placeholder until crsSet (#615)
   // TASKS.csv #462 — baseline for the "saved but not undo-tracked" dirty watcher (see it near the undo
   // watcher below). null = take a fresh baseline on the next render (after a load / new project).
   const extraDirtyBaseline = useRef(null);
@@ -174,14 +179,14 @@ export function StoreProvider({ children }) {
   // TASKS.csv #478 — same idea for the undo watcher: New / Open replace every tracked field in one go, and the
   // watcher used to read that as an edit and mark a brand-new (or just-opened) project unsaved.
   const undoRebaseline = useRef(true); // true: the first run at startup is a baseline too
-  const [collars, setCollars] = useState([]);
-  const [survey, setSurvey] = useState([]);
-  const [layers, setLayers] = useState({ ...EMPTY_LAYERS });
+  const [collars, setCollars] = useBoxField(box, "collars", []);
+  const [survey, setSurvey] = useBoxField(box, "survey", []);
+  const [layers, setLayers] = useBoxField(box, "layers", { ...EMPTY_LAYERS });
   // TASKS.csv #2046 — the lithology codes' roles read from their logged notes, registered during render (not in an effect) so the
   // Modelling codes roles computed in this same render already see them
   useMemo(() => setLithologyNoteRoles(lithologyNoteRoles(layers.litho)), [layers.litho]);
-  const [assays, setAssays] = useState([]);
-  const [assayElements, setAssayElements] = useState([]);
+  const [assays, setAssays] = useBoxField(box, "assays", []);
+  const [assayElements, setAssayElements] = useBoxField(box, "assayElements", []);
   const presentAssayElements = useMemo(() => elementsWithValuesOf(assayElements, assays), [assayElements, assays]); // TASKS.csv #1679; a Table: #3424
   // TASKS.csv #228 — surface geochemistry (soil/rock-chip/stream-sediment/talus-fines samples), the
   // single highest-value gap the mineral-exploration-specialist audit found: early-stage programs
@@ -193,23 +198,24 @@ export function StoreProvider({ children }) {
   // tens-of-thousands voxelModels has to worry about), so — unlike voxelModels — this DOES participate
   // in undo/redo and the tab-dirty indicator, set directly via setSurfaceSamples/setSurfaceElements by
   // GeochemModule's import flow, the same pattern assays/assayElements already use.
-  const [surfaceSamples, setSurfaceSamples] = useState([]);
-  const [surfaceElements, setSurfaceElements] = useState([]);
-  const [geochemThresholds, setGeochemThresholds] = useState([]); // TASKS.csv #841 — the threshold rule saved per surface element
+  const [surfaceSamples, setSurfaceSamples] = useBoxField(box, "surfaceSamples", []);
+  const [surfaceElements, setSurfaceElements] = useBoxField(box, "surfaceElements", []);
+  const [geochemThresholds, setGeochemThresholds] = useBoxField(box, "geochemThresholds", []); // TASKS.csv #841 — the threshold rule saved per surface element
   // TASKS.csv #948 — how the 3D view colours the surface samples right now (anomaly classes / one colour / by medium), as
   // a legend group: its style lives in the view, so it publishes the group here for Layout's legend. Session only.
   const [surfaceSampleLegend, setSurfaceSampleLegend] = useState(null);
-  const [surfaceQc, setSurfaceQc] = useState(null); // TASKS.csv #842 — surface-program QC: { records, certificates, settings }
-  const [dbImports, setDbImports] = useState([]); // TASKS.csv #1963 — the database imports to reload (lib/dbImports.js)
-  const [codeDictionary, setCodeDictionary] = useState({}); // TASKS.csv #2163 — the project's own meaning of each logging code (lib/codeDictionary.js)
+  const [surfaceQc, setSurfaceQc] = useBoxField(box, "surfaceQc", null); // TASKS.csv #842 — surface-program QC: { records, certificates, settings }
+  const [dbImports, setDbImports] = useBoxField(box, "dbImports", []); // TASKS.csv #1963 — the database imports to reload (lib/dbImports.js)
+  const [codeDictionary, setCodeDictionary] = useBoxField(box, "codeDictionary", {}); // TASKS.csv #2163 — the project's own meaning of each logging code (lib/codeDictionary.js)
   useMemo(() => { setLithologyMeanings(codeDictionary?.litho); setFormationMeanings(codeDictionary?.formation); }, [codeDictionary]); // formation: TASKS.csv #5278 — the legend names a formation from the dictionary too; // TASKS.csv #3735 — the legend and the unit roles read it
-  const [evidenceOverlay, setEvidenceOverlay] = useState(null); // TASKS.csv #1003 — the Evidence overlay pane's recipe
-  const [customLayers, setCustomLayers] = useState([]); // plain {id,name,rows} mirror for save/load; ViewerModule owns the live three.js groups
+  const [evidenceOverlay, setEvidenceOverlay] = useBoxField(box, "evidenceOverlay", null); // TASKS.csv #1003 — the Evidence overlay pane's recipe
+  const [customLayers, setCustomLayers] = useBoxField(box, "customLayers", []); // plain {id,name,rows} mirror for save/load; ViewerModule owns the live three.js groups
   // TASKS.csv #3424 — assays, survey and a custom layer's rows may be held as a Table (lib/rowTable.js): readers get rows on demand (rowsOf, the
   // same array every call), setters take rows or a function of the rows, as before; save / load / undo / tabs keep the value as held (fieldState)
   const setAssaysRows = useCallback((u) => setAssays(typeof u === "function" ? (p) => u(rowsOf(p)) : u), []);
   const setSurveyRows = useCallback((u) => setSurvey(typeof u === "function" ? (p) => u(rowsOf(p)) : u), []);
   const setCustomLayersRows = useCallback((u) => setCustomLayers((p) => internalLayers(typeof u === "function" ? u(publishedLayers(p)) : u)), []);
+  setAssaysRows.field = "assays"; setSurveyRows.field = "survey"; setCustomLayersRows.field = "customLayers"; // #5487 — whole values: checked against newer work when late
   // saved (non-secret) connection profiles — TASKS.csv #1081: kept on this computer (lib/dbProfiles.js), not in the project
   const [dbConnections, setDbConnectionsState] = useState(() => readDbProfiles());
   const setDbConnections = useCallback((upd) => setDbConnectionsState((prev) => { const next = typeof upd === "function" ? upd(prev) : upd; writeDbProfiles(next); return next; }), []);
@@ -246,7 +252,7 @@ export function StoreProvider({ children }) {
   // ${value}`). A plain array of ids, not a richer "intercepts" table, since the intercepts themselves
   // are still derived on demand from layers.litho/layers.alt + the current desurveyed traces, not
   // stored as their own data — this is just the user's review/exclude decisions layered on top.
-  const [excludedIntercepts, setExcludedIntercepts] = useState([]);
+  const [excludedIntercepts, setExcludedIntercepts] = useBoxField(box, "excludedIntercepts", []);
   const toggleExcludedIntercept = useCallback((id) => {
     setExcludedIntercepts((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   }, []);
@@ -256,7 +262,7 @@ export function StoreProvider({ children }) {
   // supports this per-point via SurfacePointsTable's `nugget` field (higher nugget = looser fit,
   // verified directly against the installed gempy package before wiring the sidecar endpoint), so
   // marking an intercept "soft" here sets a real solver-level tolerance, not just a UI label.
-  const [softIntercepts, setSoftIntercepts] = useState([]);
+  const [softIntercepts, setSoftIntercepts] = useBoxField(box, "softIntercepts", []);
   const toggleSoftIntercept = useCallback((id) => {
     setSoftIntercepts((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   }, []);
@@ -272,7 +278,7 @@ export function StoreProvider({ children }) {
   // between every run, which is the workflow this row exists to remove.
   // Same plain-array-of-ids shape as the two lists above: the intercepts themselves are still derived
   // on demand from layers.litho/layers.alt, so this stores decisions, never a copy of the data.
-  const [interceptSets, setInterceptSets] = useState([]);
+  const [interceptSets, setInterceptSets] = useBoxField(box, "interceptSets", []);
   const addInterceptSet = useCallback((name) => {
     const id = `iset_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setInterceptSets((p) => [...p, { id, name, ids: [] }]);
@@ -308,7 +314,7 @@ export function StoreProvider({ children }) {
   // without re-deriving it from `l`/the section line later). A section is auto-registered (via
   // upsertSection) the moment it's launched from ViewerModule's "Draw cross-section" tool, so drawn
   // contacts always have somewhere to persist to — see ViewerModule's launchSection/reopenSection.
-  const [sections, setSections] = useState([]);
+  const [sections, setSections] = useBoxField(box, "sections", []);
   // TASKS.csv #240 — user report, real screenshot: a single "slice series (fence)" run against a
   // large voxel model produced 3144 individual sections, flooding the flat Cross-sections list (one
   // DOM row each) and giving no easy way to clear them out again. sectionGroups is a small parallel
@@ -318,7 +324,7 @@ export function StoreProvider({ children }) {
   // an entire run in one action instead of hundreds of individual deletes. A manually drawn section
   // (ViewerModule's "Draw cross-section" tool) has no groupId and still renders as its own row, same
   // as before this row existed.
-  const [sectionGroups, setSectionGroups] = useState([]);
+  const [sectionGroups, setSectionGroups] = useBoxField(box, "sectionGroups", []);
   const upsertSection = useCallback((section) => {
     setSections((p) => {
       const i = p.findIndex((s) => s.id === section.id);
@@ -347,7 +353,7 @@ export function StoreProvider({ children }) {
     setSections((p) => p.map((s) => order.has(s.id) ? { ...s, name: `${baseName} ${order.get(s.id) + 1}` } : s));
   }, []);
   // TASKS.csv #3678 — sections along a bent line, their own list (lib/projectFields.js)
-  const [bentSections, setBentSections] = useState([]);
+  const [bentSections, setBentSections] = useBoxField(box, "bentSections", []);
   const addSectionGroup = useCallback((name) => {
     const id = `sectgrp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setSectionGroups((p) => [...p, { id, name }]);
@@ -371,7 +377,7 @@ export function StoreProvider({ children }) {
   // arrays) so it round-trips through save/open. `viewerUiStateSeq` bumps on newProject/openProject so
   // ViewerModule knows a fresh load happened and should re-hydrate (or reset to defaults) instead of
   // treating it as just another local edit.
-  const [viewerUiState, setViewerUiState] = useState(null);
+  const [viewerUiState, setViewerUiState] = useBoxField(box, "viewerUiState", null);
   const [viewerUiStateSeq, setViewerUiStateSeq] = useState(0);
 
   // TASKS.csv #101 — which Viewport element (if any) the Layout page's grid overlay is bound to, plus
@@ -402,7 +408,7 @@ export function StoreProvider({ children }) {
   // persist in the project file independent of whatever the viewer happens to be showing right now.
   // Each theme: { id, name, layerVisible, categoryFilter, numericRange, legendOverride, visibleHoles,
   // customVisible, assayVisible, assayDisplayElement, gridConfig, camState: {theta,phi,radius,target:{x,y,z}} }
-  const [themes, setThemes] = useState([]);
+  const [themes, setThemes] = useBoxField(box, "themes", []);
   const addTheme = useCallback((theme) => {
     const id = `theme_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setThemes((p) => [...p, { ...theme, id }]);
@@ -416,7 +422,7 @@ export function StoreProvider({ children }) {
   // just above, but bundling a full snapshot of layoutElements instead of viewer display state — a
   // reusable page starting point (company letterhead + north arrow + scale bar + legend placement,
   // say) that a project can be seeded from without hand-rebuilding it every time.
-  const [layoutTemplates, setLayoutTemplates] = useState([]);
+  const [layoutTemplates, setLayoutTemplates] = useBoxField(box, "layoutTemplates", []);
   const addLayoutTemplate = useCallback((name, elements, format = null) => { // format: TASKS.csv #1868 / #1487 — the paper size and orientation it was made at
     const id = `layouttpl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setLayoutTemplates((p) => [...p, { id, name, elements, ...(format ? { format } : {}) }]);
@@ -434,7 +440,7 @@ export function StoreProvider({ children }) {
   // visible, dataUrl, drapeMode }. drapeMode (TASKS.csv #81) is "flat" (default — a plane at
   // `elevation`, the original #24 behavior) or "terrain" (conform to the loaded `terrain` surface
   // below instead, ignoring `elevation`; only meaningful once a terrain surface actually exists).
-  const [rasters, setRasters] = useState([]);
+  const [rasters, setRasters] = useBoxField(box, "rasters", []);
   const terrainRef = useRef(null); // #1761 — filled once the terrain state is declared below
   // TASKS.csv #3854 — the data credit on every page added (addLayoutPages below, and a viewport's own new page). Its code (lib/credits.js, lib/creditLine.js)
   // is loaded just after startup, not in the startup bundle (it put 6.7 kB there): a page added before it arrives gets the credit as soon as it does.
@@ -467,7 +473,7 @@ export function StoreProvider({ children }) {
   // elevation, visible, drapeMode }. drapeMode mirrors rasters' "flat"/"terrain" (#81) — a boundary
   // more often wants to sit ON the ground than a raster drape does, but "flat" stays the default for
   // consistency with every other importer in the app.
-  const [boundaries, setBoundaries] = useState([]);
+  const [boundaries, setBoundaries] = useBoxField(box, "boundaries", []);
   const addBoundary = useCallback((boundary) => {
     const id = `boundary_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setBoundaries((p) => [...p, { color: "#e2a63c", opacity: 1, elevation: 0, visible: true, drapeMode: "flat", ...boundary, id }]);
@@ -486,7 +492,7 @@ export function StoreProvider({ children }) {
   // sourceEpsg, reprojected }. Coordinates are project-CRS, rounded to 1 cm at import (mapLayers.js).
   // Same persistence treatment as rasters: saved/autosaved, NOT in the undo snapshot (a 100-polygon map
   // is thousands of vertices, and undo JSON-compares its tracked fields on every edit).
-  const [mapLayers, setMapLayers] = useState([]);
+  const [mapLayers, setMapLayers] = useBoxField(box, "mapLayers", []);
   // TASKS.csv #1438 (review #1352) — with no terrain a map is drawn flat at its elevation, which was 0 m: on Silvertip 1,400 m
   // under the collars. A new map starts at the median collar elevation (else the surface samples'); the card's Elev. changes it.
   // TASKS.csv #1823 (review #1646, Kodiak) — with no collars, the top of the block models under the layer's box (the median rock-chip
@@ -507,7 +513,7 @@ export function StoreProvider({ children }) {
   // entry per imported file: { id, name, visible, size, snapToTerrain, rows: [{ x, y, z|null, dip, dipDir,
   // strike, type, cls, comment }] }. z is null where the file had no elevation; the renderer then sits
   // the symbol on the terrain.
-  const [surfaceStructures, setSurfaceStructures] = useState([]);
+  const [surfaceStructures, setSurfaceStructures] = useBoxField(box, "surfaceStructures", []);
   const addSurfaceStructureSet = useCallback((set) => {
     const id = `surfstruct_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setSurfaceStructures((p) => [...p, { visible: true, size: 25, snapToTerrain: true, ...set, id }]);
@@ -521,7 +527,7 @@ export function StoreProvider({ children }) {
   // (known true dip/dip-direction), independent of any specific drillhole or core interval — the
   // CoreOrientationCalculator picks from these as the "known" attitude it calibrates a non-oriented
   // core run's rotational offset against. { id, label, dipDirDeg, dipDeg, notes }.
-  const [fieldStructuralRefs, setFieldStructuralRefs] = useState([]);
+  const [fieldStructuralRefs, setFieldStructuralRefs] = useBoxField(box, "fieldStructuralRefs", []);
   const addFieldRef = useCallback((ref) => {
     const id = `fieldref_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setFieldStructuralRefs((p) => [...p, { label: "", dipDirDeg: 0, dipDeg: 0, notes: "", ...ref, id }]);
@@ -539,16 +545,16 @@ export function StoreProvider({ children }) {
   // fieldStructuralRefs just above: rarely-edited reference data, not frequently-edited geometry.
   // `color` is the group's own surface/legend color; raw intervals keep their per-code colors in 3D
   // (grouping is a modelling-input convenience, not a recolor of the raw log).
-  const [lithoGroups, setLithoGroups] = useState([]);
+  const [lithoGroups, setLithoGroups] = useBoxField(box, "lithoGroups", []);
   // TASKS.csv #451 — per-survey metadata for geophys_pts, keyed by the survey's _src: { method, units, zMeaning }
-  const [geophysSurveys, setGeophysSurveys] = useState({});
+  const [geophysSurveys, setGeophysSurveys] = useBoxField(box, "geophysSurveys", {});
   const updateGeophysSurvey = useCallback((key, patch) => setGeophysSurveys((p) => ({ ...p, [key]: { ...(p[key] || {}), ...patch } })), []);
   // TASKS.csv #400 — certified values per standard (CRM) and element, from its certificate: {[std]: {[symbol]: {mean, sd}}}
-  const [crmCertificates, setCrmCertificates] = useState({});
+  const [crmCertificates, setCrmCertificates] = useBoxField(box, "crmCertificates", {});
   const setCrmCertificate = useCallback((std, symbol, cert) => setCrmCertificates((p) => ({ ...p, [std]: { ...(p[std] || {}), [symbol]: cert } })), []);
   // TASKS.csv #322 — DC/IP survey lines kept in the project: { id, name, readings, rho, ip, line, opts, savedAt, section? }.
   // Upserted by name, so re-importing or re-inverting a line replaces its entry rather than piling up copies.
-  const [dcipLines, setDcipLines] = useState([]);
+  const [dcipLines, setDcipLines] = useBoxField(box, "dcipLines", []);
   const saveDcipLine = useCallback((entry) => setDcipLines((p) => {
     const i = p.findIndex((l) => l.name === entry.name);
     if (i < 0) return [...p, { id: newDcipLineId(), ...entry }];
@@ -564,16 +570,16 @@ export function StoreProvider({ children }) {
     return true;
   }, []);
   // TASKS.csv #503 — AI / CCPI least-altered boxes + protolith map (null = provisional defaults)
-  const [alterationBoxes, setAlterationBoxes] = useState(null);
+  const [alterationBoxes, setAlterationBoxes] = useBoxField(box, "alterationBoxes", null);
   // TASKS.csv #599 — modelling codes ({ codes, assign, ties }, see lib/modellingCodes.js)
-  const [modellingCodes, setModellingCodes] = useState({ codes: [], assign: {}, ties: [] });
+  const [modellingCodes, setModellingCodes] = useBoxField(box, "modellingCodes", { codes: [], assign: {}, ties: [] });
   // TASKS.csv #650 — named structural trends + which one each model uses (see lib/projectFields.js)
-  const [structuralTrends, setStructuralTrends] = useState({ trends: [], use: {} });
-  const [modelGuide, setModelGuide] = useState(emptyGuide); // TASKS.csv #4032 — the guide's place (view: saved, no Undo step, no unsaved prompt)
+  const [structuralTrends, setStructuralTrends] = useBoxField(box, "structuralTrends", { trends: [], use: {} });
+  const [modelGuide, setModelGuide] = useBoxField(box, "modelGuide", emptyGuide); // TASKS.csv #4032 — the guide's place (view: saved, no Undo step, no unsaved prompt)
   const guideSet = useMemo(() => guideSetters(setModelGuide), []);
-  const [interpretations, setInterpretations] = useState(null); // TASKS.csv #5301 — null until the first Duplicate (lib/interpretations.js)
-  const [stratStack, setStratStack] = useState(emptyStack); // TASKS.csv #4025 — the Strat. stack: { units, breaks } (lib/stratStack.js)
-  const [explicitSurfaces, setExplicitSurfaces] = useState([]); // TASKS.csv #811
+  const [interpretations, setInterpretations] = useBoxField(box, "interpretations", null); // TASKS.csv #5301 — null until the first Duplicate (lib/interpretations.js)
+  const [stratStack, setStratStack] = useBoxField(box, "stratStack", emptyStack); // TASKS.csv #4025 — the Strat. stack: { units, breaks } (lib/stratStack.js)
+  const [explicitSurfaces, setExplicitSurfaces] = useBoxField(box, "explicitSurfaces", []); // TASKS.csv #811
   const addLithoGroup = useCallback((group) => {
     const id = `lgrp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setLithoGroups((p) => [...p, { name: "Group", color: nextGroupColour(p, group?.name), codes: [], ...group, id }]); // #1377
@@ -593,7 +599,7 @@ export function StoreProvider({ children }) {
   // through the existing voxelModels list instead (addVoxelModel) — no new shape needed there, since
   // an OMF tensor grid + a chosen numeric cell attribute is exactly the same {x,y,z,dx,dy,dz,value}
   // cell shape the UBC/CSV voxel importers already produce.
-  const [omfObjects, setOmfObjects] = useState([]);
+  const [omfObjects, setOmfObjects] = useBoxField(box, "omfObjects", []);
   const addOmfObject = useCallback((obj) => {
     const id = `omf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setOmfObjects((p) => [...p, { color: "#5a9bd4", visible: true, ...obj, id }]);
@@ -608,7 +614,7 @@ export function StoreProvider({ children }) {
   // since ViewerModule needs real per-vertex heights to build actual terrain geometry, not a flat
   // colour-mapped plane like raster drapes (#24). { id, name, bbox:[xmin,ymin,xmax,ymax], gridW, gridH,
   // elevations: number[] (row-major, row 0 = bbox's north/ymax edge), visible, opacity, color }.
-  const [terrain, setTerrain] = useState(null);
+  const [terrain, setTerrain] = useBoxField(box, "terrain", null);
   terrainRef.current = terrain; // TASKS.csv #1761 — read by addRaster
   const addTerrain = useCallback((t) => {
     const id = `terrain_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -629,10 +635,10 @@ export function StoreProvider({ children }) {
   // lives here as its own small set of fields instead of on a per-item object. min/max default to null
   // (meaning "derive from the live data", same behavior as before this existed) until the user
   // explicitly overrides them via the same Range inputs VoxelLegendEditor already provides.
-  const [geophysPtsStops, setGeophysPtsStops] = useState([]);
-  const [geophysPtsColorMode, setGeophysPtsColorMode] = useState("continuous");
-  const [geophysPtsMin, setGeophysPtsMin] = useState(null);
-  const [geophysPtsMax, setGeophysPtsMax] = useState(null);
+  const [geophysPtsStops, setGeophysPtsStops] = useBoxField(box, "geophysPtsStops", []);
+  const [geophysPtsColorMode, setGeophysPtsColorMode] = useBoxField(box, "geophysPtsColorMode", "continuous");
+  const [geophysPtsMin, setGeophysPtsMin] = useBoxField(box, "geophysPtsMin", null);
+  const [geophysPtsMax, setGeophysPtsMax] = useBoxField(box, "geophysPtsMax", null);
 
   // ---- Voxel / block models (TASKS.csv #27/#28) — UBC-GIF mesh+model imports and block-model CSV
   // imports (src/lib/voxel.js) both land here as the same shape: a flat list of world-space cells
@@ -646,7 +652,7 @@ export function StoreProvider({ children }) {
   // edits (moving a Layout element, say) noticeably slower. Voxel models still save/load with the
   // project like everything else; they just don't participate in Ctrl+Z or the tab "unsaved changes"
   // dot, the same documented tradeoff themes/dbConnections/layoutTemplates already accept.
-  const [voxelModels, setVoxelModels] = useState([]);
+  const [voxelModels, setVoxelModels] = useBoxField(box, "voxelModels", []);
   groundRef.current = { collars, surfaceSamples, voxelModels }; // TASKS.csv #1823 — read by addMapLayer
   // TASKS.csv #400 — collar hole ids are real drillholes: the QAQC classifier must never read one as a QC
   // insert because of its name ("BLK-22-01").
@@ -743,14 +749,14 @@ export function StoreProvider({ children }) {
   // project. Both break the single-file-project property that makes a .geostrix.json easy to email to
   // a colleague or attach to an assessment report, and the measured cost doesn't justify it — see this
   // row's TASKS.csv notes for the actual byte counts.
-  const [generatedSurfaces, setGeneratedSurfaces] = useState([]);
+  const [generatedSurfaces, setGeneratedSurfaces] = useBoxField(box, "generatedSurfaces", []);
   const [surfaceIds, setSurfaceIds] = useState([]); // TASKS.csv #3494 (#3082) — the ids of the model surfaces, so Undo / Redo can take one away or bring it back (the meshes stay in ViewerModule)
   // TASKS.csv #89's own note deferred domain persistence to #52 ("a domain referencing a fault by id
   // can't outlive a session regardless" while surfaces themselves weren't saved). Now that surfaces
   // persist, their ids are stable across a save/reload, so the domains that reference them can persist
   // too. Small (a handful of named partitions), but kept beside generatedSurfaces because it is
   // meaningless without them.
-  const [modelDomains, setModelDomains] = useState([]);
+  const [modelDomains, setModelDomains] = useBoxField(box, "modelDomains", []);
 
   // TASKS.csv #188 — drillhole planning / targeting module. Planned holes are just a collar + a
   // straight-line design orientation (azimuth/dip/length) — no downhole survey exists yet since
@@ -761,9 +767,9 @@ export function StoreProvider({ children }) {
   // voxelModels this DOES participate in undo/redo and the tab-dirty indicator — see undoSnapshot/
   // applySnapshot/the undo-tracking effect below, where it's added alongside `sections` (another
   // small user-authored list).
-  const [plannedHoles, setPlannedHoles] = useState([]);
-  const [designLines, setDesignLines] = useState([]); // TASKS.csv #1342
-  const [designStrings, setDesignStrings] = useState([]); // TASKS.csv #1876
+  const [plannedHoles, setPlannedHoles] = useBoxField(box, "plannedHoles", []);
+  const [designLines, setDesignLines] = useBoxField(box, "designLines", []); // TASKS.csv #1342
+  const [designStrings, setDesignStrings] = useBoxField(box, "designStrings", []); // TASKS.csv #1876
   const addPlannedHole = useCallback((hole) => {
     const id = `plan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setPlannedHoles((p) => [...p, { name: `PLAN-${p.length + 1}`, x: 0, y: 0, z: 0, azimuth: 0, dip: -60, length: 100, notes: "", ...hole, id }]);
@@ -793,7 +799,7 @@ export function StoreProvider({ children }) {
   // section. Grouping by individual imported CSV (_src) rather than whole layer-type was considered
   // and is more powerful, but a bigger lift (see #76's TASKS.csv note) — this is the v1 scope.
   // Each: { id, name, keys: string[], collapsed }.
-  const [layerGroups, setLayerGroups] = useState([]);
+  const [layerGroups, setLayerGroups] = useBoxField(box, "layerGroups", []);
   const addLayerGroup = useCallback((name) => {
     const id = `lgroup_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setLayerGroups((p) => [...p, { id, name: name || "New group", keys: [], collapsed: false }]);
@@ -820,11 +826,12 @@ export function StoreProvider({ children }) {
   // reading/writing through to the active page's elements now instead of one global array.
   // switchLayoutPage/addLayoutPage/renameLayoutPage/deleteLayoutPage are defined further down (after
   // the undo history, which they use — see that section for why).
-  const [layoutPages, setLayoutPages] = useState([{ id: "page_initial", name: "Page 1", elements: DEFAULT_LAYOUT_ELEMENTS }]);
-  const [activeLayoutPageId, setActiveLayoutPageId] = useState("page_initial");
+  const [layoutPages, setLayoutPages] = useBoxField(box, "layoutPages", [{ id: "page_initial", name: "Page 1", elements: DEFAULT_LAYOUT_ELEMENTS }]);
+  const [activeLayoutPageId, setActiveLayoutPageId] = useBoxField(box, "activeLayoutPageId", "page_initial");
   const layoutElements = layoutPages.find((p) => p.id === activeLayoutPageId)?.elements || [];
   const setLayoutElements = useLatestCallback((updater) => {
-    setLayoutPages((pages) => pages.map((p) => (p.id === activeLayoutPageId
+    const at = liveRef.current.activeLayoutPageId; // #5487 — not the render's: a late write is another project's
+    setLayoutPages((pages) => pages.map((p) => (p.id === at
       ? { ...p, elements: typeof updater === "function" ? updater(p.elements) : updater }
       : p)));
   });
@@ -836,9 +843,10 @@ export function StoreProvider({ children }) {
   const sysLayoutPagesRef = useRef(null);
   const setLayoutPagesQuietly = useLatestCallback((fn) => setLayoutPages((pages) => { const next = fn(pages); if (next === pages || next.every((p, i) => p === pages[i]) && next.length === pages.length) return pages; sysLayoutPagesRef.current = next; return next; }));
   const setLayoutElementsQuietly = useLatestCallback((updater, { derived = false } = {}) => {
+    const at = liveRef.current.activeLayoutPageId;
     setLayoutPages((pages) => {
       let changed = false;
-      const next = pages.map((p) => { if (p.id !== activeLayoutPageId) return p; const els = typeof updater === "function" ? updater(p.elements) : updater; if (els === p.elements) return p; changed = true; return { ...p, elements: els }; });
+      const next = pages.map((p) => { if (p.id !== at) return p; const els = typeof updater === "function" ? updater(p.elements) : updater; if (els === p.elements) return p; changed = true; return { ...p, elements: els }; });
       if (!changed) return pages;
       sysLayoutPagesRef.current = next;
       if (derived) derivedFrom.current.set(next, pages);
@@ -1049,7 +1057,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #630 — georeferenced vertical images (scanned / exported cross-sections) standing in the 3D view. Each:
   // { id, name, dataUrl (JPEG/PNG, longest side <= 4096 px), width, height, corners: [[x,y,z] TL, TR, BR, BL] in the
   // project CRS, line: { a: {x,y}, b: {x,y} }, opacity, visible, rmse }. Saved like map layers, not in Undo (images).
-  const [sectionImages, setSectionImages] = useState([]);
+  const [sectionImages, setSectionImages] = useBoxField(box, "sectionImages", []);
   const addSectionImage = useCallback((img) => {
     const id = `secimg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setSectionImages((p) => [...p, { opacity: 1, visible: true, ...img, id }]);
@@ -1233,7 +1241,7 @@ export function StoreProvider({ children }) {
   }, []);
   const setProjectName = useCallback((name) => setProject((p) => ({ ...p, name })), []);
   // #4681 — a changed title is an edit (a save also sets one, so extraDirtyValues leaves it out)
-  const setProjectTitle = useCallback((title) => { if (withProjectTitle(liveRef.current.project, title) !== liveRef.current.project) { noteEdit(); setActiveTabDirty(true); } setProject((p) => withProjectTitle(p, title)); }, []);
+  const setProjectTitle = useCallback((title) => { if (!box.into && withProjectTitle(liveRef.current.project, title) !== liveRef.current.project) { noteEdit(); setActiveTabDirty(true); } setProject((p) => withProjectTitle(p, title)); }, []);
   // TASKS.csv #3496 — a sample's data owner's credit, kept with the project (saved in the project file; Layout's {credits} prints it); "" removes it
   // TASKS.csv #3409 — the QC links a link table gave (sample id -> parent sample id / QC category), kept with the project so assays imported later pair up; null / empty removes them
   const setProjectQcLinks = useCallback((qcLinks) => setProject((p) => { const { qcLinks: _old, ...rest } = p; return qcLinks && (Array.isArray(qcLinks) ? qcLinks.length : qcLinks.ids?.length) ? { ...rest, qcLinks } : rest; }), []); // the packed shape of lib/qcLinks.js packLinks: parallel arrays
@@ -1355,7 +1363,6 @@ export function StoreProvider({ children }) {
   if (!projectKeyRef.current) projectKeyRef.current = newProjectKey();
   const tabKeysRef = useRef(new Map()); // tab id -> its project's key (the shown tab's is set after each render, below)
   const bindRef = useRef(null); // TASKS.csv #5487 — the writers of the shown project (lib/boundWriters.js)
-  if (!bindRef.current) bindRef.current = createWriterBinding(projectKeyRef);
   const restoreKeyRef = useRef(null); // a tab coming forward keeps its key: set just before its payload is loaded
   // TASKS.csv #3963 — the tab that holds a project (null once it is closed): where a job's early notices go, whichever tab is shown now
   const tabIdOfProjectKey = useCallback((key) => (key == null ? null : key === projectKeyRef.current ? activeTabIdRef.current : [...tabKeysRef.current].find(([, k]) => k === key)?.[0] || null), []);
@@ -1377,6 +1384,7 @@ export function StoreProvider({ children }) {
     const has = (list) => !!list?.some((s) => s.id === id), shown = activeTabIdRef.current;
     const loading = projectLoadingRef.current || tabKeysRef.current.get(shown) !== projectKeyRef.current;
     heldDraftsRef.current.delete(id);
+    lateRef.current.writer?.flush(); // #5487
     if (!loading && has(liveRef.current.sections)) { setProject((p) => withSectionDraft(p, id, draft)); return; }
     const tab = autosaveTabsRef.current.workspaceTabs.find((t) => t.id !== shown && t.payload && has(t.payload.sections));
     if (!tab) { heldDraftsRef.current.set(id, draft); return; }
@@ -1592,6 +1600,7 @@ export function StoreProvider({ children }) {
   const switchNow = useLatestCallback((tabId, stashed, expanded) => {
     const target = workspaceTabs.find((t) => t.id === tabId);
     if (!target || tabId === activeTabId) return;
+    lateRef.current.writer?.flush(); // #5487 — a late write not yet in the payload goes in first
     const current = snapshotCurrentPayload();
     if (!loadTabOrSay(tabId, expanded && target.payload === stashed ? expanded : target.payload, target.name)) return;
     // TASKS.csv #3885 — the tab coming forward drops its stored payload (payload: null, as every active tab: its data is live now). It kept it, so the tab list
@@ -1837,10 +1846,8 @@ export function StoreProvider({ children }) {
   const runningJobs = useCallback(() => jobsRef.current.running().map((j) => j.label), []), dropJobs = useCallback(() => jobsRef.current.drop(), []); // #5465
   // TASKS.csv #5436 — several files or records imported one after another belong to the project they started in. const gone = startBatch(); then
   // gone() before each next one (and after an await, before anything is added): true once another project is shown, said once unless quiet.
-  const startBatch = useCallback(() => {
-    const tok = getProjectToken();
-    return importBatch(() => isSameProject(tok), (text) => setJobNotes((p) => [...p.slice(-2), { id: `batch_${Date.now()}`, level: "warning", text }]));
-  }, []); // both stable
+  const batchFor = useCallback((tok) => importBatch(() => isSameProject(tok), (text) => setJobNotes((p) => [...p.slice(-2), { id: `batch_${Date.now()}`, level: "warning", text }])), []);
+  const startBatch = useCallback(() => batchFor(getProjectToken()), []); // all stable
   // After each render: the shown tab holds the live key; a key no tab holds any more is a project closed (its tab gone) or replaced (its tab holds
   // another now: File > Open into the empty tab, a reprojection): its jobs are cancelled. Then the jobs waiting for the shown project land.
   useLayoutEffect(() => {
@@ -2075,6 +2082,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3932 — a label (a string: what an AI app did, "Claude Desktop: added section 'A-A'") names the step for the Undo button's tooltip (peekUndo)
   const undoStepLabels = useRef(new WeakMap()); // #3932 — step (its before-snapshot) -> label
   const commitUndoBurst = useLatestCallback((label) => {
+    if (box.into) return; // #5487 — a late write is another project's
     if (undoDebounceTimer.current) { clearTimeout(undoDebounceTimer.current); undoDebounceTimer.current = null; }
     if (!undoBeforeBurst.current) { if (typeof label === "string" && label && lastOwnStep.current) undoStepLabels.current.set(lastOwnStep.current, label.slice(0, 160)); lastOwnStep.current = null; return; } // #3935
     lastOwnStep.current = null;
@@ -2137,6 +2145,23 @@ export function StoreProvider({ children }) {
     if (undoDebounceTimer.current) clearTimeout(undoDebounceTimer.current);
     undoDebounceTimer.current = setTimeout(commitUndoBurst, UNDO_DEBOUNCE_MS);
   }, [...UNDO_KEYS.map((k) => live[k]), surfaceIds]); // #448 (always the same length); #463: layoutPages; surfaceIds: #3494
+  // TASKS.csv #5487 — a project shown again with late writes in it: one undo step for each job's, after the load above has been taken as the start
+  useLayoutEffect(() => {
+    const steps = lateRef.current.writer?.taken(activeTabId);
+    if (!steps?.length) return;
+    const base = undoSnapshot(), snaps = [];
+    let older = {}; // newest first: an older step's value of a field wins
+    for (let i = steps.length - 1; i >= 0; i--) {
+      older = { ...older, ...steps[i].before };
+      const snap = { ...base };
+      let any = false;
+      for (const k of UNDO_KEYS) if (k in older) { snap[k] = older[k]; any = true; }
+      if ("generatedSurfaces" in older) snap.surfaceIds = (older.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null);
+      if (any) snaps.unshift(snap);
+    }
+    for (const snap of snaps) { undoPast.current.push(snap); undoPastAt.current.push(Date.now()); }
+    if (snaps.length) setUndoCount(undoPast.current.length);
+  }, [activeTabId]);
   useLayoutEffect(() => { activePageSeen.current = activeLayoutPageId; }, [activeLayoutPageId]); // #3935 — after the watcher above: a step starts with the page it was made on
 
   const applySnapshot = useCallback((snap, showPage) => { // showPage: #3935
@@ -2248,7 +2273,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3935 — none of them clears the history any more (a switch, an add and a delete each did, so Ctrl+Z after a one-click sheet
   // could not take back the work before it). The history holds the whole pages list (#463), so a switch needs no step: an Undo shows the
   // page it changes (lib/layoutPageUndo.js). An add or a delete is a step of its own: the edit before it is closed first.
-  const pageStep = () => { commitUndoBurst(); undoOwnStep.current = true; };
+  const pageStep = () => { if (box.into) return; commitUndoBurst(); undoOwnStep.current = true; }; // box.into: #5487
   const switchLayoutPage = useLatestCallback((pageId) => {
     setActiveLayoutPageId(pageId);
   });
@@ -2295,23 +2320,24 @@ export function StoreProvider({ children }) {
     pageStep(); // #3935
     setLayoutPages((p) => [...p, ...withIds]);
     setActiveLayoutPageId(withIds[0].id);
-    if (!credited) creditLater(withIds.map((p) => p.id)); // #3854 — added before the credit's code arrived
+    if (!credited && !box.into) creditLater(withIds.map((p) => p.id)); // #3854 — added before the credit's code arrived
     return withIds.map((p) => p.id);
   });
   // Closing the last page is treated as resetting to one fresh blank page rather than leaving zero —
   // same reasoning as closeWorkspaceTab's "last tab closed" branch above.
   const deleteLayoutPage = useLatestCallback((id) => { // TASKS.csv #1636 — or a list of ids (a generated batch)
     const gone = new Set(Array.isArray(id) ? id : [id]);
-    if (!layoutPages.some((p) => gone.has(p.id))) return; // #3935 — nothing to delete: no step
+    const at = liveRef.current.activeLayoutPageId;
+    if (!liveRef.current.layoutPages.some((p) => gone.has(p.id))) return; // #3935 — nothing to delete: no step
     pageStep(); // #3935 — the page bar says 'Ctrl+Z undoes this', and now it does
     setLayoutPages((pages) => {
       const remaining = pages.filter((p) => !gone.has(p.id));
       if (!remaining.length) {
         const freshId = `page_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        if (gone.has(activeLayoutPageId)) setActiveLayoutPageId(freshId);
+        if (gone.has(at)) setActiveLayoutPageId(freshId);
         return [{ id: freshId, name: "Page 1", elements: DEFAULT_LAYOUT_ELEMENTS }];
       }
-      if (gone.has(activeLayoutPageId)) setActiveLayoutPageId(remaining[0].id);
+      if (gone.has(at)) setActiveLayoutPageId(remaining[0].id);
       return remaining;
     });
   });
@@ -2405,6 +2431,44 @@ export function StoreProvider({ children }) {
     // TASKS.csv #3110 — a NEW calculated element's Add (GeochemModule): its own undo step, holding a token instead of the old assay table
     setAssaysWithInverse: (next, symbol) => { commitUndoBurst(); undoIntent.current = { next, token: calcUndoToken(next, symbol) }; setAssays(next); },
   };
-  bindRef.current(value); // TASKS.csv #5487
+  // TASKS.csv #5487 — a writer taken for a project no longer shown: its write goes into that project (lib/lateWrites.js)
+  const onStale = useLatestCallback((name, visit, fn, args) => {
+    const tabNow = (id) => autosaveTabsRef.current.workspaceTabs.find((t) => t.id === id);
+    const note = (text, level = "warning") => setJobNotes((p) => [...p.slice(-2), { id: `late_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, level, text }]);
+    return lateRef.current.writer?.write(name, visit, fn, args, {
+      revs: lateRef.current.revs,
+      pending: () => tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current,
+      later: (f) => tabSyncWaitersRef.current.push(f),
+      tabOf: (key) => { const t = tabNow(backgroundTabOfKey(key)); return t?.payload ? t : null; },
+      tabById: tabNow,
+      expand: (tab) => fieldsFromPayload(tab.payload, tab.name),
+      pack: payloadFromFields,
+      put: (tab, payload, fields) => { tab.payload = payload; tab.dirty = true; tab.name = fields.project?.name || tab.name; setWorkspaceTabs((p) => p.slice()); }, // in place: every reader of the tabs has it at once
+      edited: (tab) => noteEdit(tab.id),
+      // the writer as it is, with the fields and the refs that mirror them standing for its project's
+      run: (into, write, a) => {
+        const d = into.fields, was = [liveRef.current, terrainRef.current, groundRef.current, dcipLinesRef.current, collarsLive.current, creditStateRef.current];
+        box.into = into;
+        liveRef.current = d; terrainRef.current = d.terrain; groundRef.current = d; dcipLinesRef.current = d.dcipLines; collarsLive.current = d.collars;
+        creditStateRef.current = { terrain: d.terrain, rasters: d.rasters, dataCredit: d.project?.dataCredit || "" };
+        try { return write(...a); } finally {
+          box.into = null;
+          [liveRef.current, terrainRef.current, groundRef.current, dcipLinesRef.current, collarsLive.current, creditStateRef.current] = was;
+        }
+      },
+      own: (how, key, write, a) => {
+        if (how === "job") return write({ ...a[0], key });
+        if (how === "batch") return batchFor({ key });
+        // one slot, session only: a late "none" never clears another project's request
+        return setLastImplicitRequestRaw((p) => (a[0] ? { ...a[0], projectToken: { key } } : p && p.projectToken?.key !== key ? p : null));
+      },
+      say: (kind, tab) => note(kind === "added" ? tr("Finished for \"{project}\", which is open in another tab.", { project: tab.name })
+        : kind === "newer" ? tr("Not added to \"{project}\": it changed in the meantime.", { project: tab.name })
+        : kind === "refused" ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tab.name })
+        : tr("Not added: the project it was for is no longer open."), kind === "added" ? "info" : "warning"),
+    });
+  });
+  if (!bindRef.current) bindRef.current = createWriterBinding(projectKeyRef, onStale);
+  bindRef.current(value, lateRef.current.revs.see(projectKeyRef.current, live));
   return <StoreContext.Provider value={value}><ProjectJobsContext.Provider value={startProjectJob}>{children}</ProjectJobsContext.Provider></StoreContext.Provider>; // #3953
 }
