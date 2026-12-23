@@ -633,8 +633,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   return (
     <div data-bent={data.bent ? "" : undefined} style={{ height: tabId ? "100%" : "100vh", background: "#ffffff", color: "#1a2028", fontFamily: "'Exo 2', system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
       {/* TASKS.csv #3678 — view only so far: no drawing, planning, stepping, extent or Layout snapshot on a bent line, and what it leaves out is said */}
-      {data.bent && <><style>{`[data-bent] [data-section-group-row="draw"], [data-bent] [data-bent-off] { display: none !important; }`}</style>
-        <div role="note" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("View only.")}</div></>}
+      {data.bent && <><style>{`[data-bent] [data-section-group-row="draw"], [data-bent] [data-bent-off] { display: none !important; } @media print { [data-bent-note] { display: none !important; } }`}</style>
+        <div data-bent-note="" role="note" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("View only.")}</div></>}
       <div ref={toolbarRef} className="ge-section-toolbar" style={{ padding: "10px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-lg)", color: "#8a6a1f", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, boxSizing: "border-box", ...(drawing && toolbarHeight.current ? { height: toolbarHeight.current } : null) }}>
         <span>{data.title || tr("Cross-section")} <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)", marginLeft: 8 }}>{data.bent ? `±${inM(data.section?.corridor, data.section)}m` : tr("azimuth {v}° · buffer ±{v2}m", { v: data.section?.azimuth?.toFixed(0), v2: inM(data.section?.corridor, data.section) })}</span></span>
         <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

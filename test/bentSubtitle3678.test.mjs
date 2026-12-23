@@ -14,3 +14,9 @@ test("the bent figure's subtitle, in every language", () => {
     for (const k of [...KEYS, "Turn over 90°.", "Legs too short."]) assert.ok(dict[k] && dict[k] !== k, `${lang}: ${k}`);
   }
 });
+
+test("the window's 'View only.' note is not printed: it came out as a first page of its own in the PDF", () => {
+  const src = read("src/components/SectionWindow.jsx");
+  assert.match(src, /@media print \{ \[data-bent-note\] \{ display: none !important; \} \}/);
+  assert.match(src, /<div data-bent-note="" role="note"/);
+});
