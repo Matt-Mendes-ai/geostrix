@@ -659,7 +659,7 @@ export default function App() {
             {recovery.savedNewer?.length ? ` ${tr("{file} is newer than this copy.", { file: recovery.savedNewer[0].split(/[\\/]/).pop() })}` : ""}{/* #5404 */}
           </span>
           {recovery.savedNewer?.length > 0 && <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={openSavedFile}>{tr("Open the saved file")}</button>}
-          <button className={`gs-btn gs-btn--sm${recovery.savedNewer?.length ? "" : " gs-btn--primary"}`} onClick={doRestore}>{tr("Restore")}</button>
+          <button className={`gs-btn gs-btn--sm${recovery.savedNewer?.length ? "" : " gs-btn--primary"}`} onClick={doRestore}>{tr("Restore")}</button>{/* gs-primary-alt: #5404 — the saved file takes it when it is newer, never both */}
           <button className="gs-btn gs-btn--sm" onClick={doDiscardRecovery}>{tr("Discard…")}</button>
         </div>
       )}
