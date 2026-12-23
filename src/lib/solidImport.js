@@ -49,7 +49,8 @@ export function createOBJMeshParser() {
     if (!line || line.startsWith("#")) return;
     if (line.startsWith("v ")) {
       const p = line.slice(2).trim().split(/\s+/).map(Number);
-      if (p.length >= 3 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])) {
+      { // TASKS.csv #5475 — an unreadable v line keeps its number (NaN): later faces still name the right points
+        if (!(p.length >= 3 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]))) p[0] = p[1] = p[2] = NaN;
         if (nv * 3 + 3 > pos.length) { const b = new Float64Array(pos.length * 2); b.set(pos); pos = b; }
         pos[nv * 3] = p[0]; pos[nv * 3 + 1] = p[1]; pos[nv * 3 + 2] = p[2]; nv++;
       }
@@ -61,7 +62,7 @@ export function createOBJMeshParser() {
         const n = parseInt(tok.split("/")[0], 10);
         if (!Number.isFinite(n) || n === 0) return null;
         return n > 0 ? n - 1 : nv + n; // 1-based, or negative = relative to the end
-      }).filter((n) => n != null && n >= 0 && n < nv);
+      }).filter((n) => n != null && n >= 0 && n < nv && !Number.isNaN(pos[n * 3]));
       const bad = refs.length < toks.length || refs.length < 3;
       if (bad) badRefs++;
       if (refs.length < 3) return;

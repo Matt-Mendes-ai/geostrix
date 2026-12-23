@@ -379,8 +379,9 @@ export function createDXFMeshParser(opts = {}) {
       // vertex flag bit 128 = "this VERTEX carries a face record"; bit 64 = "it's a mesh vertex".
       // Falling back to "has any non-zero 71..74" covers writers that omit the flag.
       if ((vflags & 128 && !(vflags & 64)) || (!Number.isFinite(x) && f.some((n) => n !== 0))) poly.faces.push(f);
-      else if (Number.isFinite(x) && Number.isFinite(y)) poly.local.push(x, y, Number.isFinite(z) ? z : 0);
+      else if (Number.isFinite(x) && Number.isFinite(y) && !Number.isNaN(z)) poly.local.push(x, y, Number.isFinite(z) ? z : 0);
       else if (f.some((n) => n !== 0)) poly.faces.push(f);
+      else poly.local.push(NaN, NaN, NaN); // TASKS.csv #5475 — an unreadable mesh vertex keeps its number
     }
   };
   const finishPolyline = () => {
@@ -388,10 +389,10 @@ export function createDXFMeshParser(opts = {}) {
     if (!p || !p.polyface || !p.local.length || !p.faces.length) return;
     const b = bucket(p.layer);
     const gi = [];
-    for (let k = 0; k < p.local.length; k += 3) gi.push(b.vertex(p.local[k], p.local[k + 1], p.local[k + 2]));
+    for (let k = 0; k < p.local.length; k += 3) gi.push(Number.isFinite(p.local[k]) ? b.vertex(p.local[k], p.local[k + 1], p.local[k + 2]) : -1); // #5475
     p.faces.forEach((f) => {
       // negative index = invisible edge, a display hint only — magnitude is the real 1-based index
-      const idx = f.map((n) => Math.abs(n)).filter((n) => n >= 1 && n <= gi.length).map((n) => gi[n - 1]);
+      const idx = f.map((n) => Math.abs(n)).filter((n) => n >= 1 && n <= gi.length).map((n) => gi[n - 1]).filter((n) => n >= 0);
       if (idx.length < 3 || idx.length < f.filter(Boolean).length) badRefs++; // #5463
       if (idx.length >= 3) {
         b.triangle(idx[0], idx[1], idx[2]);
