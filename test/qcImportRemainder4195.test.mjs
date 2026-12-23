@@ -75,7 +75,7 @@ test("the ids are named, a few and then an ellipsis", () => {
 test("wiring: the dialog's warning, the import's pairing and notice, the panel's offer and the two unmatched notices", () => {
   assert.match(rd("../src/components/AssayImportModal.jsx"), /\{holeEmpty && <div role="status" data-hole-empty/);
   const g = rd("../src/modules/GeochemModule.jsx");
-  assert.match(g, /const dupParent = duplicateParents\(allRows, qcCols\)/);
+  assert.match(g, /const dupParent = duplicateParents\(allRows, qcCols, modal\.typeAs\)/);
   assert.match(g, /dupParent\.has\(r\) && !out\.parent_id/);
   assert.match(g, /unmatched: join\.unmatched\.map\(\(u\) => u\.sample_id\)/); // #5217: the ids are behind the notice's More (lib/geochemErrors.js)
   const p = rd("../src/components/SurfaceQaqcPanel.jsx");

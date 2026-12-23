@@ -1,5 +1,5 @@
 import { retryLazy } from "../lib/lazyRetry.js";
-import { qcColumns, qcFields } from "../lib/assayQcColumns.js"; // TASKS.csv #1184
+import { qcColumns, qcFields, unknownSampleTypes } from "../lib/assayQcColumns.js"; // TASKS.csv #1184
 import { openDataTable } from "../lib/dataTableRequests.js"; // TASKS.csv #3563
 import { useDismiss } from "../lib/useDismiss.js"; // TASKS.csv #3969
 import { correlationDefaults, bestPartner, BULK_COMMODITIES } from "../lib/preferredElement.js"; // BULK_COMMODITIES: #2911; // TASKS.csv #2512; bestPartner: #2741
@@ -156,6 +156,9 @@ function headerCounts({ n, qc, e, calc }) {
 const tableProblem = (file, kind, e) => describeError({ what: kind === "read" ? tr("Couldn't read {name}.", { name: file.name }) : tr("{name} has no rows.", { name: file.name }), next: tr("Check the file and try again."), details: { file: file.name, message: kind === "read" ? (e?.message || String(e)) : null } });
 // TASKS.csv #5286 — any other failure of a step: what could not be done, then "Try again." and the raw message behind More
 const failure = (what, e) => describeError({ what, next: tr("Try again."), details: { message: e?.message || String(e) } });
+// the import's line for sample-type labels the QC rules don't know: their rows are counted as samples
+const unknownTypesNote = (values) => { const u = unknownSampleTypes(values); return u.length ? tr("Sample types not known, counted as samples: {list}.", { list: u.map(([label, n]) => `${label} ${n.toLocaleString()}`).join(", ") }) : null; };
+
 export default function GeochemModule() {
   const store = useStore();
   const setTaskProgress = useSetTaskProgress(); // #2164
@@ -782,8 +785,8 @@ export default function GeochemModule() {
     const extraCols = chosenExtraColumns(modal, extraOffer), extraLeft = extraOffer.map((c) => c.col).filter((c) => !extraCols.includes(c));
     const assayDates = assayDateReaders(allRows, extraCols); // #4161 — a date column kept as ISO dates, with its year
     if (assayDates.ambiguous.length) setNotices((p) => [...p, ambiguousDatesText(modal.fileName, assayDates.ambiguous)]);
-    const dupParent = duplicateParents(allRows, qcCols); // TASKS.csv #4195 — a duplicate with no parent column pairs with the sample just before it
-    const tagQC = (out, r) => { Object.assign(out, qcFields(r, qcCols), assayAttrs(r, extraCols, assayDates.readers)); if (dupParent.has(r) && !out.parent_id) { out.parent_id = dupParent.get(r); } return out; };
+    const dupParent = duplicateParents(allRows, qcCols, modal.typeAs); // TASKS.csv #4195 — a duplicate with no parent column pairs with the sample just before it
+    const tagQC = (out, r) => { Object.assign(out, qcFields(r, qcCols, modal.typeAs), assayAttrs(r, extraCols, assayDates.readers)); if (dupParent.has(r) && !out.parent_id) { out.parent_id = dupParent.get(r); } return out; };
     let rows = [];
     const unreadRepeats = []; // #4678
     // TASKS.csv #508 — Number("") / Number(null) is 0, so a blank from or to used to become a phantom 0 m
@@ -1056,6 +1059,7 @@ export default function GeochemModule() {
           // TASKS.csv #3728 — the text columns: kept with each sample, or named as left out
           extraCols.length ? tr("Kept with each sample: {cols} (Grade statistics and Compositing offer them as domains).", { cols: extraCols.join(", ") }) : null,
           extraLeft.length ? tr("Not imported (text): {cols}.", { cols: extraLeft.join(", ") }) : null,
+          unknownTypesNote(rows.map((r) => r.sample_type)),
           f.nonDrill.length ? tr("Sample types that are not drill intervals, taken in as rows of their hole: {list}.", { list: f.nonDrill.map(([t, n]) => `${t} ${n.toLocaleString()}`).join(", ") }) : null,
         ];
       })(),
@@ -1233,10 +1237,12 @@ export default function GeochemModule() {
     const mappedRows = allRows.map((r) => {
       const values = {};
       const bdl = []; // TASKS.csv #841 — elements reported below detection (stored at half the limit), for the censored share
+      const over = []; // elements reported above the range (">x"): a QC row keeps the mark
       const nd = []; // TASKS.csv #931 — elements a public layer reported as 0 (below detection or not analysed: it does not say), no value
       const notRead = {}; // #4678
       chosen.forEach((e) => {
         const c = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header)); // svDlOf: #2158
+        if (c.qualifier === ">") over.push(e.symbol);
         if (c.qualifier === "<") bdl.push(e.symbol);
         else if (c.value != null && !c.qualifier && flagCols.has(e.symbol) && flagQualifier(r[flagCols.get(e.symbol)]) === "<") { bdl.push(e.symbol); flaggedLo.set(e.symbol, (flaggedLo.get(e.symbol) || 0) + 1); } // #2018
         if (c.value == null && r.zeroReported?.includes(e.header)) nd.push(e.symbol);
@@ -1255,7 +1261,7 @@ export default function GeochemModule() {
       const mediumCell = mapping.medium ? String(r[mapping.medium] ?? "").trim() : "", rawMedium = mediumCell.toLowerCase(); // #3756 (3) — mediumCell: the file's own spelling, for the notice
       const qcCol = mapping.qcType || mapping.medium; // #1794 — the QC-type column when there is one, else the medium column as before
       if (qcCol) { // TASKS.csv #842 — QC inserts are not samples: kept for QA/QC, with or without coordinates
-        const rec = qcRecordFromFileRow({ sample_id: mapping.sample_id ? String(r[mapping.sample_id] ?? "").trim() : "", type: String(r[qcCol] ?? "").trim(), values, bdl, parent_id: parentCol ? String(r[parentCol] ?? "").trim() || null : null, ...surfaceAttrs(r, attrCols) });
+        const rec = qcRecordFromFileRow({ sample_id: mapping.sample_id ? String(r[mapping.sample_id] ?? "").trim() : "", type: String(r[qcCol] ?? "").trim(), as: modal.typeAs?.[String(r[qcCol] ?? "").trim()], medium: mapping.qcType && mapping.medium ? (mediaSet.has(rawMedium) ? rawMedium : mediumAlias(rawMedium)) : null, values, bdl, over, parent_id: parentCol ? String(r[parentCol] ?? "").trim() || null : null, ...surfaceAttrs(r, attrCols) });
         if (rec) { rec.batch = rec.attrs?.[Object.keys(rec.attrs || {}).find((k) => /cert|batch|job|work\s*order/i.test(k))] ?? null; if (modal.fileName) rec.file = modal.fileName; /* #4714 */ qcRecords.push(rec); return null; }
       }
       let x = num(r[mapping.x]), y = num(r[mapping.y]);
@@ -1330,6 +1336,7 @@ export default function GeochemModule() {
       surfKept.length ? tr("Oxide columns kept as the oxide, as the project stores them: {list}.", { list: surfKept.map(({ e, ox }) => `${e.header} → ${ox.symbol} (% ${ox.oxide})`).join(", ") }) : null, // #2957
       bdlCount.size ? tr("Below detection: {list} (each stored at half its limit and flagged; a label shows it as '<limit').", { list: [...bdlCount].map(([s, n]) => `${s} ${n.toLocaleString()}`).join(", ") }) : null, // #2565
       modal.publicNote || null, // TASKS.csv #846
+      mapping.qcType ? unknownTypesNote(allRows.map((r) => r[mapping.qcType]).filter((v) => !modal.typeAs?.[String(v ?? "").trim()])) : null,
       twinNote || null, // #2085
       qcMerge?.replaced ? tr("{n} QC insert(s) were already held from an earlier import and were updated, not added again.", { n: qcMerge.replaced }) : null, // #1794
       merged.updated ? tr("{updated} of them matched samples already in the project by sample id and medium and updated them ({added} added).", { updated: merged.updated, added: merged.added }) : null, // #954

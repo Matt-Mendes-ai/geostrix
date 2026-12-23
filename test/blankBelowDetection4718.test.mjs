@@ -27,7 +27,7 @@ test("without a threshold nothing is judged", () => {
 });
 
 test("exports keep the qualifier and list unresolved blanks apart from failures", () => {
-  assert.deepEqual(qaqcBlankRows([drill("<1", 0.02)], "Au", 0.02)[0], { hole_id: "BLK-1", from: 0, to: 1, Au: 0.5, qualifier: "<1", threshold: 0.02, flagged: "unresolved" });
+  assert.deepEqual(qaqcBlankRows([drill("<1", 0.02)], "Au", 0.02)[0], { hole_id: "BLK-1", from: 0, to: 1, Au: 0.5, qualifier: "<1", threshold: 0.02, flagged: "can't be judged" });
   const rows = surfaceQaqcRows({ batches: [], stds: [], pairs: [], blanks: [surface("<1", 0.02), surface("0.03", 0.02), surface("<0.004", 0.02)], symbol: "Au", unit: "ppm", blankLimit: 0.02 });
-  assert.deepEqual(rows.map((r) => [r.value, r.result]), [["<1", "unresolved"], [0.03, "over limit"]]);
+  assert.deepEqual(rows.map((r) => [r.value, r.result]), [["<1", "can't be judged"], [0.03, "over limit"]]);
 });
