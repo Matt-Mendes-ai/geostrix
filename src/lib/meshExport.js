@@ -227,7 +227,7 @@ function constructionKind(q) {
   return null;
 }
 const CONSTRUCTION_KEYS = {
-  explicit: ["trend", "picks", "sectionLines", "sections", "lineSpacingM", "points", "mapContacts", "mapLines", "dipGuide", "drawnLines", "importedLines", "downholeGuide", "frame", "maxMisfitM", "marginM", "looRmsM", "looMaxM", "overshootM", "extrapolatedPct", "furthestFromInputM", "cutAtTerrain", "builtAt"],
+  explicit: ["trend", "picks", "sectionLines", "sections", "lineSpacingM", "points", "mapContacts", "mapLines", "dipGuide", "drawnLines", "importedLines", "downholeGuide", "frame", "maxMisfitM", "marginM", "looRmsM", "looMaxM", "overshootM", "extrapolatedPct", "furthestFromInputM", "cutAtTerrain", "builtAt", "picksLeftOut", "maxOffPicksM", "heldPct"],
   wireframe: ["body", "sections", "pointsPerOutline", "volumeM3", "ends", "builtAt", "tiedOutlines", "foldedStrips"],
   veinSolid: ["hangingwall", "footwall", "volumeM3", "trueThicknessM", "attitude", "gridCellM", "nodesWhereWallsMeet", "ends", "builtAt"],
   unitVolume: ["unit", "model", "builtAt", "slab", "cells", "cellVolumeM3", "cellsVolumeM3", "shellVolumeM3", "note", "volumeBandM3", "blockSizeM", "cutByBox"],
@@ -248,7 +248,13 @@ function constructionLines(q) {
     if (q.downholeGuide) { const g = q.downholeGuide; inputs.push(`${g.lines} downhole dip guide line(s) through ${g.picksMatched} pick(s), from ${g.type === "contact" ? "contact / bedding" : g.type ? `"${g.type}"` : "any"} measurements within ${g.windowM} m, ${g.reachM} m along dip and strike (CONSTRUCTED, not observed)`); }
     out.push(`Inputs: ${inputs.join(", ")}${pc(q.points, (n) => ` — ${n} distinct points used`) || ""}`);
     if (/^triangulated/.test(q.tool || "")) out.push("Method: triangulated in plan through every input point: no fit, no smoothing, nothing beyond the points"); // #5448 — it named the spline
-    else out.push(`Method: thin-plate spline passing exactly through every input point, fitted ${/^over /.test(q.frame || "") ? q.frame : `as ${q.frame || "elevation over the map"}`}; ${pc(q.maxMisfitM, (v) => `solver misfit at the inputs ${v} m `) || ""}(exact by construction, so it says nothing about accuracy away from them)`);
+    else {
+      const how = /^over /.test(q.frame || "") ? q.frame : `as ${q.frame || "elevation over the map"}`;
+      const held = q.heldPct ? `; ${q.heldPct}% of the surface held within the inputs' depths` : "";
+      // TASKS.csv #5503 — 'exactly through every input' only when nothing was left out and the final surface meets every pick
+      if (q.picksLeftOut || q.maxOffPicksM) out.push(`Method: thin-plate spline, fitted ${how}; ${q.maxOffPicksM ? `the surface is up to ${q.maxOffPicksM} m from the inputs used` : "passing through every input used"}${q.picksLeftOut ? `; ${q.picksLeftOut} input(s) left out` : ""}${held}`);
+      else out.push(`Method: thin-plate spline passing exactly through every input point, fitted ${how}; ${pc(q.maxMisfitM, (v) => `solver misfit at the inputs ${v} m `) || ""}(exact by construction, so it says nothing about accuracy away from them)${held}`);
+    }
     out.push(q.looRmsM != null ? `Leave-one-out at the inputs: ${q.looRmsM} m RMS, worst ${q.looMaxM} m (${q.looConstructed ? `over the ${q.looObserved} observed inputs, each predicted from all the others, the ${q.looConstructed} constructed guide points included` : "each point predicted from all the others"})` : `Leave-one-out at the inputs: not computed (over 300 points)`);
     if (q.overshootM != null) out.push(`Overshoot beyond the inputs' elevation range inside their outline: ${q.overshootM} m${pc(q.extrapolatedPct, (v) => ` | extrapolated beyond the inputs: ${v}% of the surface, up to ${n(q.furthestFromInputM)} m from the nearest input`) || ""}${pc(q.marginM, (v) => ` | margin around the inputs: ${v} m`) || ""}`);
     out.push(`Cut at the terrain: ${q.cutAtTerrain ? "yes" : "no"}`);
