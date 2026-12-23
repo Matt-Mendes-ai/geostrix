@@ -48,7 +48,7 @@ import { useStore } from "../lib/store.jsx";
 import { pointInPolygon } from "../lib/pointInPolygon.js"; // TASKS.csv #1570 // TASKS.csv #135 — project desurvey method
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { trendBasis, trendSearchScales, describeTrend } from "../lib/trend.js"; // TASKS.csv #650
-import { flatSearchTrend, flatSearchProposal } from "../lib/estimationShape.js"; // TASKS.csv #2418
+import { flatSearchTrend, flatSearchProposal, flatIsClear /* #5523 */ } from "../lib/estimationShape.js"; // TASKS.csv #2418
 import { t as tr } from "../lib/i18n.js";
 import GeochemCompositingNote from "./GeochemCompositingNote.jsx"; // TASKS.csv #2224
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
@@ -522,6 +522,18 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (!cellTouched.current) { cellTouched.current = true; setAutoCell(fitCell); setCellSize(fitCell); return; }
     if (!cellTyped.current && (autoCell == null || cellSize === autoCell) && fitCell > cellSize) { setAutoCell(fitCell); setCellSize(fitCell); } // #3706: a cell the user never typed
   }, [fitCell]); // autoCell / cellSize read as they are when the fit changes
+  // TASKS.csv #5523 — a clearly flat body (lib/estimationShape.js flatIsClear): the dialog starts from the flat search and cells, once, when nothing was typed or
+  // remembered; the cell stays the dialog's own, so it is still grown to the block budget
+  const flatStarted = useRef(!!saved), [flatByDefault, setFlatByDefault] = useState(false);
+  const startFlat = () => { setAutoCell(null); searchTouched.current = true /* #3684: kept */; setSearchRadius(flatProposal.radius); setFlatReach(flatProposal.reachV); setCellSize(flatProposal.cell); setCellHeight(flatProposal.cellHeight); };
+  const startCubic = () => { setFlatByDefault(false); setAutoCell(null); cellTouched.current = cellTyped.current = false; searchTouched.current = false; setFlatReach(""); setCellHeight(""); setCellSize(10); if (sphereFromSpacing) setSearchRadius(sphereFromSpacing); };
+  const flatClear = flatIsClear(flatProposal, planeTrend);
+  useEffect(() => {
+    if (!flatClear || flatStarted.current) return;
+    flatStarted.current = true;
+    if (searchTouched.current || cellTyped.current || Number(flatReach) > 0 || Number(cellHeight) > 0) return;
+    setFlatByDefault(true); startFlat();
+  }, [flatClear]);
   // #1570 — a restricting solid changes the box: a cell the dialog chose (not typed) is chosen again for it, 10 m when that fits
   useEffect(() => {
     if (!bounds || matched || cellTyped.current || (autoCell != null && cellSize !== autoCell)) return undefined; // #3706: a cell never typed is the dialog's to refit
@@ -1208,11 +1220,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             <label style={fieldLabel} title={tr("Counts samples, not holes: one hole can supply most of them. To require more than one hole per block, use Min distinct holes.")}>{tr("Min samples/block")}<NumberInput min="1" value={minSamples} onChange={(n) => setMinSamples(n)} style={inp} />
             </label>
         </div>
+        {flatByDefault && Number(flatReach) > 0 && Number(cellHeight) > 0 && <div role="note" data-flat-default="" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.", { r: searchRadius, h: flatReach, c: cellSize, ch: cellHeight })}{" "}
+          <button type="button" onClick={startCubic} className="gs-btn gs-btn--sm">{tr("Use cubic")}</button></div>}{/* #5523 */}
         <AdvancedFold changes={changedOnce([[adv.plane, planePref, true], [adv.flat, flatReach, ""], [adv.minHoles, minHoles, 2], [adv.minHoles, materialHoles, true], [adv.maxSamples, maxSamples, 16], [adv.maxPerHole, maxPerHole, 0], [adv.hgMin, hgMin, ""], [adv.hgMin, hgFactor, 0.5]])}>
-            {flatProposal && !proposalApplied && ( /* TASKS.csv #2418 — offered, from these holes; never applied by itself */
+            {flatProposal && !proposalApplied && ( /* TASKS.csv #2418 — offered, from these holes; applied by itself only when clear (#5523) */
               <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                {tr("These holes look flat-lying: {v}% of {n} holes are within 5° of vertical, drilled over {d} m of depth across {w} m (the holes {sp} m apart, sampled over a median {span} m). Suggested flat search: {r} m across, {h} m up and down, on {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), span: Math.round(flatProposal.spanM), sp: Math.round(flatProposal.spacingM), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight })}{" "}
-                <button type="button" onClick={() => { cellTouched.current = true; cellTyped.current = true; searchTouched.current = true /* #3684: chosen, kept */; setAutoCell(null); setSearchRadius(flatProposal.radius); setFlatReach(flatProposal.reachV); setCellSize(flatProposal.cell); setCellHeight(flatProposal.cellHeight); }} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Use it")}</button>
+                {tr("Flat-lying holes: {v}% of {n} within 5° of vertical, {d} m of depth across {w} m. Suggested search: {r} m across, {h} m up and down, {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight })}{" "}
+                <button type="button" onClick={() => { cellTouched.current = true; cellTyped.current = true; startFlat(); }} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Use it")}</button>
               </div>
             )}
             {spacing && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{tr(spacing.sites === 2 ? "Holes: the two drill sites are {near} m apart. A block counts only if both holes lie within its search radius (Min distinct holes)." : "Holes: {sites} drill sites, the nearest {near} m apart, typically {median} m from the next (up to {far} m). A block counts only if two holes lie within its search radius (Min distinct holes).", { sites: spacing.sites, near: Math.round(spacing.nearestM), median: Math.round(spacing.medianM), far: Math.round(spacing.farthestM) })}</div>}{/* #1738 */}
@@ -1280,7 +1294,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             {/* TASKS.csv #2418 — a flat, thin body needs a thin cell: the height on its own (blank = cubic) */}
             <label style={fieldLabel} title={tr("The block height on its own, for a flat, thin body: a seam, a palaeochannel, a laterite. Blank = the same as the cell size (cubic).")}>{tr("Cell height (m)")}<NumberInput min="0.25" allowEmpty value={matched || cellHeight === "" || cellHeight == null ? null : cellHeight} placeholder={matched ? String(cell3.dz) : tr("cubic")} disabled={!!matched} onChange={(n) => { setCellHeight(n == null ? "" : n); }} style={{ ...inp, width: 70 }} aria-label={tr("Cell height (m)")} />
             </label>
-            {autoCell != null && autoCell === cellSize && !matched && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Cell size set to {c} m: the 10 m default needs more blocks than the {b}-block budget.", { c: autoCell, b: blockBudget.toLocaleString() })}</div>}{/* #1416 */}
+            {autoCell != null && autoCell === cellSize && !matched && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Cell size {c} m: 10 m is over the {b}-block budget.", { c: autoCell, b: blockBudget.toLocaleString() })}</div>}{/* #1416 */}
             <label style={fieldLabel} title={tr("Fit to the drilling: the box of the assayed holes plus padding. Match: another model's cell size and origin, so the blocks line up for comparing or merging. Origin: the cell size above, on block corners at a typed E / N / RL.")}>{tr("Grid")}
               <select value={gridMode} onChange={(e) => setGridMode(e.target.value)} style={inp}>
                 <option value="data">{tr("Fit to the drilling")}</option>

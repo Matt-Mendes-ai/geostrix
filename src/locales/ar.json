@@ -8228,7 +8228,7 @@
   "Move to {page}": "نقل إلى {page}",
   "\"{label}\": no solid and no volume were made — the intercepts do not behave like one vein (midpoints {v} m RMS off one plane for a {v2} m mean thickness, {v3} intercepts per hole). Split the code into single veins (Modelling codes, intercept sets) and model each.": "\"{label}\": لم يُنشأ مجسم ولا حجم — التقاطعات لا تتصرف كعرق واحد (نقاط المنتصف على بعد {v} م RMS عن مستوى واحد لسماكة متوسطة {v2} م، و{v3} تقاطعات لكل بئر). قسّم الرمز إلى عروق منفردة (رموز النمذجة، مجموعات التقاطعات) ونمذج كلًا منها.",
   "Fewer than 10 occurrence cells: the weights, the posterior and the prediction-area figures are not interpretable — read them as a sketch.": "أقل من 10 خلايا حدوث: الأوزان والاحتمال اللاحق وأرقام مساحة التنبؤ غير قابلة للتفسير — اقرأها كمسودة.",
-  "Cell size set to {c} m: the 10 m default needs more blocks than the {b}-block budget.": "ضُبط حجم الخلية على {c} م: يحتاج الافتراضي 10 م كتلًا أكثر من ميزانية {b} كتلة.",
+  "Cell size {c} m: 10 m is over the {b}-block budget.": "حجم الخلية {c} م: 10 م يتجاوز ميزانية {b} كتلة.",
   "Shape not assessed: the picks are of several types.": "الشكل غير مقيَّم: القياسات من عدة أنواع.",
   "Cluster — one dominant orientation, loosely defined (k {k}).": "تجمّع — اتجاه سائد واحد، محدد بشكل ضعيف (k {k}).",
   "Station": "المحطة",
@@ -13904,7 +13904,7 @@
   "Gaussian: nugget at least 1% of the sill.": "غاوسي: أثر نقطي لا يقل عن 1% من العتبة.",
   "The model was fitted to uncapped values and this run caps at {cap}: kriging uses its ranges and nugget-to-sill ratio, but its kriging variance is on the uncapped scale.": "مُلائم النموذج على قيم غير مقطوعة وهذا التشغيل يقطع عند {cap}: يستخدم الكريجينغ مداياته ونسبة الأثر الكتلي إلى العتبة، لكن تباين الكريجينغ الخاص به على المقياس غير المقطوع.",
   "With the trend \"{name}\", kriging reads distances in its frame: the range is along its major axis, {b} and {c} of it across.": "مع الاتجاه «{name}»، يقرأ الكريجينغ المسافات في إطاره: المدى على طول محوره الأكبر، و{b} و{c} منه عرضيًا.",
-  "These holes look flat-lying: {v}% of {n} holes are within 5° of vertical, drilled over {d} m of depth across {w} m (the holes {sp} m apart, sampled over a median {span} m). Suggested flat search: {r} m across, {h} m up and down, on {c} × {c} × {ch} m cells.": "تبدو هذه الثقوب لجسم مسطّح: {v}% من {n} ثقبًا ضمن 5° من الرأسي، محفورة على عمق {d} م عبر {w} م (الثقوب متباعدة {sp} م، ومأخوذ منها عينات على وسيط {span} م). البحث المسطح المقترح: {r} م أفقيًا، و{h} م صعودًا وهبوطًا، على خلايا {c} × {c} × {ch} م.",
+  "Flat-lying holes: {v}% of {n} within 5° of vertical, {d} m of depth across {w} m. Suggested search: {r} m across, {h} m up and down, {c} × {c} × {ch} m cells.": "تبدو هذه الثقوب لجسم مسطّح: {v}% من {n} ضمن 5° من الرأسي، بعمق {d} م عبر {w} م. البحث المسطح المقترح: {r} م أفقيًا، و{h} م صعودًا وهبوطًا، على خلايا {c} × {c} × {ch} م.",
   "Holes: the two drill sites are {near} m apart. A block counts only if both holes lie within its search radius (Min distinct holes).": "الثقوب: موقعا الحفر يبعدان {near} م. لا تُحتسب الكتلة إلا إذا وقع الثقبان داخل نصف قطر بحثها (الحد الأدنى للثقوب المتمايزة).",
   "Holes: {sites} drill sites, the nearest {near} m apart, typically {median} m from the next (up to {far} m). A block counts only if two holes lie within its search radius (Min distinct holes).": "الثقوب: {sites} موقع حفر، أقربها على بعد {near} م، وعادة {median} م من التالي (حتى {far} م). لا تُحتسب الكتلة إلا إذا وقع ثقبان داخل نصف قطر بحثها (الحد الأدنى للثقوب المتمايزة).",
   "No plane: the {n} samples at or above {cutoff} {unit} lie on {dip}° towards {dir}°, but that is the shape of the drilling: all {all} samples, grade ignored, lie on {adip}° towards {adir}° ({ang}° away; random draws of as many reach {draw}°), and {k} of the {h} holes run within 30° of it, so cannot test its dip. The search is a sphere of the same volume; for a plane, choose a structural trend (Model settings).": "لا مستوى: تقع العينات الـ {n} عند {cutoff} {unit} أو أعلى على {dip}° نحو {dir}°، لكن هذا شكل الحفر: كل العينات الـ {all}، مع تجاهل المحتوى، تقع على {adip}° نحو {adir}° (على بعد {ang}°؛ وتبلغ السحوبات العشوائية بالعدد نفسه {draw}°)، و{k} من الثقوب الـ {h} تمتد ضمن 30° منه، فلا تختبر ميله. البحث كرة بالحجم نفسه؛ ولمستوى، اختر اتجاهًا بنيويًا (إعدادات النموذج).",
@@ -17396,5 +17396,7 @@
   "holes with no estimate: {k}": "ثقوب بلا تقدير: {k}",
   "{n} kept above it, by samples.": "أُبقي على {n} فوقها بجوار العينات.",
   "Cells {c} m: the body above the cut-off is about {t} m thick.": "خلايا {c} م: سُمك الجسم فوق حد القطع نحو {t} م.",
-  "Holds {n} of {m} composites: no volume.": "يضم {n} من {m} من المركّبات: لا حجم."
+  "Holds {n} of {m} composites: no volume.": "يضم {n} من {m} من المركّبات: لا حجم.",
+  "Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.": "جسم مسطّح: بحث {r} × {h} م، خلايا {c} × {c} × {ch} م.",
+  "Use cubic": "استخدم المكعبة"
 }
