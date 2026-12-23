@@ -15,6 +15,8 @@ export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 
 // TASKS.csv #5298 — tools with no ribbon button of their own: [name, tab, the module action that starts it (lib/menuRequests.js)]
 export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"]];
+// TASKS.csv #5422 — File menu commands: [name (already translated), the menu action (App.jsx), rank among equals]
+export const MENU_COMMANDS = [["Save project", "save-project", 8], ["Open project", "open-project", 7], ["Save as a new file…", "save-project-as", 6], ["New project", "new-project", 6], ["Import assays", "import-assays", 0]];
 // TASKS.csv #5217 (usability phase 6, B2) — controls INSIDE a pane: [the ribbon tool, its tab, the control's own label]. Find opens the tool as a click does, then takes the control: a step
 // tab is pressed (it only picks what the pane shows), a fold opened; a button or a choice is focused, never pressed (a choice is a setting: the stack's
 // method and contact rule, the shell's shape, the planner's saved mode). Names are the tool's and the control's own translated labels, so no new words.
@@ -40,7 +42,8 @@ export function allCommands() {
   const actions = ACTION_COMMANDS.filter(([, tab]) => !HIDDEN_TABS.includes(tab)).map(([name, tab, action]) => ({ id: `${tab}:${name}`, name, kind: "action", tab, action, adv: false })); // #5298
   const adv = new Map(RIBBON_COMMANDS.map(([n, t, f]) => [`${t}:${n}`, f === "a"]));
   const inner = INNER_COMMANDS.filter(([tool, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(tool)).map(([tool, tab, label]) => ({ id: `${tab}:${tool}:${label}`, name: `${tool} › ${label}`, parts: [tool, label], kind: "inner", tab, tool, label, adv: !!adv.get(`${tab}:${tool}`) })); // #5217 B2
-  return [...tasks, ...guides, ...tools, ...actions, ...inner];
+  const menu = MENU_COMMANDS.map(([name, action, boost]) => ({ id: `menu:${action}`, name, kind: "menu", tab: null, action, boost, adv: false })); // #5422
+  return [...tasks, ...guides, ...tools, ...actions, ...menu, ...inner];
 }
 
 // ---- what a tool needs (only what it is known to enforce: nothing else is ever blocked)
@@ -60,7 +63,7 @@ export function statusOf(cmd, store = {}) {
 const LANGS = ["en", "es", "pt", "fr", "ar"];
 const SYNONYMS = [
   ["assay|assays|lab results|laboratory|geochemistry|analyses", "ensayo|ensayos|resultados de laboratorio|laboratorio|geoquimica|analisis", "ensaio|ensaios|resultados de laboratorio|laboratorio|geoquimica|analises", "dosage|dosages|analyse|analyses|resultats de laboratoire|laboratoire|geochimie", "تحليل|تحاليل|نتائج المختبر|مختبر|جيوكيمياء"],
-  ["collar|collars|hole start|drillhole|borehole|drilling", "collar|sondaje|sondajes|barreno|perforacion|perforaciones", "colar|furo|furos|sondagem|perfuracao", "collet|forage|forages|sondage|sondages|puits", "فوهة|حفرة|حفر|ثقب|ثقوب"],
+  ["collar|collars|hole start|drillhole|drillholes|drill holes|borehole|boreholes|drilling", "collar|sondaje|sondajes|barreno|perforacion|perforaciones", "colar|furo|furos|sondagem|perfuracao", "collet|forage|forages|sondage|sondages|puits", "فوهة|حفرة|حفر|ثقب|ثقوب"],
   ["survey|deviation|dip|azimuth|downhole survey", "survey|desviacion|inclinacion|azimut|levantamiento", "levantamento|desvio|inclinacao|azimute", "deviation|inclinaison|azimut|leve", "مسح|انحراف|ميل|سمت"],
   ["section|cross-section|cross section|fence|slice|profile", "seccion|secciones|corte|perfil|cerca", "secao|secoes|corte|perfil|cerca", "coupe|coupes|section|profil|clôture", "مقطع|مقاطع|قطاع|شريحة"],
   ["kriging|estimation|grade estimate|block model|resource|interpolation", "krigeaje|kriging|estimacion|estimar|ley|modelo de bloques|recurso|interpolacion", "krigagem|estimativa|estimar|teor|modelo de blocos|recurso|interpolacao", "krigeage|estimation|estimer|teneur|modele de blocs|ressource|interpolation", "كريجينغ|تقدير|عيار|نموذج كتل|مورد|استيفاء"],
@@ -76,7 +79,7 @@ const SYNONYMS = [
   ["pdf|print|printing|page|poster", "pdf|imprimir|impresion|pagina", "pdf|imprimir|impressao|pagina", "pdf|imprimer|impression|page", "طباعة|صفحة"],
   ["intercept|intercepts|intervals|grade width|composite|composites", "intercepto|intersecciones|intervalos|compositos|composito", "intercepto|intersecoes|intervalos|compositos", "intersection|intersections|intervalles|composites", "تقاطع|فواصل|مركبات"],
   ["qaqc|qa/qc|duplicates|standards|blanks|quality control|reference material", "qaqc|duplicados|estandares|blancos|control de calidad", "qaqc|duplicatas|padroes|brancos|controle de qualidade", "qaqc|doublons|standards|blancs|controle qualite", "ضبط الجودة|مكررات|معايير"],
-  ["anomaly|threshold|background|outlier|cutoff|cut-off", "anomalia|umbral|fondo|valor atipico|ley de corte", "anomalia|limiar|background|valor atipico|teor de corte", "anomalie|seuil|fond|valeur aberrante|teneur de coupure", "شذوذ|عتبة|خلفية|حد القطع"],
+  ["anomaly|anomalies|threshold|background|outlier|outliers|cutoff|cut-off", "anomalia|umbral|fondo|valor atipico|ley de corte", "anomalia|limiar|background|valor atipico|teor de corte", "anomalie|seuil|fond|valeur aberrante|teneur de coupure", "شذوذ|عتبة|خلفية|حد القطع"],
   ["target|targets|drill target|planned hole|planned holes|drill plan", "objetivo|objetivos|blanco|sondaje planificado|plan de perforacion", "alvo|alvos|furo planejado|plano de furos", "cible|cibles|forage planifie|plan de forage", "هدف|أهداف|ثقب مخطط"],
   ["vein|veins|lode|dyke|dike|shear zone|sheet", "veta|vetas|filon|dique|zona de cizalla", "veio|veios|dique|zona de cisalhamento", "veine|veines|filon|dyke|zone de cisaillement", "عرق|عروق|سد|منطقة قص"],
   ["fault|faults|offset|displacement", "falla|fallas|desplazamiento", "falha|falhas|deslocamento", "faille|failles|rejet", "صدع|صدوع|إزاحة"],
@@ -95,7 +98,11 @@ const fold = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0
 const words = (s) => fold(s).match(/[\p{L}\p{N}]+/gu) || [];
 const groupTerms = (g, lang) => [...new Set([...g[0].split("|"), ...(g[LANGS.indexOf(lang)] || "").split("|")])].map(fold).filter(Boolean);
 // extra words for a few tools, so a plain phrase reaches them
-const KEYWORDS = { "Measure a plane": "dip strike orientation point cloud outcrop face scan", "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width", "Plan survey": "soil sampling survey design", "Add data": "import load files drop", "Draw section": "cross-section fence line", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "save share file", "Data QC": "check validate errors", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "block model resource grade", "Terrain": "dem topography elevation", "Satellite": "imagery photo", "Project CRS": "coordinate system projection epsg utm", "Planned holes": "drill plan targets" };
+const KEYWORDS = { "Save project": "ctrl", "Import assays": "lab results csv", "Litho groups": "rock types", "Explicit surface": "wireframe mesh", "Claims": "claim boundaries", "Assays CSV": "export excel", "Surface samples": "soil rock stream samples", "Database": "sample database", "Grade shell": "isosurface", "Veins / dykes": "vein model", "Export PDF": "print map", "Anomaly score": "outliers anomalies", "Plot data": "scatter plot chart graph", "Hole log": "strip log", "Block models": "grade tonnage curve", "Make sections": "make section", "Import drilling": "drillholes boreholes load collars survey lithology", "View holes": "drillholes drill holes boreholes 3d view", "Measure a plane": "dip strike orientation point cloud outcrop face scan", "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width", "Plan survey": "soil sampling survey design", "Add data": "import load files drop", "Draw section": "cross-section fence line", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "google earth kmz leapfrog omf save share file", "Data QC": "check validate errors", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "grade tonnage block model resource grade", "Terrain": "dem topography elevation", "Satellite": "imagery photo", "Project CRS": "change projection coordinate system projection epsg utm", "Planned holes": "new drill plan targets" };
+
+// #5422 — filler words are dropped from a phrase (never all of them), and a plural also matches as its singular
+const FILLER = new Set("a an the to my of in on for show me make do un una el la le les de des mi".split(" "));
+const stems = (t) => (t.length > 4 && t.endsWith("s") ? [t, t.slice(0, -1)] : [t]);
 
 // the terms (each a list of words) of every idea group that has a term starting with what was typed
 function expand(token, lang) {
@@ -103,7 +110,7 @@ function expand(token, lang) {
   const out = [];
   for (const g of SYNONYMS) {
     const terms = groupTerms(g, lang);
-    if (terms.some((t) => t.split(" ").some((w) => w.startsWith(token)) || t.startsWith(token))) for (const t of terms) out.push(words(t));
+    if (stems(token).some((tk) => terms.some((t) => t.split(" ").some((w) => w.startsWith(tk)) || t.startsWith(tk)))) for (const t of terms) out.push(words(t));
   }
   return out;
 }
@@ -122,21 +129,22 @@ export function rank(query, list, ctx = {}) {
   const lang = ctx.lang || "en", T = ctx.tr || tr, cur = ctx.current || null;
   const q = fold(query).trim();
   if (!q) return list.filter((c) => c.kind === "task");
-  const qt = words(q), qn = qt.join(" "), ex = qt.map((t) => expand(t, lang));
+  const all = words(q), kept = all.filter((t) => !FILLER.has(t)), qt = kept.length ? kept : all, qn = all.join(" "), ex = qt.map((t) => expand(t, lang));
   const scored = [];
   for (const c of list) {
     const en = fold(c.name), nm = fold(innerName(c, T)), nw = [...new Set([...words(en), ...words(nm)])];
     const kw = words(KEYWORDS[c.name] || KEYWORDS[c.tool] || ""), tabw = c.tab ? [...words(c.tab), ...words(TAB_NAME[c.tab] || ""), ...words(T(TAB_NAME[c.tab] || ""))] : [];
-    const pre = (t, ws) => ws.some((w) => w.startsWith(t));
+    const pre = (t, ws) => stems(t).some((tk) => ws.some((w) => w.startsWith(tk)));
     let s = 0;
     if (en === q || nm === q || words(en).join(" ") === qn || words(nm).join(" ") === qn) s = 1000; // #5217 — 'model settings trend' is the row 'Model settings › Trend', not its longer neighbour
     else if (en.startsWith(q) || nm.startsWith(q)) s = 900;
     else if (qt.every((t) => pre(t, nw))) s = 800;
-    else if (qt.every((t, i) => pre(t, nw) || pre(t, kw) || ex[i].some((term) => term.length && term.every((w) => nw.some((x) => hit(w, x)) || kw.some((x) => hit(w, x)))))) s = 600;
+    else if (qn.includes(" ") && (KEYWORDS[c.name] || "").includes(qn)) s = 700; // #5422 — a two-word phrase the tool lists as its own
+    else if (qt.every((t, i) => pre(t, nw) || pre(t, kw) || (!c.action?.endsWith("project") && c.action !== "save-project-as" && ex[i].some((term) => term.length && term.every((w) => nw.some((x) => hit(w, x)) || kw.some((x) => hit(w, x))))))) s = 600; // not the project commands: "projection" is not "project"
     else if (qt.every((t) => pre(t, tabw))) s = 400;
     else if (qt.every((t) => pre(t, nw) || nw.some((w) => near(t, w)))) s = 200;
     if (!s) continue;
-    scored.push([s + (cur && c.tab === cur ? 30 : 0) + (c.adv ? 0 : 10) + (c.kind === "task" ? 5 : 0), c]);
+    scored.push([s + (cur && c.tab === cur ? 30 : 0) + (c.adv ? 0 : 10) + (c.kind === "task" ? 5 : 0) + (c.boost || 0), c]);
   }
   return scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).map((x) => x[1]).slice(0, 12);
 }
@@ -192,6 +200,7 @@ export function runCommand(cmd, store) {
   if (need) { runSteps(need.fix); return Promise.resolve({ ok: false, reason: need.reason }); }
   if (cmd.kind === "guide") { startLearn(cmd.learnId); return Promise.resolve({ ok: true }); }
   if (cmd.kind === "task") { const r = taskRows(store).find((x) => x.id === cmd.taskId); setObjective(cmd.taskId); runSteps(r.act); return Promise.resolve({ ok: true }); }
+  if (cmd.kind === "menu") { gesture(cmd.action); return Promise.resolve({ ok: true }); } // #5422
   gesture(`module-${cmd.tab}`);
   if (cmd.kind === "action") { setTimeout(() => requestModuleAction(cmd.action), SETTLE_MS); return Promise.resolve({ ok: true }); } // #5298 — after the tab switch
   return new Promise((resolve) => { // the tab's ribbon appears after the switch (a lazy tab a moment later): wait for the tool's own button, up to 4 s

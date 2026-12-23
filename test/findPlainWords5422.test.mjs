@@ -1,0 +1,54 @@
+// TASKS.csv #5422 — Find a tool: the plain words a geologist types reach a tool, and the project commands are listed. Running one sends the menu's own action.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { allCommands, rank, runCommand, statusOf } from "../src/lib/startChecklistFind.js";
+
+const ALL = allCommands();
+const top = (q, lang = "en", T) => rank(q, ALL, { lang, tr: T }).slice(0, 3).map((c) => c.name);
+const es = (l) => { const j = JSON.parse(fs.readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")); return (k) => j[k] || k; };
+
+// [what is typed, a row that must be among the first three]
+const EN = [
+  ["drillholes", "Import drilling"], ["drillholes", "View holes"], ["drill holes", "View holes"], ["boreholes", "View holes"], ["load drillholes", "Import drilling"],
+  ["import collars", "Import drilling"], ["import survey", "Import drilling"], ["import lithology", "Import drilling"], ["import assays", "Import assays"],
+  ["grade tonnage", "Block models"], ["grade-tonnage curve", "Block models"],
+  ["save project", "Save project"], ["save", "Save project"], ["save as", "Save as a new file…"], ["open project", "Open project"], ["new project", "New project"],
+  ["make a section", "Make sections"], ["strip log", "Hole log"], ["3d view", "View holes"], ["new holes", "Planned holes"], ["scatter plot", "Plot data"],
+  ["outliers", "Anomaly score"], ["anomalies", "Anomaly score"], ["change projection", "Project CRS"], ["print map", "Export PDF"], ["vein model", "Veins / dykes"],
+  ["isosurface", "Grade shell"], ["sample database", "Database"], ["soil samples", "Surface samples"], ["export to excel", "Assays CSV"],
+  ["georeference a map", "Georeference"], ["claim boundaries", "Claims"], ["wireframe", "Explicit surface"], ["google earth", "Export"], ["rock types", "Litho groups"],
+  ["measure distance", "Measure"], ["resource estimate", "Estimate grade"], ["coordinate system", "Project CRS"], ["cross section", "Cross-section"], ["quality control", "QAQC"],
+];
+for (const [q, want] of EN) test(`"${q}" reaches ${want}`, () => assert.ok(top(q).includes(want), `${q} -> ${top(q).join(" | ") || "nothing"}`));
+
+test("the translated phrases", () => {
+  for (const [lang, q, want] of [
+    ["es", "guardar proyecto", "Save project"], ["es", "abrir proyecto", "Open project"], ["es", "sondajes", "Import drilling"], ["es", "importar ensayos", "Import assays"], ["es", "tonelaje", "Block models"],
+    ["pt", "salvar projeto", "Save project"], ["pt", "abrir projeto", "Open project"], ["pt", "furos", "Import drilling"], ["pt", "importar ensaios", "Import assays"], ["pt", "tonelagem", "Block models"],
+    ["fr", "enregistrer le projet", "Save project"], ["fr", "ouvrir un projet", "Open project"], ["fr", "forages", "Import drilling"], ["fr", "importer les analyses", "Import assays"], ["fr", "tonnage", "Block models"],
+    ["ar", "حفظ المشروع", "Save project"], ["ar", "فتح مشروع", "Open project"], ["ar", "حفر", "Import drilling"],
+  ]) {
+    const got = rank(q, ALL, { lang, tr: es(lang) }).slice(0, 5).map((c) => c.name); // names that start with the word ("Sondajes planificados") rank ahead
+    assert.ok(got.includes(want), `${lang} ${q} -> ${got.join(" | ") || "nothing"}`);
+  }
+});
+
+test("a project command sends the File menu's own action and needs nothing", async () => {
+  const sent = [];
+  globalThis.window = { dispatchEvent: (e) => sent.push(e.detail) };
+  try {
+    for (const [name, action] of [["New project", "new-project"], ["Open project", "open-project"], ["Save project", "save-project"], ["Save as a new file…", "save-project-as"], ["Import assays", "import-assays"]]) {
+      const c = ALL.find((x) => x.name === name && x.kind === "menu");
+      assert.equal(statusOf(c, { collars: [], assayElements: [] }), null, name);
+      assert.deepEqual(await runCommand(c, {}), { ok: true });
+      assert.equal(sent.at(-1), action);
+    }
+  } finally { delete globalThis.window; }
+  const app = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  for (const a of ["new-project", "open-project", "save-project", "save-project-as", "import-assays"]) assert.ok(app.includes(`"${a}"`), a);
+});
+
+test("no new words on screen: every command name is already translated", () => {
+  for (const l of ["es", "pt", "fr", "ar"]) { const T = es(l); for (const c of ALL.filter((x) => x.kind === "menu")) assert.notEqual(T(c.name), c.name, `${l}: ${c.name}`); }
+});
