@@ -12,7 +12,8 @@
 // TASKS.csv #5423 — what is no reading takes no part: -99 / -999 / -9999 in any numeric column (Au 2, -99, 4 averaged to -31), and in an assay column
 // everything the import itself reads as not assayed. An assay column's other negatives and 'BDL' cells are below detection (or a negative upper limit,
 // #1648), read by the import's own readAssayCell / readLoiCell. That needs the column's largest value and detection limit, known at the end of the
-// file: such a cell keeps its own run and length until then. Other columns keep their negatives (elevations, temperatures, magnetics).
+// file: such a cell keeps its own run and length until then. Other columns keep their negatives (elevations, temperatures, magnetics),
+// -99 among them when the column has others.
 import { splitAssay } from "./assayCells.js";
 import { readAssayCell, readLoiCell, limitOfCounts, isElementColumn, isLoiHeader, isAllNinesCode, isNoDataCode, DESCRIPTIVE_COLUMN, BDL_TEXT, NOT_ASSAYED_TEXT } from "./geochem.js";
 
@@ -62,14 +63,17 @@ export function makeCompositor({ hole, from, to, lengthM }) {
       else if (s.assay && NOT_ASSAYED_TEXT.test(t)) { s.noData++; return "key"; }
       else { s.txt++; return "key"; }
     } else if (typeof v !== "number" || !Number.isFinite(v)) { s.txt++; val = v instanceof Date ? v.toISOString() : String(v); return "key"; }
-    if (v < 0 && (s.loi ? readLoiCell(v).value == null : isNoDataCode(v) && isAllNinesCode(v))) { s.noData++; return null; }
+    if (v < 0 && (s.loi ? readLoiCell(v).value == null : isNoDataCode(v) && isAllNinesCode(v))) {
+      if (!s.assay && v > -999) { count(s.open, v); tok = `${s.no}:${v}`; return "key"; } // -99: a code (RQD, recovery) or a reading (magnetics)
+      s.noData++; return null;
+    }
     if (v < 0 && s.assay && !s.loi) {
       if (v > -1) count(s.small, -v);
       if (v > -99 && v !== -1 && v !== -9 && -v < s.max) { s["<"]++; tok = s.no; val = -v / 2; return "low"; } // below detection whatever follows
       count(s.open, v); tok = `${s.no}:${v}`;
       return "key";
     }
-    if (v > s.max) s.max = v;
+    if (v > s.max) s.max = v; else if (v < 0) s.neg = true;
     s.num++; tok = s.no;
     return "num";
   };
@@ -77,7 +81,8 @@ export function makeCompositor({ hole, from, to, lengthM }) {
   const settle = (s, key) => {
     let r = s.settled.get(key);
     if (r === undefined) {
-      if (s.open.has(key)) { const c = s.loi ? { value: null } : readAssayCell(key, "bdl", s.max, s.dl); r = c.value == null ? null : { q: c.qualifier, v: c.value }; }
+      if (s.open.has(key) && !s.assay) r = s.neg ? { q: null, v: key } : null; // -99 is a value where the column has other negatives
+      else if (s.open.has(key)) { const c = s.loi ? { value: null } : readAssayCell(key, "bdl", s.max, s.dl); r = c.value == null ? null : { q: c.qualifier, v: c.value }; }
       else r = typeof key === "string" && limit(key)?.q ? limit(key) : null;
       if (s.settled.size < 5000) s.settled.set(key, r);
     }
@@ -130,13 +135,13 @@ export function makeCompositor({ hole, from, to, lengthM }) {
       numeric.add(s.no);
       s.dl = limitOfCounts(s.limits, s.small);
       textInNumeric += s.txt; below += s["<"]; over += s[">"]; noData += s.noData;
-      for (const [k, m] of s.open) { const r = settle(s, k); if (!r) noData += m; else if (r.q === "<") below += m; else over += m; }
+      for (const [k, m] of s.open) { const r = settle(s, k); if (!r) noData += m; else if (r.q === "<") below += m; else if (r.q) over += m; }
     }
     // #5415 — a numeric column's value: its numbers and its kept cells with their lengths
     const mean = (bin, c) => {
       const [s0, w0, low] = bin.num.get(c) || [0, 0, 0], by = { "<": low, ">": 0 };
       let s = s0, w = w0;
-      for (const [t, len] of bin.txt.get(c) || []) { const l = settle(byNo[c], t); if (l) { s += l.v * len; w += len; by[l.q] += len; } }
+      for (const [t, len] of bin.txt.get(c) || []) { const l = settle(byNo[c], t); if (l) { s += l.v * len; w += len; if (l.q) by[l.q] += len; } }
       if (!(w > 0)) return null;
       return by["<"] === w ? `<${r12((2 * s) / w)}` : by[">"] === w ? `>${r12(s / w)}` : s / w;
     };
