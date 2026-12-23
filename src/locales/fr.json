@@ -17312,5 +17312,6 @@
   "{fileName}: elevations in feet?": "{fileName} : altitudes en pieds ?",
   "{table}: move {n} hole(s) by up to {d} {unit}? Check the CRS first.": "{table} : déplacer {n} sondage(s) de jusqu'à {d} {unit} ? Vérifiez d'abord le SCR.",
   "{name}: replace your edits?": "{name} : remplacer vos modifications ?",
-  "{n} row(s) with no sample ID kept apart.": "{n} ligne(s) sans ID d'échantillon gardées à part."
+  "{n} row(s) with no sample ID kept apart.": "{n} ligne(s) sans ID d'échantillon gardées à part.",
+  "Unrolled along a bent line": "Déroulée le long d'une ligne brisée"
 }
