@@ -23,12 +23,13 @@
 // input: { collars, samples: [{ hole_id, x, y, z, from, to, value }] (positions: desurveyed sample centres; vertical below the collar will do
 //          for the cut-off, not for the blocks), unit: "g/t" | "%" | "ppm" ... (shown with the cut-off), tight (a Tight shell: default true),
 //          budget (the block budget: GRADE_SHELL_BLOCK_BUDGET), padM (GRADE_SHELL_PAD_DEFAULT) }
-// -> values: { cutoff, cellSize, searchRadius, fromData, spacing, blocks, areas, refit, shareAbove (length-weighted, 0-1), holesAbove }
+// -> values: { cutoff, sharp (#5542: a sharp-edged body), cellSize, searchRadius, fromData, spacing, blocks, areas, refit, shareAbove (length-weighted, 0-1), holesAbove }
 import { thin, fin, metres, siteSpacing, holesOf, autoResult, because, say } from "./autoCommon.js";
 import { fmtNum } from "../i18n.js";
 import { censoringFloor } from "../qaqc.js"; // TASKS.csv #4230
 import { drilledBoxes, gradeBoxes, boxesBlocks } from "../viewer/shellBoxes.js";
 import { thinBodyCells, THIN_MAX_BLOCKS } from "../viewer/thinBodyCells.js"; // TASKS.csv #5521
+import { floorBreak, edgeSharpness } from "./sharpBreak.js"; // TASKS.csv #5542
 import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_PAD_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../estimationMeta.js";
 
 export const CLEAR_VALLEY = 0.5;
@@ -139,7 +140,10 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   if (measured.length < 20) return autoResult(null, [], notes, [say("Only {n} samples above the detection floor: too few to see where the grades split.", { n: measured.length })]);
   const split = bestSplit(measured.map((s) => Math.log10(s.value)), measured.map(len));
   if (!split) return autoResult(null, [], notes, [say("All the grades are the same: there is nothing to separate into a shell.")]);
-  const { cutoff, digits } = splitCutoff(10 ** split.cut, measured.map((s) => s.value)), cText = fmtNum(cutoff, { maximumSignificantDigits: digits }); // #5074
+  // TASKS.csv #5542 — the host all on the detection floor, a wide empty gap, then the body: the split of what is left fell inside the body (4.92 % in a lens of 3 to
+  // 10 %). The body's own lower edge is the break, where the grade also steps across it along the holes; a gradual body (P1's 0.137 % would go to 0.013) keeps the split
+  const low = floorBreak(measured.map((s) => s.value), floor), onFloor = low != null && edgeSharpness(pts, low).sharp;
+  const { cutoff, digits } = splitCutoff(onFloor ? low : 10 ** split.cut, measured.map((s) => s.value)), cText = fmtNum(cutoff, { maximumSignificantDigits: digits }); // #5074
   let wAll = 0, wAbove = 0;
   const above = new Set();
   // TASKS.csv #5079 (audit 37) — a measured zero is sampled length below the cut-off: left out of the log-scale split, but counted here (80 zeros beside
@@ -153,7 +157,9 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   reasons.push(because("cutoff", "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).",
     { c: `${cText} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
   if (floor) notes.push(say("{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.", { p: fmtNum(100 * floor.share, { maximumFractionDigits: 0 }), f: `${fmtNum(floor.floor, { maximumSignificantDigits: 3 })} ${unit}`.trim() }));
-  if (!split.clear) notes.push(say("The grades do not split clearly into two groups: this cut-off is the best split, not a natural one. Check it against your geology, or choose one yourself."));
+  const edge = edgeSharpness(pts, cutoff), sharp = edge.sharp && (onFloor || split.clear); // #5542 — a sharp-edged body
+  if (sharp) notes.push(say("Sharp edges: this shell is likely too large.")); // the interpolated grade fades out past the edge
+  if (!split.clear && !onFloor) notes.push(say("The grades do not split clearly into two groups: this cut-off is the best split, not a natural one. Check it against your geology, or choose one yourself."));
 
   // #3922 — the drill spacing of the holes that carry grades
   const graded = new Set(pts.map((s) => s.hole_id));
@@ -161,7 +167,7 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   const placedAll = pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z)).sort(byHoleDepth), placed = thin(placedAll); // #5073 — the same rows whatever the input order
   if (!(spacing > 0) || placed.length < 2) {
     reasons.push(because("cells", "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.", { c: NUMERIC_CELL_DEFAULT, r: GRADE_SHELL_SEARCH_DEFAULT }));
-    return autoResult({ cutoff, cellSize: NUMERIC_CELL_DEFAULT, searchRadius: GRADE_SHELL_SEARCH_DEFAULT, fromData: false, spacing: null, blocks: null, areas: null, refit: false, shareAbove, holesAbove }, reasons, notes, problems);
+    return autoResult({ cutoff, sharp, cellSize: NUMERIC_CELL_DEFAULT, searchRadius: GRADE_SHELL_SEARCH_DEFAULT, fromData: false, spacing: null, blocks: null, areas: null, refit: false, shareAbove, holesAbove }, reasons, notes, problems);
   }
   // #4204 — the spacing between holes as the samples see it, when it is the smaller; the drilled ground's own size as a guard
   const ext = drilledExtent(placed), gap = sampleGap(placed), between = fin(gap) && gap < spacing ? gap : spacing;
@@ -187,5 +193,5 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   if (tight && grid.blocks < 0.95 * grid.drilledBlocks) reasons.push(grid.areas === 1
     ? because("box", "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in one area, not the {d} the drilled ground would need.", { n: fmtNum(grid.blocks), d: fmtNum(grid.drilledBlocks) })
     : because("box", "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in {a} areas, not the {d} the drilled ground would need.", { n: fmtNum(grid.blocks), a: grid.areas, d: fmtNum(grid.drilledBlocks) }));
-  return autoResult({ cutoff, cellSize, ...(thinCells ? { cellHeight: thinCells.cellHeight } : {}), searchRadius, fromData: true, spacing, blocks: grid.blocks, areas: grid.areas, refit, shareAbove, holesAbove }, reasons, notes, problems);
+  return autoResult({ cutoff, sharp, cellSize, ...(thinCells ? { cellHeight: thinCells.cellHeight } : {}), searchRadius, fromData: true, spacing, blocks: grid.blocks, areas: grid.areas, refit, shareAbove, holesAbove }, reasons, notes, problems);
 }
