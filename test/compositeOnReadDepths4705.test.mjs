@@ -16,7 +16,7 @@ test("#4705 a missing bound is skipped, counted and its hole named; 0 and '0' ar
   assert.deepEqual(rows.map((r) => [r.id, r.from, r.to, r.Au]), [["Z", 0, 10, 1], ["S", 0, 10, 2]]);
   assert.equal(stats.skipped, BAD.length);
   assert.equal(stats.rowsIn, 2);
-  assert.match(compositeNote(stats), /9 row\(s\) with no hole, or no From \/ To .* were left out \(H0, H1, H2, H3, H4, \.\.\.\)\./);
+  assert.match(compositeNote(stats), /9 row\(s\) with no hole, or no From \/ To .* left out \(H0, H1, H2, H3, H4, \.\.\.\)\./);
 });
 
 test("#4705 both readers: a blank From is not 0", async () => {

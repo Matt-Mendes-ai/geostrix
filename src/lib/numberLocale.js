@@ -49,37 +49,70 @@ export function parseCommaDecimal(s) {
 // comma-decimal numeric column. Pure: does not modify `rows`.
 // Returns { convert: [{column, count, sample}], ambiguous: [{column, count, sample}] }.
 export function detectCommaDecimalColumns(rows) {
-  const convert = [], ambiguous = [];
-  if (!rows || !rows.length) return { convert, ambiguous };
+  const tally = commaColumns();
   // Papa with header:true gives every row the same keys, but a ragged file can still vary — union the
   // keys over a bounded sample rather than trusting row 0 alone.
   const keys = new Set();
-  for (let i = 0; i < Math.min(rows.length, 50); i++) Object.keys(rows[i] || {}).forEach((k) => keys.add(k));
+  for (let i = 0; i < Math.min(rows?.length || 0, 50); i++) Object.keys(rows[i] || {}).forEach((k) => keys.add(k));
+  for (const key of keys) for (const r of rows) tally.cell(key, r?.[key]);
+  return tally.found();
+}
 
-  for (const key of keys) {
-    let commaCount = 0, realNumberCount = 0, unambiguous = 0, proof = false, sample = null;
-    for (const r of rows) {
-      const v = r?.[key];
-      if (v == null || v === "") continue;
-      if (typeof v === "number") { realNumberCount++; continue; }
-      if (typeof v !== "string") continue;
-      const t = v.trim(), [sign, n] = parts(t);
-      if (!COMMA_DECIMAL.test(n)) continue;
-      commaCount++;
-      if (sample === null) sample = t;
-      const zero = /^[+-]?0,/.test(n); // #4672 — nothing is grouped after a lone 0: '0,005' is a decimal
-      if (fractionDigits(n) !== 3 || zero) { unambiguous++; if (sign || zero) proof = true; }
+// TASKS.csv #5424 — the same judgement over rows that are not kept (the composite on import reads a table row by row, and needs its columns
+// settled first): cell(column, value) for each, then found() -> { convert, ambiguous }
+export function commaColumns() {
+  const cols = new Map();
+  const cell = (key, v) => {
+    if (v == null || v === "") return;
+    let c = cols.get(key);
+    if (!c) cols.set(key, (c = { commas: 0, numbers: 0, unambiguous: 0, proof: false, sample: null }));
+    if (typeof v === "number") { c.numbers++; return; }
+    if (typeof v !== "string" || !v.includes(",")) return;
+    const t = v.trim(), [sign, n] = parts(t);
+    if (!COMMA_DECIMAL.test(n)) return;
+    c.commas++;
+    if (c.sample === null) c.sample = t;
+    const zero = /^[+-]?0,/.test(n); // #4672 — nothing is grouped after a lone 0: '0,005' is a decimal
+    if (fractionDigits(n) !== 3 || zero) { c.unambiguous++; if (sign || zero) c.proof = true; }
+  };
+  const found = () => {
+    const convert = [], ambiguous = [];
+    for (const [column, c] of cols) {
+      if (!c.commas) continue;
+      // "near-zero matching plain decimal": if Papa already turned most of this column into real
+      // numbers, the commas are far more likely to be thousands separators in an otherwise-US file
+      // than a locale convention, so leave it alone.
+      // (#4672 — except beside '<0,05' or '0,5': no thousands separator looks like that, and whole numbers around it left the limit unread)
+      if (c.commas < c.numbers && !c.proof) continue;
+      (c.unambiguous > 0 ? convert : ambiguous).push({ column, count: c.commas, sample: c.sample });
     }
-    if (!commaCount) continue;
-    // "near-zero matching plain decimal": if Papa already turned most of this column into real
-    // numbers, the commas are far more likely to be thousands separators in an otherwise-US file
-    // than a locale convention, so leave it alone.
-    // (#4672 — except beside '<0,05' or '0,5': no thousands separator looks like that, and whole numbers around it left the limit unread)
-    if (commaCount < realNumberCount && !proof) continue;
-    if (unambiguous > 0) convert.push({ column: key, count: commaCount, sample });
-    else ambiguous.push({ column: key, count: commaCount, sample });
-  }
-  return { convert, ambiguous };
+    return { convert, ambiguous };
+  };
+  return { cell, found };
+}
+
+// #5424 — found columns -> { row(r): its comma cells converted in place, note(): what was done, for the notice }
+export function commaConverter({ convert, ambiguous }) {
+  let changed = 0;
+  const row = (r) => {
+    for (const { column } of convert) {
+      const v = r?.[column];
+      if (typeof v !== "string") continue;
+      const [sign, n, mark] = parts(v);
+      if (COMMA_DECIMAL.test(n)) { r[column] = sign || mark ? `${sign}${parseCommaDecimal(n)}${mark}` : parseCommaDecimal(n); changed++; }
+    }
+  };
+  const note = () => {
+    let note = "";
+    if (convert.length) {
+      note += tr(" Comma decimals detected (European number format, e.g. \"{sample}\") — {changed} value(s) across {convert} column(s) ({v}) were converted to {v2} so those rows import instead of being dropped as non-numeric.", { sample: convert[0].sample, changed, convert: convert.length, v: convert.map((c) => c.column).join(", "), v2: convert.length === 1 ? tr("a decimal point") : tr("decimal points") });
+    }
+    if (ambiguous.length) {
+      note += tr(ambiguous.length === 1 ? " Re-export {v} with a decimal point if it should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are." : " Re-export {v} with decimal points if they should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.", { v: ambiguous.map((c) => `"${c.column}"`).join(", "), sample: ambiguous[0].sample, v3: parseCommaDecimal(parts(ambiguous[0].sample)[1]), v4: Number(parts(ambiguous[0].sample)[1].replace(/[.,]/g, "")) });
+    }
+    return note;
+  };
+  return { row, note };
 }
 
 // The wiring point every CSV import calls right after Papa Parse. Converts the columns that are
@@ -91,22 +124,7 @@ export function normalizeCommaDecimals(rows) {
   const { convert, ambiguous } = detectCommaDecimalColumns(rows);
   if (!convert.length && !ambiguous.length) return { rows, note: "", converted: [], ambiguous: [] };
 
-  let changed = 0;
-  for (const { column } of convert) {
-    for (const r of rows) {
-      const v = r?.[column];
-      if (typeof v !== "string") continue;
-      const [sign, n, mark] = parts(v);
-      if (COMMA_DECIMAL.test(n)) { r[column] = sign || mark ? `${sign}${parseCommaDecimal(n)}${mark}` : parseCommaDecimal(n); changed++; }
-    }
-  }
-
-  let note = "";
-  if (convert.length) {
-    note += tr(" Comma decimals detected (European number format, e.g. \"{sample}\") — {changed} value(s) across {convert} column(s) ({v}) were converted to {v2} so those rows import instead of being dropped as non-numeric.", { sample: convert[0].sample, changed, convert: convert.length, v: convert.map((c) => c.column).join(", "), v2: convert.length === 1 ? tr("a decimal point") : tr("decimal points") });
-  }
-  if (ambiguous.length) {
-    note += tr(ambiguous.length === 1 ? " Re-export {v} with a decimal point if it should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are." : " Re-export {v} with decimal points if they should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.", { v: ambiguous.map((c) => `"${c.column}"`).join(", "), sample: ambiguous[0].sample, v3: parseCommaDecimal(parts(ambiguous[0].sample)[1]), v4: Number(parts(ambiguous[0].sample)[1].replace(/[.,]/g, "")) });
-  }
-  return { rows, note, converted: convert, ambiguous };
+  const c = commaConverter({ convert, ambiguous });
+  for (const r of rows) c.row(r);
+  return { rows, note: c.note(), converted: convert, ambiguous };
 }
