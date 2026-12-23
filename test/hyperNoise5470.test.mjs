@@ -1,0 +1,41 @@
+// TASKS.csv #5470 — the depth that noise alone reaches, estimated from the cube itself. SYNTHETIC spectra only.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { noiseDepth, featureMap } from "../src/lib/hyperspectral.js";
+
+let seed = 7;
+const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-12)) * Math.cos(2 * Math.PI * rnd());
+const wlOf = (m) => Array.from({ length: m }, (_, i) => 2200 - ((m - 1) * 7.4) / 2 + i * 7.4);
+// mode 0: every pixel the same feature; 1: its depth varies; 2: its position too; 3: two minerals
+const cube = (wl, { depth, fwhm = 35, noise, mode = 0, n = 1000 }) => {
+  const bands = wl.map(() => new Float32Array(n)), sig = fwhm / 2.355;
+  for (let p = 0; p < n; p++) {
+    const d = mode === 0 ? depth : depth * rnd(), c = 2200 + (mode === 2 ? (rnd() - 0.5) * 20 : mode === 3 ? (rnd() < 0.5 ? -15 : 15) : 0), bright = 0.6 + 0.8 * rnd();
+    wl.forEach((l, i) => { bands[i][p] = bright * 0.4 * (1 + 0.0004 * (l - 2200)) * (1 - d * Math.exp(-((l - c) ** 2) / (2 * sig * sig))) * (1 + noise * gauss()); });
+  }
+  return bands;
+};
+
+test("#5470 the noise is found within 30 %, with and without real absorptions", () => {
+  for (const m of [14, 18, 27]) for (const mode of [0, 1, 2, 3]) for (const depth of [0, 0.02, 0.05, 0.1, 0.15]) for (const fwhm of [20, 35, 60]) for (const noise of [0.001, 0.005, 0.01]) {
+    const wl = wlOf(m), r = noiseDepth(cube(wl, { depth, fwhm, noise, mode }), wl, { trials: 10 });
+    assert.ok(r.sigma > noise * 0.7 && r.sigma < noise * 1.3, `${m} bands, mode ${mode}, ${depth} deep, ${fwhm} nm, noise ${noise}: ${r.sigma}`);
+  }
+});
+
+test("#5470 noise alone rarely passes the suggested depth; a real feature twice as deep does", () => {
+  const wl = wlOf(18);
+  for (const noise of [0.002, 0.005, 0.01]) {
+    const flat = cube(wl, { depth: 0, noise }), r = noiseDepth(flat, wl);
+    const over = featureMap(flat, wl, { minDepth: 0 }).depth.filter((d) => d > r.depth).length / 1000;
+    assert.ok(over < 0.09, `${noise}: ${over} of featureless pixels pass ${r.depth}`);
+    const real = featureMap(cube(wl, { depth: 2 * r.depth + 0.01, noise }), wl, { minDepth: 0 }).depth.filter((d) => d > r.depth).length / 1000;
+    assert.ok(real > 0.95, `${noise}: only ${real} kept`);
+  }
+});
+
+test("#5470 too few bands, or too few pixels: nothing is said", () => {
+  assert.equal(noiseDepth(cube(wlOf(13), { depth: 0, noise: 0.01 }), wlOf(13)), null);
+  assert.equal(noiseDepth(cube(wlOf(18), { depth: 0, noise: 0.01, n: 30 }), wlOf(18)), null);
+});

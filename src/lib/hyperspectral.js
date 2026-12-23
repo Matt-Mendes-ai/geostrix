@@ -98,13 +98,71 @@ function hullAt(x, y) {
   return out;
 }
 
+// the distinct wavelengths in order, and the bands at each
+function distinctBands(wlIn) {
+  const order = Array.from(wlIn, (w, i) => [w, i]).filter(([w]) => Number.isFinite(w)).sort((a, b) => a[0] - b[0]);
+  const wl = [], groups = [];
+  for (const [w, i] of order) { if (wl.length && w === wl[wl.length - 1]) groups[groups.length - 1].push(i); else { wl.push(w); groups.push([i]); } }
+  return { wl, groups };
+}
+
+// TASKS.csv #5470 — the noise of the window's bands, from the cube itself, and the depth it alone reaches. Each sampled spectrum is divided by
+// its mean; what the mean spectrum and the NOISE_PCS strongest ways the spectra differ (real features: depth, position, a second mineral) leave
+// over is noise. A second difference along the spectrum was tried first: a sharp real absorption read as many times the noise.
+// Noise shared between neighbouring bands is read low. -> { sigma (relative), depth (97th percentile on featureless spectra) } | null
+export const NOISE_MIN_BANDS = 14, NOISE_MIN_PIXELS = 100;
+const NOISE_PCS = 3;
+export function noiseDepth(bands, wlIn, { isNoData = () => false, samples = 2000, trials = 1000 } = {}) {
+  const { wl, groups } = distinctBands(wlIn), m = wl.length;
+  if (m < NOISE_MIN_BANDS) return null;
+  const n = bands[0].length, step = Math.max(1, Math.floor(n / samples)), X = [];
+  for (let p = 0; p < n && X.length < samples; p += step) {
+    const y = new Float64Array(m);
+    let ok = true, mean = 0;
+    for (let b = 0; b < m && ok; b++) {
+      for (const k of groups[b]) { const v = bands[k][p]; if (!(v > 0) || !Number.isFinite(v) || isNoData(v)) { ok = false; break; } y[b] += v / groups[b].length; }
+      mean += y[b] / m;
+    }
+    if (ok) X.push(y.map((v) => v / mean));
+  }
+  if (X.length < NOISE_MIN_PIXELS) return null;
+  const mu = new Float64Array(m);
+  for (const x of X) for (let i = 0; i < m; i++) mu[i] += x[i] / X.length;
+  for (const x of X) for (let i = 0; i < m; i++) x[i] -= mu[i];
+  const C = Array.from({ length: m }, () => new Float64Array(m));
+  for (const x of X) for (let i = 0; i < m; i++) for (let j = i; j < m; j++) C[i][j] += x[i] * x[j];
+  for (let i = 0; i < m; i++) for (let j = 0; j < i; j++) C[i][j] = C[j][i];
+  const pcs = [];
+  for (let c = 0; c < NOISE_PCS; c++) {
+    let v = Float64Array.from({ length: m }, (_, i) => Math.sin(i * (c + 1) + 1));
+    for (let it = 0; it < 60; it++) {
+      const w = Float64Array.from(C, (row) => row.reduce((s, a, j) => s + a * v[j], 0));
+      for (const u of pcs) { const d = u.reduce((s, a, i) => s + a * w[i], 0); for (let i = 0; i < m; i++) w[i] -= d * u[i]; }
+      const len = Math.hypot(...w) || 1;
+      v = w.map((a) => a / len);
+    }
+    pcs.push(v);
+  }
+  const res = new Float64Array(X.length * m);
+  X.forEach((x, p) => {
+    for (const u of pcs) { const d = u.reduce((s, a, i) => s + a * x[i], 0); for (let i = 0; i < m; i++) x[i] -= d * u[i]; }
+    for (let i = 0; i < m; i++) res[p * m + i] = Math.abs(x[i]);
+  });
+  res.sort();
+  const sigma = 1.4826 * res[res.length >> 1] * Math.sqrt(m / (m - NOISE_PCS - 1)); // -1: the level taken out by the mean
+  // featureless spectra with that noise, through the map's own hull
+  let seed = 5470;
+  const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const flat = wl.map(() => Float32Array.from({ length: trials }, () => 1 + sigma * Math.sqrt(-2 * Math.log(rnd() || 1e-12)) * Math.cos(2 * Math.PI * rnd())));
+  const d = featureMap(flat, wl, { minDepth: 0 }).depth.sort();
+  return { sigma, depth: d[Math.floor(0.97 * (d.length - 1))] };
+}
+
 // bands: the window's bands (arrays, same order as wl); returns { depth, wavelength, valid, noFeature }
 // TASKS.csv #4994 — bands at the same wavelength are averaged into one, in wavelength order (five bands all at 2,200 nm made the hull divide by a
 // zero span: depth -Infinity, counted valid); the window needs five DISTINCT wavelengths, and only a finite depth counts as valid
 export function featureMap(bands, wlIn, { isNoData = () => false, minDepth = 0.02 } = {}) {
-  const order = Array.from(wlIn, (w, i) => [w, i]).filter(([w]) => Number.isFinite(w)).sort((a, b) => a[0] - b[0]);
-  const wl = [], groups = [];
-  for (const [w, i] of order) { if (wl.length && w === wl[wl.length - 1]) groups[groups.length - 1].push(i); else { wl.push(w); groups.push([i]); } }
+  const { wl, groups } = distinctBands(wlIn);
   if (wl.length < 5) throw new Error(tr("Only {n} band(s) fall inside this feature's window: a hyperspectral file needs several (EMIT has ≈ 18 around 2200 nm).", { n: wl.length }));
   const n = bands[0].length, m = wl.length;
   const depth = new Float32Array(n), wavelength = new Float32Array(n);
