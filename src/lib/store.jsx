@@ -2153,20 +2153,10 @@ export function StoreProvider({ children }) {
   }, [...UNDO_KEYS.map((k) => live[k]), surfaceIds]); // #448 (always the same length); #463: layoutPages; surfaceIds: #3494
   // TASKS.csv #5487 — a project shown again with late writes in it: one undo step for each job's, after the load above has been taken as the start
   useLayoutEffect(() => {
-    const steps = lateRef.current.late.writer?.taken(activeTabId);
-    if (!steps?.length) return;
-    const base = undoSnapshot(), snaps = [];
-    let older = {}; // newest first: an older step's value of a field wins
-    for (let i = steps.length - 1; i >= 0; i--) {
-      older = { ...older, ...steps[i].before };
-      const snap = { ...base };
-      let any = false;
-      for (const k of UNDO_KEYS) if (k in older) { snap[k] = older[k]; any = true; }
-      if ("generatedSurfaces" in older) snap.surfaceIds = (older.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null);
-      if (any) snaps.unshift(snap);
-    }
+    const snaps = lateRef.current.late.writer?.taken(activeTabId, undoSnapshot);
+    if (!snaps?.length) return;
     for (const snap of snaps) { undoPast.current.push(snap); undoPastAt.current.push(Date.now()); }
-    if (snaps.length) setUndoCount(undoPast.current.length);
+    setUndoCount(undoPast.current.length);
   }, [activeTabId]);
   useLayoutEffect(() => { activePageSeen.current = activeLayoutPageId; }, [activeLayoutPageId]); // #3935 — after the watcher above: a step starts with the page it was made on
 
@@ -2437,53 +2427,23 @@ export function StoreProvider({ children }) {
     // TASKS.csv #3110 — a NEW calculated element's Add (GeochemModule): its own undo step, holding a token instead of the old assay table
     setAssaysWithInverse: (next, symbol) => { commitUndoBurst(); undoIntent.current = { next, token: calcUndoToken(next, symbol) }; setAssays(next); },
   };
-  // TASKS.csv #5487 — a writer taken for a project no longer shown: its write goes into that project (lib/lateWrites.js)
+  // TASKS.csv #5487 — a writer taken for a project no longer shown: its write goes into that project (lib/lateWriter.js)
   const onStale = useLatestCallback((name, visit, fn, args) => {
-    const tabNow = (id) => autosaveTabsRef.current.workspaceTabs.find((t) => t.id === id);
     const note = (text, level = "warning") => setJobNotes((p) => [...p.slice(-2), { id: `late_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, level, text }]);
-    const env = {
-      revs: lateRef.current.revs,
-      shown: (key) => projectKeyRef.current === key,
-      pending: () => tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current,
-      later: (f) => tabSyncWaitersRef.current.push(f),
-      tabOf: (key) => { const t = tabNow(backgroundTabOfKey(key)); return t?.payload ? t : null; },
-      tabById: tabNow,
-      expand: (tab) => fieldsFromPayload(tab.payload, tab.name),
-      pack: payloadFromFields,
-      put: (tab, payload, fields) => { tab.payload = payload; tab.dirty = true; tab.name = fields.project?.name || tab.name; setWorkspaceTabs((p) => p.slice()); }, // in place: every reader of the tabs has it at once
-      edited: (tab) => noteEdit(tab.id),
-      // the writer as it is, with the fields and the refs that mirror them standing for its project's
-      run: (into, write, a) => {
-        const d = into.fields, was = [liveRef.current, terrainRef.current, groundRef.current, dcipLinesRef.current, collarsLive.current, creditStateRef.current];
-        box.into = into;
-        liveRef.current = d; terrainRef.current = d.terrain; groundRef.current = d; dcipLinesRef.current = d.dcipLines; collarsLive.current = d.collars;
-        creditStateRef.current = { terrain: d.terrain, rasters: d.rasters, dataCredit: d.project?.dataCredit || "" };
-        try { return write(...a); } finally {
-          box.into = null;
-          [liveRef.current, terrainRef.current, groundRef.current, dcipLinesRef.current, collarsLive.current, creditStateRef.current] = was;
-        }
-      },
-      own: (how, key, write, a) => {
-        if (how === "job") return write({ ...a[0], key });
-        if (how === "batch") return batchFor({ key });
-        // one slot, session only: a late "none" never clears another project's request
-        return setLastImplicitRequestRaw((p) => (a[0] ? { ...a[0], projectToken: { key } } : p && p.projectToken?.key !== key ? p : null));
-      },
-      say: (kind, tab) => note(kind === "added" ? tr("Finished for \"{project}\", which is open in another tab.", { project: tab.name })
-        : kind === "newer" ? tr("Not added to \"{project}\": it changed in the meantime.", { project: tab.name })
-        : kind === "refused" ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tab.name })
-        : tr("Not added: the project it was for is no longer open."), kind === "added" ? "info" : "warning"),
-    };
-    const { late } = lateRef.current;
-    if (late.writer) return late.writer.write(name, visit, fn, args, env);
+    const own = (how, key, write, a) => (how === "job" ? write({ ...a[0], key }) : batchFor({ key }));
+    // what the late writer needs of the store; `refs` are the ones that mirror project fields
+    const ports = { revs: lateRef.current.revs, box, own, note, refs: { live: liveRef, terrain: terrainRef, ground: groundRef, dcip: dcipLinesRef, collars: collarsLive, credit: creditStateRef },
+      key: projectKeyRef, tabs: autosaveTabsRef, tabKeys: tabKeysRef, activeId: activeTabIdRef, waiters: tabSyncWaitersRef, tabOfKey: backgroundTabOfKey, setTabs: setWorkspaceTabs, edited: noteEdit, request: setLastImplicitRequestRaw };
+    const { late } = lateRef.current, write = (w) => w.stale(ports, name, visit, fn, args);
+    if (late.writer) return write(late.writer);
     // not loaded yet: what must answer at once does; a write waits for it
-    if (name === "startBatch") return env.own("batch", visit.key, fn, args);
-    if (name === "startProjectJob") return env.own("job", visit.key, fn, args);
+    if (name === "startBatch") return own("batch", visit.key);
+    if (name === "startProjectJob") return own("job", visit.key, fn, args);
     if (name === "getProjectToken") return fn(...args);
-    late.load().then((w) => w.write(name, visit, fn, args, env), () => {
+    late.load().then(write, () => {
       if (visit.said.has("unloaded")) return;
       visit.said.add("unloaded");
-      const tab = tabNow(backgroundTabOfKey(visit.key)), shown = projectKeyRef.current === visit.key;
+      const id = backgroundTabOfKey(visit.key), tab = autosaveTabsRef.current.workspaceTabs.find((t) => t.id === id), shown = projectKeyRef.current === visit.key;
       note(tab || shown ? tr("Not added to \"{project}\": a part of GeoStrix could not be loaded.", { project: tab ? tab.name : liveRef.current.project.name }) : tr("Not added: the project it was for is no longer open."));
     });
     return undefined;

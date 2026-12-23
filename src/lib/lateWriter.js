@@ -4,6 +4,8 @@
 // dropped, and said. Loaded just after startup (a late write needs another project to have been shown).
 import { publishedLayers } from "./tableFields.js";
 import { rowsOf } from "./rowTable.js";
+import { UNDO_KEYS, fieldsFromPayload, payloadFromFields } from "./projectFields.js";
+import { t as tr } from "./i18n.js";
 
 // writers that are not simply run against their own project's fields
 export const LATE = {
@@ -69,7 +71,41 @@ export function createInto(fields) {
   };
 }
 
-// env (the store's, fresh on every call): tabOf(key) -> the background tab holding it, or null; tabById(id); expand(tab) -> fields;
+// the env write() works with, from what the store hands over (store.jsx's `ports`, fresh on every call)
+function envOf(s) {
+  const tabById = (id) => s.tabs.current.workspaceTabs.find((t) => t.id === id);
+  return {
+    revs: s.revs,
+    shown: (key) => s.key.current === key,
+    pending: () => s.tabKeys.current.get(s.activeId.current) !== s.key.current,
+    later: (f) => s.waiters.current.push(f),
+    tabOf: (key) => { const t = tabById(s.tabOfKey(key)); return t?.payload ? t : null; },
+    tabById,
+    expand: (tab) => fieldsFromPayload(tab.payload, tab.name),
+    pack: payloadFromFields,
+    put: (tab, payload, fields) => { tab.payload = payload; tab.dirty = true; tab.name = fields.project?.name || tab.name; s.setTabs((p) => p.slice()); }, // in place: every reader of the tabs has it at once
+    edited: (tab) => s.edited(tab.id),
+    // the writer as it is, with the fields and the refs that mirror them standing for its project's
+    run: (into, write, a) => {
+      const d = into.fields, was = {};
+      const now = { live: d, terrain: d.terrain, ground: d, dcip: d.dcipLines, collars: d.collars, credit: { terrain: d.terrain, rasters: d.rasters, dataCredit: d.project?.dataCredit || "" } };
+      for (const k in s.refs) { was[k] = s.refs[k].current; s.refs[k].current = now[k]; }
+      s.box.into = into;
+      try { return write(...a); } finally {
+        s.box.into = null;
+        for (const k in s.refs) s.refs[k].current = was[k];
+      }
+    },
+    // one slot, session only: a late "none" never clears another project's request
+    own: (how, key, write, a) => (how === "request" ? s.request((p) => (a[0] ? { ...a[0], projectToken: { key } } : p && p.projectToken?.key !== key ? p : null)) : s.own(how, key, write, a)),
+    say: (kind, tab) => s.note(kind === "added" ? tr("Finished for \"{project}\", which is open in another tab.", { project: tab.name })
+      : kind === "newer" ? tr("Not added to \"{project}\": it changed in the meantime.", { project: tab.name })
+      : kind === "refused" ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tab.name })
+      : tr("Not added: the project it was for is no longer open."), kind === "added" ? "info" : "warning"),
+  };
+}
+
+// env (envOf above): tabOf(key) -> the background tab holding it, or null; tabById(id); expand(tab) -> fields;
 // pack(fields) -> payload; put(tab, payload, fields); run(into, fn, args) -> fn's result, its setters pointed at `into`; edited(tab);
 // own(how, key, fn, args); say(kind, tab) with kind "added" | "gone" | "newer" | "refused"; pending() -> a switch is not rendered yet;
 // later(f) -> once it is; revs
@@ -130,9 +166,26 @@ export function createLateWriter() {
     return result;
   }
 
-  // the tab is being shown (its fields are live from now) -> its undo steps, oldest first
-  const taken = (tabId) => { const e = tabs.get(tabId); tabs.delete(tabId); return e?.steps || []; };
+  // the tab is being shown (its fields are live from now) -> an undo snapshot from before each visit's late writes, oldest first.
+  // base() is the snapshot of the tab as shown
+  const taken = (tabId, base) => {
+    const steps = tabs.get(tabId)?.steps;
+    tabs.delete(tabId);
+    if (!steps?.length) return [];
+    const now = base(), snaps = [];
+    let older = {}; // newest first: an older step's value of a field wins
+    for (let i = steps.length - 1; i >= 0; i--) {
+      older = { ...older, ...steps[i].before };
+      const snap = { ...now };
+      let any = false;
+      for (const k of UNDO_KEYS) if (k in older) { snap[k] = older[k]; any = true; }
+      if ("generatedSurfaces" in older) snap.surfaceIds = (older.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null);
+      if (any) snaps.unshift(snap);
+    }
+    return snaps;
+  };
   const closed = (key) => { for (const [id, e] of tabs) if (e.key === key) tabs.delete(id); };
   const holds = (tabId) => { const e = tabs.get(tabId); return e && { fields: !!e.fields, steps: e.steps.length }; }; // for the tests
-  return { write, flush, taken, closed, holds };
+  const stale = (ports, name, visit, fn, args) => write(name, visit, fn, args, envOf(ports));
+  return { write, stale, flush, taken, closed, holds };
 }
