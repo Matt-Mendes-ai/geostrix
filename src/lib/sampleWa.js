@@ -10,6 +10,7 @@ import { alignAssayUnits } from "./sampleWoodjam.js";
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
 import { MACPASS_CREDIT } from "./sampleCredits.js"; // TASKS.csv #3496
+import { WA_UG_CREDIT } from "./sampleCreditsQc.js"; // TASKS.csv #5457
 // TASKS.csv #3539 (Fireweed rehearsal) — the extras load beside the import queue (one status-bar slot: the queue's label wins while it
 // runs): their own label is set again before each step and kept until the main thread is quiet (lib/busyUntilQuiet.js), and the
 // assays step yields between its parse, its unit alignment and its commit (three tasks, not one).
@@ -28,6 +29,8 @@ export const WA_SAMPLES = {
   wa_lead_zinc: { dir: "wa_lead_zinc", epsg: 28352, label: "WA lead-silver-zinc", assays: "assays.csv" },
   wa_zinc_copper: { dir: "wa_zinc_copper", epsg: 28350, label: "WA zinc-copper", assays: "assays.csv", surface: [["soils.csv", "soil"], ["streams.csv", "stream sediment"]] },
   wa_gold: { dir: "wa_gold", epsg: 28351, label: "WA lode gold", assays: "assays.csv" },
+  // TASKS.csv #5457 — the underground sample: gold only
+  wa_wallaby: { dir: "wa_wallaby", epsg: 28351, label: "Wallaby", assays: "assays.csv", credit: WA_UG_CREDIT },
   // TASKS.csv #2006 — GeoMet (CC BY 4.0): a local grid, no CRS; only its assays are loaded here (the collars and the reconstructed survey go through the import queue)
   geomet: { dir: "geomet", epsg: null, label: "GeoMet", assays: "assays.csv" },
   // TASKS.csv #3496 — Fireweed Metals' Macpass drilling, used with their permission: Ag in ppm, Pb and Zn in %; the credit is kept with the project (Layout prints it)
