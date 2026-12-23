@@ -2486,7 +2486,7 @@
   "Two more runs, reference 10× lower and higher (Oldenburg & Li, 1999); a dashed line marks where the data stop controlling the model. Triples the time.": "Deux exécutions de plus, référence 10× plus basse et plus haute (Oldenburg & Li, 1999) ; une ligne pointillée marque où les données cessent de contrôler le modèle. Triple le temps.",
   "Depth-of-investigation check (DOI index — about 3× the time)": "Vérification de la profondeur d'investigation (indice DOI — environ 3× le temps)",
   "3D voxels": "Voxels 3D",
-  "Only the cells within the depth of investigation (the support cut-off above): what the data actually see.": "Seulement les cellules dans la profondeur d'investigation (le seuil de support ci-dessus) : ce que les données voient réellement.",
+  "Only cells the data see (support cut-off above).": "Seulement les cellules vues par les données (seuil de support ci-dessus).",
   "Observed (the cells the data see)": "Observé (les cellules que voient les données)",
   "Every cell down to the model depth. Below the depth of investigation the values are the inversion's smoothing, not data: a prediction to test.": "Chaque cellule jusqu'à la profondeur du modèle. Sous la profondeur d'investigation, les valeurs sont le lissage de l'inversion, pas des données : une prédiction à tester.",
   "Extrapolated (the whole model, to its depth)": "Extrapolé (tout le modèle, jusqu'à sa profondeur)",
@@ -6486,7 +6486,7 @@
   "{n} {what} blocks extrapolated to the model depth": "{n} blocs de {what} extrapolés jusqu'à la profondeur du modèle",
   "Tick Observed and / or Extrapolated under 3D voxels: with neither, the run would add no block model.": "Cochez Observé et / ou Extrapolé sous Voxels 3D : sans aucun des deux, le calcul n'ajouterait aucun modèle de blocs.",
   "3D model depth (m)": "Profondeur du modèle 3D (m)",
-  "Building the 3D mesh to estimate the run…": "Construction du maillage 3D pour estimer le calcul…",
+  "Building the 3D mesh…": "Construction du maillage 3D…",
   "Cells whose support (how much the data see them, 0-1) is below this are left out of the block models.": "Les cellules dont le support (à quel point les données les voient, 0-1) est inférieur à cette valeur sont exclues des modèles de blocs.",
   "Chargeability uncertainty (%)": "Incertitude de chargeabilité (%)",
   "Chargeability uncertainty floor (mV/V)": "Plancher d'incertitude de chargeabilité (mV/V)",
@@ -17323,5 +17323,7 @@
   "May be built from wrong hole paths: it records no source.": "Peut venir de trajectoires fausses : aucune source enregistrée.",
   "Saved points are in an old CRS: build it again.": "Les points enregistrés sont dans un ancien SCR : reconstruisez-la.",
   "A density reading counts for the whole sample it lies in.": "Une mesure de densité vaut pour tout l'échantillon qui la contient.",
-  "{n} interval(s) keep their older values.": "{n} intervalle(s) gardent leurs anciennes valeurs."
+  "{n} interval(s) keep their older values.": "{n} intervalle(s) gardent leurs anciennes valeurs.",
+  "Check for bad readings.": "Cherchez de mauvaises mesures.",
+  "{m} m cells: {h} m is too heavy.": "Mailles de {m} m : {h} m serait trop lourd."
 }

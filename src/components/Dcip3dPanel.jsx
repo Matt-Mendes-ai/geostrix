@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Play, Box } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
-import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, aboveTarget, linesHaveIp } from "../lib/dcip3d.js";
+import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
@@ -31,15 +31,16 @@ export function addedText(made, cut, phase = false) { // phase: TASKS.csv #4059 
     return m.kind === "observed" ? tr("{n} {what} blocks (support ≥ {cut})", { n, what, cut }) : tr("{n} {what} blocks extrapolated to the model depth", { n, what });
   }).join(" + ");
 }
-export function aboveTargetHint(result, core) { // TASKS.csv #5395
-  const a = aboveTarget(result, core);
-  return !a ? "" : a.m ? tr("Above the target misfit: try a {m} m cell.", { m: a.m }) : tr("Above the target misfit.");
+export function aboveTargetHint(result, core, half, refused) { // TASKS.csv #5395
+  const a = aboveTarget(result, core, half, refused);
+  return !a ? "" : a.m ? tr("Above the target misfit: try a {m} m cell.", { m: a.m }) : tr("Above the target misfit.") + (a.check ? ` ${tr("Check for bad readings.")}` : "");
 }
+export const fellBackNote = (plan) => (plan.fellBack ? ` ${tr("{m} m cells: {h} m is too heavy.", { m: plan.core, h: plan.fellBack })}` : ""); // #5432
 export function VoxelChoice({ o, setO, lbl, row }) {
   return (
     <div style={{ ...row, alignItems: "flex-start" }}><span style={lbl}>{tr("3D voxels")}</span>
       <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-        <label title={tr("Only the cells within the depth of investigation (the support cut-off above): what the data actually see.")}><input type="checkbox" checked={o.voxObserved !== false} onChange={(e) => setO((p) => ({ ...p, voxObserved: e.target.checked }))} />{" "}{tr("Observed (the cells the data see)")}</label>
+        <label title={tr("Only cells the data see (support cut-off above).")}><input type="checkbox" checked={o.voxObserved !== false} onChange={(e) => setO((p) => ({ ...p, voxObserved: e.target.checked }))} />{" "}{tr("Observed (the cells the data see)")}</label>
         <label title={tr("Every cell down to the model depth. Below the depth of investigation the values are the inversion's smoothing, not data: a prediction to test.")}><input type="checkbox" checked={!!o.voxExtrapolated} onChange={(e) => setO((p) => ({ ...p, voxExtrapolated: e.target.checked }))} />{" "}{tr("Extrapolated (the whole model, to its depth)")}</label>
       </div>
     </div>
@@ -74,6 +75,7 @@ export default function Dcip3dPanel({ numInput }) {
   const [job, setJob] = useState(null);
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   const running = job?.status?.state === "running";
+  const cell = plan?.suggested === sug.core ? plan.core : sug.core; // #5432: the default, or what the estimate fell back to
 
   if (usable.length < 2) {
     return dcipLines.length >= 2 ? (
@@ -84,8 +86,8 @@ export default function Dcip3dPanel({ numInput }) {
     ) : null;
   }
 
-  const request = () => build3dRequest(chosen.map((p) => p.l), terrain, {
-    core: num(val("core", sug.core)), depth: num(val("depth", sug.depth)), step: Number(o.step) || 1, maxIter: Number(o.maxIter) || 12,
+  const request = (core = val("core", cell)) => build3dRequest(chosen.map((p) => p.l), terrain, {
+    core: num(core), depth: num(val("depth", sug.depth)), step: Number(o.step) || 1, maxIter: Number(o.maxIter) || 12,
     pct: val("pct", first.pct), floor: val("floor", first.floor), ipPct: val("ipPct", first.ipPct), ipFloor: val("ipFloor", first.ipFloor),
     geometricFactor: gfModes[0] || "flat", useIp: withIp,
   });
@@ -101,17 +103,17 @@ export default function Dcip3dPanel({ numInput }) {
   const estimate = async () => {
     const p = problems();
     if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
-    setMsg({ ok: true, text: tr("Building the 3D mesh to estimate the run…") });
+    setMsg({ ok: true, text: tr("Building the 3D mesh…") });
     await ensureSidecarUp();
-    const r = await sidecarPlanDcip3d(request());
+    const r = await planDefaultCell(o.core === "" ? sug : { core: num(o.core), coarse: num(o.core) }, (c) => sidecarPlanDcip3d(request(c))); // #5432
     if (!r.ok) { setMsg({ ok: false, text: r.error }); setPlan(null); return; }
-    setPlan(r.data); setMsg(null);
+    setPlan({ ...r.data, suggested: sug.core }); setMsg(null);
   };
   const run = async () => {
     const p = problems();
     if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
     const req = request();
-    const names = chosen.map((x) => x.e.name);
+    const names = chosen.map((x) => x.e.name), fellBack = plan?.fellBack;
     const token = getProjectToken();
     const left = chosen.filter((x) => x.l.left).map((x) => `${x.e.name} (${x.l.left})`).join(", "); // #5403
     const params = {
@@ -133,7 +135,7 @@ export default function Dcip3dPanel({ numInput }) {
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion (${names.length} lines)`], ["chargeability", "ip", phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)", `${phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)"} — 3D inversion (${names.length} lines)`]] });
         made.forEach((m) => addVoxelModelToTab(token, m.model));
         const fit = result.phi_d / result.target;
-        setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: (result.ip.phi_d / result.target).toFixed(2) })) : (phaseIp ? tr(", IP phase {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
+        setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: (result.ip.phi_d / result.target).toFixed(2) })) : (phaseIp ? tr(", IP phase {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
       },
     });
     if (!res.ok) setMsg({ ok: false, text: res.error });
@@ -157,7 +159,7 @@ export default function Dcip3dPanel({ numInput }) {
           </label>
         ))}
       </div>
-      <div style={row} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")}><span style={lbl}>{tr("Cell size (m)")}</span><NumberInput allowEmpty min={5} value={o.core} placeholder={String(sug.core)} onChange={(v) => set("core", (v == null ? "" : String(v)))} style={inp} aria-label={tr("3D cell size (m)")} /></div>
+      <div style={row} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")}><span style={lbl}>{tr("Cell size (m)")}</span><NumberInput allowEmpty min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", (v == null ? "" : String(v)))} style={inp} aria-label={tr("3D cell size (m)")} /></div>
       <div style={row} title={tr("How deep the fine cells reach under the lines.")}><span style={lbl}>{tr("Depth (m)")}</span><NumberInput allowEmpty min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", (v == null ? "" : String(v)))} style={inp} aria-label={tr("3D model depth (m)")} /></div>
       <div style={row} title={tr("Every 2nd current position halves the readings and about halves the time; the model is coarser in what it resolves.")}><span style={lbl}>{tr("Current positions")}</span>
         <select value={o.step} onChange={(e) => set("step", Number(e.target.value))} style={{ ...numInput, flex: 1, minWidth: 0 }} aria-label={tr("Current positions")}><option value={1}>{tr("All")}</option><option value={2}>{tr("Every 2nd (faster)")}</option></select>
@@ -182,7 +184,7 @@ export default function Dcip3dPanel({ numInput }) {
         <div style={{ ...small, marginTop: 6, color: plan.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>
           {tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {
             readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, cells: plan.cells.toLocaleString(), active: plan.active.toLocaleString(), ram: ram.toFixed(1), t: minutes(plan.seconds),
-          })}{plan.ok ? "" : ` ${plan.reasons.join(" ")}`}
+          })}{plan.ok ? "" : ` ${plan.reasons.join(" ")}`}{fellBackNote(plan)}
         </div>
       )}
       {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}

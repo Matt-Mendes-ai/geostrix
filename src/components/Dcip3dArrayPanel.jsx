@@ -7,8 +7,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Box, Upload } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
-import { voxel3dModels } from "../lib/dcip3d.js";
-import { voxKinds, addedText, aboveTargetHint, VoxelChoice } from "./Dcip3dPanel.jsx"; // TASKS.csv #1978
+import { voxel3dModels, planDefaultCell } from "../lib/dcip3d.js";
+import { voxKinds, addedText, aboveTargetHint, VoxelChoice, fellBackNote } from "./Dcip3dPanel.jsx"; // TASKS.csv #1978
 import { ensureSidecarUp } from "../lib/desktop.js";
 import { sidecarPlanDcip3d } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
@@ -43,6 +43,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const parsed = file?.parsed || null;
   const sel = useMemo(() => (parsed ? selectArrayReadings(parsed, { honourDeleted: o.honour, step: Number(o.step) || 1 }) : null), [parsed, o.honour, o.step]);
   const sug = parsed ? suggestArrayMesh(parsed) : { core: 50, depth: 300 };
+  const cell = plan?.suggested === sug.core ? plan.core : sug.core; // #5432: the default, or what the estimate fell back to
   const relErr = parsed && sel ? medianRelErrorPct(parsed, sel.idx) : null;
   const hasIp = !!parsed?.mx;
   // #4970 — readings the IP fit leaves out: no Mx, or flagged deleted
@@ -61,8 +62,8 @@ export default function Dcip3dArrayPanel({ numInput }) {
     } catch (e) { setFile(null); setReadMsg({ ok: false, text: e.message }); }
   };
 
-  const request = () => buildArrayRequest(parsed, sel.idx, {
-    core: num(o.core !== "" ? o.core : sug.core), depth: num(o.depth !== "" ? o.depth : sug.depth), maxIter: Number(o.maxIter) || 12,
+  const request = (core = o.core !== "" ? o.core : cell) => buildArrayRequest(parsed, sel.idx, {
+    core: num(core), depth: num(o.depth !== "" ? o.depth : sug.depth), maxIter: Number(o.maxIter) || 12,
     pct: o.pct, floor: o.floor, useFileErrors: o.fileErr, useIp: o.useIp && hasIp, honourIpDeleted: o.honour, ipUnits: o.ipUnits, ipPct: o.ipPct, ipFloor: o.ipFloor,
     terrain, terrainAt: terrainElevationAt,
   });
@@ -79,16 +80,16 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const estimate = async () => {
     const p = problems();
     if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
-    setMsg({ ok: true, text: tr("Building the 3D mesh to estimate the run…") });
+    setMsg({ ok: true, text: tr("Building the 3D mesh…") });
     await ensureSidecarUp();
-    const r = await sidecarPlanDcip3d(request());
+    const r = await planDefaultCell(o.core === "" ? sug : { core: num(o.core), coarse: num(o.core) }, (c) => sidecarPlanDcip3d(request(c))); // #5432
     if (!r.ok) { setMsg({ ok: false, text: r.error }); setPlan(null); return; }
-    setPlan(r.data); setMsg(null);
+    setPlan({ ...r.data, suggested: sug.core }); setMsg(null);
   };
   const run = async () => {
     const p = problems();
     if (p.length) { setMsg({ ok: false, text: p.join(" ") }); return; }
-    const req = request();
+    const req = request(), fellBack = plan?.fellBack;
     const token = getProjectToken();
     const params = {
       tool: "3D DC resistivity / IP inversion of a 3D array from its electrode coordinates (SimPEG, octree mesh, reciprocity)", file: file.name,
@@ -118,7 +119,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
         setMade(models);
         const fit = result.phi_d / result.target;
         setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", {
-          t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core) }); // #5395
+          t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });
     if (!res.ok) setMsg({ ok: false, text: res.error });
@@ -167,7 +168,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
               <option value={1}>{tr("All ({n})", { n: sel.currentPairs })}</option><option value={2}>{tr("Every 2nd (faster)")}</option><option value={3}>{tr("Every 3rd")}</option><option value={4}>{tr("Every 4th (quick look)")}</option>
             </select>
           </div>
-          <div style={row} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")}><span style={lbl}>{tr("Cell size (m)")}</span><NumberInput allowEmpty min={5} value={o.core} placeholder={String(sug.core)} onChange={(v) => set("core", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Cell size (m)")} /><span style={small}>{tr("receiver dipole {d} m", { d: parsed.dipoleM })}</span></div>
+          <div style={row} title={tr("Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.")}><span style={lbl}>{tr("Cell size (m)")}</span><NumberInput allowEmpty min={5} value={o.core} placeholder={String(cell)} onChange={(v) => set("core", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Cell size (m)")} /><span style={small}>{tr("receiver dipole {d} m", { d: parsed.dipoleM })}</span></div>
           <div style={row} title={tr("How deep the fine cells reach under the electrodes.")}><span style={lbl}>{tr("Depth (m)")}</span><NumberInput allowEmpty min={10} value={o.depth} placeholder={String(sug.depth)} onChange={(v) => set("depth", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Depth (m)")} /></div>
           {hasIp && <label style={{ ...row, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.useIp} onChange={(e) => set("useIp", e.target.checked)} />{tr("Invert the chargeability too")}</label>}
           {metresBlock() && <MetresNote />}
@@ -196,7 +197,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             <div style={{ ...small, marginTop: 6, color: plan.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>
               {tr("{readings} readings, {electrodes} electrodes; mesh {cells} cells ({active} below ground). Memory about {ram} GB; time about {t} on a typical laptop.", {
                 readings: plan.readings.toLocaleString(), electrodes: plan.electrodes, cells: plan.cells.toLocaleString(), active: plan.active.toLocaleString(), ram: ram.toFixed(1), t: minutes(plan.seconds),
-              })}{plan.ok ? "" : ` ${plan.reasons.join(" ")}`}
+              })}{plan.ok ? "" : ` ${plan.reasons.join(" ")}`}{fellBackNote(plan)}
             </div>
           )}
           {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
