@@ -6,7 +6,7 @@ import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.cs
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { openFile, sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
 import { readyForFile } from "./lib/commitTyping.js"; // TASKS.csv #5399
-import { useUnsavedHeld, unsavedHeld, leaveProjectWindows } from "./lib/leaveGuard.js"; // TASKS.csv #5397 / #5429 / #5435
+import { useUnsavedHeld, unsavedHeld, leaveProjectWindows, mayRemount } from "./lib/leaveGuard.js"; // TASKS.csv #5397 / #5429 / #5435 / #5465
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
 import { onDataTableOpen } from "./lib/dataTableRequests.js"; // TASKS.csv #3563
@@ -876,7 +876,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   // TASKS.csv #3190 — while AI App Access is on, the bar says so (and which AI app is connected); a click opens the window with its Stop button
   const [ai, setAi] = useState(null);
   useEffect(() => { let live = true; mcpStatus().then((s) => { if (live) setAi(s); }); const off = onMcpStatus((s) => live && setAi(s)); return () => { live = false; off(); }; }, []);
-  const { project, collars, desurveyMethod, setDesurveyMethod, activeTabId } = useStore();
+  const { project, collars, desurveyMethod, setDesurveyMethod, activeTabId, runningJobs, dropJobs } = useStore();
   // TASKS.csv #3619 (Fireweed rehearsal) — autosave worked and survived a kill, but nothing on screen said it ran: the time of the last one beside the project name (store.jsx announces it)
   const [autosavedAt, setAutosavedAt] = useState(null);
   const [autosaveError, setAutosaveError] = useState(null); // TASKS.csv #4646 — the last recovery write failed (the OS's words)
@@ -894,6 +894,9 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   if (before.epsg !== project.epsg) setBefore({ epsg: project.epsg, at: liveCursor });
   const cursor = worldCursor && liveCursor !== before.at ? liveCursor : { x: null, y: null, z: null };
   const taskProgress = useTaskProgressValue();
+  // #5465 — what a change of language would lose besides unfinished forms: the long tasks, and what the status line still shows as running (a grade
+  // shell meshes, a sensitivity set solves, after their first result landed)
+  const remountTasks = { running: () => [...runningJobs(), ...(taskProgress && !(taskProgress.pct >= 100) ? [taskProgress.label] : [])], drop: () => { dropJobs(); taskProgress?.onCancel?.(); } };
   const fmt = (v) => (v == null ? "—" : fmtNum(v, { maximumFractionDigits: 1 }));
   const pyColor = pyStatus === "connected" ? "#e2a63c" : pyStatus === "checking" || pyStatus === "standby" ? "#55606e" : "#94a1b0";
   // #391 — interpolation no longer uses Python (#406); the README the old text pointed at isn't installed
@@ -1049,7 +1052,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
           {TEXT_SIZES.map((s) => <option key={s.id} value={s.id}>{tr(s.label)}</option>)}
         </select>
       </label>
-      <select className="ge-lang" value={currentLanguage()} onChange={(e) => setLanguage(e.target.value)} aria-label={tr("Language")} title={tr("Language — remembered on this computer")}>
+      <select className="ge-lang" value={currentLanguage()} onChange={async (e) => { const code = e.target.value; if (await mayRemount(remountTasks)) setLanguage(code); /* #5465 */ }} aria-label={tr("Language")} title={tr("Language — remembered on this computer")}>
         {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
       </select>
     </div>

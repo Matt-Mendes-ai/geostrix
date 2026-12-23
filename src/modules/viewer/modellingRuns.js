@@ -604,12 +604,14 @@ export function createModellingRuns(ctx, mcRef) {
     // #3633 — with the relation, packages, fault offsets, range multiplier and detail the run sends; the solve's precision and range are added below
     const requestRecord = !cakeRun ? implicitRequestRecord({ tool: label, extent, resolution, trendFrame: anisotropy.enabled, origin: originRef.current, specs, sent: sidecarSpecs, relation, rangeMultiplier, surfaceDetail, packages: stackOpts.packages }) : null;
     if (requestRecord) setLastImplicitRequest?.(requestRecord);
+    // #5465 — a solve that throws leaves the list of running tasks and the status line: either would hold the language for good
+    const crashed = (e) => { clearInterval(rampTimer); job.end?.(); setImplicitBusy(false); modelAbortControllerRef.current = null; setTaskProgress?.(null); throw e; };
     const res = cakeRun ? await (async () => { // #2905; #3085 — in a worker, its progress on the status bar (one grid per top)
       clearInterval(rampTimer);
       const { runLayerCake } = await import("../../lib/layerCakeClient.js");
       const r = await runLayerCake(specs.filter((sp) => !sp.fault), extent, resolution, { evalPts, faults: specs.filter((sp) => sp.fault), onProgress: (done, total) => setTaskProgress?.({ label, pct: Math.round(8 + (90 * done) / total) }) }); // faults: #3086
       return r.error ? { ok: false, error: r.error } : { ok: true, surfaces: r.surfaces, block: r.block, evaluated: r.evaluated, cake: r };
-    })() : await pythonImplicitModel(
+    })().catch(crashed) : await pythonImplicitModel(
       extent,
       sidecarSpecs.filter((s) => !s.fault).map((s) => ({ name: s.meshName, points: s.points, orientations: s.orientations, ...(s.package != null ? { package: s.package } : {}) })),
       // TASKS.csv #271 (relation) / #274 (rangeMultiplier — omitted when 0/Auto, see desktop.js)
@@ -618,7 +620,7 @@ export function createModellingRuns(ctx, mcRef) {
       { resolution: resolution, relation, rangeMultiplier: rangeMultiplier || 0, signal: abortController.signal, returnBlock: true, // #679 — with a trend too: the check and volumes work in the warped frame (below)
         faults: sidecarSpecs.filter((s) => s.fault).map((s) => ({ name: s.meshName, points: s.points, orientations: s.orientations, ...(s.offsets ? { offsets: s.offsets } : {}) })), // #360; offsets: #1054
         ...(evalPts ? { evaluateAt: evalPts } : {}), surfaceDetail, ...(overWork > 1 ? { maxMinutes: 0 } : {}) }, // #756; surfaceDetail: #766; maxMinutes: #3198 follow-up (full detail)
-    );
+    ).catch(crashed);
     clearInterval(rampTimer);
     const baseSolveSeconds = (performance.now() - solveStartedAt) / 1000;
     if (requestRecord && res.ok && isSameProject(projectToken)) setLastImplicitRequest?.(withSolveFacts(requestRecord, res)); // #3633
@@ -626,6 +628,8 @@ export function createModellingRuns(ctx, mcRef) {
     setImplicitBusy(false);
     modelAbortControllerRef.current = null;
     // TASKS.csv #3953 — into the project that started it, only: shown now, at once; open in another tab, when that tab is shown; closed, never
+    // #5466 — waiting for its tab, it is no longer running: off the status line (its Cancel did nothing); the note says where the result is
+    if (job.isLive && !job.isLive()) setTaskProgress?.((cur) => (cur && cur.label === label ? null : cur));
     if (!(await landed(job))) { setTaskProgress?.((cur) => (cur && cur.label === label ? null : cur)); return; }
     if (res.ok && owner.gone()) { setTaskProgress?.(null); ownerGone(label); return; }
     // TASKS.csv #5252 — the fold trend offer belongs to this run: a GemPy stack that solved offers its girdle axis (none without one); a
