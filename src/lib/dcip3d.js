@@ -4,7 +4,7 @@
 // the ground: the surveyed station elevations, else the terrain, else the line's entered flat ground), and the
 // along-line distances are kept for the flat-ground geometric factor the readings were computed with (#580).
 // Pure: no React.
-import { lineGeometry, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, suggestModelDepth, ipRequest } from "./dcip.js"; // ipRequest: #2704
+import { lineGeometry, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, suggestModelDepth, ipRequest, leaveOutNoFactor } from "./dcip.js"; // ipRequest: #2704
 import { stationGroundProfile } from "./dcipStations.js";
 import { terrainElevationAt, conductiveHotStops, spectrumStops } from "./inversion.js";
 import { percentile, arrMin, arrMax } from "./arrayStats.js";
@@ -66,12 +66,13 @@ export function lineIn3d(entry, terrain) {
   const pos = [...new Set(flat.map((v) => +v.toFixed(3)))].sort((a, b) => a - b);
   let spacing = Infinity;
   for (let i = 1; i < pos.length; i++) if (pos[i] - pos[i - 1] > 1e-6) spacing = Math.min(spacing, pos[i] - pos[i - 1]);
+  const cut = leaveOutNoFactor({ readings: entry.readings, rho: entry.rho, ip: entry.ip, err: Array.isArray(entry.err) && entry.err.length === entry.rho.length ? entry.err : null }); // #5403
   return {
     // TASKS.csv #969 — chain is the FILE's positions (along the ground for a slope-chained line): the contractor's flat-ground
     // K came from those nominal spacings; the horizontal ones made K 1/cos(slope) too large (13 % at 30 deg). Electrodes are
     // still placed at the horizontal positions above.
-    ok: true, readings: out, chain: entry.readings, rho: entry.rho, ip: entry.ip?.some((v) => v != null) ? entry.ip : null, // #4980
-    err: Array.isArray(entry.err) && entry.err.length === entry.rho.length ? entry.err : null, errKind: entry.opts?.errKind || null, // #929
+    ok: true, readings: cut.left ? cut.keep.map((i) => out[i]) : out, chain: cut.readings, rho: cut.rho, ip: cut.ip?.some((v) => v != null) ? cut.ip : null, // #4980
+    err: cut.err, errKind: entry.opts?.errKind || null, left: cut.left, // #929; left: #5403
     stations: st.filter((p) => [p.x, p.y, p.z].every(Number.isFinite)).map((p) => [p.x, p.y, p.z]),
     spacing: Number.isFinite(spacing) ? spacing : null, depth: suggestModelDepth(readings, [s0, s1], null),
   };

@@ -211,7 +211,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   const saveReprojectedShp = () => run(async () => {
     const { bytes, report } = await reprojectShapefileZip(file.bytes, fileMine ? null : fileFrom || null, toEpsg, { mine: fileMine, toMine }); // mine: #2812; toMine: #5305
     const base = file.name.replace(/\.[^.]+$/, "");
-    const res = await saveFile({ quiet: true, suggestedName: `${base}_${toSuffix}.zip`, filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }], content: bytes /* #1040 bytes */ });
+    const res = await saveFile({ quiet: true, suggestedName: `${base}_${toSuffix}.zip`, threeD: false, filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }], content: bytes /* #1040 bytes */ });
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; } // cancelled in the dialog
     const bearings = toMine ? layerBearingColumns(file.layers) : [];
     setMsg({ ok: true, text: reportShapefileText(report, toEpsg, { toMine }) + (bearings.length ? " " + tr("Bearing columns were left as they are, from the source north: {cols}.", { cols: listed(bearings) }) : "") });
@@ -243,7 +243,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
     if (!T) throw new Error(tr("Pick both CRSs."));
     const { geojson, points, bad } = rowsToGeoJSON(file.rows, { xCol: file.xCol, yCol: file.yCol, T, fromGeographic: isGeographicCrs(fileFrom), fromUtm: isUtmCrs(fileFrom) });
     const base = file.name.replace(/\.[^.]+$/, "");
-    const res = await saveFile({ quiet: true, suggestedName: `${base}.geojson`, filters: [{ name: "GeoJSON", extensions: ["geojson", "json"] }], content: geojson });
+    const res = await saveFile({ quiet: true, suggestedName: `${base}.geojson`, threeD: false, filters: [{ name: "GeoJSON", extensions: ["geojson", "json"] }], content: geojson });
     if (!res?.ok) { if (res?.error) throw new Error(res.error); setMsg(null); return; }
     setMsg({ ok: true, text: tr("Saved {n} points as GeoJSON in WGS 84 longitude / latitude, with every column as a property.", { n: points.toLocaleString() }) + (bad ? " " + tr("{bad} row(s) had no usable X / Y and were left out.", { bad }) : "") });
   });

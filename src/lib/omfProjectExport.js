@@ -122,7 +122,7 @@ export async function exportProjectOmf(store) {
   if (!elements.length) { say({ ok: false, name: "OMF", error: tr("Nothing in this project can go to an OMF yet: drillholes, points, lines, surfaces and block models do.") }); return { ok: false }; }
   const project = store.project || {};
   const bytes = await writeOMF({ name: project.name || "GeoStrix project", description: omfProjectDescription(project), elements });
-  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.omf`, filters: [{ name: "Open Mining Format (OMF)", extensions: ["omf"] }], content: bytes });
+  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.omf`, threeD: true, filters: [{ name: "Open Mining Format (OMF)", extensions: ["omf"] }], content: bytes });
   if (res?.ok) {
     const file = String(res.filePath || "").split(/[\\/]/).pop() || "project.omf";
     const crs = project.crsSet !== false && project.epsg ? `EPSG:${project.epsg}` : tr("not set");
