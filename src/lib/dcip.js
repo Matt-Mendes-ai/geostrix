@@ -243,11 +243,11 @@ export function sectionCells(result, geom, field, thickness) {
 
 // TASKS.csv #683 — observed vs predicted, per reading (file order, as the engine returns them since #652): position in
 // the pseudosection, both values and the normalised residual (obs - pred) / std. Readings missing any of the three
-// get r = null. The list of the worst ones is what makes an ordering or geometry error visible at a glance.
+// get r = null, and one left out of the run (#5403) has no observed value here either. The list of the worst ones is what makes an ordering or geometry error visible at a glance.
 export function dataFitRows(readings, obs, pred, std) {
   const pos = pseudoPositions(readings);
   return readings.map((rd, i) => {
-    const o = obs?.[i], p = pred?.[i], sd = std?.[i];
+    const o = noGeometricFactor(rd) ? null : obs?.[i], p = pred?.[i], sd = std?.[i];
     const r = Number.isFinite(o) && Number.isFinite(p) && Number.isFinite(sd) && sd > 0 ? (o - p) / sd : null;
     return { i, reading: rd, s: pos[i].s, depth: pos[i].depth, obs: o, pred: p, std: sd, r };
   });

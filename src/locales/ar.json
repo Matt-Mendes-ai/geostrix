@@ -10478,7 +10478,7 @@
   "Vegetated above NDVI": "غطاء نباتي فوق NDVI",
   "NDVI above which a pixel is vegetated": "قيمة NDVI التي يُعدّ البكسل فوقها غطاءً نباتيًا",
   "(0.4 is usual; sparse cover reads lower)": "(المعتاد 0.4؛ الغطاء المتناثر أقل)",
-  "colours over {v}–{v2} ohm·m (log: dark red conductive → light blue resistive; the 2nd–98th percentile of the cells the data see, the model runs {a}–{b})": "الألوان على {v}–{v2} أوم·م (لوغاريتمي: أحمر داكن موصل ← أزرق فاتح مقاوم؛ من المئين الثاني إلى الثامن والتسعين للخلايا التي تراها البيانات؛ يمتد النموذج من {a} إلى {b})",
+  "colours over {v}–{v2} ohm·m (log: red conductive → blue resistive; the 2nd–98th percentile of the cells the data see, the model runs {a}–{b})": "الألوان على {v}–{v2} أوم·م (لوغاريتمي: أحمر موصل ← أزرق مقاوم؛ من المئين الثاني إلى الثامن والتسعين للخلايا التي تراها البيانات؛ يمتد النموذج من {a} إلى {b})",
   "colours over 0–{v} mV/V (the 98th percentile of the cells the data see; the model runs to {b})": "الألوان على 0–{v} مللي فولت/فولت (المئين الثامن والتسعون للخلايا التي تراها البيانات؛ يصل النموذج إلى {b})",
   "Apparent chargeability pseudosection": "مقطع زائف للشحنية الظاهرية",
   "Data (pseudosection): apparent chargeability {v}–{v2} mV/V": "البيانات (مقطع زائف): الشحنية الظاهرية {v}–{v2} مللي فولت/فولت",
