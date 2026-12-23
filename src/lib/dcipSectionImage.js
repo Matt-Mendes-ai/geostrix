@@ -4,7 +4,7 @@
 // rasterising the panel's SVG, so it has the resolution and the labels a figure needs.
 import { colors, printPt, printPx, PLACED_W } from "./theme.js"; // PLACED_W: theme.js since #1090
 import { colorForVoxelValue } from "./layers.js";
-import { logStops, sequentialStops, fitVerdict } from "./inversion.js";
+import { conductiveHotStops, spectrumStops, fitVerdict } from "./inversion.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { canvasHatch, HATCH } from "./supportHatch.js"; // TASKS.csv #535
 import { supportEnvelope } from "./supportEnvelope.js"; // TASKS.csv #641
@@ -43,7 +43,7 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   const isRho = field === "resistivity";
   const env = supportEnvelope(c.s, c.z, c.support);
   const { lo, hi } = rampRange(vals, env, cutoff, isRho); // #1096
-  const model = { stops: isRho ? logStops(lo, hi) : sequentialStops(0, hi), colorMode: "continuous" };
+  const model = { stops: isRho ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), colorMode: "continuous" };
   // TASKS.csv #585 — text sized for where the image is used: Layout places an image at up to PLACED_W page px, so a
   // 1600 px PNG prints at ~0.44x and its 14 px labels came out at 4.6 pt. Each size is a print-scale point size
   // (theme printPt) at that placement; the margins grow with them.

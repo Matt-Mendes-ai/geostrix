@@ -1,6 +1,7 @@
 // The real store, the Strat. stack pane's interpretation row, the 3D view's sync and the surfaces' Undo hook, in one esbuild bundle over react-test-renderer
 // (TASKS.csv #5321, #5322; after the data loss review's harness). `view` stands in for ViewerModule: the surfaces' state, their meshes and the last model.
 import { buildSync } from "esbuild";
+import { afterEach } from "node:test";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -15,6 +16,11 @@ export const asked = [];
 globalThis.__geostrixConfirm = { host: (r) => { asked.push(r.message); r.resolve(r.kind === "confirm" ? true : null); }, waiting: [], started: false, expired: false };
 globalThis.desktop = { autosaveWrite: async () => ({ ok: true }), autosaveRead: async () => ({ ok: false }), autosaveClear: async () => ({ ok: true }), autosaveQuarantine: async () => ({ ok: false }), setDirtyState: () => {} };
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// TASKS.csv #5410 — on a busy computer a render can come after any fixed wait: wait for the thing itself, with a limit
+const until = async (get, what) => { for (const end = Date.now() + 15000; ; await wait(10)) { const x = get(); if (x) return x; if (Date.now() > end) throw new Error(`not there after 15 s: ${what}`); } };
+// a test that fails part way leaves its store running (its autosave timer), and the file would never end: whatever is still mounted goes here
+const mounted = new Set();
+afterEach(async () => { for (const unmount of [...mounted]) await unmount(); });
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."), cache = path.join(root, "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
@@ -44,15 +50,19 @@ export async function mount() {
   }
   const r = TestRenderer.create(React.createElement(B.StoreProvider, null, React.createElement(View)), { unstable_isConcurrent: true });
   const run = async (fn, ms = 60) => { const x = fn?.(); await wait(ms); return x; };
+  const unmount = async () => { mounted.delete(unmount); r.unmount(); await wait(20); };
+  mounted.add(unmount);
+  await until(() => v.s, "the store");
   await wait(80);
   const settle = () => run(null, 700); // the undo history's quiet time
-  const press = (label) => run(() => r.root.findAll((n) => n.type === "button" && n.children.join("") === label)[0].props.onClick(), 300);
+  const find = (test, what) => until(() => r.root.findAll(test)[0], what);
+  const press = async (label) => { const b = await find((n) => n.type === "button" && n.children.join("") === label, label); return run(() => b.props.onClick(), 300); };
   return Object.assign(v, {
     run, settle, press,
     addSurfaces: (list) => run(() => { for (const x of list) v.meshes.current[x.id] ??= mesh(1000); v.setSurfaces((p) => [...p, ...list.map((x) => ({ name: x.id, visible: true, type: "stratigraphic_contact", ...x }))]); }),
-    switchTo: (id) => run(() => r.root.findAll((n) => n.type === "select" && n.props["aria-label"] === "Interpretation")[0].props.onChange({ target: { value: id } }), 200),
+    switchTo: async (id) => { const pick = await find((n) => n.type === "select" && n.props["aria-label"] === "Interpretation", "the Interpretation list"); return run(() => pick.props.onChange({ target: { value: id } }), 200); },
     rec: (id) => v.s.interpretations?.list.find((x) => x.id === id), shown: () => v.surfaces.filter((x) => x.visible !== false).map((x) => x.id),
-    unmount: async () => { r.unmount(); await wait(20); },
+    unmount,
   });
 }
 // a mesh whose vertices take `bytes`

@@ -6,8 +6,9 @@
 // Pure: no React.
 import { lineGeometry, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, suggestModelDepth, ipRequest } from "./dcip.js"; // ipRequest: #2704
 import { stationGroundProfile } from "./dcipStations.js";
-import { terrainElevationAt, logStops, sequentialStops } from "./inversion.js";
+import { terrainElevationAt, conductiveHotStops, spectrumStops } from "./inversion.js";
 import { percentile, arrMin, arrMax } from "./arrayStats.js";
+import { block3d, blockCells } from "./dcip3dBlock.js";
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 function interp(pts, x) { // pts [[x, y]] sorted by x; held at the ends
@@ -135,76 +136,38 @@ export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, flo
   };
 }
 
-// The result's cells as a block model: no bigger than maxCell across (the octree's padding cells are hundreds of metres),
-// and only down to the depth the data see. TASKS.csv #926 — the cutoff is applied as the 2D sections' depth-of-
-// investigation envelope (#641, supportEnvelope.js): in each column a cell is kept when it is at or above the deepest
-// cell there whose support reaches the cutoff, so nothing below what the data see is drawn, and the wobble of the
-// support between electrodes punches no holes into the shallow band. The octree's cells differ in size, so columns are
-// a grid at the smallest cell's width and a cell belongs to every column its footprint covers. The default cutoff is
-// 0.02 (the 2D default): on Woodjam's six lines 0.005 kept cells to 630 m below the electrodes against a 2D depth of
-// investigation of 150-240 m; 0.02 reached 390 m at most (review #918, measured on the half-space sensitivities).
-export function cells3d(result, field, { cutoff = 0.02, maxCell = Infinity, all = false } = {}) {
-  const c = result.cells, v = c[field];
-  if (!v) return [];
-  const n = v.length;
-  // TASKS.csv #1978 — all: every fine cell, the support cutoff not applied (the "Extrapolated" voxel)
-  if (all) {
-    const out = [];
-    for (let i = 0; i < n; i++) if (Math.max(c.dx[i], c.dy[i]) <= maxCell && Number.isFinite(v[i])) out.push({ x: c.x[i], y: c.y[i], z: c.z[i], dx: c.dx[i], dy: c.dy[i], dz: c.dz[i], value: v[i], support: c.support[i] });
-    return out;
-  }
-  let step = Infinity;
-  for (let i = 0; i < n; i++) step = Math.min(step, c.dx[i], c.dy[i]);
-  if (!(step > 0) || !Number.isFinite(step)) step = 1;
-  // #4975 — the columns start at the mesh's own west and south faces: on a world grid, two cells that only touched shared a column
-  let ox = Infinity, oy = Infinity;
-  for (let i = 0; i < n; i++) { ox = Math.min(ox, c.x[i] - c.dx[i] / 2); oy = Math.min(oy, c.y[i] - c.dy[i] / 2); }
-  const EPS = 1e-3; // of a column: cell centres come rounded
-  const MAX_SPAN = 16; // columns per side a big cell is spread over; beyond that only its centre column
-  const colsOf = (i) => {
-    const out = [];
-    const span = Math.max(c.dx[i], c.dy[i]) / step;
-    const x = c.x[i] - ox, y = c.y[i] - oy;
-    if (span > MAX_SPAN) { out.push(`${Math.floor(x / step)}|${Math.floor(y / step)}`); return out; }
-    const x0 = Math.floor((x - c.dx[i] / 2) / step + EPS), x1 = Math.ceil((x + c.dx[i] / 2) / step - EPS);
-    const y0 = Math.floor((y - c.dy[i] / 2) / step + EPS), y1 = Math.ceil((y + c.dy[i] / 2) / step - EPS);
-    for (let gx = x0; gx < x1; gx++) for (let gy = y0; gy < y1; gy++) out.push(`${gx}|${gy}`);
-    return out;
-  };
-  const deepest = new Map(); // column -> the lowest bottom of a cell there that reaches the cutoff
-  for (let i = 0; i < n; i++) {
-    if (!(c.support[i] >= cutoff)) continue;
-    const bottom = c.z[i] - c.dz[i] / 2;
-    for (const k of colsOf(i)) { const d = deepest.get(k); if (d === undefined || bottom < d) deepest.set(k, bottom); }
-  }
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    if (Math.max(c.dx[i], c.dy[i]) > maxCell) continue;
-    if (!(c.support[i] >= cutoff) && !colsOf(i).some((k) => deepest.has(k) && deepest.get(k) <= c.z[i])) continue;
-    out.push({ x: c.x[i], y: c.y[i], z: c.z[i], dx: c.dx[i], dy: c.dy[i], dz: c.dz[i], value: v[i], support: c.support[i] });
-  }
-  return out;
+// TASKS.csv #1978 — the 2D lines' "3D voxels" choice for a 3D run (Matt: the extrapolation to the whole model depth was 2D only).
+// Observed: down to the depth of investigation. Extrapolated: the whole block to the model depth, drawn see-through: below the
+// depth of investigation the values are the regularization's, not data. Both come from one filled block (#5395, dcip3dBlock.js).
+// Nothing is hidden on opening: the cutoff sliders start at the model's own lowest and highest values, and the observed model
+// carries no per-cell support cut-off (it is already cut, and the view would punch holes into it).
+// fields: [[field, method ("dc" | "ip"), property, name]]. Returns [{ kind, field, model }].
+// TASKS.csv #5395 — a run that ends above its target says so and names the finer cell (on Edinburgh Park 100 m cells
+// stopped at 1.70x the target, 50 m reached it). -> null when both fits reached it, else { m }: the cell to try, or null.
+export function aboveTarget(result, core) {
+  const above = (r, target) => !!r && !(r.reachedTarget ?? r.phi_d / target <= 1.05);
+  if (!above(result, result.target) && !above(result.ip, result.ip?.target ?? result.target)) return null;
+  const m = Math.round(Number(core) / 2);
+  return { m: m >= 5 ? m : null };
 }
 
-// TASKS.csv #1978 — the 2D lines' "3D voxels" choice for a 3D run (Matt: the extrapolation to the whole model depth was 2D only).
-// Observed: each column cut below the deepest cell the data see (support at or above the cutoff). Extrapolated: every fine cell
-// down to the model depth, drawn see-through: below the depth of investigation the values are the regularization's, not data.
-// fields: [[field, method ("dc" | "ip"), property, name]]. Returns [{ kind, field, model }].
-export function voxel3dModels(result, { cut, maxCell, kinds = ["observed"], fields, params }) {
-  const out = [];
+const SMOOTHING = "Between the survey lines the values are the inversion's smoothing, not data.";
+export function voxel3dModels(result, { cut, request, kinds = ["observed"], fields, params, maxCells }) {
+  const out = [], block = block3d(result, request, fields.map((f) => f[0]), { maxCells });
   for (const [field, method, property, name] of fields) {
     for (const kind of kinds) {
       const obs = kind === "observed";
-      const cells = cells3d(result, field, obs ? { cutoff: cut, maxCell } : { all: true, maxCell });
+      const cells = blockCells(block, field, obs ? cut : null);
       if (!cells.length) continue;
       const v = cells.map((c) => c.value), lo = percentile(v, 0.02), hi = percentile(v, 0.98);
+      const size = `${+block.dx.toFixed(1)} m cells, ${+block.dz.toFixed(1)} m high, filled from the mesh`;
       out.push({ kind, field, model: {
         name: obs ? name : `${name}, extrapolated to the model depth`, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
-        min: lo, max: hi, stops: method === "dc" ? logStops(lo, hi) : sequentialStops(0, hi), threshold: method === "dc" ? lo : percentile(v, 0.75),
-        opacity: obs ? 0.85 : 0.6, supportCutoff: obs ? cut : 0,
-        params: obs ? { ...params, voxel: `cells within the depth of investigation (support cutoff ${cut})` }
-          : { ...params, supportCutoff: 0, voxel: "every fine cell of the model, down to the model depth: below the depth of investigation the values are the inversion's extrapolation, not data",
-            interpretation: "One smooth 3D model fitting the readings to the stated uncertainty. Every fine cell down to the model depth is kept, including those the data do not see (support below the cut-off): there the values are the regularization's extrapolation, a prediction to test, not a measurement. Each cell keeps its support." },
+        min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(v), rangeMax: arrMax(v),
+        opacity: obs ? 0.85 : 0.6, supportCutoff: 0,
+        params: obs ? { ...params, voxel: `${size}, cut at the depth of investigation (support ${cut}), smoothed over neighbouring columns`, interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() }
+          : { ...params, supportCutoff: 0, voxel: `${size}, down to the model depth, not cut at the depth of investigation: below it the values are the inversion's extrapolation, not data`,
+            interpretation: `One smooth 3D model fitting the readings to the stated uncertainty. The whole block down to the model depth is kept, including what the data do not see (support below the cut-off): there the values are the regularization's extrapolation, a prediction to test, not a measurement. ${SMOOTHING} Each cell keeps its support.` },
       } });
     }
   }
