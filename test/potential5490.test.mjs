@@ -2,6 +2,7 @@
 // separation still add up on very fine cells. Synthetic grids.
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { applyGridFilter, matchedFilter } from "../src/lib/gridFilters.js";
 
 const grid = (n, dx, f) => ({ nx: n, ny: n, dx, dy: dx, values: Float32Array.from({ length: n * n }, (_, k) => f(k % n, Math.floor(k / n))) });
@@ -28,4 +29,9 @@ test("#5491 deep and shallow parts add up to the grid on 2 m cells over 600 / 20
   let sum = 0;
   for (let k = 0; k < g.values.length; k++) { assert.ok(Number.isFinite(deep[k]) && Number.isFinite(shallow[k])); sum = Math.max(sum, Math.abs(deep[k] + shallow[k] - g.values[k])); }
   assert.ok(sum < 1e-3, String(sum));
+});
+
+test("#5489 observed ship readings are asked about with no Bouguer correction too", () => {
+  const src = fs.readFileSync(new URL("../src/components/GravityReductionBox.jsx", import.meta.url), "utf8");
+  assert.match(src, /const askBelow = correction === "none" \? input === "observed" && stationBelow/);
 });

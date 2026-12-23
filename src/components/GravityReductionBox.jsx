@@ -38,7 +38,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
   const [below, setBelow] = useState("");
   const terrainBelow = useMemo(() => !!terrain && Array.prototype.some.call(terrain.elevations || [], (v) => v < 0), [terrain]);
   const stationBelow = withZ.some((r) => r.z < 0);
-  const askBelow = correction !== "none" && (stationBelow || (correction === "topo" && terrainBelow));
+  const askBelow = correction === "none" ? input === "observed" && stationBelow /* a ship's normal gravity is at 0 */ : stationBelow || (correction === "topo" && terrainBelow);
   const belowChoices = stationBelow ? [["dry", tr("Dry land")], ["floor", tr("Sea floor")], ["ship", tr("Ship (depth listed)")]] : [["dry", tr("Dry land")], ["water", tr("Water")]];
   const belowSea = belowChoices.some(([v]) => v === below) ? below : correction === "topo" && terrainBelow ? "" : "dry";
   const [normal, setNormal] = useState("wgs84"); // TASKS.csv #2867 — or "grs67" (the Canadian gravity database's convention)
@@ -101,7 +101,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
       input === "observed" ? (grs ? tr("Free-air anomaly (observed less GRS67 normal gravity, plus 0.3086 mGal/m × the station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })
         : tr("Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })) : "",
       d.bouguer ? tr("Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".", { d: dens, how: correction === "topo" ? tr("less the gravity of the terrain's prisms") : tr("less the Bouguer plate"), r: stat(d.bouguer.filter((v) => v != null)), name: bName }) : "",
-      askBelow && d.bouguer ? `${tr("Below sea level")}: ${belowChoices.find(([v]) => v === belowSea)?.[1]}.` : "",
+      askBelow ? `${tr("Below sea level")}: ${belowChoices.find(([v]) => v === belowSea)?.[1]}.` : "",
       correction === "topo" && Number.isFinite(d.nearestEdgeM) ? tr("Terrain reaches {near} km past the nearest station ({med} km for half); widen it if close.", { near: (d.nearestEdgeM / 1000).toFixed(1), med: (d.medianEdgeM / 1000).toFixed(1) }) : "",
       pts.length > withZ.length ? tr("{n} reading(s) with no elevation were left out.", { n: (pts.length - withZ.length).toLocaleString() }) : "",
       tr("Ellipsoid heights give the disturbance."),
