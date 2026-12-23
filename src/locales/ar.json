@@ -5626,7 +5626,6 @@
   "Remove \"{u}\" from the stratigraphic stack": "إزالة «{u}» من التتابع الطباقي",
   "Remove fault \"{k}\" from the stack": "إزالة الصدع «{k}» من التتابع",
   "Remove surface \"{name}\"?": "إزالة السطح «{name}»؟",
-  "getting it back means re-running the model.": "استعادته تعني إعادة تشغيل النموذج.",
   "Zoom to surface \"{name}\"": "التكبير إلى السطح «{name}»",
   "Remove surface \"{name}\"": "إزالة السطح «{name}»",
   "Remove this relationship from surface \"{name}\"": "إزالة هذه العلاقة من السطح «{name}»",
