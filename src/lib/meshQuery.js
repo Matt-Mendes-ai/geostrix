@@ -620,3 +620,6 @@ export function holeDistanceToMesh(q, trace, opts = {}) {
     intercepts: crossings,
   };
 }
+
+// TASKS.csv #5464 — the sweep's line when no hole crosses the surface: inside it (a closed surface with metres inside), or missing it
+export const sweepNote = ({ holes, piercing, inside }) => (piercing > 0 || !holes ? null : inside > 0 ? "inside" : "miss");
