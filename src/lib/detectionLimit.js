@@ -1,6 +1,7 @@
 // TASKS.csv #4168 / #4180 / #4190 (the Kendal review, batch 2) — the detection limit, read in ONE place. A '<' result is stored at HALF the limit the lab reported ('<2' is stored 1),
 // everywhere in the app (Identify's 'As <2 ppm', the QC export, the SQL workspace); a screen that prints '<' + the stored value shows half the limit ('<1').
-export const reportedLimit = (stored) => +(Number(stored) * 2).toPrecision(4);
+// (digits: 4 for a screen; an export passes 12, so a limit of five figures reads back as the same stored half, #5474)
+export const reportedLimit = (stored, digits = 4) => +(Number(stored) * 2).toPrecision(digits);
 // a result as the lab wrote it: '<2' for a below-detection one (the stored value is half), '>9' for an over-range one (#5040), else the value; fmt formats a number (gradeText, a fixed-digits formatter)
 export const resultText = (row, symbol, fmt = String) => {
   const v = row?.values?.[symbol];

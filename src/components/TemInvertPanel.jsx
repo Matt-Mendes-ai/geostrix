@@ -19,6 +19,8 @@ import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure, lockedSave, saveError } from "../lib/describeError.js"; // TASKS.csv #5351
 import PaneMsg from "./PaneMsg.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
+import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
+import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
@@ -36,7 +38,6 @@ const sci = (v) => (v == null || !Number.isFinite(v) ? "–" : v.toExponential(1
 const EVERY = [1, 2, 5, 10, 20];
 // TASKS.csv #3486 — the neighbour tie, as FDEM 1D's (FdemPane TIES): the engine's second pass pulls each station toward its neighbours' models
 const TIES = [{ v: 0, label: "None: each sounding alone" }, { v: 0.3, label: "Weak" }, { v: 1, label: "Medium" }, { v: 3, label: "Strong" }];
-let LAST = null; // the panel's state between visits
 
 // conductivity against depth for the line's stations that have a model, the depth of investigation dashed
 // TASKS.csv #3900 T2 — the 10 px floor: both plots are drawn in the side panel at about 0.85 of 300 units, so their labels are 12 units (10.2 px).
@@ -135,7 +136,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   // the airborne high moment's waveform), its header's loop area, on-time, ramp-off and base frequency, and a B-field file read as B
   const fsg = useMemo(() => fileSystemGuess(data), [data]);
   const loopA = fsg.loopR ? Math.round(fsg.loopR * 10) / 10 : null; // #4079 — a surface PEM file's loop: the ground central loop of its own size
-  const { terrain } = useStore();
+  const { terrain, getProjectToken, startProjectJob } = useStore();
   const fresh = () => ({
     key, geom: fsg.ground ? "loop" : "vmd", r: 13, a: loopA || 20, area: 314, h: fsg.ground ? 0 : 30, rz: 0, rzCol: rxc && hc ? rxc : "", filters: "", coil2: true, lateral: 0, useTilt: !!(tiltc.pitch || tiltc.roll), heightsCol: hc || "", timeZero: tz.zero, unit: fsg.unit || ug.unit, useStd: noiseMats.every(Boolean), stdKind: stdGuess, errRel: 5, every: 1,
     layers: { n: 20, first: 3, bottom: 300 },
@@ -146,8 +147,9 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     }),
     result: null, pick: null, sel: null,
   });
-  const [st, setSt] = useState(() => (LAST && LAST.key === key ? LAST : fresh()));
-  const save = (next) => { LAST = next; setSt(next); };
+  const [kept, save] = useKeptPane(scopeOf(getProjectToken()), "tem.invert", null); // between visits, per project (#5477)
+  const [initial] = useState(fresh);
+  const st = kept?.key === key ? kept : initial;
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
   const ctl = useRef(null);
@@ -201,12 +203,17 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     const t0 = Date.now();
     setBusy({ text: tr("Starting the Python engine…"), done: 0, n: b.pick.length });
     setMsg(null);
+    // #5478 — a task of its project: named while it runs, stopped when that project is closed, and its models written only when that project is shown
+    const label = tr("TEM line data"), job = startProjectJob ? startProjectJob({ label, cancel: () => abort.abort() }) : noJob(label);
     const res = await runTem1dJob(b.request, { signal: abort.signal, onProgress: (ev) => {
       if (ev.partials) gathered = mergePartials(gathered, ev.partials);
       setBusy({ text: progressText(ev), eta: ev.etaS, done: gathered ? gathered.condMs.size : 0, n: b.pick.length });
-    } });
+    } }).catch((e) => ({ ok: false, error: e.message }));
+    const here = await landed(job);
+    job.end();
     ctl.current = null;
     setBusy(null);
+    if (!here) return;
     const secs = Math.round((Date.now() - t0) / 1000);
     if (res.ok) {
       save({ ...st, result: { ...res.data, partial: false }, pick: b.pick, scale: b.scale, gates: b.request.moments.map((m) => m.gates), obs: b.request.data, fileH: b.request.heights || null, sel: null });

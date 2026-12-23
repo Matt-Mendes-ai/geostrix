@@ -2,6 +2,8 @@
 // rock-chip or soil results could be listed. A samples table: the surface samples with one element, highest first (the samples an
 // exploration figure lists), optionally those at or above a threshold, at most N rows. Pure.
 import { valueIn, gradeUnitLabel } from "./geochem.js";
+import { qualifierOf } from "./assayFlags.js";
+import { reportedLimit } from "./detectionLimit.js"; // TASKS.csv #5474
 
 // samples: store.surfaceSamples; units: { symbol: unit }. -> { columns, rows, total, more, unitLabel }
 export function samplesTableRows(samples, { symbol, units = {}, maxRows = 40, threshold = null } = {}) {
@@ -17,7 +19,7 @@ export function samplesTableRows(samples, { symbol, units = {}, maxRows = 40, th
   }
   withValue.sort((a, b) => b[1] - a[1]);
   const lim = Math.max(1, Math.round(Number(maxRows) || 40));
-  const rows = withValue.slice(0, lim).map(([s, v]) => [String(s.sample_id ?? ""), f(s.x, 0), f(s.y, 0), String(s.medium ?? ""), `${s.qualifiers?.[symbol] === "<" ? "<" : ""}${fv(v)}`]);
+  const rows = withValue.slice(0, lim).map(([s, v]) => [String(s.sample_id ?? ""), f(s.x, 0), f(s.y, 0), String(s.medium ?? ""), qualifierOf(s, symbol) === "<" ? `<${fv(reportedLimit(v, 12))}` : fv(v)]);
   return { columns: ["Sample", "Easting", "Northing", "Medium", symbol ? `${symbol} (${unitLabel})` : ""], rows, total: withValue.length, more: Math.max(0, withValue.length - rows.length), unitLabel };
 }
 
