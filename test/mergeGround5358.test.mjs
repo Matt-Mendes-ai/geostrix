@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mergeWithGround, groundGrid } from "../src/lib/mergeGround.js";
+import { runSolidToolJob } from "../src/lib/solidToolsJob.js";
 
 const ground = (x, y) => (x < 0 || x > 1000 || y < 0 || y > 1000 ? NaN : 500 + 0.1 * x); // a 10 % slope
 const bbox = [0, 0, 1000, 1000];
@@ -70,4 +71,10 @@ test("a terrain too big for the cap is kept around the excavation only", () => {
   const g = groundGrid([0, 0, 100000, 100000], { x0: 5000, y0: 5000, x1: 5200, y1: 5100 }, 10);
   assert.equal(g.whole, false);
   assert.deepEqual(g.bounds, { x0: 4800, y0: 4800, x1: 5400, y1: 5300 });
+});
+
+test("the job the worker runs takes plain data: a terrain grid, not a function", () => {
+  const terrain = { bbox: [0, 0, 1000, 1000], gridW: 101, gridH: 101, elevations: Array.from({ length: 101 * 101 }, (_, i) => 500 + (i % 101)) };
+  const r = runSolidToolJob({ kind: "merge", mesh: boxPit(403, 397, 603, 497, 500, 600), terrain: structuredClone(terrain), fill: false });
+  assert.ok(Math.abs(r.cutM3 - 200 * 100 * 50.3) < 200 * 100 * 0.5, String(r.cutM3));
 });

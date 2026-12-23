@@ -6,7 +6,7 @@
 // TASKS.csv #5359 — TRIM a surface or solid at a distance in plan from the holes shown, or from a line (lib/trimByDistance.js).
 // TASKS.csv #4073 — on the shared StepDialog: 1 Tool (clip or combine, the one the data allows chosen), 2 Setup (the surface or the
 // other solid, pre-filled), 3 Result (the new surface's volume, closure and pieces as numbers). The explanations are in the Help card.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { t as tr } from "../lib/i18n.js";
 import { clipSolidBySurface, solidBoolean, terrainPatchMesh, meanNormalZ, meshBounds } from "../lib/solidBoolean.js";
 import { isMeshClosed } from "../lib/meshQuery.js";
@@ -15,10 +15,9 @@ import { smallSel } from "../lib/sidebarStyles.js";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
 import { fig, mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #5334
-import { trimByDistance, typicalSpacing } from "../lib/trimByDistance.js"; // TASKS.csv #5359
+import { typicalSpacing } from "../lib/trimByDistance.js"; // TASKS.csv #5359
+import { runSolidToolAsync } from "../lib/solidToolsClient.js"; // TASKS.csv #5358, #5359 — in a worker
 import NumberInput from "./NumberInput.jsx";
-import { mergeWithGround } from "../lib/mergeGround.js"; // TASKS.csv #5358
-import { terrainStepM } from "../lib/cutAtGround.js";
 
 const { note, label, warn } = stepDialogStyles;
 const big = (v) => Math.round(v).toLocaleString();
@@ -34,7 +33,7 @@ export const OtherSolidOptions = ({ solids, meshOf }) => solids.map((s) => {
 // TASKS.csv #5359 — what a distance can be measured from: the holes shown (their traces), each boundary, each Maps line layer -> [{ id, name, lines() }]
 export function trimSources({ traces = [], shown = {}, boundaries = [], mapLayers = [] }) {
   const out = [], holes = traces.filter((t) => shown[t.hole_id] !== false && t.wx?.length);
-  if (holes.length) out.push({ id: "holes", name: tr("Drill holes"), holes: holes.length, lines: () => holes.map((t) => t.wx.map((x, i) => [x, t.wy[i]])) });
+  if (holes.length) out.push({ id: "holes", name: tr("Holes"), holes: holes.length, lines: () => holes.map((t) => t.wx.map((x, i) => [x, t.wy[i]])) });
   for (const b of boundaries) {
     const lines = () => (b.polylines || []).map((l, i) => { const p = l.map((q) => [q.x, q.y]); return p.length > 2 && (Array.isArray(b.closedFlags) ? !!b.closedFlags[i] : true) ? [...p, p[0]] : p; });
     if (b.polylines?.some((l) => l.length)) out.push({ id: `b:${b.id}`, name: b.name, lines });
@@ -116,51 +115,54 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
     }, 30);
   };
   const near = sources.find((s) => s.id === nearId) || sources[0] || null;
+  const job = useRef(null); // the running trim or merge
+  useEffect(() => () => job.current?.cancel(), []); // closing the dialog stops it
+  const nothingCut = () => tr("Nothing cut.");
+  const words = { near: tr("Near"), distance: tr("Distance in plan"), keep: tr("Keep"), within: tr("within"), beyond: tr("beyond") };
+  const run = async (kind, spec, then) => {
+    setBusy(kind); setMsg(null); setError(null);
+    try {
+      job.current = runSolidToolAsync({ kind, mesh: { positions: me.positions, indices: me.indices }, ...spec });
+      const r = await job.current.promise;
+      if (!r.cancelled) then(r);
+    } catch (e) { setError(tr("The operation failed: {v}", { v: e.message || e })); }
+    finally { job.current = null; setBusy(null); }
+  };
   const runMerge = () => {
     if (!me || !canMerge) return;
-    setBusy("merge"); setMsg(null); setError(null);
-    setTimeout(() => {
-      try {
-        const r = mergeWithGround(me, groundAt, terrain.bbox, terrainStepM(terrain), { fill });
-        if (!r.ok) { setMsg(tr("\"{s}\" does not reach \"{c}\": nothing to cut.", { s: solid.name, c: tr("the terrain") })); return; }
-        if (r.unchanged) { setMsg(tr("Nothing cut: no copy.")); return; }
-        const name = unique(tr("Ground with {s}", { s: solid.name }));
-        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: null, type: "merged_ground", closure: "open", color: "#8d6e63", tag: "ground", tip: name,
-          params: { tool: "excavation merged with the ground", source: solid.name, sourceId: solid.id, fill, cutM3: Math.round(r.cutM3), fillM3: Math.round(r.fillM3), rimGapM: Math.round(r.gapM), outsideTerrainShare: Math.round(r.offShare * 1000) / 1000, wholeTerrain: r.whole, spacing: r.spacing } });
-        const gap = r.gapM >= 1 && `${Math.round(r.gapM).toLocaleString()} ${mapUnit()} (${Math.round((100 * r.gapM) / r.rimM)}%)`.replace("  ", " ");
-        setDone({ name, volumeM3: null, closed: null, cutM3: r.cutM3, fillM3: fill ? r.fillM3 : null, notes: [gap && tr("Rim short of the ground: {v}", { v: gap }),
-          r.offShare >= 0.005 && tr("Outside the terrain: {v}%", { v: Math.round(100 * r.offShare) }), !r.whole && tr("Only near the excavation.")].filter(Boolean) });
-        setStep(2);
-      } catch (e) { setError(tr("The operation failed: {v}", { v: e.message || e })); }
-      finally { setBusy(null); }
-    }, 30);
+    run("merge", { terrain, fill }, (r) => {
+      if (!r.ok || r.unchanged) { setMsg(nothingCut()); return; }
+      const name = unique(tr("Ground with {s}", { s: solid.name }));
+      onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: null, type: "merged_ground", closure: "open", color: "#8d6e63", tag: "ground", tip: name,
+        params: { tool: "ground merge", source: solid.name, sourceId: solid.id, fill, cutM3: Math.round(r.cutM3), fillM3: Math.round(r.fillM3), rimGapM: Math.round(r.gapM), outsideTerrainShare: Math.round(r.offShare * 1000) / 1000, wholeTerrain: r.whole, spacing: r.spacing } });
+      // one short line: the gap at the rim, the share off the terrain, the ground kept near the pit only
+      const line = [r.gapM >= 1 && tr("Gap {v}", { v: `${Math.round(r.gapM).toLocaleString()} ${mapUnit()}`.trim() + ` (${Math.round((100 * r.gapM) / r.rimM)}%)` }),
+        r.offShare >= 0.005 && tr("Off terrain {v}%", { v: Math.round(100 * r.offShare) }), !r.whole && tr("Near pit only")].filter(Boolean).join(" · ");
+      setDone({ name, volumeM3: null, closed: null, cutM3: r.cutM3, fillM3: fill ? r.fillM3 : null, notes: [line].filter(Boolean) });
+      setStep(2);
+    });
   };
   const runTrim = () => {
     if (!me || !near || !(distance > 0)) return;
-    setBusy("trim"); setMsg(null); setError(null);
-    setTimeout(() => {
-      try {
-        const r = trimByDistance(me, near.lines(), distance, { keep: within ? "within" : "beyond" });
-        if (!r.ok) { setError(tr("The clip failed: {v}", { v: r.reason })); return; }
-        if (r.empty) { setMsg(tr("Nothing left: no copy.")); return; }
-        if (r.unchanged) { setMsg(tr("Nothing cut: no copy.")); return; }
-        const d = `${distance} ${mapUnit()}`.trim(), c = near.id === "holes" ? tr("holes") : near.name;
-        const name = unique(within ? tr("{s} within {d} of {c}", { s: solid.name, d, c }) : tr("{s} beyond {d} of {c}", { s: solid.name, d, c }));
-        const volumeM3 = r.solid ? r.volumeM3 : null;
-        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3, type: "trimmed_surface", closure: r.solid ? resultClosure(r.closed, solid) : "open", color: "#7c4dff", tag: "trimmed", tip: name,
-          params: { tool: "distance trim (plan)", source: solid.name, sourceId: solid.id, near: near.id === "holes" ? `${near.holes} holes` : near.name, distance, keep: within ? "within" : "beyond", volumeM3: r.solid ? Math.round(r.volumeM3) : undefined, closed: r.solid ? r.closed : false } });
-        setDone({ name, volumeM3: volumeM3, closed: r.solid ? r.closed : null, notes: [near.holes && tr("Holes used: {n}", { n: near.holes.toLocaleString() }), r.approximate && tr("Approximate edge")].filter(Boolean) });
-        setStep(2);
-      } catch (e) { setError(tr("The clip failed: {v}", { v: e.message || e })); }
-      finally { setBusy(null); }
-    }, 30);
+    run("trim", { lines: near.lines(), distance, keep: within ? "within" : "beyond" }, (r) => {
+      if (!r.ok) throw new Error(r.reason);
+      if (r.empty) { setMsg(tr("Nothing left.")); return; }
+      if (r.unchanged) { setMsg(nothingCut()); return; }
+      const d = `${distance} ${mapUnit()}`.trim(), c = near.id === "holes" ? tr("holes") : near.name;
+      const name = unique(`${solid.name} ${within ? words.within : words.beyond} ${d} · ${c}`);
+      const volumeM3 = r.solid ? r.volumeM3 : null;
+      onAdd({ name, positions: r.positions, indices: r.indices, volumeM3, type: "trimmed_surface", closure: r.solid ? resultClosure(r.closed, solid) : "open", color: "#7c4dff", tag: "trimmed", tip: name,
+        params: { tool: "distance trim", source: solid.name, sourceId: solid.id, near: near.id === "holes" ? `${near.holes} holes` : near.name, distance, keep: within ? "within" : "beyond", volumeM3: r.solid ? Math.round(r.volumeM3) : undefined, closed: r.solid ? r.closed : false } });
+      setDone({ name, volumeM3, closed: r.solid ? r.closed : null, notes: [[near.holes && tr("{n} holes", { n: near.holes.toLocaleString() }), r.approximate && tr("Approximate edge")].filter(Boolean).join(" · ")].filter(Boolean) });
+      setStep(2);
+    });
   };
   const inp = { ...smallSel, width: "100%" };
   const choice = (k, title, sub, disabled) => (
     <button key={k} type="button" data-btn-own aria-pressed={tool === k} disabled={disabled} onClick={() => { setTool(k); setMsg(null); setError(null); }}
       style={{ flex: "1 1 200px", textAlign: "start", padding: "10px 12px", borderRadius: 8, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.55 : 1, background: tool === k ? "var(--color-selected-bg)" : "var(--color-bg)",
         border: `1px solid ${tool === k ? "var(--color-selected-border)" : "var(--color-border)"}`, color: "var(--color-text)", fontFamily: "inherit" }}>
-      <div style={{ fontWeight: 600 }}>{title}</div><div style={note}>{sub}</div>
+      <div style={{ fontWeight: 600 }}>{title}</div>{sub && <div style={note}>{sub}</div>}
     </button>
   );
   const help = (
@@ -168,7 +170,8 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={note}><b>{tr("Clip")}</b> {tr("Keep the part of the solid on one side of a surface: a body cut at the ground, or ore trimmed at a fault. The surface inside the solid becomes the cap.")}</div>
       <div style={note}><b>{tr("Combine")}</b> {tr("Intersection (ore inside a stope shape), union (two lenses as one domain) or difference (a vein minus a dyke), each as a new solid with its volume. Both must be closed.")}</div>
-      <div style={note}><b>{tr("Trim by distance")}</b> {tr("A distance in plan, not true distance.")}</div>
+      <div style={note}><b>{tr("Trim by distance")}</b> {tr("Keeps what is within, or beyond, a distance in plan from the holes shown or a line. On a steep body this is not the true distance.")}</div>
+      <div style={note}><b>{tr("Merge ground")}</b> {tr("One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher.")}</div>
       <div style={note}><b>{tr("Closed")}</b> {tr("A result is open only where the cut could not be closed, as when the surface ends inside the solid.")}</div>
       <div style={note}>{tr("The result is a new surface in Generated surfaces; the inputs are not changed. A grade-tonnage inside it (Block models › Grade-tonnage) needs it closed.")}</div>
     </details>
@@ -199,14 +202,14 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   );
   const setupTrim = (
     <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={label}>{tr("Near")}</div>
-      <select value={near?.id || ""} onChange={(e) => { setNearId(e.target.value); setMsg(null); }} style={inp} aria-label={tr("Near")}>
+      <div style={label}>{words.near}</div>
+      <select value={near?.id || ""} onChange={(e) => { setNearId(e.target.value); setMsg(null); }} style={inp} aria-label={words.near}>
         {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
-      <div style={label}>{tr("Distance in plan")} ({mapUnit()})</div>
-      <NumberInput value={distance} min={0} onChange={(v) => { setDistance(v); setMsg(null); }} style={inp} aria-label={tr("Distance in plan")} />
-      <div style={label}>{tr("Keep")}</div>
-      <select value={within ? "within" : "beyond"} onChange={(e) => { setWithin(e.target.value === "within"); setMsg(null); }} style={inp} aria-label={tr("Keep")}><option value="within">{tr("within")}</option><option value="beyond">{tr("beyond")}</option></select>
+      <div style={label}>{words.distance} ({mapUnit()})</div>
+      <NumberInput value={distance} min={0} onChange={(v) => { setDistance(v); setMsg(null); }} style={inp} aria-label={words.distance} />
+      <div style={label}>{words.keep}</div>
+      <select value={within ? "within" : "beyond"} onChange={(e) => { setWithin(e.target.value === "within"); setMsg(null); }} style={inp} aria-label={words.keep}><option value="within">{words.within}</option><option value="beyond">{words.beyond}</option></select>
     </div>
   );
   const setupMerge = (
@@ -222,14 +225,15 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           {choice("clip", tr("Clip by a surface"), tr("Keep one side of a surface."), !hasTerrain && !others.length)}
           {choice("combine", tr("Combine with another solid"), tr("Intersection, union or difference."), !canCombine)}
-          {choice("trim", tr("Trim by distance"), tr("Holes or a line."), !sources.length)}
-          {canMerge && choice("merge", tr("Merge with the ground"), tr("One new ground surface."))}
+          {choice("trim", tr("Trim by distance"), null, !sources.length)}
+          {canMerge && choice("merge", tr("Merge ground"), null)}
         </div>
         {!me && <div style={warn}>{tr("This surface's mesh is not in the view.")}</div>}
         {meClosed && !meClosed.closed && <div style={warn}>{tr("\"{name}\" has {n} open edges: it can be clipped, not combined, and a clip's volume is unreliable.", { name: solid.name, n: meClosed.boundaryEdges })}</div>}
       </div>
     ), primary: { label: tr("Next: setup"), disabled: !me } },
     { key: "setup", label: tr("Setup"), render: () => (merge ? setupMerge : trim ? setupTrim : clip ? setupClip : setupCombine), hint: msg || "",
+      secondary: busy === "trim" || busy === "merge" ? { label: tr("Cancel"), onClick: () => job.current?.cancel() } : undefined,
       primary: { label: busy ? (busy === "bool" ? tr("Combining…") : tr("Cutting…")) : merge ? tr("Merge") : trim ? tr("Trim") : clip ? tr("Clip") : tr("Combine"), onClick: merge ? runMerge : trim ? runTrim : clip ? runClip : runBoolean, disabled: !ready || !!busy } },
     { key: "result", label: tr("Result"), render: () => (done ? (
       <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>

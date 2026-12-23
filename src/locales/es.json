@@ -17361,5 +17361,15 @@
   "Fill volume": "Volumen de relleno",
   "Rim short of the ground: {v}": "Borde sin llegar al terreno: {v}",
   "Outside the terrain: {v}%": "Fuera del terreno: {v}%",
-  "Only near the excavation.": "Solo cerca de la excavación."
+  "Only near the excavation.": "Solo cerca de la excavación.",
+  "Trimmed": "Recortado",
+  "Merged ground": "Terreno unido",
+  "Merge ground": "Unir terreno",
+  "Nothing cut.": "Nada cortado.",
+  "Nothing left.": "No queda nada.",
+  "Gap {v}": "Hueco {v}",
+  "Off terrain {v}%": "Fuera del terreno {v}%",
+  "Near pit only": "Solo cerca del tajo",
+  "Keeps what is within, or beyond, a distance in plan from the holes shown or a line. On a steep body this is not the true distance.": "Conserva lo que está dentro, o más allá, de una distancia en planta desde los sondajes mostrados o una línea. En un cuerpo empinado no es la distancia real.",
+  "One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher.": "Una nueva superficie del terreno: el terreno, con la excavación donde queda más baja. 'Rellenar también' la toma además donde queda más alta."
 }

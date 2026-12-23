@@ -17361,5 +17361,15 @@
   "Fill volume": "Volume de remblai",
   "Rim short of the ground: {v}": "Bord sous le terrain : {v}",
   "Outside the terrain: {v}%": "Hors du terrain : {v}%",
-  "Only near the excavation.": "Seulement près de l'excavation."
+  "Only near the excavation.": "Seulement près de l'excavation.",
+  "Trimmed": "Rogné",
+  "Merged ground": "Terrain fusionné",
+  "Merge ground": "Fusionner terrain",
+  "Nothing cut.": "Rien de coupé.",
+  "Nothing left.": "Rien ne reste.",
+  "Gap {v}": "Écart {v}",
+  "Off terrain {v}%": "Hors terrain {v}%",
+  "Near pit only": "Près de la fosse seulement",
+  "Keeps what is within, or beyond, a distance in plan from the holes shown or a line. On a steep body this is not the true distance.": "Garde ce qui est à moins, ou à plus, d'une distance en plan des forages affichés ou d'une ligne. Sur un corps raide, ce n'est pas la distance réelle.",
+  "One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher.": "Une nouvelle surface du terrain : le terrain, avec l'excavation là où elle est plus basse. « Remblayer aussi » la prend aussi là où elle est plus haute."
 }
