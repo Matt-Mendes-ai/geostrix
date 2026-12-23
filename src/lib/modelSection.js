@@ -62,7 +62,7 @@ export function slabUnitAt(s, block) {
     const at = (T) => (nx < 2 || ny < 2 ? T[Math.round(fy) * nx + Math.round(fx)] : (T[q] * (1 - u) + T[q + 1] * u) * (1 - v) + (T[q + nx] * (1 - u) + T[q + nx + 1] * u) * v);
     let k = 0;
     while (k < tops.length && at(tops[k]) > z) k++;
-    return k ? block.labels[k] : null;
+    return block.labels[k] ?? null; // labels[0] is null, but for a base run it is the cover itself (#1684)
   };
 }
 

@@ -17425,5 +17425,7 @@
   "{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.": "تم تحميل {k} مسح، ليس بينها مجال مغناطيسي كلي مقيس أو جاذبية بوغير، وهما ما يُعكس هنا.",
   "Somewhat off today's field: some remanence is possible.": "منحرف قليلًا عن مجال اليوم: قد توجد مغنطة متبقية.",
   "This Python engine has no SimPEG: update GeoStrix.": "محرك Python هذا لا يحوي SimPEG: حدّث GeoStrix.",
-  "{n} m cells": "خلايا {n} م"
+  "{n} m cells": "خلايا {n} م",
+  "the model's unit at the ground, evaluated at each node in the same solve; blank below the base and outside the model box": "وحدة النموذج عند سطح الأرض، محسوبة عند كل عقدة في الحل نفسه؛ فارغة تحت القاعدة وخارج صندوق النموذج",
+  "Predicted geology added to Maps: {unit} on {covered} of {nodes} terrain nodes.": "أُضيفت الجيولوجيا المتوقعة إلى الخرائط: {unit} على {covered} من {nodes} من عقد التضاريس."
 }

@@ -17425,5 +17425,7 @@
   "{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.": "{k} levantamiento(s) cargado(s), ninguno de campo magnético total medido ni de gravedad de Bouguer, los dos que se invierten aquí.",
   "Somewhat off today's field: some remanence is possible.": "Algo desviada del campo actual: es posible algo de remanencia.",
   "This Python engine has no SimPEG: update GeoStrix.": "Este motor Python no tiene SimPEG: actualice GeoStrix.",
-  "{n} m cells": "celdas de {n} m"
+  "{n} m cells": "celdas de {n} m",
+  "the model's unit at the ground, evaluated at each node in the same solve; blank below the base and outside the model box": "la unidad del modelo en el suelo, evaluada en cada nodo en la misma resolución; en blanco bajo la base y fuera de la caja del modelo",
+  "Predicted geology added to Maps: {unit} on {covered} of {nodes} terrain nodes.": "Geología prevista añadida a Mapas: {unit} en {covered} de {nodes} nodos del terreno."
 }
