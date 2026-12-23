@@ -1096,7 +1096,26 @@ export function StoreProvider({ children }) {
   setUnitsProject(project); // TASKS.csv #5334 — what notices and exports ask before they give a volume or a tonnage
   const setFields = (vals) => { for (const k of FIELD_KEYS) fieldState[k][1](vals[k]); setSurfaceIds((vals.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null)); /* TASKS.csv #3494 — a load / New starts the model surfaces' undo ids over */ };
 
-  const setEpsg = useCallback((epsg) => setProject((p) => ({ ...p, epsg, crsSet: true, localGrid: null })), []); // #615 — any explicit choice sets it (and ends a local grid, #2180)
+  const firstCrsRunning = useRef(false);
+  const setEpsg = useCallback((epsg) => { // #615 — any explicit choice sets it (and ends a local grid, #2180)
+    const before = liveRef.current.project;
+    setProject((p) => ({ ...p, epsg, crsSet: true, localGrid: null }));
+    // TASKS.csv #5461 — the FIRST CRS: maps kept in their own coordinates until now are converted, as one Undo step that takes the CRS back too
+    if (before?.crsSet !== false || firstCrsRunning.current || !liveRef.current.mapLayers?.some((l) => l.sourceEpsg)) return;
+    const tok = getProjectToken(), say = (ok, message) => message && window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok, message } }));
+    const now = (set) => new Promise((res) => set((v) => (res(v), v))); // the state as React has it, with what is still queued
+    const read = async () => { const project = await now(setProject), mapLayers = await now(setMapLayers); return isSameProject(tok) ? { project, mapLayers } : null; };
+    firstCrsRunning.current = true;
+    import("./firstCrsMapImport.js").then(async (m) => {
+      const r = await m.convertOnFirstCrs(read, (was, out) => {
+        commitUndoBurst(); undoOwnStep.current = true; // a step of its own: not part of the import before it or the edit after it
+        undoPrevSnapshot.current = { ...undoPrevSnapshot.current, crs: { epsg: before.epsg, crsSet: false, localGrid: before.localGrid || null } };
+        setMapLayers((cur) => m.applyConverted(cur, was, out));
+      });
+      say(r.ok, r.message);
+    }).catch(() => say(false, tr("Not converted: {names}.", { names: liveRef.current.mapLayers.filter((l) => l.sourceEpsg).map((l) => l.name).join(", ") })))
+      .finally(() => { firstCrsRunning.current = false; });
+  }, []);
   // TASKS.csv #2180 (review #2174, WA gold) — a local mine grid with no CRS is a project state of its own: coordinates kept as they are, no
   // placeholder CRS used for anything that needs the real world, and no CRS question on each later file. name: the grid's own name, or ""
   const setLocalGrid = useCallback((name) => setProject((p) => ({ ...p, crsSet: false, localGrid: { ...(p.localGrid || {}), name: String(name ?? "").trim() } })), []);
@@ -2126,12 +2145,14 @@ export function StoreProvider({ children }) {
     for (const f of FIELDS) if (f.track === "undo" && f.key !== "layoutPages") fieldState[f.key][1]((replay[f.key] = snap[f.key] ?? f.empty()));
     if (snap.layoutPages) replay.layoutPages = snap.layoutPages;
     if (snap.surfaceIds) replay.surfaceIds = snap.surfaceIds;
+    if (snap.crs) setProject((p) => ({ ...p, ...snap.crs })); // #5461 — the CRS goes back (or forward) with the maps converted into it
     undoApplying.current = replay;
     if (snap.surfaceIds) setSurfaceIds(snap.surfaceIds); // TASKS.csv #3494 — ViewerModule takes the surfaces away / back to match
     // #463 — whole pages list; keep the active page if it still exists, else the first one.
     if (snap.layoutPages) { setLayoutPages(snap.layoutPages); setActiveLayoutPageId((id) => (showPage && snap.layoutPages.some((p) => p.id === showPage) ? showPage : snap.layoutPages.some((p) => p.id === id) ? id : snap.layoutPages[0]?.id || id)); } // showPage: #3935
   }, []);
 
+  const crsNow = () => { const { epsg, crsSet, localGrid } = liveRef.current.project; return { epsg, crsSet, localGrid: localGrid || null }; }; // #5461
   const undo = useLatestCallback(() => {
     if (undoDebounceTimer.current) { clearTimeout(undoDebounceTimer.current); undoDebounceTimer.current = null; }
     // A burst still "in flight" (mid-drag, say) counts as the thing to undo first — commit it as a
@@ -2149,6 +2170,7 @@ export function StoreProvider({ children }) {
     const topAt = undoPastAt.current[undoPastAt.current.length - 1] ?? 0;
     if (lastViewChangeAt.current > topAt + 2000 && viewNoticeFor.current !== lastViewChangeAt.current) { viewNoticeFor.current = lastViewChangeAt.current; setViewSeq((n) => n + 1); return { viewOnly: true, keys: changedKeys(undoSnapshotRef.current(), undoPast.current[undoPast.current.length - 1]), later: [] }; }
     const prev = undoPast.current.pop(), at = undoPastAt.current.pop() ?? 0, cur = undoSnapshotRef.current();
+    if (prev.crs) cur.crs = crsNow(); // #5461 — for Redo
     undoFuture.current.push(cur); lastOwnStep.current = null;
     const show = pageAfterUndo(cur.layoutPages, prev.layoutPages, activeLayoutPageId, undoPageOf.current.get(prev)); // #3935 — the page this step changes
     undoPageOf.current.set(cur, show); // a Redo comes back to it
@@ -2163,6 +2185,7 @@ export function StoreProvider({ children }) {
   const redo = useLatestCallback(() => {
     if (!undoFuture.current.length) return null;
     const next = undoFuture.current.pop(), cur = undoSnapshotRef.current();
+    if (next.crs) cur.crs = crsNow();
     undoPast.current.push(cur); undoPastAt.current.push(Date.now()); lastOwnStep.current = null;
     const show = pageAfterUndo(cur.layoutPages, next.layoutPages, activeLayoutPageId, undoPageOf.current.get(next)); // #3935
     undoPageOf.current.set(cur, show);

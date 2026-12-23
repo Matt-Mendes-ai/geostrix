@@ -112,7 +112,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
   useEffect(() => { if (!newCrs) return undefined; const off = onEpsgRegistry(() => setRegTick((n) => n + 1)); loadEpsgRegistry().catch(() => {}); return off; }, [!!newCrs]);
   // TASKS.csv #5333 — a metre project is not moved into a foot CRS: depths and heights stay metres, so a 200 m hole at -45 drew 141 ft east, not 464
   const offMetric = !!changing && metric === true && !isGeographic(newCrs) && isMetricProjectedEpsg(newCrs) === false;
-  const setOnly = () => { setEpsg(Number(newCrs)); setMsg({ ok: true, text: tr("Project CRS set to {v}. No coordinates were changed.", { v: nameOf(newCrs) }) }); setNewCrs(null); };
+  const setOnly = () => { setEpsg(Number(newCrs)); setMsg({ ok: true, text: [tr("Project CRS set to {v}.", { v: nameOf(newCrs) }), project.crsSet === false && mapLayers?.some((l) => l.sourceEpsg) ? "" : tr("No coordinates were changed.")].filter(Boolean).join(" ") }); setNewCrs(null); };
   const moveAll = async () => {
     // TASKS.csv #528 — one click moved every object and cleared Undo, picked from a long list of look-alike names
     const from = project.epsg, to = Number(newCrs);
@@ -308,7 +308,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                 itself was below the fold); with no CRS yet, keeping a local grid is a way in, so it stays on top */}
             {project.crsSet === false && <React.Suspense fallback={null}><LocalGridPanel /></React.Suspense>}{/* #2180 / #2288 — keep a local mine grid, tie it to a CRS */}
             <StepPane id="crs" label={tr("Project CRS")} steps={[{ key: "crs", label: tr("Project CRS"), question: tr("Which coordinate system?"), body: (<>
-            <div style={note}>{tr("Imports are reprojected into it. Current:")}{" "}<b>{project.crsSet === false ? tr("not chosen yet") : nameOf(project.epsg)}</b>.{project.crsSet === false ? tr(" Pick the CRS your coordinates are in — nothing is converted.") : ""}</div>
+            <div style={note}>{tr("Imports are reprojected into it:")}{" "}<b>{project.crsSet === false ? tr("not chosen yet") : nameOf(project.epsg)}</b>.{project.crsSet === false ? tr(" Pick your coordinates' CRS; maps are converted.") : ""}</div>
             <div style={{ marginTop: 12 }}><CrsPicker label={tr("Change to")} value={newCrs || (project.crsSet === false ? null : project.epsg) /* #2289: the placeholder is not a current choice */} onChange={setNewCrs} candidatesFirst /* #4100 */ /></div>
             {changing && isGeographic(newCrs) && (
               /* TASKS.csv #613 — a geographic CRS (WGS 84 lat/long, NAD83 geographic…) can't be the project CRS: the 3D
