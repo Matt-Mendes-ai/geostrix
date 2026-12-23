@@ -1245,8 +1245,10 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
       ))}
       {(() => { // the frame's ends (#2979); #3410 — the right one a line lower when the two would overprint (a narrow re-drawn section)
         const zoomed = win.k > 1; // #4009 — zoomed, the corners are the window's, not the section's ends (no A / B)
+        // TASKS.csv #5536 — a frame grown past the line: the letter stands at the line's own end, not at the corner
+        const lineLen = bentPath ? null : Math.hypot(data.section.bx - data.section.ax, data.section.by - data.section.ay), offA = !zoomed && lineLen != null && Math.abs(win.L0) > 0.5, offB = !zoomed && lineLen != null && Math.abs(win.L1 - lineLen) > 0.5;
         const e0 = endXY(win.L0), e1 = endXY(win.L1); // #3678: along the bends too
-        const left = `${zoomed ? "" : "A  "}${Math.round(e0.x).toLocaleString()} E  ${Math.round(e0.y).toLocaleString()} N`, right = `${Math.round(e1.x).toLocaleString()} E  ${Math.round(e1.y).toLocaleString()} N${zoomed ? "" : "  B"}`; // A / B: #3977, as the overview names the ends
+        const left = `${zoomed || offA ? "" : "A  "}${Math.round(e0.x).toLocaleString()} E  ${Math.round(e0.y).toLocaleString()} N`, right = `${Math.round(e1.x).toLocaleString()} E  ${Math.round(e1.y).toLocaleString()} N${zoomed || offB ? "" : "  B"}`; // A / B: #3977, as the overview names the ends
         const stack = stackEndLabels(left, right, W, PAD, fs(10)), rows = endRows(stack, H, PAD, fs), y = rows.left;
         // TASKS.csv #3574 (3) (Fireweed rehearsal) — no scale on screen (the ratio came only on the Layout sheet): a bar of a round length (1, 2 or 5 x
         // 10^n m, about a seventh of the frame) between the two end labels, on screen only (Layout draws its own bound scale bar), where it fits
@@ -1259,7 +1261,8 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
           return (<g pointerEvents="none"><rect x={x0} y={y - h - 1} width={len / 2} height={h} fill="#1a2028" stroke="#1a2028" strokeWidth="0.6" /><rect x={x0 + len / 2} y={y - h - 1} width={len / 2} height={h} fill="#ffffff" stroke="#1a2028" strokeWidth="0.6" />
             {haloBox(`${m.toLocaleString()} ${unitName(section)}`, x0 + len + fs(4), y, fs(10))}<text x={x0 + len + fs(4)} y={y} fill="#55606e" fontSize={fs(10)}>{`${m.toLocaleString()} ${unitName(section)}`}</text></g>);
         })();
-        return (<><text x={PAD} y={y} fill="#55606e" fontSize={fs(10)} textAnchor="start">{left}</text>
+        const ends = [offA && ["A", sx(0)], offB && ["B", sx(lineLen)]].filter(Boolean); // #5536
+        return (<>{ends.map(([t, x]) => <text key={t} data-line-end={t} x={x} y={PAD + fs(12)} fill="#55606e" fontSize={fs(11)} fontWeight="600" textAnchor="middle">{t}</text>)}<text x={PAD} y={y} fill="#55606e" fontSize={fs(10)} textAnchor="start">{left}</text>
           <text x={W - PAD} y={rows.right} fill="#55606e" fontSize={fs(10)} textAnchor="end">{right}</text>
           <text x={W / 2} y={rows.title} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section ({u})", { u: unitName(section) })}</text>{bar}</>);
       })()}

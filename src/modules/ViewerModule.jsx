@@ -5580,7 +5580,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     }
     import("../lib/sectionDefs.js").then(({ sectionFromCentre }) => { // loaded at the first typed section: off the startup bundle
       const g = sectionFromCentre({ e, n, azimuth: Number(typedSection.azimuth) || 0, length: Number(typedSection.length) || 500 });
-      openDefinedSection(g, `Section ${Math.round(e)}E ${Math.round(n)}N az ${+g.azimuth.toFixed(1)}°`); // #4292 (8) — 267.5 read '268'
+      openDefinedSection(g, `Section ${+g.azimuth.toFixed(1)}° at ${Math.round(e)}E ${Math.round(n)}N` /* #5536: the azimuth first */); // #4292 (8) — 267.5 read '268'
     });
   };
   // TASKS.csv #3681 — a hole's own row menu (right-click a hole): its buttons, Rename and Delete
