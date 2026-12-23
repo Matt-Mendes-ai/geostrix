@@ -10,6 +10,8 @@ installEpsgRegistry(JSON.parse(fs.readFileSync(new URL("../src/lib/epsgRegistry.
 import { transformImportRows } from "../src/lib/localGrid.js";
 import { guessMapping, guessColumn, INTERVAL_TO_ALIASES } from "../src/lib/layersImport.js";
 import { looksLikeAssay } from "../src/lib/viewer/importHelpers.js";
+import { looksLikeLogTable } from "../src/lib/downholeLogChannels.js";
+import { guessTargetFor } from "../src/lib/layersImport.js";
 
 const FEET_NAMES = ["elev_ft", "depth_ft", "Elevation (ft)", "From (ft)", "To [FT]", "Depth (feet)", "DEPTH_FEET", "Max Depth ft.", "DepthFt",
   "FromFT", "ElevFeet", "depth in feet", "ft_depth", "RL_ftRL", "Elev (ft ASL)", "elev_fasl", "Depth (')", "prof_pies", "Z_ft_approx", "Length-ft"];
@@ -168,4 +170,25 @@ test("#5400 From / To columns that end in feet are matched like the metre ones",
     assert.ok(looksLikeAssay(["hole_id", from, to, "sample_id", "Au_ppm"]), `${from} / ${to} with a sample and an element`);
   }
   assert.equal(guessColumn(["hole_id", "photo_ft"], INTERVAL_TO_ALIASES), "", "a word ending in to is not a To column");
+});
+
+test("#5400 a log's units row is read whatever units its channels are in", () => {
+  const headers = ["hole_id", "depth", "gamma_api", "resistivity_ohmm", "sonic"];
+  const data = { hole_id: "SYN-1", depth: 1.5, gamma_api: 40, resistivity_ohmm: 900, sonic: 55 };
+  for (const [gamma, res, sonic] of [["api", "ohmm", "us/ft"], ["API", "ohm.m", "us/m"], ["cps", "mv/v", ""]]) {
+    const got = readUnitRow(headers, [{ hole_id: "", depth: "ft", gamma_api: gamma, resistivity_ohmm: res, sonic }, data]);
+    assert.deepEqual([got?.rows, got?.units], [[data], { depth: "ft" }], `${gamma} ${res} ${sonic}`);
+  }
+  assert.equal(readUnitRow(headers, [data]), null, "a first reading stays");
+  assert.equal(readUnitRow(headers, [{ ...data, depth: "ft" }]), null, "a row with a number in it stays");
+  assert.equal(readUnitRow(headers, [{ hole_id: "SYN-1", depth: "", gamma_api: "m" }]), null, "nothing under a depth: stays");
+});
+
+test("#5400 a log with its depth in feet is still a log", () => {
+  for (const depth of ["depth_ft", "Depth (ft)", "DEPTH_FEET"]) {
+    const headers = ["hole_id", depth, "gamma_api", "resistivity_ohmm"];
+    const rows = Array.from({ length: 30 }, (_, i) => ({ hole_id: "SYN-1", [depth]: i + 1, gamma_api: 40, resistivity_ohmm: 900 }));
+    assert.ok(looksLikeLogTable(headers, rows), depth);
+    assert.equal(guessTargetFor(headers, "log.csv", rows), "custom", depth);
+  }
 });

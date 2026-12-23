@@ -37,6 +37,7 @@ export function headerUnit(header) {
 
 const UNIT_CELLS = new Set(["m", "ft", "feet", "foot", "metre", "metres", "meter", "meters", "usft", "ftus", "us ft", "mm", "cm", "km", "masl",
   "mrl", "deg", "degree", "degrees", "°", "%", "pct", "ppm", "ppb", "ppt", "g/t", "gpt", "oz/t", "opt", "kg/t", "g/cm3", "g/cc", "t/m3", "si", "cps"]);
+const NUMBER_CELL = /^[<>≤≥]?=?\s*[+-]?(?:\d[\d.,]*|\.\d+)(?:e[+-]?\d+)?\s*%?$/i;
 const cellWord = (v) => String(v ?? "").trim().replace(/^[([]\s*|\s*[)\]]$/g, "").toLowerCase();
 const LENGTH_FIELDS = ["depth", "from", "to", "length", "z"];
 // the columns a depth or elevation would be read from, by any layer's own names for them
@@ -45,17 +46,20 @@ function lengthColumns(headers) {
   for (const schema of Object.values(TARGET_SCHEMAS)) for (const f of schema.fields) if (LENGTH_FIELDS.includes(f.key)) { const c = guessColumn(headers, f.aliases); if (c) out.add(c); }
   return out;
 }
-// A first data row that only names units: every filled cell is a unit word, and one is under a depth or elevation column (so a real first row
-// cannot go). -> { rows (without it), units: { column: "ft" | "usft" | "m" } } | null
+// A first data row that only names units: no filled cell is a number, the hole column names no hole, and every filled cell under a depth or elevation column is a unit word, at
+// least one of them. A log's other columns name units of every kind (api, ohm.m, us/ft), so they are not listed; a row with no depth to read
+// is no data row, so a real first row cannot go. -> { rows (without it), units: { column: "ft" | "usft" | "m" } } | null
 export function readUnitRow(headers, rows) {
   const first = rows?.[0];
   if (!first) return null;
   const filled = headers.filter((h) => cellWord(first[h]) !== "");
-  if (!filled.length || !filled.every((h) => UNIT_CELLS.has(cellWord(first[h])))) return null;
-  const lengths = lengthColumns(headers);
-  if (!filled.some((h) => lengths.has(h))) return null;
+  if (!filled.length || filled.some((h) => NUMBER_CELL.test(cellWord(first[h])))) return null;
+  const hole = guessColumn(headers, TARGET_SCHEMAS.collars.fields.find((f) => f.key === "hole_id").aliases);
+  if (hole && filled.includes(hole) && !UNIT_CELLS.has(cellWord(first[hole]))) return null;
+  const lengths = lengthColumns(headers), under = filled.filter((h) => lengths.has(h));
+  if (!under.length || !under.every((h) => UNIT_CELLS.has(cellWord(first[h])))) return null;
   const units = {};
-  for (const h of filled) { const u = headerUnit(`(${cellWord(first[h])})`); if (u) units[h] = u; }
+  for (const h of filled) { if (!UNIT_CELLS.has(cellWord(first[h]))) continue; const u = headerUnit(`(${cellWord(first[h])})`); if (u) units[h] = u; }
   return { rows: rows.slice(1), units };
 }
 
