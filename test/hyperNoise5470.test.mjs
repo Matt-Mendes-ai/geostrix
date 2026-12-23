@@ -63,3 +63,14 @@ test("#5470 a scene too varied for the window gets no figure", () => {
   }
   assert.equal(noiseDepth(bands, wl), null);
 });
+
+test("#5470 noise that differs between bands, or is shared by neighbouring bands, gets no figure", () => {
+  const wl = wlOf(24);
+  const make = (rho, grow) => {
+    const bands = wl.map(() => new Float32Array(1500));
+    for (let p = 0; p < 1500; p++) { let e = gauss(); wl.forEach((_, i) => { if (i) e = rho * e + Math.sqrt(1 - rho * rho) * gauss(); bands[i][p] = 0.35 * (1 + 0.005 * (grow ? 1 + (2 * i) / 23 : 1) * e); }); }
+    return bands;
+  };
+  assert.ok(noiseDepth(make(0, false), wl).depth > 0, "even and independent: said");
+  for (const [rho, grow] of [[0, true], [0.3, false], [0.6, false], [0.6, true]]) assert.ok(noiseDepth(make(rho, grow), wl)?.depth == null, `r ${rho}, growing ${grow}`);
+});

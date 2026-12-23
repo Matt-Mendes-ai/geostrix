@@ -133,15 +133,22 @@ const NOISE_MIN_LEFT = 6;
 export function noiseDepth(bands, wlIn, { isNoData = () => false, samples = 2000, trials = 1000 } = {}) {
   const { wl, groups } = distinctBands(wlIn), m = wl.length;
   if (m < NOISE_MIN_BANDS) return null;
-  const n = bands[0].length, step = Math.max(1, Math.floor(n / samples)), X = [];
-  for (let p = 0; p < n && X.length < samples; p += step) {
+  const n = bands[0].length, step = Math.max(1, Math.floor(n / samples)), X = [], pairs = [];
+  const spectrum = (p) => { // a pixel's window divided by its mean, or null
     const y = new Float64Array(m);
     let ok = true, mean = 0;
     for (let b = 0; b < m && ok; b++) {
       for (const k of groups[b]) { const v = bands[k][p]; if (!(v > 0) || !Number.isFinite(v) || isNoData(v)) { ok = false; break; } y[b] += v / groups[b].length; }
       mean += y[b] / m;
     }
-    if (ok) X.push(y.map((v) => v / mean));
+    return ok ? y.map((v) => v / mean) : null;
+  };
+  for (let p = 0; p < n && X.length < samples; p += step) {
+    const x = spectrum(p);
+    if (!x) continue;
+    const next = p + 1 < n ? spectrum(p + 1) : null;
+    if (next) { const e = x.map((v, i) => (v - next[i]) * Math.SQRT1_2); if (e.some((v) => v !== 0)) pairs.push(e); }
+    X.push(x);
   }
   if (X.length < NOISE_MIN_PIXELS) return null;
   const mu = new Float64Array(m);
@@ -165,12 +172,43 @@ export function noiseDepth(bands, wlIn, { isNoData = () => false, samples = 2000
   });
   res.sort();
   const sigma = 1.4826 * res[res.length >> 1] * Math.sqrt(m / (m - k - 1)); // -1: the level taken out by the mean
-  // featureless spectra with that noise, through the map's own hull
+  // featureless spectra through the map's own hull: the depth 97 in 100 of them stay under
   let seed = 5470;
   const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const flat = wl.map(() => Float32Array.from({ length: trials }, () => 1 + sigma * Math.sqrt(-2 * Math.log(rnd() || 1e-12)) * Math.cos(2 * Math.PI * rnd())));
-  const d = featureMap(flat, wl, { minDepth: 0 }).depth.sort();
-  return { sigma, depth: d[Math.floor(0.97 * (d.length - 1))] };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const reach = (L) => { // L: the lower triangle that gives white noise the shape of the noise
+    const flat = wl.map(() => new Float32Array(trials)), z = new Float64Array(m);
+    for (let t = 0; t < trials; t++) {
+      for (let i = 0; i < m; i++) z[i] = gauss();
+      for (let i = 0; i < m; i++) { let v = 1; for (let j = 0; j <= i; j++) v += L[i][j] * z[j]; flat[i][t] = v; }
+    }
+    const d = featureMap(flat, wl, { minDepth: 0 }).depth.sort();
+    return d[Math.floor(0.97 * (d.length - 1))];
+  };
+  const depth = reach(wl.map((_, i) => Float64Array.from({ length: m }, (__, j) => (i === j ? sigma : 0))));
+  // the estimate above takes the noise as equal in every band and independent; where it is not, the figure comes out far too low. Neighbouring
+  // pixels say what it really is (their ground mostly the same): a figure from their differences well above ours means say nothing. Ground
+  // that changes from pixel to pixel reads the same way, and is silence too.
+  return { sigma, depth: pairs.length >= NOISE_MIN_PIXELS && reach(cholesky(covariance(pairs, m))) * 0.9 <= depth ? depth : null };
+}
+// covariance of the pairs' differences, the twentieth that differ most left out (edges on the ground)
+function covariance(pairs, m) {
+  const size = pairs.map((e) => e.reduce((s, v) => s + v * v, 0)), top = Float64Array.from(size).sort()[Math.floor(0.95 * (size.length - 1))];
+  const C = Array.from({ length: m }, () => new Float64Array(m));
+  let k = 0;
+  pairs.forEach((e, p) => { if (size[p] > top) return; k++; for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) C[i][j] += e[i] * e[j]; });
+  for (let i = 0; i < m; i++) for (let j = 0; j <= i; j++) { C[i][j] /= k; C[j][i] = C[i][j]; }
+  return C;
+}
+// lower-triangular L with L L^T = C (C positive semi-definite: a direction with nothing in it gets a zero column)
+function cholesky(C) {
+  const n = C.length, L = Array.from({ length: n }, () => new Float64Array(n));
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+    let v = C[i][j];
+    for (let k = 0; k < j; k++) v -= L[i][k] * L[j][k];
+    L[i][j] = i === j ? Math.sqrt(Math.max(0, v)) : L[j][j] > 1e-12 ? v / L[j][j] : 0;
+  }
+  return L;
 }
 
 // bands: the window's bands (arrays, same order as wl); returns { depth, wavelength, valid, noFeature }
