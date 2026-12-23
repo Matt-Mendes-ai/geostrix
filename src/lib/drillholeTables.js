@@ -121,7 +121,7 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
     const lines = [
       `GeoStrix drillhole tables${version ? ` | GeoStrix ${version}` : ""} | generated ${new Date().toISOString()}`,
       dataCredit ? `Data credit: ${String(dataCredit).replace(/\s+/g, " ")}` : null, // #3659
-      epsg === "unset" ? "Project CRS: not set (the coordinates are the project's own numbers, with no real-world reference)" : epsgNum ? `Project CRS: EPSG:${epsgNum}` : null,
+      epsg === "unset" ? "Project CRS: not set (local grid, no CRS: the coordinates are the project's own numbers, with no real-world reference)" : epsgNum ? `Project CRS: EPSG:${epsgNum}` : null,
       "Dip: negative = down (import with the default \"Negative = down\"). Azimuths and dip directions: project-grid bearings (import as grid north).",
       "", ...notes,
     ].filter((l) => l !== null);
