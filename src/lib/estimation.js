@@ -462,6 +462,9 @@ function buildSampleIndex(samplePoints, searchRadius) {
 // TASKS.csv #676 — a block whose dominant hole carries at least this share of the weight is effectively one hole's
 export const DOMINANT_SHARE = 0.95;
 
+// a composite's weight in an average: its length times the part of it that was sampled (1 with no length, or with lengthWeight off)
+const compositeWeight = (p, lengthWeight) => (lengthWeight && p.length != null && p.length > 0 ? p.length * (p.coverage > 0 && p.coverage < 1 ? p.coverage : 1) : 1);
+
 // TASKS.csv #2106 — the per-block tallies recounted from the blocks KEPT after the dialog's trims (a modelled volume, a design-string
 // area, the terrain). Only the volume trim recounted, so the terrain cut (on by default) left '15,416 of the estimated blocks (102%)
 // were informed by only ONE drillhole' beside 15,113 blocks on Woodjam. Unsupported blocks have no cell: their grid count is kept,
@@ -541,7 +544,7 @@ function makeNeighbourGatherer(samplePoints, opts = {}) {
   // than dropping the sample.
   // TASKS.csv #976 — a composite weighs its ASSAYED length (window x coverage): a 2 m window with 5 cm assayed weighed 2 m.
   // Raw intervals carry no coverage and weigh their length, as before.
-  const lenOf = (p) => (lengthWeight && p.length != null && p.length > 0 ? p.length * (p.coverage > 0 && p.coverage < 1 ? p.coverage : 1) : 1);
+  const lenOf = (p) => compositeWeight(p, lengthWeight);
 
   // TASKS.csv #3256 (Galore Creek review: the dialog's defaults, 500 m search, ran over five minutes on 14 holes) — the walk keeps the
   // candidates as squared distances and point references in buffers reused across blocks (it made an object for every composite in reach,
@@ -1539,7 +1542,10 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
 // composites, chosen by a hash of each hole id and position (the same sample in any file order, and for any settings, so two runs compare like
 // with like). A variogram fitted automatically is fitted once on every composite. -> { n, skipped, holes, totalHoles, totalPoints, capped,
 // meanError (estimate - actual), rmse, mae, correlation (Pearson; null under 3 pairs or no spread), actual, estimate (Float64Array, n),
-// holeIds (n), xyz (Float64Array, 3n), variogram }
+// holeIds (n), xyz (Float64Array, 3n), variogram,
+// average: TASKS.csv #5382 — what the plain average gives at the same composites (Float64Array, n): the mean of the OTHER holes' composites as
+// this run takes them (capped, weighted by length with lengthWeight, and with restrictToDomain only those of the domain the estimate used there),
+// so the reader sees whether the estimate does better than no estimate at all. opts.log10 (a log10 run): the mean of the values in data units }
 export const CROSSVAL_MAX_POINTS = 2000, CROSSVAL_MAX_GROUPS = 200;
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 export function crossValidate(samplePoints, opts = {}) {
@@ -1566,7 +1572,15 @@ export function crossValidate(samplePoints, opts = {}) {
   const variogram = method === "ok" && pts.length ? resolveVariogram(drift0 ? withTrend(drift0.points, opts).pts : tw.pts, opts.variogram, opts.cellSize) : null;
   const cs = opts.cellSize || {};
   const estOpts = { method, searchRadius, minSamples, maxSamples, minHoles, maxPerHole, lengthWeight, restrictToDomain, noCodeAsDomain, highGrade: opts.highGrade || null, variogram, materialHoles: !!opts.materialHoles, nearHoleM: Math.max(cs.dx || 0, cs.dy || 0, cs.dz || 0) || undefined };
-  const actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [];
+  // #5382 — [weight, weighted value] over every composite and per hole, by domain (one key without the domain rule); the other holes' = all - the hole's
+  const domOf = (p) => (restrictToDomain ? p?.domain ?? null : null), ALL = new Map(), OWN = new Map();
+  pts.forEach((p, i) => {
+    const w = compositeWeight(p, lengthWeight), v = opts.log10 ? 10 ** p.value : p.value;
+    let own = OWN.get(keys[i]); if (!own) OWN.set(keys[i], (own = new Map()));
+    for (const m of [ALL, own]) { const s = m.get(domOf(p)); if (s) { s[0] += w; s[1] += w * v; } else m.set(domOf(p), [w, w * v]); }
+  });
+  const othersMean = (k, dom) => { const a = ALL.get(dom), o = OWN.get(k)?.get(dom) || [0, 0]; return (a[1] - o[1]) / (a[0] - o[0]); };
+  const average = new Float64Array(targets), actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [];
   let n = 0, skipped = 0, done = 0;
   for (const g of chosen) {
     let rest = [];
@@ -1576,11 +1590,12 @@ export function crossValidate(samplePoints, opts = {}) {
       dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift);
       rest = rest.map((q, k) => ({ ...q, value: dg.points[k].value, rawValue: dg.points[k].rawValue }));
     }
-    const est0 = rest.length ? makeCellEstimator(rest, dg ? { ...estOpts, driftAt: dg.at } : estOpts) : null;
+    const est0 = rest.length ? makeCellEstimator(rest, { ...estOpts, usedPoints: restrictToDomain /* #5382: the domain the estimate used */, ...(dg ? { driftAt: dg.at } : {}) }) : null;
     for (const i of g.idx) {
       const p = pts[i];
       const r = est0 ? (tw.q ? est0(...tw.q(p.x, p.y, p.z), p.x, p.y, p.z) : est0(p.x, p.y, p.z)) : null;
       if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
+      average[n] = othersMean(g.k, domOf(r.used?.[0]));
       actual[n] = p.value; estimate[n] = r.value; xyz[3 * n] = p.x; xyz[3 * n + 1] = p.y; xyz[3 * n + 2] = p.z; holeIds.push(p.hole_id ?? null); n++;
     }
     done++;
@@ -1589,7 +1604,7 @@ export function crossValidate(samplePoints, opts = {}) {
   const A = actual.slice(0, n), E = estimate.slice(0, n);
   return {
     skipped, holes: chosen.length, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
-    ...crossValStats(A, E), actual: A, estimate: E, xyz: xyz.slice(0, 3 * n), holeIds, variogram,
+    ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram,
   };
 }
 

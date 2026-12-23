@@ -28,17 +28,17 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
     try {
       const r = await runEstimation("crossval", run.points, run.opts, { onProgress: (f) => setState({ progress: f }), signal: c.signal });
       if (run.back) for (const a of [r.actual, r.estimate]) for (let i = 0; i < a.length; i++) a[i] = run.back(a[i]); // #1741 — a log10 run, back in data units
-      setState({ result: { ...r, ...crossValStats(r.actual, r.estimate) } });
+      setState({ result: { ...r, ...crossValStats(r.actual, r.estimate), averageRmse: crossValStats(r.actual, r.average).rmse } }); // #5382: the average is in data units already
     } catch (e) {
       if (!e.cancelled) setState({ error: describeError(runFailure(tr("Hole-out check failed."), e)) });
     }
   };
   const r = state?.result;
-  const line = r ? tr("{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse}, r {r}", { n: r.n.toLocaleString(), total: r.totalPoints.toLocaleString(), h: r.holes, me: sig(r.meanError), rmse: sig(r.rmse), r: sig(r.correlation) }) : "";
+  const line = r ? tr("{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse} (plain average {avg}), r {r}", { n: r.n.toLocaleString(), total: r.totalPoints.toLocaleString(), h: r.holes, me: sig(r.meanError), rmse: sig(r.rmse), avg: sig(r.averageRmse), r: sig(r.correlation) }) : "";
   const exportCsv = () => {
     const stamp = stampLines({ tool: "Grade estimation hole-out check", version: APP_VERSION, epsg, params: [
       `Element: ${symbol} (${gradeUnitLabel(symbol, unit)}) | method ${method} | each hole's composites estimated from the other holes with the run's settings`,
-      `${r.n} of ${r.totalPoints} composites, ${r.holes} of ${r.totalHoles} holes${r.capped ? " (a stable sample)" : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} | correlation ${sig(r.correlation)}`,
+      `${r.n} of ${r.totalPoints} composites, ${r.holes} of ${r.totalHoles} holes${r.capped ? " (a stable sample)" : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} (the plain average of the other holes: ${sig(r.averageRmse)}) | correlation ${sig(r.correlation)}`,
     ] });
     saveFile({ suggestedName: `${symbol}_${method}_hole_out.csv`.replace(/[^a-z0-9_.-]+/gi, "_"), filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(crossValRows(r, { symbol })), stamp) });
   };
@@ -64,7 +64,7 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
     <div data-hole-out-check="" style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <button type="button" className="gs-btn gs-btn--sm" disabled={state?.progress != null} onClick={go}
-          title={tr("Estimates each hole's composites from the other holes with this run's settings, to compare variograms or methods by the error")}>{tr("Hole-out check")}</button>
+          title={tr("Estimates each hole from the others with this run's settings, to compare variograms, methods and the plain average")}>{tr("Hole-out check")}</button>
         {state?.progress != null && <span>{Math.round(100 * state.progress)} %</span>}
         {r && <span data-hole-out-line="">{line}</span>}
         {r?.n > 0 && <button type="button" className="gs-btn gs-btn--sm" onClick={exportCsv}><Download size={12} />{" "}{tr("CSV")}</button>}
