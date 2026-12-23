@@ -7,6 +7,8 @@
 // Layers come out in the map-layer shape (lib/mapLayers.js normalizeMapLayer): { name, geomType: "point" | "polyline" |
 // "polygon", epsg, features: [{ parts: [[[x, y], ...], ...], attributes }], skippedCount }, one layer per geometry kind
 // (a map layer has one). A tolerant text reader as kml.js, so it runs in Node for the tests and in the renderer.
+import { placeParts } from "./damagedParts.js"; // TASKS.csv #5418, #5425
+export { damagedSaid } from "./damagedParts.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786
 import { featureLabel } from "./boundaryImport.js"; // TASKS.csv #1767
 import { decimal } from "./decimal.js";
@@ -75,6 +77,14 @@ export function gpxToLayers({ waypoints, lines, skipped = 0 }) {
   return layers;
 }
 
+// TASKS.csv #5417 (Codex review 2, A2-012) — the EPSG code in a CRS name, with or without the registry's version before it: EPSG:32610,
+// urn:ogc:def:crs:EPSG::32610, urn:ogc:def:crs:EPSG:6.6:32610, EPSG:0:32610, http://www.opengis.net/def/crs/EPSG/0/32610. The version was
+// read as the code (6, 0). A compound name gives its first, horizontal part. null: no EPSG code in it.
+export function epsgOfCrsName(name) {
+  const m = /EPSG(?:::|[:/](?:[\d.]+[:/])?|\.xml#)(\d+)(?![\d.])/i.exec(String(name ?? ""));
+  return m ? Number(m[1]) || null : null;
+}
+
 // GeoJSON: a FeatureCollection, a Feature or a bare geometry; Multi* and GeometryCollection are split into parts of
 // one feature. -> map layers, one per geometry kind present
 export function parseGeoJSON(text) {
@@ -83,14 +93,15 @@ export function parseGeoJSON(text) {
   if (!doc || typeof doc !== "object") throw new Error(tr("This file is not GeoJSON."));
   // RFC 7946 is WGS 84; the 2008 spec's "crs" member (still written by some tools) may name another EPSG code
   const crsName = doc.crs?.properties?.name || "";
-  const cm = String(crsName).match(/EPSG:{1,2}(\d+)/i);
-  const epsg = cm ? Number(cm[1]) : /CRS84/i.test(crsName) || !crsName ? 4326 : null;
+  const named = epsgOfCrsName(crsName);
+  const epsg = named ? named : /CRS84/i.test(crsName) || !crsName ? 4326 : null;
   // TASKS.csv #4799 (Codex audit 19, GS-161) — a name GeoStrix cannot resolve (LOCAL_GRID) is kept, so no importer takes the file as WGS 84
   const crsUnknown = epsg == null ? String(crsName) : null;
   const feats = doc.type === "FeatureCollection" ? doc.features || [] : doc.type === "Feature" ? [doc] : doc.type ? [{ type: "Feature", geometry: doc, properties: {} }] : [];
   const by = { point: [], polyline: [], polygon: [] };
-  let skipped = 0;
-  const damaged = []; // TASKS.csv #4800 — { feature (its id, else its number), part (1-based), hole, why: "gap" (a line split) | "ring" (a ring dropped) }
+  let skipped = 0, empty = 0; // empty (#5418): the skipped ones that are not damage (no geometry, or a kind GeoStrix does not read)
+  // TASKS.csv #4800 — { feature (its id, else its number), part (1-based), hole, why: "gap" (a line split) | "short" (a line of one point) | "ring" (a ring dropped) | "point" }
+  const damaged = [];
   const num = (c) => Array.isArray(c) && c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]);
   // TASKS.csv #1601 (review #1497, Lawyers) — a third coordinate (elevation) is kept: 1,278 rock stations with lidar Z were drawn on one plane
   const v = (p) => (Number.isFinite(p[2]) ? [p[0], p[1], p[2]] : [p[0], p[1]]);
@@ -99,35 +110,36 @@ export function parseGeoJSON(text) {
   const pieces = (line) => { const out = []; let cur = [], gap = false; for (const p of line || []) { if (num(p)) cur.push(v(p)); else { gap = true; if (cur.length) out.push(cur); cur = []; } } if (cur.length) out.push(cur); return { out, gap }; };
   const ringOk = (r) => Array.isArray(r) && r.length >= 3 && r.every(num) && new Set(r.map((p) => `${p[0]},${p[1]}`)).size >= 3;
   const add = (g, attributes, fref) => {
-    if (!g) { skipped++; return; }
+    if (!g) { skipped++; empty++; return; }
     const t = g.type, c = g.coordinates;
     if (t === "GeometryCollection") { (g.geometries || []).forEach((x) => add(x, attributes, fref)); return; }
-    let kind, parts, dropped = 0;
+    let kind, parts, dropped = 0, rings = null; // rings (#5418): each ring's outer ring (its index in parts) and its number in the file
     if (t === "Point" && num(c)) { kind = "point"; parts = [[v(c)]]; }
-    else if (t === "MultiPoint" && Array.isArray(c)) { c.filter(num).forEach((p) => by.point.push({ parts: [[v(p)]], attributes })); return; }
+    else if (t === "Point" && Array.isArray(c) && c.length) { damaged.push({ feature: fref, part: 1, hole: false, why: "point" }); skipped++; return; } // #5418
+    else if (t === "MultiPoint" && Array.isArray(c)) { c.forEach((p, i) => { if (num(p)) by.point.push({ parts: [[v(p)]], attributes }); else { damaged.push({ feature: fref, part: i + 1, hole: false, why: "point" }); skipped++; } }); return; }
     else if ((t === "LineString" || t === "MultiLineString") && Array.isArray(c)) {
       kind = "polyline"; parts = [];
       (t === "LineString" ? [c] : c).forEach((l, i) => {
         const { out, gap } = pieces(l);
-        if (gap) damaged.push({ feature: fref, part: i + 1, hole: false, why: "gap" });
+        if (gap || (out.length && out[0].length < 2)) damaged.push({ feature: fref, part: i + 1, hole: false, why: gap ? "gap" : "short" });
         for (const piece of out) { if (piece.length >= 2) parts.push(piece); else dropped++; }
       });
     } else if ((t === "Polygon" || t === "MultiPolygon") && Array.isArray(c)) {
-      kind = "polygon"; parts = []; let k = 0;
+      kind = "polygon"; parts = []; rings = []; let k = 0;
       for (const poly of t === "Polygon" ? [c] : c) {
-        const rings = Array.isArray(poly) ? poly : [];
-        rings.forEach((r, i) => {
+        const list = Array.isArray(poly) ? poly : [], outer = parts.length;
+        list.forEach((r, i) => {
           k++;
-          if (i > 0 && !ringOk(rings[0])) return; // its outer ring went: its holes go with it (said once, for the outer ring)
-          if (ringOk(r)) { parts.push(r.map(v)); return; }
+          if (i > 0 && !ringOk(list[0])) return; // its outer ring went: its holes go with it (said once, for the outer ring)
+          if (ringOk(r)) { rings.push([outer, k]); parts.push(r.map(v)); return; }
           damaged.push({ feature: fref, part: k, hole: i > 0, why: "ring" }); dropped++;
         });
       }
     }
-    else { skipped++; return; }
-    if (!parts.length) { skipped++; return; }
+    else { skipped++; empty++; return; }
+    if (!parts.length) { skipped++; if (!dropped) empty++; return; }
     skipped += dropped; // a part dropped from a feature that is kept is counted too
-    by[kind].push({ parts, attributes });
+    by[kind].push({ parts, attributes, ref: fref, ...(rings?.length > 1 ? { rings } : {}) });
   };
   feats.forEach((f, i) => {
     const props = f?.properties && typeof f.properties === "object" ? f.properties : {};
@@ -145,14 +157,14 @@ export function parseGeoJSON(text) {
   const epsgOut = notDegrees ? null : epsg;
   const names = { point: "points", polyline: "lines", polygon: "polygons" };
   const layers = Object.entries(by).filter(([, l]) => l.length).map(([geomType, features], i) => ({ name: names[geomType], geomType, epsg: epsgOut, ...(notDegrees ? { notDegrees } : {}), ...(crsUnknown ? { crsUnknown } : {}), features, skippedCount: i === 0 ? skipped : 0 }));
-  return { layers, epsg: epsgOut, skipped, damaged, crsNamed: crsName || null, crsUnknown, notDegrees };
+  return { layers, epsg: epsgOut, skipped, empty, damaged, crsNamed: crsName || null, crsUnknown, notDegrees };
 }
 
-// TASKS.csv #4800 (follow-up) — the map import's layers from a GeoJSON file: the file's skipped count (a feature or part dropped, e.g. a ring
-// with a bad vertex) rides on its first layer as skippedCount, which the import's result line says; it was counted and never shown.
+// TASKS.csv #4800 (follow-up) — the map import's layers from a GeoJSON file, with what the file held that is not on them: skippedCount on the
+// first layer (no geometry, or a kind not read) and the damaged parts (#5418), for the import's result line
 export function geojsonImportLayers(text) {
-  const { layers, skipped } = parseGeoJSON(text);
-  return layers.map((l, i) => (i === 0 && skipped > 0 ? { ...l, skippedCount: skipped } : l));
+  const { layers, empty, damaged } = parseGeoJSON(text);
+  return Object.assign(layers.map((l, i) => (i === 0 ? { ...l, skippedCount: empty } : l)), { damaged });
 }
 
 // lines and polygon rings of map layers as boundary polylines [{x, y}] in the project CRS. reproject(x, y, from, to)
@@ -165,27 +177,23 @@ export function geojsonImportLayers(text) {
 // featureOf / attributes (TASKS.csv #2742): the feature each polyline came from, and each feature's attributes, so a claims file gives one
 // claim per feature with its tenure number, status and expiry (lib/boundaryImport.js claimsFromVector), as a shapefile does (#1970)
 export function layersToBoundaryPolylines(layers, epsg, reproject, toLocal = null) {
-  const polylines = [], closedFlags = [], partNames = [], featureOf = [], attributes = [];
+  const polylines = [], closedFlags = [], partNames = [], featureOf = [], attributes = [], damaged = []; // damaged: #5418
   let failed = 0;
   for (const l of layers) {
     if (l.geomType === "point") continue;
     const from = l.notDegrees ? Number(epsg) : l.epsg || (l.crsUnknown ? null : 4326); // #1757 — not degrees: already in the project CRS
     for (const f of l.features) {
       let fi = -1;
-      for (const part of f.parts) {
-      if (from == null) { failed += part.length; continue; } // #4799 — a CRS named but unknown: never read as degrees (the importer asks for its Source CRS)
-      const pts = [];
-      for (const [x, y] of part) {
-        const p = toLocal ? (l.notDegrees ? { x, y } : toLocal(x, y, from)) : epsg && from !== Number(epsg) ? reproject(x, y, from, Number(epsg)) : { x, y };
-        if (!p) { failed++; continue; }
-        pts.push({ x: p.x, y: p.y });
-      }
-      if (pts.length >= 2) {
+      if (from == null) { for (const part of f.parts) failed += part.length; continue; } // #4799 — a CRS named but unknown: never read as degrees (the importer asks for its Source CRS)
+      const place = ([x, y]) => { const p = toLocal ? (l.notDegrees ? { x, y } : toLocal(x, y, from)) : epsg && from !== Number(epsg) ? reproject(x, y, from, Number(epsg)) : { x, y }; return p && { x: p.x, y: p.y }; };
+      const { pieces, bad, failed: lost } = placeParts(f.parts, place, { ring: l.geomType === "polygon", rings: f.rings }); // #5418: a line is split, a ring goes
+      failed += lost;
+      for (const { k, hole } of bad) damaged.push({ feature: f.ref ?? (featureLabel(f.attributes) || l.features.indexOf(f) + 1), part: f.rings?.[k]?.[1] ?? k + 1, hole: !!hole, why: "crs" });
+      for (const { pts } of pieces) if (pts.length >= 2) {
         if (fi < 0) { fi = attributes.length; attributes.push(f.attributes || {}); }
         polylines.push(pts); closedFlags.push(l.geomType === "polygon"); partNames.push(featureLabel(f.attributes)); featureOf.push(fi);
       }
-      }
     }
   }
-  return { polylines, closedFlags, failed, featureOf, attributes, ...(partNames.some(Boolean) ? { partNames } : {}) };
+  return { polylines, closedFlags, failed, featureOf, attributes, damaged, ...(partNames.some(Boolean) ? { partNames } : {}) };
 }

@@ -4,6 +4,7 @@
 import { isGeographicCrs, isMetricProjectedEpsg } from "./reproject.js";
 import { robustAnomalyMax } from "./surveyClean.js"; // TASKS.csv #1583
 import { hexToRgb, rgbToHex, rgbToLab, labToRgb } from "./colorRamp.js";
+import { PALETTES } from "./layers.js"; // TASKS.csv #5396
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { terrainNodeIsFill, terrainGroundAt } from "./viewer/geomath.js"; // TASKS.csv #927; terrainGroundAt: #1114
 
@@ -297,6 +298,14 @@ export function sequentialStops(min, max, n = 17) {
   const lo = Number.isFinite(min) ? min : 0, hi = Number.isFinite(max) && max > lo ? max : lo + 1;
   return labStops(SEQUENTIAL_ANCHORS, Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / (n - 1)));
 }
+// TASKS.csv #5396 — Matt: "legend should be spectrum by default". Inversion models, their 2D sections and pseudosections open
+// on the full spectrum (layers.js), resistivity on its log scale with conductive in the hot colours. Density contrast stays
+// diverging: its sign is the point.
+export function spectrumStops(min, max, n = 17) {
+  const lo = Number.isFinite(min) ? min : 0, hi = Number.isFinite(max) && max > lo ? max : lo + 1;
+  return labStops(PALETTES.spectrum.colors, Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / (n - 1)));
+}
+export const conductiveHotStops = (min, max) => logStops(min, max, [...PALETTES.spectrum.colors].reverse());
 // Density contrast: diverging, anchored at ZERO with symmetric limits (+-max|value|), so 0 is always the
 // neutral midpoint — the existing "diverging" palette spaces its stops between min and max, which puts
 // the neutral colour at the mid-RANGE instead (an asymmetric -0.05..+0.30 range would show +0.12 as

@@ -16,7 +16,8 @@ test("the polygon dropped for a bad vertex is counted on the layer the import re
   const layers = geojsonImportLayers(doc);
   assert.equal(layers.length, 1);
   assert.equal(layers[0].geomType, "polyline");
-  assert.equal(layers[0].skippedCount, 1);
+  assert.equal(layers[0].skippedCount, 0); // #5418 — damage is said on its own, with the features named
+  assert.deepEqual(layers.damaged.map((d) => [d.feature, d.why]), [[1, "gap"], [2, "ring"]]);
 });
 
 test("a whole file: no count (the control)", () => {
