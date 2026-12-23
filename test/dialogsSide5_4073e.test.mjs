@@ -51,7 +51,7 @@ for (const [f, d] of Object.entries(D)) {
   test(`${f}: a StepDialog (${d.steps.join(", ")})${d.help ? " with a Help card" : ""}, and everything it had`, () => {
     const s = read(f);
     assert.match(s, /import StepDialog from "\.\/StepDialog\.jsx";/);
-    assert.match(s, /return <StepDialog title=\{heading\}/, "the dialog's name is seen (a const, not a tooltip)");
+    assert.match(s, /return <StepDialog (?:asks )?title=\{heading\}/, "the dialog's name is seen (a const, not a tooltip)");
     assert.match(s, /const heading = tr\("/);
     assert.deepEqual(keys(s), d.steps, "its steps, in order");
     if (d.help) { assert.match(s, /const help = \(\n\s*<details open>/, "the long explanations in the Help card (folded for the word count)"); assert.match(s, /help=\{help\}/); }

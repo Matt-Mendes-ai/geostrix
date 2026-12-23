@@ -43,7 +43,7 @@ for (const [f, d] of Object.entries(D)) {
     assert.match(s, /import StepDialog(, \{ stepDialogStyles \})? from "\.\/StepDialog\.jsx";/);
     assert.match(s, /const heading = tr\(/, "the dialog's name is a const (seen, not a tooltip)");
     if (d.fragment) assert.match(s, /return \(\n\s*<>\n[^\n]*\n\s*<StepDialog title=\{heading\}/, "with its area picker beside it");
-    else assert.match(s, /return <StepDialog title=\{heading\}/);
+    else assert.match(s, /return <StepDialog (?:asks )?title=\{heading\}/);
     assert.match(s, /const help = \(\n\s*<details open>/, "the long explanations in the Help card (folded for the word count)");
     assert.match(s, /help=\{help\}/);
     assert.deepEqual(keys(s), d.steps, "its steps, in order");

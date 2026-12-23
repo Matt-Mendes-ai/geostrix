@@ -29,7 +29,7 @@ for (const [f, d] of Object.entries(D)) {
   test(`${f}: a StepDialog (${d.steps.join(", ")}), a Help card, and everything it had`, () => {
     const s = read(f);
     assert.match(s, /import StepDialog from "\.\/StepDialog\.jsx";/);
-    assert.match(s, /return <StepDialog title=\{/);
+    assert.match(s, /return <StepDialog (?:asks )?title=\{/);
     assert.match(s, /const help = \(\n\s*<details open>/, "the long explanations in the Help card (folded for the word count)");
     for (const k of d.steps) assert.ok(keys(s).includes(k), `step ${k}`);
     assert.deepEqual(missing(s, d.reach), [], "every control and action is still reachable");

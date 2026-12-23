@@ -25,7 +25,7 @@ for (const [f, d] of Object.entries(D)) {
   test(`${f}: a StepDialog (${d.steps.join(", ")}) with everything it had`, () => {
     const s = read(f);
     assert.match(s, /import StepDialog from "\.\/StepDialog\.jsx";/);
-    assert.match(s, /return <StepDialog title=\{heading\}/, "the dialog's name is seen (a const, not a tooltip)");
+    assert.match(s, /return <StepDialog (?:asks )?title=\{heading\}/, "the dialog's name is seen (a const, not a tooltip)");
     assert.deepEqual(keys(s).filter((k) => d.steps.includes(k)), d.steps, "its steps, in order");
     assert.deepEqual(missing(s, d.reach), [], "every control and action is still reachable");
     assert.ok(!/useEscapeKey\(|useFocusTrap\(/.test(s), "Escape and the focus trap are StepDialog's");
