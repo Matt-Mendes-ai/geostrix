@@ -924,11 +924,12 @@ ipcMain.handle("save-file", async (ev, { suggestedName, filters, content, encodi
 });
 
 // ---------- open file (for importers that want a native dialog) ----------
-ipcMain.handle("open-file", async (ev, { filters }) => {
+ipcMain.handle("open-file", async (ev, { filters, defaultPath }) => { // defaultPath: #5404, the file the dialog starts on; the person still opens it
   const win = BrowserWindow.fromWebContents(ev.sender) || mainWindow; // #474 — the calling window, not whichever has focus
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
     filters: filters || [{ name: "CSV", extensions: ["csv"] }],
+    defaultPath: typeof defaultPath === "string" ? defaultPath : undefined,
   });
   if (canceled || !filePaths.length) return { ok: false };
   // TASKS.csv #475 — non-blocking read, with a size cap: a multi-GB file read synchronously froze every window
@@ -1032,6 +1033,14 @@ ipcMain.handle("autosave-read", async () => {
     return { ok: true, content, mtime: stat.mtimeMs };
   } catch (err) { return { ok: false, error: err.message }; }
 });
+// TASKS.csv #5404 — when project files were last written, for the recovery offer: times only. A network path is not asked (a share that is away would hold the offer up, and reaching one is asked first),
+// and a slow disk gets 2 s: with no answer the offer reads as before.
+ipcMain.handle("project-file-times", (_e, files) => Promise.all((Array.isArray(files) ? files.slice(0, 20) : []).map((f) => {
+  const p = String(f);
+  if (!/\.(json|geostrix)$/i.test(p) || !path.isAbsolute(p) || /^[\\/]{2}/.test(p)) return null;
+  const late = new Promise((ok) => setTimeout(() => ok(null), 2000));
+  return Promise.race([fs.promises.stat(p).then((s) => (s.isFile() ? s.mtimeMs : null), () => null), late]);
+})));
 // TASKS.csv #475 / #341 — the renderer found the autosave unreadable: move it aside (never overwrite it), say where.
 ipcMain.handle("autosave-quarantine", async (_e, { keep } = {}) => { // keep: #4645, a copy goes aside and the autosave stays
   try {

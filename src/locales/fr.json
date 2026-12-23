@@ -17312,5 +17312,7 @@
   "Close and lose the points you placed?": "Fermer et perdre les points placés ?",
   "Unsaved changes in:": "Modifications non enregistrées dans :",
   "Autosave may not have your latest edits.": "L’enregistrement automatique peut ne pas contenir vos dernières modifications.",
-  "\"{name}\" has unsaved changes.": "« {name} » contient des modifications non enregistrées."
+  "\"{name}\" has unsaved changes.": "« {name} » contient des modifications non enregistrées.",
+  "{file} is newer than this copy.": "{file} est plus récent que cette copie.",
+  "Open the saved file": "Ouvrir le fichier enregistré"
 }

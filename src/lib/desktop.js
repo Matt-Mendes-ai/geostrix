@@ -76,8 +76,8 @@ export async function saveFileTo({ filePath, content, encoding, project, overwri
   return d.saveFileTo({ filePath, content, encoding, project, overwrite });
 }
 
-export async function openFile({ filters } = {}) {
-  if (d) return d.openFile({ filters });
+export async function openFile({ filters, defaultPath } = {}) {
+  if (d) return d.openFile({ filters, defaultPath });
   // browser fallback: hidden file input
   return new Promise((resolve) => {
     const input = document.createElement("input");

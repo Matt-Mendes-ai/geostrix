@@ -4,7 +4,7 @@ const SaveRecoveredModal = lazyPart(() => import("./components/SaveRecoveredModa
 import { loadModellingSidebar } from "./lib/modellingSidebarLoad.js"; // TASKS.csv #5349
 import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.csv #3588 (8)
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
-import { sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
+import { openFile, sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
 import { readyForFile } from "./lib/commitTyping.js"; // TASKS.csv #5399
 import { useUnsavedHeld, unsavedHeld } from "./lib/leaveGuard.js"; // TASKS.csv #5397
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
@@ -393,11 +393,19 @@ export default function App() {
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
   const warnDropped = async (res) => { if (res?.dropped?.length || res?.tieSingular) (await saveLazy()).openNotes(res); };
-  const doOpen = useCallback(async () => {
-    const res = await openProject();
+  const doOpen = useCallback(async (preRead) => {
+    const res = await openProject(preRead);
     if (res.ok) { setActive("viewer"); warnDropped(res); }
     else if (res.error) askAlert(tr("Couldn't open that file: {error}", { error: res.error })); // TASKS.csv #342 — used to fail silently
+    return res;
   }, [openProject]);
+  // TASKS.csv #5404 — the saved file, newer than the recovery copy: the file dialog starts on it. The copy stays on offer
+  const openSavedFile = async () => {
+    const file = recovery.savedNewer[0];
+    const picked = await openFile({ filters: [{ name: "GeoStrix Project", extensions: ["json"] }], defaultPath: file });
+    if (!picked.ok) { if (picked.error) askAlert(tr("Couldn't open that file: {error}", { error: picked.error })); return; }
+    if ((await doOpen(picked)).ok && picked.filePath === file) setRecovery((v) => v && { ...v, savedNewer: v.savedNewer.filter((f) => f !== file) });
+  };
   // TASKS.csv #914 — a project file double-clicked in Explorer: taken once on start, and again whenever a running
   // GeoStrix is handed another one
   const openProjectRef = useRef(openProject);
@@ -648,8 +656,10 @@ export default function App() {
             {recovery.autosavedAt ? tr(" (autosaved {when})", { when: timeAgo(recovery.autosavedAt) }) : ""}.
             {recovery.newer ? ` ${tr("Newer GeoStrix (format {newer}): Save asks first.", { newer: recovery.newer })}` : ""}{/* #686, #4848 */}
             {recovery.note}{/* TASKS.csv #4645 */}
+            {recovery.savedNewer?.length ? ` ${tr("{file} is newer than this copy.", { file: recovery.savedNewer[0].split(/[\\/]/).pop() })}` : ""}{/* #5404 */}
           </span>
-          <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={doRestore}>{tr("Restore")}</button>
+          {recovery.savedNewer?.length > 0 && <button className="gs-btn gs-btn--primary gs-btn--sm" onClick={openSavedFile}>{tr("Open the saved file")}</button>}
+          <button className={`gs-btn gs-btn--sm${recovery.savedNewer?.length ? "" : " gs-btn--primary"}`} onClick={doRestore}>{tr("Restore")}</button>
           <button className="gs-btn gs-btn--sm" onClick={doDiscardRecovery}>{tr("Discard…")}</button>
         </div>
       )}

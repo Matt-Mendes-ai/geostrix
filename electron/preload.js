@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld("desktop", {
   autosaveWrite: (payload) => ipcRenderer.invoke("autosave-write", payload),
   autosaveWriteParts: (payload) => ipcRenderer.invoke("autosave-write-parts", payload), // TASKS.csv #1975
   autosaveRead: () => ipcRenderer.invoke("autosave-read"),
+  projectFileTimes: (files) => ipcRenderer.invoke("project-file-times", files), // TASKS.csv #5404
   autosaveQuarantine: (opts) => ipcRenderer.invoke("autosave-quarantine", opts), // TASKS.csv #475
   autosaveClear: () => ipcRenderer.invoke("autosave-clear"),
   setDirtyState: (dirty, names) => ipcRenderer.send("set-dirty-state", dirty, names),
