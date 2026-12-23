@@ -309,11 +309,12 @@ def check_gravred_below_sea_5489():
     plate = lambda h: 2 * np.pi * 6.6743e-11 * 2670 * h * 1e5
     P = lambda ev: None
     st = {"lon": [0], "lat": [45], "g": [0.0], "input": "freeair", "density": 2670}
+    G2 = lambda rho, h: 2 * np.pi * 6.6743e-11 * rho * h * 1e5  # the slab of density rho, h thick
     for h in (-100.0, -15.0, -400.0):
-        dry = gravred(dict(st, height=[h], correction="plate", belowSea="dry"), P)["correctionMgal"][0]
-        wet = gravred(dict(st, height=[h], correction="plate", belowSea="water"), P)["correctionMgal"][0]
-        assert abs(dry - plate(h)) < 1e-3 and abs(wet - plate(h) * (2670 - 1040) / 2670) < 1e-3, (h, dry, wet)
-
+        d = -h
+        for below, corr in (("dry", -G2(2670, d)), ("floor", -G2(2670 + 1040, d)), ("ship", -G2(2670 - 1040, d))):
+            got = gravred(dict(st, height=[h], correction="plate", belowSea=below), P)["correctionMgal"][0]
+            assert abs(got - corr) < 1e-3, (h, below, got, corr)
     def topo(vals, e, n, h, below):
         terr = {"nx": 41, "ny": 41, "dx": 1000.0, "dy": 1000.0, "x0": 0.0, "yTop": 40000.0, "values": base64.b64encode(np.asarray(vals, "<f4").tobytes()).decode()}
         return gravred(dict(st, height=[h], correction="topo", terrain=terr, easting=[e], northing=[n], belowSea=below), P)["correctionMgal"][0]
@@ -329,8 +330,19 @@ def check_gravred_below_sea_5489():
     want = hm.prism_gravity((np.array([30000.0]), np.array([10000.0]), np.array([50.0])), pr, dens, field="g_z")[0]
     got = topo(v.ravel(), 30000.0, 10000.0, 50.0, "dry")
     assert abs(got - want) < 1e-6, (got, want)
+    # each reading of a flat world with nothing anomalous in it leaves a Bouguer anomaly of zero (41 km of prisms: within 0.1)
+    flat = np.full(41 * 41, -100.0)
+    for below, fa in (("dry", -G2(2670, 100)), ("floor", -G2(2670 + 1040, 100)), ("ship", -G2(2670 - 1040, 100))):
+        terr = {"nx": 41, "ny": 41, "dx": 1000.0, "dy": 1000.0, "x0": 0.0, "yTop": 40000.0, "values": base64.b64encode(np.asarray(flat, "<f4").tobytes()).decode()}
+        for corr in ("plate", "topo"):
+            b = gravred(dict(st, g=[fa], height=[-100.0], correction=corr, terrain=terr, easting=[20000.0], northing=[20000.0], belowSea=below), P)["bouguer"][0]
+            assert abs(b) < 0.1, (below, corr, b)
+    # a ship's absolute gravity: normal gravity at sea level, not at the depth
+    a = gravred({"lon": [0], "lat": [45], "g": [980000.0], "input": "observed", "height": [-100.0], "belowSea": "ship"}, P)
+    z = gravred({"lon": [0], "lat": [45], "g": [980000.0], "input": "observed", "height": [0.0]}, P)
+    assert a["freeAir"] == z["freeAir"]
     land = np.full(41 * 41, 500.0)
-    assert topo(land, 20000.0, 20000.0, 500.0, "dry") == topo(land, 20000.0, 20000.0, 500.0, "water")  # at and above 0 nothing changes
+    assert topo(land, 20000.0, 20000.0, 500.0, "dry") == topo(land, 20000.0, 20000.0, 500.0, "water") == topo(land, 20000.0, 20000.0, 500.0, "floor") == topo(land, 20000.0, 20000.0, 500.0, "ship")  # at and above 0 nothing changes
 
 
 if __name__ == "__main__":

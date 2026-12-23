@@ -277,8 +277,9 @@ def eqs(req, progress):
 # closed form, Li & Goetze 2001: no free-air gradient needed); with heights above sea level (not the ellipsoid) that is the
 # classical free-air anomaly, the geoid undulation ignored. input "freeair": the values already are one.
 # correction "plate": the simple Bouguer plate 2 pi G rho h.
-# TASKS.csv #5489 — heights below 0 are either dry land (rock's density taken off, "belowSea": "dry") or under water ("water": water
-# against rock, the rule every height below 0 had; a dry basin at -100 m came out 4.4 mGal low).
+# TASKS.csv #5489 — heights below 0, "belowSea": "dry" (dry land: rock's density taken off; a dry basin at -100 m came out 4.4 mGal
+# low), "floor" (the meter on the sea floor; "water": the same, for terrain under water with no station below 0) or "ship" (a ship's
+# readings listed with the water depth as their height: the meter is at 0).
 # correction "topo": the gravity of every terrain node as a prism from sea level to the ground (Harmonica prism_layer, as its
 # topographic-correction tutorial), rock rho above sea level, below it as "belowSea" says: a complete Bouguer anomaly over the
 # terrain's extent, and a station near its edge misses the masses beyond it (the nearest edge is returned).
@@ -317,6 +318,10 @@ def _terrain_coverage(topo, easting, northing):
 def gravred(req, progress):
     lon = np.asarray(req["lon"], float); lat = np.asarray(req["lat"], float); h = np.asarray(req["height"], float); g = np.asarray(req["g"], float)
     n = g.size
+    below = req.get("belowSea", "dry")  # #5489
+    depth = h
+    if below == "ship":
+        h = np.maximum(h, 0.0)  # the meter floats: normal gravity and the prisms take it at 0
     density = float(req.get("density", 2670.0))
     out = {}
     if req.get("input", "observed") == "observed":
@@ -328,11 +333,16 @@ def gravred(req, progress):
     else:
         fa = g
     out["freeAir"] = fa.tolist()
-    dry = req.get("belowSea", "dry") != "water"  # #5489
     corr = req.get("correction", "none")
     if corr == "plate":
         import harmonica as hm
-        bc = np.sign(h) * hm.bouguer_correction(np.abs(h), density_crust=density) if dry else hm.bouguer_correction(h, density_crust=density)
+        h = depth  # the plate is the column under the listed height, a ship's too
+        bc = hm.bouguer_correction(h, density_crust=density)  # below 0: water against rock
+        if below == "dry":
+            bc = np.sign(h) * hm.bouguer_correction(np.abs(h), density_crust=density)
+        if below in ("floor", "water"):
+            # on the sea floor the water is above the meter, and the rock missing there counts as under it: -2 pi G (rho + water) |h|
+            bc = bc - 2 * np.pi * 6.6743e-11 * (2 * 1040.0) * np.maximum(-depth, 0.0) * 1e5
         out["correctionMgal"] = np.asarray(bc).tolist()
         out["bouguer"] = (fa - bc).tolist()
     elif corr == "topo":
@@ -344,7 +354,7 @@ def gravred(req, progress):
             raise ValueError(f"{n:,} stations x {npr:,} terrain nodes is too much to compute here: use a coarser terrain (Terrain detail) or fewer stations.")
         tv, outer, inner = _terrain_coverage(topo, easting, northing)  # #4648
         topo = topo.copy(data=tv)
-        dens = np.where(tv >= 0, density, -density if dry else 1040.0 - density)
+        dens = np.where(tv >= 0, density, -density if below == "dry" else 1040.0 - density)
         e = np.asarray(req["easting"], float); nn = np.asarray(req["northing"], float)
         dx, dy = easting[1] - easting[0] if easting.size > 1 else 1.0, northing[1] - northing[0] if northing.size > 1 else 1.0
         i = np.floor((e - easting[0]) / dx + 0.5).astype(int); j = np.floor((nn - northing[0]) / dy + 0.5).astype(int)
@@ -356,10 +366,9 @@ def gravred(req, progress):
         layer = hm.prism_layer((easting, northing), surface=topo, reference=0, properties={"density": dens})
         gt = np.full(n, np.nan)
         gt[on] = layer.prism_layer.gravity((e[on], nn[on], h[on]), field="g_z", progressbar=False)
-        if dry:
-            # a station below sea level: normal gravity was carried down as if outside the earth, so the rock missing above the
-            # station counts as missing under it (the plate's sign), twice the slab between it and sea level
-            gt[on] -= 4 * np.pi * 6.6743e-11 * density * np.maximum(-h[on], 0.0) * 1e5
+        # a station below sea level, dry or under water: normal gravity was carried down as if outside the earth, so the rock missing
+        # above the station counts as missing under it (the plate's sign), twice the slab between it and sea level
+        gt[on] -= 4 * np.pi * 6.6743e-11 * density * np.maximum(-h[on], 0.0) * 1e5
         said = lambda a: [float(q) if np.isfinite(q) else None for q in a]
         out["correctionMgal"] = said(gt)
         out["bouguer"] = said(fa - gt)
