@@ -4,6 +4,7 @@
 import { SUPPORT_CODES, perHoleCap } from "./estimation.js"; // perHoleCap: #1049
 import { capAuditText } from "./geochem.js"; // TASKS.csv #674
 import { FORMULA_LEAD } from "./tabular.js"; // TASKS.csv #1041
+import { budgetPause, nextTask } from "./compactTable.js"; // TASKS.csv #5438
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
 
 // TASKS.csv #529 — the value column / array name carries the unit when the model recorded one: "Au_ppm", not "Au"
@@ -96,11 +97,12 @@ export const BLOCK_COLUMN_NAMES = {
 // the optional per-block columns, in the CSV's order of preference, and which of them a cell carries
 const OPT = ["N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
 const optHas = (model, c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), Number.isFinite(c.coverage), !figuresOff() /* #5334 */ && (Number.isFinite(c.coverage) || !!sectionTrueSize(model, c)) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
-const optPresent = (model) => { // the optional columns some cell carries, in the order they first appear
+function* optScan(model) { // the optional columns some cell carries, in the order they first appear; in steps (#5438)
   const cells = model.cells || [], out = [], seen = new Set();
-  for (let i = 0; i < cells.length && seen.size < OPT.length; i++) optHas(model, cells[i]).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); out.push(OPT[k]); } });
+  for (let i = 0; i < cells.length && seen.size < OPT.length; i++) { optHas(model, cells[i]).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); out.push(OPT[k]); } }); if (i % 4096 === 4095) yield; }
   return out;
-};
+}
+const optPresent = (model) => { const it = optScan(model); let r = it.next(); while (!r.done) r = it.next(); return r.value; };
 const RESERVED = new Set([...Object.values(BLOCK_COLUMN_NAMES).flat(), ...OPT, "DOMAIN_CODE"]);
 // TASKS.csv #4677 — the names every writer uses. The property's column took its name as it was, so a property called KV, SUPPORT, XC or RL
 // (the block dialog takes any name, an imported model keeps its source's column name) wrote two columns of one name: the grade was lost
@@ -109,13 +111,13 @@ const RESERVED = new Set([...Object.values(BLOCK_COLUMN_NAMES).flat(), ...OPT, "
 // centroid naming, or null for the writers without coordinate columns (VTK, OMF). fields: true when the caller needs the optional
 // columns (the CSV writers): otherwise the cells are scanned only when a clash is possible.
 // -> { coords, value, extra: [name], extraFields: exportExtra with those names, opt: [optional column names] | null }
-export function blockFieldMap(model, names = "datamine", { fields = !!names } = {}) {
+export function blockFieldMap(model, names = "datamine", { fields = !!names, found = null } = {}) { // found: optPresent's answer, when known
   const coords = names ? [...(BLOCK_COLUMN_NAMES[names] || BLOCK_COLUMN_NAMES.datamine)] : [];
   const own = valueColumnName(model), ex = model.exportExtra || [];
   const fold = (v) => String(v).toUpperCase();
   const wanted = [own, ...ex.map((e) => e.name)].map(fold);
   const clash = wanted.some((w) => RESERVED.has(w)) || new Set(wanted).size < wanted.length;
-  const opt = fields || clash ? optPresent(model) : null;
+  const opt = fields || clash ? found || optPresent(model) : null;
   const used = new Set([...coords, ...(opt || []), ...(!names && (model.cells || []).some((c) => c.domain != null) ? ["DOMAIN_CODE"] : [])].map(fold));
   const unique = (base) => { let name = base; for (let n = 2; used.has(fold(name)); n++) name = `${base}_${n}`; used.add(fold(name)); return name; };
   const value = unique(own);
@@ -155,7 +157,8 @@ export function blockModelRows(model, names = "datamine") {
 // blocks (49 s / +1.55 GB for 2M) on the UI thread: an object per block, then every value back to a string and regex-
 // checked. This writes the same text (same columns in the same first-seen order, the same number formatting, Papa's
 // quoting and CRLF line ends, no trailing newline: test/blockModelCsv1041.test.mjs compares the two) straight from the
-// cells, in chunks of `chunk` lines; blockModelCsvText awaits between chunks so the window repaints.
+// cells, in chunks of `chunk` lines; blockModelCsvText awaits between chunks so the window repaints. #5438 — whenever a few ms of work are done, at
+// every size (it paused only above 200,000 cells, every 50,000 lines: 1.2-1.6 s in one block at 200,000).
 const csvCell = (v) => {
   if (v == null) return "";
   if (typeof v === "number") return String(v);
@@ -165,12 +168,12 @@ const csvCell = (v) => {
   if (q || /[\r\n",\uFEFF]/.test(e) || e[0] === " " || e[e.length - 1] === " ") return `"${e}"`;
   return e;
 };
-export function* blockModelCsvChunks(model, names = "datamine", chunk = 50000) {
+export function* blockModelCsvChunks(model, names = "datamine", chunk = 50000, found = null) {
   const cells = model.cells || [];
   if (!cells.length) return;
   // the columns in the order toExportCsv's union of row keys gives: the base seven, then each optional one where it first appears; the
   // names from the one field map (#4677), so no two columns share a name
-  const map = blockFieldMap(model, names, { fields: true });
+  const map = blockFieldMap(model, names, { fields: true, found });
   const extra = map.extraFields; // #3014 part c — the set's other elements, right after the value
   const fields = [...map.coords, map.value, ...map.extra, ...map.opt];
   const col = Object.fromEntries(OPT.map((k) => [k, fields.indexOf(k)]));
@@ -204,14 +207,18 @@ export function* blockModelCsvChunks(model, names = "datamine", chunk = 50000) {
   if (lines.length) yield lines.join("\r\n");
 }
 export const blockModelCsvTextSync = (model, names) => [...blockModelCsvChunks(model, names)].join("\r\n");
-export async function blockModelCsvText(model, names = "datamine", onProgress = null) {
+const TEXT_PART = 1000; // lines, a few ms
+export async function blockModelCsvText(model, names = "datamine", onProgress = null, pause = budgetPause(12, nextTask)) {
   const out = [], n = (model.cells || []).length;
-  let done = 0;
-  for (const part of blockModelCsvChunks(model, names)) {
+  let done = 0, p;
+  const scan = optScan(model);
+  let r = scan.next();
+  while (!r.done) { if ((p = pause())) await p; r = scan.next(); }
+  for (const part of blockModelCsvChunks(model, names, TEXT_PART, r.value)) {
     out.push(part);
-    done = Math.min(n, done + 50000);
+    done = Math.min(n, done + TEXT_PART);
     if (onProgress) onProgress(done, n);
-    if (n > 200000) await new Promise((r) => setTimeout(r, 0)); // let the window repaint
+    if ((p = pause())) await p; // let the window repaint
   }
   return out.join("\r\n");
 }
