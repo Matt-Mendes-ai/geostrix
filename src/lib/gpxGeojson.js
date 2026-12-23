@@ -7,6 +7,8 @@
 // Layers come out in the map-layer shape (lib/mapLayers.js normalizeMapLayer): { name, geomType: "point" | "polyline" |
 // "polygon", epsg, features: [{ parts: [[[x, y], ...], ...], attributes }], skippedCount }, one layer per geometry kind
 // (a map layer has one). A tolerant text reader as kml.js, so it runs in Node for the tests and in the renderer.
+import { placeParts } from "./damagedParts.js"; // TASKS.csv #5418, #5425
+export { damagedSaid } from "./damagedParts.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786
 import { featureLabel } from "./boundaryImport.js"; // TASKS.csv #1767
 import { decimal } from "./decimal.js";
@@ -158,17 +160,6 @@ export function parseGeoJSON(text) {
   return { layers, epsg: epsgOut, skipped, empty, damaged, crsNamed: crsName || null, crsUnknown, notDegrees };
 }
 
-// TASKS.csv #5418 (Codex review 2, A2-014 / A2-015 / A2-013) — what was damaged in the file and left out, in one line, with each part behind More: a hole
-// dropped filled its boundary, a line was split and points went, without a word. -> { text, more } or null
-export function damagedSaid(damaged) {
-  if (!damaged?.length) return null;
-  const names = [...new Set(damaged.map((d) => String(d.feature)))];
-  return {
-    text: tr("{n} damaged part(s) left out: features {list}", { n: damaged.length.toLocaleString(), list: names.slice(0, 5).join(", ") + (names.length > 5 ? ", …" : "") }),
-    more: damaged.slice(0, 200).map((d) => (d.hole ? tr("Feature {f}, part {p} (hole)", { f: d.feature, p: d.part }) : tr("Feature {f}, part {p}", { f: d.feature, p: d.part }))).join("\n") + (damaged.length > 200 ? "\n…" : ""),
-  };
-}
-
 // TASKS.csv #4800 (follow-up) — the map import's layers from a GeoJSON file, with what the file held that is not on them: skippedCount on the
 // first layer (no geometry, or a kind not read) and the damaged parts (#5418), for the import's result line
 export function geojsonImportLayers(text) {
@@ -193,26 +184,15 @@ export function layersToBoundaryPolylines(layers, epsg, reproject, toLocal = nul
     const from = l.notDegrees ? Number(epsg) : l.epsg || (l.crsUnknown ? null : 4326); // #1757 — not degrees: already in the project CRS
     for (const f of l.features) {
       let fi = -1;
-      const lost = new Set(), ring = l.geomType === "polygon"; // lost: the outer rings that could not be used
-      f.parts.forEach((part, k) => {
-      const outer = f.rings?.[k]?.[0] ?? k;
-      if (lost.has(outer)) return; // a hole goes with its outer ring
-      if (from == null) { failed += part.length; return; } // #4799 — a CRS named but unknown: never read as degrees (the importer asks for its Source CRS)
-      let pts = [], gap = false;
-      const pieces = [pts];
-      for (const [x, y] of part) {
-        const p = toLocal ? (l.notDegrees ? { x, y } : toLocal(x, y, from)) : epsg && from !== Number(epsg) ? reproject(x, y, from, Number(epsg)) : { x, y };
-        // #5418 — a point the target CRS cannot hold (latitude 90 in Web Mercator) came through as NaN and was drawn: a line is split there, a ring goes
-        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) { failed++; gap = true; if (pts.length) pieces.push((pts = [])); continue; }
-        pts.push({ x: p.x, y: p.y });
-      }
-      if (gap) damaged.push({ feature: f.ref ?? (featureLabel(f.attributes) || l.features.indexOf(f) + 1), part: f.rings?.[k]?.[1] ?? k + 1, hole: outer !== k, why: "crs" });
-      if (gap && ring) { if (outer === k) lost.add(k); return; }
-      for (const pts of pieces) if (pts.length >= 2) {
+      if (from == null) { for (const part of f.parts) failed += part.length; continue; } // #4799 — a CRS named but unknown: never read as degrees (the importer asks for its Source CRS)
+      const place = ([x, y]) => { const p = toLocal ? (l.notDegrees ? { x, y } : toLocal(x, y, from)) : epsg && from !== Number(epsg) ? reproject(x, y, from, Number(epsg)) : { x, y }; return p && { x: p.x, y: p.y }; };
+      const { pieces, bad, failed: lost } = placeParts(f.parts, place, { ring: l.geomType === "polygon", rings: f.rings }); // #5418: a line is split, a ring goes
+      failed += lost;
+      for (const { k, hole } of bad) damaged.push({ feature: f.ref ?? (featureLabel(f.attributes) || l.features.indexOf(f) + 1), part: f.rings?.[k]?.[1] ?? k + 1, hole: !!hole, why: "crs" });
+      for (const { pts } of pieces) if (pts.length >= 2) {
         if (fi < 0) { fi = attributes.length; attributes.push(f.attributes || {}); }
         polylines.push(pts); closedFlags.push(l.geomType === "polygon"); partNames.push(featureLabel(f.attributes)); featureOf.push(fi);
       }
-      });
     }
   }
   return { polylines, closedFlags, failed, featureOf, attributes, damaged, ...(partNames.some(Boolean) ? { partNames } : {}) };

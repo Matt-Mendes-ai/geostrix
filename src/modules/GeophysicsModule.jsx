@@ -70,6 +70,7 @@ import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
 import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
 import { readKmlFile, kmlToProjectPolylines } from "../lib/kml.js"; // TASKS.csv #424
+import { damagedSaid } from "../lib/damagedParts.js"; // TASKS.csv #5418, #5425
 import { parseShapefileZip, parseShapefileParts } from "../lib/shapefile.js";
 import { groupShapefileParts } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2121 — a loose .shp with its .prj / .dbf / .cpg
 import { parseGeoPackage } from "../lib/gpkg.js";
@@ -1411,13 +1412,15 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
       const target = await boundaryTarget({ project, batch, points: features.flatMap((f) => f.coords.map(([x, y]) => ({ x, y }))), fileName: file.name, setEpsg }); // #4160
-      const { polylines, failed, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, target, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
+      const { polylines, failed, damaged, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, target, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
+      const hurt = damagedSaid(damaged); // #5425
+      if (hurt) batch.more = [batch.more, `${file.name}\n${hurt.more}`].filter(Boolean).join("\n");
       if (!polylines.length) throw new Error(failed ? tr("KML coordinates could not be converted to EPSG:{v}.", { v: target }) : tr("No lines or polygons found in this KML (points are imported through StrixViewer importer)."));
-      return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note: withLonLatSource(await crsNoteOf(4326, target, tie)) }; // #2467; #2684; featureOf / attributes: #2742 — one claim per Placemark; closedFlags (a road is not a claim, #3349) and partNames (#3454)
+      return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note: [withLonLatSource(await crsNoteOf(4326, target, tie)), hurt?.text].filter(Boolean).join("; ") }; // hurt: #5425; #2467; #2684; featureOf / attributes: #2742 — one claim per Placemark; closedFlags (a road is not a claim, #3349) and partNames (#3454)
     }
     // TASKS.csv #1106 — GPX tracks / routes and GeoJSON lines / polygons, WGS 84 (or a GeoJSON "crs" EPSG) to the project CRS
     if (name.endsWith(".gpx") || name.endsWith(".geojson") || name.endsWith(".json")) {
-      const { parseGPX, gpxToLayers, parseGeoJSON, layersToBoundaryPolylines, damagedSaid } = await import("../lib/gpxGeojson.js");
+      const { parseGPX, gpxToLayers, parseGeoJSON, layersToBoundaryPolylines } = await import("../lib/gpxGeojson.js");
       const text = await file.text();
       const gj = name.endsWith(".gpx") ? null : parseGeoJSON(text);
       // TASKS.csv #4799 (Codex audit 19, GS-161) — a 'crs' member naming a CRS GeoStrix does not know (LOCAL_GRID) was read as WGS 84: its numbers are

@@ -8,6 +8,7 @@
 // and <SimpleData name>), and every Point / LineString / LinearRing / Polygon (outer AND inner rings)
 // inside it, including inside MultiGeometry. gx:Track, NetworkLink, overlays and styles are ignored
 // (and counted, so the caller can say so).
+import { placeParts } from "./damagedParts.js"; // TASKS.csv #5425
 import { readZipEntries } from "./shapefile.js";
 import { reprojectXY } from "./reproject.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -127,23 +128,29 @@ export function kmlToMapLayers(features) {
 // Placemark's name and ExtendedData / SchemaData, and whether it is a polygon, so a claims KML gives one claim per Placemark with its
 // tenure number, status and expiry (lib/boundaryImport.js claimsFromVector), as a shapefile does
 export function kmlToProjectPolylines(features, epsg, { includePoints = false, toLocal = null } = {}) {
-  const polylines = [], featureOf = [], attributes = [], closedFlags = [], byPlacemark = new Map(), partNames = [];
+  const polylines = [], featureOf = [], attributes = [], closedFlags = [], byPlacemark = new Map(), partNames = [], damaged = [];
   let failed = 0;
+  const place = ([lon, lat, alt]) => { const p = toLocal ? toLocal(lon, lat, 4326) : epsg ? reprojectXY(lon, lat, 4326, epsg) : { x: lon, y: lat }; return p && (Number.isFinite(alt) ? { x: p.x, y: p.y, z: alt } : { x: p.x, y: p.y }); };
+  // TASKS.csv #5425 — a placemark's rings are placed together: a point with no place in the CRS splits its line or takes its ring, an outer one with its holes
+  const groups = new Map();
   features.forEach((f, k) => {
     if (f.geomType === "point" && !includePoints) return;
-    const pts = [];
-    for (const [lon, lat, alt] of f.coords) {
-      const p = toLocal ? toLocal(lon, lat, 4326) : epsg ? reprojectXY(lon, lat, 4326, epsg) : { x: lon, y: lat };
-      if (!p) { failed++; return; }
-      pts.push(Number.isFinite(alt) ? { x: p.x, y: p.y, z: alt } : { x: p.x, y: p.y });
-    }
-    if (!pts.length) return;
-    const key = f.placemark ?? `f${k}`;
-    if (!byPlacemark.has(key)) { byPlacemark.set(key, attributes.length); attributes.push({ ...(f.name ? { name: f.name } : {}), ...(f.attrs || {}) }); }
-    polylines.push(pts); featureOf.push(byPlacemark.get(key)); closedFlags.push(f.geomType === "polygon");
-    partNames.push(f.name ? String(f.name) : ""); // TASKS.csv #3454 — the Placemark's name as the part's name, as the GeoJSON route keeps its feature's (#1767)
+    const key = f.placemark ?? `f${k}`, id = `${key}|${f.geomType === "polygon" ? "" : k}`;
+    if (!groups.has(id)) groups.set(id, { key, list: [] });
+    groups.get(id).list.push(f);
   });
-  return { polylines, failed, featureOf, attributes, closedFlags, ...(partNames.some(Boolean) ? { partNames } : {}) };
+  for (const { key, list } of groups.values()) {
+    const ring = list[0].geomType === "polygon", { pieces, bad, failed: lost } = placeParts(list.map((f) => f.coords), place, { ring });
+    failed += lost;
+    for (const b of bad) damaged.push({ feature: list[b.k].name || list[b.k].placemark || features.indexOf(list[b.k]) + 1, part: b.k + 1, hole: !!b.hole, why: "crs" });
+    for (const { k, pts } of pieces) {
+      const f = list[k];
+      if (!byPlacemark.has(key)) { byPlacemark.set(key, attributes.length); attributes.push({ ...(f.name ? { name: f.name } : {}), ...(f.attrs || {}) }); }
+      polylines.push(pts); featureOf.push(byPlacemark.get(key)); closedFlags.push(ring);
+      partNames.push(f.name ? String(f.name) : ""); // TASKS.csv #3454 — the Placemark's name as the part's name, as the GeoJSON route keeps its feature's (#1767)
+    }
+  }
+  return { polylines, failed, damaged, featureOf, attributes, closedFlags, ...(partNames.some(Boolean) ? { partNames } : {}) };
 }
 
 // Flat rows for the general vector importer (lon/lat, left for its own source-CRS reprojection as
