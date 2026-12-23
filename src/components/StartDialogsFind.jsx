@@ -54,7 +54,7 @@ export default function FindTool({ seq, tab }) {
         {found.map((c, i) => {
           const need = c.kind === "next" ? null : statusOf(c, store);
           return (
-            <li key={c.id} id={`gs-find-${i}`} role="option" aria-selected={i === sel} aria-disabled={need ? true : undefined} data-find-row={c.name} onMouseEnter={() => setAt(i - start)} onClick={() => go(c)}
+            <li key={c.id} id={`gs-find-${i}`} role="option" aria-selected={i === sel} aria-disabled={need && !need.fix ? true : undefined} data-find-row={c.name} onMouseEnter={() => setAt(i - start)} onClick={() => go(c)}
               style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 6, cursor: "pointer", background: i === sel ? "var(--color-bg-subtle)" : "transparent", opacity: need ? 0.75 : 1 }}>
               <span style={{ flex: 1, fontWeight: i === sel ? 600 : 400 }}>{innerName(c)}</span>
               {need && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{need.reason}</span>}
