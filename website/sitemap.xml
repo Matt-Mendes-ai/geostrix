@@ -55,6 +55,51 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/features"/>
   </url>
   <url>
+    <loc>https://geostrix.com/sponsors</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/sponsors"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/es/sponsors</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/sponsors"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/pt-br/sponsors</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/sponsors"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/fr/sponsors</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/sponsors"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/ar/sponsors</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/sponsors"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/sponsors"/>
+  </url>
+  <url>
     <loc>https://geostrix.com/es/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/"/>
