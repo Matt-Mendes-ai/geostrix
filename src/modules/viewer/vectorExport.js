@@ -18,7 +18,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       const zipBytes = buildShapefileZip({ features: tx.featuresToWorld(features, ex?.tie), geomType, epsg, baseName: label, keepFieldCase: !!built, flat: !!built?.flat, credit: project?.dataCredit /* #3659 */ }); // #1025; #1246 — a map layer keeps its field names
       const res = await saveFile({ quiet: true, // TASKS.csv #576 — awaited: success only when it was written
         suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.zip`,
-        filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }],
+        threeD: !built?.flat, filters: [{ name: "Shapefile (zipped)", extensions: ["zip"] }],
         content: zipBytes /* #1040 bytes */,
       });
       if (!res?.ok) { if (res?.error) throw saveError(res); return; } // cancelled: say nothing
@@ -39,7 +39,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       const gpkgBytes = await (await loadGpkg()).buildGeoPackage([{ name: tableName, features: tx.featuresToWorld(features, ex?.tie), geomType, epsg, credit: project?.dataCredit /* #3659 */ }]); // #439 lazy
       const res = await saveFile({ quiet: true, // TASKS.csv #576 — awaited: success only when it was written
         suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.gpkg`,
-        filters: [{ name: "GeoPackage", extensions: ["gpkg"] }],
+        threeD: !built?.flat, filters: [{ name: "GeoPackage", extensions: ["gpkg"] }],
         content: gpkgBytes /* #1040 bytes */,
       });
       if (!res?.ok) { if (res?.error) throw saveError(res); return; } // cancelled: say nothing
@@ -59,7 +59,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       const toLonLat = tx.lonLatThrough(ex.tie, await ox.lonLatTransform(epsg));
       if (!toLonLat) throw new Error(tr("EPSG:{epsg} cannot be converted to latitude / longitude.", { epsg }));
       const gj = fmt === "geojson", ext = gj ? "geojson" : "kml";
-      const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${ext}`, filters: [{ name: gj ? "GeoJSON" : "KML", extensions: [ext] }], content: gj ? ox.featuresToGeoJson(built, { name: label, toLonLat }) : ox.featuresToKml(built, { name: label, toLonLat, ...kmlOpts }) });
+      const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${ext}`, threeD: false, filters: [{ name: gj ? "GeoJSON" : "KML", extensions: [ext] }], content: gj ? ox.featuresToGeoJson(built, { name: label, toLonLat }) : ox.featuresToKml(built, { name: label, toLonLat, ...kmlOpts }) });
       if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p, gj ? notice("Exported {features} feature(s) from \"{label}\" as GeoJSON (WGS84 longitude / latitude).", { features: built.features.length, label }) : notice("Exported {features} feature(s) from \"{label}\" as KML (WGS84 latitude / longitude).", { features: built.features.length, label })]);
     } catch (err) {
@@ -79,7 +79,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       const { text: dxfText, perValue: valueLayer, picks: pickLabel } = vectorDxfText({ features, geomType }, { kind, key, built, label, crs: crsCell(project), credit: project?.dataCredit /* #3717 */ });
       const res = await saveFile({ quiet: true, // TASKS.csv #576 — awaited: success only when it was written
         suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.dxf`,
-        filters: [{ name: "DXF", extensions: ["dxf"] }],
+        threeD: !built?.flat, filters: [{ name: "DXF", extensions: ["dxf"] }],
         content: dxfText,
       });
       if (!res?.ok) { if (res?.error) throw saveError(res); return; } // cancelled: say nothing
@@ -96,7 +96,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       const tx = await import("../../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? null : await tx.exportCrs(project); if (!ex && project?.crsSet !== false) return; // as the Shapefile export: a tied grid through its tie, no CRS = 'Default'
       const { vectorGocadText } = await import("../../lib/viewer/vectorGocad.js");
       const g = vectorGocadText({ features: tx.featuresToWorld(features, ex?.tie), geomType }, { label, epsg: ex?.epsg ?? null, crs: crsCell(project), credit: project?.dataCredit /* #3717 */ });
-      const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${g.ext}`, filters: [{ name: g.ext === "vs" ? "GOCAD VSet" : "GOCAD PLine", extensions: [g.ext] }], content: g.text });
+      const res = await saveFile({ quiet: true, suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.${g.ext}`, threeD: !built?.flat, filters: [{ name: g.ext === "vs" ? "GOCAD VSet" : "GOCAD PLine", extensions: [g.ext] }], content: g.text });
       if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p,
         g.ext === "pl" ? notice("Exported {n} line(s) from \"{label}\" as a GOCAD PLine (.pl).", { n: g.count, label })

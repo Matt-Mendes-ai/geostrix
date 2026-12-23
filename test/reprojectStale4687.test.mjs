@@ -156,9 +156,11 @@ test("wiring: both commands take the token and the fields they read before the w
   const s = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const bodies = ["reprojectProjectTo", "reprojectObjectTo"].map((n) => s.slice(s.indexOf(`const ${n} = useCallback(`), s.indexOf("}, []);", s.indexOf(`const ${n} = useCallback(`))));
   for (const b of bodies) {
-    assert.match(b, /const tok = getProjectToken\(\), live = liveRef\.current;/);
+    assert.match(b, /const tok = getProjectToken\(\)/); // #5416: the whole-project move notes it before its question and reads the fields after
+    assert.match(b, /live = liveRef\.current;/);
+    assert.ok(b.indexOf("getProjectToken()") < b.indexOf("await "), "the token before anything is awaited");
     assert.match(b, /assertFreshRun\(isSameProject\(tok\), live, liveRef\.current, (fields|changed)\);/);
-    const at = b.indexOf("assertFreshRun(isSameProject");
+    const at = b.lastIndexOf("assertFreshRun(isSameProject"); // #5416: there is an earlier one, after the question
     assert.ok(at > b.lastIndexOf("await ") && at < b.indexOf("applyLoadedFields("), "after the last await, before applying");
   }
 });

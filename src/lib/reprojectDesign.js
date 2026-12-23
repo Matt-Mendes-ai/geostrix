@@ -42,15 +42,15 @@ export function moveSupportHull(hull, T) {
 }
 
 // live: the project before the move; moved: the fields already moved (collars, survey, generatedSurfaces). -> { fields, counts, worst: { off, name } }
-export function moveDesignsAndPicks(live, moved, T) {
+export function moveDesignsAndPicks(live, moved, T, on = () => {}) { // on(name): what the next points belong to (TASKS.csv #5416)
   const fields = {}, counts = [];
   let worst = { off: 0, name: "" };
   if (live.designLines?.length) {
-    fields.designLines = live.designLines.map((l) => { const r = moveDesignLine(l, T); if (r.off > worst.off) worst = { off: r.off, name: l.name }; return r.line; });
+    fields.designLines = live.designLines.map((l) => { on(l.name); const r = moveDesignLine(l, T); if (r.off > worst.off) worst = { off: r.off, name: l.name }; return r.line; });
     counts.push(["design lines", fields.designLines.length]);
   }
   if (live.designStrings?.length) {
-    fields.designStrings = live.designStrings.map((s) => moveDesignString(s, T));
+    fields.designStrings = live.designStrings.map((s) => (on(s.name), moveDesignString(s, T)));
     counts.push(["design strings", fields.designStrings.length]);
   }
   if (live.explicitSurfaces?.length) {
@@ -60,12 +60,12 @@ export function moveDesignsAndPicks(live, moved, T) {
       if (!traces.has(id)) { const c = collars.get(id); traces.set(id, c ? desurveyHole(c, survey.get(id) || [], live.project?.desurveyMethod) : []); }
       return traces.get(id);
     };
-    fields.explicitSurfaces = live.explicitSurfaces.map((d) => moveExplicitDef(d, T, traceOf));
+    fields.explicitSurfaces = live.explicitSurfaces.map((d) => (on(d.name), moveExplicitDef(d, T, traceOf)));
     counts.push(["explicit surfaces", fields.explicitSurfaces.length]);
   }
   const surfaces = moved.generatedSurfaces;
   // a pit shell's saved area outline moves too (#4874)
-  const movePit = (s) => (s.params?.inputs?.areaRing ? { ...s, params: { ...s.params, inputs: { ...s.params.inputs, areaRing: s.params.inputs.areaRing.map((p) => T(p[0], p[1])) } } } : s);
+  const movePit = (s) => (on(s.name), s.params?.inputs?.areaRing ? { ...s, params: { ...s.params, inputs: { ...s.params.inputs, areaRing: s.params.inputs.areaRing.map((p) => T(p[0], p[1])) } } } : s);
   const moveHull = (s) => (s.params?.supportHull ? { ...s, params: { ...s.params, supportHull: moveSupportHull(s.params.supportHull, T) } } : s);
   if (surfaces?.some((s) => s.params?.supportHull || s.params?.inputs?.areaRing)) fields.generatedSurfaces = surfaces.map((s) => movePit(moveHull(s)));
   return { fields, counts, worst };

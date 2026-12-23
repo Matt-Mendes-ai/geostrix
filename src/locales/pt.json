@@ -17314,5 +17314,12 @@
   "{name}: replace your edits?": "{name}: substituir suas edições?",
   "{n} row(s) with no sample ID kept apart.": "{n} linha(s) sem ID de amostra ficaram separadas.",
   "Unrolled along a bent line": "Desdobrada ao longo de uma linha quebrada",
-  "Left out, no geometric factor: {list}.": "Excluídas, sem fator geométrico: {list}."
+  "Left out, no geometric factor: {list}.": "Excluídas, sem fator geométrico: {list}.",
+  "Built in feet. Run again.": "Criado em pés. Gere novamente.",
+  "Use “Move to” at the top.": "Use “Mover para” no topo.",
+  "Not moved: {name} has no place in EPSG:{toEpsg}.": "Não movido: {name} não tem posição em EPSG:{toEpsg}.",
+  "Built from wrong hole paths, while the project was in feet.": "Criado com trajetórias erradas, com o projeto em pés.",
+  "Built in feet, run again: {names}.": "Criado em pés, gere novamente: {names}.",
+  "May be built from wrong hole paths: it records no source.": "Pode vir de trajetórias erradas: não registra a origem.",
+  "Saved points are in an old CRS: build it again.": "Os pontos salvos estão em um SRC antigo: crie novamente."
 }

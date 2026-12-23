@@ -168,7 +168,7 @@ export async function exportProjectKmz(store, { confirm = (m) => askConfirm(m), 
     ...out.files,
     ...icons.files.filter((f) => out.kml.includes(f.name)),
   ]);
-  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(ctx.projectName, "project")}.kmz`, filters: [{ name: "KMZ (Google Earth)", extensions: ["kmz"] }], content: kmz });
+  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(ctx.projectName, "project")}.kmz`, threeD: !include || ["drillholes", "sections", "design", "models"].some((k) => include.has(k)) /* #5393 — the parts with depth */, filters: [{ name: "KMZ (Google Earth)", extensions: ["kmz"] }], content: kmz });
   if (res?.ok) {
     const c = out.counts;
     const file = String(res.filePath || "").split(/[\\/]/).pop() || `${ctx.projectName}.kmz`;

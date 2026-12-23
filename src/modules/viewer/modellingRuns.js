@@ -2,6 +2,7 @@
 // model run instead of at startup. Bodies unchanged: each run reads the context snapshot it was started with
 // (exactly what the old useCallback closures saw), and mcRef is the hook's live ref (#599).
 import * as THREE from "three";
+import { inputsElsewhere, oldInputsLine } from "../../lib/oldInputs.js"; // TASKS.csv #5401
 import { layerStamp } from "../../lib/layerStamp.js"; // TASKS.csv #2388
 import { unitSourceRows } from "../../lib/unitSource.js"; // TASKS.csv #5278
 import { assayStamp } from "../../lib/assayStamp.js"; // TASKS.csv #3686
@@ -826,6 +827,7 @@ export function createModellingRuns(ctx, mcRef) {
         solveSeconds: Math.round(baseSolveSeconds * 10) / 10, // #2383 — what this run cost, for the next one of its size
         // TASKS.csv #1101 — the points and orientations this run sent for this surface (world, unwarped, with nuggets)
         runId, inputs: captureInputs(spec, sidecarSpecs[specIndex], originRef.current),
+        builtFrom: stackOpts.fromMap ? "map" : "holes", // TASKS.csv #5393
         ...(stackOpts.incropStack?.key ? { stack: stackOpts.incropStack.key } : {}), // TASKS.csv #5253 — the Strat. stack it came from
         ...(res.faultOffsets ? { faultOffsets: res.faultOffsets } : {}), // #1054 — which units each fault offset in this run
       };
@@ -2211,6 +2213,7 @@ export function createModellingRuns(ctx, mcRef) {
     if (type === "surf") { // TASKS.csv #4006 — a fault built in the Faults pane: the points and orientations it was solved from (world, kept on it)
       const s = (ctx.generatedSurfaces || []).find((x) => x.id === id), inp = s?.params?.inputs, o = originRef.current;
       if (!inp?.points?.length || !inp?.orientations?.length) return { why: tr("the fault surface is no longer in the project, or it keeps no inputs.") };
+      if (inputsElsewhere(s)) return { why: oldInputsLine() }; // TASKS.csv #5401
       // TASKS.csv #5258 (study #5256) — and points on the sheet built: one from one pick was left out (under two points), one from two came back bent
       const onSheet = sheetPoints(s.vertices || s.positions, unitBox).map(([x, y, z]) => ({ x: x - o.x, y: y - o.y, z: z - o.z, sheet: true })); // sheet: #5264, not its evidence
       const fe = s.params?.faultEvidence, ext = fe?.extent === "finite" ? { extent: { kind: "finite", marginM: Number(fe.marginM) || 0 } } : {}; // TASKS.csv #5264 — the layer-cake tapers it to 0 at its tips

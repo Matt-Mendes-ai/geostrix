@@ -146,10 +146,10 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         // TASKS.csv #2681 — a .kmz: the KML and the strike-symbol icon it points at, so Google Earth turns a dip symbol, not its pushpin
         const { buildZip } = await import("../lib/shapefile.js");
         const kmz = buildZip([{ name: "doc.kml", data: new TextEncoder().encode(kml) }, ...icons.files]);
-        res = await saveFile({ quiet: "success", suggestedName: `${base}.kmz`, filters: [{ name: "KMZ", extensions: ["kmz"] }], content: kmz });
+        res = await saveFile({ quiet: "success", suggestedName: `${base}.kmz`, threeD: false, filters: [{ name: "KMZ", extensions: ["kmz"] }], content: kmz });
       } else {
         const bytes = await (await import("../lib/gpkg.js")).buildGeoPackage([{ name: base, ...ox.surfaceStructureFeatures(s, epsg, zAt), epsg }]);
-        res = await saveFile({ quiet: "success", suggestedName: `${base}.gpkg`, filters: [{ name: "GeoPackage", extensions: ["gpkg"] }], content: bytes });
+        res = await saveFile({ quiet: "success", suggestedName: `${base}.gpkg`, threeD: true, filters: [{ name: "GeoPackage", extensions: ["gpkg"] }], content: bytes });
       }
       if (res && !res.ok && res.error) throw new Error(res.error);
     } catch (err) { const n = describeError({ what: tr("Couldn't export {name}.", { name: s.name }), next: tr("Try again."), details: { message: err.message } }); setStructMsg({ ok: false, text: n.text, more: n.more }); } // #5285
