@@ -15872,7 +15872,7 @@
   "Tonnes and metal are shown to three significant figures: they are conceptual. Hover one for the exact sum.": "تُعرض الأطنان والمعدن بثلاثة أرقام معنوية: فهي تصورية. مرّر المؤشر فوق رقم لترى المجموع الدقيق.",
   "Mean grade is tonnage-weighted; blocks with no density are left out.": "متوسط المحتوى مرجّح بالحمولة؛ وتُستبعد الكتل التي لا كثافة لها.",
   "A cap that removes this much changes the contained metal a lot: report the capped and the uncapped model side by side.": "سقف يزيل هذا القدر يغيّر المعدن المحتوى كثيرًا: أبلغ عن النموذجين المسقوف وغير المسقوف جنبًا إلى جنب.",
-  "Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use the whole dataset, even far from any sample, and the run can take minutes.": "حدّد نصف قطر بحث (50 م افتراضيًا): من دونه تستخدم الكتل الـ{totalBlocksPreview} كلها مجموعة البيانات كاملة، حتى بعيدًا عن أي عينة، وقد يستغرق التشغيل دقائق.",
+  "Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use every sample, however far, and the run can take minutes.": "حدّد نصف قطر بحث (50 م افتراضيًا): من دونه تستخدم الكتل الـ{totalBlocksPreview} كلها كل العينات مهما بعدت، وقد يستغرق التشغيل دقائق.",
   "Choose a cap near the break in the metal-at-risk table above; report the capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.": "اختر سقفًا قرب الانكسار في جدول المعدن المعرّض للخطر أعلاه؛ وأبلغ عن النموذجين المسقوف وغير المسقوف جنبًا إلى جنب. عند معامل تباين {elementCV}%، تزيل الأسقف عند المئينين 97.5–99 نسبة {pct}% من المعدن.",
   "Search radius {r} m: 2.5 times the sample spacing ({m} m to the nearest sample of another hole).": "نصف قطر البحث {r} م: 2.5 ضعف تباعد العينات ({m} م إلى أقرب عينة في ثقب آخر).",
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "استورد أطوال الثقوب أو سجلات المسح أولًا: لا توجد فوهة محمّلة لها طول أو مسح، فلا عمق للشبكة.",
@@ -17384,5 +17384,6 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "\"{name}\" مفتوح ({n} حافة): قص فقط، والحجم غير موثوق.",
   "Nothing left: no copy.": "لا شيء يبقى: لا نسخة.",
   "Rim short of the ground: {v}": "الحافة دون الأرض: {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح."
+  "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح.",
+  "holes with no estimate: {k}": "ثقوب بلا تقدير: {k}"
 }

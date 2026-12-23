@@ -913,7 +913,7 @@ export default [
       { name: "Also estimate other elements… / Top cut", what: "Data step: more elements on the same blocks, each with its method and Top cut." },
       { name: "Only blocks below the ground", what: "Blocks step: leaves out blocks above the terrain, or above the collars when no terrain is loaded." },
       { name: "Grade-tonnage and Block calculator", what: "Under Fine-tune… in the Estimation pane (Grade-tonnage… also in the Run step): both read the block model you added." },
-      { name: "Run", what: "Step 4: Run estimation, read the summary and Check this estimate, then Add as block model (Add the set with other elements). Grade-tonnage… opens from here too.", more: "Classify data support per block adds about 80 % to the run; keep it on. The block budget caps the grid." },
+      { name: "Run", what: "Step 4: Run estimation, read the summary and Check this estimate, then Add as block model (Add the set with other elements). Grade-tonnage… opens from here too.", more: "The Hole-out check's variogram is the run's, fitted with the left-out hole in it. Classify data support per block adds about 80 % to the run; keep it on. The block budget caps the grid." },
       { name: "Unsampled metres inside a sampled hole", what: "How unassayed core in a sampled hole is read; by default barren, at half the lowest grade.", choose: "See Unsampled metres inside a sampled hole." },
       { name: "Export", what: "Geophysics > Block models: the model's row has CSV, VTK and OMF.", choose: "OMF for Leapfrog, Micromine or Datamine; see Export: what goes where." },
     ],

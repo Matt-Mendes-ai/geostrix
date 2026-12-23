@@ -15872,7 +15872,7 @@
   "Tonnes and metal are shown to three significant figures: they are conceptual. Hover one for the exact sum.": "Las toneladas y el metal se muestran con tres cifras significativas: son conceptuales. Pase el cursor sobre una para ver la suma exacta.",
   "Mean grade is tonnage-weighted; blocks with no density are left out.": "La ley media se pondera por tonelaje; los bloques sin densidad quedan fuera.",
   "A cap that removes this much changes the contained metal a lot: report the capped and the uncapped model side by side.": "Un tope que quita tanto cambia mucho el metal contenido: informe los modelos con y sin tope lado a lado.",
-  "Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use the whole dataset, even far from any sample, and the run can take minutes.": "Fije un radio de búsqueda (50 m por defecto): sin él, los {totalBlocksPreview} bloques usan todo el conjunto de datos, incluso lejos de cualquier muestra, y el cálculo puede tardar minutos.",
+  "Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use every sample, however far, and the run can take minutes.": "Fije un radio de búsqueda (50 m por defecto): sin él, los {totalBlocksPreview} bloques usan todas las muestras, por lejos que estén, y el cálculo puede tardar minutos.",
   "Choose a cap near the break in the metal-at-risk table above; report the capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.": "Elija un tope cerca del quiebre en la tabla de metal en riesgo de arriba; informe los modelos con y sin tope lado a lado. Con un CV de {elementCV}%, los topes en los percentiles 97,5–99 quitan el {pct}% del metal.",
   "Search radius {r} m: 2.5 times the sample spacing ({m} m to the nearest sample of another hole).": "Radio de búsqueda {r} m: 2,5 veces el espaciado de muestras ({m} m a la muestra más cercana de otro sondaje).",
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importe primero las longitudes de los pozos o los registros de desviación: ningún collar cargado tiene longitud ni desviación, así que la grilla no tiene profundidad.",
@@ -17384,5 +17384,6 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "\"{name}\" está abierto ({n} aristas): solo recortar, volumen poco fiable.",
   "Nothing left: no copy.": "Nada quedaría: sin copia.",
   "Rim short of the ground: {v}": "Borde sin llegar al terreno: {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado en {n} arista(s) fuera de la superficie."
+  "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado en {n} arista(s) fuera de la superficie.",
+  "holes with no estimate: {k}": "sondajes sin estimación: {k}"
 }

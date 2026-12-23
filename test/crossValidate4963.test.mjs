@@ -77,7 +77,7 @@ test("the CSV rows and the stats a log run is re-scored with, and the dialog sho
   const r = crossValidate(holes(3, 3, (x) => x / 10), base);
   const rows = crossValRows(r, { symbol: "Au" });
   assert.equal(rows.length, r.n);
-  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "x", "y", "z", "Au_actual", "Au_estimate", "error"]);
+  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "x", "y", "z", "Au_actual", "Au_estimate", "error", "Au_other_holes_average"]);
   assert.equal(rows[0].error, rows[0].Au_estimate - rows[0].Au_actual);
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const cvRun = \{ points: estPts, opts: \{ \.\.\.baseOpts,/);

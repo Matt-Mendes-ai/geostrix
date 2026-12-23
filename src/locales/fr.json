@@ -15872,7 +15872,7 @@
   "Tonnes and metal are shown to three significant figures: they are conceptual. Hover one for the exact sum.": "Les tonnes et le métal sont affichés à trois chiffres significatifs : ils sont conceptuels. Survolez-en un pour la somme exacte.",
   "Mean grade is tonnage-weighted; blocks with no density are left out.": "La teneur moyenne est pondérée par le tonnage ; les blocs sans densité sont écartés.",
   "A cap that removes this much changes the contained metal a lot: report the capped and the uncapped model side by side.": "Un écrêtage qui retire autant change beaucoup le métal contenu : présentez côte à côte les modèles écrêté et non écrêté.",
-  "Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use the whole dataset, even far from any sample, and the run can take minutes.": "Fixez un rayon de recherche (50 m par défaut) : sans lui, les {totalBlocksPreview} blocs utilisent tout le jeu de données, même loin de tout échantillon, et le calcul peut prendre des minutes.",
+  "Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use every sample, however far, and the run can take minutes.": "Fixez un rayon de recherche (50 m par défaut) : sans lui, les {totalBlocksPreview} blocs utilisent tous les échantillons, si loin soient-ils, et le calcul peut prendre des minutes.",
   "Choose a cap near the break in the metal-at-risk table above; report the capped and uncapped models side by side. At a CV of {elementCV}%, the 97.5th–99th percentile caps remove {pct}% of the metal.": "Choisissez un écrêtage près de la cassure du tableau du métal à risque ci-dessus ; présentez côte à côte les modèles écrêté et non écrêté. À un CV de {elementCV} %, les écrêtages aux 97,5e–99e centiles retirent {pct} % du métal.",
   "Search radius {r} m: 2.5 times the sample spacing ({m} m to the nearest sample of another hole).": "Rayon de recherche {r} m : 2,5 fois l'espacement des échantillons ({m} m jusqu'à l'échantillon le plus proche d'un autre sondage).",
   "Import hole lengths or survey records first: no loaded collar has a length or survey, so the grid has no depth.": "Importez d'abord les longueurs des sondages ou les levés de déviation : aucun collet chargé n'a de longueur ni de levé, donc la grille n'a pas de profondeur.",
@@ -17384,5 +17384,6 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "« {name} » est ouvert ({n} arêtes) : découpe seule, volume peu fiable.",
   "Nothing left: no copy.": "Rien ne reste : pas de copie.",
   "Rim short of the ground: {v}": "Bord sous le terrain : {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "Coupe approximative sur {n} arête(s) hors de la surface."
+  "Approximate cut at {n} edge(s) beyond the surface.": "Coupe approximative sur {n} arête(s) hors de la surface.",
+  "holes with no estimate: {k}": "sondages sans estimation : {k}"
 }
