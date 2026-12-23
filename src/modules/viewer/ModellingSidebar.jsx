@@ -61,6 +61,7 @@ const SURFACE_TYPES = [
   { key: "development", label: "Development opening (a profile along a design line)" }, // TASKS.csv #1954
   { key: "clipped_solid", label: "Clipped solid (one side of a surface)" }, // TASKS.csv #1950
   { key: "boolean_solid", label: "Combined solid (intersection, union or difference)" }, // TASKS.csv #1951
+  { key: "trimmed_surface", label: "Trimmed by distance" }, // TASKS.csv #5359
   // TASKS.csv #144 — a vein/dyke is modelled as a PAIR of walls plus (optionally) the solid between
   // them, so the three parts get distinct types: they are not interchangeable, and the checker (#90)
   // reads "hangingwall is above footwall" off the relationship these are created with.
@@ -224,7 +225,7 @@ export default function ModellingSidebar(props) {
               { label: tr("Rename…"), onClick: () => askPrompt("Rename surface:", s.name, (n) => { if (n?.trim()) setImplicitSurfaces((p) => p.map((x) => (x.id === s.id ? { ...x, name: n.trim() } : x))); }) }, // #1374
               { label: expanded ? "Close type & relationships" : "Type & relationships…", onClick: () => setExpandedSurfaceId(expanded ? null : s.id) },
               { label: tr("Style (colour, opacity)…"), onClick: () => setStyleTarget({ key: `surface:${s.id}`, kind: "surface", label: s.name, surfaceId: s.id, defaults: { opacity: surfaceBaseLook(implicitMeshesRef.current[s.id]).opacity } }) }, // #636
-              { label: tr("Solid tools: clip by a surface, combine…"), onClick: () => setSolidToolsFor(s) }, // #1950 / #1951
+              { label: tr("Solid tools: clip, combine, trim…"), onClick: () => setSolidToolsFor(s) }, // #1950 / #1951
               "-", { label: tr("Remove…"), onClick: async () => { if (await confirmRemoveSurface(s)) removeImplicitSurface(s.id); } }])}
               style={{ background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px" }}>

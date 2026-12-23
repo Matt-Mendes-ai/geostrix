@@ -54,7 +54,7 @@ test("#4073 Solid tools: Tool, Setup, Result; the tool the data allows is chosen
 
 test("#4073 Solid tools: every setting and action of the old dialog is still reachable, and the result is numbers", () => {
   const src = read("src/components/SolidToolsModal.jsx");
-  assert.deepEqual(missingFrom(src, ["setCutterId(", "setKeep(", "setOtherId(", "setOp(", "onClick: clip ? runClip : runBoolean", 'value="terrain"', 'value="positive"', 'value="negative"',
+  assert.deepEqual(missingFrom(src, ["setCutterId(", "setKeep(", "setOtherId(", "setOp(", "onClick: trim ? runTrim : clip ? runClip : runBoolean", 'value="terrain"', 'value="positive"', 'value="negative"',
     'value="intersection"', 'value="union"', 'value="difference"', "clipSolidBySurface(me, cutterMesh, { keep })", "solidBoolean(me, om, op)", "onAdd({", "cutterMesh.sampled"]), []);
   assert.ok(src.includes("<StepNumbers rows={[") && src.includes('label: tr("Volume")') && src.includes('label: tr("Closed")') && src.includes('label: tr("Bodies")'), "the Result step: volume, closure, pieces");
   for (const k of ["nothing to cut.", "share no volume.", "nothing was cut, so nothing was added.", "a boolean needs two closed solids", "the cut is approximate there", "the solid was not cut there"]) assert.ok(src.includes(k), k);

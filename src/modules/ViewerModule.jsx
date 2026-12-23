@@ -6730,7 +6730,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       )}
       {solidToolsFor && (
         <Suspense fallback={null}>
-          <SolidToolsModal solid={solidToolsFor} surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} hasTerrain={!!terrain} onAdd={addUndrilledSolid} onClose={() => setSolidToolsFor(null)} />
+          <SolidToolsModal solid={solidToolsFor} surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} hasTerrain={!!terrain} traces={tracesRef.current} shownHoles={visibleHoles} boundaries={boundaries} mapLayers={mapLayers} onAdd={addUndrilledSolid} onClose={() => setSolidToolsFor(null)} />
         </Suspense>
       )}{/* TASKS.csv #1950 / #1951 */}
       {styleTarget && (
