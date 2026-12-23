@@ -1260,6 +1260,7 @@ export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
     GTModelTypeGeoKey: 1, // 1 = projected (every EPSG this app supports — reproject.js's own table — is a projected CRS, never bare geographic)
     GTRasterTypeGeoKey: 1, // 1 = PixelIsArea, the conventional default
     ProjectedCSTypeGeoKey: Number(projectEpsg),
+    VerticalUnitsGeoKey: 9001, // TASKS.csv #5393 — the elevations are metres whatever the CRS's own unit is
     GDAL_NODATA: String(NODATA),
   };
   const buf = writeGeoTiff(values, metadata);

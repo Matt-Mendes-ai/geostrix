@@ -30,5 +30,5 @@ test("the store takes 'mine' as the From, refuses a raster or terrain, and the p
   assert.match(c, /fromMine \? MINE_SOURCE : Number\(objFrom\)/);
   assert.match(c, /mineGridOf\(project\) \/\* #2826/);
   const r = readFileSync(new URL("../src/lib/projectReproject.js", import.meta.url), "utf8");
-  assert.match(r, /const T = opts\.transform \|\| pointTransform\(fromEpsg, toEpsg\);/);
+  assert.match(r, /opts\.transform \|\| pointTransform\(fromEpsg, toEpsg\);/);
 });

@@ -237,7 +237,7 @@ export async function exportProjectGeoh5(store) {
   if (!elements.length) { say({ ok: false, name: "geoh5", error: tr("Nothing in this project can go to a .geoh5 yet: drillholes, point surveys, surface samples, lines, surfaces and block models do.") }); return { ok: false }; }
   const { bytes, written, skipped } = await writeGeoh5Async(elements);
   const project = store.project || {};
-  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.geoh5`, filters: [{ name: "Geoscience ANALYST (geoh5)", extensions: ["geoh5"] }], content: bytes });
+  const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.geoh5`, threeD: true, filters: [{ name: "Geoscience ANALYST (geoh5)", extensions: ["geoh5"] }], content: bytes });
   if (res?.ok) {
     const file = String(res.filePath || "").split(/[\\/]/).pop() || "project.geoh5";
     const count = (k) => written.filter((w) => w.kind === k).length;

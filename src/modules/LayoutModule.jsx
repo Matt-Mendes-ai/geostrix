@@ -124,6 +124,7 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
+import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
 const azimuthHeading = (grid) => (grid ? tr("Azimuth (grid)") : tr("Azimuth")); // TASKS.csv #4299 — the collar table's heading says grid only when a north was recorded
 const asEvent = (fn) => (v) => fn({ target: { value: v == null ? "" : String(v) } });
@@ -2959,6 +2960,9 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   const outline = !print && selected ? "calc(1.5px / var(--lz, 1)) solid var(--color-info)" : !print && multiSelected ? "calc(1.5px / var(--lz, 1)) dashed var(--color-info)" : "none";
   const FONT = layoutFontStack(el.fontFamily); // TASKS.csv #2144 — the element's typeface (none: Exo 2); text without its own inherits it from wrap
   const wrap = { position: "absolute", left: el.x, top: el.y, cursor: el.locked ? "default" : "move", outline, outlineOffset: 3, fontFamily: FONT };
+  // TASKS.csv #5393 — a map frame on the sheet (and in its print) says the hole paths are wrong where the project is not in metres
+  const warn = el.type === "viewport" || el.type === "drillplan" ? figureWarning() : null;
+  const warnLine = warn && <div data-wrong-paths="" style={{ position: "absolute", left: 0, right: 0, top: 0, zIndex: 2, background: "#fff", color: "#8a5a00", fontSize: printPx(printPt.small), lineHeight: 1.25, padding: "1px 4px", pointerEvents: "none" }}>{warn}</div>;
   // TASKS.csv #102 — font controls (size/color/bold/italic/align) + the same frame/border fields
   // ViewportControls already uses for viewport elements. frameBorder(el) below builds the CSS border
   // shorthand shared by title/text/legend; a frameWidth of 0 (the default for these types — see
@@ -3047,6 +3051,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
         onMouseDown={onDown} data-el-id={el.id} {...kb}
       >
         <div style={{ width: "100%", height: "100%", background: "#fff", position: "relative", overflow: "hidden" }}>
+          {warnLine}
           <div data-cap-layer="" style={{ ...capLayer, pointerEvents: "none" }}>
           {el.src && <img src={el.src} alt={tr("viewport")} style={{ position: "absolute", left: 0, top: 0, width: imgW, height: imgH, display: "block" }} draggable={false} />}
           {el.utmGrid && utmGridReady(el) && <div style={{ position: "absolute", inset: 0 }}><UtmGridOverlay el={{ ...el, w: imgW, h: imgH }} crs={ctx?.crs || ""} /></div>}
@@ -3313,6 +3318,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   // TASKS.csv #19 — shapes/annotation tools
   if (el.type === "drillplan") return ( /* TASKS.csv #1639 */
     <div style={{ ...wrap, width: el.w, height: el.h, border: frameBorder(el), boxSizing: "content-box" }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
+      {warnLine}
       <DrillPlanElement el={el} collars={ctx?.collars || []} gridCaption={ctx?.gridCaption || ""} assays={ctx?.assays || null} assayElements={ctx?.assayElements || null} plannedHoles={ctx?.plannedHoles || null} survey={ctx?.survey || null} desurveyMethod={ctx?.desurveyMethod || null} displayUnits={ctx?.displayUnits || null} mapLayers={ctx?.mapLayers || null} boundaries={ctx?.boundaries || null} />{/* #5247 */}{/* gridCaption: #2301; assays: #2473; displayUnits: #3382 */}
       {handles}
     </div>
