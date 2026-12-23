@@ -182,7 +182,7 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
       <defs><clipPath id={`dp_${el.id}`}><rect x="0" y="0" width={d.w} height={d.h} /></clipPath></defs>
       <g clipPath={`url(#dp_${el.id})`}>
         {layerDrawing.length > 0 && <g transform={`scale(${PATH_SCALE})`} data-plan-layers>{layerDrawing.map((p, i) => p.kind === "fill"
-          ? <path key={i} d={p.d} fill={p.colour} fillOpacity={p.opacity} fillRule={p.evenodd ? "evenodd" : undefined} stroke={p.edge || "none"} strokeWidth={p.width * PATH_T} strokeLinejoin="round" />
+          ? <path key={i} d={p.d} fill={p.colour} fillOpacity={p.opacity} stroke={p.edge || "none"} strokeWidth={p.width * PATH_T} strokeLinejoin="round" />
           : <path key={i} d={p.d} fill="none" stroke={p.colour} strokeOpacity={p.opacity} strokeWidth={(p.kind === "point" ? POINT_PX : p.width) * PATH_T} strokeLinecap="round" strokeLinejoin="round" />)}</g>}{/* #5247 — d is in tenths of a px */}
         {grid && <g stroke="#d5dae1" strokeWidth={0.6}>{grid.xs.map((t) => <line key={`gx${t.px}`} x1={t.px} y1={0} x2={t.px} y2={d.h} />)}{grid.ys.map((t) => <line key={`gy${t.px}`} x1={0} y1={t.px} x2={d.w} y2={t.px} />)}</g>}{/* #2301 */}
         {grid && (() => { /* #2738 — a white box behind each label, not a stroked halo (one text per label in the PDF) */
