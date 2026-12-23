@@ -1,4 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5427
 // TASKS.csv #284 (Micromine-specialist review) — comma-decimal (European-locale) CSV values silently
 // became NaN and their whole row was dropped, with nothing telling the user why the row count came
 // back short.
@@ -33,6 +34,15 @@ const COMMA_DECIMAL = /^[+-]?\d{1,3}(?:\.\d{3})*,\d+$|^[+-]?\d+,\d+$/;
 const QUALIFIED = /^((?:[<>]=?|[≤≥])?)\s*(.*?)\s*((?:%|\*+)?)$/s;
 const parts = (s) => QUALIFIED.exec(s.trim()).slice(1);
 
+// TASKS.csv #5427 — in a ';' or tab file the comma separates nothing, so whole numbers are no evidence against it: From / To 0, 1, 2, 3 and '10,5' stayed
+// text and the import lost those rows. There (open: true) a column of numbers and single commas is decimal when one of them is no thousands group
+// ('10,5'), or when another column of the file settles it. A column with words, or with a cell of two commas ('1,234,567', '10,12,14'), one headed
+// as codes, and hole / sample ids keep the rule above (an id is never converted).
+const NO_VALUE = /^(?:[<>≤≥].*|-+|na|n\/a|n\.a\.?|nd|n\.d\.?|ns|n\/s|nr|null|nan|x|bdl|lns|is|nss)$/i;
+const CODE_HEADER = /(?:^|[^a-z])(?:cod(?:e|es|igos?)?|códigos?|lith\w*|lito\w*|rock\w*|units?|types?|tipos?|class\w*|zones?|zonas?|flags?|lists?|groups?|batch\w*|comments?|notes?|remarks?|obs|observa\w*|desc\w*)(?![a-z])/i;
+const LIST_HEADER = /(?:^|[^a-z])(?:cod(?:e|es|igos?)?|códigos?|lists?)(?![a-z])/i;
+const MEASURE_HEADER = /depth|prof|from|desde|hasta|east|north|elev|azi|dip|(?:^|[^a-z])(?:to|de|a|até|ate)$/i; // 'Lith_From', 'Zone depth' are measures
+
 // Splits out the fractional digits after the comma, for the 3-digit ambiguity test above.
 function fractionDigits(s) {
   const i = s.indexOf(",");
@@ -46,45 +56,54 @@ export function parseCommaDecimal(s) {
 }
 
 // Inspects a flat array of Papa-Parse row objects and reports, per column, whether it looks like a
-// comma-decimal numeric column. Pure: does not modify `rows`.
+// comma-decimal numeric column. Pure: does not modify `rows`. open: the file's separator is not the comma (#5427).
 // Returns { convert: [{column, count, sample}], ambiguous: [{column, count, sample}] }.
-export function detectCommaDecimalColumns(rows) {
-  const tally = commaColumns();
+export function detectCommaDecimalColumns(rows, opts) {
+  const tally = commaColumns(opts);
   // Papa with header:true gives every row the same keys, but a ragged file can still vary — union the
   // keys over a bounded sample rather than trusting row 0 alone.
   const keys = new Set();
   for (let i = 0; i < Math.min(rows?.length || 0, 50); i++) Object.keys(rows[i] || {}).forEach((k) => keys.add(k));
-  for (const key of keys) for (const r of rows) tally.cell(key, r?.[key]);
+  for (const key of keys) {
+    if (!rows.some((r) => { const v = r?.[key]; return typeof v === "string" && v.includes(","); })) continue; // #5427 — no comma, nothing to judge
+    for (const r of rows) tally.cell(key, r?.[key]);
+  }
   return tally.found();
 }
 
 // TASKS.csv #5424 — the same judgement over rows that are not kept (the composite on import reads a table row by row, and needs its columns
 // settled first): cell(column, value) for each, then found() -> { convert, ambiguous }
-export function commaColumns() {
+export function commaColumns({ open = false } = {}) {
   const cols = new Map();
   const cell = (key, v) => {
     if (v == null || v === "") return;
     let c = cols.get(key);
-    if (!c) cols.set(key, (c = { commas: 0, numbers: 0, unambiguous: 0, proof: false, sample: null }));
-    if (typeof v === "number") { c.numbers++; return; }
-    if (typeof v !== "string" || !v.includes(",")) return;
+    if (!c) cols.set(key, (c = { commas: 0, numbers: 0, unambiguous: 0, proof: false, sample: null, points: 0, words: 0, lists: 0 }));
+    if (typeof v === "number") { c.numbers++; if (v % 1) c.points++; return; }
+    if (typeof v !== "string") return;
+    if (!v.includes(",")) { if (open && (v.length > 12 || (v.trim() && !NO_VALUE.test(v.trim())))) c.words++; return; }
     const t = v.trim(), [sign, n] = parts(t);
-    if (!COMMA_DECIMAL.test(n)) return;
+    if (!COMMA_DECIMAL.test(n)) { if (/^[+-]?\d+(?:,\s*\d+){2,}$/.test(n)) c.lists++; else c.words++; return; }
     c.commas++;
     if (c.sample === null) c.sample = t;
     const zero = /^[+-]?0,/.test(n); // #4672 — nothing is grouped after a lone 0: '0,005' is a decimal
     if (fractionDigits(n) !== 3 || zero) { c.unambiguous++; if (sign || zero) c.proof = true; }
   };
   const found = () => {
-    const convert = [], ambiguous = [];
-    for (const [column, c] of cols) {
-      if (!c.commas) continue;
-      // "near-zero matching plain decimal": if Papa already turned most of this column into real
-      // numbers, the commas are far more likely to be thousands separators in an otherwise-US file
-      // than a locale convention, so leave it alone.
-      // (#4672 — except beside '<0,05' or '0,5': no thousands separator looks like that, and whole numbers around it left the limit unread)
-      if (c.commas < c.numbers && !c.proof) continue;
-      (c.unambiguous > 0 ? convert : ambiguous).push({ column, count: c.commas, sample: c.sample });
+    const convert = [], ambiguous = [], cand = [...cols].filter(([column, c]) => c.commas && !isIdentifierHeader(column));
+    // "near-zero matching plain decimal": if Papa already turned most of this column into real
+    // numbers, the commas are far more likely to be thousands separators in an otherwise-US file
+    // than a locale convention, so leave it alone.
+    // (#4672 — except beside '<0,05' or '0,5': no thousands separator looks like that, and whole numbers around it left the limit unread)
+    const usual = (c) => c.commas >= c.numbers || c.proof;
+    const numeric = (column, c) => open && !c.lists && c.words * 10 <= c.commas + c.numbers && (!CODE_HEADER.test(column) || MEASURE_HEADER.test(column)); // #5427
+    // codes as text: more words than numbers, a list of three, or a code / list column ('10,12' is two codes)
+    const text = (column, c) => open && !c.proof && !MEASURE_HEADER.test(column) && (c.words > c.commas + c.numbers || c.lists > 0 || LIST_HEADER.test(column));
+    const settled = open && cand.some(([column, c]) => c.unambiguous > 0 && !text(column, c) && (usual(c) || numeric(column, c))); // the file writes a decimal comma
+    for (const [column, c] of cand) {
+      const num = numeric(column, c);
+      if ((!usual(c) && !num) || text(column, c)) continue;
+      (c.unambiguous > 0 || (num && settled && !c.points) ? convert : ambiguous).push({ column, count: c.commas, sample: c.sample });
     }
     return { convert, ambiguous };
   };
@@ -120,8 +139,8 @@ export function commaConverter({ convert, ambiguous }) {
 // returns a human-readable note for the importer's existing notice/toast channel — the other half of
 // the finding was that the user got NO explanation at all, so a silent auto-fix would only be half
 // the job.
-export function normalizeCommaDecimals(rows) {
-  const { convert, ambiguous } = detectCommaDecimalColumns(rows);
+export function normalizeCommaDecimals(rows, opts) {
+  const { convert, ambiguous } = detectCommaDecimalColumns(rows, opts);
   if (!convert.length && !ambiguous.length) return { rows, note: "", converted: [], ambiguous: [] };
 
   const c = commaConverter({ convert, ambiguous });
