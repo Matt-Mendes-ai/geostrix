@@ -4,7 +4,7 @@ import { runSolidToolJob } from "./solidToolsJob.js";
 self.onmessage = (e) => {
   try {
     const result = runSolidToolJob(e.data);
-    self.postMessage({ result }, [result.positions, result.indices].filter(ArrayBuffer.isView).map((a) => a.buffer));
+    self.postMessage({ result }, [result, ...(result.units || [])].flatMap((x) => [x.positions, x.indices]).filter(ArrayBuffer.isView).map((a) => a.buffer));
   } catch (err) {
     self.postMessage({ error: String(err?.message || err) });
   }

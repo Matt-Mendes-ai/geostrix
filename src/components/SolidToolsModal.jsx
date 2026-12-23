@@ -62,7 +62,9 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const [tool, setTool] = useState(() => (hasTerrain || others.length ? "clip" : canCombine ? "combine" : sources.length ? "trim" : "clip")); // #4073 — pre-filled: what the data allows
   const [step, setStep] = useState(0);
   const [fill, setFill] = useState(false);
+  const [cutToo, setCutToo] = useState(false);
   const canMerge = !!(terrain?.bbox && groundAt && meClosed && !meClosed.closed); // an excavation is an open surface
+  const units = others.filter((s) => s.type !== "merged_ground" && surfaceClosure(s, meshOf) !== "open"); // #5358 — what the excavation can take from
   const cutterMesh = useMemo(() => {
     if (cutterId === "terrain") { if (!groundAt || !me) return null; return terrainPatchMesh(groundAt, meshBounds(me.positions, 0.05 * Math.max(1, Math.hypot(meshBounds(me.positions).x1 - meshBounds(me.positions).x0, meshBounds(me.positions).y1 - meshBounds(me.positions).y0)))); }
     return cutterId ? meshOf(cutterId) : null;
@@ -130,15 +132,27 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   };
   const runMerge = () => {
     if (!me || !canMerge) return;
-    run("merge", { terrain, fill }, (r) => {
+    const meshes = cutToo ? units.map((u) => { const m = meshOf(u.id); return m && { id: u.id, positions: m.positions, indices: m.indices }; }).filter(Boolean) : [];
+    run("merge", { terrain, fill, units: meshes }, (r) => {
       if (!r.ok || r.unchanged) { setMsg(nothingCut()); return; }
       const name = unique(tr("Ground with {s}", { s: solid.name }));
       onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: null, type: "merged_ground", closure: "open", color: "#8d6e63", tag: "ground", tip: name,
         params: { tool: "ground merge", source: solid.name, sourceId: solid.id, fill, cutM3: Math.round(r.cutM3), fillM3: Math.round(r.fillM3), rimGapM: Math.round(r.gapM), outsideTerrainShare: Math.round(r.offShare * 1000) / 1000, wholeTerrain: r.whole, spacing: r.spacing } });
+      // #5358 — a cut copy of each unit the excavation takes from, added in the same step (one undo), with its removed volume
+      const removed = (r.units || []).map((u) => {
+        const unit = units.find((s) => s.id === u.id);
+        if (u.failed) return { label: unit.name, value: tr("failed"), level: "some" };
+        if (!u.empty) {
+          const cutName = unique(tr("{s} below {c}", { s: unit.name, c: name }));
+          onAdd({ name: cutName, positions: u.positions, indices: u.indices, volumeM3: u.volumeM3, type: "clipped_solid", closure: resultClosure(u.closed, unit), color: "#7c4dff", tag: "clipped", tip: cutName,
+            params: { tool: "cut by ground merge", source: unit.name, sourceId: unit.id, cutter: name, removedM3: Math.round(u.removedM3), volumeM3: Math.round(u.volumeM3), closed: u.closed } });
+        }
+        return { label: unit.name, value: `−${fig(big(u.removedM3))} m³` };
+      });
       // one short line: the gap at the rim, the share off the terrain, the ground kept near the pit only
       const line = [r.gapM >= 1 && tr("Gap {v}", { v: `${Math.round(r.gapM).toLocaleString()} ${mapUnit()}`.trim() + ` (${Math.round((100 * r.gapM) / r.rimM)}%)` }),
         r.offShare >= 0.005 && tr("Off terrain {v}%", { v: Math.round(100 * r.offShare) }), !r.whole && tr("Near pit only")].filter(Boolean).join(" · ");
-      setDone({ name, volumeM3: null, closed: null, cutM3: r.cutM3, fillM3: fill ? r.fillM3 : null, notes: [line].filter(Boolean) });
+      setDone({ name, volumeM3: null, closed: null, cutM3: r.cutM3, fillM3: fill ? r.fillM3 : null, removed, notes: [line].filter(Boolean) });
       setStep(2);
     });
   };
@@ -171,7 +185,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <div style={note}><b>{tr("Clip")}</b> {tr("Keep the part of the solid on one side of a surface: a body cut at the ground, or ore trimmed at a fault. The surface inside the solid becomes the cap.")}</div>
       <div style={note}><b>{tr("Combine")}</b> {tr("Intersection (ore inside a stope shape), union (two lenses as one domain) or difference (a vein minus a dyke), each as a new solid with its volume. Both must be closed.")}</div>
       <div style={note}><b>{tr("Trim by distance")}</b> {tr("Keeps what is within, or beyond, a distance in plan from the holes shown or a line. On a steep body this is not the true distance.")}</div>
-      <div style={note}><b>{tr("Merge ground")}</b> {tr("One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher.")}</div>
+      <div style={note}><b>{tr("Merge ground")}</b> {tr("One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher. 'Cut units' adds a copy of each closed solid under the new ground, with the volume removed.")}</div>
       <div style={note}><b>{tr("Closed")}</b> {tr("A result is open only where the cut could not be closed, as when the surface ends inside the solid.")}</div>
       <div style={note}>{tr("The result is a new surface in Generated surfaces; the inputs are not changed. A grade-tonnage inside it (Block models › Grade-tonnage) needs it closed.")}</div>
     </details>
@@ -215,6 +229,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const setupMerge = (
     <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
       <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={fill} onChange={(e) => { setFill(e.target.checked); setMsg(null); }} />{tr("Fill too")}</label>
+      {units.length > 0 && <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={cutToo} onChange={(e) => setCutToo(e.target.checked)} />{tr("Cut units")}</label>}
     </div>
   );
   const clip = tool === "clip", trim = tool === "trim", merge = tool === "merge";
@@ -238,7 +253,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
     { key: "result", label: tr("Result"), render: () => (done ? (
       <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ fontWeight: 600 }}>{tr("Added \"{name}\".", { name: done.name })}</div>
-        <div style={{ maxWidth: 380 }}><StepNumbers rows={[done.cutM3 != null && { label: tr("Cut volume"), value: `${fig(big(done.cutM3))} m³` }, done.fillM3 != null && { label: tr("Fill volume"), value: `${fig(big(done.fillM3))} m³` }, done.volumeM3 != null && { label: tr("Volume"), value: `${fig(big(done.volumeM3))} m³` }, done.volumeM3 != null && { label: tr("Closed"), value: done.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: done.boundaryEdges }), level: done.closed ? undefined : "some" }, done.components > 1 && { label: tr("Bodies"), value: String(done.components) }]} /></div>
+        <div style={{ maxWidth: 380 }}><StepNumbers rows={[done.cutM3 != null && { label: tr("Cut volume"), value: `${fig(big(done.cutM3))} m³` }, done.fillM3 != null && { label: tr("Fill volume"), value: `${fig(big(done.fillM3))} m³` }, done.volumeM3 != null && { label: tr("Volume"), value: `${fig(big(done.volumeM3))} m³` }, done.volumeM3 != null && { label: tr("Closed"), value: done.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: done.boundaryEdges }), level: done.closed ? undefined : "some" }, done.components > 1 && { label: tr("Bodies"), value: String(done.components) }, ...(done.removed || [])]} /></div>
         {done.notes.map((n) => <div key={n} style={warn}>{n}</div>)}
       </div>
     ) : <div style={note}>{tr("Nothing added yet.")}</div>), primary: { label: tr("Done"), onClick: onClose } },

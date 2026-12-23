@@ -39,6 +39,46 @@ export function lowestAt(positions, indices, size) {
   };
 }
 
+// the excavation's triangles wound one way across each shared edge, then each connected part turned so that it faces up (into the air): the
+// walls' winding follows the floor's, and a side test against the new ground (cutUnits) reads right whatever the file had
+export function faceUp(positions, indices) {
+  const ids = new Map(), P = [], I = [];
+  for (const i of indices) {
+    const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2], k = `${x}|${y}|${z}`;
+    let id = ids.get(k);
+    if (id === undefined) { id = ids.size; ids.set(k, id); P.push(x, y, z); }
+    I.push(id);
+  }
+  const edges = new Map(), n = ids.size, key = (a, b) => (a < b ? a * n + b : b * n + a);
+  for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = I[t + e], b = I[t + ((e + 1) % 3)], k = key(a, b);
+    const list = edges.get(k);
+    if (list) list.push({ t, a }); else edges.set(k, [{ t, a }]);
+  }
+  const flipped = new Int8Array(I.length / 3).fill(-1);
+  for (let seed = 0; seed < I.length; seed += 3) {
+    if (flipped[seed / 3] >= 0) continue;
+    const part = [seed], stack = [seed];
+    flipped[seed / 3] = 0;
+    let up = 0;
+    while (stack.length) {
+      const t = stack.pop(), f = flipped[t / 3], a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+      up += (f ? -1 : 1) * ((P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a]));
+      for (let e = 0; e < 3; e++) {
+        const p = I[t + e], q = I[t + ((e + 1) % 3)];
+        for (const o of edges.get(key(p, q))) {
+          if (flipped[o.t / 3] >= 0) continue;
+          flipped[o.t / 3] = (o.a === p) !== !!f ? 1 : 0; // the same direction along the edge means one of the two is turned
+          part.push(o.t); stack.push(o.t);
+        }
+      }
+    }
+    if (up < 0) for (const t of part) flipped[t / 3] ^= 1;
+  }
+  for (let t = 0; t < I.length; t += 3) if (flipped[t / 3]) { const s = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = s; }
+  return { positions: Float64Array.from(P), indices: Uint32Array.from(I) };
+}
+
 // the edges used once: the excavation's own edge
 function rimEdges(positions, indices) {
   const seen = new Map(), P = (i) => [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
@@ -74,7 +114,8 @@ const meshOfClip = (r, P, I) => {
 // excavation: { positions, indices } (an open surface); groundAt(x, y) -> elevation, NaN off the terrain; terrainBbox [x0, y0, x1, y1];
 // step: the terrain's node spacing. -> { ok: true, positions, indices, cutM3, fillM3, rimM, gapM, offShare, whole, spacing }
 //   | { ok: true, unchanged } (nothing below the ground) | { ok: false, reason: "off-terrain" }
-export function mergeWithGround(excavation, groundAt, terrainBbox, step, { fill = false, cap = GROUND_TRIANGLE_CAP } = {}) {
+export function mergeWithGround(mesh, groundAt, terrainBbox, step, { fill = false, cap = GROUND_TRIANGLE_CAP } = {}) {
+  const excavation = faceUp(mesh.positions, mesh.indices);
   const foot = meshBounds(excavation.positions, 0);
   if (!(step > 0) || !terrainBbox || foot.x1 < terrainBbox[0] || foot.x0 > terrainBbox[2] || foot.y1 < terrainBbox[1] || foot.y0 > terrainBbox[3]) return { ok: false, reason: "off-terrain" };
   const grid = groundGrid(terrainBbox, foot, step, cap);

@@ -17371,5 +17371,8 @@
   "Off terrain {v}%": "خارج التضاريس {v}%",
   "Near pit only": "قرب الحفرة فقط",
   "Keeps what is within, or beyond, a distance in plan from the holes shown or a line. On a steep body this is not the true distance.": "يبقي ما هو ضمن مسافة أفقية من الثقوب الظاهرة أو خط، أو ما هو أبعد منها. في الأجسام شديدة الانحدار ليست هذه المسافة الحقيقية.",
-  "One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher.": "سطح أرض جديد واحد: التضاريس، مع الحفرية حيث تكون أخفض. «مع الردم» يأخذها أيضًا حيث تكون أعلى."
+  "One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher. 'Cut units' adds a copy of each closed solid under the new ground, with the volume removed.": "سطح أرض جديد واحد: التضاريس، مع الحفرية حيث تكون أخفض. «مع الردم» يأخذها أيضًا حيث تكون أعلى. «قص الوحدات» يضيف نسخة من كل مجسم مغلق تحت الأرض الجديدة، مع الحجم المزال.",
+  "Cut units": "قص الوحدات",
+  "failed": "فشل",
+  "{s} below {c}": "{s} تحت {c}"
 }

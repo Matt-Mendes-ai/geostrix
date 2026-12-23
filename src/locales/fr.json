@@ -17371,5 +17371,8 @@
   "Off terrain {v}%": "Hors terrain {v}%",
   "Near pit only": "Près de la fosse seulement",
   "Keeps what is within, or beyond, a distance in plan from the holes shown or a line. On a steep body this is not the true distance.": "Garde ce qui est à moins, ou à plus, d'une distance en plan des forages affichés ou d'une ligne. Sur un corps raide, ce n'est pas la distance réelle.",
-  "One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher.": "Une nouvelle surface du terrain : le terrain, avec l'excavation là où elle est plus basse. « Remblayer aussi » la prend aussi là où elle est plus haute."
+  "One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher. 'Cut units' adds a copy of each closed solid under the new ground, with the volume removed.": "Une nouvelle surface du terrain : le terrain, avec l'excavation là où elle est plus basse. « Remblayer aussi » la prend aussi là où elle est plus haute. « Couper les unités » ajoute une copie de chaque solide fermé sous le nouveau terrain, avec le volume retiré.",
+  "Cut units": "Couper les unités",
+  "failed": "échec",
+  "{s} below {c}": "{s} sous {c}"
 }
