@@ -2,6 +2,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import React, { useMemo, useState } from "react";
 import { Plus, Trash2, RotateCcw } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 import { backdropProps } from "../lib/modalStyles.js";
 import { seedBreaks, nextDarkerClassColor, majorComponentSteps, logClassLimits } from "../lib/colorRamp.js"; // TASKS.csv #319 / #476; #701; #2935
 import { roundBreaks, addClassLimit } from "../lib/assayClasses.js"; // TASKS.csv #2519
@@ -82,6 +83,7 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
   // the Help card; the note on the samples sitting at half a detection limit stays seen on Classes.
   const [at, setAt] = useState(0);
   const heading = tr("Style {symbol}", { symbol }); // the dialog's name, seen (a JSX title= would count it as a tooltip)
+  useProjectDraft(cutoff !== "" ? heading : null, onClose); // TASKS.csv #5436 — a grade typed and not yet made a class limit (the rest is applied as made)
   const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 };
   const help = (
     <details open>

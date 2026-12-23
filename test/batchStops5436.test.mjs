@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { app, asked, asks, tables, cleanUp } from "./helpers/dbReloadHarness.mjs";
 import { importOmfFile } from "../src/modules/viewer/omfImport.js";
+import { importBatch } from "../src/lib/importBatch.js";
 
 test.after(cleanUp);
 
@@ -29,4 +30,23 @@ test("an OMF read after another project was shown adds nothing", async () => {
   const file = { name: "syn.omf", size: 10, arrayBuffer: async () => new ArrayBuffer(10) };
   assert.deepEqual(await importOmfFile(file, { ...env, gone: () => true }), { added: 0 });
   assert.equal(added.length, 0);
+});
+
+test("the message counts the files imported and left out, once", () => {
+  const said = [];
+  let same = true;
+  const gone = importBatch(() => same, (text) => said.push(text));
+  gone.expect(5); gone.took(); gone.took();
+  assert.equal(gone(), false);
+  same = false;
+  assert.equal(gone(true), true);
+  assert.deepEqual(said, [], "quiet: nothing was waiting");
+  assert.equal(gone(), true);
+  gone(); gone.leave();
+  assert.deepEqual(said, ["Another project was opened (files imported: 2, left out: 3)."]);
+  const one = importBatch(() => false, (text) => said.push(text));
+  one.leave();
+  assert.equal(said.length, 1, "a single file closed by the question says nothing");
+  one();
+  assert.equal(said[1], "Another project was opened: what was still waiting to be imported was left out.");
 });

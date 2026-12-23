@@ -30,7 +30,7 @@ export function useImportPipeline(ctx) {
   const env = useRef(null);
   env.current = { ctx, h: { viewerUiState, addVoxelModel, addOmfObject, voxelCellBudget, fillCodeDictionary, recordImportLeftOut, storeAssays, layerPicker, setLayerPicker, batchRowsRef, commitBusyRef, importQueueRef, importQueueTotalRef, importActiveRef, assayHandoffRef, surfaceHandoffRef, queueLogRef, sampleLoading, setSampleLoading, undoCheckpoint } };
   // TASKS.csv #5436 — an import dialog, and the files waiting behind it, belong to the project they were opened in
-  useProjectDraft(null, () => { if (importActiveRef.current) importQueueRef.current.drop?.(); setLayerPicker(null); env.current.ctx.setImportModal?.(null); });
+  useProjectDraft(null, () => { if (importActiveRef.current) { importQueueRef.current.gone?.leave?.(); importQueueRef.current.drop?.(); } setLayerPicker(null); env.current.ctx.setImportModal?.(null); });
   // the body, built with the latest render's values, then the call; a failed chunk load is said, not swallowed
   // TASKS.csv #3931 — a drop while a project is coming forward (a tab switch expanding its tables) waits for it, then goes into that project: every pipeline call (a drop, Add data, a sample, the start dialog, a commit) runs after it, with the latest render's values
   const { projectLoading, whenProjectLoaded } = useStore();

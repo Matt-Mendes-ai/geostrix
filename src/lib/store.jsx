@@ -36,6 +36,7 @@ import { noteRemovedLayers, releaseUnheld, noteRemovedItems, releaseUnheldItems,
 import { useLatestCallback } from "./useLatestCallback.js"; // TASKS.csv #2769 follow-up — callbacks that keep only the current render's scope (the file says why)
 import { sectionWindowsMayClose, EXPORT_RESULT_EVENT } from "./desktop.js"; // TASKS.csv #2620; EXPORT_RESULT_EVENT: #2806
 import { leaveProjectWindows } from "./leaveGuard.js"; // TASKS.csv #5435
+import { importBatch } from "./importBatch.js"; // TASKS.csv #5436
 import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
@@ -1815,12 +1816,7 @@ export function StoreProvider({ children }) {
   // gone() before each next one (and after an await, before anything is added): true once another project is shown, said once unless quiet.
   const startBatch = useCallback(() => {
     const tok = getProjectToken();
-    let told = false;
-    return (quiet = false) => {
-      if (isSameProject(tok)) return false;
-      if (!told && !quiet) { told = true; setJobNotes((p) => [...p.slice(-2), { id: `batch_${Date.now()}`, level: "warning", text: tr("Another project was opened: what was still waiting to be imported was left out.") }]); }
-      return true;
-    };
+    return importBatch(() => isSameProject(tok), (text) => setJobNotes((p) => [...p.slice(-2), { id: `batch_${Date.now()}`, level: "warning", text }]));
   }, []); // both stable
   // After each render: the shown tab holds the live key; a key no tab holds any more is a project closed (its tab gone) or replaced (its tab holds
   // another now: File > Open into the empty tab, a reprojection): its jobs are cancelled. Then the jobs waiting for the shown project land.

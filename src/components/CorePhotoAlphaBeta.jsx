@@ -2,6 +2,7 @@
 // click) or is typed (typing wins); the line beta is measured from (bottom or top of the hole, #427 / #548) defaults to the project's own. Each pick is one layers.structure row
 // (lib/corePhotos/alphaBetaPick.js) carrying this photo's root + rel. Nothing is drawn on the picture.
 import React, { useMemo, useState } from "react";
+import { useProjectDraft } from "../lib/leaveGuard.js";
 import { t as tr } from "../lib/i18n.js";
 import { useStore } from "../lib/store.jsx";
 import { rowsOf } from "../lib/rowTable.js";
@@ -16,6 +17,7 @@ export default function AlphaBetaPanel({ photo, depth, setDepth }) {
   const [alpha, setAlpha] = useState(""), [beta, setBeta] = useState("");
   const [ref, setRef] = useState(() => defaultRef(structure));
   const [msg, setMsg] = useState("");
+  useProjectDraft(alpha !== "" || beta !== "" ? tr("Core and RC chip photos") : null, () => {}); // TASKS.csv #5436 — typed, not yet added; the viewer's host closes it
   const mine = useMemo(() => picksOfPhoto(structure, photo), [structure, photo.root, photo.rel]);
   const add = () => {
     const collar = (collars || []).find((c) => c.hole_id === photo.hole_id) || null;

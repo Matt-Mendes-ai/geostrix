@@ -69,5 +69,5 @@ export default function BlockModelMappingModal({ fileName, headers, numeric, row
       ) },
   ];
   const heading = tr("Block model columns — {fileName}", { fileName }); // the dialog's name, seen (a JSX title= would count it as a tooltip)
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(520px, 94vw)" overlayProps={backdropProps(null)} />;
+  return <StepDialog asks title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(520px, 94vw)" overlayProps={backdropProps(null)} />;
 }

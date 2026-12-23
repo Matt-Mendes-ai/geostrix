@@ -66,7 +66,7 @@ function LinePicker({ sections, nearest, lineSrc, setLineSrc, drawing, setDrawin
 export default function SectionGeorefModal({ sections = [], onImport, onClose, rlOffset = null, collars = [], images = [], moveImage = null, onMove }) { // rlOffset: TASKS.csv #3880 — the mine grid's RL datum (grid RL - elevation), when the project has one
   const [img, setImg] = useState(null); // { bitmap, width, height }
   const [points, setPoints] = useState([]); // [{ id, px, py, h, h2, z }]  h: the value typed; h2: the other horizontal axis (optional)
-  const leave = useLeaveGuard(onClose, points.length > 0, { message: () => tr("Close and lose the points you placed?") }); // TASKS.csv #5397
+  const leave = useLeaveGuard(onClose, points.length > 0, { message: () => tr("Close and lose the points you placed?"), name: tr("Georeference a section") }); // TASKS.csv #5397
   const [hKindUser, setHKindUser] = useState(null); // the override; null = detected from the numbers
   const [second, setSecond] = useState(false); // the "+ Northing" / "+ Easting" column
   const [cross, setCross] = useState(""); // the one northing (or easting) of a line given by eastings (northings) alone

@@ -247,7 +247,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
       primary: { label: rep ? tr(rep.ok === 1 ? "Add 1 photo" : "Add {n} photos", { n: rep.ok }) : addWord, disabled: !rep || rep.ok === 0, onClick: add, attrs: { "data-photos-add": "" } },
       hint: rep && rep.ok === 0 ? tr("None ready") : undefined },
   ];
-  return <StepDialog title={addWord} onClose={onClose} steps={steps} at={at} onAt={setAt} error={error} zIndex={80} width="min(860px, 96vw)" />;
+  return <StepDialog asks title={addWord} onClose={onClose} steps={steps} at={at} onAt={setAt} error={error} zIndex={80} width="min(860px, 96vw)" />;
 }
 
 // three names of the folder read with the patterns: the first, the middle and the last that fit, else the first that do not

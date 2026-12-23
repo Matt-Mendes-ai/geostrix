@@ -17337,5 +17337,6 @@
   "Open the saved file": "Abrir el archivo guardado",
   "Another project is shown now: this table was not saved.": "Ahora se muestra otro proyecto: esta tabla no se guardó.",
   "Another project was opened: what was still waiting to be imported was left out.": "Se abrió otro proyecto: lo que aún esperaba para importarse se dejó fuera.",
-  "{what}: not finished, and not saved.": "{what}: sin terminar y sin guardar."
+  "{what}: not finished, and not saved.": "{what}: sin terminar y sin guardar.",
+  "Another project was opened (files imported: {done}, left out: {left}).": "Se abrió otro proyecto (archivos importados: {done}, omitidos: {left})."
 }

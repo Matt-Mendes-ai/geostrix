@@ -11,15 +11,15 @@ let answer = "keep";
 registerConfirmHost((req) => { asked.push(req.message); req.resolve(answer); });
 const draft = (work) => { const d = { cleared: 0 }; d.off = addDraft({ current: { work, discard: () => { d.cleared++; } } }); return d; };
 
-test("Keep editing keeps the project and clears nothing; Don't save goes on and clears all", async () => {
+test("one question names all the work: Keep editing clears nothing; Don't save goes on and clears all", async () => {
   const empty = draft(null), line = draft("Interpretation line"), form = draft("Planned hole");
   answer = "keep";
   assert.equal(await leaveProjectWindows(), false);
   assert.deepEqual([asked.length, empty.cleared, line.cleared, form.cleared], [1, 0, 0, 0]);
   asked.length = 0; answer = "discard";
   assert.equal(await leaveProjectWindows(), true);
-  assert.deepEqual([asked.length, empty.cleared, line.cleared, form.cleared], [2, 1, 1, 1]);
-  assert.match(asked[0], /^Interpretation line: /);
+  assert.deepEqual([asked.length, empty.cleared, line.cleared, form.cleared], [1, 1, 1, 1]);
+  assert.match(asked[0], /^Interpretation line · Planned hole: /);
   for (const d of [empty, line, form]) d.off();
 });
 

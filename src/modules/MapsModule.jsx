@@ -70,6 +70,7 @@ export default function MapsModule() {
       }
       const files = routes.raster.map((n) => byName.get(n)), others = [...routes.other, ...grouped.unmatched.map((f) => f.name)];
       const toViewer = [], notes = [];
+      gone.expect?.(files.length + routes.table.length + routes.vector.length);
       const crsReady = !!project?.epsg && project?.crsSet !== false; // an unset project CRS: the 3D view's import adopts the file's (#607)
       // TASKS.csv #3342 (Galore Creek review) — a CSV with X / Y (or longitude / latitude) and no hole id is a table of points (stations,
       // electrodes, pads, sample sites): asked, it becomes a point layer in Map layers; otherwise it opens the 3D view's import as before
@@ -90,6 +91,7 @@ export default function MapsModule() {
         const twin = sameMapLayer(mapLayers, layer);
         if (twin) { notes.push(tr("{name} is already in Map layers as \"{layer}\" ({features}): not added again.", { name: n, layer: twin.name, features: featureCountText(layer.features.length, layer.geomType) })); continue; }
         addMapLayer({ ...layer, drapeMode: "terrain" });
+        gone.took?.();
         notes.push(tr("{name}: {features} added to Map layers as points, {crsNote}.", { name: n, features: featureCountText(layer.features.length, layer.geomType), crsNote: layer.crsNote }) + (layer.skipped ? " " + tr("{n} row(s) without coordinates were left out.", { n: layer.skipped.toLocaleString() }) : ""));
       }
       for (const n of routes.vector) {
@@ -104,6 +106,7 @@ export default function MapsModule() {
         const twin = sameMapLayer(mapLayers, layer);
         if (twin) { notes.push(tr("{name} is already in Map layers as \"{layer}\" ({features}): not added again.", { name: f.name, layer: twin.name, features: featureCountText(layer.features.length, layer.geomType) })); continue; }
         addMapLayer({ ...layer, drapeMode: "terrain" });
+        gone.took?.();
         notes.push(tr("{name}: {features} added to Map layers, {crsNote}.", { name: f.name, features: featureCountText(layer.features.length, layer.geomType), crsNote: layer.crsNote }));
       }
       if (gone()) return; // #5436

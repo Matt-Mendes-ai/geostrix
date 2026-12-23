@@ -591,6 +591,7 @@ export default function RasterModule({ embedded = false } = {}) {
     if (set.images.length > 1) { // TASKS.csv #4253 (10) — one at a time, and one notice for the set: each file's first sentence (a failure whole, a CRS that was assumed whole), not the last file's 150 words
       (async () => {
         const out = [], gone = startBatch(); // #5436
+        gone.expect?.(set.images.length);
         for (const { file, world, xml, prj, gi } of set.images) { if (gone()) return; await importRaster(file, world, xml, prj, out, gi); }
         if (!out.length || gone()) return;
         const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));

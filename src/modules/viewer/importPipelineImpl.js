@@ -1254,10 +1254,10 @@ export function makeImportPipeline(ctx, h) {
   };
   const commitImportOnce = async () => {
     undoCheckpoint?.(); // TASKS.csv #3616 — the edit before this import is its own undo step, and each file of a drop is one (survey + density went in one Undo)
-    const gone = startBatch(); // #5436 — the CRS picker, among others, is taken down when another project is shown
+    const gone = startBatch(), queued = importActiveRef.current; // #5436 — the CRS picker, among others, is taken down when another project is shown
     await askCrsForCollars(importModal); // #615
     await loadPerMineral(importModal.target); // #3205
-    if (gone()) return;
+    if (gone(queued)) return; // a queue says it itself, with its counts
     if (!tableBuild && (importModal.logTable || (importModal.allRows?.length || 0) >= LOG_TABLE_MIN)) tableBuild = (await import("../../lib/rowTableBuild.js")).tableFromRows; // #3140 step 2
     // TASKS.csv #412 — feet and local mine grid are applied to the raw rows before the normal import.
     let modalData = importModal;
@@ -1275,13 +1275,14 @@ export function makeImportPipeline(ctx, h) {
       }
     }
     modalData = await prepared(modalData);
-    if (!modalData || gone()) return;
+    if (!modalData || gone(queued)) return;
     const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
     if (done === null) { importQueueRef.current.gone?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
     const comp = done === false || modalData.noCompanion ? null : companionLayer(modalData.target, modalData.headers, modalData.allRows, modalData.mapping);
     if (comp) { await commitImportData({ ...modalData, target: comp.target, mapping: { ...modalData.mapping, value: comp.column }, customFields: [], unseen: true, companion: true }); setNotices((p) => [...p, `${modalData.fileName}: ${tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) })}.`]); }
     const asked = (queueLogRef?.current || []).filter((e) => e.outcome === "asked").pop(); if (asked) asked.outcome = "imported"; // #3071
+    if (queued && done !== false) importQueueRef.current.gone?.took?.();
     setImportModal(null);
     processImportQueue();
   };
@@ -1378,7 +1379,7 @@ export function makeImportPipeline(ctx, h) {
       // question or double-import the same file.
       if (meta?.layerOptions) { logQueue(fileShown(file), "asked"); setLayerPicker({ file, options: meta.layerOptions }); return; } // logQueue: #3071
       if (err || !data || !data.length) { logQueue(fileShown(file), "unread"); setNotices((p) => [...p, unreadNotice(file, err)]); processImportQueue(); return; }
-      if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then(() => processImportQueue()); return; } // #609; the queue goes on when this one is done (#3957)
+      if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then(() => { queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
       const headers = meta?.headers || Object.keys(data[0]);
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
       if (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data)) { // file.name: #1105; data: #2185; soils: #2268
@@ -1432,7 +1433,7 @@ export function makeImportPipeline(ctx, h) {
           if (unitPlanOf(modalData).mode === "ask") { ask(); return; } // #5400 — the CRS chosen just now is in feet
           logQueue(fileShown(file), "imported"); // #3071
           const inMetres = await prepared(modalData); // #5400, #5406
-          if (await commitImportData({ ...inMetres, customFields: extras, unseen: true }) === null) { queue.gone?.(); dropQueue(); return; } // #615; unseen: #715 — no dialog, so its defaults are assumptions. null: #5435 taken down
+          if (await commitImportData({ ...inMetres, customFields: extras, unseen: true }) === null) { queue.gone?.(); dropQueue(); return; } else queue.gone?.took?.(); // #615; unseen: #715 — no dialog, so its defaults are assumptions. null: #5435 taken down
           if (comp) await commitImportData({ ...inMetres, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true });
           const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : "", comp ? tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: LAYER_META[comp.target]?.label || comp.target }) : ""].filter(Boolean);
           if (said.length) setNotices((p) => [...p, `${fileShown(file)}: ${said.join("; ")}.`]);
@@ -1486,14 +1487,15 @@ export function makeImportPipeline(ctx, h) {
     e.preventDefault(); setDragOver(false);
     const gone = startBatch(); // TASKS.csv #5436 — asked before each next file of this drop
     const grouped = groupShapefileParts(Array.from(e.dataTransfer.files || [])); // #600: loose .shp + .dbf/.prj
+    gone.expect?.(grouped.files.filter((f) => /\.(vo|gpx|geojson|omf|tiff?|gxf|grd|ers|dxf|obj|ts|gp|pl|str|dtm|csv|zip|gpkg|shp|kml|kmz|xlsx|las)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
-    for (const f of voFiles) { if (gone()) return; (await importVoxet(f, grouped.files)).forEach((name) => voSide.add(name)); }
+    for (const f of voFiles) { if (gone()) return; (await importVoxet(f, grouped.files)).forEach((name) => voSide.add(name)); gone.took?.(); }
     // TASKS.csv #3895 — Open Mining Format: the same reader as Geophysics > OMF (viewer/omfImport.js, loaded on the first .omf)
     const lonLatFiles = grouped.files.filter((f) => /\.(gpx|geojson)$/i.test(f.name)); // TASKS.csv #4127 — to Map layers, as a KML's dialog button does (#4107); a .json is not taken for GeoJSON
-    for (const f of lonLatFiles) { if (gone()) return; await addLonLatFile(f); }
+    for (const f of lonLatFiles) { if (gone()) return; await addLonLatFile(f); gone.took?.(); }
     const omfFiles = grouped.files.filter((f) => /\.omf$/i.test(f.name));
-    if (omfFiles.length) { const { importOmfFile } = await import("./omfImport.js"); for (const f of omfFiles) { if (gone()) return; await importOmfFile(f, { gone, project, cellBudget: h.voxelCellBudget, addOmfObject: h.addOmfObject, addVoxelModel, setNotices }); } }
+    if (omfFiles.length) { const { importOmfFile } = await import("./omfImport.js"); for (const f of omfFiles) { if (gone()) return; await importOmfFile(f, { gone, project, cellBudget: h.voxelCellBudget, addOmfObject: h.addOmfObject, addVoxelModel, setNotices }); gone.took?.(); } }
     // TASKS.csv #600 (40958Z) — grids (.tif/.gxf), CAD lines / solids (.dxf) and .obj solids dropped here used to
     // be refused ("Only .csv … can be dropped") although the Browser panel and the Raster / 3D Modelling buttons
     // import them: they go to those same handlers (importBrowserFile / importSolidFile), outside the table queue.
@@ -1506,7 +1508,7 @@ export function makeImportPipeline(ctx, h) {
     const sideOf = (f) => rasterSides.images.find((i) => i.file === f) || {};
     grouped.unmatched = grouped.unmatched.filter((f) => !sideUsed.has(f));
     const sideInFiles = grouped.files.filter((f) => sideUsed.has(f)).length;
-    for (const f of direct) { if (gone()) return; if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else if (/\.dtm$/i.test(f.name)) importSolidFile(f, grouped.files); else await importBrowserFile(f, undefined, sideOf(f)); }
+    for (const f of direct) { if (gone()) return; if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else if (/\.dtm$/i.test(f.name)) importSolidFile(f, grouped.files); else await importBrowserFile(f, undefined, sideOf(f)); gone.took?.(); }
     // TASKS.csv #1992 — a GOCAD VSet (points with properties) is a point survey: read on the Geophysics tab
     const vsNames = grouped.files.filter((f) => /\.vs$/i.test(f.name)).map((f) => f.name);
     // TASKS.csv #1991 — a Leapfrog .msh is a solid; a UBC-GIF tensor mesh (also .msh, text 'NX NY NZ') is a block model mesh
@@ -1588,6 +1590,7 @@ export function makeImportPipeline(ctx, h) {
           const { xlsxToCsvFilesAsync, mergedNote } = await import("../../lib/xlsx.js"); // #552; in a worker: #1671
           const sheets = await xlsxToCsvFilesAsync(new Uint8Array(await f.arrayBuffer()), f.name);
           setNotices((p) => [...p, notice("{name}: {sheets} sheet(s) with data — {v}. Each is imported like a CSV.", { name: f.name, sheets: sheets.length, v: sheets.map((s) => `${s.sheet} (${s.rows})`).join(", ") })]);
+          gone.expect?.(sheets.length - 1);
           sheets.forEach((s) => expanded.push(sheetFile(s))); // #4162 — the key is the name, the workbook and sheet are what is shown
           { const m = sheets.find((x) => x.merged)?.merged; const mn = m ? mergedNote(m) : ""; if (mn) setNotices((p) => [...p, `${f.name}: ${mn}`]); } // TASKS.csv #4146 — the hole sheets read as one table, the QAQC / statistics sheets left out
         } catch (err) { setNotices((p) => [...p, readFailure([{ file: f, error: err }])]); }
@@ -1737,6 +1740,7 @@ export function makeImportPipeline(ctx, h) {
       batchRowsRef.current = new WeakSet(); // #605
       importQueueTotalRef.current = files.length;
       importQueueRef.current = Object.assign(files, { gone: startBatch(), drop: dropQueue }); // #5436
+      importQueueRef.current.gone.expect?.(files.length);
       processImportQueue();
       return true;
     } catch (err) {

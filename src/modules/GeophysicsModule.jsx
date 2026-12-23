@@ -123,6 +123,7 @@ import { headerlessTable } from "../lib/headerlessTable.js"; // TASKS.csv #3805
 import { onHolesRoutes } from "../lib/downholeLogs.js"; // TASKS.csv #3813
 import { tableRefusal } from "../lib/tableRefusal.js"; // TASKS.csv #3320 — a table the picker cannot use (one column, a DC / IP reading file)
 import { t as tr } from "../lib/i18n.js";
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 import { decadesBetween, isLogSpaced, logViridisStops } from "../lib/pointSurveyScale.js"; // TASKS.csv #1787
 import { surveyMetaFor } from "../lib/surveyLegendDefault.js"; // TASKS.csv #3323
 import { sampleSurveyOnHoles } from "../lib/surveyOnHoles.js"; // TASKS.csv #3324
@@ -373,6 +374,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [webLayerDefaultBbox, setWebLayerDefaultBbox] = useState(null); // [lonMin,latMin,lonMax,latMax] | null — TASKS.csv #127
   const [voxelError, setVoxelError] = useState(null);
   const [bmPending, setBmPending] = useState(null); // TASKS.csv #410 — a parsed block-model CSV awaiting column confirmation
+  useProjectDraft(null, () => setBmPending(null)); // TASKS.csv #5436 — a block model waiting for its columns (the dialog names itself once one was changed)
   const [voxelBusy, setVoxelBusy] = useState(false);
   const [voxelProgress, setVoxelProgress] = useState(null);
   const [boundaryError, setBoundaryError] = useState(null);
@@ -1496,8 +1498,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let imported = 0;
     const failed = [], dxfNotes = [], solids = [], batch = {}; // dxfNotes: #550; solids: #1503; batch: #5417
     const gone = startBatch(); // #5436
+    gone.expect?.(files.length);
     for (const file of files) {
       if (gone()) return;
+      const had = imported;
       try {
         const shapePolylines = await shapeFileToPolylines(file, batch);
         if (gone()) return; // #5436
@@ -1537,6 +1541,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       } catch (err) {
         if (err.facesOnly) { solids.push(file); continue; } // TASKS.csv #1503 — 3DFACE / polyface only: a solid, for the 3D View's solid import
         failed.push({ file, error: err });
+      } finally {
+        if (imported > had) gone.took?.(); // #5436
       }
     }
     // TASKS.csv #1503 (review #1497, Lawyers) — a face-only DXF (an inversion isosurface) dropped here went nowhere: the error
@@ -1569,8 +1575,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let imported = 0;
     const failed = [], notes = [], batch = {}; // batch: #5417
     const gone = startBatch(); // #5436
+    gone.expect?.(files.length);
     for (const file of files) {
       if (gone()) return;
+      const had = imported;
       try {
         const shapePolylines = await shapeFileToPolylines(file, batch);
         if (gone()) return; // #5436
@@ -1606,6 +1614,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         }
       } catch (err) {
         failed.push({ file, error: err });
+      } finally {
+        if (imported > had) gone.took?.(); // #5436
       }
     }
     let msg = imported ? tr("Imported {imported} claim(s) ({v} total).", { imported, v: claims.length + imported }) : "";

@@ -116,6 +116,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const [subDepth, setSubDepth] = useState(""); // TASKS.csv #2956 — blank: the first unit under the cover; a number: the unit that far down each hole
   const [subcropCard, setSubcropCard] = useState(null); // TASKS.csv #2956 — { name, pts, reach, depth } after a subcrop run
   const [typing, setTyping] = useState(null); // TASKS.csv #1719 — one measurement typed in: { station, x, y, z, type, dip, dipDir, comment }
+  const [matched, setMatched] = useState(false); // TASKS.csv #5436 — a table's columns set by hand, not imported yet
   const [mapSourceEpsg, setMapSourceEpsg] = useState(""); // #488 — "" = the file's own CRS
 
   // TASKS.csv #1025 (review #1016, structural geologist) — an outcrop set back out: GeoPackage (POINT Z), KML (the icon
@@ -158,7 +159,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
 
   const [importReview, setImportReview] = useState(null); // #1325 — { rows, resolve }
   // TASKS.csv #5436 — a measurement being typed is asked about; a table or a review waiting is closed (its Cancel)
-  useProjectDraft(typing && Object.values(typing).some((v) => v !== "" && v != null) ? tr("Add a measurement") : null, () => { setTyping(null); setPendingStruct(null); importReview?.resolve(null); });
+  useEffect(() => { if (!pendingStruct) setMatched(false); }, [pendingStruct]);
+  useProjectDraft((typing && Object.values(typing).some((v) => v !== "" && v != null)) || pendingStruct?.typed ? tr("Add a measurement") : matched ? tr("Outcrop structures") : null, () => { setTyping(null); setPendingStruct(null); importReview?.resolve(null); });
   const importMaps = async (fileList) => {
     const files = Array.from(fileList || []);
     if (!files.length) return;
@@ -940,7 +942,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           { key: "columns", label: tr("Columns"), question: tr("Check the columns"), body: (<>
             {!pendingStruct && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Choose a file first.")}</div>}
       {pendingStruct && (
-        <div style={card}>
+        <div style={card} onChangeCapture={() => setMatched(true)}>
           <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr(pendingStruct.rows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
           {!pendingStruct.cols.dip && <div role="status" style={{ color: "var(--color-warn-text)", marginBottom: 4 }}>{tr("No dip column found.")}</div>}{/* TASKS.csv #4256 (13) — said on the column step, not after Import */}
           {[["x", tr("Easting")], ["y", tr("Northing")], ["z", tr("Elevation")], ["dip", tr("Dip")], ["dipDir", tr("Dip dir.")], ["strike", tr("Strike")], ["dipQuad", tr("Dip quadrant")], ["type", tr("Type")], ["station", tr("Station")], ["comment", tr("Comments")], ["group", tr("Area / zone")]].map(([k, label]) => ( /* station: #1442; dipQuad: #2083; group: #3843 */

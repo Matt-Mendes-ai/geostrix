@@ -240,7 +240,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
     ) },
   ];
   const heading = tr("Import surface samples: {fileName}", { fileName: modalShown(modal) }) /* #4162 */;
-  return <StepDialog title={heading} onClose={onCancel} steps={steps} at={at} onAt={setAt} help={help} reachAll width="min(680px, 92vw)" />;
+  return <StepDialog asks title={heading} onClose={onCancel} steps={steps} at={at} onAt={setAt} help={help} reachAll width="min(680px, 92vw)" />;
 }
 
 const { note } = stepDialogStyles;

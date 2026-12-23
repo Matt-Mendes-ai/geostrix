@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef } from "react";
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 import { X, Plus, Trash2, Save } from "./icons.js";
 import { holeDirection, calculatorReferenceLine, solveUnoriented, roundAzimuth, holesWithAttitude } from "../lib/coreOrientation.js"; // holesWithAttitude: #2051
 import { surveyAzimuthDipAt } from "../lib/desurvey.js";
@@ -141,6 +142,10 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
 
   const depthCheck = pickDepthCheck(depth, collars.find((x) => x.hole_id === holeId)); // #4784 — in the hole: not negative, not past its length
   const canSave = result && !result.error && holeId && depthCheck.ok;
+  // TASKS.csv #5436 — readings typed and not added to the project (a chosen reference is a selection, not typing)
+  const typed = [refAlpha, refBeta, unkAlpha, unkBeta, unkLabel, newRefLabel, newRefDipDir, newRefDip, ...(selectedRefId ? [] : [knownDipDir, knownDip])];
+  const reading = typed.join("|"), kept = useRef("");
+  useProjectDraft(typed.some((v) => v !== "") && reading !== kept.current ? tr("Core orientation calculator") : null, onClose);
   const save = () => {
     if (!canSave) return;
     // TASKS.csv #429 — keep how this orientation was obtained on the pick itself: the raw measurements,
@@ -158,6 +163,7 @@ export default function CoreOrientationCalculator({ collars, survey, fieldStruct
       orientedFrom: `alpha/beta calibrated on ${refName} ${knownDipDir}°/${knownDip}° (rotation ${roundAzimuth(result.gammaDeg, 1)}°; alpha check off ${result.alphaDiscrepancyDeg.toFixed(1)}°)`,
       _src: "Core orientation calculator",
     });
+    kept.current = reading; // #5436
   };
 
   return (
