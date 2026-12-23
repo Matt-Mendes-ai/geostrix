@@ -42,6 +42,7 @@ export default [
       "no-self-assign": "error",
       "geostrix/no-call-of-value": "error", // #5335
       "no-unused-vars": ["warn", { args: "none", ignoreRestSiblings: true, varsIgnorePattern: "^_|^React$", caughtErrors: "none" }],
+      "react/jsx-no-duplicate-props": "error", // TASKS.csv #5484 — a second title= silently replaced the reason a button was off
       "react/jsx-uses-vars": "error", // JSX use counts as use (otherwise every component reads as unused)
       "react/jsx-uses-react": "error",
       "react/jsx-no-undef": "error", // TASKS.csv #587 — a JSX component that is not imported (no-undef does not see JSX names); #445 nearly shipped ~50 of them
