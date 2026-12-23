@@ -60,6 +60,7 @@ import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the di
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { importUnitPlan, unitLine, coordinateLine } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 
 export const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — above the other dialogs (60), below the CRS question (64)
@@ -176,11 +177,17 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const northShown = ["collars", "survey", "structure"].includes(modal.target) && (modal.target !== "collars" || !!modal.mapping?.azimuth);
   // TASKS.csv #4153 (Kendal review) — no north in the file and none recorded on the project: asked, not taken as grid north in silence (in BC magnetic north is ~18° off)
   const needsNorth = northShown && !modal.azimuthRef;
+  // TASKS.csv #5400 — feet or metres, per column: the person's choice, else what the headers say; a feet CRS with a silent header is asked
+  const crsFeet = isFootCrs(modal.sourceEpsg || (crsUnset ? null : projectEpsg));
+  const unitsFor = importUnitPlan(modal, crsFeet);
+  const unitsText = unitsShown ? [unitLine(unitsFor, modal.units), coordinateLine(modal.mapping, modal.rowUnits, crsFeet)].filter(Boolean).join(" ") : "";
+  const unitsAsked = unitsShown && unitsFor.mode === "ask";
+  const headerChoice = importUnitPlan({ ...modal, units: undefined }, crsFeet).mode === "headers";
+  const hintShows = !!modal.depthUnitHint && (modal.depthUnitHint.kind === "feet" ? unitsFor.mode === "m" : unitsFor.mode === "ft");
   const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
-  const feetXY = !modal.depthUnitHint && (modal.units || "m") === "m" && isFootCrs(modal.sourceEpsg || (crsUnset ? null : projectEpsg)); // TASKS.csv #5334
-  const optionLooks = [densityDoubt, uncollared, layerNoCollar, unitsShown && modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")), needsDate, needsNorth,
-    northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic"), unitsShown && feetXY].filter(Boolean).length;
-  const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
+  const optionLooks = [densityDoubt, uncollared, layerNoCollar, unitsShown && hintShows, needsDate, needsNorth,
+    northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic"), unitsAsked].filter(Boolean).length;
+  const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
   const flow = [
     { key: "columns", label: tr("Columns"), primary: importPrimary, hint: zeroRows, render: () => (
@@ -253,6 +260,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               {fieldNeedsNumber(f) && modal.mapping[f.key] && columnHasNoNumbers(modal.sampleRows, modal.mapping[f.key]) && <div role="alert" style={{ flexBasis: "100%", marginInlineStart: 220, fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("\"{col}\" has no numbers in the preview rows: {field} needs a number.", { col: modal.mapping[f.key], field: tr(f.label) })}</div>}
             </div>
           ))}
+        {unitsText && <div role="note" data-units-line="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 8px" }}>{unitsText}</div>}{/* TASKS.csv #5400 */}
         {optionLooks > 0 && <div role="status" style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "4px 0 12px" }}>
           <span style={{ flex: 1 }}>{tr(optionLooks === 1 ? "One thing needs a look before you import." : "{n} things need a look before you import.", { n: optionLooks })}</span>
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(1)}>{tr("Options")}</button></div>}
@@ -502,13 +510,15 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             return (
               <div style={{ marginTop: 14 }}>
                 <div style={label}>{tr("Units")}</div>
-                {feetXY && <div role="note" data-feet-xy="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{tr("Depths in feet too? Choose Feet.")}</div>}{/* TASKS.csv #5334 */}
-                {modal.depthUnitHint && ((modal.depthUnitHint.kind === "feet") === ((modal.units || "m") === "m")) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{modal.depthUnitHint.kind === "feet" ? tr("Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) }) : tr("Choose Metres if these depths are already in metres: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) })}</div>}
+                {unitsText && <div role="note" data-units-line="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{unitsText}</div>}
+                {hintShows && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{modal.depthUnitHint.kind === "feet" ? tr("Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) }) : tr("Choose Metres if these depths are already in metres: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) })}</div>}
                 <div style={{ display: "flex", gap: 14, fontSize: "var(--font-size-base)" }}>
                   <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="radio" name="units" checked={(modal.units || "m") === "m"} onChange={() => onChange({ ...modal, units: "m" })} />{" "}{tr("Metres")}</label>
+                    <input type="radio" name="units" checked={unitsFor.mode === "m"} onChange={() => onChange({ ...modal, units: "m" })} />{" "}{tr("Metres")}</label>
                   <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="radio" name="units" checked={modal.units === "ft"} onChange={() => onChange({ ...modal, units: "ft" })} />{" "}{tr(keys.includes("z") ? "Feet (depths, lengths and elevations are converted to metres)" : "Feet (depths and lengths are converted to metres)")}</label>
+                    <input type="radio" name="units" checked={unitsFor.mode === "ft"} onChange={() => onChange({ ...modal, units: "ft" })} />{" "}{tr(keys.includes("z") ? "Feet (depths, lengths and elevations are converted to metres)" : "Feet (depths and lengths are converted to metres)")}</label>
+                  {headerChoice && <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                    <input type="radio" name="units" checked={unitsFor.mode === "headers"} onChange={() => onChange({ ...modal, units: "headers" })} />{" "}{tr("Per header")}</label>}
                 </div>
                 {modal.target === "collars" && (
                   <div style={{ marginTop: 10 }}>

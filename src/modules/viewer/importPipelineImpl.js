@@ -25,6 +25,7 @@ import { terrainGroundAt } from "../../lib/viewer/geomath.js"; // #2169 — a co
 import { azimuthToGridOffset, wrap360, loadIgrf, detectAzimuthRef } from "../../lib/azimuthRef.js"; // loadIgrf: #552; detectAzimuthRef: #1647
 import { orientFromAlphaBeta, reorientAlphaBetaPicks } from "../../lib/coreOrientation.js";
 import { fitSimilarity, parseControlPoints, transformImportRows } from "../../lib/localGrid.js";
+import { importUnitPlan, readUnitRow, hasFeet, feetNames } from "../../lib/headerUnits.js"; // TASKS.csv #5400
 import { tieOf, fileToLocal, fileBearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288; fileBearingToLocal: #4691
 import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.csv #2491
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
@@ -249,12 +250,13 @@ export function makeImportPipeline(ctx, h) {
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); handOverAssays(); // #1350; #2016
         return;
       }
+      const unitRow = withUnitRow(file, headers, data, meta); data = unitRow.rows; // #5400
       const target = forceTarget || perHoleTarget(guessTargetFor(headers, file.name, data), headers, data); // #605: the file name as a hint; data: #2884; perHoleTarget: #3408
       const ll = lonLatForCollars(target, guessMapping(target, headers), headers, data); // #1235
       const mapping0 = azColFor(target, headers, data, ll ? ll.mapping : guessMapping(target, headers)); // #426; #2015
       const codeGuess = codeColumnGuess(target, headers, data, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889 — no name matched: the file's one code column, said as a guess
       const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
-      setImportModal({ ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol, companionLayer(target, headers, data, mapping)?.column]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "" });
+      setImportModal({ ...unitRow.extra, ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol, companionLayer(target, headers, data, mapping)?.column]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "" });
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
     }, chosenLayer);
   };
@@ -809,7 +811,8 @@ export function makeImportPipeline(ctx, h) {
           tr("{fileName} contains {changed} hole(s) that already exist in this project with DIFFERENT values:\n\n{preview}", { fileName, changed: diff.changed.length, preview }) +
           `${diff.changed.length > 6 ? tr("\n  …and {v} more", { v: diff.changed.length - 6 }) : ""}\n\n` +
           tr("OK — overwrite those {changed} collar(s) with this file's values (the old ones are lost).\n", { changed: diff.changed.length }) +
-          tr("Cancel — keep the existing collars and import only the {newHoles} new hole(s).", { newHoles: diff.newHoles.length })
+          tr("Cancel — keep the existing collars and import only the {newHoles} new hole(s).", { newHoles: diff.newHoles.length }) +
+          (hasFeet(unitPlanOf(data)) ? "\n\n" + tr("These depths were converted from feet.") : "") // #5400 — the old ones may be the same, read as metres
         );
       }
       // #600 — merged field by field (mergeCollar): a value the file lacks never wipes the existing one, and
@@ -893,6 +896,7 @@ export function makeImportPipeline(ctx, h) {
       // the layer inspector can tell imports apart); undo restores the old one.
       const keep = batchRowsRef.current;
       const replaced = replaceRowsByHole(importStateRef.current.survey, rows, keep); // for the notice only (#582: replaced / appended)
+      sayBelow(data, fileName, importStateRef.current.survey, replaced); // #5400
       // TASKS.csv #2187 — upward stations (internal dips are positive down) and the holes still without a survey, said in the notice
       let svExtraNote = "";
       {
@@ -973,6 +977,7 @@ export function makeImportPipeline(ctx, h) {
       }
       const keep = keepDerivedPicks(batchRowsRef.current); // #1234 — a pick worked out in the app is not the earlier file's data
       const replaced = replaceRowsByHole(importStateRef.current.layers?.structure, rows, keep);
+      sayBelow(data, fileName, importStateRef.current.layers?.structure, replaced); // #5400
       setLayers((p) => ({ ...p, structure: replaceRowsByHole(p.structure, keepBatch(rows), keep, { identical: false }).rows })); // #2799 // TASKS.csv #336
       if (replaced.replacedHoles.length || replaced.appendedHoles.length) setNotices((p) => [...p, `${fileName}:${replaceNote(replaced, "structure picks")}`]); // #582
       { const holes = new Set(rows.map((r) => r.hole_id)), saved = (importStateRef.current.layers?.structure || []).filter((r) => isDerivedPick(r) && holes.has(r.hole_id)).length; if (saved) setNotices((p) => [...p, tr("{saved} pick(s) from the Core orientation calculator were kept in these holes.", { saved })]); } // #1234
@@ -1082,6 +1087,7 @@ export function makeImportPipeline(ctx, h) {
       // TASKS.csv #336 — rows for a hole already in this layer replace that hole's earlier rows.
       const keep = batchRowsRef.current;
       const replaced = replaceRowsByHole(importStateRef.current.layers?.[target], rows, keep); // #582: replaced / appended
+      sayBelow(data, fileName, importStateRef.current.layers?.[target], replaced); // #5400
       setLayers((p) => ({ ...p, [target]: replaceRowsByHole(p[target], keepBatch(rows), keep, { identical: false }).rows })); // #2799 — rows only
       const picksLost = keepPicks(target, replaced.rows); // #5324
       { const show = sampleLithOnly.shows(target) && !(target === "formation" && (data.companion || (importStateRef.current.layers?.litho || []).length)) /* #5278 — beside a lithology log it starts hidden (a sleeve over it) */; setLayerVisible((p) => ({ ...p, [target]: show })); } // #4039 — a lithology-led sample's other layers load hidden; asked now, the updater runs after the queue has ended
@@ -1112,6 +1118,39 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #615 — collar coordinates with no CRS of their own, into a project whose CRS was never chosen: ask
   // which CRS they are in BEFORE they are placed (a CSV can't say, and the placeholder used to be taken as the
   // answer). "Decide later" imports them anyway; the status bar keeps saying "CRS: not set".
+  // TASKS.csv #5400 — feet or metres: one plan for the dialog, a queued drop and a database reload
+  const unitPlanOf = (data) => { const live = importStateRef.current.project || project; return importUnitPlan(data, isFootCrs(data.sourceEpsg || (live?.crsSet === false ? null : live?.epsg))); };
+  // a file's row of units, taken off; with any unit its reader states. A file with neither gets nothing added.
+  const withUnitRow = (file, headers, data, meta) => {
+    const row = readUnitRow(headers, data);
+    if (row) setNotices((p) => [...p, tr("{fileName}: units row read.", { fileName: fileShown(file) })]);
+    const rowUnits = { ...meta?.units, ...row?.units };
+    return { rows: row ? row.rows : data, extra: Object.keys(rowUnits).length ? { rowUnits } : {} };
+  };
+  // a big log read into typed columns, read again as rows
+  const readInFull = async (data) => {
+    setNotices((p) => [...p, notice("{fileName}: read again in full for this import: it was read for its log channels only.", { fileName: data.fileName })]);
+    const { parseTableFile } = await import("../../lib/tabular.js");
+    const t = await parseTableFile(data.file);
+    const rows = (data.rowUnits && readUnitRow(t.headers, t.rows)?.rows) || t.rows;
+    return { ...data, allRows: rows, rowCount: rows.length, logTable: undefined };
+  };
+  // the rows in metres, each column by its own unit; the same object where nothing is in feet
+  const toMetres = async (data) => {
+    const plan = unitPlanOf(data), feet = hasFeet(plan);
+    let out = data.logTable && (feet || data.rowUnits) ? await readInFull(data) : data;
+    if (!feet) return out;
+    out = { ...out, allRows: transformImportRows(out.allRows, out.mapping, { units: plan.units }).rows };
+    setNotices((p) => [...p, `${out.fileName}: ${tr("{fields}: converted from feet.", { fields: feetNames(plan) })}`]);
+    return out;
+  };
+  // converted from feet, but added under rows already loaded: those may be feet read as metres, so the holes are named
+  const sayBelow = (data, fileName, prev, replaced) => {
+    if (!replaced.appendedHoles.length || !hasFeet(unitPlanOf(data))) return;
+    const added = new Set(replaced.appendedHoles), holes = new Set();
+    for (const r of prev || []) if (added.has(r.hole_id) && (r.to ?? r.depth) > 1e-6) holes.add(r.hole_id);
+    if (holes.size) setNotices((p) => [...p, notice("{fileName}: added below earlier rows in {holes}: check those are metres.", { fileName, holes: [...holes].slice(0, 8).join(", ") + (holes.size > 8 ? "…" : "") })]);
+  };
   const askCrsForCollars = async (m) => {
     const live = importStateRef.current;
     if (m.target !== "collars" || live.project?.crsSet !== false || live.project?.localGrid || m.sourceEpsg || (m.perRowEpsgCol && (m.allRows || []).some((r) => epsgOfCell(r[m.perRowEpsgCol], crsName, (t) => crsCodeByName(t, listSupportedCrs())))) /* #4148: a column that names no CRS is no answer */ || m.localGridOn) return; // localGrid: #2180 — not asked again
@@ -1160,20 +1199,20 @@ export function makeImportPipeline(ctx, h) {
     let modalData = importModal;
     // TASKS.csv #3038 — a big log read into typed columns stands for this import only as the log it was read as: the same hole and depth
     // columns, its channels, metres, no grid or shift, no row filter. Anything else reads the file again as rows, as before.
+    const plan = unitPlanOf(importModal); // #5400
+    if (plan.mode === "ask") { setNotices((p) => [...p, asFailure(notice("{fileName}: choose feet or metres. Nothing was imported.", { fileName: importModal.fileName }))]); return; }
+    const feet = hasFeet(plan);
     if (modalData.logTable) {
       const chans = logChannelsFor(modalData.target, modalData.headers, modalData.allRows, modalData.mapping, modalData.logChannels);
       const rf = modalData.rowFilter !== undefined ? modalData.rowFilter : defaultRowFilter(modalData.headers, modalData.allRows, { qc: modalData.target !== "assays" }); // qc: #3207
-      const plain = (modalData.units || "m") === "m" && !(modalData.target === "collars" && modalData.localGridOn) && !Number(modalData.zShift);
+      const plain = !feet && !modalData.rowUnits && !(modalData.target === "collars" && modalData.localGridOn) && !Number(modalData.zShift);
       if (!(chans && plain && !rf?.col && logTableFits(modalData.logTable, modalData.mapping, chans))) {
-        setNotices((p) => [...p, notice("{fileName}: read again in full for this import: it was read for its log channels only.", { fileName: modalData.fileName })]);
-        const { parseTableFile } = await import("../../lib/tabular.js");
-        const t = await parseTableFile(modalData.file);
-        modalData = { ...modalData, allRows: t.rows, rowCount: t.rows.length, logTable: undefined };
+        modalData = await readInFull(modalData);
       }
     }
-    const units = importModal.units || "m";
+    const units = plan.units;
     const gridOn = importModal.target === "collars" && importModal.localGridOn;
-    if (units === "ft" || gridOn || Number(importModal.zShift)) {
+    if (feet || gridOn || Number(importModal.zShift)) {
       let grid = null;
       if (gridOn) {
         try { grid = fitSimilarity(parseControlPoints(importModal.localGridText)); }
@@ -1187,7 +1226,7 @@ export function makeImportPipeline(ctx, h) {
         // control points are in, with the collars where they would land as the check; none chosen, nothing is imported (as the tick says).
         if (importStateRef.current.project?.crsSet === false) {
           const xc = importModal.mapping?.x, yc = importModal.mapping?.y;
-          const landed = transformImportRows(importModal.allRows, importModal.mapping, { units, grid, zShift: 0 }).rows;
+          const landed = transformImportRows(modalData.allRows, importModal.mapping, { units, grid, zShift: 0 }).rows;
           const pts = xc && yc ? landed.map((r) => ({ x: parseFloat(String(r[xc])), y: parseFloat(String(r[yc])) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
           const chosen = await requestProjectCrs(tr("{fileName}: which coordinate system are the control points' map coordinates in? The collars are placed in it.", { fileName: importModal.fileName }), pts, null, { noLocalGrid: true }); // noLocalGrid: #2621
           if (!chosen) { setNotices((p) => [...p, asFailure(notice("{fileName}: the local-grid transform needs the coordinate system its control points are in, and none was chosen. Nothing was imported.", { fileName: importModal.fileName }))]); return; }
@@ -1195,9 +1234,9 @@ export function makeImportPipeline(ctx, h) {
         }
       }
       const zShift = importModal.target === "collars" ? Number(importModal.zShift) || 0 : 0;
-      const t = transformImportRows(importModal.allRows, importModal.mapping, { units, grid, zShift });
-      modalData = { ...importModal, allRows: t.rows };
-      setNotices((p) => [...p, `${importModal.fileName}:${units === "ft" ? " depths/lengths" + (importModal.mapping.z ? tr(" and elevations") : "") + " converted from feet to metres (x 0.3048)." : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: importStateRef.current.project?.epsg ?? project?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
+      const t = transformImportRows(modalData.allRows, importModal.mapping, { units, grid, zShift });
+      modalData = { ...modalData, allRows: t.rows };
+      setNotices((p) => [...p, `${importModal.fileName}:${feet ? " " + tr("{fields}: converted from feet.", { fields: feetNames(plan) }) : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: importStateRef.current.project?.epsg ?? project?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
     }
     const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
@@ -1299,6 +1338,7 @@ export function makeImportPipeline(ctx, h) {
         processImportQueue();
         return;
       }
+      const unitRow = withUnitRow(file, headers, data, meta); data = unitRow.rows; // #5400
       const target = perHoleTarget(guessTargetFor(headers, file.name, data), headers, data); // #605; data: #2884; #3408
       const schema = TARGET_SCHEMAS[target];
       const queueLl = lonLatForCollars(target, guessMapping(target, headers), headers, data); // #1235
@@ -1326,26 +1366,29 @@ export function makeImportPipeline(ctx, h) {
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM
       // zone's numbers inside a project in another zone (~400 km from the same drop's reprojected map layers).
       // TASKS.csv #2899 — a queued survey gets the same pre-added instrument / method field as one dropped alone (#2187)
-      const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES)]) /* #3525 */), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */,
+      const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES)]) /* #3525 */), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, ...unitRow.extra,
         sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
-      if (confident) {
+      const ask = () => {
+        const remaining = importQueueRef.current.length;
+        logQueue(fileShown(file), "asked"); // #3071 — the dialog's Import or Cancel says which
+        setImportModal({ ...modalData, fileName: remaining ? `${file.name} (${remaining} more queued)` : file.name, ...(file.shownName ? { shownName: remaining ? `${file.shownName} (${remaining} more queued)` : file.shownName } : {}) }); // shownName: #4162
+      };
+      if (confident && unitPlanOf(modalData).mode !== "ask") { // #5400 — a feet CRS and no unit in the header: the dialog asks
         // TASKS.csv #1501 — a log's other columns as extra fields, and a Geotech table's Recovery % as that layer too (collars keep
         // theirs as attrs, #1504; a survey has no others worth keeping)
         const comp = companionLayer(target, headers, data, mapping);
         const extras = target === "collars" ? [] : target === "survey" ? surveyMethodFields(headers, data) /* #2187 */ : queueExtraFields(target, headers, data, mapping, modalData, [modalData.perRowEpsgCol, comp?.column].filter(Boolean)); // #3544 (C2): the dialog's preset less these, not a second scan
         askCrsForCollars(modalData).then(() => new Promise((r) => setTimeout(r, 0)) /* #3544 (C1): the commit in its own task, not the parse's */).then(async () => {
+          if (unitPlanOf(modalData).mode === "ask") { ask(); return; } // #5400 — the CRS chosen just now is in feet
           logQueue(fileShown(file), "imported"); // #3071
-          await commitImportData({ ...modalData, customFields: extras, unseen: true }); // #615; unseen: #715 — no dialog, so its defaults are assumptions
-          if (comp) await commitImportData({ ...modalData, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true });
+          const inMetres = await toMetres(modalData); // #5400
+          await commitImportData({ ...inMetres, customFields: extras, unseen: true }); // #615; unseen: #715 — no dialog, so its defaults are assumptions
+          if (comp) await commitImportData({ ...inMetres, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true });
           const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : "", comp ? tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: LAYER_META[comp.target]?.label || comp.target }) : ""].filter(Boolean);
           if (said.length) setNotices((p) => [...p, `${fileShown(file)}: ${said.join("; ")}.`]);
           processImportQueue();
         });
-      } else {
-        const remaining = importQueueRef.current.length;
-        logQueue(fileShown(file), "asked"); // #3071 — the dialog's Import or Cancel says which
-        setImportModal({ ...modalData, fileName: remaining ? `${file.name} (${remaining} more queued)` : file.name, ...(file.shownName ? { shownName: remaining ? `${file.shownName} (${remaining} more queued)` : file.shownName } : {}) }); // shownName: #4162
-      }
+      } else ask();
     });
   };
 
@@ -1685,7 +1728,7 @@ export function makeImportPipeline(ctx, h) {
       const live = importStateRef.current;
       const before = rec.target === "collars" ? (live.collars || []).length : rec.target === "survey" ? (live.survey || []).length : (live.layers?.[rec.target] || []).length;
       const report = {};
-      const ok = await commitImportData({ ...rec.choices, target: rec.target, fileName: rec.fileName, allRows: pulled.rows, headers: pulled.fields, unseen: true, dbSource: src, reload: report });
+      const ok = await commitImportData(await toMetres({ ...rec.choices, target: rec.target, fileName: rec.fileName, allRows: pulled.rows, headers: pulled.fields, unseen: true, dbSource: src, reload: report })); // #5400
       lines.push(ok === false
         ? tr("{table} → {target}: the saved column mapping no longer fits the table (a column was renamed?) — reimport it once from the Browser panel.", { table: label, target: rec.target })
         : tr("{table} → {target}: {n} row(s) pulled{v} (the layer had {before} row(s) before){v2}.", { table: label, target: rec.target, n: pulled.rows.length.toLocaleString(), v: pulled.truncated ? tr(", the first {k} of {total}", { k: pulled.rows.length.toLocaleString(), total: pulled.total.toLocaleString() }) : "", before: before.toLocaleString(), v2: report.changedHoles != null ? tr("; {changed} existing hole(s) took the database's values, {fresh} new", { changed: report.changedHoles, fresh: report.newHoles }) : "" }));

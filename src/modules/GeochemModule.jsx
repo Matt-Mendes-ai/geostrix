@@ -15,6 +15,8 @@ import { parseTableOrWorkbook, isXlsxName } from "../lib/xlsx.js"; // TASKS.csv 
 import { structureRowsFromSamples } from "../lib/structureTable.js"; // TASKS.csv #3869 (#3842)
 import { colorForLithology, CATEGORICAL_SAFE_COLORS, hashColor, colorForVoxelValue, LAYER_META } from "../lib/layers.js"; // colours: #1091; LAYER_META: #2915
 import { num, guessColumn, TARGET_SCHEMAS } from "../lib/layersImport.js"; // TASKS.csv #3590
+import { assayUnitPlan, readUnitRow, hasFeet, feetNames, unitFactor } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { inFeet } from "../lib/metreUnits.js";
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #1091 — the grade ramp block models use (#702) // TASKS.csv #508; guessColumn #600 — blank / "NA" -> NaN, never 0
 import { didYouMean } from "../lib/holeIds.js"; // TASKS.csv #541
 import { reprojectXY, crsName } from "../lib/reproject.js"; // TASKS.csv #600 — surface samples into the project CRS
@@ -523,7 +525,9 @@ export default function GeochemModule() {
         const data = res.data, note = res.note ? ` ${res.note.trim()}` : "";
         if (!data.length) { setNotices((p) => [...p, tableProblem(file, "rows")]); return; }
         if (note) setNotices((p) => [...p, `${file.name}:${note}`]);
-        openTable(file, t.headers, data, isPxrf, preset); // #611 — a columnar row has no own keys (was Object.keys(data[0]))
+        const unitRow = readUnitRow(t.headers, data); // TASKS.csv #5400 — "m,m,ppm" under the header is not a sample
+        if (unitRow) { file.rowUnits = unitRow.units; setNotices((p) => [...p, tr("{fileName}: units row read.", { fileName: file.name })]); }
+        openTable(file, t.headers, unitRow ? unitRow.rows : data, isPxrf, preset); // #611 — a columnar row has no own keys (was Object.keys(data[0]))
     });
   };
   // a parsed table - a file, or rows from a database (#917, `file` is then just { name })
@@ -548,6 +552,7 @@ export default function GeochemModule() {
   };
 
   const openAssayModal = (file, headers, data, isPxrf, preset = null) => {
+    const units = file.rowUnits ? { rowUnits: file.rowUnits } : {}; // #5400
     assayOpenRef.current = true; // #1652 — at once: the queue checks it before React has run the effect that would
     // TASKS.csv #600 (40958Z) — the shared column matcher: "To (m)" / "Hole ID" style headers, and no bare
     // substring match on a short alias ("to" inside any header that contains those two letters)
@@ -566,7 +571,7 @@ export default function GeochemModule() {
       const analytes = Array.from(new Set(data.map((r) => r[analyteCol]).filter(Boolean)));
       const one = longRowsInOneUnit(data, headers, (a) => isElementColumn(a), (sym) => inferUnit(sym, sym)); // #4753 — the unit column
       const elements = analytes.filter(isElementColumn).map((sym) => ({ symbol: sym, header: sym, unit: one.unitOf.get(sym) || inferUnit(sym, sym), checked: true }));
-      setAssayModal({ file, fileName: file.name, format: "long", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: one.rows, mapping: { hole_id: holeCol, from: fromCol, to: toCol, analyte: analyteCol, value: valueCol, method: methodCol, flag: detectLongAssay(headers)?.flag || "" }, qc: qcColumns(headers, data) /* rows: #2340 */, methods, selectedMethod: methods[0] || null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)) /* #3217 */, ...preset });
+      setAssayModal({ ...units, file, fileName: file.name, format: "long", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: one.rows, mapping: { hole_id: holeCol, from: fromCol, to: toCol, analyte: analyteCol, value: valueCol, method: methodCol, flag: detectLongAssay(headers)?.flag || "" }, qc: qcColumns(headers, data) /* rows: #2340 */, methods, selectedMethod: methods[0] || null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)) /* #3217 */, ...preset });
     } else {
       // TASKS.csv #210 — a single lab export can carry more than one column for the same element
       // (e.g. this session's real pXRF sample data has "Ag_XRF_Corrected_ppm_D", "Ag_pXRF_ppm", AND
@@ -586,7 +591,7 @@ export default function GeochemModule() {
         // TASKS.csv #3217 — headers the project already holds open with last time's column, unit and choices (a re-import multiplied seven
         // elements set to ppm by hand by 10,000), and the columns added by hand then are offered again
         const { elements } = seedFromProject(picked, assayElements, headers);
-        setAssayModal({ file, fileName: file.name, format: "wide", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: data, mapping: { hole_id: holeCol, from: fromCol, to: toCol }, qc: qcColumns(headers, data) /* rows: #2340 */, methods: [], selectedMethod: null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)), ...preset });
+        setAssayModal({ ...units, file, fileName: file.name, format: "wide", isPxrf, headers, sampleRows: data.slice(0, 5), allRows: data, mapping: { hole_id: holeCol, from: fromCol, to: toCol }, qc: qcColumns(headers, data) /* rows: #2340 */, methods: [], selectedMethod: null, elements, ...projectImportChoices(assayElements, elements.map((e) => e.symbol)), ...preset });
       };
       if (data.length < ELEMENT_SCAN_CHUNKED_ROWS) { openWide(null); return; }
       const scanLabel = tr("Checking the element columns of {name}…", { name: file.name });
@@ -716,6 +721,10 @@ export default function GeochemModule() {
     const chosen = elements.filter((e) => e.checked).map((e) => { const ms = format === "wide" ? methodsIn(allRows, methodColumnFor(modal.headers || Object.keys(allRows[0] || {}), e.symbol)) : selectedMethod ? [String(selectedMethod)] : []; return ms.length ? { ...e, methods: ms } : e; });
     if (!mapping.hole_id || !mapping.from || !mapping.to) { setNotices((p) => [...p, errorNotice(tr("Map hole ID, from, and to columns."))]); return; }
     if (!chosen.length) { setNotices((p) => [...p, errorNotice(tr("Tick or add at least one element to import."))]); return; } // TASKS.csv #2183
+    // TASKS.csv #5400 — From / To in metres, each by its own unit (the dialog asks first where it must; a database reload keeps metres there)
+    const unitPlan = assayUnitPlan(modal, inFeet(project)), feet = hasFeet(unitPlan);
+    const depthOf = (col, f) => (f === 1 ? (r) => num(r[col]) : (r) => num(r[col]) * f);
+    const fromOf = depthOf(mapping.from, unitFactor("from", unitPlan.units.from)), toOf = depthOf(mapping.to, unitFactor("to", unitPlan.units.to));
     // TASKS.csv #1963 — a table pulled from a database: its record (profile, schema, table, these element and option choices)
     if (modal.file?.dbSource?.profile && store.setDbImports) { const rec = dbImportRecord(modal, modal.file.dbSource, "assays"); if (rec) store.setDbImports((prev) => upsertDbImport(prev, rec)); }
     // TASKS.csv #334 — the project keeps ONE unit per element (assayElements) and valueIn reads every
@@ -887,7 +896,7 @@ export default function GeochemModule() {
         });
         // srcFile: #624; #2791 — a row's own file (mapping.src_file: the lab certificates' QC rows, each from its certificate) before the import's
         const srcFile = (mapping.src_file && String(r[mapping.src_file] ?? "").trim()) || modal.fileName;
-        const out = { hole_id: String(r[mapping.hole_id] ?? "").trim(), from: num(r[mapping.from]), to: num(r[mapping.to]), values, source: modal.isPxrf ? "pXRF" : "assay", ...(srcFile ? { srcFile } : {}) };
+        const out = { hole_id: String(r[mapping.hole_id] ?? "").trim(), from: fromOf(r), to: toOf(r), values, source: modal.isPxrf ? "pXRF" : "assay", ...(srcFile ? { srcFile } : {}) };
         if (Object.keys(quals).length) out.qualifiers = quals;
         if (Object.keys(valueSources).length) out.valueSources = valueSources; // #542 — which method each over-limit value is
         if (Object.keys(methodValues).length) out.methodValues = methodValues; // #2629
@@ -905,10 +914,10 @@ export default function GeochemModule() {
             const cell = r[rc.header];
             if (isBlankAssayCell(cell)) return;
             const { v, q, kind } = read(cell, rc.symbol, rc.header);
-            if (kind === "bad_text") unreadRepeats.push({ hole_id: rows[i]?.hole_id, from: num(r[mapping.from]), to: num(r[mapping.to]), notRead: { [rc.symbol]: cell } }); // #4678
+            if (kind === "bad_text") unreadRepeats.push({ hole_id: rows[i]?.hole_id, from: fromOf(r), to: toOf(r), notRead: { [rc.symbol]: cell } }); // #4678
             if (v == null) return;
             const orig = rows[i], sid = orig?.sample_id ?? null;
-            const rep = { hole_id: orig?.hole_id ?? String(r[mapping.hole_id] ?? "").trim(), from: num(r[mapping.from]), to: num(r[mapping.to]), values: { [rc.symbol]: v }, source: "assay",
+            const rep = { hole_id: orig?.hole_id ?? String(r[mapping.hole_id] ?? "").trim(), from: fromOf(r), to: toOf(r), values: { [rc.symbol]: v }, source: "assay",
               ...(modal.fileName ? { srcFile: modal.fileName } : {}), sample_type: "lab repeat", sample_id: `${sid ?? `${r[mapping.hole_id]}:${r[mapping.from]}`}#${rc.header}`, repeatColumn: rc.header /* #2629 */, ...(sid ? { parent_id: sid } : {}) };
             if (q) rep.qualifiers = { [rc.symbol]: q };
             rows.push(rep); n++;
@@ -922,7 +931,7 @@ export default function GeochemModule() {
     } else {
       const byInterval = new Map();
       const picked = allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod);
-      const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${num(r[mapping.from])}|${num(r[mapping.to])}`, qcCols.sample_id); // #5353
+      const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${fromOf(r)}|${toOf(r)}`, qcCols.sample_id); // #5353
       const symOf = (r) => { const s = isElementColumn(String(r[mapping.analyte] ?? "")); return s && chosen.some((c) => c.symbol === s) ? s : null; };
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
       const pickCols = { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method };
@@ -933,7 +942,7 @@ export default function GeochemModule() {
       picked.forEach((r) => {
         const sym = symOf(r);
         if (!sym) return;
-        const hole = String(r[mapping.hole_id] ?? "").trim(), from = num(r[mapping.from]), to = num(r[mapping.to]);
+        const hole = String(r[mapping.hole_id] ?? "").trim(), from = fromOf(r), to = toOf(r);
         const { key, id } = groupOf(r);
         if (!byInterval.has(key)) byInterval.set(key, tagQC({ hole_id: hole, from, to, values: {}, source: modal.isPxrf ? "pXRF" : "assay", ...(modal.fileName ? { srcFile: modal.fileName } : {}) }, r)); // srcFile: #624
         if (id && !byInterval.get(key).sample_id) byInterval.get(key).sample_id = id; // the interval's first row had none
@@ -963,15 +972,19 @@ export default function GeochemModule() {
     if (changed.length) {
       const ok = await askConfirm(
         tr("{n} hole(s) in this file have different sample intervals from the assays already loaded (e.g. {examples}).", { n: changed.length, examples: changed.slice(0, 3).map((h) => tr("{hole}: old {interval} not in the file", { hole: h.hole_id, interval: h.example })).join("; ") + (changed.length > 3 ? "; …" : "") }) + "\n\n" +
+        (feet ? tr("These depths were converted from feet.") + "\n\n" : "") + // #5400 — the old rows may be the same ones, read as metres
         tr("OK — REPLACE those holes' assays with this file's; {n} sample(s) not in it will go.", { n: changed.reduce((a, h) => a + h.stale, 0).toLocaleString() }) + "\n" +
         tr("Cancel — keep both (intercepts and statistics then see old and new intervals)."));
       if (ok) replaceHoles = changed;
+      // #5400 — kept beside each other, those holes may hold a feet reading and a metre one of the same core: named
+      else if (feet) setNotices((p) => [...p, notice("{fileName}: old and converted intervals both kept in {holes}. Re-import and replace.", { fileName: modal.fileName || "", holes: changed.slice(0, 8).map((h) => h.hole_id).join(", ") + (changed.length > 8 ? "…" : "") })]);
     }
     const base = replaceHoles.length ? dropHoleAssays(assays, replaceHoles) : assays;
     // #583 — merged ONCE (it was run twice, ~0.3 s each on 190,000 rows); recomputed only if the store moved on
     const mergeRes = mergeAssayRows(base, rows, { replaceOwn: true }); // #5378
     const { merged: mergedCount, repeatedInFile } = mergeRes;
     const chg = assayChanges(assays, mergeRes.rows); // TASKS.csv #3686 — what this import changed in the assays already loaded
+    if (feet) setNotices((p) => [...p, `${modal.fileName || ""}: ${tr("{fields}: converted from feet.", { fields: feetNames(unitPlan) })}`]); // #5400
     setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows, { replaceOwn: true }).rows));
     // Existing elements keep their unit (#334); only new symbols add an entry.
     setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")

@@ -217,5 +217,5 @@ test("the section window takes its unit with the section (it has no project of i
 });
 
 test("the import dialog's first page says the Options need a look when X / Y are in feet: its button imports from there", () => {
-  assert.match(read("src/components/ImportMappingModal.jsx"), /const optionLooks = \[[^;]*, unitsShown && feetXY\]\.filter\(Boolean\)\.length;/s);
+  assert.match(read("src/components/ImportMappingModal.jsx"), /const optionLooks = \[[^;]*, unitsAsked\]\.filter\(Boolean\)\.length;/s);
 });
