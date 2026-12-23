@@ -17309,5 +17309,6 @@
   "{table}: move {n} hole(s) by up to {d} {unit}? Check the CRS first.": "{table}: mover {n} furo(s) em até {d} {unit}? Verifique antes o SRC.",
   "{name}: replace your edits?": "{name}: substituir suas edições?",
   "{n} row(s) with no sample ID kept apart.": "{n} linha(s) sem ID de amostra ficaram separadas.",
-  "{n} interval(s) keep their older values.": "{n} intervalo(s) mantêm seus valores anteriores."
+  "{n} interval(s) keep their older values.": "{n} intervalo(s) mantêm seus valores anteriores.",
+  "A density reading counts for the whole sample it lies in.": "Uma leitura de densidade vale para toda a amostra em que está."
 }

@@ -11,7 +11,7 @@ import { displayUnitOf, toDisplay, fromDisplay } from "../lib/displayUnits.js"; 
 import { countDuplicateAssayIntervals, capAudit, capAuditText, gradeUnitLabel } from "../lib/geochem.js"; // gradeUnitLabel: #1680
 import { compositeSet, compositeLayerRows, compositeSetCsvRows, weightingStampLine } from "../lib/compositeSet.js"; // TASKS.csv #3567 — every element in one run
 import { densityRangeOf } from "../lib/densityRange.js"; // TASKS.csv #3682
-import { densityLookup } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
+import { densityLookup, densityReadingNote } from "../lib/densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { spreadFormat } from "../lib/interceptTable.js"; // TASKS.csv #3579 — one number of decimals per column
 import CapAuditHint from "./CapAuditHint.jsx"; // TASKS.csv #533
 import { excludeQAQC, labAssays, classifyQAQCRow } from "../lib/qaqc.js"; // classifyQAQCRow: #1801
@@ -247,7 +247,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
             <label style={fieldLabel} title={tr("Minimum fraction of a composite interval that must actually be covered by real assay data (vs. missing/lost core) for it to be reported.")}>{tr("Min coverage (%)")}<NumberInput step="1" min="0" max="100" value={Math.round(minCoverage * 100)} onChange={(v) => setMinCoverage(Math.max(0, Math.min(100, v ?? 0)) / 100)} style={inp} />
               {Math.round(minCoverage * 100) === 50 && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("50 is the tool's starting value")}</span>}{/* #3579 */}
             </label>
-            {density && <label style={fieldLabel} title={tr("Average a composite's grade by metres, or by metres × each sample's density (the Specific gravity layer). A sample with no density takes the mean density of the others.")}>{tr("Weight grades by")}
+            {density && <label style={fieldLabel} title={`${tr("Average a composite's grade by metres, or by metres × each sample's density (the Specific gravity layer). A sample with no density takes the mean density of the others.")} ${densityReadingNote()}`}>{tr("Weight grades by")}
               <select value={weightBy} onChange={(e) => setWeightBy(e.target.value)} style={inp} aria-label={tr("Weight grades by")}>
                 <option value="length">{tr("Length")}</option>
                 <option value="density">{tr("Length × density")}</option>
