@@ -12,7 +12,7 @@ import { crsName, datumNote } from "../lib/reproject.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { MINE_SOURCE, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2684
 
-const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit", flexShrink: 0 };
+const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit", flexShrink: 0 };
 
 export default function SourceCrsField({ value, onChange, defaultText, label = "Source CRS", title, mineGrid = null }) {
   const [open, setOpen] = useState(false);

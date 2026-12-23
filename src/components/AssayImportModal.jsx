@@ -241,7 +241,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
             <div style={{ ...label, marginBottom: 0 }}>{tr("Elements ({checkedCount} of {elements})", { checkedCount, elements: modal.elements.length })}</div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {modal.elements.length > 12 && <input type="search" value={elFilter} onChange={(e) => setElFilter(e.target.value)} placeholder={tr("Filter elements")} aria-label={tr("Filter elements")} style={{ ...sel, width: 130, padding: "3px 6px" }} />}{/* #2765 */}
-              <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAll(true)} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent)", cursor: "pointer" }}>{tr("All")}</span>
+              <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAll(true)} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", cursor: "pointer" }}>{tr("All")}</span>
               <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAll(false)} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }}>{tr("None")}</span>
             </div>
           </div>
@@ -273,8 +273,8 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               {tr("Change it per column with the as … menu.")}
               {oxideEls.length > 1 && ( /* TASKS.csv #2888 — one control for every oxide column */
                 <span style={{ display: "inline-flex", gap: 10, marginLeft: 8 }}>
-                  <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllOxide(true)} style={{ color: storedOx.length ? "var(--color-accent)" : "var(--color-text-muted)", cursor: "pointer" }}>{tr("All as reported (oxides)")}</span>
-                  <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllOxide(false)} style={{ color: keptOx.length ? "var(--color-accent)" : "var(--color-text-muted)", cursor: "pointer" }}>{tr("All as elements")}</span>
+                  <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllOxide(true)} style={{ color: storedOx.length ? "var(--color-accent-dark)" : "var(--color-text-muted)", cursor: "pointer" }}>{tr("All as reported (oxides)")}</span>
+                  <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllOxide(false)} style={{ color: keptOx.length ? "var(--color-accent-dark)" : "var(--color-text-muted)", cursor: "pointer" }}>{tr("All as elements")}</span>
                 </span>
               )}
             </div>

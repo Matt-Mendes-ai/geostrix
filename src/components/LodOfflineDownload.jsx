@@ -41,7 +41,7 @@ export default function LodOfflineDownload({ rasters, usedBytes = 0, onDone }) {
     onDone?.();
   };
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
-  if (!open) return <button data-btn-own="" type="button" onClick={() => setOpen(true)} style={{ ...small, background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer", padding: 0 }}>{tr("Download for offline use…")}</button>;
+  if (!open) return <button data-btn-own="" type="button" onClick={() => setOpen(true)} style={{ ...small, background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}>{tr("Download for offline use…")}</button>;
   const busy = state && !state.finished;
   return (
     <div style={{ ...small, display: "flex", flexDirection: "column", gap: 4, width: "100%", marginTop: 4 }}>

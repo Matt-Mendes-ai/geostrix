@@ -482,7 +482,7 @@ export function LayerRow({ label, count, shown = null, visible, onToggle, onUplo
             inside the inspector (ListFilter above) — this is the "I don't want this tab's data at all
             anymore" case, the inspector handles "just pull out one of several CSVs I merged in". */}
         {count > 0 && onClear && <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(onClear, tr("Remove all data from the {label} layer", { label }))} />}
-        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onUpload} style={{ cursor: "pointer", fontSize: "var(--font-size-sm)", color: count ? "var(--color-accent)" : "var(--color-text-muted)", flexShrink: 0 }} title={tr("Import CSV")} aria-label={count ? tr("Import CSV into {label} ({count} rows)", { label, count }) : tr("Import CSV into {label}", { label })}>{count ? (shown != null && shown < count ? <span title={tr("{hidden} of {count} intervals hidden by the code filter (Filter / legend)", { hidden: fmtNum((count - shown)), count: fmtNum(count) })}>{tr("{shown} of {count}", { shown, count })}</span> /* #3295 — filtered to some codes: said on the row */ : `${count}`) : <Upload size={12} />}</div>
+        <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onUpload} style={{ cursor: "pointer", fontSize: "var(--font-size-sm)", color: count ? "var(--color-accent-dark)" : "var(--color-text-muted)", flexShrink: 0 }} title={tr("Import CSV")} aria-label={count ? tr("Import CSV into {label} ({count} rows)", { label, count }) : tr("Import CSV into {label}", { label })}>{count ? (shown != null && shown < count ? <span title={tr("{hidden} of {count} intervals hidden by the code filter (Filter / legend)", { hidden: fmtNum((count - shown)), count: fmtNum(count) })}>{tr("{shown} of {count}", { shown, count })}</span> /* #3295 — filtered to some codes: said on the row */ : `${count}`) : <Upload size={12} />}</div>
         {input}
       </div>
       {expanded && children && (
@@ -513,7 +513,7 @@ export function MoreDisplayFold({ children, openFirst = false }) {
   return (
     <details data-more-fold="" data-more-display="" open={open} style={{ marginTop: 12, marginBottom: 8 }}
       onToggle={(e) => { const o = e.currentTarget.open; if (o === open) return; setOpen(o); try { localStorage.setItem(MORE_DISPLAY_KEY, o ? "1" : "0"); } catch { /* private window: it just is not remembered */ } }}>
-      <summary style={{ cursor: "pointer", color: "var(--color-info)", fontSize: "var(--font-size-sm)" }}>{tr("More display options")}</summary>
+      <summary style={{ cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-sm)" }}>{tr("More display options")}</summary>
       <div style={{ marginTop: 6 }}>{children}</div>
     </details>
   );

@@ -134,6 +134,7 @@ export const colors = {
   selectedBg: "#eaf1fa",
   selectedBorder: "#a9c6e0",
   info: "#4a9be0",
+  link: "#2a65cc", // TASKS.csv #5443 — blue text; info is too pale to read
   guide: "#e0407b", // TASKS.csv #999 — Layout smart guides
   primary: "#2f6fe0", // the solid/active blue (an engaged tool button, a bbox highlight)
   tierBasic: "#276b43", // TASKS.csv #3890 — the Basic module tabs' stripe and caption (app.css --color-tier-basic)

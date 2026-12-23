@@ -225,7 +225,7 @@ export default function DatabaseConnectModal({ onCancel, onResults, initialSql =
                   return (
                     <div role="button" tabIndex={0} onKeyDown={activateOnKey} key={i} onClick={() => { if (!busyTable) pickTable(t); }} title={tr("Import {key} (checks its row count first)", { key })} style={{ cursor: busyTable ? "default" : "pointer", padding: "2px 0", display: "flex", alignItems: "center", gap: 6, opacity: busyTable && busyTable !== key ? 0.5 : 1 }}>
                       {busyTable === key && <Loader2 size={12} className="spin" style={{ flexShrink: 0 }} />}
-                      {t.table_type === "VIEW" && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-accent)", border: "1px solid var(--color-accent)", borderRadius: 3, padding: "0 4px", flexShrink: 0 }}>{tr("VIEW")}</span>}
+                      {t.table_type === "VIEW" && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-accent-dark)", border: "1px solid var(--color-accent)", borderRadius: 3, padding: "0 4px", flexShrink: 0 }}>{tr("VIEW")}</span>}
                       <span>{key}</span>
                     </div>
                   );

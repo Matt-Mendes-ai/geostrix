@@ -81,7 +81,7 @@ export default function NumericSymbologyEditor({ layerKey, rows, sym, onChange }
           {sym?.fullRange
             ? tr("Colours run from the minimum to the maximum ({a} – {b}).", { a: f3(clip.min), b: f3(clip.max) })
             : tr("Colours run from the 2nd to the 98th percentile ({a} – {b}); values beyond take the end colours (the full range is {min} – {max}).", { a: f3(clip.lo), b: f3(clip.hi), min: f3(clip.min), max: f3(clip.max) })}{" "}
-          <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onChange(sym?.fullRange ? null : { fullRange: true })} style={{ color: "var(--color-accent)", cursor: "pointer", textDecoration: "underline" }}>{sym?.fullRange ? tr("Use the 2nd–98th percentile") : tr("Use minimum–maximum")}</span>
+          <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => onChange(sym?.fullRange ? null : { fullRange: true })} style={{ color: "var(--color-accent-dark)", cursor: "pointer", textDecoration: "underline" }}>{sym?.fullRange ? tr("Use the 2nd–98th percentile") : tr("Use minimum–maximum")}</span>
         </div>
       )}
       {stops.length > 0 && (

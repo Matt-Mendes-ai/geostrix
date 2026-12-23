@@ -3,7 +3,7 @@
 import { t as tr } from "../../lib/i18n.js";
 import { Highlighter } from "../../components/icons.js";
 
-const link = { background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer", padding: 0, fontSize: "inherit", textDecoration: "underline" };
+const link = { background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0, fontSize: "inherit", textDecoration: "underline" };
 export default function HighlightChip({ count, dimOthers, setDimOthers, onZoom, onAdd, onClear }) {
   if (!count) return null;
   return (

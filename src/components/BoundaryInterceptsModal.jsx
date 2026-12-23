@@ -116,7 +116,7 @@ export default function BoundaryInterceptsModal({ intercepts: interceptsProp = n
       <div style={{ ...note, marginTop: 6 }}>{tr("Untick one to keep it out of a surface without changing the imported data. Click the circle to make a point \"soft\": the run honours it only approximately (a GemPy nugget tolerance) instead of exactly.")}</div>
       <div style={{ ...note, marginTop: 6 }}><b>{tr("Intercept sets")}</b>{" "}{tr("A named subset of these picks, so a unit that repeats in the pile can be modelled as the separate surfaces it is, not as one.")}</div>
       <div style={{ ...note, marginTop: 6 }}>{tr("Build a set here, then choose it on the Modelling tab to restrict a run to it. Sets are saved with the project and exclude nothing: a pick left out of the active set is just not used by that run.")}</div>
-      <button type="button" data-btn-own="" data-dialog-help-page="contact-picks" onClick={() => openHelp("contact-picks")} style={{ background: "none", border: "none", padding: 0, marginTop: 6, color: "var(--color-info)", cursor: "pointer", font: "inherit", fontSize: "var(--font-size-sm)" }}>{tr("More")}</button>
+      <button type="button" data-btn-own="" data-dialog-help-page="contact-picks" onClick={() => openHelp("contact-picks")} style={{ background: "none", border: "none", padding: 0, marginTop: 6, color: "var(--color-link)", cursor: "pointer", font: "inherit", fontSize: "var(--font-size-sm)" }}>{tr("More")}</button>
     </details>
   );
   const steps = [

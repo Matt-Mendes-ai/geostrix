@@ -154,4 +154,4 @@ function CustomClasses({ cfg, set, custom }) {
 }
 const selStyle = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 5px", color: "var(--color-text)", fontSize: "var(--font-size-sm)", fontFamily: "inherit", minWidth: 0, maxWidth: "100%" }; // minWidth / maxWidth: TASKS.csv #4256 (2) — at Larger text the Colour by select ended 85 px past the sidebar
 const row = { display: "flex", alignItems: "center", gap: 6, color: "var(--color-text-secondary)" };
-const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit" };
+const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit" };

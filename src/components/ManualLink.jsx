@@ -8,5 +8,5 @@ export const MANUAL_DIRS = { es: "es/", pt: "pt-br/", fr: "fr/", ar: "ar/" }; //
 export const manualUrl = (lang = currentLanguage()) => `https://geostrix.com/${MANUAL_DIRS[lang] || ""}help/`;
 
 export default function ManualLink() {
-  return <a href={manualUrl()} target="_blank" rel="noopener noreferrer" style={{ color: "var(--color-info)" }}>{tr("User manual")}</a>;
+  return <a href={manualUrl()} target="_blank" rel="noopener noreferrer" style={{ color: "var(--color-link)" }}>{tr("User manual")}</a>;
 }

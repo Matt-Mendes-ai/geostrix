@@ -202,7 +202,7 @@ function QcCheck({ g, checked, toggleChecked, onZoomHole }) {
         <span style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(g.category)}</span>
         <span style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", fontWeight: 600 }}>{g.issues.length.toLocaleString()}</span>
         {nChecked > 0 && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("{n} checked", { n: nChecked })}</span>}
-        <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-info)", minWidth: 34, textAlign: "end" }}>{open ? tr("Hide") : tr("Show")}</span>
+        <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-link)", minWidth: 34, textAlign: "end" }}>{open ? tr("Hide") : tr("Show")}</span>
       </summary>
       {open && <QcRows issues={g.issues} checked={checked} toggleChecked={toggleChecked} onZoomHole={onZoomHole} />}
     </details>

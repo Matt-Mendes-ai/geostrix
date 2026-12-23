@@ -38,6 +38,7 @@
   --color-selected-bg: #eaf1fa;
   --color-selected-border: #a9c6e0;
   --color-info: #4a9be0;
+  --color-link: #2a65cc; /* TASKS.csv #5443 — blue TEXT (links): --color-info is 2.98:1 on white, for fills and icons only; gold text is --color-accent-dark */
   --color-guide: #e0407b; /* TASKS.csv #999 — Layout smart guides (magenta, distinct from the blue selection) */
   --color-primary: #2f6fe0;
   /* TASKS.csv #3890 — the module tabs' two groups: a 3 px stripe on each tab and the group caption's text (6.42:1 and 5.69:1 on the bar,
@@ -482,13 +483,24 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .ge-status .val { color: var(--color-text); }
 /* TASKS.csv #3661 (round 3) — every item of the bar is one line and keeps its width; what gives way, in this order, is the data credit (down to 8 em, ellipsis, full text in its tooltip), then the project name (ellipsis, full name in its tooltip) */
 .ge-status > * { flex-shrink: 0; white-space: nowrap; }
-.ge-status > .ge-credit { flex-shrink: 1; min-width: 8em; }
-.ge-status > .ge-status-name { flex-shrink: 2; min-width: 6em; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
+.ge-status > .ge-credit { flex-shrink: 1000000000; min-width: 8em; }
+.ge-status > .ge-status-name { flex-shrink: 1000000; min-width: 6em; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
 .ge-status .spacer { flex: 1; }
+/* TASKS.csv #5442 — at 1,024 px with Larger text the language list ran off the window. What gives way, each rank 1,000 times the next so one is at its least before the
+   following starts: the credit (to 8 em), the project name (to 6 em), the desurvey label then its box (to 4 em), and last the readouts. The two lists at the end never. */
+.ge-status > .ge-desurvey { flex-shrink: 1000; min-width: calc(4em + 4px); display: flex; align-items: center; gap: 4px; }
+.ge-desurvey > span { flex: 0 1000 auto; min-width: 0; overflow: hidden; }
+.ge-desurvey > select { flex: 0 1 auto; min-width: 4em; }
+.ge-status > .ge-status-crs { flex-shrink: 1000000; min-width: 6em; overflow: hidden; text-overflow: ellipsis; } /* a local grid's name, the user's own text */
+/* a readout that does not fit wraps to a hidden second line: whole or not at all, since a cut coordinate reads as another number (the empty first item lets the first one wrap too) */
+.ge-status > .ge-status-readout { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 1em; height: 1.5em; line-height: 1.5em; flex-shrink: 1; min-width: 0; overflow: hidden; }
+.ge-status-readout::before { content: ""; margin-inline-end: -16px; }
+.ge-status-readout::after { content: ""; flex: 0 0 4px; margin-inline-start: -16px; } /* takes the sub-pixel share of a higher rank, not the last coordinate */
+.ge-status-readout > * { flex-shrink: 0; }
 /* TASKS.csv #3541 — an empty state's buttons are spaced by the row's gap alone (a button's own left margin put wrapped rows 8 px out of line) */
 .ge-empty-actions > button { margin-left: 0 !important; }
 /* TASKS.csv #3527 — the data owner's credit: one line, cut with an ellipsis (the full text is its tooltip) */
-.ge-status .ge-credit { flex: 0 1 auto; min-width: 8em; max-width: min(26vw, 420px); /* TASKS.csv #3661 — was 46vw: it took up to half of the bar and wrapped the other items; the full text is the tooltip */ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ge-status .ge-credit { flex: 0 1000000000 auto; min-width: 8em; max-width: min(26vw, 420px); /* TASKS.csv #3661 — was 46vw: it took up to half of the bar and wrapped the other items; the full text is the tooltip */ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* generic panel */
 .ge-panel { width: 300px; flex-shrink: 0; background: var(--color-bg); border-inline-end: 1px solid var(--color-border); overflow-y: auto; } /* inline-end: #1118 */

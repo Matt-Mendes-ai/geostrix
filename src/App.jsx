@@ -902,6 +902,8 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
       {autosaveError != null && <span role="status" data-autosave-failed="" title={autosaveError} style={{ color: "var(--color-warn-text)" }}>{tr("Autosave failed")}</span>}{/* #4646 */}
       {autosavedAt && <span title={tr("Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.", { time: new Date(autosavedAt).toLocaleTimeString() })} style={{ color: "var(--color-text-muted)" }}>{tr("Autosaved {time}", { time: new Date(autosavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> /* TASKS.csv #3619 */}
       {project.dataCredit && <span className="ge-credit" title={project.dataCredit}>{project.dataCredit}</span> /* TASKS.csv #3527 — the data owner's credit stays on the open project (saved with it), not only in the notice that opens the sample */}
+      {/* TASKS.csv #5442 — the readouts share one box, so a narrow window clips them and not the text size and language lists at the end */}
+      <span className="ge-status-readout">
       <span>{tr("Holes:")} <span className="val">{collars.length}</span></span>
       <span>E <span className="val">{fmt(cursor.x)}</span></span>
       <span>N <span className="val">{fmt(cursor.y)}</span></span>
@@ -911,6 +913,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
       {/* TASKS.csv #2808 (split from #2526) — latitude / longitude (WGS 84) beside E / N when the project has a real CRS (not a local or unset one) */}
       {(() => { const ll = worldCursor /* TASKS.csv #3229 — not on Layout, whose cursor is a page position */ && cursor.x != null && cursor.y != null && project.crsSet !== false && project.epsg && isMetricProjectedEpsg(project.epsg) && getProj4DefSync(project.epsg) ? (reprojectModule()?.reprojectXY(cursor.x, cursor.y, project.epsg, 4326) ?? null) : null;
         return ll && Number.isFinite(ll.x) && Number.isFinite(ll.y) ? <span title={tr("Latitude, longitude (WGS 84) of the cursor")}><span className="val">{fmtNum(ll.y, LAT_LON_FMT)}{fmtNum(0.5).includes(",") ? "; " : ", "}{fmtNum(ll.x, LAT_LON_FMT)}</span></span> : null; })()}{/* TASKS.csv #3875 (#3724 g) - the interface language's decimal mark, as E / N beside them print it (a French view read 'E 441 873,1' and '49.12345'); ; between two decimal-comma numbers */}
+      </span>{/* ge-status-readout */}
       {/* TASKS.csv #249 (colorblind-safety review) — state was previously color-only-at-a-glance (the
           dot's hue), with the actual word only in a hover title; now a short suffix is always visible
           so the state doesn't depend on distinguishing the dot's color, matching the pattern the
@@ -1015,7 +1018,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
           (and data optionally reprojected) in the Cartography tab. */}
       {/* TASKS.csv #615 — until the user chooses it, the CRS is a placeholder and says so */}
       {project.crsSet === false && project.localGrid /* TASKS.csv #2180 — a local mine grid, said as such */
-        ? <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onEpsg} title={tr("Local mine-grid coordinates, no coordinate system: terrain and imagery downloads, basemaps and exports with a CRS are not available. Click to choose a CRS.")} style={{ cursor: "pointer" }}>{tr("Local grid")}{project.localGrid.name ? <>{": "}<span className="val">{project.localGrid.name}</span></> : null}{project.localGrid.tie?.epsg ? <>{" "}{tr("(tied to EPSG:{epsg})", { epsg: project.localGrid.tie.epsg })}</> : null}</span>
+        ? <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onEpsg} className="ge-status-crs" title={tr("Local mine-grid coordinates, no coordinate system: terrain and imagery downloads, basemaps and exports with a CRS are not available. Click to choose a CRS.")} style={{ cursor: "pointer" }}>{tr("Local grid")}{project.localGrid.name ? <>{": "}<span className="val" title={project.localGrid.name}>{project.localGrid.name}</span></> : null}{project.localGrid.tie?.epsg ? <>{" "}{tr("(tied to EPSG:{epsg})", { epsg: project.localGrid.tie.epsg })}</> : null}</span>
         : project.crsSet === false
         ? <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onEpsg} title={tr("The project's coordinate system hasn't been chosen — click to set it (needed for terrain, imagery and any file with its own CRS)")} style={{ cursor: "pointer", color: "var(--color-warn-text-strong)" }}>{tr("CRS:")}{" "}<span className="val">{tr("not set")}</span></span>
         : <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={onEpsg} title={tr("{crs} — click to change the project CRS (reprojection tools: Maps tab)", { crs: crsName(project.epsg) || tr("Unrecognized CRS") })} style={{ cursor: "pointer" }}>{tr("EPSG:")}{" "}<span className="val">{project.epsg}</span></span>}
@@ -1024,7 +1027,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
           belongs somewhere always-visible rather than buried in one module's sidebar. Rendered as a
           plain always-on <select aria-label={tr("Desurvey method")}> (not the click-to-edit pattern EPSG uses) precisely because a hidden
           control for something this consequential is worse than a slightly busier status bar. */}
-      <span title={tr(DESURVEY_METHODS.find((m) => m.id === desurveyMethod)?.hint || "")} style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Desurvey:")}<select aria-label={tr("Desurvey method")}
+      <span title={tr(DESURVEY_METHODS.find((m) => m.id === desurveyMethod)?.hint || "")} className="ge-desurvey"><span>{tr("Desurvey:")}</span><select aria-label={tr("Desurvey method")}
           value={desurveyMethod}
           onChange={(e) => setDesurveyMethod(e.target.value)}
           style={{ background: "var(--color-bg)", border: "1px solid var(--color-selected-border)", borderRadius: 4, color: "var(--color-text)", fontSize: "var(--font-size-sm)", padding: "1px 3px", cursor: "pointer" }}

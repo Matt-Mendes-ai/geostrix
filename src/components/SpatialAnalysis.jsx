@@ -219,7 +219,7 @@ function StatRow({ label, value, highlight }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: highlight ? "var(--color-selected-bg)" : "var(--color-bg-subtle)", border: `1px solid ${highlight ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 5, fontSize: "var(--font-size-base)" }}>
       <span style={{ color: "var(--color-text-secondary)" }}>{label}</span>
-      <span style={{ color: highlight ? "var(--color-accent)" : "var(--color-text)", fontWeight: highlight ? 600 : 400 }}>{value ?? "—"}</span>
+      <span style={{ color: highlight ? "var(--color-accent-dark)" : "var(--color-text)", fontWeight: highlight ? 600 : 400 }}>{value ?? "—"}</span>
     </div>
   );
 }
