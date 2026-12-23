@@ -106,12 +106,30 @@ function distinctBands(wlIn) {
   return { wl, groups };
 }
 
+// eigenvalues and eigenvectors (vectors[i] goes with values[i]) of a small symmetric matrix, by Jacobi rotations
+function symmetricEigen(M) {
+  const n = M.length, A = M.map((r) => Float64Array.from(r)), V = Array.from({ length: n }, (_, i) => Float64Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 30; sweep++) {
+    let off = 0, diag = 0;
+    for (let i = 0; i < n; i++) { diag += A[i][i] ** 2; for (let j = i + 1; j < n; j++) off += A[i][j] ** 2; }
+    if (off <= 1e-20 * diag) break;
+    for (let p = 0; p < n - 1; p++) for (let q = p + 1; q < n; q++) {
+      if (!A[p][q]) continue;
+      const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.hypot(th, 1)), c = 1 / Math.hypot(t, 1), s = t * c;
+      for (let i = 0; i < n; i++) { const a = A[i][p], b = A[i][q]; A[i][p] = c * a - s * b; A[i][q] = s * a + c * b; }
+      for (let i = 0; i < n; i++) { const a = A[p][i], b = A[q][i]; A[p][i] = c * a - s * b; A[q][i] = s * a + c * b; }
+      for (let i = 0; i < n; i++) { const a = V[p][i], b = V[q][i]; V[p][i] = c * a - s * b; V[q][i] = s * a + c * b; }
+    }
+  }
+  return { values: A.map((r, i) => r[i]), vectors: V };
+}
+
 // TASKS.csv #5470 — the noise of the window's bands, from the cube itself, and the depth it alone reaches. Each sampled spectrum is divided by
-// its mean; what the mean spectrum and the NOISE_PCS strongest ways the spectra differ (real features: depth, position, a second mineral) leave
+// its mean; what the mean spectrum and the ways the spectra really differ (depth, position, other minerals) leave
 // over is noise. A second difference along the spectrum was tried first: a sharp real absorption read as many times the noise.
 // Noise shared between neighbouring bands is read low. -> { sigma (relative), depth (97th percentile on featureless spectra) } | null
 export const NOISE_MIN_BANDS = 14, NOISE_MIN_PIXELS = 100;
-const NOISE_PCS = 3;
+const NOISE_MIN_LEFT = 6;
 export function noiseDepth(bands, wlIn, { isNoData = () => false, samples = 2000, trials = 1000 } = {}) {
   const { wl, groups } = distinctBands(wlIn), m = wl.length;
   if (m < NOISE_MIN_BANDS) return null;
@@ -132,24 +150,21 @@ export function noiseDepth(bands, wlIn, { isNoData = () => false, samples = 2000
   const C = Array.from({ length: m }, () => new Float64Array(m));
   for (const x of X) for (let i = 0; i < m; i++) for (let j = i; j < m; j++) C[i][j] += x[i] * x[j];
   for (let i = 0; i < m; i++) for (let j = 0; j < i; j++) C[i][j] = C[j][i];
-  const pcs = [];
-  for (let c = 0; c < NOISE_PCS; c++) {
-    let v = Float64Array.from({ length: m }, (_, i) => Math.sin(i * (c + 1) + 1));
-    for (let it = 0; it < 60; it++) {
-      const w = Float64Array.from(C, (row) => row.reduce((s, a, j) => s + a * v[j], 0));
-      for (const u of pcs) { const d = u.reduce((s, a, i) => s + a * w[i], 0); for (let i = 0; i < m; i++) w[i] -= d * u[i]; }
-      const len = Math.hypot(...w) || 1;
-      v = w.map((a) => a / len);
-    }
-    pcs.push(v);
-  }
+  // how many differences are real: the eigenvalues of pure noise lie close together (their top is (1 + sqrt(m / n))^2 of the middle one),
+  // so every one standing above that is taken out. A scene so varied that fewer than NOISE_MIN_LEFT remain gets no figure.
+  const { values, vectors } = symmetricEigen(C);
+  const order = values.map((_, i) => i).sort((a, b) => values[b] - values[a]).slice(0, m - 1); // the last is the level the mean took out
+  const edge = 1.15 * (1 + Math.sqrt(m / X.length)) ** 2;
+  let k = 0;
+  while (k < order.length && values[order[k]] > edge * values[order[k + ((order.length - k) >> 1)]]) k++;
+  if (order.length - k < NOISE_MIN_LEFT) return null;
   const res = new Float64Array(X.length * m);
   X.forEach((x, p) => {
-    for (const u of pcs) { const d = u.reduce((s, a, i) => s + a * x[i], 0); for (let i = 0; i < m; i++) x[i] -= d * u[i]; }
+    for (let c = 0; c < k; c++) { const u = vectors[order[c]]; let d = 0; for (let i = 0; i < m; i++) d += u[i] * x[i]; for (let i = 0; i < m; i++) x[i] -= d * u[i]; }
     for (let i = 0; i < m; i++) res[p * m + i] = Math.abs(x[i]);
   });
   res.sort();
-  const sigma = 1.4826 * res[res.length >> 1] * Math.sqrt(m / (m - NOISE_PCS - 1)); // -1: the level taken out by the mean
+  const sigma = 1.4826 * res[res.length >> 1] * Math.sqrt(m / (m - k - 1)); // -1: the level taken out by the mean
   // featureless spectra with that noise, through the map's own hull
   let seed = 5470;
   const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

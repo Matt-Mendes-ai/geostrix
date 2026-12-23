@@ -39,3 +39,27 @@ test("#5470 too few bands, or too few pixels: nothing is said", () => {
   assert.equal(noiseDepth(cube(wlOf(13), { depth: 0, noise: 0.01 }), wlOf(13)), null);
   assert.equal(noiseDepth(cube(wlOf(18), { depth: 0, noise: 0.01, n: 30 }), wlOf(18)), null);
 });
+
+test("#5470 a scene of many spectra in changing shares: their differences are not read as noise", () => {
+  const wl = wlOf(30);
+  for (const N of [6, 8, 12]) for (const noise of [0.0015, 0.003, 0.007, 0.012]) {
+    const ends = Array.from({ length: N }, (_, k) => ({ c: wl[0] + (wl.at(-1) - wl[0]) * (0.1 + (0.8 * k) / (N - 1)), f: 18 + 9 * (k % 4), d: 0.05 + 0.03 * (k % 5) }));
+    const bands = wl.map(() => new Float32Array(2000));
+    for (let p = 0; p < 2000; p++) {
+      const a = ends.map(() => (-Math.log(rnd() || 1e-12)) ** 3), sum = a.reduce((x, y) => x + y), bright = 0.6 + 0.8 * rnd();
+      wl.forEach((l, i) => { bands[i][p] = bright * 0.35 * ends.reduce((s, e, k) => s + (a[k] / sum) * (1 - e.d * Math.exp(-((l - e.c) ** 2) / (2 * (e.f / 2.355) ** 2))), 0) * (1 + noise * gauss()); });
+    }
+    const r = noiseDepth(bands, wl, { trials: 10 });
+    assert.ok(r && r.sigma < noise * 1.3 && r.sigma > noise * 0.7, `${N} spectra, noise ${noise}: ${r?.sigma}`);
+  }
+});
+
+test("#5470 a scene too varied for the window gets no figure", () => {
+  // twelve independent spectral shapes across 14 bands: nothing is left to read the noise from
+  const wl = wlOf(14), shapes = Array.from({ length: 12 }, () => wl.map(() => 0.3 + 0.2 * rnd())), bands = wl.map(() => new Float32Array(2000));
+  for (let p = 0; p < 2000; p++) {
+    const a = shapes.map(() => rnd()), sum = a.reduce((x, y) => x + y);
+    wl.forEach((_, i) => { bands[i][p] = shapes.reduce((t, e, k) => t + (a[k] / sum) * e[i], 0) * (1 + 0.001 * gauss()); });
+  }
+  assert.equal(noiseDepth(bands, wl), null);
+});
