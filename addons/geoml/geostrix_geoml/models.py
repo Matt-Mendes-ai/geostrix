@@ -88,16 +88,27 @@ def _anisotropy(geoml, p, rng):
     return tr
 
 
-def _range_report(tr, start):
-    """TASKS.csv #673 — the range the model actually learnt (the add-on's 400 / 150 m are only training's starting
-    point: Woodjam IMMOQ settled at 883 m, Cu at 291 m), with the in-plane / across ratios, so GeoStrix can clip its
-    blocks to where the model is informed rather than to the starting value."""
+def _range_in_use(tr, gp):
+    """TASKS.csv #5346 — the ranges the trained model uses, longest first: the transform's axes TIMES the factor per axis the GP
+    learns on top of them. Read off what the two do to a step of 1 m each way, so no axis or angle convention is repeated here."""
+    try:
+        own = np.asarray(gp.parameters["ranges"].get_value(), float).ravel()
+        return [float(v) for v in np.sort(1.0 / np.linalg.svd(np.asarray(tr(np.eye(3))) / own, compute_uv=False))[::-1]]
+    except Exception:  # noqa: BLE001 — a label: it must not lose a finished training
+        return None
+
+
+def _range_report(tr, start, gp=None):
+    """TASKS.csv #673 — where training left the transform, with its ratios. "trained" is the transform's longest axis ALONE: the distance
+    from a sample GeoStrix keeps blocks within, not the model's range (#5346), which is "in_use" (None for the deep model: its field lives
+    in coordinates the walk has moved, so no range in metres describes it)."""
     def val(k):
         try:
             return float(np.asarray(tr.parameters[k].get_value()).ravel()[0])
         except Exception:  # noqa: BLE001 — an older geoML without that parameter: report what is known
             return None
-    return {"start": float(start), "trained": val("maxrange"), "mid_fct": val("midrange_fct"), "min_fct": val("minrange_fct")}
+    return {"start": float(start), "trained": val("maxrange"), "mid_fct": val("midrange_fct"), "min_fct": val("minrange_fct"),
+            "in_use": None if gp is None else _range_in_use(tr, gp)}
 
 
 def _grid(lo, hi, cell, max_cells):
@@ -268,7 +279,7 @@ def _domain_train(geoml, p, holes, progress):
         model.set_learning_rate(2e-2)
         ran = _train(geoml, model, iterations, progress, 0.08, 0.58, "Training")
 
-    return {"model": model, "dense": dense, "sparse": sparse, "n_contacts": n_contacts, "tr": tr, "rng": rng, "deep": deep,
+    return {"model": model, "dense": dense, "sparse": sparse, "n_contacts": n_contacts, "tr": tr, "gp": None if deep else field, "rng": rng, "deep": deep,
             "iterations": {"cap": iterations, "run": ran}}
 
 
@@ -387,7 +398,7 @@ def run_domain(p, progress):
     unc = np.asarray(grid.values("UNIT/uncertainty"))
     result = {
         "kind": "domain", "model": "deep" if deep else "stationary", "seconds": round(time.time() - t0, 1),
-        "range": _range_report(tr, rng), "trend_applied": bool(p.get("trend")),  # #673 / #692
+        "range": _range_report(tr, rng, t["gp"]), "trend_applied": bool(p.get("trend")),  # #673 / #692
         "training_points": int(dense.n_data), "inducing_points": int(sparse.n_data), "contacts": n_contacts, "fit": fit, "check_probability": check_probability,
         "surface": surface,
         "blocks": {"cell": cell, "n": [int(v) for v in n], "x": xyz[:, 0].round(2).tolist(), "y": xyz[:, 1].round(2).tolist(), "z": xyz[:, 2].round(2).tolist(),
@@ -440,7 +451,7 @@ def _grade_train(geoml, p, name, progress):
     progress(0.08, f"Training ({pts.n_data} composites)")
     cap = int(p.get("iterations", 300))
     ran = _train(geoml, model, cap, progress, 0.08, 0.75, "Training")
-    return {"pts": pts, "n_ind": n_ind, "tr": tr, "rng": rng, "model": model, "data_warnings": data_warnings, "iterations": {"cap": cap, "run": ran}, "kernel": kname}
+    return {"pts": pts, "n_ind": n_ind, "tr": tr, "gp": gp, "rng": rng, "model": model, "data_warnings": data_warnings, "iterations": {"cap": cap, "run": ran}, "kernel": kname}
 
 
 def run_grade(p, progress):
@@ -489,7 +500,7 @@ def run_grade(p, progress):
         blocks["p10"] = np.percentile(sims, 10, axis=1).round(5).tolist()
         blocks["p90"] = np.percentile(sims, 90, axis=1).round(5).tolist()
     out = {"kind": "grade", "element": name, "seconds": round(time.time() - t0, 1), "composites": int(pts.n_data), "inducing_points": n_ind, "blocks": blocks,
-           "range": _range_report(tr, rng), "trend_applied": bool(p.get("trend")), "data_warnings": data_warnings,  # #673 / #692
+           "range": _range_report(tr, rng, g["gp"]), "trend_applied": bool(p.get("trend")), "data_warnings": data_warnings,  # #673 / #692
            "iterations": g["iterations"], "reused_training": reused, "kernel": g.get("kernel"), "range_only": only}  # #4055, #4106, #5344
     progress(1.0, "Done")
     return out
