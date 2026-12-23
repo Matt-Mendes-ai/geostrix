@@ -31,7 +31,7 @@ import { verticalReach } from "../lib/blockReach.js"; // TASKS.csv #2422 — a f
 import { desurveyHole, pointOnTrace } from "../lib/desurvey.js"; // pointOnTrace: #3592
 import { sampleSpacing } from "../lib/sampleSpacing.js"; // TASKS.csv #3592 — the spacing at the samples
 import { estimatePlane, gradeShellOf, ownShellFor, sameVolumeMajorM, ellipsoidAxesM } from "../lib/estimatePlane.js"; // TASKS.csv #3679 — the shell's search, for the estimate
-import { classStops, visibleOnLattice, elementClasses } from "../lib/viewer/modelLegendOnAdd.js"; // TASKS.csv #3596
+import { classStops, visibleOnLattice, elementClasses, openFrom /* #5530 */ } from "../lib/viewer/modelLegendOnAdd.js"; // TASKS.csv #3596
 import { sameLattice } from "../lib/densityFromModel.js"; // TASKS.csv #3596 — one model of a grid shown
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #702
 import { LAYER_META } from "../lib/layers.js";
@@ -977,6 +977,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     const classes = ec ? classStops(ec.breaks, gMin) : null;
     return classes ? { min: gMin, max: gMax, ...classes, legendFrom: ec.seeded ? `the classes GeoStrix seeds for ${element} on the holes (not shown on them yet)` : `the classes of ${element} on the holes` } : { min: gMin, max: gMax, colorMode: "continuous", stops: gradeStops(gMin, gMax) };
   };
+  const drawn = (cells, element, params) => { const r = rampOf(cells, element); return { ...r, ...openFrom(cells, r, { inSolid: !!params?.restrictedToVolumeName }) }; }; // TASKS.csv #5530
   const addToProject = () => {
     if (!result || !result.cells.length || !resultIsHere()) return; // #3953
     const name = resultName(); // #1737
@@ -984,9 +985,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     const p0 = result.params?.element || symbol, typed = !!modelName.trim();
     // TASKS.csv #3596 — one model of a grid shown at a time: the others on the same blocks are hidden (a density or calculated model drew over Zn)
     for (const m of visibleOnLattice(voxelModels, result.cells, { latticeOf: blockModelLattice, sameLattice })) updateVoxelModel?.(m.id, { visible: false });
-    onAddModel({ name: set ? memberName(name, p0, p0, set, typed) : name, source: `estimate-${method}`, cells: result.cells, ...rampOf(result.cells, sourceKey === "assay" ? p0 : null), params: result.params }); // params: TASKS.csv #404
+    onAddModel({ name: set ? memberName(name, p0, p0, set, typed) : name, source: `estimate-${method}`, cells: result.cells, ...drawn(result.cells, sourceKey === "assay" ? p0 : null, result.params), params: result.params }); // params: TASKS.csv #404
     // TASKS.csv #3286 (5) — the set's other elements are added hidden: all shown, they share the blocks and each row warned 'the two colour each other's blocks'
-    if (set) for (const m of result.members || []) if (m.cells.length) onAddModel({ name: ((nm, mine, prim) => (mine && prim && mine !== prim ? nm.split(prim).join(mine) : nm))(memberName(name, p0, m.element, set, typed, m.method, result.params?.method), m.params?.restrictedToVolumeName, result.params?.restrictedToVolumeName) /* #3164; #3802 — the member's own shell named, not the primary's */, source: `estimate-${m.method || method}` /* #3164 */, cells: m.cells, ...rampOf(m.cells, sourceKey === "assay" ? m.element : null) /* #3596 */, params: m.params, visible: false });
+    if (set) for (const m of result.members || []) if (m.cells.length) onAddModel({ name: ((nm, mine, prim) => (mine && prim && mine !== prim ? nm.split(prim).join(mine) : nm))(memberName(name, p0, m.element, set, typed, m.method, result.params?.method), m.params?.restrictedToVolumeName, result.params?.restrictedToVolumeName) /* #3164; #3802 — the member's own shell named, not the primary's */, source: `estimate-${m.method || method}` /* #3164 */, cells: m.cells, ...drawn(m.cells, sourceKey === "assay" ? m.element : null, m.params) /* #3596 */, params: m.params, visible: false });
     setAdded(true);
   };
   // TASKS.csv #3932 batch 3 — build_grade_estimate (only while 'Allow AI apps to make changes' is on): this dialog's own element, defaults, Run and Add to project

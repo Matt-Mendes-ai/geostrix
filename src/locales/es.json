@@ -15862,8 +15862,8 @@
   "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.": "Celdas de {c} x {c} m: cerca de la mitad de los {g} m entre muestras de sondajes vecinos.",
   "{name} is an open surface of {f} faces, not a closed shell: no volume.": "{name} es una superficie abierta de {f} caras, no una envolvente cerrada: sin volumen.",
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "La ejecución usó celdas de {c} m, no de {d} m: a {d} m esta zona necesita más bloques de los que permite el presupuesto.",
-  "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "La grilla cubre solo el terreno cerca de las leyes sobre la ley de corte: {n} bloques, no {d}.",
-  "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "La grilla cubre solo el terreno cerca de las leyes sobre la ley de corte: {n} bloques en {a} zonas, no {d}.",
+  "Grid only near these grades: {n} blocks, not {d}.": "Grilla solo cerca de estas leyes: {n} bloques, no {d}.",
+  "Grid only near these grades: {n} blocks in {a} areas, not {d}.": "Grilla solo cerca de estas leyes: {n} bloques en {a} zonas, no {d}.",
   "{n} blocks above the ground between the collars (no terrain) left out.": "{n} bloques sobre el terreno entre los collares (sin terreno) quedaron fuera.",
   "{n} blocks above the terrain surface were left out.": "{n} bloques sobre la superficie del terreno quedaron fuera.",
   "Choose a cut near the break in the metal-at-risk table above (it decides the contained metal), and report the capped and uncapped models side by side.": "Elija un corte cerca del quiebre en la tabla de metal en riesgo de arriba (decide el metal contenido), e informe los modelos con y sin corte lado a lado.",
@@ -17398,5 +17398,7 @@
   "Cells {c} m: the body above the cut-off is about {t} m thick.": "Celdas de {c} m: el cuerpo sobre la ley de corte tiene unos {t} m de espesor.",
   "Holds {n} of {m} composites: no volume.": "Contiene {n} de {m} compósitos: sin volumen.",
   "Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.": "Cuerpo plano: búsqueda de {r} × {h} m, celdas de {c} × {c} × {ch} m.",
-  "Use cubic": "Usar cúbicas"
+  "Use cubic": "Usar cúbicas",
+  "{dip}° towards {dir}°": "{dip}° hacia {dir}°",
+  "Searched along the plane of the grades: {list}.": "Búsqueda a lo largo del plano de las leyes: {list}."
 }

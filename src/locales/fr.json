@@ -15862,8 +15862,8 @@
   "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.": "Cellules de {c} x {c} m : environ la moitié des {g} m entre échantillons de sondages voisins.",
   "{name} is an open surface of {f} faces, not a closed shell: no volume.": "{name} est une surface ouverte de {f} faces, pas une enveloppe fermée : pas de volume.",
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "Le calcul a utilisé des cellules de {c} m, pas {d} m : à {d} m, cette zone demande plus de blocs que le budget ne le permet.",
-  "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "La grille ne couvre que le terrain proche des teneurs au-dessus de la coupure : {n} blocs, pas {d}.",
-  "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "La grille ne couvre que le terrain proche des teneurs au-dessus de la coupure : {n} blocs en {a} zones, pas {d}.",
+  "Grid only near these grades: {n} blocks, not {d}.": "Grille seulement près de ces teneurs : {n} blocs, pas {d}.",
+  "Grid only near these grades: {n} blocks in {a} areas, not {d}.": "Grille seulement près de ces teneurs : {n} blocs en {a} zones, pas {d}.",
   "{n} blocks above the ground between the collars (no terrain) left out.": "{n} blocs au-dessus du terrain entre les collets (pas de terrain) écartés.",
   "{n} blocks above the terrain surface were left out.": "{n} blocs au-dessus de la surface du terrain ont été écartés.",
   "Choose a cut near the break in the metal-at-risk table above (it decides the contained metal), and report the capped and uncapped models side by side.": "Choisissez un écrêtage près de la cassure du tableau du métal à risque ci-dessus (il décide du métal contenu), et présentez côte à côte les modèles écrêté et non écrêté.",
@@ -17398,5 +17398,7 @@
   "Cells {c} m: the body above the cut-off is about {t} m thick.": "Cellules de {c} m : le corps au-dessus de la teneur de coupure fait environ {t} m d'épaisseur.",
   "Holds {n} of {m} composites: no volume.": "Contient {n} composites sur {m} : pas de volume.",
   "Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.": "Corps plat : recherche de {r} × {h} m, cellules de {c} × {c} × {ch} m.",
-  "Use cubic": "Utiliser des cubes"
+  "Use cubic": "Utiliser des cubes",
+  "{dip}° towards {dir}°": "{dip}° vers {dir}°",
+  "Searched along the plane of the grades: {list}.": "Recherche le long du plan des teneurs : {list}."
 }

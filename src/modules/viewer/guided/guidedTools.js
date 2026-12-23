@@ -409,7 +409,7 @@ export const GRADE = {
     // surface with no volume. It is closed there, as the pane's 'Close shell artificially' does: a virtual layer of no-data round the grid (lib/marchingCubes.js),
     // no extra blocks and no second run, so it costs nothing on a small computer. The result says that part of the volume is the search's (the run's closure)
     if (ctx.gradeTrend) reasons.push({ field: "trend", text: tr("It follows the trend helper's trend.") });
-    else notes.push(tr("No trend is set: the shell grows evenly in every direction."));
+    // TASKS.csv #5530 — said by the result, from the run's record: 'No trend is set: the shell grows evenly in every direction' stood on a shell searched along the plane of its grades
     // TASKS.csv #3920 — the unsampled core inside the sampled holes: barren by default at half the lowest grade; the user's own choice if made
     const saved = getUnsampledChoice("gradeShell", sym);
     if (saved?.mode === "unknown") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).") });
@@ -441,8 +441,8 @@ export const GRADE = {
       // #3922 — the grid round the grades, as the run made it (its record's gradeAreas), when it saved blocks
       const ga = s.params?.gradeAreas;
       if (ga?.nodes > 0 && ga.drilledNodes > 1.05 * ga.nodes) out.push(ga.grids === 1
-        ? tr("The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.", { n: fmtNum(ga.nodes), d: fmtNum(ga.drilledNodes) })
-        : tr("The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.", { n: fmtNum(ga.nodes), a: ga.grids, d: fmtNum(ga.drilledNodes) }));
+        ? tr("Grid only near these grades: {n} blocks, not {d}.", { n: fmtNum(ga.nodes), d: fmtNum(ga.drilledNodes) })
+        : tr("Grid only near these grades: {n} blocks in {a} areas, not {d}.", { n: fmtNum(ga.nodes), a: ga.grids, d: fmtNum(ga.drilledNodes) }));
       // TASKS.csv #4204 (Kendal review) — an open sheet of 2 faces was given '360,000 m³ above the cut-off': a volume only for a closed shell, else what was built
       const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
       if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
@@ -450,6 +450,10 @@ export const GRADE = {
       else if (shellMisses(s)) out.push(tr("Holds {n} of {m} composites: no volume.", { n: fmtNum(s.params.compositesInShell.inside), m: fmtNum(s.params.compositesInShell.above) })); // #5521
       else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fig(fmtNum(Number(vol.toPrecision(3)))) }));
       if (s.closure === "artificial" && !volumeWithheld(s) && !shellMisses(s)) out.push(tr("Partly closed at the search radius: the volume depends on it."));
+      if (!s.params?.anisotropy) { // #5530
+        const pl = [...new Set((s.params?.searchPlanes || []).filter(Boolean).sort((a, b) => b.composites - a.composites).map((p) => tr("{dip}° towards {dir}°", { dip: Math.round(p.dip), dir: String(Math.round(p.dipAzimuth) % 360).padStart(3, "0") })))];
+        out.push(pl.length ? tr("Searched along the plane of the grades: {list}.", { list: pl.slice(0, 3).join("; ") }) : tr("No trend is set: the shell grows evenly in every direction."));
+      }
     }
     out.push(tr("Where the grade is, not a resource estimate. Tonnes are in All tools."));
     return out;

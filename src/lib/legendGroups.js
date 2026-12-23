@@ -205,7 +205,8 @@ export function voxelLegendGroups(voxelModels) {
     const base = m.property && !m.name.includes(m.property) ? `${m.name} — ${m.property}` : m.name;
     // TASKS.csv #2218 — the unit too ('Au estimate (idw2, 10m, r50m) (g/t)'): the legend gave the range with none
     const u = m.params?.unit ? (m.params?.element ? gradeUnitLabel(m.params.element, m.params.unit) : m.params.unit) : null;
-    const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u), m, lo, hi); // #711 — say what the values are
+    const from = Number.isFinite(m.shownFrom) && m.threshold === m.shownFrom ? ` ≥ ${fmtLegendValue(m.shownFrom)}` : ""; // #5530 — opened without its lowest class
+    const g = scaleLegendGroup(`voxel_${m.id}`, voxelLegendLabel(m, base, u) + from, m, lo, hi); // #711 — say what the values are
     if (g.ramp && voxelStretch(m)) g.ramp = { ...g.ramp, ...(/^≤ /.test(g.ramp.minLabel) ? { minLabel: `${g.ramp.minLabel} (P2)` } : {}), ...(/^≥ /.test(g.ramp.maxLabel) ? { maxLabel: `${g.ramp.maxLabel} (P98)` } : {}) }; // #3765 — the clipped ends are the 2nd and 98th percentiles
     groups.push(g);
   });

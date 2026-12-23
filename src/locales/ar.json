@@ -15862,8 +15862,8 @@
   "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.": "خلايا {c} x {c} م: نحو نصف {g} م بين عيّنات الثقوب المتجاورة.",
   "{name} is an open surface of {f} faces, not a closed shell: no volume.": "{name} سطح مفتوح من {f} وجهًا، لا غلاف مغلق: بلا حجم.",
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "استخدم التشغيل خلايا {c} م لا {d} م: عند {d} م تحتاج هذه المنطقة كتلاً أكثر مما تسمح به الميزانية.",
-  "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "تغطي الشبكة فقط الأرض القريبة من المحتويات فوق حد القطع: {n} كتلة لا {d}.",
-  "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "تغطي الشبكة فقط الأرض القريبة من المحتويات فوق حد القطع: {n} كتلة في {a} مناطق لا {d}.",
+  "Grid only near these grades: {n} blocks, not {d}.": "الشبكة قرب هذه الرتب فقط: {n} كتلة، لا {d}.",
+  "Grid only near these grades: {n} blocks in {a} areas, not {d}.": "الشبكة قرب هذه الرتب فقط: {n} كتلة في {a} مناطق، لا {d}.",
   "{n} blocks above the ground between the collars (no terrain) left out.": "استُبعدت {n} كتلة فوق الأرض بين الفوهات (بلا تضاريس).",
   "{n} blocks above the terrain surface were left out.": "استُبعدت {n} كتلة فوق سطح التضاريس.",
   "Choose a cut near the break in the metal-at-risk table above (it decides the contained metal), and report the capped and uncapped models side by side.": "اختر قطعًا قرب الانكسار في جدول المعدن المعرّض للخطر أعلاه (فهو يحدد المعدن المحتوى)، وأبلغ عن النموذجين المقطوع وغير المقطوع جنبًا إلى جنب.",
@@ -17398,5 +17398,7 @@
   "Cells {c} m: the body above the cut-off is about {t} m thick.": "خلايا {c} م: سُمك الجسم فوق حد القطع نحو {t} م.",
   "Holds {n} of {m} composites: no volume.": "يضم {n} من {m} من المركّبات: لا حجم.",
   "Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.": "جسم مسطّح: بحث {r} × {h} م، خلايا {c} × {c} × {ch} م.",
-  "Use cubic": "استخدم المكعبة"
+  "Use cubic": "استخدم المكعبة",
+  "{dip}° towards {dir}°": "{dip}° نحو {dir}°",
+  "Searched along the plane of the grades: {list}.": "البحث على امتداد مستوى الرتب: {list}."
 }
