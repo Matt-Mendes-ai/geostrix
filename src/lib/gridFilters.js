@@ -262,7 +262,7 @@ export function applyGridFilter(grid, kind, opts = {}) {
     const I = (Number(opts.inclination) * Math.PI) / 180, D = (Number(opts.declination) * Math.PI) / 180;
     if (!Number.isFinite(I) || !Number.isFinite(D)) throw new Error(tr("Enter the field inclination and (grid) declination."));
     const warning = Math.abs(opts.inclination) < 20
-      ? tr("At an inclination of {inclination}° RTP is unstable (it amplifies noise along the declination): use RTP for low latitudes, RTE, the tilt derivative or the analytic signal instead.", { inclination: opts.inclination }) : null; // #1988
+      ? tr("At an inclination of {inclination}° RTP is unstable: use RTP for low latitudes, RTE, the tilt derivative or the analytic signal instead.", { inclination: opts.inclination }) : null; // #1988
     const sI = Math.sin(I), cI = Math.cos(I), sD = Math.sin(D), cD = Math.cos(D);
     // TASKS.csv #4934 (Codex audit 29, GS-286) — the zero wavenumber took 1 / sin^2 I before any guard: on a 16 x 16 grid within +-2, inclination 0
     // gave no finite cell and 0.1 deg gave 15,927-15,947 (the padding's constant times 3e5), and at 2 deg the near-singular wavenumbers that
@@ -286,17 +286,22 @@ export function applyGridFilter(grid, kind, opts = {}) {
     const detrended = applyOperator(P, nx, ny, () => [1, 0], { keepLevel: false });
     const { gx, gy } = horizontalGradient(detrended, nx, ny, dx, dy);
     // TASKS.csv #4942 (Codex audit 29, GS-294) — on an exact plane the detrended grid is roundoff (~1e-14), and the tilt's angle made full-range
-    // angles of it (five tilt-depth contacts on a 5 x 5 plane). A node whose gradient is under a millionth of the grid's largest value per cell
-    // (above Float32 roundoff) has no tilt; the analytic signal, an amplitude, is near zero there anyway and is kept.
-    let big = 0;
-    for (const v of grid.values) if (Number.isFinite(v) && Math.abs(v) > big) big = Math.abs(v);
-    const negligible = (1e-6 * big) / Math.min(dx, dy);
+    // angles of it (five tilt-depth contacts on a 5 x 5 plane). A node whose gradient is negligible has no tilt; the analytic signal, an
+    // amplitude, is near zero there anyway and is kept.
+    // TASKS.csv #5490 — negligible was a millionth of the largest VALUE per cell, so a 50,000 nT background blanked quiet ground. It is now
+    // a millionth of the detrended grid's own half-range, plus twice the step the values are stored in (a Float32 plane's roundoff reads
+    // as up to 1.4 steps per cell).
+    let big = 0, single = true, lo = Infinity, hi = -Infinity;
+    for (const v of grid.values) if (Number.isFinite(v)) { if (Math.abs(v) > big) big = Math.abs(v); if (single && Math.fround(v) !== v) single = false; }
+    for (const v of detrended) if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const stored = big ? 2 ** (Math.floor(Math.log2(big)) - (single ? 23 : 52)) : 0;
+    const negligible = (1e-6 * Math.max(0, (hi - lo) / 2) + 2 * stored) / Math.min(dx, dy);
     const out = new Float64Array(nx * ny);
     for (let k = 0; k < out.length; k++) {
       const h = Math.hypot(gx[k], gy[k]);
       out[k] = !Number.isFinite(z[k]) || !Number.isFinite(h) ? NaN : kind === "tilt" ? (Math.hypot(h, z[k]) <= negligible ? NaN : (Math.atan2(z[k], h) * 180) / Math.PI) : Math.hypot(h, z[k]);
     }
-    return { values: out };
+    return kind === "tilt" && !out.some(Number.isFinite) ? { values: out, warning: tr("No tilt: the grid is flat.") } : { values: out };
   }
   throw new Error(tr("Unknown filter \"{kind}\".", { kind }));
 }
@@ -466,7 +471,8 @@ export function matchedFilter(grid, fit) {
   if (!fit?.deep || !fit?.shallow) throw new Error(tr("The spectrum has only one depth segment: there is nothing to separate."));
   const { nx, ny, dx, dy, values } = grid;
   const P = prepare(values, nx, ny, dx, dy);
-  const pw = (s, k) => Math.exp(s.c - 2 * s.h * k);
-  const w = (which) => (kx, ky, k) => { const a = pw(fit.deep, k), b = pw(fit.shallow, k); return [(which === "deep" ? a : b) / (a + b), 0]; };
+  // TASKS.csv #5491 — the larger log power is taken off first: on 2 m cells over deep sources both powers rounded to 0, and 0 / 0 blanked the grid
+  const lp = (s, k) => s.c - 2 * s.h * k;
+  const w = (which) => (kx, ky, k) => { const la = lp(fit.deep, k), lb = lp(fit.shallow, k), top = Math.max(la, lb), a = Math.exp(la - top), b = Math.exp(lb - top); return [(which === "deep" ? a : b) / (a + b), 0]; };
   return { deep: applyOperator(P, nx, ny, w("deep"), { keepLevel: true }), shallow: applyOperator(P, nx, ny, w("shallow"), { keepLevel: false }) };
 }
