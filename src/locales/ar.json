@@ -17294,5 +17294,6 @@
   "Built from wrong hole paths, while the project was in feet.": "أُنشئ من مسارات ثقوب خاطئة حين كان المشروع بالأقدام.",
   "May be built from wrong hole paths: it records no source.": "ربما بُني من مسارات خاطئة: لا يسجّل مصدره.",
   "Built in feet, run again: {names}.": "أُنشئ بالأقدام، أعد التشغيل: {names}.",
-  "Use “Move to” at the top.": "استخدم «النقل إلى» في الأعلى."
+  "Use “Move to” at the top.": "استخدم «النقل إلى» في الأعلى.",
+  "Not moved: {name} has no place in EPSG:{toEpsg}.": "لم يُنقل: لا موضع لـ {name} في EPSG:{toEpsg}."
 }

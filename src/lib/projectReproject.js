@@ -60,14 +60,23 @@ function movedFigures(s, moved, dropped) {
 }
 
 export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
-  const T = opts.transform || pointTransform(fromEpsg, toEpsg); // opts.transform: a mine grid's way in (TASKS.csv #2826), through its tie
-  if (!T) throw new Error(tr("Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.", { fromEpsg, toEpsg }));
+  const raw = opts.transform || pointTransform(fromEpsg, toEpsg); // opts.transform: a mine grid's way in (TASKS.csv #2826), through its tie
+  if (!raw) throw new Error(tr("Can't reproject from EPSG:{fromEpsg} to EPSG:{toEpsg} — one of them isn't a CRS GeoStrix can build.", { fromEpsg, toEpsg }));
   const fromDef = getProj4DefSync(fromEpsg), toDef = getProj4DefSync(toEpsg);
   const rotate = opts.rotateAzimuths !== false;
   const counts = {}, notes = [];
   if (nullDatumPair(fromDef, toDef)) notes.push(tr("NAD83 and WGS 84 treated as one datum (no shift); they differ by 1–2 m in North America."));
   let maxRot = 0;
   const count = (k, n = 1) => { counts[k] = (counts[k] || 0) + n; };
+  // TASKS.csv #5416 — a point with no place in the new CRS (latitude 90 in Web Mercator) came back NaN, was saved as null and counted as moved:
+  // the move stops, names what the point was in, and changes nothing. A coordinate that was already missing stays missing.
+  let what = "";
+  const on = (name) => { what = String(name ?? ""); };
+  const T = Object.assign((x, y) => {
+    const p = raw(x, y);
+    if (fin(x) && fin(y) && !(fin(p?.[0]) && fin(p?.[1]))) throw new Error(tr("Not moved: {name} has no place in EPSG:{toEpsg}.", { name: what, toEpsg }));
+    return p;
+  }, { geographic: raw.geographic });
   const xy = (x, y) => (fin(x) && fin(y) ? T(x, y) : [x, y]);
   // grid bearing at (x, y) re-expressed in the new grid
   const az = (x, y, a) => {
@@ -86,12 +95,13 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   if (live.collars?.length) {
     f.collars = live.collars.map((c) => {
       collarAt.set(c.hole_id, c);
+      on(c.hole_id);
       const [x, y] = xy(c.x, c.y);
       return { ...c, x, y, ...(fin(c.azimuth) ? { azimuth: az(c.x, c.y, c.azimuth) } : {}) };
     });
     count("collars", f.collars.length);
   }
-  const holeAz = (holeId, a) => { const c = collarAt.get(holeId); return c ? az(c.x, c.y, a) : a; };
+  const holeAz = (holeId, a) => { const c = collarAt.get(holeId); on(holeId); return c ? az(c.x, c.y, a) : a; };
   if (rotate && live.survey?.length && collarAt.size) {
     f.survey = live.survey.map((s) => (fin(s.azimuth) ? { ...s, azimuth: holeAz(s.hole_id, s.azimuth) } : s));
     count("survey stations", f.survey.length);
@@ -100,7 +110,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     const L = { ...live.layers };
     let changed = false;
     if (live.layers.geophys_pts?.length) {
-      L.geophys_pts = live.layers.geophys_pts.map((r) => { const [x, y] = xy(r.x, r.y); return { ...r, x, y }; });
+      L.geophys_pts = live.layers.geophys_pts.map((r) => { on(r._src || tr("Geophysics points")); const [x, y] = xy(r.x, r.y); return { ...r, x, y }; });
       count("survey points", L.geophys_pts.length); changed = true;
     }
     if (rotate && live.layers.structure?.length && collarAt.size) {
@@ -111,6 +121,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
   if (live.plannedHoles?.length) {
     f.plannedHoles = live.plannedHoles.map((h) => {
+      on(h.name);
       const [x, y] = xy(h.x, h.y);
       const target = h.target && fin(h.target.x) ? (() => { const [tx, ty] = xy(h.target.x, h.target.y); return { ...h.target, x: tx, y: ty }; })() : h.target;
       return { ...h, x, y, azimuth: az(h.x, h.y, h.azimuth), ...(h.target ? { target } : {}) };
@@ -120,13 +131,14 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
 
   // ---- surface data ----
   if (live.surfaceSamples?.length) {
-    f.surfaceSamples = live.surfaceSamples.map((r) => { const [x, y] = xy(r.x, r.y); return { ...r, x, y }; });
+    f.surfaceSamples = live.surfaceSamples.map((r) => { on(r.sample_id || tr("Surface samples")); const [x, y] = xy(r.x, r.y); return { ...r, x, y }; });
     count("surface samples", f.surfaceSamples.length);
   }
   if (live.surfaceStructures?.length) {
     f.surfaceStructures = live.surfaceStructures.map((set) => ({
       ...set,
       rows: (set.rows || []).map((r) => {
+        on(set.name);
         const [x, y] = xy(r.x, r.y);
         const dipDir = az(r.x, r.y, r.dipDir);
         // strike turns by exactly the same angle as the dip direction (whatever strike convention the file used)
@@ -137,11 +149,12 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     count("structure sets", f.surfaceStructures.length);
   }
   if (live.boundaries?.length) {
-    f.boundaries = live.boundaries.map((b) => ({ ...b, polylines: (b.polylines || []).map((line) => line.map((p) => { const [x, y] = xy(p.x, p.y); return { ...p, x, y }; })) }));
+    f.boundaries = live.boundaries.map((b) => (on(b.name), { ...b, polylines: (b.polylines || []).map((line) => line.map((p) => { const [x, y] = xy(p.x, p.y); return { ...p, x, y }; })) }));
     count("boundaries", f.boundaries.length);
   }
   if (live.mapLayers?.length) {
     f.mapLayers = live.mapLayers.map((l) => {
+      on(l.name);
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       const features = (l.features || []).map((ft) => ({
         ...ft,
@@ -158,6 +171,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
   if (live.sectionImages?.length) { // TASKS.csv #630 — corners and the section line move; elevations don't
     f.sectionImages = live.sectionImages.map((im) => {
+      on(im.name);
       const [ax, ay] = xy(im.line?.a?.x, im.line?.a?.y), [bx, by] = xy(im.line?.b?.x, im.line?.b?.y);
       const pts = (list) => list.map(([x, y, z]) => [...xy(x, y), z]);
       return { ...im, corners: pts(im.corners || []), ...(im.strip ? { strip: { ...im.strip, top: pts(im.strip.top || []), bottom: pts(im.strip.bottom || []) } } : {}) /* #616 */, ...(im.line ? { line: { a: { x: ax, y: ay }, b: { x: bx, y: by } } } : {}) };
@@ -166,6 +180,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
   if (live.omfObjects?.length) {
     f.omfObjects = live.omfObjects.map((o) => {
+      on(o.name);
       const org = o.origin || [0, 0, 0];
       const [ox, oy] = xy(org[0], org[1]);
       const v = o.vertices;
@@ -185,6 +200,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   if (live.sections?.length) {
     f.sections = live.sections.map((s) => {
       if (![s.ax, s.ay, s.bx, s.by].every(fin)) return s;
+      on(s.name);
       const [ax, ay] = xy(s.ax, s.ay), [bx, by] = xy(s.bx, s.by);
       const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
       const azimuth = Math.round(lineBearing(T, ax, ay, bx, by) * 100) / 100; // #4756: in metres on the ground, a geographic target too
@@ -210,6 +226,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     f.generatedSurfaces = live.generatedSurfaces.map((s) => {
       const v = s.vertices;
       if (!v || v.length < 3) return s;
+      on(s.name || s.id);
       const out = ArrayBuffer.isView(v) ? new Float64Array(v.length) : new Array(v.length); // #5277 — a big surface stays typed
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (let i = 0; i < v.length; i += 3) {
@@ -233,7 +250,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   if (dropped.length) notes.push(tr("Volumes and tonnes dropped: {names}.", { names: dropped.slice(0, 3).join(", ") + (dropped.length > 3 ? ` +${dropped.length - 3}` : "") }));
 
   // ---- design linework and explicit-surface inputs (reprojectDesign.js: #4688, #4689) ----
-  const d = moveDesignsAndPicks(live, f, T);
+  const d = moveDesignsAndPicks(live, f, T, on);
   Object.assign(f, d.fields);
   for (const [k, n] of d.counts) count(k, n);
   if (d.worst.off > 0.5) notes.push(tr("Design line {name}: up to {m} m off its ground position.", { name: d.worst.name, m: d.worst.off.toFixed(1) }));
@@ -243,6 +260,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     let worst = 0;
     f.voxelModels = live.voxelModels.map((m) => {
       const c0 = m.cells?.[0];
+      on(m.name);
       // TASKS.csv #5333 — a block's plan size is in the CRS's unit as its centre is: from a foot CRS the centres came 3.28 times closer and the blocks kept
       // their size, so they overlapped. Its height is a height: kept.
       const k = (c0 && fin(c0.x) && fin(c0.y) && unitScale(T, c0.x, c0.y)) || 1;
@@ -311,6 +329,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const kOf = (x, y) => { const k = fin(x) && fin(y) ? unitScale(T, x, y) : null; return k > 0 ? k : 1; };
   const kImg = at0 ? kOf(at0[0], at0[1]) : 1;
   const layoutEls = (els) => (els || []).map((e) => {
+    on(tr("Layout"));
     if (e.type === "viewport" && e.targetWorld && fin(e.targetWorld.x)) { const [x, y] = xy(e.targetWorld.x, e.targetWorld.y); const k = kOf(e.targetWorld.x, e.targetWorld.y); return { ...e, targetWorld: { ...e.targetWorld, x, y }, ...(k !== 1 ? { capturedFixedScale: null, ...(e.worldHeightAtTarget > 0 ? { worldHeightAtTarget: e.worldHeightAtTarget * k } : {}) } : {}) }; }
     if (e.type === "image" && e.worldWidthAtCaptureM > 0 && kImg !== 1) return { ...e, worldWidthAtCaptureM: e.worldWidthAtCaptureM * kImg, verticalExaggeration: (e.verticalExaggeration || 1) * kImg };
     if (e.type === "north" && e.decl?.at && fin(e.decl.at.x)) { const [x, y] = xy(e.decl.at.x, e.decl.at.y); return { ...e, decl: { ...e.decl, at: { ...e.decl.at, x, y } } }; }
@@ -335,7 +354,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   }
   // TASKS.csv #5311 — the named interpretations, the fence series' box, the evidence overlay's typed box (reprojectKept.js). A move of the drillholes
   // alone passes no structuralTrends: the shared trends stay as they are there, so the interpretations' bearings do too
-  const kept = moveKept(live, T, { az, at: cxy, turnSettings: !!live.structuralTrends });
+  const kept = moveKept(live, raw, { az, at: cxy, turnSettings: !!live.structuralTrends });
   Object.assign(f, kept.fields);
   for (const [k, n] of kept.counts) count(k, n);
   notes.push(...kept.notes);
@@ -352,6 +371,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     };
     f.dcipLines = live.dcipLines.map((d) => {
       if (!d.line) return d;
+      on(d.name);
       const L = d.line;
       const line = { ...L, ...pair(L, "x0", "y0"), ...pair(L, "x1", "y1") };
       if (L.pts && typeof L.pts === "object") line.pts = { ...L.pts, ...pair(L.pts, "x1", "y1"), ...pair(L.pts, "x2", "y2") };
@@ -414,6 +434,26 @@ function maskBits(b64, n) {
 export function assertFreshRun(sameProject, before, now, fields) {
   // #5311 — of the view's state only the fence area is a moved field: a camera written meanwhile is no edit of what the run replaces
   const of = (p, k) => (k === "viewerUiState" ? p[k]?.fenceArea : p[k]);
-  if (sameProject && [...Object.keys(fields), "project"].every((k) => of(before, k) === of(now, k))) return;
+  // #5416 — a move of the whole project (its fields hold the new project record) checks every field it can write, filled or not
+  const keys = [...new Set([...Object.keys(fields), ...("project" in fields ? MOVED_KEYS : []), "project"])];
+  const unchanged = (k) => {
+    if (k in fields || k === "project") return of(before, k) === of(now, k);
+    const held = HELD[k] || ((v) => [v]), a = held(before[k]), b = held(now[k]);
+    return a.every((v, i) => v === b[i] || (none(v) && none(b[i])));
+  };
+  if (sameProject && keys.every(unchanged)) return;
   throw new Error(tr("Not moved: the project changed meanwhile. Nothing was lost."));
 }
+
+// TASKS.csv #5416 — every field a move can write. A list that was empty when it started made no field, so it was not looked at again, and the
+// first sample added while the pictures were being moved stayed in the old CRS. test/reprojectStale5416 fails on a field missing here.
+export const MOVED_KEYS = ["collars", "survey", "layers", "plannedHoles", "surfaceSamples", "surfaceStructures", "boundaries", "mapLayers", "sectionImages", "omfObjects", "sections",
+  "generatedSurfaces", "voxelModels", "terrain", "rasters", "geophysSurveys", "layoutPages", "layoutTemplates", "structuralTrends", "fieldStructuralRefs", "dcipLines", "designLines",
+  "designStrings", "explicitSurfaces", "interpretations", "evidenceOverlay", "viewerUiState"];
+const none = (v) => v == null || (Array.isArray(v) && !v.length);
+// of a field the move did not write, only what holds coordinates or bearings: a switch or a weight changed meanwhile is no reason to refuse
+const anchored = (e) => (e.type === "viewport" && e.targetWorld) || (e.type === "image" && e.worldWidthAtCaptureM > 0) || (e.type === "north" && e.decl?.at);
+const HELD = {
+  layers: (v) => [v?.geophys_pts, v?.structure], viewerUiState: (v) => [v?.fenceArea], evidenceOverlay: (v) => [v?.grid?.box], interpretations: (v) => [v?.list],
+  structuralTrends: (v) => [v?.trends], layoutPages: (v) => [v?.some((p) => p.elements?.some(anchored)) ? v : null], geophysSurveys: () => [],
+};

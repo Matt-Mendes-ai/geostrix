@@ -17294,5 +17294,6 @@
   "Built from wrong hole paths, while the project was in feet.": "Creado con trayectorias erróneas, con el proyecto en pies.",
   "May be built from wrong hole paths: it records no source.": "Puede venir de trayectorias erróneas: no registra su origen.",
   "Built in feet, run again: {names}.": "Creado en pies, vuelva a generar: {names}.",
-  "Use “Move to” at the top.": "Use «Mover a» arriba."
+  "Use “Move to” at the top.": "Use «Mover a» arriba.",
+  "Not moved: {name} has no place in EPSG:{toEpsg}.": "No se movió: {name} no tiene posición en EPSG:{toEpsg}."
 }

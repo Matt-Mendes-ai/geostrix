@@ -1130,10 +1130,12 @@ export function StoreProvider({ children }) {
   // Marked unsaved; undo history cleared (an undo step would put old-CRS coordinates back under the new label).
   // Returns the report ({ counts, notes, maxRotationDeg }). setEpsg alone = "relabel only".
   const reprojectProjectTo = useCallback(async (toEpsg, opts = {}) => {
+    const tok = getProjectToken(); // TASKS.csv #5416 — the project that asked, noted before the question below
     if (!(await sectionWindowsMayClose())) return { cancelled: true }; // #2620 — the reload closes the section windows: their unsaved lines first
-    const tok = getProjectToken(), live = liveRef.current; // TASKS.csv #4687 — checked again just before applying (assertFreshRun)
-    const fromEpsg = live.project?.epsg;
     const { reprojectProject, assertFreshRun, movePlan } = await import("./projectReproject.js"); // movePlan: #4670
+    const live = liveRef.current; // TASKS.csv #4687 — checked again just before applying (assertFreshRun); read after the question, whose answer may save lines
+    assertFreshRun(isSameProject(tok), live, live, {}); // #5416 — another project shown meanwhile is not the one to move
+    const fromEpsg = live.project?.epsg;
     const { fields, report } = reprojectProject(live, fromEpsg, toEpsg, opts);
     if (live.rasters?.some((r) => r.dataUrl)) {
       const { reprojectRasterImages } = await import("./rasterImagesReproject.js");

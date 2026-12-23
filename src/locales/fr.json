@@ -17294,5 +17294,6 @@
   "Built from wrong hole paths, while the project was in feet.": "Créé à partir de trajectoires fausses, le projet étant en pieds.",
   "May be built from wrong hole paths: it records no source.": "Peut venir de trajectoires fausses : aucune source enregistrée.",
   "Built in feet, run again: {names}.": "Créé en pieds, à relancer : {names}.",
-  "Use “Move to” at the top.": "Utilisez « Déplacer vers » en haut."
+  "Use “Move to” at the top.": "Utilisez « Déplacer vers » en haut.",
+  "Not moved: {name} has no place in EPSG:{toEpsg}.": "Non déplacé : {name} n'a pas de position en EPSG:{toEpsg}."
 }
