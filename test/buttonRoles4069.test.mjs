@@ -72,7 +72,7 @@ test("the migrated surfaces carry the roles: the import dialogs' Import is the p
   // TASKS.csv #4073 — the column matching is a StepDialog: its Import is the step's gold primary, Cancel / Back the shell's secondaries
   assert.match(im, /const importPrimary = \{ label: tr\("Import \{rowCount\} rows"/);
   assert.match(im, /primary: importPrimary/);
-  assert.match(im, /return <StepDialog title=\{heading\} onClose=\{onCancel\}/);
+  assert.match(im, /return <StepDialog asks title=\{heading\} onClose=\{onCancel\}/);
   assert.match(f("../src/modules/viewer/guided/GuideBar.jsx"), /className="gs-btn gs-btn--primary gs-btn--sm"/);
   assert.match(f("../src/components/GradeEstimationModal.jsx"), /<StepDialog title=/); // #4073: Run, then Add as block model, is the shell's one primary
 });
