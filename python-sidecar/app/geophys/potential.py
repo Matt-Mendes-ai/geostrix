@@ -183,6 +183,11 @@ def _is_vector(req):
     return req.get("method") == "mag" and (req.get("magModel") or "scalar") == "vector"
 
 
+def _too_big(sens, cap):
+    return (f"The sensitivity matrix would need ≈ {sens / 1e9:.2f} GB (data x active cells x 4 bytes); "  # ≈: #4104, '~' read as a minus
+            f"the limit is {cap / 1e9:.2f} GB. Use a larger core cell or thin the stations.")
+
+
 def plan(req, ram_cap_bytes):
     stations = np.asarray(req["stations"], dtype=float)
     local = _local_origin(stations)
@@ -244,8 +249,7 @@ def plan(req, ram_cap_bytes):
         if outside:
             reasons.append(f"{outside} station(s) lie outside the terrain surface. Load terrain that covers the whole survey.")
     if sens > ram_cap_bytes:
-        reasons.append(f"The sensitivity matrix would need ≈ {sens / 1e9:.2f} GB (data x active cells x 4 bytes); "  # ≈: #4104, '~' read as a minus
-                       f"the limit is {ram_cap_bytes / 1e9:.2f} GB. Use a larger core cell or thin the stations.")
+        reasons.append(_too_big(sens, ram_cap_bytes))
     # Measured on an i7-1165G7 / 16 GB (#321 performance review): peak RAM ~= 1.2 x matrix + 250-350 MB;
     # building the matrix ~10 s per GB. Reported so the user sees the cost before committing to it.
     peak = int(1.25 * sens + 0.4e9) if kind == "inversion" else int(0.4e9)
@@ -303,6 +307,9 @@ def _survey_and_sim(method, mesh, actv, st_local, field, store, model_type="scal
 # TASKS.csv #770 — magnetic vector inversion (MVI) for remanent magnetisation
 # ---------------------------------------------------------------------------------------------
 
+MVI_MAX_AMPLITUDE = 10.0  # SI-equivalent: far above any rock, a limit for the solver (#5494, INV-06: recorded as "none")
+
+
 def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
     """SimPEG's published two-stage MVI recipe (Fournier, Heagy & Oldenburg 2020, Geophysics 85(3); the SimPEG
     gallery's plot_inv_mag_MVI_Sparse_TreeMesh): a Cartesian inversion (three components per cell, sparse), then a
@@ -329,7 +336,7 @@ def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
     zero = np.zeros(3 * n_act)
     wires = maps.Wires(("x", n_act), ("y", n_act), ("z", n_act))
     regs = [regularization.Sparse(mesh, active_cells=actv, mapping=w, norms=[0, 0, 0, 0], reference_model=zero) for w in (wires.x, wires.y, wires.z)]
-    opt = optimization.ProjectedGNCG(maxIter=10, lower=-10.0, upper=10.0, maxIterLS=20, cg_maxiter=20, cg_rtol=1e-3)
+    opt = optimization.ProjectedGNCG(maxIter=10, lower=-MVI_MAX_AMPLITUDE, upper=MVI_MAX_AMPLITUDE, maxIterLS=20, cg_maxiter=20, cg_rtol=1e-3)
     prob = inverse_problem.BaseInvProblem(dmis, regs[0] + regs[1] + regs[2], opt, print_version=False)
     m_c = inversion.BaseInversion(prob, directiveList=[
         directives.UpdateSensitivityWeights(every_iteration=False), directives.UpdateIRLS(f_min_change=1e-3, max_irls_iterations=10),
@@ -348,7 +355,7 @@ def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
     reg = reg_a + reg_t + reg_p
     reg.reference_model = zero
     lo = np.kron(np.asarray([0.0, -np.inf, -np.inf]), np.ones(n_act))
-    up = np.kron(np.asarray([10.0, np.inf, np.inf]), np.ones(n_act))
+    up = np.kron(np.asarray([MVI_MAX_AMPLITUDE, np.inf, np.inf]), np.ones(n_act))
     opt2 = optimization.ProjectedGNCG(maxIter=20, lower=lo, upper=up, maxIterLS=20, cg_maxiter=30, cg_rtol=1e-3, stepOffBoundsFact=1e-8)
     prob2 = inverse_problem.BaseInvProblem(dmis, reg, opt2, beta=prob.beta, print_version=False)
     m_s = inversion.BaseInversion(prob2, directiveList=[
@@ -360,12 +367,13 @@ def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
 
 
 def _inc_dec(v):
-    """Inclination (positive DOWN) and declination (clockwise from grid north) of (n, 3) x-east / y-north / z-up vectors."""
+    """Inclination (positive DOWN) and declination (clockwise from grid north) of (n, 3) x-east / y-north / z-up vectors; NaN for a zero
+    vector, which has no direction (#5493: it read 0 / 0, a horizontal vector to the north)."""
     v = np.atleast_2d(v)
     n = np.linalg.norm(v, axis=1)
-    n = np.where(n > 0, n, 1.0)
+    n = np.where(n > 0, n, np.nan)
     inc = np.degrees(np.arcsin(np.clip(-v[:, 2] / n, -1, 1)))
-    dec = np.degrees(np.arctan2(v[:, 0], v[:, 1])) % 360
+    dec = np.where(np.isfinite(n), np.degrees(np.arctan2(v[:, 0], v[:, 1])) % 360, np.nan)
     return inc, dec
 
 
@@ -375,23 +383,48 @@ def _direction_columns(mxyz, actv, keep, n_cells):
     full_i[actv] = inc
     full_d = np.full(n_cells, np.nan)
     full_d[actv] = dec
-    return {"inc": np.round(full_i[keep], 1).tolist(), "dec": np.round(full_d[keep], 1).tolist()}
+    out = lambda a: [None if math.isnan(q) else q for q in np.round(a[keep], 1).tolist()]  # JSON has no NaN
+    return {"inc": out(full_i), "dec": out(full_d)}
 
 
-def _direction_summary(mxyz, amp, field):
+# TASKS.csv #5493 (Codex inversion review INV-02) — below this the strongest cells have no mean direction: what is left after they cancel is less than half of
+# what they carry (two equal groups 120 degrees apart, or directions spread evenly over a half sphere, give 0.5; random ones less).
+MIN_CONSISTENCY = 0.5
+
+
+def _direction_summary(mxyz, amp, field, volume=None):
     """Moment-weighted mean direction of the strongest cells (|M| >= half the peak), how tightly they agree, and
-    the angle to the inducing field — the number that says whether remanence matters for this body."""
+    the angle to the inducing field — the number that says whether remanence matters for this body.
+    volume: the cells' (#5493, INV-03: moment = magnetisation x volume; a 50 m cell counted like a 25 m one). No angles
+    (None) when the directions cancel: see MIN_CONSISTENCY."""
     top = amp >= 0.5 * amp.max() if amp.max() > 0 else np.zeros(len(amp), dtype=bool)
     if not top.any():
         return None
-    s = mxyz[top].sum(axis=0)
-    r = float(np.linalg.norm(s) / max(np.linalg.norm(mxyz[top], axis=1).sum(), 1e-30))  # 1 = all cells point the same way
+    moment = mxyz[top] if volume is None else mxyz[top] * (volume[top] / volume[top].max())[:, None]
+    s = moment.sum(axis=0)
+    r = float(np.linalg.norm(s) / max(np.linalg.norm(moment, axis=1).sum(), 1e-30))  # 1 = all cells point the same way
+    if r < MIN_CONSISTENCY:
+        return {"inclination": None, "declinationGrid": None, "cells": int(top.sum()), "consistency": round(r, 3), "angleToInducingField": None}
     inc, dec = _inc_dec(s[None, :])
     fi, fd = np.radians(float(field["inclination"])), np.radians(float(field["declination"]))
     f = np.array([np.cos(fi) * np.sin(fd), np.cos(fi) * np.cos(fd), -np.sin(fi)])
     ang = float(np.degrees(np.arccos(np.clip(s @ f / max(np.linalg.norm(s), 1e-30), -1, 1))))
     return {"inclination": round(float(inc[0]), 1), "declinationGrid": round(float(dec[0]), 1), "cells": int(top.sum()),
             "consistency": round(r, 3), "angleToInducingField": round(ang, 1)}
+
+
+def _core_mask(mesh, spec, mesh_type):
+    """The mesh's core cells: what a result shows (padding never is)."""
+    core = spec["core"]
+    if mesh_type == "octree":
+        # #324 — the core box by cell CENTRE (octree cells don't line up with index ranges); each cell keeps
+        # its own size, which the voxel renderer already draws per instance
+        ccl = mesh.cell_centers
+        return ((ccl[:, 0] >= core["x"][0]) & (ccl[:, 0] <= core["x"][1]) & (ccl[:, 1] >= core["y"][0])
+                & (ccl[:, 1] <= core["y"][1]) & (ccl[:, 2] >= core["z"][0]) & (ccl[:, 2] <= core["z"][1]))
+    ii, jj, kk = np.unravel_index(np.arange(mesh.n_cells), tuple(spec["n"]), order="F")
+    (ix0, ix1), (iy0, iy1), (iz0, iz1) = core["ix"], core["iy"], core["iz"]
+    return (ii >= ix0) & (ii < ix1) & (jj >= iy0) & (jj < iy1) & (kk >= iz0) & (kk < iz1)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -468,48 +501,149 @@ def plate_fraction(mesh, plate, local, sub=None):
 
 
 def model_contrast(mesh, cells, local, sub=None):
-    """TASKS.csv #760 — a geology model's property contrast on the forward mesh.
+    """The contrast per mesh cell: model_on_mesh's first answer."""
+    return model_on_mesh(mesh, cells, local, sub)[0]
+
+
+def model_on_mesh(mesh, cells, local, sub=None):
+    """TASKS.csv #760 — a geology model's property contrast on the forward mesh (a TENSOR mesh: a forward run never has another, _mesh_type).
 
     cells: [[x, y, z, dx, dy, dz, contrast], ...] (project metres, cell centres and sizes; only cells whose unit
-    differs from the background are sent). Each mesh cell near the model is sampled at sub^3 points; a point takes
-    the contrast of the model cell that contains it (nearest centre, then a containment test, so a point in a
-    gap of the model - above its tops, outside its box - is background). The mesh value is the mean over the
-    points: a model cell smaller than a mesh cell, or a contact through one, keeps its share of the volume.
-    Returns (contrast per mesh cell, sample points that fell in a model cell).
+    differs from the background are sent). The mesh value is the contrast x share of each cell in it: a model cell smaller than a mesh
+    cell, or a contact through one, keeps its share of the volume. A gap of the model (above its tops, outside its box) is background;
+    where cells overlap the smallest one counts.
+    TASKS.csv #5492 (Codex inversion review INV-01) - the cells are laid on the mesh exactly, by their faces (_paint_faces). They were looked up
+    at sample points by the nearest centre: a sub-blocked slab lost 31 %, and a body of equal cells moved with its cell size (against the sum
+    of its prisms, up to 8 % of the peak off in slabs, 17 % in a small box, all of a 1 m vein; exact: 0.1-5 %, the vein 8 %, the mesh's own error).
+    Only a model whose faces cut the mesh into too many pieces is sampled, at sub^3 points per mesh cell.
+    Returns (contrast per mesh cell, |contrast| per mesh cell: opposite contrasts in one cell do not cancel there, sampled?).
     """
-    from scipy.spatial import cKDTree
+    import discretize
+    if not isinstance(mesh, discretize.TensorMesh):
+        raise ValueError("A block model's response needs a tensor mesh, not an octree.")
     c = np.asarray(cells, dtype=float)
-    out = np.zeros(mesh.n_cells)
+    zero = np.zeros(mesh.n_cells)
     if not len(c):
-        return out
+        return zero, zero.copy(), False
     ctr = c[:, :3] - local
     half = c[:, 3:6] / 2
     val = c[:, 6]
-    lo = (ctr - half).min(axis=0)
-    hi = (ctr + half).max(axis=0)
     cc = mesh.cell_centers
     h = mesh.h_gridded
+    idx = np.nonzero(np.all((cc + h / 2 >= (ctr - half).min(axis=0)) & (cc - h / 2 <= (ctr + half).max(axis=0)), axis=1))[0]
+    if not len(idx):
+        return zero, zero.copy(), False
+    exact = _paint_faces(mesh, ctr, half, val, idx)
+    if exact is not None:
+        return (*exact, False)
     if sub is None:
-        # samples at most half the smallest model cell apart inside a core mesh cell (3 per 20 m cell put a 40 m
-        # box at 1.022x its volume and 3.6% off the plate tool's response), 4-8 per axis
+        # samples at most half the smallest model cell apart inside a core mesh cell, 4-8 per axis
         core = float(np.min(h, axis=0).max())
         sub = int(min(8, max(4, math.ceil(2 * core / max(float(c[:, 3:6].min()), 1e-6)))))
-    near = np.all((cc + h / 2 >= lo) & (cc - h / 2 <= hi), axis=1)
-    idx = np.nonzero(near)[0]
-    if not len(idx):
-        return out
-    tree = cKDTree(ctr)
-    g = (np.arange(sub) + 0.5) / sub - 0.5
-    offs = np.stack(np.meshgrid(g, g, g, indexing="ij"), axis=-1).reshape(-1, 3)
-    step = max(1, 2_000_000 // len(offs))
-    for start in range(0, len(idx), step):
-        k = idx[start:start + step]
-        pts = (cc[k, None, :] + offs[None, :, :] * h[k, None, :]).reshape(-1, 3)
-        _, j = tree.query(pts)
-        inside = np.all(np.abs(pts - ctr[j]) <= half[j] + 1e-9, axis=1)
-        v = np.where(inside, val[j], 0.0).reshape(len(k), len(offs))
-        out[k] = v.mean(axis=1)
-    return out
+    return (*_paint_cells(mesh, ctr, half, val, idx, (np.arange(sub) + 0.5) / sub - 0.5), True)
+
+
+MAX_PIECES = 300_000_000  # of the mesh cut at every face: seconds, and the memory is bounded
+
+
+def _paint_faces(mesh, ctr, half, val, idx):
+    """model_on_mesh for cells of any size, exact: the mesh is cut at every face of the cells, so each piece lies in one cell or in none.
+    The largest cell is painted first. None when the faces would cut more than MAX_PIECES pieces (cells on no common grid)."""
+    shape, tol = tuple(len(h) for h in mesh.h), 1e-6
+    ijk = np.unravel_index(idx, shape, order="F")
+    lo = [int(a.min()) for a in ijk]
+    n = [int(a.max()) + 1 - l for a, l in zip(ijk, lo)]
+    edges, starts, first, last = [], [], [], []
+    for a, nodes in enumerate((mesh.nodes_x, mesh.nodes_y, mesh.nodes_z)):
+        nodes = nodes[lo[a]:lo[a] + n[a] + 1]
+        f0, f1 = (np.clip(ctr[:, a] + s * half[:, a], nodes[0], nodes[-1]) for s in (-1, 1))
+        faces = np.unique(np.r_[f0, f1])
+        i = np.clip(np.searchsorted(nodes, faces), 1, len(nodes) - 1)
+        faces = faces[np.minimum(np.abs(faces - nodes[i - 1]), np.abs(faces - nodes[i])) > tol]  # a face on a node is the node
+        faces = faces[np.r_[True, np.diff(faces) > tol]] if len(faces) else faces
+        e = np.unique(np.r_[nodes, faces])
+        edges.append(e)
+        starts.append(np.searchsorted(e, nodes))
+        near = lambda f: np.clip(np.searchsorted(e, f - 2 * tol), 0, len(e) - 1)
+        first.append(near(f0))
+        last.append(near(f1))
+    if math.prod(len(e) - 1 for e in edges) > MAX_PIECES:
+        return None
+    first, last = np.stack(first, axis=1), np.stack(last, axis=1)
+    order = np.argsort(-np.prod(half, axis=1), kind="stable")
+    order = order[np.all(last[order] > first[order], axis=1)]
+    first, last, val = first[order], last[order], val[order]
+    wx, wy, wz = (np.diff(e) for e in edges)
+    out, mag = np.zeros(shape), np.zeros(shape)
+    plane, k0 = len(wx) * len(wy), 0
+    while k0 < n[2]:  # bounded memory: at most ~20M pieces at once, or one mesh layer
+        k1 = k0 + 1
+        while k1 < n[2] and (starts[2][k1 + 1] - starts[2][k0]) * plane <= 20_000_000:
+            k1 += 1
+        z0, z1 = int(starts[2][k0]), int(starts[2][k1])
+        v = np.zeros((len(wx), len(wy), z1 - z0))
+        here = (first[:, 2] < z1) & (last[:, 2] > z0)
+        a, b = np.maximum(first[here] - [0, 0, z0], 0), last[here] - [0, 0, z0]
+        for (i0, j0, m0), (i1, j1, m1), q in zip(a.tolist(), b.tolist(), val[here].tolist()):
+            v[i0:i1, j0:j1, m0:m1] = q
+        v *= wx[:, None, None]
+        v *= wy[None, :, None]
+        v *= wz[None, None, z0:z1]
+        box = (slice(lo[0], lo[0] + n[0]), slice(lo[1], lo[1] + n[1]), slice(lo[2] + k0, lo[2] + k1))
+        for into in (out, mag):
+            s = v if into is out else np.abs(v, out=v)
+            for axis, st in enumerate((starts[0][:-1], starts[1][:-1], starts[2][k0:k1] - z0)):
+                s = np.add.reduceat(s, st, axis=axis)
+            into[box] = s
+        k0 = k1
+    return out.ravel(order="F") / mesh.cell_volumes, mag.ravel(order="F") / mesh.cell_volumes
+
+
+def _paint_cells(mesh, ctr, half, val, idx, g):
+    """model_on_mesh by sampling (g: the points along a mesh cell, -0.5 to 0.5). The sample points are a grid of their own, so a cell holds one run of them per axis."""
+    sub, shape = len(g), tuple(len(h) for h in mesh.h)
+    ijk = np.unravel_index(idx, shape, order="F")
+    lo = [int(a.min()) for a in ijk]
+    n = [int(a.max()) + 1 - l for a, l in zip(ijk, lo)]
+    at = [(c[l:l + m, None] + g[None, :] * h[l:l + m, None]).ravel()
+          for c, h, l, m in zip((mesh.cell_centers_x, mesh.cell_centers_y, mesh.cell_centers_z), mesh.h, lo, n)]
+    first = np.stack([np.searchsorted(p, ctr[:, a] - half[:, a] - 1e-9, side="left") for a, p in enumerate(at)], axis=1)
+    last = np.stack([np.searchsorted(p, ctr[:, a] + half[:, a] + 1e-9, side="right") for a, p in enumerate(at)], axis=1)
+    order = np.argsort(-np.prod(half, axis=1), kind="stable")
+    order = order[np.all(last[order] > first[order], axis=1)]
+    first, last, val = first[order], last[order], val[order]
+    out, mag = np.zeros(shape), np.zeros(shape)
+    layers = max(1, 20_000_000 // (n[0] * n[1] * sub ** 3))  # bounded memory: at most ~20M sample points at once
+    for k0 in range(0, n[2], layers):
+        k1 = min(n[2], k0 + layers)
+        z0, z1 = k0 * sub, k1 * sub
+        v = np.zeros((n[0] * sub, n[1] * sub, z1 - z0))
+        here = (first[:, 2] < z1) & (last[:, 2] > z0)
+        a, b = np.maximum(first[here] - [0, 0, z0], 0), last[here] - [0, 0, z0]
+        for (i0, j0, m0), (i1, j1, m1), q in zip(a.tolist(), b.tolist(), val[here].tolist()):
+            v[i0:i1, j0:j1, m0:m1] = q
+        v = v.reshape(n[0], sub, n[1], sub, k1 - k0, sub).transpose(0, 2, 4, 1, 3, 5).reshape(n[0], n[1], k1 - k0, sub ** 3)
+        box = (slice(lo[0], lo[0] + n[0]), slice(lo[1], lo[1] + n[1]), slice(lo[2] + k0, lo[2] + k1))
+        out[box] = v.mean(axis=3)
+        mag[box] = np.abs(v, out=v).mean(axis=3)
+    return out.ravel(order="F"), mag.ravel(order="F")
+
+
+def _model_lost(mesh, actv, cells, local, mag, want):
+    """TASKS.csv #5492 - what of the model's |contrast| x volume is not modelled, by cause, as shares of what was sent: outside the mesh
+    (exact, from the boxes), above the ground (in the air, or over the mesh, whose top is the highest ground), and overlapOrThin (the rest:
+    the same place in two cells counts once, and a cell much thinner than a mesh cell can fall between the samples of a sampled model)."""
+    if not want > 0:
+        return None
+    ctr, half = cells[:, :3] - local, cells[:, 3:6] / 2
+    m0 = np.asarray(mesh.origin, dtype=float)
+    m1 = m0 + np.array([h.sum() for h in mesh.h])
+    held = np.prod(np.clip(np.minimum(ctr + half, m1) - np.maximum(ctr - half, m0), 0, None), axis=1)
+    over = 4 * half[:, 0] * half[:, 1] * np.clip(ctr[:, 2] + half[:, 2] - np.maximum(ctr[:, 2] - half[:, 2], m1[2]), 0, None)
+    share = lambda volume: float(np.sum(np.abs(cells[:, 6]) * volume)) / want
+    over, held = share(over), share(held)
+    w = mag * mesh.cell_volumes / want
+    return {"outside": max(0.0, 1 - held - over), "aboveGround": over + float(w[~actv].sum()), "overlapOrThin": max(0.0, held - float(w.sum()))}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -615,6 +749,10 @@ def run_job(req, progress, ram_cap_bytes):
         mesh = build_mesh(spec)
     actv = active_cells(mesh, topo) if topo is not None else np.ones(mesh.n_cells, dtype=bool)
     n_act = int(actv.sum())
+    if kind == "inversion":  # TASKS.csv #5494 (INV-04) — plan() estimates the active cells; the matrix is made for the true count
+        size = len(stations) * n_act * SENS_BYTES * (3 if _is_vector(req) else 1)
+        if size > ram_cap_bytes:
+            raise ValueError(_too_big(size, ram_cap_bytes))
     if mesh_type == "octree":
         progress({"stage": "mesh", "message": f"Octree mesh, {spec['nCells']} cells ({', '.join(f'{h:g}' for h in spec['cellSizes'])} m), {n_act} active"})
     else:
@@ -629,7 +767,7 @@ def run_job(req, progress, ram_cap_bytes):
         if req.get("model"):
             # TASKS.csv #760 — a geology model (unit properties entered by the user) against the survey: no inversion
             progress({"stage": "forward", "message": "Placing the geology model on the mesh", "iter": 1, "maxIter": 1})
-            mc = model_contrast(mesh, req["model"]["cells"], local)
+            mc, mc_abs, sampled = model_on_mesh(mesh, req["model"]["cells"], local)
             pred = _forward_nonzero(method, mesh, actv, st, field, [mc])[0]
             cells = np.asarray(req["model"]["cells"], dtype=float)
             want = float(np.sum(np.abs(cells[:, 6]) * cells[:, 3] * cells[:, 4] * cells[:, 5]))
@@ -637,7 +775,8 @@ def run_job(req, progress, ram_cap_bytes):
             run = {"predicted": pred.tolist(), "modelCells": int((np.abs(mc[actv]) > 0).sum()),
                    # contrast x volume the mesh holds below ground / what was sent: ~1 = the model is represented;
                    # below 1 = part of it is above the terrain (inactive) or outside the mesh
-                   "volumeRatio": float(np.sum(np.abs(mc[actv]) * vol[actv]) / want) if want > 0 else None}
+                   "volumeRatio": float(np.sum(np.abs(mc[actv]) * vol[actv]) / want) if want > 0 else None,
+                   "lost": _model_lost(mesh, actv, cells, local, mc_abs, want), "sampled": sampled}
             if len(obs) == len(pred):
                 offset = float(np.mean(obs - pred))  # #366 — the data's arbitrary base level
                 r = obs - pred - offset
@@ -707,7 +846,8 @@ def run_job(req, progress, ram_cap_bytes):
         A = np.c_[np.ones(len(st)), st[:, 0], st[:, 1]]
         coef, *_ = np.linalg.lstsq(A, dobs_user, rcond=None)
         dobs_user = dobs_user - A @ coef
-        base_removed = {"mode": "plane", "constant": float(coef[0]), "perMetreX": float(coef[1]), "perMetreY": float(coef[2]),
+        # TASKS.csv #5494 (INV-05) - `constant` is the plane's value at `origin`, up to 1 km from the stations; atStationsCentre is the one to show
+        base_removed = {"mode": "plane", "constant": float(coef[0]), "atStationsCentre": float(np.mean(A @ coef)), "perMetreX": float(coef[1]), "perMetreY": float(coef[2]),
                         "origin": local[:2].tolist(), "note": "value removed = constant + perMetreX*(x - originX) + perMetreY*(y - originY)"}
     elif base_mode != "none":
         raise ValueError(f"Unknown baseLevel '{base_mode}' (none, mean or plane).")
@@ -738,7 +878,8 @@ def run_job(req, progress, ram_cap_bytes):
         m_sim, mxyz, history, max_iter = _vector_inversion(mesh, actv, dmis, sim, n_act, progress)
         rec = np.linalg.norm(mxyz, axis=1)
         style = "vector"
-        direction = _direction_summary(mxyz, rec, field)
+        shown = _core_mask(mesh, spec, mesh_type)[actv]  # #5493 (INV-03) — the cells the model keeps: padding is never shown, so it has no say
+        direction = _direction_summary(mxyz[shown], rec[shown], field, mesh.cell_volumes[actv][shown])
     else:
         # TASKS.csv #769 — "compact": SimPEG's Sparse regularisation with lp norms (Fournier & Oldenburg 2019),
         # p = 0 on the model and 1 on its gradients, solved by IRLS. On a buried 0.05 SI block (simpeg_probe_pf.py)
@@ -843,31 +984,14 @@ def run_job(req, progress, ram_cap_bytes):
     sens = sens / mesh.cell_volumes[actv]
     sens = sens / sens.max() if sens.max() > 0 else sens
     # Only core, active cells go back to the renderer — padding and air are never displayed.
-    if mesh_type == "octree":
-        # #324 — the core box by cell CENTRE (octree cells don't line up with index ranges); each cell keeps
-        # its own size, which the voxel renderer already draws per instance
-        core = spec["core"]
-        ccl = mesh.cell_centers
-        core_mask = ((ccl[:, 0] >= core["x"][0]) & (ccl[:, 0] <= core["x"][1]) & (ccl[:, 1] >= core["y"][0])
-                     & (ccl[:, 1] <= core["y"][1]) & (ccl[:, 2] >= core["z"][0]) & (ccl[:, 2] <= core["z"][1]))
-    else:
-        ix0, ix1 = spec["core"]["ix"]
-        iy0, iy1 = spec["core"]["iy"]
-        iz0, iz1 = spec["core"]["iz"]
-        nx, ny, nz = spec["n"]
-        ii, jj, kk = np.unravel_index(np.arange(mesh.n_cells), (nx, ny, nz), order="F")
-        core_mask = (ii >= ix0) & (ii < ix1) & (jj >= iy0) & (jj < iy1) & (kk >= iz0) & (kk < iz1)
+    core_mask = _core_mask(mesh, spec, mesh_type)
     full_model = np.full(mesh.n_cells, np.nan)
     full_model[actv] = rec
     full_sens = np.full(mesh.n_cells, np.nan)
     full_sens[actv] = sens
     keep = core_mask & actv
     cc = np.round(mesh.cell_centers[keep] + local, 2)
-    if mesh_type == "octree":
-        sizes = np.round(mesh.h_gridded[keep], 3)
-    else:
-        hx, hy, hz = mesh.h
-        sizes = np.round(np.c_[hx[ii[keep]], hy[jj[keep]], hz[kk[keep]]], 3)
+    sizes = np.round(mesh.h_gridded[keep], 3)
     # Values rounded through float32 (the precision SimPEG's sensitivities have anyway) — cuts the JSON the
     # renderer has to parse (performance review: ~20-25 MB for 150k cells as full doubles).
     f32 = lambda a: np.asarray(a, dtype=np.float32).astype(float)
@@ -887,7 +1011,7 @@ def run_job(req, progress, ram_cap_bytes):
         "seconds": time.time() - t0, "sensitivitySeconds": sens_seconds, "sensitivityBytes": int(G.nbytes),
         # TASKS.csv #368 — the bounds actually applied (the default lower=0 for susceptibility used to be
         # recorded as bounds: {}), and the data the model was fitted to after base-level removal.
-        "boundsApplied": ({"lower": 0.0, "upper": None, "note": "magnetisation amplitude >= 0; direction free"} if vector else
+        "boundsApplied": ({"lower": 0.0, "upper": MVI_MAX_AMPLITUDE, "note": "magnetisation amplitude; direction free"} if vector else
                           {"lower": None if not np.isfinite(lower) else float(lower), "upper": None if not np.isfinite(upper) else float(upper)}),
         "baseLevelRemoved": base_removed, "observedUsed": dobs_user.tolist(),
         "constraintsApplied": constraint_report,
