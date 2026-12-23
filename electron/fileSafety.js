@@ -123,7 +123,7 @@ function createSeenFiles(fsp = fs.promises) {
       const st = await fsp.stat(filePath).catch(() => null);
       if (!st) return false; // gone: writing it again loses nothing
       if (st.size !== was.size) return true;
-      if (st.mtimeMs === was.mtimeMs) return false;
+      // #5547 — the same size and time can hold other bytes (a program that restores the time), so the content is always compared: about 0.5 s for 200 MB, off the main thread
       if (await hashFile(filePath) !== await was.hash) return true;
       was.mtimeMs = st.mtimeMs; // only re-stamped
       return false;
