@@ -16583,6 +16583,7 @@
   "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} divide o pacote com {above}. Marque uma discordância entre elas ou escolha outra unidade.",
   "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "\"{name}\" foi removida ou reimportada durante a inversão: sua seção não foi salva.",
   "Invalid result: column {column}, row {row}.": "Resultado de inversão inválido: coluna {column}, linha {row}.",
+  "Invalid result: no cells.": "Resultado de inversão inválido: sem células.",
   "Engine: unreadable reply.": "O motor enviou uma resposta ilegível.",
   "Breaks": "Quebras",
   "Colour of class {n}": "Cor da classe {n}",

@@ -16583,6 +16583,7 @@
   "{fault}: {unit} shares a package with {above}. Mark an unconformity between them, or choose another unit.": "{fault}: {unit} في نفس الحزمة مع {above}. ضع علامة عدم توافق بينهما أو اختر وحدة أخرى.",
   "\"{name}\" was removed or re-imported while inverting: its section was not saved.": "أُزيل \"{name}\" أو أُعيد استيراده أثناء الانقلاب: لم يُحفظ مقطعه.",
   "Invalid result: column {column}, row {row}.": "نتيجة انقلاب غير صالحة: العمود {column}، الصف {row}.",
+  "Invalid result: no cells.": "نتيجة انقلاب غير صالحة: لا خلايا.",
   "Engine: unreadable reply.": "أرسل المحرك ردًا غير مقروء.",
   "Breaks": "الحدود",
   "Colour of class {n}": "لون الفئة {n}",
