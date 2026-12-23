@@ -1,6 +1,7 @@
 // TASKS.csv #1342 — the Mine Design tab's drift, tunnel, ramp and decline linework. Draw by clicking in the 3D view (the point is
 // taken on the level the line has reached, so a top view is the natural one), or type a segment. Grade and radius are what the
 // next segment gets; every segment stays editable, and a change moves everything after it. Geometry in lib/designLines.js.
+import { solidCrosses, crossText } from "../lib/solidCrossing.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Spline, Download, X, Trash2, Plus, Maximize2 } from "./icons.js";
@@ -85,7 +86,8 @@ export default function DesignLinesPane({ view, onAdd, surfaces = [], onClose })
     onAdd({ name, positions: pm.positions, indices: pm.indices, volumeM3: pm.volume, type: "development", closure: "closed", color: line.color || "#4c6ef5", tag: "opening",
       tip: tr("{name}: {w} x {h} m {shape} opening along the line", { name: line.name, w: line.profile.width, h: line.profile.height, shape: line.profile.shape === "arched" ? tr("arched") : tr("flat back") }),
       params: { tool: "development opening (profile swept along a design line)", line: line.name, lineId: line.id, profile: { width: line.profile.width, height: line.profile.height, shape: line.profile.shape || "flat" }, lengthM: +c.length.toFixed(1), sectionAreaM2: +area.toFixed(2), volumeM3: Math.round(pm.volume), density: dens, tonnes: dens ? Math.round(pm.volume * dens) : null, generatedAt: new Date().toISOString() } });
-    setMsg(tr("Added \"{name}\": {v} m³{t}. It is listed in 3D Modelling › Generated surfaces, where it can be exported or queried.", { name, v: Math.round(pm.volume).toLocaleString(), t: dens ? tr(", {t} t at {d} t/m³", { t: Math.round(pm.volume * dens).toLocaleString(), d: dens }) : "" }) + (Math.abs(pm.volume - area * c.length) > 0.005 * area * c.length ? " " + tr("That is the solid's own volume; the section times the line's length, as the profile line gives it, is {w} m³: the solid follows the curves by straight chords.", { w: Math.round(area * c.length).toLocaleString() }) : "")); // TASKS.csv #2113 — two volumes for one opening, said
+    const said = tr("Added \"{name}\": {v} m³{t}. It is listed in 3D Modelling › Generated surfaces, where it can be exported or queried.", { name, v: Math.round(pm.volume).toLocaleString(), t: dens ? tr(", {t} t at {d} t/m³", { t: Math.round(pm.volume * dens).toLocaleString(), d: dens }) : "" }) + (Math.abs(pm.volume - area * c.length) > 0.005 * area * c.length ? " " + tr("That is the solid's own volume; the section times the line's length, as the profile line gives it, is {w} m³: the solid follows the curves by straight chords.", { w: Math.round(area * c.length).toLocaleString() }) : ""); // TASKS.csv #2113 — two volumes for one opening, said
+    solidCrosses(pm.positions, pm.indices).then((crosses) => setMsg(crosses ? `"${name}": ${crossText()}` : said)); // #5518
   };
   const line = designLines.find((l) => l.id === activeId) || null;
   // #1357 — after a delete or an undo the active line can be gone: the last line takes over, so the editor never goes blank
