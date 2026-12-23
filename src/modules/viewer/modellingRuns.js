@@ -2546,7 +2546,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const altG = clipToTopo ? modelGround(terrainForClipRef.current, collars, survey) : null, altGround = altG?.ground || null;
         // TASKS.csv #3580 — the collar surface raised over the logged samples (a drilled sample is never air), within a real cell of them
         const altCellReal = Math.max(cell, cellZ) / (anisotropy.enabled ? Math.min(scl.major, scl.semiMajor, scl.minor) : 1);
-        const altLift = altGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(altGround, o), pts, { reachM: altCellReal, marginM: altCellReal }) : null;
+        const altLift = altGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(altGround, o), pts, { reachM: altCellReal, marginM: altCellReal / 2, collars, originZ: o.z }) : null;
         const altCap = groundCappedGrid(grid, iso, altLift ? altLift.at : groundAtInFrame(altGround, o), anisotropy.enabled ? (q) => anisoWarpPoint(q, center, basis, altUnwarp) : null);
         if (altLift?.lifted) setNotices((p) => [...p, notice("The collar surface ran below {n} of the samples \"{label}\" was built from (rock the holes went through, in steep ground between collars): the cut was raised over them, so they stay in it. A terrain (Maps > Terrain) gives the real ground.", { n: altLift.lifted.toLocaleString(), label })]);
         // TASKS.csv #2711 (split from #2634) — the cut closes within a cell of the ground: 37-43 m cells on Harry kept up to a cell of air
@@ -3121,7 +3121,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3580 (Matt: "where min is present the grade shell doesn't model it") — the collar surface ran up to 189 m below Macpass's
         // composites (311 of 1,595 at/above 29.8 g/t), and the cut took them for air: raised over the samples, within a real cell of them
         const gsCellReal = ((c) => Math.max(c.dx, c.dy, c.dz))(cellOf(cs)) / (anisotropy.enabled ? Math.min(gsScl.major, gsScl.semiMajor, gsScl.minor) : 1);
-        const gsLift = gsGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(gsGround), points, { reachM: gsCellReal, marginM: gsCellReal }) : null;
+        const gsLift = gsGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(gsGround), points, { reachM: gsCellReal, marginM: gsCellReal / 2, collars }) : null;
         const gsGroundAt = gsLift ? gsLift.at : groundAtInFrame(gsGround);
         // TASKS.csv #3286 (2) — the spacing Estimation and this pane's search say (holeSpacingSummary: the typical distance from a site to the next);
         // the halo rule's own spacing gave 160 m beside Estimation's 200 m for the same 14 holes

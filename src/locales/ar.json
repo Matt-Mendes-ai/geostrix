@@ -15864,7 +15864,7 @@
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "استخدم التشغيل خلايا {c} م لا {d} م: عند {d} م تحتاج هذه المنطقة كتلاً أكثر مما تسمح به الميزانية.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "تغطي الشبكة فقط الأرض القريبة من المحتويات فوق حد القطع: {n} كتلة لا {d}.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "تغطي الشبكة فقط الأرض القريبة من المحتويات فوق حد القطع: {n} كتلة في {a} مناطق لا {d}.",
-  "{n} blocks above the ground interpolated between the collars (no terrain) were left out.": "استُبعدت {n} كتلة فوق الأرض المستكمَلة بين الفوهات (بلا تضاريس).",
+  "{n} blocks above the ground between the collars (no terrain) left out.": "استُبعدت {n} كتلة فوق الأرض بين الفوهات (بلا تضاريس).",
   "{n} blocks above the terrain surface were left out.": "استُبعدت {n} كتلة فوق سطح التضاريس.",
   "Choose a cut near the break in the metal-at-risk table above (it decides the contained metal), and report the capped and uncapped models side by side.": "اختر قطعًا قرب الانكسار في جدول المعدن المعرّض للخطر أعلاه (فهو يحدد المعدن المحتوى)، وأبلغ عن النموذجين المقطوع وغير المقطوع جنبًا إلى جنب.",
   "Density {d} t/m³ (typed, one value for every block).": "الكثافة {d} طن/م³ (مُدخلة، قيمة واحدة لكل الكتل).",
@@ -17393,5 +17393,6 @@
   "Nothing left: no copy.": "لا شيء يبقى: لا نسخة.",
   "Rim short of the ground: {v}": "الحافة دون الأرض: {v}",
   "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح.",
-  "holes with no estimate: {k}": "ثقوب بلا تقدير: {k}"
+  "holes with no estimate: {k}": "ثقوب بلا تقدير: {k}",
+  "{n} kept above it, by samples.": "أُبقي على {n} فوقها بجوار العينات."
 }

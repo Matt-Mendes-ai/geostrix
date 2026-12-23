@@ -803,10 +803,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         }
         await new Promise((r) => setTimeout(r, 0)); // TASKS.csv #3060 — the ground cut (a terrain lookup per block) is a task of its own
         // TASKS.csv #3589 (Macpass Tom West: 195 drilled blocks dropped as 'above the ground' by the collar surface through the adit's collars) —
-        // the collar surface, an estimate of the ground, is raised over the samples as the grade shell's is (#3580, lib/groundNotBelowSamples.js):
-        // a block that holds a composite is never taken for air. A terrain is not changed.
-        const cellReal = Math.max(Number(cellSize) || 10, Number(cellHeight) || 0);
-        const cutGround = groundAt && cutAtGround ? (groundSource === "collars" ? (await import("../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAt, points, { reachM: cellReal, marginM: cellReal }).at : groundAt) : null;
+        // the collar surface, an estimate of the ground, is raised over the samples above it as the grade shell's is (#3580, lib/groundNotBelowSamples.js):
+        // the block that holds one is not taken for air, unless its centre is above that hole's own collar (#5520). A terrain is not changed.
+        const cutGround = groundAt && cutAtGround ? (groundSource === "collars" ? (await import("../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAt, points, { reachM: Math.max(cell3.dx, cell3.dy), marginM: cell3.dz / 2, collars }).at : groundAt) : null;
         if (cutGround) { // cutAtGround: #2217
           const before = est.cells.length;
           est.cells = est.cells.filter((c) => { const g = cutGround(c.x, c.y); return !(Number.isFinite(g) && c.z > g); });
@@ -814,6 +813,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           est.blocksSkipped += cut; est.blocksEstimated = est.cells.length;
           params.cutAtTerrain = groundSource === "collars" ? `${cut} block(s) whose centre is above the ground interpolated between the collars dropped (no terrain)${collarGroundRecord(levelCollars, survey)}` /* #2584; #3653: the collars and checks the dialog's note and the cut use */ : `${cut} block(s) whose centre is above the terrain dropped`; // #1616
           params.groundFrom = groundSource || "terrain";
+          // TASKS.csv #5520 — the blocks kept above the collar surface, round samples that lie above it
+          est.keptAboveGround = cutGround === groundAt ? 0 : est.cells.reduce((n, c) => n + (c.z > groundAt(c.x, c.y) ? 1 : 0), 0);
+          if (est.keptAboveGround) params.keptAboveCollarSurface = est.keptAboveGround;
           est.cutAboveGround = cut;
         }
         // TASKS.csv #2106 — every trim above (volume, area, terrain) drops blocks: recount the one-hole / dominated / support tallies from
@@ -1457,7 +1459,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                   : tr("No block met the rules (a composite within {r} m, plus the minimum samples and {k} distinct holes). Raise the search radius first: the holes are {near}–{far} m from their nearest neighbour.", { r: Number.isFinite(r) && r > 0 ? r : "∞", k, near: spacing ? Math.round(spacing.nearestM) : "?", far: spacing ? Math.round(spacing.farthestM) : "?" })}</div>;
               })()}
               {result.cutOutsideArea > 0 && <div>{tr("{n} of those lie outside the string and were left out.", { n: result.cutOutsideArea.toLocaleString() })}</div>}{/* #1570 */}
-              {result.cutAboveGround > 0 && <div>{groundSource === "collars" ? tr("{n} blocks above the ground interpolated between the collars (no terrain) were left out.", { n: result.cutAboveGround.toLocaleString() }) : tr("{n} blocks above the terrain surface were left out.", { n: result.cutAboveGround.toLocaleString() })}</div>}{/* collars: #1932 */}
+              {result.cutAboveGround > 0 && <div>{groundSource === "collars" ? tr("{n} blocks above the ground between the collars (no terrain) left out.", { n: result.cutAboveGround.toLocaleString() }) : tr("{n} blocks above the terrain surface were left out.", { n: result.cutAboveGround.toLocaleString() })}{result.keptAboveGround > 0 && " " + tr("{n} kept above it, by samples.", { n: result.keptAboveGround.toLocaleString() })}</div>}{/* collars: #1932; kept: #5520 */}
               {/* TASKS.csv #258 */}
               {/* TASKS.csv #516 — say how MLS (linear) actually ran */}
               {result.variogram && (

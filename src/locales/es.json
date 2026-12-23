@@ -15864,7 +15864,7 @@
   "The run used {c} m cells, not {d} m: at {d} m this area needs more blocks than the budget allows.": "La ejecución usó celdas de {c} m, no de {d} m: a {d} m esta zona necesita más bloques de los que permite el presupuesto.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.": "La grilla cubre solo el terreno cerca de las leyes sobre la ley de corte: {n} bloques, no {d}.",
   "The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.": "La grilla cubre solo el terreno cerca de las leyes sobre la ley de corte: {n} bloques en {a} zonas, no {d}.",
-  "{n} blocks above the ground interpolated between the collars (no terrain) were left out.": "{n} bloques sobre el terreno interpolado entre los collares (sin terreno) quedaron fuera.",
+  "{n} blocks above the ground between the collars (no terrain) left out.": "{n} bloques sobre el terreno entre los collares (sin terreno) quedaron fuera.",
   "{n} blocks above the terrain surface were left out.": "{n} bloques sobre la superficie del terreno quedaron fuera.",
   "Choose a cut near the break in the metal-at-risk table above (it decides the contained metal), and report the capped and uncapped models side by side.": "Elija un corte cerca del quiebre en la tabla de metal en riesgo de arriba (decide el metal contenido), e informe los modelos con y sin corte lado a lado.",
   "Density {d} t/m³ (typed, one value for every block).": "Densidad {d} t/m³ (escrita, un valor para todos los bloques).",
@@ -17393,5 +17393,6 @@
   "Nothing left: no copy.": "Nada quedaría: sin copia.",
   "Rim short of the ground: {v}": "Borde sin llegar al terreno: {v}",
   "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado en {n} arista(s) fuera de la superficie.",
-  "holes with no estimate: {k}": "sondajes sin estimación: {k}"
+  "holes with no estimate: {k}": "sondajes sin estimación: {k}",
+  "{n} kept above it, by samples.": "{n} se conservaron por encima, junto a muestras."
 }

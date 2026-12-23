@@ -58,8 +58,8 @@ test("Macpass, Ag > 29.8 g/t (the bundled sample, no terrain): no composite at o
   const before = groundAtInFrame(ground);
   assert.equal(hi.filter((p) => p.z > before(p.x, p.y)).length, 47, "without hole types (the survey's upward / station check of #3551 only) the collar surface runs below 47 of them; 312 before #3551");
   const cell = 95; // the run's 47.5 m cells, doubled to keep the test quick
-  const lift = groundNotBelowSamples(before, points, { reachM: cell, marginM: cell });
-  assert.equal(hi.filter((p) => !(lift.at(p.x, p.y) >= p.z + cell)).length, 0, "now a cell below the ground, every one");
+  const lift = groundNotBelowSamples(before, points, { reachM: cell, marginM: cell / 2, collars }) /* half a cell, only over the samples above it: #5520 */;
+  assert.equal(hi.filter((p) => !(lift.at(p.x, p.y) >= p.z)).length, 0, "now under the ground, every one");
   // the shell itself: the cut no longer takes any composite out of it (inside after the cut = inside of the uncut field)
   const pad = 25, mm = (k) => [Math.min(...points.map((p) => p[k])), Math.max(...points.map((p) => p[k]))];
   const [x0, x1] = mm("x"), [y0, y1] = mm("y"), [z0, z1] = mm("z");
