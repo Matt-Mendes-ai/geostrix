@@ -39,11 +39,14 @@ function holdSessionEnd(event, unsaved, writeCopy) {
   writeCopy();
   event.preventDefault();
 }
-async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises) {
+// `beside` (the autosave, #5545): a target that stays locked is not copied over — a copy that stops half-way cuts the good file short. The complete new copy stays beside it and recovery reads it. -> that
+// copy's path, or nothing when the file itself was replaced
+async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises, { beside = false } = {}) {
   const tmp = `${filePath}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
   try { await fsp.writeFile(tmp, data, { encoding: encoding || "utf8", flag: "wx" }); await flushToDisk(tmp, fsp); }
   catch (err) { if (err.code !== "EEXIST") await fsp.unlink(tmp).catch(() => {}); throw err; }
   try { await fsp.rename(tmp, filePath); return; } catch (_) { /* target locked (viewer, sync client): copy instead */ }
+  if (beside) return tmp;
   try { await fsp.copyFile(tmp, filePath); }
   catch (err) {
     const kept = await fsp.access(tmp).then(() => true, () => false);
@@ -56,18 +59,31 @@ async function writeFileAtomic(filePath, data, encoding, fsp = fs.promises) {
 
 // TASKS.csv #4751 — the temp copies a failed write of `filePath` left behind (writeFileAtomic keeps the complete one when the copy over
 // fails); all but the `keep` newest are removed. Only names this module makes (with or without the count, #4647)
-async function sweepTemps(filePath, keep = 0, fsp = fs.promises) {
+async function tempsOf(filePath, fsp = fs.promises) { // newest first
   const dir = path.dirname(filePath), base = path.basename(filePath);
   const age = (n) => n.slice(base.length).split(".").slice(2, -1).map(Number); // [time, count]
-  const left = (await fsp.readdir(dir).catch(() => [])).filter((n) => n.startsWith(base) && /^(\.\d+){2,3}\.tmp$/.test(n.slice(base.length)))
-    .sort((a, b) => age(b)[0] - age(a)[0] || (age(b)[1] || 0) - (age(a)[1] || 0));
-  for (const n of left.slice(keep)) await fsp.unlink(path.join(dir, n)).catch(() => {});
+  return (await fsp.readdir(dir).catch(() => [])).filter((n) => n.startsWith(base) && /^(\.\d+){2,3}\.tmp$/.test(n.slice(base.length)))
+    .sort((a, b) => age(b)[0] - age(a)[0] || (age(b)[1] || 0) - (age(a)[1] || 0)).map((n) => path.join(dir, n));
+}
+async function sweepTemps(filePath, keep = 0, fsp = fs.promises) {
+  for (const p of (await tempsOf(filePath, fsp)).slice(keep)) await fsp.unlink(p).catch(() => {});
+}
+// TASKS.csv #5545 — the files a recovery can be read from, in the order to try them: temp copies newer than the autosave, the autosave
+// itself, then the older temps (of use only when it cannot be read). `old`: the pre-rename name, when there is no autosave
+async function recoveryCopies(filePath, old, fsp = fs.promises) {
+  const timeOf = (p) => fsp.stat(p).then((s) => (s.isFile() ? s.mtimeMs : null), () => null);
+  const main = (await timeOf(filePath)) != null ? filePath : old && (await timeOf(old)) != null ? old : null;
+  const mainAt = main ? await timeOf(main) : -Infinity;
+  const newer = [], older = [];
+  for (const p of await tempsOf(filePath, fsp)) ((await timeOf(p)) >= mainAt ? newer : older).push(p);
+  return [...newer, ...(main ? [main] : []), ...older];
 }
 // the autosave's write, tried again every minute: a failure that lasts keeps one temp copy, the latest, and a success none
 async function writeReplacing(filePath, data, fsp = fs.promises) {
-  try { await writeFileAtomic(filePath, data, "utf8", fsp); }
+  let kept;
+  try { kept = await writeFileAtomic(filePath, data, "utf8", fsp, { beside: true }); }
   catch (err) { await sweepTemps(filePath, 1, fsp); throw err; }
-  await sweepTemps(filePath, 0, fsp);
+  await sweepTemps(filePath, kept ? 1 : 0, fsp);
 }
 
 // TASKS.csv #4641 — work on one file goes one at a time, in the order asked (two saves of a project could finish the older one last). The key
@@ -139,4 +155,4 @@ async function quarantineUnreadable(filePath, content) {
   return dest;
 }
 
-module.exports = { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing };
+module.exports = { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, quarantineUnreadable, sweepTemps, writeReplacing, recoveryCopies };

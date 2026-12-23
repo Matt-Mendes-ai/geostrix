@@ -20,8 +20,8 @@ async function autosaveQuarantine(opts) {
     return { ok: true, unreadable: `localStorage["${key}"]` };
   } catch (err) { return { ok: false, error: err.message }; }
 }
-async function autosaveRead() {
-  if (window.desktop) return window.desktop.autosaveRead();
+async function autosaveRead(n) {
+  if (window.desktop) return window.desktop.autosaveRead({ n });
   try {
     const content = localStorage.getItem(AUTOSAVE_KEY);
     if (!content) return { ok: false };
@@ -57,13 +57,25 @@ export async function readRecovery() {
   const unread = (error) => ({ unread: tr("Recovery copy kept, not read: autosave off until restart. {error}", { error }) });
   // TASKS.csv #341 / #475 / #4645 — a copy that cannot be used is moved aside and said, never written over
   const aside = async () => { const q = await autosaveQuarantine(); return q.ok ? { unreadable: q.unreadable } : q.error ? unread(q.error) : null; };
-  const res = await autosaveRead();
-  if (res.unreadable) return { unreadable: res.unreadable }; // #341 — kept aside, say so
-  if (!res.ok) return res.error ? unread(res.error) : null; // no error: there is no copy
+  // TASKS.csv #5545 — the copies are tried newest first until one can be offered. The autosave itself, found unusable, is moved aside before another copy's work is written over it
+  let bad = false, mainBad = false, error = null;
+  for (let n = 0; ; n++) {
+    const res = await autosaveRead(n);
+    if (res.unreadable) return { unreadable: res.unreadable }; // #341 — kept aside, say so
+    if (res.ok) {
+      const offer = await offerFrom(res, unread);
+      if (offer) { if (mainBad) await autosaveQuarantine(); return offer; }
+      bad = true; if (!res.from) mainBad = true;
+    } else if (res.error) error = res.error;
+    if (!res.more) return bad ? aside() : error ? unread(error) : null; // neither: there is no copy
+  }
+}
+// one copy as something to offer; null: it cannot be used
+async function offerFrom(res, unread) {
   try {
     let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here (not also in the main process)
     const chk = checkProjectFile(data);
-    if (!chk.ok) return await aside(); // #342 / #4645
+    if (!chk.ok) return null; // #342 / #4645
     data = withoutBadCounts(data); // #4686 — the shown project's fields, then each other tab's: a failing one is named with the rest below
     if (Array.isArray(data.backgroundTabs)) data = { ...data, backgroundTabs: data.backgroundTabs.map((t) => (t?.payload ? { ...t, payload: withoutBadCounts(t.payload) } : t)) };
     data = await expandPayloadSliced(data); // TASKS.csv #3423 — expanded a slice at a time here, so restoreAutosave (synchronous: App reads its result) finds rows
@@ -71,7 +83,7 @@ export async function readRecovery() {
     const checked = recoveryDamage(data);
     data = checked.data;
     fieldsFromPayload(data); // #4745 — a copy whose project cannot be built is moved aside (below), not offered and then lost half restored
-    const keep = checked.damaged.length ? await autosaveQuarantine({ keep: true }) : null;
+    const keep = checked.damaged.length ? await autosaveQuarantine({ keep: true, ...(res.from ? { from: res.from } : {}) }) : null;
     if (keep?.error) return unread(keep.error); // no copy of it as it is: nothing may be restored over it yet
     const kept = keep?.unreadable || null;
     const bgNames = (data.backgroundTabs || []).map((t) => t.name);
@@ -81,6 +93,6 @@ export async function readRecovery() {
     const autosavedAt = data.autosavedAt || res.mtime || null, savedNewer = await savedAfter(data, autosavedAt);
     return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt, ...(savedNewer.length ? { savedNewer } : {}), ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
   } catch (_) {
-    return aside();
+    return null;
   }
 }
