@@ -17317,5 +17317,6 @@
   "Keep editing": "Continuer l’édition",
   "Don't save": "Ne pas enregistrer",
   "The table has unsaved changes.": "Le tableau contient des modifications non enregistrées.",
-  "Close and lose the points you placed?": "Fermer et perdre les points placés ?"
+  "Close and lose the points you placed?": "Fermer et perdre les points placés ?",
+  "Another project is shown now: this table was not saved.": "Un autre projet est affiché : ce tableau n'a pas été enregistré."
 }

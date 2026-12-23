@@ -35,6 +35,7 @@ import { rowsOf, isTable } from "./rowTable.js"; import { publishedLayers, inter
 import { noteRemovedLayers, releaseUnheld, noteRemovedItems, releaseUnheldItems, noteClosedTabs, releaseClosedTabs } from "./mapLayerRelease.js"; // TASKS.csv #2824; the others: #3881
 import { useLatestCallback } from "./useLatestCallback.js"; // TASKS.csv #2769 follow-up — callbacks that keep only the current render's scope (the file says why)
 import { sectionWindowsMayClose, EXPORT_RESULT_EVENT } from "./desktop.js"; // TASKS.csv #2620; EXPORT_RESULT_EVENT: #2806
+import { leaveProjectWindows } from "./leaveGuard.js"; // TASKS.csv #5435
 import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
@@ -1133,6 +1134,7 @@ export function StoreProvider({ children }) {
   // Marked unsaved; undo history cleared (an undo step would put old-CRS coordinates back under the new label).
   // Returns the report ({ counts, notes, maxRotationDeg }). setEpsg alone = "relabel only".
   const reprojectProjectTo = useCallback(async (toEpsg, opts = {}) => {
+    if (!(await leaveProjectWindows())) return { cancelled: true }; // #5435 — an open table is in the old coordinates
     if (!(await sectionWindowsMayClose())) return { cancelled: true }; // #2620 — the reload closes the section windows: their unsaved lines first
     const tok = getProjectToken(), live = liveRef.current; // TASKS.csv #4687 — checked again just before applying (assertFreshRun)
     const fromEpsg = live.project?.epsg;
@@ -1534,6 +1536,7 @@ export function StoreProvider({ children }) {
     const seq = ++switchSeqRef.current; // first: a click back on the active tab also cancels a switch still expanding
     if (tabId === activeTabId) { endProjectLoad(); return; } // #3931: a click back on the active tab cancels a switch still expanding
     if (!workspaceTabs.some((t) => t.id === tabId)) { endProjectLoad(); return; }
+    if (!(await leaveProjectWindows())) { endProjectLoad(); return; } // #5435
     const ok = await sectionWindowsMayClose(); // #2620 — asked in the app's own dialog since #4000, so this waits for the answer
     if (seq !== switchSeqRef.current) return; // a newer click came while the question was up: that one decides
     if (!ok) { endProjectLoad(); return; }
@@ -1579,6 +1582,7 @@ export function StoreProvider({ children }) {
   }); // project name: #1218 — a tab left behind keeps the name it has now
 
   const newWorkspaceTab = useLatestCallback(async () => { // #4000: false when the person kept a section's unsaved lines (the question is in the app's own dialog, so this waits)
+    if (!(await leaveProjectWindows())) return false; // #5435
     if (!(await sectionWindowsMayClose())) return false; // #2620
     return newTabNow();
   });
@@ -1598,6 +1602,7 @@ export function StoreProvider({ children }) {
   const [sampleRequest, setSampleRequest] = useState(null);
   const hasWorkRef = useRef(false); // set below, where hasWork is computed
   const requestSampleProject = useLatestCallback(async (which) => {
+    if (!(await leaveProjectWindows())) return; // #5435 — an empty tab takes the sample itself
     if (hasWorkRef.current && (await newWorkspaceTab()) === false) return; // #2620 — the new tab was cancelled: never load the sample over this project
     setSampleRequest({ which, seq: Date.now() });
   });
@@ -1666,6 +1671,7 @@ export function StoreProvider({ children }) {
       data = await expandPayloadSliced(lazy.withoutBadCounts(data)); // #4686; TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
       // #4742 — opens go one at a time, each on the tabs the one before has rendered
       const turn = openTurnRef.current.then(async () => {
+        if (!tabOfFile(res.filePath) && !(await leaveProjectWindows())) return { ok: false, cancelled: true }; // #5435 (a file already open: switchToTab asks)
         const shown = new Promise((ok) => tabSyncWaitersRef.current.push(ok)); // asked before the commit: it may render at once
         const r = openNow(res, data, check.newer);
         if (!r.alreadyOpen) await shown;
@@ -1683,6 +1689,7 @@ export function StoreProvider({ children }) {
   // built to represent.
   const closeWorkspaceTab = useLatestCallback(async (tabId) => {
     if (!workspaceTabs.some((t) => t.id === tabId)) return;
+    if (tabId === activeTabId && !(await leaveProjectWindows())) return; // #5435
     if (tabId === activeTabId && !(await sectionWindowsMayClose())) return; // #2620 — closing the shown project closes its section windows
     await closeNow(tabId, null);
   });

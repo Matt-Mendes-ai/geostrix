@@ -6,7 +6,7 @@ import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.cs
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
 import { readyForFile } from "./lib/commitTyping.js"; // TASKS.csv #5399
-import { useUnsavedHeld } from "./lib/leaveGuard.js"; // TASKS.csv #5397
+import { useUnsavedHeld, leaveProjectWindows } from "./lib/leaveGuard.js"; // TASKS.csv #5397 / #5435
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
 import { onDataTableOpen } from "./lib/dataTableRequests.js"; // TASKS.csv #3563
@@ -598,7 +598,8 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [anyDirty]);
 
-  const doRestore = useCallback(() => {
+  const doRestore = useCallback(async () => {
+    if (!(await leaveProjectWindows())) return; // #5435
     const r = restoreAutosave(recovery.data);
     if (r?.intoNewTab) setRecoveryNote(tr("\"{projectName}\" restored in a new tab.", { projectName: recovery.projectName }));
     setRecovery(null); recoveryCheck.settle(null);

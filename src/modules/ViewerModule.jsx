@@ -6748,6 +6748,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             setNotices((p) => [...p, notice("Saved edits to \"{label}\" ({newRows} row(s)).", { label: attrTableTarget.label, newRows: newRows.length })]);
           }}
           onClose={() => setAttrTableTarget(null)}
+          owner={{ getProjectToken, isSameProject }} // TASKS.csv #5435
         />
       )}
 

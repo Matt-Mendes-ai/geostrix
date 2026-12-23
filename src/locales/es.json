@@ -17317,5 +17317,6 @@
   "Keep editing": "Seguir editando",
   "Don't save": "No guardar",
   "The table has unsaved changes.": "La tabla tiene cambios sin guardar.",
-  "Close and lose the points you placed?": "¿Cerrar y perder los puntos colocados?"
+  "Close and lose the points you placed?": "¿Cerrar y perder los puntos colocados?",
+  "Another project is shown now: this table was not saved.": "Ahora se muestra otro proyecto: esta tabla no se guardó."
 }
