@@ -107,6 +107,8 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
   // TASKS.csv #1021 — the coordinate system is asked for if it was never chosen (the GPS files and the CSV's lat / lon
   // used the placeholder), and raw x / y are never written as latitude / longitude
   const save = async (ext, build, kind) => {
+    // TASKS.csv #5512 — the CSV on a grid with no CRS: its own x / y, latitude / longitude left blank
+    if (ext === "csv" && project?.crsSet === false && !project.localGrid?.tie) { saveFile({ suggestedName: "survey_plan.csv", threeD: false, filters: [{ name: kind, extensions: [ext] }], content: build(() => null, null) }); return; }
     const ex = await exportCrs(project); if (!ex) return; // #2322 — a tied local grid: through its tie
     const { epsg, tie } = ex, T = pointTransform(epsg, 4326), P = exportXY(tie);
     if (!T) { setMsg(tr("EPSG:{epsg} could not be converted to latitude / longitude, so no GPS file was written.", { epsg })); return; }
@@ -199,7 +201,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
               <div style={rowS}>
                 <button type="button" className="gs-btn" onClick={() => save("gpx", (ll, _e, t) => planGpx(rows, plan.sites, ll, t), "GPX")} disabled={!rows.length}><Download size={14} />GPX</button>
                 <button type="button" className="gs-btn" onClick={() => save("kml", (ll, _e, t) => planKml(rows, plan.sites, ll, t), "KML")} disabled={!rows.length}><Download size={14} />KML</button>
-                <button type="button" className="gs-btn" onClick={() => save("csv", (ll, e, _t, b) => toExportCsv(planCsvRows(rows, plan.sites, ll).map((r) => ({ ...r, crs: `EPSG:${e}` /* #1064 — x / y */, ...(mode === "soil" ? { line_bearing_grid: grid.azimuth, line_bearing_true: b?.true ?? "", line_bearing_magnetic: b?.magnetic ?? "", declination_date: b?.date ?? "" } : {}) }))), "CSV")} disabled={!rows.length}><Download size={14} />CSV</button>
+                <button type="button" className="gs-btn" onClick={() => save("csv", (ll, e, _t, b) => toExportCsv(planCsvRows(rows, plan.sites, ll).map((r) => ({ ...r, crs: e ? `EPSG:${e}` : "local grid, no CRS" /* #1064 — x / y; #5512 */, ...(mode === "soil" ? { line_bearing_grid: grid.azimuth, line_bearing_true: b?.true ?? "", line_bearing_magnetic: b?.magnetic ?? "", declination_date: b?.date ?? "" } : {}) }))), "CSV")} disabled={!rows.length}><Download size={14} />CSV</button>
                 <button type="button" className="gs-btn" onClick={() => save("html", (_ll, epsg, t) => planFieldSheet(rows, plan.sites, { title: t, crs: `${crsName(epsg) || ""} (EPSG:${epsg})` }), "HTML")} disabled={!rows.length}><Download size={14} />{tr("Field sheet (print)")}</button>
               </div>
               {msg && <div style={note}>{msg}</div>}
