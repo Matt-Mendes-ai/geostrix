@@ -459,23 +459,35 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
   incoming.forEach((r) => { const k = key(r), id = idOf(r); if (id) fileIds.set(k, fileIds.has(k) && fileIds.get(k) !== id ? null : id); });
   const taken = new Set();
   const next = (list) => { while (list?.length && taken.has(list[0])) list.shift(); return list?.shift(); };
-  const match = (r, k) => {
-    const e = existing.get(k), id = idOf(r);
-    if (!e) return undefined;
-    if (!id) return next(e.all);
-    // one sample on each side is the same sample, its ID added or changed; with several, an ID nobody there has is a new sample
-    const several = fileIds.get(k) === null || [...e.ids.keys()].filter(Boolean).length > 1;
-    return next(e.ids.get(id)) ?? next(e.ids.get("")) ?? (several ? undefined : next(e.all));
-  };
+  // TASKS.csv #5413 — exact IDs first across the whole file, then the other named rows, then the unnamed ones: row by row, an unnamed row took
+  // the sample a later row names. Where the file has both kinds on an interval, "no ID" is matched like an ID, and with several samples there
+  // an unnamed row left over is not guessed: it is its own row, and counted (unplaced)
+  const kinds = new Map(); // key -> 1 (named rows) | 2 (unnamed) | 3 (both)
+  incoming.forEach((r) => { const k = key(r); kinds.set(k, (kinds.get(k) || 0) | (idOf(r) ? 1 : 2)); });
+  const picked = new Map(); // place in `incoming` -> place in `out`
+  let unplaced = 0;
+  const pass = (wants, find) => incoming.forEach((r, n) => {
+    if (picked.has(n)) return;
+    const k = key(r), e = existing.get(k), id = idOf(r);
+    if (!e || !wants(id)) return;
+    const i = find(e, id, k);
+    if (i != null) { picked.set(n, i); taken.add(i); }
+  });
+  pass(() => true, (e, id, k) => (id || kinds.get(k) === 3 ? next(e.ids.get(id)) : undefined));
+  // one sample on each side is the same sample, its ID added or changed; with several, an ID nobody there has is a new sample
+  pass((id) => id, (e, id, k) => next(e.ids.get("")) ?? (fileIds.get(k) === null || [...e.ids.keys()].filter(Boolean).length > 1 ? undefined : next(e.all)));
+  pass((id) => !id, (e, id, k) => {
+    if (kinds.get(k) === 3 && e.all.length > 1) { unplaced++; return undefined; }
+    return next(e.all);
+  });
   const seen = new Map(); // key -> occurrences so far in `incoming`
   let merged = 0, added = 0, repeatedInFile = 0;
-  incoming.forEach((r) => {
+  incoming.forEach((r, at) => {
     const k = key(r);
     const n = seen.get(k) || 0;
     seen.set(k, n + 1);
     if (n > 0) repeatedInFile++;
-    const i = match(r, k);
-    if (i != null) taken.add(i);
+    const i = picked.get(at);
     if (i == null) { if (r.cleared) { const { cleared, ...rest } = r; out.push(rest); } else out.push(r); added++; return; } // cleared: #3196
     const old = out[i];
     const quals = { ...(old.qualifiers || {}) };
@@ -505,7 +517,7 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
     out[i] = next;
     merged++;
   });
-  return { rows: out, merged, added, repeatedInFile };
+  return { rows: out, merged, added, repeatedInFile, unplaced };
 }
 
 // TASKS.csv #624 — which imported file(s) an assay interval came from, so a file can be removed again ("currently

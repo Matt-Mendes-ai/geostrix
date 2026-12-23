@@ -931,7 +931,7 @@ export default function GeochemModule() {
     } else {
       const byInterval = new Map();
       const picked = allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod);
-      const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${fromOf(r)}|${toOf(r)}`, qcCols.sample_id); // #5353
+      const groupOf = sampleGroups(picked, (r) => JSON.stringify([String(r[mapping.hole_id] ?? "").trim(), fromOf(r), toOf(r)]), qcCols.sample_id); // #5353; #5414
       const symOf = (r) => { const s = isElementColumn(String(r[mapping.analyte] ?? "")); return s && chosen.some((c) => c.symbol === s) ? s : null; };
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
       const pickCols = { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method };
@@ -950,6 +950,7 @@ export default function GeochemModule() {
         const cell = best.cells.get(r);
         let { v, q, kind } = zeroAsBdl(cell, sym, String(r[mapping.analyte] ?? "")) || read(cell, sym, String(r[mapping.analyte] ?? "")); // TASKS.csv #261 qualifiers, #333 negatives, #334 units, #403 oxides; #1677 zeros
         if (kind === "bad_text") { const t = byInterval.get(key); (t.notRead ||= {})[sym] = cell; } // #4678
+        if (kind === "neg_missing" || kind === "na_text") (byInterval.get(key).cleared ||= []).push(sym); // #5412 — as a wide file (#3196): the earlier value goes
         if (v == null && blankMode === "bdl" && isBlankAssayCell(cell)) ({ v, q } = blankAsBdl(sym, String(r[mapping.analyte] ?? "")) || { v, q }); // #502
         if (v != null) {
           const target = byInterval.get(key);
@@ -982,7 +983,7 @@ export default function GeochemModule() {
     const base = replaceHoles.length ? dropHoleAssays(assays, replaceHoles) : assays;
     // #583 — merged ONCE (it was run twice, ~0.3 s each on 190,000 rows); recomputed only if the store moved on
     const mergeRes = mergeAssayRows(base, rows, { replaceOwn: true }); // #5378
-    const { merged: mergedCount, repeatedInFile } = mergeRes;
+    const { merged: mergedCount, repeatedInFile, unplaced } = mergeRes;
     const chg = assayChanges(assays, mergeRes.rows); // TASKS.csv #3686 — what this import changed in the assays already loaded
     if (feet) setNotices((p) => [...p, `${modal.fileName || ""}: ${convertedNote(feetNames(unitPlan))}`]); // #5400
     setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows, { replaceOwn: true }).rows));
@@ -1026,6 +1027,7 @@ export default function GeochemModule() {
       blankBdl.size ? tr("Empty cells read as below detection: {list}; stored at half the limit and flagged '<'.", { list: [...blankBdl].map(([sym, n]) => { const L = blankLimits.get(sym); return tr(L.basis === "lt" ? "{symbol} {n} at <{limit} (the lab's most common '<' limit in the file)" : "{symbol} {n} at <{limit} (the lowest value reported — no '<' limit in the file)", { symbol: sym, n, limit: L.limit }); }).join("; ") }) : null, // #502
       blankNoLimit.size ? tr("No detection limit could be found for {list} (no '<' values and no reported values), so their empty cells stay not assayed.", { list: [...blankNoLimit].join(", ") }) : null,
       // #510 — same-interval rows in ONE file are kept, not merged: usually field / lab duplicates
+      unplaced ? tr("{n} row(s) with no sample ID kept apart.", { n: unplaced }) : null, // #5413
       repeatedInFile ? tr("{n} interval(s) repeat in this file: all are kept; Data QC and Best Intercepts flag them as overlaps.", { n: repeatedInFile }) : null,
       // TASKS.csv #2391 — intervals of this file that overlap another of the same hole, and the column that probably marks the out-of-date ones
       (() => { if (format !== "wide") return null; const o = overlapSummary(allRows, { hole: mapping.hole_id, from: mapping.from, to: mapping.to }, modal.headers || Object.keys(allRows[0] || {})); if (!overlapWorthSaying(o)) return null;
