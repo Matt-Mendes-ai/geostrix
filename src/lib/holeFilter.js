@@ -22,34 +22,28 @@ export const tickedHoles = (rows, visible, key = "hole_id") => rows.filter((r) =
 // status...), but nothing could pick holes by them. A filter term 'field=value' matches a collar attribute (field name and value
 // case-insensitive, the value as a whole word or the whole value); id terms match any one of them, attribute terms must all match.
 // TASKS.csv #5199 — a comma inside a value is read as a full-width comma on both sides (the menu writes it so: pickTerm), as the filter splits on commas
-const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/_/g, " ").replace(/,/g, "，"); // "_" stands for a space in a typed term
+export const norm = (v) => String(v ?? "").trim().toLowerCase().replace(/_/g, " ").replace(/,/g, "，"); // "_" stands for a space in a typed term
+// #5386 — a test of a held value for one term's value. 'field==value' is a menu's pick of a value with a twin ('A B' beside 'A_B'): matched whole,
+// only case ignored, spaces and commas written %20 / %2C. Else as typed; words: a word of the held value counts too
+export const held = (v) => String(v ?? "").trim().toLowerCase();
+export function termTest(s) {
+  if (s[0] === "=") { let x = s.slice(1); try { x = decodeURIComponent(x); } catch { /* a typed '%' */ } x = held(x); return (raw) => held(raw) === x; }
+  const v = norm(s);
+  return (raw, words) => { const got = norm(raw); return got === v || (words && got.split(/[^a-z0-9.]+/).includes(v)); };
+}
 export function collarsMatching(collars, filter) {
   const terms = String(filter || "").split(/[,\s]+/).filter(Boolean);
-  const attrTerms = terms.filter((t) => t.includes("=")).map((t) => { const i = t.indexOf("="); return [norm(t.slice(0, i)), norm(t.slice(i + 1))]; }).filter(([k]) => k);
+  const attrTerms = terms.filter((t) => t.includes("=")).map((t) => { const i = t.indexOf("="); return [norm(t.slice(0, i)), termTest(t.slice(i + 1))]; }).filter(([k]) => k);
   const idTerms = terms.filter((t) => !t.includes("=")).map(norm);
   // TASKS.csv #2488 — every field whose name reads the same ('hole_type', the file's column, and 'hole type', the class beside it): the
   // first one found answered alone, so the class's picks matched 0 holes on a project that has both
-  const attrsOf = (c, k) => { const a = c?.attrs || {}; return Object.keys(a).filter((x) => norm(x) === k).map((x) => norm(a[x])); };
+  const attrsOf = (c, k) => { const a = c?.attrs || {}; return Object.keys(a).filter((x) => norm(x) === k).map((x) => a[x]); };
   return (collars || []).filter((c) => {
     const id = norm(c.hole_id);
     if (idTerms.length && !idTerms.some((t) => id.includes(t))) return false;
-    return attrTerms.every(([k, v]) => attrsOf(c, k).some((got) => got === v || got.split(/[^a-z0-9.]+/).includes(v)));
+    return attrTerms.every(([k, ok]) => attrsOf(c, k).some((raw) => ok(raw, true)));
   });
 }
-// TASKS.csv #2960 (review #2876, WA iron) — one 'field=value' pick from a list of collar fields (collarAttrChoices), taken whole: the grade
-// card's Holes list kept 'hole type=Reverse circulation (RC)' and collarsMatching split it on the spaces, so 'hole', 'circulation' and '(RC)'
-// became hole-id terms and the card read no hole ('No hole of this set has a value of Si' on 6,029 assayed RC holes). Field and value are
-// compared as collarsMatching does (case, '_' for a space, every field reading the same: #2488), the value as a whole. A pick with no '='
-// is a typed filter (collarsMatching).
-export function collarsWithPick(collars, pick) {
-  const s = String(pick ?? ""), i = s.indexOf("=");
-  if (i <= 0) return collarsMatching(collars, s);
-  const k = norm(s.slice(0, i)), v = norm(s.slice(i + 1));
-  return (collars || []).filter((c) => { const a = c?.attrs || {}; return Object.keys(a).some((x) => norm(x) === k && norm(a[x]) === v); });
-}
-// The same pick written as a typed filter term (spaces as '_', as the 3D View's hole list writes it, #2488), for a box that takes typed text
-export const pickTerm = (key, value) => `${String(key).trim().replace(/\s+/g, "_").replace(/,/g, "，")}=${String(value).trim().replace(/\s+/g, "_").replace(/,/g, "，")}`; // #5199 — no comma left to split on
-
 // TASKS.csv #1703 (review #1645, Copley) — 'East Dome' typed in the 3D View's Holes filter found nothing although every collar carries
 // PROSPECT. When plain text (no 'field=value' term) matches no hole id, the holes whose collar fields contain that text (case-insensitive,
 // '_' as a space) are listed instead. -> { holes, byField } (byField: true when the fallback answered). The Layout drill plan keeps
@@ -61,17 +55,17 @@ export const pickTerm = (key, value) => `${String(key).trim().replace(/\s+/g, "_
 export function collarsMatchingList(collars, filter) {
   const terms = String(filter || "").split(/[,\s]+/).filter(Boolean);
   const byField = new Map();
-  for (const t of terms) { const i = t.indexOf("="); if (i < 0) continue; const k = norm(t.slice(0, i)); if (k) (byField.get(k) || byField.set(k, []).get(k)).push(norm(t.slice(i + 1))); }
+  for (const t of terms) { const i = t.indexOf("="); if (i < 0) continue; const k = norm(t.slice(0, i)); if (k) (byField.get(k) || byField.set(k, []).get(k)).push(t.slice(i + 1)); }
   if (!byField.size) return collarsMatching(collars, filter);
   const idTerms = terms.filter((t) => !t.includes("=")).map(norm);
-  const attrsOf = (c, k) => { const a = c?.attrs || {}; return Object.keys(a).filter((x) => norm(x) === k).map((x) => norm(a[x])); }; // #2488
+  const attrsOf = (c, k) => { const a = c?.attrs || {}; return Object.keys(a).filter((x) => norm(x) === k).map((x) => a[x]); }; // #2488
   const fields = Array.from(byField, ([k, vs]) => {
-    const held = new Set(); for (const c of collars || []) for (const got of attrsOf(c, k)) held.add(got);
-    return [k, vs.map((v) => [v, held.has(v)])];
+    const some = new Set(); for (const c of collars || []) for (const raw of attrsOf(c, k)) some.add(norm(raw));
+    return [k, vs.map((v) => [termTest(v), !some.has(norm(v))])];
   });
   return (collars || []).filter((c) => {
     if (idTerms.length && !idTerms.some((t) => norm(c.hole_id).includes(t))) return false;
-    return fields.every(([k, vs]) => attrsOf(c, k).some((got) => vs.some(([v, exact]) => got === v || (!exact && got.split(/[^a-z0-9.]+/).includes(v)))));
+    return fields.every(([k, vs]) => attrsOf(c, k).some((raw) => vs.some(([ok, words]) => ok(raw, words))));
   });
 }
 
@@ -192,11 +186,4 @@ export function collarAttrChoices(collars, maxValues = 30) {
   const by = new Map();
   for (const c of collars || []) for (const [k, v] of Object.entries(c?.attrs || {})) { const s = String(v ?? "").trim(); if (!s) continue; if (!by.has(k)) by.set(k, new Set()); if (by.get(k).size <= maxValues) by.get(k).add(s); }
   return [...by.entries()].filter(([, s]) => s.size >= 2 && s.size <= maxValues && ![...s].every((v) => DAY.test(v))).map(([key, s]) => ({ key, values: [...s].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));
-}
-
-// TASKS.csv #2536 — the holes whose collars lie in an E / N range (bounds in either order). -> { ids, width, height }
-export function holesInRange(collars, { e0, e1, n0, n1 }) {
-  const ea = Math.min(e0, e1), eb = Math.max(e0, e1), na = Math.min(n0, n1), nb = Math.max(n0, n1);
-  const ids = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && c.x >= ea && c.x <= eb && c.y >= na && c.y <= nb).map((c) => c.hole_id);
-  return { ids, width: eb - ea, height: nb - na };
 }

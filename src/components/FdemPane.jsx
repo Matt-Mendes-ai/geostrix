@@ -13,6 +13,8 @@ import { runEm1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of d
 import { smallSel } from "../lib/sidebarStyles.js";
 import { percentile } from "../lib/arrayStats.js";
 import { t as tr } from "../lib/i18n.js";
+import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
+import PaneMsg from "./PaneMsg.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the soundings as steps
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
@@ -167,10 +169,12 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     const files = Array.from(fileList || []);
     if (!files.length) return;
     setBusy(true); setMsg({ info: true, text: tr("Reading {n} file(s)…", { n: files.length }) });
+    let reading = files[0].name; // the file being read, named when one cannot be
     await new Promise((r) => setTimeout(r, 0));
     try {
       let sv = null, inv = null, raw = null, notes = [];
       for (const f of files) {
+        reading = f.name;
         const text = await f.text();
         if (isWorkbenchXyz(text)) {
           const w = parseWorkbenchXyz(text);
@@ -212,7 +216,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
         ...notes,
       ].filter(Boolean).join(" ") });
     } catch (err) {
-      setMsg({ info: false, text: tr("Could not read the file: {message}", { message: err.message }) });
+      setMsg(describeError(runFailure(tr("Couldn't read {f}.", { f: reading }), err)));
     } finally { setBusy(false); }
   };
   function resampled(raw, sv, spacing) {
@@ -249,7 +253,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     const t0 = Date.now();
     const res = await runEm1dJob(request, { signal: abort.current.signal, onProgress: setProgress });
     setBusy(false); setProgress(null);
-    if (!res.ok) { setMsg({ info: !!res.cancelled, text: res.cancelled ? tr("Cancelled.") : tr("The inversion failed: {message}", { message: res.error }) }); return; }
+    if (!res.ok) { setMsg(res.cancelled ? { info: true, text: tr("Cancelled.") } : describeError(runFailure(tr("The inversion failed."), res.error))); return; }
     const r = { ...res.data, from: "geostrix" };
     setSt((o) => ({ ...o, result: r, pick: pk }));
     const chi = r.chi.filter((v) => v != null);
@@ -276,7 +280,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
       {/* TASKS.csv #4070 (side 2, Matt's layout C) — the soundings as steps: 1 Data (coils, height, spacing), 2 Fit (errors, layers, tie) -> Invert, the
           gold primary; the Result step (the section, a sounding, Add to 3D) opens when a run lands. The import note in the message slot. */}
       <StepPane id="fdem" label={tr("FDEM 1D")}
-        message={msg ? { text: msg.text, level: msg.info ? "info" : "error" } : null}
+        message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "error" }) : null}
         steps={[
           { key: "data", label: tr("Data"), question: tr("Which soundings and coils?"), body: (<>
       <button className="gs-btn gs-btn--block" type="button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={14} />{tr("Open soundings (CSV or Workbench .xyz)…")}</button>

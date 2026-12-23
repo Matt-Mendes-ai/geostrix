@@ -29,7 +29,7 @@ import { Upload, Download, FlaskConical, Beaker, Scale, Grid3x3, ShieldCheck, Te
 import { Gauge, Ruler, Group, Map as MapIcon, Droplets, CheckSquare, PenTool } from "../components/icons.js"; // TASKS.csv #4187 — a tool of its own picture: four tools shared one bar chart, three one pin, two one shield, two one picture
 const McdAnomalyPanel = retryLazy(() => import("../components/McdAnomalyPanel.jsx")); // TASKS.csv #1999 — a lazy chunk: opened rarely
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214
-import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
+import { noticeText, noticeLevel, errorNotice, notice, infoNotice, splitNoticeLines, appendNotice, asFailure } from "../lib/notices.js"; // TASKS.csv #729; infoNotice: #3409
 import { readLinks, mergeLinks, applyLinks, linkReport, packLinks, unpackLinks, linkCount } from "../lib/qcLinks.js"; // TASKS.csv #3409
 import { addCalculatedElement, CALC_PRESETS, presetUnitsFor, oxideTotalPreset, treoPreset, mixedUnitReads, staleCalculated, recalculateElement, freeCalcName } from "../lib/calcElement.js"; // mixedUnitReads: #3219 // TASKS.csv #401; presetUnitsFor: #2619; oxideTotalPreset: #2914
 import { majorOxides, MIN_MAJORS, anhydrousRows, sourceRow } from "../lib/oxideTotals.js"; // anhydrousRows / sourceRow: #2942 // TASKS.csv #2914 — the 'Oxide total' preset sums QAQC > Totals' majors
@@ -48,7 +48,7 @@ import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickEl
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
-import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes } from "../lib/longAssays.js"; // TASKS.csv #623
+import { detectLongAssay, pivotLongAssays, longAssayNote, longRowsInOneUnit, sampleGroups, pickLongCells, pickNotes, longElementCells } from "../lib/longAssays.js"; // TASKS.csv #623
 import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../lib/viewer/importHelpers.js"; // TASKS.csv #975; surfaceXYColumns: #2564; rowFilterAlsoText: #5191
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
@@ -738,13 +738,15 @@ export default function GeochemModule() {
     const textCodes = { bdl: 0, nodl: 0, na: 0, nodlCols: new Set() }; // #2158
     // #1648 — each column's largest positive value, once: a negative code at that size is its upper limit
     const colMaxCache = new Map();
-    const posMaxOf = (header) => { let m = colMaxCache.get(header); if (m === undefined) { m = columnPositiveMax(modal.allRows, header); colMaxCache.set(header, m); } return m; }; // #2336
+    let longColumns = null; // #5373: a hand-mapped long file has no column per element, so each element's cells stand for one
+    const columnOf = (header) => (longColumns ? [longColumns.get(isElementColumn(header)) || [], mapping.value] : [modal.allRows || [], header]);
+    const posMaxOf = (header) => { let m = colMaxCache.get(header); if (m === undefined) { m = columnPositiveMax(...columnOf(header)); colMaxCache.set(header, m); } return m; }; // #2336
     const colMaxOf = (header) => (modal.overLimitCodes === false ? 0 : posMaxOf(header));
     const oxideNotes = new Set(); // #403
     const oxideCache = new Map(); // #583 — per header, not per cell (2.3 M lookups on a 190,000-row file)
     const oxideOf = (header) => { let o = oxideCache.get(header); if (o === undefined) { o = oxideOfHeader(header) || null; oxideCache.set(header, o); } return o; };
     const dlCache = new Map(); // #2158 — each column's detection limit, once
-    const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { d = columnDetectionLimit((modal.allRows || []).map((r) => r[header])); dlCache.set(header, d); } return d; };
+    const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { const [col, key] = columnOf(header); d = columnDetectionLimit(col.map((r) => r[key])); dlCache.set(header, d); } return d; };
     const read = (raw, sym, header) => {
       const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header)); // posMax: #2336
       if (c.kind === "txt_bdl") textCodes.bdl++; else if (c.kind === "txt_bdl_nodl") { textCodes.nodl++; textCodes.nodlCols.add(sym); } else if (c.kind === "na_text") textCodes.na++; // #2158
@@ -805,7 +807,7 @@ export default function GeochemModule() {
     const zeroAsBdl = (cell, sym, header) => {
       if (zeroMode !== "bdl" || sym === LOI /* #2887 — a zero LOI is measured */ || parseAssayValue(cell) !== 0) return null;
       let L = zeroLimits.get(header);
-      if (L === undefined) { L = Infinity; for (const r of allRows) { const x = parseAssayValue(format === "wide" ? r[header] : r[mapping.value]); if (x > 0 && x < L) L = x; } zeroLimits.set(header, L); }
+      if (L === undefined) { L = Infinity; const [col, key] = columnOf(header); for (const r of col) { const x = parseAssayValue(r[key]); if (x > 0 && x < L) L = x; } zeroLimits.set(header, L); }
       if (!Number.isFinite(L)) { zeroNoLimit++; return { v: null, q: null }; }
       zeroBdl++;
       return read(`<${L}`, sym, header);
@@ -923,7 +925,9 @@ export default function GeochemModule() {
       const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${num(r[mapping.from])}|${num(r[mapping.to])}`, qcCols.sample_id); // #5353
       const symOf = (r) => { const s = isElementColumn(String(r[mapping.analyte] ?? "")); return s && chosen.some((c) => c.symbol === s) ? s : null; };
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
-      const best = pickLongCells(picked, { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method }, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode);
+      const pickCols = { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method };
+      longColumns = longElementCells(picked, pickCols, symOf); // #5373
+      const best = pickLongCells(picked, pickCols, (r) => (symOf(r) ? `${groupOf(r).key}|${symOf(r)}` : null), negativeMode, (r) => posMaxOf(String(r[mapping.analyte] ?? "")));
       longPicks = best.report;
       longPicks.unknownAnalyte = picked.reduce((n, r) => n + (isElementColumn(String(r[mapping.analyte] ?? "")) ? 0 : 1), 0); // #5372: a row left out is always said
       picked.forEach((r) => {
@@ -965,10 +969,10 @@ export default function GeochemModule() {
     }
     const base = replaceHoles.length ? dropHoleAssays(assays, replaceHoles) : assays;
     // #583 — merged ONCE (it was run twice, ~0.3 s each on 190,000 rows); recomputed only if the store moved on
-    const mergeRes = mergeAssayRows(base, rows);
+    const mergeRes = mergeAssayRows(base, rows, { replaceOwn: true }); // #5378
     const { merged: mergedCount, repeatedInFile } = mergeRes;
     const chg = assayChanges(assays, mergeRes.rows); // TASKS.csv #3686 — what this import changed in the assays already loaded
-    setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows).rows));
+    setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows, { replaceOwn: true }).rows));
     // Existing elements keep their unit (#334); only new symbols add an entry.
     setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")
     if (!colorElement && chosen.length) setColorElement((chosen.find((e) => e.symbol === "Au") || chosen[0]).symbol);
@@ -1340,7 +1344,7 @@ export default function GeochemModule() {
     const files = SHP_GROUP(Array.from(e.dataTransfer.files || [])).filter((f) => f.name.toLowerCase().endsWith(".csv") || isXlsxName(f.name) || VECTOR_FILE.test(f.name)); // #605
     const skipped = e.dataTransfer.files.length - files.length;
     if (!files.length) { setNotices((p) => [...p, dropRefused(Array.from(e.dataTransfer.files || [], (f) => f.name))]); return; }
-    if (skipped) setNotices((p) => [...p, notice("{skipped} other file(s) skipped.", { skipped })]);
+    if (skipped) setNotices((p) => [...p, asFailure(notice("{skipped} other file(s) skipped.", { skipped }))]);
     if (store.projectLoading && store.whenProjectLoaded) { setNotices((p) => [...p, notice("The project is still loading: the files are read when it has loaded.")]); store.whenProjectLoaded().then(() => enqueueLatest(files)); return; } // #3931
     enqueueAssayFiles(files); // #1652 — one after another (several at once all opened the one dialog)
   };

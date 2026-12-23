@@ -1453,7 +1453,7 @@ export function StoreProvider({ children }) {
     // the tab/title bar always reading "Untitled project" even for a saved, named file.
     const savedFileName = filePath ? filePath.split(/[\\/]/).pop() : null;
     const displayName = fileNameToProjectName(savedFileName) || (tabId === shown ? liveRef.current.project.name : tab.name);
-    const titled = (p) => ({ ...withProjectTitle(p, keptTitle || p.title), name: displayName }); // #3611 / #3612 — the title kept in the file is the project's too
+    const titled = (p) => ({ ...withProjectTitle(p, p.title || keptTitle), name: displayName }); // #3611 — the file's kept title is the project's too, unless one was typed meanwhile (#5384)
     if (tabId === shown) {
       if (unchanged) setActiveTabDirty(false);
       setProject(titled);
@@ -1828,7 +1828,10 @@ export function StoreProvider({ children }) {
       const activeWorth = snap.hasWork && activeDirty;
       if (!activeWorth && !background.length) {
         // Nothing unsaved anywhere: a leftover recovery file would only offer already-saved work later.
-        if (lastAutosaveSigRef.current) { autosaveClear(); lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); sayAutosave({ at: null }); } // #3619 — nothing unsaved: the line goes
+        if (lastAutosaveSigRef.current) { // #3619 — nothing unsaved: the line goes
+          const there = lastAutosaveSigRef.current = []; autosaveSentRef.current = new Map(); sayAutosave({ at: null });
+          autosaveClear().then((r) => { if (r?.ok !== false && lastAutosaveSigRef.current === there) lastAutosaveSigRef.current = null; }, () => {}); // #5385 — forgotten only once it is gone
+        }
         return;
       }
       const { hasWork: _drop, ...payload } = snap;

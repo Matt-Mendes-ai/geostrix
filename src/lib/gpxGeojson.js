@@ -9,6 +9,7 @@
 // (a map layer has one). A tolerant text reader as kml.js, so it runs in Node for the tests and in the renderer.
 import { t as tr } from "./i18n.js"; // TASKS.csv #786
 import { featureLabel } from "./boundaryImport.js"; // TASKS.csv #1767
+import { decimal } from "./decimal.js";
 
 const decode = (s) => String(s ?? "")
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -20,15 +21,15 @@ const firstText = (xml, name) => {
   return m ? decode(m[1]) : "";
 };
 // TASKS.csv #4802 (Codex audit 19, GS-164) — a blank value is missing, not 0 (Number("") is 0: a waypoint with no longitude sat on the meridian)
-const attr = (open, name) => { const m = open.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i")); return m && m[1].trim() !== "" ? Number(m[1]) : NaN; };
+const attr = (open, name) => { const m = open.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, "i")); return m ? decimal(m[1]) : NaN; };
 const okLonLat = (lon, lat) => Number.isFinite(lon) && Number.isFinite(lat) && Math.abs(lon) <= 180 && Math.abs(lat) <= 90;
 
 // a GPX point element (wpt / trkpt / rtept): its lon / lat, and the child fields kept as attributes
 function gpxPoint(open, body) {
   const lon = attr(open, "lon"), lat = attr(open, "lat");
   if (!okLonLat(lon, lat)) return null;
-  const ele = Number(firstText(body, "ele"));
-  return { lon, lat, ele: firstText(body, "ele") !== "" && Number.isFinite(ele) ? ele : null, name: firstText(body, "name"), desc: firstText(body, "desc") || firstText(body, "cmt"), time: firstText(body, "time"), sym: firstText(body, "sym"), type: firstText(body, "type") };
+  const ele = decimal(firstText(body, "ele"));
+  return { lon, lat, ele: Number.isFinite(ele) ? ele : null, name: firstText(body, "name"), desc: firstText(body, "desc") || firstText(body, "cmt"), time: firstText(body, "time"), sym: firstText(body, "sym"), type: firstText(body, "type") };
 }
 const ptRe = (name) => new RegExp(`(<${tag(name)}\\b[^>]*?)(?:/>|>([\\s\\S]*?)</${tag(name)}>)`, "gi");
 

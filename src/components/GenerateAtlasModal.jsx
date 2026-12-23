@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { isNumericLayer } from "../lib/domainLayers.js"; // TASKS.csv #2477
-import { collarAttrChoices, collarsMatchingList, pickTerm } from "../lib/holeFilter.js"; // TASKS.csv #2607; pickTerm: #2960
+import { collarAttrChoices, collarsMatchingList } from "../lib/holeFilter.js"; import { pickTerm } from "../lib/holePick.js"; // TASKS.csv #2607; pickTerm: #2960
 import { assayTrackRange } from "../lib/striplogSvg.js"; // TASKS.csv #2605
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { label as labelStyle, sel } from "../lib/modalStyles.js";
@@ -177,7 +177,7 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
             {mode === "hole" && <div style={{ display: "flex", gap: 6, marginBottom: 5 }}>{/* #2607 */}
               <input value={holeFilter} onChange={(e) => setHoleFilter(e.target.value)} placeholder={tr("Filter: hole id, or field=value")} aria-label={tr("Filter the holes")} style={{ ...sel, flex: 1, minWidth: 0 }} />
               {attrChoices.length > 0 && <select value="" onChange={(e) => e.target.value && setHoleFilter(e.target.value)} aria-label={tr("By a collar field")} style={{ ...sel, flex: "none", width: "auto" }}>
-                <option value="">{tr("By a collar field…")}</option>{attrChoices.flatMap((ch) => ch.values.map((v) => <option key={`${ch.key}=${v}`} value={pickTerm(ch.key, v) /* #2960 — the typed filter splits on spaces */}>{`${ch.key} = ${v}`}</option>))}</select>}
+                <option value="">{tr("By a collar field…")}</option>{attrChoices.flatMap((ch) => ch.values.map((v) => <option key={`${ch.key}=${v}`} value={pickTerm(ch.key, v, ch.values) /* #2960 — the typed filter splits on spaces */}>{`${ch.key} = ${v}`}</option>))}</select>}
             </div>}
             <div ref={scrollRef} onScroll={onScroll} style={{ maxHeight: 180, overflowY: "auto", border: "1px solid #2a323c", borderRadius: 6, padding: 6 }}>{/* windowed: #3180 */}
               {items.length === 0 && <div style={{ fontSize: "var(--font-size-sm)", opacity: 0.6, padding: 6 }}>{/* #1873 — say why a mode is empty and what fills it (a geophysics-only project has neither) */}{mode === "hole" ? (holeFilter.trim() && holeIds.length ? tr("No hole matches the filter.") : collars.length ? tr("No collar has a depth, so no hole has a trace to make a page from.") : tr("No holes have collars, so there is no page per hole: import collars, or use one page per section.")) : tr("No sections drawn yet: draw one with Draw section in StrixViewer, then make one page per section here.")}</div>}

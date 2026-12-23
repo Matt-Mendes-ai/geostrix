@@ -1020,8 +1020,8 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   const importDxfStrings = async (file) => {
     if (!file || !def) return;
     try {
-      const [{ parseDXF }, { placeDxfStrings }] = await Promise.all([import("../lib/dxf.js"), import("../lib/explicitDxf.js")]);
-      const r = placeDxfStrings(parseDXF(await file.text()), sections);
+      const [{ parseDXF }, { placeDxfStrings }, { readDXF }] = await Promise.all([import("../lib/dxf.js"), import("../lib/explicitDxf.js"), import("../lib/dxfEncode.js") /* #5369 */]);
+      const r = placeDxfStrings(parseDXF(await readDXF(file)), sections);
       const stamp = Date.now();
       if (r.hardLines.length || r.picks.length) update({
         lines: [...(def.lines || []), ...r.hardLines.map((l, i) => ({ id: `dxf_${stamp}_${i}`, imageId: "dxf", source: `${file.name} / ${l.layer}`, pts: l.pts }))],

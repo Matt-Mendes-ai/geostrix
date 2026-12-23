@@ -14,6 +14,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 4
 import { useMcpSampleGrid } from "./useMcpValueGrid.js"; // TASKS.csv #4093 (batch 5): grid_hole_values (source: surface)
 import { across, acrossFilled, acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
+import { errorNotice } from "../lib/notices.js"; // TASKS.csv #5351
 
 export default function SampleGridPanel({ setNotices: setNoticesOf }) {
   const { surfaceSamples, surfaceElements, addRaster, rasters = [], collars, voxelModels, startProjectJob /* #3953 */ } = useStore();
@@ -56,11 +57,11 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
         res = splineFinish(sp.plan, b64ToF32(job.data.values), job.data);
       }
     } else res = gridSamples(surfaceSamples, el.symbol, opts);
-    if (res.error === "few") { setNotices((p) => [...p, tr("Too few {el} values to grid ({n}): at least 3 samples with a value are needed.", { el: el.symbol, n: res.n })]); return; }
-    if (res.error === "mincurvCells") { setNotices((p) => [...p, tr("Minimum curvature takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size, or IDW.", { max: MINCURV_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny })]); return; }
-    if (res.error === "splineCells") { setNotices((p) => [...p, tr("The spline takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size.", { max: SPLINE_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny })]); return; }
-    if (res.error === "natneighWork") { setNotices((p) => [...p, tr("Natural neighbour at this cell size is far finer than the sample spacing ({gridW}×{gridH} cells): use a bigger cell size.", { gridW: res.nx, gridH: res.ny })]); return; }
-    if (res.error === "cells") { setNotices((p) => [...p, tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW: res.nx, gridH: res.ny })]); return; }
+    if (res.error === "few") { setNotices((p) => [...p, errorNotice(tr("Too few {el} values to grid ({n}): at least 3 samples with a value are needed.", { el: el.symbol, n: res.n }))]); return; }
+    if (res.error === "mincurvCells") { setNotices((p) => [...p, errorNotice(tr("Minimum curvature takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size, or IDW.", { max: MINCURV_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny }))]); return; }
+    if (res.error === "splineCells") { setNotices((p) => [...p, errorNotice(tr("The spline takes grids up to {max} cells, and this one is {gridW}×{gridH}. Use a bigger cell size.", { max: SPLINE_MAX_CELLS.toLocaleString(), gridW: res.nx, gridH: res.ny }))]); return; }
+    if (res.error === "natneighWork") { setNotices((p) => [...p, errorNotice(tr("Natural neighbour at this cell size is far finer than the sample spacing ({gridW}×{gridH} cells): use a bigger cell size.", { gridW: res.nx, gridH: res.ny }))]); return; }
+    if (res.error === "cells") { setNotices((p) => [...p, errorNotice(tr("That cell size would produce a {gridW}×{gridH} grid — too large. Use a bigger cell size.", { gridW: res.nx, gridH: res.ny }))]); return; }
     const { grid, bbox } = res;
     const style = { palette: "viridis", stretch: log ? "log" : "p2-98", invert: false };
     const colour = rasterColourFields(grid.values, grid.nx, grid.ny, style);

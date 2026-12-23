@@ -208,7 +208,8 @@ import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - share
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { noticeText, noticeLevel, notice, replaceNotices } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { noticeText, noticeLevel, notice, replaceNotices, asFailure, pickToast } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { userActions } from "../lib/userActions.js"; // TASKS.csv #5351
 import { assayMarkersFailed, surfaceSamplesFailed, surveyPointsNotLoaded, surveyPointsNotDrawn, renameRefused } from "../lib/viewerErrors.js"; // TASKS.csv #5217 B4b
 let geophysPtsLib = null; // TASKS.csv #3309 — lib/viewer/geophysPts.js (survey points; makeSurveyColorer #451), loaded on the first survey drawn
 import { searchEllipsoidBasis, searchEllipsoidDistSq, voxelCellShown, sampleTerrainElevation, terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #445
@@ -3005,13 +3006,16 @@ ${describeTrend(t)}` };
   // user's side that reads as "I clicked the button and nothing happened", even when it actually
   // failed (or succeeded) and said so. Mirror the latest notice as a floating toast over the
   // viewport itself, which is always visible regardless of sidebar scroll position.
+  const toastSeenRef = useRef(null), toastRef = useRef(null); // #5351: the list the pop-up last saw, and what it shows
+  toastRef.current = toast;
   useEffect(() => {
-    if (tabSwitchedRef.current) { tabSwitchedRef.current = false; return; }
-    if (!notices.length) return;
-    const last = notices[notices.length - 1];
+    if (tabSwitchedRef.current) { tabSwitchedRef.current = false; toastSeenRef.current = notices; return; }
+    const last = pickToast(toastSeenRef.current, notices, toastRef.current, Date.now(), userActions()); // #5351: a batch's error wins over its info
+    toastSeenRef.current = notices;
+    if (!last) return;
     const key = notices.length;
     const level = noticeLevel(last);
-    setToast({ text: noticeText(last), level, key, action: last?.action }); // action: #5253
+    setToast({ text: noticeText(last), level, key, action: last?.action, at: Date.now(), actions: userActions() }); // action: #5253
     // TASKS.csv #390 — an error stays until dismissed (a failed save/export that vanished after 5 s was
     // easy to miss); everything else still fades after 5 s.
     if (level === "error") return;
@@ -3289,7 +3293,7 @@ ${describeTrend(t)}` };
     const lb = lastLithBlock; if (!lb) return { ok: false, error: "No model blocks yet." };
     { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("The last model has {n} unit blocks, about {mb} MB of memory, which a modest computer may not spare; a larger block size keeps it light. Add them anyway?", { n: n.toLocaleString(), mb: Math.round((n * 210) / 1e6) }))) return { ok: false, error: "The user declined adding the blocks in GeoStrix (a very large model)." }; } // #891
     const cells = (await import("../lib/modelCheck.js")).blockToCells(lb.block, lb.origin); // #4264 — on use
-    if (!cells.length) { setNotices((p) => [...p, notice("The last model has no cells below its modelled tops inside the model box — nothing to add.")]); return { ok: false, error: "The last model has no cells below its modelled tops inside the model box: nothing to add." }; }
+    if (!cells.length) { setNotices((p) => [...p, asFailure(notice("The last model has no cells below its modelled tops inside the model box — nothing to add."))]); return { ok: false, error: "The last model has no cells below its modelled tops inside the model box: nothing to add." }; }
     const stops = lb.block.labels.map((l, i) => (l == null ? null : { value: i + 1, color: lithUnitColor(lb, l), label: l })).filter(Boolean); // a cell IS the unit: its name, not "Top of .."
     const legend = stops.map((st) => `${st.value} = ${st.label}`).join(", ");
     const sm = await import("../lib/viewer/sameModelBlocks.js"), rep = await sm.toReplace(sm.sameModelBlocks(voxelModels, lb), "blocks"); // #3989 — never a silent copy
@@ -3352,7 +3356,7 @@ ${describeTrend(t)}` };
       lines.push(ot ? tr("{label} {v} Mm³ ({where})", { label, v: fig((vol / 1e6).toFixed(2)), where: whereTr }) : tr("{label} {v} Mm³", { label, v: fig((vol / 1e6).toFixed(2)) }));
     });
     if (openLabel != null && !withOpen) setNotices((p) => [...p, notice("{unit} was left out: no base is modelled, so its solid would be everything {where}. Model the surface under it to close it, or choose to build it the next time.", { unit: openLabel, where: whereTr })]);
-    if (!added.length) { if (openLabel == null || withOpen) setNotices((p) => [...p, notice("The last model has no modelled unit cells inside its box — no volumes to build.")]); return; }
+    if (!added.length) { if (openLabel == null || withOpen) setNotices((p) => [...p, asFailure(notice("The last model has no modelled unit cells inside its box — no volumes to build."))]); return; }
     setImplicitSurfaces((p) => [...p, ...added]);
     setNotices((p) => [...p, notice("Added {added} closed unit volume(s) from {title}: {lines} (inside the model box — a unit that continues beyond it is closed at the box). They are listed with the model surfaces: export, sections, the volume readout and \"Restrict to a modelled volume\" in Grade estimation work on them.", { added: added.length, title: lb.title, lines: lines.join(", ") })]);
   };
@@ -3585,7 +3589,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       allV.push(...rb.vertices);
       rb.indices.forEach((i) => allI.push(i + base));
     });
-    if (allV.length < 9) { setNotices((p) => [...p, notice("That contact is too short to project.")]); return; }
+    if (allV.length < 9) { setNotices((p) => [...p, asFailure(notice("That contact is too short to project."))]); return; }
     const scene = new Float32Array(allV.length);
     for (let i = 0; i < allV.length; i += 3) { scene[i] = allV[i] - o.x; scene[i + 1] = allV[i + 2] - o.z; scene[i + 2] = o.y - allV[i + 1]; }
     const geo = new THREE.BufferGeometry();
@@ -3887,7 +3891,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     if (!mesh) return;
     const box = new THREE.Box3().setFromObject(mesh);
     if (box.isEmpty() || !isFinite(box.min.x) || !isFinite(box.max.x)) {
-      setNotices((p) => [...p, notice("This surface's geometry looks degenerate (empty or non-finite bounds) — nothing to zoom to. Try regenerating it with more/better-spread points.")]);
+      setNotices((p) => [...p, asFailure(notice("This surface's geometry looks degenerate (empty or non-finite bounds) — nothing to zoom to. Try regenerating it with more/better-spread points."))]);
       return;
     }
     fitBox(box, 1.6); // extra padding: a thin / near-flat surface is easy to clip at the edge of the frame
@@ -5178,7 +5182,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const { voxelShell } = await import("../lib/voxelShell.js");
     const r = voxelShell(model, { lo, hi, largestOnly });
     const fmtB = (v, open) => (Number.isFinite(v) ? String(+v.toPrecision(3)) : open);
-    if (!r) { setNotices((p) => [...p, notice("No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).", { name: model.name, lo: fmtB(lo, "−∞"), hi: fmtB(hi, "∞") })]); return; }
+    if (!r) { setNotices((p) => [...p, asFailure(notice("No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).", { name: model.name, lo: fmtB(lo, "−∞"), hi: fmtB(hi, "∞") }))]); return; }
     // TASKS.csv #4287 (7) — a Max at or above the model's highest block does not bound the shell: named '500–1140' for a model whose highest block is 1,136.3 (the box says Max 1136), it is '≥ 500'
     const hiBinds = Number.isFinite(hi) && !(Number.isFinite(model.max) && hi >= model.max);
     const rangeText = Number.isFinite(lo) && hiBinds ? `${fmtB(lo)}–${fmtB(hi)}` : Number.isFinite(lo) ? `≥ ${fmtB(lo)}` : `≤ ${fmtB(hi)}`;
@@ -5421,7 +5425,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // TASKS.csv #1276 — the main process refuses a new section window past what this computer can hold
   // TASKS.csv #1995 — the litho patterns go with the payload. TASKS.csv #3159: lithoPatterns.js loads with the first section opened
   // (on use, like sectionDigitise.js #903), not at startup; this already returned a promise
-  const openSectionOrSay = async (sent) => { const payload = { ...sent, section: { ...sent.section, unitM: mapUnitMetres() } /* #5334 */, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max })]); return r; }); };
+  const openSectionOrSay = async (sent) => { const payload = { ...sent, section: { ...sent.section, unitM: mapUnitMetres() } /* #5334 */, groundSource: terrainShortName(terrain) /* #3949 */, overview: (await import("../lib/sectionOverview.js")).sectionOverview({ traces: tracesRef.current, visible: visibleHoles, boundaries, sections, id: sent.id, section: sent.section }, terrain) /* #3977 */, project: { epsg: project?.epsg, crsSet: project?.crsSet, dataCredit: project?.dataCredit } /* #5357 */ }; payload.maps = await (await import("../lib/sectionMapsBuild.js")).buildSectionMaps({ section: sent.section, profile: sent.elevationProfile, overview: payload.overview, mapLayers, rasters }); /* #4041 — map layers along the line and on the overview */ const { lithoPatternMap, withSectionPatterns } = await import("../lib/lithoPatterns.js"); const { withLithoMeanings } = await import("../lib/sectionLegend.js"); /* #3996 — on use */ return openSectionWindow(withLithoMeanings(withSectionPatterns({ ...payload, rlOffset: rlOffsetOf(project) /* #2809 */ }, lithoPatternMap(layers.litho, (v) => effectiveLabel("litho", v), legendOverride.litho)))).then((r) => { if (r?.refused) setNotices((p) => [...p, asFailure(notice("{max} sections are open, the most this computer can hold comfortably. Close one to open this section: it stays in the Sections list.", { max: r.max }))]); return r; }); };
   // TASKS.csv #759 — the section payload and its model backdrop, in viewer/sectionPayload.js since #3996 (loaded with the first section)
   const buildSectionPayload = async (...args) => (await import("./viewer/sectionPayload.js")).makeSectionPayload(sectionCtx())(...args);
   const sectionCtx = () => ({ assayRowShown /* #5356 */, lastLithBlock, lithUnitColor, terrain, tracesRef, assayDisplayElements, assayElements, assayStyle, assays, layers, plannedHoles, tracks: planTracksRef.current /* #5232 */, customLayers, customVisible, effectiveColor, effectiveLabel, geophysPtsColorMode, geophysPtsMax, geophysPtsMin, geophysPtsStops, geophysSurveys, implicitMeshesRef, implicitSurfaces, isRowVisible, layerPrimitivesFor, layerStyles, layerVisible, numericClip, numericLayerColor, numericSymbology, originRef, pierceSurfaces, placedSurfaceSamples, project, structurePicksWithHoleAttitude, visibleHoles, voxelModels, highlighted: hl.lit /* #4319 */ }); // #3678: a bent section is built from the same state
@@ -5554,7 +5558,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       const ts = tracesRef.current;
       if (!ts.length) { // #1815 — no holes: the centre of what is shown (block models, samples, map layers), as Zoom to fit all frames it
         let bx = visibleSceneBox(voxelGroupRef.current); if (bx.isEmpty()) bx = visibleSceneBox(sceneRef.current?.getObjectByName("root")); const o = originRef.current; // the shown block models first
-        if (bx.isEmpty()) { setNotices((p) => [...p, notice("Enter a centre easting and northing — there are no drillholes to centre the section on.")]); return; }
+        if (bx.isEmpty()) { setNotices((p) => [...p, asFailure(notice("Enter a centre easting and northing — there are no drillholes to centre the section on."))]); return; }
         const c = bx.getCenter(new THREE.Vector3()); e = c.x + o.x; n = o.y - c.z;
       } else {
       const xs = ts.flatMap((t) => t.wx), ys = ts.flatMap((t) => t.wy), vc = viewCentreEN(camState.current, originRef.current); // vc: #3574 — the view's centre first
@@ -5572,7 +5576,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const pasteHighlight = () => askPrompt(tr("Hole ids to highlight"), "", (text) => {
     const { found, missing } = parseHoleIds(text, collars.map((c) => c.hole_id));
     if (found.length) hl.highlight(found, true);
-    if (missing.length) setNotices((p) => [...p, notice(missing.length === 1 ? "Not found: {ids}" : "{n} not found: {ids}", { n: missing.length, ids: missing.slice(0, 8).join(", ") + (missing.length > 8 ? ", …" : "") })]);
+    if (missing.length) setNotices((p) => [...p, asFailure(notice(missing.length === 1 ? "Not found: {ids}" : "{n} not found: {ids}", { n: missing.length, ids: missing.slice(0, 8).join(", ") + (missing.length > 8 ? ", …" : "") }))]);
   }, true);
   const zoomToHighlighted = () => { const t = tracesRef.current.filter((x) => hl.lit.has(String(x.hole_id)) && visibleHoles[x.hole_id] !== false && x.pts?.length).map((x) => x.pts); if (t.length) fitView(t); };
   const openHoleMenu = (e, holeId) => openRowMenu(e, holeId, [
@@ -5606,7 +5610,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const t = tracesRef.current.find((x) => x.hole_id === holeId);
     import("../lib/sectionDefs.js").then(({ sectionThroughHole }) => {
       const g = t && sectionThroughHole(t.wx, t.wy, { fallbackAzimuth: Number(typedSection.azimuth) || 0 });
-      if (!g) { setNotices((p) => [...p, notice("{holeId} has no desurveyed trace to cut a section through.", { holeId })]); return; }
+      if (!g) { setNotices((p) => [...p, asFailure(notice("{holeId} has no desurveyed trace to cut a section through.", { holeId }))]); return; }
       const unchecked = visibleHolesRef.current[holeId] === false; // #3680 — asked for by name: drawn although the Holes list has it unchecked, and said
       openDefinedSection(g, `Section through ${holeId} (az ${g.azimuth.toFixed(0)}°)`, unchecked ? { holeAsked: holeId } : null);
       if (unchecked) setNotices((p) => [...p, notice("{holeId} is not checked in the Holes list; it is drawn in this section because you asked for it by name.", { holeId })]);
@@ -5629,7 +5633,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const pts = fenceExtentPoints(voxelModels, shownT, fenceCoverModels); // #1180
 
     if (!pts.length) {
-      setNotices((p) => [...p, notice("Slice series needs a visible voxel/block model or at least one drillhole to know what extent to cover — nothing found.")]);
+      setNotices((p) => [...p, asFailure(notice("Slice series needs a visible voxel/block model or at least one drillhole to know what extent to cover — nothing found."))]);
       return;
     }
 
@@ -5692,7 +5696,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       {mode === "view" && (
         <ViewToolbar
           onSectionImage={() => setSectionGeorefOpen(true)} /* TASKS.csv #4048 */
-          onLevelPlan={() => { if (!levelPlanZRange(tracesRef.current, voxelModels)) { setNotices((p) => [...p, notice("Nothing to cut yet: a level plan cuts drillholes and block models at an elevation.")]); return; } setLevelPlanOpen(true); }} /* #1782 */
+          onLevelPlan={() => { if (!levelPlanZRange(tracesRef.current, voxelModels)) { setNotices((p) => [...p, asFailure(notice("Nothing to cut yet: a level plan cuts drillholes and block models at an elevation."))]); return; } setLevelPlanOpen(true); }} /* #1782 */
           openPopover={openPopover} setOpenPopover={setOpenPopover}
           gridConfig={gridConfig} setGridConfig={setGridConfig}
           figureOverlay={figureOverlay} setFigureOverlay={setFigureOverlay} projectName={project?.name || ""} legendCount={overlayLegendGroups.reduce((n, g) => n + g.items.length + (g.ramp ? 1 : 0), 0)} legendShown={((t) => Math.min(legendLayout(mountRef.current?.clientHeight, mountRef.current?.clientWidth, t).cap, t))(overlayLegendGroups.reduce((n, g) => n + g.items.length, 0)) + Math.min(6, overlayLegendGroups.filter((g) => g.ramp).length)} /* #1398 */

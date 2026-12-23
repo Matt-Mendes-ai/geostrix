@@ -25,12 +25,13 @@ import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
 import { checkBlocks, blockPoints, blockCells, supportIntervals, withRange } from "../lib/geomlClip.js"; // TASKS.csv #741; supportIntervals: #5051
-import { errorNotice, notice } from "../lib/notices.js"; // TASKS.csv #739
+import { errorNotice, notice, asFailure } from "../lib/notices.js"; // TASKS.csv #739
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5217 B4
 import { percentileSorted, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #740
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import StepPane, { StepChoices } from "./StepPane.jsx"; // TASKS.csv #4070 — the panel as steps
+import NumberInput from "./NumberInput.jsx"; // TASKS.csv #5398
 import MoreFold from "./MoreFold.jsx";
 import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
@@ -338,7 +339,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       conflicts ? tr("{n} overlapping intervals averaged.", { n: conflicts.toLocaleString() }) : "",
       stats.negativeValues ? tr("{n} negative lab codes read as unassayed.", { n: stats.negativeValues.toLocaleString() }) : "",
     ].filter(Boolean).join(" "); // TASKS.csv #4137 — sentences through tr()
-    if (!samples.length) { setNotices((q) => [...q, notice("geoML grade model: no {element} samples to model after QA/QC rows were left out.", { element })]); return; }
+    if (!samples.length) { setNotices((q) => [...q, asFailure(notice("geoML grade model: no {element} samples to model after QA/QC rows were left out.", { element }))]); return; }
     // TASKS.csv #5057 — a typed cut-off that is not a positive number stops here, before training; only a blank box takes the suggestion
     const typedCuts = readShellCutoffs(cutoffText);
     if (shellsOn && typedCuts.bad.length) { setNotices((q) => [...q, describeError({ what: tr("Cut-offs not positive: {list}.", { list: typedCuts.bad.join(", ") }), next: tr("Type cut-offs above zero, or leave the box blank.") })]); return; }
@@ -573,7 +574,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                     {suggestion && <div style={{ color: "var(--color-text-muted)", marginTop: 2 }}>{shapeWhy(suggestion)}</div>}
                     {shape === "bodies" && (
                       <label style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
-                        <span>{tr("Body level (probability, %)")}</span><input type="number" min={5} max={95} step={5} value={bodyPct} onChange={(e) => setBodyPct(Math.max(5, Math.min(95, Number(e.target.value) || 50)))} style={{ ...smallSel, width: 56 }} /></label>
+                        <span>{tr("Body level (probability, %)")}</span><NumberInput min={5} max={95} step={5} value={bodyPct} onChange={(v) => setBodyPct(v)} style={{ ...smallSel, width: 56 }} />{/* TASKS.csv #5398 — read on leaving: clamped at every key, a typed 20 became 50 */}</label>
                     )}
                     <GeomlBlockSize size={unitSize} plan={unitBlocks} typed={blockSizes.unit} onChange={blockSizes.setUnit} extra={unitBlocks ? extraTime(bodiesExtraSeconds(unitBlocks.blocks, unitBlocks.baseBlocks)) : ""} smallSel={smallSel} />{/* TASKS.csv #4054 */}
                   </div>

@@ -7,6 +7,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { elementCoverage, defaultDomainElements /* #4193 */, writeDomainsTo, sameInputs /* #4623 */, biplotExtent, biplotDots /* #4624 */, DOMAIN_ATTR } from "../lib/geochemDomains.js"; // elementCoverage: #1522
 import { geochemDomainsAsync } from "../lib/geochemDomainsClient.js"; // TASKS.csv #1797 — in a worker
+import { domainsShort, MIN_SAMPLES } from "../lib/domainsShort.js"; // TASKS.csv #5388
 import { backdropProps, sel, th, td, label } from "../lib/modalStyles.js";
 import { fontSizes } from "../lib/theme.js";
 import { t as tr } from "../lib/i18n.js";
@@ -57,7 +58,7 @@ export default function DomainsPanel({ onClose }) {
   };
   const toggle = (sym) => { drop(); setChosen((c) => { const base = c || usable; return base.includes(sym) ? base.filter((x) => x !== sym) : [...base, sym].sort((a, b) => surfaceElements.findIndex((e) => e.symbol === a) - surfaceElements.findIndex((e) => e.symbol === b)); }); };
   const pcs = result?.pca ? Math.min(3, result.pca.loadings.length) : 0;
-  const tooFew = symbols.length < 2 || subset.length < 6;
+  const tooFew = domainsShort(symbols.length, subset.length);
 
   const help = (
     <details open>
@@ -67,7 +68,7 @@ export default function DomainsPanel({ onClose }) {
     </details>
   );
   const steps = [
-    { key: "samples", label: tr("Samples"), primary: { label: busy ? tr("Running…") : tr("Find domains"), onClick: run, disabled: busy || tooFew }, hint: tooFew ? tr("Choose at least two elements.") : msg && !result ? msg : "", render: () => (
+    { key: "samples", label: tr("Samples"), primary: { label: busy ? tr("Running…") : tr("Find domains"), onClick: run, disabled: busy || !!tooFew }, hint: tooFew === "samples" ? tr("Needs {n} samples.", { n: MIN_SAMPLES }) : tooFew ? tr("Choose at least two elements.") : msg && !result ? msg : "", render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
           <label style={ctl}>{tr("Samples")}<select value={medium} disabled={busy} onChange={(e) => { drop(); setMedium(e.target.value); setChosen(null); setResult(null); }} style={{ ...sel, display: "block", marginTop: 4 }}><option value="all">{tr("All media together")}</option>{media.map((m) => <option key={m} value={m}>{tr(m)}</option>)}</select></label>
@@ -82,7 +83,7 @@ export default function DomainsPanel({ onClose }) {
         </div>
       </div>
     ) },
-    { key: "domains", label: tr("Domains"), primary: written ? { label: tr("Done"), onClick: onClose } : { label: tr("Write \"{attr}\" to the samples", { attr: DOMAIN_ATTR }), onClick: write, disabled: !result }, hint: result ? "" : tr("Find the domains first."), render: () => (
+    { key: "domains", label: tr("Domains"), primary: written ? { label: tr("Done"), onClick: onClose } : { label: tr("Write \"{attr}\" to samples", { attr: DOMAIN_ATTR }), onClick: write, disabled: !result }, hint: result ? "" : tr("Find domains first."), render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
         {msg && <div role="status" style={{ ...note, color: "var(--color-text)" }}>{msg}</div>}
         {result && (

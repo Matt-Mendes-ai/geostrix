@@ -2,7 +2,8 @@
 
 The GeoStrix website: plain HTML + CSS, no build step, no framework, no cookies, no tracking (TASKS.csv #597).
 
-- `index.html` — home, features, screenshots, download, support
+- `index.html` — home: the four steps, your first hour, help us test, download, support (new layout 2026-12-22, English first: es, pt-br, fr and ar still have the older page)
+- `features.html` — every feature and the slideshow (English only so far; the other languages have both on their home page)
 - `privacy.html` — privacy policy (keep in step with `../PRIVACY.md`)
 - `contact.html` + `contact.js` — the contact form, which posts to `/api/contact` (`../worker/contact.js`, see "Contact form" below)
 - `es/`, `pt-br/`, `fr/` and `ar/` — the same two pages in Spanish (Latin American), Brazilian Portuguese, French

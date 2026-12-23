@@ -11,6 +11,8 @@ import { b64ToF32 } from "../lib/inversion.js";
 import { surveyKey } from "../lib/geophysSurveys.js";
 import { cloudShape } from "../lib/cloudShape.js"; // TASKS.csv #3321 — a 3D cloud is not a field measured on one surface
 import { t as tr } from "../lib/i18n.js";
+import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
+import PaneMsg from "./PaneMsg.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the standing notes behind More
 import ShortNote from "./ShortNote.jsx"; // TASKS.csv #4089 — a run's long note as its first sentence
@@ -19,6 +21,7 @@ import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — th
 import { MetresNote } from "./MetresOnly.jsx";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 
+const failed = (e) => ({ failure: describeError(runFailure(tr("Gridding failed."), e)) }); // #5351
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45, marginTop: 4 };
 
 export default function EqsGridBox({ survey, rows, units = "", method = null /* TASKS.csv #2639 */, addRaster, defaultElevation = 0, numInput }) {
@@ -51,7 +54,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
   const depthDefault = +(1.2 * Math.max(cellM, sug?.spacingM || 0)).toFixed(1);
   const run = async () => {
     if (metresBlock()) return; // TASKS.csv #5340: sources and readings are placed across and up
-    if (pts.length < 10) { setMsg({ info: false, text: tr("Fewer than 10 readings to grid.") }); return; }
+    if (pts.length < 10) { setMsg({ info: false, text: tr("Fewer than 10 readings.") }); return; }
     const z0 = Number(flatZ);
     if (noZ && !(flatZ !== "" && Number.isFinite(z0))) { setMsg({ info: false, text: tr("{n} of the readings have no elevation: enter the height they were all taken at.", { n: (pts.length - withZ).toLocaleString() }) }); return; }
     if (!draped && !Number.isFinite(elevM)) { setMsg({ info: false, text: tr("Enter the elevation to grid at.") }); return; }
@@ -78,7 +81,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
     setBusy(null);
     if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
     job.end();
-    if (!r.ok) { setMsg({ info: !!r.cancelled, text: r.error }); return; }
+    if (!r.ok) { setMsg(r.cancelled ? { info: true, text: r.error } : failed(r.error)); return; } // #5351
     const d = r.data;
     try {
       const name = draped ? `${survey} — equivalent sources on the readings' surface (${cellM} m cells)` : `${survey} — equivalent sources at ${elevM} m (${cellM} m cells)`;
@@ -102,7 +105,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
         + (d.timings ? " " + (d.warmEngine
           ? tr("The engine was still loaded from a run in the last few minutes: the fit took {b} s and the grid {c} s.", { b: d.timings.fit, c: d.timings.grid })
           : tr("Of that, the engine took {a} s to load (it stays loaded about 3 minutes), the fit {b} s and the grid {c} s.", { a: d.timings.load, b: d.timings.fit, c: d.timings.grid })) : "") });
-    } catch (err) { setMsg({ info: false, text: err.message }); }
+    } catch (err) { setMsg(failed(err)); }
   };
   if (shape?.is3D) return ( // #3321
     <div style={{ marginTop: 6, padding: "7px 8px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", fontSize: "var(--font-size-sm)" }} role="status">
@@ -128,7 +131,7 @@ export default function EqsGridBox({ survey, rows, units = "", method = null /* 
         <>{metresBlock() && <MetresNote />}
         <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" disabled={!!metresBlock()} onClick={run}>{tr("Grid with equivalent sources")}</button></>
       )}
-      {msg && (msg.info ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
+      {msg && (msg.failure ? <PaneMsg msg={msg.failure} style={note} /> : msg.info ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
         : <div role="status" style={{ ...note, color: "var(--color-danger-text)" }}>{msg.text}</div>)}
       {msg?.level != null && <button className="gs-btn" type="button" style={{ marginTop: 4 }} onClick={() => { setElev(String(msg.level)); setMsg(null); }}>{tr("Use {z} m", { z: msg.level })}</button>}
     </div>

@@ -24,7 +24,7 @@ self.onmessage = (e) => {
     };
     if (kind === "crossval") { // TASKS.csv #4963 — each hole estimated from the others; the arrays are transferred
       const result = crossValidate(points, { ...opts, onProgress });
-      self.postMessage({ type: "done", result }, [result.actual.buffer, result.estimate.buffer, result.xyz.buffer]);
+      self.postMessage({ type: "done", result }, [result.actual.buffer, result.estimate.buffer, result.average.buffer, result.xyz.buffer]);
       return;
     }
     if (kind === "dense") {

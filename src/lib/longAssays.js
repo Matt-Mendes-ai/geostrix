@@ -1,5 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { isLoiHeader, oxideOfHeader, isAllNinesCode, readAssayCell, isBlankAssayCell, parseAssayValue } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
+import { isLoiHeader, oxideOfHeader, isAllNinesCode, readAssayCell, isBlankAssayCell, parseAssayValue, BDL_TEXT } from "./geochem.js"; // TASKS.csv #2943; isAllNinesCode: the long-format -999 (after #3196)
 import { headerUnit, splitAssay } from "./assayCells.js"; // TASKS.csv #4753
 import { qcColumns } from "./assayQcColumns.js"; // TASKS.csv #5353 — the Sample ID column, named as the import dialog names it
 // TASKS.csv #623 — LONG-format assay exports: one row per sample per element (analyte + value + units, often a
@@ -132,7 +132,7 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
     if (method) { const m = report.methods.get(sym) || new Map(); m.set(method, (m.get(method) || 0) + 1); report.methods.set(sym, m); }
     const flag = c.flag ? r[c.flag] : "";
     let num = typeof raw === "number" ? raw : parseFloat(String(raw ?? "").replace(/^[<>]\s*/, ""));
-    const text = String(raw ?? "").trim();
+    const text = String(raw ?? "").trim() || (isUnderFlag(flag) ? "BDL" : ""); // #5373: flagged below detection, with no number
     let qual = signOf(flag, text);
     // an all-nines value (-99, -999, -9999) is a no-data sentinel, not '<999' (#3196's rule on this route): kept aside, never chosen over a result
     if (Number.isFinite(num) && isAllNinesCode(num)) { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, sentinel: num, qual: null, unit, method, rerun: isRerun(method) }); continue; }
@@ -140,7 +140,7 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
     if (odd) { if (!s.results.has(sym)) s.results.set(sym, []); s.results.get(sym).push({ num: NaN, unread: `${text} ${odd}`, qual: null, unit, method, rerun: isRerun(method) }); continue; }
     if (Number.isFinite(num) && num < 0) { num = Math.abs(num); qual = "<"; } // the database's below-detection sign
     if (!s.results.has(sym)) s.results.set(sym, []);
-    s.results.get(sym).push({ num, qual, unit, method, rerun: isRerun(method) });
+    s.results.get(sym).push({ num, qual, unit, method, rerun: isRerun(method), bdl: BDL_TEXT.test(text) ? text : null });
   }
   const symbols = new Set();
   const out = [];
@@ -153,8 +153,9 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
       // only no-data codes for this element: the code is written through, so the wide import reads it as not assayed (said in its dialog; a re-import
       // clears an earlier value), as it does for a wide file
       if (!usable.length) {
-        const ur = list.find((x) => x.unread), sn = list.find((x) => x.sentinel != null);
-        if (ur || sn) { row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = ur ? ur.unread : String(sn.sentinel); if (!ur) report.noData++; report.units.set(sym, colUnit); }
+        const ur = list.find((x) => x.unread), bd = list.find((x) => x.bdl), sn = list.find((x) => x.sentinel != null);
+        // #5373 — "<LOD" / BDL is written through too: the wide import reads it at half the column's limit, or says the column states none
+        if (ur || bd || sn) { row[`${sym}_${colUnit === "%" ? "pct" : colUnit}`] = ur ? ur.unread : bd ? bd.bdl : String(sn.sentinel); if (!ur && !bd) report.noData++; report.units.set(sym, colUnit); }
         continue;
       }
       const chosen = pickResult(usable, report);
@@ -194,10 +195,34 @@ export function longRowsInOneUnit(rows, headers, symbolOf = (a) => a, unitOfSymb
   return { rows: out, unitOf: unit };
 }
 
+// the cell to read for a hand-mapped row: a flagged result written as the pivot writes it ('<x' / '>x', without a database's minus sign), and
+// a blank one flagged below detection as "BDL" (#5373)
+function flaggedCell(r, cols) {
+  const raw = r[cols.value], flag = cols.flag ? r[cols.flag] : "";
+  if (isBlankAssayCell(raw)) return isUnderFlag(flag) ? "BDL" : raw;
+  if (!isOverFlag(flag) && !isUnderFlag(flag)) return raw;
+  const cell = splitAssay(raw);
+  return cell && !isAllNinesCode(cell.v) ? `${signOf(flag, String(raw).trim())}${Math.abs(cell.v)}` : raw;
+}
+
+// TASKS.csv #5373 — a hand-mapped long file has no column per element, so its limits (a '<x', the largest value, the smallest reading) were looked
+// up under the analyte's name, where there is nothing, or across every element at once. This is each element's column. symOf: row -> its symbol,
+// null when not imported. -> Map(symbol -> [{ [cols.value]: cell }])
+export function longElementCells(rows, cols, symOf) {
+  const out = new Map();
+  for (const r of rows) {
+    const sym = symOf(r);
+    if (!sym) continue;
+    if (!out.has(sym)) out.set(sym, []);
+    out.get(sym).push({ [cols.value]: flaggedCell(r, cols) });
+  }
+  return out;
+}
+
 // TASKS.csv #5370 — the hand-mapped route, whose rows are not pivoted: which row gives each sample its result for an element, and the cell to read
 // for it. It kept the last row, left an earlier row's '<' on a later value, and never read the flag column. cols: { value, flag, method } column
 // names; keyOf: row -> its sample and element, null when the row is not imported; negativeMode: the dialog's. -> { cells: Map(row -> cell), report }
-export function pickLongCells(rows, cols, keyOf, negativeMode = "bdl") {
+export function pickLongCells(rows, cols, keyOf, negativeMode = "bdl", posMaxOf = () => 0) {
   const groups = new Map();
   for (const r of rows) {
     const k = keyOf(r);
@@ -210,17 +235,15 @@ export function pickLongCells(rows, cols, keyOf, negativeMode = "bdl") {
     const results = [], codes = [];
     for (const r of group) {
       const raw = r[cols.value];
-      if (readAssayCell(raw, negativeMode).value == null) { codes.push(r); continue; }
-      const text = String(raw).trim(), flag = cols.flag ? r[cols.flag] : "", qual = signOf(flag, text);
-      // a flagged result is written as the pivot writes it: '<x' or '>x' (without a database's minus sign)
-      const cell = isOverFlag(flag) || isUnderFlag(flag) ? `${qual}${Math.abs(splitAssay(text).v)}` : raw;
-      results.push({ r, cell, qual, rerun: isRerun(cols.method ? r[cols.method] : "") });
+      if (readAssayCell(raw, negativeMode, 0, null, posMaxOf(r)).value == null) { codes.push(r); continue; }
+      const text = String(raw).trim(), flag = cols.flag ? r[cols.flag] : "";
+      results.push({ r, cell: flaggedCell(r, cols), qual: signOf(flag, text), rerun: isRerun(cols.method ? r[cols.method] : "") });
     }
     if (results.length) { const best = pickResult(results, report); cells.set(best.r, best.cell); continue; }
     // no result: a cell that says why (BDL, an unread unit), else a no-data code, else the blank
-    const said = (r) => !isBlankAssayCell(r[cols.value]);
+    const said = (r) => !isBlankAssayCell(flaggedCell(r, cols));
     const r = codes.find((x) => said(x) && !isAllNinesCode(parseAssayValue(x[cols.value]))) || codes.find(said) || codes[0];
-    cells.set(r, r[cols.value]);
+    cells.set(r, flaggedCell(r, cols));
   }
   return { cells, report };
 }

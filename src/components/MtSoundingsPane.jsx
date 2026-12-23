@@ -12,6 +12,8 @@ import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the 
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { smallSel } from "../lib/sidebarStyles.js";
 import { t as tr } from "../lib/i18n.js";
+import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
+import PaneMsg from "./PaneMsg.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the soundings as steps
 import { zongeKind, zongeRefusal, zongeStations, csAvgToSoundings } from "../lib/zonge.js"; // TASKS.csv #4076 — Zonge CSAMT averages
 import { percentile, arrMin, arrMax } from "../lib/arrayStats.js"; // #1114
@@ -172,6 +174,7 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
         return from === "rho" ? tr("{unit}, checked against the file's own apparent resistivity", { unit }) : from === "info" ? tr("{unit}, as the file's notes say", { unit }) : tr("{unit}, the EDI standard's default", { unit });
       }).join("; ");
       setMsg({ info: !failed.length, text: [
+        failed.length ? tr("Not read: {v}", { v: failed.slice(0, 4).join(" ") + (failed.length > 4 ? " …" : "") }) : "",
         tr("Read {n} sounding(s) from {files} file(s), {lo} to {hi} Hz; impedances in {how}.", { n: parsed.length, files: files.length, lo: fmt(arrMin(freqs)), hi: fmt(arrMax(freqs)), how }),
         merged.length > parsed.length ? tr("The survey \"{name}\" now holds {n} stations.", { name, n: merged.length }) : "",
         read.numbered.length ? tr("Repeated names numbered: {v}.", { v: read.numbered.slice(0, 4).join(", ") }) : "",
@@ -181,11 +184,10 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
         first ? tr("Positions are the files' latitude and longitude, taken as WGS 84, in {crs}.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "",
         parsed.some((e) => e.xy) ? tr("CSAMT positions are the .stn's (or each station's $Rx.Center) as X / Y in {crs}: the files name no coordinate system.", { crs: `${crsName(target) || "?"} (EPSG:${target})` }) : "", // #4076
         ...parsed.flatMap((e) => e.warnings.map((wn) => `${e.id}: ${wn}`)).slice(0, 3),
-        failed.length ? tr("Not read: {v}", { v: failed.slice(0, 4).join(" ") + (failed.length > 4 ? " …" : "") }) : "",
         othersNote, // #2078
       ].filter(Boolean).join(" ") });
     } catch (err) {
-      setMsg({ info: false, text: tr("Could not import the EDI files: {message}", { message: err.message }) });
+      setMsg(describeError(runFailure(tr("Couldn't import the EDI files."), err)));
     } finally {
       setBusy(false);
     }
@@ -208,7 +210,7 @@ export default function MtSoundingsPane({ layers, setLayers, geophysSurveys, upd
       {/* TASKS.csv #4070 (side 2, Matt's layout C) — the soundings as steps: 1 Line (survey, line, what to show, the pseudosection), 2 Station (its
           curves); the import report in the message slot. A viewer: no run, so no gold primary. */}
       <StepPane id="mt" label={tr("MT / AMT")}
-        message={msg ? { text: msg.text, level: msg.info ? "info" : "error" } : null}
+        message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "error" }) : null}
         steps={[
           { key: "line", label: tr("Line"), question: surveys.length ? tr("Which line?") : tr("Which soundings?"), body: (<>
       <button type="button" className="gs-btn gs-btn--block" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={14} />{busy ? tr("Reading…") : tr("Import EDI files…")}</button>

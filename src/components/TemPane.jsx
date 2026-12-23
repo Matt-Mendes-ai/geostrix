@@ -17,6 +17,8 @@ import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spre
 import TemInvertPanel from "./TemInvertPanel.jsx"; // TASKS.csv #3440 step 3 — the 1D inversion
 import TemGridTie from "./TemGridTie.jsx"; // TASKS.csv #4058 — a file on a local grid asks for its tie to the map
 import { t as tr } from "../lib/i18n.js";
+import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
+import PaneMsg from "./PaneMsg.jsx";
 import { zongeRefusal } from "../lib/zonge.js"; // TASKS.csv #4076 — Zonge files meant for another pane, said
 import { unreadableFormatAdvice } from "../lib/unreadableFormats.js"; // TASKS.csv #4081 — a loop-only .tx, said
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the lines as steps
@@ -159,7 +161,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
         ...(d.notes || []), // #4063
         d.components?.length > 1 ? tr("Components {c}: {first} first; the others are kept.", { c: d.components.join(", "), first: d.components[0] }) : "", // #4058
       ].filter(Boolean).join(" ") });
-    } catch (err) { setMsg({ text: tr("Could not read the file: {v}", { v: err?.message || String(err) }) }); }
+    } catch (err) { setMsg(describeError(runFailure(tr("Couldn't read {f}.", { f: file.name }), err))); }
     setBusy(false);
   };
 
@@ -199,7 +201,7 @@ export default function TemPane({ setLayers, updateGeophysSurvey, addRaster, add
       {/* TASKS.csv #4070 (side 2, Matt's layout C) — the lines as steps: 1 Data (channels, gate times, noise), 2 Decays (line, profiles, a station's
           decay; Map the decay constant the gold primary), 3 Invert (the 1D inversion, its run gold). The import note in the message slot. */}
       <StepPane id="tem" label={tr("TEM line data")}
-        message={msg ? { text: msg.text, level: msg.info ? "info" : "warn" } : null}
+        message={msg ? (msg.level ? <PaneMsg msg={msg} /> : { text: msg.text, level: msg.info ? "info" : "warn" }) : null}
         steps={[
           { key: "data", label: tr("Data"), question: tr("Which channels and gate times?"), body: (<>
       <button className="gs-btn gs-btn--block" style={{ justifyContent: "center" }} type="button" disabled={busy} onClick={() => fileRef.current?.click()}><Upload size={14} />{" "}{tr("Open TEM line data…")}</button>

@@ -1,6 +1,7 @@
 // TASKS.csv #3590 (startup trim) — the structure-table column guessing and row parsing moved out of mapLayers.js verbatim: the startup chunk carries every export a lazily-loaded
 // module imports from a module it also loads, so what only lazy code uses lives in its own file. mapLayers.js is unchanged otherwise.
 import { gridXY } from "./gridColumns.js"; // TASKS.csv #2564
+import { decimal } from "./decimal.js";
 
 const norm = (h) => String(h || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -109,8 +110,7 @@ export function parseStructureRows(rawRows, cols, codeClasses = null) {
     if (v == null || v === "") return null;
     // TASKS.csv #5006 (audit 33) — a degree mark is read only at the END of the number: removing it anywhere joined 3°5 (3 degrees 5 minutes) into 35
     const s = String(v).trim().replace(/^(?:dip\s*dir(?:ection)?|dip|az(?:imuth)?|strike|x|y|z)\s*[:=]?\s*/i, "").replace(/\s*(?:[°º]|deg(?:rees?)?\.?)$/i, "").trim();
-    if (s === "") return null;
-    const n = Number(s);
+    const n = decimal(s); // #5389
     return Number.isFinite(n) ? n : null;
   };
   const rows = [];

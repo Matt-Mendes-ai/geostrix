@@ -4,7 +4,7 @@
 // the Raster module exports it as GeoTIFF, #854). Maths and the caveats in lib/evidence.js.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
-import { collarAttrChoices, collarsWithPick } from "../lib/holeFilter.js"; // TASKS.csv #2577; collarsWithPick: #2960
+import { collarAttrChoices } from "../lib/holeFilter.js"; import { collarsWithPick } from "../lib/holePick.js"; // TASKS.csv #2577; collarsWithPick: #2960
 import { Download, Layers } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";

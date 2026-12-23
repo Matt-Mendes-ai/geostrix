@@ -10,6 +10,7 @@ import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { t as tr, fmtNum } from "../lib/i18n.js";
+import { threeFigures as sig, exactFigure } from "../lib/tonnageFigures.js"; // TASKS.csv #5387
 import { saveFile } from "../lib/desktop.js";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3597
 import AssayStaleBadge from "./AssayStaleBadge.jsx"; // TASKS.csv #3686
@@ -39,10 +40,9 @@ import { setJoin, applyLimits, memberMeans, memberMeansByBench, memberMeanColumn
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 
 const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? "—" : fmtNum(v, { maximumFractionDigits: d }));
-const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : fmtNum(Number(v.toPrecision(3))));
 // TASKS.csv #3284 (Galore Creek review) — conceptual tonnages were printed to the tonne and the ounce ('Tonnes 2,894,940,928', 'Cu (t) 9,931,925.8')
 // from 14 holes, under a caution that asks for ranges: tonnes and metal to three significant figures, the exact sum on hover and in the CSV
-const exactTitle = (v) => (v == null || !Number.isFinite(v) ? undefined : tr("Exact: {v}. Shown to three significant figures: a conceptual figure; the CSV keeps it whole.", { v: fmt(v, 1) }));
+const exactTitle = (v) => (v == null || !Number.isFinite(v) ? undefined : tr("Exact: {v}. Shown to three significant figures: a conceptual figure; the CSV keeps it whole.", { v: exactFigure(v) }));
 const sig4 = (v) => (v == null || !Number.isFinite(v) ? "—" : fmtNum(Number(v.toPrecision(4)), { maximumFractionDigits: 10 })); // TASKS.csv #2548 — a typed cut-off (0.2323) as typed, not 0.232
 const compact = (v) => (v == null || !Number.isFinite(v) ? "—" : new Intl.NumberFormat(undefined, { notation: "compact", maximumSignificantDigits: 3 }).format(v)); // axis labels
 

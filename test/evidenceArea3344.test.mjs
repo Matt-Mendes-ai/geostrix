@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { evidenceExtent } from "../src/lib/evidence.js";
-import { collarsWithPick } from "../src/lib/holeFilter.js";
+import { collarsWithPick } from "../src/lib/holePick.js";
 
 test("a set of holes' box becomes the grid extent; the collar-field pick is the cards' own", () => {
   assert.deepEqual(evidenceExtent("holes", { holes: [10, 20, 110, 220] }), [10, 20, 110, 220]);

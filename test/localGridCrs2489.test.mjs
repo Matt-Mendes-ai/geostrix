@@ -10,7 +10,7 @@ test("the import asks for the control points' CRS, refuses without one, and word
   assert.ok(i > 0);
   assert.match(body, /if \(importStateRef\.current\.project\?\.crsSet === false\) \{/);
   assert.match(body, /transformImportRows\(importModal\.allRows, importModal\.mapping, \{ units, grid, zShift: 0 \}\)\.rows/); // where they would land: the check
-  assert.match(body, /if \(!chosen\) \{ setNotices\(\(p\) => \[\.\.\.p, notice\("\{fileName\}: the local-grid transform needs the coordinate system its control points are in, and none was chosen\. Nothing was imported\."/);
+  assert.match(body, /if \(!chosen\) \{ setNotices\(\(p\) => \[\.\.\.p, asFailure\(notice\("\{fileName\}: the local-grid transform needs the coordinate system its control points are in, and none was chosen\. Nothing was imported\."/);
   assert.match(body, /epsg: chosen, crsSet: true, localGrid: null/);
   assert.match(p, /v: importStateRef\.current\.project\?\.epsg \?\? project\?\.epsg \/\* #2489/);
 });

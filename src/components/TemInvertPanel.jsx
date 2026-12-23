@@ -16,6 +16,8 @@ import { arrMin, arrMax } from "../lib/arrayStats.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #4132 — the project terrain, for stations the file gives no elevation
 import { terrainElevationAt } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
+import { describeError, runFailure, lockedSave, saveError } from "../lib/describeError.js"; // TASKS.csv #5351
+import PaneMsg from "./PaneMsg.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
@@ -223,7 +225,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
       setMsg({ info: !placed.error, text: (gathered.condMs.size === 1 ? tr("Cancelled: the one station already finished (of {n}) is kept.", { n: b.pick.length.toLocaleString() }) : tr("Cancelled: the {k} of {n} stations already finished are kept.", { k: gathered.condMs.size.toLocaleString(), n: b.pick.length.toLocaleString() })) + " " + placed.text });
       return;
     }
-    setMsg({ text: res.cancelled ? tr("Cancelled.") : tr("The inversion failed: {v}", { v: res.error || "" }) });
+    setMsg(res.cancelled ? { text: tr("Cancelled.") } : describeError(runFailure(tr("The inversion failed."), res.error)));
   };
 
   const R = st.result;
@@ -260,7 +262,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
     const base = String(data.name || "tem").replace(/\.[^.]+$/, "");
     const res = await saveFile({ suggestedName: `${base}_tem1d_models.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: text });
     if (res?.ok) setMsg({ info: true, text: tr("Exported {n} rows (one a station and layer).", { n: rows.toLocaleString() }) });
-    else if (res && !res.cancelled && res.error) setMsg({ text: tr("The export failed: {v}", { v: res.error }) });
+    else if (res && !res.cancelled && res.error) setMsg(lockedSave(saveError(res)) || describeError(runFailure(tr("The export failed."), res.error)));
   };
   // TASKS.csv #4132 — the models in 3D as soon as a run ends (they waited for a button below the plots); a station the file gives no elevation
   // (Maxwell writes ELEV 0.000 when the surveyor gave none) stands on the project's terrain. -> { text, error }
@@ -414,7 +416,7 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
           <div style={note}>{tr("Starts from the file's height, held by your uncertainty; each one solved adds 40 % run time. Trades off with shallow conductivity: default ±1 m.")}</div>
         </details>
       </AdvancedFold>
-      {msg && <div role={msg.info ? "status" : "alert"} style={{ ...note, color: msg.info ? "var(--color-text-secondary)" : "var(--color-warn-text)", margin: "4px 0 8px" }}>{msg.text}</div>}
+      {msg && (msg.level ? <PaneMsg msg={msg} style={{ ...note, margin: "4px 0 8px" }} /> : <div role={msg.info ? "status" : "alert"} style={{ ...note, color: msg.info ? "var(--color-text-secondary)" : "var(--color-warn-text)", margin: "4px 0 8px" }}>{msg.text}</div>)}
       {R && lineStations.length > 0 && (<>
         <Section stations={lineStations} result={R} bottom={bottomDraw} sel={sel} onPick={(j) => set({ sel: j })} fadeSd={R.sdLog ? Number(st.fadeSd) || 0 : 0} />
         {R.sdLog && <div style={rowS}><span>{tr("Fade layers more uncertain than")}</span>

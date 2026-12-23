@@ -8,6 +8,7 @@ import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Spac
 import { compileCalc } from "../lib/calcExpr.js"; // TASKS.csv #344
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { cellValue, columnKind } from "../lib/cellValue.js"; // TASKS.csv #5394
 
 // TASKS.csv #222 (QGIS-specialist audit finding: 652ms open + 702ms per-keystroke search block on a
 // 200-hole/8000-interval project, hard 500-row cap with no paging) — two separate fixes. (1) row
@@ -62,24 +63,21 @@ export default function AttributeTableModal({ title, rows, onSave, onClose }) {
   }, [working, searchDebounced]);
   const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(filtered.length, ATTR_ROW_H);
 
-  const setCell = (rowIdx, col, value) => {
+  // TASKS.csv #5394 — the cell being typed in shows what was typed, not the value read from it: "45." reads 45, and the point went as it was typed
+  const [draft, setDraft] = useState(null); // { row, col, text, was } | null
+  const typedIn = (rowIdx, col) => (draft && draft.row === rowIdx && draft.col === col ? draft : null);
+  const setCell = (rowIdx, col, text) => {
+    const was = typedIn(rowIdx, col) ? draft.was : working[rowIdx][col];
+    setDraft({ row: rowIdx, col, text, was });
     setWorking((prev) => {
       const next = prev.slice();
-      const orig = next[rowIdx][col];
-      // Preserve numeric-ness: if the original value was a number, keep the field numeric (empty ->
-      // null, otherwise parse) so a hand-edited coordinate/grade doesn't silently become a string and
-      // break downstream numeric logic (color ramps, from/to sorting, etc.).
-      let v = value;
-      if (typeof orig === "number" || (orig == null && !isNaN(Number(value)) && value !== "")) {
-        v = value === "" ? null : Number(value);
-        if (Number.isNaN(v)) v = value; // let an unparseable edit through as-is rather than silently dropping it
-      }
-      next[rowIdx] = { ...next[rowIdx], [col]: v };
+      next[rowIdx] = { ...next[rowIdx], [col]: cellValue(was, text, columnKind(prev, rowIdx, col)) };
       return next;
     });
     setDirty(true);
   };
   const deleteRow = (rowIdx) => {
+    setDraft(null); // the rows below move up
     setWorking((prev) => prev.filter((_, i) => i !== rowIdx));
     setDirty(true);
   };
@@ -172,8 +170,9 @@ export default function AttributeTableModal({ title, rows, onSave, onClose }) {
                     <td key={c} style={td}>
                       <input
                         className="ge-attr-cell"
-                        value={typeof r[c] === "number" && !Number.isFinite(r[c]) ? "" : r[c] ?? ""}
+                        value={typedIn(rowIdx, c)?.text ?? (typeof r[c] === "number" && !Number.isFinite(r[c]) ? "" : r[c] ?? "")}
                         onChange={(e) => setCell(rowIdx, c, e.target.value)}
+                        onBlur={() => setDraft(null)}
                         style={cellInput}
                       />
                     </td>

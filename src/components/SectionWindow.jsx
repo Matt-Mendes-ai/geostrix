@@ -208,6 +208,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const [labelsLeftOut, setLabelsLeftOut] = useState(0); // #1536
   const [numbersLeftOut, setNumbersLeftOut] = useState(0); // #5356
   const numberKeepRef = useRef(null), compareKeepRef = useRef(null); // #5356 — the numbers chosen on screen: every export draws the same ones
+  const [dxfLeftOut, setDxfLeftOut] = useState([]); // TASKS.csv #5357 — block models the last DXF could not outline
+  useEffect(() => setDxfLeftOut([]), [rawData]);
   const holeCount = (data?.holes || []).length, labelsShown = labelShow(labels, holeCount); // TASKS.csv #3968
   const changeLabels = (patch) => setLabels((p) => {
     const next = { ...p, ...patch };
@@ -499,6 +501,14 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
     const undo = overviewRef.current?.pdf?.(svgRef.current); // #3977 — the inset on the printed figure, taken off after
     return Promise.resolve(savePDF(`${baseName}.pdf`, sectionPaper(d?.w || 1, d?.h || 0))).finally(() => undo?.());
   };
+  // TASKS.csv #5357 — what the window shows as DXF: flat at 1:1, or stood on its line in project coordinates (lib/sectionDxf.js, loaded on use)
+  const exportDXF = async (mode) => {
+    const { sectionDxf } = await import("../lib/sectionDxf.js");
+    const { dxf, leftOut } = sectionDxf(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data,
+      { mode, contacts, labels, gradeLabels: { mode: gradeLabelMode, cutoffs: interceptCutoffs }, numberKeep: numberKeepRef.current?.ids, numbersOmitted: numbersLeftOut });
+    setDxfLeftOut(leftOut);
+    return saveFile({ suggestedName: `${baseName}${mode === "3d" ? "_3d" : ""}.dxf`, filters: [{ name: "DXF", extensions: ["dxf"] }], content: dxf });
+  };
 
   // TASKS.csv #1230 — the toolbar keeps its height while drawing: fewer controls would otherwise move the section the other way
   // TASKS.csv #2210 (review #2174, WA gold) — a step or refresh is built in the main window (0.1-0.3 s here, up to 1 s on a busy computer)
@@ -632,6 +642,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           {stepping && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Building the section…")}</span>}{/* #2210 */}
           {!(data.holes?.length > 0) && data.hiddenHoleCount > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr(data.hiddenHoleCount === 1 ? "No hole is drawn: {n} hole is unchecked in the Holes list (show it, or move the line)" : "No hole is drawn: {n} holes are unchecked in the Holes list (show them, or move the line)", { n: data.hiddenHoleCount })}</span>}{/* #3680 */}
           {numbersLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{numbersOmitted(numbersLeftOut)}</span>}{/* #5356 */}
+          {dxfLeftOut.length > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Too many blocks for DXF: {names}", { names: dxfLeftOut.join(", ") })}</span>}{/* #5357 */}
           {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("Narrow buffer or raise VE.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
           {fitWhole && fitTextPx != null && fitTextPx < 7 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }} title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
           <span data-section-group-row="output" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
@@ -643,6 +654,8 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           <button onClick={exportPNG} className="gs-btn gs-btn--sm" title={tr("Export section → PNG")}><Download size={14} />{" "}{tr("PNG")}</button>
           <button onClick={exportSVG} className="gs-btn gs-btn--sm" title={tr("Export section → SVG")}><Download size={14} />{" "}{tr("SVG")}</button>
           <button onClick={exportPDF} className="gs-btn gs-btn--sm" title={tr("Export section → PDF")}><FileText size={14} />{" "}{tr("PDF")}</button>
+          <button onClick={() => exportDXF("section")} className="gs-btn gs-btn--sm" title={tr("Section DXF: flat drawing, 1:1")}><Download size={14} />{" "}{tr("DXF")}</button>{/* #5357 */}
+          <button onClick={() => exportDXF("3d")} className="gs-btn gs-btn--sm" title={tr("3D DXF: on the section line, in project coordinates")}><Download size={14} />{" "}{tr("3D DXF")}</button>
             </SectionToolbarGroup>
           </span>
         </span>
@@ -787,7 +800,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         ) : (
           <>
             <span style={{ color: colors.planned }}>
-              {planPts.length === 0 ? tr("Click the collar position{v}…", { v: data.elevationProfile?.length > 1 ? tr(" (snaps to the ground surface)") : tr(" (no terrain on this section: the click's elevation is used)") }) : planPts.length === 1 ? tr("Click the target…") : null}
+              {planPts.length === 0 ? tr("Click the collar position{v}…", { v: data.elevationProfile?.length > 1 ? tr(" (snaps to the ground surface)") : tr(" (no terrain here: the click's elevation is used)") }) : planPts.length === 1 ? tr("Click the target…") : null}
             </span>
             {planSolution && (
               <>
@@ -867,12 +880,12 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         {drawing && (
           <div style={{ position: "sticky", top: 0, height: 0, zIndex: 5 }}>
             <div style={{ display: "inline-block", maxWidth: "100%", boxSizing: "border-box", padding: "3px 8px", background: "rgba(255,255,255,0.94)", border: "1px solid #edd9b7", borderRadius: 4, color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>
-              <div>{kindPick === "contact" && pickExplicit ? tr("Click points along the line of {name}… ({drawPoints} so far). Finish, then Save contacts to send it to the surface.", { name: pickName, drawPoints: drawPoints.length }) : kindPick === "contact" ? tr("Click points along {unitPick}'s upper contact… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length }) : kindPick === "outline" ? tr("Click points around the {unitPick} outline; it closes itself on Finish… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length }) : tr("Click points along {unitPick}… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length })}</div>
+              <div>{kindPick === "contact" && pickExplicit ? tr("Click points along the line of {name}… ({drawPoints} so far). Finish, then Save contacts to send it to the surface.", { name: pickName, drawPoints: drawPoints.length }) : kindPick === "contact" ? tr("Click points along {unitPick}'s upper contact… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length }) : kindPick === "outline" ? tr("Click points around the {unitPick} outline; Finish closes it… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length }) : tr("Click points along {unitPick}… ({drawPoints} so far)", { unitPick, drawPoints: drawPoints.length })}</div>
               {offHoles > 0 && <div style={{ color: "#65717e" }} title={tr("A line mixing snapped and free points kinks between them: a snapped point takes the hole's real position, off the section; a free one lies on it.") + " " + tr("(+ is away from the viewer, − towards)")}>{tr("{n} hole(s) lie over 5 m off the section (offset at the trace's end).", { n: offHoles })}</div>}{/* TASKS.csv #897 */}
             </div>
           </div>
         )}
-        {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click to delete it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
+        {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click deletes it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[0].name}</div>}
         <SectionSVG numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
