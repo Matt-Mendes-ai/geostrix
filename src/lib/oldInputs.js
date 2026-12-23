@@ -12,8 +12,9 @@ const boxOf = (n, x, y) => {
 
 export function inputsElsewhere(surface) {
   const inputs = surface?.params?.inputs, points = inputs?.points, v = surface?.vertices || surface?.positions;
-  if (!points?.length || !v?.length) return false;
-  let was = cache.get(inputs);
+  if (!points?.length) return false;
+  const was = cache.get(inputs);
+  if (!v?.length) return !!was?.far; // the 3D view's own records carry no mesh: what was told from the saved one (at load) stands
   if (was?.v === v) return was.far;
   const a = boxOf(v.length / 3, (i) => v[3 * i], (i) => v[3 * i + 1]), b = boxOf(points.length, (i) => points[i][0], (i) => points[i][1]);
   const gap = a && b ? Math.hypot(Math.max(0, a[0] - b[1], b[0] - a[1]), Math.max(0, a[2] - b[3], b[2] - a[3])) : 0;

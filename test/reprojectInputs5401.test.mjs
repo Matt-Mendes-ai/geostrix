@@ -79,7 +79,19 @@ test("points an earlier version left behind are told, and no model run or export
   assert.equal(inputsElsewhere(moved), false, "as moved now");
   assert.equal(inputsElsewhere({ ...moved, params: { ...moved.params, inputs: s.params.inputs } }), true, "as an earlier version moved it");
   assert.equal(inputsElsewhere({ vertices: moved.vertices, params: { inputs: { wasteDensity: 2.7 } } }), false, "no points");
-  assert.equal(inputsElsewhere({ params: { inputs: s.params.inputs } }), false, "no mesh to compare with");
+  assert.equal(inputsElsewhere({ params: { inputs: { ...s.params.inputs } } }), false, "no mesh, never asked with one");
   const run = readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8");
   assert.match(run, /if \(inputsElsewhere\(s\)\) return \{ why: oldInputsLine\(\) \};/);
+});
+
+// Seen in the app: the 3D view keeps its surfaces without their mesh (ViewerModule strips vertices and indices), so the note never showed there.
+test("#5401 the view's record, without the mesh, says the same as the saved one once that was asked at load", async () => {
+  const { inputsElsewhere } = await import("../src/lib/oldInputs.js");
+  const saved = { vertices: [500000, 6100000, 1, 500100, 6100000, 1, 500000, 6100100, 1], params: { inputs: { points: [[6000000, 2100000, 300, 0], [6000100, 2100100, 300, 0]] } } };
+  const { vertices: _v, ...meta } = saved;
+  assert.equal(inputsElsewhere(saved), true);
+  assert.equal(inputsElsewhere(meta), true);
+  assert.equal(inputsElsewhere({ params: { inputs: { points: [[1, 2, 3]] } } }), false, "never asked with a mesh: nothing is said");
+  const view = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
+  assert.match(view, /inputsElsewhere\(s\);[^\n]*\n\s+const \{ vertices: _v, indices: _i, \.\.\.meta \} = s;/);
 });

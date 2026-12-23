@@ -296,6 +296,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
+import { inputsElsewhere } from "../lib/oldInputs.js"; // TASKS.csv #5401
 const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
 const SurfaceElementBasis = retryLazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
@@ -4276,6 +4277,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       group.add(mesh);
       implicitMeshesRef.current[s.id] = mesh;
       surfaceGeomCacheRef.current[s.id] = { uuid: geo.uuid, vertices: verts, indices: idx };
+      inputsElsewhere(s); // TASKS.csv #5401 — told here, while the record still has its mesh
       const { vertices: _v, indices: _i, ...meta } = s;
       restored.push({ ...meta, visible: s.visible !== false });
     });
