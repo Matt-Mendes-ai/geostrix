@@ -1,7 +1,7 @@
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.csv #1192
 import React, { useMemo, useState } from "react";
 import { Download } from "./icons.js";
-import { buildMeshQuery, isMeshClosed, signedDistanceToMesh, intervalsInsideMesh, holeDistanceToMesh } from "../lib/meshQuery.js";
+import { buildMeshQuery, isMeshClosed, signedDistanceToMesh, intervalsInsideMesh, holeDistanceToMesh, sweepNote } from "../lib/meshQuery.js";
 import { saveFile } from "../lib/desktop.js";
 import { toCsv, FORMULA_LEAD } from "../lib/tabular.js"; // TASKS.csv #1082
 import { surfaceQueryRows } from "../lib/tableExports.js"; // TASKS.csv #1083
@@ -186,7 +186,7 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
         </select>
       </label>
       {mesh ? <div style={{ maxWidth: 380 }}><StepNumbers rows={closedRows} /></div> : <div style={warn}>{tr("This surface's mesh is empty or degenerate — nothing to query.")}</div>}
-      {mesh && !mesh.closed && <div style={note}>{tr("Open: no metres inside, only distances and pierce depths.")}</div>}
+      {mesh && !mesh.closed && <div style={note}>{tr("Open: distances and pierce depths only.")}</div>}
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
         <span style={rowLabel}>{tr("Ask about")}</span>
         {[["holes", tr("Holes")], ["point", tr("Point")]].map(([k, label]) => <button data-btn-own="" type="button" key={k} aria-pressed={tab === k} onClick={() => setTab(k)} style={chip(tab === k)}>{label}</button>)}
@@ -211,7 +211,8 @@ export default function SurfaceQueryModal({ surfaces = [], traces = [], sceneToW
       <div style={{ maxWidth: 380 }}><StepNumbers rows={[{ label: tr("Holes"), value: totals.holes.toLocaleString() }, { label: tr("Pierce the surface"), value: totals.piercing.toLocaleString(), level: totals.piercing === 0 && totals.holes > 0 ? "some" : undefined },
         mesh.closed && { label: tr("Inside"), value: `${totals.inside.toFixed(1)} m` }, mesh.closed && shellEl && totals.inside > 0 && { label: tr("Sampled for {el}", { el: shellEl }), value: `${totals.sampled.toFixed(1)} m`, level: totals.inside - totals.sampled > 0.5 * totals.inside ? "some" : undefined }]} /></div>
       <div style={note}>{inArea && <span>{" "}{tr("(the Model area's checked holes, Model settings)")}</span>}{/* #3016 */}
-        {totals.piercing === 0 && totals.holes > 0 && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.")}</span>}
+        {sweepNote(totals) === "inside" && <span>{" "}{tr("— holes lie inside.")}</span>}{/* #5464 */}
+        {sweepNote(totals) === "miss" && <span style={{ color: "var(--color-warn-text)" }}>{" "}{tr("— no hole intersects this surface at all, which is usually worth a second look at the modelling inputs.")}</span>}
       </div>
       {mesh.closed && shellEl && totals.inside > 0 && ( /* TASKS.csv #2626 — the shell's metres with no sample of its element */
         <div role="note" style={{ ...note, color: totals.inside - totals.sampled > 0.5 * totals.inside ? "var(--color-warn-text)" : undefined }}>
