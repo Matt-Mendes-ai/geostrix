@@ -983,7 +983,7 @@ export default function GeochemModule() {
     const base = replaceHoles.length ? dropHoleAssays(assays, replaceHoles) : assays;
     // #583 — merged ONCE (it was run twice, ~0.3 s each on 190,000 rows); recomputed only if the store moved on
     const mergeRes = mergeAssayRows(base, rows, { replaceOwn: true }); // #5378
-    const { merged: mergedCount, repeatedInFile } = mergeRes;
+    const { merged: mergedCount, repeatedInFile, unplaced } = mergeRes;
     const chg = assayChanges(assays, mergeRes.rows); // TASKS.csv #3686 — what this import changed in the assays already loaded
     if (feet) setNotices((p) => [...p, `${modal.fileName || ""}: ${convertedNote(feetNames(unitPlan))}`]); // #5400
     setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows, { replaceOwn: true }).rows));
@@ -1027,6 +1027,7 @@ export default function GeochemModule() {
       blankBdl.size ? tr("Empty cells read as below detection: {list}; stored at half the limit and flagged '<'.", { list: [...blankBdl].map(([sym, n]) => { const L = blankLimits.get(sym); return tr(L.basis === "lt" ? "{symbol} {n} at <{limit} (the lab's most common '<' limit in the file)" : "{symbol} {n} at <{limit} (the lowest value reported — no '<' limit in the file)", { symbol: sym, n, limit: L.limit }); }).join("; ") }) : null, // #502
       blankNoLimit.size ? tr("No detection limit could be found for {list} (no '<' values and no reported values), so their empty cells stay not assayed.", { list: [...blankNoLimit].join(", ") }) : null,
       // #510 — same-interval rows in ONE file are kept, not merged: usually field / lab duplicates
+      unplaced ? tr("{n} row(s) with no sample ID kept apart.", { n: unplaced }) : null, // #5413
       repeatedInFile ? tr("{n} interval(s) repeat in this file: all are kept; Data QC and Best Intercepts flag them as overlaps.", { n: repeatedInFile }) : null,
       // TASKS.csv #2391 — intervals of this file that overlap another of the same hole, and the column that probably marks the out-of-date ones
       (() => { if (format !== "wide") return null; const o = overlapSummary(allRows, { hole: mapping.hole_id, from: mapping.from, to: mapping.to }, modal.headers || Object.keys(allRows[0] || {})); if (!overlapWorthSaying(o)) return null;

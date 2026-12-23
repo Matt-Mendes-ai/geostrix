@@ -17306,5 +17306,6 @@
   "{cols} in feet: check Source CRS.": "{cols} en pies: revise el SRC de origen.",
   "{fileName}: elevations in feet?": "{fileName}: ¿cotas en pies?",
   "{table}: move {n} hole(s) by up to {d} {unit}? Check the CRS first.": "{table}: ¿mover {n} sondaje(s) hasta {d} {unit}? Revise antes el SRC.",
-  "{name}: replace your edits?": "{name}: ¿reemplazar sus cambios?"
+  "{name}: replace your edits?": "{name}: ¿reemplazar sus cambios?",
+  "{n} row(s) with no sample ID kept apart.": "{n} fila(s) sin ID de muestra quedaron aparte."
 }
