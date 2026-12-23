@@ -87,7 +87,7 @@ test("its loader reads the upholes' dips as stated, and the sample is offered, n
 
 test("a sample that states its dip signs is not asked whether its upholes are a sign error", () => {
   const impl = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(impl, /const up = STATED_DIPS\.has\(data\.file\) \? \[\] : rows\.filter\(\(r\) => r\.dip < 0\)/);
+  assert.match(impl, /if \(up\.length && !STATED_DIPS\.has\(data\.file\)/);
 });
 
 // every collar is on a mine level about 1.2 km down: typed as underground, so none is offered to build the ground from
