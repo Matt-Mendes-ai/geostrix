@@ -626,7 +626,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           </div>
   </AdvancedFold>) : null;
   return (
-    <div style={{ fontSize: "var(--font-size-sm)" }}>
+    <div className="ge-dcip" style={{ fontSize: "var(--font-size-sm)" }}>
       <StepPane id="dcip" label={tr("DC / IP line")}
         top={engine && !engine.available ? <div style={{ ...small, color: "var(--color-danger-fg)", marginBottom: 8 }}>{tr("Needs GeoStrix's Python engine with SimPEG (status bar: Py).")}</div> : null}
         steps={file ? [
