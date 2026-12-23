@@ -34,7 +34,7 @@ function placeHole(raw, holeIds, aliases) {
   if (aliases && aliases[text]) return { status: "ok", hole_id: aliases[text], how: "alias" };
   if (!holeIds || !holeIds.length) return { status: "ok", hole_id: text, unchecked: true };
   const m = holeMatch(text, holeIds);
-  return m.id ? { status: "ok", hole_id: m.id, how: m.how } : { status: "unknownHole", hole_id: null, suggest: m.suggest ?? null };
+  return m.id ? { status: "ok", hole_id: m.id, how: m.how } : { status: "unknownHole", hole_id: null, suggest: m.suggest ?? null, ...(m.choices ? { choices: m.choices } : {}) };
 }
 const interval = (from, to) => Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to > from;
 
