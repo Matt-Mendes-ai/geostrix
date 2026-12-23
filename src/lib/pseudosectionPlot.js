@@ -2,7 +2,7 @@
 // pseudo-depth axis, no colour bar, no chargeability view and no word on where each reading is plotted: a geophysicist could
 // not QC the data before inverting it. The plot geometry lives here (pure, tested); DcipPanel's Pseudosection draws it.
 import { niceStep } from "./dcipSectionImage.js";
-import { logStops, sequentialStops } from "./inversion.js";
+import { conductiveHotStops, spectrumStops } from "./inversion.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 
 // ticks on a 1, 2, 5 x 10^n step inside [lo, hi]
@@ -24,7 +24,7 @@ export function pseudoColourScale(values, field, steps = 24, ipUnit = "mV/V") { 
   let lo = arrMin(ok), hi = arrMax(ok);
   if (!log) lo = Math.min(0, lo);
   if (hi <= lo) hi = log ? lo * 10 : lo + 1;
-  const model = { stops: log ? logStops(lo, hi) : sequentialStops(lo, hi), colorMode: "continuous" };
+  const model = { stops: log ? conductiveHotStops(lo, hi) : spectrumStops(lo, hi), colorMode: "continuous" };
   const at = (f) => (log ? 10 ** (Math.log10(lo) + (Math.log10(hi) - Math.log10(lo)) * f) : lo + (hi - lo) * f);
   const bar = Array.from({ length: steps }, (_, i) => at((i + 0.5) / steps));
   return { log, lo, hi, model, bar, labels: [lo, at(0.5), hi], unit: log ? "ohm·m" : ipUnit, usable: ok.length };

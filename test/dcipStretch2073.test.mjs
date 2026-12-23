@@ -13,7 +13,7 @@ test("the on-screen section uses the exported image's range: 2nd-98th percentile
   const r = rampRange(vals, env, 0.02, true);
   assert.ok(r.lo > 0.017 && r.hi < 8800, JSON.stringify(r));
   assert.match(d, /const ramp = useMemo\(\(\) => rampRange\(vals, env, cutoff, field === "resistivity"\)/);
-  assert.match(d, /stops: logStops\(ramp\.lo, ramp\.hi\)/);
+  assert.match(d, /stops: conductiveHotStops\(ramp\.lo, ramp\.hi\)/);
   assert.match(d, /colours over \{v\}–\{v2\} ohm·m \(log: dark red conductive → light blue resistive; the 2nd–98th percentile of the cells the data see, the model runs \{a\}–\{b\}\)/);
 });
 test("the observed resistivity voxel takes the same percentiles", () => {
