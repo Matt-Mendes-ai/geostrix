@@ -600,12 +600,12 @@ export function createModellingRuns(ctx, mcRef) {
     }, 500);
     const solveStartedAt = performance.now(); // TASKS.csv #52 (a) — the measured per-run cost that budgets the sensitivity ensemble
     const projectToken = getProjectToken(); // #466
+    // #5465 — a solve that throws leaves the list of running tasks and the status line: either would hold the language for good
+    const crashed = (e) => { clearInterval(rampTimer); job.end?.(); setImplicitBusy(false); modelAbortControllerRef.current = null; setTaskProgress?.(null); throw e; };
     // TASKS.csv #2640 — the GemPy request as sent, kept in the store for the session (the Geophysics panel reads it)
     // #3633 — with the relation, packages, fault offsets, range multiplier and detail the run sends; the solve's precision and range are added below
     const requestRecord = !cakeRun ? implicitRequestRecord({ tool: label, extent, resolution, trendFrame: anisotropy.enabled, origin: originRef.current, specs, sent: sidecarSpecs, relation, rangeMultiplier, surfaceDetail, packages: stackOpts.packages }) : null;
     if (requestRecord) setLastImplicitRequest?.(requestRecord);
-    // #5465 — a solve that throws leaves the list of running tasks and the status line: either would hold the language for good
-    const crashed = (e) => { clearInterval(rampTimer); job.end?.(); setImplicitBusy(false); modelAbortControllerRef.current = null; setTaskProgress?.(null); throw e; };
     const res = cakeRun ? await (async () => { // #2905; #3085 — in a worker, its progress on the status bar (one grid per top)
       clearInterval(rampTimer);
       const { runLayerCake } = await import("../../lib/layerCakeClient.js");
