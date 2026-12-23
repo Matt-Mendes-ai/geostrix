@@ -40,6 +40,16 @@ def test_fault_offsets_the_contact():
     assert abs(e1lo - 500) < 1 and abs(e1hi - 500) < 1  # with it: flat at the downthrown level
     assert w1 > 575                                     # and the upthrown side stays high
     assert [s.name for s in faulted.surfaces] == ["F1", "top"]
+    # TASKS.csv #5528 — and the surface itself is broken there: two flat sheets that reach the fault, nothing strung between them (it had 32 vertices there)
+    top = faulted.surfaces[1]
+    v, f = np.asarray(top.vertices), np.asarray(top.faces)
+    assert faulted.remeshed == {"split": ["top"], "filled": [], "ramped": [], "torn": []} and plain.remeshed == {"split": [], "filled": ["top"], "ramped": [], "torn": []}, (faulted.remeshed, plain.remeshed)
+    # #5529 — without the fault GemPy's own mesh had a 67 x 67 m hole at (517, 517) where the field crosses the contact's value: filled
+    p, g = np.asarray(plain.surfaces[0].vertices), np.asarray(plain.surfaces[0].faces)
+    assert abs(np.cross(p[g[:, 1]] - p[g[:, 0]], p[g[:, 2]] - p[g[:, 0]])[:, 2].sum() / 2 - 1e6) < 1, "one sheet over the whole box"
+    assert not ((v[:, 2] > 502) & (v[:, 2] < 575)).any()
+    assert np.ptp(v[f][:, :, 2], axis=1).max() < 5
+    assert abs(v[v[:, 2] > 550][:, 0].max() - 500) < 1 and abs(v[v[:, 2] < 550][:, 0].min() - 500) < 1
     assert sorted(set(faulted.block["ids"])) == sorted(set(plain.block["ids"])) == [1, 2]
 
 
@@ -73,6 +83,7 @@ def test_fault_offsets_choice():
     assert none.fault_offsets == {"F1": []}
     two = implicit_model(_stack_req(second_fault=True))
     assert two.fault_offsets == {"F1": ["cover", "top"], "F2": ["cover", "top"]}, two.fault_offsets
+    assert two.remeshed["split"] == ["top"] and not two.remeshed["ramped"], two.remeshed  # #5528: the cover is level across both: left as it was
     cut = implicit_model(_stack_req(second_fault=True, f1_offsets_f2=True))
     print("F1 also offsets F2:", cut.fault_offsets)
     assert cut.fault_offsets["F1"] == ["F2", "cover", "top"], cut.fault_offsets

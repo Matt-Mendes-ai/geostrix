@@ -133,6 +133,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           venv\Scripts\python.exe tests/test_implicit_packages.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          venv\Scripts\python.exe tests/test_faultmesh.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           venv\Scripts\python.exe tests/test_implicit_surface_detail.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
           venv\Scripts\python.exe tests/test_dcip3d.py

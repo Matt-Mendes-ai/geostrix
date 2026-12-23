@@ -1,0 +1,304 @@
+"""TASKS.csv #5528 — the tops of a faulted stack, broken at the fault instead of ramped across it.
+
+GemPy meshes each surface by dual contouring on its own octree (62 m voxels for a 1 km box at the default detail). A voxel the fault runs through gets one
+vertex for both sides, so a top came back as one sheet that bends down through the fault: 11-14 m off on average within 50 m of it, up to 38 m.
+The field itself is right on both sides: GemPy adds a constant to it on one side of each fault. So here, for each side: take that constant out (measured from
+the field), which leaves a field that runs smoothly on past the fault, mesh it on the dense grid the block is solved on, and cut the sheet at the fault
+surface. The erosion between groups (each younger group's lowest surface) cuts it the same way.
+Pure numpy; coordinates are the request's own."""
+from itertools import product
+
+import numpy as np
+
+
+def _pad(f):
+    """One more layer on every side, straight on from the last two: the cells' centres stop half a cell inside the box."""
+    for ax in range(3):
+        a = np.moveaxis(f, ax, 0)
+        lo, hi = (2 * a[0] - a[1])[None], (2 * a[-1] - a[-2])[None]
+        f = np.moveaxis(np.concatenate([lo, a, hi]), 0, ax)
+    return f
+
+
+def _net(f, near=None):
+    """The zero surface of f on its grid (surface nets: one vertex per cube, two triangles per crossed edge), only at the nodes of near when given. -> vertices
+    in grid units, triangles whose normals point to the positive side."""
+    n = np.array(f.shape)
+    up = f > 0
+    c = n - 1
+    flat = lambda i: np.ravel_multi_index(tuple(i.T), tuple(c))  # noqa: E731
+    cubes, places, quads = [], [], []
+    for ax in range(3):
+        o1, o2 = (ax + 1) % 3, (ax + 2) % 3
+        s0, s1 = [slice(None)] * 3, [slice(None)] * 3
+        s0[ax], s1[ax] = slice(0, -1), slice(1, None)
+        s0, s1 = tuple(s0), tuple(s1)
+        hit = up[s0] != up[s1]
+        if near is not None:
+            hit &= near[s0] | near[s1]
+        e = np.argwhere(hit)
+        if not len(e):
+            continue
+        a, b = f[s0][hit], f[s1][hit]
+        P = e.astype(float)
+        P[:, ax] += a / (a - b)
+        q, whole = [], np.ones(len(e), bool)
+        for d1, d2 in ((1, 1), (0, 1), (0, 0), (1, 0)):  # the four cubes round the edge
+            k = e.copy()
+            k[:, o1] -= d1
+            k[:, o2] -= d2
+            ok = ((k >= 0) & (k < c)).all(1)
+            whole &= ok
+            cubes.append(flat(k[ok]))
+            places.append(P[ok])
+            q.append(np.where(ok, flat(np.clip(k, 0, c - 1)), -1))
+        q = np.array(q).T
+        falls = up[s0][hit]  # else the field grows along the axis and the normal points that way
+        q[falls] = q[falls][:, ::-1]
+        quads.append(q[whole])
+    if not cubes:
+        return np.zeros((0, 3)), np.zeros((0, 3), int)
+    ids, at = np.unique(np.concatenate(cubes), return_inverse=True)
+    P = np.concatenate(places)
+    m = np.bincount(at)
+    V = np.stack([np.bincount(at, P[:, a]) / m for a in range(3)], axis=1)
+    q = np.searchsorted(ids, np.concatenate(quads))
+    return V, np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+
+
+def _at(f, P):
+    """f at grid positions P, linear between the nodes."""
+    i = np.clip(np.floor(P).astype(int), 0, np.array(f.shape) - 2)
+    t = P - i
+    out = 0.0
+    for d in product((0, 1), (0, 1), (0, 1)):
+        w = np.prod([t[:, a] if d[a] else 1 - t[:, a] for a in range(3)], axis=0)
+        out = out + w * f[i[:, 0] + d[0], i[:, 1] + d[1], i[:, 2] + d[2]]
+    return out
+
+
+def _cut(V, F, keep):
+    """The part of the mesh where keep (a value at every vertex) is >= 0; new vertices where it is 0."""
+    k = np.where(np.abs(keep) < 1e-12, 0.0, keep)
+    inside = k[F] >= 0
+    n = inside.sum(1)
+    if (n == 3).all():
+        return V, F
+    one, two = n == 1, n == 2
+    turn = lambda T, first: T[np.arange(len(T))[:, None], (first[:, None] + np.arange(3)) % 3]  # noqa: E731
+    A, B = turn(F[one], np.argmax(inside[one], 1)), turn(F[two], np.argmin(inside[two], 1))  # A: its first corner is in; B: its first is out
+    e = np.concatenate([A[:, [0, 1]], A[:, [0, 2]], B[:, [0, 1]], B[:, [0, 2]]])
+    e.sort(axis=1)
+    e, at = np.unique(e, axis=0, return_inverse=True)
+    at = at.reshape(-1) + len(V)
+    t = (k[e[:, 0]] / (k[e[:, 0]] - k[e[:, 1]]))[:, None]
+    a1, a2, b1, b2 = np.split(at, np.cumsum([len(A), len(A), len(B)]))
+    return np.vstack([V, V[e[:, 0]] + t * (V[e[:, 1]] - V[e[:, 0]])]), np.concatenate([
+        F[n == 3], np.stack([A[:, 0], a1, a2], 1), np.stack([b1, B[:, 1], B[:, 2]], 1), np.stack([b1, B[:, 2], b2], 1)])
+
+
+def _jump(f, side, others):
+    """The constant a fault adds to f on its positive side: the step across every grid edge the fault crosses, less the field's own slope beside it.
+    None when it is not one constant."""
+    J = []
+    for ax in range(3):
+        a, s = np.moveaxis(f, ax, 0), np.moveaxis(side, ax, 0)
+        o = [np.moveaxis(x, ax, 0) for x in others]
+        if a.shape[0] < 4:
+            continue
+        ok = (s[:-3] == s[1:-2]) & (s[1:-2] != s[2:-1]) & (s[2:-1] == s[3:])
+        for x in o:
+            ok &= (x[:-3] == x[1:-2]) & (x[1:-2] == x[2:-1]) & (x[2:-1] == x[3:])
+        step = (a[2:-1] - a[1:-2]) - 0.5 * ((a[1:-2] - a[:-3]) + (a[3:] - a[2:-1]))
+        J.append((step * np.where(s[2:-1], 1.0, -1.0))[ok])
+    J = np.concatenate(J) if J else np.zeros(0)
+    if len(J) < 8:
+        return None
+    m = float(np.median(J))
+    return m if np.percentile(np.abs(J - m), 75) <= 0.1 * max(abs(m), 0.05 * float(np.ptp(f))) else None
+
+
+def _steps(groups, fields, relations, cell):
+    """-> side { fault: which side each node is on }, hit { group: the faults that move it }, jump { (fault, group): the step, None when it is not one }."""
+    faults = [i for i, g in enumerate(groups) if g["fault"]]
+    side = {i: fields[i] > groups[i]["iso"][0] for i in faults}
+    hit = {j: [i for i in faults if relations[i][j] and side[i].any() and not side[i].all()] for j in range(len(groups))}
+    jump = {}
+    for j in range(len(groups)):
+        for i in hit[j]:
+            jump[i, j] = _jump(fields[j], side[i], [side[k] for k in hit[j] if k != i])
+        slope = np.median(np.sqrt(sum(g ** 2 for g in np.gradient(fields[j], *cell))))
+        for i in list(hit[j]):  # a fault that leaves this group where it was (under a fiftieth of a cell): one sheet
+            if jump[i, j] is not None and abs(jump[i, j]) < 0.02 * min(cell) * slope:
+                hit[j].remove(i)
+    return side, hit, jump
+
+
+def _grown(a):
+    """a, two nodes wider each way."""
+    for ax in range(3):
+        b = np.moveaxis(a, ax, 0)
+        g = b.copy()
+        for d in (1, 2):
+            g[d:] |= b[:-d]
+            g[:-d] |= b[d:]
+        a = np.moveaxis(g, 0, ax)
+    return a
+
+
+def _young_first(groups, j):
+    return [k for k in range(j) if not groups[k]["fault"]]
+
+
+def torn_surfaces(groups, extent, resolution, meshes, moved=()):
+    """TASKS.csv #5529 — the names of the surfaces GemPy's own mesh has a hole in: a fold crest that rises into an octree voxel between its corners is not
+    seen there, and the top came back with 1.5 ha missing over holes that log it. On the dense grid's columns: the field crosses the surface's value (not
+    eroded) and the mesh has nothing over a patch of them that is closed in on all sides. Not for a group a fault moves: its tops have a gap there.
+    meshes: { name: (vertices, triangles) }; moved: the groups' numbers."""
+    ext, res = np.asarray(extent, float).reshape(3, 2), np.asarray(resolution, int)
+    cell = (ext[:, 1] - ext[:, 0]) / res
+    fields = [np.asarray(g["field"], float).reshape(tuple(res)) for g in groups]
+    out = []
+    for j, g in enumerate(groups):
+        if g["fault"] or j in moved:
+            continue
+        gone = np.zeros(tuple(res), bool)
+        for k in _young_first(groups, j):
+            gone |= fields[k] > min(groups[k]["iso"])
+        for name, iso in zip(g["names"], g["iso"]):
+            if name not in meshes or not len(meshes[name][1]):
+                continue
+            up = fields[j] > iso
+            runs = ((up[..., 1:] != up[..., :-1]) & ~gone[..., 1:] & ~gone[..., :-1]).any(2)
+            open_ = runs & ~_covered(*meshes[name], ext, cell, res)
+            if _inner_patch(open_) >= 4:
+                out.append(name)
+    return out
+
+
+def _covered(V, F, ext, cell, res):
+    """The columns (x, y) with a triangle over their centre."""
+    P = (np.asarray(V, float)[:, :2] - ext[:2, 0]) / cell[:2] - 0.5
+    hit = np.zeros(tuple(res[:2]), bool)
+    for tri in P[np.asarray(F, int)]:
+        lo, hi = np.maximum(np.ceil(tri.min(0) - 1e-9), 0).astype(int), np.minimum(np.floor(tri.max(0) + 1e-9), res[:2] - 1).astype(int)
+        if (hi < lo).any():
+            continue
+        x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1), indexing="ij")
+        (x0, y0), (x1, y1), (x2, y2) = tri
+        det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(det) < 1e-12:
+            continue
+        a = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / det
+        b = ((y2 - y0) * (x - x2) + (x0 - x2) * (y - y2)) / det
+        hit[lo[0]:hi[0] + 1, lo[1]:hi[1] + 1] |= (a >= -1e-6) & (b >= -1e-6) & (a + b <= 1 + 1e-6)
+    return hit
+
+
+def _inner_patch(a):
+    """The size of the largest patch of a (side by side) that does not reach the grid's edge band (GemPy's mesh stops half a voxel inside the box)."""
+    from scipy import ndimage
+    lab, n = ndimage.label(a)
+    if not n:
+        return 0
+    edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    size = np.bincount(lab.ravel())
+    size[edge] = 0
+    size[0] = 0
+    return int(size.max())
+
+
+def faulted_meshes(groups, relations, extent, resolution, also=()):
+    """groups: in GemPy's order, [{ "fault": bool, "names": [...], "field": the scalar field on the dense grid (x, y, z), "iso": one value per name }].
+    relations[i][j]: group i (a fault) offsets group j; also: names of surfaces to mesh here without one (#5529).
+    -> { surface name: (vertices, triangles) } for the surfaces a fault offsets, and the names of those whose faults' steps cannot be read from the field (the caller keeps GemPy's own mesh)."""
+    ext = np.asarray(extent, float).reshape(3, 2)
+    res = np.asarray(resolution, int)
+    if min(res) < 4:
+        return {}, []
+    cell = (ext[:, 1] - ext[:, 0]) / res
+    fields = [np.asarray(g["field"], float).reshape(tuple(res)) for g in groups]
+    side, hit, jump = _steps(groups, fields, relations, cell)
+    padded = {}
+
+    def smooth(j, combo):  # group j's field as this side of the faults has it, everywhere
+        key = (j, tuple((i, combo[i]) for i in hit[j]))
+        if key not in padded:
+            f = fields[j]
+            for i in hit[j]:
+                f = f + jump[i, j] * (float(combo[i]) - side[i])
+            padded[key] = _pad(f)
+        return padded[key]
+
+    out, unread = {}, []
+    for j, g in enumerate(groups):
+        younger = _young_first(groups, j)
+        if g["fault"] or not (hit[j] or set(also) & set(g["names"])):
+            continue
+        need = set(hit[j]).union(*[hit[k] for k in younger]) if younger else set(hit[j])
+        while True:  # the faults that offset those faults
+            more = need.union(*[hit[i] for i in need])
+            if more == need:
+                break
+            need = more
+        need = sorted(need)
+        if any(jump[i, k] is None for k in [j, *younger, *need] for i in hit[k]):
+            unread += g["names"]
+            continue
+        codes = sum(side[i].astype(int) << b for b, i in enumerate(need))
+        combos = []
+        for c in np.unique(codes):  # with the nodes on or beside this side of the faults
+            combos.append(({i: bool(c >> b & 1) for b, i in enumerate(need)}, _grown(np.pad(codes == c, 1, mode="edge")) if need else None))
+        for name, iso in zip(g["names"], g["iso"]):
+            if not hit[j] and name not in also:
+                continue
+            Vs, Fs, at = [], [], 0
+            for combo, near in combos:
+                V, F = _net(smooth(j, combo) - iso, near)
+                for i in need:
+                    if len(F):
+                        d = _at(smooth(i, combo), V) - groups[i]["iso"][0]
+                        V, F = _cut(V, F, d if combo[i] else -d)
+                for k in younger:
+                    if len(F):
+                        V, F = _cut(V, F, min(groups[k]["iso"]) - _at(smooth(k, combo), V))
+                if not len(F):
+                    continue
+                used, F = np.unique(F, return_inverse=True)
+                F = F.reshape(-1, 3)
+                F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+                Vs.append(V[used])
+                Fs.append(F + at)
+                at += len(used)
+            if Vs:
+                out[name] = (ext[:, 0] + (np.concatenate(Vs) - 0.5) * cell, np.concatenate(Fs))
+    return out, unread
+
+
+def remesh(sol, groups, relations, extent, resolution, meshes):
+    """The surfaces of a solved model that are better meshed here than by GemPy: those a fault offsets (#5528) and those with a hole (#5529).
+    groups: [(is a fault, [names])] in GemPy's order. -> ({ name: (vertices, triangles) }, { "split": [names], "filled": [names], "ramped": [names], "torn": [names] });
+    ramped: offset by a fault but left as GemPy drew them, because the block's cells are too coarse to do better or the step could not be read; torn: a
+    hole left in them for the same reason."""
+    level, leaf = sol.octrees_output[0], sol.octrees_output[-1]
+    dense = np.asarray(level.grid.dense_grid.values, float)
+    res = np.asarray(resolution, int)
+    voxel = np.asarray(leaf.grid.octree_dxdydz, float)
+    at = level.grid.dense_grid_slice
+    gs = [{"fault": f, "names": names, "field": np.asarray(o.exported_fields.scalar_field, float)[at], "iso": [float(v) for v in np.asarray(o.scalar_field_at_sp)]}
+          for (f, names), o in zip(groups, level.outputs)]
+    told = {"split": [], "filled": [], "ramped": [], "torn": []}
+    offset = [n for j, g in enumerate(gs) if not g["fault"] for n in g["names"] if any(relations[i][j] for i, h in enumerate(gs) if h["fault"])]
+    if len(dense) != int(np.prod(res)) or any(len(g["names"]) != len(g["iso"]) for g in gs):
+        return {}, {**told, "ramped": offset}
+    cube = (np.asarray(extent, float)[1::2] - np.asarray(extent, float)[::2]) / res
+    hit = _steps(gs, [g["field"].reshape(tuple(res)) for g in gs], relations, cube)[1] if min(res) >= 4 else {}
+    torn = torn_surfaces(gs, extent, res, meshes, [j for j in hit if hit[j]])
+    cell = (dense.max(0) - dense.min(0)) / np.maximum(res - 1, 1)
+    if min(res) < 4 or (cell > 1.5 * voxel).any():
+        return {}, {**told, "ramped": [n for j, g in enumerate(gs) if hit.get(j) for n in g["names"] if n in offset], "torn": torn}
+    new, unread = faulted_meshes(gs, relations, extent, res, also=torn)
+    told["split"] = [n for n in new if n not in torn]
+    told["filled"], told["torn"] = [n for n in torn if n in new], [n for n in torn if n not in new]
+    told["ramped"] = [n for n in unread if n in offset and n in meshes]
+    return new, told
