@@ -39,9 +39,10 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const pickerRef = useRef(null);
   pickerRef.current ??= cubePicker({
     read: readCubeInfo,
-    onDone: (f, { bands, width, height, wl: w }) => {
+    onDone: (f, { bands, width, height, wl: w, wlError }) => {
       if (bands < 10) { setError(tr("\"{name}\" has {bands} bands: a hyperspectral cube has dozens to hundreds. For multispectral files use the other tabs.", { name: f.name, bands })); setFile(null); return; }
       setFile({ file: f, bands, width, height });
+      if (wlError) setError(wlError); // #5469
       if (w) { setWl(w); setWlSource(tr("from the file's band metadata")); }
     },
     onError: (e) => { setError(tr("Not a readable GeoTIFF ({message}).", { message: e.message })); setFile(null); },
@@ -49,8 +50,9 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const picker = pickerRef.current;
   const pickFile = (f) => { setError(null); setWl(null); setWlSource(""); setFile(null); setEditWl(false); return picker.pick(f); };
   const applyList = (text, source) => {
-    const w = parseWavelengths(text);
     if (!file) return;
+    let w;
+    try { w = parseWavelengths(text); } catch (e) { setError(e.message); return; } // #5469
     if (w.length !== file.bands) { setError(tr("{n} wavelengths found, but the file has {bands} bands.", { n: w.length, bands: file.bands })); return; }
     setError(null); setWl(w); setWlSource(source); setEditWl(false);
   };

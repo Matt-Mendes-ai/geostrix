@@ -18,14 +18,32 @@ export const FEATURES = {
   ferric900: { label: "Ferric iron 900 nm (hematite, goethite, jarosite)", lo: 750, hi: 1100, what: "Depth: iron oxides (gossan, oxidised cap). Wavelength: ≈ 860-880 hematite, ≈ 900-930 goethite / jarosite." },
 };
 
-// Wavelengths in nm from an ENVI header ("wavelength = { 381.0, 388.4, ... }"), or any comma / space separated list.
-// Micrometres (all values under 20) are converted. Returns [] when nothing numeric is found.
+// TASKS.csv #5469 — {v, um} entries (um: true / false as written, null when no unit is given) to nm. Bare numbers all under 20 are
+// micrometres; bare numbers under 20 beside others over 300 are two units in one list, which nothing can settle: refused, by band.
+const MICRO = /^(u|µ|μ|micro)/i;
+function toNm(list) {
+  const nm = list.map(({ v, um }) => (um ? v * 1000 : v));
+  if (list.every((x) => x.um === null) && nm.every((v) => v < 20)) return nm.map((v) => v * 1000);
+  const low = list.flatMap((x, i) => (x.um === null && x.v < 20 ? [i + 1] : []));
+  if (low.length && nm.some((v) => v > 300)) throw new Error(tr("µm mixed with nm in bands {list}.", { list: low.slice(0, 8).join(", ") + (low.length > 8 ? "…" : "") }));
+  return nm;
+}
+
+// Wavelengths in nm from an ENVI header ("wavelength = { 381.0, 388.4, ... }"), or any comma / space separated list; an entry's own unit
+// ("2.12 um"), else the header's "wavelength units". Returns [] when nothing numeric is found.
 export function parseWavelengths(text) {
   const s = String(text || "");
   const m = s.match(/wavelength\s*=\s*\{([^}]*)\}/i);
-  const nums = (m ? m[1] : s).split(/[\s,;]+/).filter((t) => t !== "").map(Number).filter(Number.isFinite);
-  if (!nums.length) return [];
-  return nums.every((v) => v < 20) ? nums.map((v) => v * 1000) : nums;
+  const units = m && s.match(/wavelength[ _]units\s*=\s*([^\r\n]+)/i)?.[1].trim();
+  const def = units && /meter|metre|^[nuµμ]m$/i.test(units) ? MICRO.test(units) : null;
+  const out = [];
+  for (const t of (m ? m[1] : s).split(/[\s,;]+/).filter(Boolean)) {
+    const u = t.match(/^(.*?)(nm|um|µm|μm)$/i);
+    const v = u ? Number(u[1] || NaN) : Number(t);
+    if (Number.isFinite(v)) out.push({ v, um: u ? MICRO.test(u[2]) : def });
+    else if (u && !u[1] && out.length) out[out.length - 1].um = MICRO.test(u[2]); // "2.12 um"
+  }
+  return out.length ? toNm(out) : [];
 }
 
 // Per-band wavelengths from the GeoTIFF's GDAL metadata (what GDAL / rioxarray write): an item whose name contains
@@ -41,14 +59,18 @@ const descWavelength = (v) => {
 };
 export function wavelengthsFromGdalMetadata(meta) {
   const out = meta.map((m) => {
-    if (!m) return NaN;
-    for (const [k, v] of Object.entries(m)) if (/wavelength/i.test(k) && Number.isFinite(parseFloat(v))) return parseFloat(v);
-    for (const [k, v] of Object.entries(m)) if (/desc/i.test(k)) { const w = descWavelength(v); if (Number.isFinite(w)) return w; }
-    return NaN;
+    if (!m) return { v: NaN };
+    for (const [k, v] of Object.entries(m)) {
+      if (!/wavelength/i.test(k) || !Number.isFinite(parseFloat(v))) continue;
+      const u = String(v).match(/(nm|um|µm|μm|met(er|re)s?)\s*$/i)?.[1] || Object.entries(m).find(([n]) => /wavelength.*unit/i.test(n))?.[1];
+      return { v: parseFloat(v), um: u ? MICRO.test(String(u).trim()) : null }; // #5469 — this band's unit
+    }
+    for (const [k, v] of Object.entries(m)) if (/desc/i.test(k)) { const w = descWavelength(v); if (Number.isFinite(w)) return { v: w, um: /(nm|um|µm)\b/i.test(v) ? false : null }; }
+    return { v: NaN };
   });
-  if (!out.every(Number.isFinite)) return null;
-  if (out.length > 1 && out.every((v, i) => v === i + out[0]) && (out[0] === 0 || out[0] === 1)) return null; // band numbers (#4993)
-  return out.every((v) => v < 20) ? out.map((v) => v * 1000) : out;
+  if (!out.every((x) => Number.isFinite(x.v))) return null;
+  if (out.length > 1 && out.every((x, i) => x.um === null && x.v === i + out[0].v) && (out[0].v === 0 || out[0].v === 1)) return null; // band numbers (#4993)
+  return toNm(out);
 }
 
 // The bands (0-based) inside the feature's window, in wavelength order
@@ -121,7 +143,9 @@ export async function readCubeInfo(f) {
   const image = await (await fromArrayBuffer(await f.arrayBuffer())).getImage();
   const bands = image.getSamplesPerPixel() || 1, meta = [];
   if (bands >= 10) for (let b = 0; b < bands; b++) { let m = null; try { m = await image.getGDALMetadata(b); } catch { /* none */ } meta.push(m); }
-  return { bands, width: image.getWidth(), height: image.getHeight(), wl: bands >= 10 ? wavelengthsFromGdalMetadata(meta) : null };
+  let wl = null, wlError = null;
+  if (bands >= 10) try { wl = wavelengthsFromGdalMetadata(meta); } catch (e) { wlError = e.message; } // #5469 — a readable cube, a list to give by hand
+  return { bands, width: image.getWidth(), height: image.getHeight(), wl, wlError };
 }
 // TASKS.csv #4987 — each read belongs to the pick that started it: choosing cube A, then B before A's read ended, left B selected with A's
 // wavelengths. pick(f) reads it and calls onDone(f, info) / onError(e, f) only if no other file was picked meanwhile; guard() -> () => boolean,

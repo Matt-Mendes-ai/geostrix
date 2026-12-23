@@ -5759,6 +5759,7 @@
   "2. Band wavelengths": "2. الأطوال الموجية للنطاقات",
   "{n} wavelengths, {lo}-{hi} nm, {source}.": "{n} طولًا موجيًا، {lo}-{hi} نانومتر، {source}.",
   "The file does not say its band wavelengths. Load its ENVI header (.hdr) or paste the list (nm or µm).": "لا يذكر الملف الأطوال الموجية لنطاقاته. حمّل ترويسة ENVI ‏(.hdr) الخاصة به أو الصق القائمة (نانومتر أو ميكرومتر).",
+  "µm mixed with nm in bands {list}.": "µm مختلط مع nm في النطاقات {list}.",
   "Load .hdr…": "تحميل .hdr…",
   "from {name}": "من {name}",
   "Band wavelengths": "الأطوال الموجية للنطاقات",

@@ -5759,6 +5759,7 @@
   "2. Band wavelengths": "2. Longueurs d'onde des bandes",
   "{n} wavelengths, {lo}-{hi} nm, {source}.": "{n} longueurs d'onde, {lo}-{hi} nm, {source}.",
   "The file does not say its band wavelengths. Load its ENVI header (.hdr) or paste the list (nm or µm).": "Le fichier n'indique pas les longueurs d'onde de ses bandes. Chargez son en-tête ENVI (.hdr) ou collez la liste (nm ou µm).",
+  "µm mixed with nm in bands {list}.": "µm mêlés aux nm dans les bandes {list}.",
   "Load .hdr…": "Charger .hdr…",
   "from {name}": "d'après {name}",
   "Band wavelengths": "Longueurs d'onde des bandes",
