@@ -222,7 +222,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           layers.forEach((l) => addParsed({ ...l, name: layers.length > 1 ? l.name : null }, base(f), { wgs84: l.epsg === 4326 }));
         } else if (n.endsWith(".kml") || n.endsWith(".kmz")) { // #1247
           const { readKmlFile, kmlToMapLayers } = await import("../lib/kml.js");
-          const layers = kmlToMapLayers((await readKmlFile(f)).features);
+          const kml = await readKmlFile(f), layers = kmlToMapLayers(kml.features, kml);
+          if (layers.damaged) { const hurt = (await import("../lib/damagedParts.js")).damagedSaid(layers.damaged); failed.push(`${f.name}: ${hurt.text}`); hurtMore.push(`${f.name}\n${hurt.more}`); } // #5431
           if (!layers.length) throw new Error(tr("no points, lines or polygons in this file"));
           layers.forEach((l) => addParsed({ ...l, name: layers.length > 1 ? l.name : null }, base(f), { wgs84: true }));
         } else if (n.endsWith(".gpkg")) {

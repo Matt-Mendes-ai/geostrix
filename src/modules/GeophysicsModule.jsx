@@ -1408,14 +1408,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     // TASKS.csv #424 — KML/KMZ (MTO claims, Google Earth, phone waypoints). Always WGS84, so it is
     // reprojected to the project CRS here, unlike the other formats which are assumed to be in it.
     if (name.endsWith(".kml") || name.endsWith(".kmz")) {
-      const { features } = await readKmlFile(file);
+      const { features, damaged: lost } = await readKmlFile(file); // lost: #5431
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
       const target = await boundaryTarget({ project, batch, points: features.flatMap((f) => f.coords.map(([x, y]) => ({ x, y }))), fileName: file.name, setEpsg }); // #4160
       const { polylines, failed, damaged, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, target, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
-      const hurt = damagedSaid(damaged); // #5425
+      const hurt = damagedSaid([...lost.filter((d) => d.why !== "point"), ...damaged]); // #5425
       if (hurt) batch.more = [batch.more, `${file.name}\n${hurt.more}`].filter(Boolean).join("\n");
-      if (!polylines.length) throw new Error(failed ? tr("KML coordinates could not be converted to EPSG:{v}.", { v: target }) : tr("No lines or polygons found in this KML (points are imported through StrixViewer importer)."));
+      if (!polylines.length) throw new Error(failed ? tr("KML coordinates could not be converted to EPSG:{v}.", { v: target }) : hurt ? hurt.text : tr("No lines or polygons found in this KML (points are imported through StrixViewer importer)."));
       return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note: [withLonLatSource(await crsNoteOf(4326, target, tie)), hurt?.text].filter(Boolean).join("; ") }; // hurt: #5425; #2467; #2684; featureOf / attributes: #2742 — one claim per Placemark; closedFlags (a road is not a claim, #3349) and partNames (#3454)
     }
     // TASKS.csv #1106 — GPX tracks / routes and GeoJSON lines / polygons, WGS 84 (or a GeoJSON "crs" EPSG) to the project CRS
