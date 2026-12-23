@@ -23,7 +23,7 @@ test("the after-import notice names feet when the stations past the end are the 
   assert.doesNotMatch(importCheckSummary(rows(1).map((r) => ({ hole_id: r.hole_id, from: r.depth, to: r.depth })), collars, null, "survey stations"), /FEET/);
 });
 test("wired: the dialog line above Units, the importer's hint, four languages", () => {
-  assert.match(read("../src/components/ImportMappingModal.jsx"), /modal\.depthUnitHint && \(\(modal\.depthUnitHint\.kind === "feet"\) === \(\(modal\.units \|\| "m"\) === "m"\)\)/);
+  assert.match(read("../src/components/ImportMappingModal.jsx"), /const hintShows = !!modal\.depthUnitHint && \(modal\.depthUnitHint\.kind === "feet" \? unitsFor\.mode === "m" : unitsFor\.mode === "ft"\);/);
   assert.match(read("../src/modules/viewer/importPipelineImpl.js"), /depthUnitHint: h/);
   for (const l of ["es", "pt", "fr", "ar"]) { const d = JSON.parse(read(`../src/locales/${l}.json`)); assert.ok(d["the deepest depth of {n} of {total} holes is about {ratio} times their length: these depths look like FEET — undo (Ctrl+Z) and import again with Feet chosen"], l); }
 });

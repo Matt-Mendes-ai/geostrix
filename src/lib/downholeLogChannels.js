@@ -84,7 +84,7 @@ export function looksLikeLogTable(headers, rows = null) {
   if (!named.length) return false;
   if (hs.some((h) => /^alpha/i.test(h.trim())) && hs.some((h) => /^beta/i.test(h.trim()))) return false; // oriented core: its 'Gamma' is an angle (#604's Woodjam event log)
   if (hs.some(isFromTo)) return named.some(isLogOnly) || zeroLengthRows(hs, rows) === true; // #2329 — an interval table is a log only with a log-only channel; #2884 — or point readings
-  if (!hs.some((h) => /^(depth|md|dept|depth_?m|depth_?\(m\)|depth_?metres?|sampdepth)$/i.test(h.trim().replace(/\s+/g, "_")))) return false;
+  if (!hs.some((h) => /^(depth|md|dept|depth_?m|depth_?\(m\)|depth_?metres?|depth_?ft|depth_?\(ft\)|depth_?feet|sampdepth)$/i.test(h.trim().replace(/\s+/g, "_")))) return false;
   return named.length >= 2 || named.some(isLogOnly);
 }
 // #2329 — a reading's depth: the depth column, else the middle of its From / To

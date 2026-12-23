@@ -9,6 +9,8 @@ import StepDialog from "./StepDialog.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5285 — the QC columns are the Columns step's Advanced slot (#5214) // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import { assayUnitPlan, unitLine, unitChoices } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { inFeet } from "../lib/metreUnits.js";
 import { pointReadings } from "../lib/pxrfPoints.js"; // TASKS.csv #1653
 import { pxrfSignature } from "../lib/pxrfSignature.js"; // TASKS.csv #2198
 import RowFilterBox from "./RowFilterBox.jsx"; // TASKS.csv #2391 — the row filter of the drillhole import (#2330), here too
@@ -129,9 +131,12 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   // their columns and units, and the unit warnings), 3 Values (what negatives, zeros and blanks mean; the lab repeats). Import is the gold primary on every
   // step: Enter accepts the guesses (#3533), as before. What needs a look on another step is said in one line, with the way there
   const needUnit = unitsNeeded(modal.elements); // #4673
+  // TASKS.csv #5400 — feet or metres for From / To: the person's choice, else what the headers say; a feet CRS with a silent header is asked
+  const units = assayUnitPlan(modal, inFeet()), unitsSaid = unitLine(units, modal.units);
+  const unitsOffered = unitChoices(assayUnitPlan({ ...modal, units: undefined }, inFeet()).mode === "headers");
   const busyOrWaiting = !!modal.busy || !scan || checkedCount === 0 || unmapped.length > 0; // !scan: #2164; 0 elements: #2183; unmapped: #2037
   const importLabel = modal.busy ? tr("Importing…") : !scan && (modal.allRows || []).length > 0 ? tr("Checking the values… {pct}%", { pct: Math.round(scanPct * 100) }) /* TASKS.csv #3072 — why it waits, on the button */ : tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }); // busy: #583
-  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */, attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
+  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */ || units.mode === "ask", attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
   // TASKS.csv #2037 / #2183 — why Import waits, said under the step (seen)
   const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : "") : "";
   const elementLooks = modal.elements.filter((e) => e.unitFromValues && !e.unitChosen && e.header === e.mainHeader).length + (pctAsPpm.length > 0) + (ppmAsPpb.length > 0) + (over100.length > 0) + (needUnit.length > 0);
@@ -187,6 +192,11 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
               </select>
             </div>
           ))}
+          <div role="radiogroup" aria-labelledby="assay-units-label" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, fontSize: "var(--font-size-base)", color: "var(--color-text)", marginBottom: 8 }}>{/* TASKS.csv #5400 */}
+            <div id="assay-units-label" style={{ width: 106 }}>{tr("Units")}</div>
+            {unitsOffered.map(([v, name]) => <label key={v} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="radio" name="assay-units" checked={units.mode === v} onChange={() => onChange({ ...modal, units: v })} />{name}</label>)}
+          </div>
+          {unitsSaid.line && <div role="note" data-units-line="" title={unitsSaid.tip} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "-2px 0 10px" }}>{unitsSaid.line}</div>}
           {holeEmpty && <div role="status" data-hole-empty style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "-2px 0 10px" }}>{tr("{col} is empty: only QC rows are kept.", { col: modal.mapping.hole_id })}</div>}
 
           {/* TASKS.csv #1653 — pXRF points: every From equals its To */}
