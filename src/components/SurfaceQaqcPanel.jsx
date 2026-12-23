@@ -238,7 +238,7 @@ function ControlChart({ g, unit }) {
       {band(0, undefined, "#009E73")}{band(2, "4 3", "#E69F00")}{band(-2, "4 3", "#E69F00")}{band(3, "2 2", "#D55E00")}{band(-3, "2 2", "#D55E00")}
       {[-3, -2, 0, 2, 3].map((k) => <text key={k} x={pl - 4} y={Y(mean + k * sd) + 3} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{fmt(mean + k * sd)}</text>)}
       <polyline points={g.points.map((p, i) => `${X(i)},${Y(at(p))}`).join(" ")} style={{ fill: "none", stroke: "var(--color-border-light)" }} />
-      {g.points.map((p, i) => <circle key={i} cx={X(i)} cy={Y(at(p))} r={3} style={{ fill: p.out3 ? "#D55E00" : p.out2 ? "#E69F00" : p.unresolved ? "var(--color-surface)" : "var(--color-text-secondary)", stroke: p.unresolved && !p.out2 ? "var(--color-text-secondary)" : "none" }}><title>{`${p.sample_id} · ${p.batch || ""} · ${p.q ? `${p.q}${fmt(p.bound)}` : fmt(p.value)} ${unit}${p.z == null ? "" : ` · z ${p.z.toFixed(1)}`}`}</title></circle>)}
+      {g.points.map((p, i) => <circle key={i} cx={X(i)} cy={Y(at(p))} r={3} style={{ fill: p.out3 ? "#D55E00" : p.out2 ? "#E69F00" : p.unresolved ? "var(--color-bg)" : "var(--color-text-secondary)", stroke: p.unresolved && !p.out2 ? "var(--color-text-secondary)" : "none" }}><title>{`${p.sample_id} · ${p.batch || ""} · ${p.q ? `${p.q}${fmt(p.bound)}` : fmt(p.value)} ${unit}${p.z == null ? "" : ` · z ${p.z.toFixed(1)}`}`}</title></circle>)}
       <text x={w - pr} y={h - 4} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{tr("in order received ({n} results), {unit}", { n, unit })}</text>
     </svg>
   );
