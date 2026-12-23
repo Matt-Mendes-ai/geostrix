@@ -1135,14 +1135,44 @@ export function makeImportPipeline(ctx, h) {
     const rows = (data.rowUnits && readUnitRow(t.headers, t.rows)?.rows) || t.rows;
     return { ...data, allRows: rows, rowCount: rows.length, logTable: undefined };
   };
-  // the rows in metres, each column by its own unit; the same object where nothing is in feet
-  const toMetres = async (data) => {
+  // TASKS.csv #5406 — every choice applied to a file's rows before they are committed: feet (#5400), the local mine grid and the elevation shift
+  // (#412), and the north table a magnetic azimuth needs (#552). The dialog's Import, an import without a dialog and "Reload from database" all
+  // come through here, so a new choice of that kind belongs here. The same object where there is nothing to do; null where nothing is to be
+  // imported (said).
+  const prepared = async (data) => {
+    if (data.azimuthRef === "magnetic") { try { await loadIgrf(); } catch { /* offline chunk load failed: the conversion reports the holes it couldn't convert */ } } // #552
     const plan = unitPlanOf(data), feet = hasFeet(plan);
-    let out = data.logTable && (feet || data.rowUnits) ? await readInFull(data) : data;
-    if (!feet) return out;
-    out = { ...out, allRows: transformImportRows(out.allRows, out.mapping, { units: plan.units }).rows };
-    setNotices((p) => [...p, `${out.fileName}: ${tr("{fields}: converted from feet.", { fields: feetNames(plan) })}`]);
-    return out;
+    const collarRows = data.target === "collars", gridOn = collarRows && data.localGridOn, zShift = collarRows ? Number(data.zShift) || 0 : 0;
+    const out = data.logTable && (feet || data.rowUnits) ? await readInFull(data) : data;
+    if (!feet && !gridOn && !zShift) return out;
+    const live = () => importStateRef.current.project || project;
+    let grid = null, from = null; // from: the CRS the control points' map coordinates are in
+    if (gridOn) {
+      try { grid = fitSimilarity(parseControlPoints(data.localGridText)); }
+      catch (e) { setNotices((p) => [...p, describeError({ what: tr("Couldn't use the local grid."), affected: tr("Nothing was imported."), next: tr("Check the control points."), details: { file: data.fileName, message: e.message } })]); return null; } // #739
+      // gridEpsg: kept with the choices, so a reload after the project's CRS changed still converts from the first import's
+      if (data.sourceEpsg && !isMineSource(data.sourceEpsg) /* #2811 — the mine grid is no CRS; the transform maps from it */ && Number(data.sourceEpsg) !== Number(data.gridEpsg || live()?.epsg)) {
+        setNotices((p) => [...p, asFailure(notice("{fileName}: a local-grid transform gives project coordinates directly — clear Source CRS (it is set to EPSG:{sourceEpsg}). Nothing was imported.", { fileName: data.fileName, sourceEpsg: data.sourceEpsg }))]);
+        return null;
+      }
+      // TASKS.csv #2489 (review #2486, WA lithium) — the control points' map side is in some CRS, and on a project with none chosen (a
+      // local-grid project, #2180) the notice said the collars moved 'to EPSG:3156', the placeholder, and nothing asked. Ask which CRS the
+      // control points are in, with the collars where they would land as the check; none chosen, nothing is imported (as the tick says).
+      if (live()?.crsSet === false) {
+        const xc = data.mapping?.x, yc = data.mapping?.y;
+        const landed = transformImportRows(out.allRows, data.mapping, { units: plan.units, grid, zShift: 0 }).rows;
+        const pts = xc && yc ? landed.map((r) => ({ x: parseFloat(String(r[xc])), y: parseFloat(String(r[yc])) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
+        const chosen = await requestProjectCrs(tr("{fileName}: which coordinate system are the control points' map coordinates in? The collars are placed in it.", { fileName: data.fileName }), pts, null, { noLocalGrid: true }); // noLocalGrid: #2621
+        if (!chosen) { setNotices((p) => [...p, asFailure(notice("{fileName}: the local-grid transform needs the coordinate system its control points are in, and none was chosen. Nothing was imported.", { fileName: data.fileName }))]); return null; }
+        importStateRef.current = { ...importStateRef.current, project: { ...importStateRef.current.project, epsg: chosen, crsSet: true, localGrid: null } };
+      }
+      from = Number(data.gridEpsg || (!isMineSource(data.sourceEpsg) && data.sourceEpsg) || live()?.epsg) || null;
+    }
+    const t = transformImportRows(out.allRows, data.mapping, { units: plan.units, grid, zShift });
+    setNotices((p) => [...p, `${data.fileName}:${feet ? " " + tr("{fields}: converted from feet.", { fields: feetNames(plan) }) : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: from ?? live()?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
+    // a project whose CRS changed since: the commit converts from the control points' own, as for any file with a Source CRS
+    const moved = from && from !== Number(live()?.epsg) ? { sourceEpsg: String(from) } : {};
+    return { ...out, allRows: t.rows, ...(grid ? { gridEpsg: from, ...moved } : {}) };
   };
   // converted from feet, but added under rows already loaded: those may be feet read as metres, so the holes are named
   const sayBelow = (data, fileName, prev, replaced) => {
@@ -1194,7 +1224,6 @@ export function makeImportPipeline(ctx, h) {
     await askCrsForCollars(importModal); // #615
     await loadPerMineral(importModal.target); // #3205
     if (!tableBuild && (importModal.logTable || (importModal.allRows?.length || 0) >= LOG_TABLE_MIN)) tableBuild = (await import("../../lib/rowTableBuild.js")).tableFromRows; // #3140 step 2
-    if (importModal.azimuthRef === "magnetic") { try { await loadIgrf(); } catch { /* offline chunk load failed: the conversion reports the holes it couldn't convert */ } } // #552
     // TASKS.csv #412 — feet and local mine grid are applied to the raw rows before the normal import.
     let modalData = importModal;
     // TASKS.csv #3038 — a big log read into typed columns stands for this import only as the log it was read as: the same hole and depth
@@ -1210,34 +1239,8 @@ export function makeImportPipeline(ctx, h) {
         modalData = await readInFull(modalData);
       }
     }
-    const units = plan.units;
-    const gridOn = importModal.target === "collars" && importModal.localGridOn;
-    if (feet || gridOn || Number(importModal.zShift)) {
-      let grid = null;
-      if (gridOn) {
-        try { grid = fitSimilarity(parseControlPoints(importModal.localGridText)); }
-        catch (e) { setNotices((p) => [...p, describeError({ what: tr("Couldn't use the local grid."), affected: tr("Nothing was imported."), next: tr("Check the control points."), details: { file: importModal.fileName, message: e.message } })]); return; } // #739
-        if (importModal.sourceEpsg && !isMineSource(importModal.sourceEpsg) /* #2811 — the mine grid is no CRS; the transform maps from it */ && Number(importModal.sourceEpsg) !== Number(project?.epsg)) {
-          setNotices((p) => [...p, asFailure(notice("{fileName}: a local-grid transform gives project coordinates directly — clear Source CRS (it is set to EPSG:{sourceEpsg}). Nothing was imported.", { fileName: importModal.fileName, sourceEpsg: importModal.sourceEpsg }))]);
-          return;
-        }
-        // TASKS.csv #2489 (review #2486, WA lithium) — the control points' map side is in some CRS, and on a project with none chosen (a
-        // local-grid project, #2180) the notice said the collars moved 'to EPSG:3156', the placeholder, and nothing asked. Ask which CRS the
-        // control points are in, with the collars where they would land as the check; none chosen, nothing is imported (as the tick says).
-        if (importStateRef.current.project?.crsSet === false) {
-          const xc = importModal.mapping?.x, yc = importModal.mapping?.y;
-          const landed = transformImportRows(modalData.allRows, importModal.mapping, { units, grid, zShift: 0 }).rows;
-          const pts = xc && yc ? landed.map((r) => ({ x: parseFloat(String(r[xc])), y: parseFloat(String(r[yc])) })).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) : null;
-          const chosen = await requestProjectCrs(tr("{fileName}: which coordinate system are the control points' map coordinates in? The collars are placed in it.", { fileName: importModal.fileName }), pts, null, { noLocalGrid: true }); // noLocalGrid: #2621
-          if (!chosen) { setNotices((p) => [...p, asFailure(notice("{fileName}: the local-grid transform needs the coordinate system its control points are in, and none was chosen. Nothing was imported.", { fileName: importModal.fileName }))]); return; }
-          importStateRef.current = { ...importStateRef.current, project: { ...importStateRef.current.project, epsg: chosen, crsSet: true, localGrid: null } };
-        }
-      }
-      const zShift = importModal.target === "collars" ? Number(importModal.zShift) || 0 : 0;
-      const t = transformImportRows(modalData.allRows, importModal.mapping, { units, grid, zShift });
-      modalData = { ...modalData, allRows: t.rows };
-      setNotices((p) => [...p, `${importModal.fileName}:${feet ? " " + tr("{fields}: converted from feet.", { fields: feetNames(plan) }) : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: importStateRef.current.project?.epsg ?? project?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
-    }
+    modalData = await prepared(modalData);
+    if (!modalData) return;
     const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
     const comp = done === false || modalData.noCompanion ? null : companionLayer(modalData.target, modalData.headers, modalData.allRows, modalData.mapping);
@@ -1381,7 +1384,7 @@ export function makeImportPipeline(ctx, h) {
         askCrsForCollars(modalData).then(() => new Promise((r) => setTimeout(r, 0)) /* #3544 (C1): the commit in its own task, not the parse's */).then(async () => {
           if (unitPlanOf(modalData).mode === "ask") { ask(); return; } // #5400 — the CRS chosen just now is in feet
           logQueue(fileShown(file), "imported"); // #3071
-          const inMetres = await toMetres(modalData); // #5400
+          const inMetres = await prepared(modalData); // #5400, #5406
           await commitImportData({ ...inMetres, customFields: extras, unseen: true }); // #615; unseen: #715 — no dialog, so its defaults are assumptions
           if (comp) await commitImportData({ ...inMetres, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true });
           const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : "", comp ? tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: LAYER_META[comp.target]?.label || comp.target }) : ""].filter(Boolean);
@@ -1728,7 +1731,9 @@ export function makeImportPipeline(ctx, h) {
       const live = importStateRef.current;
       const before = rec.target === "collars" ? (live.collars || []).length : rec.target === "survey" ? (live.survey || []).length : (live.layers?.[rec.target] || []).length;
       const report = {};
-      const ok = await commitImportData(await toMetres({ ...rec.choices, target: rec.target, fileName: rec.fileName, allRows: pulled.rows, headers: pulled.fields, unseen: true, dbSource: src, reload: report })); // #5400
+      const data = await prepared({ ...rec.choices, target: rec.target, fileName: rec.fileName, allRows: pulled.rows, headers: pulled.fields, unseen: true, dbSource: src, reload: report }); // #5406
+      if (!data) { lines.push(`${label}: ${tr("Nothing was imported.")}`); continue; }
+      const ok = await commitImportData(data);
       lines.push(ok === false
         ? tr("{table} → {target}: the saved column mapping no longer fits the table (a column was renamed?) — reimport it once from the Browser panel.", { table: label, target: rec.target })
         : tr("{table} → {target}: {n} row(s) pulled{v} (the layer had {before} row(s) before){v2}.", { table: label, target: rec.target, n: pulled.rows.length.toLocaleString(), v: pulled.truncated ? tr(", the first {k} of {total}", { k: pulled.rows.length.toLocaleString(), total: pulled.total.toLocaleString() }) : "", before: before.toLocaleString(), v2: report.changedHoles != null ? tr("; {changed} existing hole(s) took the database's values, {fresh} new", { changed: report.changedHoles, fresh: report.newHoles }) : "" }));

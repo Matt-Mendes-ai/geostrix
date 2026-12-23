@@ -152,9 +152,9 @@ test("#5400 a feet horizontal CRS: a stated metre is honoured, silence is asked"
 test("#5400 every way in converts: the dialog, a queued drop, a database reload, assays and a LAS", () => {
   const src = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8");
   const pipe = src("../src/modules/viewer/importPipelineImpl.js");
-  assert.match(pipe, /const inMetres = await toMetres\(modalData\)/);
-  assert.match(pipe, /commitImportData\(await toMetres\(\{ \.\.\.rec\.choices/);
-  assert.match(pipe, /transformImportRows\(modalData\.allRows, importModal\.mapping/); // the rows read again, not the sample of a big log
+  assert.match(pipe, /const inMetres = await prepared\(modalData\)/);
+  assert.match(pipe, /const data = await prepared\(\{ \.\.\.rec\.choices/);
+  assert.match(pipe, /transformImportRows\(out\.allRows, data\.mapping/); // the rows read again, not the sample of a big log
   assert.match(src("../src/modules/GeochemModule.jsx"), /from: fromOf\(r\), to: toOf\(r\)/);
   assert.match(src("../src/lib/viewer/importHelpers.js"), /units: \{ depth: "m" \}/);
 });
