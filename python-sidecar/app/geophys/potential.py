@@ -500,79 +500,55 @@ def plate_fraction(mesh, plate, local, sub=None):
     return frac
 
 
-def _one_lattice(ctr, half):
-    """True when every cell has one size and they sit on one grid: the nearest centre is then the cell that holds a point."""
-    size = 2 * half[0]
-    if np.any(np.abs(2 * half - size) > 1e-6 * size) or np.any(size <= 0):
-        return False
-    n = (ctr - ctr[0]) / size
-    return bool(np.all(np.abs(n - np.round(n)) < 0.01))
-
-
 def model_contrast(mesh, cells, local, sub=None):
     """The contrast per mesh cell: model_on_mesh's first answer."""
     return model_on_mesh(mesh, cells, local, sub)[0]
 
 
 def model_on_mesh(mesh, cells, local, sub=None):
-    """TASKS.csv #760 — a geology model's property contrast on the forward mesh.
+    """TASKS.csv #760 — a geology model's property contrast on the forward mesh (a TENSOR mesh: a forward run never has another, _mesh_type).
 
     cells: [[x, y, z, dx, dy, dz, contrast], ...] (project metres, cell centres and sizes; only cells whose unit
-    differs from the background are sent). Each mesh cell near the model is sampled at sub^3 points; a point takes
-    the contrast of the model cell that contains it, and a point in a gap of the model (above its tops, outside its
-    box) is background. The mesh value is the mean over the points: a model cell smaller than a mesh cell, or a
-    contact through one, keeps its share of the volume.
-    TASKS.csv #5492 (Codex inversion review INV-01) - cells on one grid are found by the nearest centre, as before.
-    Otherwise (sub-blocks) the nearest centre of a point in a big cell can be a small neighbour's, and a sub-blocked
-    slab lost 31 %. Those are laid on the mesh exactly, by their faces (_paint_faces): no sampling, so a thin block keeps its
-    volume; where cells overlap the smallest one counts. Only a model with too many different faces is sampled.
-    Returns (contrast per mesh cell, |contrast| per mesh cell: opposite contrasts in one cell do not cancel there).
+    differs from the background are sent). The mesh value is the contrast x share of each cell in it: a model cell smaller than a mesh
+    cell, or a contact through one, keeps its share of the volume. A gap of the model (above its tops, outside its box) is background;
+    where cells overlap the smallest one counts.
+    TASKS.csv #5492 (Codex inversion review INV-01) - the cells are laid on the mesh exactly, by their faces (_paint_faces). They were looked up
+    at sample points by the nearest centre: a sub-blocked slab lost 31 %, and a body of equal cells moved with its cell size (against the sum
+    of its prisms, up to 8 % of the peak off in slabs, 17 % in a small box, all of a 1 m vein; exact: 0.1-5 %, the vein 8 %, the mesh's own error).
+    Only a model whose faces cut the mesh into too many pieces is sampled, at sub^3 points per mesh cell.
+    Returns (contrast per mesh cell, |contrast| per mesh cell: opposite contrasts in one cell do not cancel there, sampled?).
     """
-    from scipy.spatial import cKDTree
+    import discretize
+    if not isinstance(mesh, discretize.TensorMesh):
+        raise ValueError("A block model's response needs a tensor mesh, not an octree.")
     c = np.asarray(cells, dtype=float)
-    out, mag = np.zeros(mesh.n_cells), np.zeros(mesh.n_cells)
+    zero = np.zeros(mesh.n_cells)
     if not len(c):
-        return out, mag
+        return zero, zero.copy(), False
     ctr = c[:, :3] - local
     half = c[:, 3:6] / 2
     val = c[:, 6]
-    lo = (ctr - half).min(axis=0)
-    hi = (ctr + half).max(axis=0)
     cc = mesh.cell_centers
     h = mesh.h_gridded
+    idx = np.nonzero(np.all((cc + h / 2 >= (ctr - half).min(axis=0)) & (cc - h / 2 <= (ctr + half).max(axis=0)), axis=1))[0]
+    if not len(idx):
+        return zero, zero.copy(), False
+    exact = _paint_faces(mesh, ctr, half, val, idx)
+    if exact is not None:
+        return (*exact, False)
     if sub is None:
-        # samples at most half the smallest model cell apart inside a core mesh cell (3 per 20 m cell put a 40 m
-        # box at 1.022x its volume and 3.6% off the plate tool's response), 4-8 per axis
+        # samples at most half the smallest model cell apart inside a core mesh cell, 4-8 per axis
         core = float(np.min(h, axis=0).max())
         sub = int(min(8, max(4, math.ceil(2 * core / max(float(c[:, 3:6].min()), 1e-6)))))
-    near = np.all((cc + h / 2 >= lo) & (cc - h / 2 <= hi), axis=1)
-    idx = np.nonzero(near)[0]
-    if not len(idx):
-        return out, mag
-    g = (np.arange(sub) + 0.5) / sub - 0.5
-    equal = _one_lattice(ctr, half)
-    painted = None if equal else _paint_faces(mesh, ctr, half, val, idx)
-    if painted is None:
-        painted = _paint_cells(mesh, ctr, half, val, idx, g, keep_ties=equal)
-    if painted is not None:
-        return painted
-    tree = cKDTree(ctr)
-    offs = np.stack(np.meshgrid(g, g, g, indexing="ij"), axis=-1).reshape(-1, 3)
-    step = max(1, 2_000_000 // len(offs))
-    for start in range(0, len(idx), step):
-        k = idx[start:start + step]
-        pts = (cc[k, None, :] + offs[None, :, :] * h[k, None, :]).reshape(-1, 3)
-        _, j = tree.query(pts)
-        inside = np.all(np.abs(pts - ctr[j]) <= half[j] + 1e-9, axis=1)
-        v = np.where(inside, val[j], 0.0).reshape(len(k), len(offs))
-        out[k] = v.mean(axis=1)
-        mag[k] = np.abs(v).mean(axis=1)
-    return out, mag
+    return (*_paint_cells(mesh, ctr, half, val, idx, (np.arange(sub) + 0.5) / sub - 0.5), True)
 
 
-def _paint_faces(mesh, ctr, half, val, idx, limit=300_000_000):
+MAX_PIECES = 300_000_000  # of the mesh cut at every face: seconds, and the memory is bounded
+
+
+def _paint_faces(mesh, ctr, half, val, idx):
     """model_on_mesh for cells of any size, exact: the mesh is cut at every face of the cells, so each piece lies in one cell or in none.
-    The largest cell is painted first. None when the faces would cut more than `limit` pieces (cells on no common grid)."""
+    The largest cell is painted first. None when the faces would cut more than MAX_PIECES pieces (cells on no common grid)."""
     shape, tol = tuple(len(h) for h in mesh.h), 1e-6
     ijk = np.unravel_index(idx, shape, order="F")
     lo = [int(a.min()) for a in ijk]
@@ -591,7 +567,7 @@ def _paint_faces(mesh, ctr, half, val, idx, limit=300_000_000):
         near = lambda f: np.clip(np.searchsorted(e, f - 2 * tol), 0, len(e) - 1)
         first.append(near(f0))
         last.append(near(f1))
-    if math.prod(len(e) - 1 for e in edges) > limit:
+    if math.prod(len(e) - 1 for e in edges) > MAX_PIECES:
         return None
     first, last = np.stack(first, axis=1), np.stack(last, axis=1)
     order = np.argsort(-np.prod(half, axis=1), kind="stable")
@@ -623,22 +599,14 @@ def _paint_faces(mesh, ctr, half, val, idx, limit=300_000_000):
     return out.ravel(order="F") / mesh.cell_volumes, mag.ravel(order="F") / mesh.cell_volumes
 
 
-def _paint_cells(mesh, ctr, half, val, idx, g, keep_ties=False):
-    """model_on_mesh by sampling, for cells of any size (tensor mesh). The sample points are a grid of their own, so a cell holds one run of them per axis.
-    keep_ties: None when a sample point lies on a cell face, where two equal cells both hold it and the nearest-centre search has its own choice
-    (the numbers of an equal-celled model stay the same to the last digit; 800,000 cells take seconds in place of two minutes)."""
+def _paint_cells(mesh, ctr, half, val, idx, g):
+    """model_on_mesh by sampling (g: the points along a mesh cell, -0.5 to 0.5). The sample points are a grid of their own, so a cell holds one run of them per axis."""
     sub, shape = len(g), tuple(len(h) for h in mesh.h)
     ijk = np.unravel_index(idx, shape, order="F")
     lo = [int(a.min()) for a in ijk]
     n = [int(a.max()) + 1 - l for a, l in zip(ijk, lo)]
     at = [(c[l:l + m, None] + g[None, :] * h[l:l + m, None]).ravel()
           for c, h, l, m in zip((mesh.cell_centers_x, mesh.cell_centers_y, mesh.cell_centers_z), mesh.h, lo, n)]
-    if keep_ties:
-        for a, p in enumerate(at):
-            face = np.unique(np.r_[ctr[:, a] - half[:, a], ctr[:, a] + half[:, a]])
-            i = np.clip(np.searchsorted(face, p), 1, len(face) - 1)
-            if np.any(np.minimum(np.abs(p - face[i - 1]), np.abs(p - face[i])) < 1e-7):
-                return None
     first = np.stack([np.searchsorted(p, ctr[:, a] - half[:, a] - 1e-9, side="left") for a, p in enumerate(at)], axis=1)
     last = np.stack([np.searchsorted(p, ctr[:, a] + half[:, a] + 1e-9, side="right") for a, p in enumerate(at)], axis=1)
     order = np.argsort(-np.prod(half, axis=1), kind="stable")
@@ -799,7 +767,7 @@ def run_job(req, progress, ram_cap_bytes):
         if req.get("model"):
             # TASKS.csv #760 — a geology model (unit properties entered by the user) against the survey: no inversion
             progress({"stage": "forward", "message": "Placing the geology model on the mesh", "iter": 1, "maxIter": 1})
-            mc, mc_abs = model_on_mesh(mesh, req["model"]["cells"], local)
+            mc, mc_abs, sampled = model_on_mesh(mesh, req["model"]["cells"], local)
             pred = _forward_nonzero(method, mesh, actv, st, field, [mc])[0]
             cells = np.asarray(req["model"]["cells"], dtype=float)
             want = float(np.sum(np.abs(cells[:, 6]) * cells[:, 3] * cells[:, 4] * cells[:, 5]))
@@ -808,7 +776,7 @@ def run_job(req, progress, ram_cap_bytes):
                    # contrast x volume the mesh holds below ground / what was sent: ~1 = the model is represented;
                    # below 1 = part of it is above the terrain (inactive) or outside the mesh
                    "volumeRatio": float(np.sum(np.abs(mc[actv]) * vol[actv]) / want) if want > 0 else None,
-                   "lost": _model_lost(mesh, actv, cells, local, mc_abs, want)}
+                   "lost": _model_lost(mesh, actv, cells, local, mc_abs, want), "sampled": sampled}
             if len(obs) == len(pred):
                 offset = float(np.mean(obs - pred))  # #366 — the data's arbitrary base level
                 r = obs - pred - offset
