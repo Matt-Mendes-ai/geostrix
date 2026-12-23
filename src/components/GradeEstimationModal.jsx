@@ -58,6 +58,8 @@ import { topCompositesWithoutBlocks } from "../lib/shellSupport.js"; // TASKS.cs
 import { domainLayerChoices, foldDomainRows } from "../lib/domainLayers.js"; // TASKS.csv #1571; foldDomainRows: #2427
 import { numericSourceChoices, sourceAssays, logPoints, unlogValue } from "../lib/numericSources.js"; // TASKS.csv #1741 — a downhole log or a numeric layer field as the source
 import DomainCaps from "./DomainCaps.jsx"; // TASKS.csv #1571
+import { useCrossing } from "./useCrossing.js";
+import { crossText } from "../lib/solidCrossing.js";
 import { solidChoices } from "../lib/solidChoices.js"; // TASKS.csv #1578
 import { lazyModal } from "../lib/lazyModal.jsx";
 import { collarsLookUnderground } from "../lib/pitShell.js"; // TASKS.csv #2217
@@ -469,6 +471,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   // typed here (#2418) keeps its vertical reach.
   const reachRz = flatTrend ? flatReach : ellTrend && reachRadius ? verticalReach(reachRadius, { basis: trendBasis(ellTrend), scales: trendSearchScales(ellTrend) }) : null; // #3679: the plane too
   const solidCache = useRef({ key: null, closed: false });
+  const crossing = useCrossing(solidChoices(volumeShells).closed); // #5518
   const reachSolid = (() => {
     const sh = shellId ? (volumeShells || []).find((v) => v.id === shellId) : null;
     if (!sh?.positions || !sh?.indices) return null;
@@ -1334,7 +1337,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 {/* TASKS.csv #1578 (review #1497, Lawyers) — closed solids with their volumes (two 'Au > 1 ppm shell' told apart), open meshes
                     greyed with their open edges: the 12 VLF isosurfaces and an open shell were offered and refused only after Run */}
                 {(() => { const ch = solidChoices(volumeShells); return (<>
-                  {ch.closed.map((v) => <option key={v.id} value={v.id}>{tr("{name} — {v}", { name: v.name, v: fig(v.volumeM3 >= 1e5 ? `${(v.volumeM3 / 1e6).toFixed(2)} Mm³` : `${Math.round(v.volumeM3).toLocaleString()} m³`) })}</option>)}
+                  {ch.closed.map((v) => <option key={v.id} value={v.id}>{crossing.has(v.id) ? `${v.name} — ${crossText()}` : tr("{name} — {v}", { name: v.name, v: fig(v.volumeM3 >= 1e5 ? `${(v.volumeM3 / 1e6).toFixed(2)} Mm³` : `${Math.round(v.volumeM3).toLocaleString()} m³`) })}</option>)}
                   {ch.open.length > 0 && <optgroup label={tr("Open meshes (no inside to search)")}>{ch.open.map((v) => <option key={v.id} value={v.id} disabled>{tr("{name} (open: {n} edges)", { name: v.name, n: v.openEdges.toLocaleString() })}</option>)}</optgroup>}
                 </>); })()}
               </select>

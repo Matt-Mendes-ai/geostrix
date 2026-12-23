@@ -3259,7 +3259,8 @@ ${describeTrend(t)}` };
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xd98c3a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
       const name = tr("{a} – {b} (vein solid)", { a: hw.name, b: fw.name });
-      mesh.userData = { tip: `${name}\n${fig((w.volume / 1e6).toFixed(3))} Mm³, true thickness ${w.thickness.min.toFixed(1)}–${w.thickness.max.toFixed(1)} m` };
+      const { solidCrosses, crossText } = await import("../lib/solidCrossing.js"), crosses = await solidCrosses(w.positions, w.indices); // #5518
+      mesh.userData = { tip: `${name}\n${crosses ? crossText() : `${fig((w.volume / 1e6).toFixed(3))} Mm³`}, true thickness ${w.thickness.min.toFixed(1)}–${w.thickness.max.toFixed(1)} m` };
       implicitGroupRef.current?.add(mesh);
       const id = `impl_${Date.now()}_veinsolid`;
       implicitMeshesRef.current[id] = mesh;
@@ -3268,7 +3269,8 @@ ${describeTrend(t)}` };
         params: { tool: "vein solid stitched from a hangingwall and a footwall surface", hangingwall: hw.name, footwall: fw.name, volumeM3: Math.round(w.volume), trueThicknessM: { min: +w.thickness.min.toFixed(2), mean: +w.thickness.mean.toFixed(2), max: +w.thickness.max.toFixed(2) },
           attitude: `${w.dip.toFixed(0)}° dip towards ${w.dipDir.toFixed(0)}°`, gridCellM: +w.cellM.toFixed(2), nodesWhereWallsMeet: w.pinchedNodes, ends: "where either wall ends or the walls meet; not extended", builtAt: new Date().toISOString() },
       }]);
-      setNotices((p) => [...p, notice("Vein solid from \"{a}\" and \"{b}\": {v} m³, true thickness {t0}–{t1} m (mean {tm} m), {dip}° dip towards {dd}°. It ends where either wall ends and is stepped at {cell} m cells along its edges.{pinch}", {
+      if (crosses) setNotices((p) => [...p, `"${name}": ${crossText()}`]); // #5518
+      else setNotices((p) => [...p, notice("Vein solid from \"{a}\" and \"{b}\": {v} m³, true thickness {t0}–{t1} m (mean {tm} m), {dip}° dip towards {dd}°. It ends where either wall ends and is stepped at {cell} m cells along its edges.{pinch}", {
         a: hw.name, b: fw.name, v: fig(Number(w.volume.toPrecision(3)).toLocaleString()), t0: w.thickness.min.toFixed(1), t1: w.thickness.max.toFixed(1), tm: w.thickness.mean.toFixed(1), dip: w.dip.toFixed(0), dd: w.dipDir.toFixed(0), cell: w.cellM.toFixed(1),
         pinch: w.pinchedNodes ? tr(" The walls meet or cross at {n} grid node(s); the solid stops there.", { n: w.pinchedNodes }) : "" })]);
       { const xn = extrapolationNotice([hw, fw]); if (xn) setNotices((p) => [...p, xn]); } // #1840

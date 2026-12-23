@@ -4,6 +4,7 @@
 // joined, split; DXF and CSV out, DXF in. SOLIDS from them: a closed string extruded between two elevations, or closed strings on
 // levels lofted into one body, with volume and what a block model holds inside. Geometry in lib/designStrings.js and
 // lib/stringSolids.js. Every number is the user's.
+import { solidCrosses, crossText } from "../lib/solidCrossing.js";
 import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
@@ -318,10 +319,11 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
     onAdd?.({ name, positions: r.positions, indices: r.indices, volumeM3: r.volume, type: "design_solid", closure: "closed", color: "#5c7cfa", tag: "string",
       tip: tr("Solid from design strings ({how}): a drawn shape, not a modelled one", { how }),
       params: { tool: `solid from design strings (${how})`, strings: how === "extrude" ? [string.name] : solid.loft.map((id) => designStrings.find((s) => s.id === id)?.name), volumeM3: Math.round(r.volume), ...(tonnes != null ? { density, tonnes: Math.round(tonnes) } : {}), ...(tonnage ? { blockModel: model.name, blockSizeM: blockM, blocksInside: tonnage.blocks, blockTonnes: Math.round(tonnage.tonnes), meanGrade: tonnage.meanGrade == null ? null : +tonnage.meanGrade.toPrecision(4), gradeUnit: valueUnit(model) || null, gradeFrom: "blocks whose centre lies inside, counted whole" } : {}), warnings: r.warnings || [], generatedAt: new Date().toISOString() } });
-    setMsg(prefix + (tonnage
+    const said = prefix + (tonnage
       ? tr("\"{name}\": {v} m³ = {t} t at {d} t/m³{g} from {n} block(s) of {m} ({b} m, counted whole by their centre).", { name, v: big(r.volume), t: big(tonnes), d: density, n: tonnage.blocks, m: model.name, b: blockM, g: tonnage.meanGrade == null ? tr("; no grade") : tr("; mean grade {g}", { g: gradeWithElement(tonnage.meanGrade, valueUnit(model) || "", elementOfModel(model)) }) /* #2111 — 6510 ppm Cu (0.651 % Cu) */ }) + solidCoverText(tonnage, tonnes) /* #2441 / #2599 */
       : tonnes != null ? tr("\"{name}\": {v} m³ = {t} t at {d} t/m³. Choose a block model for its grade.", { name, v: big(r.volume), t: big(tonnes), d: density })
-      : tr("\"{name}\": {v} m³. Enter a density for its tonnes, and a block model for its grade.", { name, v: big(r.volume) })));
+      : tr("\"{name}\": {v} m³. Enter a density for its tonnes, and a block model for its grade.", { name, v: big(r.volume) }));
+    solidCrosses(r.positions, r.indices).then((crosses) => setMsg(crosses ? `${prefix}"${name}": ${crossText()}` : said)); // #5518
   };
   const doExtrude = () => {
     const z0 = num0(solid.zBottom), z1 = num0(solid.zTop);
