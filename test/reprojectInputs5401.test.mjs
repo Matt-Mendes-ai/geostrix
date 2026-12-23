@@ -95,3 +95,8 @@ test("#5401 the view's record, without the mesh, says the same as the saved one 
   const view = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(view, /inputsElsewhere\(s\);[^\n]*\n\s+const \{ vertices: _v, indices: _i, \.\.\.meta \} = s;/);
 });
+
+test("#5401 'Model inputs' on a left-behind surface gives the old-CRS line, not 'made before GeoStrix kept inputs'", () => {
+  const src = readFileSync(new URL("../src/modules/viewer/exportSurface.js", import.meta.url), "utf8");
+  assert.match(src, /if \(!run\.length\) \{[^\n]*inputsElsewhere\(surf\) \? "Saved points are in an old CRS: build it again\." : "This surface was made before/);
+});

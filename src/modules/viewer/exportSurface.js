@@ -9,6 +9,7 @@ import { saveFile } from "../../lib/desktop.js";
 import { errorNotice, notice, asFailure } from "../../lib/notices.js";
 import { t as tr } from "../../lib/i18n.js";
 import { lockedSave, saveError } from "../../lib/describeError.js"; // TASKS.csv #5217 B4
+import { inputsElsewhere } from "../../lib/oldInputs.js"; // TASKS.csv #5401
 
 export async function exportImplicitSurface(c, id, format) {
   const { implicitMeshesRef, implicitSurfaces, project, originRef, setNotices } = c;
@@ -51,7 +52,7 @@ export async function exportImplicitSurface(c, id, format) {
         const { runSurfaces, gempyInputFiles } = await import("../../lib/gempyInputs.js");
         const { buildZip } = await import("../../lib/shapefile.js");
         const run = runSurfaces(implicitSurfaces, surf);
-        if (!run.length) { setNotices((p) => [...p, asFailure(notice("This surface was made before GeoStrix kept a run's inputs: run it again to export them."))]); return; }
+        if (!run.length) { setNotices((p) => [...p, asFailure(notice(inputsElsewhere(surf) ? "Saved points are in an old CRS: build it again." : "This surface was made before GeoStrix kept a run's inputs: run it again to export them."))]); return; }
         const enc = new TextEncoder();
         const files = gempyInputFiles(run, provenanceLines(surf.name, prov, extra)).map((f) => ({ name: f.name, data: enc.encode(f.text) }));
         res = await saveFile({ quiet: true, suggestedName: `${baseName}_model_inputs.zip`, threeD: false, filters: [{ name: "ZIP", extensions: ["zip"] }], content: buildZip(files) });
