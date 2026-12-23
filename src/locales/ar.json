@@ -5171,7 +5171,6 @@
   "Licence:": "الترخيص:",
   "free to use; it is GPL-3.0, which only matters if you redistribute it (": "مجاني الاستخدام؛ مرخص بـ GPL-3.0، وهذا يهم فقط إن أعدت توزيعه (",
   "licence text": "نص الترخيص",
-  "). GeoStrix itself stays MIT. You can remove it here (3D Modelling › geoML models) at any time.": "). يبقى GeoStrix نفسه بترخيص MIT. يمكنك إزالتها هنا (النمذجة ثلاثية الأبعاد › نماذج geoML) في أي وقت.",
   "Download anyway?": "التنزيل على أي حال؟",
   "Download{v} now?": "التنزيل{v} الآن؟",
   "Download{v}": "تنزيل{v}",
@@ -17409,5 +17408,7 @@
   "Sample types not known, counted as samples: {list}.": "أنواع عينات غير معروفة، احتُسبت كعينات: {list}.",
   "Not paired, more than one original: {n}.": "لم تُقرن، لوجود أكثر من أصل: {n}.",
   "below the 50th percentile, or below detection": "دون المئين 50، أو دون حد الكشف",
-  "below the 75th percentile, or below detection": "دون المئين 75، أو دون حد الكشف"
+  "below the 75th percentile, or below detection": "دون المئين 75، أو دون حد الكشف",
+  "). GeoStrix itself stays MIT. You can remove it here at any time.": "). يبقى GeoStrix نفسه بترخيص MIT. يمكنك إزالتها هنا في أي وقت.",
+  "Trend used: {used} (asked {asked})": "الاتجاه المستخدم: ⁦{used}⁩ (المطلوب ⁦{asked}⁩)"
 }

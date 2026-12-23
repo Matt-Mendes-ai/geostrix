@@ -5171,7 +5171,6 @@
   "Licence:": "Licencia:",
   "free to use; it is GPL-3.0, which only matters if you redistribute it (": "de uso libre; es GPL-3.0, lo que solo importa si lo redistribuye (",
   "licence text": "texto de la licencia",
-  "). GeoStrix itself stays MIT. You can remove it here (3D Modelling › geoML models) at any time.": "). GeoStrix sigue siendo MIT. Puede quitarlo aquí (Modelado 3D › Modelos geoML) en cualquier momento.",
   "Download anyway?": "¿Descargar de todos modos?",
   "Download{v} now?": "¿Descargar{v} ahora?",
   "Download{v}": "Descargar{v}",
@@ -17409,5 +17408,7 @@
   "Sample types not known, counted as samples: {list}.": "Tipos de muestra desconocidos, contados como muestras: {list}.",
   "Not paired, more than one original: {n}.": "Sin emparejar, más de un original: {n}.",
   "below the 50th percentile, or below detection": "bajo el percentil 50, o bajo el límite de detección",
-  "below the 75th percentile, or below detection": "bajo el percentil 75, o bajo el límite de detección"
+  "below the 75th percentile, or below detection": "bajo el percentil 75, o bajo el límite de detección",
+  "). GeoStrix itself stays MIT. You can remove it here at any time.": "). GeoStrix sigue siendo MIT. Puede quitarlo aquí en cualquier momento.",
+  "Trend used: {used} (asked {asked})": "Tendencia usada: {used} (pedida {asked})"
 }

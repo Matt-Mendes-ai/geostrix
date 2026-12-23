@@ -11,3 +11,14 @@ const isRangeShell = (s) => /^P[19]0 of /.test(String(s?.params?.shellOf || ""))
 // the blocks were kept within, which is what the old figure does. report: the job's "range"; within: that distance.
 export const rangeParams = (report, within) => ({ startingRangeM: report?.start ?? within, rangeInUseM: report?.in_use?.length === 3 ? `${report.in_use.map((v) => Math.round(v)).join(" / ")} (longest / middle / shortest axis)` : null, blocksWithinM: within });
 export const isNarrowRange = (m) => m?.params?.rangeMethod !== RANGE_METHOD && (isGeomlSpread(m) || isRangeShell(m));
+// TASKS.csv #5381 (Matt, 2026-12-23: option B) — geoML adjusts a structural trend's ratios in training, and that stays; the result says so when a ratio used is TREND_FACTOR
+// times the one asked for or more, either way. The limit is from 54 runs on made-up deposits with holding the ratios beside them: from 1.5 on the grades differ about twice
+// as much as below it, and it speaks for 5 of 18 true trends and all 18 twice as strong as the truth. report: the job's "range"; null: near, no trend, or an add-on before 0.1.10.
+export const TREND_FACTOR = 1.5;
+export function trendUsed(report) {
+  const { in_use: used, asked } = report?.trend_ratios || {};
+  if (used?.length !== 3 || asked?.length !== 3 || ![...used, ...asked].every((v) => v > 0)) return null;
+  if (![1, 2].some((k) => Math.max(used[k] / asked[k], asked[k] / used[k]) >= TREND_FACTOR)) return null;
+  const words = (r) => ["1", ...r.slice(1).map((v) => (v < 0.1 ? v.toPrecision(2) : v.toFixed(2)))].join("\u00a0:\u00a0"); // in one piece at a line end
+  return { used: words(used), asked: words(asked) };
+}
