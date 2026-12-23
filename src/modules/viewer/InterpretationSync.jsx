@@ -40,7 +40,7 @@ export default function InterpretationSync({ run, show: showSurfaces, surfaces, 
 
   // gone while this project is open: the first Duplicate undone, so the original is the project again — its outputs shown, its last model back
   const latest = useRef(null);
-  latest.current = { I, surfaces, voxels: voxelModels };
+  latest.current = { I, surfaces, voxels: voxelModels, updateVoxelModel }; // updateVoxelModel: #5487, the project shown at the unmount
   useEffect(() => () => {
     const { I: L, surfaces: S = [], voxels: V = [] } = latest.current || {};
     const first = L?.list[0], sIds = new Set(S.map((x) => x.id)), all = [...S, ...V];
@@ -48,7 +48,7 @@ export default function InterpretationSync({ run, show: showSurfaces, surfaces, 
     const off = new Set(first.hidden), hiddenNow = new Set(all.filter((o) => o.visible === false).map((o) => o.id));
     const sh = first.outputs.filter((id) => !off.has(id) && hiddenNow.has(id));
     if (sh.some((id) => sIds.has(id))) showSurfaces(sh.filter((id) => sIds.has(id)), true);
-    for (const id of sh) if (!sIds.has(id)) updateVoxelModel(id, { visible: true });
+    for (const id of sh) if (!sIds.has(id)) latest.current.updateVoxelModel(id, { visible: true });
     if (lastModels.has(first.id)) setLast(lastModels.get(first.id));
   }, []);
 

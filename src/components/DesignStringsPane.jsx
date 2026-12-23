@@ -197,7 +197,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
       view.activity.current = Date.now();
       setHover(null);
     };
-  }, [drawing, activeId, view]);
+  }, [drawing, activeId, view, setDesignStrings]); // setDesignStrings: #5487
 
   // TASKS.csv #1907 — while the pane is open and nothing is being drawn, a click (no drag) on a string in the view selects it:
   // the nearest string whose segment passes within 8 px of the click, judged on the screen. The press is not claimed, so an
@@ -261,7 +261,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
       return false;
     };
     return () => { view.dragHook.current = null; };
-  }, [drawing, view]);
+  }, [drawing, view, setDesignStrings]); // setDesignStrings: #5487
 
   // ---------- typed vertices and tools ----------
   // TASKS.csv #2445 (review #2325, WA uranium) — a blank Z takes the drawing target's elevation, as a click and a 2D DXF already do: the ground

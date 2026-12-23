@@ -14,6 +14,7 @@ export const APP_LEVEL = new Set([
   "isSameProject", "addVoxelModelToTab", "tabIdOfProjectKey", "dismissJobNote", "viewSynced",
   "undo", "redo", "peekUndo", "peekRedo", "undoCheckpoint",
   "setSectionDraft", // #5339: finds the project that has the section
+  "setLastCamState", // session only: the camera on screen, kept when the view is taken down
   "requestViewportRender", "resolveViewportRender", "requestViewportBatch", "cancelViewportBatch", "setViewportBatchDone",
   "setPrintSrcs", "setLayoutSelectRequest", "requestStripLogRedraw", "clearStripLogRequest", "requestLayoutPrint",
 ]);
