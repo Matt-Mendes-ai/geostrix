@@ -54,6 +54,13 @@ test("other numeric columns keep their negatives, all but -99 / -999 / -9999; LO
   near(run([-0.5, 1, 1], "LOI_pct").rows[0].LOI_pct, 0.5); assert.equal(run([1, 1, -10], "LOI_pct").rows[1].LOI_pct, null);
 });
 
+test("-99 outside assay columns: a code where nothing else is negative, a reading where something is; -999 is always a code", () => {
+  const rqd = run([80, -99, 60, 90, 90, 90], "RQD_pct"); assert.deepEqual(spans(rqd, "RQD_pct"), [[0, 1, 80], [1, 2, null], [2, 3, 60], [3, 6, 90]]); assert.equal(rqd.stats.noData, 1);
+  for (const v of [[-99, 50, 10, 20, -30, 40], [-30, 40, 20, 50, -99, 10]]) { const mag = run(v, "Mag_nT"); assert.equal(mag.rows.length, 2); near(mag.rows[0].Mag_nT, (v[0] + v[1] + v[2]) / 3); near(mag.rows[1].Mag_nT, (v[3] + v[4] + v[5]) / 3); assert.deepEqual([mag.stats.noData, mag.stats.below, mag.stats.over], [0, 0, 0]); }
+  assert.deepEqual(spans(run([80, -99, -999], "RQD_pct"), "RQD_pct"), [[0, 1, 80], [1, 3, null]]);
+  assert.equal(run([-99, -99, -99], "RQD_pct").rows[0].RQD_pct, null);
+});
+
 test("a column of codes alone is still in the table, empty", () => assert.deepEqual(run([-999, -999, -999]).rows, [{ h: "DH-1", a: 0, b: 3, Au: null }]));
 
 test("a composited file and the same file imported whole and composited in GeoStrix agree", () => {
