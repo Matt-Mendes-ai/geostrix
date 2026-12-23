@@ -70,3 +70,10 @@ export function trimSeparators(container) {
     else n.removeAttribute(OVF);
   });
 }
+
+// TASKS.csv #5539 / #5517 — when the module ribbon has to be fitted again. The key: the mode, the text size, the labels, and how many elements sit
+// in the groups' slots (Draw section adds its Buffer controls without a label of their own). Only the slots' own children: a popover opening
+// inside a tool's cell must not fit again, or its button could move into More under it. The band too: a tab shown again draws a new one, unfitted.
+// No widths here: reading them on every render forced a layout of the whole page (#2173).
+export const ribbonFitKey = (el, mode, textSize) => `${mode}|${textSize}|${el.querySelectorAll(".ge-ribbon-slot > *").length}|${[...el.querySelectorAll(".ge-ribbon-label")].map((x) => x.textContent).join("|")}`;
+export const ribbonNeedsFit = (fitted, el, key) => !fitted || fitted.el !== el || fitted.key !== key;
