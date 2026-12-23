@@ -24,7 +24,7 @@ test("the cases the row tells apart: withheld (closed, no inside), open, closed"
 });
 
 test("the surface row words it plainly, and the open-edge sentences need open edges", () => {
-  assert.match(src, /!expandedSurfaceVolume\.watertight && !expandedSurfaceVolume\.openEdgeCount && expandedSurfaceVolume\.triangleCount > 0 && \([^]*?title=\{tr\("Its faces can't all point one way\."\)\}>\{tr\("No volume \(no inside\)"\)\}/);
+  assert.match(src, /!expandedSurfaceVolume\.watertight && !expandedSurfaceVolume\.openEdgeCount && expandedSurfaceVolume\.triangleCount > 0 && \([^]*?title=\{expandedSurfaceVolume\.crossing \? tr\("Surfaces cross\."\) : tr\("Its faces can't all point one way\."\)\}>\{tr\("No volume \(no inside\)"\)\}/);
   assert.match(src, /!expandedSurfaceVolume\.watertight && expandedSurfaceVolume\.openEdgeCount > 0 && \([^]*?This surface isn't a closed solid/);
   assert.match(src, /SOLID_SURFACE_TYPES\.has\(s\.type\) && expandedSurfaceVolume\?\.openEdgeCount > 0 \/\* #4755[^]*?this surface is open \(\{n\} open edges\)/);
   assert.doesNotMatch(src, /\{!expandedSurfaceVolume\.watertight && \(/, "no line worded for open edges shows for every unclosed mesh");
