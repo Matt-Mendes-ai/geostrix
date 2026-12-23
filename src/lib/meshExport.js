@@ -26,7 +26,7 @@ import * as THREE from "three";
 import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
-import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; // TASKS.csv #5334
+import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
 
 // Reads a mesh's position/index buffers and returns plain arrays of world-space vertices + 0-based
 // triangle indices. `origin` is ViewerModule's originRef.current ({x,y,z} world coords of the scene
@@ -70,6 +70,7 @@ export function worldBoxOf(V) {
 export function provenanceLines(name, provenance, extra = {}) {
   const off = figuresOff(); // TASKS.csv #5334 — a project not in metres: the stamp without its volumes, and why
   if (off) { provenance = withoutFigures(provenance); extra = withoutFigures(extra); }
+  provenance = rangeNamed(provenance); // #5346
   const out = [
     NOT_A_RESOURCE, // TASKS.csv #1053 — was its own sentence, without the NI 43-101 / JORC clause
     `Surface: ${name}${extra.appVersion ? ` | GeoStrix ${extra.appVersion}` : ""}`, // #1053 — the caller passes the version
