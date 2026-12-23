@@ -623,6 +623,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
 
   const importFile = async (file) => {
     if (!file) return;
+    const here = startBatch(); // #5487 — its rows go to the project it started in; its message only if that is still shown
     setError(null);
     { const refusal = await textTableRefusal(file); if (refusal) { setError(refusal); return; } } // #2847 — a .gdb or any binary file
     // TASKS.csv #481 — check the header BEFORE parsing: a 320 MB ZTEM inversion mesh CSV (7.2 M cells with
@@ -723,7 +724,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (dh?.isDownhole && !electrical && !gMethod && !geophysSurveys[file.name]?.method) updateGeophysSurvey(file.name, { method: "magsus_downhole", units: SURVEY_METHODS.magsus_downhole.units });
         const others = cols.valueCandidates.filter((c) => c !== cols.value);
         const colNote = tr(" Columns: X = {x}, Y = {y}, Z = {v}, value = {value}{v2}.", { x: cols.x, y: cols.y, v: cols.z || "(none)", value: cols.value, v2: others.length ? tr(" (also looked like measurements: {others} — import again and pick one to use it instead)", { others: others.join(", ") }) : "" });
-        setError({ info: true, text: tr("Imported {good} point(s) from \"{name}\"{v}.{colNote}{zNote}{reprojectNote}{readNote}{dhNote}", { dhNote, good: good.length.toLocaleString(), name: file.name, v: bad.length ? tr("; skipped {bad} row(s) missing x/y or a value", { bad: bad.length }) : "", colNote, zNote, reprojectNote, readNote }) });
+        if (!here(true)) setError({ info: true, text: tr("Imported {good} point(s) from \"{name}\"{v}.{colNote}{zNote}{reprojectNote}{readNote}{dhNote}", { dhNote, good: good.length.toLocaleString(), name: file.name, v: bad.length ? tr("; skipped {bad} row(s) missing x/y or a value", { bad: bad.length }) : "", colNote, zNote, reprojectNote, readNote }) });
     }).catch((err) => setError({ info: false, ...readFailure([{ file: file, error: err }]) }));
   };
 
@@ -1052,7 +1053,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, rows).rows }));
       updateGeophysSurvey(file.name, { method: "lidar", units: "m", colour: colourBy === "rgb" ? "rgb" : null, cloud: { placement, headingDeg } });
       setLidarPending(null);
-      setTerrainError({ info: true, text: tr("Point cloud \"{file}\": {n} of {all} points in StrixViewer ({s} s).", { file: file.name, n: rows.length.toLocaleString(), all: res.seen.toLocaleString(), s: ((Date.now() - t0) / 1000).toFixed(1) }) });
+      if (job.isLive()) setTerrainError({ info: true, text: tr("Point cloud \"{file}\": {n} of {all} points in StrixViewer ({s} s).", { file: file.name, n: rows.length.toLocaleString(), all: res.seen.toLocaleString(), s: ((Date.now() - t0) / 1000).toFixed(1) }) });
     } catch (err) {
       setTaskProgress?.(null);
       setTerrainError({ info: false, ...readFailure([{ file, error: err }]) });
@@ -1888,6 +1889,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let dcFiles = 0, dcUsed = 0, dcLeft = 0; const noBase = []; // #1585
     const ownColumns = []; // #3319 — files read on their own value column
     let mineNote = ""; // #2684
+    const here = startBatch(); // #5487 — as importFile
     setXyzPending(null);
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
@@ -1956,7 +1958,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (g && !geophysSurveys[src]?.method) updateGeophysSurvey(src, surveyMetaFor(g, points.filter((r) => r._src === src).map((r) => r.value))); // #3323
       }
     }
-    setXyzError(withFailures([
+    if (here(true)) setXyzError(null); else setXyzError(withFailures([
       tr("Imported {kept} point(s) from {n} of {total} files ({read} readings in them).", { kept: kept.toLocaleString(), n: files.length - failed.length, total: files.length, read: read.toLocaleString() }),
       mineNote, // #2684
       ownColumns.length ? tr("Read on their own value column: {list}.", { list: ownColumns.map((o) => `${o.file} (${o.col})`).join(", ") }) : "", // #3319
