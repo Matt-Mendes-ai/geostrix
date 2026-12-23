@@ -49,6 +49,7 @@ import { pointTransform, isGeographicCrs } from "../lib/reproject.js";
 import { graticule, graticuleLabel } from "../lib/planGraticule.js"; // TASKS.csv #3466 // TASKS.csv #2998 — longitude / latitude under the cursor
 import { useFenceBoxOnPlan } from "./MapsFenceBox.jsx"; // TASKS.csv #4004 — the fence series' box, drawn and edited here too
 import { perHoleValuesOf, perHoleFigureAtIntercepts } from "../lib/holeValueGrid.js"; // TASKS.csv #2658; perHoleValuesOf: #2991 (a coded log's values too)
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 // TASKS.csv #4660 (GS-38) — the decoded raster pictures: culled to the view, kept through the frame that draws them, evicted by a memory
 // budget, staged when the visible ones alone exceed it (lib/planImageCache.js). The old 64-entry map evicted the next picture needed
@@ -163,6 +164,7 @@ export default function MapsPlanView() {
   const [mPts, setMPts] = useState([]);
   // TASKS.csv #4288 (Kendal review) — a boundary could only be imported from a file: drawn here by clicking its corners, saved to Boundaries
   const [drawB, setDrawB] = useState(null); // null | { pts: [{ x, y }], name }
+  useProjectDraft(drawB?.pts.length ? tr("Draw boundary") : null, () => { setDrawB(null); setMeasuring(false); setMPts([]); }); // TASKS.csv #5436
   const [drawNote, setDrawNote] = useState("");
   const colourFields = useMemo(() => collarColourFields(collars), [collars]);
   const fieldsLeftOut = useMemo(() => collarFieldsLeftOut(collars), [collars]); // #3340 — named in the menu, not silently dropped

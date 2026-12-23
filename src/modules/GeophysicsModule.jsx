@@ -122,6 +122,7 @@ import { headerlessTable } from "../lib/headerlessTable.js"; // TASKS.csv #3805
 import { onHolesRoutes } from "../lib/downholeLogs.js"; // TASKS.csv #3813
 import { tableRefusal } from "../lib/tableRefusal.js"; // TASKS.csv #3320 — a table the picker cannot use (one column, a DC / IP reading file)
 import { t as tr } from "../lib/i18n.js";
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 import { decadesBetween, isLogSpaced, logViridisStops } from "../lib/pointSurveyScale.js"; // TASKS.csv #1787
 import { surveyMetaFor } from "../lib/surveyLegendDefault.js"; // TASKS.csv #3323
 import { sampleSurveyOnHoles } from "../lib/surveyOnHoles.js"; // TASKS.csv #3324
@@ -276,6 +277,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     mapLayers, // TASKS.csv #815 — the fetch area of a project without drillholes
     assays, assayElements, customLayers, // TASKS.csv #1425 — the downhole logs pane
     startProjectJob, // TASKS.csv #3953
+    startBatch, // #5436
   } = useStore();
   const beginJob = (label, cancel) => (startProjectJob ? startProjectJob({ label, cancel }) : noJob(label)); // TASKS.csv #3953
   // TASKS.csv #323 — a block model's value along each hole, as a downhole layer ("On holes: <model>"). Numeric
@@ -371,6 +373,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [webLayerDefaultBbox, setWebLayerDefaultBbox] = useState(null); // [lonMin,latMin,lonMax,latMax] | null — TASKS.csv #127
   const [voxelError, setVoxelError] = useState(null);
   const [bmPending, setBmPending] = useState(null); // TASKS.csv #410 — a parsed block-model CSV awaiting column confirmation
+  useProjectDraft(null, () => setBmPending(null)); // TASKS.csv #5436 — a block model waiting for its columns (the dialog names itself once one was changed)
   const [voxelBusy, setVoxelBusy] = useState(false);
   const [voxelProgress, setVoxelProgress] = useState(null);
   const [boundaryError, setBoundaryError] = useState(null);
@@ -1028,7 +1031,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         return;
       }
       let epsg = projectTargetEpsg(project); // #4160 — not the placeholder
-      if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted) { setEpsg(adopted); epsg = adopted; } }
+      if (info.crs.epsg) { const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: info.crs.epsg, fileName: file.name, crsUnset: project?.crsSet === false /* #4160 */ }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); epsg = adopted; } }
       setLidarPending({ file, info, epsg });
     } catch (err) {
       setTerrainError({ info: false, ...readFailure([{ file: file, error: err }]) }); // #5214
@@ -1317,8 +1320,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         setSrtmProgress(null);
         setTerrainError({ info: true, text: tr("The collars sit a median {v} m off this terrain — checking whether the project's CRS is one UTM zone off…", { v: Math.round(misfit.medianDz) }) });
         const better = await findBetterUtmZone(collars, targetEpsg, misfit);
-        const relabelOk = better && !ai ? await askConfirm(tr("The {n} collars sit a median {v} m off the terrain for {v2}, but within {v3} m as {name}: probably the wrong UTM zone.\n\nOK — relabel the project {name} (EPSG:{code}; no coordinates change) and fetch there.\nCancel — keep this terrain.", { n: misfit.n, v: Math.round(misfit.medianDz), v2: crsName(targetEpsg) || tr("EPSG:{targetEpsg}", { targetEpsg }), name: better.name, v3: Math.round(better.medianDz), code: better.code })) : false; // TASKS.csv #3957 — asked before the landing check: a project that changed while the question was open lands nothing (#3953)
+        const relabel = () => askConfirm(tr("The {n} collars sit a median {v} m off the terrain for {v2}, but within {v3} m as {name}: probably the wrong UTM zone.\n\nOK — relabel the project {name} (EPSG:{code}; no coordinates change) and fetch there.\nCancel — keep this terrain.", { n: misfit.n, v: Math.round(misfit.medianDz), v2: crsName(targetEpsg) || tr("EPSG:{targetEpsg}", { targetEpsg }), name: better.name, v3: Math.round(better.medianDz), code: better.code }));
+        let relabelOk = better && !ai ? await relabel() : false; // TASKS.csv #3957 — asked before the landing check: a project that changed while the question was open lands nothing (#3953)
         if (!(await landed(job))) return; // TASKS.csv #3953 — again, before the relabel and the terrain
+        while (relabelOk === null) { relabelOk = await relabel(); if (!(await landed(job))) return; } // #5436 taken down (another tab was shown): asked again
         if (ai) ai.misfit = { collar_misfit_m: Math.round(misfit.medianDz), ...(better ? { a_better_fit: `${better.name} (EPSG:${better.code}), within ${Math.round(better.medianDz)} m` } : {}) }; // #3932 — said, not relabelled
         if (relabelOk) {
           setEpsg(better.code);
@@ -1491,9 +1496,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setBoundaryError(null);
     let imported = 0;
     const failed = [], dxfNotes = [], solids = [], batch = {}; // dxfNotes: #550; solids: #1503; batch: #5417
+    const gone = startBatch(); // #5436
+    gone.expect?.(files.length);
     for (const file of files) {
+      if (gone()) return;
+      const had = imported;
       try {
         const shapePolylines = await shapeFileToPolylines(file, batch);
+        if (gone()) return; // #5436
         if (shapePolylines?.multi) { // #1970 — a GeoPackage with several tables: one boundary per table
           for (const p of shapePolylines.multi) {
             addBoundary({ name: `${fileStem(file.name)}: ${p.table}`, polylines: p.polylines, closedFlags: p.closedFlags, ...(p.partNames ? { partNames: p.partNames } : {}), elevation: boundaryElevation }); // fileStem, partNames: #1767
@@ -1506,6 +1516,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           // TASKS.csv #408 — one boundary per DXF layer, keeping 3D elevations.
           const specs = dxfToBoundaries(await readDXF(file), file.name);
           const st = await plainSourceTransform(batch); // #2684
+          if (gone()) return; // #5436
           if (st?.note) dxfNotes.push(`${file.name}: ${st.note}`);
           specs.forEach((sp) => { addBoundary({ ...sp, ...(st ? { polylines: st.map(sp.polylines) } : {}), elevation: boundaryElevation }); imported++; });
           const sk = dxfSkippedText(specs[0]?.dxfSkipped); // #550 — say what was left out
@@ -1521,6 +1532,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           const text = await file.text();
           ({ polylines } = parsePLYBoundary(text));
           const st = await plainSourceTransform(batch); // #2684
+          if (gone()) return; // #5436
           if (st) { polylines = st.map(polylines); if (st.note) dxfNotes.push(`${file.name}: ${st.note}`); }
         }
         addBoundary({ name: uniqueName(fileStem(file.name), boundaries.map((b) => b.name)) /* #3455 */, polylines, ...(closedFlags ? { closedFlags } : {}), ...(partNames ? { partNames } : {}), ...(attributes ? { featureOf, attributes } : {}) /* #3478 */, elevation: boundaryElevation }); // fileStem, partNames: #1767 — the claims path already named by the stem
@@ -1528,6 +1540,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       } catch (err) {
         if (err.facesOnly) { solids.push(file); continue; } // TASKS.csv #1503 — 3DFACE / polyface only: a solid, for the 3D View's solid import
         failed.push({ file, error: err });
+      } finally {
+        if (imported > had) gone.took?.(); // #5436
       }
     }
     // TASKS.csv #1503 (review #1497, Lawyers) — a face-only DXF (an inversion isosurface) dropped here went nowhere: the error
@@ -1559,9 +1573,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setClaimMsg(null);
     let imported = 0;
     const failed = [], notes = [], batch = {}; // batch: #5417
+    const gone = startBatch(); // #5436
+    gone.expect?.(files.length);
     for (const file of files) {
+      if (gone()) return;
+      const had = imported;
       try {
         const shapePolylines = await shapeFileToPolylines(file, batch);
+        if (gone()) return; // #5436
         const base = file.name.replace(/\.(ply|dxf|zip|shp|gpkg|kml|kmz|gpx|geojson|json)$/i, "");
         const addClaim = (c) => {
           addBoundary({ name: uniqueName(c.name, boundaries.map((b) => b.name)) /* #3455 */, polylines: c.polylines, ...(c.closedFlags ? { closedFlags: c.closedFlags } : {}), elevation: boundaryElevation, kind: "claim", status: c.status || "active", tenureNumber: c.tenureNumber || "", expiryDate: c.expiryDate || "", color: claimStatusColor(c.status || "active") }); // status from the file: #2466
@@ -1587,12 +1606,15 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           const isDxf = /\.dxf$/i.test(file.name);
           const text = isDxf ? await readDXF(file) : await file.text(); // #5369
           const st = await plainSourceTransform(batch); // #2684
+          if (gone()) return; // #5436
           if (st?.note) notes.push(`${file.name}: ${st.note}`);
           const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines;
           addClaim({ name: base, polylines: st ? st.map(pls) : pls });
         }
       } catch (err) {
         failed.push({ file, error: err });
+      } finally {
+        if (imported > had) gone.took?.(); // #5436
       }
     }
     let msg = imported ? tr("Imported {imported} claim(s) ({v} total).", { imported, v: claims.length + imported }) : "";
@@ -1911,7 +1933,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           if (pl.epsg) mineSrc = false; // the GPS file's own CRS places them
         }
         if (mineSrc) { const m = mineRowsToProject(mapped, project); mapped = m.rows; mineNote = m.note.trim(); }
-        if (srcEpsg && !asked) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
+        if (srcEpsg && !asked) { asked = true; const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: srcEpsg, fileName: f.name, at: placeIn(srcEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false }); if (adopted === undefined) return; /* #5436 taken down */ if (adopted) { setEpsg(adopted); target = adopted; } } // at, crsSet: #2833; crsUnset: #4160
         if (srcEpsg && target && Number(srcEpsg) !== Number(target)) mapped = mapped.map((r) => { const p = reprojectXY(r.x, r.y, srcEpsg, target); return p ? { ...r, x: p.x, y: p.y } : r; });
         kept += mapped.length;
         collected.push(mapped);
@@ -2034,6 +2056,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     // TASKS.csv #2833 — the stations' place for a CRS in degrees (the metric CRS there is offered, never the degrees themselves), and nothing asked
     // once the project's CRS was chosen (it was replaced by EPSG:4269 on OK)
     const adopted = statedEpsg ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: placeIn(statedEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false /* #4160 */ }) : null;
+    if (adopted === undefined) return; // #5436 taken down
     if (adopted) { setEpsg(adopted); reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: adopted }); }
     const targetEpsg = adopted || projectTargetEpsg(project); // #4160 — never into the placeholder
     const sourceEpsgNow = statedEpsg;

@@ -11,6 +11,7 @@ import { useModuleAction } from "../lib/menuRequests.js";
 import { onPhotoShow, photoIndexSet } from "../lib/corePhotos/bridge.js";
 import { useMarksPref } from "../lib/corePhotos/marksPref.js";
 import { holeView } from "../modules/viewer/useHoleHighlight.js";
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 const CorePhotoViewer = lazyPart(() => import("./CorePhotoViewer.jsx"));
 const CorePhotosDialog = lazyPart(() => import("./CorePhotosDialog.jsx"));
@@ -34,6 +35,7 @@ export default function CorePhotosHost() {
     return () => { dead = true; undo?.(); setTip(null); };
   }, [marksOn, items]);
   const close = () => { setShown(null); setAdd(false); };
+  useProjectDraft(null, close); // TASKS.csv #5436 — photos of the project that is leaving
   return createPortal(
     <>
       {shown && <CorePhotoViewer key={shown.n} holeId={shown.holeId} initial={shown.initial || null} onClose={close} onAdd={() => setAdd(true)} />}

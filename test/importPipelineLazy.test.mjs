@@ -11,7 +11,7 @@ const hook = rd("../src/modules/viewer/useImportPipeline.js"), impl = rd("../src
 test("the hook loads the body dynamically and imports only what a hook needs", () => {
   assert.match(hook, /import\("\.\/importPipelineImpl\.js"\)/);
   const statics = [...hook.matchAll(/^import .* from "([^"]+)";/gm)].map((m) => m[1]);
-  assert.deepEqual(statics, ["react", "../../lib/menuRequests.js", "../../lib/store.jsx", "../../lib/notices.js", "../../lib/viewer/layerOverlap.js"]);
+  assert.deepEqual(statics, ["react", "../../lib/menuRequests.js", "../../lib/store.jsx", "../../lib/notices.js", "../../lib/viewer/layerOverlap.js", "../../lib/leaveGuard.js" /* #5436, already at startup through the store */]);
   assert.ok(hook.split("\n").length < 80, "the hook stays small: new import code goes in importPipelineImpl.js");
 });
 

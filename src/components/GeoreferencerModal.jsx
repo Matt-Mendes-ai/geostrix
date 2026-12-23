@@ -38,7 +38,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
   const [img, setImg] = useState(null); // { bitmap, width, height, dataUrl } | null
   const [points, setPoints] = useState([]); // [{id, px, py, x, y, hole?}]
-  const leave = useLeaveGuard(onClose, points.length > 0, { message: () => tr("Close and lose the points you placed?") }); // TASKS.csv #5397
+  const leave = useLeaveGuard(onClose, points.length > 0, { message: () => tr("Close and lose the points you placed?"), name: tr("Georeferencer") }); // TASKS.csv #5397
   const { collars = [], project } = useStore(); // #1763; project: #2684
   const holes = useMemo(() => collars.filter((c) => c?.hole_id != null && Number.isFinite(c.x) && Number.isFinite(c.y)).sort((a, b) => String(a.hole_id).localeCompare(String(b.hole_id), undefined, { numeric: true })), [collars]);
   const [busy, setBusy] = useState(false);

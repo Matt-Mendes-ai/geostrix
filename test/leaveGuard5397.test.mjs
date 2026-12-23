@@ -26,7 +26,7 @@ process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); 
 const out = path.join(dir, "modal.bundle.mjs");
 writeFileSync(out, buildSync({ stdin: { contents: `export { default } from "./src/components/AttributeTableModal.jsx";${"\n"}export * from "./src/lib/leaveGuard.js";${"\n"}export { readyForFile } from "./src/lib/commitTyping.js";`, resolveDir: path.join(here, ".."), loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom", "lucide-react"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
-const { default: Modal, unsavedHeld, readyForFile } = await import(pathToFileURL(out).href);
+const { default: Modal, unsavedHeld, readyForFile, leaveProjectWindows, addDraft } = await import(pathToFileURL(out).href);
 
 const asked = [];
 registerConfirmHost((req) => asked.push(req));
@@ -163,4 +163,27 @@ test("Save while the table's question is up takes the question down; the table s
   await t.escape();
   assert.equal(t.seen.closed, 1, "nothing is unsaved: it closes without asking");
   await t.unmount();
+});
+
+// TASKS.csv #5436 — the table's own question first, then one for the rest; Keep editing at either leaves all of it as it was
+test("leaving the project: nothing is saved, discarded or closed until both questions were answered", async () => {
+  for (const [table1, rest, goes] of [["keep", null, false], ["discard", "keep", false], ["save", "keep", false], ["save", "discard", true]]) {
+    const t = await table();
+    await t.type("600");
+    let cleared = 0;
+    const off = addDraft({ current: { work: "Level plan", discard: () => { cleared++; } } });
+    let left;
+    await act(async () => { left = leaveProjectWindows(); await tick(); });
+    assert.equal(asked.length, 1);
+    await t.answer(table1);
+    if (rest) {
+      assert.match(asked[0].message, /^Level plan: /);
+      assert.deepEqual([t.seen.saved, t.seen.closed, cleared], [null, 0, 0], `${table1}: nothing happens before the second answer`);
+      await t.answer(rest);
+    }
+    await act(async () => { assert.equal(await left, goes, `${table1} ${rest}`); });
+    assert.deepEqual([t.seen.saved?.[0].x ?? null, t.seen.closed, cleared], goes ? [600, 1, 1] : [null, 0, 0], `${table1} ${rest}`);
+    off();
+    await t.unmount();
+  }
 });

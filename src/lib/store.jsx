@@ -36,6 +36,7 @@ import { noteRemovedLayers, releaseUnheld, noteRemovedItems, releaseUnheldItems,
 import { useLatestCallback } from "./useLatestCallback.js"; // TASKS.csv #2769 follow-up — callbacks that keep only the current render's scope (the file says why)
 import { sectionWindowsMayClose, EXPORT_RESULT_EVENT } from "./desktop.js"; // TASKS.csv #2620; EXPORT_RESULT_EVENT: #2806
 import { leaveProjectWindows } from "./leaveGuard.js"; // TASKS.csv #5435
+import { importBatch } from "./importBatch.js"; // TASKS.csv #5436
 import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
@@ -1606,7 +1607,7 @@ export function StoreProvider({ children }) {
   const [sampleRequest, setSampleRequest] = useState(null);
   const hasWorkRef = useRef(false); // set below, where hasWork is computed
   const requestSampleProject = useLatestCallback(async (which) => {
-    if (!(await leaveProjectWindows())) return; // #5435 — an empty tab takes the sample itself
+    if (!(await leaveProjectWindows())) return false; // #5435 — an empty tab takes the sample itself; false: #5436
     if (hasWorkRef.current && (await newWorkspaceTab()) === false) return; // #2620 — the new tab was cancelled: never load the sample over this project
     setSampleRequest({ which, seq: Date.now() });
   });
@@ -1811,6 +1812,12 @@ export function StoreProvider({ children }) {
   });
   const startProjectJob = useCallback((o) => jobsRef.current.start(o), []);
   const dismissJobNote = useCallback((id) => setJobNotes((p) => p.filter((n) => n.id !== id)), []);
+  // TASKS.csv #5436 — several files or records imported one after another belong to the project they started in. const gone = startBatch(); then
+  // gone() before each next one (and after an await, before anything is added): true once another project is shown, said once unless quiet.
+  const startBatch = useCallback(() => {
+    const tok = getProjectToken();
+    return importBatch(() => isSameProject(tok), (text) => setJobNotes((p) => [...p.slice(-2), { id: `batch_${Date.now()}`, level: "warning", text }]));
+  }, []); // both stable
   // After each render: the shown tab holds the live key; a key no tab holds any more is a project closed (its tab gone) or replaced (its tab holds
   // another now: File > Open into the empty tab, a reprojection): its jobs are cancelled. Then the jobs waiting for the shown project land.
   useLayoutEffect(() => {
@@ -2363,6 +2370,7 @@ export function StoreProvider({ children }) {
     checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
+    startBatch, // #5436
     startProjectJob, jobNotes, dismissJobNote, tabIdOfProjectKey, // #3953; tabIdOfProjectKey: #3963
     viewSynced, viewWanted, // #5337
     undo, redo, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, historySeq, undoCheckpoint: commitUndoBurst, // #3184

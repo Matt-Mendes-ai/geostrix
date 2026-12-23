@@ -10,6 +10,7 @@ import { fitSheetToLogs } from "../lib/sheetLogCheck.js"; // TASKS.csv #2724
 import { featureCategoryValue, extractMapContacts } from "../lib/mapLayers.js"; // TASKS.csv #2724; extractMapContacts: #2959
 import { mapGroundCount, contactsInArea } from "../lib/mapGroundCount.js"; // TASKS.csv #2959; contactsInArea: #2973
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2724 — the collars and survey the logged intercepts are placed on
+import { useTouchedDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 import { ChevronUp, ChevronDown } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
@@ -126,12 +127,13 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   // TASKS.csv #2408 — an order set by hand is kept when the suggestion is recomputed (unticking an orientation class put Basement back on top
   // without a word): the hand order keeps its units in its own sequence, drops units the suggestion no longer has and adds new ones at the end
   const [orderByHand, setOrderByHand] = useState(false);
+  const [touch, built] = useTouchedDraft(tr("Model from map")); // TASKS.csv #5436 — units matched by hand are kept nowhere until a model is built
   useEffect(() => {
     if (!suggestion) return;
     if (!orderByHand) { const out = new Set(cut?.out || []); setOrder(suggestion.order.filter((u) => !out.has(u))); setRoles(out.size ? { ...suggestion.roles, ...Object.fromEntries([...out].filter((u) => u in suggestion.roles).map((u) => [u, "other"])) } : suggestion.roles); return; } // cut: #3936
     setOrder((p) => [...p.filter((u) => suggestion.order.includes(u)), ...suggestion.order.filter((u) => !p.includes(u))]);
   }, [suggestion]); // orderByHand is read, not a trigger
-  const move = (i, d) => { setOrderByHand(true); setOrder((p) => { const q = p.slice(); const j = i + d; if (j < 0 || j >= q.length) return p; [q[i], q[j]] = [q[j], q[i]]; return q; }); };
+  const move = (i, d) => { touch(); setOrderByHand(true); setOrder((p) => { const q = p.slice(); const j = i + d; if (j < 0 || j >= q.length) return p; [q[i], q[j]] = [q[j], q[i]]; return q; }); };
   const setRole = (u, r) => {
     setOrderByHand(true);
     setRoles((p) => ({ ...p, [u]: r }));
@@ -276,7 +278,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
   // TASKS.csv #4125 (#4107 sweep) — the message sent the user to another tab with no way there: a dead end
   if (!polys.length) return <>{holesNote}<div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{noMapMsg}</div>{goToModule && <button type="button" data-open-mapping="" className="gs-btn" style={{ marginTop: 6 }} onClick={() => goToModule("surface")}>{tr("Open Geological Mapping")}</button>}</>;
   return (
-    <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+    <div onChangeCapture={touch} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
       {holeCount > 0 && !codes.length && holesNote}
       {/* TASKS.csv #4070 (Matt's layout C) — the pane as steps: 1 Map, 2 Order, 3 Data -> Build, 4 Result (the fit card); the rarer settings and the
           intrusion bodies in Fine-tune. What it does: the first question's tooltip and Help. */}
@@ -397,7 +399,7 @@ export default function MapModelPanel({ mapLayers, surfaceStructures, terrain, b
       {noOrient && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginTop: 4, lineHeight: 1.4 }}>{noOrientMsg}</div>}{/* #1604 */}
           </>) },
         ]}
-        needsMetres action={{ label: busy ? tr("Running…") : tr("Build the model (GemPy)"), onClick: () => onRun({ layer: effLayer /* #3936: merged units, if the cut was taken */, field: unitField, order, breaks: runBreaks /* #4001 */, facies: runFacies, bedding, planes, faults: runFaults /* #3985 — merged pieces as one trace */, relation, leftOut, onFit: setFit /* #3989 */, holeCodes: useHoles && holeCount > 0 ? codeUnit : null, fullDetail }), disabled: busy || !groundAt || order.length < 2 || noOrient,
+        needsMetres action={{ label: busy ? tr("Running…") : tr("Build the model (GemPy)"), onClick: () => built() || onRun({ layer: effLayer /* #3936: merged units, if the cut was taken */, field: unitField, order, breaks: runBreaks /* #4001 */, facies: runFacies, bedding, planes, faults: runFaults /* #3985 — merged pieces as one trace */, relation, leftOut, onFit: setFit /* #3989 */, holeCodes: useHoles && holeCount > 0 ? codeUnit : null, fullDetail }), disabled: busy || !groundAt || order.length < 2 || noOrient,
           attrs: { "data-mcp": "map-run" } /* #4053 — the AI app's model_from_map presses it (useMcpMapModel asks for this step first) */ }}
         result={{ key: fit && !busy ? fit : null, body: fit && !busy ? <MapFitCard fit={fit} shown={showDiff} onShow={(on) => { setShowDiff(on); fit.show(on); }} /> : null }}
         fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="mapmodel">

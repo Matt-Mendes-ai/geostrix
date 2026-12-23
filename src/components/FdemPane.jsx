@@ -186,7 +186,9 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
       }
       const declared = sv?.epsg || inv?.epsg || (raw?.readings.lat ? 4326 : null);
       const r0 = raw?.readings, at = declared === 4326 && r0 ? { lon: r0.lon.find(Number.isFinite), lat: r0.lat.find(Number.isFinite) } : null;
-      const { adopted, target } = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: declared, fileName: files[0].name, at }); // #4966 — never the placeholder
+      const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: declared, fileName: files[0].name, at }); // #4966 — never the placeholder
+      if (!crs) return; // #5436 taken down
+      const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
       const placeStations = (o) => { if (!o) return o; const p = place(o.stations.x, o.stations.y, o.epsg, target); return { ...o, stations: { ...o.stations, x: p.map((q) => q[0]), y: p.map((q) => q[1]) } }; };
       sv = sv && !raw ? placeStations(sv) : sv;

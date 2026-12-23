@@ -297,6 +297,7 @@ import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { inputsElsewhere } from "../lib/oldInputs.js"; // TASKS.csv #5401
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
 const SurfaceElementBasis = retryLazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
@@ -1080,6 +1081,9 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [compareVersionsFor, setCompareVersionsFor] = useState(null);
   const [fenceOpen, setFenceOpen] = useState(false); // TASKS.csv #139 — fence/panel correlation diagram
   const [coreOrientOpen, setCoreOrientOpen] = useState(false);
+  // TASKS.csv #5436 — what is in hand belongs to its project: an interpretation line with points is asked about, the rest closes
+  useProjectDraft(interpret.on && interpret.points.length ? tr("Interpretation") : null, () => { stopInterpret(); setInterpretOpen(false); });
+  useProjectDraft(null, () => { setAssayStyleModalSymbol(null); setCoreOrientOpen(false); });
   const [alterationTarget, setAlterationTarget] = useState("");
   // TASKS.csv #272 — the alteration halo is now built as a closed indicator envelope (see
   // runAlterationModel), which needs a grid cell size and a search radius the way the grade-shell tool
@@ -3703,9 +3707,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     });
   }, [implicitSurfaces]);
   // TASKS.csv #885 — an explicit surface is rebuilt from its picks, which go with it and come back with Ctrl+Z
-  const confirmRemoveSurface = async (s) => (s.type === "explicit_surface"
-    ? await confirmDestructive(tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }), { undoable: true })
-    : await confirmDestructive(tr("Remove surface \"{name}\"?", { name: s.name }), { recover: tr("getting it back means re-running the model.") }));
+  // TASKS.csv #5453 — every removed surface comes back with Ctrl+Z (#3494), so no question says it cannot be undone
+  const confirmRemoveSurface = (s) => confirmDestructive(s.type === "explicit_surface"
+    ? tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }) : tr("Remove surface \"{name}\"?", { name: s.name }), { undoable: true });
   const removeImplicitSurface = useCallback((id) => {
     stashSurface({ grave: surfaceGrave.current, meshes: implicitMeshesRef.current, group: implicitGroupRef.current, surfaces: surfacesNowRef.current }, id); // TASKS.csv #3494 — kept for Undo, not disposed (dropDrawLod: #795, inside)
     // TASKS.csv #83 — drop any relationship pointing AT the surface being removed too, so the
@@ -4850,6 +4854,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     connectDb: store.connectDb, dbConnections: store.dbConnections, dbImports: store.dbImports, setDbImports: store.setDbImports, // TASKS.csv #1963
     addBoundary,
     addRaster,
+    startBatch: store.startBatch, // TASKS.csv #5436
     buildDefer, // #3544
     collars,
     goToModule, // TASKS.csv #917

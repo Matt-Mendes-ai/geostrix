@@ -116,5 +116,5 @@ export default function AlterationBoxModal({ saved, lithoCodes, altCodes = [], m
     ) },
   ];
   const heading = tr("Alteration from AI / CCPI (box plot)"); // the dialog's name, seen (not a tooltip)
-  return <StepDialog title={heading} onClose={onCancel} steps={steps} at={at} onAt={setAt} help={help} width="min(560px, 94vw)" />;
+  return <StepDialog asks title={heading} onClose={onCancel} steps={steps} at={at} onAt={setAt} help={help} width="min(560px, 94vw)" />;
 }

@@ -24,7 +24,7 @@ export default function ImportedSurfaceRows({ surfaces, meshesRef, labels, toggl
         <span style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={tr("{vertexCount} vertices, {faceCount} faces", { vertexCount: s.vertexCount, faceCount: s.faceCount })}>{name}</span>
         <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-xs)", flexShrink: 0 }}>{tr("imported surface")}</span>
         <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoom(s.id), tr("Zoom to surface \"{name}\"", { name: s.name }))} />
-        <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => { if (confirmRemove(s)) remove(s.id); }, tr("Remove surface \"{name}\"", { name: s.name }))} />
+        <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmRemove(s)) remove(s.id); } /* TASKS.csv #5453 — confirmRemove asks: not awaited, the surface was gone before any answer */, tr("Remove surface \"{name}\"", { name: s.name }))} />
       </div>
     );
   });

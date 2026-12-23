@@ -34,7 +34,7 @@ const CRS_PANES = new Set(["crs", "layer", "file"]);
 
 export default function MapsModule() {
   const [pane, setPane] = useState("raster");
-  const { rasters = [], terrain, mapLayers = [], boundaries = [], project, surfaceSamples = [], collars = [], addMapLayer, goToModule, layers = {}, activeTabId } = useStore(); // surfaceSamples: TASKS.csv #1792; collars: #1625; addMapLayer / goToModule: #2019; layers: #3342
+  const { rasters = [], terrain, mapLayers = [], boundaries = [], project, surfaceSamples = [], collars = [], addMapLayer, goToModule, layers = {}, startBatch /* #5436 */, activeTabId } = useStore(); // surfaceSamples: TASKS.csv #1792; collars: #1625; addMapLayer / goToModule: #2019; layers: #3342
   const surveys = useMemo(() => surveysOnPlan(layers.geophys_pts), [layers.geophys_pts]); // #3342 — the point surveys are on the plan
   const hasPlan = !!planDataExtent({ rasters, terrain, mapLayers, boundaries, collars, surfaceSamples, surveys }); // #1625 — a plan of it, else the card
   useModuleAction(["maps-crs"], () => setPane("crs")); // the Set project CRS menu item
@@ -60,6 +60,7 @@ export default function MapsModule() {
       const all = grouped.files;
       if (!all.length) return;
       const routes = mapsDropRoutes(all.map((f) => f.name)), byName = new Map(all.map((f) => [f.name, f]));
+      const gone = startBatch(); // TASKS.csv #5436 — nothing of this drop goes into a project opened meanwhile
       // TASKS.csv #3852 (#3833) — an .xyz point file (a survey's points, a loop) was named as not imported: the Geophysics tab reads it (a column picker), as a drop on the 3D View hands it there
       const xyzFiles = all.filter((f) => /\.xyz$/i.test(f.name));
       if (xyzFiles.length) {
@@ -69,28 +70,35 @@ export default function MapsModule() {
       }
       const files = routes.raster.map((n) => byName.get(n)), others = [...routes.other, ...grouped.unmatched.map((f) => f.name)];
       const toViewer = [], notes = [];
+      gone.expect?.(files.length + routes.table.length + routes.vector.length);
       const crsReady = !!project?.epsg && project?.crsSet !== false; // an unset project CRS: the 3D view's import adopts the file's (#607)
       // TASKS.csv #3342 (Galore Creek review) — a CSV with X / Y (or longitude / latitude) and no hole id is a table of points (stations,
       // electrodes, pads, sample sites): asked, it becomes a point layer in Map layers; otherwise it opens the 3D view's import as before
       for (const n of routes.table) {
+        if (gone()) return;
         const f = byName.get(n);
         if (!crsReady || !/\.(csv|txt)$/i.test(n) || f.size > 50e6) { toViewer.push(f); continue; }
         const [{ default: Papa }, { pointTableColumns, pointTableLayer }] = await Promise.all([import("papaparse"), import("../lib/planSurveys.js")]);
         const text = await f.text();
+        if (gone()) return; // #5436
         const head = Papa.parse(text, { preview: 1 }).data[0] || [];
         const cols = pointTableColumns(head);
         if (!cols || !await askConfirm(tr("{name} has coordinate columns ({x}, {y}) and no hole id: put its rows on the map as points?", { name: n, x: cols?.x, y: cols?.y }) + "\n\n" + tr("OK — a point layer in Map layers (stations, electrodes, sample sites).") + "\n" + tr("Cancel — open the drillhole import."))) { toViewer.push(f); continue; }
+        if (gone()) return; // #5436 — the question above was taken down
         const rows = Papa.parse(text, { header: true, skipEmptyLines: true }).data;
         const layer = buildLayer(pointTableLayer(n.replace(/\.[^.]+$/, ""), rows, cols), { sourceName: n.replace(/\.[^.]+$/, ""), projectEpsg: projectTargetEpsg(project), qml: null, sourceOverride: null, mineGrid: mineGridOf(project), collars });
         if (!layer?.features?.length) { notes.push(tr("{name}: no rows with usable coordinates.", { name: n })); continue; }
         const twin = sameMapLayer(mapLayers, layer);
         if (twin) { notes.push(tr("{name} is already in Map layers as \"{layer}\" ({features}): not added again.", { name: n, layer: twin.name, features: featureCountText(layer.features.length, layer.geomType) })); continue; }
         addMapLayer({ ...layer, drapeMode: "terrain" });
+        gone.took?.();
         notes.push(tr("{name}: {features} added to Map layers as points, {crsNote}.", { name: n, features: featureCountText(layer.features.length, layer.geomType), crsNote: layer.crsNote }) + (layer.skipped ? " " + tr("{n} row(s) without coordinates were left out.", { n: layer.skipped.toLocaleString() }) : ""));
       }
       for (const n of routes.vector) {
+        if (gone()) return;
         const f = byName.get(n);
         const got = crsReady ? await new Promise((res) => parseVectorFile(f, (rows, err, meta) => res({ err, meta }))) : null;
+        if (gone()) return; // #5436
         const vec = got?.meta?.vector;
         if (!vec || got.err || got.meta?.layerOptions || !vec.geomType || vec.geomType === "point") { toViewer.push(f); continue; }
         const layer = buildLayer({ ...vec, epsg: guessEpsgFromPrjWkt(vec.prjWkt) }, { sourceName: f.name.replace(/\.(shp|zip)$/i, ""), projectEpsg: projectTargetEpsg(project), qml: null, sourceOverride: null, mineGrid: mineGridOf(project), collars /* #2586 */ });
@@ -98,8 +106,10 @@ export default function MapsModule() {
         const twin = sameMapLayer(mapLayers, layer);
         if (twin) { notes.push(tr("{name} is already in Map layers as \"{layer}\" ({features}): not added again.", { name: f.name, layer: twin.name, features: featureCountText(layer.features.length, layer.geomType) })); continue; }
         addMapLayer({ ...layer, drapeMode: "terrain" });
+        gone.took?.();
         notes.push(tr("{name}: {features} added to Map layers, {crsNote}.", { name: f.name, features: featureCountText(layer.features.length, layer.geomType), crsNote: layer.crsNote }));
       }
+      if (gone()) return; // #5436
       if (toViewer.length) { // points (collars, samples), tables and layer pickers: the 3D view's import asks what they are
         goToModule?.("viewer");
         requestModuleAction("import-dropped-files", { files: [...files, ...toViewer], notes, others, origin: "maps" /* #2660 */ }); // the rasters of the same drop too: the 3D view imports them

@@ -5626,7 +5626,6 @@
   "Remove \"{u}\" from the stratigraphic stack": "إزالة «{u}» من التتابع الطباقي",
   "Remove fault \"{k}\" from the stack": "إزالة الصدع «{k}» من التتابع",
   "Remove surface \"{name}\"?": "إزالة السطح «{name}»؟",
-  "getting it back means re-running the model.": "استعادته تعني إعادة تشغيل النموذج.",
   "Zoom to surface \"{name}\"": "التكبير إلى السطح «{name}»",
   "Remove surface \"{name}\"": "إزالة السطح «{name}»",
   "Remove this relationship from surface \"{name}\"": "إزالة هذه العلاقة من السطح «{name}»",
@@ -17336,5 +17335,8 @@
   "\"{name}\" has unsaved changes.": "يحتوي «{name}» على تغييرات غير محفوظة.",
   "{file} is newer than this copy.": "{file} أحدث من هذه النسخة.",
   "Open the saved file": "فتح الملف المحفوظ",
-  "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول."
+  "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول.",
+  "Another project was opened: what was still waiting to be imported was left out.": "فُتح مشروع آخر: تُرك ما كان لا يزال بانتظار الاستيراد.",
+  "{what}: not finished, and not saved.": "{what}: لم يكتمل ولم يُحفظ.",
+  "Another project was opened (files imported: {done}, left out: {left}).": "فُتح مشروع آخر (الملفات المستوردة: {done}، المتروكة: {left})."
 }

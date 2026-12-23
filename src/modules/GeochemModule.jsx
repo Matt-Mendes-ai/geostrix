@@ -134,6 +134,7 @@ import { flagColumns, flagQualifier, censoredSamples } from "../lib/assayFlags.j
 import { groupShapefileParts, parseVectorFile } from "../lib/viewer/importHelpers.js"; // TASKS.csv #2016
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm, askChoice } from "../lib/confirmDialog.js"; // TASKS.csv #3957; askChoice: #4200
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const VECTOR_FILE = /\.(shp|zip|gpkg|kml|kmz)$/i; // #2016 — sample points from GIS files
 const OWN_CRS = "(own CRS)"; // #2016 — sourceEpsgFrom when the CRS came from a .prj / GeoPackage SRS, not a column
 const SHP_GROUP = (list) => groupShapefileParts(list).files; // a .shp with its .dbf / .prj / .cpg as one file (#2121's rule)
@@ -250,7 +251,9 @@ export default function GeochemModule() {
   const colorEl = colorElement && dEls.some((e) => e.symbol === colorElement) ? colorElement : (dEls.find((e) => e.symbol === "Au") || dEls[0])?.symbol || null;
   const [assayModal, setAssayModal] = useState(null);
   const [certReview, setCertReview] = useState(null); // TASKS.csv #601
+  const certAsRead = useRef(null); // #5436 — the review as it opened: asked about before another project only once it was changed
   const [surfaceModal, setSurfaceModal] = useState(null);
+  useProjectDraft(certReview && certReview !== certAsRead.current ? tr("Lab certificates") : null, () => { setCertReview(null); setAltBoxOpen(false); setVolcModal(null); setAssayModal(null); setSurfaceModal(null); }); // #5436
   const [isoconOpen, setIsoconOpen] = useState(false);
   // TASKS.csv #401 — calculated element (vectoring index) panel
   const [calc, setCalc] = useState(null); // null | { name, expr, msg }
@@ -648,7 +651,7 @@ export default function GeochemModule() {
     }
     const suggestions = suggestQcTypes(join.unmatched, join.matched.map((m) => m.cert), columns)
       .map((s, i) => ({ ...s, certificate: join.unmatched[i].certificate }));
-    setCertReview({
+    setCertReview(certAsRead.current = {
       all, elementCols, suggestions, fill: fillable > 0,
       summary: { certificates: parsed.length, rows: all.rows.length, matched: join.matched.length, unmatched: join.unmatched.length, noCert /* #2024 */, sheetCerts /* #2764 */, mismatchCount, mismatchExamples, fillable, fillElements: [...fillElements].slice(0, 12), labs: [...new Set(parsed.map((p) => p.meta.project).filter(Boolean))].join(", ") },
       matched: join.matched,
@@ -1210,9 +1213,11 @@ export default function GeochemModule() {
     if (project?.crsSet === false && !project?.localGrid /* #2180 */ && !fromEpsg && !rowAt && !mineSrc /* #2684 */) {
       const pts = allRows.slice(0, 2000).map((r) => ({ x: num(r[mapping.x]), y: num(r[mapping.y]) })).filter((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
       const picked = await requestProjectCrs(tr("These samples' coordinates need the project's coordinate system: choose the one they are in."), pts);
+      if (picked === undefined) return; // #5436 taken down
       if (picked) toEpsg = Number(picked);
     }
     const adopted = await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: toEpsg, declaredEpsg: fromEpsg, fileName: modal.fileName, at: rowAt || placeIn(fromEpsg, allRows.map((r) => ({ x: num(r[mapping.x]), y: num(r[mapping.y]) }))) /* #5334 */, crsUnset: project?.crsSet === false && !project?.localGrid && toEpsg == null }); // #607; crsUnset: #4160
+    if (adopted === undefined) return; // #5436 taken down
     if (adopted) { setEpsg(adopted); toEpsg = adopted; setNotices((p) => [...p, notice("Project CRS set to {v} (EPSG:{adopted}) from {fileName}.", { v: crsName(adopted), adopted, fileName: modal.fileName })]); }
     // TASKS.csv #2320 — a local-grid project: samples in a CRS come into the grid through its tie; with no tie their numbers are kept
     const gridTie = tieOf(project), localNoTie = project?.crsSet === false && project?.localGrid && !gridTie;

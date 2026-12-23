@@ -66,6 +66,7 @@ import { noticeLevel, noticeText } from "../lib/notices.js";
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
 import { readFailure, joinMore } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
 export function skipReasons(w = {}, names = {}) { // names: the rows skipped for no direction (#2958)
@@ -115,6 +116,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const [subDepth, setSubDepth] = useState(""); // TASKS.csv #2956 — blank: the first unit under the cover; a number: the unit that far down each hole
   const [subcropCard, setSubcropCard] = useState(null); // TASKS.csv #2956 — { name, pts, reach, depth } after a subcrop run
   const [typing, setTyping] = useState(null); // TASKS.csv #1719 — one measurement typed in: { station, x, y, z, type, dip, dipDir, comment }
+  const [matched, setMatched] = useState(false); // TASKS.csv #5436 — a table's columns set by hand, not imported yet
   const [mapSourceEpsg, setMapSourceEpsg] = useState(""); // #488 — "" = the file's own CRS
 
   // TASKS.csv #1025 (review #1016, structural geologist) — an outcrop set back out: GeoPackage (POINT Z), KML (the icon
@@ -156,6 +158,9 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   };
 
   const [importReview, setImportReview] = useState(null); // #1325 — { rows, resolve }
+  // TASKS.csv #5436 — a measurement being typed is asked about; a table or a review waiting is closed (its Cancel)
+  useEffect(() => { if (!pendingStruct) setMatched(false); }, [pendingStruct]);
+  useProjectDraft((typing && Object.values(typing).some((v) => v !== "" && v != null)) || pendingStruct?.typed ? tr("Add a measurement") : matched ? tr("Outcrop structures") : null, () => { setTyping(null); setPendingStruct(null); importReview?.resolve(null); });
   const importMaps = async (fileList) => {
     const files = Array.from(fileList || []);
     if (!files.length) return;
@@ -178,14 +183,17 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const addParsed = (parsed, sourceName, opts = {}) => { queued.push({ parsed, sourceName, opts }); };
     let colourAt = mapLayers.length, layersAdded = 0;
     const tableOnly = []; // #1325 — attribute tables: nothing wrong with them, but nothing to draw
+    let gone = false; // #5436 — another project is shown: nothing more of this drop is added
     const addNow = async (parsed, sourceName, { wgs84 = false } = {}) => {
+      if (gone) return;
       // TASKS.csv #1250 — "wj — wj (points)": a family name that repeats the file name reads "wj — points", as the other importers' do
       if (parsed.name && String(parsed.name).startsWith(`${sourceName} (`)) parsed = { ...parsed, name: parsed.name.slice(sourceName.length + 2).replace(/\)$/, "") };
       const qml = qmlByBase[sourceName.toLowerCase()] || soleQml || null;
       // #1106 — a GPX / GeoJSON file is in longitude / latitude: never offered as the project CRS (not metric)
       const mineSrc = isMineSource(mapSourceEpsg), srcOv = wgs84 && mineSrc ? "" : mapSourceEpsg; // #2684 — a GPX / GeoJSON / KML is longitude / latitude, never on the mine grid
-      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs({ isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, at: isFootCrs(mapSourceEpsg || parsed.epsg) ? placeIn(mapSourceEpsg || parsed.epsg, (parsed.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((q) => ({ x: q?.[0], y: q?.[1] })))) : null, // #5334
+      const adopted = wgs84 || mineSrc ? null : await askAdoptCrs( /* #5436 taken down: below */ { isEmpty: empty, currentEpsg: projectEpsg, declaredEpsg: mapSourceEpsg || parsed.epsg, fileName: sourceName, at: isFootCrs(mapSourceEpsg || parsed.epsg) ? placeIn(mapSourceEpsg || parsed.epsg, (parsed.features || []).slice(0, 500).flatMap((f) => (f.parts || [f.geometry || []]).flat().slice(0, 50).map((q) => ({ x: q?.[0], y: q?.[1] })))) : null, // #5334
         crsUnset: project?.crsSet === false && !project?.localGrid && !projectEpsg /* #4160 */ });
+      if (adopted === undefined) { gone = true; return; } // #5436 taken down
       if (adopted) { setEpsg(adopted); projectEpsg = adopted; done.push(tr("project CRS set to EPSG:{epsg}", { epsg: adopted })); }
       empty = false;
       // #1715 — clipped to the project area (collars, surface samples) when there is one
@@ -378,6 +386,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       }
       for (const t of tables) if (keep.has(t.name)) for (const q of t.items) await addNow(q.parsed, q.sourceName, q.opts);
       release();
+      if (gone) { setBusy(false); setMapMsg(null); return; }
     }
     // TASKS.csv #1248 — a file no branch above takes vanished without a word
     for (const f of files) if (/\.(csv|txt|xlsx|xls)$/i.test(f.name)) failed.push(tr("{name}: a table, not a map layer. Sample points go in Geochem > Surface samples, structures in Outcrop structures.", { name: f.name })); // #1600
@@ -936,7 +945,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
           { key: "columns", label: tr("Columns"), question: tr("Check the columns"), body: (<>
             {!pendingStruct && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Choose a file first.")}</div>}
       {pendingStruct && (
-        <div style={card}>
+        <div style={card} onChangeCapture={() => setMatched(true)}>
           <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr(pendingStruct.rows.length === 1 ? "{name}: {rows} row — check the columns" : "{name}: {rows} rows — check the columns", { name: pendingStruct.name, rows: pendingStruct.rows.length })}</div>
           {!pendingStruct.cols.dip && <div role="status" style={{ color: "var(--color-warn-text)", marginBottom: 4 }}>{tr("No dip column found.")}</div>}{/* TASKS.csv #4256 (13) — said on the column step, not after Import */}
           {[["x", tr("Easting")], ["y", tr("Northing")], ["z", tr("Elevation")], ["dip", tr("Dip")], ["dipDir", tr("Dip dir.")], ["strike", tr("Strike")], ["dipQuad", tr("Dip quadrant")], ["type", tr("Type")], ["station", tr("Station")], ["comment", tr("Comments")], ["group", tr("Area / zone")]].map(([k, label]) => ( /* station: #1442; dipQuad: #2083; group: #3843 */

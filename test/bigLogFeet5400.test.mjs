@@ -43,7 +43,7 @@ test("#5400 a feet log read into typed columns is converted when it is imported"
     const any = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
     const project = { name: "Synthetic", epsg: 26909, crsSet: true };
     const importModal = { target: "custom", headers: sample.headers, mapping, allRows: typed.rows.slice(0, 50), logTable: typed.logTable, file: new File([text], "log.csv"), fileName: "log.csv", units, rowUnits };
-    const ctx = any({ importModal, project, collars: [], importStateRef: { current: { collars: [], layers: {}, project } }, layerGroupsRef: { current: {} },
+    const ctx = any({ startBatch: () => () => false /* #5436 */, importModal, project, collars: [], importStateRef: { current: { collars: [], layers: {}, project } }, layerGroupsRef: { current: {} },
       sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCustomLayers: (f) => { layers = f(layers); }, setNotices: noop });
     const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: [] }, importQueueTotalRef: { current: 0 }, importActiveRef: { current: false },
       assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {} });

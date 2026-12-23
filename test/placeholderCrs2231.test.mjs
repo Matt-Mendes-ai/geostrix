@@ -17,6 +17,6 @@ test("#2242 Point survey's Source CRS, the DC-IP line text, its station reprojec
   const d = read("src/components/DcipPanel.jsx");
   assert.match(d, /\{ v: project\?\.epsg && project\?\.crsSet !== false/);
   assert.match(d, /const dst = Number\(projectTargetEpsg\(project\)\);/);
-  assert.match(d, /const dst = Number\(adopted \|\| projectTargetEpsg\(project\)\);|const \{ adopted, target \} = await adoptImportCrs\([^\n]*\n[^\n]*\n\s*const dst = Number\(target\);/); // #4966 — adoptImportCrs's target is projectTargetEpsg's (no placeholder)
+  assert.match(d, /const dst = Number\(adopted \|\| projectTargetEpsg\(project\)\);|await adoptImportCrs\([^\n]*\n\s*if \(!crs\) return;[^\n]*\n\s*const \{ adopted, target \} = crs;\s*\n[^\n]*\n\s*const dst = Number\(target\);/); // #4966 — adoptImportCrs's target is projectTargetEpsg's (no placeholder)
   assert.match(d, /crs: project\?\.crsSet === false \? "not set" : `EPSG:\$\{project\?\.epsg\}`/);
 });

@@ -5626,7 +5626,6 @@
   "Remove \"{u}\" from the stratigraphic stack": "Remover \"{u}\" da pilha estratigráfica",
   "Remove fault \"{k}\" from the stack": "Remover a falha \"{k}\" da pilha",
   "Remove surface \"{name}\"?": "Remover a superfície \"{name}\"?",
-  "getting it back means re-running the model.": "recuperá-la significa rodar o modelo de novo.",
   "Zoom to surface \"{name}\"": "Aproximar da superfície \"{name}\"",
   "Remove surface \"{name}\"": "Remover a superfície \"{name}\"",
   "Remove this relationship from surface \"{name}\"": "Remover esta relação da superfície \"{name}\"",
@@ -17336,5 +17335,8 @@
   "\"{name}\" has unsaved changes.": "“{name}” tem alterações não salvas.",
   "{file} is newer than this copy.": "{file} é mais recente que esta cópia.",
   "Open the saved file": "Abrir o arquivo salvo",
-  "Another project is shown now: this table was not saved.": "Outro projeto está sendo mostrado agora: esta tabela não foi salva."
+  "Another project is shown now: this table was not saved.": "Outro projeto está sendo mostrado agora: esta tabela não foi salva.",
+  "Another project was opened: what was still waiting to be imported was left out.": "Outro projeto foi aberto: o que ainda aguardava importação ficou de fora.",
+  "{what}: not finished, and not saved.": "{what}: não terminado e não salvo.",
+  "Another project was opened (files imported: {done}, left out: {left}).": "Outro projeto foi aberto (arquivos importados: {done}, não importados: {left})."
 }

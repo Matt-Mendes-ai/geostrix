@@ -42,5 +42,5 @@ export default function VolcanicCodesModal({ label, codes, onCancel, onRun }) {
         </div>
       ) },
   ];
-  return <StepDialog title={heading} onClose={onCancel} steps={steps} at={0} onAt={() => {}} help={help} width="min(440px, 94vw)" zIndex={1000} overlayProps={backdropProps(onCancel)} />;
+  return <StepDialog asks title={heading} onClose={onCancel} steps={steps} at={0} onAt={() => {}} help={help} width="min(440px, 94vw)" zIndex={1000} overlayProps={backdropProps(onCancel)} />;
 }

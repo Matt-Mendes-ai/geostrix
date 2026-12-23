@@ -36,7 +36,7 @@ export default function SectionImageVerticalModal({ image, terrain, onApply, onC
   const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
   const [bitmap, setBitmap] = useState(null);
   const [picks, setPicks] = useState([]);
-  const leave = useLeaveGuard(onClose, picks.length > 0, { message: () => tr("Close and lose the points you placed?") }); // TASKS.csv #5397
+  const leave = useLeaveGuard(onClose, picks.length > 0, { message: () => tr("Close and lose the points you placed?"), name: tr("Match to terrain") }); // TASKS.csv #5397
   const [offset, setOffset] = useState("0");
   const [scalePct, setScalePct] = useState("100");
   const [pivot, setPivot] = useState(null);
