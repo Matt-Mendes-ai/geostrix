@@ -54,10 +54,10 @@ test("#4073 Solid tools: Tool, Setup, Result; the tool the data allows is chosen
 
 test("#4073 Solid tools: every setting and action of the old dialog is still reachable, and the result is numbers", () => {
   const src = read("src/components/SolidToolsModal.jsx");
-  assert.deepEqual(missingFrom(src, ["setCutterId(", "setKeep(", "setOtherId(", "setOp(", "onClick: clip ? runClip : runBoolean", 'value="terrain"', 'value="positive"', 'value="negative"',
+  assert.deepEqual(missingFrom(src, ["setCutterId(", "setKeep(", "setOtherId(", "setOp(", "onClick: merge ? runMerge : trim ? runTrim : clip ? runClip : runBoolean", 'value="terrain"', 'value="positive"', 'value="negative"',
     'value="intersection"', 'value="union"', 'value="difference"', "clipSolidBySurface(me, cutterMesh, { keep })", "solidBoolean(me, om, op)", "onAdd({", "cutterMesh.sampled"]), []);
   assert.ok(src.includes("<StepNumbers rows={[") && src.includes('label: tr("Volume")') && src.includes('label: tr("Closed")') && src.includes('label: tr("Bodies")'), "the Result step: volume, closure, pieces");
-  for (const k of ["nothing to cut.", "share no volume.", "nothing was cut, so nothing was added.", "a boolean needs two closed solids", "the cut is approximate there", "the solid was not cut there"]) assert.ok(src.includes(k), k);
+  for (const k of ["nothing to cut.", "share no volume.", "Both solids must be closed", "Approximate cut at {n} edge(s)", "not cut there."] /* shortened under #3899 */) assert.ok(src.includes(k), k);
 });
 
 test("#4073 Project CRS: Where, then Check; Decide later on an unset CRS; above the import dialogs; the spot pre-filled from the collars", async () => {
@@ -220,7 +220,7 @@ test("#4073 Solid tools: a clipped solid is named 'Body above Fault A', not 'abo
   const src = read("src/components/SolidToolsModal.jsx");
   const sideOf = src.match(/const sideOf = \(side\) => (.*);\n/)?.[1] || "";
   assert.ok(sideOf.includes('tr("above")') && sideOf.includes('tr("below")') && !sideOf.includes(" it\")"), "the side before a name has no 'it'");
-  for (const key of ["\"Nothing of \\\"{s}\\\" lies {side}", "\"All of \\\"{s}\\\" already lies {side}", "tr(\"{s} {side} {c}\"", "tr(\"{s} clipped {side} {c}\""]) {
+  for (const key of ["\"Nothing of \\\"{s}\\\" lies {side}", "\"\\\"{s}\\\" is all {side}", "tr(\"{s} {side} {c}\"", "tr(\"{s} clipped {side} {c}\""]) {
     const at = src.indexOf(key);
     assert.ok(at > 0 && src.slice(at, at + 200).includes("side: sideOf(keep)"), `${key}: uses sideOf`);
   }

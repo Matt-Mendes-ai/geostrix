@@ -4220,7 +4220,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // re-serialises nothing; only a genuinely new/regenerated mesh pays the conversion.
   const surfaceGeomCacheRef = useRef({});
   const restoredSaid = useRef(new Set()); // TASKS.csv #5364 — the project tabs already told what was restored: every switch back rebuilds, and said it again
-  useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices }); // TASKS.csv #3494
+  useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave: surfaceGrave, hydrationRef: surfaceHydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices, updateTerrain }); // TASKS.csv #3494
 
   useEffect(() => {
     // Only ever hydrate ONCE per project load. viewerUiStateSeq is the store's existing
@@ -6735,7 +6735,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       )}
       {solidToolsFor && (
         <Suspense fallback={null}>
-          <SolidToolsModal solid={solidToolsFor} surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} hasTerrain={!!terrain} onAdd={addUndrilledSolid} onClose={() => setSolidToolsFor(null)} />
+          <SolidToolsModal solid={solidToolsFor} surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} groundAt={terrain ? (x, y) => terrainGroundAt(terrain, x, y) : null} hasTerrain={!!terrain} terrain={terrain} traces={tracesRef.current} shownHoles={visibleHoles} boundaries={boundaries} mapLayers={mapLayers} onAdd={addUndrilledSolid} onHideTerrain={() => updateTerrain({ visible: false })} onClose={() => setSolidToolsFor(null)} />
         </Suspense>
       )}{/* TASKS.csv #1950 / #1951 */}
       {styleTarget && (
