@@ -11,7 +11,7 @@ export const APP_LEVEL = new Set([
   "requestSampleProject", "clearSampleRequest", "setDbConnections", "connectDb", "disconnectDb", "goToModule",
   "newProject", "saveProject", "openProject", "switchToTab", "newWorkspaceTab", "closeWorkspaceTab", "saveAllForClose", "whenProjectLoaded",
   "checkAutosave", "restoreAutosave", "discardAutosave", "answerSaveChoice", "getProjectPayload",
-  "isSameProject", "addVoxelModelToTab", "tabIdOfProjectKey", "dismissJobNote", "viewSynced",
+  "isSameProject", "addVoxelModelToTab", "tabIdOfProjectKey", "dismissJobNote", "viewSynced", "runningJobs", "dropJobs",
   "undo", "redo", "peekUndo", "peekRedo", "undoCheckpoint",
   "setSectionDraft", // #5339: finds the project that has the section
   "setLastCamState", // session only: the camera on screen, kept when the view is taken down
