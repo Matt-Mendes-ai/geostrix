@@ -92,13 +92,14 @@ export function modelSliceAt(model, z) {
 // A scale bar of a round length (1, 2 or 5 x 10^n m) no longer than maxPx at mPerPx -> { m, px, label }
 // TASKS.csv #4229 (#4194 (5), Kendal review) — the plan map put a result on the detection floor (stored at half the limit) in a percentile class
 // ('50th-75th percentile (130)' for 130 rhenium results that were all '<'). Each sample whose result for `symbol` is below detection
-// (isBelowDetection: a '<' qualifier or the sample's bdl list) takes one more class, after the real ones; no value stays -1. -> { classOf, bdlK }
+// (isBelowDetection: a '<' qualifier or the sample's bdl list) takes one more class, after the real ones; no value stays -1. -> { classOf, bdlK, labels }
+// labels: the classes' names on this map, where the lowest one need not say 'or below detection' (#5508)
 export const BDL_COLOUR = "#c6dbef";
 export function planClassOf(a, samples, symbol, isBelow) {
   if (!a) return { classOf: null, bdlK: -2 };
   const bdlK = a.classes.length, classOf = new Int8Array(a.classOf.length);
   for (let i = 0; i < classOf.length; i++) classOf[i] = a.classOf[i] >= 0 && a.classOf[i] !== a.unranked /* #5508: it keeps its own class */ && a.mode === "element" && isBelow(samples[i], symbol) ? bdlK : a.classOf[i];
-  return { classOf, bdlK };
+  return { classOf, bdlK, labels: a.classes.map((c) => c.plainLabel || c.label) };
 }
 export function niceScaleBar(mPerPx, maxPx = 160) {
   const maxM = mPerPx * maxPx;
