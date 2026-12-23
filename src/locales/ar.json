@@ -17321,5 +17321,7 @@
   "Built from wrong hole paths, while the project was in feet.": "أُنشئ من مسارات ثقوب خاطئة حين كان المشروع بالأقدام.",
   "Built in feet, run again: {names}.": "أُنشئ بالأقدام، أعد التشغيل: {names}.",
   "May be built from wrong hole paths: it records no source.": "ربما بُني من مسارات خاطئة: لا يسجّل مصدره.",
-  "Saved points are in an old CRS: build it again.": "النقاط المحفوظة في نظام إحداثيات قديم: أعد بناءه."
+  "Saved points are in an old CRS: build it again.": "النقاط المحفوظة في نظام إحداثيات قديم: أعد بناءه.",
+  "A density reading counts for the whole sample it lies in.": "تسري قراءة الكثافة على العينة كلها التي تقع فيها.",
+  "{n} interval(s) keep their older values.": "{n} فترة/فترات تحتفظ بقيمها السابقة."
 }
