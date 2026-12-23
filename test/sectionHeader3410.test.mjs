@@ -42,5 +42,5 @@ test("wiring: the title lines, the subtitle's y, the stacked end label", () => {
   assert.match(s, /const \{ titleLines, titleY, subtitleY, topExtra \} = sectionHeaderLayout\(title \|\| tr\("Cross-section"\), subtitleLines, W, PAD, fs, numberRoom\);/);
   assert.match(s, /\{titleLines\.map\(\(l, i\) => <tspan key=\{i\} x=\{PAD\} dy=\{i \? fs\(14\) : 0\}>\{l\}<\/tspan>\)\}/);
   assert.match(s, /<text x=\{PAD\} y=\{subtitleY\}/);
-  assert.match(s, /y=\{stack \? y \+ fs\(12\) : y\}/);
+  assert.match(s, /y=\{rows\.right\}/); // #5377: the rows are lib/sectionHeader.js endRows
 });

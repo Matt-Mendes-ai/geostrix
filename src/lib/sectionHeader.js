@@ -26,3 +26,10 @@ export function sectionHeaderLayout(title, subtitleLines, W, PAD, fs, room = 0) 
 export function stackEndLabels(left, right, W, PAD, px, gap = 12) {
   return textWidth(left, px) + textWidth(right, px) + gap > W - 2 * PAD;
 }
+
+// TASKS.csv #5377 — the baselines under a section's frame: the two end coordinates (B on its own line where stacked) and the axis title,
+// which moves to the bottom edge to make room.
+export function endRows(stack, H, PAD, fs) {
+  const left = H - PAD + 4 + fs(26);
+  return { left, right: stack ? left + fs(11) : left, title: H - fs(stack ? 3.5 : 14) };
+}

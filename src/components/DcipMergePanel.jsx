@@ -6,7 +6,7 @@ import { Play } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
 import { sectionModelsByMethod, sectionSamples, suggestMergeRadius, mergeRequest, unstretchCells, betweenLines, percentile } from "../lib/sectionMerge.js";
 import { runEstimation } from "../lib/estimationClient.js";
-import { logStops, sequentialStops } from "../lib/inversion.js";
+import { conductiveHotStops, spectrumStops } from "../lib/inversion.js";
 import { version as APP_VERSION } from "../../package.json";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
@@ -56,11 +56,11 @@ export default function DcipMergePanel({ numInput }) {
       const cells = betweenLines(unstretchCells(est.cells, req.stretch, kind), samples.points, R);
       if (!cells.length) { setMsg({ ok: false, text: tr("No blocks: no two lines are within {R} m of each other — try a larger radius.", { R }) }); return; }
       const vals = cells.map((k) => k.value);
-      const lo = percentile(vals, 0), hi = percentile(vals, 1), p75 = percentile(vals, 0.75), p98 = percentile(vals, 0.98);
+      const lo = percentile(vals, 0), hi = percentile(vals, 1), p98 = percentile(vals, 0.98);
       const names = models.map((m) => (m.name || "").replace(/^.*— (IP|DC) line /, "")).join(", ");
       const where = addVoxelModelToTab(token, {
         name: `${K.property} — ${K.line} lines merged (${models.length})`, property: K.property, method: `${kind}-merged`, merged: true, source: "simpeg",
-        cells, colorMode: "continuous", stops: kind === "dc" ? logStops(lo, hi) : sequentialStops(0, p98), threshold: kind === "dc" ? lo : p75, opacity: 0.85,
+        cells, colorMode: "continuous", stops: kind === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, p98), threshold: lo, opacity: 0.85,
         params: {
           tool: "Merge of inverted 2D DC/IP lines (inverse-distance, between lines)", lines: names, lineCount: models.length,
           samples: samples.points.length, method: kind === "dc" ? "IDW (power 2) on log10 resistivity" : "IDW (power 2)",
@@ -71,7 +71,7 @@ export default function DcipMergePanel({ numInput }) {
           generatedAt: new Date().toISOString(), app: APP_VERSION, seconds: Math.round((performance.now() - t0) / 1000),
         },
       });
-      setMsg({ ok: true, text: tr("{cells} blocks of {cell} m from {models} lines ({names}), search {R} m across and {v} m vertically.{v2}{v3}", { cells: cells.length.toLocaleString(), cell: req.cell, models: models.length, names, R, v: Math.round(R / req.stretch), v2: kind === "ip" ? tr(" Showing ≥ {p75} mV/V (the top quarter) — use the model's threshold to change it.", { p75: p75.toFixed(1) }) : "", v3: where === "tab" ? tr(" Added to the project it was started in.") : where === "gone" ? tr(" That project was closed — nothing was added.") : "" }) });
+      setMsg({ ok: true, text: tr("{cells} blocks of {cell} m from {models} lines ({names}), search {R} m across and {v} m vertically.{v3}", { cells: cells.length.toLocaleString(), cell: req.cell, models: models.length, names, R, v: Math.round(R / req.stretch), v3: where === "tab" ? tr(" Added to the project it was started in.") : where === "gone" ? tr(" That project was closed — nothing was added.") : "" }) });
     } catch (e) {
       setMsg(e.cancelled ? { ok: true, text: "Cancelled." } : { ok: false, text: e.message });
     } finally { setBusy(null); abortRef.current = null; }
