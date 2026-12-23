@@ -14,7 +14,7 @@ const idList = (list) => list.slice(0, 8).map((c) => c.hole_id ?? "?").join(", "
 export function undergroundCollarsText(u) {
   if (!u?.ids?.size) return null;
   const ids = [...u.ids.keys()];
-  return tr("{n} collar(s) look like underground drilling: {t} by their hole type (UDDH, UG …), {u} starting upward, {d} drilled flat or upward from a station far below a collar nearby ({ids}).", { n: ids.length.toLocaleString(), t: u.typed.toLocaleString(), u: u.upward.toLocaleString(), d: u.under.toLocaleString(), ids: idList(ids.map((hole_id) => ({ hole_id }))) });
+  return tr("{n} collar(s) look like underground drilling: {t} by their hole type (UDDH, UG …), {u} starting upward, {d} at mine levels, by the collars near them ({ids}).", { n: ids.length.toLocaleString(), t: u.typed.toLocaleString(), u: u.upward.toLocaleString(), d: u.under.toLocaleString(), ids: idList(ids.map((hole_id) => ({ hole_id }))) });
 }
 export function collarLevelsText(collars, survey) {
   const ug = undergroundCollars(collars, survey);
@@ -39,7 +39,7 @@ export function collarGroundRecord(collars, survey) {
   const ug = undergroundCollars(collars, survey);
   const b = collarBenches(surfaceCollars(collars, survey));
   const parts = [];
-  if (ug.ids.size) parts.push(`${ug.ids.size} collar(s) set aside as underground drilling (${ug.typed} by hole type, ${ug.upward} starting upward, ${ug.under} drilled flat or upward from a station far below a collar nearby: ${idList([...ug.ids.keys()].map((hole_id) => ({ hole_id })))})`);
+  if (ug.ids.size) parts.push(`${ug.ids.size} collar(s) set aside as underground drilling (${ug.typed} by hole type, ${ug.upward} starting upward, ${ug.under} at mine levels by the collars near them: ${idList([...ug.ids.keys()].map((hole_id) => ({ hole_id })))})`);
   const u = b.untrusted || [];
   if (u.length) parts.push(`${u.length} collar(s) left out whose elevation is not ground (${idList(u)})`);
   if (b.higher.length) parts.push(`${b.higher.length} surface collar(s) with another collar within ${b.planM} m in plan over ${b.rlM} m lower left out of that ground, so the lowest collar is used there (steep ground, benches or a pit: ${idList(b.higher)})`);

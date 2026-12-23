@@ -12420,7 +12420,7 @@
   "The USGS library could not be loaded": "No se pudo cargar la biblioteca del USGS",
   "Or pick a mineral from the USGS spectral library…": "O elija un mineral de la biblioteca espectral del USGS…",
   "USGS Spectral Library Version 7, public domain (Kokaly et al., 2017).": "Biblioteca espectral del USGS, versión 7, dominio público (Kokaly et al., 2017).",
-  "{n} collar(s) look like underground drilling: {t} by their hole type (UDDH, UG …), {u} starting upward, {d} drilled flat or upward from a station far below a collar nearby ({ids}).": "{n} collar(es) parecen de sondajes subterráneos: {t} por su tipo de sondaje (UDDH, UG …), {u} que empiezan hacia arriba, {d} perforados horizontales o hacia arriba desde una estación muy por debajo de un collar cercano ({ids}).",
+  "{n} collar(s) look like underground drilling: {t} by their hole type (UDDH, UG …), {u} starting upward, {d} at mine levels, by the collars near them ({ids}).": "{n} collar(es) parecen de sondajes subterráneos: {t} por su tipo de sondaje (UDDH, UG …), {u} que empiezan hacia arriba, {d} en niveles de mina, por los collares cercanos ({ids}).",
   "They are left out of the ground between the collars.": "Quedan fuera del terreno entre los collares.",
   "They were left out of the terrain; 'Underground collars' can keep them.": "Quedaron fuera del terreno; 'Collares subterráneos' puede conservarlos.",
   "They were kept in the terrain, as chosen under 'Underground collars'.": "Se conservaron en el terreno, como se eligió en 'Collares subterráneos'.",

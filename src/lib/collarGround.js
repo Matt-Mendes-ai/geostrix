@@ -65,6 +65,7 @@ function lookUnderground(collars, survey) {
 //     ground. A pit floor is drilled steeply down and its walls are under 2:1, so pit benches (#2584) are not taken for mine levels.
 // -> { ids: Map hole_id -> why, typed, upward, under }. Kept per collars / survey array like collarsLookUnderground (#2798).
 export const UNDER_PLAN_M = 100, UNDER_RL_M = 30, FLAT_DIP = 10, STATION_M = 10, STATION_RL_M = 5;
+const UP_MIN = 5, UP_SHARE = 0.1, UP_LEVEL_M = 10;
 const UG_TYPE = /^(UG|U\/G|UDD|UDH)|UNDERGROUND/;
 const ugTypeWord = (v) => UG_TYPE.test(String(v ?? "").trim().toUpperCase().replace(/[\s_.-]+/g, ""));
 const typeKeys = new Map(); // attrs key -> is a hole-type column
@@ -104,6 +105,7 @@ function findUnderground(collars, survey) {
     const d0 = Number.isFinite(c.dip) ? c.dip : first.get(c.hole_id)?.dip;
     if (typedUnderground(c)) { ids.set(c.hole_id, "type"); typed++; } else if (d0 < 0) { ids.set(c.hole_id, "upward"); upward++; }
   }
+  const up = collars.filter((c) => ids.get(c?.hole_id) === "upward" && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z));
   const suspect = suspectOf(collars);
   const pts = collars.filter((c) => c?.hole_id != null && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z) && !c.zSuspect && !suspect.has(c.hole_id) && !(c.zAssumed && c.zAssumed !== "terrain"));
   const startDip = (c) => (Number.isFinite(c.dip) ? c.dip : first.get(c.hole_id)?.dip);
@@ -116,6 +118,19 @@ function findUnderground(collars, survey) {
     for (const c of station) {
       if (ids.has(c.hole_id)) continue;
       if (near(gU, UNDER_PLAN_M, c, UNDER_PLAN_M, (o, d) => o.z - c.z > Math.max(UNDER_RL_M, 2 * d))) { ids.set(c.hole_id, "under"); under++; }
+    }
+  }
+  // TASKS.csv #5519 — a mine with no hole type column: where upholes are many (a slip in one dip is not a mine), a collar within UNDER_PLAN_M
+  // of one and no more than UP_LEVEL_M above it starts from the workings too
+  if (up.length >= Math.max(UP_MIN, UP_SHARE * collars.length)) {
+    const g = new Map(), key = (i, j) => i * 67108864 + j;
+    for (const c of up) { const k = key(Math.floor(c.x / UNDER_PLAN_M), Math.floor(c.y / UNDER_PLAN_M)); (g.get(k) || g.set(k, []).get(k)).push(c); }
+    for (const c of pts) {
+      if (ids.has(c.hole_id)) continue;
+      const i = Math.floor(c.x / UNDER_PLAN_M), j = Math.floor(c.y / UNDER_PLAN_M);
+      let by = false;
+      for (let di = -1; di <= 1 && !by; di++) for (let dj = -1; dj <= 1 && !by; dj++) by = (g.get(key(i + di, j + dj)) || NO_CELL).some((o) => c.z - o.z <= UP_LEVEL_M && (o.x - c.x) ** 2 + (o.y - c.y) ** 2 <= UNDER_PLAN_M ** 2);
+      if (by) { ids.set(c.hole_id, "under"); under++; }
     }
   }
   return { ids, typed, upward, under };
