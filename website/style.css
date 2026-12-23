@@ -253,6 +253,9 @@ body.home .wrap.wide { max-width: var(--max); }
 .hero-new { padding: 56px 0 72px; }
 .hero-new .wrap { grid-template-columns: 1fr 1.25fr; }
 .hero-new .btn { margin: 0 0 10px; margin-inline-end: 10px; } /* the two buttons keep a gap when they wrap */
+/* GitHub, YouTube, LinkedIn and XploraHub in a thin row above the menu, phones too */
+header.site .links-out { display: flex; justify-content: flex-end; gap: 22px; max-width: var(--max); margin: 0 auto; padding: 8px 20px 0; }
+header.site .links-out a { font-size: 14px; }
 .facts { padding: 22px 0; border-block-end: 1px solid var(--line); }
 .facts .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .facts p { margin: 0; font-size: 15px; color: var(--muted); }
