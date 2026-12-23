@@ -187,6 +187,13 @@ export function budgetPause(ms = 12, next = () => new Promise((r) => setTimeout(
 // TASKS.csv #5438 — the next task without a timer, for work that pauses often: Chromium holds a repeated setTimeout(0) back 4 ms (a third more time
 // at 12 ms of work each) and a minimized window's by a second. The window paints and answers in between, as with a timer.
 export const nextTask = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+// TASKS.csv #5450 — a generator that yields after each few ms of work, run in one go or with pauses: one code, so one result
+export function runSteps(it) { let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+export async function pacedSteps(it, pause = budgetPause(12, nextTask)) {
+  let r = it.next(), p;
+  while (!r.done) { if ((p = pause())) await p; r = it.next(); }
+  return r.value;
+}
 function* expandSteps(stored) {
   const { n, cols, nested } = stored;
   const keys = Object.keys(cols), C = [];

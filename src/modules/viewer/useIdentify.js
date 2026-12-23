@@ -34,6 +34,7 @@ export function useIdentify(r) {
   }, [clearMarker, r.sceneRef, r.lastActivityRef]);
   const stop = useCallback(() => { setOn(false); setResult(null); clearMarker(); }, [clearMarker]);
   useEffect(() => clearMarker, [clearMarker]);
+  useEffect(() => { setResult(null); clearMarker(); }, [r.projectSeq, clearMarker]); // TASKS.csv #5462 — a New / Open / tab switch: the answer was about another project
 
   const handleViewClick = async (e) => {
     if (!on) return;

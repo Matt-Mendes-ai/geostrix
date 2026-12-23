@@ -15,7 +15,25 @@ export function crossValStats(actual, estimate) {
 export function crossValRows(r, { symbol = "value" } = {}) {
   const rows = [];
   for (let k = 0; k < (r?.n || 0); k++) {
-    rows.push({ hole_id: r.holeIds[k] ?? "", x: r.xyz[3 * k], y: r.xyz[3 * k + 1], z: r.xyz[3 * k + 2], [`${symbol}_actual`]: r.actual[k], [`${symbol}_estimate`]: r.estimate[k], error: r.estimate[k] - r.actual[k] });
+    rows.push({ hole_id: r.holeIds[k] ?? "", x: r.xyz[3 * k], y: r.xyz[3 * k + 1], z: r.xyz[3 * k + 2], [`${symbol}_actual`]: r.actual[k], [`${symbol}_estimate`]: r.estimate[k], error: r.estimate[k] - r.actual[k],
+      [`${symbol}_other_holes_average`]: r.average[k], ...(r.domains ? { domain_logged: r.domains.logged[k] ?? "", domain_used: r.domains.used[k] ?? "" } : {}) }); // #5481
   }
   return rows;
+}
+
+// TASKS.csv #5481 — the run's settings as the CSV's header lines, so a check can be told from another and done again. run: { opts } as the check took them;
+// params: the estimate's record (composites, cap, unit, search ellipsoid).
+const WEIGHTING = { nn: "nearest composite", idw1: "inverse distance", idw2: "inverse distance squared", idw3: "inverse distance cubed", mls1: "moving least squares", ok: "ordinary kriging" };
+export function crossValSettings(run, params = {}) {
+  const o = run?.opts || {}, p = params || {}, t = p.searchTrend, hg = o.highGrade, v = o.method === "ok" ? o.variogram : null;
+  const per = [o.minHoles > 1 ? Math.max(1, Math.ceil(o.maxSamples / o.minHoles)) : null, o.maxPerHole > 0 ? Math.floor(o.maxPerHole) : null].filter((x) => x != null); // perHoleCap's rule (estimation.js imports this file)
+  return [
+    `Search: radius ${p.searchRadiusWasUnlimited ? "not limited" : `${o.searchRadius} m`}, ${o.minSamples} to ${o.maxSamples} composites, at least ${o.minHoles || 1} hole(s)${per.length ? `, at most ${per.reduce((a, b) => Math.min(a, b))} per hole` : ""}`
+      + (t ? `; ellipsoid ${t.ellipsoidM.join(" x ")} m, dip ${t.dip} towards ${t.dipAzimuth}, pitch ${t.pitch}` : "") + (hg ? `; composites at or above ${hg.min}${p.unit ? ` ${p.unit}` : ""} within ${Math.round(hg.radiusM)} m` : "")
+      + (o.restrictToDomain ? `; only composites of the nearest composite's domain${o.noCodeAsDomain ? " (no code: a domain of its own)" : ""}` : ""),
+    `Composites: ${p.compositeLengthM ? `${p.compositeLengthM} m` : "the samples as they are"}${p.capValue != null ? `, capped at ${p.capValue}${p.unit ? ` ${p.unit}` : ""}` : ", not capped"}`,
+    `Weighting: ${WEIGHTING[o.method] || o.method}${/^idw/.test(o.method) && o.lengthWeight !== false ? ", each composite by its length and coverage" : ""} | Transform: ${o.log10 ? "log10, back in data units" : "none"}`,
+    v && Number.isFinite(v.range) ? `Variogram: ${v.model}, nugget ${v.nugget}, sill ${v.sill}, range ${v.range} m. ${v.fitted ? "It was fitted once on every hole, the left-out one's composites too, so the error can read slightly low." : "It was entered, not fitted by the check."}` : null,
+    v && o.drift && o.drift !== "none" ? `Drift: ${o.drift}, refitted without the left-out hole` : null,
+  ].filter(Boolean);
 }

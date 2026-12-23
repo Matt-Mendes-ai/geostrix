@@ -1381,7 +1381,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               CSV case). With no radius every block gets estimated from the whole dataset, which is
               inherently expensive however well the search is indexed. */}
           {searchRadius === 0 && totalBlocksPreview > 25000 && (
-            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{tr("Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use the whole dataset, even far from any sample, and the run can take minutes.", { totalBlocksPreview: totalBlocksPreview.toLocaleString() })}</div>
+            <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "8px 9px", lineHeight: 1.45 }}>{tr("Set a search radius (50 m is the default): with none, all {totalBlocksPreview} blocks use every sample, however far, and the run can take minutes.", { totalBlocksPreview: totalBlocksPreview.toLocaleString() })}</div>
           )}
           {!collars.length && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("No collars loaded — import drillhole collars first.")}</div>}
 
@@ -1538,7 +1538,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               )}
               </CautionFold>
               {result.blocksEstimated > 0 && result.nnCells && <EstimateCheck cells={result.cells} nnCells={result.nnCells} points={result.checkPoints} unit={gradeUnitLabel(symbol, unit) /* #2218: display only */} symbol={symbol} method={result.params.method} epsg={stampEpsg(project)} composited={result.params.composited !== false} />}
-              {result.blocksEstimated > 0 && result.cvRun && <GradeEstimationCrossVal run={result.cvRun} symbol={symbol} unit={unit} method={result.params.method} epsg={stampEpsg(project)} />}{/* #4963 */}
+              {result.blocksEstimated > 0 && result.cvRun && <GradeEstimationCrossVal run={result.cvRun} params={result.params} symbol={symbol} unit={unit} method={result.params.method} epsg={stampEpsg(project)} />}{/* #4963 */}
               {result.blocksEstimated > 0 && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
                   <input placeholder={modelName.trim() ? "" : resultName() /* #1737 — the name the result will get, not the form's current settings */} value={modelName} onChange={(e) => { setModelName(e.target.value); setAdded(false); setAddedSupport(false); }} style={{ ...inp, flex: 1, width: "auto" }} />

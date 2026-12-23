@@ -102,7 +102,7 @@ test("readDXF takes a File; every DXF reader in the app uses it", async () => {
     assert.equal(src(p).match(/readDXF\(file\)/g)?.length, n, p);
     assert.doesNotMatch(src(p), /(parseDXF|dxfToBoundaries|stringsFromDxf)\(await file\.text\(\)/, p);
   }
-  assert.match(src("lib/desktop.js"), /\\\.dxf\$\/i[^\n]*dxfFileContent\(content\)/);
+  assert.match(src("lib/desktop.js"), /\\\.dxf\$\/i[^\n]*dxfFileContentPaced\(content\)/);
 });
 
 // GDAL reads ANSI_1252 as Latin-1: the marks 1252 has at 0x80-0x9F (GeoStrix's own "file — layer") would be control characters in QGIS

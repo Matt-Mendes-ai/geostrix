@@ -172,7 +172,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
     const encNote = pixelNote(encUsed, encGuessed); // #928
     const byteNote = encUsed === "byte" ? " " + tr("8-bit values are picture or raw sensor values, not reflectance: the result ranks pixels within this file only, not comparable with a reflectance product's index.") : ""; // #2124
     if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in
-    onImport({ ...raster, spectralIndex: { expr, bands: map, sensor: isCustom ? null : sensorKey, preset: isCustom ? null : preset.id, ...(encUsed ? { encoding: encUsed } : {}), ...(vegOn ? { vegNdviMax: vegMaxN } : {}) /* #4999 */, ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat, ...(snowStats ? { snow: { scl: snowStats.scl, ndsi: snowStats.ndsi, min: snowStats.min } } : {}) /* #4051 */ } : {}) } }, msg + note + trustNote + encNote + byteNote);
+    onImport({ ...raster, spectralIndex: { ...madeRef.current /* #5472 */, expr, bands: map, sensor: isCustom ? null : sensorKey, preset: isCustom ? null : preset.id, ...(encUsed ? { encoding: encUsed } : {}), ...(vegOn ? { vegNdviMax: vegMaxN } : {}) /* #4999 */, ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat, ...(snowStats ? { snow: { scl: snowStats.scl, ndsi: snowStats.ndsi, min: snowStats.min } } : {}) /* #4051 */ } : {}) } }, msg + note + trustNote + encNote + byteNote);
   };
 
   // TASKS.csv #4826 — a product's rasters (values, then the class map above them), each through the same importer as an index
@@ -191,15 +191,17 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         },
       });
       first ||= msg;
-      rasters.push({ ...raster, ...(out.legend ? { legend: out.legend } : {}), spectralIndex: { ...out.meta?.(), expr: product.formula, bands: map, sensor: sensorKey, preset: product.id, ...(encUsed ? { encoding: encUsed } : {}), ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat } : {}) } });
+      rasters.push({ ...raster, ...(out.legend ? { legend: out.legend } : {}), spectralIndex: { ...madeRef.current /* #5472 */, ...out.meta?.(), expr: product.formula, bands: map, sensor: sensorKey, preset: product.id, ...(encUsed ? { encoding: encUsed } : {}), ...(fetchMode ? { scene: scene.id, date: scene.date, areaLonLat: area.bboxLonLat } : {}) } });
     }
     const encNote = pixelNote(encUsed, encGuessed);
     if (!(await landed(job))) return;
     onImport(rasters, first + (sourceNote || "") + encNote + " " + tr("Not a mineral map."));
   };
 
+  const madeRef = useRef(null); // TASKS.csv #5472 — how this run's values were made
   const run = async () => {
     if (parsed.error) return;
+    madeRef.current = null;
     setBusy(true); setError(null); setMemWarn(null);
     const job = startProjectJob ? startProjectJob({ label: tr("Spectral index") }) : noJob(tr("Spectral index")); // TASKS.csv #3953
     // TASKS.csv #3976 — a scene's download: the bar in the status bar, with Cancel stopping the reads (#3963's signal)
@@ -210,6 +212,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
         if (!scene) return;
         const stack = await fetchSceneStack(scene, area.bboxLonLat, mapRoles, { onProgress: (d, n) => { setProgress({ d, n }); bar?.step("read", d, n, tr("Reading the scene's bands {d} of {n}", { d, n })); }, targetEpsg: tie ? Number(tie.epsg) : epsg, snow: snowOn && source === "sentinel2" ? { min: snowMinN } : false /* #4051 */, tir: smoothTir ? {} : { smooth: false } /* #4052 */, signal: job.signal }); // tie: #2648; signal: #3963 — closing its project stops the download
         const map = Object.fromEntries(mapRoles.map((r) => [r, stack.mapping[r]]));
+        madeRef.current = stack.made ? { made: stack.made } : null; // #5472
         if (product) await makeProducts(stack.file, map, activeSensor, stack.note, job); else await makeIndex(stack.file, map, activeSensor, stack.note, vegRoles.length > 0, job, stack.snow, stack.tir);
       } else {
         if (!file || unmapped.length) return;
@@ -221,6 +224,7 @@ export default function SpectralIndexModal({ epsg, tie = null, defaultElevation,
             onPlan: async ({ needMB }) => { const i = await problemReportInfo().catch(() => null); // #5225 — said before the first band is decoded; kept if the read fails
               setMemWarn(memoryNote(needMB, i?.memoryGB?.free)); } });
           const { out, note: rp } = stackInCrs(st.out, tie ? Number(tie.epsg) : epsg);
+          madeRef.current = { made: { ...st.made, ...(rp ? { resampled: "nearest" } : {}) } }; // #5472
           const f = stackFile(out, `${file.name}.tif`);
           if (product) await makeProducts(f, st.mapping, "sentinel2", st.note + rp, job); else await makeIndex(f, st.mapping, "sentinel2", st.note + rp, vegOn, job);
         } else if (product) await makeProducts(file.file, map, sensor, "", job); else await makeIndex(file.file, map, sensor, "", vegOn, job);

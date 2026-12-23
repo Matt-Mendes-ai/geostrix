@@ -25,6 +25,7 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import * as THREE from "three";
 import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
+import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
 
@@ -293,63 +294,62 @@ export function anisotropyLine(a) {
 // TASKS.csv #1072 (review #1016, performance #5) — the OBJ and DXF text is built in chunks of CHUNK entities from the flat
 // world arrays, each vertex's coordinates formatted ONCE (a vertex is shared by ~6 triangles), one string per entity.
 // The DXF built 29 strings per triangle and formatted every vertex for every face: 24 s and +1.8 GB at 1M triangles.
-// The text is unchanged (test/meshText1072.test.mjs). The app saves the chunks as UTF-8 bytes (surfaceTextBytes) rather
+// The text is unchanged (test/meshText1072.test.mjs). The app saves them as UTF-8 bytes rather
 // than one string of hundreds of MB.
-const CHUNK = 50000;
-function objChunks(name, geometry, origin, provenance, extra) {
-  const { vertices: V, indices: I } = sceneVertsToWorldFlat(geometry, origin);
+// TASKS.csv #5450 — the writers are generators now: each yields its next piece of text (a few ms of work), or null where there is only work to
+// pause after. In one go (the string or `bytes`) or, with `pause`, as a promise of the same bytes with the window answering in between.
+const CHUNK = 1000;
+function* objSteps(name, geometry, origin, provenance, extra) {
+  const { vertices: V, indices: I } = sceneVertsToWorldFlat(geometry, origin, null, true); // typed (#5277): the same numbers
   const head = [`# ${name} — exported from GeoStrix`]; // TASKS.csv #143
   provenanceLines(name, provenance, extra).forEach((l) => head.push(`# ${l}`)); // TASKS.csv #269
   head.push(`o ${sanitizeName(name)}`);
-  const out = [head.join("\n")];
+  yield head.join("\n");
   let buf = [];
-  const flush = () => { if (buf.length) { out.push(buf.join("\n")); buf = []; } };
-  for (let i = 0; i < V.length; i += 3) { buf.push(`v ${V[i].toFixed(4)} ${V[i + 1].toFixed(4)} ${V[i + 2].toFixed(4)}`); if (buf.length >= CHUNK) flush(); }
-  flush();
-  for (let t = 0; t + 2 < I.length; t += 3) { buf.push(`f ${I[t] + 1} ${I[t + 1] + 1} ${I[t + 2] + 1}`); if (buf.length >= CHUNK) flush(); }
-  flush();
-  return { chunks: out, sep: "\n" };
+  const flush = () => { const text = buf.join("\n"); buf = []; return text; };
+  for (let i = 0; i < V.length; i += 3) { buf.push(`v ${V[i].toFixed(4)} ${V[i + 1].toFixed(4)} ${V[i + 2].toFixed(4)}`); if (buf.length >= CHUNK) yield flush(); }
+  if (buf.length) yield flush();
+  for (let t = 0; t + 2 < I.length; t += 3) { buf.push(`f ${I[t] + 1} ${I[t + 1] + 1} ${I[t + 2] + 1}`); if (buf.length >= CHUNK) yield flush(); }
+  if (buf.length) yield flush();
 }
-// the chunks as one UTF-8 file (the separator between chunks, a newline at the end)
-export function surfaceTextBytes({ chunks, sep }) {
-  const enc = new TextEncoder(), parts = chunks.map((c, i) => enc.encode(i ? sep + c : c)), end = enc.encode("\n");
-  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0) + end.length);
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  out.set(end, o);
+// the pieces as one UTF-8 file, each on its own line, a newline at the end
+function* textBytesSteps(pieces) {
+  const enc = new TextEncoder(), parts = [];
+  let n = 0, o = 0;
+  for (const piece of pieces) { if (piece !== null) { const b = enc.encode(`${piece}\n`); parts.push(b); n += b.length; } yield; }
+  const out = new Uint8Array(n);
+  for (const b of parts) { out.set(b, o); o += b.length; yield; }
   return out;
 }
-const joinChunks = ({ chunks, sep }) => chunks.join(sep) + "\n";
+const written = (pieces, { bytes = false, pause = null }) => (pause ? pacedSteps(textBytesSteps(pieces), pause)
+  : bytes ? runSteps(textBytesSteps(pieces)) : [...pieces].filter((x) => x !== null).join("\n") + "\n");
 
 // OBJ — plain text, universally supported. 1-indexed faces per the OBJ spec.
-export function exportSurfaceOBJ(name, geometry, origin, provenance = null, extra = {}, { bytes = false } = {}) {
-  const c = objChunks(name, geometry, origin, provenance, extra);
-  return bytes ? surfaceTextBytes(c) : joinChunks(c);
+export function exportSurfaceOBJ(name, geometry, origin, provenance = null, extra = {}, how = {}) {
+  return written(objSteps(name, geometry, origin, provenance, extra), how);
 }
 
 // TASKS.csv #2928 (7) (review #2876) — GOCAD TSurf (.ts): GeoStrix read GOCAD (#1992) but wrote a surface only as OBJ, DXF, glTF, VTK or
 // OMF. The ASCII TSurf as gocad.js reads it: a HEADER with the name, the coordinate system block (z up: ZPOSITIVE Elevation), one TFACE of
 // VRTX (1-based) and TRGL lines, END; the provenance as '#' comment lines, which GOCAD readers skip. Built in chunks, as OBJ (#1072).
-function tsChunks(name, geometry, origin, provenance, extra) {
-  const { vertices: V, indices: I } = sceneVertsToWorldFlat(geometry, origin);
+function* tsSteps(name, geometry, origin, provenance, extra) {
+  const { vertices: V, indices: I } = sceneVertsToWorldFlat(geometry, origin, null, true); // typed (#5277): the same numbers
   const head = [`# ${name} — exported from GeoStrix`];
   provenanceLines(name, provenance, extra).forEach((l) => head.push(`# ${l}`));
   head.push("GOCAD TSurf 1", "HEADER {", `name:${String(name).replace(/[\r\n}]/g, " ")}`, "}",
     // TASKS.csv #3283 (6) — the coordinate system is named by the project's EPSG code, not 'Default' (the CRS was only a comment line)
     "GOCAD_ORIGINAL_COORDINATE_SYSTEM", `NAME ${extra?.epsg ? `EPSG:${extra.epsg}` : "Default"}`, 'AXIS_NAME "X" "Y" "Z"', 'AXIS_UNIT "m" "m" "m"', "ZPOSITIVE Elevation", "END_ORIGINAL_COORDINATE_SYSTEM", "TFACE");
-  const out = [head.join("\n")];
+  yield head.join("\n");
   let buf = [];
-  const flush = () => { if (buf.length) { out.push(buf.join("\n")); buf = []; } };
-  for (let i = 0; i < V.length; i += 3) { buf.push(`VRTX ${i / 3 + 1} ${V[i].toFixed(4)} ${V[i + 1].toFixed(4)} ${V[i + 2].toFixed(4)}`); if (buf.length >= CHUNK) flush(); }
-  flush();
-  for (let t = 0; t + 2 < I.length; t += 3) { buf.push(`TRGL ${I[t] + 1} ${I[t + 1] + 1} ${I[t + 2] + 1}`); if (buf.length >= CHUNK) flush(); }
-  flush();
-  out.push("END");
-  return { chunks: out, sep: "\n" };
+  const flush = () => { const text = buf.join("\n"); buf = []; return text; };
+  for (let i = 0; i < V.length; i += 3) { buf.push(`VRTX ${i / 3 + 1} ${V[i].toFixed(4)} ${V[i + 1].toFixed(4)} ${V[i + 2].toFixed(4)}`); if (buf.length >= CHUNK) yield flush(); }
+  if (buf.length) yield flush();
+  for (let t = 0; t + 2 < I.length; t += 3) { buf.push(`TRGL ${I[t] + 1} ${I[t + 1] + 1} ${I[t + 2] + 1}`); if (buf.length >= CHUNK) yield flush(); }
+  if (buf.length) yield flush();
+  yield "END";
 }
-export function exportSurfaceTS(name, geometry, origin, provenance = null, extra = {}, { bytes = false } = {}) {
-  const c = tsChunks(name, geometry, origin, provenance, extra);
-  return bytes ? surfaceTextBytes(c) : joinChunks(c);
+export function exportSurfaceTS(name, geometry, origin, provenance = null, extra = {}, how = {}) {
+  return written(tsSteps(name, geometry, origin, provenance, extra), how);
 }
 
 // DXF (ASCII, R12-compatible subset) — one 3DFACE entity per triangle, the standard way to hand a
@@ -359,8 +359,11 @@ export function exportSurfaceTS(name, geometry, origin, provenance = null, extra
 // (10/20/30 .. 13/23/33) even for a triangular face — the 4th vertex is conventionally a repeat of the
 // 3rd, per the DXF spec, not a degenerate/invalid entity.
 // supported (#1103): per-triangle 1 / 0 (explicitSupport.supportedFaces); 0 = extrapolated, written on "<layer>_EXTRAPOLATED"
-export function exportSurfaceDXF(name, geometry, origin, provenance = null, extra = {}, { bytes = false, supported = null } = {}) {
-  const { vertices: V, indices: I } = sceneVertsToWorldFlat(geometry, origin);
+export function exportSurfaceDXF(name, geometry, origin, provenance = null, extra = {}, { supported = null, ...how } = {}) {
+  return written(dxfSteps(name, geometry, origin, provenance, extra, supported), how);
+}
+function* dxfSteps(name, geometry, origin, provenance, extra, supported) {
+  const { vertices: V, indices: I } = sceneVertsToWorldFlat(geometry, origin, null, true); // typed (#5277): the same numbers
   const layer = sanitizeLayerName(name || "SURFACE"); // #1114 — dxf.js's rule
   const head = [];
   // TASKS.csv #269 — group code 999 is the DXF spec's own comment record; readers ignore it, humans
@@ -369,20 +372,18 @@ export function exportSurfaceDXF(name, geometry, origin, provenance = null, extr
   head.push(...DXF_R12_HEADER, "0", "SECTION", "2", "ENTITIES");
   // #1072 — each vertex's three coordinates, formatted once, as the text after each group code
   const nv = V.length / 3, X = new Array(nv), Y = new Array(nv), Z = new Array(nv);
-  for (let i = 0; i < nv; i++) { X[i] = V[3 * i].toFixed(4); Y[i] = V[3 * i + 1].toFixed(4); Z[i] = V[3 * i + 2].toFixed(4); }
+  for (let i = 0; i < nv; i++) { X[i] = V[3 * i].toFixed(4); Y[i] = V[3 * i + 1].toFixed(4); Z[i] = V[3 * i + 2].toFixed(4); if ((i & 2047) === 2047) yield null; }
   const pre = `0\n3DFACE\n8\n${layer}\n`, preX = `0\n3DFACE\n8\n${`${layer}_EXTRAPOLATED`.slice(0, 255)}\n`; // #1103
-  const out = [head.join("\n")];
+  yield head.join("\n");
   let buf = [];
   for (let t = 0; t + 2 < I.length; t += 3) {
     const a = I[t], b = I[t + 1], c = I[t + 2];
     // the repeated 3rd vertex (13/23/33) is standard for a triangular 3DFACE
     buf.push(`${supported && !supported[t / 3] ? preX : pre}10\n${X[a]}\n20\n${Y[a]}\n30\n${Z[a]}\n11\n${X[b]}\n21\n${Y[b]}\n31\n${Z[b]}\n12\n${X[c]}\n22\n${Y[c]}\n32\n${Z[c]}\n13\n${X[c]}\n23\n${Y[c]}\n33\n${Z[c]}`);
-    if (buf.length >= CHUNK) { out.push(buf.join("\n")); buf = []; }
+    if (buf.length >= CHUNK) { yield buf.join("\n"); buf = []; }
   }
-  if (buf.length) out.push(buf.join("\n"));
-  out.push("0\nENDSEC\n0\nEOF");
-  const c = { chunks: out, sep: "\n" };
-  return bytes ? surfaceTextBytes(c) : joinChunks(c);
+  if (buf.length) yield buf.join("\n");
+  yield "0\nENDSEC\n0\nEOF";
 }
 
 // glTF (binary .glb) — via three.js's own GLTFExporter, which handles the format's chunk/JSON/buffer

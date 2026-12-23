@@ -56,7 +56,7 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
   // as written instead of "Â°" (GeoStrix's own importer strips it, as do GDAL / QGIS)
   if (/\.csv$/i.test(suggestedName || "") && encoding !== "base64" && typeof content === "string" && !content.startsWith("﻿")) content = "﻿" + content;
   // TASKS.csv #5369 — every DXF export is written here: in a code page its header names when it has letters outside plain ASCII
-  if (/\.dxf$/i.test(suggestedName || "") && encoding !== "base64") content = (await import("./dxfEncode.js")).dxfFileContent(content);
+  if (/\.dxf$/i.test(suggestedName || "") && encoding !== "base64") content = await (await import("./dxfEncode.js")).dxfFileContentPaced(content); // paced: #5450
   if (d) {
     let res;
     try { res = await d.saveFile({ suggestedName, filters, content, encoding, project, avoid }); } catch (err) { res = { ok: false, error: String(err?.message || err).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") }; }
