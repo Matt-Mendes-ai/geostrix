@@ -17296,6 +17296,5 @@
   "Turn over 90°.": "انعطاف فوق 90°.",
   "Legs too short.": "الأضلاع قصيرة جدًا.",
   "other CRS": "نظام إحداثيات آخر",
-  "Unrolled along a bent line · {v2}{v3} · elevation in m": "مقطع مفرود على طول خط منكسر · {v2}{v3} · الارتفاع بالمتر",
-  "Unrolled along a bent line · {v2}{v3} · RL in m": "مقطع مفرود على طول خط منكسر · {v2}{v3} · المنسوب النسبي RL بالمتر"
+  "Unrolled along a bent line": "مقطع مفرود على طول خط منكسر"
 }
