@@ -3,7 +3,8 @@
 // every line has it, and the result's cells filtered by support and size
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lineIn3d, suggest3d, build3dRequest, cells3d } from "../src/lib/dcip3d.js";
+import { lineIn3d, suggest3d, build3dRequest } from "../src/lib/dcip3d.js";
+import { block3d, blockCells } from "../src/lib/dcip3dBlock.js";
 
 // a pole-dipole line due east from (1000, 5000): electrodes every 25 m, stations with elevations falling 1 m per 25 m
 const line = (name, y, extra = {}) => ({
@@ -55,22 +56,21 @@ test("#643 terrain: the ground under a line without stations, and samples under 
   assert.ok(r.topo.every((p) => p[2] === 800));
 });
 
-test("#643 result cells: the support cutoff and the padding cells left out", () => {
-  // three cells side by side (columns 25 m apart, #926: each column judged on its own), the third a padding cell
-  const result = { cells: { x: [12.5, 37.5, 500], y: [12.5, 12.5, 500], z: [0, 0, 0], dx: [25, 25, 400], dy: [25, 25, 400], dz: [12.5, 12.5, 200], resistivity: [10, 20, 30], support: [0.5, 0.001, 0.5] } };
-  assert.deepEqual(cells3d(result, "resistivity", { cutoff: 0.005, maxCell: 50 }).map((c) => c.value), [10]);
-  assert.equal(cells3d(result, "resistivity", { cutoff: 0 }).length, 3);
-  assert.deepEqual(cells3d(result, "chargeability"), []);
+test("#643 result cells: nothing outside the survey's area, nothing for a field the run did not give", () => {
+  const result = { cells: { x: [12.5, 37.5, 500], y: [12.5, 12.5, 500], z: [-6, -6, -6], dx: [25, 25, 400], dy: [25, 25, 400], dz: [12.5, 12.5, 200], resistivity: [10, 20, 30], support: [0.5, 0.5, 0.5] } };
+  const request = { readings: [[0, 12.5, 0, 25, 12.5, 0, 50, 12.5, 0, null, null, null]], topo: [], mesh: { core: 12.5, depth: 25 } };
+  const block = block3d(result, request, ["resistivity"]);
+  assert.ok(blockCells(block, "resistivity").every((c) => c.x > -50 && c.x < 100 && c.y > -40 && c.y < 65));
+  assert.deepEqual(blockCells(block, "chargeability"), []);
 });
 
-test("#926 the 3D cutoff is a depth-of-investigation envelope per column, across octree cell sizes", () => {
-  // one column of 25 m cells over a 50 m cell: support wobbles (0.03, 0.01, 0.04) then fades (0.005 in the 50 m cell)
-  const result = { cells: {
-    x: [12.5, 12.5, 12.5, 25], y: [12.5, 12.5, 12.5, 25], z: [-6.25, -18.75, -31.25, -62.5], dx: [25, 25, 25, 50], dy: [25, 25, 25, 50], dz: [12.5, 12.5, 12.5, 50],
-    resistivity: [1, 2, 3, 4], support: [0.03, 0.01, 0.04, 0.005] } };
-  // at 0.02: the weak cell between two seen ones stays (no hole), the deep 50 m cell under the deepest seen one goes
-  assert.deepEqual(cells3d(result, "resistivity").map((c) => c.value), [1, 2, 3]);
-  assert.deepEqual(cells3d(result, "resistivity", { cutoff: 0.035 }).map((c) => c.value), [1, 2, 3]);
-  assert.deepEqual(cells3d(result, "resistivity", { cutoff: 0.05 }).map((c) => c.value), []);
-  assert.equal(cells3d(result, "resistivity", { cutoff: 0.001 }).length, 4);
+test("#926 the 3D cutoff is a depth-of-investigation envelope per column", () => {
+  // one column: support wobbles (0.03, 0.01, 0.04) then fades (0.005)
+  const col = (support) => ({ dx: 25, dz: 12.5, columns: [{ i: 0, j: 0, x: 12.5, y: 12.5, ground: 0, cells: support.map((s, k) => ({ z: -6.25 - 12.5 * k, support: s, values: { r: k + 1 } })) }] });
+  const block = col([0.03, 0.01, 0.04, 0.005]), kept = (cut) => blockCells(block, "r", cut).map((c) => c.value);
+  // at 0.02: the weak cell between two seen ones stays (no hole), the one under the deepest seen one goes
+  assert.deepEqual(kept(0.02), [1, 2, 3]);
+  assert.deepEqual(kept(0.035), [1, 2, 3]);
+  assert.deepEqual(kept(0.05), []);
+  assert.equal(kept(0.001).length, 4);
 });

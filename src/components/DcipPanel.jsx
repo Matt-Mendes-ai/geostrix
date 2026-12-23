@@ -22,7 +22,7 @@ import { isTqipdbPlot, isZongeGdd, flipPoleRows, flipPoleReadings } from "../lib
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #322 — a saved line (and its inversion) is not in Undo
 import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js";
 import { version as APP_VERSION } from "../../package.json";
-import { logStops, sequentialStops, divergingStops, fitVerdict, ipFitOf, ipFitStored, outsideDataRange } from "../lib/inversion.js"; // ipFitOf: #970, shared with the 3D panel; outsideDataRange: #2072
+import { conductiveHotStops, spectrumStops, divergingStops, fitVerdict, ipFitOf, ipFitStored, outsideDataRange } from "../lib/inversion.js"; // ipFitOf: #970, shared with the 3D panel; outsideDataRange: #2072
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { pythonHealth, ensureSidecarUp, saveFile, safeFileName } from "../lib/desktop.js"; // safeFileName: #1114
 import { colorForVoxelValue } from "../lib/layers.js";
@@ -737,7 +737,7 @@ function SectionResult({ last, cutoff, epsg, large = false }) {
   // set by cells the data barely see) while the data spanned 1.1: the geology sat in one orange band. Same range as the exported image
   // (#1096): the 2nd-98th percentile of the cells the data see; values beyond take the end colours.
   const ramp = useMemo(() => rampRange(vals, env, cutoff, field === "resistivity"), [vals, env, cutoff, field]);
-  const model = field === "resistivity" ? { stops: logStops(ramp.lo, ramp.hi), colorMode: "continuous" } : { stops: sequentialStops(0, ramp.hi), colorMode: "continuous" };
+  const model = field === "resistivity" ? { stops: conductiveHotStops(ramp.lo, ramp.hi), colorMode: "continuous" } : { stops: spectrumStops(0, ramp.hi), colorMode: "continuous" };
   return (
     <div style={{ marginTop: 10 }}>
       <div className="ge-section-label">{tr("Result — {name}", { name: last.name })}</div>
@@ -804,7 +804,7 @@ function DataFit({ obs, result }) {
   const worst = worstReadings(rows, 3);
   const vals = rows.flatMap((x) => [x.obs, x.pred]).filter(Number.isFinite);
   const lo = arrMin(vals), hi = arrMax(vals);
-  const valModel = { stops: k === "dc" ? logStops(lo, hi) : sequentialStops(Math.min(0, lo), hi), colorMode: "continuous" };
+  const valModel = { stops: k === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(Math.min(0, lo), hi), colorMode: "continuous" };
   const resModel = { stops: divergingStops(3), colorMode: "continuous" };
   const W = 300, H = 80;
   const smin = arrMin(rows.map((x) => x.s)), smax = arrMax(rows.map((x) => x.s)), dmax = arrMax(rows.map((x) => x.depth)) || 1;
@@ -863,7 +863,7 @@ function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRh
       // #2073 — the observed resistivity voxel on the same 2nd-98th percentile as the section and the extrapolated voxel (its min / max set the
       // colours and the legend; the range filter keeps every cell, VoxelRangeRow)
       if (kind === "extrapolated" || method === "dc") { lo = percentile(vals, 0.02); hi = percentile(vals, 0.98); }
-      const stops = method === "dc" ? logStops(lo, hi) : sequentialStops(0, kind === "observed" ? percentile(vals, 0.98) : hi); // p98: a few spikes do not wash the line out
+      const stops = method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, kind === "observed" ? percentile(vals, 0.98) : hi); // p98: a few spikes do not wash the line out
       const ipFit = method === "ip" && result.ip ? { ip: { phiD: result.ip.phi_d, target: result.ip.target ?? result.target /* #2704 */, ...ipFitStored(result) } } : {};
       out.push({
         source: "simpeg", colorMode: "continuous", method, property, cells, min: lo, max: hi, stops,
