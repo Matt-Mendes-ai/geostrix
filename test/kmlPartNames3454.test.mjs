@@ -24,5 +24,5 @@ test("the second import of a file is numbered; the KML route and both import rou
   assert.equal(uniqueName("claims", ["claims", "claims (2)"]), "claims (3)");
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.equal((g.match(/uniqueName\((fileStem\(file\.name\)|c\.name), boundaries\.map\(\(b\) => b\.name\)\) \/\* #3455 \*\//g) || []).length, 2);
-  assert.match(g, /return \{ polylines, closedFlags, featureOf, attributes, \.\.\.\(partNames \? \{ partNames \} : \{\}\), note: withLonLatSource/);
+  assert.match(g, /return \{ polylines, closedFlags, featureOf, attributes, \.\.\.\(partNames \? \{ partNames \} : \{\}\), note: \[withLonLatSource/);
 });

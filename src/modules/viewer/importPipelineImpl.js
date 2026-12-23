@@ -235,7 +235,14 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, unreadNotice(file, err)]);
   });
   // TASKS.csv #4127 — one reader for a KML / KMZ / GPX / GeoJSON as map layers: the dialog's button above, and a .gpx / .geojson dropped on the 3D View
-  const addLonLatFile = (file) => lonLatMapLayers(file).then(async (layers) => { if (!layers.length) { setNotices((p) => [...p, asFailure(notice("{name}: no usable line / polygon features.", { name: file.name }))]); return; } for (const l of layers) await sendToMapLayers(file, l); }).catch((e) => setNotices((p) => [...p, unreadNotice(file, e?.message)]));
+  const addLonLatFile = async (file) => {
+    try {
+      const layers = await lonLatMapLayers(file);
+      if (!layers.length) setNotices((p) => [...p, asFailure(notice("{name}: no usable line / polygon features.", { name: file.name }))]);
+      for (const l of layers) await sendToMapLayers(file, l);
+      if (layers.damaged?.length) { const hurt = (await import("../../lib/gpxGeojson.js")).damagedSaid(layers.damaged); setNotices((p) => [...p, { text: `${file.name}: ${hurt.text}.`, level: "error", more: hurt.more }]); } // TASKS.csv #5418
+    } catch (e) { setNotices((p) => [...p, unreadNotice(file, e?.message)]); }
+  };
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
 
   const openImportModal = (file, forceTarget, chosenLayer = null) => {

@@ -24,16 +24,21 @@ const badCell = (column, row) => tr("Invalid result: column {column}, row {row}.
 const CELL_COLUMNS = { inversion: ["x", "y", "z", "dx", "dy", "dz", "value", "support"], dcip2d: ["s", "z", "ds", "dz", "resistivity", "support"], dcip3d: ["x", "y", "z", "dx", "dy", "dz", "resistivity", "support"] };
 const SIZE_COLUMNS = new Set(["dx", "dy", "dz", "ds"]), MAY_BE_BLANK = new Set(["chargeability", "doi", "inc", "dec"]);
 // -> the message naming the first column and row that don't fit, or null
+// TASKS.csv #5420 (Codex review 2, A2-025) — an inversion with no cells is refused too (it was added as a finished, empty result); a blank in an
+// optional column is null or NaN, never text
 export function badResultCells(data) {
-  const cells = data?.cells;
-  if (!cells || typeof cells !== "object" || Array.isArray(cells)) return null;
+  const cells = data?.cells, needed = CELL_COLUMNS[data?.kind];
+  if (!cells || typeof cells !== "object" || Array.isArray(cells)) return needed ? tr("Invalid result: no cells.") : null;
+  if (needed && ![...needed, ...Object.keys(cells)].some((k) => cells[k]?.length > 0)) return tr("Invalid result: no cells.");
+  for (const k of MAY_BE_BLANK) if (cells[k] != null && !Array.isArray(cells[k])) return badCell(k, 1);
   const names = [...new Set([...(CELL_COLUMNS[data.kind] || []), ...Object.keys(cells).filter((k) => Array.isArray(cells[k]))])];
   const length = (k) => (Array.isArray(cells[k]) ? cells[k].length : 0), seen = names.map(length);
   const n = seen.reduce((best, l) => (seen.filter((x) => x === l).length > seen.filter((x) => x === best).length ? l : best), seen[0] || 0);
   for (const k of names) {
     if (length(k) !== n) return badCell(k, Math.min(length(k), n) + 1);
-    if (MAY_BE_BLANK.has(k)) continue;
-    const i = cells[k].findIndex((v) => !Number.isFinite(v) || (SIZE_COLUMNS.has(k) && v <= 0));
+    if (!n) return badCell(k, 1); // #5420 — most columns are empty
+    const blank = MAY_BE_BLANK.has(k);
+    const i = cells[k].findIndex((v) => (blank ? !(v == null || Number.isNaN(v) || Number.isFinite(v)) : !Number.isFinite(v) || (SIZE_COLUMNS.has(k) && v <= 0)));
     if (i >= 0) return badCell(k, i + 1);
   }
   return null;

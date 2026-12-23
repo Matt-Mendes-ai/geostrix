@@ -8,7 +8,7 @@ import Papa from "papaparse";
 import { requestTableSubset as requestTableSubsetEv } from "./tableSubsetRequest.js"; // TASKS.csv #2177
 import { makeCompositor } from "./compositeOnRead.js"; // TASKS.csv #2345
 import { makeLogReader } from "./logOnRead.js"; // TASKS.csv #3038
-import { normalizeCommaDecimals } from "./numberLocale.js";
+import { normalizeCommaDecimals, commaColumns, commaConverter } from "./numberLocale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { stackedHeader } from "./stackedHeader.js"; // TASKS.csv #4146
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #3031
@@ -301,13 +301,18 @@ function typingRule(text) {
   const idLike = ID_LIKE_VALUE_IN.test(text) ? idLikeColumns(text) : null; // #1071 — only scanned when such a value exists
   return (field) => { let v = typed.get(field); if (v === undefined) { v = !isIdentifierHeader(field) && !idLike?.has(field); typed.set(field, v); } return v; };
 }
+// TASKS.csv #5424 — a composite takes the rows as they are read, so what is a decimal comma has to be known before the first of them: '1,5' reached it
+// as text (one cell stood for the mean, and a row From '0,5' was left out). Only a text that can hold one is read twice; the first time, its columns
+// are judged by the usual rule (numberLocale.js) over the same rows.
+const mayHoldComma = (text, delimiter) => (delimiter === "," ? QUOTED_COMMA_NUMBER.test(text) : /\d,\d/.test(text));
+const NO_COMMA = { row: () => {}, note: () => "" };
 // the rows from Papa's result: comma decimals, the notes; shared by both readers (#3544)
-function tableEpilogue(res, text, { spaced, preamble, banner, sl3, headerless }, extra) {
+function tableEpilogue(res, text, { spaced, preamble, banner, sl3, headerless }, extra, comma = null) { // comma: #5424
   // TASKS.csv #600 (40958Z, performance) — in a COMMA-delimited file a comma-decimal value can only exist quoted
   // ("1,5"), so when the raw text has no quoted comma number the column-by-column scan (every row x column:
   // 1.4 s of a 4.4 s parse on an 83,670 x 109 assay export) is skipped. Semicolon / tab files are scanned as before.
   const commaFree = res.meta.delimiter === "," && !QUOTED_COMMA_NUMBER.test(text);
-  const { rows, note } = commaFree ? { rows: res.data, note: "" } : normalizeCommaDecimals(res.data);
+  const { rows, note } = comma || commaFree ? { rows: res.data, note: comma?.note() || "" } : normalizeCommaDecimals(res.data, { open: res.meta.delimiter !== "," }); // open: #5427
   const pre = banner ? tr("The first row was a banner of group names over the field names: the second row is used as the header.") : preamble ? tr("Skipped {n} line(s) of notes above the header row.", { n: preamble }) : headerless ? tr("This table has no header row (its first row is data): its {n} columns are named Column 1, Column 2 and so on. Say what each one is when you map the columns.", { n: headerless }) : ""; // #1666; #1665; headerless: #4067
   const sp = spaced != null ? tr("Read as a space-separated table ({n} columns).", { n: (res.meta.fields || []).length }) : ""; // #2017
   return { rows, headers: res.meta.fields || [], note: [note, sl3, pre, sp].filter(Boolean).join(" "), errors: res.errors || [], ...extra };
@@ -321,28 +326,36 @@ export function parseTableText(text, { comments = "#", columnar = false, keep = 
   const dynamicTyping = typingRule(text);
   let res, droppedByHole = 0;
   const hf = holes?.col && holes.ids ? { col: holes.col, ids: new Set([...holes.ids].map((v) => String(v).trim())) } : null; // #2321
-  let composited = null, logTable = null;
+  let composited = null, logTable = null, comma = null;
   const fast = logRead && !keep?.length && !hf && !composite ? fastLogScan(text, logRead, dynamicTyping) : null; // #3156 — a plain log, scanned
   if (fast) { res = { data: fast.data, errors: fast.errors, meta: fast.meta }; logTable = fast.logTable; }
   else if (keep?.length || hf || composite || logRead) { // #2177 — row by row, each row cut to the kept columns at once, so the dropped ones never accumulate; #2321 — other holes' rows too
     const want = keep?.length ? new Set([...keep, ...(composite ? [composite.hole, composite.from, composite.to] : [])]) : null, data = [], errors = []; // #2345 — the composite's own columns are always read
     const comp = composite ? makeCompositor(composite) : null; // #2345 — each kept row goes into its hole's bins instead of the row list
     const lr = logRead ? makeLogReader(logRead) : null; // #3038 — each row into the log's typed columns
-    let fields = null, kept = null;
-    const meta = Papa.parse(text, { header: true, dynamicTyping, skipEmptyLines: true, comments: false, step: (r) => {
+    let fields = null, kept = null, tally = null;
+    const read = () => Papa.parse(text, { header: true, dynamicTyping, skipEmptyLines: true, comments: false, step: (r) => {
       if (!kept) { fields = r.meta.fields || []; kept = want ? fields.filter((f) => want.has(f)) : fields; }
-      if (r.errors?.length) errors.push(...r.errors);
-      if (hf && !hf.ids.has(String(r.data[hf.col] ?? "").trim())) { droppedByHole++; return; }
+      if (r.errors?.length && !tally) errors.push(...r.errors);
+      if (hf && !hf.ids.has(String(r.data[hf.col] ?? "").trim())) { if (!tally) droppedByHole++; return; }
+      if (tally) { for (const f of kept) tally.cell(f, r.data[f]); return; }
       const o = {}; for (const f of kept) o[f] = r.data[f];
+      if (comma) comma.row(o);
       if (lr) lr.add(o); else if (comp) comp.add(o); else data.push(o);
     } }).meta;
+    if (comp) {
+      comma = NO_COMMA;
+      const delimiter = /\d,\d/.test(text) ? Papa.parse(text, { header: true, skipEmptyLines: true, comments: false, preview: 1 }).meta.delimiter : null;
+      if (delimiter && mayHoldComma(text, delimiter)) { tally = commaColumns({ open: delimiter !== "," }); read(); comma = commaConverter(tally.found()); tally = null; }
+    }
+    const meta = read();
     let out = data;
     if (comp) { const f = comp.finish(); out = f.rows; composited = f.stats; }
     if (lr) { const f = lr.finish(); out = f.sample; logTable = f.table; } // #3038 // #2345 — never push(...rows): 150,000 composites overflowed the stack
     res = { data: out, errors, meta: { ...meta, fields: kept || (meta.fields || []).filter((f) => !want || want.has(f)) } };
     void fields;
   } else res = Papa.parse(text, { header: true, dynamicTyping, skipEmptyLines: true, comments: false });
-  return tableEpilogue(res, text, prep, { ...(hf ? { droppedByHole } : {}), ...(composited ? { composited } : {}), ...(logTable ? { logTable } : {}) });
+  return tableEpilogue(res, text, prep, { ...(hf ? { droppedByHole } : {}), ...(composited ? { composited } : {}), ...(logTable ? { logTable } : {}) }, comma);
 }
 
 // TASKS.csv #3544 — the same read of a plain table (no column / hole subset, no compositing, no log, not held as columns, no quote character
@@ -563,7 +576,22 @@ export async function confirmTableSize(file, { budget = TABLE_MEMORY_BUDGET, con
 // space-separated test (#2017, then every line re-joined), the id-like column scan (#1071, its first 2,000 lines as before); comma
 // decimals are looked for in every part. -> parseTableText's { rows, headers, note, errors, droppedByHole?, composited? } + { encoding, parts }
 const ENCODING_PROBE = 16 << 20, FIRST_PART_MIN = 256 << 10;
-export async function parseTableChunks(chunks, { comments = "#", keep = null, holes = null, composite = null, logRead = null } = {}) { // logRead: #3038
+// #5424 — chunks may be a function that gives the pieces anew: a composite of a file with decimal commas is read twice more (which columns, then
+// the composite). A one-time iterable is held for that.
+export async function parseTableChunks(chunks, opts = {}) {
+  const pieces = typeof chunks === "function" ? chunks : null;
+  if (!opts.composite) return readChunks(pieces ? pieces() : chunks, opts);
+  let held = null;
+  if (!pieces) { held = []; for await (const c of chunks) held.push(c); }
+  const again = pieces || (() => held);
+  const out = await readChunks(again(), opts);
+  if (!out.commas) return out;
+  const tally = commaColumns({ open: out.open });
+  await readChunks(again(), opts, { tally });
+  return readChunks(again(), opts, { comma: commaConverter(tally.found()) });
+}
+// tally: the rows are only judged for decimal commas; comma: the columns that have them. A composite that meets one with neither stops: { commas: true }
+async function readChunks(chunks, { comments = "#", keep = null, holes = null, composite = null, logRead = null } = {}, { tally = null, comma = null } = {}) { // logRead: #3038
   const it = chunks[Symbol.asyncIterator] ? chunks[Symbol.asyncIterator]() : chunks[Symbol.iterator]();
   const headBufs = []; let headLen = 0, done = false;
   while (headLen < ENCODING_PROBE) { const r = await it.next(); if (r.done) { done = true; break; } headBufs.push(r.value); headLen += r.value.length; }
@@ -575,12 +603,14 @@ export async function parseTableChunks(chunks, { comments = "#", keep = null, ho
   const comp = composite ? makeCompositor(composite) : null;
   const lr = logRead ? makeLogReader(logRead) : null; // #3038
   const data = [], errors = [];
-  let kept = null, droppedByHole = 0, headerLine = null, newline = "\n", delimiter, spaced = false, preamble = 0, banner = false, typedBy = null, commaSeen = false, parts = 0;
+  let kept = null, droppedByHole = 0, headerLine = null, newline = "\n", delimiter, spaced = false, preamble = 0, banner = false, typedBy = null, commaSeen = false, parts = 0, stopped = false;
   const step = (r) => {
     if (!kept) kept = want ? (r.meta.fields || []).filter((f) => want.has(f)) : (r.meta.fields || []);
     if (r.errors?.length) errors.push(...r.errors);
     if (hf && !hf.ids.has(String(r.data[hf.col] ?? "").trim())) { droppedByHole++; return; }
+    if (tally) { for (const f of kept) tally.cell(f, r.data[f]); return; }
     const o = {}; for (const f of kept) o[f] = r.data[f];
+    if (comma) comma.row(o);
     if (lr) lr.add(o); else if (comp) comp.add(o); else data.push(o);
   };
   const parsePart = (text) => {
@@ -604,6 +634,7 @@ export async function parseTableChunks(chunks, { comments = "#", keep = null, ho
     if (!commaSeen && QUOTED_COMMA_NUMBER.test(text)) commaSeen = true;
     const meta = Papa.parse(text, { header: true, dynamicTyping: typedBy, skipEmptyLines: true, comments: false, ...(delimiter ? { delimiter, newline: spaced ? "\n" : newline } : {}), step }).meta;
     delimiter = delimiter || meta.delimiter;
+    if (comp && !tally && !comma && mayHoldComma(text, delimiter)) stopped = true;
   };
   // cut at the last line end outside quotes ("" inside a quoted cell toggles twice: the parity stays right)
   let carry = "";
@@ -617,16 +648,19 @@ export async function parseTableChunks(chunks, { comments = "#", keep = null, ho
     carry = buf.slice(cut + 1); buf = buf.slice(0, cut + 1);
     if (buf.trim()) parsePart(buf);
   };
-  for (const b of headBufs) feed(dec.decode(b, { stream: true }), false);
+  for (const b of headBufs) if (!stopped) feed(dec.decode(b, { stream: true }), false);
   headBufs.length = 0;
-  while (!done) { const r = await it.next(); if (r.done) break; feed(dec.decode(r.value, { stream: true }), false); }
-  feed(dec.decode(), true);
+  while (!done && !stopped) { const r = await it.next(); if (r.done) break; feed(dec.decode(r.value, { stream: true }), false); }
+  if (!stopped) feed(dec.decode(), true);
+  if (stopped) return { commas: true, open: delimiter !== "," };
+  if (tally) return null;
   let rows = data;
   let composited = null, logTable = null;
   if (comp) { const f = comp.finish(); rows = f.rows; composited = f.stats; }
   if (lr) { const f = lr.finish(); rows = f.sample; logTable = f.table; } // #3038
   let cnote = "";
-  if (delimiter !== "," || commaSeen) ({ rows, note: cnote } = normalizeCommaDecimals(rows)); // #600 — only where a comma decimal can exist
+  if (comp) cnote = comma?.note() || ""; // #5424 — converted before the composite
+  else if (delimiter !== "," || commaSeen) ({ rows, note: cnote } = normalizeCommaDecimals(rows, { open: delimiter !== "," })); // #600 — only where a comma decimal can exist
   const pre = banner ? tr("The first row was a banner of group names over the field names: the second row is used as the header.") : preamble ? tr("Skipped {n} line(s) of notes above the header row.", { n: preamble }) : "";
   const headers = kept || [];
   const sp = spaced ? tr("Read as a space-separated table ({n} columns).", { n: headers.length }) : "";
@@ -698,10 +732,13 @@ function subsetNote(out, opts) {
 // TASKS.csv #2345 — what the composite did, said with the rows (the import notice carries it)
 export function compositeNote(st) {
   if (!st) return "";
-  return [tr("Composited to {L} m as the file was read: {n} interval(s) of {h} hole(s) became {m} composite(s), each the length-weighted mean of its numeric columns ({cols}) and, for a text column, the value over most of its length; a hole's last composite stops where its intervals stop.", { L: st.lengthM, n: st.rowsIn.toLocaleString(), h: st.holes.toLocaleString(), m: st.composites.toLocaleString(), cols: st.numeric.slice(0, 8).join(", ") + (st.numeric.length > 8 ? ", ..." : "") || tr("none") }),
-    st.textInNumeric ? tr("{n} text value(s) in numeric columns (such as below-detection entries) were left out of the means.", { n: st.textInNumeric.toLocaleString() }) : "",
-    st.skipped ? tr("{n} row(s) with no hole, or no From / To with From above To, were left out ({ids}).", { n: st.skipped.toLocaleString(), ids: st.skippedIn.slice(0, 5).join(", ") + (st.skippedIn.length > 5 ? ", ..." : "") || "?" }) : "",
-    st.notTogether.length ? tr("{n} hole(s) had rows in more than one place in the file ({ids}): their intervals were composited together by depth.", { n: st.notTogether.length, ids: st.notTogether.slice(0, 5).join(", ") + (st.notTogether.length > 5 ? ", ..." : "") }) : "",
+  return [tr("Composited to {L} m as the file was read: {n} interval(s) of {h} hole(s) became {m} composite(s), each the length-weighted mean of its numeric columns ({cols}) and, for a text column, the value over most of its length.", { L: st.lengthM, n: st.rowsIn.toLocaleString(), h: st.holes.toLocaleString(), m: st.composites.toLocaleString(), cols: st.numeric.slice(0, 8).join(", ") + (st.numeric.length > 8 ? ", ..." : "") || tr("none") }),
+    st.below ? tr("{n} below-detection value(s) counted at half the limit.", { n: st.below.toLocaleString() }) : "", // #5415
+    st.over ? tr("{n} over-limit value(s) counted at the limit.", { n: st.over.toLocaleString() }) : "",
+    st.noData ? tr("{n} no-data value(s) left out.", { n: st.noData.toLocaleString() }) : "", // #5423
+    st.textInNumeric ? tr("{n} text value(s) in numeric columns left out.", { n: st.textInNumeric.toLocaleString() }) : "",
+    st.skipped ? tr("{n} row(s) with no hole, or no From / To with From above To, left out ({ids}).", { n: st.skipped.toLocaleString(), ids: st.skippedIn.slice(0, 5).join(", ") + (st.skippedIn.length > 5 ? ", ..." : "") || "?" }) : "",
+    st.notTogether.length ? tr("{n} hole(s) had rows in more than one place in the file ({ids}): composited together by depth.", { n: st.notTogether.length, ids: st.notTogether.slice(0, 5).join(", ") + (st.notTogether.length > 5 ? ", ..." : "") }) : "",
   ].filter(Boolean).join(" ");
 }
 
