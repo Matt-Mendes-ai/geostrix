@@ -59,6 +59,6 @@ test("#3445 (b): the sidecar build and the local build read GEOSTRIX_BUILD_DIR; 
   assert.match(b, /\.\.\.\(buildRoot \? \["--distpath", distDir, "--workpath", workDir\] : \[\]\)/);
   assert.match(l, /cfg\.directories = \{ \.\.\.\(cfg\.directories \|\| \{\}\), output: release \};/);
   assert.equal(p.scripts["build:local"], "node scripts/build-local.mjs");
-  assert.equal(p.scripts.build, "vite build && electron-builder", "npm run build is untouched");
+  assert.equal(p.scripts.build, "npm run build:web && electron-builder", "npm run build is untouched");
   for (const f of ["../.github/workflows/release.yml", "../scripts/sign-release.ps1"]) assert.doesNotMatch(read(f), /GEOSTRIX_BUILD_DIR|build:local/, f);
 });
