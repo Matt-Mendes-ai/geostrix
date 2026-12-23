@@ -152,9 +152,10 @@ export function guessStyleField(fields) {
 // `layer`: parser output { name, features: [{ geometry, parts, attributes }], geomType, epsg }.
 // `transform(x, y)` -> [x, y] reprojects into the project CRS (identity when the CRS already matches).
 // Coordinates are stored rounded to 1 cm (same precision decision as store.jsx's generatedSurfaces) —
-// hand-digitized map vertices carry 17 significant digits of noise otherwise.
+// hand-digitized map vertices carry 17 significant digits of noise otherwise. A vertex that reads as longitude / latitude keeps 7 decimals:
+// 2 of them are about 1 km (#5447). A small local grid gets the extra digits too, which costs nothing but text.
 export function normalizeMapLayer(layer, transform = (x, y) => [x, y]) {
-  const r2 = (v) => Math.round(v * 100) / 100;
+  const r2 = (v) => Math.round(v * 100) / 100, r7 = (v) => Math.round(v * 1e7) / 1e7;
   let xmin = Infinity, ymin = Infinity, xmax = -Infinity, ymax = -Infinity;
   const features = [];
   let withZ = 0, nonZeroZ = 0; // TASKS.csv #1601 — vertices carrying their own elevation (GeoJSON [x, y, z], GPX <ele>)
@@ -168,8 +169,9 @@ export function normalizeMapLayer(layer, transform = (x, y) => [x, y]) {
       if (tx < xmin) xmin = tx; if (tx > xmax) xmax = tx;
       if (ty < ymin) ymin = ty; if (ty > ymax) ymax = ty;
       const zz = Number.isFinite(z) ? z : pi === 0 && Number.isFinite(f.zs?.[vi]) ? f.zs[vi] : Number.isFinite(f.z) ? f.z : null; // GPX: f.z (waypoint), f.zs (track)
-      if (zz != null) { withZ++; if (zz !== 0) nonZeroZ++; return [r2(tx), r2(ty), r2(zz)]; }
-      return [r2(tx), r2(ty)];
+      const r = Math.abs(tx) <= 360 && Math.abs(ty) <= 90 ? r7 : r2;
+      if (zz != null) { withZ++; if (zz !== 0) nonZeroZ++; return [r(tx), r(ty), r2(zz)]; }
+      return [r(tx), r(ty)];
     }));
     if (!parts.length) return;
     features.push({ parts, attributes: f.attributes || {} });
