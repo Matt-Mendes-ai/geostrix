@@ -343,8 +343,11 @@ export function defaultSolidRole({ type, closed = false, contact = null, notATop
 }
 // TASKS.csv #5498 — what an OPEN surface of these types is never the top of: a wall or a body with no inside (#804, #1544), an excavation or
 // design, the ground itself, and a frozen version of an explicit surface (its live one is the contact). notATop, with SOLID_SURFACE_TYPES.
-const NOT_A_CONTACT = new Set(["fault", "vein_hangingwall", "vein_footwall", "dyke", "breccia_body", "alteration_envelope", "mineralization_envelope",
-  "pit_shell", "pit_design", "design_solid", "stope", "dump", "development", "clipped_solid", "boolean_solid", "merged_ground", "explicit_surface_kept"]);
+// Designs (DESIGN_TYPES) also start as Not used when CLOSED: an excavation, a dump or an opening is not rock, and as a solid it took the place of
+// the units inside it. A role set by hand still makes any of them a solid.
+const DESIGN_TYPES = new Set(["pit_shell", "pit_design", "design_solid", "stope", "dump", "development"]);
+const NOT_A_CONTACT = new Set([...DESIGN_TYPES, "fault", "vein_hangingwall", "vein_footwall", "dyke", "breccia_body", "alteration_envelope", "mineralization_envelope",
+  "clipped_solid", "boolean_solid", "merged_ground", "explicit_surface_kept"]);
 const bareUnit = (name) => String(name || "").replace(/^(top|base) of\s+/i, "");
 // surface: a Generated-surfaces entry; surfaces: the whole list (a trimmed copy is what it was trimmed from); defs: the explicit surfaces;
 // closed: its mesh closes; solidTypes: SOLID_SURFACE_TYPES -> { role, unit (the unit it bounds), baseUnit, cover (the base of ground cover: its
@@ -360,6 +363,7 @@ export function surfaceStart(surface, { surfaces = [], defs = [], closed = false
   const unit = def ? layerLabel(def) : bareUnit(s.name), lower = def ? contactOf(def) === "lower" : s.type === "overburden_base" || /^base of\s/i.test(s.name || "");
   // TASKS.csv #1544 (review #1497, Lawyers) — a structural surface ('Structure: Vn1a') is not a unit top either
   const notATop = NOT_A_CONTACT.has(s.type) || solidTypes.has(s.type) || /^structure:/i.test(s.name || "");
+  if (DESIGN_TYPES.has(s.type)) return { role: "none", unit, baseUnit: unit, cover: false, def: null };
   const role = defaultSolidRole({ type: closed ? surface.type : s.type, closed, contact: def || (lower && !notATop) ? (lower ? "lower" : "upper") : null, hidden: surface.visible === false /* #5259 */, notATop });
   return { role, unit, baseUnit: def ? unitOf(def) : unit, cover: s.type === "overburden_base" || (!!def && lower && def.shape === "ground"), def };
 }

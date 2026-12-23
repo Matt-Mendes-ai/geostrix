@@ -70,6 +70,14 @@ test("the role each type of open surface starts with", () => {
   assert.equal(role({ id: "a", type: "imported", name: "A" }, { closed: true }), "solid");
 });
 
+test("a closed design starts as Not used, also a trimmed copy of one; a closed body of rock or grade is still a solid", () => {
+  for (const type of ["pit_shell", "pit_design", "stope", "dump", "development", "design_solid"]) {
+    assert.equal(role({ id: "a", type, name: "A" }, { closed: true }), "none", type);
+    assert.equal(role({ id: "t", type: "trimmed_surface", name: "A2", params: { sourceId: "a" } }, { closed: true, surfaces: [{ id: "a", type, name: "A" }] }), "none", type);
+  }
+  for (const type of ["breccia_body", "intrusion_body", "unit_body", "vein_solid", "mineralization_envelope", "alteration_envelope", "clipped_solid", "boolean_solid", "explicit_wireframe"]) assert.equal(role({ id: "a", type, name: "A" }, { closed: true }), "solid", type);
+});
+
 test("a trimmed copy is what it was trimmed from, also when that was deleted", () => {
   const cut = (source, extra = {}) => ({ id: "t", type: "trimmed_surface", name: `${source.name} within 50 m · holes`, params: { sourceId: source.id, source: source.name, ...extra } });
   const fault = { id: "f", type: "fault", name: "Fault 1" }, cov = { id: "c", type: "overburden_base", name: "Base of LAT" }, top = { id: "s", type: "stratigraphic_contact", name: "Top of SAP" }, surfaces = [fault, cov, top];
