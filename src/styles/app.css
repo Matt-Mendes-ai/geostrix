@@ -493,6 +493,9 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 /* generic panel */
 .ge-panel { width: 300px; flex-shrink: 0; background: var(--color-bg); border-inline-end: 1px solid var(--color-border); overflow-y: auto; } /* inline-end: #1118 */
 .ge-section-label { font-size: var(--font-size-sm); font-weight: var(--font-weight-title); /* #3892 */ letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); margin-bottom: 8px; }
+/* TASKS.csv #5440 — the DC / IP panels in a narrow sidebar: a row of number boxes wraps instead of squeezing them to a few pixels */
+.ge-dcip { container-type: inline-size; }
+@container (max-width: 240px) { .ge-dcip div:has(> span > input[inputmode="decimal"]) { flex-wrap: wrap; } }
 
 /* Export PDF (electron printToPDF, or window.print() in the browser dev fallback) captures the
    whole window, not just the Layout page — without this, exported PDFs would include the toolbar,
