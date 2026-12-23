@@ -17393,5 +17393,6 @@
   "Nothing left: no copy.": "لا شيء يبقى: لا نسخة.",
   "Rim short of the ground: {v}": "الحافة دون الأرض: {v}",
   "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح.",
-  "holes with no estimate: {k}": "ثقوب بلا تقدير: {k}"
+  "holes with no estimate: {k}": "ثقوب بلا تقدير: {k}",
+  "{n} m cells": "خلايا {n} م"
 }

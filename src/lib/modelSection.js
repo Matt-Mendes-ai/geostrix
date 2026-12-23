@@ -50,6 +50,22 @@ export function packUnits(units) {
 }
 export const unpackUnits = ({ labels, codes }) => Array.from(codes, (c) => (c < 0 ? null : labels[c]));
 
+// TASKS.csv #5525 — a layer-cake's units at the section's own nodes, from its unit tops (lb.slabs: tops on a grid, node (i, j) at
+// xmin + (i + 0.5) cellX, ymax - (j + 0.5) cellY, read bilinearly), not from the block's cells: thin units were patches or missing.
+// -> a function (x, y, z), the block's frame -> labels[1 + the tops above the point], null above the first top, undefined outside the model
+export function slabUnitAt(s, block) {
+  const [x0, x1, y0, y1, z0, z1] = block.extent, { nx, ny, tops } = s;
+  return (x, y, z) => {
+    if (x < x0 || x > x1 || y < y0 || y > y1 || z < z0 || z > z1) return undefined;
+    const fx = Math.min(nx - 1, Math.max(0, (x - s.xmin) / s.cellX - 0.5)), fy = Math.min(ny - 1, Math.max(0, (s.ymax - y) / s.cellY - 0.5));
+    const i = Math.min(nx - 2, Math.floor(fx)), j = Math.min(ny - 2, Math.floor(fy)), u = fx - i, v = fy - j, q = Math.max(0, j) * nx + Math.max(0, i);
+    const at = (T) => (nx < 2 || ny < 2 ? T[Math.round(fy) * nx + Math.round(fx)] : (T[q] * (1 - u) + T[q + 1] * u) * (1 - v) + (T[q + nx] * (1 - u) + T[q + nx + 1] * u) * v);
+    let k = 0;
+    while (k < tops.length && at(tops[k]) > z) k++;
+    return k ? block.labels[k] : null;
+  };
+}
+
 // RGBA pixels (nx * ny, row 0 top) for the grid: each node in its unit's colour, transparent where there is no unit
 export function sectionPixels(grid, units, colorOf) {
   const px = new Uint8ClampedArray(grid.nx * grid.ny * 4);

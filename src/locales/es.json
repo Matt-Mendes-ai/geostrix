@@ -17393,5 +17393,6 @@
   "Nothing left: no copy.": "Nada quedaría: sin copia.",
   "Rim short of the ground: {v}": "Borde sin llegar al terreno: {v}",
   "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado en {n} arista(s) fuera de la superficie.",
-  "holes with no estimate: {k}": "sondajes sin estimación: {k}"
+  "holes with no estimate: {k}": "sondajes sin estimación: {k}",
+  "{n} m cells": "celdas de {n} m"
 }
