@@ -87,7 +87,7 @@ export function preciousReadsPpb(symbol, header, rows, max) {
   const median = v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
   return median > 1 ? { median, max } : null;
 }
-const DESCRIPTIVE_COLUMN = /\b(status|certificate|cert|laboratory|lab|method|workflow|date|completed|analys(is|ed)|comment|flag|qc|batch|job|lod|dl|plot)\b/i;
+export const DESCRIPTIVE_COLUMN = /\b(status|certificate|cert|laboratory|lab|method|workflow|date|completed|analys(is|ed)|comment|flag|qc|batch|job|lod|dl|plot)\b/i;
 // stats (optional, #2164): Map(header -> { n, max }) counted beforehand in chunks (assayColumnScan.js elementColumnStats)
 // TASKS.csv #2734 (split from #2316) — loss on ignition (LOI, LOI1000_XRF_pct, LOITOTAL, LOI371, LOI650, 'LOI (%)'): not an element, but kept
 // beside them as the field 'LOI' in wt% (Identify, colour by, filters, the oxide totals). With several, the total, then LOI1000, then plain
@@ -302,6 +302,10 @@ export function columnDetectionLimit(cells) {
     if (c?.q === "<") { if (c.v > 0) lt.set(c.v, (lt.get(c.v) || 0) + 1); continue; }
     if (c && !c.q && c.v < 0 && c.v > -1) neg.set(-c.v, (neg.get(-c.v) || 0) + 1);
   }
+  return limitOfCounts(lt, neg);
+}
+// from the counts (limit -> cells): the '<x' limits, else the small negative codes' sizes. Also the composite on import, which counts as it reads (#5423)
+export function limitOfCounts(lt, neg) {
   const top = (m) => { let best = null, n = -1; m.forEach((c, x) => { if (c > n || (c === n && x < best)) { best = x; n = c; } }); return best; };
   return lt.size ? top(lt) : neg.size ? top(neg) : null;
 }

@@ -52,6 +52,6 @@ test("both readers, and the result line", async () => {
   const parts = await parseTableChunks((async function* () { yield* chunks; })(), opts);
   for (const o of [whole, parts]) {
     near(o.rows[0].Au, 4.1 / 3); assert.equal(o.rows[0].Lith, "BAS"); assert.equal(o.rows[1].Au, ">50");
-    assert.match(compositeNote(o.composited), /2 '<' value\(s\) counted at half the limit\. 1 '>' value\(s\) counted at the limit\./);
+    assert.match(compositeNote(o.composited), /2 below-detection value\(s\) counted at half the limit\. 1 over-limit value\(s\) counted at the limit\./);
   }
 });

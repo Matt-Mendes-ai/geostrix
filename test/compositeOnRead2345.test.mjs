@@ -32,7 +32,7 @@ test("read with the composite: only the kept columns, a '<' cell at half its lim
   assert.ok(!("Junk" in o.rows[0]));
   const note = compositeNote(o.composited);
   assert.match(note, /^Composited to 2 m as the file was read: 6 interval\(s\) of 2 hole\(s\) became 5 composite\(s\)/);
-  assert.match(note, /1 '<' value\(s\) counted at half the limit/);
+  assert.match(note, /1 below-detection value\(s\) counted at half the limit/);
   assert.match(note, /1 hole\(s\) had rows in more than one place in the file \(A\)/);
   // no composite option: the rows as they are
   assert.equal(parseTableText(CSV, { keep: ["Hole", "Cu"] }).rows.length, 6);
