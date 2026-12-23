@@ -213,12 +213,14 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
       try {
         if (n.endsWith(".gpx") || n.endsWith(".geojson") || n.endsWith(".json")) {
           // TASKS.csv #1106 — GPX (waypoints, tracks, routes) and GeoJSON, one layer per geometry kind, reprojected from WGS 84
-          const { parseGPX, gpxToLayers, geojsonImportLayers, damagedSaid } = await import("../lib/gpxGeojson.js");
+          const { parseGPX, gpxToLayers, geojsonImportLayers, damagedSaid, unknownCrsError } = await import("../lib/gpxGeojson.js");
           const text = await f.text();
           const layers = n.endsWith(".gpx") ? gpxToLayers(parseGPX(text)) : geojsonImportLayers(text); // skipped features said: #4800
           const hurt = damagedSaid(layers.damaged); // #5418
           if (hurt) { failed.push(`${f.name}: ${hurt.text}`); hurtMore.push(`${f.name}\n${hurt.more}`); }
           if (!layers.length) throw new Error(tr("no points, lines or polygons in this file"));
+          // TASKS.csv #5459 — a CRS name GeoStrix does not know is not "no CRS": it stops and is named, unless a Source CRS says how to read it
+          if (layers.crsUnknown && !mapSourceEpsg) throw unknownCrsError(layers.crsUnknown);
           layers.forEach((l) => addParsed({ ...l, name: layers.length > 1 ? l.name : null }, base(f), { wgs84: l.epsg === 4326 }));
         } else if (n.endsWith(".kml") || n.endsWith(".kmz")) { // #1247
           const { readKmlFile, kmlToMapLayers } = await import("../lib/kml.js");

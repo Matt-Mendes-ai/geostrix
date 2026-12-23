@@ -1425,13 +1425,13 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     }
     // TASKS.csv #1106 — GPX tracks / routes and GeoJSON lines / polygons, WGS 84 (or a GeoJSON "crs" EPSG) to the project CRS
     if (name.endsWith(".gpx") || name.endsWith(".geojson") || name.endsWith(".json")) {
-      const { parseGPX, gpxToLayers, parseGeoJSON, layersToBoundaryPolylines } = await import("../lib/gpxGeojson.js");
+      const { parseGPX, gpxToLayers, parseGeoJSON, layersToBoundaryPolylines, unknownCrsError } = await import("../lib/gpxGeojson.js");
       const text = await file.text();
       const gj = name.endsWith(".gpx") ? null : parseGeoJSON(text);
       // TASKS.csv #4799 (Codex audit 19, GS-161) — a 'crs' member naming a CRS GeoStrix does not know (LOCAL_GRID) was read as WGS 84: its numbers are
       // placed from the pane's Source CRS, as a file with no CRS (#3341), or the import stops and names it
       const placedEarly = gj?.crsUnknown ? await plainSourceTransform(batch) : null;
-      if (gj?.crsUnknown && !placedEarly) throw new Error(tr("Unknown CRS \"{name}\": set the Source CRS.", { name: gj.crsUnknown }));
+      if (gj?.crsUnknown && !placedEarly) throw unknownCrsError(gj.crsUnknown);
       const layers = gj ? (gj.crsUnknown ? gj.layers.map((l) => ({ ...l, notDegrees: true })) : gj.layers) : gpxToLayers(parseGPX(text));
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)

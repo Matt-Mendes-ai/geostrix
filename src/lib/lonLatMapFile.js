@@ -9,9 +9,10 @@ export async function lonLatMapLayers(file) {
   const n = String(file?.name || "").toLowerCase();
   let layers;
   if (/\.(gpx|geojson|json)$/.test(n)) {
-    const { parseGPX, gpxToLayers, geojsonImportLayers } = await import("./gpxGeojson.js");
+    const { parseGPX, gpxToLayers, geojsonImportLayers, unknownCrsError } = await import("./gpxGeojson.js");
     const text = await file.text();
     layers = n.endsWith(".gpx") ? gpxToLayers(parseGPX(text)) : geojsonImportLayers(text); // with what was damaged: #5418
+    if (layers.crsUnknown) throw unknownCrsError(layers.crsUnknown); // #5459
   } else {
     const { readKmlFile, kmlToMapLayers } = await import("./kml.js");
     const kml = await readKmlFile(file);
