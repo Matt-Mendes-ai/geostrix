@@ -659,10 +659,10 @@ export default function RasterModule({ embedded = false } = {}) {
   const noteOf = (e) => {
     if (e.noise) return (<>
       <PaneMsg msg={{ text: e.text, level: "info" }} />
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
+      {e.noise.unknown ? <div title={tr("Uneven or shared band noise, or ground that changes from pixel to pixel.")} style={{ marginTop: 4, fontSize: "var(--font-size-sm)" }}>{tr("Noise: can't be judged here.")}</div> : <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
         {tr("Noise alone reaches {d}.", { d: e.noise.d })}
         <button type="button" className="gs-btn gs-btn--sm" onClick={() => applyNoise(e.noise)}>{tr("Use {d}", { d: e.noise.d })}</button>
-      </div>
+      </div>}
     </>);
     const first = firstSentence(e.text, 24);
     if (!e.info) return e.more ? <PaneMsg msg={{ text: e.text, level: "error", more: e.more }} /> : { text: e.text, level: "error" }; // #5288 — the raw message behind More

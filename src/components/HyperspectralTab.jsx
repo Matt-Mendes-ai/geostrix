@@ -103,7 +103,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       // TASKS.csv #5470 — noise above the floor is said, with the wavelength map again at that depth one click away
       const reach = noise ? Math.ceil(noise.depth * 100 - 1e-9) / 100 : 0;
-      onImport(made.map((m) => m.raster), made.map((m) => m.msg).join(" ") + note, reach > md ? { d: reach, at: made.length - 1, make: async () => (await build("wavelength", reach)).raster } : null);
+      onImport(made.map((m) => m.raster), made.map((m) => m.msg).join(" ") + note, reach > md ? { d: reach, at: made.length - 1, make: async () => (await build("wavelength", reach)).raster } : noise && noise.depth == null ? { unknown: true } : null);
     } catch (e) { setError(e.message); } finally { setBusy(false); job.end(); } // job: TASKS.csv #3953
   };
 

@@ -16760,6 +16760,8 @@
   "{name}: {w} × {h} px, not {w2} × {h2}.": "{name} : {w} × {h} px, pas {w2} × {h2}.",
   " Offset {o}, ÷ {q}, baseline {b}.": " Décalage {o}, ÷ {q}, référence de traitement {b}.",
   "{pct}% pixels at 1: offset applied?": "{pct}% des pixels à 1 : décalage déjà appliqué ?",
+  "Uneven or shared band noise, or ground that changes from pixel to pixel.": "Bruit inégal ou partagé entre bandes, ou terrain qui change d'un pixel à l'autre.",
+  "Noise: can't be judged here.": "Bruit : impossible à juger ici.",
   "Noise alone reaches {d}.": "Le bruit seul atteint {d}.",
   "Use {d}": "Utiliser {d}",
   "Use a file": "Utiliser un fichier",
