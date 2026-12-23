@@ -16754,6 +16754,7 @@
   "{name}: not JPEG 2000.": "{name}: no es JPEG 2000.",
   "{name}: {w} × {h} px, not {w2} × {h2}.": "{name}: {w} × {h} px, no {w2} × {h2}.",
   " Offset {o}, ÷ {q}, baseline {b}.": " Desplazamiento {o}, ÷ {q}, línea base {b}.",
+  "{pct}% pixels at 1: offset applied?": "{pct}% de los píxeles en 1: ¿desfase ya aplicado?",
   "Use a file": "Usar un archivo",
   "Sentinel-2 folder…": "Carpeta Sentinel-2…",
   "ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2: a .SAFE folder or bands. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.": "Emisividad ASTER: AST_05, bandas 10-14. ASTER VNIR + SWIR: AST_07XT, bandas 1-9 apiladas. Sentinel-2: una carpeta .SAFE o bandas. Sentinel-2 o Landsat: un GeoTIFF de reflectancia con las bandas apiladas; indique abajo cuál es cada banda.",

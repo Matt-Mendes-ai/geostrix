@@ -16754,6 +16754,7 @@
   "{name}: not JPEG 2000.": "{name}: ليس JPEG 2000.",
   "{name}: {w} × {h} px, not {w2} × {h2}.": "{name}: {w} × {h} بكسل، وليس {w2} × {h2}.",
   " Offset {o}, ÷ {q}, baseline {b}.": " الإزاحة {o}، ÷ {q}، خط أساس المعالجة {b}.",
+  "{pct}% pixels at 1: offset applied?": "{pct}% من البكسلات عند 1: هل طُبّقت الإزاحة من قبل؟",
   "Use a file": "استخدام ملف",
   "Sentinel-2 folder…": "مجلد Sentinel-2…",
   "ASTER emissivity: AST_05, bands 10-14. ASTER VNIR + SWIR: AST_07XT, bands 1-9 stacked. Sentinel-2: a .SAFE folder or bands. Sentinel-2 or Landsat: a stacked reflectance GeoTIFF; name its bands below.": "الانبعاثية من ASTER: AST_05، النطاقات 10-14. ASTER في VNIR + SWIR: AST_07XT، النطاقات 1-9 مكدسة. Sentinel-2: مجلد .SAFE أو نطاقات. Sentinel-2 أو Landsat: ملف GeoTIFF لانعكاسية بنطاقات مكدسة؛ حدّد نطاقاته أدناه.",
