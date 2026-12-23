@@ -12,7 +12,9 @@ export const crsLabel = (c) => { const n = crsName(Number(c)); return n ? `${n} 
 const withDatum = (note, ...codes) => { const d = [datumNote(codes[0], codes[1]), ...codes.slice(1).map((c) => datumNote(c))].find(Boolean); return d ? `${note}; ${String(d).replace(/\.\s*$/, "")}` : note; }; // [0] with [1]: #4159
 import { t as tr } from "./i18n.js"; // TASKS.csv #1974 — the CRS notes in the interface language
 import { readsAsMineGrid, mineToProject, kmFromCollars, partsBox, isMineSource, mineSourceNote } from "./mineGrid.js"; // TASKS.csv #2586; isMineSource, mineSourceNote: #2684
-import { fileToLocal } from "./localGridTie.js"; // TASKS.csv #2587
+import { fileToLocal, tieOf } from "./localGridTie.js"; // TASKS.csv #2587
+import { placeIn, unsetProjectCrs } from "./adoptCrs.js"; // TASKS.csv #5417
+import { projectTargetEpsg } from "./projectTarget.js"; // TASKS.csv #5417
 
 // parsed: { features: [{ geometry, parts? }], geomType, epsg?, prjWkt? } (parseShapefileZip / a parseGeoPackage layer)
 // -> { polylines: [[{x, y}]], closedFlags, sourceEpsg, note } — note says what was done with the CRS, in the interface language
@@ -115,6 +117,24 @@ export function claimsFromVector(result, baseName, max = 300) {
 
 // TASKS.csv #1466 — isAreaBoundary (a boundary that can stand for an area): in areaBoundary.js since TASKS.csv #3159, re-exported here.
 export { isAreaBoundary } from "./areaBoundary.js";
+
+// TASKS.csv #4160 — the CRS a KML / GPX / GeoJSON boundary is brought into: the project's, or for a project whose CRS was never chosen the one the
+// file gives it (lib/adoptCrs.js unsetProjectCrs), set as the project's; null keeps the numbers (#2287; a tied grid goes through its tie).
+// TASKS.csv #5417 (Codex review 2, A2-011) — src: the code the file states (a GeoJSON's 'crs' member; null when it states none and is not in
+// degrees). It was always read as degrees, so a file in UTM left the project with no CRS. batch: one import's files share it, so the second file
+// meets the CRS the first one gave the project (`project` is the one the import started with).
+export async function boundaryTarget({ project, batch = {}, src = 4326, points = [], fileName = null, setEpsg }) {
+  if (tieOf(project)) return null;
+  let t = batch.epsg || projectTargetEpsg(project);
+  if (!src) return t;
+  await getProj4Def(src); // a registry code loads on demand (#834)
+  if (!t && project?.crsSet === false && !project?.localGrid) {
+    t = unsetProjectCrs(src, placeIn(src, points), fileName);
+    if (t) { setEpsg(t); batch.epsg = t; }
+  }
+  if (t) await getProj4Def(Number(t));
+  return t;
+}
 
 // TASKS.csv #2684 — the CRS part of vectorToBoundaryPolylines, shared with the DXF / PLY routes when a Source CRS is chosen. src: the file's
 // own EPSG (null when it states none); prjWkt: its .prj text; box: its [xmin, ymin, xmax, ymax] (or a function giving it), for the mine-grid

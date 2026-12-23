@@ -75,6 +75,14 @@ export function gpxToLayers({ waypoints, lines, skipped = 0 }) {
   return layers;
 }
 
+// TASKS.csv #5417 (Codex review 2, A2-012) — the EPSG code in a CRS name, with or without the registry's version before it: EPSG:32610,
+// urn:ogc:def:crs:EPSG::32610, urn:ogc:def:crs:EPSG:6.6:32610, EPSG:0:32610, http://www.opengis.net/def/crs/EPSG/0/32610. The version was
+// read as the code (6, 0). A compound name gives its first, horizontal part. null: no EPSG code in it.
+export function epsgOfCrsName(name) {
+  const m = /EPSG(?:::|[:/](?:[\d.]+[:/])?|\.xml#)(\d+)(?![\d.])/i.exec(String(name ?? ""));
+  return m ? Number(m[1]) || null : null;
+}
+
 // GeoJSON: a FeatureCollection, a Feature or a bare geometry; Multi* and GeometryCollection are split into parts of
 // one feature. -> map layers, one per geometry kind present
 export function parseGeoJSON(text) {
@@ -83,8 +91,8 @@ export function parseGeoJSON(text) {
   if (!doc || typeof doc !== "object") throw new Error(tr("This file is not GeoJSON."));
   // RFC 7946 is WGS 84; the 2008 spec's "crs" member (still written by some tools) may name another EPSG code
   const crsName = doc.crs?.properties?.name || "";
-  const cm = String(crsName).match(/EPSG:{1,2}(\d+)/i);
-  const epsg = cm ? Number(cm[1]) : /CRS84/i.test(crsName) || !crsName ? 4326 : null;
+  const named = epsgOfCrsName(crsName);
+  const epsg = named ? named : /CRS84/i.test(crsName) || !crsName ? 4326 : null;
   // TASKS.csv #4799 (Codex audit 19, GS-161) — a name GeoStrix cannot resolve (LOCAL_GRID) is kept, so no importer takes the file as WGS 84
   const crsUnknown = epsg == null ? String(crsName) : null;
   const feats = doc.type === "FeatureCollection" ? doc.features || [] : doc.type === "Feature" ? [doc] : doc.type ? [{ type: "Feature", geometry: doc, properties: {} }] : [];

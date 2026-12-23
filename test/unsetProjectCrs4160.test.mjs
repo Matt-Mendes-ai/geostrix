@@ -61,8 +61,8 @@ test("#4160: the start dialog and the import paths read the project's CRS throug
   assert.match(g, /let ptsTo = projectTargetEpsg\(project\);/, "terrain from points in degrees");
   assert.match(g, /const targetEpsg = adopted \|\| projectTargetEpsg\(project\);/);
   assert.match(g, /let target = projectTargetEpsg\(project\) \/\* #4160 \*\//);
-  assert.match(g, /kmlToProjectPolylines\(features, tie \? null : lonLatTarget\(/, "KML boundaries");
-  assert.match(g, /layersToBoundaryPolylines\(layers, tie \? null : layers\.every\(\(l\) => l\.notDegrees\) \? projectTargetEpsg\(project\) : lonLatTarget\(/, "GPX / GeoJSON boundaries");
+  assert.match(g, /const target = await boundaryTarget\(\{ project, batch, points: features[^\n]*\n[^\n]*kmlToProjectPolylines\(features, target,/, "KML boundaries");
+  assert.match(g, /const target = await boundaryTarget\(\{ project, batch, src: [^\n]*\n[^\n]*layersToBoundaryPolylines\(layers, target,/, "GPX / GeoJSON boundaries");
   assert.match(read("../src/modules/RasterModule.jsx"), /crsUnset: project\?\.crsSet === false/);
   assert.match(read("../src/modules/GeochemModule.jsx"), /let toEpsg = projectTargetEpsg\(project\) \? Number\(project\.epsg\) : null;/, "surface samples");
   const sm = read("../src/components/SurfaceMappingPanel.jsx");

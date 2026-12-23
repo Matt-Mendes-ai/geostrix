@@ -144,7 +144,7 @@ import { tieTerrainToLocal } from "../lib/terrainTie.js"; // TASKS.csv #2648
 import { fetchAreaChoices, optionForBox, clipTerrainToOutline, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { collarCentreLonLat } from "../lib/projectCrs.js"; // TASKS.csv #2465
 import { niceContourInterval, terrainRange, MIN_CONTOUR_INTERVAL } from "../lib/contourInterval.js"; // TASKS.csv #2462
-import { vectorToBoundaryPolylines, boundaryCrsTransform, claimsFromVector, closedFeaturesOnly, isAreaBoundary, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
+import { vectorToBoundaryPolylines, boundaryCrsTransform, boundaryTarget /* #5417 */, claimsFromVector, closedFeaturesOnly, isAreaBoundary, fileStem, crsLabel } from "../lib/boundaryImport.js"; // crsLabel: #2467; // fileStem: #1767; // TASKS.csv #1035; claims per feature: #1970; isAreaBoundary: #1466
 import { clampCellBudget, MIN_CELL_BUDGET, MAX_BLOCK_MODEL_BUDGET } from "../lib/estimationMeta.js"; // TASKS.csv #1074
 import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { sniffTable, estimateRows, streamTableRows, streamXyzRows, headText } from "../lib/streamTable.js"; // TASKS.csv #1351
@@ -1392,23 +1392,17 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // parser (a different format entirely, not a shapefile variant), out of scope for this pass — flagged
   // as still open.
   // TASKS.csv #2467 — a KML / GPX / GeoJSON is longitude / latitude: said like any other import's CRS
-  const lonLatNote = (tie) => (!tie && !(project?.crsSet !== false && project?.epsg) ? null : tie ? tr("its longitude / latitude (WGS 84) was brought into the local grid through its tie to EPSG:{tie}", { tie: tie.epsg }) : tr("its longitude / latitude (WGS 84) was reprojected to the project's {dst}", { dst: crsLabel(project?.epsg) }));
+  // TASKS.csv #5417 — said by what was done with the file's own CRS (it named the placeholder CRS of a project that had none), as a shapefile's
+  const crsNoteOf = async (src, dst, tie) => (await boundaryCrsTransform({ src, dst: Number(dst) || null, tie })).note;
   // TASKS.csv #2684 — KML / GPX / GeoJSON are longitude / latitude by their spec: a Source CRS chosen in the pane is not used for them, and said
-  const withLonLatSource = (note) => (boundarySource ? [note, tr("the Source CRS was not used: KML, GPX and GeoJSON are longitude / latitude")].filter(Boolean).join("; ") : note);
+  const withLonLatSource = (note) => (boundarySource ? [note, tr("the Source CRS was not used: the file has its own")].filter(Boolean).join("; ") : note);
   // TASKS.csv #2684 — a .ply / .dxf states no CRS: a Source CRS chosen in the pane (a code, or 'Local mine grid') places its strings. -> { map, note } | null
-  async function plainSourceTransform() {
+  async function plainSourceTransform(batch = {}) {
     if (!boundarySource) return null;
-    const { T, note } = await boundaryCrsTransform({ src: null, dst: projectTargetEpsg(project), tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) });
+    const { T, note } = await boundaryCrsTransform({ src: null, dst: batch.epsg || projectTargetEpsg(project), tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) });
     return { map: (pls) => (T ? pls.map((pl) => pl.map((pt) => { const [x, y] = T(pt.x, pt.y); return Number.isFinite(x) && Number.isFinite(y) ? { ...pt, x, y } : pt; })) : pls), note };
   }
-  // TASKS.csv #4160 — the CRS longitude / latitude lines are brought into: the project's, or for a project whose CRS was never chosen the metric
-  // CRS of their place (#1148 / #4096), set as the project's; null keeps the degrees (#2287). It was the placeholder EPSG:3156 whatever the place.
-  const lonLatTarget = (pts) => {
-    let t = projectTargetEpsg(project);
-    if (!t && project?.crsSet === false && !tieOf(project) && !project?.localGrid) { t = unsetProjectCrs(4326, medianLonLat(pts)); if (t) setEpsg(t); }
-    return t;
-  };
-  async function shapeFileToPolylines(file) {
+  async function shapeFileToPolylines(file, batch = {}) {
     const name = file.name.toLowerCase();
     // TASKS.csv #424 — KML/KMZ (MTO claims, Google Earth, phone waypoints). Always WGS84, so it is
     // reprojected to the project CRS here, unlike the other formats which are assumed to be in it.
@@ -1416,9 +1410,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const { features } = await readKmlFile(file);
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
-      const { polylines, failed, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, tie ? null : lonLatTarget(features.flatMap((f) => f.coords.map(([x, y]) => ({ x, y })))) /* #4160 */, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
-      if (!polylines.length) throw new Error(failed ? tr("KML coordinates could not be converted to EPSG:{v}.", { v: project?.epsg }) : tr("No lines or polygons found in this KML (points are imported through StrixViewer importer)."));
-      return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note: withLonLatSource(lonLatNote(tie)) }; // #2467; #2684; featureOf / attributes: #2742 — one claim per Placemark; closedFlags (a road is not a claim, #3349) and partNames (#3454)
+      const target = await boundaryTarget({ project, batch, points: features.flatMap((f) => f.coords.map(([x, y]) => ({ x, y }))), fileName: file.name, setEpsg }); // #4160
+      const { polylines, failed, featureOf, attributes, closedFlags, partNames } = kmlToProjectPolylines(features, target, { toLocal: tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null }); // featureOf, attributes: #2742
+      if (!polylines.length) throw new Error(failed ? tr("KML coordinates could not be converted to EPSG:{v}.", { v: target }) : tr("No lines or polygons found in this KML (points are imported through StrixViewer importer)."));
+      return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note: withLonLatSource(await crsNoteOf(4326, target, tie)) }; // #2467; #2684; featureOf / attributes: #2742 — one claim per Placemark; closedFlags (a road is not a claim, #3349) and partNames (#3454)
     }
     // TASKS.csv #1106 — GPX tracks / routes and GeoJSON lines / polygons, WGS 84 (or a GeoJSON "crs" EPSG) to the project CRS
     if (name.endsWith(".gpx") || name.endsWith(".geojson") || name.endsWith(".json")) {
@@ -1427,24 +1422,25 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const gj = name.endsWith(".gpx") ? null : parseGeoJSON(text);
       // TASKS.csv #4799 (Codex audit 19, GS-161) — a 'crs' member naming a CRS GeoStrix does not know (LOCAL_GRID) was read as WGS 84: its numbers are
       // placed from the pane's Source CRS, as a file with no CRS (#3341), or the import stops and names it
-      const placedEarly = gj?.crsUnknown ? await plainSourceTransform() : null;
+      const placedEarly = gj?.crsUnknown ? await plainSourceTransform(batch) : null;
       if (gj?.crsUnknown && !placedEarly) throw new Error(tr("Unknown CRS \"{name}\": set the Source CRS.", { name: gj.crsUnknown }));
       const layers = gj ? (gj.crsUnknown ? gj.layers.map((l) => ({ ...l, notDegrees: true })) : gj.layers) : gpxToLayers(parseGPX(text));
       const tie = tieOf(project); // #2587
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
-      const { polylines: read, closedFlags, failed, partNames, featureOf, attributes } = layersToBoundaryPolylines(layers, tie ? null : layers.every((l) => l.notDegrees) ? projectTargetEpsg(project) : lonLatTarget(layers.filter((l) => !l.notDegrees).flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y }))))) /* #4160 */, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
-      if (!read.length) throw new Error(failed ? tr("Coordinates could not be converted to EPSG:{v}.", { v: project?.epsg }) : tr("No lines or polygons in this file: its points go to Geological Mapping as a map layer.") /* #4799: shorter, for the unknown-CRS message's words */);
+      const src = gj?.epsg || 4326; // #5417 — the CRS the file names, not always degrees
+      const target = await boundaryTarget({ project, batch, src: layers.every((l) => l.notDegrees) ? null : src, points: layers.flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y })))), fileName: file.name, setEpsg }); // #4160
+      const { polylines: read, closedFlags, failed, partNames, featureOf, attributes } = layersToBoundaryPolylines(layers, target, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
+      if (!read.length) throw new Error(failed ? tr("Coordinates could not be converted to EPSG:{v}.", { v: target || tie?.epsg }) : tr("No lines or polygons in this file: its points go to Geological Mapping as a map layer.") /* #4799: shorter, for the unknown-CRS message's words */);
       // TASKS.csv #3341 (Galore Creek review) — a GeoJSON in project metres with no 'crs' member was taken as the project CRS (#1757: its numbers
       // are not degrees) while the note said its longitude / latitude was reprojected. The note says what was done: not degrees -> taken as the
       // project CRS, or placed from the Source CRS chosen in the pane, as a .shp with no .prj; a 'crs' member naming a code -> read in it.
       if (gj?.notDegrees || gj?.crsUnknown) {
-        const placed = placedEarly || await plainSourceTransform(); // the pane's Source CRS, when one is chosen (#4799: always, for a CRS named but unknown)
+        const placed = placedEarly || await plainSourceTransform(batch); // the pane's Source CRS, when one is chosen (#4799: always, for a CRS named but unknown)
         const polylines = placed ? placed.map(read) : read;
-        const note = placed ? placed.note : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(project?.epsg) });
+        const note = placed ? placed.note : !target && !tie ? await crsNoteOf(null, null, null) : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(target || project?.epsg) });
         return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note };
       }
-      const named = gj?.epsg && gj.epsg !== 4326 ? gj.epsg : null;
-      const note = named ? withLonLatSource(tr("its 'crs' member names EPSG:{src}: read in it and reprojected to the project's {dst}", { src: named, dst: crsLabel(project?.epsg) })) : withLonLatSource(lonLatNote(tie));
+      const note = withLonLatSource(await crsNoteOf(src, target, tie));
       return { polylines: read, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note }; // note: #2467; #2684; #3341; featureOf / attributes: #2742 — one claim per feature
     }
     // TASKS.csv #1035 — every part of every feature, reprojected from the file's own CRS (lib/boundaryImport.js)
@@ -1454,7 +1450,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // in the import handlers), as the map-layer importer does: alone, a zone 9N file landed 409 km off as 'it states no CRS'
       const parts = file.shpParts || {};
       const parsed = name.endsWith(".zip") ? await parseShapefileZip(buf) : parseShapefileParts({ shp: new Uint8Array(buf), dbf: parts.dbf ? new Uint8Array(await parts.dbf.arrayBuffer()) : null, cpg: parts.cpg ? await parts.cpg.text() : null }, 0, parts.prj ? await parts.prj.text() : null);
-      const r = await vectorToBoundaryPolylines(parsed, projectTargetEpsg(project), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // mineGrid: #2586; tie: #2587; source: #2684
+      const r = await vectorToBoundaryPolylines(parsed, batch.epsg || projectTargetEpsg(project), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // mineGrid: #2586; tie: #2587; source: #2684
       // TASKS.csv #2122 (review #2013, Woodjam) — points are not a boundary or a claim: 8 collars became an empty '0 part(s)' boundary,
       // 691 an empty 'Active' claim of 0 ha
       if (!r.polylines.length) throw new Error(parsed.geomType === "point"
@@ -1471,7 +1467,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const parts = [];
       for (const layer of layers) {
         if (!layer.features.length) continue;
-        const r = await vectorToBoundaryPolylines(layer, projectTargetEpsg(project), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // #2586; tie: #2587; source: #2684
+        const r = await vectorToBoundaryPolylines(layer, batch.epsg || projectTargetEpsg(project), { mineGrid: mineGridOf(project), collars, tie: tieOf(project), source: boundarySource, mineSource: mineSourceOf(project) }); // #2586; tie: #2587; source: #2684
         if (r.polylines.length) parts.push({ ...r, table: layer.name });
       }
       if (!parts.length) throw new Error(tr("No usable features found in this GeoPackage."));
@@ -1484,10 +1480,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (!files.length) return;
     setBoundaryError(null);
     let imported = 0;
-    const failed = [], dxfNotes = [], solids = []; // dxfNotes: #550; solids: #1503
+    const failed = [], dxfNotes = [], solids = [], batch = {}; // dxfNotes: #550; solids: #1503; batch: #5417
     for (const file of files) {
       try {
-        const shapePolylines = await shapeFileToPolylines(file);
+        const shapePolylines = await shapeFileToPolylines(file, batch);
         if (shapePolylines?.multi) { // #1970 — a GeoPackage with several tables: one boundary per table
           for (const p of shapePolylines.multi) {
             addBoundary({ name: `${fileStem(file.name)}: ${p.table}`, polylines: p.polylines, closedFlags: p.closedFlags, ...(p.partNames ? { partNames: p.partNames } : {}), elevation: boundaryElevation }); // fileStem, partNames: #1767
@@ -1499,7 +1495,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (!shapePolylines && /\.dxf$/i.test(file.name)) {
           // TASKS.csv #408 — one boundary per DXF layer, keeping 3D elevations.
           const specs = dxfToBoundaries(await readDXF(file), file.name);
-          const st = await plainSourceTransform(); // #2684
+          const st = await plainSourceTransform(batch); // #2684
           if (st?.note) dxfNotes.push(`${file.name}: ${st.note}`);
           specs.forEach((sp) => { addBoundary({ ...sp, ...(st ? { polylines: st.map(sp.polylines) } : {}), elevation: boundaryElevation }); imported++; });
           const sk = dxfSkippedText(specs[0]?.dxfSkipped); // #550 — say what was left out
@@ -1514,7 +1510,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         } else {
           const text = await file.text();
           ({ polylines } = parsePLYBoundary(text));
-          const st = await plainSourceTransform(); // #2684
+          const st = await plainSourceTransform(batch); // #2684
           if (st) { polylines = st.map(polylines); if (st.note) dxfNotes.push(`${file.name}: ${st.note}`); }
         }
         addBoundary({ name: uniqueName(fileStem(file.name), boundaries.map((b) => b.name)) /* #3455 */, polylines, ...(closedFlags ? { closedFlags } : {}), ...(partNames ? { partNames } : {}), ...(attributes ? { featureOf, attributes } : {}) /* #3478 */, elevation: boundaryElevation }); // fileStem, partNames: #1767 — the claims path already named by the stem
@@ -1552,10 +1548,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (!files.length) return;
     setClaimMsg(null);
     let imported = 0;
-    const failed = [], notes = [];
+    const failed = [], notes = [], batch = {}; // batch: #5417
     for (const file of files) {
       try {
-        const shapePolylines = await shapeFileToPolylines(file);
+        const shapePolylines = await shapeFileToPolylines(file, batch);
         const base = file.name.replace(/\.(ply|dxf|zip|shp|gpkg|kml|kmz|gpx|geojson|json)$/i, "");
         const addClaim = (c) => {
           addBoundary({ name: uniqueName(c.name, boundaries.map((b) => b.name)) /* #3455 */, polylines: c.polylines, ...(c.closedFlags ? { closedFlags: c.closedFlags } : {}), elevation: boundaryElevation, kind: "claim", status: c.status || "active", tenureNumber: c.tenureNumber || "", expiryDate: c.expiryDate || "", color: claimStatusColor(c.status || "active") }); // status from the file: #2466
@@ -1580,7 +1576,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         } else {
           const isDxf = /\.dxf$/i.test(file.name);
           const text = isDxf ? await readDXF(file) : await file.text(); // #5369
-          const st = await plainSourceTransform(); // #2684
+          const st = await plainSourceTransform(batch); // #2684
           if (st?.note) notes.push(`${file.name}: ${st.note}`);
           const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines;
           addClaim({ name: base, polylines: st ? st.map(pls) : pls });
