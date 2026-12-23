@@ -27,7 +27,7 @@ test("an older surface (no origin) or a trend-warped run says which frame its ex
 
 test("the panel, the stack tooltips, the run and the export header use them", () => {
   const v = viewerWithSidebar();
-  assert.match(v, /\{paramRows\(s\.params\)\.map\(\(\{ key: k, label, text \}\) =>/);
+  assert.match(v, /\{paramRows\(expandedSurfaceVolume\?\.crossing \? withoutVolume\(s\.params\) : s\.params\)\.map\(\(\{ key: k, label, text \}\) =>/);
   const m = modellingPanesSource();
   assert.match(m, /tr\("Move \\"\{u\}\\" up in the stratigraphic stack", \{ u: display \}\)/);
   assert.ok(!/stratigraphic stack", \{ u \}\)/.test(m));
