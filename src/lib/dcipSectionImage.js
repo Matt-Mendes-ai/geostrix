@@ -120,7 +120,7 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   g.textAlign = "left"; g.fillText(`≤ ${sig3(lo)}`, L, by + bh + 5); // ≤ / ≥: values past the range take the end colours (#1096)
   g.textAlign = "right"; g.fillText(`≥ ${sig3(hi)}`, L + bw, by + bh + 5);
   // #585 — the caption on its own line under the end values (at print size the three no longer fit on one)
-  g.textAlign = "center"; g.fillText(isRho ? "Resistivity (ohm·m, log scale) — dark = conductive" : result.ipKind === "phase" ? "IP phase (mrad)" : "Chargeability (mV/V)", L + bw / 2, by + bh + 5 + fpx(printPt.caption) * 1.3);
+  g.textAlign = "center"; g.fillText(isRho ? "Resistivity (ohm·m, log scale) — red = conductive" : result.ipKind === "phase" ? "IP phase (mrad)" : "Chargeability (mV/V)", L + bw / 2, by + bh + 5 + fpx(printPt.caption) * 1.3);
   // #535 — the hatch in the legend, next to the colour bar
   if (cutoff > 0 && L + bw + 40 + 200 < width) {
     const hx = L + bw + 40;

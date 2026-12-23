@@ -10479,7 +10479,7 @@
   "Vegetated above NDVI": "Vegetação acima de NDVI",
   "NDVI above which a pixel is vegetated": "NDVI acima do qual um pixel é vegetação",
   "(0.4 is usual; sparse cover reads lower)": "(o usual é 0,4; cobertura esparsa dá menos)",
-  "colours over {v}–{v2} ohm·m (log: dark red conductive → light blue resistive; the 2nd–98th percentile of the cells the data see, the model runs {a}–{b})": "cores sobre {v}–{v2} ohm·m (log: vermelho-escuro condutor → azul-claro resistivo; percentis 2 a 98 das células que os dados veem; o modelo vai de {a} a {b})",
+  "colours over {v}–{v2} ohm·m (log: red conductive → blue resistive; the 2nd–98th percentile of the cells the data see, the model runs {a}–{b})": "cores sobre {v}–{v2} ohm·m (log: vermelho condutor → azul resistivo; percentis 2 a 98 das células que os dados veem; o modelo vai de {a} a {b})",
   "colours over 0–{v} mV/V (the 98th percentile of the cells the data see; the model runs to {b})": "cores sobre 0–{v} mV/V (percentil 98 das células que os dados veem; o modelo chega a {b})",
   "Apparent chargeability pseudosection": "Pseudosseção de cargabilidade aparente",
   "Data (pseudosection): apparent chargeability {v}–{v2} mV/V": "Dados (pseudosseção): cargabilidade aparente {v}–{v2} mV/V",
