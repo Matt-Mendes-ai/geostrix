@@ -33,6 +33,11 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
   const [input, setInput] = useState(looksAbsolute ? "observed" : "freeair");
   const [correction, setCorrection] = useState(terrain ? "topo" : "plate");
   const [density, setDensity] = useState("2670");
+  // TASKS.csv #5489 — heights below 0: dry land or water. Asked only when something is below 0; terrain below 0 is chosen by hand
+  const [below, setBelow] = useState("");
+  const terrainBelow = useMemo(() => !!terrain && Array.prototype.some.call(terrain.elevations || [], (v) => v < 0), [terrain]);
+  const askBelow = correction !== "none" && (withZ.some((r) => r.z < 0) || (correction === "topo" && terrainBelow));
+  const belowSea = below || (correction === "topo" && terrainBelow ? "" : "dry");
   const [normal, setNormal] = useState("wgs84"); // TASKS.csv #2867 — or "grs67" (the Canadian gravity database's convention)
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -51,7 +56,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     const ll = withZ.map((r) => (input === "observed" ? reprojectXY(r.x, r.y, epsg, 4326) : { x: 0, y: 0 }));
     const grs = input === "observed" && normal === "grs67"; // #2867 — the free-air anomaly here; the engine then reduces it
     const req = {
-      op: "gravred", input: grs ? "freeair" : input, correction, density: Number(density) || 2670,
+      op: "gravred", input: grs ? "freeair" : input, correction, density: Number(density) || 2670, ...(askBelow ? { belowSea } : {}),
       lon: ll.map((q) => q?.x ?? 0), lat: ll.map((q) => q?.y ?? 0), height: withZ.map((r) => r.z), g: grs ? withZ.map((r, i) => grs67FreeAir(mg(r), ll[i]?.y ?? 0, r.z)) : withZ.map(mg /* #4933 — in mGal */),
       ...(correction === "topo" ? { terrain: terrainGrid(terrain), easting: withZ.map((r) => r.x), northing: withZ.map((r) => r.y) } : {}),
     };
@@ -70,7 +75,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
     const conv = conventionSuffix({ input, normal });
     const faName = `${survey} — ${tr("free-air anomaly")}${conv}`;
     const bName = (correction === "topo" ? `${survey} — ${tr("Bouguer anomaly (ρ {d}, terrain)", { d: dens })}` : `${survey} — ${tr("Bouguer anomaly (ρ {d}, plate)", { d: dens })}`) + conv;
-    const from = { source: survey, ...(input === "observed" ? { normalGravity: grs ? "grs67" : "wgs84" } : {}) };
+    const from = { source: survey, ...(input === "observed" ? { normalGravity: grs ? "grs67" : "wgs84" } : {}), ...(askBelow ? { belowSea } : {}) };
     // #4648 — a station off the terrain has no Bouguer value (null): it is left out of that survey
     const mk = (vals, name) => withZ.flatMap((r, i) => (vals[i] == null ? [] : [{ x: r.x, y: r.y, z: r.z, value: +Number(vals[i]).toFixed(3), _src: name, ...(r.line != null ? { line: r.line } : {}) }]));
     if (input === "observed") out.push(...mk(d.freeAir, faName));
@@ -93,9 +98,10 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
       input === "observed" ? (grs ? tr("Free-air anomaly (observed less GRS67 normal gravity, plus 0.3086 mGal/m × the station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })
         : tr("Free-air anomaly (observed less WGS84 normal gravity at each station's height): {r} mGal (2-98 %), the survey \"{name}\".", { r: stat(d.freeAir), name: faName })) : "",
       d.bouguer ? tr("Bouguer anomaly, density {d} kg/m³, {how}: {r} mGal (2-98 %), the survey \"{name}\".", { d: dens, how: correction === "topo" ? tr("less the gravity of the terrain's prisms") : tr("less the Bouguer plate"), r: stat(d.bouguer.filter((v) => v != null)), name: bName }) : "",
+      askBelow && d.bouguer ? `${tr("Below sea level")}: ${belowSea === "dry" ? tr("Dry land") : tr("Water")}.` : "",
       correction === "topo" && Number.isFinite(d.nearestEdgeM) ? tr("Terrain reaches {near} km past the nearest station ({med} km for half); widen it if close.", { near: (d.nearestEdgeM / 1000).toFixed(1), med: (d.medianEdgeM / 1000).toFixed(1) }) : "",
       pts.length > withZ.length ? tr("{n} reading(s) with no elevation were left out.", { n: (pts.length - withZ.length).toLocaleString() }) : "",
-      tr("Heights are above sea level; ellipsoid heights give the gravity disturbance."),
+      tr("Ellipsoid heights give the disturbance."),
     ].filter(Boolean).join(" ") });
   };
   return (
@@ -119,11 +125,17 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
           <option value="topo" disabled={!terrain}>{tr("the terrain's prisms (complete)")}</option>
         </select></label>
       {correction !== "none" && <label style={lbl}>{tr("Density (kg/m³)")}<NumberInput allowEmpty min={1000} max={4000} step={10} value={density} onChange={(v) => setDensity((v == null ? "" : String(v)))} style={{ ...numInput, width: 70 }} aria-label={tr("Density (kg/m³)")} /></label>}
-      {correction !== "none" && <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("2,670 kg/m³ is the conventional crustal density; use the rocks' own where known. The terrain prisms run from sea level to the ground.")}</MoreFold>}{/* #4089 */}
+      {correction !== "none" && <MoreFold style={{ ...note, marginBottom: 0 }}>{tr("2,670 kg/m³ is the conventional crustal density; use the rocks' own where known.")}</MoreFold>}{/* #4089 */}
+      {askBelow && <label style={lbl}>{tr("Below sea level")}
+        <select value={belowSea} onChange={(e) => setBelow(e.target.value)} style={{ ...numInput, width: "auto" }} aria-label={tr("Below sea level")}>
+          {!belowSea && <option value="">{tr("Choose…")}</option>}
+          <option value="dry">{tr("Dry land")}</option>
+          <option value="water">{tr("Water")}</option>
+        </select></label>}
       {twice && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Labelled a Bouguer anomaly: a Bouguer correction would remove the plate twice. If it is free-air, change the survey's method above, or tick below.")}</div>}
       {twice && <label style={{ ...lbl, justifyContent: "flex-start" }}><input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} />{tr("These readings are a free-air anomaly: reduce them")}</label>}
       {correction === "topo" && metresBlock() && <MetresNote />}
-      {!busy ? <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run} disabled={(twice && !anyway) || (correction === "topo" && !!metresBlock())}>{tr("Reduce")}</button>
+      {!busy ? <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run} disabled={(twice && !anyway) || (askBelow && !belowSea) || (correction === "topo" && !!metresBlock())}>{tr("Reduce")}</button>
         : <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><span style={{ ...note, marginTop: 0, flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
       {msg && (msg.ok ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
         : <div role="status" style={{ ...note, color: "var(--color-danger-text)" }}>{msg.text}</div>)}
