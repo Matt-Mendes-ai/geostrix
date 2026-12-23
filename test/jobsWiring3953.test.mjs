@@ -115,7 +115,7 @@ test("the store: a key per project, kept by its tab across switches; the jobs ca
   assert.match(s, /restoreKeyRef\.current = tabKeysRef\.current\.get\(tabId\) \|\| null;[^\n]*\n {4}try \{ loadProjectPayload\(payload, name\); return true; \}/); // #4745: one place for a switch and a close
   assert.match(s, /if \(!loadTabOrSay\(tabId, expanded && target\.payload === stashed \? expanded : target\.payload, target\.name\)\) return;/);
   assert.match(s, /if \(!loadTabOrSay\(next\.id, next\.payload, next\.name\)\) return;/);
-  assert.match(s, /for \(const \{ key, reason \} of syncTabKeys\(tabKeysRef\.current, workspaceTabs\.map\(\(t\) => t\.id\), activeTabId, projectKeyRef\.current\)\) \{ jobsRef\.current\.projectClosed\(key, reason\); forgetEstimates\(key\); planKeptModule\(\)\.then\(\(m\) => m\.forgetPlan\(key\)\); \}/); // forgetEstimates: #4659; forgetPlan: #4670
+  assert.match(s, /for \(const \{ key, reason \} of syncTabKeys\(tabKeysRef\.current, workspaceTabs\.map\(\(t\) => t\.id\), activeTabId, projectKeyRef\.current\)\) \{ jobsRef\.current\.projectClosed\(key, reason\); forgetEstimates\(key\); planKeptModule\(\)\.then\(\(m\) => m\.forgetPlan\(key\)\); lateRef\.current\.late\.writer\?\.closed\(key\); \}/); // forgetEstimates: #4659; forgetPlan: #4670
   assert.match(s, /jobsRef\.current\.projectShown\(projectKeyRef\.current\);/);
   assert.match(s, /if \(tok\?\.key\) \{ \/\/ TASKS\.csv #3953/);
   assert.match(s, /isSameProject = useCallback\(\(tok\) => !!tok && \(tok\.key \? tok\.key === projectKeyRef\.current/);

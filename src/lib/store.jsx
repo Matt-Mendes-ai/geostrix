@@ -17,7 +17,7 @@ import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
 import { createWriterBinding } from "./boundWriters.js"; // TASKS.csv #5487
-import { createFieldBox, createRevisions, useBoxField } from "./lateWrites.js"; // TASKS.csv #5487
+import { createFieldBox, createLateLoader, createRevisions, useBoxField } from "./lateWrites.js"; // TASKS.csv #5487
 import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection } from "./projectFields.js"; // TASKS.csv #448
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
@@ -168,9 +168,9 @@ const sayAutosave = (detail) => { try { window.dispatchEvent(new CustomEvent("ge
 
 export function StoreProvider({ children }) {
   // TASKS.csv #5487 — the project fields' setters, which a late write points at its own project's fields; and the change counts
-  const lateRef = useRef(null); if (!lateRef.current) lateRef.current = { box: createFieldBox(), writer: null, revs: createRevisions() };
+  const lateRef = useRef(null); if (!lateRef.current) lateRef.current = { box: createFieldBox(), late: createLateLoader(), revs: createRevisions(), visit: null };
   const { box } = lateRef.current;
-  useEffect(() => { import("./lateWriter.js").then((m) => { lateRef.current.writer ||= m.createLateWriter(); }).catch(() => { /* a late write is then left out, never put in the shown project */ }); }, []);
+  useEffect(() => { lateRef.current.late.load().catch(() => { /* tried again by the first late write, which says if it cannot */ }); }, []);
   const [project, setProject] = useBoxField(box, "project", { name: "Untitled project", epsg: 3156, crsSet: false }); // 3156 = NAD83 UTM 9N, a placeholder until crsSet (#615)
   // TASKS.csv #462 — baseline for the "saved but not undo-tracked" dirty watcher (see it near the undo
   // watcher below). null = take a fresh baseline on the next render (after a load / new project).
@@ -444,6 +444,12 @@ export function StoreProvider({ children }) {
   const terrainRef = useRef(null); // #1761 — filled once the terrain state is declared below
   // TASKS.csv #3854 — the data credit on every page added (addLayoutPages below, and a viewport's own new page). Its code (lib/credits.js, lib/creditLine.js)
   // is loaded just after startup, not in the startup bundle (it put 6.7 kB there): a page added before it arrives gets the credit as soon as it does.
+  // TASKS.csv #5487 — a write the store makes itself after a load goes into the project it was asked in: another shown by then, it goes late
+  const afterLoad = (load, name, write) => {
+    const key = projectKeyRef.current, visit = box.into?.visit || (lateRef.current.visit?.key === key ? lateRef.current.visit : { key, left: null, said: new Set() });
+    return load().then((m) => (projectKeyRef.current === visit.key ? write(m) : onStaleRef.current(name, visit, write, [m])));
+  };
+  const onStaleRef = useRef(null);
   const creditModRef = useRef(null), creditStateRef = useRef({ terrain: null, rasters: [], dataCredit: "" }); // the state: filled further down
   const loadCreditMod = () => (creditModRef.current ? Promise.resolve(creditModRef.current)
     : Promise.all([import("./credits.js"), import("./creditLine.js")]).then(([c, l]) => (creditModRef.current = { projectCredits: c.projectCredits, withCreditPages: l.withCreditPages })));
@@ -451,7 +457,7 @@ export function StoreProvider({ children }) {
   const creditedNow = (pages) => { const m = creditModRef.current; if (!m) return null; const st = creditStateRef.current; return m.withCreditPages(pages, m.projectCredits(st.terrain, st.rasters, st.dataCredit) || false); };
   // TASKS.csv #3935 — a system refresh, not an undo step: the undo watcher writes the credit into every step holding these pages (creditRefreshIds)
   const creditRefreshIds = useRef(null);
-  const creditLater = (ids) => loadCreditMod().then(() => { creditRefreshIds.current = ids; setLayoutPages((pgs) => pgs.map((pg) => (ids.includes(pg.id) ? creditedNow([pg])[0] : pg))); }).catch(() => { /* the export still warns of a page with no credit (#3636) */ });
+  const creditLater = (ids) => afterLoad(loadCreditMod, "addLayoutPages", () => { if (!box.into) creditRefreshIds.current = ids; setLayoutPages((pgs) => pgs.map((pg) => (ids.includes(pg.id) ? creditedNow([pg])[0] : pg))); }).catch(() => { /* the export still warns of a page with no credit (#3636) */ });
   useEffect(() => { loadCreditMod().catch(() => {}); }, []);
   const addRaster = useCallback((raster) => {
     const id = `raster_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -1291,7 +1297,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3681 — one hole renamed or deleted in every table that keys rows by it (lib/holeEdit.js), as one step: all the setters run in this one
   // handler, so React batches them into one commit and one Undo restores them together. A rename to an id a collar already has is refused by the caller.
   const collarsLive = useRef(collars); collarsLive.current = collars; // TASKS.csv #5182 — the ids the text of a rename must not cut ('BH-1-S' stays when BH-1 is renamed)
-  const renameHole = useCallback((from, to) => { const H = holeEditNow(); if (H) renameWith(H, from, to); else loadHoleEdit().then((m) => renameWith(m, from, to)); }, []); // the callers have loaded it already: one batch
+  const renameHole = useCallback((from, to) => { const H = holeEditNow(); if (H) renameWith(H, from, to); else afterLoad(loadHoleEdit, "renameHole", (m) => renameWith(m, from, to)); }, []); // the callers have loaded it already: one batch
   const renameWith = (H, from, to) => {
     const text = { known: new Set((collarsLive.current || []).map((c) => String(c?.hole_id)).filter((x) => x !== String(from))) };
     setCollars((p) => H.renameInRows(p, from, to)); setSurvey((p) => H.renameInRows(p, from, to));
@@ -1302,7 +1308,7 @@ export function StoreProvider({ children }) {
     setInterceptSets((p) => H.renameInInterceptSets(p, from, to));
     setSections((p) => H.renameInSections(p, from, to, text)); setPlannedHoles((p) => H.renameInPlanned(p, from, to, text)); setLayoutPages((p) => H.renameInLayoutPages(p, from, to, text)); // #3705; text: #5182
   };
-  const deleteHole = useCallback((id) => { const H = holeEditNow(); if (H) deleteWith(H, id); else loadHoleEdit().then((m) => deleteWith(m, id)); }, []);
+  const deleteHole = useCallback((id) => { const H = holeEditNow(); if (H) deleteWith(H, id); else afterLoad(loadHoleEdit, "deleteHole", (m) => deleteWith(m, id)); }, []);
   const deleteWith = (H, id) => {
     setCollars((p) => H.deleteInRows(p, id)); setSurvey((p) => H.deleteInRows(p, id));
     setLayers((p) => H.mapLayers(p, (v) => H.deleteInRows(v, id)));
@@ -1384,7 +1390,7 @@ export function StoreProvider({ children }) {
     const has = (list) => !!list?.some((s) => s.id === id), shown = activeTabIdRef.current;
     const loading = projectLoadingRef.current || tabKeysRef.current.get(shown) !== projectKeyRef.current;
     heldDraftsRef.current.delete(id);
-    lateRef.current.writer?.flush(); // #5487
+    lateRef.current.late.writer?.flush(); // #5487
     if (!loading && has(liveRef.current.sections)) { setProject((p) => withSectionDraft(p, id, draft)); return; }
     const tab = autosaveTabsRef.current.workspaceTabs.find((t) => t.id !== shown && t.payload && has(t.payload.sections));
     if (!tab) { heldDraftsRef.current.set(id, draft); return; }
@@ -1600,7 +1606,7 @@ export function StoreProvider({ children }) {
   const switchNow = useLatestCallback((tabId, stashed, expanded) => {
     const target = workspaceTabs.find((t) => t.id === tabId);
     if (!target || tabId === activeTabId) return;
-    lateRef.current.writer?.flush(); // #5487 — a late write not yet in the payload goes in first
+    lateRef.current.late.writer?.flush(); // #5487 — a late write not yet in the payload goes in first
     const current = snapshotCurrentPayload();
     if (!loadTabOrSay(tabId, expanded && target.payload === stashed ? expanded : target.payload, target.name)) return;
     // TASKS.csv #3885 — the tab coming forward drops its stored payload (payload: null, as every active tab: its data is live now). It kept it, so the tab list
@@ -1851,7 +1857,7 @@ export function StoreProvider({ children }) {
   // After each render: the shown tab holds the live key; a key no tab holds any more is a project closed (its tab gone) or replaced (its tab holds
   // another now: File > Open into the empty tab, a reprojection): its jobs are cancelled. Then the jobs waiting for the shown project land.
   useLayoutEffect(() => {
-    for (const { key, reason } of syncTabKeys(tabKeysRef.current, workspaceTabs.map((t) => t.id), activeTabId, projectKeyRef.current)) { jobsRef.current.projectClosed(key, reason); forgetEstimates(key); planKeptModule().then((m) => m.forgetPlan(key)); } // #4659: its remembered estimation settings go too; #4670: its Maps plan set-up
+    for (const { key, reason } of syncTabKeys(tabKeysRef.current, workspaceTabs.map((t) => t.id), activeTabId, projectKeyRef.current)) { jobsRef.current.projectClosed(key, reason); forgetEstimates(key); planKeptModule().then((m) => m.forgetPlan(key)); lateRef.current.late.writer?.closed(key); } // #4659: its remembered estimation settings go too; #4670: its Maps plan set-up
     const w = tabSyncWaitersRef.current; tabSyncWaitersRef.current = []; for (const f of w) f();
     jobsRef.current.projectShown(projectKeyRef.current);
   });
@@ -2147,7 +2153,7 @@ export function StoreProvider({ children }) {
   }, [...UNDO_KEYS.map((k) => live[k]), surfaceIds]); // #448 (always the same length); #463: layoutPages; surfaceIds: #3494
   // TASKS.csv #5487 — a project shown again with late writes in it: one undo step for each job's, after the load above has been taken as the start
   useLayoutEffect(() => {
-    const steps = lateRef.current.writer?.taken(activeTabId);
+    const steps = lateRef.current.late.writer?.taken(activeTabId);
     if (!steps?.length) return;
     const base = undoSnapshot(), snaps = [];
     let older = {}; // newest first: an older step's value of a field wins
@@ -2289,7 +2295,7 @@ export function StoreProvider({ children }) {
   // plan's page with nowhere else to go); a copy gets a new id, a move keeps its own
   // #1634 — with what is bound to it (scale bar, legend, overview, north arrow); the destination's starter bar / arrow tie to it
   // #3961 — Layout's helpers are loaded first (already in memory when Layout is open, as it is when this is called)
-  const sendLayoutElement = useLatestCallback((elementId, toPageId, move = false) => loadLayoutKit().then(({ sendElementWithFurniture }) => setLayoutPages((pages) => {
+  const sendLayoutElement = useLatestCallback((elementId, toPageId, move = false) => afterLoad(loadLayoutKit, "sendLayoutElement", ({ sendElementWithFurniture }) => setLayoutPages((pages) => {
     const src = pages.find((p) => p.id === activeLayoutPageId), dst = pages.find((p) => p.id === toPageId);
     if (!src || !dst || toPageId === activeLayoutPageId) return pages;
     const r = sendElementWithFurniture(src.elements || [], dst.elements || [], elementId, move, undefined, pagePx(pageFormatOf(dst))); // page: #2740 — kept on the target's paper
@@ -2320,7 +2326,7 @@ export function StoreProvider({ children }) {
     pageStep(); // #3935
     setLayoutPages((p) => [...p, ...withIds]);
     setActiveLayoutPageId(withIds[0].id);
-    if (!credited && !box.into) creditLater(withIds.map((p) => p.id)); // #3854 — added before the credit's code arrived
+    if (!credited) creditLater(withIds.map((p) => p.id)); // #3854 — added before the credit's code arrived
     return withIds.map((p) => p.id);
   });
   // Closing the last page is treated as resetting to one fresh blank page rather than leaving zero —
@@ -2435,8 +2441,9 @@ export function StoreProvider({ children }) {
   const onStale = useLatestCallback((name, visit, fn, args) => {
     const tabNow = (id) => autosaveTabsRef.current.workspaceTabs.find((t) => t.id === id);
     const note = (text, level = "warning") => setJobNotes((p) => [...p.slice(-2), { id: `late_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, level, text }]);
-    return lateRef.current.writer?.write(name, visit, fn, args, {
+    const env = {
       revs: lateRef.current.revs,
+      shown: (key) => projectKeyRef.current === key,
       pending: () => tabKeysRef.current.get(activeTabIdRef.current) !== projectKeyRef.current,
       later: (f) => tabSyncWaitersRef.current.push(f),
       tabOf: (key) => { const t = tabNow(backgroundTabOfKey(key)); return t?.payload ? t : null; },
@@ -2466,9 +2473,24 @@ export function StoreProvider({ children }) {
         : kind === "newer" ? tr("Not added to \"{project}\": it changed in the meantime.", { project: tab.name })
         : kind === "refused" ? tr("Not done for \"{project}\": another project was opened meanwhile.", { project: tab.name })
         : tr("Not added: the project it was for is no longer open."), kind === "added" ? "info" : "warning"),
+    };
+    const { late } = lateRef.current;
+    if (late.writer) return late.writer.write(name, visit, fn, args, env);
+    // not loaded yet: what must answer at once does; a write waits for it
+    if (name === "startBatch") return env.own("batch", visit.key, fn, args);
+    if (name === "startProjectJob") return env.own("job", visit.key, fn, args);
+    if (name === "getProjectToken") return fn(...args);
+    late.load().then((w) => w.write(name, visit, fn, args, env), () => {
+      if (visit.said.has("unloaded")) return;
+      visit.said.add("unloaded");
+      const tab = tabNow(backgroundTabOfKey(visit.key)), shown = projectKeyRef.current === visit.key;
+      note(tab || shown ? tr("Not added to \"{project}\": a part of GeoStrix could not be loaded.", { project: tab ? tab.name : liveRef.current.project.name }) : tr("Not added: the project it was for is no longer open."));
     });
+    return undefined;
   });
+  onStaleRef.current = onStale;
   if (!bindRef.current) bindRef.current = createWriterBinding(projectKeyRef, onStale);
-  bindRef.current(value, lateRef.current.revs.see(projectKeyRef.current, live));
+  lateRef.current.visit = lateRef.current.revs.see(projectKeyRef.current, live);
+  bindRef.current(value, lateRef.current.visit);
   return <StoreContext.Provider value={value}><ProjectJobsContext.Provider value={startProjectJob}>{children}</ProjectJobsContext.Provider></StoreContext.Provider>; // #3953
 }

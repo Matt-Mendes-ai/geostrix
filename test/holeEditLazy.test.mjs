@@ -32,6 +32,6 @@ test("the loader loads once, hands the module out synchronously afterwards, and 
   assert.match(v, /const \{ renameProblem, renameConflicts, mapCustomLayers, renameInRows \} = await loadHoleEdit\(\);/);
   assert.match(v, /const \{ holeRowCounts, mapCustomLayers, deleteInRows \} = await loadHoleEdit\(\);/);
   const st = fs.readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
-  assert.match(st, /const renameHole = useCallback\(\(from, to\) => \{ const H = holeEditNow\(\); if \(H\) renameWith\(H, from, to\); else loadHoleEdit\(\)/);
-  assert.match(st, /const deleteHole = useCallback\(\(id\) => \{ const H = holeEditNow\(\); if \(H\) deleteWith\(H, id\); else loadHoleEdit\(\)/);
+  assert.match(st, /const renameHole = useCallback\(\(from, to\) => \{ const H = holeEditNow\(\); if \(H\) renameWith\(H, from, to\); else afterLoad\(loadHoleEdit, "renameHole"/);
+  assert.match(st, /const deleteHole = useCallback\(\(id\) => \{ const H = holeEditNow\(\); if \(H\) deleteWith\(H, id\); else afterLoad\(loadHoleEdit, "deleteHole"/);
 });

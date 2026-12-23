@@ -11,6 +11,14 @@ export function useBoxField(box, key, init) {
   return [value, stable.current];
 }
 
+// The late writer (lib/lateWriter.js), loaded just after startup: a write that needs it before then waits for load(); a failed load is tried again
+export function createLateLoader() {
+  const late = { writer: null };
+  let pending = null;
+  late.load = () => (late.writer ? Promise.resolve(late.writer) : (pending ||= import("./lateWriter.js").then((m) => (late.writer = m.createLateWriter()), (e) => { pending = null; throw e; })));
+  return late;
+}
+
 // How often each field of each project has changed, and each visit (one stay of a project on screen) with the counts it was left with
 export function createRevisions() {
   let shown = null, last = null, visit = null;

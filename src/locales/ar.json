@@ -17422,6 +17422,7 @@
   "This Python engine has no SimPEG: update GeoStrix.": "محرك Python هذا لا يحوي SimPEG: حدّث GeoStrix.",
   "Finished for \"{project}\", which is open in another tab.": "اكتمل لـ \"{project}\"، المفتوح في علامة تبويب أخرى.",
   "Not added to \"{project}\": it changed in the meantime.": "لم تتم الإضافة إلى \"{project}\": تغيّر في هذه الأثناء.",
+  "Not added to \"{project}\": a part of GeoStrix could not be loaded.": "لم تتم الإضافة إلى \"{project}\": تعذّر تحميل جزء من GeoStrix.",
   "Not done for \"{project}\": another project was opened meanwhile.": "لم يُنفَّذ لـ \"{project}\": فُتح مشروع آخر في هذه الأثناء.",
   "Not added: the project it was for is no longer open.": "لم تتم الإضافة: المشروع المقصود لم يعد مفتوحًا."
 }

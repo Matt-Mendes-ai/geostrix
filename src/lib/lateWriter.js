@@ -74,7 +74,9 @@ export function createInto(fields) {
 // own(how, key, fn, args); say(kind, tab) with kind "added" | "gone" | "newer" | "refused"; pending() -> a switch is not rendered yet;
 // later(f) -> once it is; revs
 export function createLateWriter() {
-  const tabs = new Map(); // tab id -> { fields, written (the payload they match), steps, dirty, env }
+  // tab id -> { key, steps, and between a write and its flush: fields, written (the payload they were built from), env }. Once flushed only the
+  // undo steps are kept (users' computers are small): another late write builds the fields from the payload again
+  const tabs = new Map();
   let queued = false;
   const flush = () => {
     queued = false;
@@ -82,14 +84,14 @@ export function createLateWriter() {
       if (!e.dirty) continue;
       e.dirty = false;
       const tab = e.env.tabById(id);
-      if (!tab || tab.payload !== e.written) continue;
-      e.written = e.env.pack(e.fields);
-      e.env.put(tab, e.written, e.fields);
+      if (tab && tab.payload === e.written) e.env.put(tab, e.env.pack(e.fields), e.fields);
+      e.fields = e.written = e.env = null;
     }
   };
-  const entryOf = (tab, env) => {
+  const entryOf = (tab, key, env) => {
     let e = tabs.get(tab.id);
-    if (!e || (!e.dirty && e.written !== tab.payload)) tabs.set(tab.id, (e = { fields: env.expand(tab), written: tab.payload, steps: e?.steps || [], dirty: false, env }));
+    if (!e || e.key !== key) tabs.set(tab.id, (e = { key, steps: [], dirty: false }));
+    if (!e.dirty || e.written !== tab.payload) { e.fields = env.expand(tab); e.written = tab.payload; }
     e.env = env;
     return e;
   };
@@ -101,20 +103,22 @@ export function createLateWriter() {
     if (how === "job" || how === "batch" || how === "request") return env.own(how, visit.key, fn, args);
     if (how === "drop" || (DERIVED.has(name) && args[args.length - 1]?.derived)) return undefined;
     const nothing = how === "refuse" ? Promise.resolve({ cancelled: true }) : undefined;
+    if (env.shown?.(visit.key)) return fn(...args); // shown again while this waited: its writer as it is
     // between a switch and its render the tab just left does not hold its project yet
     if (env.pending()) { env.later(() => write(name, visit, fn, args, env)); return nothing; }
     const tab = env.tabOf(visit.key);
     if (!tab) { once(visit, "gone", null, env); return nothing; }
     if (how === "refuse") { once(visit, "refused", tab, env); return nothing; }
-    const e = entryOf(tab, env), f = e.fields;
+    const e = entryOf(tab, visit.key, env), f = e.fields;
     if (how === "epsg" && f.project?.crsSet === false && (f.mapLayers || []).some((l) => l.sourceEpsg)) { once(visit, "refused", tab, env); return undefined; }
     // a whole value (not an updater) was worked out before whatever changed the field since: it must not drop that
     const key = fn.field;
     if (key && typeof args[0] !== "function" && env.revs.changedSince(visit, key) && losesNewer(key === "customLayers" ? publishedLayers(f[key]) : rowsOf(f[key]), rowsOf(args[0]))) { once(visit, "newer", tab, env); return undefined; } // rowsOf: assays and survey may be a Table (#3424)
     const into = createInto(f);
+    into.visit = visit; // for a write the writer itself makes after a load
     const result = env.run(into, fn, args);
     const keys = Object.keys(into.before);
-    if (!keys.length) return result;
+    if (!keys.length) { if (!e.dirty) e.fields = e.written = e.env = null; return result; }
     env.revs.wrote(visit, keys);
     let step = e.steps[e.steps.length - 1]; // one undo step for each visit's late writes: what one job did
     if (step?.visit !== visit) e.steps.push((step = { visit, before: {} }));
@@ -128,5 +132,7 @@ export function createLateWriter() {
 
   // the tab is being shown (its fields are live from now) -> its undo steps, oldest first
   const taken = (tabId) => { const e = tabs.get(tabId); tabs.delete(tabId); return e?.steps || []; };
-  return { write, flush, taken };
+  const closed = (key) => { for (const [id, e] of tabs) if (e.key === key) tabs.delete(id); };
+  const holds = (tabId) => { const e = tabs.get(tabId); return e && { fields: !!e.fields, steps: e.steps.length }; }; // for the tests
+  return { write, flush, taken, closed, holds };
 }

@@ -101,7 +101,7 @@ test("an Undo or Redo never removes a credit the system added (a model of the st
 
 test("the store marks the late credit as a system refresh, and its watcher folds it into the history without a step", () => {
   const s = read("../src/lib/store.jsx");
-  assert.match(s, /const creditLater = \(ids\) => loadCreditMod\(\)\.then\(\(\) => \{ creditRefreshIds\.current = ids; setLayoutPages\(/);
+  assert.match(s, /const creditLater = \(ids\) => afterLoad\(loadCreditMod, "addLayoutPages", \(\) => \{ if \(!box\.into\) creditRefreshIds\.current = ids; setLayoutPages\(/);
   const at = s.indexOf("  useLayoutEffect(() => {\n    // TASKS.csv #3935 (Main)");
   assert.ok(at > 0, "the credit branch is the watcher's first check (before an Undo being applied)");
   const branch = s.slice(at, s.indexOf("    const current = undoSnapshot(), replay = undoApplying.current;", at));

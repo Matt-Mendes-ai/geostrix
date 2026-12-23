@@ -25,16 +25,17 @@ export const until = async (get, what) => { for (const end = Date.now() + 15000;
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."), cache = path.join(root, "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-tabs5487-")), out = path.join(dir, "b.mjs");
+const dir = mkdtempSync(path.join(cache, "gs-tabs5487-"));
+let builds = 0;
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const stubs = { name: "assets", setup(b) {
   b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg|svg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: 'export default "";', loader: "js" }));
 } };
-export async function buildStore(extra = "", { external = [] } = {}) {
-  const { build } = await import("esbuild");
+export async function buildStore(extra = "", { external = [], plugins = [] } = {}) {
+  const { build } = await import("esbuild"), out = path.join(dir, `b${builds++}.mjs`); // each build its own module state
   await build({ stdin: { contents: `export { StoreProvider, useStore } from "./src/lib/store.jsx";\n${extra}`, resolveDir: root, loader: "jsx" }, bundle: true, outfile: out, format: "esm",
-    platform: "node", jsx: "transform", external: ["react", "react-dom", ...external], loader: { ".js": "jsx" }, logLevel: "error", plugins: [stubs],
+    platform: "node", jsx: "transform", external: ["react", "react-dom", ...external], loader: { ".js": "jsx" }, logLevel: "error", plugins: [...plugins, stubs],
     define: { "process.env.NODE_ENV": '"production"', "import.meta.env": '{"DEV":false,"PROD":true,"BASE_URL":"./"}' },
     banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' } });
   return import(pathToFileURL(out).href);

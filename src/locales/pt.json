@@ -17422,6 +17422,7 @@
   "This Python engine has no SimPEG: update GeoStrix.": "Este motor Python não tem SimPEG: atualize o GeoStrix.",
   "Finished for \"{project}\", which is open in another tab.": "Concluído para \"{project}\", que está aberto em outra aba.",
   "Not added to \"{project}\": it changed in the meantime.": "Não adicionado a \"{project}\": ele mudou nesse meio-tempo.",
+  "Not added to \"{project}\": a part of GeoStrix could not be loaded.": "Não adicionado a \"{project}\": não foi possível carregar uma parte do GeoStrix.",
   "Not done for \"{project}\": another project was opened meanwhile.": "Não feito para \"{project}\": outro projeto foi aberto nesse meio-tempo.",
   "Not added: the project it was for is no longer open.": "Não adicionado: o projeto a que se destinava não está mais aberto."
 }
