@@ -7,6 +7,7 @@
 // FORMAT is [repeat]{I|F|E|D|A}width[.decimals]. The .dat holds one fixed-width record per line, fields in .dfn order; a line that does
 // not fill the widths (some writers pad with single spaces) is read by whitespace when it has exactly the right number of values.
 // Array fields become NAME[1]..NAME[n]. A value equal to the field's NULL, or '*', is missing.
+import { takeLines } from "./streamTable.js"; import { budgetPause, nextTask } from "./compactTable.js"; // TASKS.csv #5439
 
 const FMT = /^(\d+)?([IFEDA])(\d+)(?:\.(\d+))?$/i;
 
@@ -79,7 +80,7 @@ export function parseGdfText(text, layout, { keep = null, every = 1 } = {}) {
 }
 
 // a big .dat read in pieces (#1351's way), thinned to one record in `every`
-export async function streamGdfRows(blob, { layout, keep = null, every = 1, onProgress = null, signal = null, chunkBytes = 4 << 20 } = {}) {
+export async function streamGdfRows(blob, { layout, keep = null, every = 1, onProgress = null, signal = null, chunkBytes = 4 << 20, pause = budgetPause(12, nextTask) } = {}) {
   const decoder = new TextDecoder("utf-8");
   const rows = [];
   let seen = 0, rest = "";
@@ -87,10 +88,7 @@ export async function streamGdfRows(blob, { layout, keep = null, every = 1, onPr
   for (let pos = 0; pos < blob.size; pos += chunkBytes) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     const buf = await blob.slice(pos, Math.min(blob.size, pos + chunkBytes)).arrayBuffer();
-    const text = rest + decoder.decode(buf, { stream: pos + chunkBytes < blob.size });
-    let st = 0, e;
-    while ((e = text.indexOf("\n", st)) >= 0) { take(text.slice(st, e)); st = e + 1; }
-    rest = text.slice(st);
+    rest = await takeLines(rest + decoder.decode(buf, { stream: pos + chunkBytes < blob.size }), take, pause, signal);
     onProgress?.(Math.min(blob.size, pos + chunkBytes) / blob.size);
   }
   if (rest) take(rest);

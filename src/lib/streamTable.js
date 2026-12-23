@@ -6,6 +6,7 @@
 // Pure apart from the Blob it is handed (File.stream() / Blob.slice, available in the renderer and in Node 18+).
 import { parseClock } from "./diurnal.js"; // the XYZ reader reads clock times as geosoft.js parseXYZ does
 import { xyzTokens } from "./geosoft.js"; // TASKS.csv #1351 — comma-separated XYZ lines, as parseXYZ splits them
+import { budgetPause, nextTask } from "./compactTable.js"; // TASKS.csv #5439
 import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #4675 — id columns stay text, as in the ordinary reader
 
 const DELIMS = [",", "\t", ";", "|"];
@@ -77,6 +78,18 @@ export function sniffTable(text, { maxSample = 2000 } = {}) {
 // rows about the file holds, from the sample's mean line length (bytes ~ chars for these ASCII files)
 export const estimateRows = (fileBytes, sniff) => (sniff && sniff.avgRowChars > 0 ? Math.max(0, Math.round((fileBytes - sniff.dataStart) / sniff.avgRowChars)) : 0);
 
+// TASKS.csv #5439 — a part's complete lines, one after another, with a pause for the window whenever a few ms are used and a look at the signal after
+// it: a 4 MB part of quoted text was one block of 0.6-0.8 s. -> the text after the last line break (the next part's start)
+const stopIfAborted = (signal) => { if (signal?.aborted) throw new DOMException("Aborted", "AbortError"); };
+export async function takeLines(text, take, pause, signal = null) {
+  let s = 0, e, n = 0;
+  while ((e = text.indexOf("\n", s)) >= 0) {
+    take(text.slice(s, e)); s = e + 1;
+    if (++n % 32 === 0) { const p = pause(); if (p) { await p; stopIfAborted(signal); } }
+  }
+  return text.slice(s);
+}
+
 // Stream a Blob's rows. keep: the header names to keep (the others are not even split out of the kept lines' fields); every: keep data
 // row 0, every, 2*every ... ; skipLines: header / comment lines before the data (sniffTable's headerLine + 1). Blank lines and note lines
 // ("/" or "#" and narrower than the header, #4675) inside the data are not data rows. onProgress(fraction) about every 4 MB. signal: an
@@ -87,7 +100,7 @@ export const estimateRows = (fileBytes, sniff) => (sniff && sniff.avgRowChars > 
 // chunk would keep the whole 4 MB chunk string alive, and a kept reading in every chunk then held the entire file's text (measured:
 // a 2.7 GB heap peak reading Poplar's 1.37 GB CSV, freed only after the import).
 const NUMERIC = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
-export async function streamTableRows(blob, { delimiter, headers, keep = headers, every = 1, skipLines = 1, onProgress = null, signal = null, chunkBytes = 4 << 20, text: textCols = [] } = {}) {
+export async function streamTableRows(blob, { delimiter, headers, keep = headers, every = 1, skipLines = 1, onProgress = null, signal = null, chunkBytes = 4 << 20, text: textCols = [], pause = budgetPause(12, nextTask) } = {}) {
   const idx = keep.map((k) => headers.indexOf(k)).filter((i) => i >= 0), names = idx.map((i) => headers[i]);
   const asText = names.map((h) => textCols.includes(h) || isIdentifierHeader(h)); // #4675 — "001" and "1" stay two ids
   const maxIdx = idx.length ? Math.max(...idx) : -1;
@@ -117,12 +130,9 @@ export async function streamTableRows(blob, { delimiter, headers, keep = headers
     takeLine(noCR(raw));
   };
   for (let pos = 0; pos < blob.size; pos += chunkBytes) {
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    stopIfAborted(signal);
     const buf = await blob.slice(pos, Math.min(blob.size, pos + chunkBytes)).arrayBuffer();
-    const text = rest + decoder.decode(buf, { stream: pos + chunkBytes < blob.size });
-    let s = 0, e;
-    while ((e = text.indexOf("\n", s)) >= 0) { takeRaw(text.slice(s, e)); s = e + 1; }
-    rest = text.slice(s);
+    rest = await takeLines(rest + decoder.decode(buf, { stream: pos + chunkBytes < blob.size }), takeRaw, pause, signal);
     read = Math.min(blob.size, pos + chunkBytes);
     onProgress?.(read / blob.size);
   }
@@ -136,7 +146,7 @@ export async function streamTableRows(blob, { delimiter, headers, keep = headers
 // _line), data tokens split on white space, "*" = no value, a clock time ("16:51:55.20") = seconds of the day, else a float.
 // columns: the header parseXYZ found on the file's first part; keep: the column names to keep (_line is always kept).
 // -> { rows: [{ _line, column: number | null }], seen, kept }
-export async function streamXyzRows(blob, { columns, keep = columns, every = 1, onProgress = null, signal = null, chunkBytes = 4 << 20 } = {}) {
+export async function streamXyzRows(blob, { columns, keep = columns, every = 1, onProgress = null, signal = null, chunkBytes = 4 << 20, pause = budgetPause(12, nextTask) } = {}) {
   const idx = keep.map((k) => columns.indexOf(k)).filter((i) => i >= 0), names = idx.map((i) => columns[i]);
   const decoder = new TextDecoder("utf-8");
   const rows = [], lineNames = new Map();
@@ -162,12 +172,9 @@ export async function streamXyzRows(blob, { columns, keep = columns, every = 1, 
     rows.push(r);
   };
   for (let pos = 0; pos < blob.size; pos += chunkBytes) {
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    stopIfAborted(signal);
     const buf = await blob.slice(pos, Math.min(blob.size, pos + chunkBytes)).arrayBuffer();
-    const text = rest + decoder.decode(buf, { stream: pos + chunkBytes < blob.size });
-    let st = 0, e;
-    while ((e = text.indexOf("\n", st)) >= 0) { takeLine(text.slice(st, e)); st = e + 1; }
-    rest = text.slice(st);
+    rest = await takeLines(rest + decoder.decode(buf, { stream: pos + chunkBytes < blob.size }), takeLine, pause, signal);
     onProgress?.(Math.min(blob.size, pos + chunkBytes) / blob.size);
   }
   if (rest) takeLine(rest);
