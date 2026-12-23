@@ -1,6 +1,7 @@
 // TASKS.csv #5369 — accents and Arabic in DXF. GeoStrix writes R12, whose text readers (GDAL / QGIS, AutoCAD) take as the Windows code page that
 // $DWGCODEPAGE names (1252 when none): UTF-8 came out as "BÃ salt". A file with a letter outside plain ASCII is written in one code page, named in
 // its header; a plain file is left byte for byte. GDAL does not read the \U+XXXX escape, so it is only for letters the chosen page lacks.
+import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 const PAGES = [1252, 1256, 1250, 1251]; // western European, Arabic, central European, Cyrillic: the first of those that lack the fewest letters
 const STEP = 1 << 20;
 // GDAL (QGIS) reads ANSI_1252 as Latin-1, so what 1252 keeps at 0x80-0x9F (the dash of "file \u2014 layer", curly quotes, the euro sign) would come out
@@ -34,19 +35,23 @@ function pageMap(page) {
 }
 
 // a plain loop: .every() took 1.4 s over an 86 MB mesh
-function plainBytes(u8) {
-  for (let i = 0; i < u8.length; i++) if (u8[i] > 127) return false;
+function* plainBytes(u8) {
+  for (let i = 0; i < u8.length; i++) { if (u8[i] > 127) return false; if ((i & 1048575) === 1048575) yield; }
   return true;
 }
 
 // what to write to disk for a DXF: the content as it is (a string or UTF-8 bytes) when it is plain ASCII, else bytes in a code page
-export function dxfFileContent(content) {
+export const dxfFileContent = (content) => runSteps(contentSteps(content));
+// the same with pauses (TASKS.csv #5450): 3 s for a million triangles, and every surface's header has a dash
+export const dxfFileContentPaced = (content) => pacedSteps(contentSteps(content));
+function* contentSteps(content) {
   const src = content instanceof ArrayBuffer ? new Uint8Array(content) : content;
-  if (typeof src === "string" ? !/[^\x00-\x7f]/.test(src) : plainBytes(src)) return content;
+  if (typeof src === "string" ? !/[^\x00-\x7f]/.test(src) : yield* plainBytes(src)) return content;
   const count = new Map();
   for (const text of pieces(src)) {
     const re = /[^\x00-\x7f]/gu;
     for (let m; (m = re.exec(text)); ) { const c = m[0].codePointAt(0); count.set(c, (count.get(c) || 0) + 1); }
+    yield;
   }
   let best = null;
   for (const page of PAGES) {
@@ -56,10 +61,11 @@ export function dxfFileContent(content) {
     if (!best || lacks < best.lacks) best = { page, map, lacks };
     if (!lacks) break;
   }
-  const out = [];
+  const out = [], enc = new TextEncoder();
   let total = 0, first = true;
   for (let text of pieces(src)) {
     if (first) { text = text.replace(/9\r?\n\$ACADVER\r?\n1\r?\nAC\d+\r?\n/, (m) => `${m}9\n$DWGCODEPAGE\n3\nANSI_${best.page}\n`); first = false; }
+    if (!/[^\x00-\x7f]/.test(text)) { const b = enc.encode(text); out.push(b); total += b.length; yield; continue; } // #5450 — plain: nothing to look up
     const buf = new Uint8Array(text.length * 7); // "\U+XXXX" is the longest a letter gets
     let len = 0;
     for (let i = 0; i < text.length; i++) {
@@ -74,10 +80,11 @@ export function dxfFileContent(content) {
     }
     out.push(buf.slice(0, len));
     total += len;
+    yield;
   }
   const bytes = new Uint8Array(total);
   let at = 0;
-  for (const part of out) { bytes.set(part, at); at += part.length; }
+  for (const part of out) { bytes.set(part, at); at += part.length; yield; }
   return bytes;
 }
 
