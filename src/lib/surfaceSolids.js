@@ -39,6 +39,7 @@
 // through a vertex (meshes built on a lattice put vertices on round coordinates, the same ones cell centres use).
 import { t as tr } from "./i18n.js"; // TASKS.csv #898
 import { orientMesh } from "./meshValidate.js"; // TASKS.csv #5242
+import { layerLabel, unitOf, contactOf } from "./explicitUnits.js"; // TASKS.csv #5498
 const JX = 1.3e-6 * Math.SQRT2, JY = 1.7e-6 * Math.PI;
 
 // For each column (i, j): every z where the vertical line at its centre crosses the mesh. Returns a visitor
@@ -120,7 +121,12 @@ export function extendColumns(z, nx, ny, r = 5, maxCols = Infinity) {
 // cellZ: TASKS.csv #2966 — an optional block height (flat blocks for a flat body); blank, cubes of `cell` as before
 // topUnit: TASKS.csv #4123 — the unit above the highest top (a stack's youngest unit, which needs no top of its own): with a ground, the cells
 // between the highest top and the ground are that unit; without one (or where the ground is unknown) they stay unmodelled, as before
-export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = null, ground = null, maxCells = 2_000_000, extend = true, topUnit = null }) {
+// coverUnit: TASKS.csv #5498 — ground cover, known by its base (a top with role "base"): with a ground, the cells above every contact of a column
+// that base crosses are the cover, up to the ground, also where another unit's own top lies above that base (two surfaces fitted apart)
+export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = null, ground = null, maxCells = 2_000_000, extend = true, topUnit = null, coverUnit = null }) {
+  // #5498 — the cover is the youngest: its base comes first, also where the next unit's top was fitted above it (ranked by height, that unit lost its rock)
+  const isCover = (m) => m.role === "base" && (m.unit || m.name) === coverUnit;
+  if (coverUnit && ground) tops = [...tops.filter(isCover), ...tops.filter((m) => !isCover(m))];
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent;
   if (!(cell > 0) || !(xmax > xmin && ymax > ymin && zmax > zmin)) throw new Error(tr("The model box is empty or the block size is zero.")); // tr: TASKS.csv #898
   const cz = cellZ > 0 ? cellZ : cell;
@@ -189,6 +195,7 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
   const units = [...new Set(unitOf)], uid = unitOf.map((u) => 2 + units.indexOf(u));
   const anyBase = isBase.some(Boolean), tol = dz / 2;
   const aboveTops = topUnit && ground && !anyBase && !units.includes(topUnit) ? topUnit : null; // #4123 (with lower contacts, cell 1 is not only "above every top")
+  const coverS = coverUnit && ground ? tops.findIndex((m, s) => isBase[s] && unitOf[s] === coverUnit) : -1; // #5498
   // TASKS.csv #4695 — a solid's id is its slot in `labels` (id = slot + 1): it was 2 + tops.length + s, and a unit with a top and a base
   // (two contacts, one label) moved every solid one slot (a closed cube's cells under no label, or under the next solid's name).
   // TASKS.csv #4696 — a name is one unit: a solid named like a unit (or like an earlier solid) takes that label's id, so the counts (by
@@ -207,7 +214,7 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
         const z = zmin + (k + 0.5) * dz, at = i * ny * nz + j * nz + k;
         if (g === g && z > g) { ids[at] = 0; continue; } // above the terrain: outside the model
         let id = 1; // above every top (not modelled)
-        let sa = -1;
+        let sa = -1, noCover = false;
         for (let s = tops.length - 1; s >= 0; s--) if (under(s, col, z)) { sa = s; break; } // #5242
         if (sa >= 0 && !isBase[sa]) id = uid[sa];
         else if (anyBase) {
@@ -224,6 +231,7 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
             const ownTopBelow = sb >= 0 && isBase[sb] && tops.some((_, s) => { const h = topZ[s][col]; return !isBase[s] && unitOf[s] === unitOf[sb] && h === h && h <= z && h >= topZ[sb][col] - tol; });
             if (sb >= 0 && isBase[sb] && !ownTopBelow) id = uid[sb];
           }
+          if (coverS >= 0 && sa < 0 && topZ[coverS][col] === topZ[coverS][col]) { if (g === g) id = uid[coverS]; else { id = 1; noCover = true; } } // #5498: the ground unknown: nothing said, as #4123
         }
         let inSolid = false; // #4696 — a solid named like the unit above the tops (id 1) is kept where that unit is not
         for (let s = 0; s < solids.length; s++) {
@@ -233,7 +241,7 @@ export function surfacesToBlock({ tops = [], solids = [], extent, cell, cellZ = 
           for (let q = l.length - 1; q >= 0 && l[q] > z; q--) above++;
           if (above % 2 === 1) { id = solidId[s]; inSolid = true; }
         }
-        ids[at] = id === 1 && aboveTops && noTopUnit && !inSolid ? 0 : id; // #4123: not the unit above here, and not 'unmodelled' under its label
+        ids[at] = id === 1 && ((aboveTops && noTopUnit) || noCover) && !inSolid ? 0 : id; // #4123: not the unit above here, and not 'unmodelled' under its label
       }
     }
   }
@@ -324,11 +332,36 @@ export function suggestCellSize(extent, target = 250_000) {
 // TASKS.csv #5259 (study #5256) — the role a surface starts with in 'Build the blocks'. A hidden surface starts as 'Not used': the hidden
 // reference meshes and the earlier stack runs (hidden by #5253) went into the block as unit tops, so the build now starts from what the
 // last model shows. contact: 'lower' | 'upper' for an explicit surface's contact, else null. Pure.
+// TASKS.csv #5498 — the base of a cover (overburden_base, Cover and weathering's surface) starts as a unit's base: as a top, the rock under a
+// laterite became the unit 'Base of LAT' (about 40 Mm3 for a true 5.4) and the laterite itself was left out.
 export function defaultSolidRole({ type, closed = false, contact = null, notATop = false, hidden = false }) {
   if (type === "unit_volume" || hidden) return "none"; // unit volumes are this tool's own output
   if (closed) return "solid";
   if (contact) return contact === "lower" ? "base" : "top";
+  if (type === "overburden_base") return "base";
   return notATop ? "none" : "top";
+}
+// TASKS.csv #5498 — what an OPEN surface of these types is never the top of: a wall or a body with no inside (#804, #1544), an excavation or
+// design, the ground itself, and a frozen version of an explicit surface (its live one is the contact). notATop, with SOLID_SURFACE_TYPES.
+const NOT_A_CONTACT = new Set(["fault", "vein_hangingwall", "vein_footwall", "dyke", "breccia_body", "alteration_envelope", "mineralization_envelope",
+  "pit_shell", "pit_design", "design_solid", "stope", "dump", "development", "clipped_solid", "boolean_solid", "merged_ground", "explicit_surface_kept"]);
+const bareUnit = (name) => String(name || "").replace(/^(top|base) of\s+/i, "");
+// surface: a Generated-surfaces entry; surfaces: the whole list (a trimmed copy is what it was trimmed from); defs: the explicit surfaces;
+// closed: its mesh closes; solidTypes: SOLID_SURFACE_TYPES -> { role, unit (the unit it bounds), baseUnit, cover (the base of ground cover: its
+// unit reaches the ground), def }. An imported open surface has no role by default (#804) but, set by hand, bounds the X of 'Base of X'.
+export function surfaceStart(surface, { surfaces = [], defs = [], closed = false, solidTypes = new Set() } = {}) {
+  let s = surface;
+  for (let k = 0; k < 20 && s.type === "trimmed_surface"; k++) { // its source deleted: what the copy's own record says
+    const q = s.params || {}, from = surfaces.find((o) => o.id === q.sourceId) || (q.source ? { type: q.sourceType || "other", name: q.source } : null);
+    if (!from || from === s) break;
+    s = from;
+  }
+  const def = defs.find((x) => x.surfaceId === s.id) || null; // #830 — an explicit surface knows its unit and contact
+  const unit = def ? layerLabel(def) : bareUnit(s.name), lower = def ? contactOf(def) === "lower" : s.type === "overburden_base" || /^base of\s/i.test(s.name || "");
+  // TASKS.csv #1544 (review #1497, Lawyers) — a structural surface ('Structure: Vn1a') is not a unit top either
+  const notATop = NOT_A_CONTACT.has(s.type) || solidTypes.has(s.type) || /^structure:/i.test(s.name || "");
+  const role = defaultSolidRole({ type: closed ? surface.type : s.type, closed, contact: def || (lower && !notATop) ? (lower ? "lower" : "upper") : null, hidden: surface.visible === false /* #5259 */, notATop });
+  return { role, unit, baseUnit: def ? unitOf(def) : unit, cover: s.type === "overburden_base" || (!!def && lower && def.shape === "ground"), def };
 }
 
 // TASKS.csv #5231 — the Result panel's block settings apply when its 'Build the blocks' runs; 'Add unit volumes' and 'Add as block model' use the

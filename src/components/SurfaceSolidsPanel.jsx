@@ -5,11 +5,10 @@
 import React, { useMemo, useState } from "react";
 import { Box, X as XIcon } from "./icons.js";
 import { t as tr } from "../lib/i18n.js";
-import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending, runBoxFloor, defaultSolidRole } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
+import { surfacesToBlock, suggestCellSize, solidThickness, cellAcross, blockSettingsPending, runBoxFloor, surfaceStart } from "../lib/surfaceSolids.js"; // solidThickness, cellAcross: #2762; blockSettingsPending: #5231
 import { isMeshClosed } from "../lib/meshQuery.js";
 import { validateSolidCached } from "../lib/meshValidate.js"; // TASKS.csv #860; cached: #3791
 import { SOLID_SURFACE_TYPES } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #804
-import { unitOf, contactOf, layerLabel } from "../lib/explicitUnits.js"; // TASKS.csv #830
 import { stackOrder } from "../lib/stackOrder.js"; // TASKS.csv #873
 import { blockSourceKey } from "../lib/explicitLog.js"; // TASKS.csv #878
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // TASKS.csv #1550
@@ -32,7 +31,6 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
   // geometry and a default role for each surface, once per panel opening
   const items = useMemo(() => (surfaces || []).map((s) => {
     const m = worldMesh(s.id);
-    const d = explicitDefs.find((x) => x.surfaceId === s.id); // #830 — an explicit surface knows its unit and contact
     if (!m || m.indices.length < 3) return null;
     let closed = s.type === "unit_volume" || s.closure === "closed" || isMeshClosed(m.positions, m.indices).closed;
     // TASKS.csv #860 — closed is not enough: inside a self-intersection the parity test that codes a solid is wrong
@@ -54,12 +52,9 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
     }
     const dip = (Math.atan2(Math.hypot(ax, ay), Math.abs(az)) * 180) / Math.PI;
     const steep = !closed && Math.round(dip) >= 70, leaning = !closed && Math.round(dip) > 45 && !steep; // refuse from 70° (the review: +238 % at 70°), warn above 45°
-    // TASKS.csv #1544 (review #1497, Lawyers) — a structural surface (a vein, 'Structure: Vn1a') or an open envelope is not a unit top, and a
-    // surface 'Top of X' bounds the unit X (it named the unit 'Top of V-Vcl-Intermed')
-    const notATop = /^structure:/i.test(s.name || "") || ["dyke", "breccia_body", "alteration_envelope", "mineralization_envelope"].includes(s.type);
-    const unitName = String(s.name || "").replace(/^top of\s+/i, "");
-    return { unitAbove: s.params?.unitAbove || null /* #4123 */, broken, defects, dip, steep, leaning, id: s.id, name: s.name, unit: d ? layerLabel(d) : unitName, baseUnit: d ? unitOf(d) : unitName, mesh: m, closed, xy: [xmin, xmax, ymin, ymax], z: zStats(m.positions), defaultRole: defaultSolidRole({ type: s.type, closed, contact: d ? (contactOf(d) === "lower" ? "lower" : "upper") : null, hidden: s.visible === false /* #5259 */,
-      notATop: s.type === "fault" || s.type === "vein_hangingwall" || s.type === "vein_footwall" || SOLID_SURFACE_TYPES.has(s.type) || notATop }) }; // unit volumes are this tool's own output; faults / vein walls are steep, not unit tops; an OPEN body (#804) has no inside and is no top either
+    // TASKS.csv #5498 — the role it starts with and the unit it bounds: surfaceSolids.js surfaceStart
+    const start = surfaceStart(s, { surfaces, defs: explicitDefs, closed, solidTypes: SOLID_SURFACE_TYPES });
+    return { unitAbove: s.params?.unitAbove || null /* #4123 */, broken, defects, dip, steep, leaning, id: s.id, name: s.name, unit: start.unit, baseUnit: start.baseUnit, below: start.cover && !start.def ? s.name : null, cover: start.cover, mesh: m, closed, xy: [xmin, xmax, ymin, ymax], z: zStats(m.positions), defaultRole: start.role };
   }).filter(Boolean).map((it, k, all) => { // #1544 — an earlier run of a surface that was modelled again is not used by default
     const key = it.name.trim().toLowerCase(), older = all.slice(k + 1).some((o) => o.name.trim().toLowerCase() === key);
     return older ? { ...it, older, defaultRole: "none" } : it;
@@ -74,7 +69,8 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
     // exist, not by median elevation: a dipping top and base picked over different areas had the base's median higher
     const c = u.filter((it) => role(it) === "top" || role(it) === "base");
     const { rank } = stackOrder(c.map((it) => ({ id: it.id, positions: it.mesh.positions, indices: it.mesh.indices })));
-    return { used: u, tops: c.sort((a, b) => rank[a.id] - rank[b.id]), solids: u.filter((it) => role(it) === "solid") };
+    // below: #5498 — a cover's base set as a TOP by hand bounds the rock under it, which is not the cover: it keeps the surface's name
+    return { used: u, tops: c.sort((a, b) => (b.cover && role(b) === "base") - (a.cover && role(a) === "base") /* #5498: the cover is the youngest */ || rank[a.id] - rank[b.id]).map((it) => (it.below && role(it) === "top" ? { ...it, unit: it.below, baseUnit: it.below } : it)), solids: u.filter((it) => role(it) === "solid") };
   }, [items, roles]);
   const auto = useMemo(() => {
     if (!used.length) return null;
@@ -98,14 +94,16 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
   // highest top in use came from such a stack, that unit fills up to the ground: the terrain, or with none loaded the ground through the
   // collars, as Grade estimation uses (said in the result)
   const topUnit = tops.length && roleOf(tops[0]) === "top" && tops[0].unitAbove && !tops.some((t) => t.unit === tops[0].unitAbove) ? tops[0].unitAbove : null;
-  const collarG = useMemo(() => (topUnit && !terrain && collars?.length ? collarGround(collars, survey) : null), [topUnit, terrain, collars, survey]);
-  const worldGround = cutGround && terrain ? sampleGround : !terrain && topUnit && collarG ? collarG : null;
+  // TASKS.csv #5498 — ground cover is known by its base alone: it fills up to the same ground
+  const coverUnit = tops.find((t) => t.cover && roleOf(t) === "base" && !tops.some((o) => roleOf(o) === "top" && o.unit === t.unit))?.unit ?? null, upUnit = topUnit || coverUnit;
+  const collarG = useMemo(() => (upUnit && !terrain && collars?.length ? collarGround(collars, survey) : null), [upUnit, terrain, collars, survey]);
+  const worldGround = cutGround && terrain ? sampleGround : !terrain && upUnit && collarG ? collarG : null;
   const groundTop = useMemo(() => { // the box reaches the highest ground over it, so the unit is not cut at the highest contact
-    if (!topUnit || !worldGround || !auto) return null;
+    if (!upUnit || !worldGround || !auto) return null;
     const [x0, x1, y0, y1] = auto.extent; let hi = -Infinity;
     for (let a = 0; a <= 20; a++) for (let c = 0; c <= 20; c++) { const g = worldGround(x0 + ((x1 - x0) * a) / 20, y0 + ((y1 - y0) * c) / 20); if (Number.isFinite(g) && g > hi) hi = g; }
     return Number.isFinite(hi) ? hi : null;
-  }, [topUnit, worldGround, auto]);
+  }, [upUnit, worldGround, auto]);
   const cell = Number(cellIn) > 0 ? Number(cellIn) : auto?.cell;
   const cellZ = Number(cellZIn) > 0 ? Number(cellZIn) : null, cz = cellZ || cell; // blank: cubes, as before
   const base = baseIn !== "" && Number.isFinite(Number(baseIn)) ? Number(baseIn) : auto?.extent[4];
@@ -127,7 +125,7 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
       const toApi = (it) => { const p = it.mesh.positions, q = new Float64Array(p.length); for (let i = 0; i < p.length; i += 3) { q[i] = p[i] - o.x; q[i + 1] = p[i + 1] - o.y; q[i + 2] = p[i + 2] - o.z; } return { name: it.name, unit: it.unit, role: roleOf(it) === "base" ? "base" : "top", positions: q, indices: it.mesh.indices }; };
       const extent = [box[0] - o.x, box[1] - o.x, box[2] - o.y, box[3] - o.y, box[4] - o.z, box[5] - o.z];
       const ground = worldGround ? (x, y) => { const g = worldGround(x + o.x, y + o.y); return Number.isFinite(g) ? g - o.z : NaN; } : null; // #4123: or the collars' ground
-      const r = surfacesToBlock({ tops: tops.map(toApi), solids: solids.map(toApi), extent, cell, cellZ, ground, extend, topUnit }); // cellZ: #2922
+      const r = surfacesToBlock({ tops: tops.map(toApi), solids: solids.map(toApi), extent, cell, cellZ, ground, extend, topUnit, coverUnit }); // cellZ: #2922
       setBuiltWith(settingsNow); // #5231
       // a surface's own colour, unless an earlier unit already has it (imported solids all share one default): then
       // null, and the pane colours the unit by its name like a logged code. #830 / #832: one entry per unit (several
@@ -147,8 +145,9 @@ export default function SurfaceSolidsPanel({ surfaces, explicitDefs = [], worldM
       // TASKS.csv #3151 (#2928 (4)) — the panel stays open with the result in it (volumes, crossing columns): it closed, and the result was only
       // in the message list
       setResult(onBuilt({ block: r.block, units, origin: { ...o }, when: new Date().toLocaleTimeString(), builtAtIso: new Date().toISOString(), title, matchedPct: null, fromSurfaces: true,
+        ...(coverUnit ? { belowBase: coverUnit } : tops.some((t) => roleOf(t) === "base") ? { someBases: true } : {}) /* #5498 — what the cells in no unit are (aboveTops.js) */,
         source: { recipe, ids: sourceIds, key: blockSourceKey(recipe, sourceIds, surfaces) } },
-        { ...(r.block.labels[0] ? { topUnit: { unit: r.block.labels[0], ground: terrain ? "terrain" : "collars" } } : {}) /* #4123 */, counts: r.counts, notExtended: r.notExtended, coverage: r.coverage, cellVolume: r.cellVolume, resolution: r.block.resolution, inverted: r.inverted, extended: extend }) || null); // inverted: #860; extended: #1138
+        { ...(r.block.labels[0] || (coverUnit && worldGround) ? { topUnit: { unit: r.block.labels[0] || coverUnit, ground: terrain ? "terrain" : "collars" } } : {}) /* #4123, #5498 */, counts: r.counts, notExtended: r.notExtended, coverage: r.coverage, cellVolume: r.cellVolume, resolution: r.block.resolution, inverted: r.inverted, extended: extend }) || null); // inverted: #860; extended: #1138
     } catch (e) { onError(e); }
   };
 

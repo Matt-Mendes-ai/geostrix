@@ -168,7 +168,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       const name = unique(`${solid.name} ${within ? words.within : words.beyond} ${d} · ${c}`);
       const volumeM3 = r.solid ? r.volumeM3 : null;
       onAdd({ name, positions: r.positions, indices: r.indices, volumeM3, type: "trimmed_surface", closure: r.solid ? resultClosure(r.closed, solid) : "open", color: "#7c4dff", tag: "trimmed", tip: name,
-        params: { tool: "distance trim", source: solid.name, sourceId: solid.id, near: near.id === "holes" ? `${near.holes} holes` : near.name, distance, keep: within ? "within" : "beyond", volumeM3: r.solid ? Math.round(r.volumeM3) : undefined, closed: r.solid ? r.closed : false } });
+        params: { tool: "distance trim", source: solid.name, sourceId: solid.id, sourceType: solid.type /* #5498 */, near: near.id === "holes" ? `${near.holes} holes` : near.name, distance, keep: within ? "within" : "beyond", volumeM3: r.solid ? Math.round(r.volumeM3) : undefined, closed: r.solid ? r.closed : false } });
       setDone({ name, volumeM3, closed: r.solid ? r.closed : null, notes: [[near.holes && tr("{n} holes", { n: near.holes.toLocaleString() }), r.approximate && tr("Approximate edge")].filter(Boolean).join(" · ")].filter(Boolean) });
       setStep(2);
     });
