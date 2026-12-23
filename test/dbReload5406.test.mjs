@@ -2,57 +2,10 @@
 // magnetic-north table a magnetic azimuth needs. The pipeline is run here with a mocked database.
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { build } from "esbuild";
 import { reprojectXY } from "../src/lib/reproject.js";
+import { app, asked, asks, tables, cleanUp } from "./helpers/dbReloadHarness.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5406-"));
-const tables = {}; // name -> rows: what the mocked database holds
-globalThis.window = { desktop: { dbLiveQuery: async (id, sql) => {
-  const rows = tables[Object.keys(tables).find((t) => sql.includes(`"${t}"`))] || [];
-  if (/COUNT/i.test(sql)) return { ok: true, rows: [{ n: rows.length }], fields: ["n"] };
-  return { ok: true, rows: rows.map((r) => ({ ...r })), fields: Object.keys(rows[0] || {}) };
-} } };
-
-const asks = { said: [], answer: false }; // the in-app question, answered by the test
-globalThis.__asks5406 = asks;
-const stubs = { name: "assets", setup(b) {
-  b.onResolve({ filter: /confirmDialog\.js$/ }, () => ({ path: "confirm", namespace: "ask" }));
-  b.onLoad({ filter: /.*/, namespace: "ask" }, () => ({ loader: "js", contents: 'export const askConfirm = async (m) => { globalThis.__asks5406.said.push(m); return globalThis.__asks5406.answer; }; export const askChoice = async () => null; export const hostMayAppear = () => {}; export const askText = async () => null; export const askAlert = async () => {};' }));
-  b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
-  b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: 'export default "";', loader: "js" }));
-} };
-const out = path.join(dir, "pipeline.mjs");
-await build({ entryPoints: [path.join(here, "..", "src", "modules", "viewer", "importPipelineImpl.js")], bundle: true, outfile: out, format: "esm", platform: "node",
-  jsx: "automatic", loader: { ".js": "jsx" }, logLevel: "silent", plugins: [stubs], banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' } });
-let launches = 0;
-const launch = () => import(`${pathToFileURL(out).href}?${launches++}`); // a new copy, as after a restart: nothing loaded on demand yet
-test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-// a project held the way the store holds it, and the pipeline over it
-async function app(start = {}) {
-  const { makeImportPipeline } = await launch();
-  const state = { collars: [], survey: [], layers: {}, project: { name: "Synthetic", epsg: 26909, crsSet: true }, dbImports: [], notices: [], ...start };
-  const noop = () => {};
-  const any = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
-  const set = (key) => (f) => { state[key] = typeof f === "function" ? f(state[key]) : f; };
-  const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, project: state.project }; }, set current(v) { state.project = v.project; } };
-  const run = (importModal) => {
-    const ctx = any({ importModal, project: state.project, collars: state.collars, dbImports: state.dbImports, importStateRef, layerGroupsRef: { current: {} },
-      sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCollars: set("collars"), setSurvey: set("survey"), setDbImports: set("dbImports"), setNotices: set("notices"),
-      connectDb: async () => ({ ok: true, id: "live" }), dbConnections: [{ name: "syn", engine: "postgres" }] });
-    const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: [] }, importQueueTotalRef: { current: 0 }, importActiveRef: { current: false },
-      assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {} });
-    return makeImportPipeline(ctx, h);
-  };
-  return { state, dialogImport: (modal) => run(modal).commitImport(), reload: () => run(null).reloadDbImports() };
-}
-const asked = (table, target, mapping, choices) => ({ target, mapping, headers: Object.keys(tables[table][0]), allRows: tables[table].map((r) => ({ ...r })), fileName: `db:${table}`,
-  dbSource: { profile: "syn", schema: "public", table }, ...choices });
+test.after(cleanUp);
 const places = (collars) => collars.map((c) => [c.hole_id, ...["x", "y", "z", "length"].map((k) => Math.round(c[k] * 100) / 100)]);
 
 tables.collar_tbl = [

@@ -17303,5 +17303,6 @@
   "Converted to metres.": "تُحوَّل إلى الأمتار.",
   "{cols} in feet: check Source CRS.": "{cols} بالأقدام: تحقّق من نظام الإحداثيات المصدر.",
   "{fileName}: elevations in feet?": "{fileName}: هل المناسيب بالأقدام؟",
-  "{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.": "{table}: نقل {n} من ثقوب الحفر حتى {d} {unit}؟ تحقّق من نظام الإحداثيات."
+  "{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.": "{table}: نقل {n} من ثقوب الحفر حتى {d} {unit}؟ تحقّق من نظام الإحداثيات.",
+  "{name}: edited since import. Replace it?": "{name}: عُدّلت منذ الاستيراد. هل تستبدلها؟"
 }

@@ -17303,5 +17303,6 @@
   "Converted to metres.": "Convertido para metros.",
   "{cols} in feet: check Source CRS.": "{cols} em pés: verifique o SRC de origem.",
   "{fileName}: elevations in feet?": "{fileName}: cotas em pés?",
-  "{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.": "{table}: mover {n} furo(s) até {d} {unit}? Verifique o SRC."
+  "{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.": "{table}: mover {n} furo(s) até {d} {unit}? Verifique o SRC.",
+  "{name}: edited since import. Replace it?": "{name}: editada desde a importação. Substituir?"
 }

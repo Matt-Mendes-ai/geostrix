@@ -9,7 +9,7 @@
 // its body as the code used to run, so React's hook order (the useState / useRef / useCallback inside) and every
 // closure see exactly the same values as before. `ctx` = what the code reads from the component, listed by an
 // eslint-scope analysis; the return = what the rest of ViewerModule uses.
-import { dbImportRecord, upsertDbImport } from "../../lib/dbImports.js"; // TASKS.csv #1963
+import { dbImportRecord, upsertDbImport, dbImportFrom, dbLayersOf, findDbLayer, liveDbRecords, dbStamp } from "../../lib/dbImports.js"; // TASKS.csv #1963, #5409
 import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
@@ -87,7 +87,7 @@ import { isRes3dinvText } from "../../lib/res3dinv.js"; // TASKS.csv #4078
 import { isDcip2dMeshText } from "../../lib/ubc2d.js"; // TASKS.csv #4078 — a 2D mesh goes to DC / IP
 import { perHoleJoinOf, perHoleAttrs } from "../../lib/perHoleJoin.js"; // TASKS.csv #2399
 import { MACPASS_CREDIT } from "../../lib/sampleCredits.js"; // TASKS.csv #3496
-import { isTable } from "../../lib/rowTable.js"; import { publishedLayers } from "../../lib/tableFields.js"; // TASKS.csv #3140 step 2 — a big log layer held as columns
+import { isTable } from "../../lib/rowTable.js"; import { publishedLayers, layerWith, layerRowCount } from "../../lib/tableFields.js"; // TASKS.csv #3140 step 2 — a big log layer held as columns
 import { busyUntilQuiet } from "../../lib/busyUntilQuiet.js"; // TASKS.csv #3539
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 import { sheetFile, fileShown } from "../../lib/shownName.js"; // TASKS.csv #4162
@@ -595,6 +595,26 @@ export function makeImportPipeline(ctx, h) {
       setNotices((p) => [...p, notice("{fileName}: {cols} joined onto {n} hole(s) as per-hole values (Identify shows them on each hole); blanks and no-data codes left out.", { fileName, cols: noXYJoin.columns.slice(0, 8).join(", ") + (noXYJoin.columns.length > 8 ? "…" : ""), n: noXYJoin.n })]);
       return;
     }
+    // TASKS.csv #5409 — the custom layers a database import makes are tagged with the table they came from, so a reload replaces them. A
+    // custom import's record and layers share a slot, so two imports from one table stay two
+    const dbSlot = !dbSource ? "" : reload ? data.dbSlot || "" : target === "custom" ? `s${Date.now().toString(36)}` : "";
+    // one custom layer into the scene and the list; on a reload its rows go into the layer the last import made: the same id, so its
+    // colour, visibility, group and place in the list stay (rows: the plain rows, for the stamp)
+    const putCustomLayer = (layer, rows, part, visible) => {
+      const fresh = isTable(layer.rows) ? publishedLayers([layer])[0] : layer;
+      const tag = dbSource?.profile ? { from: dbImportFrom(target, dbSource), slot: dbSlot, part, stamp: dbStamp(rows) } : null;
+      const old = reload && tag ? findDbLayer(importStateRef.current.customLayers, tag, layer.name) : null;
+      if (old) {
+        const patched = (l) => Object.defineProperty(layerWith(l, { notes: layer.notes, binM: layer.binM, fromDb: tag }), "rows", { ...Object.getOwnPropertyDescriptor(fresh, "rows"), enumerable: true, configurable: true });
+        setCustomLayers((p) => p.map((l) => (l.id === old.id ? patched(l) : l)));
+        return;
+      }
+      const group = new THREE.Group(); group.name = layer.id;
+      layerGroupsRef.current[layer.id] = group;
+      sceneRef.current.getObjectByName("root").add(group);
+      setCustomLayers((p) => [...p, layerWith(fresh, { group, ...(tag ? { fromDb: tag } : {}) })]);
+      setCustomVisible((p) => ({ ...p, [layer.id]: visible }));
+    };
     // #3205 / #3307 — the per-mineral (or per-component) numeric layers of a plan in "layers" mode
     const makeMineralLayers = () => {
       // TASKS.csv #3205 (Matt's decision 2026-11-13) — one numeric interval custom layer per mineral column, in % (visual), named after the
@@ -602,12 +622,7 @@ export function makeImportPipeline(ctx, h) {
       const { layers: mLayers, made, outside } = perMineralLib.perMineralLayers(allRows, mapping, minPlan, fileName, (cols) => tr("total of {cols}", { cols: cols.join(" + ") }));
       const showCustom = sampleLithOnly.shows("custom"); // #4039
       mLayers.forEach((l, k) => {
-        const id = `custom_${Date.now()}_${k}`;
-        const group = new THREE.Group(); group.name = id;
-        layerGroupsRef.current[id] = group;
-        sceneRef.current.getObjectByName("root").add(group);
-        setCustomLayers((p) => [...p, { id, name: l.name, rows: l.rows, group, unit: perMineralLib.UNIT, notes: l.notes }]);
-        setCustomVisible((p) => ({ ...p, [id]: k === 0 && showCustom })); // #4039
+        putCustomLayer({ id: `custom_${Date.now()}_${k}`, name: l.name, rows: l.rows, unit: perMineralLib.UNIT, notes: l.notes }, l.rows, l.name, k === 0 && showCustom); // #4039
       });
       if (!made.length) setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing was added: no interval has a per-cent value in the ticked columns.", { fileName }), next: tr("Tick the columns that hold per cent, then import it again.") })]);
       else setNotices((p) => [...p, tr("{fileName}: {n} layer(s) of visual per cent (one per mineral column) imported: {list}. The first is shown; the others are in the Layers list.", { fileName, n: made.length, list: made.join(", ") })
@@ -620,7 +635,11 @@ export function makeImportPipeline(ctx, h) {
     const compLayersMade = minPlan?.mode === "layers" && !!minPlan.composition && !!mapping.value && target !== "custom" && minPlan.cols.length > 0;
     if (compLayersMade) makeMineralLayers();
     // TASKS.csv #1963 — a table pulled from a database: its record (profile, schema, table, these choices) for "Reload from database"
-    if (dbSource?.profile && setDbImports) { const rec = dbImportRecord(data.recordAs || data /* #3307 — the dialog's choices, not the rows made from them */, dbSource, target); if (rec) setDbImports((prev) => upsertDbImport(prev, rec)); }
+    if (dbSource?.profile && setDbImports) {
+      const rec = dbImportRecord({ ...(data.recordAs || data) /* #3307 — the dialog's choices, not the rows made from them */, ...(dbSlot ? { dbSlot } : {}) }, dbSource, target);
+      const layersNow = importStateRef.current.customLayers; // #5409
+      if (rec) setDbImports((prev) => upsertDbImport(!reload && target === "custom" ? liveDbRecords(prev, rec, layersNow) : prev, rec));
+    }
     const flipDip = (raw) => (dipConvention === "neg_down" ? -raw : raw);
     // TASKS.csv #548 — alpha/beta picks were oriented from the survey present at THEIR import; a new survey or
     // collar for those holes re-derives them (logged dip / dip direction and calculator results are left alone).
@@ -1001,9 +1020,6 @@ export function makeImportPipeline(ctx, h) {
         if (!out.rows.length) return;
         const unit = String(data.logUnits?.[col] ?? unitFromHeader(col)).trim(); // TASKS.csv #2952 — the unit typed beside the channel in the import (side 2, agreed with Main)
         const id = `custom_${Date.now()}_${k}`;
-        const group = new THREE.Group(); group.name = id;
-        layerGroupsRef.current[id] = group;
-        sceneRef.current.getObjectByName("root").add(group);
         // TASKS.csv #3076 (#2900 (10)) — 'downhole_logs: Density_Best' named no unit: the unit read or typed is in the name; a channel with none is said
         const name = `${base}: ${col}${unit && !String(col).toLowerCase().includes(unit.toLowerCase()) ? ` (${unit})` : ""}`;
         if (!unit) noUnit.push(col);
@@ -1012,12 +1028,11 @@ export function makeImportPipeline(ctx, h) {
         const mid = !mapping.depth && mapping.from && mapping.to ? `Each reading placed at the middle of its ${mapping.from}-${mapping.to} interval.` : "";
         const binNote = !out.binned ? "" : binM === "assay" ? `Binned on import to the assay sample intervals: mean of ${out.readings} reading(s) per sample, with its min and max (fields min, max, n); ${out.unsampled || 0} reading(s) in no sample were left out. Source: ${fileName}.` /* #3039 */ : `Binned on import to ${binM} m: mean of ${out.readings} reading(s), with each bin's min and max (fields min, max, n). Source: ${fileName}.`;
         const ndNote = (nd && out.dropped ? `Left out on import as no-data codes: ${out.dropped} value(s) (${noDataText(nd)}).` : "") + (out.outside ? `${nd && out.dropped ? " " : ""}Left out on import by the typed range: ${out.outside} value(s) ${rangeText(rg)}.` : ""); // #2332; range: #3041
-        const layerOut = { id, name, rows: rowsOut, group, unit: unit || undefined, ...(out.binned ? { binM } : {}), ...(binNote || mid || ndNote ? { notes: [binNote, mid, ndNote].filter(Boolean).join(" ") } : {}) };
+        const layerOut = { id, name, rows: rowsOut, unit: unit || undefined, ...(out.binned ? { binM } : {}), ...(binNote || mid || ndNote ? { notes: [binNote, mid, ndNote].filter(Boolean).join(" ") } : {}) };
         // a big layer: its rows made into columns and the rows dropped; the layer the view holds is the store's own view of it (the rows a lazy getter), so a
         // reader that has not moved still reads rows, and the mirror to the store carries the Table (lib/tableFields.js, #3424)
         if (tableBuild && rowsOut.length >= LOG_TABLE_MIN) { const table = tableBuild(rowsOut); if (isTable(table)) layerOut.rows = table; }
-        setCustomLayers((p) => [...p, isTable(layerOut.rows) ? publishedLayers([layerOut])[0] : layerOut]);
-        setCustomVisible((p) => ({ ...p, [id]: k === 0 && showCustom })); // #4039
+        putCustomLayer(layerOut, rowsOut, col, k === 0 && showCustom); // #4039
         made.push(`${col}${unit ? ` (${unit})` : ""}: ${out.rows.length.toLocaleString()}${out.skipped ? ` (${out.skipped} without a number)` : ""}${out.dropped ? ` (${out.dropped.toLocaleString()} no-data value(s) left out: ${noDataText(nd)})` : ""}${out.outside ? ` (${out.outside.toLocaleString()} ${rangeText(rg)} left out)` : ""}`); // dropped: #2332; outside: #3041
       });
       if (noUnit.length) setNotices((p) => [...p, tr("{fileName}: no unit for {cols}: the column name gives none and none was typed, so the values are as logged with no unit.", { fileName, cols: noUnit.join(", ") })]); // #3076
@@ -1045,14 +1060,9 @@ export function makeImportPipeline(ctx, h) {
       if (!rows.length) {
         setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing added: no row has both a value and an interval (From and To) or a Depth to draw down the holes.{v}", { fileName, v: "" }), next: tr("Match From and To (or Depth) and the value column, then import it again."), details: { message: skippedRowsText(cDropped, allRows.length).trim() || null } })]);
       } else {
-      const id = `custom_${Date.now()}`;
-      const group = new THREE.Group(); group.name = id;
-      layerGroupsRef.current[id] = group;
-      sceneRef.current.getObjectByName("root").add(group);
       // TASKS.csv #2317 — depth picks by code (regolith events): the layer says what the known codes stand for, and the notice where they go
       const evNotes = mapping.depth && !mapping.from && !mapping.to ? eventNotes(rows) : null;
-      setCustomLayers((p) => [...p, { id, name: layerName, rows, group, ...(evNotes ? { notes: evNotes } : {}) }]);
-      { const show = sampleLithOnly.shows("custom"); setCustomVisible((p) => ({ ...p, [id]: show })); } // #4039
+      { const show = sampleLithOnly.shows("custom"); putCustomLayer({ id: `custom_${Date.now()}`, name: layerName, rows, ...(evNotes ? { notes: evNotes } : {}) }, rows, "", show); } // #4039
       setNotices((p) => [...p, evNotes
         ? notice("Added \"{fileName}\" as a layer of depth picks ({rows} rows, {codes}): drawn on the traces, and offered as picks in the Explicit surface tool (one per hole) for a surface such as the base of oxidation.", { fileName, rows: rows.length, codes: [...new Set(rows.map((r) => String(r.value ?? "").trim()).filter(Boolean))].slice(0, 8).join(", ") })
         : appendNotice(notice("Added \"{name}\" as a custom layer ({rows} rows).", { name: layerName, rows: rows.length }), skippedRowsText(cDropped, allRows.length) + customOverlapText(rows) + leftOutText(data, allRows))]); // #2338; overlaps: #3211; the columns left out, named: #4163
@@ -1736,8 +1746,12 @@ export function makeImportPipeline(ctx, h) {
         lines.push(tr("{table} → assays: {n} row(s) pulled, committed through Geochem's assay import with the saved elements and options.", { table: label, n: pulled.rows.length.toLocaleString() }));
         continue;
       }
+      // #5409 — a custom layer changed since its import (a hole renamed or removed) is replaced only on a yes
+      const mine = dbLayersOf(importStateRef.current.customLayers, rec);
+      const edited = mine.filter((l) => l.fromDb.stamp !== dbStamp(l.rows));
+      if (edited.length && !(await askConfirm(tr("{name}: edited since import. Replace it?", { name: edited.map((l) => l.name).join(", ") })))) { lines.push(`${label}: ${tr("Nothing was imported.")}`); continue; }
       const live = importStateRef.current;
-      const before = rec.target === "collars" ? (live.collars || []).length : rec.target === "survey" ? (live.survey || []).length : (live.layers?.[rec.target] || []).length;
+      const before = rec.target === "collars" ? (live.collars || []).length : rec.target === "survey" ? (live.survey || []).length : rec.target === "custom" ? mine.reduce((n, l) => n + layerRowCount(l), 0) : (live.layers?.[rec.target] || []).length;
       const report = {};
       const data = await prepared({ ...rec.choices, target: rec.target, fileName: rec.fileName, allRows: pulled.rows, headers: pulled.fields, unseen: true, dbSource: src, reload: report }); // #5406
       if (!data) { lines.push(`${label}: ${tr("Nothing was imported.")}`); continue; }
