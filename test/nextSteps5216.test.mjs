@@ -267,7 +267,7 @@ test("what the note verified in the code (pinned so a change shows here first)",
   assert.match(fields, /key: "geochemThresholds", track: "undo"/, "check 9 (S2) reads an Undo-tracked field");
   assert.match(toolkit, /r\.source === "drill"/, "a drill threshold row says source: drill; none chosen = no such row");
   assert.match(fields, /key: "project", track: "view"/, "the CRS lives in a view-tracked field: choosing one is not an Undo step");
-  assert.match(store, /const setEpsg = useCallback\(\(epsg\) => setProject\(\(p\) => \(\{ \.\.\.p, epsg, crsSet: true, localGrid: null \}\)\)/, "choosing a CRS only relabels (reproject is the tool that clears Undo)");
+  assert.match(store, /setProject\(\(p\) => \(\{ \.\.\.p, epsg, crsSet: true, localGrid: null \}\)\);/, "choosing a CRS relabels (only the first one converts maps kept unconverted, #5461)");
   assert.match(store, /workspaceTabs, activeTabId, activeTabDirty/, "a never-saved project is a workspace tab with no filePath (S2 housekeeping, not in S1)");
 });
 

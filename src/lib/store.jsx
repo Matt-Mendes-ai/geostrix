@@ -1095,7 +1095,22 @@ export function StoreProvider({ children }) {
   setUnitsProject(project); // TASKS.csv #5334 — what notices and exports ask before they give a volume or a tonnage
   const setFields = (vals) => { for (const k of FIELD_KEYS) fieldState[k][1](vals[k]); setSurfaceIds((vals.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null)); /* TASKS.csv #3494 — a load / New starts the model surfaces' undo ids over */ };
 
-  const setEpsg = useCallback((epsg) => setProject((p) => ({ ...p, epsg, crsSet: true, localGrid: null })), []); // #615 — any explicit choice sets it (and ends a local grid, #2180)
+  const setEpsg = useCallback((epsg) => { // #615 — any explicit choice sets it (and ends a local grid, #2180)
+    const before = liveRef.current.project;
+    setProject((p) => ({ ...p, epsg, crsSet: true, localGrid: null }));
+    // TASKS.csv #5461 — the FIRST CRS: maps kept in their own coordinates until now are converted, as one Undo step that takes the CRS back too
+    if (before?.crsSet !== false || !liveRef.current.mapLayers?.some((l) => l.sourceEpsg)) return;
+    const tok = getProjectToken();
+    import("./firstCrsMapImport.js").then(async (m) => {
+      const r = await m.toFirstCrs(liveRef.current.mapLayers, epsg), message = m.firstCrsLine(r);
+      if (!isSameProject(tok) || !message) return;
+      if (r.converted.length) {
+        setMapLayers(r.layers);
+        setProject((p) => ({ ...p, crsStep: { id: Date.now(), before: { epsg: before.epsg, crsSet: false, localGrid: before.localGrid || null }, after: { epsg, crsSet: true, localGrid: null } } }));
+      }
+      window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: !r.rounded.length, message } }));
+    });
+  }, []);
   // TASKS.csv #2180 (review #2174, WA gold) — a local mine grid with no CRS is a project state of its own: coordinates kept as they are, no
   // placeholder CRS used for anything that needs the real world, and no CRS question on each later file. name: the grid's own name, or ""
   const setLocalGrid = useCallback((name) => setProject((p) => ({ ...p, crsSet: false, localGrid: { ...(p.localGrid || {}), name: String(name ?? "").trim() } })), []);
@@ -1964,7 +1979,7 @@ export function StoreProvider({ children }) {
   // the first render's setLayoutElements bound to "page_initial", so undo did nothing on other pages or wrote
   // one page's elements over another's; and a page SWITCH changed layoutElements' identity and recorded a
   // spurious undo step. The pages list is unchanged by switching and restores exactly.
-  const undoSnapshot = () => { const snap = {}; for (const k of UNDO_KEYS) snap[k] = live[k]; snap.surfaceIds = surfaceIds; /* TASKS.csv #3494 — not a project field: the ids of the model surfaces, so Undo can take one away or bring it back */ return snap; }; // #448: fields with track "undo"
+  const undoSnapshot = () => { const snap = {}; for (const k of UNDO_KEYS) snap[k] = live[k]; snap.surfaceIds = surfaceIds; snap.crsStep = live.project?.crsStep ?? null; /* #5461 */ /* TASKS.csv #3494 — not a project field: the ids of the model surfaces, so Undo can take one away or bring it back */ return snap; }; // #448: fields with track "undo"
   // Bug fix (found while adding plannedHoles to undo-tracking for #188 and testing redo end-to-end —
   // NOT a new bug, this affected every undo-tracked field, not just plannedHoles): `undo`/`redo` below
   // were `useCallback(fn, [applySnapshot])` (useLatestCallback since #2769's heap check, which runs the latest render's body), and `applySnapshot` never changes identity, so `undo`/
@@ -2119,6 +2134,11 @@ export function StoreProvider({ children }) {
     for (const f of FIELDS) if (f.track === "undo" && f.key !== "layoutPages") fieldState[f.key][1]((replay[f.key] = snap[f.key] ?? f.empty()));
     if (snap.layoutPages) replay.layoutPages = snap.layoutPages;
     if (snap.surfaceIds) replay.surfaceIds = snap.surfaceIds;
+    if (snap.crsStep !== undefined && snap.crsStep?.id !== replay.crsStep?.id) { // #5461 — the CRS goes back (or forward) with the converted maps
+      const to = snap.crsStep ? snap.crsStep.after : replay.crsStep.before;
+      setProject((p) => ({ ...p, ...to, crsStep: snap.crsStep || undefined }));
+      replay.crsStep = snap.crsStep;
+    }
     undoApplying.current = replay;
     if (snap.surfaceIds) setSurfaceIds(snap.surfaceIds); // TASKS.csv #3494 — ViewerModule takes the surfaces away / back to match
     // #463 — whole pages list; keep the active page if it still exists, else the first one.
