@@ -46,7 +46,7 @@ export default function FindTool({ seq, tab }) {
   };
   return (
     <div ref={box} role="dialog" aria-label={title} data-find="" onKeyDown={key} className="ge-card"
-      style={{ position: "fixed", top: 56, insetInlineStart: "50%", transform: "translateX(-50%)", zIndex: 57, width: "min(460px, calc(100vw - 24px))", padding: 8, borderRadius: 10, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", gap: 4 }}>
+      style={{ position: "fixed", top: 56, left: "50%", transform: "translateX(-50%)" /* #5441: left, not the start side — the shift does not flip in Arabic */, zIndex: 57, width: "min(460px, calc(100vw - 24px))", padding: 8, borderRadius: 10, boxShadow: "var(--shadow-pop)", display: "flex", flexDirection: "column", gap: 4 }}>
       <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setAt(0); setSay(""); }} placeholder={title}
         role="combobox" aria-expanded="true" aria-controls="gs-find-list" aria-activedescendant={found[sel] ? `gs-find-${sel}` : undefined} autoComplete="off" spellCheck={false}
         style={{ font: "inherit", padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6, background: "var(--color-bg)", color: "var(--color-text)" }} />
