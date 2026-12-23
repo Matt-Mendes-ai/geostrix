@@ -28,11 +28,12 @@ import { toLonLat } from "../lib/reproject.js";
 import { igrfField, decimalYear, igrfYearRange } from "../lib/igrf.js"; // igrfYearRange: TASKS.csv #2563
 import {
   gridDeclination, terrainElevationAt, terrainPoints, thinStationIndices, crsProblem, formatBytes,
-  fitVerdict, resultToVoxelModel, trueDeclination, remanenceText, modelLostShares, simpegMagFloorHint, sequentialStops, spectrumStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
+  fitVerdict, resultToVoxelModel, trueDeclination, modelLostShares, simpegMagFloorHint, sequentialStops, spectrumStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
   forwardMapValues, residualScale, // TASKS.csv #537
   withStationGround, // TASKS.csv #4131
   surveyNameForGround, // TASKS.csv #4138
 } from "../lib/inversion.js";
+import { remanenceText } from "../lib/geophysDirectionText.js"; // #5496
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { orientationAt } from "../lib/mapLayers.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
@@ -352,7 +353,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 
   const computeIgrf = async () => {
     if (!rows.length) return;
-    if (crsUnset) { setIgrfMsg({ ok: false, text: tr("IGRF needs the survey's real-world location, and the project CRS isn't set: set it in the status bar first.") }); return; } // #2238
+    if (crsUnset) { setIgrfMsg({ ok: false, text: tr("IGRF needs the survey's real location: set the project CRS in the status bar first.") }); return; } // #2238
     const d = decimalYear(field.date);
     const range = igrfYearRange(); // #2563 — refused here, with the date as typed
     if (Number.isFinite(d) && (d < range.first || d > range.last)) { setIgrfMsg({ ok: false, text: tr("IGRF-14 covers {first} to {last}; {date} is outside it.", { first: range.first, last: range.last, date: field.date }) }); return; }
@@ -371,7 +372,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       const igrfPlane = llE && llN ? { x0: cx, y0: cy, f0: f.total, fx: (at(llE) - f.total) / 1000, fy: (at(llN) - f.total) / 1000, date: field.date } : null;
       setField((p) => ({ ...p, igrfPlane, strength: f.total.toFixed(0), inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2),
         source: `IGRF-14 for ${field.date} at ${lat.toFixed(3)}, ${lon.toFixed(3)}, ${Math.round(hKm * 1000)} m (survey centre)` }));
-      setIgrfMsg({ ok: true, text: tr("Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Check them against your survey report — the contractor's values win.", { date: field.date, total: f.total.toFixed(0), inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2) }) });
+      setIgrfMsg({ ok: true, text: tr("Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.", { date: field.date, total: f.total.toFixed(0), inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2) }) });
     } catch (e) { setIgrfMsg({ ok: false, text: e.message }); }
   };
 
@@ -446,8 +447,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           })(),
         });
         // #466 — say where it went when that is not the open project
-        if (where === "tab") setMsg({ ok: true, text: tr("The inversion finished and was added to the project tab it was started from (marked unsaved) — switch back to that tab to see it.") });
-        else if (where === "gone") setMsg({ ok: false, text: tr("Run it again in its own project: the inversion finished after that project was closed, so the result was not added anywhere.") });
+        if (where === "tab") setMsg({ ok: true, text: tr("The inversion is in the project tab it was started from (unsaved).") });
+        else if (where === "gone") setMsg({ ok: false, text: tr("Run it again: its project was closed before the inversion finished.") });
         setLastResult({ result, prepared: p, verdict });
       },
     });
@@ -537,8 +538,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       {open && (
         <div style={{ fontSize: "var(--font-size-sm)" }}>
           {engine === null && <div style={small}>{tr("Starting the Python engine…")}</div>}
-          {engine && !engine.ok && <div style={small}>{tr("Needs GeoStrix's Python engine, which could not start. Click \"Py\" in the status bar for what to check.")}</div>}
-          {engine && engine.ok && !engine.available && <div style={small}>{tr("The running Python engine has no SimPEG — update GeoStrix to a version that includes it.")}</div>}
+          {engine && !engine.ok && <div style={small}>{tr("The Python engine could not start: click \"Py\" in the status bar.")}</div>}
+          {engine && engine.ok && !engine.available && <div style={small}>{tr("This Python engine has no SimPEG: update GeoStrix.")}</div>}
           {/* TASKS.csv #1429 (review #1352, Silvertip) — what an inversion needs, up front: the terrain was found missing only after Estimate */}
           {engine?.available && (
             <div aria-label={tr("What an inversion needs")} style={{ ...small, border: "1px solid var(--color-border)", borderRadius: 5, padding: "5px 7px", marginBottom: 6, display: "flex", flexDirection: "column", gap: 3 }}>
@@ -546,7 +547,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 if (!allRows.length) return "○ " + tr("Survey: none yet (Geophysics › Point survey: x, y, z and the value per station).");
                 const c = inversionSurveyCounts(allRows, geophysSurveys);
                 if (c.n === 1 && !c.skipped.length) return "✓ " + tr("Survey: {n} reading(s) loaded.", { n: c.total.toLocaleString() });
-                if (!c.usable.length) return "○ " + tr("{k} survey(s) loaded, none magnetic or gravity: this tool inverts the measured total magnetic field and Bouguer gravity only.", { k: c.n });
+                if (!c.usable.length) return "○ " + tr("{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.", { k: c.n });
                 return "✓ " + tr("{k} survey(s) loaded; {u} can be inverted (magnetic or gravity): {list}.", { k: c.n, u: c.usable.length, list: c.usable.slice(0, 3).map((x) => `${x.key} (${x.count.toLocaleString()})`).join(", ") + (c.usable.length > 3 ? "…" : "") });
               })()}</div>
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -556,13 +557,13 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
             </div>
           )}
           {engine?.available && !allRows.length && !planned.on && <div style={small}>{/* TASKS.csv #1710 — what the pane can do, not one line pointing elsewhere */}
-            <div>{tr("No survey loaded. With a magnetic or gravity survey (Geophysics › Point survey: x, y, z and the measured value per station) you can:")}</div>
+            <div>{tr("No survey loaded. With a magnetic or gravity survey (Geophysics › Point survey) you can:")}</div>
             <ul style={{ margin: "4px 0 4px 16px", padding: 0 }}>
               <li>{tr("invert it into a susceptibility or density model;")}</li>
               <li>{tr("constrain that inversion with the {ms} mag-susc and {sg} SG log readings in the drillholes;", { ms: logCounts.ms.toLocaleString(), sg: logCounts.sg.toLocaleString() })}</li>
               <li>{tr("test a body or a geology block model against it.")}</li>
             </ul>
-            <div>{tr("To design the survey first, tick \"Forward model on a planned grid\": a block model or plate predicts the anomaly over the grid you'd walk.")}</div>
+            <div>{tr("To design a survey, tick \"Forward model on a planned grid\": a block model or plate predicts its anomaly.")}</div>
           </div>}
           {/* TASKS.csv #364 — one survey per model; imported surveys are never mixed. */}
           {engine?.available && surveys.length > 1 && (
@@ -628,7 +629,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                       </select>
                     </div>
                   )}
-                  {(zMode === "sensor" || zMode === "ground") && zDatum !== "same" && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Station heights and terrain on different datums shift every clearance by the geoid height (15-20 m here). Compare clearances with the contractor's survey height.")}</div>}
+                  {(zMode === "sensor" || zMode === "ground") && zDatum !== "same" && <div style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Heights and terrain on different datums shift every clearance by the geoid height (15-20 m here): compare with the contractor's survey height.")}</div>}
                 </div>
                 <div style={row} title={tr("One station per cell of this size: each costs a matrix row. Empty: every station.")}>
                   <span style={lbl}>{tr("Thin to one per")}</span><NumberInput allowEmpty min={0} value={thin} onChange={(v) => setThin((v == null ? "" : String(v)))} style={inp} /> m
@@ -646,7 +647,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 ))}
                 <button className="gs-btn gs-btn--block" style={{ marginTop: 7, marginBottom: 0 }} onClick={computeIgrf} disabled={!field.date || !rows.length || crsUnset} title={tr("Fill the three values from the IGRF-14 model for the survey date at the survey centre. Your survey report's values take precedence.")}>
                   <Compass size={14} />{" "}{tr("Compute from IGRF-14 for the survey date")}</button>
-                {crsUnset && <div style={{ ...small, marginTop: 4, color: "var(--color-warn-text)" }}>{tr("IGRF needs the survey's real-world location, and the project CRS isn't set: set it in the status bar first.")}</div>}{/* #2238 */}
+                {crsUnset && <div style={{ ...small, marginTop: 4, color: "var(--color-warn-text)" }}>{tr("IGRF needs the survey's real location: set the project CRS in the status bar first.")}</div>}{/* #2238 */}
                 {field.source && <div style={{ ...small, marginTop: 4 }}>{tr("Source: {source}", { source: field.source })}</div>}
                 {igrfMsg && <div role={igrfMsg.ok ? "status" : "alert"} style={{ ...small, marginTop: 4, color: igrfMsg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{igrfMsg.text}</div>}{/* #2563 */}
                 </>) }] : []),
@@ -926,17 +927,17 @@ function FitView({ last, method, mapSize = 78 }) {
           const name = `${tr("Planned grid")}: ${tr("predicted")} ${method === "grav" ? "gz" : "TMI"}`;
           const add = () => { const pts = st.map((s, i) => ({ x: s[0], y: s[1], z: s[2], value: pred[i], _src: name, line: `L${Math.round(s[0])}` })); setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, pts).rows })); updateGeophysSurvey(name, { method: method === "grav" ? "grav" : "mag", units: SM[method === "grav" ? "grav" : "mag"].units, predicted: true }); setAddedPlanned(true); };
           return (<div style={small}>
-            {tr("Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if that clearly exceeds the noise and diurnal residual.", { n: st.length.toLocaleString(), lo: Number.isFinite(lo) ? lo.toFixed(1) : "—", hi: Number.isFinite(hi) ? hi.toFixed(1) : "—", pp: Number.isFinite(hi - lo) ? (hi - lo).toFixed(1) : "—", unit })}
+            {tr("Predicted anomaly over the {n} planned stations: {lo} to {hi} {unit} (peak-to-peak {pp} {unit}). Worth walking if clearly above the noise.", { n: st.length.toLocaleString(), lo: Number.isFinite(lo) ? lo.toFixed(1) : "—", hi: Number.isFinite(hi) ? hi.toFixed(1) : "—", pp: Number.isFinite(hi - lo) ? (hi - lo).toFixed(1) : "—", unit })}
             {" "}<button className="gs-btn gs-btn--sm" onClick={add} disabled={addedPlanned}>{addedPlanned ? tr("Added ✓") : tr("Add the predicted anomaly as a survey")}</button>
           </div>);
         })()}
         {!last.meta?.plannedGrid && runs.length === 1 && result.body !== "model" && <div style={small}>{tr("RMS about the mean {v} {unit}; after the plate and a base level of {v2} {unit}: {v3} {unit} ({plateCells} cells). Nearer zero: this body explains more.", { v: result.rmsObserved?.toFixed(2), unit, v2: runs[0].baseLevel?.toFixed(2), v3: runs[0].rmsResidual?.toFixed(2), plateCells: runs[0].plateCells })}</div>}
         {runs.length > 1 && <DipSweep runs={runs} unit={unit} />}
         {/* TASKS.csv #367 — say how faithfully the mesh holds the plate (fractional cells keep its volume). */}
-        {runs[0]?.thinnerThanCell && <div style={small}>{tr("The plate is thinner than a mesh cell, so it is represented by partly filled cells (modelled volume {v}% of the plate's true volume{v2}).", { v: Math.round((runs[0].volumeRatio || 0) * 100), v2: runs.length > 1 ? ` at ${runs[0].dip}°` : "" })}</div>}
-        {result.body !== "model" && runs.some((r) => r.volumeRatio != null && r.volumeRatio < 0.9) && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("Part of the plate is above the ground or outside the mesh at some dips ({v}% modelled at worst): those responses are for a smaller body.", { v: Math.round(arrMin(runs.map((r) => r.volumeRatio ?? 1)) * 100) })}</div>}
+        {runs[0]?.thinnerThanCell && <div style={small}>{tr("The plate is thinner than a mesh cell: partly filled cells carry it ({v}% of its volume{v2}).", { v: Math.round((runs[0].volumeRatio || 0) * 100), v2: runs.length > 1 ? `, ${runs[0].dip}°` : "" })}</div>}
+        {result.body !== "model" && runs.some((r) => r.volumeRatio != null && r.volumeRatio < 0.9) && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{tr("At some dips part of the plate is above ground or outside the mesh ({v}% modelled at worst): the response of a smaller body.", { v: Math.round(arrMin(runs.map((r) => r.volumeRatio ?? 1)) * 100) })}</div>}
         {runs.length === 1 && <PointMaps stations={st} observed={obs} predicted={forwardMapValues(obs, runs[0]).predicted} unit={unit} size={mapSize} predictedOnly={!!last.meta?.plannedGrid} />}
-        {runs.length === 1 && !last.meta?.plannedGrid && Number.isFinite(runs[0].baseLevel) && <div style={small}>{tr("Predicted map shown with the base level ({baseLevel} {unit}) added, on the data's level; the residual map is what the RMS above measures.", { baseLevel: runs[0].baseLevel.toFixed(2), unit })}</div>}
+        {runs.length === 1 && !last.meta?.plannedGrid && Number.isFinite(runs[0].baseLevel) && <div style={small}>{tr("The predicted map includes the base level ({baseLevel} {unit}); the RMS above is of the residual map.", { baseLevel: runs[0].baseLevel.toFixed(2), unit })}</div>}
       </div>
     );
   }
@@ -947,7 +948,7 @@ function FitView({ last, method, mapSize = 78 }) {
       <div role="status" style={{ ...small, color: verdict.level === "ok" ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{verdict.shown ?? verdict.text}</div>
       <MisfitChart history={result.history} target={result.target} />
       {result.baseLevelRemoved && result.baseLevelRemoved.mode !== "none" && (
-        <div style={small}>{tr("Removed before inverting: {v}. The maps below show the data after that removal. Bounds applied: {v2}.", { v: result.baseLevelRemoved.mode === "mean" ? tr("the data mean, {constant} {unit}", { constant: result.baseLevelRemoved.constant.toFixed(2), unit }) : tr("a best-fit plane ({constant} {unit} at the survey centre, {v} / {v2} {unit} per km east / north)", { constant: (result.baseLevelRemoved.atStationsCentre ?? result.baseLevelRemoved.constant).toFixed(2), unit, v: (result.baseLevelRemoved.perMetreX * 1000).toFixed(2), v2: (result.baseLevelRemoved.perMetreY * 1000).toFixed(2) }), v2: result.boundsApplied ? `${result.boundsApplied.lower ?? tr("none")} to ${result.boundsApplied.upper ?? tr("none")}` : "—" })}</div>
+        <div style={small}>{tr("Removed before inverting and from the maps below: {v}. Bounds applied: {v2}.", { v: result.baseLevelRemoved.mode === "mean" ? tr("the data mean, {constant} {unit}", { constant: result.baseLevelRemoved.constant.toFixed(2), unit }) : tr("a best-fit plane ({constant} {unit} at the survey centre, {v} / {v2} {unit} per km east / north)", { constant: (result.baseLevelRemoved.atStationsCentre ?? result.baseLevelRemoved.constant).toFixed(2), unit, v: (result.baseLevelRemoved.perMetreX * 1000).toFixed(2), v2: (result.baseLevelRemoved.perMetreY * 1000).toFixed(2) }), v2: result.boundsApplied ? `${result.boundsApplied.lower ?? tr("none")} to ${result.boundsApplied.upper ?? tr("none")}` : "—" })}</div>
       )}
       <PointMaps stations={st} observed={obs} predicted={result.predicted} std={std} unit={unit} size={mapSize} />
       {result.constraintsApplied && (
@@ -967,6 +968,7 @@ function GeoModelFit({ run, rmsObserved, geo, unit }) {
     <>
       <div role="status" style={{ ...small, color: "var(--color-text-secondary)" }}>{tr("RMS about the mean {v} {unit}; after the model and a base level of {v2} {unit}: {v3} {unit}{v4}{v5}.{v6} A good fit does not prove the model; a poor one disproves it.", { v: rmsObserved?.toFixed(2), unit, v2: run.baseLevel?.toFixed(2), v3: run.rmsResidual?.toFixed(2), v4: left != null ? tr(" ({v}% of it)", { v: Math.round(100 * left) }) : "", v5: Number.isFinite(run.correlation) ? tr("; correlation between the data and the model's response {correlation}", { correlation: run.correlation.toFixed(2) }) : "", v6: left != null && (left < 0.5 ? tr(" The model explains most of the anomaly with these properties.") : left < 0.9 ? tr(" The model explains part of the anomaly.") : left <= 1.02 ? tr(" The model explains almost none of the anomaly.") : tr(" The fit is WORSE than with no model: its anomaly is in the wrong place or far too strong.")) })}</div>
       {geo && <div style={small}>{tr("{modelName}: {v}; background {background}. {cells} mesh cells carry the model.", { modelName: geo.modelName, v: geo.units.map((u) => tr("{unit} {value} (contrast {contrast})", { unit: u.label, value: u.value, contrast: (u.contrast >= 0 ? "+" : "") + +u.contrast.toPrecision(3) })).join(", "), background: geo.background, cells: run.modelCells.toLocaleString() })}</div>}
+      {run.sampled && <div role="status" style={small}>{tr("Too many blocks to lay exactly: sampled, so approximate.") /* #5492 */}</div>}
       {Object.entries(modelLostShares(run)).map(([cause, v]) => (
         <div key={cause} role="alert" style={{ ...small, color: "var(--color-danger-fg)" }}>{cause === "aboveGround" ? tr("{v}% of the contrast is above the terrain, left out.", { v }) : cause === "outside" ? tr("{v}% of the contrast is outside the mesh: deepen the model.", { v }) : tr("{v}% of the contrast is in overlapping or very thin blocks.", { v })}</div>
       ))}

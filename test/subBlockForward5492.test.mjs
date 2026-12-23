@@ -2,7 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { modelLostShares, remanenceText, resultToVoxelModel, trueDeclination } from "../src/lib/inversion.js";
+import { modelLostShares, resultToVoxelModel, trueDeclination } from "../src/lib/inversion.js";
+import { remanenceText } from "../src/lib/geophysDirectionText.js";
+import { useDictionary } from "../src/lib/i18n.js";
 import { blockModelCsvTextSync } from "../src/lib/blockModelExport.js";
 import { tensorFromCells, ubcModelText, UBC_NODATA } from "../src/lib/modelExport.js";
 import { blockModelToVtk } from "../src/lib/vtkExport.js";
@@ -25,7 +27,7 @@ test("#5493 directions that cancel: no angle, no verdict; a coherent reversed bo
   const none = { inclination: null, declinationGrid: null, cells: 2, consistency: 0.11, angleToInducingField: null };
   assert.equal(remanenceText(none, 1.6), null);
   assert.equal(trueDeclination(null, 1.6), null, "not 358.4");
-  assert.match(remanenceText({ inclination: -75, declinationGrid: 198, cells: 40, consistency: 0.92, angleToInducingField: 180 }, 0), /nearly opposite/);
+  assert.match(remanenceText({ inclination: -75, declinationGrid: 198, cells: 40, consistency: 0.92, angleToInducingField: 180 }, 0), /Nearly opposite/);
 });
 
 test("#5493 a cell without magnetization has no direction in the model or its exports", () => {
@@ -42,4 +44,21 @@ test("#5493 a cell without magnetization has no direction in the model or its ex
     const vtk = new TextDecoder("latin1").decode(blockModelToVtk(m).bytes);
     assert.match(vtk, /SCALARS INC_DEG float 1/);
   }
+});
+
+test("#5496 the direction verdict is whole sentences in every language, no English left in it", () => {
+  const cases = [[180, 0.92], [60, 0.9], [20, 0.5], [8, 0.9]].map(([angleToInducingField, consistency]) => ({ inclination: -75, declinationGrid: 198, cells: 40, consistency, angleToInducingField }));
+  const english = cases.map((c) => remanenceText(c, 0));
+  assert.equal(english[2], "The 40 strongest cells: inclination -75°, declination 198° (true north), 20° from the inducing field. Somewhat off today's field: some remanence is possible. The cells' directions scatter (consistency 0.50 of 1): a rough direction.");
+  assert.equal(new Set(english).size, 4);
+  try {
+    for (const l of ["es", "pt", "fr", "ar"]) {
+      useDictionary(l, JSON.parse(fs.readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")));
+      cases.forEach((c, i) => {
+        const said = remanenceText(c, 0);
+        assert.doesNotMatch(said, /[{}]|\b(field|the|today's|cells|remanence|undefined|null)\b/, `${l}: ${said}`);
+        assert.ok(said.includes("-75°") && said.includes("198°") && said.split(/[.] /).length === english[i].split(/[.] /).length, `${l}: ${said}`);
+      });
+    }
+  } finally { useDictionary("en", null); }
 });

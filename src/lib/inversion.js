@@ -215,25 +215,6 @@ export function modelLostShares(run) {
   return out;
 }
 
-// Plain words for the vector inversion's direction summary: where the strongest cells point, and whether that is
-// far enough from today's field for remanence to matter. Thresholds are deliberately coarse: a direction from a
-// potential-field inversion is an estimate, not a palaeomagnetic measurement.
-export function remanenceText(direction, convergence) {
-  if (!direction) return null;
-  if (direction.angleToInducingField == null) return null; // TASKS.csv #5493 — the cells cancel out (potential.py MIN_CONSISTENCY); the panel says so
-  const dec = trueDeclination(direction.declinationGrid, convergence);
-  const a = direction.angleToInducingField;
-  // Found live on the Harry sample (magnetic LOWS from magnetite destruction on a regional gradient, base level
-  // removed): the vector inversion fitted the lows with magnetisation pointing almost opposite the field
-  // (inclination -75, 148 deg away). A deficit and a reversed source look the same to it; say so.
-  const verdict = a >= 135 ? "nearly opposite today's field. That is what a magnetic LOW looks like to a vector inversion — rock less magnetic than its surroundings (magnetite destroyed by alteration, for example), once the base level is removed — as well as genuinely reversed remanence. Check against the geology and the logs before calling it remanence"
-    : a >= 30 ? "far from today's field, so a remanent component is likely and a susceptibility inversion would misplace this body"
-    : a >= 15 ? "somewhat off today's field: some remanence is possible"
-      : "close to today's field: mostly induced magnetization, so the susceptibility inversion is a fair model too";
-  const scatter = direction.consistency < 0.7 ? ` The cells' directions scatter (consistency ${direction.consistency.toFixed(2)} of 1), so treat the direction as rough.` : "";
-  return tr("The {cells} strongest cells point at inclination {inclination}°, declination {dec}° (true north) — {a}° from the inducing field: {verdict}.{scatter}", { cells: direction.cells.toLocaleString(), inclination: direction.inclination.toFixed(0), dec: dec.toFixed(0), a: a.toFixed(0), verdict, scatter });
-}
-
 // Sidecar result -> a GeoStrix voxel model (only core, below-ground cells are ever sent). `supportCutoff`
 // marks cells the data can barely see (normalised sensitivity below it) — kept, but flagged, so the view
 // can dim or hide them rather than colour them as if they were resolved.
