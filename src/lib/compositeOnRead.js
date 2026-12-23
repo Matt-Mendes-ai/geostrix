@@ -6,6 +6,10 @@
 // composited all the same (the bins are per hole and depth) and counted.
 // TASKS.csv #4706 (Codex audit 11, GS-79) — a bin whose intervals leave a gap, or whose numeric columns are not all sampled over the same length, is
 // written as its separate runs: 2 m of assays in a 10 m bin read as 10 m sampled (to the compositor, the estimate and the intercepts).
+// TASKS.csv #5415 (Codex review 2, A2-023) — a '<x' or '>x' cell is a reading, not text: a column of mostly '<0.1' was taken as text and its measured
+// grades were dropped. They count when a column's type is decided and enter the mean as the assay import reads them (geochem.js parseAssayValue:
+// '<x' at half the limit, '>x' at the limit). A composite of '<' cells alone is written '<2 x mean', so the import keeps its flag and the same number.
+import { splitAssay } from "./assayCells.js";
 
 // TASKS.csv #4705 (GS-78) — a depth is a number or nothing: Number("") and Number(null) are 0, so a blank From invented an interval from the collar
 const PLAIN = /^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?\s*$/i;
@@ -21,15 +25,27 @@ export function makeCompositor({ hole, from, to, lengthM }) {
   let prev = null, rowsIn = 0, skipped = 0;
   const notTogether = new Set(), left = new Set(), skippedIn = new Set();
   const colNo = new Map(); // column -> its number in a run's signature
-  const seen = (c, kind) => { let s = colSeen.get(c); if (!s) colSeen.set(c, (s = { num: 0, txt: 0 })); s[kind]++; };
+  const limits = new Map(); // a signed cell as written -> { q, v } (v: what it counts as), or null for any other text
+  const limit = (raw) => {
+    if (typeof raw !== "string" || !/^\s*[<≤>≥]/.test(raw)) return null;
+    const t = raw.trim();
+    let l = limits.get(t);
+    if (l === undefined) { const s = splitAssay(t); l = s?.q ? { q: s.q, v: s.q === "<" ? s.v / 2 : s.v } : null; if (limits.size < 5000) limits.set(t, l); }
+    return l;
+  };
+  const seen = (c, kind) => { let s = colSeen.get(c); if (!s) colSeen.set(c, (s = { num: 0, txt: 0, "<": 0, ">": 0 })); s[kind]++; };
   function add(row) {
     const id = String(row?.[hole] ?? "").trim(), a = depth(row?.[from]), b = depth(row?.[to]);
     if (!id || !Number.isFinite(a) || !Number.isFinite(b) || !(b > a)) { skipped++; if (id) skippedIn.add(id); return; }
     rowsIn++;
     if (id !== prev) { if (prev != null) left.add(prev); if (left.has(id)) notTogether.add(id); prev = id; }
-    let sig = ""; // the columns this row has a number in
+    let sig = ""; // the columns this row has a reading in: a number, or a '<x' / '>x' (#5415)
     const cols = Object.keys(row).filter((c) => c !== hole && c !== from && c !== to);
-    for (const c of cols) if (typeof row[c] === "number" && Number.isFinite(row[c])) { if (!colNo.has(c)) colNo.set(c, colNo.size); sig += `${colNo.get(c)},`; }
+    for (const c of cols) {
+      const v = row[c], isNum = typeof v === "number" && Number.isFinite(v), l = isNum ? null : limit(v);
+      if (isNum || l) { if (!colNo.has(c)) colNo.set(c, colNo.size); sig += `${colNo.get(c)},`; seen(c, isNum ? "num" : l.q); }
+      else if (v != null && String(v).trim()) seen(c, "txt");
+    }
     let bins = holes.get(id);
     if (!bins) holes.set(id, (bins = new Map()));
     for (let k = Math.floor(a / L + 1e-9); k * L < b - 1e-9; k++) {
@@ -46,19 +62,29 @@ export function makeCompositor({ hole, from, to, lengthM }) {
         const v = row[c];
         if (v == null || v === "") continue;
         if (typeof v === "number" && Number.isFinite(v)) {
-          seen(c, "num"); const s = bin.num.get(c) || [0, 0]; s[0] += v * w; s[1] += w; bin.num.set(c, s);
+          const s = bin.num.get(c) || [0, 0]; s[0] += v * w; s[1] += w; bin.num.set(c, s);
         } else {
           const t = v instanceof Date ? v.toISOString() : String(v).trim();
           if (!t) continue;
-          seen(c, "txt"); let m = bin.txt.get(c); if (!m) bin.txt.set(c, (m = new Map())); m.set(t, (m.get(t) || 0) + w);
+          let m = bin.txt.get(c); if (!m) bin.txt.set(c, (m = new Map())); m.set(t, (m.get(t) || 0) + w);
         }
       }
     }
   }
   function finish() {
-    const numeric = new Set([...colSeen].filter(([, s]) => s.num > 0 && s.num >= s.txt).map(([c]) => c));
-    let textInNumeric = 0;
-    for (const [c, s] of colSeen) if (numeric.has(c)) textInNumeric += s.txt;
+    const readings = (s) => s.num + s["<"] + s[">"];
+    const numeric = new Set([...colSeen].filter(([, s]) => readings(s) > 0 && readings(s) >= s.txt).map(([c]) => c));
+    let textInNumeric = 0, below = 0, over = 0;
+    for (const [c, s] of colSeen) if (numeric.has(c)) { textInNumeric += s.txt; below += s["<"]; over += s[">"]; }
+    // #5415 — a numeric column's value: its numbers and its '<' / '>' cells (kept as text with their lengths until the column's type is known)
+    const mean = (bin, c) => {
+      const [s0, w0] = bin.num.get(c) || [0, 0], by = { "<": 0, ">": 0 };
+      let s = s0, w = w0;
+      for (const [t, len] of bin.txt.get(c) || []) { const l = limit(t); if (l) { s += l.v * len; w += len; by[l.q] += len; } }
+      if (!(w > 0)) return null;
+      return by["<"] === w ? `<${r12((2 * s) / w)}` : by[">"] === w ? `>${r12(s / w)}` : s / w;
+    };
+    const r12 = (v) => Number(v.toPrecision(12)); // written as text: 0.1, not 0.10000000000000002
     const r6 = (v) => Math.round(v * 1e6) / 1e6, out = [];
     const names = [...colNo.keys()];
     // runs read apart that belong together: the same numeric columns, touching (rows out of depth order; a number in a column that is text)
@@ -79,13 +105,13 @@ export function makeCompositor({ hole, from, to, lengthM }) {
       for (const bin of [...bins].sort((p, q) => p[0] - q[0]).flatMap(([, runs]) => joined(runs))) {
         const o = { [hole]: id, [from]: r6(bin.from), [to]: r6(bin.to) };
         for (const c of colSeen.keys()) {
-          if (numeric.has(c)) { const s = bin.num.get(c); o[c] = s && s[1] > 0 ? s[0] / s[1] : null; }
+          if (numeric.has(c)) o[c] = mean(bin, c);
           else { const m = bin.txt.get(c); let best = null, bw = -1; if (m) for (const [t, w] of m) if (w > bw) { best = t; bw = w; } o[c] = best; }
         }
         out.push(o);
       }
     }
-    return { rows: out, stats: { lengthM: L, rowsIn, composites: out.length, holes: holes.size, skipped, skippedIn: [...skippedIn], notTogether: [...notTogether], textInNumeric, numeric: [...numeric] } };
+    return { rows: out, stats: { lengthM: L, rowsIn, composites: out.length, holes: holes.size, skipped, skippedIn: [...skippedIn], notTogether: [...notTogether], textInNumeric, below, over, numeric: [...numeric] } };
   }
   return { add, finish };
 }

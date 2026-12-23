@@ -22,17 +22,17 @@ test("length-weighted means, the text over most of the length, a hole's last par
   assert.throws(() => makeCompositor({ hole: "H", from: "F", to: "T", lengthM: 0 }));
 });
 
-test("read with the composite: only the kept columns, text in a numeric column left out and counted, unsorted holes said", () => {
+test("read with the composite: only the kept columns, a '<' cell at half its limit and counted, unsorted holes said", () => {
   const o = parseTableText(CSV, { keep: ["Hole", "Cu", "Lith"], composite: { hole: "Hole", from: "From", to: "To", lengthM: 2 } });
   assert.deepEqual(o.headers, ["Hole", "From", "To", "Cu", "Lith"]); // From / To read although not ticked
-  assert.equal(o.rows.length, 7); // #4706 — the 2 to 4 m bin is three runs: the half metre with no number is not counted as sampled
-  assert.deepEqual(o.rows.slice(1, 4).map((r) => [r.From, r.To, r.Cu]), [[2, 2.5, 10], [2.5, 3, null], [3, 4, 0]]); // '<0.01' is not a number
-  assert.equal(o.composited.textInNumeric, 1);
+  assert.equal(o.rows.length, 5); // #5415 — '<0.01' is a reading, so the 2 to 4 m bin is one run
+  assert.deepEqual([o.rows[1].From, o.rows[1].To, o.rows[1].Cu], [2, 4, (10 * 0.5 + 0.005 * 0.5 + 0 * 1) / 2]); // at half the limit
+  assert.equal(o.composited.textInNumeric, 0); assert.equal(o.composited.below, 1);
   assert.deepEqual(o.composited.notTogether, ["A"]);
   assert.ok(!("Junk" in o.rows[0]));
   const note = compositeNote(o.composited);
-  assert.match(note, /^Composited to 2 m as the file was read: 6 interval\(s\) of 2 hole\(s\) became 7 composite\(s\)/);
-  assert.match(note, /1 text value\(s\) in numeric columns/);
+  assert.match(note, /^Composited to 2 m as the file was read: 6 interval\(s\) of 2 hole\(s\) became 5 composite\(s\)/);
+  assert.match(note, /1 '<' value\(s\) counted at half the limit/);
   assert.match(note, /1 hole\(s\) had rows in more than one place in the file \(A\)/);
   // no composite option: the rows as they are
   assert.equal(parseTableText(CSV, { keep: ["Hole", "Cu"] }).rows.length, 6);
