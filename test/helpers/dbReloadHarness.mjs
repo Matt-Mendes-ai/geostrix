@@ -23,7 +23,7 @@ export const asks = { said: [], answer: false }; // the in-app question, answere
 globalThis.__asks5406 = asks;
 const stubs = { name: "assets", setup(b) {
   b.onResolve({ filter: /confirmDialog\.js$/ }, () => ({ path: "confirm", namespace: "ask" }));
-  b.onLoad({ filter: /.*/, namespace: "ask" }, () => ({ loader: "js", contents: 'export const askConfirm = async (m) => { globalThis.__asks5406.said.push(m); return globalThis.__asks5406.answer; }; export const askChoice = async () => null; export const hostMayAppear = () => {}; export const askText = async () => null; export const askAlert = async () => {};' }));
+  b.onLoad({ filter: /.*/, namespace: "ask" }, () => ({ loader: "js", contents: 'export const askConfirm = async (m) => { globalThis.__asks5406.said.push(m); return globalThis.__asks5406.answer; }; export const askChoice = async () => null; export const takeDownQuestions = () => {}; export const onTakeDown = () => () => {}; export const hostMayAppear = () => {}; export const askText = async () => null; export const askAlert = async () => {};' }));
   b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: 'export default "";', loader: "js" }));
 } };
