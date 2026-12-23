@@ -343,6 +343,8 @@ export function StoreProvider({ children }) {
     const order = new Map(ids.map((id, i) => [id, i]));
     setSections((p) => p.map((s) => order.has(s.id) ? { ...s, name: `${baseName} ${order.get(s.id) + 1}` } : s));
   }, []);
+  // TASKS.csv #3678 — sections along a bent line, their own list (lib/projectFields.js)
+  const [bentSections, setBentSections] = useState([]);
   const addSectionGroup = useCallback((name) => {
     const id = `sectgrp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     setSectionGroups((p) => [...p, { id, name }]);
@@ -359,6 +361,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #823 — a section's hole-label settings and dragged label positions ({ mode, leaders, offsets })
   const setSectionLabels = useCallback((id, labels) => {
     setSections((p) => p.map((s) => s.id === id ? { ...s, labels } : s));
+    setBentSections((p) => (p.some((s) => s.id === id) ? p.map((s) => s.id === id ? { ...s, labels } : s) : p)); // #3678
   }, []);
   // Viewer UI state (layerVisible/categoryFilter/numericRange/legendOverride/visibleHoles/customVisible/
   // assayVisible/assayDisplayElement) is owned by ViewerModule but mirrored here (plain JSON, Sets ->
@@ -1074,7 +1077,7 @@ export function StoreProvider({ children }) {
     layoutPages: [layoutPages, setLayoutPages], activeLayoutPageId: [activeLayoutPageId, setActiveLayoutPageId],
     excludedIntercepts: [excludedIntercepts, setExcludedIntercepts],
     softIntercepts: [softIntercepts, setSoftIntercepts], interceptSets: [interceptSets, setInterceptSets],
-    sections: [sections, setSections], sectionGroups: [sectionGroups, setSectionGroups], layoutTemplates: [layoutTemplates, setLayoutTemplates],
+    sections: [sections, setSections], sectionGroups: [sectionGroups, setSectionGroups], bentSections: [bentSections, setBentSections], layoutTemplates: [layoutTemplates, setLayoutTemplates],
     plannedHoles: [plannedHoles, setPlannedHoles], designLines: [designLines, setDesignLines], designStrings: [designStrings, setDesignStrings], surfaceSamples: [surfaceSamples, setSurfaceSamples], surfaceElements: [surfaceElements, setSurfaceElements], geochemThresholds: [geochemThresholds, setGeochemThresholds], surfaceQc: [surfaceQc, setSurfaceQc],
     evidenceOverlay: [evidenceOverlay, setEvidenceOverlay], // TASKS.csv #1003
     dbImports: [dbImports, setDbImports], // TASKS.csv #1963
@@ -1452,7 +1455,7 @@ export function StoreProvider({ children }) {
     // the tab/title bar always reading "Untitled project" even for a saved, named file.
     const savedFileName = filePath ? filePath.split(/[\\/]/).pop() : null;
     const displayName = fileNameToProjectName(savedFileName) || (tabId === shown ? liveRef.current.project.name : tab.name);
-    const titled = (p) => ({ ...withProjectTitle(p, keptTitle || p.title), name: displayName }); // #3611 / #3612 — the title kept in the file is the project's too
+    const titled = (p) => ({ ...withProjectTitle(p, p.title || keptTitle), name: displayName }); // #3611 — the file's kept title is the project's too, unless one was typed meanwhile (#5384)
     if (tabId === shown) {
       if (unchanged) setActiveTabDirty(false);
       setProject(titled);
@@ -1827,7 +1830,10 @@ export function StoreProvider({ children }) {
       const activeWorth = snap.hasWork && activeDirty;
       if (!activeWorth && !background.length) {
         // Nothing unsaved anywhere: a leftover recovery file would only offer already-saved work later.
-        if (lastAutosaveSigRef.current) { autosaveClear(); lastAutosaveSigRef.current = null; autosaveSentRef.current = new Map(); sayAutosave({ at: null }); } // #3619 — nothing unsaved: the line goes
+        if (lastAutosaveSigRef.current) { // #3619 — nothing unsaved: the line goes
+          const there = lastAutosaveSigRef.current = []; autosaveSentRef.current = new Map(); sayAutosave({ at: null });
+          autosaveClear().then((r) => { if (r?.ok !== false && lastAutosaveSigRef.current === there) lastAutosaveSigRef.current = null; }, () => {}); // #5385 — forgotten only once it is gone
+        }
         return;
       }
       const { hasWork: _drop, ...payload } = snap;
@@ -2273,6 +2279,7 @@ export function StoreProvider({ children }) {
     interceptSets, addInterceptSet, renameInterceptSet, deleteInterceptSet, toggleInterceptInSet, setInterceptsInSet, // TASKS.csv #52 (c)
     sections, setSections, upsertSection, renameSection, deleteSection, setSectionContacts, setSectionDraft, setSectionLabels, updateSections, renameSectionsBulk,
     sectionGroups, addSectionGroup, deleteSectionGroup, deleteAllSections,
+    bentSections, setBentSections,
     viewerUiState, setViewerUiState, viewerUiStateSeq, markViewerUiBaseline, // markViewerUiBaseline: #1656
     gridBoundViewportId, setGridBoundViewportId, gridMeters, setGridMeters,
     lastCamState, setLastCamState,

@@ -9,7 +9,8 @@ test("#3140 the log import builds a Table for a layer of 20,000 rows or more, af
   assert.match(s, /const LOG_TABLE_MIN = 20000;\nlet tableBuild = null;/);
   assert.match(s, /if \(!tableBuild && \(importModal\.logTable \|\| \(importModal\.allRows\?\.length \|\| 0\) >= LOG_TABLE_MIN\)\) tableBuild = \(await import\("\.\.\/\.\.\/lib\/rowTableBuild\.js"\)\)\.tableFromRows;/);
   assert.match(s, /if \(tableBuild && rowsOut\.length >= LOG_TABLE_MIN\) \{ const table = tableBuild\(rowsOut\); if \(isTable\(table\)\) layerOut\.rows = table; \}/);
-  assert.match(s, /setCustomLayers\(\(p\) => \[\.\.\.p, isTable\(layerOut\.rows\) \? publishedLayers\(\[layerOut\]\)\[0\] : layerOut\]\);/);
+  assert.match(s, /const fresh = isTable\(layer\.rows\) \? publishedLayers\(\[layer\]\)\[0\] : layer;/);
+  assert.match(s, /putCustomLayer\(layerOut, rowsOut, col,/);
 });
 
 test("#3140 a layer under the limit keeps its rows (nothing new to go wrong for a small log)", () => {

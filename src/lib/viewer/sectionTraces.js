@@ -51,7 +51,7 @@ export function buildSectionTraces(group, sections, { origin, terrain, collars }
   // 1,077-1,160 m) lifted a max-based line ~300 m above the holes; flat, because following the nearest collars made it step
   const czs = (collars || []).map((c) => c.z).filter(Number.isFinite).sort((u, v) => u - v);
   const flatZ = czs.length ? czs[czs.length >> 1] : oz;
-  const fences = fenceLabels(sections); // #1255
+  const fences = fenceLabels(sections.filter((s) => !s.vertices)); // #1255
   // TASKS.csv #3246 — the end labels in a group of their own, which the view declutters as it does the hole labels (holeLabels.js):
   // separate sections 25 m apart printed theirs over each other ('Section 90° m' on 'Section 90° -125 m')
   const labels = new THREE.Group(); labels.name = "sectionLabels"; group.add(labels); group.userData.labels = labels;
@@ -59,15 +59,21 @@ export function buildSectionTraces(group, sections, { origin, terrain, collars }
   sections.forEach((sct) => {
     const { ax, ay, bx, by } = sct;
     if (![ax, ay, bx, by].every(Number.isFinite)) return;
-    const L = Math.hypot(bx - ax, by - ay);
+    // TASKS.csv #3678 — a bent section's line goes through its bends; the end ticks take their first and last legs' normals
+    const v = sct.vertices?.length > 1 ? sct.vertices : [{ x: ax, y: ay }, { x: bx, y: by }];
+    const legs = v.slice(1).map((q, k) => ({ a: v[k], b: q, len: Math.hypot(q.x - v[k].x, q.y - v[k].y) })).filter((l) => l.len > 0);
+    const L = legs.reduce((s, l) => s + l.len, 0);
     if (!(L > 0)) return;
-    const ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
-    const n = Math.max(2, Math.min(200, Math.ceil(L / 10)));
+    const normal = (l) => ({ x: -(l.b.y - l.a.y) / l.len, y: (l.b.x - l.a.x) / l.len });
     const pts = [];
-    for (let k = 0; k <= n; k++) {
-      const x = ax + (bx - ax) * (k / n), y = ay + (by - ay) * (k / n), g = terrain ? terrainGroundAt(terrain, x, y) : NaN;
-      pts.push(at(x, y, Number.isFinite(g) ? g + 2 : flatZ + 2));
-    }
+    legs.forEach((leg, li) => {
+      const n = Math.max(2, Math.min(200, Math.ceil(leg.len / 10)));
+      for (let k = li ? 1 : 0; k <= n; k++) {
+        const x = leg.a.x + (leg.b.x - leg.a.x) * (k / n), y = leg.a.y + (leg.b.y - leg.a.y) * (k / n), g = terrain ? terrainGroundAt(terrain, x, y) : NaN;
+        pts.push(at(x, y, Number.isFinite(g) ? g + 2 : flatZ + 2));
+      }
+    });
+    const n = pts.length - 1;
     const tip = `${tr("Cross-section: {name}", { name: sct.name })}\n${Math.round(L).toLocaleString()} m, ${tr("azimuth {v}°", { v: Math.round(sct.azimuth ?? 0) })}`;
     const fence = fences.get(sct);
     const strokes = fence ? FENCE_STROKES : TRACE_STROKES;
@@ -75,11 +81,12 @@ export function buildSectionTraces(group, sections, { origin, terrain, collars }
     // #1126 — end ticks toward the viewing side (n), and the labels at their tips
     const tickLen = Math.max(12, L * 0.05);
     const endB = `${sct.name}${/[\p{L}\p{N}]$/u.test(sct.name || "") ? "" : " "}′`; // a thin space before ′ after "39°"
-    const ends = fence ? (fence.label ? [[ax, ay, pts[0].y + oz, fence.label]] : []) : [[ax, ay, pts[0].y + oz, sct.name], [bx, by, pts[n].y + oz, endB]];
-    ends.forEach(([ex, ey, ez, label]) => {
-      strokes.forEach((s) => group.add(screenLine([at(ex, ey, ez), at(ex + nx * tickLen, ey + ny * tickLen, ez)], s, tip)));
+    const n0 = normal(legs[0]), n1 = normal(legs.at(-1));
+    const ends = fence ? (fence.label ? [[ax, ay, pts[0].y + oz, fence.label, n0]] : []) : [[ax, ay, pts[0].y + oz, sct.name, n0], [bx, by, pts[n].y + oz, endB, n1]];
+    ends.forEach(([ex, ey, ez, label, side]) => {
+      strokes.forEach((s) => group.add(screenLine([at(ex, ey, ez), at(ex + side.x * tickLen, ey + side.y * tickLen, ez)], s, tip)));
       const sp = makeTextSprite(label, { color: INK, bg: "rgba(255,255,255,0.9)" });
-      sp.position.copy(at(ex + nx * tickLen * 1.15, ey + ny * tickLen * 1.15, ez));
+      sp.position.copy(at(ex + side.x * tickLen * 1.15, ey + side.y * tickLen * 1.15, ez));
       sp.center.set(0.5, 0.5);
       sp.renderOrder = 12;
       labels.add(sp);

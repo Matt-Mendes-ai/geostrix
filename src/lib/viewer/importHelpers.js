@@ -307,7 +307,7 @@ export function parseVectorFile(file, onDone, chosenLayer = null) {
   if (name.endsWith(".las")) {
     Promise.all([file.text(), loadLas()]).then(([text, { parseLAS }]) => {
       const r = parseLAS(text, file.name);
-      onDone(r.rows, null, { headers: r.headers, note: r.note });
+      onDone(r.rows, null, { headers: r.headers, note: r.note, units: { depth: "m" } }); // TASKS.csv #5400 — a LAS is already read in metres
     }).catch((err) => onDone(null, err.message));
     return;
   }

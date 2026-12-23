@@ -73,7 +73,7 @@ test("a tool that needs data says so and its button recovers", () => {
 });
 
 test("a tab switched off is not offered; the area names are the tabs' own", () => {
-  assert.ok(ALL.every((c) => c.kind === "task" || c.kind === "guide" || TAB_NAME[c.tab]));
+  assert.ok(ALL.every((c) => c.kind === "task" || c.kind === "guide" || c.kind === "menu" || TAB_NAME[c.tab]));
   assert.ok(Object.values(TAB_NAME).includes("3D Modelling"));
 });
 

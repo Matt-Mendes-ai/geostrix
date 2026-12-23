@@ -29,6 +29,7 @@ import { getProj4Def, getProj4DefSync, reprojectXY, isGeographicCrs, isMetricPro
 import { reprojectGrid, reprojectImageRGBA, bilinearSample, guessEpsgFromPrjWkt } from "./reprojectMore.js"; // TASKS.csv #3590 // isGeographicCrs: #1862; isMetricProjectedEpsg: #2127
 import { arrMin, arrMax, percentileSorted } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); #740 percentileSorted
 import { fillNoData, noDataNote } from "./demFill.js"; // TASKS.csv #421
+import { isFootCrs } from "./metreUnits.js"; // TASKS.csv #5400
 import { VIRIDIS_ANCHORS } from "./layers.js"; // TASKS.csv #740
 import { makeStretch } from "./idw.js"; // TASKS.csv #708 — the same 2-98 % stretch as IDW grids
 import { rasterStops, DEFAULT_RASTER_STYLE } from "./rasterColour.js"; // TASKS.csv #1236
@@ -599,15 +600,26 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg =
     band[i] = (Number.isFinite(v) && (noData === null || v !== noData)) ? v : NaN;
   }
 
-  let epsgTag = null, geographic = false;
+  let epsgTag = null, geographic = false, vertical = null, footXY = false;
   try {
     const geoKeys = image.getGeoKeys();
+    vertical = demVerticalUnit(geoKeys); // #5400
+    footXY = geoKeys?.ProjLinearUnitsGeoKey === 9002 || geoKeys?.ProjLinearUnitsGeoKey === 9003;
     epsgTag = epsgFromGeoKeys(geoKeys); // #707
     geographic = isGeographicGeoKeys(geoKeys);
   } catch (_) { /* optional, best-effort */ }
   epsgTag = epsgTag || sideEpsg; // #4758
 
-  return { name: file.name, bbox, srcW, srcH, band, epsgTag, geographic, fullW, fullH, cropped: !!crop, resampled };
+  return { name: file.name, bbox, srcW, srcH, band, epsgTag, geographic, vertical, footXY, fullW, fullH, cropped: !!crop, resampled };
+}
+// TASKS.csv #5400 — the unit a terrain's elevations are in, as the file states it: VerticalUnitsGeoKey, else a vertical CRS defined in feet
+export function demVerticalUnit(geoKeys) {
+  const u = geoKeys?.VerticalUnitsGeoKey;
+  if (u === 9001) return "m";
+  if (u === 9002) return "ft";
+  if (u === 9003) return "usft";
+  const cs = geoKeys?.VerticalCSTypeGeoKey;
+  return cs === 5702 || cs === 6360 ? "usft" : cs === 8228 ? "ft" : null;
 }
 // Just the georeferencing + CRS of a tile, without decoding pixels (#422: needed to express the crop area
 // in the tile's own CRS before reading).
@@ -632,7 +644,9 @@ async function peekDemTile(file, sideEpsg = null, world = null) {
 // mineSource (TASKS.csv #2684): lib/mineGrid.js mineSourceOf(project), used when the Source CRS is "mine" ('Local mine grid (no CRS)'): on a
 // CRS project the DEM is read on the mine grid (the crop box taken onto the grid) and its nodes resampled into the project CRS through the
 // grid's tie, nearest node (lib/rasterTie.js mineGridToProject); on a project with no CRS its numbers are the project's own.
-export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null, { cropTo = null, chooseProjectEpsg = null, gridMax = DEM_MAX_GRID, tie = null, mineSource = null } = {}) { // gridMax: TASKS.csv #796
+// Elevations come out in metres (TASKS.csv #5400). askUnit(fileName) -> "ft" | "m" | null is asked only when the horizontal CRS is in feet
+// and the file states no vertical unit; null (the question dismissed) imports nothing and returns null. Without askUnit: metres.
+export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null, { cropTo = null, chooseProjectEpsg = null, gridMax = DEM_MAX_GRID, tie = null, mineSource = null, askUnit = null } = {}) { // gridMax: TASKS.csv #796
   let list = Array.from(files || []).filter(Boolean);
   if (!list.length) throw new Error(tr("No file selected."));
   // TASKS.csv #4151 — with a .grd / .gxf / .ers grid its side files come too (a Geosoft .xml or a .prj names its CRS, an ER Mapper header
@@ -688,6 +702,21 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
       throw new Error(tr("These tiles don't share the same coordinate system tag (\"{name}\": EPSG:{v} vs \"{name2}\": EPSG:{v2}) — only merge tiles from the same source/CRS.", { name: tiles[0].name, v: first ?? "unknown", name2: mismatched.name, v2: mismatched.epsgTag ?? "unknown" }));
     }
   }
+
+  // TASKS.csv #5400 — a feet elevation model was drawn 3.28 times too high with nothing said
+  const units = tiles.map((t) => t.vertical || (t.footXY || isFootCrs(sourceEpsgOverride || t.epsgTag || targetEpsg) ? null : "m"));
+  if (units.includes(null) && askUnit) {
+    const said = await askUnit(tiles[units.indexOf(null)].name);
+    if (!said) return null;
+    units.forEach((u, i) => { units[i] = u || said; });
+  }
+  let fromFeet = false;
+  tiles.forEach((t, i) => {
+    const f = units[i] === "usft" ? 1200 / 3937 : units[i] === "ft" ? 0.3048 : 1;
+    if (f === 1) return;
+    fromFeet = true;
+    for (let k = 0; k < t.band.length; k++) t.band[k] *= f;
+  });
 
   const xmin = arrMin(tiles.map((t) => t.bbox[0]));
   const ymin = arrMin(tiles.map((t) => t.bbox[1]));
@@ -787,6 +816,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     reprojectedTo,
     reprojectNote,
     tiedNote, srcCellM, // #2648
+    fromFeet, // #5400
     tileCount: tiles.length,
   };
 }

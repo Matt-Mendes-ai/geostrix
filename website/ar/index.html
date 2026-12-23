@@ -28,23 +28,27 @@
   <meta property="og:url" content="https://geostrix.com/ar/">
   <meta property="og:locale" content="ar_AR">
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#main">انتقل إلى المحتوى</a>
+  <a class="sponsor-bar" href="/ar/contact.html#sponsorship">كن راعيًا للمشروع</a>
   <header class="site">
+    <nav class="links-out" aria-label="GeoStrix على مواقع أخرى">
+      <a href="https://github.com/Matt-Mendes-ai/geostrix" lang="en">GitHub</a>
+      <a href="https://www.youtube.com/@GeoStrix-AI" lang="en">YouTube</a>
+      <a href="https://www.linkedin.com/company/geostrix/" lang="en">LinkedIn</a>
+      <a href="https://xplorahub.com/organisations/geostrix" lang="en">XploraHub</a>
+    </nav>
     <div class="wrap">
       <a class="brand" href="/ar/"><img src="/img/icon-128.png" alt="" width="34" height="34"><span lang="en">Geo<span class="strix">Strix</span></span></a>
       <nav>
-        <a class="hide-xs" href="#features">الميزات</a>
+        <a class="hide-xs" href="/ar/features.html">الميزات</a>
+        <a class="hide-sm" href="#first-hour">ابدأ</a>
+        <a class="hide-sm" href="/ar/help/">الدليل</a>
+        <a class="hide-sm" href="#test">ساعدنا في الاختبار</a>
+        <a class="hide-sm hide-md" href="/ar/contact.html">تواصل معنا</a>
         <a href="#download">التنزيل</a>
-        <a class="hide-sm" href="#support">الدعم</a>
-        <a class="hide-xs" href="/ar/help/">الدليل</a>
-        <a class="hide-sm hide-md" href="https://www.youtube.com/@GeoStrix-AI">دروس الفيديو</a>
-        <a class="hide-sm" href="https://github.com/Matt-Mendes-ai/geostrix" lang="en">GitHub</a>
-        <a class="hide-sm hide-md" href="https://xplorahub.com/organisations/geostrix" lang="en">XploraHub</a>
-        <a class="hide-sm" href="https://www.linkedin.com/company/geostrix/" lang="en">LinkedIn</a>
-        <a class="hide-sm" href="/ar/contact.html">تواصل معنا</a>
       </nav>
-      <div class="lang" role="navigation" aria-label="Language / اللغة">
+      <div class="lang" role="navigation" aria-label="Language / Idioma">
         <a href="/" hreflang="en" lang="en" title="English"><img class="flag" src="/img/flags/ca.svg" width="20" height="15" alt=""><span class="code">EN</span></a>
         <a href="/es/" hreflang="es" lang="es" title="Español"><img class="flag" src="/img/flags/mx.png" width="20" height="15" alt=""><span class="code">ES</span></a>
         <a href="/pt-br/" hreflang="pt-BR" lang="pt-BR" title="Português (Brasil)"><img class="flag" src="/img/flags/br.svg" width="20" height="15" alt=""><span class="code">PT</span></a>
@@ -55,7 +59,7 @@
   </header>
 
   <main id="main">
-    <section class="hero">
+    <section class="hero hero-new">
       <div class="brandmark">
         <img src="/img/owl-240.webp" width="240" height="236" alt="">
         <p class="wordmark" lang="en" dir="ltr" role="img" aria-label="GeoStrix"><span>Geo</span><span>Strix</span></p>
@@ -65,9 +69,9 @@
         <div>
           <span class="dl-badge" data-downloads-badge><span data-n></span></span>
           <h1>برنامج ثلاثي الأبعاد <span>للاستكشاف المعدني</span>، مجاني للجميع</h1>
-          <p class="lead">ثقوب الحفر والجيوكيمياء والجيوفيزياء والنمذجة وتخطيط الحفر في مكان واحد — على حاسوب محمول عادي، دون اتصال بالإنترنت، ودون حساب أو ترخيص للشراء.</p>
+          <p class="lead">من ثقوب الحفر إلى هدفك التالي، على حاسوب محمول عادي. يعمل دون اتصال بالإنترنت، ودون حساب أو ترخيص للشراء.</p>
           <a class="btn primary" data-download href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">التنزيل لنظام Windows</a>
-          <a class="btn ghost" href="https://github.com/Matt-Mendes-ai/geostrix">عرض الشيفرة المصدرية</a>
+          <a class="btn ghost" href="#first-hour">شاهد كيف تبدأ</a>
           <div class="dl-note" data-version>Windows 10 / 11 (64 بت) · نحو 240 ميغابايت · مجاني ومفتوح المصدر (MIT)</div>
           <div class="dl-note hero-linux" data-linux hidden>Linux (تجريبي): <a data-linux-deb href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest"><bdi dir="ltr">.deb</bdi></a> · <a data-linux-appimage href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest"><bdi dir="ltr">AppImage</bdi></a></div>
         </div>
@@ -75,94 +79,91 @@
       </div>
     </section>
 
-    <section>
+    <section class="facts" aria-label="باختصار">
       <div class="wrap">
-        <h2>لماذا GeoStrix</h2>
-        <p class="sub">صُمّم GeoStrix لدعم الاستكشاف المعدني في كل مكان، ولا سيما حيث تكون الموارد محدودة.</p>
-        <div class="pillars">
-          <div class="card"><h3>مصمّم للاستكشاف</h3><p>موجّه لجيولوجيي الاستكشاف: تجتمع ثقوب الحفر والجيوكيمياء والجيوفيزياء للإجابة عن سؤال واحد — أين نحفر بعد ذلك.</p></div>
-          <div class="card"><h3>سهل الاستخدام</h3><p>اسحب ملفاتك وأفلتها، فيتعرّف عليها GeoStrix ويتحقق من البيانات ويشرح ما فعله بلغة بسيطة.</p></div>
-          <div class="card"><h3>خفيف بما يكفي لحاسوب متواضع</h3><p>يعمل على حاسوب محمول عادي، دون عتاد خاص ودون اتصال بالإنترنت.</p></div>
-        </div>
+        <p><strong>مجاني ومفتوح المصدر</strong>ترخيص MIT</p>
+        <p><strong>بياناتك تبقى معك</strong>دون حساب ودون تتبّع</p>
+        <p><strong>يعمل على حاسوب متواضع</strong>دون بطاقة رسوميات خاصة</p>
+        <p><strong>خمس لغات</strong>العربية والإنجليزية والإسبانية والبرتغالية والفرنسية</p>
       </div>
     </section>
 
-    <section class="alt" id="features">
-      <div class="wrap">
-        <h2>ماذا يفعل</h2>
-        <p class="sub">استورد ملفات CSV وExcel وshapefile وGeoPackage وGeoTIFF وDXF وOMF وGOCAD وLAS وملفات Google Earth، أو اتصل مباشرة بقاعدة بيانات PostgreSQL أو MySQL، أو ابدأ بأحد أكثر من اثني عشر مشروع مثال حقيقيًا من كندا وأستراليا وفنلندا.</p>
-        <div class="features">
-          <div><h3>ثقوب الحفر بثلاثة أبعاد</h3><p>فوهات الثقوب وقياسات الانحراف وجميع سجلات الوصف، مصحّحة الانحراف مع التضاريس: مقاطع على أي خط أو ثقب يمكنك تكبيرها والرسم عليها، وسلاسل مقاطع، ومساقط أفقية، ومخططات سياجية، وسجلات عمودية، وفحص للبيانات.</p></div>
-          <div><h3>الجيوكيمياء</h3><p>التحاليل وقراءات pXRF والاستيراد من قواعد البيانات؛ مخططات التصنيف والتحوّل، والعناصر المحسوبة، وطريقة isocon، والإحصاءات، وتجميع العينات، وأفضل التقاطعات، وخرائط المحتوى × السماكة، وضبط الجودة وضمانها.</p></div>
-          <div><h3>التربة ورواسب المجاري</h3><p>خطّط الشبكات ومواقع الاعتيان مع عينات الضبط الخاصة بك (GPX وKML وأوراق ميدانية)؛ عتبات الشذوذ ضمن المجموعات، ومعايرة المسوحات، والنطاقات الجيوكيميائية؛ أحواض التصريف من التضاريس مع تصحيح التخفيف وترتيب المجاري؛ والمسوحات الحكومية العامة لمنطقتك.</p></div>
-          <div><h3>الجيوفيزياء</h3><p>المسوحات النقطية والشبكات ونماذج الفوكسل وملفات OMF؛ النمذجة العكسية المغناطيسية (بما فيها المتجهية) والجاذبية، والمقاومة الكهربائية والاستقطاب المستحث ثنائية الأبعاد (DC / IP)، والنمذجة العكسية أحادية البعد لبيانات TEM وFDEM، وسبر MT، والقياسات الإشعاعية.</p></div>
-          <div><h3>صور الأقمار الصناعية والخرائط</h3><p>صور Sentinel-2 مجانية، ومؤشرات أكاسيد الحديد والطين ومؤشرات ASTER للسيليكا والكربونات والصخور المافية، والتضاريس، وجيولوجيا Macrostrat لأي منطقة، والخرائط الممسوحة المرجعة جغرافيًا، والخرائط الجيولوجية وبنى المكاشف برموز USGS، وطبقات الويب، والرخص التعدينية، بأي نظام إحداثيات.</p></div>
-          <div><h3>النمذجة</h3><p>دليل خطوة بخطوة لنموذجك الأول؛ الأسطح الضمنية والتتابعات الطبقية (GemPy)، ونماذج من الخريطة الجيولوجية وحدها، وصدوع من كل أنواع الأدلة، وأسطح صريحة ترسمها عبر نقاطك وخطوطك، والتحوّل والعروق والقواطع، وأغلفة المحتوى المعدني، والإسقاط المجسامي، وتقديرات نماذج الكتل (بما فيها الكريجينغ)، ونماذج geoML مع عدم اليقين.</p></div>
-          <div><h3>تحديد الأهداف وتخطيط الحفر</h3><p>تراكب الأدلة وأوزان الأدلة، والأجزاء غير المحفورة من وحدة مُنمذجة، ومخطِّط لبرنامج الحفر: ثقوب مخطط لها تُفحص وتُشرح وتُصدَّر إلى CSV وKML وأجهزة GPS.</p></div>
-          <div><h3>التخطيطات والتصدير</h3><p>صفحات جاهزة للطباعة مع مفاتيح الألوان ومقاييس الرسم وجداول الثقوب والمناظر ثلاثية الأبعاد، تُحفظ كقوالب وتُصدَّر بصيغة PDF أو PNG، والمشروع كاملًا إلى Google Earth في ملف KMZ واحد.</p></div>
-          <div><h3>سهل البدء</h3><p>نافذة بدء تنقلك من التضاريس إلى ثقوب الحفر في خطوتين، ويُفتح مشروع مثال بنقرة واحدة، والنص كبير افتراضيًا.</p></div>
-          <div><h3>يعمل مع Claude</h3><p>شغّل وصول تطبيقات الذكاء الاصطناعي واسأل Claude عن مشروعك، أو دعه يبني المقاطع والأسطح وأغلفة المحتوى المعدني نيابةً عنك. مطفأ حتى تشغّله، ولا تغييرات إلا إذا سمحت بها، ويمكن التراجع عن كل تغيير.</p></div>
-          <div><h3>خمس لغات</h3><p>العربية بواجهة كاملة من اليمين إلى اليسار، والإنجليزية والإسبانية والبرتغالية والفرنسية. يفتح GeoStrix بلغة حاسوبك.</p></div>
-          <div><h3>بياناتك تبقى لك</h3><p>لا حساب، ولا قياس عن بُعد، ولا سحابة. المشاريع ملفات على حاسوبك. <a href="/ar/privacy.html">الخصوصية</a></p></div>
-        </div>
-        <p class="credit">تعتمد النمذجة الضمنية على <a href="https://github.com/cgre-aachen/gempy">GemPy</a>، وهي مكتبة مفتوحة المصدر بموجب ترخيص EUPL 1.2.</p>
-      </div>
-    </section>
-
-    <section>
+    <section id="features">
       <div class="wrap wide">
-        <h2>نظرة من الداخل</h2>
-        <p class="sub">معروض باستخدام مشروع المثال Harry: 37 ثقب حفر حقيقيًا من قاعدة بيانات ARIS العامة في كولومبيا البريطانية (التقرير 37584)، ينزّله GeoStrix عند الطلب.</p>
-        <div class="carousel" data-carousel aria-roledescription="عرض صور" aria-label="لقطات شاشة من GeoStrix">
-          <div class="slides">
-            <figure class="slide" aria-roledescription="شريحة" aria-label="1 من 6">
-              <a href="/img/3dview-models.webp"><img src="/img/3dview-models.webp" width="1911" height="883" alt="العرض ثلاثي الأبعاد لمشروع المثال في GeoStrix: ثقوب حفر مع مستويات بنيوية وصخارة، بين نماذج كتل مبنية من بيانات الحفر، منها تقدير للذهب بطريقة مقلوب المسافة باللون الأزرق"></a>
-              <figcaption>العرض ثلاثي الأبعاد: ثقوب الحفر والمستويات البنيوية ونماذج الكتل المبنية من بيانات الحفر، منها تقدير للذهب بطريقة مقلوب المسافة (بالأزرق)، مع قائمة الطبقات ومفتاح الألوان.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="شريحة" aria-label="2 من 6">
-              <div class="pair">
-                <a href="/img/spectral-ferric.webp"><img src="/img/spectral-ferric.webp" width="1326" height="675" loading="lazy" alt="مؤشر الحديد الثلاثي (الأحمر / الأزرق) من Sentinel-2 فوق مشروع Fireweed: منحدرات ملطّخة بأكاسيد الحديد بالأصفر والأخضر، مع ترك الغطاء النباتي والأرض الداكنة فارغين"></a>
-                <a href="/img/spectral-truecolour.webp"><img src="/img/spectral-truecolour.webp" width="1321" height="673" loading="lazy" alt="صورة Sentinel-2 بالألوان الحقيقية للمنطقة نفسها: منحدرات برتقالية صدئة إلى اليمين، ووديان خضراء وبحيرة صغيرة"></a>
-              </div>
-              <figcaption>رسم خرائط التحوّل بصور الأقمار الصناعية في مشروع آخر (<span lang="en">Fireweed</span>): مؤشر الحديد الثلاثي من Sentinel-2 (يمينًا) بجانب الصورة بالألوان الحقيقية (يسارًا). تبرز المنحدرات الصدئة الغنية بأكاسيد الحديد باللون الأصفر، ويُستبعد الغطاء النباتي والأرض الداكنة (بالأبيض).</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="شريحة" aria-label="3 من 6">
-              <div class="pair">
-                <a href="/img/tadpole.webp"><img src="/img/tadpole.webp" width="685" height="655" loading="lazy" alt="مخطط الشراغيف (tadpole) للثقب 17HR-268: قياسات بنيوية مرسومة حسب العمق مقابل الزاوية مع محور اللبّ، مع ذيول اتجاه الميل وعمود صخاري ومسار للتكرار"></a>
-                <a href="/img/stereonet.webp"><img src="/img/stereonet.webp" width="649" height="744" loading="lazy" alt="شبكة إسقاط مجسامي متساوية المساحة لـ 578 قياسًا بنيويًا من الثقوب، مع اتجاهها المتوسط وإحصاءات فيشر"></a>
-              </div>
-              <figcaption>البنية: مخطط الشراغيف (tadpole) على طول الثقب (يمينًا) وشبكة إسقاط مجسامي متساوية المساحة مع الاتجاه المتوسط وإحصاءات فيشر (يسارًا). القياسات البنيوية في مشروع المثال توضيحية.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="شريحة" aria-label="4 من 6">
-              <a href="/img/ternary.webp"><img src="/img/ternary.webp" width="618" height="543" loading="lazy" alt="مخطط ثلاثي لـ Al2O3 وFeOt مع TiO2 وMgO لكل فترة محلّلة، ملوّن حسب الصخارة الموصوفة، مع تلميح يُظهر ثقب العينة وعمقها ونوع صخرها"></a>
-              <figcaption>مخطط ثلاثي <bdi dir="ltr">Al₂O₃ – (FeOt + TiO₂) – MgO</bdi> لكل فترة محلّلة، ملوّن حسب الصخارة الموصوفة. مرّر المؤشر على عينة لرؤية ثقبها وعمقها ونوع صخرها.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="شريحة" aria-label="5 من 6">
-              <a href="/img/geochem.webp"><img src="/img/geochem.webp" width="1400" height="788" loading="lazy" alt="مخطط صندوق التحوّل (alteration box plot): مؤشر التحوّل لإيشيكاوا مقابل مؤشر الكلوريت-الكربونات-البيريت، والعينات مصنّفة حسب اتجاه التحوّل"></a>
-              <figcaption>مخطط صندوق التحوّل (<span lang="en">alteration box plot</span>، Large et al. 2001)، مصنّف حسب الصخارة الموصوفة.</figcaption>
-            </figure>
-            <figure class="slide" aria-roledescription="شريحة" aria-label="6 من 6">
-              <a href="/img/striplog.webp"><img src="/img/striplog.webp" width="760" height="769" loading="lazy" alt="سجل عمودي للثقب 17HR-272 مع الصخارة والقابلية المغناطيسية والتحوّل والعروق وRQD والذهب"></a>
-              <figcaption>السجل العمودي: جميع سجلات الوصف والتحاليل على طول ثقب واحد.</figcaption>
-            </figure>
+        <h2>من بيانات الحفر إلى الثقب التالي</h2>
+        <div class="steps-new">
+        <div class="step">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">1</span>
+            <h3>أدخل بيانات حفرك</h3>
+            <p>اسحب ملفاتك وأفلتها، فيتعرّف GeoStrix على الأعمدة ويتحقق من البيانات. ليست لديك ملفات بعد؟ افتح مشروع مثال حقيقيًا بنقرة واحدة.</p>
+            <a href="/ar/help/tutorial-import-your-files.html">استورد ملفاتك</a>
           </div>
-          <div class="controls" hidden>
-            <button type="button" class="nav prev" aria-label="الصورة السابقة">&#8249;</button>
-            <div class="dots"></div>
-            <button type="button" class="pause" aria-label="إيقاف عرض الصور مؤقتًا">إيقاف مؤقت</button>
-            <button type="button" class="nav next" aria-label="الصورة التالية">&#8250;</button>
-          </div>
+          <a class="step-shot" href="/img/new-start.webp"><img src="/img/new-start.webp" width="1280" height="672" loading="lazy" alt="شاشة البدء في GeoStrix: قائمة بمشاريع الأمثلة مع نمط الرواسب والمحتوى، ومكان لإفلات ملف الفوهات"></a>
         </div>
-        <p class="muted small">انقر على صورة لفتحها بالحجم الكامل. تُظهر اللقطات التطبيق باللغة الإنجليزية.</p>
+        <div class="step flip">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">2</span>
+            <h3>ارسم مقطعًا</h3>
+            <p>انقر على نقطتين عبر ثقوب الحفر. يُفتح المقطع بسجلاته ومقياسه ومفتاح رموزه، جاهزًا لصفحة أو لملف PDF.</p>
+            <a href="/ar/help/tutorial-sections-and-layout.html">ارسم مقطعًا</a>
+          </div>
+          <a class="step-shot" href="/img/new-section.webp"><img src="/img/new-section.webp" width="1035" height="505" loading="lazy" alt="مقطع عرضي عبر أحد عشر ثقب حفر ملوّنة حسب الصخرية، مع حدود غلاف للذهب ومقياس رسم"></a>
+        </div>
+        <div class="step">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">3</span>
+            <h3>ابنِ نموذجًا</h3>
+            <p>طبقات صخرية أو عروق أو صدوع أو محتوى معدني. يمكن لـ GeoStrix اختيار الإعدادات من بيانات حفرك، ويخبرك بما اختاره ولماذا.</p>
+            <a href="/ar/help/tutorial-build-a-model.html">أنشئ غلاف محتوى</a>
+          </div>
+          <a class="step-shot" href="/img/new-model.webp"><img src="/img/new-model.webp" width="746" height="352" loading="lazy" alt="غلاف للذهب حول ثقوب الحفر، بجانب لوحة بعنوان «ما اخترته ولماذا» (بالإنجليزية) تشرح حدّ القطع وحجم الخلية ومسافة البحث"></a>
+        </div>
+        <div class="step flip">
+          <div class="step-text">
+            <span class="step-n" aria-hidden="true">4</span>
+            <h3>خطّط الثقب التالي</h3>
+            <p>انقر على فوهة وعلى هدف في المقطع. تحصل على السمت والميل والطول، ثم تصدّر البرنامج إلى CSV أو KML أو GPS.</p>
+            <a href="/ar/help/tutorial-plan-a-hole.html">خطّط ثقب حفر</a>
+          </div>
+          <a class="step-shot" href="/img/new-plan.webp"><img src="/img/new-plan.webp" width="1125" height="555" loading="lazy" alt="ثقب مخطط مرسوم بخط متقطع على مقطع، مع سمته وميله وطوله في الأعلى"></a>
+        </div>
+        </div>
+        <p class="muted small">الصور: مثال الذهب العِرقي في غرب أستراليا، والتطبيق فيها بالإنجليزية. بيانات الحفر من WAMEX، <bdi dir="ltr">© State of Western Australia (Department of Energy, Mines, Industry Regulation and Safety) 2024</bdi>، <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>، أعاد GeoStrix تنظيمها.</p>
       </div>
     </section>
 
     <section class="alt">
-      <div class="wrap">
-        <div class="notice">
-          <h2>أداة استكشاف، وليست برنامجًا لتقدير الموارد</h2>
-          <p>تستخدم أدوات المحتوى المعدني في GeoStrix الاستيفاء بطريقة أقرب جار أو مقلوب المسافة أو المربعات الصغرى المتحركة، دون كريغينغ أو تصنيف أو تخفيف أو استخلاص. لا شيء مما ينتجه يُعدّ موردًا معدنيًا وفق معيار NI 43-101 أو JORC أو أي معيار مماثل؛ والإفصاح العلني عن الحمولة أو المحتوى المعدني يتطلب تقديرًا يُعدّه شخص مؤهل.</p>
+      <div class="wrap more">
+        <div>
+          <h2>وأكثر من ذلك بكثير</h2>
+          <p>الجيوكيمياء، والجيوفيزياء والنمذجة العكسية، والتربة ورواسب المجاري، وصور الأقمار الصناعية، والخرائط الجيولوجية، وتحديد الأهداف، وصفحات جاهزة للطباعة.</p>
         </div>
+        <a class="btn outline" href="/ar/features.html">شاهد كل الميزات</a>
+      </div>
+    </section>
+
+    <section id="first-hour">
+      <div class="wrap">
+        <h2>ساعتك الأولى</h2>
+        <p class="sub">خمسة دروس مكتوبة قصيرة، بأمثلة يمكنك فتحها من GeoStrix. جديد على البرامج ثلاثية الأبعاد؟ ابدأ من هنا.</p>
+        <ol class="lessons"><li><a href="/ar/help/tutorial-open-a-sample.html"><strong>ثبّت GeoStrix وافتح مثالًا</strong><span>10 دقائق</span></a></li><li><a href="/ar/help/tutorial-import-your-files.html"><strong>أدخل ملفاتك الخاصة</strong><span>15 دقيقة</span></a></li><li><a href="/ar/help/tutorial-sections-and-layout.html"><strong>ارسم مقطعًا وضعه في صفحة</strong><span>10 دقائق</span></a></li><li><a href="/ar/help/tutorial-build-a-model.html"><strong>أنشئ غلاف محتوى</strong><span>5 دقائق</span></a></li><li><a href="/ar/help/tutorial-plan-a-hole.html"><strong>خطّط ثقب حفر</strong><span>8 دقائق</span></a></li></ol>
+        <p class="small"><a href="/ar/help/">كل الدروس والدليل</a> · <a href="https://www.youtube.com/@GeoStrix-AI">مقاطع الفيديو على YouTube</a></p>
+      </div>
+    </section>
+
+    <section class="test" id="test">
+      <div class="wrap two">
+        <div>
+          <h2>ساعدنا في اختبار GeoStrix</h2>
+          <p>يتحسّن GeoStrix عندما يجرّبه جيولوجيون ممارسون في مهام حقيقية. لا تحتاج إلى معرفة بالبرمجة، وساعة واحدة تكفي.</p>
+          <a class="btn primary" href="/ar/contact.html">أخبرنا بما وجدت</a>
+        </div>
+        <ol class="steps">
+          <li><strong>اختر مهمة تعرفها جيدًا.</strong> استورد برنامج حفر، أو ارسم مقطعًا، أو قدّر المحتوى المعدني.</li>
+          <li><strong>نفّذها في GeoStrix.</strong> استخدم بياناتك، التي تبقى على حاسوبك، أو أحد الأمثلة.</li>
+          <li><strong>أخبرنا بما حدث.</strong> ما الذي تعطّل، وما الذي أربكك، وما الذي تحتاجه قبل استخدامه في عملك.</li>
+        </ol>
       </div>
     </section>
 
@@ -170,45 +171,54 @@
       <div class="wrap two">
         <div>
           <h2>التنزيل</h2>
-          <p>GeoStrix مجاني ومفتوح المصدر بموجب ترخيص MIT. يتضمن برنامج التثبيت كل شيء، بما في ذلك محرّك Python المستخدم في النمذجة الضمنية والنمذجة العكسية. ويُحدِّث نفسه تلقائيًا عند صدور نسخة جديدة.</p>
+          <p>برنامج تثبيت واحد يتضمن كل شيء. ويُحدِّث نفسه تلقائيًا عند صدور نسخة جديدة.</p>
           <a class="btn primary" data-download href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest">التنزيل لنظام Windows</a>
           <p class="dl-note muted" data-version>Windows 10 / 11 (64 بت) · نحو 240 ميغابايت</p>
-          <p class="small"><a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Getting-Started.pdf">البدء (PDF، بالإنجليزية)</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Reference.pdf">المرجع (PDF، بالإنجليزية)</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf">الدليل الكامل (PDF، بالإنجليزية)</a> · <a href="/ar/help/">اقرأه على الإنترنت</a></p>
           <div class="linux-dl" data-linux hidden>
             <p class="small"><strong>Linux (تجريبي):</strong> <a data-linux-deb href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest"><bdi dir="ltr">.deb</bdi></a> لنظامي <bdi dir="ltr">Ubuntu / Debian</bdi> <span class="nowrap">· <a data-linux-appimage href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest"><bdi dir="ltr">AppImage</bdi></a></span></p>
             <p class="muted small">غير موقَّع، ولا تحديثات تلقائية. ثبّته بالأمر <bdi dir="ltr"><code data-linux-cmd>sudo apt install ./GeoStrix-…-linux-beta.deb</code></bdi></p>
           </div>
           <p class="muted small" data-downloads hidden></p>
           <p class="muted small phone-only">GeoStrix تطبيق مكتبي لنظام Windows (وبنسخة تجريبية لنظام Linux): افتح هذه الصفحة على حاسوبك لتثبيته.</p>
-          <p class="muted small">يتطلب Windows 10 أو 11 (64 بت)، أو نظام Linux بمعالج 64 بت (<bdi dir="ltr">glibc 2.35</bdi> أو أحدث، مثل <bdi dir="ltr">Ubuntu 22.04</bdi> فأحدث)، ونحو 800 ميغابايت من مساحة القرص. يعمل على حاسوب محمول عادي ببطاقة رسوميات مدمجة، ودون اتصال بالإنترنت بعد تثبيته.</p>
-          <p class="muted small">لا تملك صلاحيات المسؤول؟ اختر «لي فقط» عند التثبيت.</p>
-          <p class="muted small">التطبيق متوفر بالعربية، بواجهة كاملة من اليمين إلى اليسار، وكذلك بالإنجليزية والإسبانية والبرتغالية البرازيلية والفرنسية. يفتح بلغة حاسوبك، ويمكنك تغيير اللغة في أي وقت من شريط الحالة أسفل النافذة.</p>
-          <p class="muted small">جميع الإصدارات ومجاميعها الاختبارية (<bdi dir="ltr">SHA256SUMS.txt</bdi>) والشيفرة المصدرية الكاملة متاحة على <a href="https://github.com/Matt-Mendes-ai/geostrix/releases">GitHub</a>.</p>
-          <p class="muted small"><a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">سياسة توقيع الشيفرة</a> (بالإنجليزية) · <a href="/ar/privacy.html">سياسة الخصوصية</a> · لإلغاء التثبيت: إعدادات Windows ← التطبيقات ← التطبيقات المثبتة ← GeoStrix ← إلغاء التثبيت (تبقى ملفات مشاريعك محفوظة).</p>
         </div>
-        <div>
-          <h3>إذا ظهر تحذير من Windows</h3>
-          <p class="muted mid">يحمل GeoStrix توقيعًا رقميًا: يعرض Windows اسم الناشر <strong dir="ltr">Open Source Developer Matheus Mendes de Albuquerque</strong>، الذي يطوّر GeoStrix. ولأن الشهادة جديدة، قد يوقف Windows SmartScreen أو برنامج مكافحة الفيروسات برنامجَ تثبيت جديدًا في المرة الأولى:</p>
-          <ol class="steps">
-            <li>في نافذة «قام Windows بحماية الكمبيوتر»، انقر على <strong>مزيد من المعلومات</strong>، ثم على <strong>التشغيل على أي حال</strong>.</li>
-            <li>إذا لم يحدث شيء على الإطلاق، فربما وضع برنامج مكافحة الفيروسات الملف في الحجر: استعِد الملف من الحجر، أو انقر عليه بزر الماوس الأيمن ← <strong>خصائص</strong> ← حدّد <strong>إلغاء الحظر</strong>.</li>
-            <li>التحديثات المثبتة من داخل GeoStrix لا تتأثر.</li>
-          </ol>
+        <div class="folds">
+          <details>
+            <summary>إذا ظهر تحذير من Windows</summary>
+            <p>يحمل GeoStrix توقيعًا رقميًا: يعرض Windows اسم الناشر <strong dir="ltr">Open Source Developer Matheus Mendes de Albuquerque</strong>، الذي يطوّر GeoStrix. ولأن الشهادة جديدة، قد يوقف Windows SmartScreen أو برنامج مكافحة الفيروسات برنامجَ تثبيت جديدًا في المرة الأولى:</p>
+            <ol class="steps">
+              <li>في نافذة «قام Windows بحماية الكمبيوتر»، انقر على <strong>مزيد من المعلومات</strong>، ثم على <strong>التشغيل على أي حال</strong>.</li>
+              <li>إذا لم يحدث شيء على الإطلاق، فربما وضع برنامج مكافحة الفيروسات الملف في الحجر: استعِد الملف من الحجر، أو انقر عليه بزر الماوس الأيمن ← <strong>خصائص</strong> ← حدّد <strong>إلغاء الحظر</strong>.</li>
+              <li>التحديثات المثبتة من داخل GeoStrix لا تتأثر.</li>
+            </ol>
+          </details>
+          <details>
+            <summary>ما يحتاجه حاسوبك</summary>
+            <p>Windows 10 أو 11 (64 بت)، أو نظام Linux بمعالج 64 بت (<bdi dir="ltr">glibc 2.35</bdi> أو أحدث، مثل <bdi dir="ltr">Ubuntu 22.04</bdi> فأحدث)، ونحو 800 ميغابايت من مساحة القرص. وتكفي بطاقة رسوميات مدمجة.</p>
+            <p>لا تملك صلاحيات المسؤول؟ اختر «لي فقط» عند التثبيت.</p>
+          </details>
+          <details>
+            <summary>أدلة للطباعة (PDF، بالإنجليزية)</summary>
+            <p><a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Getting-Started.pdf">البدء</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-Reference.pdf">المرجع</a> · <a href="https://github.com/Matt-Mendes-ai/geostrix/releases/latest/download/GeoStrix-User-Manual.pdf">الدليل الكامل</a></p>
+          </details>
+          <details>
+            <summary>الإصدارات السابقة والمجاميع الاختبارية وإلغاء التثبيت</summary>
+            <p>جميع الإصدارات ومجاميعها الاختبارية (<bdi dir="ltr">SHA256SUMS.txt</bdi>) والشيفرة المصدرية الكاملة متاحة على <a href="https://github.com/Matt-Mendes-ai/geostrix/releases">GitHub</a>. <a href="https://github.com/Matt-Mendes-ai/geostrix/blob/master/CODE_SIGNING.md">سياسة توقيع الشيفرة</a> (بالإنجليزية).</p>
+            <p>لإلغاء التثبيت: إعدادات Windows ← التطبيقات ← التطبيقات المثبتة ← GeoStrix ← إلغاء التثبيت. تبقى ملفات مشاريعك محفوظة.</p>
+          </details>
         </div>
       </div>
     </section>
 
     <section class="alt" id="support">
-      <div class="wrap two">
-        <div>
-          <h2>الدعم</h2>
-          <p>وجدت خطأً أو لديك فكرة؟ راسلنا على <a href="mailto:support@geostrix.com">support@geostrix.com</a>، أو افتح بلاغًا (issue) على <a href="https://github.com/Matt-Mendes-ai/geostrix/issues">GitHub</a>. في GeoStrix، يجمع الأمر <strong>مساعدة ← الإبلاغ عن مشكلة</strong> وصفك وصورة للنافذة والتفاصيل التقنية في ملف zip ويفتح لك رسالة البريد الإلكتروني — ما عليك إلا إرفاق الملف وإرساله.</p>
-          <p><a class="btn primary" href="/ar/contact.html">أرسل لنا رسالة</a></p>
+      <div class="wrap">
+        <div class="pillars">
+          <div class="card"><h3>تحتاج إلى مساعدة؟</h3><p>راسلنا على <a href="mailto:support@geostrix.com">support@geostrix.com</a> أو <a href="/ar/contact.html">أرسل رسالة</a>.</p></div>
+          <div class="card"><h3>وجدت خطأً؟</h3><p>في GeoStrix، استخدم <strong>مساعدة ← الإبلاغ عن مشكلة</strong>، أو افتح بلاغًا (issue) على <a href="https://github.com/Matt-Mendes-ai/geostrix/issues">GitHub</a>.</p></div>
+          <div class="card"><h3>تريد تعديل الشيفرة؟</h3><p>الشيفرة متاحة على <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a> بموجب ترخيص MIT. ابدأ ببلاغ (issue).</p></div>
         </div>
-        <div>
-          <h2>مفتوح المصدر</h2>
-          <p>الشيفرة متاحة على <a href="https://github.com/Matt-Mendes-ai/geostrix">GitHub</a> بموجب ترخيص MIT: استخدمها وادرسها وعدّلها. المساهمات مرحّب بها — ابدأ ببلاغ (issue).</p>
-          <p>دروس الفيديو على <a href="https://www.youtube.com/@GeoStrix-AI">قناة GeoStrix على YouTube</a>، والأخبار على <a href="https://www.linkedin.com/company/geostrix/">LinkedIn</a>.</p>
+        <div class="notice notice-new">
+          <h2>للاستكشاف، لا للإفصاح عن الموارد</h2>
+          <p>لا تتضمن تقديرات المحتوى المعدني في GeoStrix تصنيفًا للموارد ولا تخفيفًا ولا استخلاصًا. لا شيء مما ينتجه يُعدّ موردًا معدنيًا وفق معيار NI 43-101 أو JORC أو أي معيار مماثل؛ والإفصاح العلني عن الحمولة أو المحتوى المعدني يتطلب تقديرًا يُعدّه شخص مؤهل.</p>
         </div>
       </div>
     </section>
@@ -216,21 +226,23 @@
     <section id="about">
       <div class="wrap">
         <h2>من يصنع GeoStrix</h2>
-        <p><a href="https://www.linkedin.com/in/matt-mendes-83639737/">Matt Mendes</a>، جيولوجي ومؤسس GeoStrix ومطوّره.</p>
-      </div>
-    </section>
-
-    <section class="alt" id="contributors">
-      <div class="wrap">
-        <h2>المساهمون</h2>
-        <p><a href="https://www.linkedin.com/in/edward-mandabajan-2824b249/">Edward Mandabajan</a>، جيولوجي استكشاف ساهم في أدوات المقاطع العرضية وأداة الإسناد الجغرافي للخرائط.</p>
-        <p><a href="https://www.linkedin.com/in/trevorsmithgeo/">Trevor Smith</a>، جيولوجي استكشاف ساهم في سهولة الاستخدام وواجهة البرنامج.</p>
-        <p><a href="https://www.linkedin.com/in/rui-moura-1b765856/">Rui Moura</a>، جيولوجي وأستاذ جامعي، قدّم فكرة ملاءمة مستويات الصدوع مع الأودية المرسومة في Google Earth.</p>
-        <p><a href="https://www.linkedin.com/in/glayton-dias-18244b31/">Glayton Dias</a>، جيولوجي استكشاف، قدّم فكرة استيراد أعمدة التحاليل المكافئة والإجمالية (AuEq وAgEq وTREO).</p>
-        <p><a href="https://www.linkedin.com/in/riccardo-p-2110a7454/">Riccardo Pagotto</a>، جيولوجي استكشاف، قدّم أفكار صور اللباب على امتداد الثقوب، وإدخال اللباب الموجَّه، والسُّحب النقطية.</p>
-        <p><a href="https://www.linkedin.com/in/simranjeet-kaur-642959273/">Simranjeet Kaur</a>، الجيولوجيا الاستكشافية: مساهمة في نمذجة طبقات الفحم.</p>
-        <p><a href="https://www.linkedin.com/in/michaelheadlam123/">Michael Headlam</a>، كبير الجيولوجيين في MSH Geo Services AB، قدّم فكرة استيراد مجسّمات Surpac.</p>
-        <p><a href="https://www.linkedin.com/in/grant-boxer-89117918/">Grant Boxer</a>، جيولوجي استشاري، قدّم طرق معالجة صور Sentinel-2 من إضافته لبرنامج QGIS.</p>
+        <div class="founder">
+          <p class="founder-name">Matt Mendes</p>
+          <p class="founder-role">جيولوجي ومؤسس GeoStrix ومطوّره</p>
+          <a href="https://www.linkedin.com/in/matt-mendes-83639737/">Matt على LinkedIn</a>
+        </div>
+        <h3 class="with">بأفكار ومساعدة من</h3>
+        <ul class="people" id="contributors">
+          <li><a href="https://www.linkedin.com/in/edward-mandabajan-2824b249/">Edward Mandabajan</a>، جيولوجي استكشاف ساهم في أدوات المقاطع العرضية وأداة الإسناد الجغرافي للخرائط.</li>
+          <li><a href="https://www.linkedin.com/in/trevorsmithgeo/">Trevor Smith</a>، جيولوجي استكشاف ساهم في سهولة الاستخدام وواجهة البرنامج.</li>
+          <li><a href="https://www.linkedin.com/in/rui-moura-1b765856/">Rui Moura</a>، جيولوجي وأستاذ جامعي، قدّم فكرة ملاءمة مستويات الصدوع مع الأودية المرسومة في Google Earth.</li>
+          <li><a href="https://www.linkedin.com/in/glayton-dias-18244b31/">Glayton Dias</a>، جيولوجي استكشاف، قدّم فكرة استيراد أعمدة التحاليل المكافئة والإجمالية (AuEq وAgEq وTREO).</li>
+          <li><a href="https://www.linkedin.com/in/riccardo-p-2110a7454/">Riccardo Pagotto</a>، جيولوجي استكشاف، قدّم أفكار صور اللباب على امتداد الثقوب، وإدخال اللباب الموجَّه، والسُّحب النقطية.</li>
+          <li><a href="https://www.linkedin.com/in/simranjeet-kaur-642959273/">Simranjeet Kaur</a>، الجيولوجيا الاستكشافية: مساهمة في نمذجة طبقات الفحم.</li>
+          <li><a href="https://www.linkedin.com/in/michaelheadlam123/">Michael Headlam</a>، كبير الجيولوجيين في MSH Geo Services AB، قدّم فكرة استيراد مجسّمات Surpac.</li>
+          <li><a href="https://www.linkedin.com/in/grant-boxer-89117918/">Grant Boxer</a>، جيولوجي استشاري، قدّم طرق معالجة صور Sentinel-2 من إضافته لبرنامج QGIS.</li>
+        </ul>
+        <p class="credit">تعتمد النمذجة الضمنية على <a href="https://github.com/cgre-aachen/gempy">GemPy</a>، وهي مكتبة مفتوحة المصدر بموجب ترخيص EUPL 1.2.</p>
       </div>
     </section>
   </main>
@@ -249,6 +261,5 @@
     </div>
   </footer>
   <script src="/download.js" defer></script>
-  <script src="/gallery.js" defer></script>
 </body>
 </html>

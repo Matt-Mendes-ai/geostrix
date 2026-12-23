@@ -10,6 +10,51 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/"/>
   </url>
   <url>
+    <loc>https://geostrix.com/features</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/features"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/features"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/features"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/features"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/features"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/features"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/es/features</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/features"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/features"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/features"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/features"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/features"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/features"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/pt-br/features</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/features"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/features"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/features"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/features"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/features"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/features"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/fr/features</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/features"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/features"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/features"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/features"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/features"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/features"/>
+  </url>
+  <url>
+    <loc>https://geostrix.com/ar/features</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/features"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/features"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://geostrix.com/pt-br/features"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://geostrix.com/fr/features"/>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://geostrix.com/ar/features"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://geostrix.com/features"/>
+  </url>
+  <url>
     <loc>https://geostrix.com/es/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://geostrix.com/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://geostrix.com/es/"/>

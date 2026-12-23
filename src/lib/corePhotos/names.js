@@ -22,7 +22,12 @@ export function holeMatch(raw, ids) {
   const list = ids || [];
   if (list.includes(raw)) return { id: raw, how: "exact" };
   const n = normHole(raw);
-  if (n) { const same = list.find((id) => normHole(id) === n); if (same) return { id: same, how: "same name" }; }
+  if (n) {
+    let same = [...new Set(list.filter((id) => normHole(id) === n))];
+    // TASKS.csv #5419 — two collars (AB-1, AB_1) fit "AB1": neither is taken for the person; a case-only match still wins
+    if (same.length > 1) { const cased = same.filter((id) => String(id).toLowerCase() === String(raw).toLowerCase()); if (cased.length !== 1) return { id: null, suggest: null, choices: same }; same = cased; }
+    if (same.length) return { id: same[0], how: "same name" };
+  }
   const l = looseHole(raw);
   if (l) { const like = list.filter((id) => looseHole(id) === l); if (like.length === 1) return { id: null, suggest: like[0] }; }
   return { id: null, suggest: null };

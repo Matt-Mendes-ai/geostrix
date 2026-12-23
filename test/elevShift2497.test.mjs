@@ -10,8 +10,8 @@ test("the shift is outside the {modal.localGridOn && ...} block; the pipeline ap
   const shift = m.indexOf('tr("Elevation shift")'), tick = m.indexOf('tr("X/Y are on a local mine grid")'), block = m.indexOf("{modal.localGridOn && (");
   assert.ok(shift > 0 && shift < tick && tick < block, "the shift sits before the tick and its block");
   const u = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(u, /if \(units === "ft" \|\| gridOn \|\| Number\(importModal\.zShift\)\) \{/);
-  assert.match(u, /const zShift = importModal\.target === "collars" \? Number\(importModal\.zShift\) \|\| 0 : 0;/);
+  assert.match(u, /if \(!feet && !gridOn && !zShift\) return out;/);
+  assert.match(u, /zShift = collarRows \? Number\(data\.zShift\) \|\| 0 : 0;/);
 });
 
 test("#2499 — the rotation is counter-clockwise from the local grid to the map, and says so", () => {
