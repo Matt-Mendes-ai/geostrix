@@ -117,21 +117,59 @@ function inRing(x, y, p) {
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < p[j] + ((y - p[j + 1]) / (p[i + 1] - p[j + 1])) * (p[i] - p[j])) inside = !inside;
   return inside;
 }
-// one feature's rings as a nonzero path: a ring inside an odd number of the feature's others is a hole, wound against the outer ones
+// Which rings are holes: a ring inside an odd number of the feature's others. Only a ring whose box holds this one can count, so with many parts
+// each box is filed by its size in cells of 2^lx x 2^ly (at most two cells each way), and a ring looks up the one cell of its corner per size in use
+// (all pairs took 4.7 s for 20,000 parts). `compared` counts the box pairs looked at (the test).
+const FEW_RINGS = 32;
+const sizeLevel = (v) => 32 - Math.clz32(v); // the coordinates are whole tenths
+// a number per cell; a clash only adds rings to look at (a ring's own cells are neighbours, so it is never listed twice)
+const cellKey = (cx, cy) => cx * 67108864 + cy;
+function boxFinder(boxes) {
+  if (boxes.length <= FEW_RINGS) { const all = [boxes.map((_, i) => i)]; return () => all; }
+  const levels = new Map();
+  boxes.forEach((b, i) => {
+    const lx = sizeLevel(b[2] - b[0]), ly = sizeLevel(b[3] - b[1]), sx = 2 ** lx, sy = 2 ** ly;
+    let level = levels.get(lx * 64 + ly);
+    if (!level) levels.set(lx * 64 + ly, (level = { lx, ly, sx, sy, cells: new Map() }));
+    for (let cx = Math.floor(b[0] / sx); cx <= Math.floor(b[2] / sx); cx++) for (let cy = Math.floor(b[1] / sy); cy <= Math.floor(b[3] / sy); cy++) {
+      const key = cellKey(cx, cy), cell = level.cells.get(key);
+      if (cell) cell.push(i); else level.cells.set(key, [i]);
+    }
+  });
+  const list = [...levels.values()];
+  return (b) => {
+    const lx = sizeLevel(b[2] - b[0]), ly = sizeLevel(b[3] - b[1]), found = [];
+    for (const l of list) {
+      if (l.lx < lx || l.ly < ly) continue; // smaller than this ring: it cannot hold it
+      const cell = l.cells.get(cellKey(Math.floor(b[0] / l.sx), Math.floor(b[1] / l.sy)));
+      if (cell) found.push(cell);
+    }
+    return found;
+  };
+}
+export function ringHoles(rings) {
+  const holes = new Array(rings.length).fill(false);
+  holes.compared = 0;
+  if (rings.length < 2) return holes;
+  const boxes = rings.map(ringBox), find = boxFinder(boxes);
+  for (let i = 0; i < rings.length; i++) {
+    const p = rings[i], b = boxes[i], x = (p[0] + p[2]) / 2, y = (p[1] + p[3]) / 2; // the middle of its first side: a ring may touch another at a corner
+    let hole = false;
+    for (const cell of find(b)) {
+      holes.compared += cell.length;
+      for (const j of cell) { const o = boxes[j]; if (j !== i && o[0] <= b[0] && o[1] <= b[1] && o[2] >= b[2] && o[3] >= b[3] && inRing(x, y, rings[j])) hole = !hole; }
+    }
+    holes[i] = hole;
+  }
+  return holes;
+}
+// one feature's rings as a nonzero path: holes are wound against the outer rings
 function polygonPath(parts, X0, Y0, k) {
   const rings = [];
   for (const part of parts) { const p = ringPts(part, X0, Y0, k, 3); if (p) rings.push(p); }
-  const boxes = rings.length > 1 ? rings.map(ringBox) : null;
+  const holes = ringHoles(rings);
   let d = "";
-  for (let i = 0; i < rings.length; i++) {
-    const p = rings[i];
-    let hole = false;
-    if (boxes) {
-      const b = boxes[i], x = (p[0] + p[2]) / 2, y = (p[1] + p[3]) / 2; // the middle of its first side: a ring may touch another at a corner
-      for (let j = 0; j < rings.length; j++) { const o = boxes[j]; if (j !== i && o[0] <= b[0] && o[1] <= b[1] && o[2] >= b[2] && o[3] >= b[3] && inRing(x, y, rings[j])) hole = !hole; }
-    }
-    d += pathText(p, true, (turn(p) < 0) !== hole);
-  }
+  for (let i = 0; i < rings.length; i++) d += pathText(rings[i], true, (turn(rings[i]) < 0) !== holes[i]);
   return d;
 }
 // a unit too small to show its shape: its box, at least 0.8 px each way
