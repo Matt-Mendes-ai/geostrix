@@ -1154,7 +1154,7 @@ export function createModellingRuns(ctx, mcRef) {
       const tStart = performance.now();
       let budgetStopped = false;
       for (let i = 0; i < n; i++) {
-        if (ac.signal.aborted) break;
+        if (ac.signal.aborted || job.gone) break; // #5467 — its project closed: no further solve (the close does not call a landed job's cancel)
         const spent = (performance.now() - tStart) / 1000;
         const avg = i ? spent / i : estPerRun;
         if (spent + avg > ens.budgetS) { budgetStopped = true; break; }

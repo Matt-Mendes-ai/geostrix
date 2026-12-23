@@ -67,3 +67,13 @@ test("the language list asks with the running tasks, and it is the one place tha
 test("a finished run waiting for its own project leaves the status line (#5466): the note says where it is", () => {
   assert.match(read("src/modules/viewer/modellingRuns.js"), /if \(job\.isLive && !job\.isLive\(\)\) setTaskProgress\?\.\(.*\r?\n\s*if \(!\(await landed\(job\)\)\)/);
 });
+
+test("a file still being read is on the status line, under 100 %: a single one, and the last of a drop", () => {
+  const p = read("src/modules/viewer/importPipelineImpl.js");
+  const one = p.slice(p.indexOf("const openImportModal = "), p.indexOf("const importBrowserFile = "));
+  assert.match(one, /setTaskProgress\?\.\(\{ label: reading, pct: 0, indeterminate: true \}\);\r?\n\s*parseVectorFile\(/);
+  assert.match(one, /parseVectorFile\(file, \(data, err, meta\) => \{\r?\n\s*setTaskProgress\?\.\(\(cur\) => \(cur\?\.label === reading \? null : cur\)\);/);
+  const m = p.match(/label: `Importing files \(\$\{doneCount\}\/\$\{total\}\): \$\{fileShown\(file\)\}`, pct: (.*) \}\);/);
+  const pct = new Function("doneCount", "total", `return ${m[1]};`);
+  for (const [done, total] of [[1, 1], [3, 3], [200, 200]]) assert.ok(pct(done, total) < 100, `${done} of ${total}: ${pct(done, total)}`);
+});
