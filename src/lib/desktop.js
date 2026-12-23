@@ -84,8 +84,8 @@ export async function saveFileTo({ filePath, content, encoding, project, overwri
   return d.saveFileTo({ filePath, content, encoding, project, overwrite });
 }
 
-export async function openFile({ filters } = {}) {
-  if (d) return d.openFile({ filters });
+export async function openFile({ filters, defaultPath } = {}) {
+  if (d) return d.openFile({ filters, defaultPath });
   // browser fallback: hidden file input
   return new Promise((resolve) => {
     const input = document.createElement("input");
@@ -191,8 +191,13 @@ export async function autosaveWrite(content) {
 // Fixed by pushing dirty state to the main process instead, which owns a real dialog.showMessageBoxSync
 // confirm on the window's close event (see electron/main.js) — no-op in the browser fallback, where
 // the plain beforeunload prompt (still wired up in App.jsx for that path) works correctly on its own.
-export function setDirtyState(dirty) {
-  if (d) d.setDirtyState(dirty);
+export function setDirtyState(dirty, names = []) {
+  if (d) d.setDirtyState(dirty, names);
+}
+
+// TASKS.csv #5429 — the answer to Save on the close question: is everything on disk?
+export function savedForClose(ok) {
+  if (d?.savedForClose) d.savedForClose(ok);
 }
 
 export async function autosaveClear() {

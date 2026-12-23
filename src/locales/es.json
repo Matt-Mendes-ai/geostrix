@@ -7770,7 +7770,6 @@
   "Linear": "Lineal",
   "Log (each decade the same share of the colours)": "Logarítmica (cada década la misma parte de los colores)",
   "These values span {d} decades: on a linear scale most points share the lowest colours. A log scale spreads them.": "Estos valores abarcan {d} décadas: en una escala lineal la mayoría de los puntos comparten los colores más bajos. Una escala logarítmica los reparte.",
-  "Close \"{name}\" without saving? Unsaved changes will be lost.": "¿Cerrar «{name}» sin guardar? Se perderán los cambios no guardados.",
   "log scale": "escala logarítmica",
   "This will create {n} sections. Continue?": "Se crearán {n} secciones. ¿Continuar?",
   "Also cover the visible block models": "Cubrir también los modelos de bloques visibles",
@@ -14673,7 +14672,6 @@
   "Cancel — I'll save first": "Cancelar — guardaré primero",
   "Install without saving": "Instalar sin guardar",
   "This project has unsaved changes.": "Este proyecto tiene cambios sin guardar.",
-  "Autosave keeps a periodic snapshot, but it may not include your most recent edits. Quit anyway?": "El autoguardado conserva una copia periódica, pero puede no incluir sus ediciones más recientes. ¿Salir de todos modos?",
   "Quit Without Saving": "Salir sin guardar",
   "% of the logged metres ({n})": "% de los metros registrados ({n})",
   "Add all units": "Agregar todas las unidades",
@@ -17327,5 +17325,15 @@
   "A density reading counts for the whole sample it lies in.": "Una lectura de densidad vale para toda la muestra en la que está.",
   "{n} interval(s) keep their older values.": "{n} intervalo(s) conservan sus valores anteriores.",
   "Check for bad readings.": "Revise si hay lecturas malas.",
-  "{m} m cells: {h} m is too heavy.": "Celdas de {m} m: las de {h} m serían demasiado pesadas."
+  "{m} m cells: {h} m is too heavy.": "Celdas de {m} m: las de {h} m serían demasiado pesadas.",
+  "Keep editing": "Seguir editando",
+  "Don't save": "No guardar",
+  "The table has unsaved changes.": "La tabla tiene cambios sin guardar.",
+  "Close and lose the points you placed?": "¿Cerrar y perder los puntos colocados?",
+  "Unsaved changes in:": "Cambios sin guardar en:",
+  "Autosave may not have your latest edits.": "El autoguardado puede no tener sus últimos cambios.",
+  "\"{name}\" has unsaved changes.": "«{name}» tiene cambios sin guardar.",
+  "{file} is newer than this copy.": "{file} es más reciente que esta copia.",
+  "Open the saved file": "Abrir el archivo guardado",
+  "Another project is shown now: this table was not saved.": "Ahora se muestra otro proyecto: esta tabla no se guardó."
 }

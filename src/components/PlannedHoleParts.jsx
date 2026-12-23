@@ -152,12 +152,16 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
       if (r.missing.length) { setImportMsg({ warn: true, text: r.onlyNonGridAzimuth && r.missing.join(",") === "azimuth" ? tr("{f} has {col} but no grid azimuth column (azimuth, azimuth_grid, az): a true or magnetic bearing is not converted on import. Nothing was added.", { f: file.name, col: r.onlyNonGridAzimuth }) : tr("{f} lacks the column(s) {cols} (E / N / Elev, azimuth, dip, length are needed). Nothing was added.", { f: file.name, cols: r.missing.join(", ") }) }); return; }
       let holes = r.holes;
       // GeoStrix keeps a downward hole's dip negative; a sheet whose every dip is positive may count down as positive: asked, never assumed
-      if (r.allDipsPositive && await askConfirm(tr("Every dip in {f} is positive, which GeoStrix reads as upward. Are these downward holes (flip the dips to negative)?", { f: file.name }))) holes = holes.map((h) => ({ ...h, dip: -h.dip }));
+      const flip = r.allDipsPositive && await askConfirm(tr("Every dip in {f} is positive, which GeoStrix reads as upward. Are these downward holes (flip the dips to negative)?", { f: file.name }));
+      if (flip === null) return; // #5435 taken down: another project is shown
+      if (flip) holes = holes.map((h) => ({ ...h, dip: -h.dip }));
       // TASKS.csv #3824 (10) — Import CSV read every azimuth as grid north, said only in the button's tooltip, on a project whose own surveys were true north. With the form's 'Azimuth from' set to
       // true or magnetic north the sheet is asked about, and each hole converted at its own collar (kept beside it, as a typed one is); with grid north the notice says how they were read
       let northNote = "", left = [];
       if (holes.length && azRef !== "grid") {
-        if (r.usedFallback || await askConfirm(tr("Are the azimuths in {f} measured from {ref} (the form's 'Azimuth from')? OK converts each to grid at its own collar; Cancel reads them as grid north.", { f: file.name, ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }))) {
+        const fromRef = r.usedFallback || await askConfirm(tr("Are the azimuths in {f} measured from {ref} (the form's 'Azimuth from')? OK converts each to grid at its own collar; Cancel reads them as grid north.", { f: file.name, ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }));
+        if (fromRef === null) return; // #5435 taken down
+        if (fromRef) {
           if (azRef === "magnetic") await loadIgrf();
           ({ holes, failed: left } = holesToGrid(holes, azRef, today, (x, y) => azimuthToGridOffset(azRef, x, y, epsg, today)));
           northNote = holes.length ? " " + tr("Azimuths read as {ref} and converted to grid at each collar.", { ref: azRef === "true" ? tr("true north") : tr("magnetic north (today)") }) : "";

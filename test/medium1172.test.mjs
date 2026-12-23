@@ -54,7 +54,7 @@ test("#1285 the dialogs that guard unsaved work are translated", () => {
   const s = read("src/lib/store.jsx");
   assert.doesNotMatch(s, /await askConfirm\(`/);
   assert.doesNotMatch(s, /await askConfirm\("/);
-  assert.match(s, /await askConfirm\(tr\("Close/);
+  assert.match(s, /await askChoice\(tr\("\\"\{name\}\\" has unsaved changes\./); // closing a changed tab, with Save since #5429
 });
 
 test("#1180 a fence covers the drilling unless asked for the models, and counts before it creates", async () => {

@@ -20,7 +20,7 @@ globalThis.setTimeout = (fn, ms, ...a) => (ms ? timeout(fn, ms, ...a) : setImmed
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 globalThis.window.confirm = () => true;
 // the app's own confirm dialog (lib/confirmDialog.js): answered yes, and what it asked is kept
-globalThis.__geostrixConfirm = { host: (req) => { fake.log.push(req.message); req.resolve(req.kind === "confirm" ? true : null); }, waiting: [], started: false, expired: false };
+globalThis.__geostrixConfirm = { host: (req) => { fake.log.push(req.message); req.resolve(req.kind === "confirm" ? true : req.choices?.some((c) => c.value === "discard") ? "discard" : null); }, waiting: [], started: false, expired: false };
 // the desktop's parts write (electron/main.js "autosave-write-parts"): switched on by a test
 const parts = new Map();
 export const writeParts = async ({ order, changed, reset }) => {

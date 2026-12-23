@@ -29,6 +29,13 @@ async function autosaveRead() {
   } catch (err) { return { ok: false, error: err.message }; }
 }
 
+// TASKS.csv #5404 — of the files the copy's unsaved tabs belong to, those written after the copy was. A file that is missing, cannot be reached or cannot be asked about is not named
+async function savedAfter(data, at) {
+  const files = [data.activeDirty !== false ? data.activeFilePath : null, ...(data.backgroundTabs || []).map((t) => t.filePath)].filter(Boolean);
+  if (!at || !files.length || !window.desktop?.projectFileTimes) return [];
+  try { const times = await window.desktop.projectFileTimes(files); return files.filter((_, i) => times[i] > at); } catch { return []; }
+}
+
 // What of a copy would come back empty, for the open project and every other tab in it (a tab with no project at all is left out).
 // -> { data, damaged: ["collars", "Other tab: survey", "Broken tab"] }
 export function recoveryDamage(data) {
@@ -71,7 +78,8 @@ export async function readRecovery() {
     // TASKS.csv #686 — say when the copy was written by a NEWER GeoStrix (the banner shows it, and restore marks the tabs so Save
     // asks first, as opening a newer file does). #4804 — and when a tab in it holds work from a newer file
     const newer = chk.newer || [data, ...(data.backgroundTabs || [])].reduce((top, t) => Math.max(top, Number(t.newerFormat) || 0), 0);
-    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt: data.autosavedAt || res.mtime || null, ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
+    const autosavedAt = data.autosavedAt || res.mtime || null, savedNewer = await savedAfter(data, autosavedAt);
+    return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt, ...(savedNewer.length ? { savedNewer } : {}), ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
   } catch (_) {
     return aside();
   }

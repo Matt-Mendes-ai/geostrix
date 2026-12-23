@@ -7770,7 +7770,6 @@
   "Linear": "خطي",
   "Log (each decade the same share of the colours)": "لوغاريتمي (لكل عَقد الحصة نفسها من الألوان)",
   "These values span {d} decades: on a linear scale most points share the lowest colours. A log scale spreads them.": "تمتد هذه القيم على {d} عقود: على مقياس خطي تتقاسم معظم النقاط أدنى الألوان. والمقياس اللوغاريتمي يوزّعها.",
-  "Close \"{name}\" without saving? Unsaved changes will be lost.": "إغلاق «{name}» دون حفظ؟ ستضيع التغييرات غير المحفوظة.",
   "log scale": "مقياس لوغاريتمي",
   "This will create {n} sections. Continue?": "سيُنشئ هذا {n} مقطعًا. هل تتابع؟",
   "Also cover the visible block models": "تغطية نماذج الكتل المرئية أيضًا",
@@ -14673,7 +14672,6 @@
   "Cancel — I'll save first": "إلغاء — سأحفظ أولًا",
   "Install without saving": "التثبيت دون حفظ",
   "This project has unsaved changes.": "لهذا المشروع تغييرات غير محفوظة.",
-  "Autosave keeps a periodic snapshot, but it may not include your most recent edits. Quit anyway?": "يحتفظ الحفظ التلقائي بنسخة دورية، لكنها قد لا تتضمن آخر تعديلاتك. هل تخرج على أي حال؟",
   "Quit Without Saving": "الخروج دون حفظ",
   "% of the logged metres ({n})": "% من الأمتار المسجلة ({n})",
   "Add all units": "إضافة كل الوحدات",
@@ -17327,5 +17325,15 @@
   "A density reading counts for the whole sample it lies in.": "تسري قراءة الكثافة على العينة كلها التي تقع فيها.",
   "{n} interval(s) keep their older values.": "{n} فترة/فترات تحتفظ بقيمها السابقة.",
   "Check for bad readings.": "تحقّق من وجود قراءات سيئة.",
-  "{m} m cells: {h} m is too heavy.": "خلايا {m} م: خلايا {h} م ثقيلة جدًا."
+  "{m} m cells: {h} m is too heavy.": "خلايا {m} م: خلايا {h} م ثقيلة جدًا.",
+  "Keep editing": "متابعة التحرير",
+  "Don't save": "عدم الحفظ",
+  "The table has unsaved changes.": "يحتوي الجدول على تغييرات غير محفوظة.",
+  "Close and lose the points you placed?": "هل تريد الإغلاق وفقدان النقاط التي وضعتها؟",
+  "Unsaved changes in:": "تغييرات غير محفوظة في:",
+  "Autosave may not have your latest edits.": "قد لا يتضمن الحفظ التلقائي أحدث تعديلاتك.",
+  "\"{name}\" has unsaved changes.": "يحتوي «{name}» على تغييرات غير محفوظة.",
+  "{file} is newer than this copy.": "{file} أحدث من هذه النسخة.",
+  "Open the saved file": "فتح الملف المحفوظ",
+  "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول."
 }

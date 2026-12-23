@@ -474,7 +474,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let out = incoming, note = "";
     const size = (e) => `${Math.round(e.xmax - e.xmin).toLocaleString()} × ${Math.round(e.ymax - e.ymin).toLocaleString()} m`;
     for (const c of clashes) {
-      if (await askConfirm(tr("A survey \"{key}\" is already loaded ({n} points over {size}); this file has {n2} over {size2}, maybe another grid.\n\nOK replaces it. Cancel keeps both, naming this \"{name}\".", { key: c.key, n: c.loaded.n.toLocaleString(), size: size(c.loaded), n2: c.incoming.n.toLocaleString(), size2: size(c.incoming), name: uniqueSurveyKey(c.key, keys) }))) continue;
+      const replace = await askConfirm(tr("A survey \"{key}\" is already loaded ({n} points over {size}); this file has {n2} over {size2}, maybe another grid.\n\nOK replaces it. Cancel keeps both, naming this \"{name}\".", { key: c.key, n: c.loaded.n.toLocaleString(), size: size(c.loaded), n2: c.incoming.n.toLocaleString(), size2: size(c.incoming), name: uniqueSurveyKey(c.key, keys) }));
+      if (replace === null) return null; // #5435 taken down
+      if (replace) continue;
       const nk = uniqueSurveyKey(c.key, keys);
       keys.add(nk); renamed[c.key] = nk;
       out = out.map((r) => (surveyKey(r) === c.key ? { ...r, _src: nk } : r));
@@ -698,7 +700,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             ? tr(" Couldn't resolve a proj4 definition for EPSG:{srcEpsg} or EPSG:{epsg} — no reprojection happened.", { srcEpsg, epsg: toEpsg })
             : tr(" Reprojected from EPSG:{srcEpsg}{v} to the project's EPSG:{epsg}.", { srcEpsg, v: !geophysSourceEpsg && cols.geographic ? tr(" (longitude/latitude columns)") : "", epsg: toEpsg });
         }
-        { const named = await keepOrReplace(good); good = named.rows; reprojectNote += named.note; } // #3319 — another file of the same name: asked
+        { const named = await keepOrReplace(good); if (!named) return; /* #5435 taken down */ good = named.rows; reprojectNote += named.note; } // #3319 — another file of the same name: asked
         const replacedN = replaceSurveyPoints(rows, good).replaced; // #600 — for the notice; the update below does the same
         setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, good).rows }));
         // #3808 — the method once (the depth check below reads it); an IP or DC column at pseudo-depths is its apparent method
@@ -1913,7 +1915,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     }
     let points = collected.flat(), clashNote = "";
     if (points.length) {
-      const named = await keepOrReplace(points); points = named.rows; clashNote = named.note.trim(); // #3319
+      const named = await keepOrReplace(points); if (!named) return; // #5435 taken down
+      points = named.rows; clashNote = named.note.trim(); // #3319
       setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, points).rows }));
       // #3319 — each survey's method from its own value column (a file read on another column guesses from that one)
       const colOf = new Map(ownColumns.map((o) => [o.src, o.col])); // by survey, merged or not: #4931
@@ -2041,6 +2044,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         : tr(" Reprojected from EPSG:{geophysSourceEpsg} to the project's EPSG:{epsg}.", { geophysSourceEpsg, epsg: targetEpsg });
     }
     const named = await keepOrReplace(mapped), keyOf = (k) => named.renamed[k] || k; // #3319 — another file of the same name: asked
+    if (!named) return; // #5435 taken down
     mapped = named.rows; reprojectNote += named.note;
     const replacedN = replaceSurveyPoints(rows, mapped).replaced; // #600 — re-import replaces, does not double
     setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, mapped).rows }));

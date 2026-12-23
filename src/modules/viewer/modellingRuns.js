@@ -533,7 +533,9 @@ export function createModellingRuns(ctx, mcRef) {
       const flat = thin && stackOpts.offerCake ? (await import("../../lib/layerCake.js")).stackIsFlat(specs) : null;
       if (flat?.flat) {
         setImplicitBusy(false);
-        if (await askConfirm(tr("The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top from the thicknesses, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)", { d: flat.steepest.toFixed(1), t: Math.round(thin.thick * 10) / 10, dz: cm[2] }))) {
+        const cake = await askConfirm(tr("The tops are near-flat (steepest {d}°) and the units about {t} m thick, thinner than the {dz} m vertical cell, which one GemPy field cannot separate. A layer-cake builds each top from the thicknesses, in seconds. Run the stack as a layer-cake? (Cancel runs GemPy.)", { d: flat.steepest.toFixed(1), t: Math.round(thin.thick * 10) / 10, dz: cm[2] }));
+        if (cake === null) return; // #5435 taken down
+        if (cake) {
           return runSurfaceStack(rawSpecs, { ...stackOpts, engine: "layercake", offerCake: false });
         }
         setImplicitBusy(true);

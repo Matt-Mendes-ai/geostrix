@@ -7,8 +7,9 @@ import { backdropProps } from "../lib/modalStyles.js"; // TASKS.csv #387
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { compileCalc } from "../lib/calcExpr.js"; // TASKS.csv #344
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
-import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
+import { askConfirm, askAlert } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { cellValue, columnKind } from "../lib/cellValue.js"; // TASKS.csv #5394
+import { useLeaveGuard } from "../lib/leaveGuard.js"; // TASKS.csv #5397
 
 // TASKS.csv #222 (QGIS-specialist audit finding: 652ms open + 702ms per-keystroke search block on a
 // 200-hole/8000-interval project, hard 500-row cap with no paging) — two separate fixes. (1) row
@@ -31,9 +32,9 @@ const SEARCH_DEBOUNCE_MS = 150;
 // (which is a category-legend/filter tool, not a raw editable grid — this is a different, complementary
 // tool). Internal-only bookkeeping fields (starting with "_", e.g. "_src") are hidden from the grid —
 // editing them would be meaningless/dangerous, but they're preserved unmodified on save.
-export default function AttributeTableModal({ title, rows, onSave, onClose }) {
-  useEscapeKey(onClose); // TASKS.csv #238
+export default function AttributeTableModal({ title, rows, onSave, onClose, owner }) {
   useFocusTrap(); // TASKS.csv #238
+  const [token] = useState(() => owner?.getProjectToken()); // TASKS.csv #5435 — the project these rows are of
   const [working, setWorking] = useState(() => rows.map((r) => ({ ...r })));
   const [dirty, setDirty] = useState(false);
   const [search, setSearch] = useState("");
@@ -81,7 +82,13 @@ export default function AttributeTableModal({ title, rows, onSave, onClose }) {
     setWorking((prev) => prev.filter((_, i) => i !== rowIdx));
     setDirty(true);
   };
-  const save = () => { onSave(working); setDirty(false); };
+  const save = () => {
+    if (token && !owner.isSameProject(token)) throw new Error(tr("Another project is shown now: this table was not saved.")); // #5435
+    onSave(working); setDirty(false);
+  };
+  // TASKS.csv #5397 — leaving with changes asks; a click outside then does nothing
+  const leave = useLeaveGuard(onClose, dirty, { message: () => tr("The table has unsaved changes."), save });
+  useEscapeKey(leave); // TASKS.csv #238
 
   const runCalc = async () => {
     const field = calcField.trim();
@@ -117,16 +124,16 @@ export default function AttributeTableModal({ title, rows, onSave, onClose }) {
   };
 
   return (
-    <div style={overlay} {...backdropProps(onClose)}>
+    <div style={overlay} {...backdropProps(dirty ? null : onClose)}>
       <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div style={header}>
           <div style={{ fontSize: "var(--font-size-lg)", color: "var(--color-accent-dark)", fontWeight: 600 }}>{title} <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-base)", fontWeight: 400 }}>{tr("({working} rows)", { working: working.length })}</span></div>
-          <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
+          <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={leave} />
         </div>
         <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--color-border)", display: "flex", gap: 8, alignItems: "center" }}>
           <input placeholder={tr("Search rows…")} value={search} onChange={(e) => setSearch(e.target.value)} style={{ flex: 1, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 10px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" }} />
           <button data-btn-own="" onClick={() => setCalcOpen((v) => !v)} style={{ ...saveBtn, background: calcOpen ? "var(--color-selected-bg)" : "transparent", borderColor: calcOpen ? "var(--color-selected-border)" : "var(--color-border-light)", color: calcOpen ? "var(--color-text)" : "var(--color-text-secondary)" }}><Sigma size={14} />{" "}{tr("Field calculator")}</button>
-          <button className="gs-btn gs-btn--primary" onClick={save} disabled={!dirty}><Save size={14} /> {dirty ? tr("Save changes") : tr("Saved")}</button>
+          <button className="gs-btn gs-btn--primary" onClick={() => { try { save(); } catch (e) { askAlert(e.message); } }} disabled={!dirty}><Save size={14} /> {dirty ? tr("Save changes") : tr("Saved")}</button>
         </div>
         {calcOpen && (
           <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--color-border)", background: "#f9fafb", display: "flex", flexDirection: "column", gap: 6 }}>
