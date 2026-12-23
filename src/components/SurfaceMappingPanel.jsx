@@ -64,7 +64,7 @@ import LayerExportSelect from "./LayerExportSelect.jsx"; // TASKS.csv #5246
 import { INCROP_TOOL } from "../lib/incropLines.js";
 import { noticeLevel, noticeText } from "../lib/notices.js";
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
-import { readFailure } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
+import { readFailure, joinMore } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
@@ -386,7 +386,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     const summary = done.length > 6 ? tr("Imported {n} layers.", { n: layersAdded }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : done.length ? tr("Imported {done}.", { done: done.join("; ") }) + (leftOut ? ` ${tr("Left out {n} tables.", { n: leftOut })}` : "") : "";
     const tablesNote = tableOnly.length ? tr("{n} attribute table(s) have no map objects, so they were not added: {names}. Import them from the tab their data belongs to.", { n: tableOnly.length, names: tableOnly.join(", ") }) : "";
     const readMsg = readErrs.length ? readFailure(readErrs, { affected: null }) : null;
-    setMapMsg({ ok: !failed.length && !readMsg, text: [summary, tablesNote, failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "", readMsg?.text].filter(Boolean).join(" "), more: [readMsg?.more, ...hurtMore].filter(Boolean).join("\n") });
+    setMapMsg({ ok: !failed.length && !readMsg, text: [summary, tablesNote, failed.length ? tr("Problems: {failed}", { failed: failed.join("; ") }) : "", readMsg?.text].filter(Boolean).join(" "), more: joinMore([readMsg?.more, ...hurtMore]) });
   };
 
   const applyQmlToLayer = async (file) => {

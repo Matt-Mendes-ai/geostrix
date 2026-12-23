@@ -17,10 +17,17 @@ export function readFailure(reads, { affected } = {}) { // affected: undefined s
   });
 }
 
+// What sits behind a More, from several sources: text lines, and readFailure's details, which are a React element (kept one, never made text)
+export function joinMore(parts) {
+  const kept = parts.filter(Boolean);
+  if (kept.every((p) => typeof p === "string")) return kept.join("\n");
+  return kept.length === 1 ? kept[0] : createElement(Fragment, null, ...kept.flatMap((p, i) => (i ? ["\n", p] : [p])));
+}
+
 // A pane's message with the files it could not read. more: text said besides (damaged parts, #5418). readFailure's details are a React element,
 // so the two sit beside each other behind More: joined as strings they read "[object Object]" (#5447).
 export function withFailures(msg, bad, info, more = "") {
   if (!bad.length) return { info, text: msg, more };
   const n = readFailure(bad, { affected: null });
-  return { info: false, text: [msg, n.text].filter(Boolean).join(" "), more: more ? createElement(Fragment, null, n.more, `\n${more}`) : n.more };
+  return { info: false, text: [msg, n.text].filter(Boolean).join(" "), more: joinMore([n.more, more]) };
 }
