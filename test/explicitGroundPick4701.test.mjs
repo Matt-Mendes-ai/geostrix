@@ -37,7 +37,7 @@ test("a pick well above the ground is named, and does not set the range", () => 
 
 test("the short status carries the note, and a surface that follows the ground is drawn ahead of it", () => {
   const p = fs.readFileSync(new URL("../src/components/ExplicitSurfacePanel.jsx", import.meta.url), "utf8");
-  assert.match(p, /tr\("Above ground: \{list\}\.", \{ list: inputList\(res\.above\) \}\)/);
+  assert.match(p, /tr\("Above ground, left out: \{list\}\.", \{ list: inputList\(res\.above\) \}\)/);
   assert.match(p, /short: aboveNote \? `\$\{aboveNote\} \$\{short\}` : short,/);
   assert.match(p, /polygonOffset = !!res\.follow/);
   const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");

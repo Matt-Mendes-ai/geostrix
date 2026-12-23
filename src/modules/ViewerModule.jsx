@@ -1228,7 +1228,10 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     let live = true;
     const mesh = expandedSurfaceId ? implicitMeshesRef.current[expandedSurfaceId] : null;
     setExpandedSurfaceVolume(null);
-    if (mesh?.geometry) import("../lib/volumetrics.js").then(({ computeMeshVolume }) => { if (live) setExpandedSurfaceVolume(computeMeshVolume(mesh.geometry)); });
+    if (mesh?.geometry) Promise.all([import("../lib/volumetrics.js"), import("../lib/solidCrossing.js")]).then(async ([{ computeMeshVolume }, { solidCrossing }]) => {
+      const vol = computeMeshVolume(mesh.geometry), check = vol.watertight ? await solidCrossing(mesh.geometry) : {}; // #5504
+      if (live) setExpandedSurfaceVolume({ ...vol, ...check, ...(check.crossing ? { watertight: false } : {}) });
+    });
     return () => { live = false; };
   }, [expandedSurfaceId, implicitSurfaces]);
   // TASKS.csv #89 — domains: named partitions of the modelling space, each an AND of fault-side

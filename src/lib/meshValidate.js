@@ -16,6 +16,7 @@
 // the same place as an earlier one, to 1 mm as orientMesh welds: an unwelded mesh reads as open edges, and this says why). They are
 // reported, not folded into isValidSolid (its callers' wording would not say them).
 // Pure: no three.js.
+import { RAYS, rayTriangle, HIT, ON, EDGE } from "./rayHit.js";
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -95,7 +96,7 @@ function partsOf(positions, indices, nT) {
 // symmetrically meet only through each other's face diagonals, where the edge test is undecided). A part with sample points strictly
 // inside another AND strictly outside it overlaps it; wholly inside is a cavity or an island (legal), points on the other's surface (bodies
 // face to face) decide nothing. Up to 64 triangle centres per part, against the other part's triangles, only for parts whose boxes overlap.
-const RAY = [0.5773, 0.3141, 0.7536]; // oblique: no grid-aligned edge or face lies along it
+const RAY = RAYS[0];
 function overlappingParts(positions, indices, nT, parts) {
   const nP = parts.box.length;
   if (nP < 2) return null;
@@ -117,7 +118,7 @@ function sidesOf(X, ix, mine, other, obox) {
     const t = mine[k], c = [0, 1, 2].map((d) => (X[3 * ix[3 * t] + d] + X[3 * ix[3 * t + 1] + d] + X[3 * ix[3 * t + 2] + d]) / 3);
     if (c[0] < obox[0] || c[0] > obox[1] || c[1] < obox[2] || c[1] > obox[3] || c[2] < obox[4] || c[2] > obox[5]) { outside = true; continue; }
     if (!grid) grid = rayGrid(X, ix, other);
-    const r = rayParity(X, ix, grid.cell(c), c, size);
+    const r = rayParity(X, ix, grid.cell(c), c, size, other);
     if (r === 1) inside = inside || c; else if (r === 0) outside = true;
   }
   return inside && outside ? inside : null;
@@ -148,22 +149,22 @@ function rayGrid(X, ix, tris) {
   for (let k = 0; k < n; k++) { const [i0, i1, j0, j1] = span(k); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) list[fill[i * G + j]++] = tris[k]; }
   return { cell: (p) => { const c = at(p[0] * U[0] + p[1] * U[1] + p[2] * U[2], u0, su) * G + at(p[0] * W[0] + p[1] * W[1] + p[2] * W[2], w0, sw); return list.subarray(start[c], start[c + 1]); } };
 }
-// 1 inside, 0 outside, -1 on the surface (a hit at the start of the ray); scalar arithmetic
-function rayParity(X, ix, tris, o, size) {
-  const [dx, dy, dz] = RAY, ox = o[0], oy = o[1], oz = o[2], tol = 1e-9 * size;
+// 1 inside, 0 outside, -1 on the surface (a hit at the start of the ray). tris: the triangles the first ray can meet; all: the whole part, for
+// another ray when the first meets an edge or a corner (rayHit.js, #5505)
+function rayParity(X, ix, tris, o, size, all) {
+  const tol = 1e-9 * size;
   let hits = 0;
-  for (let n = 0; n < tris.length; n++) {
-    const t = 3 * tris[n], a = 3 * ix[t], b = 3 * ix[t + 1], c = 3 * ix[t + 2], ax = X[a], ay = X[a + 1], az = X[a + 2];
-    const e1x = X[b] - ax, e1y = X[b + 1] - ay, e1z = X[b + 2] - az, e2x = X[c] - ax, e2y = X[c + 1] - ay, e2z = X[c + 2] - az;
-    const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, det = e1x * hx + e1y * hy + e1z * hz;
-    if (!(Math.abs(det) > 1e-12 * (e1x * e1x + e1y * e1y + e1z * e1z) * Math.sqrt(e2x * e2x + e2y * e2y + e2z * e2z))) continue;
-    const sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * hx + sy * hy + sz * hz) / det;
-    if (u < 0 || u > 1) continue;
-    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = (dx * qx + dy * qy + dz * qz) / det;
-    if (v < 0 || u + v > 1) continue;
-    const w = (e2x * qx + e2y * qy + e2z * qz) / det;
-    if (Math.abs(w) <= tol) return -1;
-    if (w > 0) hits++;
+  for (let k = 0; k < RAYS.length; k++) {
+    const list = k ? all : tris;
+    let edge = false;
+    hits = 0;
+    for (let n = 0; n < list.length; n++) {
+      const t = 3 * list[n], a = 3 * ix[t], b = 3 * ix[t + 1], c = 3 * ix[t + 2];
+      const r = rayTriangle(o[0], o[1], o[2], RAYS[k], X[a], X[a + 1], X[a + 2], X[b], X[b + 1], X[b + 2], X[c], X[c + 1], X[c + 2], tol);
+      if (r === ON) return -1;
+      if (r === HIT) hits++; else if (r === EDGE) { edge = true; break; }
+    }
+    if (!edge) break;
   }
   return hits % 2;
 }

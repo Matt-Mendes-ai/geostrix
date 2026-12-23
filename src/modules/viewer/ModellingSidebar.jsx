@@ -1,4 +1,5 @@
 // TASKS.csv #5349 — the 3D Modelling sidebar, loaded on use (startup size): ViewerModule's JSX moved as it was, the values it draws from handed in
+import { withoutVolume } from "../../lib/solidCrossing.js";
 import { retryLazy } from "../../lib/lazyRetry.js";
 import React, { Suspense } from "react";
 import { lazyModal, lazyPart } from "../../lib/lazyModal.jsx";
@@ -368,7 +369,7 @@ export default function ModellingSidebar(props) {
                             : tr("Rebuild this body with a smaller cell and a search near the logged intervals: it holds only {n} of the {m} {code} sample points it was built from, so no volume or tonnage.", { n: s.params.samplesInside?.inside ?? 0, m: s.params.samplesInside?.of ?? 0, code: s.params.target })}</div>
                       ) : (
                       <>
-                      {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={`${Math.round(expandedSurfaceVolume.volumeM3).toLocaleString()} m³`}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}
+                      {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={`${Math.round(expandedSurfaceVolume.volumeM3).toLocaleString()} m³`}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}{expandedSurfaceVolume.unchecked && ` (${tr("unchecked")})`}
                       </div>}{/* #1229 */}
                       {/* TASKS.csv #257 — an ARTIFICIALLY closed shell is watertight, so the old
                           !watertight-only caution never fired for the single most misleading case in
@@ -383,7 +384,7 @@ export default function ModellingSidebar(props) {
                       {/* TASKS.csv #4755 — closed (no open edge) but its volume withheld (#4697: its faces cannot all be turned one way): said
                           plainly, not "open (0 open edges)" */}
                       {!expandedSurfaceVolume.watertight && !expandedSurfaceVolume.openEdgeCount && expandedSurfaceVolume.triangleCount > 0 && (
-                        <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6 }} title={tr("Its faces can't all point one way.")}>{tr("No volume (no inside)")}</div>
+                        <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6 }} title={expandedSurfaceVolume.crossing ? tr("Surfaces cross.") : tr("Its faces can't all point one way.")}>{tr("No volume (no inside)")}</div>
                       )}
                       {!expandedSurfaceVolume.watertight && expandedSurfaceVolume.openEdgeCount > 0 && (
                         <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6, lineHeight: 1.4 }}>{tr("{v} It may be a single contact or fault sheet, clipped to a modelling domain, or a shell reaching the estimated region's edge (closed there only with \"Close shell artificially\").", { v: tr(expandedSurfaceVolume.openEdgeCount === 1 ? "This surface isn't a closed solid ({n} open edge)." : "This surface isn't a closed solid ({n} open edges).", { n: expandedSurfaceVolume.openEdgeCount }) })}</div>
@@ -421,7 +422,7 @@ export default function ModellingSidebar(props) {
                               cells: s.params.cellsEstimated.toLocaleString(), single: s.params.singleHoleCells ? tr(" ({n} from a single hole)", { n: s.params.singleHoleCells.toLocaleString() }) : "" })}{s.params.anisotropy && trendRatioText(s.params.anisotropy) ? tr(" · trend \"{name}\" {ratios}{ell}", { name: s.params.anisotropy.trend || "", ratios: trendRatioText(s.params.anisotropy), ell: s.params.searchEllipsoidM ? tr(", ellipsoid {e} m", { e: s.params.searchEllipsoidM.join(" × ") }) : "" }) : ""}{/* #2423 */}{s.params.domain ? tr(" · inside \"{solid}\"", { solid: s.params.domain }) : ""}{s.params.modelArea ? tr(" · model area: {area}", { area: s.params.modelArea }) : ""}{/* #2783 — the restricting solid and the Model area the params record */}</>
                           ) : (
                             <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "1px 8px" }}>{/* #3993: minmax(0, ...) so a long unbroken value can't widen the panel */}
-                              {paramRows(s.params).map(({ key: k, label, text }) => ( /* #1378 */
+                              {paramRows(expandedSurfaceVolume?.crossing ? withoutVolume(s.params) : s.params).map(({ key: k, label, text }) => ( /* #1378 */
                                 <React.Fragment key={k}>
                                   <div style={{ color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>{tr(label)}</div>
                                   {/* Objects (the #52 (c) intercept-set stamp, the #52 (d) truncation log) are

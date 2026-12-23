@@ -27,8 +27,8 @@
 // (3) each part's signed sum is taken alone and counted by CONTAINMENT, not by its winding: a part inside an odd number of others is a
 //     cavity and subtracts, any other adds. A correctly wound mesh gives the same volume as before.
 import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
+import { RAYS, rayTriangle, HIT, EDGE } from "./rayHit.js";
 
-const RAY = [0.5773, 0.3141, 0.7536]; // an oblique ray for the inside test (no grid-aligned edge or face lies along it)
 export const computeMeshVolume = (geometry) => runSteps(meshVolumeSteps(geometry));
 // TASKS.csv #5450 — in steps: 4 s at a million triangles, before every export of the surface (exportSurface.js runs it with pauses)
 export function* meshVolumeSteps(geometry) {
@@ -194,22 +194,20 @@ function partsByContainment(pos, tri, partOf, nParts, vol6) {
   for (let p = 0; p < nParts; p++) s += (depth[p] % 2 ? -1 : 1) * Math.abs(vol6[p]);
   return Math.abs(s);
 }
-// is triangle s's centroid inside the closed part made of these triangles? (ray parity along RAY, Möller-Trumbore)
+// is triangle s's centroid inside the closed part made of these triangles? (ray parity, rayHit.js: another ray when one meets an edge, #5505)
 function insidePart(pos, tri, tris, s) {
-  const i = tri[3 * s], j = tri[3 * s + 1], k = tri[3 * s + 2], [dx, dy, dz] = RAY;
+  const i = tri[3 * s], j = tri[3 * s + 1], k = tri[3 * s + 2];
   const ox = (pos.getX(i) + pos.getX(j) + pos.getX(k)) / 3, oy = (pos.getY(i) + pos.getY(j) + pos.getY(k)) / 3, oz = (pos.getZ(i) + pos.getZ(j) + pos.getZ(k)) / 3;
   let hits = 0;
-  for (const t of tris) {
-    const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2];
-    const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
-    const e1x = pos.getX(b) - ax, e1y = pos.getY(b) - ay, e1z = pos.getZ(b) - az, e2x = pos.getX(c) - ax, e2y = pos.getY(c) - ay, e2z = pos.getZ(c) - az;
-    const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz;
-    if (Math.abs(det) < 1e-15) continue;
-    const sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * px + sy * py + sz * pz) / det;
-    if (u < 0 || u > 1) continue;
-    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, w = (dx * qx + dy * qy + dz * qz) / det;
-    if (w < 0 || u + w > 1) continue;
-    if ((e2x * qx + e2y * qy + e2z * qz) / det > 1e-12) hits++;
+  for (const ray of RAYS) {
+    let edge = false;
+    hits = 0;
+    for (const t of tris) {
+      const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2];
+      const r = rayTriangle(ox, oy, oz, ray, pos.getX(a), pos.getY(a), pos.getZ(a), pos.getX(b), pos.getY(b), pos.getZ(b), pos.getX(c), pos.getY(c), pos.getZ(c), 1e-12);
+      if (r === HIT) hits++; else if (r === EDGE) { edge = true; break; }
+    }
+    if (!edge) break;
   }
   return hits % 2 === 1;
 }
