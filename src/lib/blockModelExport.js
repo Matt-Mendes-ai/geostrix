@@ -48,7 +48,7 @@ const CELL_FIELDS = [
   ["N_SAMPLES", (c) => num(c.nSamples)], ["N_HOLES", (c) => num(c.nHoles)], ["HOLE_SHARE", (c) => num(c.holeShare)], // HOLE_SHARE: the dominant hole's share of the weight (#1617)
   ["SUPPORT", (c) => (typeof c.support === "number" ? num(c.support) : null)],
   ["SUPPORT_CODE", (c) => (typeof c.support === "string" && SUPPORT_CODES[c.support] != null ? SUPPORT_CODES[c.support] : null)],
-  ["SUPPORT_INDEX", (c) => num(c.supportIndex)], ["COVERAGE", (c) => num(c.coverage)], ["KV", (c) => num(c.kv)], ["NEAREST_M", (c) => num(c.nearestSampleM)],
+  ["SUPPORT_INDEX", (c) => num(c.supportIndex)], ["ONE_SIDED", (c) => (c.oneSided === true ? 1 : null)] /* #5522 */, ["COVERAGE", (c) => num(c.coverage)], ["KV", (c) => num(c.kv)], ["NEAREST_M", (c) => num(c.nearestSampleM)],
   // TASKS.csv #1044 — a vector (MVI) inversion's magnetization direction per cell: inclination positive down, declination
   // clockwise from GRID north (potential.py _inc_dec); the direction is the point of choosing MVI, and no writer kept it
   ["INC_DEG", (c) => num(c.inc)], ["DEC_GRID_DEG", (c) => num(c.dec)],
@@ -95,8 +95,8 @@ export const BLOCK_COLUMN_NAMES = {
   micromine: ["EAST", "NORTH", "RL", "_EAST", "_NORTH", "_RL"],
 };
 // the optional per-block columns, in the CSV's order of preference, and which of them a cell carries
-const OPT = ["N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
-const optHas = (model, c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), Number.isFinite(c.coverage), !figuresOff() /* #5334 */ && (Number.isFinite(c.coverage) || !!sectionTrueSize(model, c)) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
+const OPT = ["N_SAMPLES", "N_HOLES", "SUPPORT", "SUPPORT_CODE", "SUPPORT_INDEX", "ONE_SIDED", "COVERAGE", "VOLUME_M3", "KV", "NEAREST_M", "INC_DEG", "DEC_GRID_DEG", "HOLE_SHARE", "DOMAIN", "DENSITY"]; // DENSITY: #3297; KV / NEAREST_M: #1049; INC / DEC: #1044; HOLE_SHARE: #1617
+const optHas = (model, c) => [c.nSamples != null, c.nHoles != null, c.support != null, typeof c.support === "string" && SUPPORT_CODES[c.support] != null, Number.isFinite(c.supportIndex), c.oneSided === true, Number.isFinite(c.coverage), !figuresOff() /* #5334 */ && (Number.isFinite(c.coverage) || !!sectionTrueSize(model, c)) /* #1093 */, Number.isFinite(c.kv), Number.isFinite(c.nearestSampleM), Number.isFinite(c.inc), Number.isFinite(c.dec), Number.isFinite(c.holeShare), c.domain != null, Number.isFinite(c.density)]; // DOMAIN: #3014
 function* optScan(model) { // the optional columns some cell carries, in the order they first appear; in steps (#5438)
   const cells = model.cells || [], out = [], seen = new Set();
   for (let i = 0; i < cells.length && seen.size < OPT.length; i++) { optHas(model, cells[i]).forEach((h, k) => { if (h && !seen.has(k)) { seen.add(k); out.push(OPT[k]); } }); if (i % 4096 === 4095) yield; }
@@ -137,6 +137,7 @@ export function blockModelRows(model, names = "datamine") {
     // #529 — the support class as a number too (software that only reads numeric columns dropped it), and the index
     if (typeof c.support === "string" && SUPPORT_CODES[c.support] != null) row.SUPPORT_CODE = SUPPORT_CODES[c.support];
     if (Number.isFinite(c.supportIndex)) row.SUPPORT_INDEX = +c.supportIndex.toFixed(4);
+    if (c.oneSided === true) row.ONE_SIDED = 1; // #5522 — left out of Grade-tonnage's interpolated blocks: the table can be built again from the file
     // TASKS.csv #943 — a block merged on import (over the cell budget) is a full coarse cell; the share of it the source
     // model's blocks filled, and that real volume, so tonnage is not taken from the block size
     if (Number.isFinite(c.coverage)) { row.COVERAGE = +c.coverage.toFixed(4); if (!figuresOff()) row.VOLUME_M3 = +(c.coverage * c.dx * c.dy * c.dz).toFixed(3); }
@@ -193,6 +194,7 @@ export function* blockModelCsvChunks(model, names = "datamine", chunk = 50000, f
     if (c.support != null) row[col.SUPPORT] = typeof c.support === "number" ? String(+c.support.toFixed(4)) : csvCell(c.support);
     if (typeof c.support === "string" && SUPPORT_CODES[c.support] != null) row[col.SUPPORT_CODE] = csvCell(SUPPORT_CODES[c.support]);
     if (Number.isFinite(c.supportIndex)) row[col.SUPPORT_INDEX] = String(+c.supportIndex.toFixed(4));
+    if (c.oneSided === true) row[col.ONE_SIDED] = "1"; // #5522
     if (Number.isFinite(c.coverage)) { row[col.COVERAGE] = String(+c.coverage.toFixed(4)); if (!figuresOff()) row[col.VOLUME_M3] = String(+(c.coverage * c.dx * c.dy * c.dz).toFixed(3)); }
     else { const t = figuresOff() ? null : sectionTrueSize(model, c); if (t) row[col.VOLUME_M3] = String(+t.volume.toFixed(3)); } // #1093
     if (Number.isFinite(c.kv)) row[col.KV] = String(+c.kv.toPrecision(6));
@@ -245,6 +247,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   else if (p.unit) lines.push(`Values: ${vname} in ${p.unit}${p.capValue != null ? `; cap ${p.capValue} ${p.capUnit || p.unit}` : ""}`); // #529
   if ((model.cells || []).some((c) => Number.isFinite(c.coverage))) lines.push("COVERAGE: the share of each block filled by the imported model's own blocks (blocks were merged on import to fit the cell budget)" + (figuresOff() ? `. ${WITHHELD}.` : "; VOLUME_M3 = COVERAGE x the block size. Take volume and tonnage from VOLUME_M3, not from the block size.")); // #943
   if ((model.cells || []).some((c) => typeof c.support === "string")) lines.push(`SUPPORT_CODE: ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} = ${k}`).join(", ")}`);
+  if ((model.cells || []).some((c) => c.oneSided === true)) lines.push("ONE_SIDED: 1 = the drill holes within the search are all on one side of the block; a grade-tonnage table of interpolated blocks leaves it out"); // #5522
   Object.entries(p).forEach(([k, v]) => {
     if (v == null || typeof v === "object" || k === "maxSamplesPerHole") return; // the per-hole cap: once, as applied (below)
     lines.push(`${k}: ${v}`);

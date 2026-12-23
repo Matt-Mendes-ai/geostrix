@@ -29,11 +29,11 @@ test("the same holes give the same 'between holes' share whatever the sampling (
   assert.ok(share(a) > share(a0) + 0.1);
   // the estimate itself is untouched: the same values block for block
   assert.deepEqual(a.cells.map((c) => c.value), a0.cells.map((c) => c.value));
-  // the copper blocks between holes whose 16 samples do not surround them are said apart
+  // the copper blocks between holes along x, y and z with every hole to one side of them are said apart (#5522: by the holes, no longer by the 16 samples kept)
   assert.ok(a.supportCounts.oneSided > 0 && a.supportCounts.oneSided <= a.supportCounts.interpolated);
   assert.equal(a.supportCounts.searchLimited, 0);
   const s = summarizeSupport(a.supportCounts);
-  assert.match(s, /Of the interpolated cells \(between holes: the holes within the search surround them\), [\d,]+ were estimated from samples that do not surround them/);
+  assert.match(s, /Of the interpolated cells \(between holes along x, y and z\), [\d,]+ have the holes within the search on one side of them only/);
   assert.ok(!/DO have data surrounding them/.test(s));
 });
 
@@ -65,5 +65,5 @@ test("holeBracket: false keeps the samples-used class", () => {
   assert.equal(tight(100, 0, 400).cls, SUPPORT_EXTRAPOLATED);
   const now = makeSupportClassifier(four, { searchRadius: 300, maxSamples: 2, bracketTol: 5 });
   assert.equal(now(100, 0, 400).cls, SUPPORT_INTERPOLATED);
-  assert.equal(now(100, 0, 400).oneSided, true);
+  assert.equal(now(100, 0, 400).oneSided, false); // #5522 — four holes round it, whatever two samples were kept
 });

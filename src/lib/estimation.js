@@ -935,6 +935,23 @@ export function siteCounter(samplePoints, minHoles) {
     return n;
   };
 }
+export const ONE_SIDE_GAP = 19; // sectors of 10 degrees: two holes facing each other across the block leave 17 or 18
+// the longest run of empty sectors round the circle (36 bits in two halves)
+function widestGap(lo, hi) {
+  let first = -1, last = -1, gap = 0;
+  for (let s = 0; s < 36; s++) if (s < 18 ? lo & (1 << s) : hi & (1 << (s - 18))) { if (first < 0) first = s; else gap = Math.max(gap, s - last - 1); last = s; }
+  return first < 0 ? 36 : Math.max(gap, first + 36 - last - 1);
+}
+// two unit vectors across the holes' common direction (the main axis of their first-to-last sample lines; vertical when there is none)
+function acrossHoles(holes) {
+  let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+  for (const a of holes) { let p = a[0], q = a[0]; for (const s of a) { if (s.z < p.z || (s.z === p.z && s.x < p.x)) p = s; if (s.z > q.z || (s.z === q.z && s.x > q.x)) q = s; } const x = q.x - p.x, y = q.y - p.y, z = q.z - p.z, L = Math.hypot(x, y, z); if (!(L > 0)) continue; xx += (x * x) / L; xy += (x * y) / L; xz += (x * z) / L; yy += (y * y) / L; yz += (y * z) / L; zz += (z * z) / L; }
+  let w = [1e-3, 1e-3, 1];
+  for (let k = 0; k < 40; k++) { const t = [xx * w[0] + xy * w[1] + xz * w[2], xy * w[0] + yy * w[1] + yz * w[2], xz * w[0] + yz * w[1] + zz * w[2]], L = Math.hypot(...t); if (!(L > 0)) break; w = t.map((c) => c / L); }
+  const L = Math.hypot(...w) || 1; w = w.map((c) => c / L);
+  const e = Math.abs(w[0]) < 0.6 ? [1, 0, 0] : [0, 1, 0], d = e[0] * w[0] + e[1] * w[1], u = [e[0] - d * w[0], e[1] - d * w[1], -d * w[2]], M = Math.hypot(...u), [a, b, c] = u.map((k) => k / M);
+  return [a, b, c, w[1] * c - w[2] * b, w[2] * a - w[0] * c, w[0] * b - w[1] * a];
+}
 function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = {}) {
   const byHole = new Map();
   for (const p of points) { if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue; let a = byHole.get(p.hole_id); if (!a) byHole.set(p.hole_id, (a = [])); a.push(p); }
@@ -958,7 +975,11 @@ function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = 
     hid++;
   }
   const n = X.length;
-  if (!n) return () => false;
+  if (!n) return () => 0;
+  // TASKS.csv #5522 — are the drill holes within the search round the block, or all to one side of it? Seen along the holes (across their common
+  // direction), the widest angle with no hole in it: over ONE_SIDE_GAP sectors of 10 degrees they are on one side. It was judged on the 16 samples kept, which at 8 a
+  // hole are the two nearest holes: 10 % of the blocks of a 40-hole porphyry were 'between holes' where half lie inside the drilling.
+  const [ux, uy, uz, vx, vy, vz] = acrossHoles(byHole.values());
   const r = searchRadius > 0 && Number.isFinite(searchRadius) ? searchRadius : Infinity, r2 = r * r;
   const diag = Math.hypot(xmax - xmin, ymax - ymin, zmax - zmin) || 1;
   const B = Math.max(step, Number.isFinite(r) ? r / 2 : diag / 4, diag / 64);
@@ -971,7 +992,7 @@ function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = 
   offs.sort((u, v) => u[3] - v[3]);
   return (cx, cy, cz, domain) => {
     const bi = Math.floor((cx - xmin) / B), bj = Math.floor((cy - ymin) / B), bk = Math.floor((cz - zmin) / B);
-    let nx = false, px = false, ny = false, py = false, nz = false, pz = false, h1 = -1, two = false;
+    let nx = false, px = false, ny = false, py = false, nz = false, pz = false, h1 = -1, two = false, lo = 0, hi = 0, round = false; // lo / hi: the 36 sectors seen, 18 bits each
     for (let o = 0; o < offs.length; o++) {
       const b = grid.get(key(bi + offs[o][0], bj + offs[o][1], bk + offs[o][2]));
       if (!b) continue;
@@ -984,10 +1005,15 @@ function makeHoleBracketer(points, { searchRadius = null, step = 1, tol = 0 } = 
         if (oy < -tol) ny = true; else if (oy > tol) py = true;
         if (oz < -tol) nz = true; else if (oz > tol) pz = true;
         if (!two) { if (h1 < 0) h1 = H[q]; else if (H[q] !== h1) two = true; }
+        if (!round) {
+          const a = ox * ux + oy * uy + oz * uz, b2 = ox * vx + oy * vy + oz * vz;
+          if (a * a + b2 * b2 <= tol * tol) round = true; // a hole through the block
+          else { const s = Math.min(35, Math.floor(((Math.atan2(b2, a) + Math.PI) * 18) / Math.PI)); if (s < 18) lo |= 1 << s; else hi |= 1 << (s - 18); }
+        }
       }
-      if (two && nx && px && ny && py && nz && pz) return true;
+      if (two && nx && px && ny && py && nz && pz && (round || (round = widestGap(lo, hi) <= ONE_SIDE_GAP))) return 2;
     }
-    return false;
+    return two && nx && px && ny && py && nz && pz ? 1 : 0; // 1: between holes along x, y and z, but all of them to one side
   };
 }
 
@@ -1029,9 +1055,10 @@ function supportFrom(candidates, used, holes, cx, cy, cz, bracketTol, bracketMax
   // line cannot bracket a point in 3-space no matter how many composites are strung along it.
   const usedSurround = bracketed.x && bracketed.y && bracketed.z && holes.size >= 2;
   // TASKS.csv #3275 — with the hole bracketer, 'interpolated' is 'between holes' (the traces in the search surround it); a block between holes
-  // whose samples used do not surround it is counted apart (oneSided): its estimate leans on one side, whatever the class says
-  const isInterp = betweenHoles == null ? usedSurround : betweenHoles;
-  const oneSided = betweenHoles != null && betweenHoles && !usedSurround;
+  // with all those holes to one side of it is counted apart (oneSided; #5522), whatever the class says
+  // TASKS.csv #5522 — one-sided by the holes within the search (betweenHoles 1), no longer by the samples kept
+  const isInterp = betweenHoles == null ? usedSurround : betweenHoles > 0;
+  const oneSided = betweenHoles === 1;
   const nearest = Math.sqrt(used[0].d2);
   const far = farUnsupported && !isInterp && nearest > searchRadius;
   return {
@@ -1174,9 +1201,9 @@ export function summarizeSupport(counts0, { tool = "estimate", beyond = 0 } = {}
     + `${(counts.extrapolated || 0).toLocaleString()} extrapolated (${pct(counts.extrapolated)}), `
     + `${(counts.unsupported || 0).toLocaleString()} unsupported (${pct(counts.unsupported)})`;
   // TASKS.csv #3275 — the class is 'between holes' (the traces within the search surround the cell); the cells whose estimate drew on samples
-  // that do not surround them are said apart. searchLimited (the 64 nearest composites surround it) stays for runs saved before.
+  // (#5522: whose holes in the search are all to one side) are said apart. searchLimited (the 64 nearest composites surround it) stays for runs saved before.
   if (counts.oneSided) {
-    s += `. Of the interpolated cells (between holes: the holes within the search surround them), ${counts.oneSided.toLocaleString()} were estimated from samples that do not surround them (the nearest samples used came from fewer holes or one side). ${tool === "shell" ? "A grade shell takes the 16 nearest samples per cell; longer composites spread them over more of the holes around it." : "Raising max samples, lengthening composites or limiting samples per hole lets those estimates draw on the holes around them."}`;
+    s += `. Of the interpolated cells (between holes along x, y and z), ${counts.oneSided.toLocaleString()} have the holes within the search on one side of them only, and are not counted as interpolated in a grade-tonnage table`;
   }
   if (counts.searchLimited) {
     s += `. Of the extrapolated cells, ${counts.searchLimited.toLocaleString()} DO have data surrounding them among the nearest composites the search read (up to 64) — the neighbourhood simply never reached it (every sample used came from nearer composites in fewer holes). ${tool === "shell" ? "Longer composites would convert those (a grade shell takes the 16 nearest samples per cell; Max samples and samples per hole are set in Estimate grade into block model)." : "Raising max samples, lengthening composites, or limiting samples per hole would convert those."}`;

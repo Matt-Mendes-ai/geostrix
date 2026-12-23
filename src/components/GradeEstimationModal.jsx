@@ -1440,7 +1440,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {result && (
             <div data-mcp="estimate-result" /* #3932 batch 3: read by build_grade_estimate */ style={{ opacity: resultSig != null && resultSig !== settingsSig ? 0.5 : 1, padding: 10, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-strong)", display: "flex", flexDirection: "column", gap: 6 }}>
               {result.supportCounts && result.blocksEstimated > 0 && (() => { // TASKS.csv #1573 — the support split first, in plain words
-                // TASKS.csv #4213 — the share said is of the blocks whose samples surround them: a block 'between holes' estimated from one side (oneSided) is said with the extrapolated
+                // TASKS.csv #4213 — the share said is of the blocks with drill holes round them: a block 'between holes' with all of them to one side (oneSided, #5522) is said with the extrapolated
                 const sc0 = result.supportCounts, k = surroundedOf(sc0), sc = { ...sc0, interpolated: k, extrapolated: (sc0.extrapolated || 0) + (sc0.interpolated - k) }, n = result.blocksEstimated, pct = Math.round((100 * sc.interpolated) / n);
                 const one = result.singleHoleCells || 0, dom = result.dominatedCells || 0;
                 const tail = one || dom ? " " + tr("{one} rest on one hole and {dom} effectively on one hole.", { one: one.toLocaleString(), dom: dom.toLocaleString() }) : "";
