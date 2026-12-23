@@ -119,7 +119,7 @@ export default function Dcip3dPanel({ numInput }) {
     const params = {
       ...(left ? { leftOutNoGeometricFactor: left } : {}),
       tool: "3D DC resistivity / IP inversion of several lines (SimPEG, octree mesh, reciprocity)", lines: names.join(", "), lineCount: names.length, readings: req.rho.length,
-      currentPositions: Number(o.step) > 1 ? `every ${o.step}nd current position of each line` : "all", mesh: { coreM: req.mesh.core, verticalCoreM: req.mesh.core / 2, coreDepthM: req.mesh.depth },
+      currentPositions: Number(o.step) > 1 ? `every ${o.step}nd current position of each line` : "all", mesh: { coreM: req.mesh.core, verticalCoreM: req.mesh.core / 2, coreDepthM: req.mesh.depth }, ...(req.spacing ? { electrodeSpacingM: req.spacing } : {}) /* #5411 */,
       uncertainty: { resistivityPercent: req.uncertainty.percent, resistivityFloor: req.uncertainty.floor, ...(req.ipUncertainty ? { chargeabilityPercent: req.ipUncertainty.percent, chargeabilityFloorMvV: req.ipUncertainty.floor, ipKind: phaseIp ? "phase" : "chargeability" /* #4059 */ } : {}), source: errLines("rhoPct").length || (req.ipUncertainty && errLines("ipMvV").length) ? `entered by user; per-reading floors from the error columns of ${[errLines("rhoPct").length ? `${errLines("rhoPct").join(", ")} (resistivity error, %)` : "", req.ipUncertainty && errLines("ipMvV").length ? `${errLines("ipMvV").join(", ")} (chargeability error, mV/V)` : ""].filter(Boolean).join("; ")}` : "entered by user" }, // #929
       ...(req.topoSkipped ? { terrainSamplesSkipped: `${req.topoSkipped} (off the terrain or over its filled nodes; the station elevations define the ground there)` } : {}), // TASKS.csv #927
       geometricFactor: req.geometricFactor, interpretation: "One smooth 3D model fitting every line's readings to the stated uncertainty. In each column, cells below the deepest one the data see (support at or above the cut-off) are left out of the block model: below that the values are the regularization's extrapolation, not data. No depth-of-investigation (DOI) index is computed in 3D.",
@@ -129,7 +129,7 @@ export default function Dcip3dPanel({ numInput }) {
       onDone: (result) => {
         const cut = Number(o.cutoff) || 0;
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.iterations, fitChoice: result.fitChoice, ...(result.ip ? { ip: { phiD: result.ip.phi_d, iterations: result.ip.iterations, ...ipFitStored(result) } } : {}) } /* #970 — the #682 rule */,
-          solver: result.solver, versions: result.versions, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
+          solver: result.solver, versions: result.versions, ...(result.mesh?.smoothingM ? { smoothingLengthM: result.mesh.smoothingM } : {}) /* #5411 */, runSeconds: Math.round(result.seconds), supportCutoff: cut, generatedAt: new Date().toISOString(), app: APP_VERSION };
         // TASKS.csv #1978 — Observed and / or Extrapolated, as the 2D lines' "3D voxels"
         const made = voxel3dModels(result, { cut, request: req, kinds: voxKinds(o), params: runParams,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion (${names.length} lines)`], ["chargeability", "ip", phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)", `${phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)"} — 3D inversion (${names.length} lines)`]] });

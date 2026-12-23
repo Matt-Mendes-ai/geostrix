@@ -78,13 +78,19 @@ export function lineIn3d(entry, terrain) {
   };
 }
 
+// The survey's electrode spacing: the smallest of the lines', to the nearest 5 m. The default cell comes from it, and the engine
+// smooths cells finer than half of it over half of it (#5411). null when no line has one
+export function surveySpacing(lines) {
+  const least = lines.reduce((m, l) => (l.spacing > 0 ? Math.min(m, l.spacing) : m), Infinity);
+  return Number.isFinite(least) ? Math.max(5, Math.round(least / 5) * 5) : null;
+}
+
 // Defaults for a set of placed lines. TASKS.csv #5432 — core cell = half the smallest electrode spacing (at one spacing the
 // calculated readings were 5-11 % off and the model bent to fit them); `coarse`, the spacing itself, is what a run too large
 // for the computer falls back to. Depth = the deepest of the lines' suggested model depths
 export function suggest3d(lines) {
-  const sp = lines.map((l) => l.spacing).filter((v) => v > 0);
-  const coarse = sp.length ? Math.max(5, Math.round(Math.min(...sp) / 5) * 5) : 25;
-  const core = sp.length ? Math.max(5, coarse / 2) : coarse;
+  const spacing = surveySpacing(lines), coarse = spacing ?? 25;
+  const core = spacing ? Math.max(5, coarse / 2) : coarse;
   const depth = Math.max(coarse, ...lines.map((l) => l.depth || 0));
   return { core, coarse, depth: Math.round(depth) };
 }
@@ -144,6 +150,7 @@ export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, flo
     // ipRequest: TASKS.csv #2704 — a line's resistivity-only readings (ip null) go in with ipUse false
     readings, chain, rho, ...(withIp ? ipRequest(parts.flatMap((l) => l.ip)) || {} : {}), topo, ...(terrain ? { topoSkipped } : {}),
     mesh: { core: Number(core), depth: Number(depth) }, maxIter: Number(maxIter) || 12, geometricFactor,
+    ...(surveySpacing(lines) ? { spacing: surveySpacing(lines) } : {}), // #5411
     uncertainty: { percent: num(pct) || 0, floor: num(floor) || 0, ...(flPct ? { floorPerReadingPercent: flPct } : {}) },
     ...(withIp ? { ipUncertainty: { percent: num(ipPct) || 0, floor: num(ipFloor) || 0, ...(flIp ? { floorPerReadingMvV: flIp } : {}) } } : {}),
   };

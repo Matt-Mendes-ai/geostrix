@@ -376,6 +376,9 @@ def _validate_dcip3d(req):
         raise HTTPException(400, "mesh.core and mesh.depth are required numbers.")
     if not (5 <= core <= 500) or not (core <= depth <= 3000):
         raise HTTPException(400, "mesh.core must be 5-500 m and mesh.depth between the core cell and 3 km.")
+    s = req.get("spacing")  # TASKS.csv #5411 — optional
+    if s is not None and not (isinstance(s, (int, float)) and math.isfinite(s) and s > 0):
+        raise HTTPException(400, "spacing must be the electrode spacing in metres, or be left out.")
     u = req.get("uncertainty") or {}
     if not ((isinstance(u.get("percent"), (int, float)) and u["percent"] > 0) or (isinstance(u.get("floor"), (int, float)) and u["floor"] > 0)):
         raise HTTPException(400, "uncertainty needs a percent or a floor above zero — GeoStrix never assumes it.")

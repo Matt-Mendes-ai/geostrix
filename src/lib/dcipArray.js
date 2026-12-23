@@ -161,6 +161,7 @@ export function buildArrayRequest(parsed, idx, { core, depth, maxIter = 12, pct,
     ...(ipUse && ipUse.some((v) => !v) ? { ipUse } : {}),
     topo, ...(terrain ? { topoSkipped } : {}),
     mesh: { core: Number(core), depth: Number(depth) }, maxIter: Number(maxIter) || 12,
+    spacing: Math.min(parsed.dipoleM || 100, 2 * suggestArrayMesh(parsed).core), // #5411: the receiver dipole; never over twice the default cell
     uncertainty: { percent: Number(pct) || 0, floor: Number(floor) || 0, ...(errPct ? { floorPerReadingPercent: errPct } : {}) },
     ...(withIp ? { ipUncertainty: { percent: Number(ipPct) || 0, floor: Number(ipFloor) || 0, ...(ipErr ? { floorPerReadingMvV: ipErr } : {}) } } : {}),
   };
