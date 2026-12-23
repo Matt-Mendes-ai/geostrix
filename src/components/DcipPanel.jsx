@@ -14,7 +14,7 @@ import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js
 import { dcipRevision, newDcipLineId } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
-import { guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
 import { parseRes2dinv } from "../lib/res2dinv.js"; // TASKS.csv #826
@@ -714,7 +714,7 @@ function Pseudosection({ parsed, large = false }) {
 // the inverted section: cells coloured by resistivity (log) and chargeability, poorly supported cells greyed
 function SectionResult({ last, cutoff, epsg, large = false }) {
   const { result } = last;
-  const { addLayoutImage, goToModule, addVoxelModel } = useStore();
+  const { addLayoutImage, goToModule, addVoxelModel, voxelModels, updateVoxelModel } = useStore();
   const [note, setNote] = useState(null);
   const c = result.cells;
   const ipPhase = result.ipKind === "phase"; // TASKS.csv #4059 — the IP model is of a frequency-domain phase (mrad)
@@ -745,7 +745,7 @@ function SectionResult({ last, cutoff, epsg, large = false }) {
   return (
     <div style={{ marginTop: 10 }}>
       <div className="ge-section-label">{tr("Result — {name}", { name: last.name })}</div>
-      {imported ? <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Imported {v} inversion: its fit and data are not in the files, so GeoStrix does not judge it. See the contractor's report.", { v: imported })}</div>
+      {imported ? <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Imported {v} inversion: its fit and data are not in the files, so GeoStrix does not judge it.", { v: imported })}</div>
       : <div role="status" style={{ fontSize: "var(--font-size-sm)", color: verdict.level === "ok" ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{tr("Resistivity: {text}", { text: verdict.shown })}</div>}
       {!imported && outside > 0 && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("{k} of {n} resistivity cells the data see lie below 1/{f} or above {f}× the apparent range ({a}–{b} ohm·m; model {lo}–{hi}): artefacts, not resolved bodies.", { k: outside.toLocaleString(), n: rangeCheck.n.toLocaleString(), f: rangeCheck.factor, a: sig3(rangeCheck.dataMin), b: sig3(rangeCheck.dataMax), lo: sig3(rangeCheck.lo), hi: sig3(rangeCheck.hi) })}</div>}{/* #2072 */}
       {/* TASKS.csv #581 — chargeability judged on its own, in its own colour (a good DC fit used to paint a failed IP fit as fine) */}
@@ -779,8 +779,10 @@ function SectionResult({ last, cutoff, epsg, large = false }) {
         {[["observed", tr("Add observed voxel")], ["extrapolated", tr("Add extrapolated voxel (to {v} m)", { v: (z1 - z0).toFixed(0) })]].map(([k, label]) => (
           <button className="gs-btn" style={{ flex: 1 }} key={k} onClick={() => {
             const ms = lineVoxelModels(result, last.geom, { name: last.name, thick: last.thick || c.ds[0] || 10, cut: cutoff, params: { tool: "2D DC resistivity / IP inversion (SimPEG)", line: last.name, versions: result.versions, inverted: last.restored || "this session" }, kinds: [k], dataRho: used }); // dataRho: #2072
-            ms.forEach((m) => addVoxelModel(m));
-            setNote(tr("Added {v} to Block models.", { v: ms.map((m) => `"${m.name}"`).join(" and ") }));
+            const { add, there } = placeBlockModels(voxelModels, ms); // #5449 — the run added these itself: show them, no second pair
+            add.forEach((m) => addVoxelModel(m));
+            there.forEach((m) => updateVoxelModel(m.id, { visible: true }));
+            setNote(add.length ? tr("Added {v} to Block models.", { v: add.map((m) => `"${m.name}"`).join(" and ") }) : tr("Already in Block models."));
           }}
             title={k === "observed" ? tr("The cells within the depth of investigation only") : tr("Every cell of the model; below the depth of investigation the values are the inversion's extrapolation, not data")}>{label}</button>
         ))}
