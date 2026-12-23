@@ -17330,5 +17330,6 @@
   "Autosave may not have your latest edits.": "L’enregistrement automatique peut ne pas contenir vos dernières modifications.",
   "\"{name}\" has unsaved changes.": "« {name} » contient des modifications non enregistrées.",
   "{file} is newer than this copy.": "{file} est plus récent que cette copie.",
-  "Open the saved file": "Ouvrir le fichier enregistré"
+  "Open the saved file": "Ouvrir le fichier enregistré",
+  "Another project is shown now: this table was not saved.": "Un autre projet est affiché : ce tableau n'a pas été enregistré."
 }

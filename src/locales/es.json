@@ -17330,5 +17330,6 @@
   "Autosave may not have your latest edits.": "El autoguardado puede no tener sus últimos cambios.",
   "\"{name}\" has unsaved changes.": "«{name}» tiene cambios sin guardar.",
   "{file} is newer than this copy.": "{file} es más reciente que esta copia.",
-  "Open the saved file": "Abrir el archivo guardado"
+  "Open the saved file": "Abrir el archivo guardado",
+  "Another project is shown now: this table was not saved.": "Ahora se muestra otro proyecto: esta tabla no se guardó."
 }

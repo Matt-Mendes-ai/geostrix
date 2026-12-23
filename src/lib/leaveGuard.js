@@ -7,6 +7,7 @@ import { t as tr } from "./i18n.js";
 let held = 0;
 const savers = new Set(); // the save of each window that holds edits it can apply
 const questions = new Set(); // such a window's question, while it is up: Save answers it (nothing is unsaved any more)
+const windows = new Set(); // every such window: it holds one project's rows, so it is left before the project changes (#5435)
 const listeners = new Set();
 const tell = () => listeners.forEach((f) => f());
 const subscribe = (f) => { listeners.add(f); return () => listeners.delete(f); };
@@ -24,27 +25,39 @@ export function applyHeld() {
   return true;
 }
 
+// TASKS.csv #5435 — before another project is opened, made or shown: a window with changes asks, and every one closes (its rows belong to the
+// project that is leaving). -> false: the person is still editing, so the project stays.
+export async function leaveProjectWindows() {
+  if (!windows.size) return true;
+  for (const leave of [...windows]) if (!(await leave.current())) return false;
+  await new Promise((resolve) => setTimeout(resolve, 0)); // what was saved reaches the project on the next render, and the caller reads it after this
+  return true;
+}
+
 // changed: the window holds work of its own. message: the question. save: keeps the work, when the window can. -> what Escape, the X and Close call.
 // The window's own "done" path calls onClose itself.
 export function useLeaveGuard(onClose, changed, { message, save = null }) {
-  const asking = useRef(false), saver = useRef(save);
+  const asking = useRef(null), saver = useRef(save), leaving = useRef(null);
   saver.current = save;
+  useEffect(() => { windows.add(leaving); return () => { windows.delete(leaving); }; }, []);
   useEffect(() => {
     if (!changed) return undefined;
     held++; tell();
     if (saver.current) savers.add(saver);
     return () => { held--; savers.delete(saver); tell(); };
   }, [changed]);
-  return async () => {
-    if (!changed) { onClose(); return; }
-    if (asking.current) return;
-    asking.current = true;
+  // -> true: closed, false: kept (or the save was refused, which is said)
+  const close = () => { windows.delete(leaving); onClose(); return true; };
+  const ask = async () => {
     const up = new AbortController();
     if (save) questions.add(up);
     const answer = await askChoice(message(), [{ label: tr("Keep editing"), value: "keep", primary: !save }, { label: tr("Don't save"), value: "discard" }, ...(save ? [{ label: tr("Save"), value: "save", primary: true }] : [])], { signal: up.signal });
     questions.delete(up);
-    asking.current = false;
-    if (answer === "save") save();
-    if (answer === "save" || answer === "discard") onClose();
+    if (answer === "save") {
+      try { save(); } catch (e) { askAlert(e?.message || String(e)); return false; }
+    }
+    return answer === "save" || answer === "discard" ? close() : false;
   };
+  leaving.current = () => (!changed ? Promise.resolve(close()) : asking.current || (asking.current = ask().finally(() => { asking.current = null; })));
+  return () => leaving.current();
 }

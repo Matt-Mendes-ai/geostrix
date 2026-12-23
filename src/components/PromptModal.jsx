@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
+import { onTakeDown } from "../lib/confirmDialog.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 
 // Bug fix (user report: "Group feature is not working, can't create group layers"). Root cause:
@@ -18,6 +19,7 @@ export default function PromptModal({ title, defaultValue = "", confirmLabel = "
   useFocusTrap(); // TASKS.csv #238 — the one modal-shaped component that hadn't gotten this yet
   const [value, setValue] = useState(defaultValue);
   const inputRef = useRef(null);
+  useEffect(() => onTakeDown(onCancel), []); // TASKS.csv #5435 — another project is shown: the question was about the last one
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();

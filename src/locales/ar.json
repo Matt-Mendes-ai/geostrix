@@ -17330,5 +17330,6 @@
   "Autosave may not have your latest edits.": "قد لا يتضمن الحفظ التلقائي أحدث تعديلاتك.",
   "\"{name}\" has unsaved changes.": "يحتوي «{name}» على تغييرات غير محفوظة.",
   "{file} is newer than this copy.": "{file} أحدث من هذه النسخة.",
-  "Open the saved file": "فتح الملف المحفوظ"
+  "Open the saved file": "فتح الملف المحفوظ",
+  "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول."
 }
