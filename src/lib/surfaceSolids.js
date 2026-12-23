@@ -321,6 +321,33 @@ export function cellAcross(thickness, across = 3) {
   const p = 10 ** Math.floor(Math.log10(raw));
   return [...[1, 2, 2.5, 5, 10].map((m) => m * p)].reverse().find((v) => v <= raw) || p;
 }
+// TASKS.csv #5527 — how thick each unit between the contacts is: the median, over a grid of columns, of the height from its top to the next contact below
+// (a cover: from the ground to its base), where it is there at all. tops: in stack order, youngest first, as surfacesToBlock takes them.
+// -> [{ unit, m }], thinnest first; the lowest unit has no contact below it and is left out
+export function unitThickness({ tops = [], extent, ground = null, coverUnit = null, n = 60 }) {
+  const [xmin, xmax, ymin, ymax] = extent, dx = (xmax - xmin) / n, dy = (ymax - ymin) / n, by = new Map();
+  if (!(dx > 0) || !(dy > 0)) return [];
+  const zs = tops.map((m) => { const z = new Float64Array(n * n).fill(NaN); columnHits(m, xmin, ymin, dx, dy, n, n, (col, h) => { if (!(h <= z[col])) z[col] = h; }); return z; });
+  const add = (unit, t) => { if (t > 0.01) { const l = by.get(unit); if (l) l.push(t); else by.set(unit, [t]); } };
+  for (let c = 0; c < n * n; c++) tops.forEach((m, s) => {
+    const z = zs[s][c]; if (z !== z) return;
+    if (m.role === "base") { if ((m.unit || m.name) === coverUnit && ground) { const g = ground(xmin + (Math.floor(c / n) + 0.5) * dx, ymin + ((c % n) + 0.5) * dy); if (g === g) add(coverUnit, g - z); } return; }
+    let b = -Infinity; for (let u = s + 1; u < tops.length; u++) if (zs[u][c] <= z && zs[u][c] > b) b = zs[u][c]; // the next contact below it, whichever it is
+    if (b > -Infinity) add(m.unit || m.name, z - b);
+  });
+  return [...by].map(([unit, l]) => { l.sort((a, b) => a - b); return { unit, m: l[l.length >> 1] }; }).sort((a, b) => a.m - b.m);
+}
+// TASKS.csv #5527 — the block height a build starts with: 20 m cubes made 0.7-2.6 m coal seams a few scattered patches 20 m thick. A third of the thinnest
+// unit (cellAcross), as far as `most` blocks go; the block size (cubes, as before) where no unit is that thin. A block no higher than a unit is thick
+// leaves no gap in it; the panel names the units still thinner than the blocks. -> metres, or null for cubes
+export const LIGHT_BLOCKS = 300_000; // past it a block model is slow to add (#891)
+export function suggestCellHeight(extent, cell, thickness, most = LIGHT_BLOCKS) {
+  const thin = thickness[0]?.m, want = thin > 0 ? cellAcross(thin) : null, H = extent[5] - extent[4];
+  if (!want || !(want < cell) || !(H > 0)) return null;
+  const cols = Math.round((extent[1] - extent[0]) / cell) * Math.round((extent[3] - extent[2]) / cell);
+  let z = want; while (z < cell && cols * Math.round(H / z) > most) { const p = 10 ** Math.floor(Math.log10(z * 1.0001)); z = [1, 2, 2.5, 5, 10].map((m) => +(m * p).toPrecision(3)).find((v) => v > z * 1.0001); }
+  return z < cell ? z : null;
+}
 export function suggestCellSize(extent, target = 250_000) {
   const [xmin, xmax, ymin, ymax, zmin, zmax] = extent;
   const raw = Math.cbrt(((xmax - xmin) * (ymax - ymin) * (zmax - zmin)) / target);
