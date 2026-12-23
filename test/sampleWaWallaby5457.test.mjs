@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { detectAzimuthRef } from "../src/lib/azimuthRef.js";
+import { runDataQC, collarsOffTerrain } from "../src/lib/dataQC.js";
+import { collarGroundMisfit } from "../src/lib/srtmFetch.js";
 import { waAssays, loadWaSampleExtras } from "../src/lib/sampleWa.js";
 import { WA_UG_CREDIT } from "../src/lib/sampleCreditsQc.js";
 import { read, table, folderBytes, fileOf, said, fakeStore, checkOffered } from "./sampleChecks3107.mjs";
@@ -80,4 +82,28 @@ test("its loader reads the upholes' dips as stated, and the sample is offered, n
   const impl = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.match(impl, /dir: "wa_wallaby"[\s\S]{0,400}dipsStated: \["survey\.csv"\]/);
   checkOffered(dir, { licence: "CC-BY-4.0", who: /Wallaby underground gold sample .*Western Australia/, name: "Wallaby underground gold (sample)", inFootnote: "WAMEX report A124711" });
+});
+
+// terrain 1.2 km above the collars, as a fetch over this sample brings: flat at 397 m
+test("a terrain far above the mine is no misfit: Data QC does not warn, nothing to snap, no wrong-zone check", () => {
+  const c = collars().map((r) => ({ hole_id: r.hole_id, x: +r.x, y: +r.y, z: +r.z, length: +r.length }));
+  const survey = table(dir, "survey.csv").map((r) => ({ hole_id: r.hole_id, depth: +r.depth, azimuth: +r.azimuth_true, dip: -r.dip })); // stored: degrees below horizontal (#339)
+  const terrain = { name: "DEM", bbox: [432000, 6807000, 433000, 6808000], gridW: 2, gridH: 2, elevations: [397, 397, 397, 397] };
+  const { issues } = runDataQC({ collars: c, survey, layers: {}, assays: [], terrain });
+  const t = issues.filter((i) => i.category === "Collar vs terrain");
+  assert.deepEqual(t.filter((i) => i.severity !== "info"), []);
+  assert.match(t.map((i) => i.message).join(" "), /98 underground collar/);
+  assert.deepEqual(collarsOffTerrain(c, survey, terrain, 15).off, []);
+  assert.equal(collarGroundMisfit(c, terrain, survey), null);
+});
+
+test("a surface project still has its misfit collar named, and an underground collar above the ground still warns", () => {
+  const terrain = { name: "DEM", bbox: [0, 0, 1000, 1000], gridW: 2, gridH: 2, elevations: [400, 400, 400, 400] };
+  const at = (id, x, z) => ({ hole_id: id, x, y: 500, z, length: 100 });
+  const surface = [at("A", 100, 400), at("B", 300, 401), at("C", 500, 399), at("D", 700, 340)];
+  assert.deepEqual(collarsOffTerrain(surface, [], terrain, 15).off.map((o) => o.hole_id), ["D"]);
+  assert.ok(collarGroundMisfit(surface, terrain, []));
+  const mine = [at("U1", 100, 100), at("U2", 300, 100), at("U3", 500, 100), at("U4", 700, 470)];
+  const survey = mine.map((c) => ({ hole_id: c.hole_id, depth: 0, azimuth: 0, dip: -30 }));
+  assert.deepEqual(collarsOffTerrain(mine, survey, terrain, 15).off.map((o) => o.hole_id), ["U4"]);
 });

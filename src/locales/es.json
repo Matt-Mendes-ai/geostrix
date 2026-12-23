@@ -17385,5 +17385,6 @@
   "Rim short of the ground: {v}": "Borde sin llegar al terreno: {v}",
   "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado en {n} arista(s) fuera de la superficie.",
   "Wallaby underground gold (WAMEX report A124711, CC BY 4.0): 98 holes fanned from mine levels about 1.2 km down, 40 drilled upward, with logs, oriented structures and gold assays — nothing synthesized.": "Oro subterráneo de Wallaby (informe WAMEX A124711, CC BY 4.0): 98 sondajes en abanico desde niveles de mina a unos 1,2 km de profundidad, 40 perforados hacia arriba, con logueos, estructuras orientadas y ensayes de oro — nada sintetizado.",
-  "Underground gold": "Oro subterráneo"
+  "Underground gold": "Oro subterráneo",
+  "{n} underground collar(s) {lo} to {hi} m below the terrain \"{v}\": not compared.": "{n} collar(es) subterráneo(s) de {lo} a {hi} m bajo el terreno \"{v}\": sin comparar."
 }

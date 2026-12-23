@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ShieldAlert, AlertTriangle, Info, Download } from "./icons.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { useStore } from "../lib/store.jsx";
-import { runDataQCSliced, collarTerrainOffsets, qcIssueRows, qcSorted, groupByCheck, DOGLEG_ERROR_DEFAULT, terrainNodeM } from "../lib/dataQC.js"; // qcIssueRows: #1111; Sliced: #3136
+import { runDataQCSliced, collarsOffTerrain, qcIssueRows, qcSorted, groupByCheck, DOGLEG_ERROR_DEFAULT, terrainNodeM } from "../lib/dataQC.js"; // qcIssueRows: #1111; Sliced: #3136
 import { saveFile } from "../lib/desktop.js";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3528
 import { openDataTable } from "../lib/dataTableRequests.js"; // TASKS.csv #3569
@@ -69,7 +69,7 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
   const [ran, setResult] = useState(null);
   useEffect(() => { const f = requestAnimationFrame(() => check()); return () => cancelAnimationFrame(f); }, []); // after a frame: painted first
   const result = ran || NOT_YET;
-  const terrainOff = useMemo(() => (terrain ? collarTerrainOffsets(collars, terrain).filter((o) => Math.abs(o.dz) > (Number(terrainThreshold) > 0 ? Number(terrainThreshold) : 15)) : []), [collars, terrain, terrainThreshold]);
+  const terrainOff = useMemo(() => (terrain ? collarsOffTerrain(collars, survey, terrain, Number(terrainThreshold) > 0 ? Number(terrainThreshold) : 15).off : []), [collars, survey, terrain, terrainThreshold]); // #5457 — underground collars are never snapped
   const snapToTerrain = async () => {
     if (!terrainOff.length) return;
     if (!await askConfirm(tr("Set the elevation of {terrainOff} collar(s) to the terrain \"{v}\" (worst: {hole_id}, {v2}{dz} m)?\n\nEach keeps its old elevation in \"z_before_snap\". Ctrl+Z undoes it.", { terrainOff: terrainOff.length, v: terrain.name || "DEM", hole_id: terrainOff[0].hole_id, v2: terrainOff[0].dz > 0 ? "+" : "", dz: terrainOff[0].dz.toFixed(1) }))) return;

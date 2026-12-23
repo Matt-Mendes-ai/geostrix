@@ -170,7 +170,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
       // #3918 — Maps > Terrain's own check (lib/srtmFetch.js): collars hundreds of metres off the ground are in the wrong UTM zone, or not
       const { collarGroundMisfit, findBetterUtmZone, MISFIT_ZONE_M } = await import("../lib/srtmFetch.js");
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
-      const misfit = zoneEpsg ? null : collarGroundMisfit(collars, parsed);
+      const misfit = zoneEpsg ? null : collarGroundMisfit(collars, parsed, store.survey); // #5457: a mine is no wrong zone
       if (misfit && misfit.medianDz > MISFIT_ZONE_M) {
         const better = await findBetterUtmZone(collars, useEpsg, misfit);
         if (!(await landed(job))) return; // TASKS.csv #3953 — again, after the last await
