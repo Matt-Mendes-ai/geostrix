@@ -78,3 +78,37 @@ test("the job the worker runs takes plain data: a terrain grid, not a function",
   const r = runSolidToolJob({ kind: "merge", mesh: boxPit(403, 397, 603, 497, 500, 600), terrain: structuredClone(terrain), fill: false });
   assert.ok(Math.abs(r.cutM3 - 200 * 100 * 50.3) < 200 * 100 * 0.5, String(r.cutM3));
 });
+
+const turnedAtRandom = (m) => {
+  let seed = 7;
+  const I = Uint32Array.from(m.indices);
+  for (let t = 0; t < I.length; t += 3) if ((seed = (seed * 16807) % 2147483647) % 2) [I[t], I[t + 1]] = [I[t + 1], I[t]];
+  return { positions: m.positions, indices: I };
+};
+const facingDown = ({ positions: P, indices: I }) => {
+  let n = 0;
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3];
+    if ((P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a]) < -1e-6) n++;
+  }
+  return n;
+};
+const both = (a, b) => ({ positions: Float64Array.from([...a.positions, ...b.positions]), indices: Uint32Array.from([...a.indices, ...Array.from(b.indices, (i) => i + a.positions.length / 3)]) });
+
+test("an open pit with random facing, and a pit in two parts: the same volume, the new ground all facing up", () => {
+  const one = mergeWithGround(boxPit(403, 397, 603, 497, 500, 600), ground, bbox, 10);
+  const random = mergeWithGround(turnedAtRandom(boxPit(403, 397, 603, 497, 500, 600)), ground, bbox, 10);
+  near(random.cutM3, one.cutM3, 1e-6, "random facing");
+  assert.equal(facingDown(random), 0);
+  const second = boxPit(103, 697, 203, 797, 480, 600);
+  const two = mergeWithGround(turnedAtRandom(both(boxPit(403, 397, 603, 497, 500, 600), second)), ground, bbox, 10);
+  near(two.cutM3, 200 * 100 * 50.3 + 100 * 100 * (500 + 0.1 * 153 - 480), 0.01, "two parts");
+  assert.equal(facingDown(two), 0);
+});
+
+test("the pit keeps its own triangles away from the ground", () => {
+  const pit = cone(500, 500, 50, 500, 250, 700); // 270 triangles
+  const r = mergeWithGround(pit, ground, bbox, 10);
+  const groundTriangles = 2 * 100 * 100;
+  assert.ok(r.indices.length / 3 < groundTriangles + 3000, String(r.indices.length / 3));
+});

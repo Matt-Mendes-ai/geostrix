@@ -118,7 +118,8 @@ export function refineNear(positions, indices, near, d, maxEdge, box = null) {
       const far = box && (Math.max(A.x, B.x) < box.x0 - d - len || Math.min(A.x, B.x) > box.x1 + d + len || Math.max(A.y, B.y) < box.y0 - d - len || Math.min(A.y, B.y) > box.y1 + d + len);
       if (len > maxEdge && !far) {
         const at = near((A.x + B.x) / 2, (A.y + B.y) / 2, d + len, d - len / 2); // below that the whole edge is inside
-        if (at + len / 2 >= d && at <= d + len) { m = verts.length; verts.push({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, z: (A.z + B.z) / 2 }); }
+        // a distance changes no faster than the point moves: else there is no crossing on this edge
+        if (at + len / 2 >= d && at - len / 2 <= d) { m = verts.length; verts.push({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, z: (A.z + B.z) / 2 }); }
       }
       mids.set(k, m);
       return m;
@@ -144,7 +145,7 @@ export function refineNear(positions, indices, near, d, maxEdge, box = null) {
 }
 
 function trimSurface(mesh, near, d, within) {
-  const fine = refineNear(mesh.positions, mesh.indices, near, d, d / 4);
+  const fine = refineNear(mesh.positions, mesh.indices, near, d, d / 3);
   const r = clipMesh(fine.verts, fine.faces, (p) => (near(p.x, p.y, d) <= d) !== within);
   if (!r.faces.length) return { ok: true, empty: true };
   if (!r.split && !r.removed) return { ok: true, unchanged: true };

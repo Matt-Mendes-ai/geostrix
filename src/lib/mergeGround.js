@@ -4,7 +4,7 @@
 // excavation's edge stops short of the ground there is a gap, and it is measured; where it runs past the terrain, that share is said.
 // Coordinates are world E, N, Z. Pure.
 import { clipMesh } from "./clipMesh.js";
-import { refineMesh, terrainPatchMesh, meshBounds } from "./solidBoolean.js";
+import { terrainPatchMesh, meshBounds } from "./solidBoolean.js";
 import { refineNear, distanceTo, segmentsOf } from "./trimByDistance.js";
 
 export const GROUND_TRIANGLE_CAP = 400000;
@@ -79,6 +79,65 @@ export function faceUp(positions, indices) {
   return { positions: Float64Array.from(P), indices: Uint32Array.from(I) };
 }
 
+// the sample lattice of a triangle: how many steps its longest side in plan takes at `step`
+const stepsFor = (A, B, C, step) => Math.max(1, Math.min(256, Math.ceil(Math.max(Math.hypot(B.x - A.x, B.y - A.y), Math.hypot(C.x - B.x, C.y - B.y), Math.hypot(A.x - C.x, A.y - C.y)) / step)));
+const between = (A, B, C, u, v) => ({ x: A.x + (B.x - A.x) * u + (C.x - A.x) * v, y: A.y + (B.y - A.y) * u + (C.y - A.y) * v, z: A.z + (B.z - A.z) * u + (C.z - A.z) * v });
+
+// Split only the triangles the line to be cut curves across, down to `step`; a flat face over flat ground is cut straight as it is, and the
+// rest of the excavation stays as in the file. height(p): how far p is over the line's surface (cut where its sign changes), NaN where
+// there is none. A split edge is split for both its triangles, so no crack opens. -> { verts, faces }
+export function refineAtCut(positions, indices, height, step, tol = Math.min(0.25, step / 40)) {
+  const verts = [];
+  for (let i = 0; i < positions.length; i += 3) verts.push({ x: positions[i], y: positions[i + 1], z: positions[i + 2] });
+  let faces = [];
+  for (let t = 0; t < indices.length; t += 3) faces.push([indices[t], indices[t + 1], indices[t + 2]]);
+  const settled = new WeakSet(); // triangles that can be cut as they are
+  const side = (h) => (Number.isFinite(h) ? (h < 0 ? 1 : 2) : 0);
+  const crosses = (f) => {
+    const [A, B, C] = [verts[f[0]], verts[f[1]], verts[f[2]]], k = stepsFor(A, B, C, step);
+    if (k === 1) return false; // short enough
+    const a = height(A), b = height(B), c = height(C), first = side(a);
+    let mixed = false, curved = false;
+    for (let i = 0; i <= k; i++) for (let j = 0; i + j <= k; j++) {
+      const h = height(between(A, B, C, i / k, j / k));
+      if (side(h) !== first) mixed = true;
+      if (!(Math.abs(h - (a + ((b - a) * i) / k + ((c - a) * j) / k)) <= tol)) curved = true;
+      if (mixed && curved) return true;
+    }
+    return false;
+  };
+  const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  for (let round = 0; round < 40; round++) {
+    const mids = new Map();
+    for (const f of faces) {
+      if (settled.has(f)) continue;
+      if (!crosses(f)) { settled.add(f); continue; }
+      // the longest side only: a long thin wall triangle is halved along its length, not shredded across it
+      let a = f[0], b = f[1], longest = 0;
+      for (let e = 0; e < 3; e++) {
+        const P = verts[f[e]], Q = verts[f[(e + 1) % 3]], len = Math.hypot(Q.x - P.x, Q.y - P.y);
+        if (len > longest) { longest = len; a = f[e]; b = f[(e + 1) % 3]; }
+      }
+      const k = key(a, b), A = verts[a], B = verts[b];
+      if (longest > step && !mids.has(k)) { mids.set(k, verts.length); verts.push({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, z: (A.z + B.z) / 2 }); }
+    }
+    if (!mids.size) break;
+    const next = [];
+    for (const f of faces) {
+      const [a, b, c] = f, m = [a, b, c].map((v, e) => mids.get(key(v, f[(e + 1) % 3])) ?? -1), n = (m[0] >= 0) + (m[1] >= 0) + (m[2] >= 0);
+      if (!n) { next.push(f); continue; }
+      if (n === 3) { next.push([a, m[0], m[2]], [m[0], b, m[1]], [m[2], m[1], c], [m[0], m[1], m[2]]); continue; }
+      // turned so the split edge (n 1) or the whole edge (n 2) is c -> a
+      const r = n === 1 ? (m.findIndex((v) => v >= 0) + 1) % 3 : (m.findIndex((v) => v < 0) + 1) % 3;
+      const [p, q, t] = [f[r], f[(r + 1) % 3], f[(r + 2) % 3]], pq = m[r], qt = m[(r + 1) % 3], tp = m[(r + 2) % 3];
+      if (n === 1) next.push([p, q, tp], [tp, q, t]);
+      else next.push([pq, q, qt], [p, pq, qt], [p, qt, t]);
+    }
+    faces = next;
+  }
+  return { verts, faces };
+}
+
 // the edges used once: the excavation's own edge
 function rimEdges(positions, indices) {
   const seen = new Map(), P = (i) => [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]];
@@ -125,24 +184,31 @@ export function mergeWithGround(mesh, groundAt, terrainBbox, step, { fill = fals
   const under = lowestAt(excavation.positions, excavation.indices, size);
   const taken = (x, y) => { const e = under(x, y); return Number.isFinite(e) && (fill || e < groundAt(x, y)); };
 
-  // the excavation's faces, fine enough to follow the ground
-  const fine = refineMesh(excavation, grid.spacing, null, cap);
-  const verts = [], faces = [];
-  for (let i = 0; i < fine.positions.length; i += 3) verts.push({ x: fine.positions[i], y: fine.positions[i + 1], z: fine.positions[i + 2] });
-  for (let t = 0; t < fine.indices.length; t += 3) faces.push([fine.indices[t], fine.indices[t + 1], fine.indices[t + 2]]);
-  const dug = clipMesh(verts, faces, (p) => { const g = groundAt(p.x, p.y); return !Number.isFinite(g) || (!fill && !(p.z < g)); });
+  // the excavation's faces, split only where the line they meet the ground on curves (or where they run off the terrain)
+  const sideOf = (p) => { const g = groundAt(p.x, p.y); return !Number.isFinite(g) ? 0 : fill || p.z < g ? 1 : 2; };
+  const { verts, faces } = refineAtCut(excavation.positions, excavation.indices, fill ? (p) => (Number.isFinite(groundAt(p.x, p.y)) ? -1 : NaN) : (p) => p.z - groundAt(p.x, p.y), grid.spacing);
+  const dug = clipMesh(verts, faces, (p) => sideOf(p) !== 1);
 
-  // volumes between the ground and the excavation's lowest faces, from the triangles kept (three edge midpoints each)
+  // volumes between the ground and the excavation's lowest faces, over the triangles kept: each sampled on a lattice of the ground's
+  // spacing (a large face is flat, the ground over it is not), three edge midpoints a cell
   let cutM3 = 0, fillM3 = 0;
   for (const [i, j, k] of dug.faces) {
     const A = dug.verts[i], B = dug.verts[j], C = dug.verts[k];
-    const area = Math.abs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x)) / 2;
-    if (!area) continue;
-    const low = under((A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3);
-    if (Number.isFinite(low) && (A.z + B.z + C.z) / 3 > low + 1e-3) continue; // a face above another counts once
-    for (const [P, Q] of [[A, B], [B, C], [C, A]]) {
-      const x = (P.x + Q.x) / 2, y = (P.y + Q.y) / 2, d = groundAt(x, y) - (P.z + Q.z) / 2;
-      if (d > 0) cutM3 += (area * d) / 3; else if (d < 0) fillM3 -= (area * d) / 3;
+    const plan = Math.abs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x)) / 2;
+    if (!plan) continue;
+    const n = stepsFor(A, B, C, grid.spacing), area = plan / (n * n);
+    const sample = (u, v) => {
+      const P = between(A, B, C, u[0] / n, u[1] / n), Q = between(A, B, C, v[0] / n, v[1] / n), R = between(A, B, C, u[2] / n, u[3] / n);
+      const low = under((P.x + Q.x + R.x) / 3, (P.y + Q.y + R.y) / 3);
+      if (Number.isFinite(low) && (P.z + Q.z + R.z) / 3 > low + 1e-3) return; // a face above another counts once
+      for (const [a, b] of [[P, Q], [Q, R], [R, P]]) {
+        const d = groundAt((a.x + b.x) / 2, (a.y + b.y) / 2) - (a.z + b.z) / 2;
+        if (d > 0) cutM3 += (area * d) / 3; else if (d < 0) fillM3 -= (area * d) / 3;
+      }
+    };
+    for (let p = 0; p < n; p++) for (let q = 0; p + q < n; q++) {
+      sample([p, q, p, q + 1], [p + 1, q]);
+      if (p + q < n - 1) sample([p + 1, q, p, q + 1], [p + 1, q + 1]);
     }
   }
   if (!dug.faces.length || (!cutM3 && !fillM3)) return { ok: true, unchanged: true };
@@ -150,11 +216,16 @@ export function mergeWithGround(mesh, groundAt, terrainBbox, step, { fill = fals
   // the rim: how long, and how much of it stops under the ground (or over it, where filled)
   const edges = rimEdges(excavation.positions, excavation.indices);
   let rimM = 0, gapM = 0;
+  const sunk = []; // the parts of the excavation's edge at or under the ground: the new ground's outline there is that edge
   for (const [a, b] of edges) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / grid.spacing));
     for (let s = 0; s < n; s++) {
       const t = (s + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t, g = groundAt(x, y);
       rimM += len / n;
+      if (Number.isFinite(g) && (fill || g - z > -GAP_M)) {
+        const p = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+        sunk.push([p(s / n), p((s + 1) / n)]);
+      }
       if (Number.isFinite(g) && (fill ? Math.abs(g - z) > GAP_M : g - z > GAP_M)) gapM += len / n;
     }
   }
@@ -162,12 +233,19 @@ export function mergeWithGround(mesh, groundAt, terrainBbox, step, { fill = fals
   let allArea = 0, offArea = 0;
   for (const f of faces) {
     const [A, B, C] = f.map((i) => verts[i]);
-    const area = Math.abs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x)) / 2;
-    allArea += area;
-    if (!Number.isFinite(groundAt((A.x + B.x + C.x) / 3, (A.y + B.y + C.y) / 3))) offArea += area;
+    const plan = Math.abs((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x)) / 2;
+    if (!plan) continue;
+    const n = stepsFor(A, B, C, grid.spacing);
+    let off = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
+      const at = (u, v) => { const p = between(A, B, C, u / n, v / n); return Number.isFinite(groundAt(p.x, p.y)) ? 0 : 1; };
+      off += at(i + 1 / 3, j + 1 / 3) + (i + j < n - 1 ? at(i + 2 / 3, j + 2 / 3) : 0);
+    }
+    allArea += plan;
+    offArea += (plan * off) / (n * n);
   }
 
-  const rim = distanceTo(segmentsOf(edges.map(([a, b]) => [a, b]), grid.spacing), grid.spacing);
+  const rim = distanceTo(segmentsOf(sunk, grid.spacing), grid.spacing);
   const ground = refineNear(patch.positions, patch.indices, rim, 0, grid.spacing / 4, foot);
   const kept = clipMesh(ground.verts, ground.faces, (p) => taken(p.x, p.y));
   const P = [], I = [];
