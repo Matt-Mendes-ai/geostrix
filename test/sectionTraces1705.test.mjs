@@ -60,8 +60,20 @@ test("a fence's lines are one thin line each; clearing disposes everything", () 
 test("wiring: ViewerModule loads the traces on first use and keeps the #1980 guard", () => {
   const v = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.ok(v.includes("const group = sectionLinesGroupRef.current;\n    if (!group || buildDefer.skip()) return; // #1980"));
-  assert.match(v, /import\("\.\.\/lib\/viewer\/sectionTraces\.js"\)\.then\(\(m\) => \{ if \(live\) \{ m\.buildSectionTraces\(group, want \? sections : \[\]/);
+  assert.match(v, /import\("\.\.\/lib\/viewer\/sectionTraces\.js"\)\.then\(\(m\) => \{ if \(live\) \{ m\.buildSectionTraces\(group, want \? \[\.\.\.\(sections \|\| \[\]\), \.\.\.\(bentSections \|\| \[\]\)\.filter/);
   assert.ok(!/width \* 2\.6/.test(v), "the ribbon code is gone from ViewerModule");
   // #3246 — the end labels sized and decluttered each frame like the hole labels
   assert.match(v, /const sl = sectionLinesGroupRef\.current\?\.userData\.labels; if \(sl\?\.children\.length\) \{ fitScreenLabels\(sl, camera, mount\.clientHeight\); declutterHoleLabels\(sl, camera, mount\.clientWidth, mount\.clientHeight[^\n]*\); \}/);
+});
+
+test("#3678 a saved bent section's line follows its bends, ticked and named at its two ends", () => {
+  const g = new THREE.Group();
+  const vertices = [{ x: 1000, y: 2000 }, { x: 1100, y: 2000 }, { x: 1100, y: 2100 }];
+  buildSectionTraces(g, [{ name: "Road", vertices, ax: 1000, ay: 2000, bx: 1100, by: 2100 }], { origin, terrain: null, collars });
+  const lines = g.children.filter((c) => c.isLine2);
+  assert.equal(lines.length, 2 * 3);
+  const d = lines[0].geometry.attributes.instanceStart.data.array; // [x, y, z] of each segment's ends, scene frame
+  const corner = []; for (let i = 0; i < d.length; i += 3) if (Math.abs(d[i] - 100) < 1e-6 && Math.abs(d[i + 2]) < 1e-6) corner.push(i);
+  assert.ok(corner.length, "the line passes through the bend");
+  assert.equal(g.userData.labels.children.length, 2);
 });

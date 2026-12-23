@@ -17289,5 +17289,11 @@
   "3D DXF: on the section line, in project coordinates": "DXF ثلاثي الأبعاد: على خط المقطع، بإحداثيات المشروع",
   "Too many blocks for DXF: {names}": "كتل كثيرة جدًا على DXF: {names}",
   "3D DXF": "DXF ثلاثي الأبعاد",
-  "Needs {n} samples.": "يلزم {n} عينات."
+  "Needs {n} samples.": "يلزم {n} عينات.",
+  "Bent line": "خط منكسر",
+  "View only.": "للعرض فقط.",
+  "Click points.": "انقر النقاط.",
+  "Turn over 90°.": "انعطاف فوق 90°.",
+  "Legs too short.": "الأضلاع قصيرة جدًا.",
+  "other CRS": "نظام إحداثيات آخر"
 }

@@ -22,7 +22,7 @@ function labelOf(key) {
     case "layerGroups": return tr("layer groups");
     case "layoutPages": return tr("Layout pages");
     case "excludedIntercepts": case "softIntercepts": case "interceptSets": return tr("intercepts");
-    case "sections": case "sectionGroups": return tr("sections");
+    case "sections": case "sectionGroups": case "bentSections": return tr("sections");
     case "plannedHoles": return tr("planned holes");
     case "designLines": return tr("design lines"); // #1754
     case "designStrings": return tr("design strings"); // #1876

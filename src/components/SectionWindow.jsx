@@ -16,6 +16,7 @@ import { groupSectionLegend, sectionAssayLegend, sectionMineralLegend, sectionMo
 import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization group name
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // sectionKeyFurniture: TASKS.csv #2523
+import { sectionPath, atDistance, liftedPieces } from "../lib/sectionPath.js"; // TASKS.csv #3678
 import { sectionHeaderLayout, stackEndLabels } from "../lib/sectionHeader.js"; // TASKS.csv #3410
 import { signedOffset } from "../lib/sectionCorridor.js"; // TASKS.csv #1231
 import { colors, printPt, printPx, PLACED_W } from "../lib/theme.js"; // TASKS.csv #1121 — colors.planned, the planned-hole colour of every view; print scale: #1090
@@ -630,9 +631,12 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   if (!data) return <div style={{ padding: 20, color: "#55606e", fontFamily: "'Exo 2', system-ui, sans-serif" }}>{tr("Waiting for data…")}</div>;
 
   return (
-    <div style={{ height: tabId ? "100%" : "100vh", background: "#ffffff", color: "#1a2028", fontFamily: "'Exo 2', system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
+    <div data-bent={data.bent ? "" : undefined} style={{ height: tabId ? "100%" : "100vh", background: "#ffffff", color: "#1a2028", fontFamily: "'Exo 2', system-ui, sans-serif", display: "flex", flexDirection: "column" }}>
+      {/* TASKS.csv #3678 — view only so far: no drawing, planning, stepping, extent or Layout snapshot on a bent line, and what it leaves out is said */}
+      {data.bent && <><style>{`[data-bent] [data-section-group-row="draw"], [data-bent] [data-bent-off] { display: none !important; }`}</style>
+        <div role="note" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("View only.")}</div></>}
       <div ref={toolbarRef} className="ge-section-toolbar" style={{ padding: "10px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-lg)", color: "#8a6a1f", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, boxSizing: "border-box", ...(drawing && toolbarHeight.current ? { height: toolbarHeight.current } : null) }}>
-        <span>{data.title || tr("Cross-section")} <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)", marginLeft: 8 }}>{tr("azimuth {v}° · buffer ±{v2}m", { v: data.section?.azimuth?.toFixed(0), v2: inM(data.section?.corridor, data.section) })}</span></span>
+        <span>{data.title || tr("Cross-section")} <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)", marginLeft: 8 }}>{data.bent ? `±${inM(data.section?.corridor, data.section)}m` : tr("azimuth {v}° · buffer ±{v2}m", { v: data.section?.azimuth?.toFixed(0), v2: inM(data.section?.corridor, data.section) })}</span></span>
         <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span style={{ color: "#65717e", fontSize: "var(--font-size-sm)" }}>{tr("{v} · {v2} · {v3} · {v4}{v5}{v6}", { v: countText(data.holes?.length, "{n} hole", "{n} holes"), v2: countText(drawnIntervalCount(data.intervals, data.mineralBars), "{n} interval", "{n} intervals") /* #4008 — bars count too */, v3: countText(data.points?.length, "{n} point", "{n} points"), v4: countText(data.planes?.length, "{n} structure", "{n} structures") /* #3280 — '1 holes' */, v5: data.elevationProfile?.length > 1 ? tr(" · terrain profile") : "", v6: data.voxelSlices?.length ? ` · ${data.voxelSlices.map((v) => v.name).join(", ")}` : "" })}{data.scatterCounts && (data.scatterCounts.geophys || data.scatterCounts.samples) ? tr(" · {g} geophysics points · {s} surface samples", { g: data.scatterCounts.geophys.toLocaleString(), s: data.scatterCounts.samples.toLocaleString() }) : ""}</span>
           {stepping && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Building the section…")}</span>}{/* #2210 */}
@@ -642,7 +646,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("Narrow buffer or raise VE.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
           {fitWhole && fitTextPx != null && fitTextPx < 7 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }} title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
           <span data-section-group-row="output" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <button onClick={() => snapshotToLayout()} className="gs-btn gs-btn--sm gs-btn--primary">
+          <button data-bent-off="" onClick={() => snapshotToLayout()} className="gs-btn gs-btn--sm gs-btn--primary">
             <Camera size={14} /> {snapped ? tr("Sent ✓") : tr("Snapshot to Layout")}
           </button>
             <SectionToolbarGroup id="output" summary={tr("Export")} align="right">
@@ -720,7 +724,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
               style={{ width: 52, fontSize: "var(--font-size-sm)" }} aria-label={tr("Buffer ±")} />{` ${unitName(data.section)}`}
           </label>
           {/* TASKS.csv #4315 — the drawn extent; blank (the placeholder): Auto */}
-          <span data-section-extent="" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }}>
+          <span data-section-extent="" data-bent-off="" style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-sm)", color: "#55606e" }}>
             {[["lengthM", "Length", data.section?.lengthM, 50], ["zTop", "Top", data.section?.zTop, 10], ["zBottom", "Bottom", data.section?.zBottom, 10]].map(([k, label, v, step]) => (
               <label key={k} style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr(label)}
                 <NumberInput allowEmpty min={k === "lengthM" ? 1 : null} step={step} value={v == null ? null : k === "lengthM" ? v : v + rlOffW} placeholder={tr("Auto")} onChange={(n) => setExtent(k, n)} style={{ width: 52, fontSize: "var(--font-size-sm)" }} />
@@ -788,7 +792,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       </div>
 
       {/* TASKS.csv #395 — planned-hole design bar */}
-      <div className="ge-section-chips" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "6px 16px", borderBottom: "1px solid #e6e8eb", fontSize: "var(--font-size-sm)" }}>
+      <div className="ge-section-chips" data-bent-off="" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "6px 16px", borderBottom: "1px solid #e6e8eb", fontSize: "var(--font-size-sm)" }}>
         {!planning ? (
           <><button onClick={startPlanning} disabled={!!noAim} className="gs-btn gs-btn--sm" title={noAim || tr("Click the collar (snapped to the ground profile when there is one), then the target — gives azimuth, dip and length for a new planned hole")}><Crosshair size={14} />{" "}{tr("Plan a hole")}</button>
           {/* TASKS.csv #5362 */}
@@ -968,6 +972,9 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
   const along = (x, y) => (x - ax) * ux + (y - ay) * uy;
+  // TASKS.csv #3678 — a bent line is drawn unrolled: the world position of a distance along it, for the two end labels
+  const bent = data.bent, bentPath = bent ? sectionPath(bent.points) : null;
+  const endXY = (l) => (bentPath ? atDistance(bentPath, l) : { x: ax + l * ux, y: ay + l * uy });
 
   let minL = 0, maxL = len, minZ = Infinity, maxZ = -Infinity;
   holes.forEach((h) => h.trace.forEach((p) => { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }));
@@ -1006,7 +1013,7 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
   const vExag = vExagIn ?? autoVE ?? 1;
   // TASKS.csv #1256 — at a large text size the subtitle ran past the frame and the PNG cut the sentence
   const azDeg = Number(section.azimuth ?? (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360); // #2308 — and the side it is seen from: the start is on the left, so the reader faces the azimuth - 90°
-  const subtitleLines = wrapText(tr(rlOff ? "Azimuth {v}° · looking {look} · {v2}{v3} · RL in m" : "Azimuth {v}° · looking {look} · {v2}{v3} · elevation in m", { v: azDeg.toFixed(0), look: bearingText(azDeg - 90), v2: vExag && vExag * unitOf(section) !== 1 ? tr("{vExag}x vertical exaggeration", { vExag: unitOf(section) === 1 ? vExag : +(vExag * unitOf(section)).toPrecision(2) }) : tr("no vertical exaggeration"), v3: section.corridor ? tr(" · data within ±{corridor} m of the line (dashed = trace projected from further away)", { corridor: inM(section.corridor, section) }) : "" }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))));
+  const subtitleLines = wrapText(bent ? (rlOff ? tr("RL (m)") : tr("Elevation (m)")) : tr(rlOff ? "Azimuth {v}° · looking {look} · {v2}{v3} · RL in m" : "Azimuth {v}° · looking {look} · {v2}{v3} · elevation in m", { v: azDeg.toFixed(0), look: bearingText(azDeg - 90), v2: vExag && vExag * unitOf(section) !== 1 ? tr("{vExag}x vertical exaggeration", { vExag: unitOf(section) === 1 ? vExag : +(vExag * unitOf(section)).toPrecision(2) }) : tr("no vertical exaggeration"), v3: section.corridor ? tr(" · data within ±{corridor} m of the line (dashed = trace projected from further away)", { corridor: inM(section.corridor, section) }) : "" }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))));
   if (holes.some((h) => h.assumed?.length)) subtitleLines.push(...wrapText(tr("Pale sleeve: no survey station, path assumed."), Math.floor((W - 2 * PAD) / (0.56 * fs(10))))); // #4174
   // TASKS.csv #1637 — which ribbon is which: 5-6 parallel ribbons per hole had no key on the section itself
   { const rib = ribbonOrder(intervals); if (rib.length > 1) subtitleLines.push(...wrapText(tr("Ribbons on each hole, left to right: {list}", { list: rib.join(" · ") }), Math.floor((W - 2 * PAD) / (0.56 * fs(10))))); }
@@ -1225,7 +1232,8 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
       ))}
       {(() => { // the frame's ends (#2979); #3410 — the right one a line lower when the two would overprint (a narrow re-drawn section)
         const zoomed = win.k > 1; // #4009 — zoomed, the corners are the window's, not the section's ends (no A / B)
-        const left = `${zoomed ? "" : "A  "}${Math.round(ax + win.L0 * ux).toLocaleString()} E  ${Math.round(ay + win.L0 * uy).toLocaleString()} N`, right = `${Math.round(ax + win.L1 * ux).toLocaleString()} E  ${Math.round(ay + win.L1 * uy).toLocaleString()} N${zoomed ? "" : "  B"}`; // A / B: #3977, as the overview names the ends
+        const e0 = endXY(win.L0), e1 = endXY(win.L1); // #3678: along the bends too
+        const left = `${zoomed ? "" : "A  "}${Math.round(e0.x).toLocaleString()} E  ${Math.round(e0.y).toLocaleString()} N`, right = `${Math.round(e1.x).toLocaleString()} E  ${Math.round(e1.y).toLocaleString()} N${zoomed ? "" : "  B"}`; // A / B: #3977, as the overview names the ends
         const y = H - PAD + 4 + fs(26), stack = stackEndLabels(left, right, W, PAD, fs(10));
         // TASKS.csv #3574 (3) (Fireweed rehearsal) — no scale on screen (the ratio came only on the Layout sheet): a bar of a round length (1, 2 or 5 x
         // 10^n m, about a seventh of the frame) between the two end labels, on screen only (Layout draws its own bound scale bar), where it fits
@@ -1291,7 +1299,7 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
           <g key={hi} clipPath={`url(#${plotClipId})`}>{/* #1205 — a hole at the start of the line ran over the elevation axis */}
             {sleeves.map((seg, si) => <polyline key={`as${si}`} data-assumed="" points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#c9d3df" strokeWidth={Math.max(6, holeWidth + 4)} strokeOpacity="0.8" strokeLinecap="round"><title>{`${h.hole_id}: ${tr("no survey station: {list} m, path assumed", { list: `${Math.round(h.assumed[si].from)}–${Math.round(h.assumed[si].to)}` })}`}</title></polyline>)}
             {h.highlighted && solid.map((seg, si) => <polyline key={`hl${si}`} data-highlighted="" points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#ff1fa8" strokeWidth={Math.max(5, holeWidth + 4)} strokeOpacity="0.6" strokeLinecap="round" />)}{/* TASKS.csv #4319 — the highlighted hole's halo, under its trace and intervals */}
-            {runs && <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="#9aa5b3" strokeWidth="1" strokeDasharray="4 3"><title>{tr("{hole_id}: outside the ±{corridor} m buffer — projected onto the section, no data drawn here", { hole_id: h.hole_id, corridor: section.corridor })}</title></polyline>}
+            {runs && (h.breaks?.length ? liftedPieces(pts, h.trace, h.breaks) : [pts]).map((piece, pi) => <polyline key={`out${pi}`} points={piece.map((p) => p.join(",")).join(" ")} fill="none" stroke="#9aa5b3" strokeWidth="1" strokeDasharray="4 3"><title>{tr("{hole_id}: outside the ±{corridor} m buffer — projected onto the section, no data drawn here", { hole_id: h.hole_id, corridor: section.corridor })}</title></polyline>)}
             {solid.map((seg, si) => <polyline key={si} points={seg.map((p) => p.join(",")).join(" ")} fill="none" stroke="#445064" strokeWidth="1.2"><title>{`${h.hole_id}${off ? tr(": {off} from the section line", { off }) + " " + tr("(+ is away from the viewer, − towards)") /* TASKS.csv #3775 (5) — which side is plus */ : ""}`}</title></polyline>)}
             {/* TASKS.csv #897 — the offset in view, not only in the tooltip, when the hole is more than 5 m off the section */}
             {off && Math.max(Math.abs(h.minOffset), Math.abs(h.maxOffset)) > 5 && (() => { const end = solid.length ? solid[solid.length - 1].at(-1) : pts.at(-1); if (end && inPlot(end)) floatLabels.push({ key: `off${hi}`, text: off, size: fs(9), fill: "#7a8494", prio: 2, optional: true /* #1536 */, cands: [{ x: end[0] + 4, y: end[1] + fs(10), anchor: "start" }, { x: end[0] - 4, y: end[1] + fs(10), anchor: "end" }, { x: end[0] + 4, y: end[1] + fs(21), anchor: "start" }, { x: end[0] - 4, y: end[1] + fs(21), anchor: "end" }, { x: end[0] + 6, y: end[1] - 4, anchor: "start" }] }); return null; })() /* #1134 */}
@@ -1648,6 +1656,11 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
         {(() => { const shown = floatLabels.filter((l) => { const k = floatLabelKind(l.key); return !k || show[k]; }) /* #3968 — the kinds turned off are not placed, nor counted as left out */; const rl = resolveLabels(shown, [...holeLabelBoxes, ...axisLabelBoxes], { bounds: [PAD, W - PAD] /* #3552 — the frame's width, not the page's: an EOH / offset tag near a hole's end started left of the frame */, yBounds: [2, totalH - 2], widthOf: floatWidth, strictBounds: true }); leftOutRef.current += shown.filter((l) => l.optional).length - rl.filter((l) => l.optional).length; return rl; })().map((l) => <React.Fragment key={l.key}>{l.leaderFrom && <line x1={l.leaderFrom.x} y1={l.leaderFrom.y} x2={l.x} y2={l.y - l.size / 2} stroke="#7a8494" strokeWidth="0.5" /> /* #1144 — moved off its spot */}{haloBox(l.text, l.x, l.y, l.size, l.anchor, undefined, floatWidth(l.text, l.size))}<text x={l.x} y={l.y} fill={l.fill} fontSize={l.size} fontWeight={l.weight} textAnchor={l.anchor}>{l.text}</text></React.Fragment>)}
       </g>
       </g>{/* #4172 */}
+      {/* TASKS.csv #3678 — each bend, with the azimuth of the leg that starts there */}
+      {bent && [0, ...bent.bends].map((d, i) => (d >= win.L0 && d <= win.L1) && <g key={`bend${i}`} data-bend="">
+        {i > 0 && <line x1={sx(d)} y1={PAD} x2={sx(d)} y2={H - PAD} stroke="#65717e" strokeWidth="1" strokeDasharray="6 4" />}
+        <text x={sx(d) + 4} y={PAD + fs(10)} fill="#55606e" fontSize={fs(10)}>{`${String(Math.round(bent.azimuths[i]) % 360).padStart(3, "0")}°`}</text>
+      </g>)}
       <text x={W / 2} y={H - fs(14)} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section ({u})", { u: unitName(section) })}</text>
       <text x={fs(16)} y={H / 2} fill="#55606e" fontSize={fs(11)} textAnchor="middle" transform={`rotate(-90 ${fs(16)} ${H / 2})`}>{rlOff ? tr("RL (m)") : tr("Elevation (m)")}</text>
     </svg>

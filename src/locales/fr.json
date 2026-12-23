@@ -17289,5 +17289,11 @@
   "3D DXF: on the section line, in project coordinates": "DXF 3D : sur la ligne de coupe, en coordonnées du projet",
   "Too many blocks for DXF: {names}": "Trop de blocs pour le DXF : {names}",
   "3D DXF": "DXF 3D",
-  "Needs {n} samples.": "Il faut {n} échantillons."
+  "Needs {n} samples.": "Il faut {n} échantillons.",
+  "Bent line": "Ligne brisée",
+  "View only.": "Lecture seule.",
+  "Click points.": "Cliquez des points.",
+  "Turn over 90°.": "Virage de plus de 90°.",
+  "Legs too short.": "Segments trop courts.",
+  "other CRS": "autre SCR"
 }
