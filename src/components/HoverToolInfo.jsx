@@ -115,17 +115,21 @@ export default function HoverToolInfo({ title, text, width = 240, align = "left"
   const anchorRef = useRef(null);
   const { handlers, descId, card } = useToolInfo({ anchorRef, title, text, suppress, align, width });
 
+  // TASKS.csv #5444 — a button that shows words is named by them (voice control presses it by what it shows, in any language); the heading,
+  // when it says something else, leads the description instead
+  const words = React.isValidElement(children) ? React.Children.toArray(children.props.children).find((c) => c?.props?.className === "ge-ribbon-label")?.props.children : null;
+  const more = words && title && title !== words ? `${trText(title)}. ` : "";
   const child = React.isValidElement(children)
     ? React.cloneElement(children, {
-        "aria-label": children.props["aria-label"] || title || undefined,
-        "aria-describedby": text ? descId : undefined,
+        "aria-label": children.props["aria-label"] || (words ? undefined : title) || undefined,
+        "aria-describedby": text || more ? descId : undefined,
       })
     : children;
 
   return (
     <span ref={anchorRef} style={{ position: "relative", display: "inline-flex", alignItems: "center" }} {...handlers}>
       {child}
-      {text && <span id={descId} style={srOnly}>{trText(text)}</span>}
+      {(text || more) && <span id={descId} style={srOnly}>{`${more}${text ? trText(text) : ""}`}</span>}
       {card}
     </span>
   );

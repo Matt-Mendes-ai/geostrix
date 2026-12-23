@@ -72,3 +72,27 @@ test("the hole words put Import drilling first, and outliers the anomaly score",
   }
   for (const q of ["outliers", "outlier", "anomalies"]) assert.equal(top(q)[0], "Anomaly score", `${q} -> ${top(q).join(" | ")}`);
 });
+
+// TASKS.csv #5446 — the words that still found nothing: what draws contours, the marks of a page, and two plain phrases
+const MORE = [["contours", ["Terrain", "GeoTIFF / GXF"]], ["north arrow", ["Add"]], ["scale bar", ["Add"]], ["legend", ["Add"]], ["create a cross section", ["Draw section"]], ["composite assays", ["Compositing"]]];
+test("#5446 contours, the page's marks and the two phrases", () => {
+  for (const [q, wants] of [...MORE, ["contour", ["Terrain", "GeoTIFF / GXF"]]]) {
+    const got = rank(q, ALL, { lang: "en" }).slice(0, 5).map((c) => c.name);
+    for (const want of wants) assert.ok(got.includes(want), `${q} -> ${got.join(" | ") || "nothing"}`);
+  }
+});
+
+test("#5446 the same in the other four languages", () => {
+  const typed = {
+    es: ["curvas de nivel", "flecha norte", "barra de escala", "leyenda", "crear una sección", "compositar ensayos"],
+    pt: ["curvas de nível", "seta norte", "barra de escala", "legenda", "criar uma seção", "compositar análises"],
+    fr: ["courbes de niveau", "flèche nord", "barre d'échelle", "légende", "créer une coupe", "composites des analyses"],
+    ar: ["خطوط الكنتور", "سهم الشمال", "مقياس الرسم", "مفتاح الخريطة", "إنشاء مقطع", "تركيب التحاليل"],
+  };
+  for (const [lang, queries] of Object.entries(typed)) {
+    queries.forEach((q, i) => {
+      const got = rank(q, ALL, { lang, tr: es(lang) }).slice(0, 8).map((c) => c.name);
+      assert.ok(MORE[i][1].some((want) => got.includes(want)), `${lang} ${q} -> ${got.join(" | ") || "nothing"}`);
+    });
+  }
+});
