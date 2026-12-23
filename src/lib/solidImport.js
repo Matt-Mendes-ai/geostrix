@@ -41,7 +41,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 export function createOBJMeshParser() {
   let pos = new Float64Array(3072), nv = 0;
   const parts = [];
-  let cur = null, quads = 0, ngons = 0;
+  let cur = null, quads = 0, ngons = 0, badRefs = 0, flat = 0; // TASKS.csv #5463 — faces that lost a vertex or gave no triangle are said, not dropped quietly
   const newPart = (name) => { cur = { layer: name, idx: [], map: new Map(), local: [] }; parts.push(cur); };
   const localIndex = (g) => { let l = cur.map.get(g); if (l === undefined) { l = cur.local.length; cur.local.push(g); cur.map.set(g, l); } return l; };
   const lines = lineFeeder((raw) => {
@@ -57,20 +57,25 @@ export function createOBJMeshParser() {
       const name = line.slice(2).trim() || "default";
       if (!cur || cur.idx.length) newPart(name); else cur.layer = name; // an empty part just takes the new name
     } else if (line.startsWith("f ")) {
-      const refs = line.slice(2).trim().split(/\s+/).map((tok) => {
+      const toks = line.slice(2).trim().split(/\s+/), refs = toks.map((tok) => {
         const n = parseInt(tok.split("/")[0], 10);
         if (!Number.isFinite(n) || n === 0) return null;
         return n > 0 ? n - 1 : nv + n; // 1-based, or negative = relative to the end
       }).filter((n) => n != null && n >= 0 && n < nv);
+      const bad = refs.length < toks.length || refs.length < 3;
+      if (bad) badRefs++;
       if (refs.length < 3) return;
       if (refs.length === 4) quads++;
       if (refs.length > 4) ngons++;
       if (!cur) newPart("default");
+      let made = 0;
       for (let k = 1; k + 1 < refs.length; k++) {
         const a = refs[0], b = refs[k], c = refs[k + 1];
         if (a === b || b === c || a === c) continue; // degenerate — no area, no usable normal
         cur.idx.push(localIndex(a), localIndex(b), localIndex(c));
+        made++;
       }
+      if (!made && !bad) flat++;
     }
   });
   return {
@@ -84,7 +89,7 @@ export function createOBJMeshParser() {
       });
       if (!nv || !out.length) throw new Error(tr("No `v` and `f` lines this importer could read."));
       const triangleCount = out.reduce((s, p) => s + p.indices.length / 3, 0);
-      return { parts: out, triangleCount, vertexCount: out.reduce((s, p) => s + p.positions.length / 3, 0), quads, ngons };
+      return { parts: out, triangleCount, vertexCount: out.reduce((s, p) => s + p.positions.length / 3, 0), quads, ngons, badRefs, flat };
     },
   };
 }
@@ -126,7 +131,7 @@ function describe(format, m) {
   const layers = m.parts.length > 1 ? `, ${m.parts.length} ${format === "DXF" ? "layers" : "objects"}` : "";
   // TASKS.csv #3817 (#3815 (2), (6)) — the count with its separators (project text: English), and the faces left out said: '3104 3DFACE entities' beside '2,890 triangles' left 214 unexplained
   if (format === "DXF") return `${m.nFaceEntities.toLocaleString("en-US")} 3DFACE entit${m.nFaceEntities === 1 ? "y" : "ies"}${m.nFlatFaces ? ` (${m.nFlatFaces.toLocaleString("en-US")} with no area left out: their corners weld to a line or a point)` : ""}${m.nPolyfaceMeshes ? `, ${m.nPolyfaceMeshes.toLocaleString("en-US")} polyface mesh${m.nPolyfaceMeshes === 1 ? "" : "es"}` : ""}${layers}`;
-  return `${m.quads ? `${m.quads} quad(s) triangulated` : "all faces triangular"}${m.ngons ? `, ${m.ngons} n-gon(s) fan-triangulated` : ""}${layers}`;
+  return `${m.quads ? `${m.quads} quad(s) triangulated` : "all faces triangular"}${m.ngons ? `, ${m.ngons} n-gon(s) fan-triangulated` : ""}${layers}${m.badRefs ? `, ${m.badRefs.toLocaleString("en-US")} face(s) with a bad vertex number` : ""}${m.flat ? `, ${m.flat.toLocaleString("en-US")} face(s) with no area left out` : ""}`;
 }
 
 // TASKS.csv #1991 — a Leapfrog .msh (text header + binary triangles / vertices), one part named after the file
