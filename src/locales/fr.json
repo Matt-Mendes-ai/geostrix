@@ -17305,6 +17305,6 @@
   "{fileName}: check earlier rows in {holes} are metres.": "{fileName} : vérifiez que les lignes existantes dans {holes} sont en mètres.",
   "{cols} in feet: check Source CRS.": "{cols} en pieds : vérifiez le SCR source.",
   "{fileName}: elevations in feet?": "{fileName} : altitudes en pieds ?",
-  "{table}: check CRS, then move {n} hole(s) up to {d} {unit}?": "{table} : vérifiez le SCR, puis déplacer {n} sondage(s) jusqu'à {d} {unit} ?",
+  "{table}: move {n} hole(s) by up to {d} {unit}? Check the CRS first.": "{table} : déplacer {n} sondage(s) de jusqu'à {d} {unit} ? Vérifiez d'abord le SCR.",
   "{name}: replace your edits?": "{name} : remplacer vos modifications ?"
 }

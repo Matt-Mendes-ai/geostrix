@@ -17305,6 +17305,6 @@
   "{fileName}: check earlier rows in {holes} are metres.": "{fileName}: تحقق من أن الصفوف السابقة في {holes} بالمتر.",
   "{cols} in feet: check Source CRS.": "{cols} بالأقدام: تحقّق من نظام الإحداثيات المصدر.",
   "{fileName}: elevations in feet?": "{fileName}: هل المناسيب بالأقدام؟",
-  "{table}: check CRS, then move {n} hole(s) up to {d} {unit}?": "{table}: تحقق من نظام الإحداثيات، ثم هل تنقل {n} من ثقوب الحفر حتى {d} {unit}؟",
+  "{table}: move {n} hole(s) by up to {d} {unit}? Check the CRS first.": "{table}: هل تنقل {n} من ثقوب الحفر بما يصل إلى {d} {unit}؟ تحقق من نظام الإحداثيات أولاً.",
   "{name}: replace your edits?": "{name}: هل تستبدل تعديلاتك؟"
 }
