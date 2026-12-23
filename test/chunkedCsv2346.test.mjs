@@ -82,5 +82,5 @@ test("a file over 512 MB goes to the worker in parts, with the file itself, afte
   assert.match(t, /if \(inParts\) \{ \/\/ #2346/);
   assert.match(t, /worker\.postMessage\(\{ file, opts: \{ \.\.\.opts, chunked: true \} \}\);/);
   const w = readFileSync(new URL("../src/lib/tabular.worker.js", import.meta.url), "utf8");
-  assert.match(w, /if \(file && opts\.chunked\) \{\s*parseTableChunks\(fileChunks\(file\), opts\)/);
+  assert.match(w, /if \(file && opts\.chunked\) \{\s*parseTableChunks\(\(\) => fileChunks\(file\), opts\)/);
 });

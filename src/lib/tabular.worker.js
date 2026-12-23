@@ -15,7 +15,7 @@ async function sendRows(out) {
 self.onmessage = (e) => {
   const { buf, opts = {}, file } = e.data || {};
   if (file && opts.chunked) {
-    parseTableChunks(fileChunks(file), opts).then(sendRows).catch((err) => self.postMessage({ type: "error", message: err?.message || String(err) }));
+    parseTableChunks(() => fileChunks(file), opts).then(sendRows).catch((err) => self.postMessage({ type: "error", message: err?.message || String(err) }));
     return;
   }
   try {
