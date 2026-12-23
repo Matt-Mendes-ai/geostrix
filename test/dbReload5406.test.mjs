@@ -72,7 +72,7 @@ test("#5406 an old record in a project whose CRS changed since: the reload asks 
   const no = await app(start());
   await no.reload();
   assert.equal(asks.said.length, 1, no.state.notices.join(" | "));
-  assert.match(asks.said[0], /collar_tbl: move 2 hole\(s\) up to [\d,.]+ m\? Check the CRS\./);
+  assert.match(asks.said[0], /collar_tbl: check CRS, then move 2 hole\(s\) up to [\d,.]+ m\?/);
   assert.deepEqual(places(no.state.collars), places(held), "declined: nothing moved");
   assert.match(no.state.notices.at(-1).text, /Nothing was imported/);
   asks.said.length = 0; asks.answer = true;

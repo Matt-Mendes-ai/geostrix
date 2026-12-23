@@ -15,7 +15,7 @@ import { parseTableOrWorkbook, isXlsxName } from "../lib/xlsx.js"; // TASKS.csv 
 import { structureRowsFromSamples } from "../lib/structureTable.js"; // TASKS.csv #3869 (#3842)
 import { colorForLithology, CATEGORICAL_SAFE_COLORS, hashColor, colorForVoxelValue, LAYER_META } from "../lib/layers.js"; // colours: #1091; LAYER_META: #2915
 import { num, guessColumn, TARGET_SCHEMAS } from "../lib/layersImport.js"; // TASKS.csv #3590
-import { assayUnitPlan, readUnitRow, hasFeet, feetNames, unitFactor } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { assayUnitPlan, readUnitRow, hasFeet, feetNames, unitFactor, convertedNote, unitRowNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 import { inFeet } from "../lib/metreUnits.js";
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #1091 — the grade ramp block models use (#702) // TASKS.csv #508; guessColumn #600 — blank / "NA" -> NaN, never 0
 import { didYouMean } from "../lib/holeIds.js"; // TASKS.csv #541
@@ -526,7 +526,7 @@ export default function GeochemModule() {
         if (!data.length) { setNotices((p) => [...p, tableProblem(file, "rows")]); return; }
         if (note) setNotices((p) => [...p, `${file.name}:${note}`]);
         const unitRow = readUnitRow(t.headers, data); // TASKS.csv #5400 — "m,m,ppm" under the header is not a sample
-        if (unitRow) { file.rowUnits = unitRow.units; setNotices((p) => [...p, tr("{fileName}: units row read.", { fileName: file.name })]); }
+        if (unitRow) { file.rowUnits = unitRow.units; setNotices((p) => [...p, unitRowNote(file.name)]); }
         openTable(file, t.headers, unitRow ? unitRow.rows : data, isPxrf, preset); // #611 — a columnar row has no own keys (was Object.keys(data[0]))
     });
   };
@@ -972,19 +972,19 @@ export default function GeochemModule() {
     if (changed.length) {
       const ok = await askConfirm(
         tr("{n} hole(s) in this file have different sample intervals from the assays already loaded (e.g. {examples}).", { n: changed.length, examples: changed.slice(0, 3).map((h) => tr("{hole}: old {interval} not in the file", { hole: h.hole_id, interval: h.example })).join("; ") + (changed.length > 3 ? "; …" : "") }) + "\n\n" +
-        (feet ? tr("These depths were converted from feet.") + "\n\n" : "") + // #5400 — the old rows may be the same ones, read as metres
+        (feet ? convertedNote(feetNames(unitPlan)) + "\n\n" : "") + // #5400 — the old rows may be the same ones, read as metres
         tr("OK — REPLACE those holes' assays with this file's; {n} sample(s) not in it will go.", { n: changed.reduce((a, h) => a + h.stale, 0).toLocaleString() }) + "\n" +
         tr("Cancel — keep both (intercepts and statistics then see old and new intervals)."));
       if (ok) replaceHoles = changed;
       // #5400 — kept beside each other, those holes may hold a feet reading and a metre one of the same core: named
-      else if (feet) setNotices((p) => [...p, notice("{fileName}: old and converted intervals both kept in {holes}. Re-import and replace.", { fileName: modal.fileName || "", holes: changed.slice(0, 8).map((h) => h.hole_id).join(", ") + (changed.length > 8 ? "…" : "") })]);
+      else if (feet) setNotices((p) => [...p, notice("{fileName}: duplicate intervals in {holes}: re-import and replace.", { fileName: modal.fileName || "", holes: changed.slice(0, 8).map((h) => h.hole_id).join(", ") + (changed.length > 8 ? "…" : "") })]);
     }
     const base = replaceHoles.length ? dropHoleAssays(assays, replaceHoles) : assays;
     // #583 — merged ONCE (it was run twice, ~0.3 s each on 190,000 rows); recomputed only if the store moved on
     const mergeRes = mergeAssayRows(base, rows, { replaceOwn: true }); // #5378
     const { merged: mergedCount, repeatedInFile } = mergeRes;
     const chg = assayChanges(assays, mergeRes.rows); // TASKS.csv #3686 — what this import changed in the assays already loaded
-    if (feet) setNotices((p) => [...p, `${modal.fileName || ""}: ${tr("{fields}: converted from feet.", { fields: feetNames(unitPlan) })}`]); // #5400
+    if (feet) setNotices((p) => [...p, `${modal.fileName || ""}: ${convertedNote(feetNames(unitPlan))}`]); // #5400
     setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows, { replaceOwn: true }).rows));
     // Existing elements keep their unit (#334); only new symbols add an entry.
     setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")

@@ -515,7 +515,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 {hintShows && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{modal.depthUnitHint.kind === "feet" ? tr("Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) }) : tr("Choose Metres if these depths are already in metres: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) })}</div>}
                 <div style={{ display: "flex", gap: 14, fontSize: "var(--font-size-base)" }}>
                   {unitChoices(headerChoice).map(([v, name]) => (
-                    <label key={v} title={v === "ft" ? tr("Converted to metres.") : undefined} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                    <label key={v} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                       <input type="radio" name="units" checked={unitsFor.mode === v} onChange={() => onChange({ ...modal, units: v })} />{" "}{name}</label>
                   ))}
                 </div>

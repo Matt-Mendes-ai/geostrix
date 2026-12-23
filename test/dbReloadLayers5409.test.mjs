@@ -62,7 +62,7 @@ test("#5409 a layer edited since the import is asked about, and kept when the an
   asks.said.length = 0; asks.answer = false;
   await a.reload();
   assert.equal(asks.said.length, 1);
-  assert.match(asks.said[0], /edited since import\. Replace it\?/);
+  assert.match(asks.said[0], /replace your edits\?/);
   assert.equal(a.state.customLayers.length, 1);
   assert.equal(a.state.customLayers[0].rows[0].hole_id, "SYN-1b", "kept");
   asks.answer = true;

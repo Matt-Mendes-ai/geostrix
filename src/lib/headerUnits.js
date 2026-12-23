@@ -100,11 +100,15 @@ export function importUnitPlan(data, crsFeet) {
 }
 const fieldName = (f) => (f === "depth" ? tr("Depth") : f === "from" ? tr("From") : f === "to" ? tr("To") : f === "length" ? tr("Length") : tr("Elevation"));
 export const feetNames = (plan) => Object.keys(plan.units).filter((f) => foot(plan.units[f])).map(fieldName).join(", ");
+// said from more than one place, each written once
+export const convertedNote = (fields) => tr("{fields}: converted from feet.", { fields });
+export const askLine = (plan) => tr("{fields}: feet or metres?", { fields: plan.ask.map(fieldName).join(", ") });
+export const unitRowNote = (fileName) => tr("{fileName}: units row read.", { fileName });
 // The dialog's line, with the whole account as its tooltip. The line names only what is not plain metres: the question, the columns read as
 // feet, and beside them one with no unit that stays metres. Both "" where nothing says feet (a metre file looks as it did).
 export function unitLine(plan, choice) {
   const nothing = { line: "", tip: "" };
-  if (plan.mode === "ask") { const ask = tr("{fields}: feet or metres?", { fields: plan.ask.map(fieldName).join(", ") }); return { line: ask, tip: ask }; }
+  if (plan.mode === "ask") { const ask = askLine(plan); return { line: ask, tip: ask }; }
   if (!hasFeet(plan) && !plan.saysFeet) return nothing;
   const own = choice === "m" || choice === "ft" ? [] : plan.unsaid;
   const marked = (f) => (own.includes(f) ? tr("{field} (no unit)", { field: fieldName(f) }) : fieldName(f));
@@ -126,7 +130,7 @@ export const assayUnitPlan = (modal, crsFeet) => unitPlan({ from: modal.mapping?
 export const askElevationUnit = (fileName) => askChoice(tr("{fileName}: elevations in feet?", { fileName }), unitChoices(false).map(([value, label]) => ({ label, value })));
 // the units a person can choose, [value, label]: the two dialogs and the terrain question
 export const unitChoices = (perHeader) => [["m", tr("Metres")], ["ft", tr("Feet")], ...(perHeader ? [["headers", tr("Per header")]] : [])];
-export const elevationNote = () => tr("Elevations converted from feet.");
+export const elevationNote = () => convertedNote(fieldName("z"));
 export const hasFeet = (plan) => Object.values(plan.units).some(foot);
 // metres per the column's unit; a US survey foot only matters for elevations
 export const unitFactor = (field, unit) => (unit === "usft" && field === "z" ? FT_US : foot(unit) ? FEET : 1);

@@ -25,7 +25,7 @@ import { terrainGroundAt } from "../../lib/viewer/geomath.js"; // #2169 — a co
 import { azimuthToGridOffset, wrap360, loadIgrf, detectAzimuthRef } from "../../lib/azimuthRef.js"; // loadIgrf: #552; detectAzimuthRef: #1647
 import { orientFromAlphaBeta, reorientAlphaBetaPicks } from "../../lib/coreOrientation.js";
 import { fitSimilarity, parseControlPoints, transformImportRows } from "../../lib/localGrid.js";
-import { importUnitPlan, readUnitRow, hasFeet, feetNames } from "../../lib/headerUnits.js"; // TASKS.csv #5400
+import { importUnitPlan, readUnitRow, hasFeet, feetNames, convertedNote, askLine, unitRowNote } from "../../lib/headerUnits.js"; // TASKS.csv #5400
 import { tieOf, fileToLocal, fileBearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288; fileBearingToLocal: #4691
 import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.csv #2491
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
@@ -831,7 +831,7 @@ export function makeImportPipeline(ctx, h) {
           `${diff.changed.length > 6 ? tr("\n  …and {v} more", { v: diff.changed.length - 6 }) : ""}\n\n` +
           tr("OK — overwrite those {changed} collar(s) with this file's values (the old ones are lost).\n", { changed: diff.changed.length }) +
           tr("Cancel — keep the existing collars and import only the {newHoles} new hole(s).", { newHoles: diff.newHoles.length }) +
-          (hasFeet(unitPlanOf(data)) ? "\n\n" + tr("These depths were converted from feet.") : "") // #5400 — the old ones may be the same, read as metres
+          (hasFeet(unitPlanOf(data)) ? "\n\n" + convertedNote(feetNames(unitPlanOf(data))) : "") // #5400 — the old ones may be the same, read as metres
         );
       }
       // #600 — merged field by field (mergeCollar): a value the file lacks never wipes the existing one, and
@@ -1133,7 +1133,7 @@ export function makeImportPipeline(ctx, h) {
   // a file's row of units, taken off; with any unit its reader states. A file with neither gets nothing added.
   const withUnitRow = (file, headers, data, meta) => {
     const row = readUnitRow(headers, data);
-    if (row) setNotices((p) => [...p, tr("{fileName}: units row read.", { fileName: fileShown(file) })]);
+    if (row) setNotices((p) => [...p, unitRowNote(fileShown(file))]);
     const rowUnits = { ...meta?.units, ...row?.units };
     return { rows: row ? row.rows : data, extra: Object.keys(rowUnits).length ? { rowUnits } : {} };
   };
@@ -1185,9 +1185,9 @@ export function makeImportPipeline(ctx, h) {
       const at = new Map((importStateRef.current.collars || []).map((c) => [String(c.hole_id), c]));
       const moves = t.rows.map((r) => { const c = at.get(String(r[data.mapping.hole_id] ?? "").trim()); return c ? Math.hypot(Number(r[data.mapping.x]) - c.x, Number(r[data.mapping.y]) - c.y) : 0; }).filter((d) => d > 1);
       const unit = isFootCrs(live()?.epsg) ? "ft" : "m", d = Math.round(moves.reduce((max, v) => Math.max(max, v), 0)).toLocaleString();
-      if (moves.length && !(await askConfirm(tr("{table}: move {n} hole(s) up to {d} {unit}? Check the CRS.", { table: data.dbSource?.table, n: moves.length.toLocaleString(), d, unit })))) return null;
+      if (moves.length && !(await askConfirm(tr("{table}: check CRS, then move {n} hole(s) up to {d} {unit}?", { table: data.dbSource?.table, n: moves.length.toLocaleString(), d, unit })))) return null;
     }
-    setNotices((p) => [...p, `${data.fileName}:${feet ? " " + tr("{fields}: converted from feet.", { fields: feetNames(plan) }) : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: from ?? live()?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
+    setNotices((p) => [...p, `${data.fileName}:${feet ? " " + convertedNote(feetNames(plan)) : ""}${grid ? tr(" {moved} collar(s) moved from the local grid to EPSG:{v} (scale {scale}, rotation {rotationDeg}° counter-clockwise from the local grid to the map, RMS {rmsM} m over {n} control points){v2}.", { moved: t.moved, v: from ?? live()?.epsg /* #2489: the CRS just chosen, never a placeholder */, scale: grid.scale.toFixed(6), rotationDeg: grid.rotationDeg.toFixed(3), rmsM: grid.rmsM.toFixed(2), n: grid.n, v2: t.turned ? tr("; {turned} azimuth(s) turned with the grid ({v}°)", { turned: t.turned, v: (-grid.rotationDeg).toFixed(3) }) : "" }) : ""}${zShift ? tr(" Elevations shifted by {zShift} m.", { zShift }) : ""}`]);
     // a project whose CRS changed since: the commit converts from the control points' own, as for any file with a Source CRS
     const moved = from && from !== Number(live()?.epsg) ? { sourceEpsg: String(from) } : {};
     return { ...out, allRows: t.rows, ...(grid ? { gridEpsg: from, ...moved } : {}) };
@@ -1197,7 +1197,7 @@ export function makeImportPipeline(ctx, h) {
     if (!replaced.appendedHoles.length || !hasFeet(unitPlanOf(data))) return;
     const added = new Set(replaced.appendedHoles), holes = new Set();
     for (const r of prev || []) if (added.has(r.hole_id) && (r.to ?? r.depth) > 1e-6) holes.add(r.hole_id);
-    if (holes.size) setNotices((p) => [...p, notice("{fileName}: added below earlier rows in {holes}: check those are metres.", { fileName, holes: [...holes].slice(0, 8).join(", ") + (holes.size > 8 ? "…" : "") })]);
+    if (holes.size) setNotices((p) => [...p, notice("{fileName}: check earlier rows in {holes} are metres.", { fileName, holes: [...holes].slice(0, 8).join(", ") + (holes.size > 8 ? "…" : "") })]);
   };
   const askCrsForCollars = async (m) => {
     const live = importStateRef.current;
@@ -1247,7 +1247,7 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #3038 — a big log read into typed columns stands for this import only as the log it was read as: the same hole and depth
     // columns, its channels, metres, no grid or shift, no row filter. Anything else reads the file again as rows, as before.
     const plan = unitPlanOf(importModal); // #5400
-    if (plan.mode === "ask") { setNotices((p) => [...p, asFailure(notice("{fileName}: choose feet or metres. Nothing was imported.", { fileName: importModal.fileName }))]); return; }
+    if (plan.mode === "ask") { setNotices((p) => [...p, errorNotice(`${importModal.fileName}: ${askLine(plan)} ${tr("Nothing was imported.")}`)]); return; }
     const feet = hasFeet(plan);
     if (modalData.logTable) {
       const chans = logChannelsFor(modalData.target, modalData.headers, modalData.allRows, modalData.mapping, modalData.logChannels);
@@ -1749,7 +1749,7 @@ export function makeImportPipeline(ctx, h) {
       // #5409 — a custom layer changed since its import (a hole renamed or removed) is replaced only on a yes
       const mine = dbLayersOf(importStateRef.current.customLayers, rec);
       const edited = mine.filter((l) => l.fromDb.stamp !== dbStamp(l.rows));
-      if (edited.length && !(await askConfirm(tr("{name}: edited since import. Replace it?", { name: edited.map((l) => l.name).join(", ") })))) { lines.push(`${label}: ${tr("Nothing was imported.")}`); continue; }
+      if (edited.length && !(await askConfirm(tr("{name}: replace your edits?", { name: edited.map((l) => l.name).join(", ") })))) { lines.push(`${label}: ${tr("Nothing was imported.")}`); continue; }
       const live = importStateRef.current;
       const before = rec.target === "collars" ? (live.collars || []).length : rec.target === "survey" ? (live.survey || []).length : rec.target === "custom" ? mine.reduce((n, l) => n + layerRowCount(l), 0) : (live.layers?.[rec.target] || []).length;
       const report = {};
