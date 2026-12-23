@@ -29,17 +29,19 @@ export function groundCollarsFor(terrain, collars) {
   return collarsLookUnderground(collars).underground ? null : collars;
 }
 
+const LEVEL_RAY = 0.1; // the ray's vertical part: about 6 degrees
+
 // ray: a THREE.Ray in scene coordinates (x = E - ox, y = Z - oz, z = oy - N); hits: the ray's hits, nearest first; origin: the scene origin;
 // groundCollars: groundCollarsFor(...). -> { x, y, z (world), on } for a drawn hit; { ..., on: null, onCollarSurface: true } on the collar surface;
-// { ..., on: null, plane: true } on the reference level (#2526: not ground); or null (the ray never meets the level)
+// { ..., on: null, plane: true } on the reference level (#2526: not ground); or null (the ray is near level or never meets it)
 export function worldPointOnGround(ray, hits, origin, groundCollars = null) {
   const o = origin;
   const near = (hits || []).find(drawn);
   if (near) { const p = near.point, hole = drillObjectOf(near.object); return { x: p.x + o.x, y: -p.z + o.y, z: p.y + o.z, on: hitLabel(near.object), ...(hole ? { onHole: hole } : {}) }; } // on: #1891; onHole: #4173 (the status bar names it)
   const d = ray.direction, r0 = ray.origin;
   let w = null;
-  if (Math.abs(d.y) > 1e-12) { const t = -r0.y / d.y; if (t >= 0) w = { x: r0.x + d.x * t + o.x, y: -(r0.z + d.z * t) + o.y, z: o.z, on: null, plane: true }; }
-  else if (Math.abs(r0.y) < 1e-9) w = { x: r0.x + o.x, y: -r0.z + o.y, z: o.z, on: null, plane: true };
+  // TASKS.csv #5535 — a ray near level meets the plane far away (a side view gave an easting 273 km from the drilling): no point then
+  if (Math.abs(d.y) >= LEVEL_RAY) { const t = -r0.y / d.y; if (t >= 0) w = { x: r0.x + d.x * t + o.x, y: -(r0.z + d.z * t) + o.y, z: o.z, on: null, plane: true }; }
   if (!groundCollars || !(d.y < 0)) return w;
   // the march (pickOnCollarSurface) runs to twice the point it is given: far enough down the ray to pass under the lowest collar
   const zLow = lowestCollar(groundCollars), tLow = Number.isFinite(zLow) ? (r0.y + o.z - zLow) / -d.y : 0;

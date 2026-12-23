@@ -17424,5 +17424,6 @@
   " The fit is WORSE than with no model: its anomaly is in the wrong place or far too strong.": " A resposta do modelo deixa o ajuste PIOR do que sem modelo nenhum: a anomalia dele está no lugar errado ou forte demais.",
   "{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.": "{k} levantamento(s) carregado(s), nenhum de campo magnético total medido ou de gravidade de Bouguer, os dois que se invertem aqui.",
   "Somewhat off today's field: some remanence is possible.": "Um pouco desviada do campo atual: alguma remanência é possível.",
-  "This Python engine has no SimPEG: update GeoStrix.": "Este motor Python não tem SimPEG: atualize o GeoStrix."
+  "This Python engine has no SimPEG: update GeoStrix.": "Este motor Python não tem SimPEG: atualize o GeoStrix.",
+  "{n} m cells": "células de {n} m"
 }

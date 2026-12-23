@@ -2299,7 +2299,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       raycasterRef.current.params.Line.threshold = Math.max(0.5, 4 * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 1)); // #2673 — a line within ~4 px is hit (was 1 m)
       const hoverHits = pickHits(raycasterRef.current);
       const worldPt = worldPointFromHits(raycasterRef.current, hoverHits);
-      if (worldPt) setCursor(worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
+      setCursor(!worldPt ? { x: null, y: null, z: null } /* #5535 */ : worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
       hoverFirstCorner(interpretGroupRef.current, interpretRef.current, worldPt, originRef.current, CLOSE_PX * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 0)); // #2682; the reach in pixels: #4254 — a click here closes the unit polygon
       // hover tooltip on layer objects — real bug fixed here: intersectObjects() is given the raw
       // mesh children directly, and Raycaster skips only an object whose OWN .visible is false: a hidden layer's intervals were
@@ -5582,7 +5582,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     }
     import("../lib/sectionDefs.js").then(({ sectionFromCentre }) => { // loaded at the first typed section: off the startup bundle
       const g = sectionFromCentre({ e, n, azimuth: Number(typedSection.azimuth) || 0, length: Number(typedSection.length) || 500 });
-      openDefinedSection(g, `Section ${Math.round(e)}E ${Math.round(n)}N az ${+g.azimuth.toFixed(1)}°`); // #4292 (8) — 267.5 read '268'
+      openDefinedSection(g, `Section ${+g.azimuth.toFixed(1)}° at ${Math.round(e)}E ${Math.round(n)}N` /* #5536: the azimuth first */); // #4292 (8) — 267.5 read '268'
     });
   };
   // TASKS.csv #3681 — a hole's own row menu (right-click a hole): its buttons, Rename and Delete

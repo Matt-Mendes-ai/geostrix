@@ -16,7 +16,7 @@ import { numberLogsFor } from "../../lib/sectionNumberData.js"; // TASKS.csv #53
 import { isMarkedQcRow } from "../../lib/qaqcCore.js"; // #5356
 import { piercePoints as surfacePierces } from "../../lib/piercePoints.js"; // TASKS.csv #1009
 import { voxelCellShown, terrainGroundAt, groundPastEnds } from "../../lib/viewer/geomath.js"; // groundPastEnds: TASKS.csv #4612
-import { sectionGrid, sameLine, unpackUnits, sectionPixels, blockSpacing, sectionZRange } from "../../lib/modelSection.js"; // TASKS.csv #759
+import { sectionGrid, sameLine, unpackUnits, sectionPixels, blockSpacing, sectionZRange, slabUnitAt } from "../../lib/modelSection.js"; // TASKS.csv #759
 import { clipSegment } from "../../lib/sectionPath.js"; // TASKS.csv #3678
 import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
@@ -59,7 +59,7 @@ export function makeSectionPayload(c) {
     if (!lb?.block) return null;
     const colorOf = (u) => (u === lb.aboveLabel || /^above the top of /.test(u) ? "#d4d4d4" : lithUnitColor(lb, u));
     const ev = secId && lb.sections?.[secId];
-    let grid, units, source;
+    let grid, units, source, cellM;
     if (ev && sameLine({ ax: a.x, ay: a.y, bx: b.x, by: b.y }, ev)) {
       const g = ev.grid;
       grid = { len: g.len, z0: g.z0, z1: g.z1, nx: g.nx, ny: g.ny, dl: g.dl, nodes: Array.from(g.ij, (k) => ({ i: k % g.nx, j: Math.floor(k / g.nx) })) };
@@ -71,18 +71,20 @@ export function makeSectionPayload(c) {
       const groundAt = relief && showTerrain ? (x, y) => terrainGroundAt(relief, x, y) : null; // TASKS.csv #927
       const tracePts = tracesRef.current.flatMap((t) => t.wx.map((x, i) => ({ x, y: t.wy[i], z: t.wz[i] })));
       const [zl, zh] = sectionZRange(tracePts, a, b, corridor, bz0 + o.z, bz1 + o.z);
-      grid = sectionGrid(a, b, zl, zh, { maxPts: 40000, minSpacing: Math.max(1, Math.min(sp.horizontal, sp.vertical) / 2), groundAt, at: c.sectionAt /* #3678 */ });
+      const cake = lb.slabs ? slabUnitAt(lb.slabs, lb.block) : null; // #5525: a layer-cake fills between its own tops
+      grid = sectionGrid(a, b, zl, zh, { ...(cake ? { maxPts: 300000, minSpacing: 0.5 } : { maxPts: 40000, minSpacing: Math.max(1, Math.min(sp.horizontal, sp.vertical) / 2) }), groundAt, at: c.sectionAt /* #3678 */ });
       if (!grid) return null;
       const above = `above the top of ${lb.units[0]?.name || "the model"} (not modelled)`;
-      units = grid.nodes.map((n) => { const u = unitAt(lb.block, n.x - o.x, n.y - o.y, n.z - o.z); return u === undefined ? null : u === null ? above : u; });
-      source = `read from the model's block (cells about ${Math.round(sp.horizontal)} x ${Math.round(sp.vertical)} m; a model run evaluates the most recent sections exactly)`;
+      units = grid.nodes.map((n) => { const u = cake ? cake(n.x - o.x, n.y - o.y, n.z - o.z) : unitAt(lb.block, n.x - o.x, n.y - o.y, n.z - o.z); return u === undefined ? null : u === null ? above : u; });
+      if (!cake) cellM = Math.round(sp.horizontal);
+      source = cake ? "filled between the model's unit tops" : `read from the model's block (cells about ${Math.round(sp.horizontal)} x ${Math.round(sp.vertical)} m; a model run evaluates the most recent sections exactly)`;
     }
     if (!units.some((u) => u != null)) return null;
     const cv = document.createElement("canvas");
     cv.width = grid.nx; cv.height = grid.ny;
     cv.getContext("2d").putImageData(new ImageData(sectionPixels(grid, units, colorOf), grid.nx, grid.ny), 0, 0);
     const seen = [...new Set(units.filter((u) => u != null))];
-    return { name: `Model: ${lb.title} (${lb.when})`, source, len: grid.len, z0: grid.z0, z1: grid.z1, dataUrl: cv.toDataURL("image/png"), legend: seen.map((u) => [`Model: ${u}`, colorOf(u)]) };
+    return { name: `Model: ${lb.title} (${lb.when})`, source, cellM, len: grid.len, z0: grid.z0, z1: grid.z1, dataUrl: cv.toDataURL("image/png"), legend: seen.map((u) => [`Model: ${u}`, colorOf(u)]) };
   };
   const buildSectionPayload = (a, b, corridor, scope = {}, secId = null) => {
     const azimuth = (Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI + 360) % 360;
