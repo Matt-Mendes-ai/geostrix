@@ -31,7 +31,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const fileRef = useRef(null);
   const [file, setFile] = useState(null); // { name, parsed }
   const [readMsg, setReadMsg] = useState(null);
-  const [o, setO] = useState({ core: "", depth: "", step: 1, honour: true, fileErr: true, pct: "", floor: "", useIp: true, ipUnits: "ms", ipPct: "", ipFloor: "", maxIter: 12, cutoff: 0.02, voxObserved: true, voxExtrapolated: false }); // vox*: #1978
+  const [o, setO] = useState({ core: "", depth: "", step: 1, honour: true, fileErr: true, pct: "", floor: "", useIp: true, ipUnits: "ms", ipPct: "", ipFloor: "", maxIter: 12, cutoff: 0.02, voxObserved: true, voxExtrapolated: true }); // vox*: #1978
   const [plan, setPlan] = useState(null);
   const [msg, setMsg] = useState(null);
   const [job, setJob] = useState(null);
@@ -116,7 +116,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion of ${base}`], ["chargeability", "ip", `Chargeability (${ipUnitLabel})`, `Chargeability (${ipUnitLabel}) — 3D inversion of ${base}`]] });
         const models = {};
         for (const m of made) { addVoxelModelToTab(token, m.model); if (!models[m.field] || m.kind === "observed") models[m.field] = m.model; }
-        setMade(models);
+        setMade({ ...models, names: made.map((m) => m.model.name) });
         const fit = result.phi_d / result.target;
         setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", {
           t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
@@ -131,7 +131,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const lbl = { width: 104, flexShrink: 0, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" };
   const inp = { ...numInput, width: 70, flex: "0 1 70px", minWidth: 0 };
   const ram = plan ? plan.peakRamBytes / 1e9 : 0;
-  const others = (field) => voxelModels.filter((m) => m.cells?.length && m.name !== made?.[field]?.name && (field === "resistivity" ? /resist|conduct|ohm|\(res\)|\(con\)|\.res|\.con|dcinv/i.test(`${m.property || ""} ${m.name}`) : /charg|\(chg\)|\.chg|ipinv|\bmx\b/i.test(`${m.property || ""} ${m.name}`)));
+  const others = (field) => voxelModels.filter((m) => m.cells?.length && !made?.names.includes(m.name) && (field === "resistivity" ? /resist|conduct|ohm|\(res\)|\(con\)|\.res|\.con|dcinv/i.test(`${m.property || ""} ${m.name}`) : /charg|\(chg\)|\.chg|ipinv|\bmx\b/i.test(`${m.property || ""} ${m.name}`)));
   const compare = (field) => {
     const b = voxelModels.find((m) => String(m.id) === String(against[field]));
     if (!made?.[field] || !b) return null;
@@ -178,7 +178,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             {running && job?.meta?.dcip3d && <button className="gs-btn" onClick={() => cancelInversionJob()}>{tr("Cancel")}</button>}
           </div>
           {/* TASKS.csv #4089 — the settings with a filled-in answer, behind Fine-tune… below the run buttons */}
-          <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}|${o.fileErr}`, "||true"], ["Chargeability units", o.ipUnits, "ms"], ...(hasIp && o.useIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), 0.02], ["3D voxels", `${o.voxObserved !== false}|${!!o.voxExtrapolated}`, "true|false"]])} style={{ marginTop: 6, marginBottom: 0 }}>
+          <AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="dcip3d-array" changes={changedOf([["Uncertainty", `${o.pct}|${o.floor}|${o.fileErr}`, "||true"], ["Chargeability units", o.ipUnits, "ms"], ...(hasIp && o.useIp ? [["IP uncertainty", `${o.ipPct}|${o.ipFloor}`, "|"]] : []), ["Support cut-off", Number(o.cutoff), 0.02], ["3D voxels", `${o.voxObserved !== false}|${!!o.voxExtrapolated}`, "true|true"]])} style={{ marginTop: 6, marginBottom: 0 }}>
             <div style={row}><span style={lbl}>{tr("Uncertainty")}</span><NumberInput allowEmpty min={0} value={o.pct} placeholder="%" onChange={(v) => set("pct", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty (%)")} /><NumberInput allowEmpty min={0} value={o.floor} placeholder={tr("floor Ω·m")} onChange={(v) => set("floor", (v == null ? "" : String(v)))} style={inp} aria-label={tr("Resistivity uncertainty floor (ohm·m)")} /></div>
             {parsed.rhoErr && <label style={{ ...row, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={o.fileErr} onChange={(e) => set("fileErr", e.target.checked)} />{tr("Each reading's uncertainty is at least its own error from the file (median {p} % of the value)", { p: relErr != null ? relErr.toFixed(1) : "?" })}</label>}
             {hasIp && o.useIp && (<>
