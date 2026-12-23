@@ -420,12 +420,12 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           setModellingCodes((p) => { const base = p || mc; return { ...base, assign, codes: inheritNumberedRoles(base, assign, numberCodes) }; });
           setSheetMsg(msgs.join(" ")); setSheetPreview(null);
         }} className="gs-btn gs-btn--block" style={{ marginTop: 6, opacity: numberCodes.length ? 1 : 0.5 }}>{tr("Correlate {v} into sheets", { v: numberCodes.join(", ") || "…" })}</button>
-        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} title={metresBlock() || undefined} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={() => {
+        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} title={metresBlock() || tr("Colours each sheet's matched runs on the holes without writing codes: check the matches, and change the gap or attitude, first.")} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={() => {
           if (sheetPreview) { setSheetPreview(null); return; }
           const r = computeSheets();
           setSheetPreview(r.preview); setSheetMsg(r.msgs.join(" "));
         }} style={{ ...pBtn, marginTop: 4, opacity: numberCodes.length ? 1 : 0.5, background: sheetPreview ? "var(--color-selected-bg)" : undefined }}
-          title={tr("Colours each sheet's matched runs on the holes without writing codes: check the matches, and change the gap or attitude, first.")}>{sheetPreview ? tr("Previewing the sheets in 3D (click to stop)") : tr("Preview the sheets in 3D")}</button>}{/* #2722 */}
+          >{sheetPreview ? tr("Previewing the sheets in 3D (click to stop)") : tr("Preview the sheets in 3D")}</button>}{/* #2722 */}
         {sheetPreview && sheetPreview.length > 0 && <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>{[...new Map(sheetPreview.map((q) => [`${q.code}${q.sheet}`, q])).values()].map((q) => <span key={`${q.code}${q.sheet}`} style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><span style={{ width: 9, height: 9, borderRadius: 2, background: sheetColour(q.sheet) }} />{`${q.code}${q.sheet}`}</span>)}</div>}
         {sheetMsg && <div role="status" style={{ ...small, marginTop: 3 }}>{sheetMsg}</div>}
       </MoreFold>)}
