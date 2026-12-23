@@ -17291,5 +17291,6 @@
   "Section DXF: flat drawing, 1:1": "DXF للمقطع: رسم مسطح، 1:1",
   "3D DXF: on the section line, in project coordinates": "DXF ثلاثي الأبعاد: على خط المقطع، بإحداثيات المشروع",
   "Too many blocks for DXF: {names}": "كتل كثيرة جدًا على DXF: {names}",
-  "3D DXF": "DXF ثلاثي الأبعاد"
+  "3D DXF": "DXF ثلاثي الأبعاد",
+  "Left out, no geometric factor: {list}.": "استُبعدت لعدم وجود معامل هندسي: {list}."
 }

@@ -113,7 +113,9 @@ export default function Dcip3dPanel({ numInput }) {
     const req = request();
     const names = chosen.map((x) => x.e.name);
     const token = getProjectToken();
+    const left = chosen.filter((x) => x.l.left).map((x) => `${x.e.name} (${x.l.left})`).join(", "); // #5403
     const params = {
+      ...(left ? { leftOutNoGeometricFactor: left } : {}),
       tool: "3D DC resistivity / IP inversion of several lines (SimPEG, octree mesh, reciprocity)", lines: names.join(", "), lineCount: names.length, readings: req.rho.length,
       currentPositions: Number(o.step) > 1 ? `every ${o.step}nd current position of each line` : "all", mesh: { coreM: req.mesh.core, verticalCoreM: req.mesh.core / 2, coreDepthM: req.mesh.depth },
       uncertainty: { resistivityPercent: req.uncertainty.percent, resistivityFloor: req.uncertainty.floor, ...(req.ipUncertainty ? { chargeabilityPercent: req.ipUncertainty.percent, chargeabilityFloorMvV: req.ipUncertainty.floor, ipKind: phaseIp ? "phase" : "chargeability" /* #4059 */ } : {}), source: errLines("rhoPct").length || (req.ipUncertainty && errLines("ipMvV").length) ? `entered by user; per-reading floors from the error columns of ${[errLines("rhoPct").length ? `${errLines("rhoPct").join(", ")} (resistivity error, %)` : "", req.ipUncertainty && errLines("ipMvV").length ? `${errLines("ipMvV").join(", ")} (chargeability error, mV/V)` : ""].filter(Boolean).join("; ")}` : "entered by user" }, // #929
@@ -131,7 +133,7 @@ export default function Dcip3dPanel({ numInput }) {
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion (${names.length} lines)`], ["chargeability", "ip", phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)", `${phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)"} — 3D inversion (${names.length} lines)`]] });
         made.forEach((m) => addVoxelModelToTab(token, m.model));
         const fit = result.phi_d / result.target;
-        setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: (result.ip.phi_d / result.target).toFixed(2) })) : (phaseIp ? tr(", IP phase {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core) }); // #5395
+        setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: (result.ip.phi_d / result.target).toFixed(2) })) : (phaseIp ? tr(", IP phase {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
       },
     });
     if (!res.ok) setMsg({ ok: false, text: res.error });

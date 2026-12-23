@@ -14,7 +14,7 @@ import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js
 import { dcipRevision, newDcipLineId } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
-import { guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
 import { parseRes2dinv } from "../lib/res2dinv.js"; // TASKS.csv #826
@@ -418,15 +418,17 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       if (posNote) groundNote += `; ${posNote}`;
     }
     if (problems.length) { setMsg({ ok: false, text: problems.join(" ") }); return; }
+    const cut = leaveOutNoFactor(parsed); // #5403
+    if (cut.left) readingsH = cut.keep.map((i) => readingsH[i]);
     const request = {
-      readings: readingsH, rho: parsed.rho, ...(ipRequest(parsed.ip) || {}), topo, // #539 — horizontal positions; ipRequest: #2704 (chargeability + ipUse)
+      readings: readingsH, rho: cut.rho, ...(ipRequest(cut.ip) || {}), topo, // #539 — horizontal positions; ipRequest: #2704 (chargeability + ipUse)
       mesh: { cell: num(opts.cell), depth: num(opts.depth) }, maxIter: Number(opts.maxIter) || 20,
       geometricFactor: opts.geomFactor || "flat", // TASKS.csv #580
-      ...(line.positions === "slope" ? { chain: parsed.readings } : {}), // #969 — the file's along-ground positions, for the flat-ground K
+      ...(line.positions === "slope" ? { chain: cut.readings } : {}), // #969 — the file's along-ground positions, for the flat-ground K
       ...(opts.doi ? { doi: true } : {}), // TASKS.csv #772
       // #683 — the file's own error column as a per-reading floor, once the user has said what it measures
-      uncertainty: { percent: num(opts.pct) || 0, floor: num(opts.floor) || 0, ...(parsed.err && opts.errKind === "rhoPct" ? { floorPerReadingPercent: parsed.err } : {}) },
-      ...(ipRequest(parsed.ip) ? { ipUncertainty: { percent: num(opts.ipPct) || 0, floor: num(opts.ipFloor) || 0, ...(parsed.err && opts.errKind === "ipMvV" ? { floorPerReadingMvV: parsed.err } : {}) } } : {}),
+      uncertainty: { percent: num(opts.pct) || 0, floor: num(opts.floor) || 0, ...(parsed.err && opts.errKind === "rhoPct" ? { floorPerReadingPercent: cut.err } : {}) },
+      ...(ipRequest(cut.ip) ? { ipUncertainty: { percent: num(opts.ipPct) || 0, floor: num(opts.ipFloor) || 0, ...(parsed.err && opts.errKind === "ipMvV" ? { floorPerReadingMvV: cut.err } : {}) } } : {}),
     };
     const name = boundName();
     const lineId = dcipLines.find((l) => l.name === name)?.id || newDcipLineId(), revision = dcipRevision(parsed); // #4816
@@ -434,7 +436,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     const lineAtRun = { ...line, ...(line.positions === "slope" ? { scale: "" } : {}) }, ranOpts = { ...opts }; // #539 — the section is in horizontal metres
     const meta = { label: `DC/IP inversion (${name})` };
     const params = {
-      tool: "2D DC resistivity / IP inversion (SimPEG)", line: name, readings: parsed.readings.length, array: parsed.array,
+      tool: "2D DC resistivity / IP inversion (SimPEG)", line: name, readings: cut.readings.length, ...(cut.left ? { leftOutNoGeometricFactor: cut.left } : {}), array: parsed.array,
       lineStart: [num(line.x0), num(line.y0)], lineEnd: [num(line.x1), num(line.y1)], lineAzimuth: +lineGeom.azimuth.toFixed(2), ground: groundNote,
       positions: line.positions === "slope" ? "chained along the ground (slope), converted to horizontal" : "horizontal distances", // #539
       ...(lineGeom.scale !== 1 ? { chainingScale: lineGeom.scale } : {}), ...(line.stations ? { stations: `${line.stations.list.length} from ${line.stations.file} (line ${line.stations.line})` } : {}),
@@ -443,24 +445,25 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       uncertainty: { resistivityPercent: num(opts.pct) || 0, resistivityFloor: num(opts.floor) || 0, ...(parsed.ip ? { chargeabilityPercent: num(opts.ipPct) || 0, chargeabilityFloorMvV: num(opts.ipFloor) || 0, ipKind: parsed.ipKind /* #4059 — the two fields above hold mrad for a phase */ } : {}), source: parsed.err && (opts.errKind === "rhoPct" || (opts.errKind === "ipMvV" && parsed.ip)) ? `entered by user; per-reading floor from the file's column ${mapping.err} (${opts.errKind === "rhoPct" ? "resistivity error, %" : "chargeability error, mV/V"})` : "entered by user" },
       crs: project?.crsSet === false ? "not set" : `EPSG:${project?.epsg}`, // #2242 interpretation: "One smooth model that fits the data to the stated uncertainty (2.5D: the ground is assumed not to change along strike, across the line). Deep and edge cells are poorly constrained — see the support.",
     };
-    const token = getProjectToken();
+    const token = getProjectToken(), leftOut = cut.left ? ` ${tr("Left out, no geometric factor: {list}.", { list: `${name} (${cut.left})` })}` : "";
     const res = await startInversionJob(request, meta, {
       kind: "dcip2d", setTaskProgress, startJob: startProjectJob, // #3953 — its line, its result and its sections go to its own project only
-      onDone: (result) => {
+      onDone: (ran) => {
+        const result = spreadResult(ran, cut.keep, parsed.readings.length); // #5403 — in step with the line again
         if (parsed.ip) result.ipKind = parsed.ipKind; // #4059 — what its IP model is of
         setLast({ result, geom: lineGeom, name, thick: num(opts.cell), obs: { readings: parsed.readings, rho: parsed.rho, ip: parsed.ip, ipKind: parsed.ipKind } }); // obs: #683 — for the data-fit view
         const attached = attachDcipSection(lineId, (l) => dcipRevision(l) === revision, { result: slimDcipResult(result), line: lineAtRun, opts: ranOpts, ranAt: new Date().toISOString() });
         const runParams = { ...params, fit: { phiD: result.phi_d, target: result.target, reachedTarget: result.reachedTarget, iterations: result.history?.length }, versions: result.versions, generatedAt: new Date().toISOString(), runSeconds: Math.round(result.seconds) };
         // #683 follow-up — the observed and / or the extrapolated voxel, as chosen under "3D voxels"
         const kinds = [opts.voxObserved !== false && "observed", opts.voxExtrapolated && "extrapolated"].filter(Boolean);
-        lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: Number(opts.supportCutoff) || 0, params: runParams, kinds, dataRho: parsed.rho }).forEach((m) => addVoxelModelToTab(token, m)); // dataRho: #2072
+        lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: Number(opts.supportCutoff) || 0, params: runParams, kinds, dataRho: cut.rho }).forEach((m) => addVoxelModelToTab(token, m)); // dataRho: #2072
         // TASKS.csv #2077 (review #2013, Woodjam) — the status line kept 'Inverting 335 readings …' after the result was on screen
         if (!attached) setMsg({ ok: false, text: tr("\"{name}\" was removed or re-imported while inverting: its section was not saved.", { name }) }); // #4816
-        else setMsg({ ok: true, text: Number.isFinite(result?.seconds) ? tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: parsed.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote }) : tr("Inverted {readings} readings ({groundNote}).", { readings: parsed.readings.length, groundNote }) });
+        else setMsg({ ok: true, text: Number.isFinite(result?.seconds) ? `${tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: cut.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote })}${leftOut}` : `${tr("Inverted {readings} readings ({groundNote}).", { readings: cut.readings.length, groundNote })}${leftOut}` });
       },
     });
     if (!res.ok) setMsg({ ok: false, text: res.error });
-    else setMsg({ ok: true, text: tr("Inverting {readings} readings ({groundNote})…", { readings: parsed.readings.length, groundNote }) });
+    else setMsg({ ok: true, text: `${tr("Inverting {readings} readings ({groundNote})…", { readings: cut.readings.length, groundNote })}${leftOut}` });
   };
 
   const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };

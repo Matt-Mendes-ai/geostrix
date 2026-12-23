@@ -17291,5 +17291,6 @@
   "Section DXF: flat drawing, 1:1": "DXF de sección: dibujo plano, 1:1",
   "3D DXF: on the section line, in project coordinates": "DXF 3D: sobre la línea de sección, en coordenadas del proyecto",
   "Too many blocks for DXF: {names}": "Demasiados bloques para el DXF: {names}",
-  "3D DXF": "DXF 3D"
+  "3D DXF": "DXF 3D",
+  "Left out, no geometric factor: {list}.": "Excluidas, sin factor geométrico: {list}."
 }
