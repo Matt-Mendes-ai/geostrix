@@ -94,6 +94,12 @@ export async function readS2Files(files, roles, { box = null, bboxLonLat = null,
   }
   } finally { release?.(); }
   const offs = [...new Set(roles.map((r) => meta?.offsets?.[r] || 0))];
-  const note = meta ? tr(" Offset {o}, ÷ {q}, baseline {b}.", { o: offs.join(" / "), q: meta.quantification || 10000, b: meta.baseline || "?" }) : "";
-  return { out: { width: win.width, height: win.height, bands, epsg, scaleX: win.res, scaleY: win.res, x0: win.x0, y1: win.y1 }, mapping, encoding: meta ? "reflectance" : null, baseline: meta?.baseline || "", note };
+  // TASKS.csv #5472 — loose bands: ESA's offset, once applied, holds what fell below zero at 1; many such pixels say it may already be done
+  let held = 0;
+  if (!meta) for (let i = 0; i < bands[0].length; i++) if (bands.some((b) => b[i] === 1)) held++;
+  const pct = bands.length && bands[0].length ? (100 * held) / bands[0].length : 0;
+  const note = meta ? tr(" Offset {o}, ÷ {q}, baseline {b}.", { o: offs.join(" / "), q: meta.quantification || 10000, b: meta.baseline || "?" })
+    : pct >= 1 ? " " + tr("{pct}% pixels at 1: offset applied?", { pct: pct.toFixed(1) }) : "";
+  const made = { offsets: meta ? Object.fromEntries(roles.map((r) => [r, meta.offsets?.[r] || 0])) : null, quantification: meta ? meta.quantification || 10000 : null, baseline: meta?.baseline || "" }; // #5472
+  return { out: { width: win.width, height: win.height, bands, epsg, scaleX: win.res, scaleY: win.res, x0: win.x0, y1: win.y1 }, mapping, encoding: meta ? "reflectance" : null, baseline: meta?.baseline || "", note, made };
 }

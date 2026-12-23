@@ -13,6 +13,8 @@ export const FE_CLASSES = [
   { code: 3, name: "Hematite", color: [215, 25, 28] },
 ];
 export const NO_CLASS = 255; // masked or no value
+// TASKS.csv #5468 — the peak product only: the bands are there, but no peak can be read from them
+export const NO_PEAK = { code: 4, name: "No peak", color: [96, 125, 139] };
 const CLASS_CODE = { goethite: 1, jarosite: 2, hematite: 3 }; // the limits: FE_LIMITS (spectralIndices.js, #4666), the user's for a run
 
 // {role: Float32Array} from a file's bands: mapping = {role: 1-based band}, conv converts a stored value to reflectance
@@ -32,25 +34,32 @@ export function reflectanceBands(bands, mapping, roles, { isNoData = () => false
   return out;
 }
 
-// the vertex of the parabola through (560, a), (740, b), (865, c) nm; NaN when the three are on a line
+// The wavelength of the peak of the parabola through (560, a), (740, b), (865, c) nm, or NaN: TASKS.csv #5468.
+// Only a curve that opens downward, with its vertex within x1-x3, is a peak. Grant Boxer's plugin v1.23.0 leaves out the curvature test by
+// design; GeoStrix differs on purpose, so that a trough or an extrapolated wavelength is never named a mineral.
+// Downward means b stands above the line from a to c by more than PEAK_DN: with reflectance stored in steps of 1/10000, rounding alone can
+// move b against that line by one step (half for b, half for the line).
+const PEAK_DN = 1e-4 + 1e-7; // the second term: a float32 value of exactly one step is still one step
 export function parabolaPeak(a, b, c, x1 = 560, x2 = 740, x3 = 865) {
+  if (!(b - (a + ((c - a) * (x2 - x1)) / (x3 - x1)) > PEAK_DN)) return NaN;
   const d1 = (x1 - x2) * (x1 - x3), d2 = (x2 - x1) * (x2 - x3), d3 = (x3 - x1) * (x3 - x2);
   const curve = a / d1 + b / d2 + c / d3;
-  if (!(Math.abs(curve) > 1e-10)) return NaN; // reflectance per nm^2: a real peak bends by ~1e-6
-  return ((a * (x2 + x3)) / d1 + (b * (x1 + x3)) / d2 + (c * (x1 + x2)) / d3) / (2 * curve);
+  const x = ((a * (x2 + x3)) / d1 + (b * (x1 + x3)) / d2 + (c * (x1 + x2)) / d3) / (2 * curve);
+  return x >= x1 && x <= x3 ? x : NaN;
 }
 
 export const IRON_ROLES = { ratio: ["B3", "B4"], peak: ["B3", "B6", "B8A"], mask: ["B3", "B4", "B8"] };
 
-// -> { values (ratio, or peak nm; NaN = masked or no value), classes, masked, invalid }; limits: FE_LIMITS's shape (#4666)
+// -> { values (ratio, or peak nm; NaN = masked, no value or no peak), classes, masked, invalid, noPeak }; limits: FE_LIMITS's shape (#4666)
 export function ironMinerals(b, { method = "ratio", mask = true, limits = FE_LIMITS } = {}) {
   const n = b.B3.length, values = new Float32Array(n), classes = new Uint8Array(n);
   const ranges = Object.entries(limits[method === "peak" ? "peak" : "ratio"]).map(([k, [lo, hi]]) => [lo, hi, CLASS_CODE[k]]);
   const [ndviLo, ndviHi] = limits.ndvi, ndwiMax = limits.ndwiMax;
-  let masked = 0, invalid = 0;
+  let masked = 0, invalid = 0, noPeak = 0;
   for (let i = 0; i < n; i++) {
     let v = method === "peak" ? parabolaPeak(b.B3[i], b.B6[i], b.B8A[i]) : b.B4[i] / b.B3[i];
-    let why = Number.isFinite(v) ? null : "invalid";
+    const bent = method === "peak" && !Number.isFinite(v) && Number.isFinite(b.B3[i] + b.B6[i] + b.B8A[i]); // #5468: bands there, no peak
+    let why = Number.isFinite(v) || bent ? null : "invalid";
     if (!why && mask) {
       const nir = b.B8[i], red = b.B4[i], green = b.B3[i];
       const ndvi = (nir - red) / (nir + red), ndwi = (green - nir) / (green + nir);
@@ -59,17 +68,18 @@ export function ironMinerals(b, { method = "ratio", mask = true, limits = FE_LIM
     }
     if (why) { if (why === "masked") masked++; else invalid++; values[i] = NaN; classes[i] = NO_CLASS; continue; }
     values[i] = v;
+    if (bent) { noPeak++; classes[i] = NO_PEAK.code; continue; }
     const f = Math.fround(v); // the limits are compared at the values' own precision: 0.9 in the file is 0.9
     classes[i] = ranges.find(([lo, hi]) => f >= Math.fround(lo) && f <= Math.fround(hi))?.[2] ?? 0;
   }
-  return { values, classes, masked, invalid };
+  return { values, classes, masked, invalid, noPeak };
 }
 
 // -> [r, g, b, alpha] Float32Arrays for the raster path
 export function classPicture(classes) {
   const n = classes.length, out = [0, 1, 2, 3].map(() => new Float32Array(n));
   for (let i = 0; i < n; i++) {
-    const c = FE_CLASSES[classes[i]];
+    const c = classes[i] === NO_PEAK.code ? NO_PEAK : FE_CLASSES[classes[i]];
     if (!c) continue; // NO_CLASS: transparent
     out[0][i] = c.color[0]; out[1][i] = c.color[1]; out[2][i] = c.color[2]; out[3][i] = 255;
   }
@@ -168,6 +178,6 @@ export function productOutputs(preset, { mask = true, components = 4, limits = F
   const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
   return [
     { suffix: preset.femin === "peak" ? "nm" : "B4 / B3", make: (b) => run(b).values, meta: used },
-    { suffix: "classes", make: (b) => ({ rgba: classPicture(run(b).classes) }), legend: { units: FE_CLASSES.map((c) => ({ name: c.name, color: hex(c.color) })) }, meta: used },
+    { suffix: "classes", make: (b) => ({ rgba: classPicture(run(b).classes) }), legend: { units: (method === "peak" ? [...FE_CLASSES, NO_PEAK] : FE_CLASSES).map((c) => ({ name: c.name, color: hex(c.color) })) }, meta: used },
   ];
 }

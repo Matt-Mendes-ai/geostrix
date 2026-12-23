@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Upload } from "./icons.js";
 import { label, sel } from "../lib/modalStyles.js";
 import { buildRasterImport } from "../lib/raster.js";
-import { FEATURES, parseWavelengths, featureBands, featureMap, readCubeInfo, cubePicker /* #4987 */ } from "../lib/hyperspectral.js";
+import { FEATURES, parseWavelengths, featureBands, featureMap, noiseDepth, readCubeInfo, cubePicker /* #4987 */ } from "../lib/hyperspectral.js";
 import { parseSpectrum, resampleSpectrum, matchMap } from "../lib/spectralMatch.js"; // TASKS.csv #2003
 import { loadUsgsSubset, spectrumText, USGS_CREDIT } from "../lib/usgsSpectra.js"; // TASKS.csv #3514
 import { t as tr } from "../lib/i18n.js";
@@ -39,9 +39,10 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const pickerRef = useRef(null);
   pickerRef.current ??= cubePicker({
     read: readCubeInfo,
-    onDone: (f, { bands, width, height, wl: w }) => {
+    onDone: (f, { bands, width, height, wl: w, wlError }) => {
       if (bands < 10) { setError(tr("\"{name}\" has {bands} bands: a hyperspectral cube has dozens to hundreds. For multispectral files use the other tabs.", { name: f.name, bands })); setFile(null); return; }
       setFile({ file: f, bands, width, height });
+      if (wlError) setError(wlError); // #5469
       if (w) { setWl(w); setWlSource(tr("from the file's band metadata")); }
     },
     onError: (e) => { setError(tr("Not a readable GeoTIFF ({message}).", { message: e.message })); setFile(null); },
@@ -49,8 +50,9 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
   const picker = pickerRef.current;
   const pickFile = (f) => { setError(null); setWl(null); setWlSource(""); setFile(null); setEditWl(false); return picker.pick(f); };
   const applyList = (text, source) => {
-    const w = parseWavelengths(text);
     if (!file) return;
+    let w;
+    try { w = parseWavelengths(text); } catch (e) { setError(e.message); return; } // #5469
     if (w.length !== file.bands) { setError(tr("{n} wavelengths found, but the file has {bands} bands.", { n: w.length, bands: file.bands })); return; }
     setError(null); setWl(w); setWlSource(source); setEditWl(false);
   };
@@ -87,18 +89,21 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
       const wlSel = win.map((i) => wl[i]);
       const md = Math.max(0, Number(minDepth) || 0);
       const made = [];
-      let stats = null;
-      for (const kind of ["depth", "wavelength"].filter((k) => products[k])) {
+      let stats = null, noise = null;
+      const build = async (kind, floor) => {
         const what = kind === "depth" ? "depth" : "wavelength of the minimum (nm)";
         const { raster, msg } = await buildRasterImport(file.file, {
           epsg, tie, defaultElevation, sourceEpsg, samples: win, name: `${f.label.split(" (")[0]} ${what} — ${file.file.name}`,
-          bandFn: (bands, isNoData) => { const r = featureMap(bands, wlSel, { isNoData, minDepth: md }); stats = r; return kind === "depth" ? r.depth : r.wavelength; },
+          bandFn: (bands, isNoData) => { const r = featureMap(bands, wlSel, { isNoData, minDepth: floor }); stats = r; if (kind === "wavelength") noise ??= noiseDepth(bands, wlSel, { isNoData }); return kind === "depth" ? r.depth : r.wavelength; },
         });
-        made.push({ raster: { ...raster, spectralIndex: { hyperspectral: true, feature, product: kind, bands: win.length, window: [Math.round(wlSel[0]), Math.round(wlSel[wlSel.length - 1])], minDepth: md } }, msg });
-      }
-      const note = tr(" Continuum removed over {lo}-{hi} nm ({n} bands): depth = 1 - the lowest value; no wavelength under {min} ({none} of {valid} pixels). {what} Vegetation, water, shadow and 60 m pixels shape it.", { lo: Math.round(wlSel[0]), hi: Math.round(wlSel[wlSel.length - 1]), n: win.length, min: md, none: (stats?.noFeature || 0).toLocaleString(), valid: (stats?.valid || 0).toLocaleString(), what: tr(f.what) });
+        return { raster: { ...raster, spectralIndex: { hyperspectral: true, feature, product: kind, bands: win.length, window: [Math.round(wlSel[0]), Math.round(wlSel[wlSel.length - 1])], minDepth: floor } }, msg };
+      };
+      for (const kind of ["depth", "wavelength"].filter((k) => products[k])) made.push(await build(kind, md));
+      const note = tr(" Continuum removed over {lo}-{hi} nm ({n} bands): depth = 1 - the lowest value; no wavelength under {min} ({none} of {valid} pixels). {what} Vegetation, water, shadow and mixed minerals shape it.", { lo: Math.round(wlSel[0]), hi: Math.round(wlSel[wlSel.length - 1]), n: win.length, min: md, none: (stats?.noFeature || 0).toLocaleString(), valid: (stats?.valid || 0).toLocaleString(), what: tr(f.what) });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
-      onImport(made.map((m) => m.raster), made.map((m) => m.msg).join(" ") + note);
+      // TASKS.csv #5470 — noise above the floor is said, with the wavelength map again at that depth one click away
+      const reach = noise ? Math.ceil(noise.depth * 100 - 1e-9) / 100 : 0;
+      onImport(made.map((m) => m.raster), made.map((m) => m.msg).join(" ") + note, reach > md ? { d: reach, at: made.length - 1, make: async () => (await build("wavelength", reach)).raster } : null);
     } catch (e) { setError(e.message); } finally { setBusy(false); job.end(); } // job: TASKS.csv #3953
   };
 
@@ -112,7 +117,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
         <button className="gs-btn" onClick={() => fileInput.current.click()}><Upload size={14} /> {file ? tr("Choose another file…") : tr("Choose a file…")}</button>
         <input ref={fileInput} type="file" accept=".tif,.tiff" style={{ display: "none" }} onChange={(e) => { const x = e.target.files?.[0]; if (x) pickFile(x); e.target.value = ""; }} />
         {file && <div style={{ ...small, marginTop: 6 }}>{tr("{name}: {bands} bands, {width} × {height} px.", { name: file.file.name, bands: file.bands, width: file.width.toLocaleString(), height: file.height.toLocaleString() })}</div>}
-        <div style={{ ...small, marginTop: 6 }}>{tr("NASA EMIT L2A surface reflectance (free with an Earthdata login), cut to your area as a multiband GeoTIFF. A few hundred pixels across is plenty.")}</div>
+        <div style={{ ...small, marginTop: 6 }}>{tr("NASA EMIT L2A surface reflectance (free with an Earthdata login), cut to your area as a multiband GeoTIFF.")}</div>
       </div>
       {file && (
         <div>

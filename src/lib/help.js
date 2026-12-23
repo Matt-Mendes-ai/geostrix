@@ -32,7 +32,7 @@ export const PANE_HELP = {
   "Reproject a file": "coordinates",
   "Project CRS": "coordinates",
   "Coordinates (Project CRS, A layer, A file)": "coordinates",
-  "GeoTIFF / GXF": "geotiff-gxf",
+  "GeoTIFF / GXF": "geotiff-gxf", "Spectral index": "spectral-index", /* #5473 */
   // Mine Design
   "Pit shell": "pit-shell",
   "Pit design": "pit-design",
