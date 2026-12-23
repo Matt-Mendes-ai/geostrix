@@ -1,5 +1,6 @@
 // TASKS.csv #5457 — the Wallaby underground gold sample (WAMEX report A124711, CC BY 4.0): 98 diamond holes fanned from mine levels about
 // 1.2 km below surface, 40 of them drilled upward, with logs, oriented structures and gold assays. The first underground sample.
+import { undergroundCollars } from "../src/lib/collarGround.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,7 +19,7 @@ test("98 underground diamond holes on their company elevations, far below the su
   const c = collars();
   assert.equal(c.length, 98);
   assert.equal(new Set(c.map((r) => r.hole_id)).size, 98);
-  assert.ok(c.every((r) => r.epsg === "28351" && r.hole_type === "DD" && +r.x >= 432340 && +r.x <= 432500 && +r.y >= 6807180 && +r.y <= 6807320 && +r.z >= -820 && +r.z <= -720 && +r.length > 0));
+  assert.ok(c.every((r) => r.epsg === "28351" && r.hole_type === "UG diamond" && +r.x >= 432340 && +r.x <= 432500 && +r.y >= 6807180 && +r.y <= 6807320 && +r.z >= -820 && +r.z <= -720 && +r.length > 0));
 });
 
 test("surveys keep the company's true-north azimuths in a column GeoStrix converts, and upholes keep positive dips", () => {
@@ -82,6 +83,18 @@ test("its loader reads the upholes' dips as stated, and the sample is offered, n
   const impl = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
   assert.match(impl, /dir: "wa_wallaby"[\s\S]{0,400}dipsStated: \["survey\.csv"\]/);
   checkOffered(dir, { licence: "CC-BY-4.0", who: /Wallaby underground gold sample .*Western Australia/, name: "Wallaby underground gold (sample)", inFootnote: "WAMEX report A124711" });
+});
+
+test("a sample that states its dip signs is not asked whether its upholes are a sign error", () => {
+  const impl = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
+  assert.match(impl, /const up = STATED_DIPS\.has\(data\.file\) \? \[\] : rows\.filter\(\(r\) => r\.dip < 0\)/);
+});
+
+// every collar is on a mine level about 1.2 km down: typed as underground, so none is offered to build the ground from
+test("every hole is typed as underground, the downward ones included", () => {
+  const rows = table(dir, "collars.csv").map((r) => ({ hole_id: r.hole_id, x: +r.x, y: +r.y, z: +r.z, attrs: { hole_type: r.hole_type } }));
+  const survey = table(dir, "survey.csv").map((r) => ({ hole_id: r.hole_id, depth: +r.depth, dip: -r.dip }));
+  assert.equal(undergroundCollars(rows, survey).ids.size, 98);
 });
 
 // terrain 1.2 km above the collars, as a fetch over this sample brings: flat at 397 m

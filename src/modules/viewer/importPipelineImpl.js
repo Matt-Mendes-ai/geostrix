@@ -934,7 +934,7 @@ export function makeImportPipeline(ctx, h) {
       // TASKS.csv #2187 — upward stations (internal dips are positive down) and the holes still without a survey, said in the notice
       let svExtraNote = "";
       {
-        const up = rows.filter((r) => r.dip < 0), upHoles = new Set(up.map((r) => r.hole_id));
+        const up = STATED_DIPS.has(data.file) ? [] : rows.filter((r) => r.dip < 0), upHoles = new Set(up.map((r) => r.hole_id)); // #5457 — a sample that states its signs is not asked about its upholes
         if (up.length) svExtraNote += dipConvention === "pos_down" // #2886 — the sign that points up depends on the convention chosen
           ? tr(" {n} station(s) in {h} hole(s) point upward (a negative dip, read with positive = down): upholes, or a sign error in the file?", { n: up.length, h: upHoles.size })
           : tr(" {n} station(s) in {h} hole(s) point upward (a positive dip, read with negative = down): upholes, or a sign error in the file?", { n: up.length, h: upHoles.size });

@@ -34,7 +34,7 @@ const rank = new Map(order.map(([id], i) => [id, i]));
 const byHole = (a, b) => rank.get(a.id) - rank.get(b.id) || a.from - b.from || a.to - b.to;
 
 write("collars.csv", ["hole_id", "x", "y", "z", "length", "hole_type", "epsg"],
-  order.map(([, h]) => ({ hole_id: h.hole, x: dp(h.e), y: dp(h.n), z: dp(h.rl), length: dp(h.depth), hole_type: h.type, epsg: 28351 })));
+  order.map(([, h]) => ({ hole_id: h.hole, x: dp(h.e), y: dp(h.n), z: dp(h.rl), length: dp(h.depth), hole_type: h.type === "DD" ? "UG diamond" : h.type, epsg: 28351 }))); // UG: every hole is about 1.2 km below the ground, so none is offered to build it from
 
 // survey: the database's stations. The company's collar column is Azimuth_TRUE and the first station of every hole equals it, so the
 // column is written as azimuth_true and GeoStrix turns it to grid north on import. Dips: negative down, positive for upholes.

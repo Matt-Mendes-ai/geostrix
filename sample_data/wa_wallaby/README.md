@@ -26,7 +26,7 @@ ground surface near 397 m; the source calls its vertical datum "Nominal"). Do no
 
 | File | Rows | What was taken |
 |---|---:|---|
-| `collars.csv` | 98 | hole_id, x, y, z (the company's elevation), length, hole_type (diamond), epsg |
+| `collars.csv` | 98 | hole_id, x, y, z (the company's elevation), length, hole_type, epsg. The type is the company's `DD` written as `UG diamond`: every collar is about 1.2 km below the ground, and GeoStrix must not build the ground from them |
 | `survey.csv` | 2,713 | hole_id, depth, azimuth_true (degrees from true north, as the company's `Azimuth_TRUE`; GeoStrix turns them to grid north on import), dip (negative down, positive for upholes) |
 | `litho.csv` | 7,929 | the first rock code of the log (`lithology`), the second (`lithology2`) and the logger's comment where there is one. Pre-collar (`NPRC`) and lost or unlogged core (`NLST`) are not rock and are left out |
 | `alt.csv` | 7,571 | the first alteration code and its intensity (W, M, S, I) |
