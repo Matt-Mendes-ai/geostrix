@@ -2,7 +2,7 @@
 // legend entry each, as Maps > Snapshot to Layout carries them (mapSnapshot.js). Here they are VECTOR (the sheet is an SVG, so the PDF keeps lines and fills sharp), drawn in the frame's own px.
 //
 // Performance first (a geology map can hold 50,000 polygons and a million vertices; the SVG must not get a node per feature):
-//  - one <path> per (layer, class, kind), whatever the feature count: a class's single-ring polygons in one path (nonzero), its multi-ring ones (holes) in one evenodd path;
+//  - one <path> per (layer, class, kind), whatever the feature count: a class's polygons are one nonzero path, outer rings wound one way and holes the other, so overlaps never cancel (#5421);
 //  - a feature's box is measured once (cached per layer) and a feature outside the frame costs one comparison, never a vertex;
 //  - a vertex less than MIN_STEP_PX from the last one kept is dropped, a ring that collapses under 3 vertices is dropped, a feature narrower than TINY_PX on both sides is not drawn, and one under
 //    SMALL_PX on both sides is its box (a 3 px unit is the same dot with 14 vertices or 4);
@@ -24,9 +24,10 @@ export function planWorldRect(el) {
 }
 const hitBox = (b, r) => b[2] >= r[0] && b[0] <= r[2] && b[3] >= r[1] && b[1] <= r[3];
 // a line has a segment whose box meets the rectangle (the whole line's box also meets it when a long line only passes the frame's corner: the legend must not list what the frame does not show)
-function lineHits(pts, r, x = (p) => p[0], y = (p) => p[1]) {
-  for (let i = 1; i < pts.length; i++) {
-    const ax = x(pts[i - 1]), ay = y(pts[i - 1]), bx = x(pts[i]), by = y(pts[i]);
+// closed: the side from the last point back to the first counts too
+function lineHits(pts, r, x = (p) => p[0], y = (p) => p[1], closed = false) {
+  for (let i = closed ? 0 : 1; i < pts.length; i++) {
+    const prev = pts[i ? i - 1 : pts.length - 1], ax = x(prev), ay = y(prev), bx = x(pts[i]), by = y(pts[i]);
     if (Math.max(ax, bx) >= r[0] && Math.min(ax, bx) <= r[2] && Math.max(ay, by) >= r[1] && Math.min(ay, by) <= r[3]) return true;
   }
   return false;
@@ -58,6 +59,9 @@ function boundaryBoxes(b) {
   return c;
 }
 
+// TASKS.csv #5421 — as the 3D View (#408): no closedFlags means every polyline is a loop
+const loop = (b, i) => b.polylines[i].length > 2 && (Array.isArray(b.closedFlags) ? !!b.closedFlags[i] : true);
+
 // a layer or boundary is drawn only while it is visible (a hidden one is never drawn, whatever the sheet remembers)
 export const visibleMapLayers = (mapLayers) => (mapLayers || []).filter((l) => l.visible !== false && l.features?.length);
 export const visibleBoundaries = (boundaries) => (boundaries || []).filter((b) => b.visible !== false && (b.polylines || []).some((pl) => pl.length > 1));
@@ -74,24 +78,61 @@ export function planLayerLegend({ mapLayers, boundaries, rect }) {
     const categories = l.styleField && (l.categories || []).length ? l.categories.filter((c) => counts.has(c.value)).map((c) => ({ ...c, count: counts.get(c.value) })) : l.categories;
     layers.push({ ...l, features: feats, categories, allCategories: l.categories });
   }
-  const bs = visibleBoundaries(boundaries).filter((b) => boundaryBoxes(b).some((bb, i) => hitBox(bb, rect) && lineHits(b.polylines[i], rect, (p) => p.x, (p) => p.y)));
+  const bs = visibleBoundaries(boundaries).filter((b) => boundaryBoxes(b).some((bb, i) => hitBox(bb, rect) && lineHits(b.polylines[i], rect, (p) => p.x, (p) => p.y, loop(b, i))));
   return { groups: [...mapLayerLegendGroups(layers), ...boundaryLegendGroups(bs)], mapIds: maps, boundaryIds: bs.map((b) => b.id) };
 }
 
 // Paths are written in TENTHS of a px (integers print and parse fast and short) inside a group scaled by 1 / T (PATH_SCALE); a stroke width is given in tenths too (strokeUnits)
 export const T = 10, PATH_SCALE = 1 / T;
 const r1 = (v) => Math.round(v * T);
-// one ring (or line) into path text: px with the near vertices dropped, the first vertex absolute and the rest as steps in tenths of a px (integers, so no float noise); null when fewer than `min` remain
-function ringPath(part, X0, Y0, k, min, close) {
-  let head = "", steps = "", n = 0, tx = 0, ty = 0;
-  const last = part.length - 1, minStep = MIN_STEP_PX * T;
+// one ring (or line) as frame tenths [x0, y0, x1, y1, …] with the near vertices dropped; null when fewer than `min` remain
+function ringPts(part, X0, Y0, k, min) {
+  const pts = [], last = part.length - 1, minStep = MIN_STEP_PX * T;
+  let tx = 0, ty = 0;
   for (let i = 0; i <= last; i++) {
     const ux = Math.round((X0 + part[i][0] * k) * T), uy = Math.round((Y0 - part[i][1] * k) * T);
     if (i > 0 && i < last && Math.abs(ux - tx) < minStep && Math.abs(uy - ty) < minStep) continue;
-    if (n === 0) head = `M${ux} ${uy}`; else steps += ` ${ux - tx} ${uy - ty}`;
-    tx = ux; ty = uy; n++;
+    pts.push(ux, uy);
+    tx = ux; ty = uy;
   }
-  return n >= min ? `${head}l${steps.slice(1)}${close ? "z" : ""}` : null;
+  return pts.length >= min * 2 ? pts : null;
+}
+// path text: the first vertex absolute and the rest as steps (integers, so no float noise); back: walked from the end
+function pathText(pts, close, back = false) {
+  const n = pts.length, at = (i) => (back ? n - 2 - i : i);
+  let tx = pts[at(0)], ty = pts[at(0) + 1], steps = "";
+  const head = `M${tx} ${ty}`;
+  for (let i = 2; i < n; i += 2) { const j = at(i); steps += ` ${pts[j] - tx} ${pts[j + 1] - ty}`; tx = pts[j]; ty = pts[j + 1]; }
+  return `${head}l${steps.slice(1)}${close ? "z" : ""}`;
+}
+// TASKS.csv #5421 — which way a ring turns: > 0 as boxPath draws (clockwise on screen)
+function turn(pts) {
+  let a = 0;
+  for (let i = 4; i < pts.length; i += 2) a += (pts[i - 2] - pts[0]) * (pts[i + 1] - pts[1]) - (pts[i] - pts[0]) * (pts[i - 1] - pts[1]);
+  return a;
+}
+const ringBox = (p) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < p.length; i += 2) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1]; } return [x0, y0, x1, y1]; };
+function inRing(x, y, p) {
+  let inside = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < p[j] + ((y - p[j + 1]) / (p[i + 1] - p[j + 1])) * (p[i] - p[j])) inside = !inside;
+  return inside;
+}
+// one feature's rings as a nonzero path: a ring inside an odd number of the feature's others is a hole, wound against the outer ones
+function polygonPath(parts, X0, Y0, k) {
+  const rings = [];
+  for (const part of parts) { const p = ringPts(part, X0, Y0, k, 3); if (p) rings.push(p); }
+  const boxes = rings.length > 1 ? rings.map(ringBox) : null;
+  let d = "";
+  for (let i = 0; i < rings.length; i++) {
+    const p = rings[i];
+    let hole = false;
+    if (boxes) {
+      const b = boxes[i], x = (p[0] + p[2]) / 2, y = (p[1] + p[3]) / 2; // the middle of its first side: a ring may touch another at a corner
+      for (let j = 0; j < rings.length; j++) { const o = boxes[j]; if (j !== i && o[0] <= b[0] && o[1] <= b[1] && o[2] >= b[2] && o[3] >= b[3] && inRing(x, y, rings[j])) hole = !hole; }
+    }
+    d += pathText(p, true, (turn(p) < 0) !== hole);
+  }
+  return d;
 }
 // a unit too small to show its shape: its box, at least 0.8 px each way
 function boxPath(b, X0, Y0, k) {
@@ -99,7 +140,7 @@ function boxPath(b, X0, Y0, k) {
   return `M${r1(x0)} ${r1(y0)}h${r1(w)}v${r1(h)}h${r1(-w)}z`;
 }
 
-// the drawing of the sheet's layers: [{ key, kind: "fill" | "line" | "point", d, evenodd?, colour, opacity, edge?, width }] in draw order (layers, then boundaries). d is in tenths of a frame px
+// the drawing of the sheet's layers: [{ key, kind: "fill" | "line" | "point", d, colour, opacity, edge?, width }] in draw order (layers, then boundaries). d is in tenths of a frame px
 // (draw it inside <g transform="scale(0.1)">, PATH_SCALE); width is in px
 // ids: { mapIds, boundaryIds } the sheet remembers (a layer hidden since, or gone, is not drawn: nothing hidden is drawn)
 export function planLayerDrawing({ mapLayers, boundaries, ids, el }) {
@@ -111,7 +152,7 @@ export function planLayerDrawing({ mapLayers, boundaries, ids, el }) {
     const bx = boxesOf(l), catBy = new Map((l.categories || []).map((c) => [c.value, c])), fallback = { color: l.color || FALLBACK_FILL, outline: null, visible: true };
     const opacity = Number.isFinite(l.opacity) ? l.opacity : l.geomType === "polygon" || !l.geomType ? 0.6 : 1; // the legend's swatch (mapLayerLegendGroups) is at this opacity
     const lw = Number.isFinite(Number(l.lineWidth)) && Number(l.lineWidth) > 0 ? Math.min(12, Math.max(0.5, Number(l.lineWidth))) : LINE_PX;
-    const groups = new Map(); // class key -> { cat, simple, multi, outline, line, point }
+    const groups = new Map(); // class key -> { cat, fill, line, point }
     const minPx = TINY_PX / ppm, smallM = SMALL_PX / ppm; // metres under which a feature is too small to show / too small to show its shape
     l.features.forEach((f, i) => {
       const b = bx[i];
@@ -119,24 +160,21 @@ export function planLayerDrawing({ mapLayers, boundaries, ids, el }) {
       const cat = l.styleField ? (catBy.get(layerCategoryValue(l, f)) || fallback) : fallback;
       if (cat.visible === false) return;
       let g = groups.get(cat);
-      if (!g) groups.set(cat, (g = { cat, simple: "", multi: "", line: "", point: "" }));
+      if (!g) groups.set(cat, (g = { cat, fill: "", line: "", point: "" }));
       if (l.geomType === "polyline") {
-        for (const part of f.parts || []) { const d = part.length > 1 ? ringPath(part, X0, Y0, ppm, 2, false) : null; if (d) g.line += d; }
+        for (const part of f.parts || []) { const p = part.length > 1 ? ringPts(part, X0, Y0, ppm, 2) : null; if (p) g.line += pathText(p, false); }
       } else if (l.geomType === "point") {
         for (const part of f.parts || []) for (const p of part) g.point += `M${r1(X0 + p[0] * ppm)} ${r1(Y0 - p[1] * ppm)}h0`;
       } else {
         if (b[2] - b[0] < minPx && b[3] - b[1] < minPx) return; // under half a pixel both ways: nothing to see
-        if (b[2] - b[0] < smallM && b[3] - b[1] < smallM) { g.simple += boxPath(b, X0, Y0, ppm); return; } // a dot of a unit
-        const rings = (f.parts || []).map((part) => ringPath(part, X0, Y0, ppm, 3, true)).filter(Boolean);
-        if (!rings.length) return;
-        if (rings.length === 1) g.simple += rings[0]; else g.multi += rings.join("");
+        if (b[2] - b[0] < smallM && b[3] - b[1] < smallM) { g.fill += boxPath(b, X0, Y0, ppm); return; } // a dot of a unit
+        g.fill += polygonPath(f.parts || [], X0, Y0, ppm);
       }
     });
     for (const g of groups.values()) {
       const colour = g.cat.color || l.color || FALLBACK_FILL, key = `${l.id}`;
       const edge = l.showOutlines !== false ? g.cat.outline || OUTLINE : null; // the outline is the same path stroked, not a second copy of it
-      if (g.simple) out.push({ key, kind: "fill", d: g.simple, colour, opacity, edge, width: OUTLINE_PX });
-      if (g.multi) out.push({ key, kind: "fill", d: g.multi, evenodd: true, colour, opacity, edge, width: OUTLINE_PX });
+      if (g.fill) out.push({ key, kind: "fill", d: g.fill, colour, opacity, edge, width: OUTLINE_PX });
       if (g.line) out.push({ key, kind: "line", d: g.line, colour, opacity, width: lw });
       if (g.point) out.push({ key, kind: "point", d: g.point, colour, opacity, width: POINT_PX });
     }
@@ -145,7 +183,7 @@ export function planLayerDrawing({ mapLayers, boundaries, ids, el }) {
     if (!boundaryIds.has(b.id)) continue;
     const bb = boundaryBoxes(b);
     let d = "";
-    (b.polylines || []).forEach((pl, i) => { if (pl.length > 1 && hitBox(bb[i], rect)) { const s = ringPath(pl.map((p) => [p.x, p.y]), X0, Y0, ppm, 2, false); if (s) d += s; } });
+    (b.polylines || []).forEach((pl, i) => { if (pl.length > 1 && hitBox(bb[i], rect)) { const s = ringPts(pl.map((p) => [p.x, p.y]), X0, Y0, ppm, 2); if (s) d += pathText(s, loop(b, i)); } });
     if (d) out.push({ key: `b${b.id}`, kind: "line", d, colour: b.color || FALLBACK_FILL, opacity: 1, width: Number.isFinite(Number(b.lineWidth)) && Number(b.lineWidth) > 0 ? Math.min(12, Math.max(0.5, Number(b.lineWidth))) : LINE_PX });
   }
   return out;

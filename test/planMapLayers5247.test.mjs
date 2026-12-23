@@ -63,11 +63,12 @@ test("one path per class, whatever the number of features; the layer's opacity i
   assert.equal(planLayerDrawing({ mapLayers: [poly("op", [square(950, 1950, 40)], { opacity: 0.3 })], boundaries: [], ids: ids("op"), el })[0].opacity, 0.3);
 });
 
-test("a polygon with a hole is filled even-odd, apart from the simple ones", () => {
-  const withHole = { parts: [square(950, 1950, 60), square(965, 1965, 20).reverse()], attributes: { unit: "a" } };
+test("a polygon with a hole and a simple one of its class are one nonzero path (#5421: the hole is wound against its ring)", () => {
+  const withHole = { parts: [square(950, 1950, 60), square(965, 1965, 20)], attributes: { unit: "a" } };
   const l = { ...poly("h", []), features: [withHole, { parts: [square(1040, 1950, 20)], attributes: { unit: "a" } }] };
   const dr = planLayerDrawing({ mapLayers: [l], boundaries: [], ids: ids("h"), el });
-  assert.deepEqual(dr.map((d) => !!d.evenodd).sort(), [false, true]);
+  assert.equal(dr.length, 1);
+  assert.equal((dr[0].d.match(/M/g) || []).length, 3);
 });
 
 test("a feature outside the frame costs no vertices, near vertices are dropped, a speck is not drawn", () => {
