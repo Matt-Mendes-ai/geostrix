@@ -114,6 +114,8 @@ export function provenanceLines(name, provenance, extra = {}) {
   if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
   if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
   if (off) out.push(WITHHELD);
+  if (extra.crossing) out.push("The surfaces of this mesh cross: its volume is not sure, so no volume or tonnage is given"); // #5504
+  if (extra.unchecked) out.push("Too many triangles to check for crossing surfaces: if they cross, the volume above is wrong");
   if (extra.openSurface) out.push("Open surface: it encloses no volume (no tonnage can be taken from it)"); // TASKS.csv #1028
   // TASKS.csv #276 — this block was written for the numeric grade shell's params and assumed its fields
   // (element/cutoff/method/...). Every GemPy-generated surface and the #272 alteration halo now carry a

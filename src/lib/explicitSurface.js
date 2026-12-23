@@ -365,7 +365,7 @@ function fitBelowGround(points, { groundAt, ...opts }) {
   // TASKS.csv #5503 — an input clearly above the ground (the terrain and the collars disagree) is left out of the fit and named: fitted, one
   // pick 50 m up held 92 % of the surface at the limit
   const above = deep.filter((p) => p.z < -GROUND_TOL_M), under = deep.filter((p) => p.z >= -GROUND_TOL_M);
-  if (above.length && under.length < 3) throw new Error(tr("{n} inputs lie above ground: too few remain.", { n: above.length }));
+  if (above.length && under.length < 3) throw new Error(tr("{n} inputs above ground: too few.", { n: above.length }));
   const res = fitSurface(under, { ...opts, frame: "map", groundAt: null });
   // the spline swings between close inputs that disagree (two holes of a pad: 54 m deep from picks 6 to 16 m down): a depth is held within
   // the inputs' own range, and how much of the surface that touched is said
@@ -420,7 +420,7 @@ function fitSurface(points, { margin = null, marginBasis = "short", resolution =
       if (Math.hypot(uvw[i][0] - uvw[j][0], uvw[i][1] - uvw[j][1]) < mergeTol) { keep[j] = false; conflicts++; worst = Math.max(worst, Math.abs(uvw[i][2] - uvw[j][2])); stacked.push({ kept: pts[i], out: pts[j] }); }
     }
   }
-  if (conflicts) warnings.push(tr("{n} point(s) straight above or below another (up to {d} m) were left out.", { n: conflicts, d: worst.toFixed(1) }));
+  if (conflicts) warnings.push(tr("{n} point(s) straight above or below another, left out (up to {d} m).", { n: conflicts, d: worst.toFixed(1) }));
   const used = pts.filter((_, i) => keep[i]);
   uvw = uvw.filter((_, i) => keep[i]);
   // collinear in the plane (e.g. one section line only): the surface is not defined sideways

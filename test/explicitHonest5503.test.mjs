@@ -24,8 +24,8 @@ test("a pick above the ground does not move the surface", () => {
 });
 
 test("fewer than 3 picks at or under the ground: refused, saying why", () => {
-  assert.throws(() => fit(C.map((p) => ({ ...p, z: -p.z }))), /4 inputs lie above ground/);
-  assert.throws(() => fit([C[0], C[1], { ...mid, z: 5 }]), /1 inputs lie above ground/);
+  assert.throws(() => fit(C.map((p) => ({ ...p, z: -p.z }))), /4 inputs above ground/);
+  assert.throws(() => fit([C[0], C[1], { ...mid, z: 5 }]), /1 inputs above ground/);
 });
 
 test("of two stacked picks the upper is kept in either order, and named", () => {

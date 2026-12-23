@@ -3,6 +3,7 @@
 // bundle: loaded on the first export). c: the viewer's state, setters and refs it uses.
 import { ensureExportCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #1021
 import { computeMeshVolume } from "../../lib/volumetrics.js";
+import { solidCrossing, withoutVolume } from "../../lib/solidCrossing.js";
 import { supportedFaces } from "../../lib/explicitSupport.js"; // TASKS.csv #1103
 import { version as APP_VERSION } from "../../../package.json"; // TASKS.csv #1034
 import { saveFile } from "../../lib/desktop.js";
@@ -21,17 +22,20 @@ export async function exportImplicitSurface(c, id, format) {
     const baseName = (surf.name || "surface").replace(/[^a-z0-9_-]+/gi, "_").toLowerCase();
     // TASKS.csv #269 — every exported mesh carries its own parameter provenance + the "not a Mineral
     // Resource estimate" stamp, so it can't come back later stripped of the assumptions behind it.
-    const prov = surf.params || null;
+    let prov = surf.params || null;
     // TASKS.csv #1028 (review #1016) — "Enclosed volume" only for a closed mesh: an open sheet has no inside, and the
     // signed-tetrahedron sum it got depends on the scene origin (1.65 / 165 / 137 Mm3 for one sheet)
     const vol = computeMeshVolume(mesh.geometry);
-    const extra = { epsg, crsUnset, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: surf.density ?? null, volumeM3: vol.watertight ? vol.volumeM3 : null, ...(vol.watertight ? {} : { openSurface: true }) };
+    // TASKS.csv #5504 — surfaces that cross: no volume and no tonnage in the file
+    const { crossing, unchecked } = vol.watertight ? await solidCrossing(mesh.geometry) : {};
+    if (crossing) { vol.watertight = false; prov = withoutVolume(prov); }
+    const extra = { epsg, crsUnset, crossing, unchecked, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: crossing ? null : surf.density ?? null, volumeM3: vol.watertight ? vol.volumeM3 : null, ...(vol.watertight || crossing ? {} : { openSurface: true }) };
     // TASKS.csv #145 — a hand-sculpted surface must not leave this app claiming to be a clean
     // interpolation of its stated parameters. The edit log travels with the mesh (see
     // meshExport.js's provenanceLines, where it is stamped ahead of every parameter line), including
     // the volume as generated vs. the volume now, since volume is what drives tonnage.
     if (surf.editCount > 0) {
-      const edits = surf.edits || [];
+      const edits = (surf.edits || []).map((e) => (crossing ? { ...e, volumeBeforeM3: null, volumeAfterM3: null } : e));
       extra.manualEdits = {
         count: surf.editCount,
         edits,

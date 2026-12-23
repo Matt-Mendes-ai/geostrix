@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Download, Layers, Check } from "./icons.js";
 import { buildMeshQuery, closestPointOnMesh } from "../lib/meshQuery.js";
 import { computeMeshVolume } from "../lib/volumetrics.js";
+import { validateSolidAsync } from "../lib/solidValidateClient.js";
 import { buildLineages, compareSurfaceGeometry, diffParams, editDisclosure } from "../lib/surfaceVersions.js";
 import { saveFile } from "../lib/desktop.js";
 import { toCsv, FORMULA_LEAD } from "../lib/tabular.js"; // TASKS.csv #1082
@@ -79,13 +80,15 @@ export default function SurfaceCompareModal({
     setError(null);
     setBusy(true);
     // Yield a frame so the "Comparing…" label paints before the synchronous work blocks the thread.
-    setTimeout(() => {
+    setTimeout(async () => {
       try {
         const ma = getMesh?.(surfA.id), mb = getMesh?.(surfB.id);
         if (!ma?.positions || !mb?.positions) throw new Error(tr("one of these versions has no mesh in the scene"));
         const t0 = performance.now();
         const r = compareSurfaceGeometry(ma, mb, { buildMeshQuery, closestPointOnMesh, computeMeshVolume });
-        setResult(r ? { ...r, ms: Math.round(performance.now() - t0) } : null);
+        // #5504 — no volume for a version whose surfaces cross
+        const crossing = r?.bothClosed && (await Promise.all([ma, mb].map((m) => validateSolidAsync(m.positions, m.indices)))).some((v) => v.selfIntersectingPairs > 0);
+        setResult(r ? { ...r, ...(crossing ? { bothClosed: false, crossing } : {}), ms: Math.round(performance.now() - t0) } : null);
         if (r) setStep(1);
       } catch (e) {
         setError(tr("Couldn’t compare: {error}", { error: e.message || String(e) }));
@@ -210,7 +213,7 @@ export default function SurfaceCompareModal({
           { label: tr("Largest separation"), value: `${fmt(result.maxSeparationM)} m`, title: tr("lower bound") },
         ]} /></div>
         {result.bothClosed ? <div style={note}>{tr("Exploration target volume only — not a Mineral Resource, in either version.")}</div>
-          : <div style={warn}>{tr("At least one version is an")}{" "}<strong>{tr("open surface")}</strong>{" "}{tr("(a draped contact, fault plane, or shell clipped by a domain or grid edge), so there is no volume difference. The separations below are still exact.")}</div>}
+          : result.crossing ? <div style={warn}>{tr("Surfaces cross.")}</div> : <div style={warn}>{tr("At least one version is an")}{" "}<strong>{tr("open surface")}</strong>{" "}{tr("(a draped contact, fault plane, or shell clipped by a domain or grid edge), so there is no volume difference. The separations below are still exact.")}</div>}
         <table style={tbl}>
           <thead><tr><th style={th}></th><th style={th}>{tr("A (older)")}</th><th style={th}>{tr("B (newer)")}</th></tr></thead>
           <tbody>
