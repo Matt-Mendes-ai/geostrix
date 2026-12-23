@@ -17,7 +17,7 @@ import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization g
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // sectionKeyFurniture: TASKS.csv #2523
 import { sectionPath, atDistance, liftedPieces } from "../lib/sectionPath.js"; // TASKS.csv #3678
-import { sectionHeaderLayout, stackEndLabels } from "../lib/sectionHeader.js"; // TASKS.csv #3410
+import { sectionHeaderLayout, stackEndLabels, endRows } from "../lib/sectionHeader.js"; // TASKS.csv #3410
 import { signedOffset } from "../lib/sectionCorridor.js"; // TASKS.csv #1231
 import { colors, printPt, printPx, PLACED_W } from "../lib/theme.js"; // TASKS.csv #1121 — colors.planned, the planned-hole colour of every view; print scale: #1090
 import { plannedStroke, plannedDash } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
@@ -1237,7 +1237,7 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
         const zoomed = win.k > 1; // #4009 — zoomed, the corners are the window's, not the section's ends (no A / B)
         const e0 = endXY(win.L0), e1 = endXY(win.L1); // #3678: along the bends too
         const left = `${zoomed ? "" : "A  "}${Math.round(e0.x).toLocaleString()} E  ${Math.round(e0.y).toLocaleString()} N`, right = `${Math.round(e1.x).toLocaleString()} E  ${Math.round(e1.y).toLocaleString()} N${zoomed ? "" : "  B"}`; // A / B: #3977, as the overview names the ends
-        const y = H - PAD + 4 + fs(26), stack = stackEndLabels(left, right, W, PAD, fs(10));
+        const stack = stackEndLabels(left, right, W, PAD, fs(10)), rows = endRows(stack, H, PAD, fs), y = rows.left;
         // TASKS.csv #3574 (3) (Fireweed rehearsal) — no scale on screen (the ratio came only on the Layout sheet): a bar of a round length (1, 2 or 5 x
         // 10^n m, about a seventh of the frame) between the two end labels, on screen only (Layout draws its own bound scale bar), where it fits
         const bar = (() => {
@@ -1250,7 +1250,8 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
             {haloBox(`${m.toLocaleString()} ${unitName(section)}`, x0 + len + fs(4), y, fs(10))}<text x={x0 + len + fs(4)} y={y} fill="#55606e" fontSize={fs(10)}>{`${m.toLocaleString()} ${unitName(section)}`}</text></g>);
         })();
         return (<><text x={PAD} y={y} fill="#55606e" fontSize={fs(10)} textAnchor="start">{left}</text>
-          <text x={W - PAD} y={stack ? y + fs(12) : y} fill="#55606e" fontSize={fs(10)} textAnchor="end">{right}</text>{bar}</>);
+          <text x={W - PAD} y={rows.right} fill="#55606e" fontSize={fs(10)} textAnchor="end">{right}</text>
+          <text x={W / 2} y={rows.title} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section ({u})", { u: unitName(section) })}</text>{bar}</>);
       })()}
       <text x={PAD} y={titleY} fill="#1a2028" fontSize={fs(12)} fontWeight="600">{titleLines.map((l, i) => <tspan key={i} x={PAD} dy={i ? fs(14) : 0}>{l}</tspan>)}</text>{/* #3410 — wrapped */}
       <text x={PAD} y={subtitleY} fill="#55606e" fontSize={fs(10)}>{subtitleLines.map((l, i) => <tspan key={i} x={PAD} dy={i ? fs(12) : 0}>{l}</tspan>)}</text>
@@ -1664,7 +1665,6 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
         {i > 0 && <line x1={sx(d)} y1={PAD} x2={sx(d)} y2={H - PAD} stroke="#65717e" strokeWidth="1" strokeDasharray="6 4" />}
         <text x={sx(d) + 4} y={PAD + fs(10)} fill="#55606e" fontSize={fs(10)}>{`${String(Math.round(bent.azimuths[i]) % 360).padStart(3, "0")}°`}</text>
       </g>)}
-      <text x={W / 2} y={H - fs(14)} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section ({u})", { u: unitName(section) })}</text>
       <text x={fs(16)} y={H / 2} fill="#55606e" fontSize={fs(11)} textAnchor="middle" transform={`rotate(-90 ${fs(16)} ${H / 2})`}>{rlOff ? tr("RL (m)") : tr("Elevation (m)")}</text>
     </svg>
   );
