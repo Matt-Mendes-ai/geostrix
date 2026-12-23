@@ -168,10 +168,13 @@ export function provenanceLines(name, provenance, extra = {}) {
     const q = provenance;
     out.push(`Tool: ${q.tool}`);
     out.push(bar(pc(q.element, (e) => `Element: ${e}${pc(q.unit, (u) => ` (${u})`) || ""}`), pc(q.cutoff, (c) => `cutoff: ${c}`)));
-    out.push(bar(pc(q.method, (m) => `Method: ${m}`), pc(q.searchRadiusM, (v) => `search radius: ${Math.round(v)} m${q.searchRadiusWasUnlimited ? " (entered as unlimited)" : ""}`), pc(q.cellSizeM, (v) => `cell size: ${v} m`), pc(q.paddingM, (v) => `padding: ${v} m`)));
+    // TASKS.csv #5451 — an envelope (#3673) interpolates 1 / 0, not grade, with its own ranges: the typed search radius and minimum holes are the tight areas' only
+    const env = q.envelope && typeof q.envelope === "object" ? q.envelope : null, tightToo = !!env && /tight/.test(q.shellMode || ""), inTight = tightToo ? " (tight areas)" : "";
+    envelopeLines(q, env, tightToo).forEach((l) => out.push(l));
+    out.push(bar(pc(q.method, (m) => `Method: ${m}${env && !tightToo ? " on those 1 and 0 values" : ""}`), env && !tightToo ? null : pc(q.searchRadiusM, (v) => `search radius: ${Math.round(v)} m${q.searchRadiusWasUnlimited ? " (entered as unlimited)" : ""}${inTight}`), pc(q.cellSizeM, (v) => `cell size: ${v} m`), pc(q.paddingM, (v) => `padding: ${v} m`)));
     // TASKS.csv #262 — min coverage is a real estimation parameter (it decides whether a half-missing-core
     // composite counts as a full sample), so it belongs in the audit trail alongside the composite length.
-    out.push(bar(q.composited == null ? null : `Compositing: ${q.composited ? `${pc(q.compositeLengthM, (v) => `${v} m`) || "yes"}${q.minCoverage != null ? `, min coverage ${Math.round(q.minCoverage * 100)}%` : ""}` : "none (raw intervals)"}`, q.capValue === undefined ? null : `high-grade cap: ${q.capValue == null ? "none" : q.capValue}`, pc(q.minHoles, (n) => `min distinct holes: ${n}`), q.includeQAQC == null ? null : `QC samples: ${q.includeQAQC ? "included" : "excluded"}`));
+    out.push(bar(q.composited == null ? null : `Compositing: ${q.composited ? `${pc(q.compositeLengthM, (v) => `${v} m`) || "yes"}${q.minCoverage != null ? `, min coverage ${Math.round(q.minCoverage * 100)}%` : ""}` : "none (raw intervals)"}`, q.capValue === undefined ? null : `high-grade cap: ${q.capValue == null ? "none" : q.capValue}`, env && !tightToo ? null : pc(q.minHoles, (n) => `min distinct holes: ${n}${inTight}`), q.includeQAQC == null ? null : `QC samples: ${q.includeQAQC ? "included" : "excluded"}`));
     if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? " (part of the boundary is the search-radius wall, NOT a grade boundary — volume depends on the search radius)" : ""}`);
     out.push(bar(pc(q.samplePoints, (n) => `Sample points: ${n}`), pc(q.cellsEstimated, (n) => `cells estimated: ${n}${q.singleHoleCells ? ` (${q.singleHoleCells} informed by a single hole)` : ""}`)));
     if (q.anisotropy) out.push(anisotropyLine(q.anisotropy)); // #674
@@ -179,12 +182,12 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.searchPlanes?.some(Boolean)) out.push(`Search planes, one per drilled area: ${fieldText(q.searchPlanes)}`); // #5448 — these three were in the shell's record and not in its file
     if (q.variogram) out.push(`Variogram: ${fieldText(q.variogram)}`);
     if (q.truncatedBy?.length) out.push(`Cut after it was made by: ${q.truncatedBy.map((c) => c?.cutter).filter(Boolean).join(", ") || "another surface"}`);
-    if (has(q.meanGradeInShell)) out.push(`Mean interpolated grade inside the shell: ${q.meanGradeInShell.toFixed(3)}${pc(q.unit, (u) => ` ${u}`) || ""} (not a resource grade)`);
+    if (has(q.meanGradeInShell)) out.push(`${env && !tightToo ? "Mean grade of the composites inside the shell" : "Mean interpolated grade inside the shell"}: ${q.meanGradeInShell.toFixed(3)}${pc(q.unit, (u) => ` ${u}`) || ""} (not a resource grade)`);
     if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
     for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1); // a line with no piece left
   }
   // #674 — "No anisotropy" only when there was none (it followed the trend line above whenever a trend was used)
-  const anis = provenance?.anisotropy || (own && provenance.searchPlanes?.some(Boolean));
+  const anis = provenance?.anisotropy || (own && (provenance.searchPlanes?.some(Boolean) || provenance.envelope?.areas?.some?.(Boolean) /* #5451 */));
   const modelled = /^geoML\b/.test(provenance?.tool || "") || !!provenance?.indicatorSearch; // #5448 — fitted by a covariance or searched along a plane: neither "no anisotropy" nor "no variogram" holds
   // #862 — a hand-built construction is not an interpolation: the grade-shell closing line ("No anisotropy, no
   // variogram...") read as if one had been run
@@ -203,6 +206,19 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
   "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
+// TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved
+// before says nothing. Each part only when it is there.
+function envelopeLines(q, env, tightToo) {
+  if (!env) return q.shellMode === "tight" ? ["Shell: tight (follows the composites at the cutoff)"] : [];
+  const r = env.rangesInSpacings || {}, ranges = [r.major, r.semi, r.minor].every(has) ? `${r.major} x ${r.semi} x ${r.minor}` : null, areas = Array.isArray(env.areas) ? env.areas.filter(Boolean) : [], c = env.clean || {}, g = env.compositesInside || {};
+  return [
+    `Shell: ${tightToo ? "envelope in some drilled areas, tight in the others. Envelope" : "envelope"}: each composite counts 1 at or above ${has(env.indicatorAt) ? env.indicatorAt : "the cutoff"} and 0 below${pc(env.probability, (v) => `, and the surface is where their interpolation reaches ${v}`) || ""}. It keeps lower grades between good intervals.`,
+    bar(ranges && `Envelope search: ${ranges} sample spacings${pc(env.sampleSpacingM, (v) => ` of ${v} m`) || ""}`, pc(env.maxSamples, (n) => `up to ${n} samples`), pc(env.smoothing, (v) => `smoothing: ${v}`), env.coarsen > 1 && `surface drawn on blocks of ${env.coarsen} cells`),
+    areas.length ? `Envelope planes, by drilled area: ${areas.map((a) => bar2(pc(a.dip, (v) => `${v} deg towards ${has(a.dipAzimuth) ? a.dipAzimuth : "n/a"}`), Array.isArray(a.ellipsoidM) && `${a.ellipsoidM.join(" x ")} m`, pc(a.composites, (n) => `${n} composites`), pc(a.holes, (n) => `${n} holes`))).join("; ")}` : null,
+    bar(pc(c.partsDropped, (n) => `Small parts dropped: ${n}`), pc(c.voidsFilled, (n) => `voids filled: ${n}`), pc(g.n, (n) => `composites inside: ${n}${pc(g.medianGrade, (v) => `, median ${+v.toPrecision(3)}${has(q.unit) ? ` ${q.unit}` : ""}`) || ""}${pc(g.shareAtCutoff, (v) => `, ${Math.round(100 * v)} % at or above the cutoff`) || ""}`)),
+  ].filter(Boolean);
+}
+const bar2 = (...pieces) => pieces.filter(Boolean).join(", ");
 // #5448 — a stored value without what it does not hold: a null or NaN inside an object goes, in a list (where its place counts) it reads n/a
 function stated(v) {
   if (Array.isArray(v)) return v.map((x) => (has(x) ? stated(x) : "n/a"));
