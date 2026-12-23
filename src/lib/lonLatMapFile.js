@@ -14,7 +14,8 @@ export async function lonLatMapLayers(file) {
     layers = n.endsWith(".gpx") ? gpxToLayers(parseGPX(text)) : geojsonImportLayers(text); // with what was damaged: #5418
   } else {
     const { readKmlFile, kmlToMapLayers } = await import("./kml.js");
-    layers = kmlToMapLayers((await readKmlFile(file)).features);
+    const kml = await readKmlFile(file);
+    layers = kmlToMapLayers(kml.features, kml); // with what was damaged: #5431
   }
   // declaredEpsg: what the file says its coordinates are in (4326 for KML and GPX; a GeoJSON may declare a metric CRS, or none) — sendToMapLayers
   // takes it where a shapefile has its .prj

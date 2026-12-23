@@ -5,6 +5,7 @@ import { pointInPolygon } from "./pointInPolygon.js";
 // parts: a feature's parts, [[x, y, ...], ...] each. place(vertex, part no., vertex no.) -> { x, y } in the project's CRS, or null. A point that CRS cannot
 // hold (latitude 90 in Web Mercator) comes back as NaN: a line is split there, and a ring goes, an outer one with its holes.
 // ring: the parts are rings. rings (when the reader knows): [outer ring's part no., ring no.] per part; without it a hole is found by where it lies.
+// A vertex the file itself has wrong is null in its part (KML, #5431): the same.
 // -> { pieces: [{ k, pts }], bad: [{ k, hole }], failed: vertices with no place }
 export function placeParts(parts, place, { ring = false, rings = null } = {}) {
   let failed = 0;
@@ -21,7 +22,8 @@ export function placeParts(parts, place, { ring = false, rings = null } = {}) {
     return gap ? (ring ? [] : pieces.filter((q) => q.length > 1)) : pieces.filter((q) => q.length);
   });
   if (ring && bad.length) {
-    const inside = (k, j) => j !== k && parts[k].length > 0 && pointInPolygon(parts[k][0][0], parts[k][0][1], parts[j].map(([x, y]) => ({ x, y })));
+    const good = parts.map((p) => p.filter(Boolean));
+    const inside = (k, j) => j !== k && good[k].length > 0 && pointInPolygon(good[k][0][0], good[k][0][1], good[j].map(([x, y]) => ({ x, y })));
     const depth = (k) => parts.reduce((n, _, j) => n + (inside(k, j) ? 1 : 0), 0);
     const outer = (k) => (rings?.[k] ? rings[k][0] : depth(k) % 2 === 0 ? k : parts.findIndex((_, j) => inside(k, j) && depth(j) === depth(k) - 1));
     for (const b of bad) b.hole = outer(b.k) !== b.k;

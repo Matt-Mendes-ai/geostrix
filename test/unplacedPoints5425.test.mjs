@@ -61,5 +61,5 @@ test("holes: by the reader's word, else by where they lie; an island in a hole i
 
 test("the boundary import says it", () => {
   const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /const hurt = damagedSaid\(damaged\); \/\/ #5425[\s\S]{0,700}hurt\?\.text/);
+  assert.match(g, /const hurt = damagedSaid\(\[.*\.\.\.damaged\]\); \/\/ #5425[\s\S]{0,700}hurt\?\.text/);
 });
