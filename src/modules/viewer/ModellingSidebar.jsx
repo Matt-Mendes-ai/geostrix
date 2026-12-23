@@ -62,6 +62,7 @@ const SURFACE_TYPES = [
   { key: "clipped_solid", label: "Clipped solid (one side of a surface)" }, // TASKS.csv #1950
   { key: "boolean_solid", label: "Combined solid (intersection, union or difference)" }, // TASKS.csv #1951
   { key: "trimmed_surface", label: "Trimmed by distance" }, // TASKS.csv #5359
+  { key: "merged_ground", label: "Ground with excavation" }, // TASKS.csv #5358
   // TASKS.csv #144 — a vein/dyke is modelled as a PAIR of walls plus (optionally) the solid between
   // them, so the three parts get distinct types: they are not interchangeable, and the checker (#90)
   // reads "hangingwall is above footwall" off the relationship these are created with.

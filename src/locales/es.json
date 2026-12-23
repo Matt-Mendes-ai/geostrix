@@ -17351,5 +17351,15 @@
   "{s} beyond {d} of {c}": "{s} a más de {d} de {c}",
   "Holes used: {n}": "Sondajes usados: {n}",
   "Approximate edge": "Borde aproximado",
-  "A distance in plan, not true distance.": "Distancia en planta, no distancia real."
+  "A distance in plan, not true distance.": "Distancia en planta, no distancia real.",
+  "Ground with excavation": "Terreno con excavación",
+  "Ground with {s}": "Terreno con {s}",
+  "Merge with the ground": "Unir con el terreno",
+  "One new ground surface.": "Una nueva superficie del terreno.",
+  "Fill too": "Rellenar también",
+  "Cut volume": "Volumen de corte",
+  "Fill volume": "Volumen de relleno",
+  "Rim short of the ground: {v}": "Borde sin llegar al terreno: {v}",
+  "Outside the terrain: {v}%": "Fuera del terreno: {v}%",
+  "Only near the excavation.": "Solo cerca de la excavación."
 }

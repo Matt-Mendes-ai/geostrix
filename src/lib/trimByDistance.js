@@ -101,7 +101,8 @@ export function typicalSpacing(points) {
 
 // Split the edges near the outline until they are `maxEdge` long in plan. Whether an edge is split depends on the edge alone, so both its
 // triangles agree and no crack opens. -> { verts, faces, capped }
-function refineNear(positions, indices, near, d, maxEdge) {
+// box {x0, y0, x1, y1}: the segments' extent, so an edge nowhere near is passed over without a search
+export function refineNear(positions, indices, near, d, maxEdge, box = null) {
   const verts = [];
   for (let i = 0; i < positions.length; i += 3) verts.push({ x: positions[i], y: positions[i + 1], z: positions[i + 2] });
   let faces = [];
@@ -109,12 +110,13 @@ function refineNear(positions, indices, near, d, maxEdge) {
   for (let round = 0; round < 24; round++) {
     const mids = new Map();
     const mid = (a, b) => {
-      const k = a < b ? `${a}|${b}` : `${b}|${a}`;
+      const k = a < b ? cellKey(a, b) : cellKey(b, a);
       let m = mids.get(k);
       if (m !== undefined) return m;
       const A = verts[a], B = verts[b], len = Math.hypot(B.x - A.x, B.y - A.y);
       m = -1;
-      if (len > maxEdge) {
+      const far = box && (Math.max(A.x, B.x) < box.x0 - d - len || Math.min(A.x, B.x) > box.x1 + d + len || Math.max(A.y, B.y) < box.y0 - d - len || Math.min(A.y, B.y) > box.y1 + d + len);
+      if (len > maxEdge && !far) {
         const at = near((A.x + B.x) / 2, (A.y + B.y) / 2, d + len, d - len / 2); // below that the whole edge is inside
         if (at + len / 2 >= d && at <= d + len) { m = verts.length; verts.push({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, z: (A.z + B.z) / 2 }); }
       }

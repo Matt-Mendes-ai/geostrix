@@ -17351,5 +17351,15 @@
   "{s} beyond {d} of {c}": "{s} أبعد من {d} عن {c}",
   "Holes used: {n}": "الثقوب المستخدمة: {n}",
   "Approximate edge": "حافة تقريبية",
-  "A distance in plan, not true distance.": "مسافة أفقية وليست المسافة الحقيقية."
+  "A distance in plan, not true distance.": "مسافة أفقية وليست المسافة الحقيقية.",
+  "Ground with excavation": "الأرض مع الحفرية",
+  "Ground with {s}": "الأرض مع {s}",
+  "Merge with the ground": "دمج مع الأرض",
+  "One new ground surface.": "سطح أرض جديد واحد.",
+  "Fill too": "مع الردم",
+  "Cut volume": "حجم الحفر",
+  "Fill volume": "حجم الردم",
+  "Rim short of the ground: {v}": "الحافة دون الأرض: {v}",
+  "Outside the terrain: {v}%": "خارج التضاريس: {v}%",
+  "Only near the excavation.": "قرب الحفرية فقط."
 }
