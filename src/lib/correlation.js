@@ -150,6 +150,16 @@ export function correlationMatrix(cols, symbols, method, cache = new Map(), onPa
   return m;
 }
 
+// TASKS.csv #5437 — what correlationMatrix would still have to do for this choice with this cache: elements to prepare, pairs to compute
+export function correlationLeft(symbols, method, cache) {
+  let preps = 0, pairs = 0;
+  symbols.forEach((a, i) => {
+    if (!cache.has(`prep|${method}|${a}`)) preps++;
+    for (let j = i; j < symbols.length; j++) if (!cache.has(`pair|${method}|${a}|${symbols[j]}`)) pairs++;
+  });
+  return { preps, pairs };
+}
+
 // #2508 — the row indices holding a number, sorted by value, ties in row order. #2904 — the values sorted natively (Float64Array.sort, no
 // comparator calls), each distinct value's first position noted, then each row placed at its value's next free slot: about 4x the speed of an
 // index sort with a comparator on 133,000 values, and the same order. (-0 and 0 are one value here, as === has them.)

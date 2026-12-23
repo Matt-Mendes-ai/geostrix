@@ -180,10 +180,13 @@ export async function expandTableSliced(stored, pause = budgetPause()) {
 const EXPAND_SLICE = 2048;
 // a pause that lets the window paint only once `ms` of work have passed since the last one (each yield is a macrotask: one per step would be
 // thousands of them on a big open)
-export function budgetPause(ms = 12) {
+export function budgetPause(ms = 12, next = () => new Promise((r) => setTimeout(r, 0))) {
   let last = performance.now();
-  return () => { if (performance.now() - last < ms) return null; return new Promise((r) => setTimeout(r, 0)).then(() => { last = performance.now(); }); };
+  return () => { if (performance.now() - last < ms) return null; return next().then(() => { last = performance.now(); }); };
 }
+// TASKS.csv #5438 — the next task without a timer, for work that pauses often: Chromium holds a repeated setTimeout(0) back 4 ms (a third more time
+// at 12 ms of work each) and a minimized window's by a second. The window paints and answers in between, as with a timer.
+export const nextTask = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
 function* expandSteps(stored) {
   const { n, cols, nested } = stored;
   const keys = Object.keys(cols), C = [];

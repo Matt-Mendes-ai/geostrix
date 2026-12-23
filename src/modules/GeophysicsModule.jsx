@@ -1698,6 +1698,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       stream: { file, delimiter: sn.delimiter, headers: sn.headers, skipLines: sn.headerLine + 1, estimate, keepEvery } });
     setError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
   };
+  // TASKS.csv #5439 — the read under way, stopped when its picker goes (Cancel, or another file): Cancel closed the picker and the survey was imported all the same
+  const streamRead = useRef(null); // { file, stop }
+  useEffect(() => { const s = streamRead.current; if (s && s.file !== xyzPending?.stream?.file) s.stop.abort(); }, [xyzPending]);
   const confirmStreamed = async () => {
     const p = xyzPending, st = p.stream;
     const pValue = valueColOrChannel(p.valueCol, p.channels, p.channelPick); // #4619 — the first ticked channel when no Value is picked
@@ -1705,16 +1708,20 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const keep = [...new Set([p.xCol, p.yCol, p.zCol, pValue, p.lineCol, p.fidCol, p.labelCol, p.sqCol, ...(p.channels || [])].filter(Boolean))]; // channels: #4241
     const label = tr("Reading {name}", { name: p.fileName });
     setXyzPending((q) => (q ? { ...q, streaming: true } : q));
+    const stop = new AbortController(), signal = stop.signal; streamRead.current = { file: st.file, stop };
     try {
       const onProgress = (f) => setTaskProgress?.({ label, pct: Math.round(f * 100) });
-      const { rows, seen } = st.kind === "gdf" ? await streamGdfRows(st.file, { layout: st.layout, keep, every: st.keepEvery, onProgress }) // #1990
+      const { rows, seen } = st.kind === "gdf" ? await streamGdfRows(st.file, { layout: st.layout, keep, every: st.keepEvery, onProgress, signal }) // #1990
         : st.kind === "xyz" // #1351 — a Geosoft .xyz, by parseXYZ's rules
-        ? await streamXyzRows(st.file, { columns: st.columns, keep, every: st.keepEvery, onProgress, chunkBytes: 1 << 20 }) // 1 MB slices: #4154
-        : await streamTableRows(st.file, { delimiter: st.delimiter, headers: st.headers, keep, every: st.keepEvery, skipLines: st.skipLines, onProgress, text: [p.lineCol, p.labelCol].filter(Boolean) }); // #4675 — line 0001 and 1 stay two lines (a fiducial is made a number by rowsToGeophysPoints anyway)
+        ? await streamXyzRows(st.file, { columns: st.columns, keep, every: st.keepEvery, onProgress, signal, chunkBytes: 1 << 20 }) // 1 MB slices: #4154
+        : await streamTableRows(st.file, { delimiter: st.delimiter, headers: st.headers, keep, every: st.keepEvery, skipLines: st.skipLines, onProgress, signal, text: [p.lineCol, p.labelCol].filter(Boolean) }); // #4675 — line 0001 and 1 stay two lines (a fiducial is made a number by rowsToGeophysPoints anyway)
       setTaskProgress?.(null);
+      if (signal.aborted) return;
+      streamRead.current = null; // read: from here the import closes the picker itself
       confirmImportXYZ(rows, st.keepEvery > 1 ? tr(" Kept 1 in {n} of the file's {seen} readings (read in pieces: it is {v} MB).", { n: st.keepEvery, seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }) : tr(" Read in pieces ({seen} readings, {v} MB).", { seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }));
     } catch (err) {
       setTaskProgress?.(null);
+      if (signal.aborted) return; // cancelled: nothing to say
       setXyzPending((q) => (q ? { ...q, streaming: false } : q));
       setXyzError({ info: false, ...readFailure([{ file: { name: p.fileName }, error: err }]) });
     }

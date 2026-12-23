@@ -35,6 +35,6 @@ test("the flagged count never exceeds n, whichever the method", () => {
 
 test("the panel counts with the method and caches the count per method", () => {
   const src = fs.readFileSync(new URL("../src/components/CorrelationMatrix.jsx", import.meta.url), "utf8");
-  assert.match(src, /belowDetectionPairs\(ca, cb, la, ltRows\(a\), ltRows\(b\), method\)/);
+  assert.match(src, /belowDetectionPairs\(caches\.cols\[a\], caches\.cols\[b\], caches\.lt\[a\], ltRows\(a\), ltRows\(b\), method\)/);
   assert.match(src, /`ltpair\|\$\{method\}\|/);
 });

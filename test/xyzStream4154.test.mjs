@@ -51,5 +51,5 @@ test("#4154: an .xyz over 8 MB is streamed, with the read-whole column guesses",
   assert.match(g, /if \(file\.size > XYZ_STREAM_FROM_BYTES\) \{/);
   assert.match(g, /const \{ columns, rows: sample, headerless \} = parseXYZ\(head\);/);
   assert.match(g, /valueCol: g\.value \|\| onlyValueLeft\(columns, \[gx, gy, g\.z\]\.filter\(Boolean\), sample\), header:/);
-  assert.match(g, /streamXyzRows\(st\.file, \{ columns: st\.columns, keep, every: st\.keepEvery, onProgress, chunkBytes: 1 << 20 \}\)/);
+  assert.match(g, /streamXyzRows\(st\.file, \{ columns: st\.columns, keep, every: st\.keepEvery, onProgress, signal, chunkBytes: 1 << 20 \}\)/);
 });

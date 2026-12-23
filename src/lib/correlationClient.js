@@ -1,10 +1,25 @@
 // TASKS.csv #3032 — UI side of the correlation worker. One worker per open dialog; each element's column is sent once per epoch (as a
 // Float64Array, NaN for no value, transferred), so a tick sends only the new column. A newer request supersedes an older one (its answer is
 // ignored). If no worker can start, or it fails, the same correlationMatrix runs here instead, with the caller's own cache.
-import { correlationMatrix } from "./correlation.js";
+import { correlationMatrix, correlationLeft } from "./correlation.js";
+import { budgetPause } from "./compactTable.js";
 
-// above this many rows the matrix is computed in the worker (below it, a few hundred ms at most: the main thread is quicker than a round trip)
+// above this many rows the matrix is always computed in the worker
 export const CORRELATION_WORKER_FROM = 20000;
+// TASKS.csv #5437 — below it, by what this choice still costs here: 'All' (64 elements) at 20,000 rows froze the window for seconds, half of it
+// building the columns, while one more tick costs little. Nanoseconds per row, measured on a busy laptop: a column to build, one to prepare
+// (Spearman sorts it), a pair. A choice over CORRELATION_HERE_MS goes to the worker, which keeps what it has computed.
+export const CORRELATION_HERE_MS = 50;
+export function correlationOffThread(n, symbols, method, { cols, lt, pairs }) {
+  if (n > CORRELATION_WORKER_FROM) return true;
+  const build = symbols.filter((s) => !cols[s] || !lt[s]).length, left = correlationLeft(symbols, method, pairs), rank = method === "spearman";
+  return (n * (build * 900 + left.preps * (rank ? 250 : 60) + left.pairs * (rank ? 45 : 25))) / 1e6 > CORRELATION_HERE_MS;
+}
+// step(0) ... step(n - 1) with a pause for the window whenever a few ms of work are done -> false when cancelled meanwhile
+export async function inSlices(n, step, cancelled = () => false, pause = budgetPause()) {
+  for (let i = 0; i < n; i++) { step(i); const p = pause(); if (p) { await p; if (cancelled()) return false; } }
+  return !cancelled();
+}
 
 // cols: symbol -> array of numbers or null -> Float64Array (NaN for no value), the shape the worker keeps
 export function packColumn(arr) {

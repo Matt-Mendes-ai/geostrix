@@ -71,7 +71,7 @@ test("correlationMatrix reports each cell of the upper triangle", () => {
 test("wiring: the dialog uses the worker above the threshold, keeps the last cells while computing, and holds the export", () => {
   assert.equal(CORRELATION_WORKER_FROM, 20000);
   const g = readFileSync(new URL("../src/components/CorrelationMatrix.jsx", import.meta.url), "utf8");
-  assert.match(g, /const big = assays\.length > CORRELATION_WORKER_FROM;/);
+  assert.match(g, /const big = useMemo\(\(\) => correlationOffThread\(assays\.length, /); // #5437: always above the threshold, and by the work left below it
   assert.match(g, /clientRef\.current\.compute\(\{ epoch: caches, cols: caches\.cols, symbols, method, cache: caches\.pairs, onProgress: setProgress \}\)/);
   assert.match(g, /const cellV = shown\?\.\[a\]\?\.\[b\];/);
   assert.match(g, /disabled=\{symbols\.length < 2 \|\| !matrix\}/);
