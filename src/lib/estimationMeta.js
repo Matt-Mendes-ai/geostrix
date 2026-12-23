@@ -70,17 +70,23 @@ export const ESTIMATION_METHODS = [
 // TASKS.csv #724 — a block model's regular lattice: its cell size and an origin its block corners sit on, read from its
 // cells (x / y / z centres, dx / dy / dz). null when the cells are not one regular grid (mixed sizes, e.g. a merged or
 // octree model, or centres off the lattice) — matching it would not line the centroids up.
+// TASKS.csv #5495 — every block is looked at, once per cells array: about 2,000 spread over the model missed a few sub-blocks (24 among 108,000), which then
+// shared their parent's place on the grid, and 7 of 8 took a neighbour's value or density.
+const lattices = new WeakMap();
 export function blockModelLattice(model) {
   const cells = model?.cells;
   if (!cells?.length) return null;
+  let L = lattices.get(cells);
+  if (L === undefined) { L = latticeOfCells(cells); lattices.set(cells, L); }
+  return L;
+}
+function latticeOfCells(cells) {
   const c0 = cells[0];
   const { dx, dy, dz } = c0;
   if (![dx, dy, dz].every((d) => Number.isFinite(d) && d > 0)) return null;
   const ox = c0.x - dx / 2, oy = c0.y - dy / 2, oz = c0.z - dz / 2;
   const off = (v, o, d) => { const k = (v - o) / d - 0.5; return Math.abs(k - Math.round(k)); };
-  const step = Math.max(1, Math.floor(cells.length / 2000)); // a sample is enough
-  for (let i = 0; i < cells.length; i += step) {
-    const c = cells[i];
+  for (const c of cells) {
     if (Math.abs(c.dx - dx) > 1e-6 * dx || Math.abs(c.dy - dy) > 1e-6 * dy || Math.abs(c.dz - dz) > 1e-6 * dz) return null;
     if (off(c.x, ox, dx) > 1e-3 || off(c.y, oy, dy) > 1e-3 || off(c.z, oz, dz) > 1e-3) return null;
   }
