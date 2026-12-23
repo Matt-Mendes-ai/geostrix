@@ -7,6 +7,7 @@ import { LAYER_META } from "./layers.js";
 import { rowCount, rowAt } from "./layerColumns.js";
 import { t as tr } from "./i18n.js";
 import { reportedLimit } from "./detectionLimit.js"; // TASKS.csv #4168
+import { qualifierOf } from "./assayFlags.js"; // TASKS.csv #5474
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3698
 import { assayAttrNames, assayAttrValue } from "./assayExtraFields.js"; // TASKS.csv #3755
 
@@ -37,7 +38,7 @@ function columnsOf(rows, valueLabel, unit, sample = 400) {
 // TASKS.csv #4168 — what a cell reads as: a flagged ('<') cell prints the limit the lab reported ('<2'), not '<' + the stored HALF limit ('<1'); the number itself stays the stored one for sorting and filtering
 export function cellText(table, rowIndex, colIndex, v) {
   if (v == null || v === "") return "";
-  if (typeof v === "number" && table?.lt?.get(rowIndex)?.has(colIndex)) return `<${+reportedLimit(v).toPrecision(10)}`;
+  if (typeof v === "number" && table?.lt?.get(rowIndex)?.has(colIndex)) return `<${reportedLimit(v, 12)}`;
   return typeof v === "number" ? String(+v.toPrecision(10)) : String(v);
 }
 
@@ -58,7 +59,7 @@ export function buildTable(source, store) {
     columns = [...base, ...els.map((e) => ({ key: `el:${e.symbol}`, label: e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol, numeric: true, unit: e.unit || undefined, element: e.symbol }))]; // g/t for a precious metal stored in ppm (#3698)
     rows = raw.map((a) => [a.hole_id, a.from, a.to, ...(hasId ? [a.sample_id] : []), ...(hasType ? [a.sample_type] : []), ...attrNames.map((k) => assayAttrValue(a, k)), ...els.map((e) => a.values?.[e.symbol] ?? a.notRead?.[e.symbol] ?? null)]); // notRead: #4678 — a cell that was no number, as written
     const c0 = base.length;
-    raw.forEach((a, i) => { if (!a.qualifiers) return; els.forEach((e, k) => { if (a.qualifiers[e.symbol] === "<" && isNum(a.values?.[e.symbol])) { if (!lt) lt = new Map(); (lt.get(i) || lt.set(i, new Set()).get(i)).add(c0 + k); } }); });
+    raw.forEach((a, i) => { if (!a.qualifiers && !a.bdl) return; els.forEach((e, k) => { if (qualifierOf(a, e.symbol) === "<" && isNum(a.values?.[e.symbol])) /* #5474: the bdl list too */ { if (!lt) lt = new Map(); (lt.get(i) || lt.set(i, new Set()).get(i)).add(c0 + k); } }); });
   } else {
     const custom = String(source).startsWith("custom:");
     const layer = custom ? (store.customLayers || []).find((l) => `custom:${l.id}` === source) : null;

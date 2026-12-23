@@ -9,6 +9,7 @@ import { compositeDownhole } from "./geochem.js";
 // one per window any of the elements kept; `stats` { perElement: { symbol: { readings, leftOut, underCovered } }, shortEndsMerged, shortEndsDropped }
 export function compositeSet(assays, symbols, elementUnits, opts = {}, densityCol = null) {
   const rows = new Map(); // "hole|from|to" -> row
+  const used = new Map(); // row -> the density its grade was weighted by (#5480)
   const per = {};
   const droppedKeys = new Set(), mergedKeys = new Set(); // TASKS.csv #3700 (3) — the windows (rows) the short-end option removed, counted once across the elements
   symbols.forEach((symbol, k) => {
@@ -23,13 +24,14 @@ export function compositeSet(assays, symbols, elementUnits, opts = {}, densityCo
         r = { hole_id: c.hole_id, from: c.from, to: c.to, length: c.length, domain: c.domain, conflictLength: 0, avgGrade: null, coverage: null, values: {}, density: null, weighting: null };
         rows.set(key, r);
       }
+      if (c.weighting === "density" && !used.has(r)) used.set(r, c.meanDensity);
       r.values[symbol] = { grade: c.avgGrade, coverage: c.coverage, weighting: c.weighting || null };
       r.conflictLength = Math.max(r.conflictLength, c.conflictLength || 0);
       if (k === 0) { r.avgGrade = c.avgGrade; r.coverage = c.coverage; r.weighting = c.weighting || null; }
     }
   });
   const out = [...rows.values()].sort((a, b) => (a.hole_id < b.hole_id ? -1 : a.hole_id > b.hole_id ? 1 : a.from - b.from));
-  if (densityCol) for (const r of out) r.density = densityCol(r.hole_id, r.from, r.to); // the composite's own density: the layer's, whatever the assays cover
+  if (densityCol) for (const r of out) r.density = densityCol(r.hole_id, r.from, r.to) ?? used.get(r) ?? null; // the composite's own density: the layer's, whatever the assays cover; #5480 — no reading in the composite itself: the one its sample has, which weighted its grade
   out.stats = { perElement: per, shortEndsMerged: mergedKeys.size, shortEndsDropped: droppedKeys.size };
   return out;
 }

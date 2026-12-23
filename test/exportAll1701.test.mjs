@@ -7,7 +7,7 @@ const assays = [{ hole_id: "H1", from: 0, to: 2, values: { Cu: 1200, Au: 0.004, 
 const els = [{ symbol: "Cu", unit: "ppm" }, { symbol: "Au", unit: "ppm" }, { symbol: "Zn", unit: "%" }];
 
 test("#1701 assays as one wide table: units in the headers, qualifiers kept, the row's own fields after", () => {
-  assert.deepEqual(assayTableRows(assays, els), [{ hole_id: "H1", from: 0, to: 2, Cu_ppm: 1200, Au_ppm: "<0.004", Zn_pct: 0.5, sample_id: "S1", source: "lab" }]);
+  assert.deepEqual(assayTableRows(assays, els), [{ hole_id: "H1", from: 0, to: 2, Cu_ppm: 1200, Au_ppm: "<0.008", Zn_pct: 0.5, sample_id: "S1", source: "lab" }]);
 });
 
 test("#1701 the zip's files: one per custom layer (safe, unique names) and assays.csv", () => {

@@ -26,8 +26,12 @@
 //     or is not closed by itself, withholds the volume: watertight false;
 // (3) each part's signed sum is taken alone and counted by CONTAINMENT, not by its winding: a part inside an odd number of others is a
 //     cavity and subtracts, any other adds. A correctly wound mesh gives the same volume as before.
-const RAY = [0.5773, 0.3141, 0.7536]; // an oblique ray for the inside test (no grid-aligned edge or face lies along it)
-export function computeMeshVolume(geometry) {
+import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
+import { RAYS, rayTriangle, HIT, EDGE } from "./rayHit.js";
+
+export const computeMeshVolume = (geometry) => runSteps(meshVolumeSteps(geometry));
+// TASKS.csv #5450 — in steps: 4 s at a million triangles, before every export of the surface (exportSurface.js runs it with pauses)
+export function* meshVolumeSteps(geometry) {
   const pos = geometry?.attributes?.position;
   if (!pos) return { volumeM3: 0, openEdgeCount: 0, watertight: false, triangleCount: 0 };
   const index = geometry.index;
@@ -38,15 +42,26 @@ export function computeMeshVolume(geometry) {
   for (let i = 0; i < triCount * 3; i++) tri[i] = idxAt(i);
 
   // per undirected edge: its uses, and the balance of its two directions (+1 low -> high, -1 high -> low)
-  const uses = new Map(), dirs = new Map();
+  // one table of its full size from the start (open addressing; two growing Maps held the window 0.3 s at a time, TASKS.csv #5450)
+  const mask = 2 ** Math.ceil(Math.log2(Math.max(16, triCount * 4))) - 1;
+  const edge = new Float64Array(mask + 1).fill(-1), uses = new Int32Array(mask + 1), dirs = new Int32Array(mask + 1);
+  const slot = (a, b) => { // the edge's place, found or taken
+    const lo = Math.min(a, b), hi = Math.max(a, b), k = lo * nv + hi;
+    let h = Math.imul(lo, 0x9e3779b1) ^ Math.imul(hi, 0x85ebca6b);
+    h = (h ^ (h >>> 15)) & mask;
+    while (edge[h] !== k && edge[h] !== -1) h = (h + 1) & mask;
+    edge[h] = k;
+    return h;
+  };
   for (let t = 0; t < triCount; t++) for (let e = 0; e < 3; e++) {
-    const a = tri[3 * t + e], b = tri[3 * t + (e + 1) % 3], k = a < b ? a * nv + b : b * nv + a;
-    uses.set(k, (uses.get(k) || 0) + 1);
-    dirs.set(k, (dirs.get(k) || 0) + (a < b ? 1 : -1));
+    const a = tri[3 * t + e], b = tri[3 * t + (e + 1) % 3], h = slot(a, b);
+    uses[h]++;
+    dirs[h] += a < b ? 1 : -1;
+    if (e === 2 && (t & 4095) === 4095) yield;
   }
   // TASKS.csv #2907 — an edge used an even number of times (4: two closed blocks touching along it) is closed; only an odd use is open.
   let openEdgeCount = 0, nonManifoldEdgeCount = 0, windingConflicts = 0;
-  uses.forEach((c, k) => { if (c % 2) openEdgeCount++; else { if (c > 2) nonManifoldEdgeCount++; if (dirs.get(k) !== 0) windingConflicts++; } });
+  for (let h = 0; h <= mask; h++) { const c = uses[h]; if (c % 2) openEdgeCount++; else if (c) { if (c > 2) nonManifoldEdgeCount++; if (dirs[h] !== 0) windingConflicts++; } if ((h & 65535) === 65535) yield; }
 
   // (2) a closed mesh with conflicts, or with edges of four uses (#2907: closed blocks meeting along an edge): its parts are the PATCHES
   // joined across two-use edges, each oriented from its own edges; each patch must be closed by itself, else the volume is withheld
@@ -56,16 +71,19 @@ export function computeMeshVolume(geometry) {
     const nbr = new Int32Array(triCount * 3).fill(-1), firstAt = new Map();
     for (let t = 0; t < triCount; t++) for (let e = 0; e < 3; e++) {
       const a = tri[3 * t + e], b = tri[3 * t + (e + 1) % 3], k = a < b ? a * nv + b : b * nv + a;
-      if (uses.get(k) !== 2) continue;
+      if (e === 2 && (t & 4095) === 4095) yield;
+      if (uses[slot(a, b)] !== 2) continue;
       const o = firstAt.get(k);
       if (o === undefined) firstAt.set(k, 3 * t + e); else { nbr[3 * t + e] = o; nbr[o] = 3 * t + e; }
     }
     const stack = [];
+    let seen = 0;
     for (let s = 0; s < triCount && !ambiguous; s++) {
       if (flip[s] >= 0) continue;
       flip[s] = 0; patch[s] = s; stack.push(s);
       while (stack.length && !ambiguous) {
         const t = stack.pop();
+        if ((++seen & 4095) === 0) yield;
         for (let e = 0; e < 3; e++) {
           const n = nbr[3 * t + e];
           if (n < 0) continue;
@@ -84,6 +102,7 @@ export function computeMeshVolume(geometry) {
         if (flip[t]) [a, b] = [b, a];
         const k = `${patch[t]}:${a < b ? a * nv + b : b * nv + a}`;
         bal.set(k, (bal.get(k) || 0) + (a < b ? 1 : -1));
+        if (e === 2 && (t & 4095) === 4095) yield;
       }
       bal.forEach((s) => { if (s !== 0) ambiguous = true; });
     }
@@ -92,8 +111,10 @@ export function computeMeshVolume(geometry) {
   // (3) the parts: the patches above, else the connected bodies (an unindexed mesh shares no vertex, and stays one sum as before)
   const parent = index ? new Int32Array(nv).map((_, i) => i) : null;
   const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
-  if (parent) for (let t = 0; t < triCount; t++) { const a = find(tri[3 * t]), b = find(tri[3 * t + 1]), c = find(tri[3 * t + 2]); parent[a] = c; parent[b] = c; }
-  const bodies = parent ? new Set(Array.from({ length: triCount }, (_, t) => find(tri[3 * t]))).size : null; // #263 — separate bodies, for the notice
+  if (parent) for (let t = 0; t < triCount; t++) { const a = find(tri[3 * t]), b = find(tri[3 * t + 1]), c = find(tri[3 * t + 2]); parent[a] = c; parent[b] = c; if ((t & 16383) === 16383) yield; }
+  const roots = new Set();
+  if (parent) for (let t = 0; t < triCount; t++) { roots.add(find(tri[3 * t])); if ((t & 16383) === 16383) yield; }
+  const bodies = parent ? roots.size : null; // #263 — separate bodies, for the notice
   const partOf = new Int32Array(triCount), partIndex = new Map(), refs = [];
   for (let t = 0; t < triCount; t++) {
     const r = patch ? patch[t] : parent ? find(tri[3 * t]) : 0;
@@ -102,6 +123,7 @@ export function computeMeshVolume(geometry) {
     // the origin (a 1 m cube at 500000 / 6100000 came out 0.894 m3)
     if (p === undefined) { p = refs.length; partIndex.set(r, p); const v = tri[3 * t]; refs.push([pos.getX(v), pos.getY(v), pos.getZ(v)]); }
     partOf[t] = p;
+    if ((t & 16383) === 16383) yield;
   }
   const nParts = refs.length, vol6 = new Float64Array(nParts);
   for (let t = 0; t < triCount; t++) {
@@ -113,6 +135,7 @@ export function computeMeshVolume(geometry) {
     const v1x = pos.getX(i1) - rx, v1y = pos.getY(i1) - ry, v1z = pos.getZ(i1) - rz;
     const v2x = pos.getX(i2) - rx, v2y = pos.getY(i2) - ry, v2z = pos.getZ(i2) - rz;
     vol6[p] += v0x * (v1y * v2z - v1z * v2y) + v0y * (v1z * v2x - v1x * v2z) + v0z * (v1x * v2y - v1y * v2x); // v0 . (v1 x v2)
+    if ((t & 16383) === 16383) yield;
   }
   let total6 = 0;
   if (nParts === 1 || !parent) total6 = Math.abs(vol6.reduce((a, b) => a + b, 0));
@@ -171,22 +194,20 @@ function partsByContainment(pos, tri, partOf, nParts, vol6) {
   for (let p = 0; p < nParts; p++) s += (depth[p] % 2 ? -1 : 1) * Math.abs(vol6[p]);
   return Math.abs(s);
 }
-// is triangle s's centroid inside the closed part made of these triangles? (ray parity along RAY, Möller-Trumbore)
+// is triangle s's centroid inside the closed part made of these triangles? (ray parity, rayHit.js: another ray when one meets an edge, #5505)
 function insidePart(pos, tri, tris, s) {
-  const i = tri[3 * s], j = tri[3 * s + 1], k = tri[3 * s + 2], [dx, dy, dz] = RAY;
+  const i = tri[3 * s], j = tri[3 * s + 1], k = tri[3 * s + 2];
   const ox = (pos.getX(i) + pos.getX(j) + pos.getX(k)) / 3, oy = (pos.getY(i) + pos.getY(j) + pos.getY(k)) / 3, oz = (pos.getZ(i) + pos.getZ(j) + pos.getZ(k)) / 3;
   let hits = 0;
-  for (const t of tris) {
-    const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2];
-    const ax = pos.getX(a), ay = pos.getY(a), az = pos.getZ(a);
-    const e1x = pos.getX(b) - ax, e1y = pos.getY(b) - ay, e1z = pos.getZ(b) - az, e2x = pos.getX(c) - ax, e2y = pos.getY(c) - ay, e2z = pos.getZ(c) - az;
-    const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz;
-    if (Math.abs(det) < 1e-15) continue;
-    const sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * px + sy * py + sz * pz) / det;
-    if (u < 0 || u > 1) continue;
-    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, w = (dx * qx + dy * qy + dz * qz) / det;
-    if (w < 0 || u + w > 1) continue;
-    if ((e2x * qx + e2y * qy + e2z * qz) / det > 1e-12) hits++;
+  for (const ray of RAYS) {
+    let edge = false;
+    hits = 0;
+    for (const t of tris) {
+      const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2];
+      const r = rayTriangle(ox, oy, oz, ray, pos.getX(a), pos.getY(a), pos.getZ(a), pos.getX(b), pos.getY(b), pos.getZ(b), pos.getX(c), pos.getY(c), pos.getZ(c), 1e-12);
+      if (r === HIT) hits++; else if (r === EDGE) { edge = true; break; }
+    }
+    if (!edge) break;
   }
   return hits % 2 === 1;
 }

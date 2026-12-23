@@ -16,7 +16,7 @@ test("highest first, the element's unit in the header, a '<' kept", () => {
   assert.deepEqual(t.rows.map((r) => r[0]), ["R2", "R1", "R3"]);
   assert.equal(t.columns[4], "Au (g/t)");
   assert.deepEqual(t.rows[0].slice(1, 4), ["600200", "6200300", "rock"]);
-  assert.equal(t.rows[2][4], "<0.0025");
+  assert.equal(t.rows[2][4], "<0.005"); // #5474: the lab's limit, not the stored half
   assert.equal(t.total, 3);
 });
 

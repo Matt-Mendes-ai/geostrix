@@ -11,6 +11,8 @@
 import { toExportCsv } from "./tabular.js";
 import { collarAttrPairs, collarAttrNames, collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3613; #3623 — the attitude from the first survey station
 import { LAYER_META } from "./layers.js";
+import { qualifierOf } from "./assayFlags.js";
+import { reportedLimit } from "./detectionLimit.js"; // TASKS.csv #5474
 
 // the value column under a name the importer maps to that layer on its own (TARGET_SCHEMAS aliases), and a file name
 // its filename hint (NAME_HINTS) sends to the same layer
@@ -59,7 +61,8 @@ export function layerTableFileName(key) {
 }
 
 // TASKS.csv #1701 (review #1645, Copley) — the assays as one wide table: hole_id, from, to, one column per element named with its unit
-// (Cu_ppm, Au_ppb, Zn_pct: the importer reads the unit from the header), a '<' / '>' qualifier kept in front of the value, then the
+// (Cu_ppm, Au_ppb, Zn_pct: the importer reads the unit from the header), a '<' / '>' qualifier kept in front of the value ('<' before the lab's
+// limit, not the stored half: #5474), then the
 // row's own fields (sample_id, source, ...). Copley's 2,095 lab and pXRF intervals were left out of 'all drillhole tables'.
 const unitTag = (u) => String(u || "ppm").replace("%", "pct");
 export function assayTableRows(assays, assayElements = []) {
@@ -68,7 +71,7 @@ export function assayTableRows(assays, assayElements = []) {
   const skip = new Set(["hole_id", "from", "to", "values", "qualifiers", "bdl"]);
   return (assays || []).map((r) => {
     const row = { hole_id: r.hole_id, from: cell(r.from), to: cell(r.to) };
-    for (const s of els) { const v = r.values?.[s], q = r.qualifiers?.[s]; row[`${s}_${unitTag(unit[s])}`] = v == null ? "" : q === "<" || q === ">" ? `${q}${v}` : cell(v); }
+    for (const s of els) { const v = r.values?.[s], q = Number.isFinite(v) ? qualifierOf(r, s) : null; row[`${s}_${unitTag(unit[s])}`] = v == null ? "" : q === "<" ? `<${reportedLimit(v, 12)}` : q === ">" ? `>${v}` : cell(v); }
     return { ...row, ...rest(r, skip) };
   });
 }
@@ -112,13 +115,13 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
     add(name, toExportCsv(layerTableRows("custom", l.rows)), `custom layer ${l.name || i + 1}`);
   });
   if ((assays || []).length && (assayElements || []).length) {
-    add("assays.csv", toExportCsv(assayTableRows(assays, assayElements)), "one column per element, named with its unit (_pct = %); a '<' or '>' result keeps its qualifier in front of the value; a below-detection value is the one the app holds (half the limit when read from '<x')");
+    add("assays.csv", toExportCsv(assayTableRows(assays, assayElements)), "one column per element, named with its unit (_pct = %); a '<' or '>' result keeps its qualifier in front of the value; a '<' value is the detection limit (the import reads it at half)");
   }
   if (files.length) {
     const lines = [
       `GeoStrix drillhole tables${version ? ` | GeoStrix ${version}` : ""} | generated ${new Date().toISOString()}`,
       dataCredit ? `Data credit: ${String(dataCredit).replace(/\s+/g, " ")}` : null, // #3659
-      epsg === "unset" ? "Project CRS: not set (the coordinates are the project's own numbers, with no real-world reference)" : epsgNum ? `Project CRS: EPSG:${epsgNum}` : null,
+      epsg === "unset" ? "Project CRS: not set (local grid, no CRS: the coordinates are the project's own numbers, with no real-world reference)" : epsgNum ? `Project CRS: EPSG:${epsgNum}` : null,
       "Dip: negative = down (import with the default \"Negative = down\"). Azimuths and dip directions: project-grid bearings (import as grid north).",
       "", ...notes,
     ].filter((l) => l !== null);

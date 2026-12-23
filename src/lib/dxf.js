@@ -353,6 +353,7 @@ export function createDXFMeshParser(opts = {}) {
   const buckets = new Map();
   const bucket = (layer) => { let b = buckets.get(layer); if (!b) { b = meshBucket(layer, q); buckets.set(layer, b); } return b; };
   let nFaceEntities = 0, nPolyfaceMeshes = 0, nFlatFaces = 0; // nFlatFaces: TASKS.csv #3817 (#3815 (6)) — faces whose corners weld to a line or a point: no area, left out
+  let badRefs = 0; // TASKS.csv #5463 — faces left out or trimmed for a corner or a vertex number that could not be read
   let section = null, sawEntities = false, expectSectionName = false;
   let ent = null;  // the entity whose group codes are being read: { type, layer, ... }
   let poly = null; // an open POLYLINE (its VERTEX entities follow until SEQEND)
@@ -370,6 +371,7 @@ export function createDXFMeshParser(opts = {}) {
         nFaceEntities++;
         if (b.triangles === t0) nFlatFaces++;
       }
+      if (!(ok[0] && ok[1] && ok[2]) || e.nan || (!ok[3] && [9, 10, 11].some((k) => Number.isFinite(e.v[k])))) badRefs++; // #5463
     } else if (e.type === "POLYLINE") {
       poly = { layer: e.layer, polyface: (e.flags & 64) !== 0, local: [], faces: [] };
     } else if (e.type === "VERTEX" && poly) {
@@ -377,8 +379,9 @@ export function createDXFMeshParser(opts = {}) {
       // vertex flag bit 128 = "this VERTEX carries a face record"; bit 64 = "it's a mesh vertex".
       // Falling back to "has any non-zero 71..74" covers writers that omit the flag.
       if ((vflags & 128 && !(vflags & 64)) || (!Number.isFinite(x) && f.some((n) => n !== 0))) poly.faces.push(f);
-      else if (Number.isFinite(x) && Number.isFinite(y)) poly.local.push(x, y, Number.isFinite(z) ? z : 0);
+      else if (Number.isFinite(x) && Number.isFinite(y) && !Number.isNaN(z)) poly.local.push(x, y, Number.isFinite(z) ? z : 0);
       else if (f.some((n) => n !== 0)) poly.faces.push(f);
+      else poly.local.push(NaN, NaN, NaN); // TASKS.csv #5475 — an unreadable mesh vertex keeps its number
     }
   };
   const finishPolyline = () => {
@@ -386,10 +389,11 @@ export function createDXFMeshParser(opts = {}) {
     if (!p || !p.polyface || !p.local.length || !p.faces.length) return;
     const b = bucket(p.layer);
     const gi = [];
-    for (let k = 0; k < p.local.length; k += 3) gi.push(b.vertex(p.local[k], p.local[k + 1], p.local[k + 2]));
+    for (let k = 0; k < p.local.length; k += 3) gi.push(Number.isFinite(p.local[k]) ? b.vertex(p.local[k], p.local[k + 1], p.local[k + 2]) : -1); // #5475
     p.faces.forEach((f) => {
       // negative index = invisible edge, a display hint only — magnitude is the real 1-based index
-      const idx = f.map((n) => Math.abs(n)).filter((n) => n >= 1 && n <= gi.length).map((n) => gi[n - 1]);
+      const idx = f.map((n) => Math.abs(n)).filter((n) => n >= 1 && n <= gi.length).map((n) => gi[n - 1]).filter((n) => n >= 0);
+      if (idx.length < 3 || idx.length < f.filter(Boolean).length) badRefs++; // #5463
       if (idx.length >= 3) {
         b.triangle(idx[0], idx[1], idx[2]);
         if (idx.length === 4) b.triangle(idx[0], idx[2], idx[3]);
@@ -416,6 +420,7 @@ export function createDXFMeshParser(opts = {}) {
     if (code === 8) { ent.layer = dxfUnescape(value) || "0"; return; } // #5369
     if (ent.type === "3DFACE") {
       // 10..13 = x of vertex 0..3, 20..23 = y, 30..33 = z
+      if (code >= 10 && code <= 33 && !Number.isFinite(parseFloat(value))) ent.nan = true; // #5463
       if (code >= 10 && code <= 13) ent.v[(code - 10) * 3] = parseFloat(value);
       else if (code >= 20 && code <= 23) ent.v[(code - 20) * 3 + 1] = parseFloat(value);
       else if (code >= 30 && code <= 33) ent.v[(code - 30) * 3 + 2] = parseFloat(value);
@@ -453,7 +458,7 @@ export function createDXFMeshParser(opts = {}) {
       }
       const triangleCount = parts.reduce((s, p) => s + p.indices.length / 3, 0);
       const vertexCount = parts.reduce((s, p) => s + p.positions.length / 3, 0);
-      return { parts, triangleCount, vertexCount, nFaceEntities, nPolyfaceMeshes, nFlatFaces };
+      return { parts, triangleCount, vertexCount, nFaceEntities, nPolyfaceMeshes, nFlatFaces, badRefs };
     },
   };
 }

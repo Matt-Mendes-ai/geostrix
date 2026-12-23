@@ -11,7 +11,8 @@ export async function exportDrillholeTablesWith(ctx, kind, key, label) {
   const { collars, survey, layers, customLayers, assays, assayElements, project, setNotices } = ctx;
   try {
     const T = await import("../../lib/drillholeTables.js"); // on demand
-    const tx = await import("../../lib/tiedExport.js"), ex = await tx.exportCrs(project); if (!ex) return; const epsg = ex.epsg; // #1021 — the stamp's CRS
+    // TASKS.csv #5512 — a CSV places nothing on Earth: with no CRS (a local mine grid without a tie, or none chosen) the numbers go out as they are
+    const tx = await import("../../lib/tiedExport.js"), ex = project?.crsSet === false && !tx.tieOf(project) ? { epsg: "unset", tie: null } : await tx.exportCrs(project); if (!ex) return; const epsg = ex.epsg; // #1021 — the stamp's CRS
     const W = (rows) => tx.rowsToWorld(rows, ex.tie); // #2322 — a tied local grid: collar x / y and the azimuths through its tie (unchanged otherwise)
     if (kind === "all") {
       const files = T.drillholeTableFiles({ collars: W(collars), survey: W(survey), layers, customLayers, assays, assayElements, epsg, version: APP_VERSION, dataCredit: project?.dataCredit }); // custom layers, assays: #1701; dataCredit: #3659

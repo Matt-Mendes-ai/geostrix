@@ -18,6 +18,9 @@ import PaneMsg from "./PaneMsg.jsx";
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the soundings as steps
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
+import { useStore } from "../lib/store.jsx";
+import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
+import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
@@ -32,7 +35,8 @@ function rampRgb(t) {
 }
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString());
 const TIES = [{ v: 0, label: "None: each sounding alone" }, { v: 0.3, label: "Weak" }, { v: 1, label: "Medium" }, { v: 3, label: "Strong" }];
-let LAST = null; // the pane's state between visits (the tab unmounts it): a run is not lost by looking elsewhere
+// the pane's state between visits (the tab unmounts it) is kept per project (#5477): a run is not lost by looking elsewhere
+const NONE = { survey: null, reference: null, raw: null, result: null, pick: null, settings: null };
 
 // TASKS.csv #3900 T2 — the 10 px floor: the section (canvas) and the sounding (SVG) are drawn in the side panel at about 0.85 of 300 units, so their
 // text is 12 units (10.2 px). The sounding is re-laid for it: taller, two conductivity ticks (the ends), the readings' caption wrapped in its column.
@@ -143,8 +147,8 @@ function SoundingView({ result, reference, j, k, survey, used }) {
 }
 
 export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeophysSurvey, project, setEpsg, projectIsEmpty, pendingFiles = null, onPendingDone = null, onClose }) {
-  const [st, setSt] = useState(() => LAST || { survey: null, reference: null, raw: null, result: null, pick: null, settings: null });
-  useEffect(() => { LAST = st; }, [st]);
+  const { getProjectToken, startProjectJob } = useStore();
+  const [st, setSt] = useKeptPane(scopeOf(getProjectToken()), "fdem.pane", NONE);
   const { survey, result, pick } = st;
   const s = st.settings || {};
   const set = (patch) => setSt((o) => ({ ...o, settings: { ...o.settings, ...patch } }));
@@ -251,10 +255,16 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
     const { pick: pk, request } = em1dRequest(survey, { height: s.height, errRel: Number(s.errRel) / 100, errAbs: Number(s.errAbs), layers: { n: Number(s.n), first: Number(s.first), bottom: Number(s.bottom) }, lateral: Number(s.lateral), every: Number(s.every) });
     const dropped = survey.kind === "eca" ? request.data.flat().filter((v) => v != null && v <= 0).length : 0;
     setBusy(true); setProgress({ message: tr("Starting the Python engine…") });
-    abort.current = new AbortController();
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    // #5478 — a task of its project: named while it runs, stopped when that project is closed, and written only when that project is shown
+    const label = tr("FDEM 1D"), job = startProjectJob ? startProjectJob({ label, cancel: () => ctrl.abort() }) : noJob(label);
     const t0 = Date.now();
-    const res = await runEm1dJob(request, { signal: abort.current.signal, onProgress: setProgress });
+    const res = await runEm1dJob(request, { signal: ctrl.signal, onProgress: setProgress }).catch((e) => ({ ok: false, error: e.message }));
+    const here = await landed(job);
+    job.end();
     setBusy(false); setProgress(null);
+    if (!here) return;
     if (!res.ok) { setMsg(res.cancelled ? { info: true, text: tr("Cancelled.") } : describeError(runFailure(tr("The inversion failed."), res.error))); return; }
     const r = { ...res.data, from: "geostrix" };
     setSt((o) => ({ ...o, result: r, pick: pk }));

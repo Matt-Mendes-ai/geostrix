@@ -9,6 +9,7 @@
 // volume_to_vtk reads it and as omf.js's importer (verified on a real Geosoft file) reads it.
 // Empty cells are NaN (OMF has no no-data sentinel; Leapfrog shows NaN as blank).
 import { tensorFromCells } from "./modelExport.js";
+import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
 import { SUPPORT_CODES } from "./estimation.js";
 import { NOT_A_RESOURCE } from "./provenance.js";
@@ -111,14 +112,16 @@ export async function writeOMF({ name = "GeoStrix export", description = "", ele
 }
 
 // A GeoStrix block model (cells on one tensor grid) as an OMF VolumeElement: value (+ support when present).
-export function volumeElementFromModel(model) {
+export const volumeElementFromModel = (model) => runSteps(volumeElementSteps(model));
+export function* volumeElementSteps(model) { // in steps: TASKS.csv #5450
   const t = tensorFromCells(model.cells || []);
   if (t.error) return { error: t.error };
   const n = t.nx * t.ny * t.nz;
   const value = new Float64Array(n).fill(NaN), support = new Float64Array(n).fill(NaN), sIndex = new Float64Array(n).fill(NaN);
-  let hasSupport = false, hasIndex = false;
+  let hasSupport = false, hasIndex = false, done = 0;
   const k = (v) => Math.round(v * 1000);
   for (const c of model.cells) {
+    if ((++done & 8191) === 0) yield;
     const iu = t.x.index.get(k(c.x)), iv = t.y.index.get(k(c.y)), iw = t.z.index.get(k(c.z)); // z index 0 = bottom
     if (iu == null || iv == null || iw == null) continue;
     const idx = (iu * t.ny + iv) * t.nz + iw; // C order over (nu, nv, nw): w fastest

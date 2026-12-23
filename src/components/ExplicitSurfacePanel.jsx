@@ -124,6 +124,7 @@ function upsertMesh(sc, def, res, info) {
     drawnLines: info.drawnLines || 0, importedLines: info.importedLines || 0, downholeGuide: info.downholeGuide || null, // #1056
     frame: res.follow ? `depth below the terrain, held within ${res.follow.lo.toFixed(1)}-${res.follow.hi.toFixed(1)} m` /* #4258 */ : res.frame.steep ? `over its best-fit plane (dip ${res.frame.dip.toFixed(1)}°)` : "elevation over the map", maxMisfitM: Number(res.residualMax.toExponential(2)), marginM: Math.round(res.margin),
     // TASKS.csv #857 / #870 — the quality figures (maxMisfitM is only solver health: the fit at the inputs is exact by construction)
+    ...(res.leftOut ? { picksLeftOut: res.leftOut } : {}), ...(res.maxOffM > 0.005 ? { maxOffPicksM: Number(res.maxOffM.toFixed(2)) } : {}), ...(res.follow?.heldPct > 0 ? { heldPct: Math.max(1, Math.round(res.follow.heldPct)) } : {}), // #5503
     looRmsM: res.quality.looRmsM == null ? null : Number(res.quality.looRmsM.toFixed(2)), looObserved: res.quality.looObserved ?? null, looConstructed: res.quality.looConstructed ?? null, looMaxM: res.quality.looMaxM == null ? null : Number(res.quality.looMaxM.toFixed(2)),
     overshootM: Number(res.quality.overshootM.toFixed(1)), extrapolatedPct: Math.round(res.quality.beyondPct), furthestFromInputM: Math.round(res.quality.furthestM), cutAtTerrain: res.groundCut > 0, builtAt: new Date().toISOString(),
     ...(res.trend ? { trend: { name: info.trendName || null, ratio: Number(res.trend.ratio.toFixed(2)), alongAzimuthDeg: Math.round(res.trend.azimuthDeg) } } : {}), // TASKS.csv #881
@@ -802,7 +803,11 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         if (!res || wantKey.current !== key) return; // the inputs changed while it was building: a newer build is on its way
         if (!(await landed(job)) || wantKey.current !== key) return; // TASKS.csv #3953 — only into the project it was built for (shown again: still the build it asks for?)
         // the first few inputs by name: hole and depth, else what kind of input it is (#941, #4701)
-        const inputList = (items) => { const names = [...new Set(items.map((p) => (p.hole ? tr("{hole} at {md} m", { hole: p.hole, md: Number(p.md).toFixed(1) }) : p.src === "pick" ? tr("a 3D point") : p.src === "section" ? tr("a line on section {s}", { s: p.ref }) : tr("a line point"))))]; return names.slice(0, 5).join(", ") + (names.length > 5 ? ", …" : ""); };
+        const inputName = (p) => (p.hole ? tr("{hole} at {md} m", { hole: p.hole, md: Number(p.md).toFixed(1) }) : p.src === "pick" ? tr("a 3D point") : p.src === "section" ? tr("a line on section {s}", { s: p.ref }) : tr("a line point"));
+        const inputList = (items) => { const names = [...new Set(items.map(inputName))]; return names.slice(0, 5).join(", ") + (names.length > 5 ? ", …" : ""); };
+        // TASKS.csv #5506 — which of two stacked inputs the surface takes
+        const atZ = (p) => `${inputName(p)} (${(p.elev ?? p.z).toFixed(1)} m)`;
+        const stackNote = (res.stacked || []).slice(0, 3).map((s) => ` ${tr("Used {a}, not {b}.", { a: atZ(s.kept), b: atZ(s.out) })}`).join("") + (res.stacked?.length > 3 ? " …" : "");
         // TASKS.csv #861 — Matt: each fault block gets its own surface, trimmed at the fault (nothing invented: the picks of
         // the block carry the throw). The spline is fitted through this surface's inputs, then cut at the fault and only
         // the chosen side kept; where the fault ends inside the surface no cut point exists and those edges stay whole.
@@ -876,7 +881,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
         // TASKS.csv #4259 — a fault-bounded surface: how many of its inputs the kept block holds, beside the fit's count
         const blockNote = res.trim?.inBlock < res.trim?.inputs ? ` ${tr("{k} of the {m} inputs lie in the kept block.", { k: res.trim.inBlock, m: res.trim.inputs })}` : "";
         const trust = explicitTrustNotes(q).map((s) => ` ${s}`).join(""); // TASKS.csv #4207 — in the short status, not only the tooltip
-        const aboveNote = res.above?.length ? tr("Above ground: {list}.", { list: inputList(res.above) }) : ""; // TASKS.csv #4701
+        const aboveNote = res.above?.length ? tr("Above ground, left out: {list}.", { list: inputList(res.above) }) : ""; // TASKS.csv #4701
         const short = first + blockNote + ` ${tr("{p} % beyond the inputs: extrapolated.", { p: Math.round(q.beyondPct) })}` + trust;
         setStatus({ ok: true, built: true, short: aboveNote ? `${aboveNote} ${short}` : short, text: first + blockNote + loo + trust + beyond + " " + tr("{frame}{cut}", {
           frame: res.follow ? tr("Fits the depth below the ground.") : res.frame.steep ? tr("Modelled over its best-fit plane (dips {d}°).", { d: res.frame.dip.toFixed(0) }) : tr("Modelled as elevation over the map."), // follow: #4258
@@ -890,7 +895,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
           + (sculpted ? ` ${tr("{n} manual sculpt(s) of the previous surface were discarded by this rebuild.", { n: sculpted })}` : "") // #879
           + (res.extent === "hull" ? ` ${tr("Stops {m} m past the inputs' outline.", { m: Math.round(res.margin) })}` : "") // #2921
           + (orderNote ? ` ${orderNote}` : "") // #2921
-          + (trimNote ? ` ${trimNote}` : "") + (res.warnings.length ? ` ${res.warnings.join(" ")}` : "") + (aboveNote ? ` ${aboveNote}` : "") });
+          + (trimNote ? ` ${trimNote}` : "") + (res.warnings.length ? ` ${res.warnings.join(" ")}` : "") + stackNote + (aboveNote ? ` ${aboveNote}` : "") });
       } catch (e) { clearTimeout(slow); if (wantKey.current === key) setStatus({ ok: false, stale: !!stale, text: (e.message || String(e)) + stale }); }
       finally { job.end(); } // TASKS.csv #3953
     }, 250);

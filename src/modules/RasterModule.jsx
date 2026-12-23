@@ -453,7 +453,7 @@ export default function RasterModule({ embedded = false } = {}) {
     const satTarget = fetchTargetEpsg(project, null, tieOf(project));
     if (!satTarget) { said({ ok: false, error: "The project has no coordinate system yet: set it in GeoStrix (Maps › Coordinate system) first." }); return; } // the picker opened the Project CRS dialog first
     // #1474 — no catalogue search for an area NAIP cannot cover
-    if (src === "naip" && naipCoverage(bboxLonLat) === "outside") { setError({ info: false, text: tr("This area is outside the contiguous USA, where NAIP is flown: choose Sentinel-2 (worldwide) instead.") }); return; }
+    if (src === "naip" && naipCoverage(bboxLonLat) === "outside") { setError({ info: false, text: tr("NAIP covers only the contiguous USA: choose Sentinel-2.") }); return; }
     { const w = satWorst(bboxLonLat, src); if (!fetchFits(w.memoryMB, ramGB)) { said({ ok: false, error: "This imagery would take more memory than a fetch may use on this computer: choose a lower resolution in GeoStrix (Maps › Satellite image)." }); setError({ info: false, text: tr("Choose a lower resolution or a smaller area: this imagery needs about {mb} MB, over the {max} MB a fetch may use on this computer.", { mb: w.memoryMB.toLocaleString(), max: fetchBudgetMB(ramGB).toLocaleString() }) }); return; } } // #3251
     setSatPickerOpen(false);
     setSatBusy(true);
@@ -651,7 +651,19 @@ export default function RasterModule({ embedded = false } = {}) {
   const rasterHeads = useMemo(() => sharedHeads(rasters.map((r) => r.name)), [rasters]); // TASKS.csv #4278 — the start each card shares with another
   useEffect(() => { if (fr) setFilt((f) => ({ ...f, kind: defaultFilterKind(fr, rasterMethodOf(fr, geophysSurveys)) })); }, [fr?.id]);
   // TASKS.csv #4087 — a long note (an import's runs to ~100 words) as its first sentence, the whole text one click away; an error stays whole
+  // TASKS.csv #5470 — the depth noise alone reaches, under the note; the button makes the wavelength map again at it
+  const applyNoise = async ({ d, id, make }) => {
+    try { const { elevation, name, ...patch } = await make(); updateRaster(id, patch); setError((e) => e && { ...e, noise: null }); }
+    catch (x) { setError({ text: x.message }); }
+  };
   const noteOf = (e) => {
+    if (e.noise) return (<>
+      <PaneMsg msg={{ text: e.text, level: "info" }} />
+      {e.noise.unknown ? <div title={tr("Uneven or shared band noise, or ground that changes from pixel to pixel.")} style={{ marginTop: 4, fontSize: "var(--font-size-sm)" }}>{tr("Noise: can't be judged here.")}</div> : <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
+        {tr("Noise alone reaches {d}.", { d: e.noise.d })}
+        <button type="button" className="gs-btn gs-btn--sm" onClick={() => applyNoise(e.noise)}>{tr("Use {d}", { d: e.noise.d })}</button>
+      </div>}
+    </>);
     const first = firstSentence(e.text, 24);
     if (!e.info) return e.more ? <PaneMsg msg={{ text: e.text, level: "error", more: e.more }} /> : { text: e.text, level: "error" }; // #5288 — the raw message behind More
     if (e.whole || first === String(e.text || "").trim()) return { text: e.text, level: "info" }; // whole: the import assumed a CRS, said in full (#4158 (6))
@@ -961,9 +973,9 @@ export default function RasterModule({ embedded = false } = {}) {
         {spectralOpen && ( // TASKS.csv #783
           <SpectralIndexModal defaultPreset={defaultSpectralIndex(assays, assayElements)} epsg={tieOf(project) ? null : project?.epsg} tie={tieOf(project) /* #2648 */} defaultElevation={defaultElevation} sourceEpsg={isMineSource(sourceEpsg) ? "" : sourceEpsg /* #2684 — a satellite scene is never on a mine grid */} areaOptions={spectralAreas}
             onClose={() => setSpectralOpen(false)} onDrape={placeSceneColour /* #4051 */}
-            onImport={(raster, msg) => { // TASKS.csv #2294 — placed as a GeoTIFF of the same footprint is (#1505), and said
+            onImport={(raster, msg, noise = null /* #5470 */) => { // TASKS.csv #2294 — placed as a GeoTIFF of the same footprint is (#1505), and said
               const list = [].concat(raster), drape = rasterDrapeElevation({ collars, voxelModels, surfaceSamples, bbox: list[0]?.bbox, rasters, fileName: list[0]?.name, stations: layers?.geophys_pts /* #2868 */ });
-              list.forEach((r, k) => addRaster({ ...r, elevation: drape.z + k * 5 })); /* an array: the #807 depth + wavelength maps, stacked 5 m apart */ setSpectralOpen(false); setError({ info: true, text: `${msg} ${drapeElevationNote(drape)}` }); }} />
+              const ids = list.map((r, k) => addRaster({ ...r, elevation: drape.z + k * 5 })); /* an array: the #807 depth + wavelength maps, stacked 5 m apart */ setSpectralOpen(false); setError({ info: true, text: `${msg} ${drapeElevationNote(drape)}`, noise: noise && { ...noise, id: ids[noise.at] } }); }} />
         )}
         {/* projectEpsg: TASKS.csv #290 — lets the tie-point table declare its own CRS. */}
         {georefOpen && (

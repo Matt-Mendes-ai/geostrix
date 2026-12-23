@@ -8,7 +8,7 @@ import { runEstimation } from "../lib/estimationClient.js";
 import { saveFile } from "../lib/desktop.js";
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp } from "../lib/provenance.js";
-import { crossValRows, crossValStats } from "../lib/crossValRows.js";
+import { crossValRows, crossValSettings, crossValStats } from "../lib/crossValRows.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287
 import ErrorDetails from "./ErrorDetails.jsx";
@@ -16,7 +16,7 @@ import { version as APP_VERSION } from "../../package.json";
 
 const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e-4 ? 0 : Number(v.toPrecision(3))).toLocaleString()); // < 5e-4: shown as 0 (a tiny negative mean error read "-0")
 
-export default function GradeEstimationCrossVal({ run, symbol, unit, method, epsg = null }) {
+export default function GradeEstimationCrossVal({ run, params, symbol, unit, method, epsg = null }) {
   const [state, setState] = useState(null); // null | { progress } | { result } | { error }
   const ac = useRef(null);
   useEffect(() => { setState(null); return () => ac.current?.abort(); }, [run]); // a new run: a new check
@@ -34,11 +34,12 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
     }
   };
   const r = state?.result;
-  const line = r ? tr("{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse} (plain average {avg}), r {r}", { n: r.n.toLocaleString(), total: r.totalPoints.toLocaleString(), h: r.holes, me: sig(r.meanError), rmse: sig(r.rmse), avg: sig(r.averageRmse), r: sig(r.correlation) }) : "";
+  const line = r ? tr("{n} of {total} composites, {h} holes: mean error {me}, RMSE {rmse} (plain average {avg}), r {r}", { n: r.n.toLocaleString(), total: r.totalPoints.toLocaleString(), h: r.holesScored, me: sig(r.meanError), rmse: sig(r.rmse), avg: sig(r.averageRmse), r: sig(r.correlation) }) : "";
   const exportCsv = () => {
     const stamp = stampLines({ tool: "Grade estimation hole-out check", version: APP_VERSION, epsg, params: [
       `Element: ${symbol} (${gradeUnitLabel(symbol, unit)}) | method ${method} | each hole's composites estimated from the other holes with the run's settings`,
-      `${r.n} of ${r.totalPoints} composites, ${r.holes} of ${r.totalHoles} holes${r.capped ? " (a stable sample)" : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} (the plain average of the other holes: ${sig(r.averageRmse)}) | correlation ${sig(r.correlation)}`,
+      `${r.n} of ${r.totalPoints} composites, ${r.holesScored} of ${r.totalHoles} holes scored${r.capped ? " (a stable sample)" : ""}${r.skipped ? `; checked but not estimated: composites ${r.skipped}, whole holes ${r.holesNoEstimate}` : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} (the plain average of the other holes: ${sig(r.averageRmse)}) | correlation ${sig(r.correlation)}`,
+      ...crossValSettings(run, params), // #5481
     ] });
     saveFile({ suggestedName: `${symbol}_${method}_hole_out.csv`.replace(/[^a-z0-9_.-]+/gi, "_"), filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(crossValRows(r, { symbol })), stamp) });
   };
@@ -66,7 +67,7 @@ export default function GradeEstimationCrossVal({ run, symbol, unit, method, eps
         <button type="button" className="gs-btn gs-btn--sm" disabled={state?.progress != null} onClick={go}
           title={tr("Estimates each hole from the others with this run's settings, to compare variograms, methods and the plain average")}>{tr("Hole-out check")}</button>
         {state?.progress != null && <span>{Math.round(100 * state.progress)} %</span>}
-        {r && <span data-hole-out-line="">{line}</span>}
+        {r && <span data-hole-out-line="">{line}{r.holesNoEstimate > 0 && <>{" · "}{tr("holes with no estimate: {k}", { k: r.holesNoEstimate })}</>}</span>}{/* #5481 */}
         {r?.n > 0 && <button type="button" className="gs-btn gs-btn--sm" onClick={exportCsv}><Download size={12} />{" "}{tr("CSV")}</button>}
         {state?.error && <span style={{ color: "var(--color-warn-text)" }}><ErrorDetails error={state.error} /></span>}
       </div>

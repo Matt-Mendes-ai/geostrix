@@ -1,0 +1,13 @@
+// TASKS.csv #5504 (Codex geology review) — a solid that crosses itself or another of its parts has no sure volume: two boxes overlapping by
+// 500 m3 gave 9,000 m3 for 8,500. The kept solid check (#860 / #3791) says which; too big a mesh is not checked, and that is said.
+import { validateSolidAsync } from "./solidValidateClient.js";
+
+export async function solidCrossing(geometry) {
+  const p = geometry?.attributes?.position?.array, i = geometry?.index?.array;
+  if (!p || !i) return { crossing: false, unchecked: false };
+  const v = await validateSolidAsync(p, i);
+  return { crossing: v.selfIntersectingPairs > 0, unchecked: v.checked === false };
+}
+
+// the params without their volume and tonnage figures, for a solid whose surfaces cross
+export const withoutVolume = (params) => params && Object.fromEntries(Object.entries(params).filter(([k]) => !/volume|tonn|m3$/i.test(k)));

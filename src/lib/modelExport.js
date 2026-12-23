@@ -11,6 +11,7 @@
 // Gravity .obs is positive over dense rock (UBC's sign; SimPEG flips it on read), as GeoStrix stores it.
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { buildZip } from "./shapefile.js";
+import { budgetPause, nextTask, pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { b64ToF32 } from "./inversion.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { ubcOctreeFromCells } from "./ubcOctree.js"; // TASKS.csv #324 follow-up
@@ -57,9 +58,11 @@ const fmt = (v) => (Number.isFinite(v) ? String(+v.toPrecision(7)) : String(UBC_
 const widthLine = (ws) => ws.map((w) => +w.toFixed(4)).join(" ");
 
 // Values on the grid, grid[ix][iy][iz] flattened as ix + nx*(iy + ny*iz) (iz from the bottom).
-function gridValues(cells, t, field) {
+function* gridValues(cells, t, field) { // in steps, as the writers below: TASKS.csv #5450
   const g = new Float64Array(t.nx * t.ny * t.nz).fill(NaN);
+  let done = 0;
   for (const c of cells) {
+    if ((++done & 8191) === 0) yield;
     const ix = t.x.index.get(key(c.x)), iy = t.y.index.get(key(c.y)), iz = t.z.index.get(key(c.z));
     if (ix == null || iy == null || iz == null) continue;
     g[ix + t.nx * (iy + t.ny * iz)] = c[field];
@@ -71,10 +74,11 @@ export function ubcMeshText(t) {
   return [`${t.nx} ${t.ny} ${t.nz}`, `${+t.x.min.toFixed(4)} ${+t.y.min.toFixed(4)} ${+t.z.max.toFixed(4)}`,
     widthLine(t.x.widths), widthLine(t.y.widths), widthLine([...t.z.widths].reverse())].join("\n") + "\n";
 }
-export function ubcModelText(cells, t, field = "value") {
-  const g = gridValues(cells, t, field);
+export const ubcModelText = (...a) => runSteps(ubcModelSteps(...a));
+function* ubcModelSteps(cells, t, field = "value") {
+  const g = yield* gridValues(cells, t, field);
   const out = [];
-  for (let iy = 0; iy < t.ny; iy++) for (let ix = 0; ix < t.nx; ix++) for (let iz = t.nz - 1; iz >= 0; iz--) out.push(fmt(g[ix + t.nx * (iy + t.ny * iz)]));
+  for (let iy = 0; iy < t.ny; iy++) for (let ix = 0; ix < t.nx; ix++) for (let iz = t.nz - 1; iz >= 0; iz--) { out.push(fmt(g[ix + t.nx * (iy + t.ny * iz)])); if (out.length % 4096 === 0) yield; }
   return out.join("\n") + "\n";
 }
 
@@ -95,13 +99,14 @@ export function obsText(method, d, values, field) {
 
 // One float32 GeoTIFF per model level; row 0 = north. Pixel = cell (PixelIsArea), so the grid needs
 // equal widths in x and in y (true for SimPEG's core cells; refused otherwise, not resampled).
-export function depthSliceTiffs(cells, t, epsg, field = "value") {
+export const depthSliceTiffs = (...a) => runSteps(depthSliceSteps(...a));
+function* depthSliceSteps(cells, t, epsg, field = "value") {
   // TASKS.csv #1095 — a block-averaged model (#159) ends in a narrower last column / row (Woodjam's ZTEM: 375 m after
   // 525 m ones), and the slices were refused. Equal widths except a narrower LAST one are accepted: the pixel is the
   // regular width, so the last pixel overhangs the model edge by the difference (east / north), stated in `overhang`.
   const uniform = (ws) => ws.slice(0, -1).every((w) => Math.abs(w - ws[0]) < 1e-6 * ws[0]) && ws[ws.length - 1] <= ws[0] * (1 + 1e-6);
   if (!uniform(t.x.widths) || !uniform(t.y.widths)) return { error: "Depth slices need equal cell widths in x and in y." };
-  const g = gridValues(cells, t, field);
+  const g = yield* gridValues(cells, t, field);
   const px = t.x.widths[0], py = t.y.widths[0];
   const overhang = [+(px * t.nx - (t.x.max - t.x.min)).toFixed(3), +(py * t.ny - (t.y.max - t.y.min)).toFixed(3)];
   const files = [];
@@ -113,6 +118,7 @@ export function depthSliceTiffs(cells, t, epsg, field = "value") {
       band[(t.ny - 1 - iy) * t.nx + ix] = Number.isFinite(v) ? v : UBC_NODATA;
       if (Number.isFinite(v)) any = true;
     }
+    yield;
     if (!any) continue;
     const zc = t.z.centers[iz];
     const buf = writeGeoTiff(band, {
@@ -155,7 +161,8 @@ export function provenanceText(model, t, files, epsg, notes) {
 
 // The whole package. Returns { zip: Uint8Array, files: [names], warnings } or { error }.
 // TASKS.csv #411 — async since it now also writes the model as OMF v1 (CompressionStream).
-export async function buildModelExportZip(model, epsg) {
+export async function buildModelExportZip(model, epsg, pause = budgetPause(12, nextTask)) { // pause: TASKS.csv #5450
+  const ubcText = (field) => pacedSteps(ubcModelSteps(cells, t, field), pause);
   const cells = model.cells || [], p0 = model.params || {};
   let t = tensorFromCells(cells);
   // TASKS.csv #324 — an adaptive (octree) inversion has cells of several sizes, so no single grid: UBC tensor,
@@ -187,11 +194,11 @@ export async function buildModelExportZip(model, epsg) {
     notes.push(`The mesh is adaptive (octree: cells of ${t.sizes.join(" / ")} m), so there are no UBC tensor .msh/.mod, OMF or depth-slice files: those formats need one regular grid. Re-run the inversion with the uniform mesh if you need them.`);
   } else {
     files.push({ name: `${base}.msh`, data: enc(ubcMeshText(t)) });
-    files.push({ name: `${base}.mod`, data: enc(ubcModelText(cells, t, "value")) });
-    if (cells.some((c) => Number.isFinite(c.support))) files.push({ name: `${base}_support.mod`, data: enc(ubcModelText(cells, t, "support")) });
+    files.push({ name: `${base}.mod`, data: enc(await ubcText("value")) });
+    if (cells.some((c) => Number.isFinite(c.support))) files.push({ name: `${base}_support.mod`, data: enc(await ubcText("support")) });
     // TASKS.csv #1044 — a vector inversion's direction, as companion models on the same mesh (the way _support.mod is)
     if (cells.some((c) => Number.isFinite(c.inc))) {
-      files.push({ name: `${base}_inc.mod`, data: enc(ubcModelText(cells, t, "inc")) }, { name: `${base}_dec.mod`, data: enc(ubcModelText(cells, t, "dec")) });
+      files.push({ name: `${base}_inc.mod`, data: enc(await ubcText("inc")) }, { name: `${base}_dec.mod`, data: enc(await ubcText("dec")) });
       notes.push("Direction (_inc.mod / _dec.mod): each cell's magnetization inclination (degrees, positive down) and declination (degrees clockwise from grid north), on the same mesh as the amplitude.");
     }
   }
@@ -206,14 +213,14 @@ export async function buildModelExportZip(model, epsg) {
     } else warnings.push("No .obs files: the inducing field was not recorded with this model.");
   } else if (model.source === "simpeg") warnings.push("No .obs files: this model was made before GeoStrix kept its station data (re-run the inversion to get them).");
   // #411 — the same model as OMF v1 (one file Leapfrog / Datamine / Vulcan / Micromine open directly)
-  const { writeOMF, volumeElementFromModel } = await import("./omfWriter.js");
-  const ve = adaptive ? { error: "adaptive mesh" } : volumeElementFromModel(model);
+  const { writeOMF, volumeElementSteps } = await import("./omfWriter.js");
+  const ve = adaptive ? { error: "adaptive mesh" } : await pacedSteps(volumeElementSteps(model), pause);
   if (!ve.error) {
     files.push({ name: `${base}.omf`, data: await writeOMF({ name: model.name, description: `GeoStrix block model, EPSG:${epsg}${p0.coarsenedFrom ? `. ${coarsenedText(p0.coarsenedFrom)}` : ""}`, /* #1095 */ elements: [ve.element] }) });
     notes.push("OMF (.omf): the same grid as one OMF v1 VolumeElement (value" + (ve.element.data.length > 1 ? " and support" : "") + " per cell; empty cells NaN) — opens in Leapfrog, Datamine, Vulcan, Micromine and Geosoft.");
     if (model.exportExtraNote) notes.push(`OMF data of the set's other elements: ${model.exportExtraNote}. The UBC model and the depth slices carry this model's own value only.`); // TASKS.csv #3014 part c
   }
-  const slices = adaptive ? null : depthSliceTiffs(cells, t, epsg);
+  const slices = adaptive ? null : await pacedSteps(depthSliceSteps(cells, t, epsg), pause);
   if (!slices) { /* #324: explained in the cells note */ } else if (slices.error) warnings.push(`No depth slices: ${slices.error}`);
   else {
     slices.files.forEach((s) => files.push({ name: `depth_slices/${base}_${s.name}`, data: s.data }));

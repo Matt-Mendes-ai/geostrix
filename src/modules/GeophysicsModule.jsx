@@ -1730,6 +1730,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const label = tr("Reading {name}", { name: p.fileName });
     setXyzPending((q) => (q ? { ...q, streaming: true } : q));
     const stop = new AbortController(), signal = stop.signal; streamRead.current = { file: st.file, stop };
+    const gone = startBatch(); // #5487 — the project Import was pressed in: a read of minutes landed in whichever was shown at its end
     try {
       const onProgress = (f) => setTaskProgress?.({ label, pct: Math.round(f * 100) });
       const { rows, seen } = st.kind === "gdf" ? await streamGdfRows(st.file, { layout: st.layout, keep, every: st.keepEvery, onProgress, signal }) // #1990
@@ -1739,7 +1740,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setTaskProgress?.(null);
       if (signal.aborted) return;
       streamRead.current = null; // read: from here the import closes the picker itself
-      confirmImportXYZ(rows, st.keepEvery > 1 ? tr(" Kept 1 in {n} of the file's {seen} readings (read in pieces: it is {v} MB).", { n: st.keepEvery, seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }) : tr(" Read in pieces ({seen} readings, {v} MB).", { seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }));
+      if (gone()) { setXyzPending(null); return; } // #5487 — and said
+      confirmImportXYZ(rows, st.keepEvery > 1 ? tr(" Kept 1 in {n} of the file's {seen} readings (read in pieces: it is {v} MB).", { n: st.keepEvery, seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }) : tr(" Read in pieces ({seen} readings, {v} MB).", { seen: seen.toLocaleString(), v: (st.file.size / 1e6).toFixed(0) }), gone);
     } catch (err) {
       setTaskProgress?.(null);
       if (signal.aborted) return; // cancelled: nothing to say
@@ -1982,7 +1984,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzError({ info: false, ...readFailure([{ file: file, error: err }]) });
     }
   };
-  const confirmImportXYZ = async (streamedRows = null, streamNote = "") => {
+  const confirmImportXYZ = async (streamedRows = null, streamNote = "", gone = startBatch()) => { // gone: #5487
     if (!xyzPending) return;
     if (xyzPending.batch) { confirmBatchXYZ(); return; } // #1329
     if (xyzPending.stream && !Array.isArray(streamedRows)) { confirmStreamed(); return; } // #1351 — read the whole file first, thinned
@@ -2057,6 +2059,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     // once the project's CRS was chosen (it was replaced by EPSG:4269 on OK)
     const adopted = statedEpsg ? await askAdoptCrs({ isEmpty: projectIsEmpty, currentEpsg: project?.epsg, declaredEpsg: statedEpsg, fileName, at: placeIn(statedEpsg, mapped), crsSet: project?.crsSet === true, crsUnset: project?.crsSet === false /* #4160 */ }) : null;
     if (adopted === undefined) return; // #5436 taken down
+    if (gone()) return; // #5487 — never into another project
     if (adopted) { setEpsg(adopted); reprojectNote += tr(" Project CRS set to EPSG:{epsg}.", { epsg: adopted }); }
     const targetEpsg = adopted || projectTargetEpsg(project); // #4160 — never into the placeholder
     const sourceEpsgNow = statedEpsg;
@@ -2074,6 +2077,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     }
     const named = await keepOrReplace(mapped), keyOf = (k) => named.renamed[k] || k; // #3319 — another file of the same name: asked
     if (!named) return; // #5435 taken down
+    if (gone()) return; // #5487
     mapped = named.rows; reprojectNote += named.note;
     const replacedN = replaceSurveyPoints(rows, mapped).replaced; // #600 — re-import replaces, does not double
     setLayers((l) => ({ ...l, geophys_pts: replaceSurveyPoints(l.geophys_pts, mapped).rows }));

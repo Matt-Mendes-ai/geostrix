@@ -23,6 +23,7 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import InfoButton from "./InfoButton.jsx";
 import { activateOnKey } from "../lib/a11y.js";
 import { pythonHealth, ensureSidecarUp } from "../lib/desktop.js";
+import { noJob } from "../lib/projectJobs.js"; // TASKS.csv #5487
 import { sidecarPlanPotential } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { toLonLat } from "../lib/reproject.js";
 import { igrfField, decimalYear, igrfYearRange } from "../lib/igrf.js"; // igrfYearRange: TASKS.csv #2563
@@ -390,9 +391,17 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     return r.data.ok ? { ...p, clearance: r.data.clearance || null, octree: r.data.octree || null } : null; // clearance: #369; octree: #324
   };
 
+  // TASKS.csv #5487 — a run is its project's from the press of the button: the job is registered (and the result's token taken) before the plan,
+  // which takes seconds, long enough to show another project. startInversionJob takes this job instead of making one then.
+  const claimRun = () => {
+    const token = getProjectToken(), job = startProjectJob ? startProjectJob({ label: `${M.label} inversion` }) : noJob();
+    return { token, job, startJob: (o) => Object.assign(job, o) };
+  };
+
   const runInversion = async () => {
+    const own = claimRun();
     const p = await doPlan("inversion");
-    if (!p) return;
+    if (!p || own.job.gone) { own.job.end(); return; }
     const vector = method === "mag" && magModel === "vector"; // #770
     const meta = { label: `${M.label} inversion${vector ? " (vector)" : regStyle === "compact" ? " (compact)" : ""}`, surveyName: `${activeSurvey}: ${p.meta?.stationsUsed != null && p.meta.stationsUsed !== rows.length ? `${p.meta.stationsUsed} of ${rows.length}` : rows.length} ${M.unit} stations`, ...p.meta }; // #364; #1195
     const params = {
@@ -419,16 +428,15 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       crs: `EPSG:${project.epsg}`,
       drillholeConstraints: p.meta.drillholeConstraints ? { ...p.meta.drillholeConstraints, how: "each cell a hole passes through: reference = mean of the log samples in it, bounds = that mean ± tolerance" } : null, // #323
     };
-    const projectToken = getProjectToken(); // #466 — the result belongs to the project that started the run
     const res = await startInversionJob(p.request, meta, {
-      setTaskProgress, startJob: startProjectJob, // #3953
+      setTaskProgress, startJob: own.startJob, // #3953, #5487
       onDone: (result) => {
         const verdict = fitVerdict(result);
         const model = resultToVoxelModel(result, meta);
         const vals = model.cells.map((c) => c.value);
         const vmin = arrMin(vals), vmax = arrMax(vals);
         const absMax = Math.max(Math.abs(vmin), Math.abs(vmax));
-        const where = addVoxelModelToTab(projectToken, {
+        const where = addVoxelModelToTab(own.token, { // #466 — the project that started the run
           ...model,
           stops: method === "mag" ? spectrumStops(Math.max(0, vmin), vmax) : divergingStops(absMax),
           colorMode: "continuous",
@@ -451,7 +459,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
         setLastResult({ result, prepared: p, verdict });
       },
     });
-    if (!res.ok) setMsg({ ok: false, text: res.error });
+    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: res.error }); }
   };
 
   const platesFor = () => {
@@ -464,11 +472,12 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const runForward = async () => {
     const plates = platesFor();
     if (!plates) { setMsg({ ok: false, text: tr("Fill in every plate field (centre, dip, dip direction, sizes and the contrast).") }); return; }
+    const own = claimRun(); // #5487
     const p = await doPlan("forward", { plates });
-    if (!p) return;
+    if (!p || own.job.gone) { own.job.end(); return; }
     const meta = { label: `${M.label} forward model`, surveyName: `${planned.on ? tr("Planned grid") : activeSurvey}: ${rows.length} stations`, ...p.meta, plannedGrid: planned.on ? plannedGrid.stats : null }; // #364; plannedGrid: #1710
-    const res = await startInversionJob(p.request, meta, { setTaskProgress, startJob: startProjectJob /* #3953 */, onDone: (result) => setLastResult({ result, prepared: p, verdict: null, meta }) }); // meta: #1710
-    if (!res.ok) setMsg({ ok: false, text: res.error });
+    const res = await startInversionJob(p.request, meta, { setTaskProgress, startJob: own.startJob /* #3953, #5487 */, onDone: (result) => setLastResult({ result, prepared: p, verdict: null, meta }) }); // meta: #1710
+    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: res.error }); }
   };
 
   // TASKS.csv #760 — the geology model's units, and the downhole logs' median in each (a hint, applied only on request)
@@ -489,12 +498,13 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     const body = modelBody(geoModel, props, num(geo.background));
     if (body.problem) { setMsg({ ok: false, text: body.problem }); return; }
     if (method === "grav" && [num(geo.background), ...Object.values(props)].some((v) => !(v >= 1 && v <= 6))) { setMsg({ ok: false, text: tr("Densities are in g/cm³ (between 1 and 6) — check the values entered.") }); return; }
+    const own = claimRun(); // #5487
     const p = await doPlan("forward", { model: { cells: body.cells } });
-    if (!p) return;
+    if (!p || own.job.gone) { own.job.end(); return; }
     const meta = { label: `${M.label}: geology model "${geoModel.name}"`, surveyName: `${planned.on ? tr("Planned grid") : activeSurvey}: ${rows.length} stations`, ...p.meta, plannedGrid: planned.on ? plannedGrid.stats : null }; // plannedGrid: #1710
     const geoInfo = { modelName: geoModel.name, units: body.units, background: num(geo.background), cellsSent: body.cells.length };
-    const res = await startInversionJob(p.request, meta, { setTaskProgress, startJob: startProjectJob /* #3953 */, onDone: (result) => setLastResult({ result, prepared: p, verdict: null, geo: geoInfo, meta }) }); // meta: #1710
-    if (!res.ok) setMsg({ ok: false, text: res.error });
+    const res = await startInversionJob(p.request, meta, { setTaskProgress, startJob: own.startJob /* #3953, #5487 */, onDone: (result) => setLastResult({ result, prepared: p, verdict: null, geo: geoInfo, meta }) }); // meta: #1710
+    if (!res.ok) { own.job.end(); setMsg({ ok: false, text: res.error }); }
   };
 
   const nearestOrientation = () => {

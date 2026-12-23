@@ -48,6 +48,20 @@ export function densityLookup(rows, range = DEFAULT_DENSITY_RANGE) {
   return at;
 }
 
+// TASKS.csv #5480 (Codex review GS-01) — the density of a piece of a sample is the WHOLE sample's: asked for the piece a composite or a range takes, a short stick
+// was lost when it lay in the other piece. densityAt: densityLookup's function (or null); src: the piece's assay row, or the rows that overlap there (the mean of
+// the densities they have, as their grades are averaged). One reading per row, kept for the life of the function returned: (hole, src) -> t/m3 | null.
+export function sampleDensity(densityAt) {
+  if (!densityAt) return null;
+  const seen = new Map(), one = (hole, r) => { let d = seen.get(r); if (d === undefined) seen.set(r, (d = densityAt(hole, r.from, r.to))); return d; };
+  return (hole, src) => {
+    if (!Array.isArray(src)) return one(hole, src);
+    let s = 0, n = 0;
+    for (const r of src) { const d = one(hole, r); if (d != null) { s += d; n++; } }
+    return n ? s / n : null;
+  };
+}
+
 // parts [{ v, w, rho }] (a grade, its length in metres and its density or null) -> { grade, weighted, meanRho, noDensityM, noDensityN }.
 // A part with no density takes the mean density of the parts that have one (length-weighted), so it counts as an average sample rather than
 // being dropped or dragging the grade; with no density anywhere the grade is by length alone (weighted: false).

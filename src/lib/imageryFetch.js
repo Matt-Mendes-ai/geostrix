@@ -360,7 +360,10 @@ export async function fetchSceneStack(scene, bboxLonLat, roles, { onProgress, ma
   if (bandsOnly) { stats.ms = Date.now() - t0; return { out, mapping, note, grid: g, masked, snow: snowStats, tir: tirStats, stats }; } // #816
   const file = stackFile(out, `${scene.id}.tif`);
   stats.ms = Date.now() - t0;
-  return { file, mapping, note, grid: g, masked, snow: snowStats, tir: tirStats, stats };
+  // TASKS.csv #5472 — what was done to a Sentinel-2 scene's values, kept with the layer (offsets in DN)
+  const used = scene.source === "sentinel2" ? Object.keys(mapping).filter((r) => scene.bands[r]) : [];
+  const made = used.length ? { made: { offsets: Object.fromEntries(used.map((r) => [r, Math.round(scene.bands[r].offset / scene.bands[r].scale)])), quantification: Math.round(1 / scene.bands[used[0]].scale), baseline: scene.baseline || "", ...(rpNote ? { resampled: "nearest" } : {}) } } : {};
+  return { file, mapping, note, grid: g, masked, snow: snowStats, tir: tirStats, stats, ...made };
 }
 
 // TASKS.csv #4051 — the picture of a stack's red / green / blue (one 2nd-98th percentile stretch for the three, a gentle gamma): shared by the latest-scene fetch and the

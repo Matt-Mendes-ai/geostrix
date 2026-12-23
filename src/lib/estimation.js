@@ -1581,7 +1581,8 @@ export function crossValidate(samplePoints, opts = {}) {
   });
   const othersMean = (k, dom) => { const a = ALL.get(dom), o = OWN.get(k)?.get(dom) || [0, 0]; return (a[1] - o[1]) / (a[0] - o[0]); };
   const average = new Float64Array(targets), actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [];
-  let n = 0, skipped = 0, done = 0;
+  const domains = pts.some((p) => p.domain != null) ? { logged: [], used: [] } : null; // #5481 — per pair, for the CSV
+  let n = 0, skipped = 0, done = 0, holesScored = 0;
   for (const g of chosen) {
     let rest = [];
     for (let i = 0; i < pts.length; i++) if (keys[i] !== g.k) rest.push(tw.pts[i]);
@@ -1591,19 +1592,22 @@ export function crossValidate(samplePoints, opts = {}) {
       rest = rest.map((q, k) => ({ ...q, value: dg.points[k].value, rawValue: dg.points[k].rawValue }));
     }
     const est0 = rest.length ? makeCellEstimator(rest, { ...estOpts, usedPoints: restrictToDomain /* #5382: the domain the estimate used */, ...(dg ? { driftAt: dg.at } : {}) }) : null;
+    const before = n;
     for (const i of g.idx) {
       const p = pts[i];
       const r = est0 ? (tw.q ? est0(...tw.q(p.x, p.y, p.z), p.x, p.y, p.z) : est0(p.x, p.y, p.z)) : null;
       if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
       average[n] = othersMean(g.k, domOf(r.used?.[0]));
+      if (domains) { domains.logged.push(p.domain ?? null); domains.used.push(domOf(r.used?.[0])); }
       actual[n] = p.value; estimate[n] = r.value; xyz[3 * n] = p.x; xyz[3 * n + 1] = p.y; xyz[3 * n + 2] = p.z; holeIds.push(p.hole_id ?? null); n++;
     }
+    if (n > before) holesScored++; // #5481 — a hole none of whose composites got an estimate is not scored
     done++;
     opts.onProgress?.(done / chosen.length);
   }
   const A = actual.slice(0, n), E = estimate.slice(0, n);
   return {
-    skipped, holes: chosen.length, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
+    skipped, holes: chosen.length, holesScored, holesNoEstimate: chosen.length - holesScored, domains, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
     ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram,
   };
 }

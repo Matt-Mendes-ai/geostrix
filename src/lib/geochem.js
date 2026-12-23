@@ -1,6 +1,6 @@
 import { isMarkedQcRow } from "./qaqcCore.js"; // TASKS.csv #601; #3159: from qaqcCore (#1345), so geochem.js no longer pulls all of qaqc.js into startup
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
-import { weightedGrade } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
+import { sampleDensity, weightedGrade } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
 export * from "./geochemColumns.js"; // TASKS.csv #3159
 import { splitAssay, headerUnit } from "./assayCells.js"; // TASKS.csv #4673, #4678
@@ -657,7 +657,7 @@ export function interceptOpenEnds(rows, assays, symbol, collars = []) {
   });
 }
 export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts = {}) {
-  const densityAt = opts.densityAt || null; // TASKS.csv #3562 — (hole, from, to) -> t/m3 | null: the reported grade is weighted by length x density (the limits and the bridging stay by length)
+  const densityOf = sampleDensity(opts.densityAt || null); // #5480; TASKS.csv #3562 — opts.densityAt: (hole, from, to) -> t/m3 | null: the reported grade is weighted by length x density (the limits and the bridging stay by length)
   const cutoff = opts.cutoff ?? 0;
   const maxInternalDilution = opts.maxInternalDilution ?? 2;
   const minLength = opts.minLength ?? 0;
@@ -686,7 +686,7 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         const unsampled = current.subs.reduce((t, r) => t + (r.unsampled ? r.width : 0), 0);
         const lengthGrade = current.assayedLen > 0 ? current.gradeLen / current.assayedLen : 0;
         // TASKS.csv #3562 — length x density: each assayed piece weighs its metres times its density (the mean of the pieces that have one where it has none)
-        const wg = densityAt ? weightedGrade(current.subs.filter((r) => !r.unsampled && r.value != null).map((r) => ({ v: r.value, w: r.width, rho: densityAt(hole_id, r.from, r.to) }))) : null;
+        const wg = densityOf ? weightedGrade(current.subs.filter((r) => !r.unsampled && r.value != null).map((r) => ({ v: r.value, w: r.width, rho: densityOf(hole_id, r.src) }))) : null;
         // TASKS.csv #3747 — how much of the intercept's metal (grade × length) the one and two richest samples carry (a nuggety intercept can be 80 % two
         // samples), and the grade with the top cut applied. Measured over the assayed pieces; the share is only said from four samples up (two of three is
         // not a finding), and the cut grade only when a cut is set.
@@ -703,8 +703,8 @@ export function computeBestIntercepts(assays, symbol, unit, elementUnits, opts =
         if (topCut != null) {
           // #5030 — each result is cut before overlapping results are averaged (20 and 2 at a cut of 10 are 6, not 10)
           const rawOf = (s) => valueIn(s, symbol, unit, elementUnits);
-          const capped = assayed.map((r) => ({ v: cutSegValue(r, topCut, symbol, unit, elementUnits), w: r.width, rho: densityAt ? densityAt(hole_id, r.from, r.to) : null }));
-          const cw = densityAt ? weightedGrade(capped) : null;
+          const capped = assayed.map((r) => ({ v: cutSegValue(r, topCut, symbol, unit, elementUnits), w: r.width, rho: densityOf ? densityOf(hole_id, r.src) : null }));
+          const cw = densityOf ? weightedGrade(capped) : null;
           const cLen = assayed.reduce((t, r) => t + r.width, 0);
           cut = { grade: cw?.weighted ? cw.grade : (cLen > 0 ? capped.reduce((t, c) => t + c.v * c.w, 0) / cLen : 0), n: new Set(sampleKeys(assayed.flatMap((r) => [r.src].flat().filter((s) => rawOf(s) > topCut)))).size };
         }
@@ -994,7 +994,7 @@ export function avgGradeInRange(assays, hole_id, from, to, symbol, unit, element
 // numbers as avgGradeInRange (test/geochem.test.mjs compares them).
 export function makeRangeAverager(assays, elementUnits, densityAt = null) { // densityAt: TASKS.csv #3562 — the average weighted by length x density
   const EPS = 1e-6;
-  const { byHole } = groupAssayRowsByHole(assays);
+  const { byHole } = groupAssayRowsByHole(assays), densityOf = sampleDensity(densityAt); // #5480
   const cache = new Map(); // `${hole}|${symbol}|${unit}` -> segments sorted by depth
   const detail = (hole_id, from, to, symbol, unit) => { // -> { value, covered: the metres of the window with a result } | null
     const rows = byHole.get(hole_id);
@@ -1005,7 +1005,7 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
     let lo = 0, hi = segs.length; // first segment ending after `from`
     while (lo < hi) { const m = (lo + hi) >> 1; if (segs[m].to <= from + EPS) lo = m + 1; else hi = m; }
     let weighted = 0, coveredWidth = 0;
-    const parts = densityAt ? [] : null;
+    const parts = densityOf ? [] : null;
     for (let i = lo; i < segs.length && segs[i].from < to - EPS; i++) {
       const sg = segs[i];
       if (sg.value == null) continue;
@@ -1013,7 +1013,7 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
       if (overlap <= EPS) continue;
       weighted += sg.value * overlap;
       coveredWidth += overlap;
-      if (parts) parts.push({ v: sg.value, w: overlap, rho: densityAt(hole_id, a0, b0) });
+      if (parts) parts.push({ v: sg.value, w: overlap, rho: densityOf(hole_id, sg.src) });
     }
     if (coveredWidth <= EPS) return null;
     const wg = parts ? weightedGrade(parts) : null;
@@ -1097,7 +1097,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
   const domainRows = opts.domainRows ?? null; // [{hole_id, from, to, value}] | null — e.g. a litho layer
   // TASKS.csv #1571 — a cap per domain value ({ value: cap }); a composite never spans two domains, so its domain's cap applies, else capValue
   const capByDomain = opts.capByDomain && domainRows ? opts.capByDomain : null;
-  const densityAt = opts.densityAt || null; // TASKS.csv #3562 / #3567 — weight each composite's grade by length x density, and report the composite's density
+  const densityOf = sampleDensity(opts.densityAt || null); // #5480; TASKS.csv #3562 / #3567 — weight each composite's grade by length x density, and report the composite's density
   const EPS = 1e-6;
   if (length <= 0) return [];
   // TASKS.csv #3269 (Galore Creek review) — opts.stats ({}): filled with { readings, leftOut }: the resolved readings with a value, and those no
@@ -1221,7 +1221,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
       // any minCoverage with 1 of 2 m sampled.
       while (segIdx < segs.length && segs[segIdx].to <= from + EPS) segIdx++;
       let gradeLen = 0, coveredLen = 0, conflictLen = 0;
-      const dparts = densityAt ? [] : null;
+      const dparts = densityOf ? [] : null;
       const touched = stats ? [] : null; // TASKS.csv #3269 — the readings this window takes, marked used if it is kept
       const dHere = domRows ? domainAt(domRows, (from + to) / 2) : null;
       const capHere = capByDomain && dHere != null && Number(capByDomain[String(dHere)]) > 0 ? Number(capByDomain[String(dHere)]) : capValue; // #1571
@@ -1232,7 +1232,7 @@ export function compositeDownhole(assays, symbol, unit, elementUnits, opts = {})
         const v = cutSegValue(g, capHere, symbol, unit, elementUnits); // #5316
         gradeLen += v * ov;
         coveredLen += ov;
-        if (dparts) dparts.push({ v, w: ov, rho: densityAt(hole_id, Math.max(g.from, from), Math.min(g.to, to)) });
+        if (dparts) dparts.push({ v, w: ov, rho: densityOf(hole_id, g.src) });
         if (g.conflict) conflictLen += ov;
         if (touched) touched.push(g);
       }
@@ -1509,7 +1509,7 @@ export function assayExportRows(assays, assayElements) {
   return (assays || []).map((a) => {
     const row = { hole_id: a.hole_id, from: a.from, to: a.to, sample_id: a.sample_id ?? "", sample_type: a.sample_type ?? "", parent_id: a.parent_id ?? "", qc_code: a.qc_code ?? "", source: a.source ?? "" };
     for (const e of els) {
-      const v = a.values?.[e.symbol], q = a.qualifiers?.[e.symbol];
+      const v = a.values?.[e.symbol], q = a.qualifiers?.[e.symbol] ?? (a.bdl?.includes?.(e.symbol) ? "<" : null); // #5474: an older project's bdl list too
       row[e.header] = v == null || !Number.isFinite(Number(v)) ? a.notRead?.[e.symbol] ?? "" /* #4678 — the text as written */ : q === "<" ? `<${num(v * 2)}` : q === ">" ? `>${num(v)}` : num(v);
     }
     return row;
