@@ -21,11 +21,13 @@ function claimFiles(tabs, open) {
 // every tab of it asks before saving (#686, and by either route, background tabs too: #4746). Otherwise each tab whose work came from a
 // newer file does, by its own newerFormat (#4804). open: the tabs already there (#4752)
 export function recoveredTabs(data, newer, newerTabs, open) {
-  const { version: _v, activeDirty, backgroundTabs, autosavedAt: _t, activeFilePath, newerFormat, ...payload } = data; // activeFilePath: #3638
+  // TASKS.csv #5546 — version stays on each payload: without it a later open drops the fields this version does not know
+  const { activeDirty, backgroundTabs, autosavedAt: _t, activeFilePath, newerFormat, ...payload } = data; // activeFilePath: #3638
+  const versioned = (p) => (data.version != null && p.version == null ? { version: data.version, ...p } : p);
   const stamp = Date.now(), others = (backgroundTabs || []).filter((t) => t && t.payload);
   const tabs = claimFiles([
     { id: `tab_${stamp}_rec`, name: `Recovered: ${data.project?.name || "Untitled project"}`, payload, dirty: activeDirty !== false, ...(activeFilePath ? { filePath: activeFilePath, recovered: true } : {}) }, // filePath / recovered: #3638; a copy that says saved stays saved (#4684)
-    ...others.map((t, i) => ({ id: `tab_${stamp}_r${i}`, name: t.name || "Recovered project", payload: t.payload, dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })),
+    ...others.map((t, i) => ({ id: `tab_${stamp}_r${i}`, name: t.name || "Recovered project", payload: versioned(t.payload), dirty: true, ...(t.filePath ? { filePath: t.filePath, recovered: true } : {}) })),
   ], open);
   [newerFormat, ...others.map((t) => t.newerFormat)].forEach((v, i) => {
     const from = newer || (v > PROJECT_VERSION ? v : 0); // once GeoStrix reads that format, nothing is left to ask about
