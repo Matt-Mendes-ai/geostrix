@@ -65,7 +65,11 @@ test("inversions: the engine's job is the project's; its result (voxels, the DC/
   assert.match(j, /current\.projectJob = projectJob;/);
   landsBefore("inversion", j, { start: "const r = await sidecarJobResult(job.id);", land: "!(await landed(job.projectJob))", deliver: "onDone?.(r.data, job)" });
   assert.match(j, /job\.projectJob\?\.end\(\);/);
-  for (const [f, n] of [["components/InversionPanel.jsx", 3], ["components/DcipPanel.jsx", 1], ["components/Dcip3dPanel.jsx", 1], ["components/Dcip3dArrayPanel.jsx", 1]]) {
+  // #5487 — the mag / gravity panel registers its job before planning (claimRun) and hands that one to the run
+  const inv = read("components/InversionPanel.jsx");
+  assert.equal((inv.match(/startJob: own\.startJob/g) || []).length, 3, "InversionPanel");
+  assert.match(inv, /job = startProjectJob \? startProjectJob\(/, "InversionPanel takes it from the store");
+  for (const [f, n] of [["components/DcipPanel.jsx", 1], ["components/Dcip3dPanel.jsx", 1], ["components/Dcip3dArrayPanel.jsx", 1]]) {
     const s = read(f);
     assert.equal((s.match(/startJob: startProjectJob/g) || []).length, n, f);
     assert.match(s, /startProjectJob \/\* #3953 \*\//, `${f} takes it from the store`);

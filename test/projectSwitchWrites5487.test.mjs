@@ -20,3 +20,17 @@ test("a streamed geophysics import stops when another project is shown, and chec
     assert.ok(check > wait && check < at, `a check between the last await and ${write}`);
   }
 });
+
+test("an inversion or forward run is its project's from the press of the button, not from after the plan", () => {
+  const src = read("src/components/InversionPanel.jsx");
+  const runs = src.split(/\n  const (?=run\w* = async)/).slice(1).map((s) => s.slice(0, s.indexOf("\n  };")));
+  const planned = runs.filter((s) => s.includes("await doPlan("));
+  assert.ok(planned.length >= 3, "the inversion and both forward runs");
+  for (const s of planned) {
+    const name = s.slice(0, s.indexOf(" "));
+    assert.ok(s.indexOf("claimRun(") >= 0 && s.indexOf("claimRun(") < s.indexOf("await doPlan("), `${name}: the job is registered before the plan`);
+    assert.match(s, /startJob: own\.startJob/, `${name}: the run takes that job`);
+    assert.doesNotMatch(s, /startJob: startProjectJob/, name);
+  }
+  assert.doesNotMatch(between(src, "const runInversion = async", "startInversionJob("), /await doPlan\([\s\S]*getProjectToken\(\)/, "the result's token too");
+});
