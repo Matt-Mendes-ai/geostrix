@@ -17390,5 +17390,10 @@
   "Certified {mean} ± {sd} · no exact result": "Certificado {mean} ± {sd} · sin resultado exacto",
   "No spread": "Sin dispersión",
   "Limit too high to rank": "Límite demasiado alto para clasificar",
-  "Limit too high to rank: {n}.": "Límite demasiado alto para clasificar: {n}."
+  "Limit too high to rank: {n}.": "Límite demasiado alto para clasificar: {n}.",
+  "check assay": "ensayo de verificación",
+  "Unknown sample types": "Tipos de muestra desconocidos",
+  "Labels in the sample-type column that are not known. Left as Sample, their rows are counted as samples.": "Etiquetas de la columna de tipo de muestra que no se conocen. Si se dejan como Muestra, sus filas se cuentan como muestras.",
+  "Sample types not known, counted as samples: {list}.": "Tipos de muestra desconocidos, contados como muestras: {list}.",
+  "Not paired, more than one original: {n}.": "Sin emparejar, más de un original: {n}."
 }

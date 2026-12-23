@@ -187,9 +187,10 @@ export default function SurfaceQaqcPanel({ onClose }) {
             </>
           ))}
 
+          {tab === "duplicates" && pairs.ambiguous > 0 && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Not paired, more than one original: {n}.", { n: pairs.ambiguous })}</div>}
           {tab === "duplicates" && (!pairs.length ? <div style={note}>{tr("No duplicate pairs for {symbol}.", { symbol })}</div> : (
             <>
-              <div style={note}>{tr("{w} of {u} counted pairs within their limit; {b} near the detection limit not counted.", { w: dupStats.within, u: dupStats.used, b: dupStats.n - dupStats.used })} {Object.entries(dupStats.byType).map(([k, v]) => tr("{type}: {w}/{n} within {lim}%", { type: tr(k === "lab" ? "lab" : k === "field" ? "field" : "type not stated"), w: v.within, n: v.n, lim: v.limit })).join(" · ")}</div>
+              <div style={note}>{tr("{w} of {u} counted pairs within their limit; {b} near the detection limit not counted.", { w: dupStats.within, u: dupStats.used, b: dupStats.n - dupStats.used })} {Object.entries(dupStats.byType).map(([k, v]) => tr("{type}: {w}/{n} within {lim}%", { type: tr(k === "lab" ? "lab" : k === "field" ? "field" : k === "check" ? "check assay" : "type not stated"), w: v.within, n: v.n, lim: v.limit })).join(" · ")}</div>
               {dl.limit && dl.basis !== "lt" && <div style={note}>{tr("No below-detection results: every pair counts.", { dl: fmt(dl.limit), unit })}</div>}{/* #1793 */}
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 300px", minWidth: 0 }}><DupScatter pairs={pairs} unit={unit} /></div>

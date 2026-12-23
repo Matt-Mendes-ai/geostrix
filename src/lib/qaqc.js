@@ -403,11 +403,12 @@ export function duplicateSummary(pairs, limits = 20) {
 // Usual precision limits differ by how far down the preparation chain the duplicate was split: a field (core) duplicate
 // carries the geological and sampling variance (~30% RPD), a coarse reject the preparation variance (~20%), a pulp only
 // the analytical (~10%). The kind is read from the sample-type / QC-code text; unrecognised types keep the old 20%.
-export const DUP_RPD_LIMITS = { field: 30, coarse: 20, pulp: 10, unknown: 20 };
-export const DUP_KIND_LABELS = { field: "field", coarse: "coarse reject", pulp: "pulp", unknown: "type not stated" };
+export const DUP_RPD_LIMITS = { field: 30, coarse: 20, pulp: 10, check: 20, unknown: 20 }; // check: another lab's assay of the same sample, a kind of its own
+export const DUP_KIND_LABELS = { field: "field", coarse: "coarse reject", pulp: "pulp", check: "check assay", unknown: "type not stated" };
 export function duplicateKind(row) {
   const t = `${row?.sample_type ?? ""} ${row?.qc_code ?? ""}`.toLowerCase();
-  if (/pulp|lab\s*(rep|dup)|repeat|replicate|^pd\b/.test(t)) return "pulp";
+  if (/\b(check|umpire)/.test(t)) return "check";
+  if (/pulp|lab\s*(rep|dup)|\bl[\s_-]*(rep|dup)|repeat|replicate|^pd\b/.test(t)) return "pulp";
   if (/coarse|reject|crush|prep|^c(r)?d\b/.test(t)) return "coarse";
   if (/field|quarter|half|core|twin|rig|^fd\b/.test(t)) return "field";
   return "unknown";

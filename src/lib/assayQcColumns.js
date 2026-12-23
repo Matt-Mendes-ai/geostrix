@@ -30,13 +30,23 @@ export function qcColumns(headers, rows = null) {
 
 // One row's QC fields. A file with one PARENT column holds the parent sample for a duplicate and the CRM name for a standard: without a column of CRM
 // names, a standard's "parent" is its CRM, so that repeated insertions group.
-export function qcFields(row, cols) {
+export function qcFields(row, cols, typeAs = null) { // typeAs: what the user said each unknown label is
   const get = (k) => { const c = cols?.[k]; return c && row[c] != null && row[c] !== "" ? String(row[c]).trim() : null; };
   const out = {};
   for (const k of QC_COLUMN_KEYS) { const v = get(k); if (v != null) out[k] = v; }
+  if (out.sample_type && typeAs?.[out.sample_type]) { out.sample_type_src = out.sample_type; out.sample_type = typeAs[out.sample_type]; }
   if (!out.qc_code && out.parent_id && sampleTypeClass(out.sample_type) === "standard") out.qc_code = out.parent_id;
   // TASKS.csv #1661 (review #1646, Kodiak) — a type the rules do not know ("Control") with a CRM name beside it is a standard,
   // or a blank when the name says so (BLK-SiO2): 396 such rows were dropped as 'no from / to' and QAQC showed 0 standards
   if (out.sample_type && !sampleTypeClass(out.sample_type) && out.qc_code) { out.sample_type_src = out.sample_type; out.sample_type = namesABlank(out.qc_code) ? "blank" : "standard"; }
   return out;
+}
+
+// sample-type labels the QC rules don't know and that don't name an ordinary sample: [[label, rows]], commonest first. Such rows count as samples unless
+// the user says otherwise, so the import asks and names them ("Split" and "QC" alone say neither way)
+const ORDINARY = /core|chip|grab|channel|trench|rock|soil|stream|sediment|float|outcrop|surface|half|quarter|whole|composite|interval|percussion|rab|auger|sonic|cutting|sludge|drill|^(hq|nq|pq|bq|ac|dth)\d?$/i;
+export function unknownSampleTypes(values) {
+  const n = new Map();
+  for (const v of values) { const t = String(v ?? "").trim(); if (t && !sampleTypeClass(t) && !ORDINARY.test(t)) n.set(t, (n.get(t) || 0) + 1); }
+  return [...n].sort((x, y) => y[1] - x[1]);
 }

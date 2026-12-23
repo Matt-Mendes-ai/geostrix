@@ -20,6 +20,8 @@ import { otherNumericColumns, customAssayEntry, nameAndUnit } from "../lib/assay
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { needsUnit, unitsNeeded, repointed } from "../lib/assayCells.js"; // TASKS.csv #4673
 import { unitHint } from "./AssayImportUnitHint.js";
+import QcLabelAsk from "./QcLabelAsk.jsx";
+import { qcFields, unknownSampleTypes } from "../lib/assayQcColumns.js";
 
 const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — as the column matching's: above the other dialogs (60), below the CRS question (64)
 
@@ -30,6 +32,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   const labLike = modal.isPxrf ? pxrfSignature(modal.headers || []) : null; // #2198 — a lab file on the pXRF button
   const checkedCount = modal.elements.filter((e) => e.checked).length;
   // TASKS.csv #3728 — the text columns kept with each sample (Zone, Target): offered, the groupable ones ticked
+  const unknownLabels = useMemo(() => (modal.qc?.sample_type ? unknownSampleTypes((modal.allRows || []).map((r) => qcFields(r, modal.qc).sample_type)) : []), [modal.allRows, modal.qc]);
   const extraOffer = useMemo(() => assayTextColumns(modal.headers || [], modal.allRows || [], assayUsedColumns(modal.mapping, modal.qc, modal.elements)), [modal.headers, modal.allRows, modal.mapping, modal.qc, modal.elements]);
   const extraTicked = chosenExtraColumns(modal, extraOffer);
   const holeEmpty = useMemo(() => emptyColumn(modal.allRows, modal.mapping?.hole_id), [modal.allRows, modal.mapping?.hole_id]); // TASKS.csv #4195
@@ -232,6 +235,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
           )}
 
           {modal.format === "wide" && <div style={{ marginTop: 12 }}><RowFilterBox modal={modal} onChange={onChange} sel={sel} qc={false /* #3207 — QC samples are kept for QAQC */} /></div>}{/* TASKS.csv #2391 */}
+          <QcLabelAsk labels={unknownLabels} value={modal.typeAs} onChange={(typeAs) => onChange({ ...modal, typeAs })} sel={sel} />
       </div>
     ) },
     { key: "elements", label: tr("Elements"), primary: importPrimary, hint: waitHint, render: () => (

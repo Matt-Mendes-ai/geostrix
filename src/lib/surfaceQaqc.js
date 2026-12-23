@@ -236,15 +236,15 @@ export function crmFieldOf(attrs) {
   return null;
 }
 
-export function qcRecordFromFileRow({ sample_id, type, values, bdl, over, parent_id, attrs }) {
-  let kind = sampleTypeClass(type);
+export function qcRecordFromFileRow({ sample_id, type, as = null, values, bdl, over, parent_id, attrs, medium = null }) {
+  let kind = sampleTypeClass(as || type); // as: what the user said an unknown label is
   // TASKS.csv #1794 / #1661 — a type the rules do not know ('Control') beside a CRM name is a standard, or a blank when the name says so
   const crmName = attrs ? Object.entries(attrs).find(([k, v]) => /^(crm|std|standard|reference)|standard[\s_]*(type|name|id)|crm[\s_]*(type|name|id)/i.test(k) && String(v ?? "").trim())?.[1] : null;
   if (!kind && type && crmName) kind = namesABlank(crmName) ? "blank" : "standard";
   if (kind !== "standard" && kind !== "blank" && kind !== "duplicate") return null;
-  const rec = { id: `file|${sample_id || ""}|${Math.random().toString(36).slice(2, 8)}`, sample_id: sample_id || "", kind, source: "inserted", type: String(type), values, ...(bdl?.length ? { bdl } : {}), ...(over?.length ? { over } : {}), ...(attrs ? { attrs } : {}) };
+  const rec = { id: `file|${sample_id || ""}|${Math.random().toString(36).slice(2, 8)}`, sample_id: sample_id || "", ...(medium ? { medium } : {}), kind, source: "inserted", type: String(type), values, ...(bdl?.length ? { bdl } : {}), ...(over?.length ? { over } : {}), ...(attrs ? { attrs } : {}) };
   if (kind === "standard") rec.code = crmFieldOf(attrs) || crmName || String(type); // crmName: #1794
-  if (kind === "duplicate") { rec.parent_id = parent_id || null; rec.dupType = /lab|pulp|rep/i.test(type) ? "lab" : "field"; }
+  if (kind === "duplicate") { rec.parent_id = parent_id || null; rec.dupType = /check|umpire/i.test(type) ? "check" : /lab|pulp|rep|^l[\s_-]*dup/i.test(type) ? "lab" : "field"; }
   return rec;
 }
 
@@ -339,16 +339,22 @@ export function blankResults(records, symbol, elementUnits, limit) {
 
 // Duplicate pairs: the original from the project's samples by id, else from the certificate (r.orig)
 export function duplicatePairsSurface(records, samples, symbol, elementUnits, { rpd = DEFAULT_SURFACE_QC_SETTINGS.rpd, floor = 0 } = {}) {
-  const byId = new Map(samples.map((s) => [String(s.sample_id || "").trim(), s]));
+  const byId = new Map(); // every sample of an id: one id can be a rock and a soil
+  for (const s of samples) { const k = String(s.sample_id || "").trim(); if (!byId.has(k)) byId.set(k, []); byId.get(k).push(s); }
+  const medium = (m) => String(m || "").trim().toLowerCase();
   const unit = elementUnits[symbol] || "ppm";
   const out = [];
+  out.ambiguous = 0; // duplicates with more than one original to choose from: not paired
   records.filter((r) => r.kind === "duplicate").forEach((r) => {
     // the project sample when it has this element, else the original's result on the certificate
-    const found = r.parent_id ? byId.get(String(r.parent_id).trim()) : null;
+    const same = (r.parent_id && byId.get(String(r.parent_id).trim())) || [];
+    const cands = r.medium ? same.filter((s) => medium(s.medium) === medium(r.medium)) : same;
+    const found = cands.length === 1 ? cands[0] : null;
     const sameCert = r.source === "lab" && r.orig?.[symbol] != null && r.origCert != null && r.origCert === r.batch; // #4715 — the lab's own run of it
     const parent = !sameCert && found && found.values?.[symbol] != null ? found : null;
     const v1 = parent ? valueIn(parent, symbol, unit, elementUnits) : r.orig?.[symbol] != null ? valueIn({ values: r.orig }, symbol, unit, elementUnits) : null;
     const v2 = valueIn(r, symbol, unit, elementUnits);
+    if (v1 == null && v2 != null && cands.length > 1) out.ambiguous++;
     if (v1 == null || v2 == null) return;
     if (r.over?.includes(symbol) || r.origOver?.includes(symbol) || parent?.over?.includes(symbol)) return; // a floor is not a result
     const mean = (v1 + v2) / 2, d = mean > 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0, type = r.dupType || "unknown", lim = rpd[type] ?? rpd.unknown;

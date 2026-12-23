@@ -20,6 +20,8 @@ import { commonestMedium } from "../lib/surfaceMedium.js"; // TASKS.csv #3731
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { needsUnit, unitsNeeded, repointed } from "../lib/assayCells.js"; // TASKS.csv #4673
 import { unitHint } from "./AssayImportUnitHint.js";
+import QcLabelAsk from "./QcLabelAsk.jsx";
+import { unknownSampleTypes } from "../lib/assayQcColumns.js";
 
 // TASKS.csv #845 — every stream program (Matt: "Do all stream programs"): moss mats, heavy-mineral concentrates, BLEG and
 // stream waters are different measurements from active sediment and are kept as their own media (never ranked together)
@@ -40,6 +42,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   const checkedCount = modal.elements.filter((e) => e.checked).length;
   // TASKS.csv #2728 — the columns that will not be kept as sample attributes (too many different values), named before the import
   const leftOut = useMemo(() => surfaceAttrLeftOut(modal.headers, modal.allRows, modal.mapping, modal.elements, modal.attrExclude), [modal.headers, modal.allRows, modal.mapping, modal.elements, modal.attrExclude]);
+  const unknownLabels = useMemo(() => (modal.mapping.qcType ? unknownSampleTypes((modal.allRows || []).map((r) => r[modal.mapping.qcType])) : []), [modal.allRows, modal.mapping.qcType]);
   const [addSymbol, setAddSymbol] = useState("");
   const [addHeader, setAddHeader] = useState("");
 
@@ -157,6 +160,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
             {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
           </select>
         </div>
+        <QcLabelAsk labels={unknownLabels} value={modal.typeAs} onChange={(typeAs) => onChange({ ...modal, typeAs })} sel={sel} />
       </div>
     ) },
     { key: "crs", label: tr("CRS"), primary: importPrimary, hint: mapHint, render: () => (
