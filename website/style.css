@@ -250,7 +250,7 @@ footer.site .right { margin-inline-start: auto; }
 /* home page of 2026-12 (English preview): the four steps, the first-hour list, the testers' section and the folded download details. Logical properties only: Arabic mirrors. */
 body.home { --max: 1180px; } /* one left edge from the header to the footer */
 body.home .wrap.wide { max-width: var(--max); }
-.hero-new { padding: 56px 0 72px; }
+.hero-new { padding: 24px 0 56px; }
 .hero-new .wrap { grid-template-columns: 1fr 1.25fr; }
 .hero-new .btn { margin: 0 0 10px; margin-inline-end: 10px; } /* the two buttons keep a gap when they wrap */
 /* GitHub, YouTube, LinkedIn and XploraHub in a thin row above the menu, phones too */
@@ -297,7 +297,7 @@ header.site .links-out a { font-size: 14px; }
 .people { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 36px; font-size: 16px; color: var(--muted); }
 h1.page { font-size: 38px; margin: 0 0 12px; }
 @media (max-width: 820px) {
-  .hero-new { padding: 36px 0 44px; }
+  .hero-new { padding: 24px 0 44px; }
   .hero-new .wrap, .step, .step.flip, .people { grid-template-columns: 1fr; }
   .facts .wrap { grid-template-columns: 1fr 1fr; }
   .step, .step.flip { gap: 18px; }
