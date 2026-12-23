@@ -269,6 +269,22 @@ export function leaveOutNoFactor(line) {
   const pick = (a) => (left && a ? keep.map((i) => a[i]) : a);
   return { keep, left, readings: pick(line.readings), rho: pick(line.rho), ip: pick(line.ip), err: pick(line.err) };
 }
+// TASKS.csv #5449 — where the `made` block models go beside the project's: { add: those not there yet (a taken name gets a
+// number), there: the project's own that already hold what the others would }. "The same" within what a saved result keeps
+// (5 figures, mm: #322)
+const sameCells = (a, b) => a.length === b.length && a.every((c, i) => Math.abs(c.x - b[i].x) < 0.01 && Math.abs(c.y - b[i].y) < 0.01 && Math.abs(c.z - b[i].z) < 0.01 && Math.abs(c.value - b[i].value) <= 1e-3 * Math.abs(b[i].value));
+export function placeBlockModels(models, made) {
+  const add = [], there = [];
+  for (const m of made) {
+    for (let n = 1; ; n++) {
+      const name = n > 1 ? `${m.name} (${n})` : m.name, named = models.filter((v) => v.name === name);
+      const same = named.find((v) => sameCells(v.cells, m.cells));
+      if (same) there.push(same); else if (!named.length) add.push({ ...m, name });
+      if (same || !named.length) break;
+    }
+  }
+  return { add, there };
+}
 // The run's per-reading results back against every reading of the line (null for one left out)
 export function spreadResult(result, keep, total) {
   if (keep.length === total) return result;
