@@ -8,7 +8,7 @@ import { ringArea } from "../lib/planSurveys.js";
 import { modelExtent, modelFootprintBoundary, modelLevelSlice, sliceColours, propertyUnit, surfaceOutlineBoundary, surfaceCutBoundary } from "../lib/planModels.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 
-const btn = { fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer", padding: 0 };
+const btn = { fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 };
 const fmt = (v) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumSignificantDigits: 4 }) : "—");
 
 export default function PlanModelsList() {

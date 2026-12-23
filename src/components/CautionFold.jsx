@@ -21,7 +21,7 @@ export default function CautionFold({ children, style }) {
   const label = sum.kind === "cautions" ? tr("Cautions ({n}): {worst}", { n: sum.n, worst: sum.worst }) : sum.kind === "details" ? tr("Details ({n})", { n: sum.n }) : tr("Cautions");
   return (
     <details data-more-fold="" data-cautions={sum.n} style={{ marginBottom: 8, ...style, ...(sum.kind === "none" ? { display: "none" } : {}) }}>
-      <summary style={{ cursor: "pointer", color: sum.kind === "cautions" ? "var(--color-warn-text)" : "var(--color-info)", fontSize: "var(--font-size-sm)" }}>{label}</summary>
+      <summary style={{ cursor: "pointer", color: sum.kind === "cautions" ? "var(--color-warn-text)" : "var(--color-link)", fontSize: "var(--font-size-sm)" }}>{label}</summary>
       <div ref={box} style={{ marginTop: 4 }}>{children}</div>
     </details>
   );

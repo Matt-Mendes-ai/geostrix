@@ -121,6 +121,6 @@ export default function SectionEditModal({ sectionCount, initialCorridor, voxelM
 }
 
 const field = { fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)" };
-const linkText = { fontSize: "var(--font-size-sm)", color: "var(--color-info)", cursor: "pointer" };
+const linkText = { fontSize: "var(--font-size-sm)", color: "var(--color-link)", cursor: "pointer" };
 const note = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 };
 const inp = { width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 9px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };

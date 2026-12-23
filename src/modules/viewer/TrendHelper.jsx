@@ -149,7 +149,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
         aria-pressed={on} style={{ display: "block", width: "100%", textAlign: "start", margin: "4px 0", padding: "6px 8px", borderRadius: 4, cursor: "pointer", background: on ? "var(--color-selected-bg)" : "transparent", border: `1px solid ${on ? "var(--color-info)" : "var(--color-border)"}`, color: "inherit", font: "inherit" }}>
         <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
           <strong>{c.words}</strong>
-          {c.suggested && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-info)" }}>{tr("Suggested")}</span>}
+          {c.suggested && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-link)" }}>{tr("Suggested")}</span>}
         </div>
         <div style={small}>{tr("Strength: {s}", { s: strengthWord(c.strength) })} · {c.numbers}</div>
         <div style={small}>{c.reason}</div>

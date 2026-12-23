@@ -216,4 +216,4 @@ function LinkedInMark() {
 const link = { color: "var(--color-primary)", textDecoration: "none", borderBottom: "1px solid var(--color-selected-border)", paddingBottom: 1 };
 const panel = { width: "min(420px, 92vw)", maxHeight: "80vh", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" };
 const header = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: "1px solid var(--color-border)" };
-const kbd = { display: "inline-block", minWidth: 108, padding: "2px 7px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, color: "var(--color-accent)", fontSize: "var(--font-size-sm)", fontFamily: "'Exo 2', system-ui, sans-serif", textAlign: "center" };
+const kbd = { display: "inline-block", minWidth: 108, padding: "2px 7px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, color: "var(--color-accent-dark)", fontSize: "var(--font-size-sm)", fontFamily: "'Exo 2', system-ui, sans-serif", textAlign: "center" };

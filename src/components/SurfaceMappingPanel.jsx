@@ -673,7 +673,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 7 };
   const lbl = { color: "var(--color-text-faint)", width: 58, flexShrink: 0 };
   const msgBox = (m) => m && (
-    <div style={{ marginTop: 8, padding: "8px 10px", background: m.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${m.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: m.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>{m.text}{m.more && <details data-more-fold="" style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-info)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{m.more}</div></details>}</div>
+    <div style={{ marginTop: 8, padding: "8px 10px", background: m.ok ? "var(--color-bg-subtle)" : "var(--color-danger-bg)", border: `1px solid ${m.ok ? "var(--color-border)" : "var(--color-danger-border)"}`, borderRadius: 6, fontSize: "var(--font-size-base)", color: m.ok ? "var(--color-text-secondary)" : "var(--color-danger-text)", lineHeight: 1.5 }}>{m.text}{m.more && <details data-more-fold="" style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line" }}>{m.more}</div></details>}</div>
   );
   const select = { ...numInput, flex: 1, minWidth: 0 };
 

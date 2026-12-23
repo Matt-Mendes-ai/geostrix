@@ -350,6 +350,6 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
   );
 }
 const cellStyle = { textAlign: "right", padding: "2px 4px", borderBottom: "1px solid var(--color-border)", whiteSpace: "nowrap" };
-const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", fontSize: "inherit", textDecoration: "underline" }; // #1952
+const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "inherit", textDecoration: "underline" }; // #1952
 const label = { fontSize: "var(--font-size-xs)", fontWeight: 600, color: "var(--color-text-secondary)", marginTop: 6, textTransform: "uppercase", letterSpacing: 0.3 }; // #1948
 const iconBtnStyle = { display: "flex", alignItems: "center", justifyContent: "center", width: 22, height: 22, padding: 0, background: "transparent", border: "none", cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 };

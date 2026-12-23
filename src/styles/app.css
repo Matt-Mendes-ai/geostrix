@@ -38,6 +38,7 @@
   --color-selected-bg: #eaf1fa;
   --color-selected-border: #a9c6e0;
   --color-info: #4a9be0;
+  --color-link: #2a65cc; /* TASKS.csv #5443 — blue TEXT (links): --color-info is 2.98:1 on white, for fills and icons only; gold text is --color-accent-dark */
   --color-guide: #e0407b; /* TASKS.csv #999 — Layout smart guides (magenta, distinct from the blue selection) */
   --color-primary: #2f6fe0;
   /* TASKS.csv #3890 — the module tabs' two groups: a 3 px stripe on each tab and the group caption's text (6.42:1 and 5.69:1 on the bar,

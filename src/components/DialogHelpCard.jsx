@@ -8,7 +8,7 @@ export default function DialogHelpCard({ lines, page = null }) {
   return (
     <div data-dialog-help="">
       {lines.map((l, i) => <div key={i} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, marginBottom: 4 }}>{l}</div>)}
-      {page && <button type="button" data-btn-own="" data-dialog-help-page={page} onClick={() => openHelp(page)} style={{ background: "none", border: "none", padding: 0, color: "var(--color-info)", cursor: "pointer", font: "inherit", fontSize: "var(--font-size-sm)" }}>{tr("More")}</button>}
+      {page && <button type="button" data-btn-own="" data-dialog-help-page={page} onClick={() => openHelp(page)} style={{ background: "none", border: "none", padding: 0, color: "var(--color-link)", cursor: "pointer", font: "inherit", fontSize: "var(--font-size-sm)" }}>{tr("More")}</button>}
     </div>
   );
 }

@@ -156,4 +156,4 @@ const { note, warn, input } = stepDialogStyles;
 const label = { fontSize: "var(--font-size-sm)", color: "var(--color-text-caption)", marginBottom: 4 }; // a question, not a caption: not the shell's upper-case label
 const inp = { ...input, padding: "5px 7px", fontFamily: "inherit" };
 const listBox = { border: "1px solid var(--color-border)", borderRadius: 5, maxHeight: 190, overflowY: "auto" };
-const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit" };
+const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit" };

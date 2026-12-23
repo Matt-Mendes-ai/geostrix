@@ -513,7 +513,7 @@ export function MoreDisplayFold({ children, openFirst = false }) {
   return (
     <details data-more-fold="" data-more-display="" open={open} style={{ marginTop: 12, marginBottom: 8 }}
       onToggle={(e) => { const o = e.currentTarget.open; if (o === open) return; setOpen(o); try { localStorage.setItem(MORE_DISPLAY_KEY, o ? "1" : "0"); } catch { /* private window: it just is not remembered */ } }}>
-      <summary style={{ cursor: "pointer", color: "var(--color-info)", fontSize: "var(--font-size-sm)" }}>{tr("More display options")}</summary>
+      <summary style={{ cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-sm)" }}>{tr("More display options")}</summary>
       <div style={{ marginTop: 6 }}>{children}</div>
     </details>
   );

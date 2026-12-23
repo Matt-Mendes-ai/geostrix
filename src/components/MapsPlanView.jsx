@@ -648,7 +648,7 @@ export default function MapsPlanView() {
           {gtPlan && gtMax > 0 && ( /* TASKS.csv #2755 */
             <div aria-label={tr("Grade × thickness legend")} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", fontVariantNumeric: "tabular-nums" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 5 }}>{tr("GT per hole ({u}), from 3D Modelling > Grade × thickness in plan", { u: gtPlan.label })}
-                <button data-btn-own="" type="button" onClick={() => showGtOnPlan(null)} style={{ marginLeft: "auto", fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer", padding: 0 }}>{tr("Clear")}</button></span>
+                <button data-btn-own="" type="button" onClick={() => showGtOnPlan(null)} style={{ marginLeft: "auto", fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}>{tr("Clear")}</button></span>
               <span style={{ color: "var(--color-text-muted)" }}>{gtPlan.title}</span>
               <span style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
                 {gtLegend(gtMax).map((l) => <span key={l.gt} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1 }}><svg width={l.r * 2 + 2} height={l.r * 2 + 2} aria-hidden="true"><circle cx={l.r + 1} cy={l.r + 1} r={l.r} fill="rgba(194,65,12,0.55)" stroke="#7c2d12" /></svg>{l.gt.toLocaleString()}</span>)}
@@ -719,7 +719,7 @@ export default function MapsPlanView() {
               <input type="checkbox" checked={!surveysHidden.has(s.key)} aria-label={tr("Show {name} on the plan", { name: s.name })} onChange={(e) => setSurveysHidden((h) => { const n = new Set(h); if (e.target.checked) n.delete(s.key); else n.add(s.key); return n; })} />
               <span style={{ width: 8, height: 8, background: SURVEY_COLOURS[i % SURVEY_COLOURS.length], flex: "0 0 auto" }} />
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={s.name}>{surveySteps[s.key] > 1 ? tr("{name} ({n}, 1 in {k} shown)", { name: s.name, n: s.n.toLocaleString(), k: surveySteps[s.key].toLocaleString() }) : tr("{name} ({n})", { name: s.name, n: s.n.toLocaleString() })}</span>{/* #4276 */}
-              <button data-btn-own="" type="button" style={{ fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer", padding: 0 }}
+              <button data-btn-own="" type="button" style={{ fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}
                 title={tr("Add the survey's outline (the convex hull of its points) to Boundaries")}
                 onClick={() => { const b = surveyOutlineBoundary(layers.geophys_pts, s.key); if (!b) { setOutlineNote(tr("{name}: too few points for an outline.", { name: s.name })); return; } addBoundary(b); setOutlineNote(tr("Added \"{name}\" to Boundaries: the convex hull of {n} points, {ha} ha.", { name: b.name, n: s.n.toLocaleString(), ha: (ringArea(b.polylines[0]) / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) })); }}>{tr("Outline as boundary")}</button>
             </span>

@@ -484,7 +484,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           {pickedNames.some((n) => !leftOutList.includes(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => leaveOut(pickedNames, true)} title={tr("Leave out of the model")} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Leave out")}</span>}
           {pickedNames.some((n) => leftOutList.includes(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => leaveOut(pickedNames, false)} title={tr("Put back in the model")} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Put back")}</span>}
           {pickedNames.some((n) => overrideCount.has(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => deleteCodesNamed(pickedNames)} style={{ cursor: "pointer", color: "var(--color-danger-icon)" }}>{tr("Delete")}</span>}
-          <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => { setPickedCodes(new Set()); codeAnchor.current = null; }} style={{ cursor: "pointer", color: "var(--color-info)" }}>{tr("Clear")}</span>
+          <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => { setPickedCodes(new Set()); codeAnchor.current = null; }} style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("Clear")}</span>
         </div>
       )}
       {lookNow.map(([c, i]) => codeRow(c, i))}

@@ -126,4 +126,4 @@ const inp = { background: "var(--color-bg)", border: "1px solid var(--color-bord
 const th = { padding: "4px 6px", fontWeight: 600 };
 const td = { padding: "4px 6px", verticalAlign: "top" };
 const chip = { background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 12, padding: "3px 10px", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer", fontFamily: "inherit" };
-const chipOn = { borderColor: "var(--color-accent)", color: "var(--color-accent)" };
+const chipOn = { borderColor: "var(--color-accent)", color: "var(--color-accent-dark)" };

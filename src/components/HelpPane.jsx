@@ -22,9 +22,9 @@ function More({ text }) {
   if (!text) return null;
   // one idea per paragraph: a blank line in the text starts a new one
   const paras = String(text).split(/\n\n+/);
-  return <details style={{ marginTop: 3 }}><summary style={{ cursor: "pointer", color: "var(--color-info)", fontSize: "var(--font-size-xs)" }}>{tr("More")}</summary>{paras.map((p, i) => <div key={i} {...EN} style={{ marginTop: i === 0 ? 2 : 6 }}>{p}</div>)}</details>;
+  return <details style={{ marginTop: 3 }}><summary style={{ cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-xs)" }}>{tr("More")}</summary>{paras.map((p, i) => <div key={i} {...EN} style={{ marginTop: i === 0 ? 2 : 6 }}>{p}</div>)}</details>;
 }
-const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-info)", cursor: "pointer", textAlign: "left", fontSize: "inherit", font: "inherit" };
+const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-link)", cursor: "pointer", textAlign: "left", fontSize: "inherit", font: "inherit" };
 
 export default function HelpPane({ initialId = null, area = null, onClose }) { // area: the tab the user is on (#3693: its pages rank first in a search)
   const [id, setId] = useState(() => (initialId && pageById(initialId) ? initialId : null));
@@ -69,7 +69,7 @@ export default function HelpPane({ initialId = null, area = null, onClose }) { /
 
 function Contents({ onOpen }) {
   const byArea = HELP_AREAS.map((a) => [a, PAGES.filter((p) => p.area === a)]).filter(([, ps]) => ps.length);
-  const link = { background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
+  const link = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
   return (
     <div>
       <div style={{ ...muted, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{/* TASKS.csv #3534 — what the status bar's ? used to open */}<button data-btn-own="" type="button" style={link} onClick={() => openShortcuts("shortcuts")}>{tr("Keyboard shortcuts")}</button> · <button data-btn-own="" type="button" style={link} onClick={() => openShortcuts("about")}>{tr("About GeoStrix")}</button></div>

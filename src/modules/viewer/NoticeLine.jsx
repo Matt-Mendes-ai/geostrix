@@ -18,7 +18,7 @@ export default function NoticeLine({ text, error = false, more = null, action = 
       {error && <AlertTriangle size={12} aria-hidden="true" style={{ marginTop: 2 }} />}
       <span {...(toggle || {})}>{text}</span>
       {action && <> <span style={{ gridColumn: 2 }}><button type="button" className="gs-btn gs-btn--sm" onClick={action.run}>{action.label}</button></span></>}{/* TASKS.csv #5253 — a notice's one action (Undo) */}
-      {more && <details data-more-fold="" style={{ marginTop: 2, gridColumn: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-info)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{more}</div></details>}
+      {more && <details data-more-fold="" style={{ marginTop: 2, gridColumn: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("More")}</summary><div style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{more}</div></details>}
     </div>
   );
 }
