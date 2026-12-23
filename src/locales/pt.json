@@ -17401,5 +17401,7 @@
   "Unknown sample types": "Tipos de amostra desconhecidos",
   "Labels in the sample-type column that are not known. Left as Sample, their rows are counted as samples.": "Rótulos da coluna de tipo de amostra que não são conhecidos. Deixados como Amostra, as linhas contam como amostras.",
   "Sample types not known, counted as samples: {list}.": "Tipos de amostra desconhecidos, contados como amostras: {list}.",
-  "Not paired, more than one original: {n}.": "Sem par, mais de um original: {n}."
+  "Not paired, more than one original: {n}.": "Sem par, mais de um original: {n}.",
+  "below the 50th percentile, or below detection": "abaixo do percentil 50, ou abaixo do limite de detecção",
+  "below the 75th percentile, or below detection": "abaixo do percentil 75, ou abaixo do limite de detecção"
 }

@@ -12,7 +12,7 @@
 // the evidence was what led to the drilling. All of that is printed with the result.
 import { populations, groupKeyFn, robustZ, defaultPopulations } from "./thresholds.js";
 import { quantileLinear } from "./arrayStats.js"; // TASKS.csv #1114
-import { PATHFINDER_PRESETS, unrankableBelow } from "./anomalyMap.js";
+import { PATHFINDER_PRESETS, unrankableBelow, notAboveMiddle } from "./anomalyMap.js";
 import { valueIn } from "./geochem.js";
 import { gridValues } from "./gridExport.js";
 
@@ -172,7 +172,7 @@ export function pointEvidence(g, points, { power = 2, maxDistance = 500, maxPoin
 // an element's robust z per sample within its population -> Map(index -> z); a limit too high to rank has none (#5508)
 function robustZOf(samples, sym, units, keyOf) {
   const out = new Map(), valueOf = (s) => valueIn(s, sym, units[sym] || "ppm", units), skip = unrankableBelow(samples, sym, { valueOf, keyOf });
-  populations(samples, { valueOf: (s) => (skip.has(s) ? null : valueOf(s)), keyOf }).forEach((p) => p.idx.forEach((i, k) => { const v = robustZ(p.values[k], p.summary); if (v != null) out.set(i, v); }));
+  populations(samples, { valueOf: (s) => (skip.has(s) ? null : valueOf(s)), keyOf }).forEach((p) => p.idx.forEach((i, k) => { const v = robustZ(notAboveMiddle(p, k, samples[i], sym), p.summary); if (v != null) out.set(i, v); }));
   return out;
 }
 // per-sample values for point evidence: an element's robust z within its medium, or a pathfinder index (mean robust z).

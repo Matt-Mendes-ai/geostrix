@@ -17401,5 +17401,7 @@
   "Unknown sample types": "أنواع عينات غير معروفة",
   "Labels in the sample-type column that are not known. Left as Sample, their rows are counted as samples.": "تسميات في عمود نوع العينة غير معروفة. إذا تُركت «عينة» تُحتسب صفوفها كعينات.",
   "Sample types not known, counted as samples: {list}.": "أنواع عينات غير معروفة، احتُسبت كعينات: {list}.",
-  "Not paired, more than one original: {n}.": "لم تُقرن، لوجود أكثر من أصل: {n}."
+  "Not paired, more than one original: {n}.": "لم تُقرن، لوجود أكثر من أصل: {n}.",
+  "below the 50th percentile, or below detection": "دون المئين 50، أو دون حد الكشف",
+  "below the 75th percentile, or below detection": "دون المئين 75، أو دون حد الكشف"
 }

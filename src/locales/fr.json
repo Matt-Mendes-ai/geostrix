@@ -17401,5 +17401,7 @@
   "Unknown sample types": "Types d’échantillon inconnus",
   "Labels in the sample-type column that are not known. Left as Sample, their rows are counted as samples.": "Libellés de la colonne du type d’échantillon non reconnus. Laissés sur Échantillon, leurs lignes comptent comme des échantillons.",
   "Sample types not known, counted as samples: {list}.": "Types d’échantillon inconnus, comptés comme des échantillons : {list}.",
-  "Not paired, more than one original: {n}.": "Non appariés, plusieurs originaux : {n}."
+  "Not paired, more than one original: {n}.": "Non appariés, plusieurs originaux : {n}.",
+  "below the 50th percentile, or below detection": "sous le 50e centile, ou sous la limite de détection",
+  "below the 75th percentile, or below detection": "sous le 75e centile, ou sous la limite de détection"
 }

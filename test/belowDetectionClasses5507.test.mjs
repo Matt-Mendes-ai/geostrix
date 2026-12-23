@@ -97,6 +97,40 @@ test("the pathfinder index does not score a result it cannot rank", () => {
 test("the new legend words are translated", () => {
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    for (const key of ["No spread", "Limit too high to rank", "Limit too high to rank: {n}.", "{p}% of the {sym} results are below detection.", "No spread in {list}: in the lowest class."]) assert.ok(d[key], `${lang}: ${key}`);
+    for (const key of ["below the 50th percentile, or below detection", "below the 75th percentile, or below detection", "No spread", "Limit too high to rank", "Limit too high to rank: {n}.", "{p}% of the {sym} results are below detection.", "No spread in {list}: in the lowest class."]) assert.ok(d[key], `${lang}: ${key}`);
   }
+});
+
+test("a limit above the median but under the anomalous cut stays in the lowest class, and that class says so", () => {
+  // 100 detected values 0.1 ... 40; anomalous starts near 38, so "<30" (above the median, 20) cannot be anomalous
+  const detected = Array.from({ length: 100 }, (_, i) => Math.round((i + 1) * 4) / 10);
+  const r = classes(table([...detected, ...Array(30).fill("<30")]));
+  assert.equal(r.unranked, -1);
+  assert.ok([...r.classOf].slice(100).every((k) => k === 0));
+  assert.match(r.classes[0].label, /or below detection$/);
+  const low = classes(table([...detected, "<0.2"]));
+  assert.doesNotMatch(low.classes[0].label, /below detection/);
+});
+
+test("they stay in the percentiles: the cuts are those of the whole table", () => {
+  const detected = Array.from({ length: 60 }, (_, i) => i + 21); // 21 ... 80
+  const r = classes(table([...Array(40).fill("<2"), ...detected]));
+  assert.equal(r.unranked, -1);
+  assert.equal(anomalous(r).length, 5); // the top 5 of 100, not of the 60 detected
+});
+
+test("against a threshold, only a limit above the threshold cannot be ranked", () => {
+  const thresholds = [{ symbol: "Au", values: { soil: 10 }, method: "manual", methodLabel: "typed", direction: "above", unit: "ppm", decided: "2026-01-01", domain: "surface", groupBy: "medium" }];
+  const detected = Array.from({ length: 40 }, (_, i) => (i + 1) / 2);
+  const r = classes(table([...detected, "<9", "<12"]), { scheme: "threshold" }, { thresholds });
+  assert.equal(r.classOf[41], r.unranked);
+  assert.equal(r.classOf[40], 1); // "<9": in the lowest class, after the unranked one
+  assert.equal(r.classes[1].label, "below the 75th percentile");
+});
+
+test("a below-detection result adds no more than background to hot spots, the index and the evidence layer", () => {
+  const cells = [...Array.from({ length: 30 }, (_, i) => (i + 1) / 10), "<2.5"];
+  const s = table(cells).map((x, i) => ({ ...x, x: i < 30 ? i * 1000 : 0 }));
+  const z = sampleValues(s, { kind: "element", symbol: "Au" }, units);
+  assert.ok(z[30].value <= 0);
 });

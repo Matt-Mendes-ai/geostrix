@@ -51,26 +51,36 @@ export const PATHFINDER_PRESETS = [
 export const DEFAULT_ANOMALY = { mode: "medium", symbol: null, scheme: "threshold", preset: null /* #1322 — no deposit type assumed: GeoStrix is used for all of them */, elements: null, groupBy: null, coherence: false, radius: 100, minNeighbours: 1, hotRadius: 250 };
 export const HOTSPOT_MIN_SAMPLES = 8;
 export const UNRANKED_COLOUR = "#737373";
-// TASKS.csv #5507 / #5508 — a result below detection ('<x', stored at x/2) is in the lowest class when its limit x is no higher than the middle
-// of its population's DETECTED values (or `cutOf`'s own boundary); above that it could belong to any class and cannot be ranked. -> those samples
-export function unrankableBelow(samples, symbol, { valueOf, keyOf, cutOf = null }) {
-  const groups = new Map(), out = new Set();
-  samples.forEach((s) => {
-    const v = valueOf(s);
-    if (!(v > 0)) return;
-    const k = keyOf(s), g = groups.get(k) || groups.set(k, { found: [], below: [] }).get(k);
-    if (isBelowDetection(s, symbol)) g.below.push([s, 2 * v]); else g.found.push(v);
-  });
-  groups.forEach((g, k) => {
-    if (!g.below.length) return;
-    const middle = g.found.length ? quantileSorted(g.found.sort((a, b) => a - b), 0.5) : null;
-    const cut = cutOf ? cutOf(k, middle) : middle;
-    if (cut != null) g.below.forEach(([s, limit]) => { if (limit > cut * (1 + 1e-9)) out.add(s); });
-  });
+// TASKS.csv #5507 / #5508 — a result below detection ('<x', stored at x/2) is never above the lowest class by a tie, and stays in its population.
+// Only when its limit x is above the value where the anomalous classes start could it be anomalous: then it cannot be ranked, and is left
+// out. The cut is worked out with every sample in, then once more without those left out. -> those samples
+export function unrankableBelow(samples, symbol, { valueOf, keyOf, cutOf = anomalousStart, pool = (pops) => pops }) {
+  const out = new Set();
+  for (let pass = 0; pass < 2; pass++) {
+    for (const p of pool(populations(samples, { valueOf: (s) => (out.has(s) ? null : valueOf(s)), keyOf }))) {
+      const below = [], found = [];
+      p.idx.forEach((i, k) => { if (isBelowDetection(samples[i], symbol)) below.push([samples[i], p.values[k]]); else found.push(p.values[k]); });
+      if (!below.length) continue;
+      const cut = cutOf(p, found);
+      if (cut != null) below.forEach(([s, v]) => { if (2 * v > cut * (1 + 1e-9)) out.add(s); });
+    }
+  }
   return out;
 }
 // the rank (0-based) of the first value equal to v: equal values share the class of their lowest rank
 const lowestRank = (sorted, v) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < v) lo = m + 1; else hi = m; } return lo; };
+// the lowest detected value that lands in the anomalous percentile classes (95th and up); none does: the 95th percentile itself. No detected
+// value at all: nothing can be anomalous, so nothing is left out
+function anomalousStart(p, found) {
+  if (!found.length) return null;
+  const sorted = p.summary.sorted, q = quantileSorted(sorted, 0.95);
+  let start = Infinity;
+  for (const v of found) if (v >= q && v < start && lowestRank(sorted, v) >= 0.95 * (sorted.length - 1) - 1e-9) start = v;
+  return start < Infinity ? start : q;
+}
+// a below-detection result gives no more than background: its value is read no higher than the middle of its population
+const notAboveMiddle = (p, k, s, symbol) => (isBelowDetection(s, symbol) ? Math.min(p.values[k], quantileSorted(p.summary.sorted, 0.5)) : p.values[k]);
+export { notAboveMiddle };
 const NODATA = "#e6e6e6";
 const SCHEMES = {
   threshold: ["#bdbdbd", "#fd8d3c", "#d7301f"],
@@ -89,13 +99,19 @@ function customClasses(samples, c, sym, unit, units, mapLayers, classOf, cant) {
   const keyOf = groupBy ? groupKeyFn(groupBy, mapLayers, samples) : () => ALL_SAMPLES;
   const typedOf = (key) => (Array.isArray(typed[key]) ? [...new Set(typed[key].filter(Number.isFinite))].sort((a, b) => a - b) : null);
   const valueOf = (s) => valueIn(s, sym, unit, units);
-  unrankableBelow(samples, sym, { valueOf, keyOf, cutOf: (key, middle) => typedOf(key)?.[0] ?? middle }).forEach((s) => cant.add(s)); // #5508
+  const lastBreak = (p, found) => { const b = typedOf(p.key) || (found.length && p.summary.min !== p.summary.max ? startBreaks(p.values) : []); return b.length ? b[b.length - 1] : null; };
+  unrankableBelow(samples, sym, { valueOf, keyOf, cutOf: lastBreak }).forEach((s) => cant.add(s)); // #5508
+  let under = false; // a below-detection result whose limit is above the first break sits in the lowest class: its label says so
   const pops = populations(samples, { valueOf: (s) => (cant.has(s) ? null : valueOf(s)), keyOf });
   const breaks = {}, started = [];
   for (const p of pops) {
     const t = typedOf(p.key);
     if (t) breaks[p.key] = t; else { breaks[p.key] = p.summary.min === p.summary.max ? [] : startBreaks(p.values); started.push(p.key); }
-    p.idx.forEach((i, k) => { classOf[i] = isBelowDetection(samples[i], sym) ? 0 : classOfValue(p.values[k], breaks[p.key]); }); // #5507
+    p.idx.forEach((i, k) => {
+      const nd = isBelowDetection(samples[i], sym);
+      if (nd && 2 * p.values[k] > breaks[p.key][0]) under = true;
+      classOf[i] = nd ? 0 : classOfValue(p.values[k], breaks[p.key]); // #5507
+    });
   }
   const K = pops.reduce((m, p) => Math.max(m, breaks[p.key].length + 1), 1), u = gradeUnitLabel(sym, unit);
   const count = new Array(K).fill(0);
@@ -105,6 +121,7 @@ function customClasses(samples, c, sym, unit, units, mapLayers, classOf, cant) {
     label: pops.length === 1 ? `${breakLabels(breaks[pops[0].key], u)[i]} (${count[i]})` : pops.filter((p) => i <= breaks[p.key].length).map((p) => `${breakLabels(breaks[p.key], u)[i]} ${p.key}`).join("; ") + ` (${count[i]})`,
     color: colours[i],
   }));
+  if (under) classes[0] = { ...classes[0], label: classes[0].label.replace(/ \((\d+)\)$/, ", or below detection ($1)") };
   const label = `${sym} (${u}): typed classes${groupBy ? ` within each population (${groupLabelOf(groupBy)})` : ""}`;
   return { classes, label, anomalousFrom: K - 1, custom: { breaks, started, keys: pops.map((p) => p.key), colours } };
 }
@@ -154,9 +171,9 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     const groupBy = c.groupBy || (scheme === "threshold" ? saved.groupBy : defaultPopulations(samples)); // #932
     const below = scheme === "threshold" && saved.direction === "below"; // TASKS.csv #3173 — a depletion rule: the low side is the anomaly
     const keyOf = groupKeyFn(groupBy, mapLayers, samples), valueOf = (s) => valueIn(s, sym, unit, units);
-    // #5508 — against a saved threshold a limit must be under it too (a depletion rule: under it alone)
-    const cutOf = scheme === "threshold" ? (key, middle) => { const t = saved.values?.[key]; return t == null ? middle : below || middle == null ? t : Math.min(middle, t); } : null;
-    unrankableBelow(samples, sym, { valueOf, keyOf, cutOf }).forEach((s) => cant.add(s));
+    const cutOf = scheme === "threshold" ? (p) => saved.values?.[p.key] ?? candidateThresholds(p.summary).values[saved.method] ?? null : undefined; // #5508
+    unrankableBelow(samples, sym, { valueOf, keyOf, cutOf, pool: (list) => poolSmallPopulations(list).pops }).forEach((s) => cant.add(s));
+    let under = false; // a below-detection result in the lowest class whose limit is above that class's upper value
     const pooledP = poolSmallPopulations(populations(samples, { valueOf: (s) => (cant.has(s) ? null : valueOf(s)), keyOf })); // #1820; samples: #1796
     const pops = pooledP.pops;
     smallNotes(notes, pooledP.pooled, pooledP.unclassed, MIN_POPULATION);
@@ -170,6 +187,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
         const lowRank = (v) => lowestRank(p.summary.sorted, v) >= 0.75 * (p.summary.sorted.length - 1) - 1e-9; // #5507
         p.idx.forEach((i, k) => {
           const v = p.values[k], nd = isBelowDetection(samples[i], sym); // #5507 — below detection: never above the lowest class by a tie
+          if (nd && !below && 2 * v > p75) under = true;
           classOf[i] = below ? (t != null && v <= t ? 2 : v <= p25 ? 1 : 0) : nd ? 0 : t != null && v >= t ? 2 : v >= p75 && lowRank(v) ? 1 : 0;
         });
       });
@@ -183,7 +201,8 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
         p.idx.forEach((i, k) => {
           const v = p.values[k];
           let cl = 0;
-          if (!isBelowDetection(samples[i], sym)) { const rank = lowestRank(s, v); q.forEach((qq, j) => { if (v >= qq && rank >= cuts[j] * (s.length - 1) - 1e-9) cl = j + 1; }); } // #5507
+          if (isBelowDetection(samples[i], sym)) { if (2 * v > q[0]) under = true; }
+          else { const rank = lowestRank(s, v); q.forEach((qq, j) => { if (v >= qq && rank >= cuts[j] * (s.length - 1) - 1e-9) cl = j + 1; }); } // #5507
           classOf[i] = cl;
         });
       });
@@ -192,6 +211,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
       label = `${sym} (${gradeUnitLabel(sym, unit)}): percentile classes within each population (${groupLabelOf(groupBy)})`;
     }
     classes = classes.map((x, i) => ({ ...x, color: SCHEMES[scheme][i] }));
+    if (under) classes[0] = { ...classes[0], label: `${classes[0].label}, or below detection` }; // #5508
     if (scheme === "percentile") { // #5507 — no spread: one neutral class
       const flat = pops.filter((p) => p.summary.min === p.summary.max);
       if (pops.length && flat.length === pops.length) { classes = [{ label: "No spread", color: SCHEMES.percentile[0] }]; anomalousFrom = 1; pops.forEach((p) => p.idx.forEach((i) => { classOf[i] = 0; })); }
@@ -212,7 +232,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     els.forEach((sym) => {
       const valueOf = (s) => valueIn(s, sym, units[sym] || "ppm", units), skip = unrankableBelow(samples, sym, { valueOf, keyOf }); // #5508
       const pops = populations(samples, { valueOf: (s) => (skip.has(s) ? null : valueOf(s)), keyOf });
-      pops.forEach((p) => p.idx.forEach((i, k) => { const z = robustZ(p.values[k], p.summary); if (z != null) zs[i].push(z); }));
+      pops.forEach((p) => p.idx.forEach((i, k) => { const z = robustZ(notAboveMiddle(p, k, samples[i], sym), p.summary); if (z != null) zs[i].push(z); }));
     });
     const need = Math.max(1, Math.ceil(els.length / 2));
     zs.forEach((list, i) => {
@@ -259,7 +279,9 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
     valueName = `${sym}_${unit.replace("%", "pct")}`;
     const idx = [], xs = [];
     unrankableBelow(samples, sym, { valueOf: (s) => valueIn(s, sym, unit, units), keyOf: (s) => s.medium || "" }).forEach((s) => cant.add(s)); // #5508
-    samples.forEach((s, i) => { const v = valueIn(s, sym, unit, units); if (v > 0 && !cant.has(s)) { idx.push(i); xs.push(Math.log10(v)); } });
+    const read = new Map(); // below detection: no higher than the middle of its medium
+    populations(samples, { valueOf: (s) => (cant.has(s) ? null : valueIn(s, sym, unit, units)), keyOf: (s) => s.medium || "" }).forEach((p) => p.idx.forEach((i, k) => read.set(i, notAboveMiddle(p, k, samples[i], sym))));
+    samples.forEach((s, i) => { const v = read.get(i); if (v > 0) { idx.push(i); xs.push(Math.log10(v)); } });
     classes = [{ label: "cold spot (99 %)", color: "#2166ac" }, { label: "cold spot (95 %)", color: "#92c5de" }, { label: "not significant", color: "#bdbdbd" }, { label: "hot spot (95 %)", color: "#f4a582" }, { label: "hot spot (99 %)", color: "#b2182b" }];
     anomalousFrom = 3;
     // #1382 — each medium on its own: its own mean, SD and neighbours
