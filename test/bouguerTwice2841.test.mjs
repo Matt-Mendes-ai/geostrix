@@ -15,7 +15,7 @@ test("the box blocks Reduce behind a tick when the plate would come off twice", 
   const src = fs.readFileSync(new URL("../src/components/GravityReductionBox.jsx", import.meta.url), "utf8");
   assert.match(src, /const twice = alreadyBouguer\(method, median\) && input === "freeair" && correction !== "none";/);
   assert.match(src, /if \(twice && !anyway\) return;/);
-  assert.match(src, /disabled=\{\(twice && !anyway\) \|\| \(correction === "topo" && !!metresBlock\(\)\)\}/);
+  assert.match(src, /disabled=\{\(twice && !anyway\) \|\| \(askBelow && !belowSea\) \|\| \(correction === "topo" && !!metresBlock\(\)\)\}/);
   const geo = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.match(geo, /<GravityReductionBox survey=\{sv\.key\} method=\{meta\.method \|\| null\}/);
 });

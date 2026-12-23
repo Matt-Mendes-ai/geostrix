@@ -28,7 +28,7 @@ test("#2867 wiring: the reductions box offers GRS67 and computes its free-air an
   const b = read("../src/components/GravityReductionBox.jsx");
   assert.match(b, /<option value="grs67">/);
   assert.match(b, /input: grs \? "freeair" : input/);
-  assert.match(b, /g: grs \? withZ\.map\(\(r, i\) => grs67FreeAir\(mg\(r\), ll\[i\]\?\.y \?\? 0, r\.z\)\)/); // mg: the value in mGal (#4933)
+  assert.match(b, /g: grs \? withZ\.map\(\(r, i\) => grs67FreeAir\(mg\(r\), ll\[i\]\?\.y \?\? 0, askBelow && belowSea === "ship" \? Math\.max\(0, r\.z\) : r\.z\)\)/); // mg: the value in mGal (#4933)
 });
 
 test("#2870 gravity wording: the spectrum's depths below the observation level, mGal among the unit examples", () => {
