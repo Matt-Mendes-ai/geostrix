@@ -127,7 +127,7 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
       <button type="button" className="gs-btn gs-btn--sm" style={{ alignSelf: "flex-start", marginTop: 8 }} data-dialog-help-page="data-qc" onClick={() => openHelp("data-qc")}>{tr("Help: {name}", { name: heading })}</button>{/* TASKS.csv #3528 — the help page of this dialog */}
     </details>
   );
-  const rerun = { label: tr("Re-run"), onClick: check, disabled: !!progress };
+  const rerun = { label: tr("Re-run"), onClick: check, disabled: !!progress, title: progress ? tr("Checking {n} holes…", { n: (collars || []).length }) : undefined }; // #5379
   const steps = [
     { key: "issues", label: tr("Issues"), primary: rerun, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
