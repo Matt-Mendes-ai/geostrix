@@ -17295,5 +17295,9 @@
   "Click points.": "انقر النقاط.",
   "Turn over 90°.": "انعطاف فوق 90°.",
   "Legs too short.": "الأضلاع قصيرة جدًا.",
-  "other CRS": "نظام إحداثيات آخر"
+  "other CRS": "نظام إحداثيات آخر",
+  "Keep editing": "متابعة التحرير",
+  "Don't save": "عدم الحفظ",
+  "The table has unsaved changes.": "يحتوي الجدول على تغييرات غير محفوظة.",
+  "Close and lose the points you placed?": "هل تريد الإغلاق وفقدان النقاط التي وضعتها؟"
 }

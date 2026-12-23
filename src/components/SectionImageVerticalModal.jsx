@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Trash2 } from "./icons.js";
 import ImageTiePointCanvas from "./ImageTiePointCanvas.jsx";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
+import { useLeaveGuard } from "../lib/leaveGuard.js"; // TASKS.csv #5397
 import { overlay } from "../lib/modalStyles.js";
 import { activateOnKey } from "../lib/a11y.js";
 import { adjustCorners, adjustedImage, terrainProfilePx, topoPicks, fitVertical, typedAdjustment, imageVE, imageFrame } from "../lib/sectionVertical.js";
@@ -35,6 +36,7 @@ export default function SectionImageVerticalModal({ image, terrain, onApply, onC
   const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
   const [bitmap, setBitmap] = useState(null);
   const [picks, setPicks] = useState([]);
+  const leave = useLeaveGuard(onClose, picks.length > 0, { message: () => tr("Close and lose the points you placed?") }); // TASKS.csv #5397
   const [offset, setOffset] = useState("0");
   const [scalePct, setScalePct] = useState("100");
   const [pivot, setPivot] = useState(null);
@@ -150,7 +152,7 @@ export default function SectionImageVerticalModal({ image, terrain, onApply, onC
     </>) },
   ];
   // anchored at the top (overlayProps' style): the table of clicks grows, and a centred box moved the picture under the cursor between two clicks
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} width="min(1060px, 96vw)" overlayProps={{ style: { ...overlay, alignItems: "flex-start", paddingTop: "4vh" } }} />;
+  return <StepDialog title={heading} onClose={leave} steps={steps} at={at} onAt={setAt} help={help} width="min(1060px, 96vw)" overlayProps={{ style: { ...overlay, alignItems: "flex-start", paddingTop: "4vh" } }} />;
 }
 
 const { note } = stepDialogStyles;

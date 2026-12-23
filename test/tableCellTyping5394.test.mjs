@@ -8,6 +8,9 @@ import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
+import { registerConfirmHost } from "../src/lib/confirmDialog.js";
+
+registerConfirmHost((req) => req.resolve("discard")); // TASKS.csv #5397: leaving with changes asks
 
 const keydown = [];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -109,6 +112,7 @@ test("Escape, or the close button, in the middle of typing: nothing half-typed i
     const t = await table(rows);
     await t.type(0, "x", "45.");
     await close(t);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     assert.equal(t.seen.closed, 1);
     assert.equal(t.seen.saved, null, "only Save saves");
     assert.deepEqual(rows, [{ x: 500 }], "the rows the table was opened with are not touched (so a window closed mid-edit leaves them too)");

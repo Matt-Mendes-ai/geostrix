@@ -6,6 +6,7 @@ import { projectExtent, detectHKind, sectionLineFor, nearestSection, flowHint } 
 import SectionLinePlan from "./SectionLinePlan.jsx"; // TASKS.csv #3924
 import { StepNumbers } from "./StepPane.jsx";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell: header, step bar, Back / the one gold primary, the Help card
+import { useLeaveGuard } from "../lib/leaveGuard.js"; // TASKS.csv #5397
 import { activateOnKey } from "../lib/a11y.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
@@ -65,6 +66,7 @@ function LinePicker({ sections, nearest, lineSrc, setLineSrc, drawing, setDrawin
 export default function SectionGeorefModal({ sections = [], onImport, onClose, rlOffset = null, collars = [], images = [], moveImage = null, onMove }) { // rlOffset: TASKS.csv #3880 — the mine grid's RL datum (grid RL - elevation), when the project has one
   const [img, setImg] = useState(null); // { bitmap, width, height }
   const [points, setPoints] = useState([]); // [{ id, px, py, h, h2, z }]  h: the value typed; h2: the other horizontal axis (optional)
+  const leave = useLeaveGuard(onClose, points.length > 0, { message: () => tr("Close and lose the points you placed?") }); // TASKS.csv #5397
   const [hKindUser, setHKindUser] = useState(null); // the override; null = detected from the numbers
   const [second, setSecond] = useState(false); // the "+ Northing" / "+ Easting" column
   const [cross, setCross] = useState(""); // the one northing (or easting) of a line given by eastings (northings) alone
@@ -319,7 +321,7 @@ export default function SectionGeorefModal({ sections = [], onImport, onClose, r
             </div>
     </>), primary: { label: busy ? tr("Placing…") : tr("Place in 3D"), onClick: doImport, disabled: !fit || busy } },
   ];
-  return <StepDialog title={title} onClose={onClose} steps={steps} at={moveImage ? 0 : step} onAt={(i) => { setDrawing(false); setStep(i); }} help={helpBody} error={error} />;
+  return <StepDialog title={title} onClose={leave} steps={steps} at={moveImage ? 0 : step} onAt={(i) => { setDrawing(false); setStep(i); }} help={helpBody} error={error} />;
 }
 
 const { label, note, warn: warnBox, error: errBox, input } = stepDialogStyles;

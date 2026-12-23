@@ -5,6 +5,8 @@ import { loadModellingSidebar } from "./lib/modellingSidebarLoad.js"; // TASKS.c
 import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.csv #3588 (8)
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
+import { commitTyping } from "./lib/commitTyping.js"; // TASKS.csv #5399
+import { useUnsavedHeld } from "./lib/leaveGuard.js"; // TASKS.csv #5397
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
 import { onDataTableOpen } from "./lib/dataTableRequests.js"; // TASKS.csv #3563
@@ -506,8 +508,9 @@ export default function App() {
   }, [moduleRequestSeq, requestedModule]);
 
   // menu → action bridge (Electron File/View/Tools menus)
+  const menuRef = useRef(null);
   useEffect(() => {
-    const off = onMenu((action) => {
+    const run = (action) => {
       if (action.startsWith("module-")) { const m = action.replace("module-", ""); setActive(TAB_ALIAS[m] || m); if (m === "predictive") requestModuleAction("open-geoml"); }
       else if (action === "export-pdf") doExportPdf();
       else if (action === "export-kmz") doExportKmz(); // TASKS.csv #3068
@@ -541,8 +544,10 @@ export default function App() {
       else if (action === "redo") redoSay();
       // TASKS.csv #3966 — Edit > Background colour...: the 3D view on screen, else StrixViewer's
       else if (action === "background-colour") { if (!["viewer", "modelling", "targeting", "minedesign"].includes(activeRef.current)) setActive("viewer"); requestModuleAction("background-colour"); }
-    });
-    return off;
+    };
+    menuRef.current = run;
+    // TASKS.csv #5399 — what is being typed is taken before the project is read for a file; the handler of the render after that runs it
+    return onMenu((action) => { const typed = /^(save-project|export-)/.test(action) ? commitTyping() : null; if (typed) typed.then(() => menuRef.current(action)); else run(action); });
   }, [doNew, doOpen, doSave, doExportPdf, doExportKmz, runGeoh5Export, runOmfExport, undoSay, redoSay, requestSampleProject]);
 
   // TASKS.csv #31 — Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z (also Ctrl+Y for redo, a common Windows habit).
@@ -580,7 +585,8 @@ export default function App() {
   // In Electron, push dirty state to the main process instead, which owns a real confirm dialog on the
   // window's close event. The plain browser fallback (Vite-only dev preview, no window.desktop) keeps
   // the original beforeunload handler below, since a real browser DOES show a working native prompt.
-  const anyDirty = activeTabDirty || workspaceTabs.some((t) => t.id !== activeTabId && t.dirty);
+  const held = useUnsavedHeld(); // TASKS.csv #5397 — a window with edits of its own (the data table) counts too
+  const anyDirty = activeTabDirty || workspaceTabs.some((t) => t.id !== activeTabId && t.dirty) || held;
   useEffect(() => {
     if (!isDesktop) return;
     setDirtyState(anyDirty);

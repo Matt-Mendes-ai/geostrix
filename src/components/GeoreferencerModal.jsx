@@ -5,6 +5,7 @@ import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #488
 import { Upload, Trash2 } from "./icons.js";
 import ImageTiePointCanvas from "./ImageTiePointCanvas.jsx"; // TASKS.csv #4317 — zoom / pan / drag points, as the section georeferencer (#632)
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
+import { useLeaveGuard } from "../lib/leaveGuard.js"; // TASKS.csv #5397
 import { fitAffine, residuals, georeferenceImage, collarControlXY } from "../lib/georef.js"; // collarControlXY: TASKS.csv #1763
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1763 — the project's collars
 import { reprojectXY, getProj4DefSync, isMetricProjectedEpsg } from "../lib/reproject.js"; // TASKS.csv #290; metric: #1628
@@ -37,6 +38,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
   const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
   const [img, setImg] = useState(null); // { bitmap, width, height, dataUrl } | null
   const [points, setPoints] = useState([]); // [{id, px, py, x, y, hole?}]
+  const leave = useLeaveGuard(onClose, points.length > 0, { message: () => tr("Close and lose the points you placed?") }); // TASKS.csv #5397
   const { collars = [], project } = useStore(); // #1763; project: #2684
   const holes = useMemo(() => collars.filter((c) => c?.hole_id != null && Number.isFinite(c.x) && Number.isFinite(c.y)).sort((a, b) => String(a.hole_id).localeCompare(String(b.hole_id), undefined, { numeric: true })), [collars]);
   const [busy, setBusy] = useState(false);
@@ -239,7 +241,7 @@ export default function GeoreferencerModal({ onImport, onClose, projectEpsg }) {
       </div>
     ) },
   ];
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={at} onAt={setAt} help={help} error={error ? <PaneMsg msg={error} /> : null} width="min(1100px, 96vw)" />;
+  return <StepDialog title={heading} onClose={leave} steps={steps} at={at} onAt={setAt} help={help} error={error ? <PaneMsg msg={error} /> : null} width="min(1100px, 96vw)" />;
 }
 
 const { label, note, warn: warnBox } = stepDialogStyles;

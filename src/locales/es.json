@@ -17295,5 +17295,9 @@
   "Click points.": "Haz clic en puntos.",
   "Turn over 90°.": "Giro de más de 90°.",
   "Legs too short.": "Tramos demasiado cortos.",
-  "other CRS": "otro SRC"
+  "other CRS": "otro SRC",
+  "Keep editing": "Seguir editando",
+  "Don't save": "No guardar",
+  "The table has unsaved changes.": "La tabla tiene cambios sin guardar.",
+  "Close and lose the points you placed?": "¿Cerrar y perder los puntos colocados?"
 }
