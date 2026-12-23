@@ -87,6 +87,9 @@ export function epsgOfCrsName(name) {
 
 // GeoJSON: a FeatureCollection, a Feature or a bare geometry; Multi* and GeometryCollection are split into parts of
 // one feature. -> map layers, one per geometry kind present
+// the stop for a CRS name GeoStrix does not know, the same words on every route (#4799, #5459)
+export const unknownCrsError = (name) => new Error(tr("Unknown CRS \"{name}\": set the Source CRS.", { name }));
+
 export function parseGeoJSON(text) {
   let doc;
   try { doc = typeof text === "string" ? JSON.parse(text) : text; } catch { throw new Error(tr("This file is not valid GeoJSON (it does not parse as JSON).")); }
@@ -163,8 +166,8 @@ export function parseGeoJSON(text) {
 // TASKS.csv #4800 (follow-up) — the map import's layers from a GeoJSON file, with what the file held that is not on them: skippedCount on the
 // first layer (no geometry, or a kind not read) and the damaged parts (#5418), for the import's result line
 export function geojsonImportLayers(text) {
-  const { layers, empty, damaged } = parseGeoJSON(text);
-  return Object.assign(layers.map((l, i) => (i === 0 ? { ...l, skippedCount: empty } : l)), { damaged });
+  const { layers, empty, damaged, crsUnknown } = parseGeoJSON(text);
+  return Object.assign(layers.map((l, i) => (i === 0 ? { ...l, skippedCount: empty } : l)), { damaged, crsUnknown }); // crsUnknown: #5459
 }
 
 // lines and polygon rings of map layers as boundary polylines [{x, y}] in the project CRS. reproject(x, y, from, to)
