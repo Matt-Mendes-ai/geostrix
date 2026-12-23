@@ -380,7 +380,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   const wrong = markDrawnWrong(fromEpsg, { surfaces: live.generatedSurfaces, models: live.voxelModels }, f);
   if (wrong.generatedSurfaces) f.generatedSurfaces = wrong.generatedSurfaces;
   if (wrong.voxelModels) f.voxelModels = wrong.voxelModels;
-  if (wrong.names.length) notes.push(tr("Built while holes were drawn wrong: run them again: {names}.", { names: wrong.names.slice(0, 3).join(", ") + (wrong.names.length > 3 ? ` +${wrong.names.length - 3}` : "") }));
+  if (wrong.names.length) notes.push(tr("Built in feet, run again: {names}.", { names: wrong.names.slice(0, 3).join(", ") + (wrong.names.length > 3 ? ` +${wrong.names.length - 3}` : "") }));
   if (maxRot > 0.005) notes.push(tr("Bearings turned up to {maxRot}° to keep their ground direction.", { maxRot: maxRot.toFixed(2) }));
   return { fields: f, report: { counts, notes, maxRotationDeg: maxRot } };
 }

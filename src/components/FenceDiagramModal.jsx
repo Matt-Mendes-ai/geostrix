@@ -13,6 +13,7 @@ import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, sectionTil
 import { buildBentPanel } from "../lib/fenceBent.js"; // TASKS.csv #3560 B3
 import { numericTrackSources, numericTrackRows, trackFraction, trackMarks, trackValueText } from "../lib/fenceTrack.js"; // TASKS.csv #2786
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
+import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393
 import { mapUnit, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5334
 const offM = (h) => h.maxAbsOffset * mapUnitMetres(); // how far a hole is off the section, in metres
 
@@ -321,6 +322,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
         <svg ref={svgRef} width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ background: "#fbfbfc", border: "1px solid #d9dce1", borderRadius: 8 }}>
               {patternsOn && Object.keys(tiles).length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternDefs(tiles, sectionTilePx(colWidth)) }} />}{/* #1995 — shapes only (lithoPatterns.sanitizeTile) */}
               <rect x={PAD_L} y={PAD_T} width={PLOT_W} height={PLOT_H} fill="#ffffff" stroke="#d9dce1" strokeWidth={1} />
+              {figureWarning() && <text data-wrong-paths="" x={PAD_L} y={10} fontSize={10} fill="#8a5a00">{figureWarning()}</text>}{/* #5393 */}
               {view && zTicks.map((z) => (
                 <g key={`z${z}`}>
                   <line x1={PAD_L} y1={view.yFor(z)} x2={PAD_L + PLOT_W} y2={view.yFor(z)} stroke="#f0f2f4" strokeWidth={1} />

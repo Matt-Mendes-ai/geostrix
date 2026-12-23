@@ -42,7 +42,7 @@ import { chosenMapIds, shownMapLayers, mapKeyRows, overviewWithMaps } from "../l
 const SectionOverview = lazyPart(() => import("./SectionOverview.jsx")); // TASKS.csv #3977 — on use only
 const CorePhotoSectionMarks = lazyPart(() => import("./CorePhotoSectionMarks.jsx"), undefined, true); // TASKS.csv #5296 phase 2 — only a section whose holes have core photos
 import { LABEL_KINDS, labelShow, floatLabelKind, labelsPatch, labelsPatchAll, crowdedDefault } from "../lib/sectionLabelKinds.js"; // TASKS.csv #3968
-import { sectionNoAim } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { sectionNoAim, moveWay } from "../lib/metresBlock.js"; // TASKS.csv #5362
 // TASKS.csv #5334 — metres in one map unit, sent with the section (this window has no project): the distances along and off the line are in it, depths are metres
 const unitOf = (section) => section?.unitM || 1;
 const inM = (v, section) => (v == null || unitOf(section) === 1 ? v : Math.round(v * unitOf(section)));
@@ -504,7 +504,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   // TASKS.csv #5357 — what the window shows as DXF: flat at 1:1, or stood on its line in project coordinates (lib/sectionDxf.js, loaded on use)
   const exportDXF = async (mode) => {
     // #5393 — flat or standing, the holes it draws are in the wrong place in feet or degrees
-    const no = noAim ? `${noAim} ${tr("Use “Move to” in the bar at the top.")}` : "";
+    const no = noAim ? `${noAim} ${moveWay()}` : "";
     setDxfNo(no);
     if (no) return;
     const { sectionDxf } = await import("../lib/sectionDxf.js");
@@ -889,7 +889,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
         )}
         {editingId && <div style={{ fontSize: "var(--font-size-sm)", color: "#b06a1f", marginBottom: 6 }}>{tr("Editing \"{v}\": drag a vertex, Alt-click deletes it, click the line to add one{v2}. Save contacts keeps it.", { v: editing?.unit, v2: snapOn ? tr(" (snapping to holes)") : "" })}{editing?.kind === "outline" ? ` ${tr("Shift-click a vertex to make it the tie point: it is linked to the tie point of the outline on the next section.")}` : ""}</div>}
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[0].name}</div>}
-        <SectionSVG numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
+        <SectionSVG wrongPaths={data.wrongPaths} numberKeep={numberKeepRef} numberScale={exportScale} onNumbersOut={printScale == null ? setNumbersLeftOut : null} /* #5356 */ gradeLabels={{ mode: gradeLabelMode, cutoffs: interceptCutoffs }} /* #3860 */ patterns={patternsOn && Object.keys(patternTiles).length ? patternTiles : null} onLeftOut={printScale == null ? setLabelsLeftOut : null} printing={printScale != null} printSpanM={printSpan} /* #2761 */ textFont={textFont} textScale={printScale ?? textScale * autoText} /* #1090 — the print size while an export is drawn; #3574 — the grown size of a fitted tall section on screen */ holeWidth={holeWidth} structOpacity={structOpacity} showSectionImages={showSectionImages} showModel={showModel} data={{ ...(planAdded.length ? { ...data, plannedHoles: [...(data.plannedHoles || []), ...planAdded] } : data), ...data.compare?.[0].draw }} svgRef={svgRef} zoom={zoom} onWindow={onZoomWindow} /* #4009 */ contacts={contacts} drawing={drawing || planning} drawPoints={drawPoints} onAddPoint={(pt) => (planning ? addPlanPoint(pt) : setDrawPoints((p) => [...p, pt]))} vExag={vExag} onAutoVE={(v) => setVExag((cur) => cur ?? v)} geomRef={geomRef} planPts={planning ? planPts : []}
           snap={snapOn && !planning ? targets : null} projectSnaps={projectSnaps || outlineOnPlane} editingId={editingId} onEditPoints={editPoints} onCopyGhost={drawing || planning ? null : copyGhost}
           labels={labels} onMoveLabel={(key, off) => changeLabels({ offsets: { ...labels.offsets, [key]: off } })} /* #823 */ />
         {data.compare && <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, margin: "4px 0 2px" }}>{data.compare[1].name}</div>}
@@ -930,7 +930,7 @@ function measureLabel(size, font) {
 }
 
 const numbersOmitted = (n) => tr("Numbers omitted: {n}", { n }); // #5356 — the toolbar's and the figure's
-function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /* #5356 */, gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */, printing = false, printSpanM = null /* #4612 */, patterns = null, textFont = SECTION_FONTS[0].stack, textScale = 1, holeWidth = 5, structOpacity = 1, showSectionImages = true, showModel = true, data, svgRef, contacts, drawing, drawPoints, onAddPoint, vExag: vExagIn, onAutoVE = null, geomRef, planPts = [], snap = null, editingId = null, onEditPoints, labels = { mode: "collar", leaders: "auto", offsets: {} }, onLeftOut = null, onMoveLabel, onCopyGhost = null, projectSnaps = false, zoom = null, onWindow = null }) { // zoom, onWindow: #4009
+function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberScale = 1, onNumbersOut = null /* #5356 */, gradeLabels = { mode: "samples", cutoffs: {} } /* #3860 */, printing = false, printSpanM = null /* #4612 */, patterns = null, textFont = SECTION_FONTS[0].stack, textScale = 1, holeWidth = 5, structOpacity = 1, showSectionImages = true, showModel = true, data, svgRef, contacts, drawing, drawPoints, onAddPoint, vExag: vExagIn, onAutoVE = null, geomRef, planPts = [], snap = null, editingId = null, onEditPoints, labels = { mode: "collar", leaders: "auto", offsets: {} }, onLeftOut = null, onMoveLabel, onCopyGhost = null, projectSnaps = false, zoom = null, onWindow = null }) { // zoom, onWindow: #4009
   const plotClipId = `sectionPlotArea${useId().replace(/:/g, "")}`, patId = `${plotClipId}p`; // patId: #1995 // #1303 — a hidden tab's clip path would hide this one's drawing
   const fs = (n) => +(n * textScale).toFixed(2); // TASKS.csv #1129 — every label at the chosen text size
   // TASKS.csv #1134 — depth / EOH / offset / planned-hole labels are collected while the holes are drawn and placed in one
@@ -1056,6 +1056,8 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
   const numberCols = ["left", "right"].map((side) => numberChoice(labels)[side].map((key) => (data.numberLogs || []).find((l) => l.key === key)).filter(Boolean));
   const numberHeads = numberCols.flat().map((l) => labelWidth(l.head, fs(9)));
   const numberBand = numberHeads.length ? arrMax(numberHeads) + fs(6) : 0, numberRoom = numberHeads.length ? numberBand + fs(13) : 0;
+  const warned = wrongPaths ? wrapText(wrongPaths, Math.floor((W - 2 * PAD) / (0.56 * fs(10)))) : []; // #5393
+  subtitleLines.unshift(...warned);
   const { titleLines, titleY, subtitleY, topExtra } = sectionHeaderLayout(title || tr("Cross-section"), subtitleLines, W, PAD, fs, numberRoom);
   // Inverse of sx/sz — converts a click back to (l, z), then to world (x, y) via the section line's
   // own origin/direction, so a drawn contact point is stored as real-world coordinates, not a
@@ -1248,7 +1250,7 @@ function SectionSVG({ numberKeep = null, numberScale = 1, onNumbersOut = null /*
           <text x={W - PAD} y={stack ? y + fs(12) : y} fill="#55606e" fontSize={fs(10)} textAnchor="end">{right}</text>{bar}</>);
       })()}
       <text x={PAD} y={titleY} fill="#1a2028" fontSize={fs(12)} fontWeight="600">{titleLines.map((l, i) => <tspan key={i} x={PAD} dy={i ? fs(14) : 0}>{l}</tspan>)}</text>{/* #3410 — wrapped */}
-      <text x={PAD} y={subtitleY} fill="#55606e" fontSize={fs(10)}>{subtitleLines.map((l, i) => <tspan key={i} x={PAD} dy={i ? fs(12) : 0}>{l}</tspan>)}</text>
+      <text x={PAD} y={subtitleY} fill="#55606e" fontSize={fs(10)}>{subtitleLines.map((l, i) => <tspan key={i} x={PAD} dy={i ? fs(12) : 0} fill={i < warned.length ? "#8a5a00" : undefined}>{l}</tspan>)}</text>
       {/* TASKS.csv #4172 (Kendal review) — zoomed, everything drawn in data coordinates (traces, bars, points, the ground, labels) stays inside the frame: only some
           groups carried the clip, so the bars crossed the title and the ground line ran past the frame. At Fit nothing is clipped (labels may sit in the margin). */}
       <g data-zoom-clip="" clipPath={win.k > 1 ? `url(#${plotClipId})` : undefined}>

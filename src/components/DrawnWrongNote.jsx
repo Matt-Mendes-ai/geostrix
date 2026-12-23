@@ -4,7 +4,7 @@ import { t as tr } from "../lib/i18n.js";
 
 export default function DrawnWrongNote({ of }) {
   return of?.params?.holesDrawnWrong ? (
-    <div role="note" data-drawn-wrong="" title={of.params.holesDrawnWrong === "may" ? tr("The project was in feet when this was built, so the hole paths were wrong. It records no source and may have been built from them: build it again from the moved holes.") : tr("The project was in feet when this was built, so the hole paths it was built from were wrong. Build it again from the moved holes.")}
-      style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", padding: "0 8px 4px" }}>{tr("Built while holes were drawn wrong. Run again.")}</div>
+    <div role="note" data-drawn-wrong="" title={of.params.holesDrawnWrong === "may" ? tr("May be built from wrong hole paths: it records no source.") : tr("Built from wrong hole paths, while the project was in feet.")}
+      style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", padding: "0 8px 4px" }}>{tr("Built in feet. Run again.")}</div>
   ) : null;
 }

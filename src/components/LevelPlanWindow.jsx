@@ -3,6 +3,7 @@ import { X as XIcon, Download, Pencil, Check } from "./icons.js";
 import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
 import { strikeDipSymbol, pathCache, busiestRl, fallbackOpenRl, clampLevelPlanSize } from "../lib/levelPlan.js"; // pathCache: TASKS.csv #2210; fallbackOpenRl: #3970
+import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { colors } from "../lib/theme.js"; // TASKS.csv #1121 — colors.planned
 import { plannedStroke, plannedDash } from "../lib/plannedHoleWidth.js"; // TASKS.csv #4165
@@ -372,6 +373,7 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
           {pts.map((p, i) => <circle key={`d${i}`} cx={X(p[0])} cy={Y(p[1])} r={2.6} fill="#d1495b" />)}
           {/* title, north arrow, scale bar */}
           <text x={PAD / 2} y={16} fontSize="13" fontWeight="600" fill="#1a2028">{tr("Level plan RL {rl} m (slab ±{half} m)", { rl: data.rl, half: data.half }) /* #2518: the plan drawn, not the box being typed */}</text>
+          {figureWarning() && <text data-wrong-paths="" x={PAD / 2} y={30} fontSize="11" fill="#8a5a00">{figureWarning()}</text>}{/* #5393 */}
           <g transform={`translate(${W - 26},${PAD + 6})`}><path d="M0,-14 L6,6 L0,2 L-6,6 Z" fill="#1a2028" /><text x={0} y={18} fontSize="11" fontWeight="700" textAnchor="middle" fill="#1a2028">N</text></g>
           <g transform={`translate(${W - PAD - barM * s},${H - 22})`}><rect width={barM * s} height={5} fill="#1a2028" /><rect width={(barM * s) / 2} height={5} fill="#ffffff" stroke="#1a2028" strokeWidth={0.8} /><text x={(barM * s) / 2} y={-3} fontSize="10" textAnchor="middle" fill="#1a2028">{otherUnit(barM) /* #5366 */ || `${barM} m`}</text></g>
         </svg>

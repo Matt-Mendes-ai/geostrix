@@ -44,7 +44,7 @@ test("a project move out of feet writes the mark and names what to run again; a 
   assert.equal(fields.generatedSurfaces[0].params.holesDrawnWrong, true);
   assert.equal(fields.voxelModels[0].params.holesDrawnWrong, true);
   assert.ok(fields.voxelModels[0].cells[0].x < 1000000, "moved");
-  assert.ok(report.notes.includes("Built while holes were drawn wrong: run them again: Top of ore, Au estimate."), report.notes.join(" | "));
+  assert.ok(report.notes.includes("Built in feet, run again: Top of ore, Au estimate."), report.notes.join(" | "));
   const again = reprojectProject({ ...live, ...fields }, 32610, 32609);
   assert.equal(again.fields.generatedSurfaces[0].params.holesDrawnWrong, true, "kept until it is built again");
   assert.ok(!again.report.notes.some((n) => n.startsWith("Built while")));
