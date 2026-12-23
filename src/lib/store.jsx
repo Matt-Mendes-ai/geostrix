@@ -41,7 +41,7 @@ import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
 import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings, setFormationMeanings /* #5278 */ } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
 import { titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv #3611 / #3612 — the project's title, apart from its file's name
-import { askConfirm } from "./confirmDialog.js"; // TASKS.csv #3957
+import { askConfirm, takeDownQuestions } from "./confirmDialog.js"; // TASKS.csv #3957; takeDownQuestions: #5435
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
 import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
@@ -1284,6 +1284,7 @@ export function StoreProvider({ children }) {
   };
 
   const newProject = useCallback(() => {
+    takeDownQuestions(); // #5435
     setFields(emptyFields()); // TASKS.csv #448 — every saved field (#343: seven used to keep the old project's values)
     setViewerUiStateSeq((s) => s + 1);
     setLastCamState(null);
@@ -1496,6 +1497,7 @@ export function StoreProvider({ children }) {
   // everything, the camera and the clean state reset). loadProjectPayload builds the values from a file's payload; a reprojection has them
   // already (the live fields with the moved ones) and gives them here, without writing the whole project to columns and reading it back.
   const applyLoadedFields = useCallback((vals) => {
+    takeDownQuestions(); // #5435 — what was being asked was about the project that is leaving
     setFields(vals);
     setViewerUiStateSeq((s) => s + 1);
     setLastCamState(null); // a different project's saved camera has no meaning here — fall back to the default view

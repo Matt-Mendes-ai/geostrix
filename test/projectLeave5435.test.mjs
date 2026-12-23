@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -21,9 +21,9 @@ mkdirSync(cache, { recursive: true });
 const dir = mkdtempSync(path.join(cache, "gs-leave5435-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "all.bundle.mjs");
-writeFileSync(out, buildSync({ stdin: { contents: `export * from "./src/lib/store.jsx";${"\n"}export { default as Modal } from "./src/components/AttributeTableModal.jsx";${"\n"}export * from "./src/lib/leaveGuard.js";${"\n"}export { readyForFile } from "./src/lib/commitTyping.js";`, resolveDir: path.join(here, ".."), loader: "js" },
+writeFileSync(out, buildSync({ stdin: { contents: `export * from "./src/lib/store.jsx";${"\n"}export { default as Modal } from "./src/components/AttributeTableModal.jsx";${"\n"}export * from "./src/lib/leaveGuard.js";${"\n"}export { readyForFile } from "./src/lib/commitTyping.js";${"\n"}export * from "./src/lib/confirmDialog.js";${"\n"}export { default as PromptModal } from "./src/components/PromptModal.jsx";`, resolveDir: path.join(here, ".."), loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom", "lucide-react"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
-const { StoreProvider, useStore, Modal, unsavedHeld, readyForFile } = await import(pathToFileURL(out).href);
+const { StoreProvider, useStore, Modal, unsavedHeld, readyForFile, askConfirm, askChoice, askAlert, PromptModal } = await import(pathToFileURL(out).href);
 
 const asked = [];
 globalThis.__geostrixConfirm.host = (req) => asked.push(req); // the bundle's own dialog code reads this (saveHarness answers by itself)
@@ -141,4 +141,60 @@ test("the table writes only into the project it was opened from", { timeout: 300
     assert.match(asked.shift().message, /Another project is shown/);
     assert.equal(unsavedHeld(), true);
   } finally { await m.end(); }
+});
+
+// A question still up when another project is shown was answered about that one: 'Clear layer', then Ctrl+O, then OK emptied the NEW project's layer.
+const changes = {
+  "File > Open": (m) => m.s.openProject(file("B")),
+  "File > New": (m) => m.s.newWorkspaceTab(),
+  "switching tabs": async (m) => m.s.switchToTab(m.s.workspaceTabs.find((t) => t.id !== m.s.activeTabId).id),
+};
+for (const [way, go] of Object.entries(changes)) {
+  test(`a pending question is taken down, neither yes nor no, on ${way}`, { timeout: 30000 }, async () => {
+    const m = await app();
+    try {
+      await m.run(() => { m.s.openProject(file("C")); }, 400); // a second tab to switch to
+      const got = [];
+      let gone = 0;
+      await m.run(() => { askConfirm("Clear?", { destructive: true }).then((v) => got.push(v)); askChoice("Which?", [{ label: "a", value: "a" }]).then((v) => got.push(v)); askAlert("said"); });
+      assert.equal(asked.length, 3);
+      for (const q of asked) q.onGone = () => gone++; // what the host does with it
+      await m.run(() => { go(m); }, 400);
+      assert.deepEqual(got, [null, null]);
+      assert.equal(gone, 2, "both left the screen; a notice stays");
+    } finally { await m.end(); }
+  });
+}
+
+test("a question asked after the change is answered as usual", { timeout: 30000 }, async () => {
+  const m = await app();
+  try {
+    await m.run(() => { m.s.newWorkspaceTab(); }, 400);
+    let got;
+    await m.run(() => { askConfirm("Now?").then((v) => { got = v; }); });
+    await m.answer(true);
+    assert.equal(got, true);
+  } finally { await m.end(); }
+});
+
+test("a prompt box still open is cancelled too (Rename hole)", { timeout: 30000 }, async () => {
+  const m = await app();
+  let r;
+  try {
+    let cancelled = 0, confirmed = 0;
+    r = TestRenderer.create(React.createElement(PromptModal, { title: "New id", defaultValue: "A", onCancel: () => cancelled++, onConfirm: () => confirmed++ }), { unstable_isConcurrent: true });
+    await wait(60);
+    await m.run(() => { m.s.newWorkspaceTab(); }, 400);
+    assert.deepEqual([cancelled, confirmed], [1, 0]);
+  } finally { r?.unmount(); await m.end(); }
+});
+
+// Where Cancel is itself an action ("keep both", "read them as grid north"), a taken-down question (null) must stop, not take it.
+test("the questions whose Cancel does something stop on a question taken down", () => {
+  const read = (f) => readFileSync(path.join(here, "..", f), "utf8");
+  for (const [f, n] of [["src/components/PlannedHoleParts.jsx", 2], ["src/modules/GeophysicsModule.jsx", 4], ["src/modules/GeochemModule.jsx", 2], ["src/modules/viewer/importPipelineImpl.js", 4],
+    ["src/modules/viewer/importSolid.js", 1], ["src/modules/viewer/modellingRuns.js", 1], ["src/modules/ViewerModule.jsx", 1]]) {
+    const hits = [...read(f).matchAll(/[^\n]*#5435 taken down[^\n]*/g)].map((x) => x[0]);
+    assert.equal(hits.length, n, `${f}: ${hits.join(" | ")}`);
+  }
 });

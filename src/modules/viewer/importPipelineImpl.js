@@ -840,6 +840,7 @@ export function makeImportPipeline(ctx, h) {
           tr("Cancel — keep the existing collars and import only the {newHoles} new hole(s).", { newHoles: diff.newHoles.length }) +
           (hasFeet(unitPlanOf(data)) ? "\n\n" + convertedNote(feetNames(unitPlanOf(data))) : "") // #5400 — the old ones may be the same, read as metres
         );
+        if (overwriteExisting === null) return null; // #5435 taken down
       }
       // #600 — merged field by field (mergeCollar): a value the file lacks never wipes the existing one, and
       // a value the existing collar lacks is filled in even when the overwrite was declined.
@@ -1267,6 +1268,7 @@ export function makeImportPipeline(ctx, h) {
     modalData = await prepared(modalData);
     if (!modalData) return;
     const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
+    if (done === null) { importQueueRef.current = []; setImportModal(null); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
     const comp = done === false || modalData.noCompanion ? null : companionLayer(modalData.target, modalData.headers, modalData.allRows, modalData.mapping);
     if (comp) { await commitImportData({ ...modalData, target: comp.target, mapping: { ...modalData.mapping, value: comp.column }, customFields: [], unseen: true, companion: true }); setNotices((p) => [...p, `${modalData.fileName}: ${tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) })}.`]); }
@@ -1410,7 +1412,7 @@ export function makeImportPipeline(ctx, h) {
           if (unitPlanOf(modalData).mode === "ask") { ask(); return; } // #5400 — the CRS chosen just now is in feet
           logQueue(fileShown(file), "imported"); // #3071
           const inMetres = await prepared(modalData); // #5400, #5406
-          await commitImportData({ ...inMetres, customFields: extras, unseen: true }); // #615; unseen: #715 — no dialog, so its defaults are assumptions
+          if (await commitImportData({ ...inMetres, customFields: extras, unseen: true }) === null) { importQueueRef.current = []; return; } // #615; unseen: #715 — no dialog, so its defaults are assumptions. null: #5435 taken down
           if (comp) await commitImportData({ ...inMetres, target: comp.target, mapping: { ...mapping, value: comp.column }, customFields: [], unseen: true, companion: true });
           const said = [extras.length ? tr("kept {n} more column(s) with each row (Identify shows them): {cols}", { n: extras.length, cols: extras.slice(0, 8).map((f) => f.column).join(", ") + (extras.length > 8 ? "…" : "") }) : "", comp ? tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: LAYER_META[comp.target]?.label || comp.target }) : ""].filter(Boolean);
           if (said.length) setNotices((p) => [...p, `${fileShown(file)}: ${said.join("; ")}.`]);
@@ -1763,6 +1765,7 @@ export function makeImportPipeline(ctx, h) {
       const data = await prepared({ ...rec.choices, target: rec.target, fileName: rec.fileName, allRows: pulled.rows, headers: pulled.fields, unseen: true, dbSource: src, reload: report }); // #5406
       if (!data) { lines.push(`${label}: ${tr("Nothing was imported.")}`); continue; }
       const ok = await commitImportData(data);
+      if (ok === null) return; // #5435 taken down: the reload was the last project's
       lines.push(ok === false
         ? tr("{table} → {target}: the saved column mapping no longer fits the table (a column was renamed?) — reimport it once from the Browser panel.", { table: label, target: rec.target })
         : tr("{table} → {target}: {n} row(s) pulled{v} (the layer had {before} row(s) before){v2}.", { table: label, target: rec.target, n: pulled.rows.length.toLocaleString(), v: pulled.truncated ? tr(", the first {k} of {total}", { k: pulled.rows.length.toLocaleString(), total: pulled.total.toLocaleString() }) : "", before: before.toLocaleString(), v2: report.changedHoles != null ? tr("; {changed} existing hole(s) took the database's values, {fresh} new", { changed: report.changedHoles, fresh: report.newHoles }) : "" }));

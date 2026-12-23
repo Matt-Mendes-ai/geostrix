@@ -976,6 +976,7 @@ export default function GeochemModule() {
         (feet ? convertedNote(feetNames(unitPlan)) + "\n\n" : "") + // #5400 — the old rows may be the same ones, read as metres
         tr("OK — REPLACE those holes' assays with this file's; {n} sample(s) not in it will go.", { n: changed.reduce((a, h) => a + h.stale, 0).toLocaleString() }) + "\n" +
         tr("Cancel — keep both (intercepts and statistics then see old and new intervals)."));
+      if (ok === null) return; // #5435 taken down
       if (ok) replaceHoles = changed;
       // #5400 — kept beside each other, those holes may hold a feet reading and a metre one of the same core: named
       else if (feet) setNotices((p) => [...p, notice("{fileName}: duplicate intervals in {holes}: re-import and replace.", { fileName: modal.fileName || "", holes: changed.slice(0, 8).map((h) => h.hole_id).join(", ") + (changed.length > 8 ? "…" : "") })]);
@@ -1280,7 +1281,9 @@ export default function GeochemModule() {
     if (twins.n) {
       const had = Object.entries(twins.media).map(([m, k]) => `${m} (${k})`).join(", "); // TASKS.csv #4256 (11) — 'rock chip (193)', not 'rock chip 193'
       const newMedia = [...new Set([...twins.existing.keys()].map((r) => r.medium))].join(", ");
-      if (await askConfirm(tr("{n} of these sample ids are already in the project at the same positions (within 1 m), as {had}; this import would add them as {media}.", { n: twins.n, had, media: newMedia }) + "\n\n" + tr("OK — update those samples (they keep their medium).") + "\n" + tr("Cancel — choose whether to add them as new samples."))) {
+      const update = await askConfirm(tr("{n} of these sample ids are already in the project at the same positions (within 1 m), as {had}; this import would add them as {media}.", { n: twins.n, had, media: newMedia }) + "\n\n" + tr("OK — update those samples (they keep their medium).") + "\n" + tr("Cancel — choose whether to add them as new samples."));
+      if (update === null) return; // #5435 taken down
+      if (update) {
         rows = rows.map((r) => (twins.existing.has(r) ? { ...r, medium: twins.existing.get(r) } : r));
         twinNote = tr("{n} sample id(s) matched samples already in the project as {had} at the same positions: those were updated, keeping their medium.", { n: twins.n, had });
       } else if (await askConfirm(tr("Add the {n} sample(s) as {media} anyway? They sit on samples already in the project ({had}). Cancel stops the import.", { n: twins.n, media: newMedia, had }))) {

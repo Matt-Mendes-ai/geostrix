@@ -28,11 +28,10 @@ for (const yes of [true, false]) {
       assert.equal(asked.length, 1);
       let landed; await m.run(() => { landed = job.landing(); }, 60); // A's job finishes: A is marked unsaved and waits
       assert.equal(m.s.workspaceTabs[0].dirty, true);
-      await m.run(() => m.s.newWorkspaceTab(), 200); // and a tab is added
       await m.run(() => asked[0].resolve(yes), 200);
       await p;
       const a = m.s.workspaceTabs[0];
-      assert.deepEqual(ids(m), yes ? ["A", undefined] : ["A", "B", undefined]);
+      assert.deepEqual(ids(m), yes ? ["A"] : ["A", "B"]);
       assert.equal(a.id === m.s.activeTabId ? m.s.activeTabDirty : a.dirty, true, "A is still marked unsaved");
       if (a.id !== m.s.activeTabId) await m.run(() => m.s.switchToTab(a.id), 200);
       await m.run(() => landed, 60);
@@ -51,5 +50,18 @@ test("the tab being closed changed while the question was up: it is asked about 
     await m.run(() => asked[1].resolve(false), 200);
     await p;
     assert.deepEqual(ids(m), ["A", "B2"]);
+  } finally { await m.unmount(); }
+});
+
+// TASKS.csv #5435 — another project shown while the question is up takes it down: a later "yes" closes nothing
+test("a tab added while the close question is up takes the question down; nothing is closed", { timeout: 30000 }, async () => {
+  const { m } = await twoTabs();
+  try {
+    hold();
+    let p; await m.run(() => { p = m.s.closeWorkspaceTab(m.s.activeTabId); });
+    await m.run(() => m.s.newWorkspaceTab(), 200);
+    await m.run(() => asked[0].resolve(true), 200);
+    await p;
+    assert.deepEqual(ids(m), ["A", "B", undefined]);
   } finally { await m.unmount(); }
 });
