@@ -252,6 +252,7 @@ body.home { --max: 1180px; } /* one left edge from the header to the footer */
 body.home .wrap.wide { max-width: var(--max); }
 .hero-new { padding: 56px 0 72px; }
 .hero-new .wrap { grid-template-columns: 1fr 1.25fr; }
+.hero-new .btn { margin: 0 0 10px; margin-inline-end: 10px; } /* the two buttons keep a gap when they wrap */
 .facts { padding: 22px 0; border-block-end: 1px solid var(--line); }
 .facts .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .facts p { margin: 0; font-size: 15px; color: var(--muted); }
