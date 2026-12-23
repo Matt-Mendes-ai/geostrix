@@ -256,4 +256,34 @@ export default [
     },
     related: ["boundaries", "claims", "geotiff-gxf", "geology-map"],
   },
+  {
+    // TASKS.csv #5473 — the example reads the user's own cube: an EMIT cube needs a login, and the mirrors found state no licence
+    id: "spectral-index",
+    area: "Maps",
+    title: "Spectral index",
+    line: "Index maps from imagery.",
+    picture: { drop: ["grid"], alt: "An index grid." },
+    cautions: ["Not a mineral map."],
+    keys: ["Feature", "Minimum depth"],
+    summary: "Makes an index raster from Sentinel-2, ASTER or your own bands, or maps an absorption feature from a hyperspectral cube.",
+    when: "When alteration or iron oxides may be exposed at surface.",
+    needs: "An area to fetch, or a reflectance GeoTIFF with its bands.",
+    result: "New rasters on the map.",
+    more: "Hyperspectral (EMIT) needs a multiband GeoTIFF. Its wavelengths come from the file, an ENVI .hdr or a pasted list.\n\nThe continuum is a line over the top of one spectrum. A reflectance of 0.36 where that line reads 0.40 is a depth of 1 - 0.36 / 0.40 = 0.10. The wavelength of the lowest point says which absorption it is.\n\nNoise looks like salt and pepper: a wavelength that jumps from pixel to pixel over shallow depths. Trust patches that hold together and follow the ground.",
+    notFor: [],
+    fields: [
+      { name: "Feature", gist: "which wavelengths", what: "The window that is searched.", choose: "2200 nm for white mica and clays, 2330 nm for chlorite and carbonate, 900 nm for iron oxides." },
+      { name: "Minimum depth", gist: "blank below it", what: "Below it the wavelength is left blank.", choose: "Keep 0.02, or take the offered figure when noise alone reaches more." },
+    ],
+    warnings: [{ says: "The file does not say its band wavelengths.", do: "Load its ENVI header (.hdr) or paste the list." }],
+    howto: {
+      steps: [
+        "Maps tab, All tools, Spectral index, then Hyperspectral (EMIT).",
+        "Choose the file and check the band count and wavelength range.",
+        "Choose the feature and press Make the feature maps.",
+        "Read the wavelength only where the depth holds together.",
+      ],
+    },
+    related: ["geotiff-gxf", "coordinates"],
+  },
 ];
