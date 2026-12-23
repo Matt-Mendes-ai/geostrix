@@ -5,6 +5,7 @@
 //  * block models: on a regular lattice (estimationMeta.blockModelLattice) STRUCTURED_POINTS (image data) with the
 //    value as CELL_DATA and NaN where the lattice has no block; otherwise (merged / octree models) UNSTRUCTURED_GRID of
 //    VOXEL cells. BINARY (big-endian, as the format requires), so NaN is exact and the file stays compact.
+import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { blockModelLattice } from "./estimationMeta.js";
 import { blockFieldMap, numericCellFields, sectionTrueSize, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #1050; sectionTrueSize: #1093
 
@@ -15,12 +16,13 @@ const title = (s) => String(s).replace(/[\r\n]+/g, " ").slice(0, 250); // the fo
 const stampTitle = (name, note) => title(`GeoStrix | not a Mineral Resource estimate${note ? ` | ${note}` : ""} | ${name}`);
 
 // supported (#1103): per-triangle 1 / 0, written as CELL_DATA "supported" (0 = extrapolated beyond the inputs)
-export function surfaceToVtk(name, vertices, indices, note = "", supported = null) {
+export const surfaceToVtk = (...a) => runSteps(surfaceVtkSteps(...a));
+export function* surfaceVtkSteps(name, vertices, indices, note = "", supported = null) { // in steps: TASKS.csv #5450
   const lines = ["# vtk DataFile Version 3.0", stampTitle(name, note), "ASCII", "DATASET POLYDATA", `POINTS ${vertices.length} double`];
-  for (const [x, y, z] of vertices) lines.push(`${x.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`);
+  for (const [x, y, z] of vertices) { lines.push(`${x.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`); if (lines.length % 2048 === 0) yield; }
   const nt = Math.floor(indices.length / 3);
   lines.push(`POLYGONS ${nt} ${nt * 4}`);
-  for (let t = 0; t < nt; t++) lines.push(`3 ${indices[3 * t]} ${indices[3 * t + 1]} ${indices[3 * t + 2]}`);
+  for (let t = 0; t < nt; t++) { lines.push(`3 ${indices[3 * t]} ${indices[3 * t + 1]} ${indices[3 * t + 2]}`); if (t % 4096 === 4095) yield; }
   if (supported && supported.length === nt) { lines.push(`CELL_DATA ${nt}`, "SCALARS supported int 1", "LOOKUP_TABLE default"); for (let t = 0; t < nt; t++) lines.push(String(supported[t])); }
   return lines.join("\n") + "\n";
 }
