@@ -2736,6 +2736,7 @@
   " The fit is WORSE than with no model: its anomaly is in the wrong place or far too strong.": " استجابة النموذج تجعل المطابقة أسوأ من عدم وجود نموذج: شذوذه في المكان الخطأ أو أقوى بكثير.",
   "{modelName}: {v}; background {background}. {cells} mesh cells carry the model.": "{modelName}: {v}؛ الخلفية {background}. {cells} خلية شبكة تحمل النموذج.",
   "{unit} {value} (contrast {contrast})": "{unit} {value} (التباين {contrast})",
+  "Directions disagree: no mean direction.": "الاتجاهات غير متفقة: لا يوجد اتجاه متوسط.",
   "{v}% of the contrast is above the terrain, left out.": "{v}% من التباين فوق التضاريس ولم يُحسب.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v}% من التباين خارج الشبكة: زد عمق النموذج.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v}% من التباين في كتل متراكبة أو رقيقة جدًا.",

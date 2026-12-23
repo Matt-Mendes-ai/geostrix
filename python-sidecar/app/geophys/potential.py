@@ -360,12 +360,13 @@ def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
 
 
 def _inc_dec(v):
-    """Inclination (positive DOWN) and declination (clockwise from grid north) of (n, 3) x-east / y-north / z-up vectors."""
+    """Inclination (positive DOWN) and declination (clockwise from grid north) of (n, 3) x-east / y-north / z-up vectors; NaN for a zero
+    vector, which has no direction (#5493: it read 0 / 0, a horizontal vector to the north)."""
     v = np.atleast_2d(v)
     n = np.linalg.norm(v, axis=1)
-    n = np.where(n > 0, n, 1.0)
+    n = np.where(n > 0, n, np.nan)
     inc = np.degrees(np.arcsin(np.clip(-v[:, 2] / n, -1, 1)))
-    dec = np.degrees(np.arctan2(v[:, 0], v[:, 1])) % 360
+    dec = np.where(np.isfinite(n), np.degrees(np.arctan2(v[:, 0], v[:, 1])) % 360, np.nan)
     return inc, dec
 
 
@@ -375,23 +376,48 @@ def _direction_columns(mxyz, actv, keep, n_cells):
     full_i[actv] = inc
     full_d = np.full(n_cells, np.nan)
     full_d[actv] = dec
-    return {"inc": np.round(full_i[keep], 1).tolist(), "dec": np.round(full_d[keep], 1).tolist()}
+    out = lambda a: [None if math.isnan(q) else q for q in np.round(a[keep], 1).tolist()]  # JSON has no NaN
+    return {"inc": out(full_i), "dec": out(full_d)}
 
 
-def _direction_summary(mxyz, amp, field):
+# TASKS.csv #5493 (Codex inversion review INV-02) — below this the strongest cells have no mean direction: what is left after they cancel is less than half of
+# what they carry (two equal groups 120 degrees apart, or directions spread evenly over a half sphere, give 0.5; random ones less).
+MIN_CONSISTENCY = 0.5
+
+
+def _direction_summary(mxyz, amp, field, volume=None):
     """Moment-weighted mean direction of the strongest cells (|M| >= half the peak), how tightly they agree, and
-    the angle to the inducing field — the number that says whether remanence matters for this body."""
+    the angle to the inducing field — the number that says whether remanence matters for this body.
+    volume: the cells' (#5493, INV-03: moment = magnetisation x volume; a 50 m cell counted like a 25 m one). No angles
+    (None) when the directions cancel: see MIN_CONSISTENCY."""
     top = amp >= 0.5 * amp.max() if amp.max() > 0 else np.zeros(len(amp), dtype=bool)
     if not top.any():
         return None
-    s = mxyz[top].sum(axis=0)
-    r = float(np.linalg.norm(s) / max(np.linalg.norm(mxyz[top], axis=1).sum(), 1e-30))  # 1 = all cells point the same way
+    moment = mxyz[top] if volume is None else mxyz[top] * (volume[top] / volume[top].max())[:, None]
+    s = moment.sum(axis=0)
+    r = float(np.linalg.norm(s) / max(np.linalg.norm(moment, axis=1).sum(), 1e-30))  # 1 = all cells point the same way
+    if r < MIN_CONSISTENCY:
+        return {"inclination": None, "declinationGrid": None, "cells": int(top.sum()), "consistency": round(r, 3), "angleToInducingField": None}
     inc, dec = _inc_dec(s[None, :])
     fi, fd = np.radians(float(field["inclination"])), np.radians(float(field["declination"]))
     f = np.array([np.cos(fi) * np.sin(fd), np.cos(fi) * np.cos(fd), -np.sin(fi)])
     ang = float(np.degrees(np.arccos(np.clip(s @ f / max(np.linalg.norm(s), 1e-30), -1, 1))))
     return {"inclination": round(float(inc[0]), 1), "declinationGrid": round(float(dec[0]), 1), "cells": int(top.sum()),
             "consistency": round(r, 3), "angleToInducingField": round(ang, 1)}
+
+
+def _core_mask(mesh, spec, mesh_type):
+    """The mesh's core cells: what a result shows (padding never is)."""
+    core = spec["core"]
+    if mesh_type == "octree":
+        # #324 — the core box by cell CENTRE (octree cells don't line up with index ranges); each cell keeps
+        # its own size, which the voxel renderer already draws per instance
+        ccl = mesh.cell_centers
+        return ((ccl[:, 0] >= core["x"][0]) & (ccl[:, 0] <= core["x"][1]) & (ccl[:, 1] >= core["y"][0])
+                & (ccl[:, 1] <= core["y"][1]) & (ccl[:, 2] >= core["z"][0]) & (ccl[:, 2] <= core["z"][1]))
+    ii, jj, kk = np.unravel_index(np.arange(mesh.n_cells), tuple(spec["n"]), order="F")
+    (ix0, ix1), (iy0, iy1), (iz0, iz1) = core["ix"], core["iy"], core["iz"]
+    return (ii >= ix0) & (ii < ix1) & (jj >= iy0) & (jj < iy1) & (kk >= iz0) & (kk < iz1)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -872,7 +898,8 @@ def run_job(req, progress, ram_cap_bytes):
         m_sim, mxyz, history, max_iter = _vector_inversion(mesh, actv, dmis, sim, n_act, progress)
         rec = np.linalg.norm(mxyz, axis=1)
         style = "vector"
-        direction = _direction_summary(mxyz, rec, field)
+        shown = _core_mask(mesh, spec, mesh_type)[actv]  # #5493 (INV-03) — the cells the model keeps: padding is never shown, so it has no say
+        direction = _direction_summary(mxyz[shown], rec[shown], field, mesh.cell_volumes[actv][shown])
     else:
         # TASKS.csv #769 — "compact": SimPEG's Sparse regularisation with lp norms (Fournier & Oldenburg 2019),
         # p = 0 on the model and 1 on its gradients, solved by IRLS. On a buried 0.05 SI block (simpeg_probe_pf.py)
@@ -977,31 +1004,14 @@ def run_job(req, progress, ram_cap_bytes):
     sens = sens / mesh.cell_volumes[actv]
     sens = sens / sens.max() if sens.max() > 0 else sens
     # Only core, active cells go back to the renderer — padding and air are never displayed.
-    if mesh_type == "octree":
-        # #324 — the core box by cell CENTRE (octree cells don't line up with index ranges); each cell keeps
-        # its own size, which the voxel renderer already draws per instance
-        core = spec["core"]
-        ccl = mesh.cell_centers
-        core_mask = ((ccl[:, 0] >= core["x"][0]) & (ccl[:, 0] <= core["x"][1]) & (ccl[:, 1] >= core["y"][0])
-                     & (ccl[:, 1] <= core["y"][1]) & (ccl[:, 2] >= core["z"][0]) & (ccl[:, 2] <= core["z"][1]))
-    else:
-        ix0, ix1 = spec["core"]["ix"]
-        iy0, iy1 = spec["core"]["iy"]
-        iz0, iz1 = spec["core"]["iz"]
-        nx, ny, nz = spec["n"]
-        ii, jj, kk = np.unravel_index(np.arange(mesh.n_cells), (nx, ny, nz), order="F")
-        core_mask = (ii >= ix0) & (ii < ix1) & (jj >= iy0) & (jj < iy1) & (kk >= iz0) & (kk < iz1)
+    core_mask = _core_mask(mesh, spec, mesh_type)
     full_model = np.full(mesh.n_cells, np.nan)
     full_model[actv] = rec
     full_sens = np.full(mesh.n_cells, np.nan)
     full_sens[actv] = sens
     keep = core_mask & actv
     cc = np.round(mesh.cell_centers[keep] + local, 2)
-    if mesh_type == "octree":
-        sizes = np.round(mesh.h_gridded[keep], 3)
-    else:
-        hx, hy, hz = mesh.h
-        sizes = np.round(np.c_[hx[ii[keep]], hy[jj[keep]], hz[kk[keep]]], 3)
+    sizes = np.round(mesh.h_gridded[keep], 3)
     # Values rounded through float32 (the precision SimPEG's sensitivities have anyway) — cuts the JSON the
     # renderer has to parse (performance review: ~20-25 MB for 150k cells as full doubles).
     f32 = lambda a: np.asarray(a, dtype=np.float32).astype(float)

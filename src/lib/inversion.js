@@ -201,6 +201,7 @@ export function simpegMagFloorHint(values) {
 // TASKS.csv #770 — the engine works in grid coordinates (the inducing field's declination was converted with
 // gridDeclination: grid = true + convergence), so a recovered declination goes back to true north the same way.
 export function trueDeclination(gridDeg, convergence) {
+  if (gridDeg == null) return null; // #5493 — no direction: 0 is north
   return ((((gridDeg - (Number(convergence) || 0)) % 360) + 360) % 360);
 }
 
@@ -219,6 +220,7 @@ export function modelLostShares(run) {
 // potential-field inversion is an estimate, not a palaeomagnetic measurement.
 export function remanenceText(direction, convergence) {
   if (!direction) return null;
+  if (direction.angleToInducingField == null) return null; // TASKS.csv #5493 — the cells cancel out (potential.py MIN_CONSISTENCY); the panel says so
   const dec = trueDeclination(direction.declinationGrid, convergence);
   const a = direction.angleToInducingField;
   // Found live on the Harry sample (magnetic LOWS from magnetite destruction on a regional gradient, base level
@@ -242,7 +244,7 @@ export function resultToVoxelModel(result, meta) {
   // TASKS.csv #770 — a vector (remanence) inversion: the value is the magnetisation AMPLITUDE (SI-equivalent),
   // and each cell carries its own inclination / declination (grid north)
   if (result.magModel === "vector") {
-    if (c.inc && c.dec) cells.forEach((cell, i) => { cell.inc = c.inc[i]; cell.dec = c.dec[i]; });
+    if (c.inc && c.dec) cells.forEach((cell, i) => { if (c.inc[i] != null) { cell.inc = c.inc[i]; cell.dec = c.dec[i]; } }); // null: no magnetization there, so no direction (#5493)
     const p = "Magnetization amplitude (SI)";
     return { name: `${p} — vector inversion of ${meta.surveyName}`, cells, source: "simpeg", property: p, method: result.method, style: "vector" };
   }

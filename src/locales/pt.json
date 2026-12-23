@@ -2736,6 +2736,7 @@
   " The fit is WORSE than with no model: its anomaly is in the wrong place or far too strong.": " A resposta do modelo deixa o ajuste PIOR do que sem modelo nenhum: a anomalia dele está no lugar errado ou forte demais.",
   "{modelName}: {v}; background {background}. {cells} mesh cells carry the model.": "{modelName}: {v}; fundo {background}. {cells} células de malha carregam o modelo.",
   "{unit} {value} (contrast {contrast})": "{unit} {value} (contraste {contrast})",
+  "Directions disagree: no mean direction.": "As direções não concordam: não há direção média.",
   "{v}% of the contrast is above the terrain, left out.": "{v}% do contraste está acima do terreno e fica fora do cálculo.",
   "{v}% of the contrast is outside the mesh: deepen the model.": "{v}% do contraste está fora da malha: aumente a profundidade do modelo.",
   "{v}% of the contrast is in overlapping or very thin blocks.": "{v}% do contraste está em blocos sobrepostos ou muito finos.",

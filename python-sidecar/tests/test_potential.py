@@ -575,7 +575,7 @@ def test_vector_inversion_finds_a_remanent_body():
     assert len(out["cells"]["inc"]) == len(out["cells"]["value"]) == len(out["cells"]["dec"])
     dr = out["direction"]
     assert abs(dr["inclination"] - (-20)) <= 25 and min(abs(dr["declinationGrid"] - 90), 360 - abs(dr["declinationGrid"] - 90)) <= 25, dr
-    assert dr["angleToInducingField"] > 60, dr
+    assert dr["angleToInducingField"] > 60 and dr["consistency"] > 0.7, dr
     assert res["vector"]["inside"] > 2 * res["scalar"]["inside"] and res["vector"]["off"] < 30, res
     assert out["phi_d"] <= 1.6 * out["target"]
 
@@ -791,6 +791,34 @@ def test_model_contrast_speed_5492():
         kept = (out * mesh.cell_volumes).sum() / (cells[:, 6] * np.prod(cells[:, 3:6], axis=1)).sum()
         print(f"{name}: {len(cells)} blocks in {time.time() - t:.1f} s, kept {kept:.4f}")
         assert abs(kept - 1) < 0.02 and time.time() - t < 90
+
+
+def test_vector_direction_of_cancelling_cells_5493():
+    """TASKS.csv #5493 - directions that cancel give no mean direction and no angle; a coherent reversed body keeps its verdict; a moment is
+    magnetisation x volume; a cell without magnetisation has no direction."""
+    field = {"inclination": 75.0, "declination": 18.0}
+    unit = lambda inc, dec: np.array([np.cos(np.radians(inc)) * np.sin(np.radians(dec)), np.cos(np.radians(inc)) * np.cos(np.radians(dec)), -np.sin(np.radians(inc))])
+    summary = lambda v, vol=None: P._direction_summary(np.asarray(v, float), np.linalg.norm(v, axis=1), field, None if vol is None else np.asarray(vol, float))
+    a = unit(-20, 90)
+    for other in (-a, -0.8 * a):  # consistency 0 and 0.11
+        d = summary([a, other])
+        assert d["inclination"] is None and d["declinationGrid"] is None and d["angleToInducingField"] is None and d["cells"] == 2, d
+    assert summary([a, -a])["consistency"] == 0
+    # random directions never pass; a reversed body whose cells scatter by 25 degrees always does, with its direction
+    rng = np.random.default_rng(3)
+    for n in (20, 160, 2000):
+        r = rng.standard_normal((n, 3)); r /= np.linalg.norm(r, axis=1)[:, None]
+        assert summary(r)["inclination"] is None
+        body = -unit(75, 18) + np.tan(np.radians(25)) * rng.standard_normal((n, 3)) / np.sqrt(2); body /= np.linalg.norm(body, axis=1)[:, None]
+        d = summary(body)
+        assert d["consistency"] > 0.7 and d["angleToInducingField"] > 165, d
+    # a 50 m cell carries eight times a 25 m one
+    b = unit(60, 0)
+    even, weighted = summary([a, b]), summary([a, b], [25.0 ** 3, 50.0 ** 3])
+    m = a + 8 * b
+    assert abs(weighted["inclination"] - np.degrees(np.arcsin(-m[2] / np.linalg.norm(m)))) < 0.06 and abs(even["inclination"] - weighted["inclination"]) > 10
+    c = P._direction_columns(np.array([a, np.zeros(3)]), np.array([True, True, False]), np.array([True, True, True]), 3)
+    assert c["inc"] == [-20.0, None, None] and c["dec"] == [90.0, None, None], c
 
 
 if __name__ == "__main__":
