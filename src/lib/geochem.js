@@ -1509,7 +1509,7 @@ export function assayExportRows(assays, assayElements) {
   return (assays || []).map((a) => {
     const row = { hole_id: a.hole_id, from: a.from, to: a.to, sample_id: a.sample_id ?? "", sample_type: a.sample_type ?? "", parent_id: a.parent_id ?? "", qc_code: a.qc_code ?? "", source: a.source ?? "" };
     for (const e of els) {
-      const v = a.values?.[e.symbol], q = a.qualifiers?.[e.symbol];
+      const v = a.values?.[e.symbol], q = a.qualifiers?.[e.symbol] ?? (a.bdl?.includes?.(e.symbol) ? "<" : null); // #5474: an older project's bdl list too
       row[e.header] = v == null || !Number.isFinite(Number(v)) ? a.notRead?.[e.symbol] ?? "" /* #4678 — the text as written */ : q === "<" ? `<${num(v * 2)}` : q === ">" ? `>${num(v)}` : num(v);
     }
     return row;
