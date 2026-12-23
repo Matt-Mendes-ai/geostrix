@@ -122,21 +122,22 @@ test("#3937 the job list keeps the last 20", () => {
 });
 
 test("#3937 progress: an app that sent a progressToken is told it is still working, rising, until the answer; no token, no notifications", async () => {
-  const lines = [];
-  let finish; const gate = new Promise((r) => { finish = r; });
-  const slow = async () => { await sleep(120); finish(); return { ok: true, data: { changed: "raster" } }; };
-  const withTok = session({ run: slow, emit: (l) => lines.push(parse(l)), limits: { ...LIM, asyncAfterMs: 200 } });
+  // TASKS.csv #5482 — the change answers only after its second tick, so no tick count depends on how fast the clock runs
+  const lines = []; let second; const twice = new Promise((r) => { second = r; });
+  const done = { ok: true, data: { changed: "raster" } };
+  const slow = async () => { await sleep(60); return done; };
+  const unhurried = { ...LIM, asyncAfterMs: 30000 };
+  const withTok = session({ run: async () => { await twice; return done; }, emit: (l) => { lines.push(parse(l)); if (lines.length === 2) second(); }, limits: unhurried });
   await init(withTok.s);
   const r = parse(await withTok.s.handleLine(call(2, "fetch_terrain", {}, { progressToken: "tok-1" }))).result;
   assert.equal(r.isError, false); assert.equal(JSON.parse(r.content[0].text).changed, "raster", "done inside the wait: the result itself");
   assert.ok(lines.length >= 2, `${lines.length} notifications`);
   for (const [i, n] of lines.entries()) { assert.equal(n.method, "notifications/progress"); assert.equal(n.id, undefined, "a notification has no id"); assert.equal(n.params.progressToken, "tok-1"); assert.equal(n.params.progress, i + 1); assert.match(n.params.message, /working on it/); }
   const n0 = lines.length; await sleep(60); assert.equal(lines.length, n0, "stopped with the answer");
-  const quiet = []; const noTok = session({ run: slow, emit: (l) => quiet.push(l), limits: { ...LIM, asyncAfterMs: 200 } });
+  const quiet = []; const noTok = session({ run: slow, emit: (l) => quiet.push(l), limits: unhurried });
   await init(noTok.s); await noTok.s.handleLine(call(2, "fetch_terrain")); assert.equal(quiet.length, 0, "no token: nothing sent");
-  const bad = []; const badTok = session({ run: slow, emit: (l) => bad.push(l), limits: { ...LIM, asyncAfterMs: 200 } });
+  const bad = []; const badTok = session({ run: slow, emit: (l) => bad.push(l), limits: unhurried });
   await init(badTok.s); await badTok.s.handleLine(call(2, "fetch_terrain", {}, { progressToken: { a: 1 } })); assert.equal(bad.length, 0, "a token that is not a text or a number is ignored");
-  void gate;
 });
 
 test("#3937 on a real pipe: the host answers 'started' at once, sends progress on the same connection, and job_status reads the host's list", async () => {
