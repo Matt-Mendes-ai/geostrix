@@ -269,7 +269,7 @@ export default [
     when: "When alteration or iron oxides may be exposed at surface.",
     needs: "An area to fetch, or a reflectance GeoTIFF with its bands.",
     result: "New rasters on the map.",
-    more: "Hyperspectral (EMIT) needs a multiband GeoTIFF. Its wavelengths come from the file, an ENVI .hdr or a pasted list.\n\nThe continuum is a line over the top of one spectrum. A reflectance of 0.36 where that line reads 0.40 is a depth of 1 - 0.36 / 0.40 = 0.10. The wavelength of the lowest point says which absorption it is.\n\nNoise looks like salt and pepper: a wavelength that jumps from pixel to pixel over shallow depths. Trust patches that hold together and follow the ground.",
+    more: "Hyperspectral (EMIT) needs a multiband GeoTIFF. Its wavelengths come from the file, an ENVI .hdr or a pasted list.\n\nThe continuum is a line over the top of one spectrum. A reflectance of 0.36 where that line reads 0.40 is a depth of 1 - 0.36 / 0.40 = 0.10. The wavelength of the lowest point says which absorption it is. Broad absorptions read shallower than they are, down to about half for the widest.\n\nNoise looks like salt and pepper: a wavelength that jumps from pixel to pixel over shallow depths. Trust patches that hold together and follow the ground.",
     notFor: [],
     fields: [
       { name: "Feature", gist: "which wavelengths", what: "The window that is searched.", choose: "2200 nm for white mica and clays, 2330 nm for chlorite and carbonate, 900 nm for iron oxides." },
