@@ -168,9 +168,10 @@ export default function SurfaceQaqcPanel({ onClose }) {
                 <label style={ctl}>{tr("Certified SD")}<NumberInput allowEmpty value={cert?.sd ?? null} onChange={(v) => setCrmCertificate(std.code, symbol, { ...(cert || {}), sd: v })} style={{ ...sel, display: "block", marginTop: 4, width: 110 }} /></label>
               </div>
               <div style={note}>
-                {std.limits?.certified
+                {std.limits?.certified && !std.observed ? tr("Certified {mean} ± {sd} · no exact result", { mean: fmt(std.limits.mean), sd: fmt(std.limits.sd) }) : !std.limits ? tr("Under two exact results: needs certificate values.") : std.limits.certified
                   ? tr("Limits from the certified value: {mean} ± {sd} {unit}. Observed mean {obs} ({bias}% bias).", { mean: fmt(std.limits.mean), sd: fmt(std.limits.sd), unit, obs: fmt(std.observed.mean), bias: std.biasPct == null ? "—" : std.biasPct.toFixed(1) })
                   : tr("Own repeats ({mean} ± {sd} {unit}); enter the certified value to check accuracy.", { mean: fmt(std.limits?.mean), sd: fmt(std.limits?.sd), unit })}
+                {std.points.some((p) => p.unresolved) && <span style={{ color: "var(--color-warn-text)", marginInlineStart: 8 }}>{tr("{n} can't be judged", { n: std.points.filter((p) => p.unresolved).length })}</span>}
               </div>
               <ControlChart g={std} unit={unit} />
             </>
@@ -178,10 +179,10 @@ export default function SurfaceQaqcPanel({ onClose }) {
 
           {tab === "blanks" && (!blanks.length ? <div style={note}>{tr("No blank results for {symbol}.", { symbol })}</div> : (
             <>
-              <div style={note}>{dl.limit ? tr("Detection limit {dl} {unit} ({basis}); a blank fails above {lim} {unit} ({m} × DL). {f} of {n} blanks fail.", { dl: fmt(dl.limit), unit, basis: dl.basis === "lt" ? tr("the most common '<' result") : tr("the lowest value reported, an upper bound"), lim: fmt(blankLimit), m: settings.blankMultiple, f: blanks.filter((b) => b.fails).length, n: blanks.length }) : tr("No detection limit for {symbol}.", { symbol })}{blanks.some((b) => b.unresolved) ? ` ${tr("{n} unresolved", { n: blanks.filter((b) => b.unresolved).length })}` : ""}</div>
+              <div style={note}>{dl.limit ? tr("Detection limit {dl} {unit} ({basis}); a blank fails above {lim} {unit} ({m} × DL). {f} of {n} blanks fail.", { dl: fmt(dl.limit), unit, basis: dl.basis === "lt" ? tr("the most common '<' result") : tr("the lowest value reported, an upper bound"), lim: fmt(blankLimit), m: settings.blankMultiple, f: blanks.filter((b) => b.fails).length, n: blanks.length }) : tr("No detection limit for {symbol}.", { symbol })}{blanks.some((b) => b.unresolved) ? ` ${tr("{n} can't be judged", { n: blanks.filter((b) => b.unresolved).length })}` : ""}</div>
               <div style={{ overflowX: "auto", maxHeight: 320 }}><table style={tbl}>
                 <thead><tr><th style={{ ...th, textAlign: "start" }}>{tr("Batch")}</th><th style={{ ...th, textAlign: "start" }}>{tr("Sample")}</th><th style={th}>{tr("Source")}</th><th style={th}>{symbol} ({gradeUnitLabel(symbol, unit)})</th><th style={th}>{tr("Result")}</th></tr></thead>
-                <tbody>{blanks.map((b, i) => <tr key={i}><td style={{ ...td, textAlign: "start" }}>{b.batch}</td><td style={{ ...td, textAlign: "start" }}>{b.sample_id}</td><td style={td}>{b.source === "lab" ? tr("lab") : tr("program")}</td><td style={td}>{b.bdl ? `<${fmt(b.value * 2)}` : fmt(b.value)}</td><td style={{ ...td, color: b.fails ? "var(--color-danger-fg)" : "var(--color-text-muted)" }}>{b.fails ? tr("over limit") : b.unresolved ? tr("unresolved") : tr("pass")}</td></tr>)}</tbody>
+                <tbody>{blanks.map((b, i) => <tr key={i}><td style={{ ...td, textAlign: "start" }}>{b.batch}</td><td style={{ ...td, textAlign: "start" }}>{b.sample_id}</td><td style={td}>{b.source === "lab" ? tr("lab") : tr("program")}</td><td style={td}>{b.bdl ? `<${fmt(b.value * 2)}` : b.above ? `>${fmt(b.value)}` : fmt(b.value)}</td><td style={{ ...td, color: b.fails ? "var(--color-danger-fg)" : "var(--color-text-muted)" }}>{b.fails ? tr("over limit") : b.unresolved ? tr("can't be judged") : tr("pass")}</td></tr>)}</tbody>
               </table></div>
             </>
           ))}
@@ -226,7 +227,8 @@ export default function SurfaceQaqcPanel({ onClose }) {
 function ControlChart({ g, unit }) {
   if (!g?.limits || !g.points.length) return null;
   const w = 760, h = 220, pl = 52, pr = 10, pt = 10, pb = 22, { mean, sd } = g.limits;
-  const vals = [...g.points.map((p) => p.value), mean + 3.3 * sd, mean - 3.3 * sd];
+  const at = (p) => (p.q ? p.bound : p.value); // a "<x" / ">x" result is drawn at its limit, hollow when it can't be judged
+  const vals = [...g.points.map(at), mean + 3.3 * sd, mean - 3.3 * sd];
   const y0 = arrMin(vals), y1 = arrMax(vals) + 1e-12, n = g.points.length;
   const X = (i) => pl + (n === 1 ? (w - pl - pr) / 2 : (i / (n - 1)) * (w - pl - pr)), Y = (v) => h - pb - ((v - y0) / (y1 - y0)) * (h - pb - pt);
   const band = (k, dash, colour) => <line x1={pl} x2={w - pr} y1={Y(mean + k * sd)} y2={Y(mean + k * sd)} style={{ stroke: colour, strokeDasharray: dash }} />;
@@ -235,8 +237,8 @@ function ControlChart({ g, unit }) {
       <line x1={pl} x2={pl} y1={pt} y2={h - pb} style={{ stroke: "var(--color-border)" }} />
       {band(0, undefined, "#009E73")}{band(2, "4 3", "#E69F00")}{band(-2, "4 3", "#E69F00")}{band(3, "2 2", "#D55E00")}{band(-3, "2 2", "#D55E00")}
       {[-3, -2, 0, 2, 3].map((k) => <text key={k} x={pl - 4} y={Y(mean + k * sd) + 3} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{fmt(mean + k * sd)}</text>)}
-      <polyline points={g.points.map((p, i) => `${X(i)},${Y(p.value)}`).join(" ")} style={{ fill: "none", stroke: "var(--color-border-light)" }} />
-      {g.points.map((p, i) => <circle key={i} cx={X(i)} cy={Y(p.value)} r={3} style={{ fill: p.out3 ? "#D55E00" : p.out2 ? "#E69F00" : "var(--color-text-secondary)" }}><title>{`${p.sample_id} · ${p.batch || ""} · ${fmt(p.value)} ${unit} · z ${p.z.toFixed(1)}`}</title></circle>)}
+      <polyline points={g.points.map((p, i) => `${X(i)},${Y(at(p))}`).join(" ")} style={{ fill: "none", stroke: "var(--color-border-light)" }} />
+      {g.points.map((p, i) => <circle key={i} cx={X(i)} cy={Y(at(p))} r={3} style={{ fill: p.out3 ? "#D55E00" : p.out2 ? "#E69F00" : p.unresolved ? "var(--color-surface)" : "var(--color-text-secondary)", stroke: p.unresolved && !p.out2 ? "var(--color-text-secondary)" : "none" }}><title>{`${p.sample_id} · ${p.batch || ""} · ${p.q ? `${p.q}${fmt(p.bound)}` : fmt(p.value)} ${unit}${p.z == null ? "" : ` · z ${p.z.toFixed(1)}`}`}</title></circle>)}
       <text x={w - pr} y={h - 4} textAnchor="end" fontSize={fontSizes.xs} style={{ fill: "var(--color-text-muted)" }}>{tr("in order received ({n} results), {unit}", { n, unit })}</text>
     </svg>
   );

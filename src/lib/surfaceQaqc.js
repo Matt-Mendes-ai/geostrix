@@ -17,7 +17,7 @@
 import { valueIn, parseAssayValue, convertUnit } from "./geochem.js";
 import { looseId } from "./sampleIdKey.js"; // TASKS.csv #4181
 import { isQcCertificate } from "./labCertificate.js";
-import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits, namesABlank, blankVerdict } from "./qaqc.js";
+import { sampleTypeClass, DEFAULT_QAQC_PATTERNS, controlLimits, namesABlank, blankVerdict, boundOf, provenBeyond } from "./qaqc.js";
 
 export const DEFAULT_SURFACE_QC_SETTINGS = {
   batchBy: "certificate", // "certificate" | "attr:<column>"
@@ -200,7 +200,7 @@ export function looksLikeQcTypeColumn(values, isMedium = () => null) {
 // record is matched once: first the same reading (a re-import, even of a renamed copy), then the same id, batch and file (a corrected file).
 const fromFile = (r) => String(r.id || "").startsWith("file|");
 const sorted = (o) => Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1));
-const reading = (r) => JSON.stringify([r.batch ?? "", sorted(r.values), [...(r.bdl || [])].sort(), r.parent_id || "", r.type || "", sorted(r.attrs)]);
+const reading = (r) => JSON.stringify([r.batch ?? "", sorted(r.values), [...(r.bdl || [])].sort(), [...(r.over || [])].sort(), r.parent_id || "", r.type || "", sorted(r.attrs)]);
 function sameReading(held, r) {
   if (fromFile(held)) return reading(held) === reading(r);
   // a certificate's record holds more elements, and a sample file may name no batch
@@ -236,13 +236,13 @@ export function crmFieldOf(attrs) {
   return null;
 }
 
-export function qcRecordFromFileRow({ sample_id, type, values, bdl, parent_id, attrs }) {
+export function qcRecordFromFileRow({ sample_id, type, values, bdl, over, parent_id, attrs }) {
   let kind = sampleTypeClass(type);
   // TASKS.csv #1794 / #1661 — a type the rules do not know ('Control') beside a CRM name is a standard, or a blank when the name says so
   const crmName = attrs ? Object.entries(attrs).find(([k, v]) => /^(crm|std|standard|reference)|standard[\s_]*(type|name|id)|crm[\s_]*(type|name|id)/i.test(k) && String(v ?? "").trim())?.[1] : null;
   if (!kind && type && crmName) kind = namesABlank(crmName) ? "blank" : "standard";
   if (kind !== "standard" && kind !== "blank" && kind !== "duplicate") return null;
-  const rec = { id: `file|${sample_id || ""}|${Math.random().toString(36).slice(2, 8)}`, sample_id: sample_id || "", kind, source: "inserted", type: String(type), values, ...(bdl?.length ? { bdl } : {}), ...(attrs ? { attrs } : {}) };
+  const rec = { id: `file|${sample_id || ""}|${Math.random().toString(36).slice(2, 8)}`, sample_id: sample_id || "", kind, source: "inserted", type: String(type), values, ...(bdl?.length ? { bdl } : {}), ...(over?.length ? { over } : {}), ...(attrs ? { attrs } : {}) };
   if (kind === "standard") rec.code = crmFieldOf(attrs) || crmName || String(type); // crmName: #1794
   if (kind === "duplicate") { rec.parent_id = parent_id || null; rec.dupType = /lab|pulp|rep/i.test(type) ? "lab" : "field"; }
   return rec;
@@ -319,19 +319,22 @@ export function standardsByCode(records, symbol, elementUnits, certificates = {}
   // saved with the old pooled codes ("OREAS") charts each CRM apart without re-importing; the lab's own standards keep the code the QC file gave them
   records.filter((r) => r.kind === "standard").forEach((r) => { const k = r.source === "inserted" ? crmFieldOf(r.attrs) || standardCodeOf(r.sample_id) : (r.code || r.sample_id); (by.get(k) || by.set(k, []).get(k)).push(r); });
   return [...by.entries()].map(([code, rows]) => {
-    const points = rows.map((r, i) => ({ i, sample_id: r.sample_id, batch: r.batch, source: r.source, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits) })).filter((p) => p.value != null);
-    const observed = controlLimits(points.map((p) => p.value));
+    const points = rows.map((r, i) => { const value = valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits); return { i, sample_id: r.sample_id, batch: r.batch, source: r.source, value, ...boundOf(value, r.over?.includes(symbol) ? ">" : r.bdl?.includes(symbol) ? "<" : null) }; }).filter((p) => p.value != null);
+    const observed = controlLimits(points.filter((p) => !p.q).map((p) => p.value)); // exact results only
     const c = certificates?.[code]?.[symbol];
     const cert = c && Number.isFinite(c.mean) && Number.isFinite(c.sd) && c.sd > 0 ? c : null;
-    const limits = !observed ? null : cert ? { mean: cert.mean, sd: cert.sd, certified: true } : { mean: observed.mean, sd: observed.sd, certified: false };
-    const flagged = limits ? points.map((p) => { const z = limits.sd > 0 ? (p.value - limits.mean) / limits.sd : 0; return { ...p, z, out2: Math.abs(z) > 2, out3: Math.abs(z) > 3 }; }) : [];
+    const limits = cert ? { mean: cert.mean, sd: cert.sd, certified: true } : observed ? { mean: observed.mean, sd: observed.sd, certified: false } : null;
+    const flagged = points.map((p) => {
+      if (p.q) { const out2 = !!limits && provenBeyond(p, limits.mean, limits.sd, 2), out3 = !!limits && provenBeyond(p, limits.mean, limits.sd, 3); return { ...p, z: null, out2, out3, ...(out2 ? {} : { unresolved: true }) }; }
+      const z = limits?.sd > 0 ? (p.value - limits.mean) / limits.sd : 0; return { ...p, z, out2: Math.abs(z) > 2, out3: Math.abs(z) > 3 };
+    });
     return { code, n: points.length, points: flagged, limits, observed, biasPct: cert && observed && cert.mean ? ((observed.mean - cert.mean) / cert.mean) * 100 : null, fails: flagged.filter((p) => p.out3).length };
   }).filter((g) => g.n > 0).sort((a, b) => b.n - a.n);
 }
 
 export function blankResults(records, symbol, elementUnits, limit) {
-  return records.filter((r) => r.kind === "blank").map((r) => ({ sample_id: r.sample_id, batch: r.batch, source: r.source, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits), bdl: !!r.bdl?.includes(symbol) }))
-    .filter((r) => r.value != null).map((r) => { const v = blankVerdict(r.value, r.bdl, limit); return { ...r, fails: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; }); // #4718
+  return records.filter((r) => r.kind === "blank").map((r) => ({ sample_id: r.sample_id, batch: r.batch, source: r.source, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits), bdl: !!r.bdl?.includes(symbol), above: !!r.over?.includes(symbol) }))
+    .filter((r) => r.value != null).map((r) => { const v = blankVerdict(r.value, r.bdl, limit, r.above); return { ...r, fails: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; }); // #4718
 }
 
 // Duplicate pairs: the original from the project's samples by id, else from the certificate (r.orig)

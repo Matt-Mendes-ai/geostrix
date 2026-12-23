@@ -158,27 +158,35 @@ export function standardGroups(assays, patterns = DEFAULT_QAQC_PATTERNS) {
 // (a median of three is no reference) and a positive median; a certificate's limits are not touched.
 export const STRAY_FACTOR = 5, STRAY_MIN = 5;
 export function standardSeries(rows, symbol, elementUnits, certified = null) {
-  const points = rows.map((r, i) => ({ i, hole_id: r.hole_id, from: r.from, to: r.to, value: valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits) })).filter((p) => p.value != null);
-  const values = points.map((p) => p.value);
+  const points = rows.map((r, i) => { const value = valueIn(r, symbol, elementUnits[symbol] || "ppm", elementUnits); return { i, hole_id: r.hole_id, from: r.from, to: r.to, value, ...boundOf(value, r.qualifiers?.[symbol]) }; }).filter((p) => p.value != null);
+  const values = points.filter((p) => !p.q).map((p) => p.value); // a "<x" / ">x" result is not a measurement (boundOf)
   const observed = controlLimits(values);
-  if (!observed) return { points: [], limits: null };
+  if (!points.length) return { points: [], limits: null };
   const cert = certified && Number.isFinite(certified.mean) && Number.isFinite(certified.sd) && certified.sd > 0 ? certified : null;
-  if (!cert && values.length < 2) return { points, limits: null }; // #4724 — limits from its own scatter need two readings
+  if (!cert && values.length < 2) return { points: points.map((p) => (p.q ? { ...p, unresolved: true } : p)), limits: null, observed }; // #4724 — limits from its own scatter need two readings
   let strays = 0, ownBasis = observed;
   const sorted = [...values].sort((a, b) => a - b), med = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
   const isStray = (v) => !cert && values.length >= STRAY_MIN && med > 0 && (v > med * STRAY_FACTOR || v < med / STRAY_FACTOR);
   if (!cert && values.some(isStray)) { strays = values.filter(isStray).length; ownBasis = controlLimits(values.filter((v) => !isStray(v))) || observed; }
   const limits = cert
-    ? { n: observed.n, mean: cert.mean, sd: cert.sd, ucl2: cert.mean + 2 * cert.sd, lcl2: cert.mean - 2 * cert.sd, ucl3: cert.mean + 3 * cert.sd, lcl3: cert.mean - 3 * cert.sd, certified: true }
+    ? { n: values.length, mean: cert.mean, sd: cert.sd, ucl2: cert.mean + 2 * cert.sd, lcl2: cert.mean - 2 * cert.sd, ucl3: cert.mean + 3 * cert.sd, lcl3: cert.mean - 3 * cert.sd, certified: true }
     : { ...ownBasis, certified: false };
-  const flagged = points.map((p) => ({ ...p, outside2sd: p.value > limits.ucl2 || p.value < limits.lcl2, outside3sd: p.value > limits.ucl3 || p.value < limits.lcl3, ...(isStray(p.value) ? { stray: true } : {}) }));
-  const biasPct = cert && cert.mean !== 0 ? ((observed.mean - cert.mean) / cert.mean) * 100 : null;
+  const flagged = points.map((p) => {
+    if (p.q) { const outside2sd = provenBeyond(p, limits.mean, limits.sd, 2), outside3sd = provenBeyond(p, limits.mean, limits.sd, 3); return { ...p, outside2sd, outside3sd, ...(outside2sd ? {} : { unresolved: true }) }; }
+    return { ...p, outside2sd: p.value > limits.ucl2 || p.value < limits.lcl2, outside3sd: p.value > limits.ucl3 || p.value < limits.lcl3, ...(isStray(p.value) ? { stray: true } : {}) };
+  });
+  const biasPct = cert && observed && cert.mean !== 0 ? ((observed.mean - cert.mean) / cert.mean) * 100 : null;
   return { points: flagged, limits, observed, biasPct, strays };
 }
 
 // TASKS.csv #4718 — a blank's verdict. A '<' result is stored at half its limit for grade statistics, which is no evidence here: its bound (the
-// reported limit) is what can be compared, and a bound above the threshold decides nothing. -> "pass" | "fail" | "unresolved" | null (no threshold)
-export const blankVerdict = (value, below, limit) => (limit == null ? null : below ? (2 * value > limit * (1 + 1e-9) ? "unresolved" : "pass") : value > limit ? "fail" : "pass");
+// reported limit) is what can be compared, and a bound above the threshold decides nothing. A ">x" result (above) fails when x is at or above the
+// threshold, else it can't be judged. -> "pass" | "fail" | "unresolved" | null (no threshold)
+export const blankVerdict = (value, below, limit, above = false) => (limit == null ? null : above ? (value >= limit * (1 - 1e-9) ? "fail" : "unresolved") : below ? (2 * value > limit * (1 + 1e-9) ? "unresolved" : "pass") : value > limit ? "fail" : "pass");
+// A control reported as "<x" (stored at x / 2) or ">x" (stored at x) is only a bound: -> { q, bound }, or null for an exact result
+export const boundOf = (value, qualifier) => (value == null ? null : qualifier === "<" ? { q: "<", bound: 2 * value } : qualifier === ">" ? { q: ">", bound: value } : null);
+// whether a bound proves the result lies more than k SD from the mean (on the side it bounds)
+export const provenBeyond = (p, mean, sd, k) => sd > 0 && (p.q === ">" ? p.bound >= mean + k * sd - 1e-9 * sd : p.bound <= mean - k * sd + 1e-9 * sd);
 
 // Blank rows for a given element, flagged against `threshold` (an absolute value in the element's
 // display unit — e.g. 0.05 ppm Au — since there's no universal "5x detection limit" GeoStrix can
@@ -189,13 +197,13 @@ export const blankVerdict = (value, below, limit) => (limit == null ? null : bel
 export function blankRows(assays, symbol, elementUnits, threshold, patterns = DEFAULT_QAQC_PATTERNS, { methodLimits = null } = {}) {
   return assays.filter((a) => classifyQAQCRow(a, patterns) === "blank") // #400: the row (sample_type), not just the name
     .map((a) => {
-      const r = { hole_id: a.hole_id, from: a.from, to: a.to, ...(a.sample_id != null && a.sample_id !== "" ? { sample_id: a.sample_id } : {}) /* TASKS.csv #4202 (8): the Blanks table had no way to say WHICH blank */, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits), ...(a.qualifiers?.[symbol] === "<" ? { below: true } : {}) /* #4718 */ };
+      const r = { hole_id: a.hole_id, from: a.from, to: a.to, ...(a.sample_id != null && a.sample_id !== "" ? { sample_id: a.sample_id } : {}) /* TASKS.csv #4202 (8): the Blanks table had no way to say WHICH blank */, value: valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits), ...(a.qualifiers?.[symbol] === "<" ? { below: true } : {}) /* #4718 */, ...(a.qualifiers?.[symbol] === ">" ? { above: true } : {}) };
       if (!methodLimits) return r;
       const method = a.valueSources?.[symbol] ?? null, own = methodLimits.get(method);
       return { ...r, method, limit: own != null ? own : threshold };
     })
     .filter((r) => r.value != null)
-    .map((r) => { const lim = methodLimits ? r.limit : threshold; const v = blankVerdict(r.value, r.below, lim); return { ...r, flagged: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; });
+    .map((r) => { const lim = methodLimits ? r.limit : threshold; const v = blankVerdict(r.value, r.below, lim, r.above); return { ...r, flagged: v === "fail", ...(v === "unresolved" ? { unresolved: true } : {}) }; });
 }
 // TASKS.csv #2772 — methodDetectionLimits' groups as blankRows' methodLimits: each method's limit times `mult` (5 x DL by default)
 export function methodBlankLimits(methodLimits, mult) {

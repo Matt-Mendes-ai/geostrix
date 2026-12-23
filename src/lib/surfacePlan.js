@@ -97,7 +97,7 @@ export const BDL_COLOUR = "#c6dbef";
 export function planClassOf(a, samples, symbol, isBelow) {
   if (!a) return { classOf: null, bdlK: -2 };
   const bdlK = a.classes.length, classOf = new Int8Array(a.classOf.length);
-  for (let i = 0; i < classOf.length; i++) classOf[i] = a.classOf[i] >= 0 && a.mode === "element" && isBelow(samples[i], symbol) ? bdlK : a.classOf[i];
+  for (let i = 0; i < classOf.length; i++) classOf[i] = a.classOf[i] >= 0 && a.classOf[i] !== a.unranked /* #5508: it keeps its own class */ && a.mode === "element" && isBelow(samples[i], symbol) ? bdlK : a.classOf[i];
   return { classOf, bdlK };
 }
 export function niceScaleBar(mPerPx, maxPx = 160) {

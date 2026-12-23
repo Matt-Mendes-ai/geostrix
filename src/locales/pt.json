@@ -2141,8 +2141,6 @@
   "Interval": "Intervalo",
   "RPD %": "RPD %",
   "{n} duplicate(s) unpaired.": "{n} duplicata(s) sem par.",
-  "unresolved": "indeterminado",
-  "{n} unresolved": "{n} indeterminados",
   "paired by {how}{v}": "pareados por {how}{v}",
   "; below the limit, not counted": "; abaixo do limite, não contado",
   "Flagged above the usual precision limit for the duplicate's type, read from its sample type: field": "Marcado acima do limite de precisão usual para o tipo de duplicata, lido do seu tipo de amostra: de campo",
@@ -17383,5 +17381,14 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "\"{name}\" está aberto ({n} arestas): só recortar, volume pouco fiável.",
   "Nothing left: no copy.": "Nada restaria: sem cópia.",
   "Rim short of the ground: {v}": "Borda sem alcançar o terreno: {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado em {n} aresta(s) fora da superfície."
+  "Approximate cut at {n} edge(s) beyond the surface.": "Corte aproximado em {n} aresta(s) fora da superfície.",
+  "{p}% of the {sym} results are below detection.": "{p}% dos resultados de {sym} estão abaixo do limite de detecção.",
+  "No spread in {list}: in the lowest class.": "Sem dispersão em {list}: na classe mais baixa.",
+  "can't be judged": "não se pode julgar",
+  "{n} can't be judged": "{n} sem julgamento possível",
+  "Under two exact results: needs certificate values.": "Menos de dois resultados exatos: faltam os valores do certificado.",
+  "Certified {mean} ± {sd} · no exact result": "Certificado {mean} ± {sd} · sem resultado exato",
+  "No spread": "Sem dispersão",
+  "Limit too high to rank": "Limite alto demais para classificar",
+  "Limit too high to rank: {n}.": "Limite alto demais para classificar: {n}."
 }

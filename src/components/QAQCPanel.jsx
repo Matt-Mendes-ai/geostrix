@@ -115,7 +115,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
     // TASKS.csv #534 — what these figures were judged against travels with them
     const stamp = stampLines({ tool: "QAQC", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
       `Element: ${symbol} (${unit}) | detection limit: ${dl ? `${dl} ${unit}` : "not set"}`,
-      tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${!series.limits ? "not judged (one reading, no certificate values)" : series.limits.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
+      tab === "standards" && activeGroup ? `Standard ${activeGroup.id}: ${!series.limits ? (series.points.some((x) => x.q) ? "not judged (under two exact results, no certificate values)" : "not judged (one reading, no certificate values)") : series.limits.certified ? `certified mean ${series.limits.mean} ± ${series.limits.sd} (1 SD, from the certificate)` : "no certificate values: self-referencing mean ± 2SD/3SD"} | order: ${ordered.bySampleId ? "sample id" : "import order (no sample ids)"}` : "",
       tab === "blanks" ? (blankByMethod ? `Blank limit per method column: ${blankMult} x each method's detection limit (${methodLimits.map((m) => `${m.method ?? "main column"} ${m.limit == null ? `none, ${blankLimit ?? "not judged"}` : `${m.limit} -> ${Number((blankMult * m.limit).toPrecision(6))}`} ${unit}`).join("; ")})` /* #2772 */ : `Blank limit: ${dl ? `${blankMult} x DL = ${blankLimit} ${unit}` : (blankThreshold == null ? "none set (no detection limit, no manual threshold): blanks not judged" : `${blankThreshold} ${unit} (manual; no detection limit set)`)}`) : "",
       tab === "duplicates" ? `RPD limits by duplicate type: field ${DUP_RPD_LIMITS.field}%, coarse reject ${DUP_RPD_LIMITS.coarse}%, pulp ${DUP_RPD_LIMITS.pulp}%, type not stated ${DUP_RPD_LIMITS.unknown}% | pairs with a mean below ${pairFloor} ${unit} not counted` : "",
       nameOn ? `QC recognized from a sample-type column when present, else hole_id patterns (${nameHits.n} row(s) by name): ${Object.entries(DEFAULT_QAQC_PATTERNS || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") : v}`).join("; ")}` : `QC recognized from the sample-type column only: the project turned off recognizing QC by sample name (${nameHits.n} row(s) named like QC are counted as samples)`, // #4115
@@ -200,7 +200,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                   </select>
                 </label>
                 {!series.limits ? (
-                  <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{series.points.length ? <>{tr("One reading: needs certificate values.")}<CertInputs key={`${activeGroup.id}|${symbol}`} cert={cert} unit={unitL} onSave={(c) => setCrmCertificate?.(activeGroup.id, symbol, c)} /></> /* #4724 */ : tr("No {symbol} values found for this standard.", { symbol })}</div>
+                  <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{series.points.length ? <>{series.points.some((x) => x.q) ? tr("Under two exact results: needs certificate values.") : tr("One reading: needs certificate values.")}<CertInputs key={`${activeGroup.id}|${symbol}`} cert={cert} unit={unitL} onSave={(c) => setCrmCertificate?.(activeGroup.id, symbol, c)} /></> /* #4724 */ : tr("No {symbol} values found for this standard.", { symbol })}</div>
                 ) : (
                   <>
                     <div style={label}>{tr("Control chart — {symbol} ({v}), {v2}", { symbol, v: gradeUnitLabel(symbol, elementUnits[symbol]) /* #3586 */, v2: series.limits.certified ? tr("certified mean ± 2SD/3SD") : tr("own mean ± 2SD/3SD") })}
@@ -210,11 +210,12 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                     <ControlChart points={series.points} limits={series.limits} />
                     <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Plotted in {v}.", { v: ordered.bySampleId ? tr("sample-id order") : tr("import order") })}</div>
                     <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
-                      {series.limits.certified
+                      {series.limits.certified && !series.observed ? tr("Certified {mean} ± {sd} · no exact result", { mean: series.limits.mean, sd: series.limits.sd }) : series.limits.certified
                         ? <>{tr("Certified {mean} ± {sd} · observed mean {mean2} (SD {sd2}, n={n}) ·", { mean: series.limits.mean, sd: series.limits.sd, mean2: series.observed.mean.toFixed(3), sd2: series.observed.sd.toFixed(3), n: series.observed.n })}{" "}<b style={{ color: Math.abs(series.biasPct) > 5 ? "var(--color-danger-fg)" : "inherit" }}>{tr("bias {v}{biasPct}%", { v: series.biasPct >= 0 ? "+" : "", biasPct: series.biasPct.toFixed(1) })}</b>{Math.abs(series.biasPct) > 5 ? tr(" (over ±5%)") : ""}</>
                         : <>{tr("Mean {mean} · SD {sd} · n={n}", { mean: series.limits.mean.toFixed(3), sd: series.limits.sd.toFixed(3), n: series.limits.n })}</>}
                       {series.strays > 0 && <span style={{ marginLeft: 8 }} title={tr("More than 5 times off the median: another sample, not scatter.")}>{tr("{n} stray: not in mean or SD", { n: series.strays })}</span>}{/* TASKS.csv #4229 */}
                       {series.points.some((p) => p.outside2sd) && <span style={{ color: "var(--color-danger-alt)", marginLeft: 8 }}>{tr("{n} point(s) outside 2SD", { n: series.points.filter((p) => p.outside2sd).length })}</span>}
+                      {series.points.some((p) => p.unresolved) && <span style={{ color: "var(--color-warn-text)", marginLeft: 8 }}>{tr("{n} can't be judged", { n: series.points.filter((p) => p.unresolved).length })}</span>}
                     </div>
                   </>
                 )}
@@ -251,7 +252,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                 </div>
               )}
               {!dl && blankThreshold == null && !blankByMethod && blanks.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "6px 0" }}>{tr("No threshold: {n} blank(s) listed, not judged.", { n: blanks.length, unit: unitL, symbol })}</div>}{/* #2733 */}
-              {blanks.some((b) => b.unresolved) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("{n} unresolved", { n: blanks.filter((b) => b.unresolved).length })}</div>}{/* #4718 */}
+              {blanks.some((b) => b.unresolved) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("{n} can't be judged", { n: blanks.filter((b) => b.unresolved).length })}</div>}{/* #4718 */}
               {blanks.length === 0 ? (
                 <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No {symbol} blanks.", { symbol })}</div>
               ) : (
@@ -261,9 +262,9 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
                     {blanks.map((b, i) => (
                       <tr key={i} style={b.flagged ? { background: "var(--color-danger-bg-soft)" } : undefined}>
                         <td style={td}>{b.hole_id}</td>{blanks.some((x) => x.sample_id) && <td style={td}>{b.sample_id ?? ""}</td>}<td style={td}>{b.from}</td><td style={td}>{b.to}</td>
-                        <td style={{ ...td, color: b.flagged ? "var(--color-danger-fg)" : "var(--color-text)" }}>{b.below ? `<${(2 * b.value).toFixed(4)}` : b.value.toFixed(4)}</td>
+                        <td style={{ ...td, color: b.flagged ? "var(--color-danger-fg)" : "var(--color-text)" }}>{b.below ? `<${(2 * b.value).toFixed(4)}` : b.above ? `>${b.value.toFixed(4)}` : b.value.toFixed(4)}</td>
                         {blankByMethod && <td style={td}>{b.method ?? tr("main column")}</td>}{blankByMethod && <td style={td}>{b.limit == null ? "—" : formatLimit(b.limit)}</td>}{/* #2772 */}
-                        <td style={td}>{(blankByMethod ? b.limit : blankLimit) == null ? "—" /* #2733 — not judged */ : b.flagged ? tr("⚠ contaminated") : b.unresolved ? tr("unresolved") : tr("ok")}</td>
+                        <td style={td}>{(blankByMethod ? b.limit : blankLimit) == null ? "—" /* #2733 — not judged */ : b.flagged ? tr("⚠ contaminated") : b.unresolved ? tr("can't be judged") : tr("ok")}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -353,8 +354,9 @@ function CertInputs({ cert, unit, onSave }) {
 function ControlChart({ points, limits }) {
   const w = 640, h = 200, padL = 50, padR = 10, padT = 14, padB = 24;
   const plotW = w - padL - padR, plotH = h - padT - padB;
-  const vMin = Math.min(limits.lcl3, arrMin(points.map((p) => p.value)));
-  const vMax = Math.max(limits.ucl3, arrMax(points.map((p) => p.value)));
+  const at = (p) => (p.q ? p.bound : p.value); // a "<x" / ">x" result is drawn at its limit, hollow when it can't be judged
+  const vMin = Math.min(limits.lcl3, arrMin(points.map(at)));
+  const vMax = Math.max(limits.ucl3, arrMax(points.map(at)));
   const range = (vMax - vMin) || 1;
   const y = (v) => padT + plotH - ((v - vMin) / range) * plotH;
   const x = (i) => points.length > 1 ? padL + (i / (points.length - 1)) * plotW : padL + plotW / 2;
@@ -369,10 +371,10 @@ function ControlChart({ points, limits }) {
       <line x1={padL} y1={y(limits.ucl3)} x2={w - padR} y2={y(limits.ucl3)} stroke="#d9534f" strokeWidth="1" strokeDasharray="2,3" />
       <line x1={padL} y1={y(limits.lcl3)} x2={w - padR} y2={y(limits.lcl3)} stroke="#d9534f" strokeWidth="1" strokeDasharray="2,3" />
       {points.length > 1 && (
-        <polyline fill="none" stroke="#55606e" strokeWidth="1" points={points.map((p) => `${x(p.i)},${y(p.value)}`).join(" ")} />
+        <polyline fill="none" stroke="#55606e" strokeWidth="1" points={points.map((p) => `${x(p.i)},${y(at(p))}`).join(" ")} />
       )}
       {points.map((p) => (
-        <circle key={p.i} cx={x(p.i)} cy={y(p.value)} r={4} fill={p.outside3sd ? "#d9534f" : p.outside2sd ? "#e2a63c" : "#4a9be0"} stroke="#ffffff" strokeWidth="1" />
+        <circle key={p.i} cx={x(p.i)} cy={y(at(p))} r={4} fill={p.outside3sd ? "#d9534f" : p.outside2sd ? "#e2a63c" : p.unresolved ? "#ffffff" : "#4a9be0"} stroke={p.unresolved ? "#55606e" : "#ffffff"} strokeWidth="1">{p.q && <title>{`${p.q}${p.bound}`}</title>}</circle>
       ))}
       <text x={padL - 6} y={y(limits.mean) + 4} fontSize={fontSizes.xs} fill="#1e5a9c" textAnchor="end">{tr("mean")}</text>
     </svg>

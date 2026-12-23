@@ -2141,8 +2141,6 @@
   "Interval": "الفترة",
   "RPD %": "RPD %",
   "{n} duplicate(s) unpaired.": "عدد العينات المكررة غير المقترنة: {n}.",
-  "unresolved": "غير محسوم",
-  "{n} unresolved": "غير محسومة: {n}",
   "paired by {how}{v}": "مقترنة حسب {how}{v}",
   "; below the limit, not counted": "؛ تحت الحد، غير محسوبة",
   "Flagged above the usual precision limit for the duplicate's type, read from its sample type: field": "معلَّم فوق حد الدقة المعتاد لنوع المكرر، المقروء من نوع عينته: حقلي",
@@ -17383,5 +17381,14 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "\"{name}\" مفتوح ({n} حافة): قص فقط، والحجم غير موثوق.",
   "Nothing left: no copy.": "لا شيء يبقى: لا نسخة.",
   "Rim short of the ground: {v}": "الحافة دون الأرض: {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح."
+  "Approximate cut at {n} edge(s) beyond the surface.": "قص تقريبي عند {n} حافة خارج السطح.",
+  "{p}% of the {sym} results are below detection.": "{p}% من نتائج {sym} دون حد الكشف.",
+  "No spread in {list}: in the lowest class.": "لا تباين في {list}: في أدنى فئة.",
+  "can't be judged": "لا يمكن الحكم",
+  "{n} can't be judged": "{n} لا يمكن الحكم عليها",
+  "Under two exact results: needs certificate values.": "أقل من نتيجتين دقيقتين: تلزم قيم الشهادة.",
+  "Certified {mean} ± {sd} · no exact result": "المعتمد {mean} ± {sd} · لا نتيجة دقيقة",
+  "No spread": "لا تشتت",
+  "Limit too high to rank": "حد الكشف أعلى من أن يُرتَّب",
+  "Limit too high to rank: {n}.": "حد الكشف أعلى من أن يُرتَّب: {n}."
 }

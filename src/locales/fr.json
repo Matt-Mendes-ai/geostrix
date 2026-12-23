@@ -2141,8 +2141,6 @@
   "Interval": "Intervalle",
   "RPD %": "RPD %",
   "{n} duplicate(s) unpaired.": "{n} duplicata(s) non appariés.",
-  "unresolved": "indéterminé",
-  "{n} unresolved": "{n} indéterminés",
   "paired by {how}{v}": "appariées par {how}{v}",
   "; below the limit, not counted": "; sous la limite, non comptée",
   "Flagged above the usual precision limit for the duplicate's type, read from its sample type: field": "Signalé au-dessus de la limite de précision habituelle pour le type de duplicata, lu depuis son type d'échantillon : terrain",
@@ -17383,5 +17381,14 @@
   "\"{name}\" is open ({n} edges): clip only, volume unreliable.": "« {name} » est ouvert ({n} arêtes) : découpe seule, volume peu fiable.",
   "Nothing left: no copy.": "Rien ne reste : pas de copie.",
   "Rim short of the ground: {v}": "Bord sous le terrain : {v}",
-  "Approximate cut at {n} edge(s) beyond the surface.": "Coupe approximative sur {n} arête(s) hors de la surface."
+  "Approximate cut at {n} edge(s) beyond the surface.": "Coupe approximative sur {n} arête(s) hors de la surface.",
+  "{p}% of the {sym} results are below detection.": "{p} % des résultats de {sym} sont sous la limite de détection.",
+  "No spread in {list}: in the lowest class.": "Aucune dispersion dans {list} : classe la plus basse.",
+  "can't be judged": "impossible à juger",
+  "{n} can't be judged": "{n} impossibles à juger",
+  "Under two exact results: needs certificate values.": "Moins de deux résultats exacts : valeurs du certificat requises.",
+  "Certified {mean} ± {sd} · no exact result": "Certifié {mean} ± {sd} · aucun résultat exact",
+  "No spread": "Aucune dispersion",
+  "Limit too high to rank": "Limite trop haute pour classer",
+  "Limit too high to rank: {n}.": "Limite trop haute pour classer : {n}."
 }
