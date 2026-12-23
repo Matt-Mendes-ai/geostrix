@@ -233,7 +233,10 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
             <table style={{ width: "100%", fontSize: "var(--font-size-sm)", borderCollapse: "collapse" }}>
               <thead><tr><th style={{ textAlign: "start", padding: 4 }}>{fieldName.file}</th><th style={{ textAlign: "start", padding: 4 }}>{fieldName.hole}</th><th style={{ textAlign: "end", padding: 4 }}>{fieldName.from}</th><th style={{ textAlign: "end", padding: 4 }}>{fieldName.to}</th><th style={{ textAlign: "start", padding: 4 }}>{tr("Result")}</th></tr></thead>
               <tbody>{shown.map((r, i) => (
-                <tr key={i}><td style={{ padding: "2px 4px", fontFamily: "monospace" }}>{r.rel}</td><td style={{ padding: "2px 4px" }}>{r.hole_id || r.rawHole}</td><td style={{ padding: "2px 4px", textAlign: "end" }}>{num(r.from)}</td><td style={{ padding: "2px 4px", textAlign: "end" }}>{num(r.to)}</td>
+                <tr key={i}><td style={{ padding: "2px 4px", fontFamily: "monospace" }}>{r.rel}</td><td style={{ padding: "2px 4px" }}>{r.choices ? (
+                  <select aria-label={`${fieldName.hole} ${r.rawHole}`} value="" onChange={(e) => setAliases((a) => ({ ...a, [r.rawHole.trim()]: e.target.value }))}>{/* #5419 — two collars fit the name */}
+                    <option value="">{r.rawHole}</option>{r.choices.map((h) => <option key={h} value={h}>{h}</option>)}
+                  </select>) : r.hole_id || r.rawHole}</td><td style={{ padding: "2px 4px", textAlign: "end" }}>{num(r.from)}</td><td style={{ padding: "2px 4px", textAlign: "end" }}>{num(r.to)}</td>
                   <td style={{ padding: "2px 4px", color: r.status === "ok" ? "var(--color-success-fg)" : "var(--color-warn-text)" }}>{stat[r.status]}</td></tr>
               ))}</tbody>
             </table>
@@ -241,7 +244,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
           </div>
         </div>
       ),
-      primary: { label: rep ? tr("Add {n} photos", { n: rep.ok }) : addWord, disabled: !rep || rep.ok === 0, onClick: add, attrs: { "data-photos-add": "" } },
+      primary: { label: rep ? tr(rep.ok === 1 ? "Add 1 photo" : "Add {n} photos", { n: rep.ok }) : addWord, disabled: !rep || rep.ok === 0, onClick: add, attrs: { "data-photos-add": "" } },
       hint: rep && rep.ok === 0 ? tr("None ready") : undefined },
   ];
   return <StepDialog title={addWord} onClose={onClose} steps={steps} at={at} onAt={setAt} error={error} zIndex={80} width="min(860px, 96vw)" />;

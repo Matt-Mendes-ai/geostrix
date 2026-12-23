@@ -74,23 +74,23 @@ export function parseControlPoints(text) {
 
 // Applied to raw imported rows (before normalisation) by the import step. `mapping` maps schema keys to
 // column names. Lengths/depths (depth, from, to, length) and elevations (z) are converted when
-// `units === "ft"`; x/y go through the fitted similarity when `grid` is given; `zShift` (metres, after
+// `units === "ft"` (or, per field, `units.depth` … `units.z` as lib/headerUnits.js unitPlan gives them, #5400); x/y go through the fitted similarity when `grid` is given; `zShift` (metres, after
 // unit conversion) is added to z. Returns new rows and a summary of what was done.
 // TASKS.csv #490 — an azimuth column (mapping.azimuth) is measured from the LOCAL grid's north, so it turns with
 // the grid: a counter-clockwise rotation of rotationDeg lowers every bearing by rotationDeg.
 const LENGTH_KEYS = ["depth", "from", "to", "length"];
 export function transformImportRows(rows, mapping, { units = "m", grid = null, zShift = 0 } = {}) {
-  const f = units === "ft" ? FEET : 1;
+  const per = units && typeof units === "object"; // #5400 — each column by its own unit
+  const factor = (k) => { const u = per ? units[k] : units; return u === "usft" && k === "z" ? 1200 / 3937 : u === "ft" || u === "usft" ? FEET : 1; };
+  const scaled = LENGTH_KEYS.filter((k) => factor(k) !== 1), fz = factor("z");
   const num = (v) => (v === "" || v == null ? NaN : Number(v));
   let moved = 0, turned = 0;
   const rot = grid ? (Number.isFinite(grid.rotationDeg) ? grid.rotationDeg : (Math.atan2(grid.b, grid.a) * 180) / Math.PI) : 0;
   const out = rows.map((r) => {
     const o = { ...r };
-    if (f !== 1) {
-      LENGTH_KEYS.forEach((k) => { const c = mapping[k]; if (c && Number.isFinite(num(o[c]))) o[c] = num(o[c]) * f; });
-    }
+    for (const k of scaled) { const c = mapping[k]; if (c && Number.isFinite(num(o[c]))) o[c] = num(o[c]) * factor(k); }
     const zc = mapping.z;
-    if (zc && Number.isFinite(num(o[zc]))) o[zc] = num(o[zc]) * f + (Number(zShift) || 0);
+    if (zc && Number.isFinite(num(o[zc]))) o[zc] = num(o[zc]) * fz + (Number(zShift) || 0);
     if (grid && mapping.x && mapping.y && Number.isFinite(num(o[mapping.x])) && Number.isFinite(num(o[mapping.y]))) {
       const w = applySimilarity(grid, num(o[mapping.x]), num(o[mapping.y]));
       o[mapping.x] = w.x; o[mapping.y] = w.y; moved++;

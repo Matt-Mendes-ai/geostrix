@@ -16,8 +16,8 @@ import { decimal } from "./decimal.js";
 // TASKS.csv #2149 (WA drillhole database review #2148) — mTo is the commonest unmatched column in WAMEX (14,164 files) and
 // DMIRS's own harmonized pair is FromDepth / ToDepth: "to" is too short for the substring pass, so every such interval table
 // opened with To empty and Import disabled. One list for the interval schemas, the custom layer and the assay dialog.
-export const INTERVAL_FROM_ALIASES = ["from", "from_m", "depth_from", "from_depth", "fromdepth", "depthfrom", "mfrom", "m_from", "dfrom", "geolfrom", "sampfrom", "geol_from", "samp_from", "interval_from", "start_depth", "startdepth", "depth_start"];
-export const INTERVAL_TO_ALIASES = ["to", "to_m", "depth_to", "to_depth", "todepth", "depthto", "mto", "m_to", "dto", "geolto", "sampto", "geol_to", "samp_to", "interval_to", "end_depth", "enddepth", "depth_end"];
+export const INTERVAL_FROM_ALIASES = ["from", "from_m", "from_ft", "from_feet", "depth_from_ft" /* feet: #5400 */, "depth_from", "from_depth", "fromdepth", "depthfrom", "mfrom", "m_from", "dfrom", "geolfrom", "sampfrom", "geol_from", "samp_from", "interval_from", "start_depth", "startdepth", "depth_start"];
+export const INTERVAL_TO_ALIASES = ["to", "to_m", "to_ft", "to_feet", "depth_to_ft", "depth_to", "to_depth", "todepth", "depthto", "mto", "m_to", "dto", "geolto", "sampto", "geol_to", "samp_to", "interval_to", "end_depth", "enddepth", "depth_end"];
 function intervalFields(valueAliases, extraAliases, numeric, descriptionAliases) {
   const fields = [
     { key: "hole_id", label: "Hole ID", required: true, aliases: ["hole_id", "holeid", "hole", "bhid", "dhid", "ddh", "ddh_id", "ddh_no", "siteid", "site_id"] },
@@ -333,7 +333,7 @@ export function guessColumn(headers, aliases) {
 }
 // TASKS.csv #1345 (ARIS 42807Z) — "val" matched inside "GEO_INTERVAL_D" (inter-VAL), so an acQuire alteration log was coloured by
 // each interval's length. A last-resort alias that is a fragment of common words matches a whole header only.
-const WHOLE_ONLY = new Set(["val", "mto", "dto", "dfrom", "event", "boundary", "pct", "percent" /* #4158 (1): Mineralization's Extra took an assay table's Al_pct */]); // event / boundary: #2317 (not inside "event_depth") // mto / dto / dfrom: #2149 (fragments: "comMTOtal", "oDTOp")
+const WHOLE_ONLY = new Set(["to_ft", "to_feet" /* "photo_ft": #5400 */, "val", "mto", "dto", "dfrom", "event", "boundary", "pct", "percent" /* #4158 (1): Mineralization's Extra took an assay table's Al_pct */]); // event / boundary: #2317 (not inside "event_depth") // mto / dto / dfrom: #2149 (fragments: "comMTOtal", "oDTOp")
 // TASKS.csv #4080 — the column that names the hole in a collar table: the collar schema's own Hole ID guess (HoleID, BHID, DHID, DDH, Hole_Name, SiteID ...), or a header that is one of the
 // words a drilling table names its holes by (a plain Name, Label, ID, Station or Sample is not: those are IP stations, model cells and samples too). "" when there is none.
 const HOLE_WORDS = /^(dh|bh|ddh|rc|hole|drill|drillhole|borehole|bore|well|trench|collar|pit|boreh?ole)(_?(id|no|num|number|name|code|ref|label))?$|(^|_)(hole|drillhole|borehole|bhid|dhid|ddh)(_|$)/;
