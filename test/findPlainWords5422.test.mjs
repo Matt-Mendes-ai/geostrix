@@ -38,7 +38,7 @@ test("a project command sends the File menu's own action and needs nothing", asy
   const sent = [];
   globalThis.window = { dispatchEvent: (e) => sent.push(e.detail) };
   try {
-    for (const [name, action] of [["New project", "new-project"], ["Open project", "open-project"], ["Save project", "save-project"], ["Save as a new file…", "save-project-as"], ["Import assays", "import-assays"]]) {
+    for (const [name, action] of [["New project", "new-project"], ["Open project", "open-project"], ["Save project", "save-project"], ["Save as a new file…", "save-project-as"], ["Import assays", "import-assays"], ["GeoStrix Help", "help"], ["Undo", "undo"]]) {
       const c = ALL.find((x) => x.name === name && x.kind === "menu");
       assert.equal(statusOf(c, { collars: [], assayElements: [] }), null, name);
       assert.deepEqual(await runCommand(c, {}), { ok: true });
@@ -46,9 +46,29 @@ test("a project command sends the File menu's own action and needs nothing", asy
     }
   } finally { delete globalThis.window; }
   const app = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-  for (const a of ["new-project", "open-project", "save-project", "save-project-as", "import-assays"]) assert.ok(app.includes(`"${a}"`), a);
+  for (const a of ["new-project", "open-project", "save-project", "save-project-as", "import-assays", "help", "undo"]) assert.ok(app.includes(`"${a}"`), a);
 });
 
 test("no new words on screen: every command name is already translated", () => {
   for (const l of ["es", "pt", "fr", "ar"]) { const T = es(l); for (const c of ALL.filter((x) => x.kind === "menu")) assert.notEqual(T(c.name), c.name, `${l}: ${c.name}`); }
+});
+
+test("density, help and undo are found; language has no menu command and stays out", () => {
+  for (const q of ["density", "specific gravity", "sg", "bulk density"]) {
+    const got = rank(q, ALL, { lang: "en" }).map((c) => c.name);
+    for (const want of ["Add data", "Best intercepts", "Compositing"]) assert.ok(got.includes(want), `${q} -> ${got.join(" | ") || "nothing"}`);
+  }
+  for (const q of ["help", "manual", "tutorial"]) assert.ok(top(q).includes("GeoStrix Help"), `${q} -> ${top(q).join(" | ") || "nothing"}`);
+  assert.equal(top("undo")[0], "Undo");
+  assert.ok(!ALL.some((c) => c.name === "Language"));
+  assert.ok(rank("densidad", ALL, { lang: "es", tr: es("es") }).some((c) => c.name === "Add data"));
+  assert.ok(rank("ayuda", ALL, { lang: "es", tr: es("es") }).slice(0, 3).some((c) => c.name === "GeoStrix Help"));
+});
+
+test("the hole words put Import drilling first, and outliers the anomaly score", () => {
+  for (const [lang, q] of [["en", "drillholes"], ["es", "sondajes"], ["es", "sondaje"], ["pt", "furos"], ["pt", "furo"], ["fr", "forages"], ["ar", "حفر"]]) {
+    const got = rank(q, ALL, { lang, tr: lang === "en" ? undefined : es(lang) }).map((c) => c.name);
+    assert.equal(got[0], "Import drilling", `${lang} ${q} -> ${got.slice(0, 4).join(" | ")}`);
+  }
+  for (const q of ["outliers", "outlier", "anomalies"]) assert.equal(top(q)[0], "Anomaly score", `${q} -> ${top(q).join(" | ")}`);
 });
