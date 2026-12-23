@@ -53,7 +53,7 @@ export function sampleGroups(rows, intervalOf, idCol) {
     const at = intervalOf(r);
     if (!only.has(at)) only.set(at, id); else if (only.get(at) !== id) only.set(at, "");
   }
-  return (r) => { const at = intervalOf(r), id = idOf(r) || only.get(at) || ""; return { key: `${at}|${id}`, id }; };
+  return (r) => { const at = intervalOf(r), id = idOf(r) || only.get(at) || ""; return { key: JSON.stringify([at, id]), id }; }; // #5414 — names may hold any character
 }
 
 // TASKS.csv #4753 — the unit a row states, read as a header's is (#4673). -> { unit }, { unknown: as written } for a unit GeoStrix does not read
@@ -119,7 +119,7 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
   const { unit: stated, ask } = columnUnits(rows, c, symOf); // #4753
   const extra = headers.filter((h) => ![c.analyte, c.value, c.units, c.method, c.flag].includes(h));
   const idCol = qcColumns(headers, rows).sample_id; // #5353: 'samp_id' was not in the key, and the second sample's results were dropped
-  const groupOf = sampleGroups(rows, (r) => `${r[c.hole]}|${r[c.from]}|${r[c.to]}`, idCol);
+  const groupOf = sampleGroups(rows, (r) => JSON.stringify([String(r[c.hole]), String(r[c.from]), String(r[c.to])]), idCol);
   const samples = new Map(); // interval and sample ID -> { base, results: Map(symbol -> [results]) }
   const report = { rows: rows.length, unknownAnalyte: 0, overReplaced: 0, overKept: 0, reruns: 0, conflicts: 0, belowDetection: 0, noData: 0, methods: new Map(), units: new Map() };
   for (const r of rows) {
@@ -149,12 +149,17 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
     add({ num, qual });
   }
   const symbols = new Set();
+  const unitFor = (sym) => stated.get(sym) || ask.get(sym) || (/^LOI/.test(sym) ? "%" : unitOfSymbol(sym)); // #2943 — LOI is a weight per cent
+  const headerFor = (sym) => `${sym}_${unitFor(sym) === "%" ? "pct" : unitFor(sym)}`;
+  // TASKS.csv #5414 — a column of the file's own named as an element's (Au_ppm) was written over by the results: it is kept as file_Au_ppm
+  const made = new Set([...samples.values()].flatMap((s) => [...s.results.keys()].map(headerFor)));
+  const kept = new Map(extra.map((h) => { let name = h; while (made.has(name) || (name !== h && extra.includes(name))) name = `file_${name}`; return [h, name]; }));
   const out = [];
   for (const { base, results } of samples.values()) {
-    const row = { ...base };
+    const row = Object.fromEntries(Object.entries(base).map(([h, v]) => [kept.get(h) || h, v]));
     for (const [sym, list] of results) {
       symbols.add(sym);
-      const colUnit = stated.get(sym) || ask.get(sym) || (/^LOI/.test(sym) ? "%" : unitOfSymbol(sym)); // #2943 — LOI is a weight per cent
+      const colUnit = unitFor(sym);
       const usable = list.filter((x) => Number.isFinite(x.num));
       // only no-data codes for this element: the code is written through, so the wide import reads it as not assayed (said in its dialog; a re-import
       // clears an earlier value), as it does for a wide file
@@ -174,7 +179,7 @@ export function pivotLongAssays(rows, headers, unitOfSymbol = () => "ppm", symbo
   }
   const unitOf = (sym) => report.units.get(sym) || (/^LOI/.test(sym) ? "%" : unitOfSymbol(sym)); // #2943
   const elementHeaders = [...symbols].map((sym) => `${sym}_${unitOf(sym) === "%" ? "pct" : unitOf(sym)}`);
-  return { headers: [...extra, ...elementHeaders], rows: out, columns: c, report: { ...report, samples: out.length } };
+  return { headers: [...extra.map((h) => kept.get(h)), ...elementHeaders], rows: out, columns: c, report: { ...report, samples: out.length } };
 }
 
 // TASKS.csv #4753 — a long file the dialog maps by hand (hole / from / to under other names) is not pivoted: its values are brought to each

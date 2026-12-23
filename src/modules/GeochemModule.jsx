@@ -931,7 +931,7 @@ export default function GeochemModule() {
     } else {
       const byInterval = new Map();
       const picked = allRows.filter((r) => !mapping.method || r[mapping.method] === selectedMethod);
-      const groupOf = sampleGroups(picked, (r) => `${String(r[mapping.hole_id] ?? "").trim()}|${fromOf(r)}|${toOf(r)}`, qcCols.sample_id); // #5353
+      const groupOf = sampleGroups(picked, (r) => JSON.stringify([String(r[mapping.hole_id] ?? "").trim(), fromOf(r), toOf(r)]), qcCols.sample_id); // #5353; #5414
       const symOf = (r) => { const s = isElementColumn(String(r[mapping.analyte] ?? "")); return s && chosen.some((c) => c.symbol === s) ? s : null; };
       const named = detectLongAssay(modal.headers || []); // #5370: the flag and method columns, where the dialog has none mapped
       const pickCols = { value: mapping.value, flag: mapping.flag ?? named?.flag, method: mapping.method || named?.method };
