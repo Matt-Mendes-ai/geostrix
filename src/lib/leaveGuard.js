@@ -6,6 +6,7 @@ import { t as tr } from "./i18n.js";
 
 let held = 0;
 const savers = new Set(); // the save of each window that holds edits it can apply
+const questions = new Set(); // such a window's question, while it is up: Save answers it (nothing is unsaved any more)
 const listeners = new Set();
 const tell = () => listeners.forEach((f) => f());
 const subscribe = (f) => { listeners.add(f); return () => listeners.delete(f); };
@@ -19,6 +20,7 @@ export function applyHeld() {
   for (const ref of [...savers]) {
     try { ref.current(); } catch (e) { askAlert(e?.message || String(e)); return false; }
   }
+  for (const q of questions) q.abort();
   return true;
 }
 
@@ -37,7 +39,10 @@ export function useLeaveGuard(onClose, changed, { message, save = null }) {
     if (!changed) { onClose(); return; }
     if (asking.current) return;
     asking.current = true;
-    const answer = await askChoice(message(), [{ label: tr("Keep editing"), value: "keep", primary: !save }, { label: tr("Don't save"), value: "discard" }, ...(save ? [{ label: tr("Save"), value: "save", primary: true }] : [])]);
+    const up = new AbortController();
+    if (save) questions.add(up);
+    const answer = await askChoice(message(), [{ label: tr("Keep editing"), value: "keep", primary: !save }, { label: tr("Don't save"), value: "discard" }, ...(save ? [{ label: tr("Save"), value: "save", primary: true }] : [])], { signal: up.signal });
+    questions.delete(up);
     asking.current = false;
     if (answer === "save") save();
     if (answer === "save" || answer === "discard") onClose();
