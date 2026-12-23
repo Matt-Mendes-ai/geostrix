@@ -566,8 +566,6 @@
   "Add every number column ({n})": "إضافة كل الأعمدة الرقمية ({n})",
   "as number fields on each row: {list}": "كحقول رقمية في كل صف: {list}",
   "Favourites": "المفضلة",
-  "Feet (depths and lengths are converted to metres)": "أقدام (تُحوَّل الأعماق والأطوال إلى أمتار)",
-  "Feet (depths, lengths and elevations are converted to metres)": "أقدام (تُحوَّل الأعماق والأطوال والارتفاعات إلى أمتار)",
   "Field name": "اسم الحقل",
   "Files": "الملفات",
   "First": "الأولى",
@@ -17296,12 +17294,13 @@
   "{field} (no unit)": "{field} (بلا وحدة)",
   "Feet: {fields}.": "أقدام: {fields}.",
   "Metres: {fields}.": "أمتار: {fields}.",
-  "{cols}: feet. Coordinates are not converted; check Source CRS.": "{cols}: أقدام. الإحداثيات لا تُحوَّل؛ تحقّق من نظام الإحداثيات المصدر.",
-  "{fileName}: are its elevations in feet?": "{fileName}: هل مناسيبه بالأقدام؟",
   "{fileName}: units row read.": "{fileName}: قُرئ صف الوحدات.",
   "These depths were converted from feet.": "حُوِّلت هذه الأعماق من الأقدام.",
   "{fileName}: old and converted intervals both kept in {holes}. Re-import and replace.": "{fileName}: الفترات القديمة والمحوَّلة معًا في {holes}. أعد الاستيراد واستبدلها.",
   "{fields}: converted from feet.": "{fields}: حُوِّلت من الأقدام.",
   "{fileName}: added below earlier rows in {holes}: check those are metres.": "{fileName}: أُضيف تحت صفوف سابقة في {holes}: تحقّق من أنها بالأمتار.",
-  "{fileName}: choose feet or metres. Nothing was imported.": "{fileName}: اختر أقدامًا أو أمتارًا. لم يُستورد شيء."
+  "{fileName}: choose feet or metres. Nothing was imported.": "{fileName}: اختر أقدامًا أو أمتارًا. لم يُستورد شيء.",
+  "Converted to metres.": "تُحوَّل إلى الأمتار.",
+  "{cols} in feet: check Source CRS.": "{cols} بالأقدام: تحقّق من نظام الإحداثيات المصدر.",
+  "{fileName}: elevations in feet?": "{fileName}: هل المناسيب بالأقدام؟"
 }

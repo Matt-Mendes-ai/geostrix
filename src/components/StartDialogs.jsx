@@ -27,7 +27,7 @@ import { openHelp } from "../lib/help.js"; // TASKS.csv #3887 — the First step
 import { DropPicture } from "./DropDiagram.jsx"; // TASKS.csv #3939 — pictures first
 import { Rotate3d, ListChecks, Scissors } from "lucide-react"; // TASKS.csv #3939 — the card's three lines
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import { askElevationUnit } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { askElevationUnit, elevationNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 const Z = 55; // under every other dialog (60; the import's column matching 62): they open over this one
 const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
@@ -120,7 +120,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
       const sum = terrainSummary(parsed), crsNow = parsed.reprojectedTo || parsed.epsgTag || epsg;
       const where = parsed.epsgTag ? crsWords(crsNow, crsName(crsNow)) : ""; // #3918 — no tag: the place picker asks
       setPicker(parsed.epsgTag ? null : { files: tifs, typed: "", error: null });
-      setNote({ text: [sum?.text, where, parsed.fromFeet ? tr("Elevations converted from feet.") : "", rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" ") });
+      setNote({ text: [sum?.text, where, parsed.fromFeet ? elevationNote() : "", rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" ") });
     } catch (e) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
       setNote({ text: tr("{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make one for me.", { name: tifs[0].name, error: String(e?.message || e) }), warn: true });

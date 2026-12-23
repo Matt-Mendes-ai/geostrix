@@ -174,7 +174,7 @@ import { collarTerrainOffsets, collarTerrainSide } from "../lib/dataQC.js"; // T
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { stopsAreLogSpaced } from "../lib/legendScale.js"; // TASKS.csv #3813 — the model's own scale for its on-hole layer
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import { askElevationUnit } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { askElevationUnit, elevationNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import FeetGridNote from "../components/FeetGridNote.jsx"; // TASKS.csv #5352
 import { fig, metresOnlyDialog, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
@@ -795,7 +795,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       } else if (!tie && parsed.epsgTag && projectTargetEpsg(project) && Number(parsed.epsgTag) !== Number(project.epsg)) { // #4160 — no 'doesn't match' against the placeholder
         msg += tr(" Note: this file's own CRS tag (EPSG:{epsgTag}) doesn't match the project's EPSG:{epsg} — no reprojection happens on import.", { epsgTag: parsed.epsgTag, epsg: project.epsg });
       }
-      if (parsed.fromFeet) msg += " " + tr("Elevations converted from feet."); // #5400
+      if (parsed.fromFeet) msg += " " + elevationNote(); // #5400
       if (parsed.tiedNote) msg += " " + parsed.tiedNote; // #2648 — said whether cropped or not
       if (parsed.noDataNote) msg += parsed.noDataNote; // #421
       // TASKS.csv #1620 — the new ground against the collars, as the online fetch already checks: a terrain in the wrong units or datum shows here

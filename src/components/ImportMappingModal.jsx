@@ -60,7 +60,7 @@ import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the di
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
-import { importUnitPlan, unitLine, coordinateLine } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { importUnitPlan, unitLine, coordinateLine, unitChoices } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 
 export const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — above the other dialogs (60), below the CRS question (64)
@@ -180,7 +180,8 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #5400 — feet or metres, per column: the person's choice, else what the headers say; a feet CRS with a silent header is asked
   const crsFeet = isFootCrs(modal.sourceEpsg || (crsUnset ? null : projectEpsg));
   const unitsFor = importUnitPlan(modal, crsFeet);
-  const unitsText = unitsShown ? [unitLine(unitsFor, modal.units), coordinateLine(modal.mapping, modal.rowUnits, crsFeet)].filter(Boolean).join(" ") : "";
+  const unitsSaid = unitLine(unitsFor, modal.units), xyFeet = coordinateLine(modal.mapping, modal.rowUnits, crsFeet);
+  const unitsText = unitsShown ? [unitsSaid.line, xyFeet].filter(Boolean).join(" ") : "", unitsTip = [unitsSaid.tip, xyFeet].filter(Boolean).join(" ");
   const unitsAsked = unitsShown && unitsFor.mode === "ask";
   const headerChoice = importUnitPlan({ ...modal, units: undefined }, crsFeet).mode === "headers";
   const hintShows = !!modal.depthUnitHint && (modal.depthUnitHint.kind === "feet" ? unitsFor.mode === "m" : unitsFor.mode === "ft");
@@ -260,7 +261,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               {fieldNeedsNumber(f) && modal.mapping[f.key] && columnHasNoNumbers(modal.sampleRows, modal.mapping[f.key]) && <div role="alert" style={{ flexBasis: "100%", marginInlineStart: 220, fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("\"{col}\" has no numbers in the preview rows: {field} needs a number.", { col: modal.mapping[f.key], field: tr(f.label) })}</div>}
             </div>
           ))}
-        {unitsText && <div role="note" data-units-line="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 8px" }}>{unitsText}</div>}{/* TASKS.csv #5400 */}
+        {unitsText && <div role="note" data-units-line="" title={unitsTip} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 8px" }}>{unitsText}</div>}{/* TASKS.csv #5400 */}
         {optionLooks > 0 && <div role="status" style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "4px 0 12px" }}>
           <span style={{ flex: 1 }}>{tr(optionLooks === 1 ? "One thing needs a look before you import." : "{n} things need a look before you import.", { n: optionLooks })}</span>
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(1)}>{tr("Options")}</button></div>}
@@ -510,15 +511,13 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             return (
               <div style={{ marginTop: 14 }}>
                 <div style={label}>{tr("Units")}</div>
-                {unitsText && <div role="note" data-units-line="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{unitsText}</div>}
+                {unitsText && <div role="note" data-units-line="" title={unitsTip} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{unitsText}</div>}
                 {hintShows && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{modal.depthUnitHint.kind === "feet" ? tr("Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) }) : tr("Choose Metres if these depths are already in metres: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) })}</div>}
                 <div style={{ display: "flex", gap: 14, fontSize: "var(--font-size-base)" }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="radio" name="units" checked={unitsFor.mode === "m"} onChange={() => onChange({ ...modal, units: "m" })} />{" "}{tr("Metres")}</label>
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="radio" name="units" checked={unitsFor.mode === "ft"} onChange={() => onChange({ ...modal, units: "ft" })} />{" "}{tr(keys.includes("z") ? "Feet (depths, lengths and elevations are converted to metres)" : "Feet (depths and lengths are converted to metres)")}</label>
-                  {headerChoice && <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="radio" name="units" checked={unitsFor.mode === "headers"} onChange={() => onChange({ ...modal, units: "headers" })} />{" "}{tr("Per header")}</label>}
+                  {unitChoices(headerChoice).map(([v, name]) => (
+                    <label key={v} title={v === "ft" ? tr("Converted to metres.") : undefined} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                      <input type="radio" name="units" checked={unitsFor.mode === v} onChange={() => onChange({ ...modal, units: v })} />{" "}{name}</label>
+                  ))}
                 </div>
                 {modal.target === "collars" && (
                   <div style={{ marginTop: 10 }}>

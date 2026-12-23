@@ -566,8 +566,6 @@
   "Add every number column ({n})": "Adicionar todas as colunas numéricas ({n})",
   "as number fields on each row: {list}": "como campos numéricos em cada linha: {list}",
   "Favourites": "Favoritos",
-  "Feet (depths and lengths are converted to metres)": "Pés (profundidades e comprimentos são convertidos para metros)",
-  "Feet (depths, lengths and elevations are converted to metres)": "Pés (profundidades, comprimentos e elevações são convertidos para metros)",
   "Field name": "Nome do campo",
   "Files": "Arquivos",
   "First": "Primeiras",
@@ -17296,12 +17294,13 @@
   "{field} (no unit)": "{field} (sem unidade)",
   "Feet: {fields}.": "Pés: {fields}.",
   "Metres: {fields}.": "Metros: {fields}.",
-  "{cols}: feet. Coordinates are not converted; check Source CRS.": "{cols}: pés. As coordenadas não são convertidas; verifique o SRC de origem.",
-  "{fileName}: are its elevations in feet?": "{fileName}: as cotas estão em pés?",
   "{fileName}: units row read.": "{fileName}: linha de unidades lida.",
   "These depths were converted from feet.": "Estas profundidades foram convertidas de pés.",
   "{fileName}: old and converted intervals both kept in {holes}. Re-import and replace.": "{fileName}: intervalos antigos e convertidos em {holes}. Reimporte e substitua.",
   "{fields}: converted from feet.": "{fields}: convertido de pés.",
   "{fileName}: added below earlier rows in {holes}: check those are metres.": "{fileName}: adicionado abaixo de linhas anteriores em {holes}: verifique se estão em metros.",
-  "{fileName}: choose feet or metres. Nothing was imported.": "{fileName}: escolha pés ou metros. Nada foi importado."
+  "{fileName}: choose feet or metres. Nothing was imported.": "{fileName}: escolha pés ou metros. Nada foi importado.",
+  "Converted to metres.": "Convertido para metros.",
+  "{cols} in feet: check Source CRS.": "{cols} em pés: verifique o SRC de origem.",
+  "{fileName}: elevations in feet?": "{fileName}: cotas em pés?"
 }

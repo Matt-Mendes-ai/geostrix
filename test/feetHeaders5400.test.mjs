@@ -95,14 +95,16 @@ test("#5400 conversion: depths by 0.3048, a US survey elevation by 1200/3937, me
   assert.equal(mixed.depth, 500 * 0.3048);
 });
 
-test("#5400 the dialog's line: what is read as what, the question, and nothing for a metre file", () => {
-  assert.equal(unitLine(unitPlan(collars, {})), "Feet: Length, Elevation.");
-  assert.equal(unitLine(unitPlan({ from: "from_ft", to: "to", z: "elevation" }, {})), "Feet: From, To (no unit). Metres: Elevation (no unit).");
-  assert.equal(unitLine(unitPlan(collars, { choice: "m" }), "m"), "Metres: Length, Elevation.");
-  assert.equal(unitLine(unitPlan({ z: "Elevation" }, { crsFeet: true })), "Elevation: feet or metres?");
-  assert.equal(unitLine(unitPlan({ from: "from_m", to: "to_m" }, {})), "");
-  assert.equal(unitLine(unitPlan({ z: "Elevation", length: "Depth" }, {})), "");
-  assert.equal(coordinateLine({ x: "east_ft", y: "north_ft" }, null, false), "east_ft, north_ft: feet. Coordinates are not converted; check Source CRS.");
+test("#5400 the dialog's line names what differs from metres; the whole account is its tooltip", () => {
+  const said = (mapping, opts = {}) => unitLine(unitPlan(mapping, opts), opts.choice);
+  assert.deepEqual(said(collars), { line: "Feet: Length, Elevation.", tip: "Feet: Length, Elevation." });
+  assert.deepEqual(said({ from: "from_ft", to: "to", z: "elevation" }), { line: "Feet: From, To. Metres: Elevation (no unit).", tip: "Feet: From, To (no unit). Metres: Elevation (no unit)." });
+  assert.deepEqual(said({ from: "from_ft", to: "to_ft", z: "elev_m" }), { line: "Feet: From, To.", tip: "Feet: From, To. Metres: Elevation." });
+  assert.equal(said(collars, { choice: "m" }).line, "Metres: Length, Elevation.");
+  assert.equal(said({ z: "Elevation" }, { crsFeet: true }).line, "Elevation: feet or metres?");
+  assert.equal(said({ from: "from_m", to: "to_m" }).line, "");
+  assert.equal(said({ z: "Elevation", length: "Depth" }).line, "");
+  assert.equal(coordinateLine({ x: "east_ft", y: "north_ft" }, null, false), "east_ft, north_ft in feet: check Source CRS.");
   assert.equal(coordinateLine({ x: "east_ft", y: "north" }, null, true), "");
 });
 test("#5400 only the columns the chosen table reads are planned", () => {

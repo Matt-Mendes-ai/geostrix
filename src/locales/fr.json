@@ -566,8 +566,6 @@
   "Add every number column ({n})": "Ajouter toutes les colonnes numériques ({n})",
   "as number fields on each row: {list}": "comme champs numériques sur chaque ligne : {list}",
   "Favourites": "Favoris",
-  "Feet (depths and lengths are converted to metres)": "Pieds (profondeurs et longueurs converties en mètres)",
-  "Feet (depths, lengths and elevations are converted to metres)": "Pieds (profondeurs, longueurs et élévations converties en mètres)",
   "Field name": "Nom du champ",
   "Files": "Fichiers",
   "First": "Premières",
@@ -17296,12 +17294,13 @@
   "{field} (no unit)": "{field} (sans unité)",
   "Feet: {fields}.": "Pieds : {fields}.",
   "Metres: {fields}.": "Mètres : {fields}.",
-  "{cols}: feet. Coordinates are not converted; check Source CRS.": "{cols} : pieds. Les coordonnées ne sont pas converties ; vérifiez le SCR source.",
-  "{fileName}: are its elevations in feet?": "{fileName} : ses altitudes sont-elles en pieds ?",
   "{fileName}: units row read.": "{fileName} : ligne d'unités lue.",
   "These depths were converted from feet.": "Ces profondeurs ont été converties à partir de pieds.",
   "{fileName}: old and converted intervals both kept in {holes}. Re-import and replace.": "{fileName} : anciens et nouveaux intervalles conservés dans {holes}. Réimportez et remplacez.",
   "{fields}: converted from feet.": "{fields} : converti depuis les pieds.",
   "{fileName}: added below earlier rows in {holes}: check those are metres.": "{fileName} : ajouté sous les lignes existantes dans {holes} : vérifiez qu'elles sont en mètres.",
-  "{fileName}: choose feet or metres. Nothing was imported.": "{fileName} : choisissez pieds ou mètres. Rien n'a été importé."
+  "{fileName}: choose feet or metres. Nothing was imported.": "{fileName} : choisissez pieds ou mètres. Rien n'a été importé.",
+  "Converted to metres.": "Converti en mètres.",
+  "{cols} in feet: check Source CRS.": "{cols} en pieds : vérifiez le SCR source.",
+  "{fileName}: elevations in feet?": "{fileName} : altitudes en pieds ?"
 }
