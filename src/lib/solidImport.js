@@ -130,7 +130,7 @@ function describe(format, m) {
   }
   const layers = m.parts.length > 1 ? `, ${m.parts.length} ${format === "DXF" ? "layers" : "objects"}` : "";
   // TASKS.csv #3817 (#3815 (2), (6)) — the count with its separators (project text: English), and the faces left out said: '3104 3DFACE entities' beside '2,890 triangles' left 214 unexplained
-  if (format === "DXF") return `${m.nFaceEntities.toLocaleString("en-US")} 3DFACE entit${m.nFaceEntities === 1 ? "y" : "ies"}${m.nFlatFaces ? ` (${m.nFlatFaces.toLocaleString("en-US")} with no area left out: their corners weld to a line or a point)` : ""}${m.nPolyfaceMeshes ? `, ${m.nPolyfaceMeshes.toLocaleString("en-US")} polyface mesh${m.nPolyfaceMeshes === 1 ? "" : "es"}` : ""}${layers}`;
+  if (format === "DXF") return `${m.nFaceEntities.toLocaleString("en-US")} 3DFACE entit${m.nFaceEntities === 1 ? "y" : "ies"}${m.nFlatFaces ? ` (${m.nFlatFaces.toLocaleString("en-US")} with no area left out: their corners weld to a line or a point)` : ""}${m.nPolyfaceMeshes ? `, ${m.nPolyfaceMeshes.toLocaleString("en-US")} polyface mesh${m.nPolyfaceMeshes === 1 ? "" : "es"}` : ""}${layers}${m.badRefs ? `, ${m.badRefs.toLocaleString("en-US")} face(s) with a bad vertex number` : ""}`;
   return `${m.quads ? `${m.quads} quad(s) triangulated` : "all faces triangular"}${m.ngons ? `, ${m.ngons} n-gon(s) fan-triangulated` : ""}${layers}${m.badRefs ? `, ${m.badRefs.toLocaleString("en-US")} face(s) with a bad vertex number` : ""}${m.flat ? `, ${m.flat.toLocaleString("en-US")} face(s) with no area left out` : ""}`;
 }
 
