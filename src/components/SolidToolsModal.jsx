@@ -42,7 +42,7 @@ export function trimSources({ traces = [], shown = {}, boundaries = [], mapLayer
   return out;
 }
 
-export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt = null, hasTerrain = false, terrain = null, traces = [], shownHoles = {}, boundaries = [], mapLayers = [], onAdd, onClose }) {
+export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt = null, hasTerrain = false, terrain = null, traces = [], shownHoles = {}, boundaries = [], mapLayers = [], onAdd, onHideTerrain, onClose }) {
   const sources = useMemo(() => trimSources({ traces, shown: shownHoles, boundaries, mapLayers }), [traces, shownHoles, boundaries, mapLayers]);
   const [nearId, setNearId] = useState(() => sources[0]?.id || "");
   const [within, setWithin] = useState(true);
@@ -85,13 +85,13 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         const r = clipSolidBySurface(me, cutterMesh, { keep });
         if (!r.ok) { if (r.reason === "no-overlap") setMsg(tr("\"{s}\" does not reach \"{c}\": nothing to cut.", { s: solid.name, c: cutterName })); else setError(tr("The clip failed: {v}", { v: r.reason })); return; }
         if (r.empty) { setMsg(tr("Nothing of \"{s}\" lies {side} \"{c}\".", { s: solid.name, side: sideOf(keep), c: cutterName })); return; }
-        if (r.unchanged) { setMsg(tr("All of \"{s}\" already lies {side} \"{c}\": nothing was cut, so nothing was added.", { s: solid.name, side: sideOf(keep), c: cutterName })); return; }
+        if (r.unchanged) { setMsg(tr("\"{s}\" is all {side} \"{c}\": nothing to cut.", { s: solid.name, side: sideOf(keep), c: cutterName })); return; }
         const name = unique(tr("{s} {side} {c}", { s: solid.name, side: sideOf(keep), c: cutterName }));
         onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "clipped_solid", closure: resultClosure(r.closed, solid), color: "#7c4dff", tag: "clipped",
           tip: tr("{s} clipped {side} {c}", { s: solid.name, side: sideOf(keep), c: cutterName }),
           params: { tool: "solid clipped by a surface (exact cut at the crossings; the surface inside the solid is the cap)", source: solid.name, sourceId: solid.id, cutter: cutterName, cutterId, keep: sideLabel(keep), volumeM3: Math.round(r.volumeM3), closed: r.closed, seamOpenEdges: r.boundaryEdges, components: r.components, capTriangles: r.capTriangles, unresolvedEdges: r.unresolvedEdges, generatedAt: new Date().toISOString() } });
-        finish(r, name, [r.unresolvedEdges && tr("{n} edge(s) crossed the surface where it does not reach: those triangles were left whole, so the cut is approximate there.", { n: r.unresolvedEdges }),
-          cutterId === "terrain" && cutterMesh.missing && tr("The terrain has no data under {n} of the {m} sample points: the solid was not cut there.", { n: cutterMesh.missing, m: cutterMesh.sampled })]);
+        finish(r, name, [r.unresolvedEdges && tr("Approximate cut at {n} edge(s) beyond the surface.", { n: r.unresolvedEdges }),
+          cutterId === "terrain" && cutterMesh.missing && tr("No terrain at {n} of {m} points: not cut there.", { n: cutterMesh.missing, m: cutterMesh.sampled })]);
       } catch (e) { setError(tr("The clip failed: {v}", { v: e.message || e })); }
       finally { setBusy(null); }
     }, 30);
@@ -104,7 +104,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
     setTimeout(() => {
       try {
         const r = solidBoolean(me, om, op);
-        if (!r.ok) { setError(r.reason === "cutter-not-closed" ? tr("One of the solids is not closed ({n} open edges): a boolean needs two closed solids. Solid blocks from surfaces codes a grid by units instead.", { n: r.closure?.boundaryEdges ?? "?" }) : tr("The operation failed: {v}", { v: r.reason })); return; }
+        if (!r.ok) { setError(r.reason === "cutter-not-closed" ? tr("Both solids must be closed ({n} open edges). Try Solid blocks from surfaces.", { n: r.closure?.boundaryEdges ?? "?" }) : tr("The operation failed: {v}", { v: r.reason })); return; }
         if (r.empty) { setMsg(tr("\"{a}\" and \"{b}\" share no volume.", { a: solid.name, b: other.name })); return; }
         const opText = { intersection: tr("∩"), union: tr("∪"), difference: tr("−") }[op];
         const name = unique(`${solid.name} ${opText} ${other.name}`);
@@ -136,8 +136,10 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
     run("merge", { terrain, fill, units: meshes }, (r) => {
       if (!r.ok || r.unchanged) { setMsg(nothingCut()); return; }
       const name = unique(tr("Ground with {s}", { s: solid.name }));
+      const hide = terrain.visible !== false; // the two grounds drawn together stripe
       onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: null, type: "merged_ground", closure: "open", color: "#8d6e63", tag: "ground", tip: name,
-        params: { tool: "ground merge", source: solid.name, sourceId: solid.id, fill, cutM3: Math.round(r.cutM3), fillM3: Math.round(r.fillM3), rimGapM: Math.round(r.gapM), outsideTerrainShare: Math.round(r.offShare * 1000) / 1000, wholeTerrain: r.whole, spacing: r.spacing } });
+        params: { tool: "ground merge", source: solid.name, sourceId: solid.id, fill, cutM3: Math.round(r.cutM3), fillM3: Math.round(r.fillM3), rimGapM: Math.round(r.gapM), outsideTerrainShare: Math.round(r.offShare * 1000) / 1000, wholeTerrain: r.whole, spacing: r.spacing, ...(hide ? { hidTerrain: true } : {}) } });
+      if (hide) onHideTerrain?.();
       // #5358 — a cut copy of each unit the excavation takes from, added in the same step (one undo), with its removed volume
       const removed = (r.units || []).map((u) => {
         const unit = units.find((s) => s.id === u.id);
@@ -151,7 +153,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       });
       // one short line: the gap at the rim, the share off the terrain, the ground kept near the pit only
       const line = [r.gapM >= 1 && tr("Gap {v}", { v: `${Math.round(r.gapM).toLocaleString()} ${mapUnit()}`.trim() + ` (${Math.round((100 * r.gapM) / r.rimM)}%)` }),
-        r.offShare >= 0.005 && tr("Off terrain {v}%", { v: Math.round(100 * r.offShare) }), !r.whole && tr("Near pit only")].filter(Boolean).join(" · ");
+        r.offShare >= 0.005 && tr("Off terrain {v}%", { v: Math.round(100 * r.offShare) }), !r.whole && tr("Near pit only"), hide && tr("Old terrain hidden")].filter(Boolean).join(" · ");
       setDone({ name, volumeM3: null, closed: null, cutM3: r.cutM3, fillM3: fill ? r.fillM3 : null, removed, notes: [line].filter(Boolean) });
       setStep(2);
     });
@@ -184,8 +186,8 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       <summary style={{ fontWeight: 600, color: "var(--color-accent-dark)", marginBottom: 6, cursor: "pointer" }}>{tr("How it works")}</summary>
       <div style={note}><b>{tr("Clip")}</b> {tr("Keep the part of the solid on one side of a surface: a body cut at the ground, or ore trimmed at a fault. The surface inside the solid becomes the cap.")}</div>
       <div style={note}><b>{tr("Combine")}</b> {tr("Intersection (ore inside a stope shape), union (two lenses as one domain) or difference (a vein minus a dyke), each as a new solid with its volume. Both must be closed.")}</div>
-      <div style={note}><b>{tr("Trim by distance")}</b> {tr("Keeps what is within, or beyond, a distance in plan from the holes shown or a line. On a steep body this is not the true distance.")}</div>
-      <div style={note}><b>{tr("Merge ground")}</b> {tr("One new ground surface: the terrain, with the excavation where it is lower. 'Fill too' also takes it where it is higher. 'Cut units' adds a copy of each closed solid under the new ground, with the volume removed.")}</div>
+      <div style={note}><b>{tr("Trim by distance")}</b> {tr("Within or beyond a plan distance, which on steep bodies is not the true one.")}</div>
+      <div style={note}><b>{tr("Merge ground")}</b> {tr("The terrain lowered to the excavation. 'Fill too' raises it. 'Cut units' copies solids below it.")}</div>
       <div style={note}><b>{tr("Closed")}</b> {tr("A result is open only where the cut could not be closed, as when the surface ends inside the solid.")}</div>
       <div style={note}>{tr("The result is a new surface in Generated surfaces; the inputs are not changed. A grade-tonnage inside it (Block models › Grade-tonnage) needs it closed.")}</div>
     </details>
@@ -200,7 +202,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       </select>
       <div style={label}>{tr("Side to keep")}</div>
       <select value={keep} onChange={(e) => { setKeep(e.target.value); setMsg(null); }} style={inp} aria-label={tr("Side to keep")}><option value="positive">{tr("keep {side}", { side: sideLabel("positive") })}</option><option value="negative">{tr("keep {side}", { side: sideLabel("negative") })}</option></select>
-      {cutterId === "terrain" && cutterMesh && <div style={note}>{tr("The terrain is sampled on a {n}-point grid over the solid's extent.", { n: cutterMesh.sampled.toLocaleString() })}</div>}
+      {cutterId === "terrain" && cutterMesh && <div style={note}>{tr("Terrain sampled on {n} points.", { n: cutterMesh.sampled.toLocaleString() })}</div>}
     </div>
   );
   const setupCombine = (
@@ -244,7 +246,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
           {canMerge && choice("merge", tr("Merge ground"), null)}
         </div>
         {!me && <div style={warn}>{tr("This surface's mesh is not in the view.")}</div>}
-        {meClosed && !meClosed.closed && <div style={warn}>{tr("\"{name}\" has {n} open edges: it can be clipped, not combined, and a clip's volume is unreliable.", { name: solid.name, n: meClosed.boundaryEdges })}</div>}
+        {meClosed && !meClosed.closed && <div style={warn}>{tr("\"{name}\" is open ({n} edges): clip only, volume unreliable.", { name: solid.name, n: meClosed.boundaryEdges })}</div>}
       </div>
     ), primary: { label: tr("Next: setup"), disabled: !me } },
     { key: "setup", label: tr("Setup"), render: () => (merge ? setupMerge : trim ? setupTrim : clip ? setupClip : setupCombine), hint: msg || "",

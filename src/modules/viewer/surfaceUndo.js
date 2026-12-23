@@ -32,6 +32,10 @@ export function bury(grave, id, item, max = GRAVE_BYTES) {
   return capSteps(grave, max);
 }
 
+// TASKS.csv #5358 — a merged ground hid the old terrain (params.hidTerrain): true when an Undo takes it away (show the terrain), false when a
+// Redo brings it back (hide it), null when the terrain is not theirs to change
+export const terrainAfter = (removed, restored) => (restored.some((s) => s?.params?.hidTerrain) ? false : removed.some((s) => s?.params?.hidTerrain) ? true : null);
+
 // ---- the scene work (ViewerModule gives the refs) ---------------------------------------------------------------------------------------
 import { useEffect, useRef } from "react";
 import { dropDrawLod } from "../../lib/viewer/drawLod.js";
@@ -50,7 +54,7 @@ export function stashSurface({ grave, meshes, group, surfaces }, id) {
 }
 
 // the two effects: the ids follow the surfaces (each add / remove its own undo step), and an Undo / Redo that changes the ids takes surfaces away / back
-export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave, hydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices }) {
+export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicitMeshesRef, implicitGroupRef, grave, hydrationRef, viewerUiStateSeq, surfaceIds, setSurfaceIds, undoCheckpoint, setNotices, updateTerrain }) {
   const now = useRef(implicitSurfaces); now.current = implicitSurfaces;
   const ids = useRef(surfaceIds); ids.current = surfaceIds;
   const ready = () => hydrationRef.current.seq === viewerUiStateSeq && !hydrationRef.current.pending;
@@ -77,6 +81,8 @@ export function useSurfaceUndo({ implicitSurfaces, setImplicitSurfaces, implicit
     remove.forEach((id) => stashSurface(ctx, id));
     for (const g of back) if (g?.mesh) { implicitGroupRef.current?.add(g.mesh); implicitMeshesRef.current[g.entry.id] = g.mesh; }
     const gone = new Set(remove);
+    const shown = terrainAfter(cur.filter((s) => gone.has(s.id)), back.map((g) => g?.entry));
+    if (shown !== null) updateTerrain?.({ visible: shown });
     setImplicitSurfaces((p) => inOrder([...p.filter((s) => !gone.has(s.id)), ...back.filter((g) => g?.entry).map((g) => g.entry)], order));
     // TASKS.csv #5253 — what a Strat. stack run hid comes back with its Undo and hides again with its Redo. Only a surface marked hiddenByRun needs
     // it, and none is until a stack run (which loads lib/viewer/stackRerun.js) has hidden one: startup does not load it
