@@ -47,6 +47,6 @@ test("the dialog offers the mine grid for collars and for 'Grid of'; the import 
   assert.match(p, /const declaredEpsg = declaredCollarEpsg\(rows\.map\(\(r\) => r\._rowEpsg\), srcEpsg\);/, "the CRS adopted when nothing is loaded is never 'mine'"); // #4096: srcEpsg, not sourceEpsg
   assert.match(p, /if \(mineSrc\) mineNote = collarsOnMineGrid\(rows, liveProject/);
   assert.equal((p.match(/if \(mineSrc && !r\._rowEpsg\) return; \/\/ #2811/g) || []).length, 2, "both reprojection passes leave the mine-grid rows alone");
-  assert.match(p, /importModal\.sourceEpsg && !isMineSource\(importModal\.sourceEpsg\)/, "the local-grid transform check does not take 'mine' for a CRS");
+  assert.match(p, /data\.sourceEpsg && !isMineSource\(data\.sourceEpsg\)/, "the local-grid transform check does not take 'mine' for a CRS");
   assert.match(p, /if \(target !== "collars" && isMineSource\(azimuthGridEpsg\)\) \{/);
 });

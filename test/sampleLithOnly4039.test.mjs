@@ -53,7 +53,7 @@ test("the pipeline asks the rule at commit time, not inside a state updater (whi
   assert.match(impl, /if \(!file\) sampleLithOnly\.end\(\);/);
   assert.match(impl, /\{ const show = sampleLithOnly\.shows\(target\) && !\(target === "formation" && \(data\.companion \|\| \(importStateRef\.current\.layers\?\.litho \|\| \[\]\)\.length\)\) \/\* #5278 — beside a lithology log it starts hidden \(a sleeve over it\) \*\/; setLayerVisible\(\(p\) => \(\{ \.\.\.p, \[target\]: show \}\)\); \}/);
   assert.match(impl, /\{ const show = sampleLithOnly\.shows\("structure"\); setLayerVisible\(\(p\) => \(\{ \.\.\.p, structure: show \}\)\); \}/);
-  assert.match(impl, /\{ const show = sampleLithOnly\.shows\("custom"\); setCustomVisible\(\(p\) => \(\{ \.\.\.p, \[id\]: show \}\)\); \}/);
+  assert.match(impl, /\{ const show = sampleLithOnly\.shows\("custom"\); putCustomLayer\(/);
   assert.equal((impl.match(/const showCustom = sampleLithOnly\.shows\("custom"\);/g) || []).length, 2, "the per-mineral and the downhole-log layers");
   assert.ok(!/\(p\) => \(\{[^}]*sampleLithOnly\.shows/.test(impl), "no updater function calls shows()");
   assert.match(impl, /sampleLithOnly\.end\(\); \/\/ #4039\r?\n/); // an error in the load ends it too
