@@ -38,7 +38,7 @@ export const cleanUp = () => fs.rmSync(dir, { recursive: true, force: true });
 // a project held the way the store holds it, and the pipeline over it. state.moved: another project is shown (#5436); state.said: what a batch said
 export async function app(start = {}) {
   const { makeImportPipeline } = await launch();
-  const state = { collars: [], survey: [], layers: {}, customLayers: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, dbImports: [], notices: [], mapLayers: [], said: [], ...start };
+  const state = { collars: [], survey: [], layers: {}, customLayers: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, dbImports: [], notices: [], mapLayers: [], voxelModels: [], said: [], ...start };
   const noop = () => {};
   const any = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
   const set = (key) => (f) => { state[key] = typeof f === "function" ? f(state[key]) : f; };
@@ -48,7 +48,7 @@ export async function app(start = {}) {
       sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCollars: set("collars"), setSurvey: set("survey"), setDbImports: set("dbImports"), setCustomLayers: set("customLayers"), setNotices: set("notices"),
       connectDb: async () => ({ ok: true, id: "live" }), dbConnections: [{ name: "syn", engine: "postgres" }] });
     const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: [] }, importQueueTotalRef: { current: 0 }, importActiveRef: { current: false },
-      assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {} });
+      assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {}, addVoxelModel: (m) => state.voxelModels.push(m) });
     return makeImportPipeline(ctx, h);
   };
   return { state, dialogImport: (modal) => run(modal).commitImport(), reload: () => run(null).reloadDbImports(), drop: (files) => run(null).handleDrop({ preventDefault() {}, dataTransfer: { files } }) };

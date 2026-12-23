@@ -61,3 +61,15 @@ test("files dropped together: the one being read when another project is shown a
   assert.equal(a.state.mapLayers.length, 1);
   assert.deepEqual(a.state.said, ["Another project was opened (files imported: 1, left out: 2)."]);
 });
+
+test("a GOCAD Voxet whose values are being read when another project is shown adds no block model", async () => {
+  const a = await app();
+  const header = (n) => ["GOCAD Voxet 1", "HEADER {", `name:syn${n}`, "}", "AXIS_O 500000 6200000 900", "AXIS_U 30 0 0", "AXIS_V 0 10 0", "AXIS_W 0 0 20", "AXIS_MIN 0 0 0", "AXIS_MAX 1 1 1", "AXIS_N 3 2 2",
+    "PROPERTY 1 Density", `PROP_FILE 1 syn${n}_Density@@`, "PROP_ESIZE 1 4", "PROP_ETYPE 1 IEEE", "PROP_NO_DATA_VALUE 1 -99999", "PROP_UNIT 1 g/cc", "END"].join("\n");
+  const values = new DataView(new ArrayBuffer(48));
+  for (let i = 0; i < 12; i++) values.setFloat32(i * 4, 2 + i / 10);
+  const side = (n) => { const f = new File([values.buffer], `syn${n}_Density@@`), read = f.arrayBuffer.bind(f); f.arrayBuffer = () => { if (n === 2) a.state.moved = 1; return read(); }; return f; };
+  await a.drop([new File([header(1)], "syn1.vo"), side(1), new File([header(2)], "syn2.vo"), side(2)]);
+  assert.equal(a.state.voxelModels.length, 1);
+  assert.deepEqual(a.state.said, ["Another project was opened (files imported: 1, left out: 1)."]);
+});
