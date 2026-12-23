@@ -250,7 +250,11 @@ export function makeImportPipeline(ctx, h) {
 
   const openImportModal = (file, forceTarget, chosenLayer = null) => {
     const gone = startBatch(); // #5436
+    // TASKS.csv #5465 — on the status line while it is read: a language change meanwhile took its mapping dialog with it without a word
+    const reading = tr("Reading {name}…", { name: fileShown(file) });
+    setTaskProgress?.({ label: reading, pct: 0, indeterminate: true });
     parseVectorFile(file, (data, err, meta) => {
+      setTaskProgress?.((cur) => (cur?.label === reading ? null : cur));
       if (gone()) return; // #5436 — read for a project no longer shown
       // TASKS.csv #288 — a multi-layer .zip/.gpkg reports its layers instead of importing the first
       // one; put the picker up and come back through this same function with the chosen layer name.
@@ -1370,7 +1374,7 @@ export function makeImportPipeline(ctx, h) {
     // sample five builds, every hole desurveyed twice). A single file builds at once, as before. Each file restarts the hold's 30 s guard.
     if (total > 1) buildDefer?.hold?.();
     const doneCount = total - importQueueRef.current.length; // this file counts as "now processing"
-    setTaskProgress?.({ label: `Importing files (${doneCount}/${total}): ${fileShown(file)}`, pct: Math.round((doneCount / total) * 100) });
+    setTaskProgress?.({ label: `Importing files (${doneCount}/${total}): ${fileShown(file)}`, pct: Math.floor(((doneCount - 0.5) / total) * 100) }); // half-way through this file: under 100 while the last is read (#5465)
     parseVectorFile(file, (data, err, meta) => {
       if (queue.gone?.()) { if (importQueueRef.current === queue) dropQueue(); return; } // #5436 — another project was shown while it was read
       // TASKS.csv #288 — a multi-layer .zip/.gpkg in a multi-file drop opens the picker and pauses the

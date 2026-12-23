@@ -1831,6 +1831,7 @@ export function StoreProvider({ children }) {
   });
   const startProjectJob = useCallback((o) => jobsRef.current.start(o), []);
   const dismissJobNote = useCallback((id) => setJobNotes((p) => p.filter((n) => n.id !== id)), []);
+  const runningJobs = useCallback(() => jobsRef.current.running().map((j) => j.label), []), dropJobs = useCallback(() => jobsRef.current.drop(), []); // #5465
   // TASKS.csv #5436 — several files or records imported one after another belong to the project they started in. const gone = startBatch(); then
   // gone() before each next one (and after an await, before anything is added): true once another project is shown, said once unless quiet.
   const startBatch = useCallback(() => {
@@ -2395,6 +2396,7 @@ export function StoreProvider({ children }) {
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
     startBatch, // #5436
     startProjectJob, jobNotes, dismissJobNote, tabIdOfProjectKey, // #3953; tabIdOfProjectKey: #3963
+    runningJobs, dropJobs, // #5465
     viewSynced, viewWanted, // #5337
     undo, redo, peekUndo, peekRedo, canUndo: undoCount > 0, canRedo: redoCount > 0, historySeq, undoCheckpoint: commitUndoBurst, // #3184
     // TASKS.csv #3110 — a NEW calculated element's Add (GeochemModule): its own undo step, holding a token instead of the old assay table
