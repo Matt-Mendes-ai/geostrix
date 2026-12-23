@@ -7,8 +7,8 @@ const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace
 test("the status bar's items do not wrap; the credit and the name give way", () => {
   const css = read("../src/styles/app.css");
   assert.match(css, /\.ge-status > \* \{ flex-shrink: 0; white-space: nowrap; \}/);
-  assert.match(css, /\.ge-status > \.ge-credit \{ flex-shrink: 1; min-width: 8em; \}/);
-  assert.match(css, /\.ge-status > \.ge-status-name \{ flex-shrink: 2; min-width: 6em; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; \}/);
-  assert.match(css, /\.ge-status \.ge-credit \{ flex: 0 1 auto; min-width: 8em; max-width: min\(26vw, 420px\);/);
+  assert.match(css, /\.ge-status > \.ge-credit \{ flex-shrink: 1000000000; min-width: 8em; \}/);
+  assert.match(css, /\.ge-status > \.ge-status-name \{ flex-shrink: 1000000; min-width: 6em; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; \}/);
+  assert.match(css, /\.ge-status \.ge-credit \{ flex: 0 1000000000 auto; min-width: 8em; max-width: min\(26vw, 420px\);/);
   assert.match(read("../src/App.jsx"), /<span className="ge-status-name" title=\{project\.name \|\| undefined\}>/);
 });
