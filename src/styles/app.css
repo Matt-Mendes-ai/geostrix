@@ -508,6 +508,7 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 /* TASKS.csv #5440 — the DC / IP panels in a narrow sidebar: a row of number boxes wraps instead of squeezing them to a few pixels */
 .ge-dcip { container-type: inline-size; }
 @container (max-width: 240px) { .ge-dcip div:has(> span > input[inputmode="decimal"]) { flex-wrap: wrap; } }
+@container (max-width: 240px) { .ge-dcip .ge-dcip-voxels { flex-wrap: wrap; } } /* #5452 — the "3D voxels" check boxes go under their label there */
 
 /* Export PDF (electron printToPDF, or window.print() in the browser dev fallback) captures the
    whole window, not just the Layout page — without this, exported PDFs would include the toolbar,

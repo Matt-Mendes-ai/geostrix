@@ -15,3 +15,8 @@ test("#5440 the DC / IP pane is a size container, and in a narrow one a row of n
   assert.match(panel, /<div className="ge-dcip"/);
   for (const c of ["DcipMergePanel", "Dcip3dPanel", "Dcip3dArrayPanel"]) assert.match(panel, new RegExp(`<${c} numInput`), c);
 });
+
+test("#5452 in a narrow pane the 3D voxels check boxes go under their label, and only there", () => {
+  assert.match(read("styles/app.css"), /@container \(max-width: 240px\) \{ \.ge-dcip \.ge-dcip-voxels \{ flex-wrap: wrap; \} \}/);
+  assert.match(read("components/DcipPanel.jsx"), /<div className="ge-dcip-voxels"[^>]*>\s*<span style=\{lbl\}>\{tr\("3D voxels"\)\}/);
+});

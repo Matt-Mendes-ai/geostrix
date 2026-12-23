@@ -617,7 +617,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           <label style={{ ...row, cursor: "pointer" }} title={tr("Two more runs, reference 10× lower and higher (Oldenburg & Li, 1999); a dashed line marks where the data stop controlling the model. Triples the time.")}>
             <input type="checkbox" checked={!!opts.doi} onChange={(e) => setOpts((o) => ({ ...o, doi: e.target.checked }))} />{tr("Depth-of-investigation check (DOI index — about 3× the time)")}</label>
           {/* #683 follow-up — which 3D voxels a run adds */}
-          <div style={{ ...row, alignItems: "flex-start" }}>
+          <div className="ge-dcip-voxels" style={{ ...row, alignItems: "flex-start" }}>
             <span style={lbl}>{tr("3D voxels")}</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
               <label title={tr("Only cells the data see (support cut-off above).")}><input type="checkbox" checked={opts.voxObserved !== false} onChange={(e) => setOpts((o) => ({ ...o, voxObserved: e.target.checked }))} />{" "}{tr("Observed (the cells the data see)")}</label>
