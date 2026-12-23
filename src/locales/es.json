@@ -17313,5 +17313,6 @@
   "{table}: move {n} hole(s) by up to {d} {unit}? Check the CRS first.": "{table}: ¿mover {n} sondaje(s) hasta {d} {unit}? Revise antes el SRC.",
   "{name}: replace your edits?": "{name}: ¿reemplazar sus cambios?",
   "{n} row(s) with no sample ID kept apart.": "{n} fila(s) sin ID de muestra quedaron aparte.",
-  "Unrolled along a bent line": "Desplegada a lo largo de una línea quebrada"
+  "Unrolled along a bent line": "Desplegada a lo largo de una línea quebrada",
+  "Left out, no geometric factor: {list}.": "Excluidas, sin factor geométrico: {list}."
 }
