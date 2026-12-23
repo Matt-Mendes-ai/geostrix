@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { logIntervals, mainCode } from "../scripts/samples/sigeomLogs.mjs";
+import { shortMeaning } from "../src/lib/codeDictionary.js";
 
 const row = (units) => Object.fromEntries(Array.from({ length: 10 }, (_, i) => [[`PROF${i + 1}`, String(units[i]?.[0] ?? "")], [`LITH${i + 1}`, units[i]?.[1] ?? ""]]).flat());
 
@@ -23,4 +24,13 @@ test("a depth with no code is unlogged ground, a note that names no rock first g
   assert.deepEqual(r.rows.map((u) => [u.from, u.to, u.code]), [[0, 10, "MT"], [20, 30, ""]]);
   assert.equal(mainCode("? FORAGE"), "");
   assert.equal(mainCode("v2j,Si"), "v2j");
+  for (const words of ["Zone de faille", "Sulfures massifs", "Section non decrite"]) assert.equal(mainCode(words), "", words);
+});
+
+test("an entry that only repeats its code is no rock name: the legend keeps the bare code", () => {
+  for (const [code, desc] of [["MT", "MT"], ["I1B", "I1B[gf]"], ["F1", "F1[LA]SP++,CP,PY"], ["v2j", "V2J"]]) assert.equal(shortMeaning({ code, desc, source: "file" }), "", desc);
+  assert.equal(shortMeaning({ code: "QZ", desc: "QZ (quartz vein)", source: "file" }), "QZ (quartz vein)");
+  assert.equal(shortMeaning({ code: "MT", desc: "Overburden", source: "file" }), "Overburden");
+  assert.equal(shortMeaning({ code: "MT", desc: "MT", source: "user" }), "MT"); // typed: the user's own words
+  assert.equal(shortMeaning({ code: "MT", desc: "MT", name: "Till", source: "file" }), "Till");
 });

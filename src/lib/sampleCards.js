@@ -35,7 +35,7 @@ export async function askSampleDownload(which, statusOf = sampleStatus, dispatch
 //   silvertip      9 deep holes with real logs, oriented core and assays, rock / soil / stream samples — rich, but a BC download
 //   harry          37 holes with assays (some interval layers synthesized) — a BC download
 //   woodjam        19 holes, IP and ZTEM — a 10 MB download of the copy GeoStrix hosts (#4322)
-//   qc_rouyn_noranda  geology, 299 structures and 280 hole traces on a terrain (no logs or assays)
+//   qc_rouyn_noranda  geology, 299 structures and 280 holes with rock logs on a terrain (no assays)
 //   wa_lead_zinc   99 holes with assays and SG, plain logs
 //   wa_uranium     430 shallow holes and a gamma log: a specialised flat covered deposit, and heavier
 //   mount_raymond  mapping only (Model from map)
@@ -107,7 +107,7 @@ const SOURCE_LINE = {
   wa_iron: () => tr("WA bedded iron (WAMEX report A119232): 147 shallow holes from 2018, with Geoscience Australia's magnetic grid — nothing synthesized."),
   wa_zinc_copper: () => tr("WA zinc-copper (WAMEX report A77713): 32 holes from 2007 on sulphide prospects in felsic volcanic rocks, with logs and assays, and 157 soil and 46 stream-sediment samples — nothing synthesized."),
   silvertip: () => tr("From BC's public assessment reports, downloaded from the Province's servers the first time you open them (BC's terms do not let GeoStrix include them): Silvertip (report #42807): 9 deep holes from 2024 with logs, oriented core and assays, and rock, soil and stream-sediment samples; Harry (report #37584): 37 holes with collars, lithology and assays; Perk-Rocky (report #42317): 2024 surface mapping (the geological map, structures and outcrop measurements as delivered) on a Copernicus terrain, to model from the map."),
-  qc_rouyn_noranda: () => tr("Rouyn-Noranda (Quebec's SIGEOM, CC BY 4.0): the geology, 299 structural measurements and 280 historical drillhole traces of a 7 km block of the Abitibi, on a terrain, inside the Blake River gravity sample — nothing synthesized."),
+  qc_rouyn_noranda: () => tr("Rouyn-Noranda (Quebec's SIGEOM, CC BY 4.0): the geology, 299 structural measurements and 280 historical drillholes with rock logs of a 7 km block of the Abitibi, on a terrain, inside the Blake River gravity sample — nothing synthesized."),
   wa_lead_zinc: () => tr("WA lead-silver-zinc (WAMEX report A91581): 99 shallow holes from 2010 on a carbonate-hosted deposit, with lithology, weathering, assays and specific gravity — nothing synthesized."),
   wa_uranium: () => tr("WA palaeochannel uranium (WAMEX report A87304, CC BY 4.0): 430 shallow aircore and diamond holes from 2009-2010 through a lignite-bearing palaeochannel, with lithology, alteration, multi-element assays and a downhole gamma / eU3O8 log — nothing synthesized."),
   mount_raymond: () => tr("Mount Raymond (Geological Survey of Canada, Canadian Geoscience Map 71, northern Yukon): 1:50 000 bedrock mapping only — map units, faults, folds and 119 planar measurements on a terrain — nothing synthesized."),
@@ -147,7 +147,7 @@ export const SAMPLE_CONTENTS = {
   // #4322 — Woodjam is downloaded from the copy GeoStrix hosts (its ARIS package is 1.94 GB): 12.2 MB on disk, a 10 MB download
   woodjam: { name: "Woodjam", style: "ipZtem", dir: "woodjam", mb: 12.2, has: { holes: { files: ["collars.csv"], n: 19 }, assays: { files: ["assays.csv"] }, geophysics: { files: ["ztem_inversion_2023.omf"] } }, facts: [["holes", 19], ["assays"], ["ipLines", 6], ["ztem"]] },
   harry: { name: "Harry", style: "gold", dir: "harry_property", mb: 0.6, has: { holes: { files: ["collars.csv"], n: 37 }, assays: { files: ["assay_wide.csv"], n: 6297 } }, facts: [["holes", 37], ["assays"]] },
-  qc_rouyn_noranda: { name: "Rouyn-Noranda", style: "camp", dir: "qc_rouyn_noranda", mb: 0.7, has: { holes: { files: ["collars.csv"], n: 280, traces: true }, mapping: { files: ["geology.zip"] }, terrain: { files: ["terrain_cdem_30m.tif"] } }, facts: [["structures", 299], ["traces", 280], ["geology"]] },
+  qc_rouyn_noranda: { name: "Rouyn-Noranda", style: "camp", dir: "qc_rouyn_noranda", mb: 0.7, has: { holes: { files: ["collars.csv", "litho.csv"], n: 280 }, mapping: { files: ["geology.zip"] }, terrain: { files: ["terrain_cdem_30m.tif"] } }, facts: [["holes", 280], ["logs"], ["structures", 299], ["geology"]] },
   wa_lead_zinc: { name: "WA lead-zinc", style: "carbonate", dir: "wa_lead_zinc", mb: 0.7, has: { holes: { files: ["collars.csv"], n: 99 }, assays: { files: ["assays.csv"], n: 5970 } }, facts: [["holes", 99], ["assays"], ["sg"]] },
   wa_uranium: { name: "WA uranium", style: "palaeochannel", dir: "wa_uranium", mb: 2.2, has: { holes: { files: ["collars.csv"], n: 430 }, assays: { files: ["assays.csv"], n: 9862 }, geophysics: { files: ["gamma.csv"] } }, facts: [["holes", 430], ["assays"], ["gamma"]] },
   mount_raymond: { name: "Mount Raymond", style: "mapSediments", dir: "mount_raymond", mb: 0.6, has: { mapping: { files: ["map_units.shp", "bedding.csv"] }, terrain: { files: ["terrain_cdem_90m.tif"] } }, facts: [["map"], ["structures", 119], ["terrain"]] },

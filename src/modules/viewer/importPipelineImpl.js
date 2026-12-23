@@ -1690,8 +1690,8 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #3107 — its geology, measurements and terrain are loaded by the caller (lib/sampleRegional.js)
     qc_rouyn_noranda: {
       dir: "qc_rouyn_noranda", epsg: 26917, crs: "NAD83 / UTM zone 17N",
-      files: ["collars.csv", "survey.csv"],
-      notice: "Rouyn-Noranda (Quebec's SIGEOM, CC BY 4.0): the geology, 299 structural measurements and 280 historical drillhole traces of a 7 km block of the Abitibi, on a terrain, inside the Blake River gravity sample — nothing synthesized.",
+      files: ["collars.csv", "survey.csv", "litho.csv"],
+      notice: "Rouyn-Noranda (Quebec's SIGEOM, CC BY 4.0): the geology, 299 structural measurements and 280 historical drillholes with rock logs of a 7 km block of the Abitibi, on a terrain, inside the Blake River gravity sample — nothing synthesized.",
     },
     // TASKS.csv #2006 — a research dataset on a LOCAL grid (no CRS): the project keeps it as a local grid; its assays are loaded by the caller (lib/sampleWa.js)
     geomet: {

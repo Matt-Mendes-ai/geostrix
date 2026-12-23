@@ -32,9 +32,9 @@ test("the search reads the name, the style and the facts, case-insensitively", (
   assert.equal(filterSampleRows(rows, new Set(["holes"]), "gold").every((r) => r.has.holes), true);
 });
 
-test("a hole-traces row (Rouyn-Noranda) is a Holes row drawn dashed, and a sample with no assays says so by its missing icon", () => {
+test("Rouyn-Noranda is a Holes row with logs (#5456), and a sample with no assays says so by its missing icon", () => {
   const rn = rows.find((r) => r.id === "qc_rouyn_noranda");
-  assert.ok(rn.has.holes.traces && !rn.has.assays);
+  assert.ok(rn.has.holes.files.includes("litho.csv") && !rn.has.holes.traces && !rn.has.assays);
   assert.ok(filterSampleRows(rows, new Set(["holes"]), "").some((r) => r.id === "qc_rouyn_noranda"));
 });
 
