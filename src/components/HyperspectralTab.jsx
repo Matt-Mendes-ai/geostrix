@@ -98,7 +98,7 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
         });
         made.push({ raster: { ...raster, spectralIndex: { hyperspectral: true, feature, product: kind, bands: win.length, window: [Math.round(wlSel[0]), Math.round(wlSel[wlSel.length - 1])], minDepth: md } }, msg });
       }
-      const note = tr(" Continuum removed over {lo}-{hi} nm ({n} bands): depth = 1 - the lowest value; no wavelength under {min} ({none} of {valid} pixels). {what} Vegetation, water, shadow and 60 m pixels shape it.", { lo: Math.round(wlSel[0]), hi: Math.round(wlSel[wlSel.length - 1]), n: win.length, min: md, none: (stats?.noFeature || 0).toLocaleString(), valid: (stats?.valid || 0).toLocaleString(), what: tr(f.what) });
+      const note = tr(" Continuum removed over {lo}-{hi} nm ({n} bands): depth = 1 - the lowest value; no wavelength under {min} ({none} of {valid} pixels). {what} Vegetation, water, shadow and mixed minerals shape it.", { lo: Math.round(wlSel[0]), hi: Math.round(wlSel[wlSel.length - 1]), n: win.length, min: md, none: (stats?.noFeature || 0).toLocaleString(), valid: (stats?.valid || 0).toLocaleString(), what: tr(f.what) });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       onImport(made.map((m) => m.raster), made.map((m) => m.msg).join(" ") + note);
     } catch (e) { setError(e.message); } finally { setBusy(false); job.end(); } // job: TASKS.csv #3953
