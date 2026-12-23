@@ -10,7 +10,7 @@ import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeRun, getRun, getRunHistory, beginRun, updateRun, endRun, cancelRun, quietFor, formatElapsed } from "../lib/geomlRun.js"; // TASKS.csv #1142
 import { rangeExtraSeconds } from "../lib/geomlBodies.js"; // TASKS.csv #5344 — the P10 - P90 range
-import { RANGE_METHOD } from "../lib/geomlRange.js";
+import { RANGE_METHOD, rangeParams } from "../lib/geomlRange.js";
 import { newResult, setResult, extendResult, getResult } from "../lib/geomlResult.js"; // TASKS.csv #4028 - a run lands in a Result, and the Add buttons put it in the project
 import { planDomain, planGrade, roughTime, INDUCING_CAP, INDUCING_LIMIT_NO_CAP, FOCUS_SPACING, FOCUS_OTHER, gradeRunCounts } from "../lib/geomlPlan.js"; // TASKS.csv #1146; #1312; gradeRunCounts: #5065
 import { useSetTaskProgress, useStartProjectJob } from "../lib/store.jsx"; // useStartProjectJob: TASKS.csv #3953 (stable, like the progress setter)
@@ -273,7 +273,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       // #4019 — the reasons: each missed intercept against the run's block, the fit's causes and the fixes (kept with the run in This session)
       if (intercepts) intercepts.blockM = res.blocks?.cell;
       res.advice = runAdvice({ fit: res.fit, intercepts, blockM: res.blocks?.cell, secs: res.seconds, quality, heldOut, mix: runMix }); res.mix = runMix;
-      // #673 — clip to the range the model LEARNT when the add-on reports it (0.1.2+); 400 m is only training's start
+      // #673 — clip to the transform's longest axis when the add-on reports it (0.1.2+), else training's start; not the model's range (#5346)
       const range = Math.round(res.range?.trained || 400);
       const clip = await clipper(supportIntervals(sent, { exclude: params.exclude_values, spacing: params.train_spacing ?? 5 }), range); // #5051 — the intervals training used; #5052 — along them at its spacing
       await pj.landing(); // TASKS.csv #3953 — into the project it started in (its project gone: throws, and run says nothing more)
@@ -290,7 +290,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const r = clip(blockPoints(b));
       const cells = blockCells(b, r.keep, (i) => b.probability[i]), ucells = blockCells(b, r.keep, (i) => b.uncertainty[i]);
       // TASKS.csv #677 — what produced the model travels with it (panel, exports)
-      const dparams = { tool: "geoML domain model", ...(clip.dropped ? { supportDropped: clip.dropped } : {}) /* #5054 */, ...(follow ? { holesLeftOutByHoleList: hiddenCount } : {}) /* #1315 */, ...(sizing ? { sizing } : {}) /* #1146 */, ...(plan?.denseOn ? { denseNearUnit: { spacingM: FOCUS_SPACING, otherPoints: FOCUS_OTHER } } : {}), ...(res.held_out ? { heldOutCheck: res.held_out } : {}) /* #1312 */, ...(intercepts ? { interceptsLogged: intercepts.logged, interceptsReached: intercepts.reached, interceptsMissed: intercepts.missed.slice(0, 500).map((m) => `${m.hole_id} ${+m.from.toFixed(2)}-${+m.to.toFixed(2)} m`) } : {}) /* #1318 */, unitCodes: [...unit], leftOut: [...leaveOut].filter((v) => !unit.has(v)), model: deep ? "deep (fold-following)" : "stationary", quality: QUALITY[quality].label, ...QUALITY[quality].domain, startingRangeM: res.range?.start ?? range, trainedRangeM: res.range?.trained ?? null, trend: trend?.name || null, addonVersion: st?.version || null, trainingPoints: res.training_points, contacts: res.contacts, generatedAt: new Date().toISOString() };
+      const dparams = { tool: "geoML domain model", ...(clip.dropped ? { supportDropped: clip.dropped } : {}) /* #5054 */, ...(follow ? { holesLeftOutByHoleList: hiddenCount } : {}) /* #1315 */, ...(sizing ? { sizing } : {}) /* #1146 */, ...(plan?.denseOn ? { denseNearUnit: { spacingM: FOCUS_SPACING, otherPoints: FOCUS_OTHER } } : {}), ...(res.held_out ? { heldOutCheck: res.held_out } : {}) /* #1312 */, ...(intercepts ? { interceptsLogged: intercepts.logged, interceptsReached: intercepts.reached, interceptsMissed: intercepts.missed.slice(0, 500).map((m) => `${m.hole_id} ${+m.from.toFixed(2)}-${+m.to.toFixed(2)} m`) } : {}) /* #1318 */, unitCodes: [...unit], leftOut: [...leaveOut].filter((v) => !unit.has(v)), model: deep ? "deep (fold-following)" : "stationary", quality: QUALITY[quality].label, ...QUALITY[quality].domain, ...rangeParams(res.range, range), trend: trend?.name || null, addonVersion: st?.version || null, trainingPoints: res.training_points, contacts: res.contacts, generatedAt: new Date().toISOString() };
       R.voxel("blocks", { name: `geoML — P(${name})`, source: "geoml", cells, min: 0, max: 1, colorMode: "continuous", stops: PROB_STOPS, threshold: 0.5, opacity: 0.6, params: { ...dparams, value: "probability of the unit (0-1)" } });
       const um = ucells.reduce((m, c) => Math.max(m, c.value), 0);
       R.voxel("blocks", { name: `geoML — uncertainty (${name})`, source: "geoml", cells: ucells, min: 0, max: um, colorMode: "continuous", stops: sequentialStops(0, um), visible: false, params: { ...dparams, value: "uncertainty of the indicator" } });
@@ -352,7 +352,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const R = newResult(gradeLabel, "grade"); // TASKS.csv #4028
       const b = res.blocks;
       checkBlocks(b, ["prediction"]); // #741 (p10 / p90 are optional)
-      const range = Math.round(res.range?.trained || 150); // #673 — the learnt range (0.1.2+), else training's start
+      const range = Math.round(res.range?.trained || 150); // #673, #5346 — as for a unit, above
       const gclip = await clipper(samples, range), r = gclip(blockPoints(b));
       await pj.landing(); // TASKS.csv #3953 — into the project it started in (its project gone: throws, and run says nothing more)
       const keep = r.keep.map((k, i) => k && Number.isFinite(b.prediction[i])); // a spread only where there is a grade
@@ -365,7 +365,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       // "not a resource" statement go with it (exporters treat source "geoml" like estimate-*). #678 — the number of
       // simulations behind P10 / P90 is stated (20 draws gave P10 a 47 % relative error at a grade CV of 131 %).
       const nsim = QUALITY[quality].grade.simulations;
-      const gparams = { tool: "geoML grade model", element, unit: el?.unit || null, quality: QUALITY[quality].label, compositeLengthM: gq.composite, ...gradeRunCounts(res, QUALITY[quality].grade) /* #5065 */, blockSizeM: b.cell, simulations: nsim, startingRangeM: res.range?.start ?? range, trainedRangeM: res.range?.trained ?? null, kernel: res.kernel || "gaussian" /* #4106: an add-on before 0.1.7 used geoML's default */, trend: trend?.name || null, sampleIntervals: samples.length, composites: res.composites, qaqcExcluded: all.length - regular.length, addonVersion: st?.version || null, generatedAt: new Date().toISOString() };
+      const gparams = { tool: "geoML grade model", element, unit: el?.unit || null, quality: QUALITY[quality].label, compositeLengthM: gq.composite, ...gradeRunCounts(res, QUALITY[quality].grade) /* #5065 */, blockSizeM: b.cell, simulations: nsim, ...rangeParams(res.range, range), kernel: res.kernel || "gaussian" /* #4106: an add-on before 0.1.7 used geoML's default */, trend: trend?.name || null, sampleIntervals: samples.length, composites: res.composites, qaqcExcluded: all.length - regular.length, addonVersion: st?.version || null, generatedAt: new Date().toISOString() };
       R.voxel("blocks", { name: `geoML — ${element}${unitTxt}`, source: "geoml", cells, min, max, colorMode: "continuous", stops: gradeStops(min, max) /* #702 — the same ramp an IDW estimate gets */, threshold: p75, opacity: 0.6, params: { ...gparams, value: "predicted grade (back-transformed mean)" } });
       // TASKS.csv #4017 (b) — closed shells at the cut-offs, from the predicted grade (and the P10 / P90 of its simulations), cut at the ground like the Grade shell
       const cuts = !shellsOn ? [] : typedCuts.blank ? (gradePlan?.cutSuggestion?.first ? [gradePlan.cutSuggestion.first] : []) : typedCuts.cutoffs; // #5057

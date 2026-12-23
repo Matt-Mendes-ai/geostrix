@@ -7,6 +7,7 @@ const LABELS = {
   gempyCO: "GemPy covariance at lag zero (c_o)", gempyRange: "GemPy potential-field range", gempyRangeDefault: "GemPy default range",
   gempyRangeMultiplier: "Range multiplier", engineDtype: "Engine precision", surfaceDetail: "Surface detail (octree level)",
   sourcePoints: "Contact points", orientations: "Orientations", relation: "Unit relationship", resolution: "Model grid (cells)",
+  rangeInUseM: "Range in use (m)", blocksWithinM: "Blocks within (m of a sample)", // #5346
 };
 const SKIP = new Set(["generatedAt", "builtAt", "importedAt", "extentOrigin"]);
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
@@ -23,9 +24,12 @@ export function extentText(params) {
   return { label: params.anisotropy ? "Model extent (solve frame: from the scene origin, warped by the trend)" : "Model extent (solve frame: from the scene origin)", text: e.join(", ") };
 }
 
+// TASKS.csv #5346 — a geoML model saved before kept that distance as "trainedRangeM", which it is not: named for what it is wherever it is shown or exported
+export const rangeNamed = (params) => (params?.trainedRangeM === undefined ? params : Object.fromEntries(Object.entries(params).map(([k, v]) => [k === "trainedRangeM" ? "blocksWithinM" : k, v])));
+
 export function paramRows(params) {
   const out = [];
-  for (const [k, v] of Object.entries(params || {})) {
+  for (const [k, v] of Object.entries(rangeNamed(params) || {})) {
     if (SKIP.has(k) || v === null || v === undefined) continue;
     if (k === "extent") { const x = extentText(params); if (x) out.push({ key: k, ...x }); continue; }
     out.push({ key: k, label: keyLabel(k), text: k === "engineDtype" ? PRECISION[v] || String(v) : valueText(v) });

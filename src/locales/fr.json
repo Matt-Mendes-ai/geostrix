@@ -9760,6 +9760,8 @@
   "GemPy covariance at lag zero (c_o)": "Covariance GemPy au pas zéro (c_o)",
   "GemPy potential-field range": "Portée du champ de potentiel GemPy",
   "GemPy default range": "Portée par défaut de GemPy",
+  "Range in use (m)": "Portée utilisée (m)",
+  "Blocks within (m of a sample)": "Blocs à moins de (m d'un échantillon)",
   "Range multiplier": "Multiplicateur de portée",
   "Engine precision": "Précision du moteur",
   "Surface detail (octree level)": "Détail de la surface (niveau d’octree)",

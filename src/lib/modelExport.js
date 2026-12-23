@@ -16,7 +16,7 @@ import { arrMin, arrMax } from "./arrayStats.js";
 import { ubcOctreeFromCells } from "./ubcOctree.js"; // TASKS.csv #324 follow-up
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #529
 import { NOT_A_RESOURCE_SOURCE, coarsenedText } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
-import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
+import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
 
 export const UBC_NODATA = -99999;
 const key = (v) => Math.round(v * 1000); // mm keys: cell centres from float32 storage are not bit-identical
@@ -125,7 +125,7 @@ export function depthSliceTiffs(cells, t, epsg, field = "value") {
 }
 
 export function provenanceText(model, t, files, epsg, notes) {
-  const p = figuresOff() ? withoutFigures(model.params || {}) : model.params || {}; // TASKS.csv #5334
+  const p = rangeNamed(figuresOff() ? withoutFigures(model.params || {}) : model.params || {}); // TASKS.csv #5334, #5346
   return [
     `GeoStrix model export — ${new Date().toISOString()}`,
     `Model: ${model.name}`,
