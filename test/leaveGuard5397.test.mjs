@@ -148,3 +148,19 @@ test("a table that cannot be applied stops the save and says why", async () => {
   assert.equal(unsavedHeld(), true, "the edits are still in the table");
   await t.unmount();
 });
+
+// Seen in the app: Ctrl+S with the question up saved the table and left "The table has unsaved changes." standing over it.
+test("Save while the table's question is up takes the question down; the table stays open", async () => {
+  const t = await table();
+  await t.type("600");
+  await t.escape();
+  assert.equal(asked.length, 1);
+  let taken = false;
+  asked[0].onGone = () => { taken = true; }; // what the host does with it
+  let go;
+  await act(async () => { go = await readyForFile("save-project", {}); });
+  assert.deepEqual([go, taken, t.seen.saved[0].x, t.seen.closed], [true, true, 600, 0]);
+  await t.escape();
+  assert.equal(t.seen.closed, 1, "nothing is unsaved: it closes without asking");
+  await t.unmount();
+});
