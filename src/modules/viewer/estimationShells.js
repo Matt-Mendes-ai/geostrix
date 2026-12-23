@@ -27,7 +27,7 @@ function worldShell(sf, mesh, o) {
   const idx = geom.index ? geom.index.array : Uint32Array.from({ length: n }, (_, i) => i);
   // TASKS.csv #896 — a unit volume says the block size it was counted at (#877; before that only the cell volume)
   const bs = largestBlockSide(sf.params?.blockSizeM) || (sf.params?.cellVolumeM3 ? Math.cbrt(sf.params.cellVolumeM3) : null);
-  const out = { id: sf.id, name: sf.name, positions: w, indices: idx, type: sf.type, params: sf.params || null, ...(sf.type === "unit_volume" && bs ? { blockSizeM: +bs.toFixed(2) } : {}) }; // type / params: #1725
+  const out = { id: sf.id, name: sf.name, positions: w, indices: idx, type: sf.type, params: sf.params || null, ...(sf.type === "unit_volume" && bs ? { blockSizeM: +bs.toFixed(2) } : {}), ...(sf.closure ? { closure: sf.closure } : {}) }; // type / params: #1725; closure: #5540, volumeWithheld reads it
   cache.set(geom, { sf, ox: o.x, oy: o.y, oz: o.z, version: attr.version, pos, out });
   return out;
 }

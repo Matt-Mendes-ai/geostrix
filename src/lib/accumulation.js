@@ -3,6 +3,7 @@
 // rules (lib/geochem.js computeBestIntercepts: cut-off, minimum length, internal dilution), its top and base RL; then a 2D estimate of GT
 // and thickness on a plan grid (inverse distance), a contour at a GT cut-off the user types, and area x GT x density = metal. Lighter than
 // a block model, so it suits modest hardware. Pure: no DOM.
+import { hullOf, hullDistance } from "./thicknessCap.js"; // TASKS.csv #5540
 import { interceptSampledM, interceptGradeLength, unitBasis, LOI } from "./geochem.js";
 import { CALC_PRESETS } from "./calcElement.js";
 import { metalOf } from "./gradeTonnage.js";
@@ -217,6 +218,28 @@ export function planSummary(grid, cutoffGT, density, unit) {
   }
   const tonnes = rho ? vol * rho : null;
   return { nodes, areaM2: area, volumeM3: vol, tonnes, meanGrade: vol > 0 ? gtArea / vol : null, metal: rho && m ? gtArea * rho * m.factor : null, metalUnit: m ? m.unit : null, meanThicknessM: area > 0 ? vol / area : null };
+}
+
+// TASKS.csv #5540 — the grid runs half a search past the outer holes: on holes 50 m apart a third of the tonnes were out there and nothing said so. The share
+// of the volume at or above the cut-off that lies outside the outline (convex hull) of `holes` [{ x, y }], and how far out it goes -> { share, farM } | null
+export function outsideHoles(grid, cutoffGT, holes) {
+  const H = hullOf([...new Map((holes || []).map((p) => [`${p.x},${p.y}`, [p.x, p.y]])).values()]);
+  if (!grid || !H.length) return null;
+  let all = 0, out = 0, farM = 0;
+  for (let k = 0; k < grid.gt.length; k++) {
+    const g = grid.gt[k], t = grid.thickness[k] || 0;
+    if (!Number.isFinite(g) || g < cutoffGT || !(t > 0)) continue;
+    const d = hullDistance(H, grid.x0 + (k % grid.nx) * grid.cell, grid.y0 + Math.floor(k / grid.nx) * grid.cell);
+    all += t;
+    if (d > 0) { out += t; farM = Math.max(farM, d); }
+  }
+  return all > 0 ? { share: out / all, farM } : null;
+}
+// the metal as it is read: tonnes from a million grams, kilograms from a thousand, three figures (2.04 t of Pt read '2 t', beside gold in grams) -> { v, u }
+export function metalAmount(metal, unit) {
+  if (metal == null || !Number.isFinite(metal)) return null;
+  const [v, u] = unit !== "g" ? [metal, unit || ""] : metal >= 1e6 ? [metal / 1e6, "t"] : metal >= 1e3 ? [metal / 1e3, "kg"] : [metal, "g"];
+  return { v: Math.abs(v) >= 1000 ? Math.round(v) : Number(v.toPrecision(3)), u };
 }
 
 // marching squares: the segments where the grid's `values` cross `level` (no segment through a NaN cell) -> [[x1, y1, x2, y2]]

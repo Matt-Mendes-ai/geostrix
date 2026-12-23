@@ -66,6 +66,7 @@ export function shellResult(surface, volume) {
     beyond, beyondLevel: beyond == null ? null : beyond >= 0.5 ? "high" : beyond >= 0.05 ? "some" : "low", // the run's own thresholds (#2757: a notice from 5 %, an error from 50 %)
     interpolated: total ? (Number(sc.interpolated) || 0) / total : null,
     volumeM3: volume && volume.watertight && Number.isFinite(volume.volumeM3) && !volumeWithheld(surface) ? volume.volumeM3 : null, open: !!volume && !volume.watertight,
+    partly: surface?.closure === "artificial" && !volumeWithheld(surface) && !!volume?.watertight, // #5540 — a figure that rests on the radius says so, as the card does
     withheld: volumeWithheld(surface), wallShare: p.wallShare != null || p.wallAreaShare != null ? wallShareOf(surface) : null, // #4257
     okCounts: p.okCounts || null,
     // TASKS.csv #4217 (Kendal review) — what the volume hangs on, from the run's own record (params.alongHoles, #3785 / #3876): the share held by one hole, and

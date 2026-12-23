@@ -1008,7 +1008,7 @@ export default [
     ],
     warnings: [
       { says: "Type the intercepts' cut-off: none is chosen for you.", do: "Type the cut-off you would quote for the deposit." },
-      { says: "Type the GT cut-off for the contour and the totals: none is chosen for you.", do: "Type a GT cut-off in the units shown beside it." },
+      { says: "Type the GT cut-off for the contour and totals.", do: "Type a GT cut-off in the units shown beside it." },
       { says: "21 hole(s) with an intercept at 2 %; 8 hole(s) assayed for Zn with none (read as 0 in the plan estimate). …", do: "If most are barren, check the cut-off before reading the contours." },
       { says: "1,420 of 1,800 nodes estimated (25 m cells, 75 m search, …).", do: "Raise the search if a body is blank, but never across separate prospects." },
       { says: "A weak or nugget-dominated fit: kriging adds little over inverse distance here.", do: "Use inverse distance squared." },

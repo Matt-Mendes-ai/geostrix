@@ -277,6 +277,7 @@ import { mineralBarColour } from "../lib/traceBarsData.js"; // TASKS.csv #3943
 import { isAreaBoundary } from "../lib/areaBoundary.js"; // TASKS.csv #1466; #3159: not boundaryImport.js (the vector / CRS import code)
 import { groupShapefileParts, codeList } from "../lib/viewer/importHelpersCore.js"; // TASKS.csv #445 step 3; groupShapefileParts #600; codeList #1650
 import { useImportPipeline } from "./viewer/useImportPipeline.js"; // TASKS.csv #445 step 3
+import { usePerProject } from "./viewer/usePerProject.js"; // TASKS.csv #5540
 import { useTabNotices } from "../lib/useTabNotices.js"; // TASKS.csv #1203
 import { categoryColor, categoryLabel } from "../lib/layers.js"; // TASKS.csv #1289
 import { useIdentify } from "./viewer/useIdentify.js"; // TASKS.csv #1324
@@ -1193,6 +1194,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [numericMinHoles, setNumericMinHoles] = useState(2);   // TASKS.csv #258 - min distinct holes
   const [numericIncludeQAQC, setNumericIncludeQAQC] = useState(false); // TASKS.csv #266
   const [numericPadding, setNumericPadding] = useState(25);
+  usePerProject(viewerUiStateSeq, store.activeTabId, [[numericCellSize, setNumericCellSize, NUMERIC_CELL_DEFAULT], [numericCellHeight, setNumericCellHeight, ""], [numericFlatReach, setNumericFlatReach, ""], [numericSearchRadius, setNumericSearchRadius, GRADE_SHELL_SEARCH_DEFAULT],
+    [numericCloseShell, setNumericCloseShell, false], [numericPadding, setNumericPadding, 25], [numericCapValue, setNumericCapValue, NaN], [numericVariogram, setNumericVariogram, { model: "spherical", nugget: "", sill: "", range: "" }]]); // TASKS.csv #5540
   const [numericBusy, setNumericBusy] = useState(false);
   // Bug-hunt pass: bumped once by the three.js init effect right after sceneRef.current is set, purely
   // so effects that guard on `sceneRef.current` (like the custom-layers rebuild effect below, which is

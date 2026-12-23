@@ -45,7 +45,7 @@ export function shellBlockModel(rec, { surfaces = [], sameProject = () => true, 
     name: `${s.name} — cells`, source: "grade-shell-cells", cells,
     ...(grades && lo <= hi ? { min: lo, max: hi, colorMode: "continuous", stops: gradeStops(lo, hi) } : {}),
     params: {
-      tool: "Grade shell", shell: s.name, element: rec.element, unit, cutoff: rec.cutoff,
+      tool: "Grade shell", shell: s.name, element: rec.element, unit, cutoff: rec.cutoff, ...(s.closure === "artificial" ? { closedAtSearch: true } : {}), // #5540: Grade-tonnage says so
       cells: "the shell's own grid nodes at or above its cut-off, after its ground cut: each block one cell of that grid",
       value: grades ? `${rec.element} (${unit}): the shell's interpolated grade at the cell` : "1 inside the shell (it has an envelope area: a probability field, so no grade per cell)",
       note: "A picture of where the grade is, not a resource estimate.", generatedAt: new Date().toISOString(),
