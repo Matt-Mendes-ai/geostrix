@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createCorrelationClient, CORRELATION_WORKER_FROM, buildColumns } from "../lib/correlationClient.js"; // TASKS.csv #3032; buildColumns: #3125
+import { createCorrelationClient, correlationOffThread, inSlices /* #5437 */, buildColumns } from "../lib/correlationClient.js"; // TASKS.csv #3032; buildColumns: #3125
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // TASKS.csv #2351
 import { X, Download } from "./icons.js";
 import { valueIn, elementOptionLabel } from "../lib/geochem.js"; // elementOptionLabel: #2914
@@ -24,6 +24,7 @@ import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 // row missing ANY element (which would often gut the dataset down to almost nothing).
 const METHOD_LABEL = { spearman: "Spearman rank", log: "Pearson on log10 values (values ≤ 0 left out)", pearson: "Pearson on raw values" };
 const MIN_PAIRS = 10;
+const whole = new Intl.NumberFormat(); // #5437 — toLocaleString()'s text; 4,096 calls of that took 0.15 s
 
 // Diverging red(-1) - white(0) - blue(+1) scale, a common convention for correlation heatmaps.
 function cellColor(r) {
@@ -97,9 +98,9 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
     if (!caches.lt[s]) caches.lt[s] = Uint8Array.from(assays, (a) => (isBelowDetection(a, s) ? 1 : 0));
     if (!caches.cols[s]) caches.cols[s] = assays.map((a, i) => (detectedOnly && caches.lt[s][i] ? null : valueIn(a, s, "ppm", elementUnits)));
   });
-  // TASKS.csv #3032 (split from #2904) — above CORRELATION_WORKER_FROM rows the matrix is computed in a worker (27 elements on 147,891 samples
-  // froze the window about 2 s): the table keeps the last answer, says how far the new one is, and the export waits for it
-  const big = assays.length > CORRELATION_WORKER_FROM;
+  // TASKS.csv #3032 (split from #2904) — a large matrix is computed in a worker (27 elements on 147,891 samples froze the window about 2 s): the
+  // table keeps the last answer, says how far the new one is, and the export waits for it. #5437 — large by what the choice still costs, not rows alone
+  const big = useMemo(() => correlationOffThread(assays.length, symbols, method, caches), [assays, symbols, method, caches]);
   const syncMatrix = useMemo(() => {
     if (big) return null;
     ensureCols();
@@ -125,7 +126,9 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
   }, [big, matrixKey, caches]); // buildColumns reads symbols / caches / assays / detectedOnly (caches follow assays, units and detectedOnly)
   const matrix = big ? (asyncMatrix && asyncMatrix.caches === caches && asyncMatrix.key === matrixKey ? asyncMatrix.m : null) : syncMatrix;
   // while a new answer is on its way, the cells the last one holds (same rows and method) are shown; the others read '…'
-  const shown = matrix || (asyncMatrix && asyncMatrix.caches === caches && asyncMatrix.key.split("|")[0] === method ? asyncMatrix.m : null);
+  const last = useRef(null); // #5437 — from either route
+  useEffect(() => { if (matrix) last.current = { caches, method, m: matrix }; }, [matrix, caches, method]);
+  const shown = matrix || (last.current && last.current.caches === caches && last.current.method === method ? last.current.m : null);
   // pairs where both values are present and at least one is below detection (0 when detected pairs only)
   // TASKS.csv #3232 — each cell read every row (66 cells x 147,000 rows: about 270 ms on the table's first render, with no value below
   // detection at all): each element's below-detection rows are listed once, and a pair reads only those. Nothing is cached for a pair
@@ -138,22 +141,63 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
     caches.pairs.set(key, r);
     return r;
   };
-  const ltPairs = (a, b) => {
-    const key = `ltpair|${method}|${a < b ? a : b}|${a < b ? b : a}`; // #4921 — the pairs counted are the method's
-    let k = caches.pairs.get(key);
-    if (k != null) return k;
-    const ca = caches.cols[a], cb = caches.cols[b], la = caches.lt[a], lb = caches.lt[b];
-    if (!ca || !cb || !la || !lb) return 0;
-    k = belowDetectionPairs(ca, cb, la, ltRows(a), ltRows(b), method);
-    caches.pairs.set(key, k);
-    return k;
-  };
+  const ltKey = (a, b) => `ltpair|${method}|${a < b ? a : b}|${a < b ? b : a}`; // #4921 — the pairs counted are the method's
+  const ltPairs = (a, b) => caches.pairs.get(ltKey(a, b)) || 0;
+  // TASKS.csv #5437 — counted in slices once the matrix is there (64 elements, a third of 20,000 rows flagged: half a second inside the render)
+  const [counted, setCounted] = useState(null);
+  useEffect(() => {
+    if (!matrix) return undefined;
+    let stopped = false;
+    const todo = symbols.flatMap((a, i) => symbols.slice(i + 1).filter((b) => !caches.pairs.has(ltKey(a, b)) && caches.lt[a] && caches.lt[b]).map((b) => [a, b]));
+    if (todo.length) inSlices(todo.length, (i) => { const [a, b] = todo[i]; caches.pairs.set(ltKey(a, b), belowDetectionPairs(caches.cols[a], caches.cols[b], caches.lt[a], ltRows(a), ltRows(b), method)); }, () => stopped).then((done) => { if (done) setCounted({}); });
+    return () => { stopped = true; };
+  }, [matrix, caches]); // the matrix is this choice's: symbols and method follow it
   const anyLt = useMemo(() => symbols.some((s) => caches.lt[s]?.some((x) => x)), [symbols, caches, matrix]);
   // TASKS.csv #3748 — the file's half-limit floor, read as Grade statistics reads it: an element mostly on one value gives coefficients about the detection limit
-  const onFloor = useMemo(() => floorElements(assays, symbols, elementUnits), [assays, symbols, elementUnits]);
+  // TASKS.csv #5437 — each element read once per set of rows, in slices (every tick read all of them again: 1.4 s for 64 elements on 20,000 rows)
+  const floors = useMemo(() => new Map(), [assays, elementUnits]);
+  const [floorsRead, setFloorsRead] = useState(null);
+  useEffect(() => {
+    let stopped = false;
+    const todo = symbols.filter((s) => !floors.has(s));
+    inSlices(todo.length, (i) => floors.set(todo[i], floorElements(assays, [todo[i]], elementUnits)[0] || null), () => stopped).then((done) => { if (done) setFloorsRead({ floors }); });
+    return () => { stopped = true; };
+  }, [symbols, floors]);
+  const onFloor = useMemo(() => (floorsRead?.floors === floors ? symbols.map((s) => floors.get(s)).filter(Boolean).sort((a, b) => b.share - a.share) : []), [floorsRead, floors, symbols]);
 
   // TASKS.csv #4194 (9) — "199 surface samples" over a matrix of 194 that have a result: the samples counted are those holding a result for at least one of the elements shown
   const surfaceWithResults = useMemo(() => (surface ? assays.filter((a) => symbols.some((s) => a.values?.[s] != null)).length : assays.length), [surface, assays, symbols]);
+  // TASKS.csv #5437 — the cells are made again only when they change (64 elements are 4,096 of them, drawn anew at every progress step)
+  const matrixTable = useMemo(() => (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }}>
+        <thead>
+          <tr>
+            <th style={cornerCell} />
+            {symbols.map((s) => <th key={s} style={headCell}>{s}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {symbols.map((a) => (
+            <tr key={a}>
+              <th style={rowHead}>{a}</th>
+              {symbols.map((b) => {
+                const cellV = shown?.[a]?.[b];
+                if (!cellV) return <td key={b} style={{ padding: "4px 6px", textAlign: "center", color: "var(--color-text-muted)" }}>…</td>; // #3032 — not computed yet
+                const { r, n } = cellV;
+                const thin = n < MIN_PAIRS, k = a === b ? 0 : ltPairs(a, b);
+                return (
+                  <td key={b} title={tr("{a} vs {b}: r = {v} (n = {n} pairs{v2})", { a, b, v: r == null ? "n/a" : r.toFixed(3), n, v2: (thin ? tr(", too few to trust") : "") + (k ? tr(", {k} of them with a below-detection value", { k: whole.format(k) }) : "") /* #2505 */ })} style={{ ...cell, background: thin ? cellColor(null) : cellColor(r), color: thin ? "var(--color-text-faint)" : cell.color }}>
+                    {r == null ? "—" : r.toFixed(2)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ), [symbols, shown, counted, caches, method]);
   const exportCSV = () => {
     const { rows, nRows } = correlationRows(symbols, matrix); // #1083 — rows in lib, tested
     // TASKS.csv #405 — the file says what it is: method, QAQC handling, pairwise n.
@@ -210,34 +254,7 @@ export default function CorrelationMatrix({ assays: assaysIn, assayElements: ass
           {symbols.length < 2 ? (
             <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("Select at least 2 elements to compute a correlation matrix.")}</div>
           ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)" }}>
-                <thead>
-                  <tr>
-                    <th style={cornerCell} />
-                    {symbols.map((s) => <th key={s} style={headCell}>{s}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {symbols.map((a) => (
-                    <tr key={a}>
-                      <th style={rowHead}>{a}</th>
-                      {symbols.map((b) => {
-                        const cellV = shown?.[a]?.[b];
-                        if (!cellV) return <td key={b} style={{ padding: "4px 6px", textAlign: "center", color: "var(--color-text-muted)" }}>…</td>; // #3032 — not computed yet
-                        const { r, n } = cellV;
-                        const thin = n < MIN_PAIRS;
-                        return (
-                          <td key={b} title={tr("{a} vs {b}: r = {v} (n = {n} pairs{v2})", { a, b, v: r == null ? "n/a" : r.toFixed(3), n, v2: (thin ? tr(", too few to trust") : "") + (a !== b && ltPairs(a, b) ? tr(", {k} of them with a below-detection value", { k: ltPairs(a, b).toLocaleString() }) : "") /* #2505 */ })} style={{ ...cell, background: thin ? cellColor(null) : cellColor(r), color: thin ? "var(--color-text-faint)" : cell.color }}>
-                            {r == null ? "—" : r.toFixed(2)}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            matrixTable
           )}
 
           {progress && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Computing the correlations: {done} of {total} pairs…", { done: progress.done, total: progress.total })}</div>}{/* #3032 */}

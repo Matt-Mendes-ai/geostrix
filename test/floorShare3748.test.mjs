@@ -38,7 +38,7 @@ test("floorInputs: a ratio of the floor element counts the rows that use the flo
 test("wiring: the panel, the correlation header and the calc notice read it; Compositing offers every element", () => {
   const rd = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   assert.match(rd("components/McdAnomalyPanel.jsx"), /defaultMcdElements\(pool, elements, \{ floorShare: \(s\) => floors\.get\(s\)\?\.share \|\| 0 \}\)/);
-  assert.match(rd("components/CorrelationMatrix.jsx"), /const onFloor = useMemo\(\(\) => floorElements\(assays, symbols, elementUnits\)/);
+  assert.match(rd("components/CorrelationMatrix.jsx"), /floors\.set\(todo\[i\], floorElements\(assays, \[todo\[i\]\], elementUnits\)\[0\]/); // #5437: each element once, in slices
   assert.match(rd("modules/GeochemModule.jsx"), /const fl = floorInputs\(assays, r\.element\.calculated\.expr/);
   const c = rd("components/CompositingModal.jsx");
   assert.doesNotMatch(c, /\.slice\(0, 16\)/);
