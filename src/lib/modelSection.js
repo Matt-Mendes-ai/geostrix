@@ -56,17 +56,24 @@ export function sectionPixels(grid, units, colorOf) {
   grid.nodes.forEach((n, k) => {
     const u = units[k];
     if (u == null) return;
-    const [r, g, b] = hexRgb(colorOf(u));
+    const [r, g, b] = cssRgb(colorOf(u)) || [128, 128, 128];
     const o = (n.j * grid.nx + n.i) * 4;
     px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
   });
   return px;
 }
 
-const hexRgb = (c) => {
-  const h = String(c || "").replace("#", "");
-  const v = parseInt(h.length === 3 ? h.split("").map((s) => s + s).join("") : h, 16);
-  return Number.isFinite(v) ? [(v >> 16) & 255, (v >> 8) & 255, v & 255] : [128, 128, 128];
+// TASKS.csv #5526 — a unit's colour as [r, g, b]: "#rgb" / "#rrggbb", or the "hsl(h, s%, l%)" lib/layers.js gives past its palette
+export const cssRgb = (c) => {
+  const m = /^hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/i.exec(String(c || "").trim());
+  if (m) {
+    const h = +m[1], l = +m[3] / 100, a = (+m[2] / 100) * Math.min(l, 1 - l);
+    return [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+  }
+  const x = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c || "").trim());
+  if (!x) return null;
+  const v = parseInt(x[1].length === 3 ? x[1].replace(/./g, "$&$&") : x[1], 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 };
 
 // The block's horizontal and vertical cell size: finer sampling of the block than this adds nothing

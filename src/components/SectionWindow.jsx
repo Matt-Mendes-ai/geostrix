@@ -14,6 +14,7 @@ import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 —
 import { placeLabels, leaderEnd, resolveLabels, labelWidth, shortSurfaceName, pierceLabelIndices, collarGapPx, gradeBarMax, collarLabelsCrowded, traceMidPx /* #4171 */ } from "../lib/sectionLabels.js"; // TASKS.csv #823; short pierce labels: #2705
 import { groupSectionLegend, sectionAssayLegend, sectionMineralLegend, sectionModelLegend, rampRows, ribbonOrder, ribbonLayers } from "../lib/sectionLegend.js"; // TASKS.csv #1128 — the key goes to Layout, grouped; #1475
 import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization group name
+import { cssRgb } from "../lib/modelSection.js"; // TASKS.csv #5526
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // sectionKeyFurniture: TASKS.csv #2523
 import { sectionPath, atDistance, liftedPieces } from "../lib/sectionPath.js"; // TASKS.csv #3678
@@ -1705,11 +1706,9 @@ function niceTicks(min, max, count) {
 }
 
 // TASKS.csv #1373 — a darker shade of a surface's colour for its label (55 % of each channel), so a yellow or pale line's name reads on white
-function darker(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-  if (!m) return "#1a2028";
-  const v = parseInt(m[1], 16), ch = (s) => Math.round(((v >> s) & 255) * 0.55);
-  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+function darker(color) {
+  const c = cssRgb(color);
+  return c ? `rgb(${c.map((v) => Math.round(v * 0.55)).join(", ")})` : "#1a2028";
 }
 // TASKS.csv #2523 — the section's key under the drawing: the grouped rows a Layout snapshot carries (#1128), switchable
 function SectionKey({ rows, shown, onToggle }) {
