@@ -28,6 +28,7 @@ export async function importOmfFile(file, env) {
   // the coordinate system, once per project
   if (!project?.crsSet && !project?.localGrid) {
     await requestProjectCrs(tr("{name}: an OMF gives coordinates but not the coordinate system they are in. Choose it: it becomes the project's, and the next import uses it.", { name: file.name }));
+    if (gone()) return { added: 0 }; // #5436
   }
   say(infoNotice(tr("Reading {name} ({mb} MB)…", { name: file.name, mb: fmtNum(Math.max(0.1, Math.round(mb * 10) / 10)) })));
   let res;

@@ -17336,5 +17336,6 @@
   "{file} is newer than this copy.": "{file} أحدث من هذه النسخة.",
   "Open the saved file": "فتح الملف المحفوظ",
   "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول.",
-  "Another project was opened: what was still waiting to be imported was left out.": "فُتح مشروع آخر: تُرك ما كان لا يزال بانتظار الاستيراد."
+  "Another project was opened: what was still waiting to be imported was left out.": "فُتح مشروع آخر: تُرك ما كان لا يزال بانتظار الاستيراد.",
+  "{what}: not finished, and not saved.": "{what}: لم يكتمل ولم يُحفظ."
 }

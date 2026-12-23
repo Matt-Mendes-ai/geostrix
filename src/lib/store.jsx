@@ -1606,7 +1606,7 @@ export function StoreProvider({ children }) {
   const [sampleRequest, setSampleRequest] = useState(null);
   const hasWorkRef = useRef(false); // set below, where hasWork is computed
   const requestSampleProject = useLatestCallback(async (which) => {
-    if (!(await leaveProjectWindows())) return; // #5435 — an empty tab takes the sample itself
+    if (!(await leaveProjectWindows())) return false; // #5435 — an empty tab takes the sample itself; false: #5436
     if (hasWorkRef.current && (await newWorkspaceTab()) === false) return; // #2620 — the new tab was cancelled: never load the sample over this project
     setSampleRequest({ which, seq: Date.now() });
   });
@@ -1821,7 +1821,7 @@ export function StoreProvider({ children }) {
       if (!told && !quiet) { told = true; setJobNotes((p) => [...p.slice(-2), { id: `batch_${Date.now()}`, level: "warning", text: tr("Another project was opened: what was still waiting to be imported was left out.") }]); }
       return true;
     };
-  }, [getProjectToken, isSameProject]);
+  }, []); // both stable
   // After each render: the shown tab holds the live key; a key no tab holds any more is a project closed (its tab gone) or replaced (its tab holds
   // another now: File > Open into the empty tab, a reprojection): its jobs are cancelled. Then the jobs waiting for the shown project land.
   useLayoutEffect(() => {

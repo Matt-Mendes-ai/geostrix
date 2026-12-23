@@ -1254,8 +1254,10 @@ export function makeImportPipeline(ctx, h) {
   };
   const commitImportOnce = async () => {
     undoCheckpoint?.(); // TASKS.csv #3616 — the edit before this import is its own undo step, and each file of a drop is one (survey + density went in one Undo)
+    const gone = startBatch(); // #5436 — the CRS picker, among others, is taken down when another project is shown
     await askCrsForCollars(importModal); // #615
     await loadPerMineral(importModal.target); // #3205
+    if (gone()) return;
     if (!tableBuild && (importModal.logTable || (importModal.allRows?.length || 0) >= LOG_TABLE_MIN)) tableBuild = (await import("../../lib/rowTableBuild.js")).tableFromRows; // #3140 step 2
     // TASKS.csv #412 — feet and local mine grid are applied to the raw rows before the normal import.
     let modalData = importModal;
@@ -1273,7 +1275,7 @@ export function makeImportPipeline(ctx, h) {
       }
     }
     modalData = await prepared(modalData);
-    if (!modalData) return;
+    if (!modalData || gone()) return;
     const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
     if (done === null) { importQueueRef.current.gone?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
@@ -1426,6 +1428,7 @@ export function makeImportPipeline(ctx, h) {
         const comp = companionLayer(target, headers, data, mapping);
         const extras = target === "collars" ? [] : target === "survey" ? surveyMethodFields(headers, data) /* #2187 */ : queueExtraFields(target, headers, data, mapping, modalData, [modalData.perRowEpsgCol, comp?.column].filter(Boolean)); // #3544 (C2): the dialog's preset less these, not a second scan
         askCrsForCollars(modalData).then(() => new Promise((r) => setTimeout(r, 0)) /* #3544 (C1): the commit in its own task, not the parse's */).then(async () => {
+          if (queue.gone?.()) { if (importQueueRef.current === queue) dropQueue(); return; } // #5436
           if (unitPlanOf(modalData).mode === "ask") { ask(); return; } // #5400 — the CRS chosen just now is in feet
           logQueue(fileShown(file), "imported"); // #3071
           const inMetres = await prepared(modalData); // #5400, #5406
@@ -1603,7 +1606,7 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, notice("Importing {files} files — auto-detecting each one, will ask when unsure…", { files: files.length })]);
     importQueueTotalRef.current = files.length;
     if (queueLogRef) queueLogRef.current = []; // #3071 — a drop's files are summed up at its end (a sample project says its own)
-    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone }); // #600: collars, then surveys, then the rest; gone: #5436
+    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone, drop: dropQueue }); // #600: collars, then surveys, then the rest; gone, drop: #5436
     processImportQueue();
   };
 
@@ -1733,7 +1736,7 @@ export function makeImportPipeline(ctx, h) {
       importActiveRef.current = true;
       batchRowsRef.current = new WeakSet(); // #605
       importQueueTotalRef.current = files.length;
-      importQueueRef.current = Object.assign(files, { gone: startBatch() }); // #5436
+      importQueueRef.current = Object.assign(files, { gone: startBatch(), drop: dropQueue }); // #5436
       processImportQueue();
       return true;
     } catch (err) {

@@ -24,6 +24,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
 import MoreFold from "./MoreFold.jsx";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 const ROLE_HELP = {
   stratigraphic: "a layer in the pile: its top is a contact where it sits below a younger layer",
@@ -246,6 +247,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
   // the imported data never change); they go back to their logged code or group. The codes are a saved field with Undo, so Ctrl+Z brings them back in one step.
   const overrideCount = useMemo(() => codeOverrides(mc), [mc]);
   const [pickedCodes, setPickedCodes] = useState(() => new Set());
+  useProjectDraft(null, () => setPickedCodes(new Set())); // TASKS.csv #5436
   const codeAnchor = useRef(null);
   const pickedNames = codes.map((c) => c.name).filter((n) => pickedCodes.has(n));
   const clickCodeRow = (e, name) => {

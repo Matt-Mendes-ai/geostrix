@@ -66,6 +66,7 @@ import { noticeLevel, noticeText } from "../lib/notices.js";
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5214 / #5285
 import { readFailure } from "../lib/importErrors.js"; // TASKS.csv #5285 — a file that could not be read: what, what to do, the file and message behind More
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 // TASKS.csv #2093 / #1826 — the structure import's skipped rows, one reason each (parseStructureRows' skipWhy)
 export function skipReasons(w = {}, names = {}) { // names: the rows skipped for no direction (#2958)
@@ -156,6 +157,8 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
   };
 
   const [importReview, setImportReview] = useState(null); // #1325 — { rows, resolve }
+  // TASKS.csv #5436 — a measurement being typed is asked about; a table or a review waiting is closed (its Cancel)
+  useProjectDraft(typing && Object.values(typing).some((v) => v !== "" && v != null) ? tr("Add a measurement") : null, () => { setTyping(null); setPendingStruct(null); importReview?.resolve(null); });
   const importMaps = async (fileList) => {
     const files = Array.from(fileList || []);
     if (!files.length) return;

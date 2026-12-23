@@ -297,6 +297,7 @@ import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { inputsElsewhere } from "../lib/oldInputs.js"; // TASKS.csv #5401
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 const IdentifyPanel = retryLazy(() => import("../components/IdentifyPanel.jsx"));
 const UnitPolygonPane = retryLazy(() => import("../components/UnitPolygonPane.jsx")); // TASKS.csv #1439
 const SurfaceElementBasis = retryLazy(() => import("./viewer/SurfaceElementBasis.jsx")); // TASKS.csv #2627 / #2641
@@ -1080,6 +1081,9 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [compareVersionsFor, setCompareVersionsFor] = useState(null);
   const [fenceOpen, setFenceOpen] = useState(false); // TASKS.csv #139 — fence/panel correlation diagram
   const [coreOrientOpen, setCoreOrientOpen] = useState(false);
+  // TASKS.csv #5436 — what is in hand belongs to its project: an interpretation line with points is asked about, the rest closes
+  useProjectDraft(interpret.on && interpret.points.length ? tr("Interpretation") : null, () => { stopInterpret(); setInterpretOpen(false); });
+  useProjectDraft(null, () => { setAssayStyleModalSymbol(null); setCoreOrientOpen(false); });
   const [alterationTarget, setAlterationTarget] = useState("");
   // TASKS.csv #272 — the alteration halo is now built as a closed indicator envelope (see
   // runAlterationModel), which needs a grid cell size and a search radius the way the grade-shell tool

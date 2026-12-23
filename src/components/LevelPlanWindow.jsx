@@ -19,6 +19,7 @@ import { planBuild, runSliced, hiddenPlanLayers } from "../modules/viewer/levelP
 import { hoverTitle } from "../lib/svgLazyTitle.js"; // TASKS.csv #2982 — titles made on hover, as the section window (#2210)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { otherUnit } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 // TASKS.csv #525 — the LEVEL PLAN window: a horizontal section at an RL, at true scale with E / N axes, a scale bar
 // and a north arrow. What the plane z = RL cuts — and what lies in the slab RL ± half-width — comes from
@@ -114,6 +115,7 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
   const dragRef = useRef(null);
   const [drawing, setDrawing] = useState(false);
   const [pts, setPts] = useState([]);
+  useProjectDraft(drawing && pts.length ? tr("Level plan") : null, onClose); // TASKS.csv #5436
   const [note, setNote] = useState(null);
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);

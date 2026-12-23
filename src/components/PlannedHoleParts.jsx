@@ -45,6 +45,7 @@ import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { predictionState, activeActual, fmt as fmtPred } from "../lib/drillPlanner/predictionInputs.js"; // TASKS.csv #3962 (P1)
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import { MetresNote } from "./MetresOnly.jsx";
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 // the same one-line wrapper ViewerModule keeps (see its plannedHoleTrace comment): holePlanning.plannedTrace builds every plan's trace
 const plannedHoleTrace = (hole) => plannedTrace(hole);
 
@@ -127,6 +128,8 @@ export function PlannedHoleAddForm({ onAdd, pickMode, onStartPick, pickedPoint, 
   const azOffset = useMemo(() => { if (azRef === "grid") return { offset: 0 }; if (azRef === "magnetic" && !igrfReady) return null; try { return azimuthToGridOffset(azRef, Number(draft.x), Number(draft.y), epsg, today); } catch { return null; } }, [azRef, igrfReady, draft.x, draft.y, epsg, today]);
   const [fromCollarId, setFromCollarId] = useState("");
   const [target, setTarget] = useState({ x: "", y: "", z: "" });
+  // TASKS.csv #5436 — a hole typed and not yet added
+  useProjectDraft(draft.name || draft.x !== "" || draft.y !== "" || draft.z !== "" ? tr("Planned hole") : null, () => { setDraft((p) => ({ ...p, name: "", x: "", y: "", z: "" })); setTarget({ x: "", y: "", z: "" }); setFromCollarId(""); });
   const lastPreset = useRef(null);
   const [aimOpen, setAimOpen] = useState(false); // TASKS.csv #4070 part 3 — the aim-at-a-target fold, open when a target arrives
   const lastSolved = useRef(null); // TASKS.csv #4287 (6) — the E / N the last Solve collar wrote

@@ -49,7 +49,7 @@ import { recoveryTabNames } from "./lib/recoveryNames.js"; // TASKS.csv #3047
 import { HIDDEN_TABS } from "./lib/features.js"; // TASKS.csv #3897 — Mine Design switched off
 import { groupModules, TIER_CAPTION, TIER_GROUP_LABEL } from "./lib/moduleTiers.js"; // TASKS.csv #3890
 import { useImportGate } from "./lib/useImportGate.js"; // TASKS.csv #3931 — every file input waits while a project is coming forward
-import { askAlert } from "./lib/confirmDialog.js"; // TASKS.csv #3957
+import { askAlert, onTakeDown } from "./lib/confirmDialog.js"; // TASKS.csv #3957; onTakeDown: #5436
 // TASKS.csv #224 (software-design-specialist audit finding: "grep for import()/React.lazy across src/
 // returns one hit -- a comment. A fresh launch eagerly fetches ~100 modules including three, geotiff,
 // proj4, d3-delaunay, sql.js") — ViewerModule stays a static import (it's the default landing tab and
@@ -164,7 +164,8 @@ export default function App() {
   useEffect(() => { const h = (e) => { if (BC_SAMPLE_INFO[e.detail?.id]) setSampleAsk(e.detail.id); }; window.addEventListener("geostrix-sample-missing", h); return () => window.removeEventListener("geostrix-sample-missing", h); }, []);
   const openSample = async (which) => {
     if (BC_SAMPLE_INFO[which] && (await sampleStatus())[which] === "missing") { setSampleAsk(which); return; }
-    requestSampleProject(which); setActive(which === "perk" || which === "mount_raymond" ? "surface" : "viewer"); // mount_raymond: #3107
+    if ((await requestSampleProject(which)) === false) return; // #5436 — the person is still editing: the tab stays
+    setActive(which === "perk" || which === "mount_raymond" ? "surface" : "viewer"); // mount_raymond: #3107
   };
   const [geo3d, setGeo3d] = useState(false); // TASKS.csv #1979 — Geophysics shows the 3D View's viewport beside its sidebar
   const viewerShown = !!VIEWER_MODES[active] || (active === "geophysics" && geo3d);
@@ -225,6 +226,9 @@ export default function App() {
   // TASKS.csv #2177 — a table too large for memory: its columns chosen before the read (lib/tabular.js asks)
   const [subsetRequest, setSubsetRequest] = useState(null);
   useEffect(() => onTableSubsetRequest((d) => setSubsetRequest(d)), []);
+  // TASKS.csv #5436 — both ask about the project on screen: another one shown, they are taken down (the CRS picker answers undefined: do nothing)
+  useEffect(() => (crsRequest ? onTakeDown(() => finishCrsRequest(undefined)) : undefined), [crsRequest]);
+  useEffect(() => (subsetRequest ? onTakeDown(() => { subsetRequest.resolve(null); setSubsetRequest(null); }) : undefined), [subsetRequest]);
   const [dataTable, setDataTable] = useState(null); // TASKS.csv #3563 — { source, hole, from, to } while the data table is open
   useEffect(() => onDataTableOpen((req) => setDataTable({ ...req, n: Date.now() })), []);
   const [shortcutsTab, setShortcutsTab] = useState(null); // null | "shortcuts" | "python" (#391) | "about"

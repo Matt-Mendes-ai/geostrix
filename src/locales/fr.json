@@ -17336,5 +17336,6 @@
   "{file} is newer than this copy.": "{file} est plus récent que cette copie.",
   "Open the saved file": "Ouvrir le fichier enregistré",
   "Another project is shown now: this table was not saved.": "Un autre projet est affiché : ce tableau n'a pas été enregistré.",
-  "Another project was opened: what was still waiting to be imported was left out.": "Un autre projet a été ouvert : ce qui attendait encore d'être importé a été laissé de côté."
+  "Another project was opened: what was still waiting to be imported was left out.": "Un autre projet a été ouvert : ce qui attendait encore d'être importé a été laissé de côté.",
+  "{what}: not finished, and not saved.": "{what} : non terminé et non enregistré."
 }

@@ -38,6 +38,7 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4070
 import { usePaneIntent } from "../lib/guide/usePaneIntent.js"; import { explicitIntent } from "../lib/guide/paneIntent.js"; // TASKS.csv #4033
 import { fig, figuresOff } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
+import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 const MAX_POINTS = 800; // ~0.4 s to solve on a laptop (1,200 took 1.2 s); section lines are thinned to fit
 // TASKS.csv #902 — the Unit select's "New unit..." value: a private-use character, not the NUL it used to be (a NUL byte made
@@ -591,6 +592,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     setDigPts([]);
   };
   const stopDigitizing = () => { setDigDrawing(false); setDigPts([]); showHover(null); setPickFor(null); };
+  useProjectDraft(digDrawing && digPts.length ? tr("Section image") : null, stopDigitizing); // TASKS.csv #5436
   const digRef = useRef({ drawing: false, add: () => {} });
   digRef.current = {
     drawing: digDrawing,
