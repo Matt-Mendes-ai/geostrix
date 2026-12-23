@@ -8,6 +8,8 @@ import { parseDEMFiles, demVerticalUnit } from "../src/lib/raster.js";
 import { installEpsgRegistry } from "../src/lib/crsDefs.js";
 installEpsgRegistry(JSON.parse(fs.readFileSync(new URL("../src/lib/epsgRegistry.json", import.meta.url), "utf8")));
 import { transformImportRows } from "../src/lib/localGrid.js";
+import { guessMapping, guessColumn, INTERVAL_TO_ALIASES } from "../src/lib/layersImport.js";
+import { looksLikeAssay } from "../src/lib/viewer/importHelpers.js";
 
 const FEET_NAMES = ["elev_ft", "depth_ft", "Elevation (ft)", "From (ft)", "To [FT]", "Depth (feet)", "DEPTH_FEET", "Max Depth ft.", "DepthFt",
   "FromFT", "ElevFeet", "depth in feet", "ft_depth", "RL_ftRL", "Elev (ft ASL)", "elev_fasl", "Depth (')", "prof_pies", "Z_ft_approx", "Length-ft"];
@@ -157,4 +159,13 @@ test("#5400 every way in converts: the dialog, a queued drop, a database reload,
   assert.match(pipe, /transformImportRows\(out\.allRows, data\.mapping/); // the rows read again, not the sample of a big log
   assert.match(src("../src/modules/GeochemModule.jsx"), /from: fromOf\(r\), to: toOf\(r\)/);
   assert.match(src("../src/lib/viewer/importHelpers.js"), /units: \{ depth: "m" \}/);
+});
+
+test("#5400 From / To columns that end in feet are matched like the metre ones", () => {
+  for (const [from, to] of [["from_ft", "to_ft"], ["From_Feet", "To_Feet"], ["depth_from_ft", "depth_to_ft"]]) {
+    const m = guessMapping("litho", ["hole_id", from, to, "lithology"]);
+    assert.deepEqual([m.from, m.to], [from, to]);
+    assert.ok(looksLikeAssay(["hole_id", from, to, "sample_id", "Au_ppm"]), `${from} / ${to} with a sample and an element`);
+  }
+  assert.equal(guessColumn(["hole_id", "photo_ft"], INTERVAL_TO_ALIASES), "", "a word ending in to is not a To column");
 });
