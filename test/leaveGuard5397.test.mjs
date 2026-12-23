@@ -24,18 +24,18 @@ mkdirSync(cache, { recursive: true });
 const dir = mkdtempSync(path.join(cache, "gs-leave5397-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "modal.bundle.mjs");
-writeFileSync(out, buildSync({ stdin: { contents: `export { default } from "./src/components/AttributeTableModal.jsx";${"\n"}export * from "./src/lib/leaveGuard.js";`, resolveDir: path.join(here, ".."), loader: "js" },
+writeFileSync(out, buildSync({ stdin: { contents: `export { default } from "./src/components/AttributeTableModal.jsx";${"\n"}export * from "./src/lib/leaveGuard.js";${"\n"}export { readyForFile } from "./src/lib/commitTyping.js";`, resolveDir: path.join(here, ".."), loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom", "lucide-react"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
-const { default: Modal, unsavedHeld } = await import(pathToFileURL(out).href);
+const { default: Modal, unsavedHeld, readyForFile } = await import(pathToFileURL(out).href);
 
 const asked = [];
 registerConfirmHost((req) => asked.push(req));
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-async function table() {
+async function table(onSave = null) {
   const seen = { saved: null, closed: 0 };
   let r;
-  await act(async () => { r = TestRenderer.create(React.createElement(Modal, { title: "t", rows: [{ hole_id: "A", x: 500 }], onSave: (v) => { seen.saved = v; }, onClose: () => { seen.closed++; } })); });
+  await act(async () => { r = TestRenderer.create(React.createElement(Modal, { title: "t", rows: [{ hole_id: "A", x: 500 }], onSave: onSave || ((v) => { seen.saved = v; }), onClose: () => { seen.closed++; } })); });
   asked.length = 0;
   const cell = () => r.root.findAll((n) => n.type === "input" && n.props.className === "ge-attr-cell")[1];
   return {
@@ -109,7 +109,7 @@ test("the box being typed in is left so it reads its text, and gets the focus ba
 
 test("wiring: Save, Save as and the exports take the box first; the app's close asks about a window's own edits", () => {
   const app = read("src/App.jsx");
-  assert.match(app, /\^\(save-project\|export-\)[^\n]*commitTyping\(\)/);
+  assert.match(app, /const ready = readyForFile\(action\); if \(ready\) ready\.then\(\(go\) => \{ if \(go\) menuRef\.current\(action\); \}\)/);
   assert.match(app, /const anyDirty = [^\n]*useUnsavedHeld\(\)|const held = useUnsavedHeld\(\);[\s\S]{0,200}const anyDirty = [^\n]*held/);
 });
 
@@ -119,4 +119,32 @@ test("wiring: the three windows that hold points placed on a picture ask too", (
     assert.ok(src.includes(`const leave = useLeaveGuard(onClose, ${held}.length > 0, `), name);
     assert.match(src, /<StepDialog title=\{[A-Za-z]+\} onClose=\{leave\}/, name);
   }
+});
+
+// TASKS.csv #5428 — Ctrl+S with the data table open and changed saved the project without the table's edits
+test("Save applies the changed table first; an export does not", async () => {
+  const t = await table();
+  assert.equal(readyForFile("save-project", {}), null, "nothing changed: the save goes on at once");
+  await t.type("600");
+  assert.equal(readyForFile("export-omf", {}), null);
+  assert.equal(t.seen.saved, null, "an export leaves the table as it is");
+  let go;
+  await act(async () => { go = await readyForFile("save-project", {}); });
+  assert.equal(go, true);
+  assert.equal(t.seen.saved[0].x, 600);
+  assert.equal(t.seen.closed, 0, "the table stays open");
+  assert.equal(unsavedHeld(), false);
+  assert.equal(readyForFile("save-project-as", {}), null, "applied once");
+  await t.unmount();
+});
+
+test("a table that cannot be applied stops the save and says why", async () => {
+  const t = await table(() => { throw new Error("Row 1 cannot be used."); });
+  await t.type("600");
+  let go;
+  await act(async () => { go = await readyForFile("save-project", {}); });
+  assert.equal(go, false);
+  assert.equal(asked.shift().message, "Row 1 cannot be used.");
+  assert.equal(unsavedHeld(), true, "the edits are still in the table");
+  await t.unmount();
 });

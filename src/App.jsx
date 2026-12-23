@@ -5,7 +5,7 @@ import { loadModellingSidebar } from "./lib/modellingSidebarLoad.js"; // TASKS.c
 import { prewarmAdaptiveMesh } from "./lib/viewer/sceneBuilders.js"; // TASKS.csv #3588 (8)
 import React, { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { sampleStatus } from "./lib/desktop.js"; // TASKS.csv #3100
-import { commitTyping } from "./lib/commitTyping.js"; // TASKS.csv #5399
+import { readyForFile } from "./lib/commitTyping.js"; // TASKS.csv #5399
 import { useUnsavedHeld } from "./lib/leaveGuard.js"; // TASKS.csv #5397
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
@@ -546,8 +546,8 @@ export default function App() {
       else if (action === "background-colour") { if (!["viewer", "modelling", "targeting", "minedesign"].includes(activeRef.current)) setActive("viewer"); requestModuleAction("background-colour"); }
     };
     menuRef.current = run;
-    // TASKS.csv #5399 — what is being typed is taken before the project is read for a file; the handler of the render after that runs it
-    return onMenu((action) => { const typed = /^(save-project|export-)/.test(action) ? commitTyping() : null; if (typed) typed.then(() => menuRef.current(action)); else run(action); });
+    // TASKS.csv #5399 / #5428 — what is being typed, and an open data table's edits on Save, are taken before the project is read; the handler of the render after that runs it
+    return onMenu((action) => { const ready = readyForFile(action); if (ready) ready.then((go) => { if (go) menuRef.current(action); }); else run(action); });
   }, [doNew, doOpen, doSave, doExportPdf, doExportKmz, runGeoh5Export, runOmfExport, undoSay, redoSay, requestSampleProject]);
 
   // TASKS.csv #31 — Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z (also Ctrl+Y for redo, a common Windows habit).
