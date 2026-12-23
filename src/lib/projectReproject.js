@@ -30,6 +30,7 @@ import { markDrawnWrong } from "./drawnWrong.js"; // TASKS.csv #5393
 import { computeMeshVolume } from "./volumetrics.js";
 import { roundVolume } from "./volumeCheck.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
+import { arrMin, arrMax } from "./arrayStats.js";
 const fin = Number.isFinite;
 // TASKS.csv #4694 (Codex GS-67) — Number(null) = Number("") = Number("  ") = 0: a missing coordinate or bearing became a real one (a DC/IP
 // endpoint ~674 km west, a blank dip direction 4.92°). Blank is NaN here; real zeros and numeric strings still count.
@@ -222,6 +223,17 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
 
   // ---- generated / imported surfaces: every vertex ----
   const offUnit = figuresOff({ epsg: fromEpsg }), dropped = []; // TASKS.csv #5334 — volumes and tonnes counted in feet or degrees
+  // TASKS.csv #5401 — the grid bearings a run records on what it made, turned as the anisotropy's are
+  const turnBearings = (params, x, y) => {
+    if (fin(params.dipDir)) params.dipDir = az(x, y, params.dipDir);
+    if (fin(params.faultEvidence?.dipDir)) params.faultEvidence = { ...params.faultEvidence, dipDir: az(x, y, params.faultEvidence.dipDir) };
+    if (fin(params.searchEllipsoid?.azimuth)) params.searchEllipsoid = { ...params.searchEllipsoid, azimuth: az(x, y, params.searchEllipsoid.azimuth) };
+  };
+  // the points and orientations it was solved from, which a model run and the inputs export read ([x, y, z, ...]; [x, y, z, dip, dip direction])
+  const movedInputs = (inputs) => ({
+    ...inputs, points: inputs.points.map(([x, y, ...rest]) => [...xy(x, y), ...rest]),
+    ...(inputs.orientations ? { orientations: inputs.orientations.map(([x, y, z, dip, dipDir]) => [...xy(x, y), z, dip, az(x, y, dipDir)]) } : {}),
+  });
   if (live.generatedSurfaces?.length) {
     f.generatedSurfaces = live.generatedSurfaces.map((s) => {
       const v = s.vertices;
@@ -238,7 +250,16 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       if (params) {
         params = { ...(offUnit ? movedFigures(s, out, dropped) : params) };
         const cx = (v[0] + v[v.length - 3]) / 2, cy = (v[1] + v[v.length - 2]) / 2; // a point on the surface, for convergence
-        if (Array.isArray(params.extent) && params.extent.length === 6) params.extent = [Math.round(x0), Math.round(x1), Math.round(y0), Math.round(y1), params.extent[4], params.extent[5]];
+        const o = params.extentOrigin, e = params.extent;
+        if (Array.isArray(e) && e.length === 6 && Array.isArray(o) && fin(o[0]) && fin(o[1])) { // #5401: offsets from an origin: the origin moves, the box's corners with it
+          const [ox, oy] = xy(o[0], o[1]).map((v) => Math.round(v * 1000) / 1000);
+          const at = [[e[0], e[2]], [e[1], e[2]], [e[1], e[3]], [e[0], e[3]]].map(([a, b]) => xy(o[0] + a, o[1] + b));
+          const xs = at.map((p) => p[0] - ox), ys = at.map((p) => p[1] - oy);
+          params.extentOrigin = [ox, oy, o[2]];
+          params.extent = [Math.round(arrMin(xs)), Math.round(arrMax(xs)), Math.round(arrMin(ys)), Math.round(arrMax(ys)), e[4], e[5]];
+        } else if (Array.isArray(e) && e.length === 6) params.extent = [Math.round(x0), Math.round(x1), Math.round(y0), Math.round(y1), e[4], e[5]];
+        if (params.inputs?.points) params.inputs = movedInputs(params.inputs);
+        turnBearings(params, cx, cy);
         if (params.anisotropy && fin(params.anisotropy.azimuth)) params.anisotropy = { ...params.anisotropy, azimuth: az(cx, cy, params.anisotropy.azimuth) };
         if (fin(params.fallbackDipDirection)) params.fallbackDipDirection = az(cx, cy, params.fallbackDipDirection);
       }
@@ -277,6 +298,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
           params.lineAzimuth = +lineBearing(T, params.lineStart[0], params.lineStart[1], params.lineEnd[0], params.lineEnd[1]).toFixed(2); // #4756
         }
         if (params.localOrigin) params.localOrigin = pt(params.localOrigin);
+        if (c0 && fin(c0.x) && fin(c0.y)) turnBearings(params, c0.x, c0.y); // #5401
       }
       let stationData = m.stationData;
       if (stationData?.base && stationData.x && stationData.y) {
@@ -395,7 +417,17 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
   // line lengths and radii, distance evidence limits. Which unit a person typed them in cannot be told from the number.
   if (at0 && ![1, null].includes(unitScale(T, at0[0], at0[1]))) notes.push(tr("Typed distances are unchanged."));
 
-  f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}) }; // #615
+  // TASKS.csv #5401 — a saved drill program is re-run from its pads and lists its holes: both are places
+  const at = (p) => { if (!fin(p?.x) || !fin(p?.y)) return p; const [x, y] = xy(p.x, p.y); return { ...p, x, y }; };
+  const programs = live.project?.drillPrograms?.map((g) => {
+    on(tr("Drill program"));
+    return {
+      ...g, ...(g.inputs ? { inputs: { ...g.inputs, ...(g.inputs.pads ? { pads: g.inputs.pads.map(at) } : {}), ...(g.inputs.newPads ? { newPads: g.inputs.newPads.map(at) } : {}) } } : {}),
+      ...(g.versions ? { versions: g.versions.map((v) => ({ ...v, holes: (v.holes || []).map((h) => ({ ...at(h), ...(fin(h.azimuth) ? { azimuth: az(h.x, h.y, h.azimuth) } : {}) })) })) } : {}),
+    };
+  });
+
+  f.project = { ...live.project, epsg: Number(toEpsg), crsSet: true, ...(live.project?.sectionDrafts ? { sectionDrafts: drafts } : {}), ...(programs ? { drillPrograms: programs } : {}) }; // #615
   // TASKS.csv #5393 — what was built from hole paths drawn wrong in feet says so on itself, and is named
   const wrong = markDrawnWrong(fromEpsg, { surfaces: live.generatedSurfaces, models: live.voxelModels }, f);
   if (wrong.generatedSurfaces) f.generatedSurfaces = wrong.generatedSurfaces;
