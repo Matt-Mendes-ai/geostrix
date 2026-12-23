@@ -312,7 +312,7 @@ function tableEpilogue(res, text, { spaced, preamble, banner, sl3, headerless },
   // ("1,5"), so when the raw text has no quoted comma number the column-by-column scan (every row x column:
   // 1.4 s of a 4.4 s parse on an 83,670 x 109 assay export) is skipped. Semicolon / tab files are scanned as before.
   const commaFree = res.meta.delimiter === "," && !QUOTED_COMMA_NUMBER.test(text);
-  const { rows, note } = comma || commaFree ? { rows: res.data, note: comma?.note() || "" } : normalizeCommaDecimals(res.data);
+  const { rows, note } = comma || commaFree ? { rows: res.data, note: comma?.note() || "" } : normalizeCommaDecimals(res.data, { open: res.meta.delimiter !== "," }); // open: #5427
   const pre = banner ? tr("The first row was a banner of group names over the field names: the second row is used as the header.") : preamble ? tr("Skipped {n} line(s) of notes above the header row.", { n: preamble }) : headerless ? tr("This table has no header row (its first row is data): its {n} columns are named Column 1, Column 2 and so on. Say what each one is when you map the columns.", { n: headerless }) : ""; // #1666; #1665; headerless: #4067
   const sp = spaced != null ? tr("Read as a space-separated table ({n} columns).", { n: (res.meta.fields || []).length }) : ""; // #2017
   return { rows, headers: res.meta.fields || [], note: [note, sl3, pre, sp].filter(Boolean).join(" "), errors: res.errors || [], ...extra };
@@ -345,7 +345,8 @@ export function parseTableText(text, { comments = "#", columnar = false, keep = 
     } }).meta;
     if (comp) {
       comma = NO_COMMA;
-      if (/\d,\d/.test(text) && mayHoldComma(text, Papa.parse(text, { header: true, skipEmptyLines: true, comments: false, preview: 1 }).meta.delimiter)) { tally = commaColumns(); read(); comma = commaConverter(tally.found()); tally = null; }
+      const delimiter = /\d,\d/.test(text) ? Papa.parse(text, { header: true, skipEmptyLines: true, comments: false, preview: 1 }).meta.delimiter : null;
+      if (delimiter && mayHoldComma(text, delimiter)) { tally = commaColumns({ open: delimiter !== "," }); read(); comma = commaConverter(tally.found()); tally = null; }
     }
     const meta = read();
     let out = data;
@@ -585,7 +586,7 @@ export async function parseTableChunks(chunks, opts = {}) {
   const again = pieces || (() => held);
   const out = await readChunks(again(), opts);
   if (!out.commas) return out;
-  const tally = commaColumns();
+  const tally = commaColumns({ open: out.open });
   await readChunks(again(), opts, { tally });
   return readChunks(again(), opts, { comma: commaConverter(tally.found()) });
 }
@@ -651,7 +652,7 @@ async function readChunks(chunks, { comments = "#", keep = null, holes = null, c
   headBufs.length = 0;
   while (!done && !stopped) { const r = await it.next(); if (r.done) break; feed(dec.decode(r.value, { stream: true }), false); }
   if (!stopped) feed(dec.decode(), true);
-  if (stopped) return { commas: true };
+  if (stopped) return { commas: true, open: delimiter !== "," };
   if (tally) return null;
   let rows = data;
   let composited = null, logTable = null;
@@ -659,7 +660,7 @@ async function readChunks(chunks, { comments = "#", keep = null, holes = null, c
   if (lr) { const f = lr.finish(); rows = f.sample; logTable = f.table; } // #3038
   let cnote = "";
   if (comp) cnote = comma?.note() || ""; // #5424 — converted before the composite
-  else if (delimiter !== "," || commaSeen) ({ rows, note: cnote } = normalizeCommaDecimals(rows)); // #600 — only where a comma decimal can exist
+  else if (delimiter !== "," || commaSeen) ({ rows, note: cnote } = normalizeCommaDecimals(rows, { open: delimiter !== "," })); // #600 — only where a comma decimal can exist
   const pre = banner ? tr("The first row was a banner of group names over the field names: the second row is used as the header.") : preamble ? tr("Skipped {n} line(s) of notes above the header row.", { n: preamble }) : "";
   const headers = kept || [];
   const sp = spaced ? tr("Read as a space-separated table ({n} columns).", { n: headers.length }) : "";
