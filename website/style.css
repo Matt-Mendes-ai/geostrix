@@ -311,3 +311,18 @@ h1.page { font-size: 38px; margin: 0 0 12px; }
   .founder .founder-name { font-size: 32px; }
   .more { flex-direction: column; align-items: flex-start; }
 }
+
+/* sponsors.html */
+.sponsor-hero { padding: 48px 0 56px; }
+.sponsor-hero .btn { margin: 0 0 10px; margin-inline-end: 10px; }
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.level { padding: 26px 24px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.level h3 { margin: 0; font-size: 20px; }
+.level .price { margin: 4px 0 16px; font-size: 38px; font-weight: 700; line-height: 1.2; color: var(--link); }
+.level ul, .sponsor-why ul { margin: 0; padding-inline-start: 20px; }
+.level li, .sponsor-why li { margin-block-end: 8px; }
+.level .places { margin: 16px 0 0; font-weight: 600; }
+.sponsor-why { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.sponsor-why h2 { font-size: 24px; }
+.sponsor-why p { margin: 0; }
+@media (max-width: 820px) { .levels, .sponsor-why { grid-template-columns: 1fr; } }
