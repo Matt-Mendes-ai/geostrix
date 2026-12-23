@@ -42,7 +42,7 @@ test("both 3D panels offer the choice and use it", () => {
   for (const s of [p, a]) {
     assert.match(s, /<VoxelChoice o=\{o\} setO=\{setO\}/);
     assert.match(s, /voxel3dModels\(result, \{ cut, request: req, kinds: voxKinds\(o\)/);
-    assert.match(s, /voxObserved: true, voxExtrapolated: false/);
+    assert.match(s, /voxObserved: true, voxExtrapolated: true/);
     assert.match(s, /if \(!voxKinds\(o\)\.length\) p\.push/);
   }
   // TASKS.csv #5395: the comparison still skips what the data do not see (the block's own supportCutoff is 0)

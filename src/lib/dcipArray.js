@@ -122,11 +122,12 @@ export function selectArrayReadings(parsed, { honourDeleted = true, step = 1 } =
   return { idx, leftDeleted, leftNonPositive, leftNoFactor, currentPairs: pairs.length, keptPairs: keep.size };
 }
 
-// A starting cell size and depth: the cell about half the receiver dipole (rounded to 5 m), the depth about two dipole lengths
-// below the electrodes plus a little; these are starting points for the estimate, which decides what the computer can do
+// A starting cell size and depth: the cell about half the receiver dipole (rounded to 5 m; `coarse`, the dipole, is for a run
+// too large at that, TASKS.csv #5432), the depth about two dipole lengths below the electrodes plus a little; these are starting
+// points for the estimate, which decides what the computer can do
 export function suggestArrayMesh(parsed) {
-  const d = parsed.dipoleM || 100;
-  return { core: Math.max(10, Math.round(d / 2 / 5) * 5), depth: Math.round(Math.max(100, 3 * d) / 10) * 10 };
+  const d = parsed.dipoleM || 100, core = Math.max(10, Math.round(d / 2 / 5) * 5);
+  return { core, coarse: Math.max(core, Math.round(d / 5) * 5), depth: Math.round(Math.max(100, 3 * d) / 10) * 10 };
 }
 
 // The engine request. ipUnits "ms" (as the file: comparable with the contractor's model) | "mVV" (x 1000 / window ms).

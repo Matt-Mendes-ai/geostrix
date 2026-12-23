@@ -78,13 +78,25 @@ export function lineIn3d(entry, terrain) {
   };
 }
 
-// Defaults for a set of placed lines: core cell = the smallest electrode spacing (twice the 2D cell, #680's default of half
-// a spacing: a 3D mesh costs the cube), depth = the deepest of the lines' suggested model depths
+// Defaults for a set of placed lines. TASKS.csv #5432 — core cell = half the smallest electrode spacing (at one spacing the
+// calculated readings were 5-11 % off and the model bent to fit them); `coarse`, the spacing itself, is what a run too large
+// for the computer falls back to. Depth = the deepest of the lines' suggested model depths
 export function suggest3d(lines) {
   const sp = lines.map((l) => l.spacing).filter((v) => v > 0);
-  const core = sp.length ? Math.max(5, Math.round(Math.min(...sp) / 5) * 5) : 25;
-  const depth = Math.max(core, ...lines.map((l) => l.depth || 0));
-  return { core, depth: Math.round(depth) };
+  const coarse = sp.length ? Math.max(5, Math.round(Math.min(...sp) / 5) * 5) : 25;
+  const core = sp.length ? Math.max(5, coarse / 2) : coarse;
+  const depth = Math.max(coarse, ...lines.map((l) => l.depth || 0));
+  return { core, coarse, depth: Math.round(depth) };
+}
+
+// TASKS.csv #5432 — estimate the default cell, then the coarser one when that run is over about 5 minutes or 2 GB (or
+// refused). planAt(core) -> { ok, data, error }. -> the same, data carrying the cell to use and, as fellBack, the one passed over
+export async function planDefaultCell({ core, coarse }, planAt) {
+  const fine = await planAt(core), p = fine.data;
+  const tooLarge = !fine.ok || !p.ok || p.seconds > 300 || p.peakRamBytes > 2e9;
+  if (!tooLarge || !(coarse > core)) return fine.ok ? { ok: true, data: { ...p, core } } : fine;
+  const rough = await planAt(coarse);
+  return rough.ok ? { ok: true, data: { ...rough.data, core: coarse, fellBack: core } } : rough;
 }
 
 // Keep every `step`-th current position along each line (all of its readings): the cheaper preset (#643: half the
@@ -145,11 +157,14 @@ export function build3dRequest(lines, terrain, { core, depth, step = 1, pct, flo
 // fields: [[field, method ("dc" | "ip"), property, name]]. Returns [{ kind, field, model }].
 // TASKS.csv #5395 — a run that ends above its target says so and names the finer cell (on Edinburgh Park 100 m cells
 // stopped at 1.70x the target, 50 m reached it). -> null when both fits reached it, else { m }: the cell to try, or null.
-export function aboveTarget(result, core) {
+// TASKS.csv #5432 — never a cell finer than `half`, half the electrode spacing (a quarter gave a larger model error and alternating
+// cells), nor the one the fall-back passed over (`refused`). `check`: already that fine, so it is not the cell
+export function aboveTarget(result, core, half = 0, refused) {
   const above = (r, target) => !!r && !(r.reachedTarget ?? r.phi_d / target <= 1.05);
   if (!above(result, result.target) && !above(result.ip, result.ip?.target ?? result.target)) return null;
-  const m = Math.round(Number(core) / 2);
-  return { m: m >= 5 ? m : null };
+  if (Number(core) <= half) return { m: null, check: true };
+  const m = +Math.max(Number(core) / 2, half).toFixed(1);
+  return { m: m >= 5 && !(m <= refused) ? m : null };
 }
 
 const SMOOTHING = "Between the survey lines the values are the inversion's smoothing, not data.";
@@ -166,6 +181,7 @@ export function voxel3dModels(result, { cut, request, kinds = ["observed"], fiel
         name: obs ? name : `${name}, extrapolated to the model depth`, property, method: `${method}-3d`, source: "simpeg", colorMode: "continuous", cells,
         min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(v), rangeMax: arrMax(v),
         opacity: obs ? 0.85 : 0.6, supportCutoff: 0,
+        ...(obs && kinds.includes("extrapolated") ? { visible: false } : {}), // #5395: with both, the filled block is the one shown
         params: obs ? { ...params, voxel: `${size}, cut at the depth of investigation (support ${cut}), smoothed over neighbouring columns`, interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() }
           : { ...params, supportCutoff: 0, voxel: `${size}, down to the model depth, not cut at the depth of investigation: below it the values are the inversion's extrapolation, not data`,
             interpretation: `One smooth 3D model fitting the readings to the stated uncertainty. The whole block down to the model depth is kept, including what the data do not see (support below the cut-off): there the values are the regularization's extrapolation, a prediction to test, not a measurement. ${SMOOTHING} Each cell keeps its support.` },

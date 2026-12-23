@@ -620,7 +620,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
           <div style={{ ...row, alignItems: "flex-start" }}>
             <span style={lbl}>{tr("3D voxels")}</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-              <label title={tr("Only the cells within the depth of investigation (the support cut-off above): what the data actually see.")}><input type="checkbox" checked={opts.voxObserved !== false} onChange={(e) => setOpts((o) => ({ ...o, voxObserved: e.target.checked }))} />{" "}{tr("Observed (the cells the data see)")}</label>
+              <label title={tr("Only cells the data see (support cut-off above).")}><input type="checkbox" checked={opts.voxObserved !== false} onChange={(e) => setOpts((o) => ({ ...o, voxObserved: e.target.checked }))} />{" "}{tr("Observed (the cells the data see)")}</label>
               <label title={tr("Every cell down to the model depth. Below the depth of investigation the values are the inversion's smoothing, not data: a prediction to test.")}><input type="checkbox" checked={!!opts.voxExtrapolated} onChange={(e) => setOpts((o) => ({ ...o, voxExtrapolated: e.target.checked }))} />{" "}{tr("Extrapolated (the whole model, to its depth)")}</label>
             </div>
           </div>

@@ -32,7 +32,7 @@ test("#643 a saved line in 3D: x, y on the line, z from the station elevations, 
 test("#643 the request: lines together, every 2nd current position, IP only when every line has it", () => {
   const a = lineIn3d(line("100N", 5100), null), b = lineIn3d(line("200N", 5200), null);
   const s = suggest3d([a, b]);
-  assert.equal(s.core, 25);
+  assert.deepEqual([s.core, s.coarse], [12.5, 25]); // #5432
   const r = build3dRequest([a, b], null, { core: 25, depth: 100, pct: "5", floor: "1", ipPct: "5", ipFloor: "1" });
   assert.equal(r.readings.length, 10); assert.equal(r.chain.length, 10); assert.equal(r.rho.length, 10);
   assert.equal(r.chargeability.length, 10); assert.deepEqual(r.ipUncertainty, { percent: 5, floor: 1 });
