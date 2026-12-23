@@ -4,6 +4,7 @@
 // ticked. Pure: tables in, classes out.
 
 import { median } from "./arrayStats.js";
+import { isUnconverted } from "./firstCrsMapImport.js";
 
 // [xmin, ymin, xmax, ymax] of a table's features in its own coordinates, or null
 export function featuresBox(features) {
@@ -28,6 +29,23 @@ export function awayFrom(box, ref) {
   return { distM: Math.hypot(gx, gy), dir: Math.round(deg / 45) % 8 };
 }
 const union = (boxes) => [Math.min(...boxes.map((b) => b[0])), Math.min(...boxes.map((b) => b[1])), Math.max(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
+
+// TASKS.csv #5461 — what the project already holds, as one box in `common`, from only what can be compared with it: a layer kept in its own
+// coordinates (no project CRS then) is converted from them; with no known CRS, degrees are not set beside metres nor metres beside degrees.
+// On a tied local grid everything held is in grid metres already.
+export function heldRefBox({ mapLayers = [], collars = [], projectEpsg = null, common = null, toCommon, geographic = false, tied = false }) {
+  let out = null;
+  const add = (box, epsg) => {
+    let b = box;
+    if (!tied && epsg && epsg !== common) b = toCommon(box, epsg);
+    else if (!tied && !epsg && common && (Math.max(Math.abs(box[0]), Math.abs(box[2])) <= 360 && Math.max(Math.abs(box[1]), Math.abs(box[3])) <= 90) !== geographic) b = null;
+    if (b) out = out ? union([out, b]) : b;
+  };
+  const own = Number(projectEpsg) || null;
+  for (const l of mapLayers) if (l.bbox) add(l.bbox, isUnconverted(l) ? Number(l.sourceEpsg) : own);
+  for (const c of collars) if (Number.isFinite(c.x) && Number.isFinite(c.y)) add([c.x, c.y, c.x, c.y], own);
+  return out;
+}
 
 const isGrid = (t) => /grid/i.test(t.name) || t.layers.some((l) => (l.fields || []).includes("Coord"));
 // nearly all text: a figure's label table often holds one stray point

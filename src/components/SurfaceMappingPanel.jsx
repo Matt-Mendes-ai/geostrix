@@ -16,7 +16,7 @@ import InfoButton from "./InfoButton.jsx";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #4070 part 5 — the tab home's "?"
 import { parseShapefileZip, parseShapefileParts, listZipNames, readZipEntries } from "../lib/shapefile.js";
 import { parseGeoPackage } from "../lib/gpkg.js";
-import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn } from "../lib/reproject.js";
+import { reprojectXY, getProj4DefSync, crsName, pointTransform, turnGridBearing, bearingTurn, isGeographicCrs } from "../lib/reproject.js";
 import { guessEpsgFromPrjWkt } from "../lib/reprojectMore.js"; // TASKS.csv #3590
 import { buildLayer, findField, autoColorFor, projectClipBox } from "../lib/mapLayerBuild.js"; // TASKS.csv #609 — shared with the 3D-view drop
 import { askAdoptCrs, placeIn, unsetProjectCrs } from "../lib/adoptCrs.js"; // TASKS.csv #607; unsetProjectCrs: #4160
@@ -33,7 +33,7 @@ import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { featureCountText } from "../lib/featureCount.js"; // TASKS.csv #1116
 import MapImportReview from "./MapImportReview.jsx"; // TASKS.csv #1325
-import { classifyTables, needsImportReview, isCoveringPolygon } from "../lib/mapImportReview.js";
+import { classifyTables, heldRefBox, needsImportReview, isCoveringPolygon } from "../lib/mapImportReview.js";
 import { CATEGORICAL_SAFE_COLORS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 import { collarSubcrop, subcropLayer, roleWithCodes, subcropLeftOut, holeStartCodes, subcropSkippedCodes, coverRoleSource, dominantStartUnit } from "../lib/collarSubcrop.js"; // TASKS.csv #1719; roleWithCodes: #2407; subcropLeftOut: #2566; holeStartCodes: #2956; skipped codes: #3366
@@ -361,8 +361,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
         const c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([x, y]) => reprojectXY(x, y, epsg, common));
         return c.every(Boolean) ? [Math.min(...c.map((p) => p.x)), Math.min(...c.map((p) => p.y)), Math.max(...c.map((p) => p.x)), Math.max(...c.map((p) => p.y))] : null;
       };
-      const held = [...mapLayers.map((l) => l.bbox).filter(Boolean), ...collars.filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y)).map((c) => [c.x, c.y, c.x, c.y])];
-      const refBox = held.length ? [arrMin(held.map((b) => b[0])), arrMin(held.map((b) => b[1])), arrMax(held.map((b) => b[2])), arrMax(held.map((b) => b[3]))] : null;
+      const refBox = heldRefBox({ mapLayers, collars, projectEpsg: reviewTie ? null : projectEpsg, common, toCommon, geographic: !!common && isGeographicCrs(common), tied: !!reviewTie }); // #5461
       const rows = classifyTables(tables, { toCommon, refBox });
       let keep = new Set(tables.map((t) => t.name));
       // TASKS.csv #1720 (review #1645, Copley) — the review's state ({ rows, resolve }) stays referenced by React's previous render of this
