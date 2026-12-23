@@ -246,3 +246,52 @@ footer.site .right { margin-inline-start: auto; }
   header.site .lang a { padding: 4px 2px; }
   header.site .lang .flag { width: 17px; height: 13px; }
 }
+
+/* home page of 2026-12 (English preview): the four steps, the first-hour list, the testers' section and the folded download details. Logical properties only: Arabic mirrors. */
+body.home { --max: 1180px; } /* one left edge from the header to the footer */
+body.home .wrap.wide { max-width: var(--max); }
+.hero-new { padding: 56px 0 72px; }
+.hero-new .wrap { grid-template-columns: 1fr 1.25fr; }
+.facts { padding: 22px 0; border-block-end: 1px solid var(--line); }
+.facts .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.facts p { margin: 0; font-size: 15px; color: var(--muted); }
+.facts strong { display: block; color: var(--ink); font-size: 16px; }
+.steps-new { display: grid; gap: 64px; margin: 32px 0 40px; }
+.step { display: grid; grid-template-columns: 1fr 2fr; gap: 48px; align-items: center; }
+.step.flip { grid-template-columns: 2fr 1fr; }
+.step.flip .step-text { order: 2; }
+.step-n { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--orange); color: #1a1205; font-weight: 700; }
+.step h3 { font-size: 24px; margin: 14px 0 6px; }
+.step p { margin: 0 0 12px; color: var(--muted); }
+.step-shot img { width: 100%; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 34px rgba(31, 42, 51, 0.12); }
+.more { display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+.more p { margin: 0; color: var(--muted); max-width: 640px; }
+.btn.outline { flex: none; border: 1px solid var(--link); color: var(--link); background: #fff; }
+.btn.outline:hover { background: #fff8ee; }
+.lessons { list-style: none; padding: 0; margin: 0 0 20px; border-block-start: 1px solid var(--line); counter-reset: l; }
+.lessons a { display: flex; justify-content: space-between; gap: 16px; padding: 16px 4px; border-block-end: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.lessons a::before { counter-increment: l; content: counter(l); color: var(--link); font-weight: 700; width: 20px; }
+.lessons strong { flex: 1; font-weight: 600; }
+.lessons span { color: var(--muted); white-space: nowrap; }
+.lessons a:hover strong { text-decoration: underline; }
+.test { background: linear-gradient(180deg, var(--slate), var(--slate-deep)); color: #fff; }
+.test p, .test .steps li { color: #d7dee5; }
+.test p { margin: 0 0 24px; }
+.test .steps strong { color: #fff; display: block; }
+.test .steps li::before { background: var(--orange); color: #1a1205; }
+.folds details { border-block-end: 1px solid var(--line); }
+.folds details:first-child { border-block-start: 1px solid var(--line); }
+.folds summary { cursor: pointer; padding: 14px 4px; font-weight: 600; }
+.folds details > p, .folds details > ol { color: var(--muted); font-size: 16px; margin: 0 4px 14px; }
+.notice-new { margin-block-start: 28px; }
+.people { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 36px; font-size: 16px; color: var(--muted); }
+h1.page { font-size: 38px; margin: 0 0 12px; }
+@media (max-width: 820px) {
+  .hero-new { padding: 36px 0 44px; }
+  .hero-new .wrap, .step, .step.flip, .people { grid-template-columns: 1fr; }
+  .facts .wrap { grid-template-columns: 1fr 1fr; }
+  .step, .step.flip { gap: 18px; }
+  .step.flip .step-text { order: 0; }
+  .steps-new { gap: 48px; }
+  .more { flex-direction: column; align-items: flex-start; }
+}
