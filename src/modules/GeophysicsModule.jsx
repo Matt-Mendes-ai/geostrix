@@ -96,7 +96,7 @@ import AdvancedFold, { changedOf } from "../components/AdvancedFold.jsx"; // TAS
 const FAILED = { raster: () => tr("Couldn't import the raster."), terrain: () => tr("Couldn't import the terrain."), build: () => tr("Couldn't build the terrain."), fetch: () => tr("Couldn't fetch the terrain."), export: () => tr("Couldn't export the terrain."), omf: () => tr("Couldn't import the OMF."), sgrid: () => tr("Couldn't read the GOCAD SGrid."), model: () => tr("Couldn't import the model."), idw: () => tr("Gridding failed.") };
 const failNote = (kind, err) => ({ info: false, ...failedNotice(FAILED[kind](), err) });
 // the failed files of a drop (a list of { file, error }) as a notice: the names in a sentence, each raw message behind More; none: the message as it is
-const withFailures = (msg, bad, info) => { if (!bad.length) return { info, text: msg }; const n = readFailure(bad, { affected: null }); return { info: false, text: [msg, n.text].filter(Boolean).join(" "), more: n.more }; };
+const withFailures = (msg, bad, info, more = "") => { if (!bad.length) return { info, text: msg, more }; const n = readFailure(bad, { affected: null }); return { info: false, text: [msg, n.text].filter(Boolean).join(" "), more: [n.more, more].filter(Boolean).join("\n") }; }; // more: #5418
 const Detail = ({ n }) => (n?.more ? <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{n.more}</div></MoreFold> : null);
 import StepPane from "../components/StepPane.jsx"; // TASKS.csv #4070 part 2 — the survey, EM and terrain panes as steps
 import { tx } from "../lib/i18nRich.js"; // TASKS.csv #3939
@@ -1417,7 +1417,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     }
     // TASKS.csv #1106 — GPX tracks / routes and GeoJSON lines / polygons, WGS 84 (or a GeoJSON "crs" EPSG) to the project CRS
     if (name.endsWith(".gpx") || name.endsWith(".geojson") || name.endsWith(".json")) {
-      const { parseGPX, gpxToLayers, parseGeoJSON, layersToBoundaryPolylines } = await import("../lib/gpxGeojson.js");
+      const { parseGPX, gpxToLayers, parseGeoJSON, layersToBoundaryPolylines, damagedSaid } = await import("../lib/gpxGeojson.js");
       const text = await file.text();
       const gj = name.endsWith(".gpx") ? null : parseGeoJSON(text);
       // TASKS.csv #4799 (Codex audit 19, GS-161) — a 'crs' member naming a CRS GeoStrix does not know (LOCAL_GRID) was read as WGS 84: its numbers are
@@ -1429,7 +1429,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (tie) await getProj4Def(Number(tie.epsg)); // a registry code loads on demand (#834)
       const src = gj?.epsg || 4326; // #5417 — the CRS the file names, not always degrees
       const target = await boundaryTarget({ project, batch, src: layers.every((l) => l.notDegrees) ? null : src, points: layers.flatMap((l) => l.features.flatMap((f) => f.parts.flat().map(([x, y]) => ({ x, y })))), fileName: file.name, setEpsg }); // #4160
-      const { polylines: read, closedFlags, failed, partNames, featureOf, attributes } = layersToBoundaryPolylines(layers, target, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
+      const { polylines: read, closedFlags, failed, partNames, featureOf, attributes, damaged } = layersToBoundaryPolylines(layers, target, reprojectXY, tie ? (x, y, from) => fileToLocal(tie, x, y, from) : null); // closedFlags: #1760; partNames: #1767
+      const hurt = damagedSaid([...(gj?.damaged || []).filter((d) => d.why !== "point"), ...damaged]); // #5418
+      if (hurt) batch.more = [batch.more, `${file.name}\n${hurt.more}`].filter(Boolean).join("\n");
       if (!read.length) throw new Error(failed ? tr("Coordinates could not be converted to EPSG:{v}.", { v: target || tie?.epsg }) : tr("No lines or polygons in this file: its points go to Geological Mapping as a map layer.") /* #4799: shorter, for the unknown-CRS message's words */);
       // TASKS.csv #3341 (Galore Creek review) — a GeoJSON in project metres with no 'crs' member was taken as the project CRS (#1757: its numbers
       // are not degrees) while the note said its longitude / latitude was reprojected. The note says what was done: not degrees -> taken as the
@@ -1437,10 +1439,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (gj?.notDegrees || gj?.crsUnknown) {
         const placed = placedEarly || await plainSourceTransform(batch); // the pane's Source CRS, when one is chosen (#4799: always, for a CRS named but unknown)
         const polylines = placed ? placed.map(read) : read;
-        const note = placed ? placed.note : !target && !tie ? await crsNoteOf(null, null, null) : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(target || project?.epsg) });
+        const crs = placed ? placed.note : !target && !tie ? await crsNoteOf(null, null, null) : tr("the file names no CRS and is not in degrees: taken as the project's {dst}. Check where it lies, or set its Source CRS and re-import", { dst: crsLabel(target || project?.epsg) }), note = [crs, hurt?.text].filter(Boolean).join("; ");
         return { polylines, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note };
       }
-      const note = withLonLatSource(await crsNoteOf(src, target, tie));
+      const note = [withLonLatSource(await crsNoteOf(src, target, tie)), hurt?.text].filter(Boolean).join("; ");
       return { polylines: read, closedFlags, featureOf, attributes, ...(partNames ? { partNames } : {}), note }; // note: #2467; #2684; #3341; featureOf / attributes: #2742 — one claim per feature
     }
     // TASKS.csv #1035 — every part of every feature, reprojected from the file's own CRS (lib/boundaryImport.js)
@@ -1527,7 +1529,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     let msg = imported ? tr("Imported {imported} boundary file(s) ({v} total).", { imported, v: boundaries.length + imported }) : "";
     if (solids.length) msg += `${msg ? " " : ""}${tr("{names}: only faces (a solid, not strings) — handed to StrixViewer's solid import.", { names: solids.map((f) => f.name).join(", ") })}`;
     if (dxfNotes.length) msg += ` ${dxfNotes.join(" ")}.`; // #550
-    if (msg || failed.length) (geoPane === "boundaries" ? setBoundaryError : setRasterError)(withFailures(msg, failed, !!imported || !!solids.length)); // #1503 — visible on every pane
+    if (msg || failed.length) (geoPane === "boundaries" ? setBoundaryError : setRasterError)(withFailures(msg, failed, !!imported || !!solids.length, batch.more)); // #1503 — visible on every pane
   };
 
   // TASKS.csv #126 — mineral claim/tenure layer, distinct from a generic boundary. QGIS-specialist and
@@ -1587,7 +1589,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     }
     let msg = imported ? tr("Imported {imported} claim(s) ({v} total).", { imported, v: claims.length + imported }) : "";
     if (notes.length) msg += ` ${notes.join(" ")}.`; // #1035
-    if (msg || failed.length) setClaimMsg(withFailures(msg, failed, !!imported));
+    if (msg || failed.length) setClaimMsg(withFailures(msg, failed, !!imported, batch.more));
   };
 
   // TASKS.csv — Open Mining Format (OMF) import. User request: "let's build a tool to import OMF

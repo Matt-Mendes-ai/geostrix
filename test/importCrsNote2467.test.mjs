@@ -25,7 +25,7 @@ test("#2467 the project CRS itself, and the labels", async () => {
 test("#2467 KML / GPX / GeoJSON boundaries and claims say their lon / lat, and Maps > A layer gives the datum caveat", () => {
   const g = read("modules/GeophysicsModule.jsx");
   assert.equal((g.match(/note: withLonLatSource\(await crsNoteOf\(4326, target, tie\)\)/g) || []).length, 1); // the KML route; withLonLatSource: #2684 (a Source CRS chosen in the pane is not used, and said)
-  assert.match(g, /const note = withLonLatSource\(await crsNoteOf\(src, target, tie\)\);\n      return \{ polylines: read,/); // #3341 — the GPX / GeoJSON route's degrees case
+  assert.match(g, /const note = \[withLonLatSource\(await crsNoteOf\(src, target, tie\)\)[^\n]*\n      return \{ polylines: read,/); // #3341 — the GPX / GeoJSON route's degrees case
   assert.match(g, /const crsNoteOf = async \(src, dst, tie\) => \(await boundaryCrsTransform\(\{ src, dst: Number\(dst\) \|\| null, tie \}\)\)\.note;/); // #5417
   assert.match(read("modules/CartographyModule.jsx"), /const dn = fromMine \? \"\" : datumNote\(objFrom, project\.epsg\) \|\| datumNote\(project\.epsg\);/); // with the project: #4159
 });
