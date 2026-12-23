@@ -576,6 +576,7 @@ def test_vector_inversion_finds_a_remanent_body():
     dr = out["direction"]
     assert abs(dr["inclination"] - (-20)) <= 25 and min(abs(dr["declinationGrid"] - 90), 360 - abs(dr["declinationGrid"] - 90)) <= 25, dr
     assert dr["angleToInducingField"] > 60 and dr["consistency"] > 0.7, dr
+    assert out["boundsApplied"]["upper"] == P.MVI_MAX_AMPLITUDE  # #5494
     assert res["vector"]["inside"] > 2 * res["scalar"]["inside"] and res["vector"]["off"] < 30, res
     assert out["phi_d"] <= 1.6 * out["target"]
 
@@ -819,6 +820,37 @@ def test_vector_direction_of_cancelling_cells_5493():
     assert abs(weighted["inclination"] - np.degrees(np.arcsin(-m[2] / np.linalg.norm(m)))) < 0.06 and abs(even["inclination"] - weighted["inclination"]) > 10
     c = P._direction_columns(np.array([a, np.zeros(3)]), np.array([True, True, False]), np.array([True, True, True]), 3)
     assert c["inc"] == [-20.0, None, None] and c["dec"] == [90.0, None, None], c
+
+
+def test_inversion_records_5494():
+    """TASKS.csv #5494 - the plane removed is reported at the stations' centre; the matrix limit holds for the true cell count, not the
+    estimate; the vector inversion's amplitude limit is recorded."""
+    rng = np.random.default_rng(1)
+    st = _grid_stations(8, 50.0, 1010.0) + [730.0, 640.0, 0.0]
+    x, y = st[:, 0], st[:, 1]
+    plane = 10.0 + 0.004 * (x - x.mean()) - 0.003 * (y - y.mean())
+    # a slope: the estimate of the cells below ground is not the count
+    topo = _grid_stations(30, 40.0, 0.0) + [730.0, 640.0, 0.0]
+    topo[:, 2] = 1000.0 - 0.35 * np.abs(topo[:, 0] - x.mean())
+    base = {"method": "grav", "kind": "inversion", "stations": st.tolist(), "observed": (plane + 0.01 * rng.standard_normal(len(st))).tolist(), "topo": topo.tolist(),
+            "mesh": {"coreCell": 50.0, "depth": 200.0, "padCells": 3}, "uncertainty": {"floor": 0.02, "percent": 0.0}, "reg": {"maxIter": 2}, "baseLevel": "plane"}
+    cap = int(1.5e9)
+    out = P.run_job(dict(base), lambda e: None, cap)
+    b = out["baseLevelRemoved"]
+    assert abs(b["atStationsCentre"] - 10.0) < 0.01 and abs(b["constant"] - 10.0) > 0.3, b
+    again = b["constant"] + b["perMetreX"] * (x - b["origin"][0]) + b["perMetreY"] * (y - b["origin"][1])
+    assert np.abs(np.asarray(base["observed"]) - again - np.asarray(out["observedUsed"])).max() < 1e-9
+    est, true = P.plan(dict(base), cap)["nActiveEst"], out["mesh"]["nActive"]
+    print(f"cells below ground: {est} estimated, {true} counted")
+    assert est < true
+    between = len(st) * 4 * (est + true) // 2
+    assert P.plan(dict(base), between)["ok"]
+    try:
+        P.run_job(dict(base), lambda e: None, between)
+        raise AssertionError("a matrix above the limit was made")
+    except ValueError as e:
+        assert "sensitivity matrix would need" in str(e)
+    assert P.MVI_MAX_AMPLITUDE == 10.0
 
 
 if __name__ == "__main__":

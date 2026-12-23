@@ -183,6 +183,11 @@ def _is_vector(req):
     return req.get("method") == "mag" and (req.get("magModel") or "scalar") == "vector"
 
 
+def _too_big(sens, cap):
+    return (f"The sensitivity matrix would need ≈ {sens / 1e9:.2f} GB (data x active cells x 4 bytes); "  # ≈: #4104, '~' read as a minus
+            f"the limit is {cap / 1e9:.2f} GB. Use a larger core cell or thin the stations.")
+
+
 def plan(req, ram_cap_bytes):
     stations = np.asarray(req["stations"], dtype=float)
     local = _local_origin(stations)
@@ -244,8 +249,7 @@ def plan(req, ram_cap_bytes):
         if outside:
             reasons.append(f"{outside} station(s) lie outside the terrain surface. Load terrain that covers the whole survey.")
     if sens > ram_cap_bytes:
-        reasons.append(f"The sensitivity matrix would need ≈ {sens / 1e9:.2f} GB (data x active cells x 4 bytes); "  # ≈: #4104, '~' read as a minus
-                       f"the limit is {ram_cap_bytes / 1e9:.2f} GB. Use a larger core cell or thin the stations.")
+        reasons.append(_too_big(sens, ram_cap_bytes))
     # Measured on an i7-1165G7 / 16 GB (#321 performance review): peak RAM ~= 1.2 x matrix + 250-350 MB;
     # building the matrix ~10 s per GB. Reported so the user sees the cost before committing to it.
     peak = int(1.25 * sens + 0.4e9) if kind == "inversion" else int(0.4e9)
@@ -303,6 +307,9 @@ def _survey_and_sim(method, mesh, actv, st_local, field, store, model_type="scal
 # TASKS.csv #770 — magnetic vector inversion (MVI) for remanent magnetisation
 # ---------------------------------------------------------------------------------------------
 
+MVI_MAX_AMPLITUDE = 10.0  # SI-equivalent: far above any rock, a limit for the solver (#5494, INV-06: recorded as "none")
+
+
 def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
     """SimPEG's published two-stage MVI recipe (Fournier, Heagy & Oldenburg 2020, Geophysics 85(3); the SimPEG
     gallery's plot_inv_mag_MVI_Sparse_TreeMesh): a Cartesian inversion (three components per cell, sparse), then a
@@ -329,7 +336,7 @@ def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
     zero = np.zeros(3 * n_act)
     wires = maps.Wires(("x", n_act), ("y", n_act), ("z", n_act))
     regs = [regularization.Sparse(mesh, active_cells=actv, mapping=w, norms=[0, 0, 0, 0], reference_model=zero) for w in (wires.x, wires.y, wires.z)]
-    opt = optimization.ProjectedGNCG(maxIter=10, lower=-10.0, upper=10.0, maxIterLS=20, cg_maxiter=20, cg_rtol=1e-3)
+    opt = optimization.ProjectedGNCG(maxIter=10, lower=-MVI_MAX_AMPLITUDE, upper=MVI_MAX_AMPLITUDE, maxIterLS=20, cg_maxiter=20, cg_rtol=1e-3)
     prob = inverse_problem.BaseInvProblem(dmis, regs[0] + regs[1] + regs[2], opt, print_version=False)
     m_c = inversion.BaseInversion(prob, directiveList=[
         directives.UpdateSensitivityWeights(every_iteration=False), directives.UpdateIRLS(f_min_change=1e-3, max_irls_iterations=10),
@@ -348,7 +355,7 @@ def _vector_inversion(mesh, actv, dmis, sim, n_act, progress):
     reg = reg_a + reg_t + reg_p
     reg.reference_model = zero
     lo = np.kron(np.asarray([0.0, -np.inf, -np.inf]), np.ones(n_act))
-    up = np.kron(np.asarray([10.0, np.inf, np.inf]), np.ones(n_act))
+    up = np.kron(np.asarray([MVI_MAX_AMPLITUDE, np.inf, np.inf]), np.ones(n_act))
     opt2 = optimization.ProjectedGNCG(maxIter=20, lower=lo, upper=up, maxIterLS=20, cg_maxiter=30, cg_rtol=1e-3, stepOffBoundsFact=1e-8)
     prob2 = inverse_problem.BaseInvProblem(dmis, reg, opt2, beta=prob.beta, print_version=False)
     m_s = inversion.BaseInversion(prob2, directiveList=[
@@ -774,6 +781,10 @@ def run_job(req, progress, ram_cap_bytes):
         mesh = build_mesh(spec)
     actv = active_cells(mesh, topo) if topo is not None else np.ones(mesh.n_cells, dtype=bool)
     n_act = int(actv.sum())
+    if kind == "inversion":  # TASKS.csv #5494 (INV-04) — plan() estimates the active cells; the matrix is made for the true count
+        size = len(stations) * n_act * SENS_BYTES * (3 if _is_vector(req) else 1)
+        if size > ram_cap_bytes:
+            raise ValueError(_too_big(size, ram_cap_bytes))
     if mesh_type == "octree":
         progress({"stage": "mesh", "message": f"Octree mesh, {spec['nCells']} cells ({', '.join(f'{h:g}' for h in spec['cellSizes'])} m), {n_act} active"})
     else:
@@ -867,7 +878,8 @@ def run_job(req, progress, ram_cap_bytes):
         A = np.c_[np.ones(len(st)), st[:, 0], st[:, 1]]
         coef, *_ = np.linalg.lstsq(A, dobs_user, rcond=None)
         dobs_user = dobs_user - A @ coef
-        base_removed = {"mode": "plane", "constant": float(coef[0]), "perMetreX": float(coef[1]), "perMetreY": float(coef[2]),
+        # TASKS.csv #5494 (INV-05) - `constant` is the plane's value at `origin`, up to 1 km from the stations; atStationsCentre is the one to show
+        base_removed = {"mode": "plane", "constant": float(coef[0]), "atStationsCentre": float(np.mean(A @ coef)), "perMetreX": float(coef[1]), "perMetreY": float(coef[2]),
                         "origin": local[:2].tolist(), "note": "value removed = constant + perMetreX*(x - originX) + perMetreY*(y - originY)"}
     elif base_mode != "none":
         raise ValueError(f"Unknown baseLevel '{base_mode}' (none, mean or plane).")
@@ -1031,7 +1043,7 @@ def run_job(req, progress, ram_cap_bytes):
         "seconds": time.time() - t0, "sensitivitySeconds": sens_seconds, "sensitivityBytes": int(G.nbytes),
         # TASKS.csv #368 — the bounds actually applied (the default lower=0 for susceptibility used to be
         # recorded as bounds: {}), and the data the model was fitted to after base-level removal.
-        "boundsApplied": ({"lower": 0.0, "upper": None, "note": "magnetisation amplitude >= 0; direction free"} if vector else
+        "boundsApplied": ({"lower": 0.0, "upper": MVI_MAX_AMPLITUDE, "note": "magnetisation amplitude; direction free"} if vector else
                           {"lower": None if not np.isfinite(lower) else float(lower), "upper": None if not np.isfinite(upper) else float(upper)}),
         "baseLevelRemoved": base_removed, "observedUsed": dobs_user.tolist(),
         "constraintsApplied": constraint_report,
