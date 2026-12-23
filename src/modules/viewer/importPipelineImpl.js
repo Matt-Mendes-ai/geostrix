@@ -209,7 +209,7 @@ export function makeImportPipeline(ctx, h) {
 
   const sendToMapLayers = async (file, parsed) => { // async: the CRS question may be asked first (#3957)
     const declared = parsed.declaredEpsg ?? guessEpsgFromPrjWkt(parsed.prjWkt); // declaredEpsg: a KML / GPX / GeoJSON's own CRS, in place of a .prj (#4107)
-    if ((await adoptCrsIfEmpty(declared, file.name, partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]))))) === undefined) return; // #5436 taken down
+    if ((await adoptCrsIfEmpty(declared, file.name, partsBox((parsed.features || []).flatMap((f) => (f.parts?.length ? f.parts : [f.geometry || []]))))) === undefined) return false; // #5436 taken down
     const live = importStateRef.current;
     const sourceName = lonLatSourceName(file.name);
     let layer = buildLayer({ ...parsed, epsg: declared }, { sourceName, projectEpsg: projectTargetEpsg(live.project), tie: tieOf(live.project) /* #2320 */, mineGrid: mineGridOf(live.project), collars: live.collars /* #2586 */, qml: null, sourceOverride: null });
@@ -237,12 +237,12 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, unreadNotice(file, err)]);
   });
   // TASKS.csv #4127 — one reader for a KML / KMZ / GPX / GeoJSON as map layers: the dialog's button above, and a .gpx / .geojson dropped on the 3D View
-  const addLonLatFile = async (file) => {
+  const addLonLatFile = async (file, batched = false) => {
     try {
+      const gone = startBatch(); // #5436 — taken before the read: the project the file was dropped on
       const layers = await lonLatMapLayers(file);
       if (!layers.length) setNotices((p) => [...p, asFailure(notice("{name}: no usable line / polygon features.", { name: file.name }))]);
-      const gone = startBatch(); // #5436
-      for (const l of layers) { if (gone()) return; await sendToMapLayers(file, l); }
+      for (const l of layers) { if (gone(batched) || await sendToMapLayers(file, l) === false) return false; }
       if (layers.damaged?.length) { const hurt = (await import("../../lib/gpxGeojson.js")).damagedSaid(layers.damaged); setNotices((p) => [...p, { text: `${file.name}: ${hurt.text}.`, level: "error", more: hurt.more }]); } // TASKS.csv #5418
     } catch (e) { setNotices((p) => [...p, unreadNotice(file, e?.message)]); }
   };
@@ -300,7 +300,7 @@ export function makeImportPipeline(ctx, h) {
         const worldFile = side.world ? rasterLib.parseWorldFile(await side.world.text(), side.world.name) : null;
         const { sideCrs, unread } = await sideFileCrs(side); // #4277 — the .xml, the .prj, then a Geosoft .gi
         const { raster, msg } = await rasterLib.buildRasterImport(file, { epsg: projectTargetEpsg(live.project || project), defaultElevation, chooseProjectEpsg, tie: tieOf(live.project || project) /* #2743 — a tied mine grid: through its tie, as Maps and Geophysics do (#2587) */, worldFile, sideCrs });
-        if (gone()) return; // #5436 — another project was shown while it was read or asked about
+        if (gone(side.batched)) return false; // #5436 — another project was shown while it was read or asked about
         const drape = rasterDrapeElevation({ collars: live.collars || collars, voxelModels: live.voxelModels || [], surfaceSamples: live.surfaceSamples || [], bbox: raster.bbox, rasters: live.rasters || [], fileName: file.name, stations: live.layers?.geophys_pts /* #2868 */ }); // #1505
         addRaster({ ...raster, elevation: drape.z });
         setNotices((p) => [...p, notice("{msg} {v} Set its opacity (or a Source CRS, if it landed in the wrong place) on the Maps tab.", { msg, v: drapeElevationNote(drape) }), ...(unread ? [asFailure(notice("\"{file}\" not read.", { file: unread }))] : [])]); // unread: #4277
@@ -1379,7 +1379,7 @@ export function makeImportPipeline(ctx, h) {
       // question or double-import the same file.
       if (meta?.layerOptions) { logQueue(fileShown(file), "asked"); setLayerPicker({ file, options: meta.layerOptions }); return; } // logQueue: #3071
       if (err || !data || !data.length) { logQueue(fileShown(file), "unread"); setNotices((p) => [...p, unreadNotice(file, err)]); processImportQueue(); return; }
-      if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then(() => { queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
+      if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then((ok) => { if (ok !== false) queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
       const headers = meta?.headers || Object.keys(data[0]);
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
       if (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data)) { // file.name: #1105; data: #2185; soils: #2268
@@ -1448,8 +1448,8 @@ export function makeImportPipeline(ctx, h) {
   // its .dbf / .prj / .cpg dropped in the SAME drop are paired with it by basename (groupShapefileParts, #600);
   // a .shp dropped alone imports coordinates only, and the notice says to bring its .dbf and .prj.
   // TASKS.csv #2632 — a GOCAD Voxet (.vo) dropped with its property side files: one block model per property it can read. -> the side files used
-  const importVoxet = async (vo, allIn, fromFolder = false) => { // allIn: the dropped files, or (header) => the side files (#2725)
-    const used = [];
+  const importVoxet = async (vo, allIn, fromFolder = false, batched = false) => { // allIn: the dropped files, or (header) => the side files (#2725)
+    const used = [], gone = startBatch(); // #5436 — a big Voxet reads for seconds
     try {
       const vx = await import("../../lib/gocadVoxet.js"), vox = await import("../../lib/voxel.js");
       const h = vx.parseVoxetHeader(await vo.text()), n = h.n[0] * h.n[1] * h.n[2];
@@ -1470,6 +1470,7 @@ export function makeImportPipeline(ctx, h) {
           if (!cells.length) { failed.push(tr("{name}: no value other than no-data", { name: prop.name })); continue; }
           const { min, max } = vox.cellValueRange(cells);
           const name = `${h.name || vo.name.replace(/\.vo$/i, "")} — ${prop.name}${prop.unit ? ` (${prop.unit})` : ""}`;
+          if (gone(batched)) return null;
           addVoxelModel({ name, source: "gocad", cells, min, max, property: prop.name, ...(prop.unit ? { unit: prop.unit } : {}), params: { tool: "GOCAD Voxet import", file: vo.name, nodes: [g.nx, g.ny, g.nz], nodeStepM: g.step.map((s) => +s.toFixed(4)), ...(lattice ? { resampledFrom: { nodes: h.n, rotationDeg: +lattice.rotationDeg.toFixed(2) } } : {}) /* #2692 */, ...(coarse ? { coarsenedBy: [coarse.fx, coarse.fy, coarse.fz] } : {}) } });
           made.push(`${prop.name} (${cells.length.toLocaleString()} blocks)`);
         } catch (err) { failed.push(err.message); }
@@ -1490,12 +1491,12 @@ export function makeImportPipeline(ctx, h) {
     gone.expect?.(grouped.files.filter((f) => /\.(vo|gpx|geojson|omf|tiff?|gxf|grd|ers|dxf|obj|ts|gp|pl|str|dtm|csv|zip|gpkg|shp|kml|kmz|xlsx|las)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
-    for (const f of voFiles) { if (gone()) return; (await importVoxet(f, grouped.files)).forEach((name) => voSide.add(name)); gone.took?.(); }
+    for (const f of voFiles) { if (gone()) return; const used = await importVoxet(f, grouped.files, false, true); if (used) { used.forEach((name) => voSide.add(name)); gone.took?.(); } if (gone()) return; }
     // TASKS.csv #3895 — Open Mining Format: the same reader as Geophysics > OMF (viewer/omfImport.js, loaded on the first .omf)
     const lonLatFiles = grouped.files.filter((f) => /\.(gpx|geojson)$/i.test(f.name)); // TASKS.csv #4127 — to Map layers, as a KML's dialog button does (#4107); a .json is not taken for GeoJSON
-    for (const f of lonLatFiles) { if (gone()) return; await addLonLatFile(f); gone.took?.(); }
+    for (const f of lonLatFiles) { if (gone()) return; if (await addLonLatFile(f, true) !== false) gone.took?.(); if (gone()) return; }
     const omfFiles = grouped.files.filter((f) => /\.omf$/i.test(f.name));
-    if (omfFiles.length) { const { importOmfFile } = await import("./omfImport.js"); for (const f of omfFiles) { if (gone()) return; await importOmfFile(f, { gone, project, cellBudget: h.voxelCellBudget, addOmfObject: h.addOmfObject, addVoxelModel, setNotices }); gone.took?.(); } }
+    if (omfFiles.length) { const { importOmfFile } = await import("./omfImport.js"); for (const f of omfFiles) { if (gone()) return; await importOmfFile(f, { gone, project, cellBudget: h.voxelCellBudget, addOmfObject: h.addOmfObject, addVoxelModel, setNotices }).then((r) => { if (r?.added || !gone(true)) gone.took?.(); }); if (gone()) return; } }
     // TASKS.csv #600 (40958Z) — grids (.tif/.gxf), CAD lines / solids (.dxf) and .obj solids dropped here used to
     // be refused ("Only .csv … can be dropped") although the Browser panel and the Raster / 3D Modelling buttons
     // import them: they go to those same handlers (importBrowserFile / importSolidFile), outside the table queue.
@@ -1508,7 +1509,7 @@ export function makeImportPipeline(ctx, h) {
     const sideOf = (f) => rasterSides.images.find((i) => i.file === f) || {};
     grouped.unmatched = grouped.unmatched.filter((f) => !sideUsed.has(f));
     const sideInFiles = grouped.files.filter((f) => sideUsed.has(f)).length;
-    for (const f of direct) { if (gone()) return; if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else if (/\.dtm$/i.test(f.name)) importSolidFile(f, grouped.files); else await importBrowserFile(f, undefined, sideOf(f)); gone.took?.(); }
+    for (const f of direct) { if (gone()) return; if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else if (/\.dtm$/i.test(f.name)) importSolidFile(f, grouped.files); else if (await importBrowserFile(f, undefined, { ...sideOf(f), batched: true }) === false) { gone(); return; } gone.took?.(); if (gone()) return; }
     // TASKS.csv #1992 — a GOCAD VSet (points with properties) is a point survey: read on the Geophysics tab
     const vsNames = grouped.files.filter((f) => /\.vs$/i.test(f.name)).map((f) => f.name);
     // TASKS.csv #1991 — a Leapfrog .msh is a solid; a UBC-GIF tensor mesh (also .msh, text 'NX NY NZ') is a block model mesh

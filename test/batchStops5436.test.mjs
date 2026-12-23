@@ -50,3 +50,14 @@ test("the message counts the files imported and left out, once", () => {
   one();
   assert.equal(said[1], "Another project was opened: what was still waiting to be imported was left out.");
 });
+
+test("files dropped together: the one being read when another project is shown adds nothing and is not counted as imported", async () => {
+  const a = await app();
+  const point = (n) => JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[-130 - n / 100, 56], [-130, 56.01]] } }] });
+  const read = [];
+  const file = (n) => { const f = new File([point(n)], `syn${n}.geojson`), text = f.text.bind(f); f.text = () => { read.push(n); if (n === 2) a.state.moved = 1; return text(); }; return f; };
+  await a.drop([file(1), file(2), file(3)]);
+  assert.deepEqual(read, [1, 2], "the third is never read");
+  assert.equal(a.state.mapLayers.length, 1);
+  assert.deepEqual(a.state.said, ["Another project was opened (files imported: 1, left out: 2)."]);
+});

@@ -38,7 +38,7 @@ test("a shapefile's own .prj / .xml are not taken for a raster's", () => {
 test("wiring: handleDrop pairs the side files and passes them to the raster import, which reads them as the Geophysics tab does", () => {
   const s = readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(s, /const importBrowserFile = async \(file, filePath, side = \{\}\) =>/);
-  assert.match(s, /else await importBrowserFile\(f, undefined, sideOf\(f\)\);/);
+  assert.match(s, /await importBrowserFile\(f, undefined, \{ \.\.\.sideOf\(f\), batched: true \}\)/);
   assert.match(s, /const rasterSides = rasterFileSet\(\[\.\.\.grouped\.files, \.\.\.grouped\.unmatched\]\);/);
   assert.match(s, /grouped\.unmatched = grouped\.unmatched\.filter\(\(f\) => !sideUsed\.has\(f\)\);/);
   assert.match(s, /- sideInFiles \/\* #2901: read with their raster \*\//);

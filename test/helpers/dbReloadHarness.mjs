@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { importBatch } from "../../src/lib/importBatch.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5406-"));
@@ -34,23 +35,23 @@ let launches = 0;
 const launch = () => import(`${pathToFileURL(out).href}?${launches++}`); // a new copy, as after a restart: nothing loaded on demand yet
 export const cleanUp = () => fs.rmSync(dir, { recursive: true, force: true });
 
-// a project held the way the store holds it, and the pipeline over it
+// a project held the way the store holds it, and the pipeline over it. state.moved: another project is shown (#5436); state.said: what a batch said
 export async function app(start = {}) {
   const { makeImportPipeline } = await launch();
-  const state = { collars: [], survey: [], layers: {}, customLayers: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, dbImports: [], notices: [], ...start };
+  const state = { collars: [], survey: [], layers: {}, customLayers: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, dbImports: [], notices: [], mapLayers: [], said: [], ...start };
   const noop = () => {};
   const any = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
   const set = (key) => (f) => { state[key] = typeof f === "function" ? f(state[key]) : f; };
-  const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, customLayers: state.customLayers, project: state.project }; }, set current(v) { state.project = v.project; } };
+  const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, customLayers: state.customLayers, project: state.project, mapLayers: state.mapLayers, addMapLayer: (l) => state.mapLayers.push(l) }; }, set current(v) { state.project = v.project; } };
   const run = (importModal) => {
-    const ctx = any({ startBatch: () => () => !!state.moved /* #5436: another project is shown */, importModal, project: state.project, collars: state.collars, dbImports: state.dbImports, importStateRef, layerGroupsRef: { current: {} },
+    const ctx = any({ startBatch: () => { const at = state.moved || 0; return importBatch(() => (state.moved || 0) === at, (t) => state.said.push(t)); }, addMapLayer: (l) => state.mapLayers.push(l), importModal, project: state.project, collars: state.collars, dbImports: state.dbImports, importStateRef, layerGroupsRef: { current: {} },
       sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCollars: set("collars"), setSurvey: set("survey"), setDbImports: set("dbImports"), setCustomLayers: set("customLayers"), setNotices: set("notices"),
       connectDb: async () => ({ ok: true, id: "live" }), dbConnections: [{ name: "syn", engine: "postgres" }] });
     const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: [] }, importQueueTotalRef: { current: 0 }, importActiveRef: { current: false },
       assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {} });
     return makeImportPipeline(ctx, h);
   };
-  return { state, dialogImport: (modal) => run(modal).commitImport(), reload: () => run(null).reloadDbImports() };
+  return { state, dialogImport: (modal) => run(modal).commitImport(), reload: () => run(null).reloadDbImports(), drop: (files) => run(null).handleDrop({ preventDefault() {}, dataTransfer: { files } }) };
 }
 export const asked = (table, target, mapping, choices) => ({ target, mapping, headers: Object.keys(tables[table][0]), allRows: tables[table].map((r) => ({ ...r })), fileName: `db:${table}`,
   dbSource: { profile: "syn", schema: "public", table }, ...choices });

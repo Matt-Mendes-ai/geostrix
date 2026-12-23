@@ -592,7 +592,7 @@ export default function RasterModule({ embedded = false } = {}) {
       (async () => {
         const out = [], gone = startBatch(); // #5436
         gone.expect?.(set.images.length);
-        for (const { file, world, xml, prj, gi } of set.images) { if (gone()) return; await importRaster(file, world, xml, prj, out, gi); }
+        for (const { file, world, xml, prj, gi } of set.images) { if (gone()) return; await importRaster(file, world, xml, prj, out, gi); if (out.some((o) => o.file === file.name && o.info)) gone.took?.(); }
         if (!out.length || gone()) return;
         const lines = out.map((o) => (o.info && !o.whole ? firstSentence(o.text, 24) : o.info ? o.text : tr("{file}: {text}", { file: o.file, text: o.text })));
         setError({ info: out.every((o) => o.info), text: [tr("Imported {n} of {total} grids.", { n: out.filter((o) => o.info).length, total: set.images.length }), ...lines].join(" "), more: out.filter((o) => o.raw).map((o) => `${o.file}: ${o.raw}`).join("\n") || undefined }); // #5288 — each failed file's message
