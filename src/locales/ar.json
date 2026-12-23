@@ -5168,7 +5168,7 @@
   "Licence:": "الترخيص:",
   "free to use; it is GPL-3.0, which only matters if you redistribute it (": "مجاني الاستخدام؛ مرخص بـ GPL-3.0، وهذا يهم فقط إن أعدت توزيعه (",
   "licence text": "نص الترخيص",
-  "). GeoStrix itself stays MIT. You can remove it here (3D Modelling › geoML models) at any time.": "). يبقى GeoStrix نفسه بترخيص MIT. يمكنك إزالتها هنا (النمذجة ثلاثية الأبعاد › نماذج geoML) في أي وقت.",
+  "). GeoStrix itself stays MIT. You can remove it here at any time.": "). يبقى GeoStrix نفسه بترخيص MIT. يمكنك إزالتها هنا في أي وقت.",
   "Download anyway?": "التنزيل على أي حال؟",
   "Download{v} now?": "التنزيل{v} الآن؟",
   "Download{v}": "تنزيل{v}",
@@ -17336,5 +17336,6 @@
   "\"{name}\" has unsaved changes.": "يحتوي «{name}» على تغييرات غير محفوظة.",
   "{file} is newer than this copy.": "{file} أحدث من هذه النسخة.",
   "Open the saved file": "فتح الملف المحفوظ",
-  "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول."
+  "Another project is shown now: this table was not saved.": "يُعرض الآن مشروع آخر: لم يُحفظ هذا الجدول.",
+  "Trend used: {used} (asked {asked})": "الاتجاه المستخدم: ⁦{used}⁩ (المطلوب ⁦{asked}⁩)"
 }

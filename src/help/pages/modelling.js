@@ -781,7 +781,7 @@ export default [
     keys: ["Install the add-on", "Quality", "Also score the model on holes held back from training (about twice the time)"],
     strip: ["geoML models (All tools)", "Read what it costs", "Install geoML…"],
     summary: "Rock-unit and grade models with uncertainty, from the optional geoML add-on. Results appear in the 3D view as \"geoML — …\", beside your other models. The other modelling tools do not need it.",
-    more: "geoML uses Gaussian processes; the add-on (GPL-3.0) is installed on request and runs on this computer. A rock unit gives closed bodies or an open contact and probability blocks; a grade gives grade blocks and, if ticked, a P10–P90 range.",
+    more: "geoML uses Gaussian processes; the add-on (GPL-3.0) is installed on request and runs on this computer. A rock unit gives closed bodies or an open contact and probability blocks; a grade gives grade blocks and, if ticked, a P10–P90 range. It keeps a structural trend's direction but adjusts its ratios to the data; the result says so when one ends 1.5 times or more from what you asked.",
     notFor: [
       "Not a resource estimate: a targeting aid with uncertainty.",
     ],

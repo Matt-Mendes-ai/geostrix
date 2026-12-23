@@ -73,9 +73,11 @@ def _holes(geoml, p):
 
 def _anisotropy(geoml, p, rng):
     """TASKS.csv #650 — the model's anisotropy. With a structural trend from GeoStrix (p["trend"]: azimuth / dip of the
-    maximum axis, rake, midFct = int / max, minFct = min / int — lib/trend.js trendToGeoml) the orientation and the
-    ratios are the geologist's and are held fixed while training; only the overall range is learnt. Without one,
-    the add-on's earlier behaviour (orientation 0 / 0, isotropic ratios, everything trainable)."""
+    maximum axis, rake, midFct = int / max, minFct = min / int — lib/trend.js trendToGeoml) the orientation is the
+    geologist's and is held while training. The ratios are where training starts: they are fixed here, but the GP learns
+    a factor per axis on top of them (#5381, Matt's decision 2026-12-23: kept, and the ratios used are reported —
+    _trend_ratios). Without a trend, the add-on's earlier behaviour (orientation 0 / 0, isotropic ratios, everything
+    trainable)."""
     t = p.get("trend")
     if not t:
         return geoml.transform.Anisotropy3D(rng, float(p.get("ratio_y", 1.0)), float(p.get("ratio_z", 1.0)),
@@ -98,7 +100,18 @@ def _range_in_use(tr, gp):
         return None
 
 
-def _range_report(tr, start, gp=None):
+def _trend_ratios(tr, gp):
+    """TASKS.csv #5381 — the trend's ratios as asked for and as the trained model uses them, longest : middle : shortest axis of the TREND
+    (so a "shortest" may end longer than the middle one). geoML's transform gives its columns as middle, longest, shortest."""
+    try:
+        f = lambda k: float(np.asarray(tr.parameters[k].get_value()).ravel()[0])
+        mid, longest, low = 1.0 / np.linalg.norm(np.asarray(tr(np.eye(3))) / np.asarray(gp.parameters["ranges"].get_value(), float).ravel(), axis=0)
+        return {"asked": [1.0, f("midrange_fct"), f("midrange_fct") * f("minrange_fct")], "in_use": [1.0, float(mid / longest), float(low / longest)]}
+    except Exception:  # noqa: BLE001 — a label: it must not lose a finished training
+        return None
+
+
+def _range_report(tr, start, gp=None, trend=False):
     """TASKS.csv #673 — where training left the transform, with its ratios. "trained" is the transform's longest axis ALONE: the distance
     from a sample GeoStrix keeps blocks within, not the model's range (#5346), which is "in_use" (None for the deep model: its field lives
     in coordinates the walk has moved, so no range in metres describes it)."""
@@ -108,7 +121,8 @@ def _range_report(tr, start, gp=None):
         except Exception:  # noqa: BLE001 — an older geoML without that parameter: report what is known
             return None
     return {"start": float(start), "trained": val("maxrange"), "mid_fct": val("midrange_fct"), "min_fct": val("minrange_fct"),
-            "in_use": None if gp is None else _range_in_use(tr, gp)}
+            "in_use": None if gp is None else _range_in_use(tr, gp),
+            "trend_ratios": _trend_ratios(tr, gp) if trend and gp is not None else None}  # #5381
 
 
 def _grid(lo, hi, cell, max_cells):
@@ -398,7 +412,7 @@ def run_domain(p, progress):
     unc = np.asarray(grid.values("UNIT/uncertainty"))
     result = {
         "kind": "domain", "model": "deep" if deep else "stationary", "seconds": round(time.time() - t0, 1),
-        "range": _range_report(tr, rng, t["gp"]), "trend_applied": bool(p.get("trend")),  # #673 / #692
+        "range": _range_report(tr, rng, t["gp"], bool(p.get("trend"))), "trend_applied": bool(p.get("trend")),  # #673 / #692
         "training_points": int(dense.n_data), "inducing_points": int(sparse.n_data), "contacts": n_contacts, "fit": fit, "check_probability": check_probability,
         "surface": surface,
         "blocks": {"cell": cell, "n": [int(v) for v in n], "x": xyz[:, 0].round(2).tolist(), "y": xyz[:, 1].round(2).tolist(), "z": xyz[:, 2].round(2).tolist(),
@@ -500,7 +514,7 @@ def run_grade(p, progress):
         blocks["p10"] = np.percentile(sims, 10, axis=1).round(5).tolist()
         blocks["p90"] = np.percentile(sims, 90, axis=1).round(5).tolist()
     out = {"kind": "grade", "element": name, "seconds": round(time.time() - t0, 1), "composites": int(pts.n_data), "inducing_points": n_ind, "blocks": blocks,
-           "range": _range_report(tr, rng, g["gp"]), "trend_applied": bool(p.get("trend")), "data_warnings": data_warnings,  # #673 / #692
+           "range": _range_report(tr, rng, g["gp"], bool(p.get("trend"))), "trend_applied": bool(p.get("trend")), "data_warnings": data_warnings,  # #673 / #692
            "iterations": g["iterations"], "reused_training": reused, "kernel": g.get("kernel"), "range_only": only}  # #4055, #4106, #5344
     progress(1.0, "Done")
     return out

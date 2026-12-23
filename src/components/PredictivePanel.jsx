@@ -10,7 +10,7 @@ import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { subscribeRun, getRun, getRunHistory, beginRun, updateRun, endRun, cancelRun, quietFor, formatElapsed } from "../lib/geomlRun.js"; // TASKS.csv #1142
 import { rangeExtraSeconds } from "../lib/geomlBodies.js"; // TASKS.csv #5344 — the P10 - P90 range
-import { RANGE_METHOD, rangeParams } from "../lib/geomlRange.js";
+import { RANGE_METHOD, rangeParams, trendUsed } from "../lib/geomlRange.js";
 import { newResult, setResult, extendResult, getResult } from "../lib/geomlResult.js"; // TASKS.csv #4028 - a run lands in a Result, and the Add buttons put it in the project
 import { planDomain, planGrade, roughTime, INDUCING_CAP, INDUCING_LIMIT_NO_CAP, FOCUS_SPACING, FOCUS_OTHER, gradeRunCounts } from "../lib/geomlPlan.js"; // TASKS.csv #1146; #1312; gradeRunCounts: #5065
 import { useSetTaskProgress, useStartProjectJob } from "../lib/store.jsx"; // useStartProjectJob: TASKS.csv #3953 (stable, like the progress setter)
@@ -45,6 +45,8 @@ const QUALITY = {
   standard: { label: "Standard", domain: { iterations: 300, train_spacing: 5, inducing_spacing: 40, surface_block: 60, refine_levels: 2, block_size: 40 }, grade: { iterations: 300, composite: 5, inducing: 300, block_size: 30, simulations: 50 } },
   detailed: { label: "Detailed", domain: { iterations: 600, train_spacing: 2.5, inducing_spacing: 25, surface_block: 40, refine_levels: 2, block_size: 25 }, grade: { iterations: 600, composite: 2.5, inducing: 500, block_size: 20, simulations: 100 } },
 };
+// TASKS.csv #5381 — the trend's ratios as the model uses them, when they are clearly not those asked for
+const trendLine = (R, report) => { const u = trendUsed(report); if (u) R.line(tr("Trend used: {used} (asked {asked})", u)); };
 const fmtMB = (b) => (b ? `${Math.round(b / 1e6).toLocaleString()} MB` : "—");
 const PROB_STOPS = labStopsAt([{ value: 0, color: "#f4f1de" }, { value: 0.5, color: "#f2b134" }, { value: 0.8, color: "#d9601a" }, { value: 1, color: "#8f1f3d" }]); // #702 — Lab, like the other ramps
 
@@ -315,7 +317,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const unseen = ho && !why ? ` ${tr("On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.", { k: res.held_out.holes_scored ?? res.held_out.holes_left_out /* #5059: the holes actually scored */, n: res.held_out.holes, a: Math.round(res.held_out.in_unit * 100), b: Math.round(res.held_out.other * 100) })}` : why === "failed" ? ` ${tr("Held-back score failed: {message}.", { message: ho.message || "?" })}` : why === "no_class" ? ` ${tr("No held-back score: those holes lack unit or other rock.")}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score.")}`;
       const fit = res.fit ? ` ${tr("On its training points: {a}% of unit points inside, {b}% of others outside.", { a: Math.round(res.fit.in_unit * 100), b: Math.round(res.fit.other * 100) })}${res.fit.in_unit < 0.3 ? ` ${tr("That is weak. Try a higher quality, fewer holes or a merged code.")}` : ""}` : "";
       const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of {n} logged intercepts; misses listed below.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}${intercepts.untestable ? ` ${intercepts.untestable === 1 ? tr("{n} intercept off its trace: untested.", { n: 1 }) : tr("{n} intercepts off their traces: untested.", { n: intercepts.untestable })}` : ""}` : ""; // #5055
-      parts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028 — pending until a button of the Result block adds it
+      parts.forEach((p) => R.line(p)); trendLine(R, res.range); setResult(R.done()); // TASKS.csv #4028 — pending until a button of the Result block adds it
       return `${parts.join("; ")}. ${tr("Trained on {p} points, {c} contacts.", { p: res.training_points.toLocaleString(), c: Number(res.contacts ?? 0).toLocaleString() })}${clipped}${reach}${fit}${unseen}`; // #4137
     });
   };
@@ -392,7 +394,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
         return shellParts;
       };
       const shellParts = addShells(gradeShells(b, shellOpts), R, "shells", gparams);
-      R.line(tr("{n} blocks of {c} m", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1) /* #4125: was 48.828125 */ }) + `, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt}`); shellParts.forEach((p) => R.line(p)); setResult(R.done()); // TASKS.csv #4028
+      R.line(tr("{n} blocks of {c} m", { n: cells.length.toLocaleString(), c: +Number(b.cell).toFixed(1) /* #4125: was 48.828125 */ }) + `, ${element} ${min.toPrecision(3)}–${max.toPrecision(3)}${unitTxt}`); shellParts.forEach((p) => R.line(p)); trendLine(R, res.range); setResult(R.done()); // TASKS.csv #4028
       // TASKS.csv #5344 — the grade is there; now the range, from the same trained model. Cancelled or failed, the grade stays
       let rangeNote = "";
       if (rangeOn) {
@@ -435,7 +437,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           {modelableHoles === 0 && <div role="note" style={{ marginBottom: 6, color: "var(--color-warn-text)" }}>{tr("Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. The add-on installs any time.")}</div>}{/* #1845 */}
           <div><strong>{tr("What you get:")}</strong>{" "}{tr("rock-unit and grade models with their uncertainty.")}</div>
           <div style={{ marginTop: 4 }}><strong>{tr("What it costs:")}</strong>{" "}{tr("a download{v} from GitHub, {v2} (with TensorFlow), about 2 GB of free memory while a model runs, and a processor with AVX (most since 2012).", { v: st.downloadBytes ? tr(" of about {v}", { v: fmtMB(st.downloadBytes) }) : "", v2: st.installedBytes ? tr("{v} on disk", { v: fmtMB(st.installedBytes) }) : tr("a few GB on disk") })}</div>
-          <div style={{ marginTop: 4 }}><strong>{tr("Licence:")}</strong>{" "}{tr("free to use; it is GPL-3.0, which only matters if you redistribute it (")}<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">{tr("licence text")}</a>{tr("). GeoStrix itself stays MIT. You can remove it here (3D Modelling › geoML models) at any time.")}</div>
+          <div style={{ marginTop: 4 }}><strong>{tr("Licence:")}</strong>{" "}{tr("free to use; it is GPL-3.0, which only matters if you redistribute it (")}<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">{tr("licence text")}</a>{tr("). GeoStrix itself stays MIT. You can remove it here at any time.")}</div>
           {cpu?.avx === false && (
             <div role="alert" style={{ marginTop: 8, padding: 8, borderRadius: 6, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)" }}>{tr("This processor lacks AVX, which the add-on needs. GeoStrix's own modelling tools work without it.")}</div>
           )}
