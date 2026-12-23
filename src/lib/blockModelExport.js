@@ -4,7 +4,7 @@
 import { SUPPORT_CODES, perHoleCap } from "./estimation.js"; // perHoleCap: #1049
 import { capAuditText } from "./geochem.js"; // TASKS.csv #674
 import { FORMULA_LEAD } from "./tabular.js"; // TASKS.csv #1041
-import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; // TASKS.csv #5334
+import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
 
 // TASKS.csv #529 — the value column / array name carries the unit when the model recorded one: "Au_ppm", not "Au"
 // (ppm or ppb? the file couldn't say). g/t and % become "gpt" / "pct" so the name stays a plain identifier.
@@ -228,7 +228,7 @@ export function coarsenedText(c) {
 
 // Parameter lines for the file header (provenance stamp, #404): whatever the model recorded.
 export function blockModelParamLines(model, names = "datamine") { // names: the CSV's centroid naming, for the value column's name (#4677)
-  const p = figuresOff() ? withoutFigures(model.params || {}) : model.params || {}; // #5334
+  const p = rangeNamed(figuresOff() ? withoutFigures(model.params || {}) : model.params || {}); // #5334, #5346
   const vname = blockFieldMap(model, names, { fields: false }).value;
   const lines = [`Block model: ${model.name} (${(model.cells || []).length} blocks, source ${model.source || "import"})`];
   if (model.section) lines.push(sectionHeaderLine(model)); // #1093

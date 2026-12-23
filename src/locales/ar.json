@@ -9760,6 +9760,8 @@
   "GemPy covariance at lag zero (c_o)": "تغاير GemPy عند المسافة صفر (c_o)",
   "GemPy potential-field range": "مدى حقل الجهد في GemPy",
   "GemPy default range": "المدى الافتراضي في GemPy",
+  "Range in use (m)": "المدى المستخدم (م)",
+  "Blocks within (m of a sample)": "الكتل ضمن (م من عينة)",
   "Range multiplier": "مضاعف المدى",
   "Engine precision": "دقة المحرك",
   "Surface detail (octree level)": "تفاصيل السطح (مستوى الشجرة الثمانية)",
