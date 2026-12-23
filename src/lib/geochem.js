@@ -507,8 +507,13 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
     if (Object.keys(mv).length) next.methodValues = mv; else delete next.methodValues;
     const files = unionSrcFiles(old.srcFile, r.srcFile); // #624 — a merged interval came from both files
     if (files) next.srcFile = files; else delete next.srcFile;
-    // #5378 — values with no file name (assays imported before rows recorded one) now sit on a row that names one: marked, or a re-import of that file would take them for its own
-    if (!old.srcFile && r.srcFile && Object.keys(old.values || {}).length) next.srcUnrecorded = true;
+    // #5378 — values with no file name (assays imported before rows recorded one) now sit on a row that names one: marked, or a re-import of that file would take them for its own.
+    // #5380 — the mark lists their elements (one a named file then gives is that file's), so removing the file leaves them
+    const older = !old.srcFile ? (r.srcFile ? Object.keys(old.values || {}) : []) : Array.isArray(old.srcUnrecorded) ? old.srcUnrecorded : null;
+    if (older) {
+      const left = older.filter((sym) => sym in next.values && !(r.values && sym in r.values));
+      if (left.length) next.srcUnrecorded = left; else delete next.srcUnrecorded;
+    }
     if (Object.keys(quals).length) next.qualifiers = quals; else delete next.qualifiers;
     out[i] = next;
     merged++;
@@ -538,11 +543,15 @@ export function assayFileSummary(assays) {
 // remove one file's intervals. Intervals that ALSO came from another file are kept (their values can't be separated)
 // and lose this file's name; file = null removes the untracked (older) rows.
 export function removeAssayFile(assays, file) {
-  let removed = 0, keptShared = 0;
+  let removed = 0, keptShared = 0, keptOlder = 0;
   const out = [];
   (assays || []).forEach((r) => {
     const files = srcFilesOf(r);
-    if (file == null ? files.length === 0 : files.length === 1 && files[0] === file) { removed++; return; }
+    if (file == null ? files.length === 0 : files.length === 1 && files[0] === file) {
+      const older = file != null && onlyOlder(r); // #5380
+      if (older) { keptOlder++; out.push(older); } else removed++;
+      return;
+    }
     if (file != null && files.length > 1 && files.includes(file)) {
       keptShared++;
       out.push({ ...r, srcFile: files.filter((f) => f !== file).join(SRC_SEP) });
@@ -550,7 +559,17 @@ export function removeAssayFile(assays, file) {
     }
     out.push(r);
   });
-  return { assays: out, removed, keptShared };
+  return { assays: out, removed, keptShared, keptOlder };
+}
+// TASKS.csv #5380 — a row without its one named file: the values that came with no file name, or null when it holds none
+function onlyOlder(r) {
+  const syms = Array.isArray(r.srcUnrecorded) ? r.srcUnrecorded.filter((s) => s in (r.values || {})) : [];
+  if (!syms.length) return null;
+  const only = (o) => Object.fromEntries(Object.entries(o || {}).filter(([s]) => syms.includes(s)));
+  const { srcFile: _file, srcUnrecorded: _mark, values, qualifiers, methodValues, notRead, ...rest } = r;
+  const out = { ...rest, values: only(values) };
+  for (const [name, o] of [["qualifiers", qualifiers], ["methodValues", methodValues], ["notRead", notRead]]) if (Object.keys(only(o)).length) out[name] = only(o);
+  return out;
 }
 // remove one element everywhere; intervals left with no element at all are removed too
 export function removeAssayElement(assays, symbol) {

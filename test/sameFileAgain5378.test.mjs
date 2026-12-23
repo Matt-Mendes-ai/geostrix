@@ -51,11 +51,11 @@ test("#5378 only the assay import asks for it, both times it merges", () => {
 test("#5378 values that came with no file name are never taken for the file merged onto them", () => {
   const old = [row("A", { Au: 1, Cu: 10 }, null)]; // imported before rows recorded their file
   const merged = mergeAssayRows(old, [row("A", { Au: 2 }, "a.csv")], { replaceOwn: true }).rows;
-  assert.deepEqual([merged[0].srcFile, merged[0].srcUnrecorded], ["a.csv", true]);
+  assert.deepEqual([merged[0].srcFile, merged[0].srcUnrecorded], ["a.csv", ["Cu"]]); // #5380: the elements it lists
   const saved = rowsOf(tableFromRows(JSON.parse(JSON.stringify(merged)))); // as a project keeps it
-  assert.equal(saved[0].srcUnrecorded, true);
+  assert.deepEqual(saved[0].srcUnrecorded, ["Cu"]);
   const out = again(saved, [row("A", { Au: 3 }, "a.csv"), { ...row("Z", { Cu: 4 }, "a.csv"), from: 5, to: 6 }]);
-  assert.deepEqual([out[0].values, out[0].srcUnrecorded], [{ Au: 3, Cu: 10 }, true]);
+  assert.deepEqual([out[0].values, out[0].srcUnrecorded], [{ Au: 3, Cu: 10 }, ["Cu"]]);
   // a row the file made itself carries no such mark
   assert.equal(again([], [row("A", { Au: 2 }, "a.csv")])[0].srcUnrecorded, undefined);
 });
