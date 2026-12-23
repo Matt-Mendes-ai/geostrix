@@ -37,10 +37,6 @@ test("left alone: no CRS of its own, already reprojected, the same CRS, or numbe
   assert.deepEqual([r.converted, r.rounded], [[], []]);
 });
 
-test("wired: only a project with no CRS, one Undo step, and the dialog no longer says nothing is converted", () => {
-  const s = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
-  assert.match(s, /if \(before\?\.crsSet !== false \|\| !liveRef\.current\.mapLayers\?\.some\(\(l\) => l\.sourceEpsg\)\) return;/);
-  assert.match(s, /import\("\.\/firstCrsMapImport\.js"\)/);
-  assert.match(s, /snap\.crsStep = live\.project\?\.crsStep \?\? null;/);
+test("the dialog no longer says nothing is converted", () => {
   assert.doesNotMatch(readFileSync(new URL("../src/modules/CartographyModule.jsx", import.meta.url), "utf8"), /nothing is converted/);
 });

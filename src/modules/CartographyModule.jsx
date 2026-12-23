@@ -308,7 +308,7 @@ export default function CartographyModule({ embedded = false, forcePane = null }
                 itself was below the fold); with no CRS yet, keeping a local grid is a way in, so it stays on top */}
             {project.crsSet === false && <React.Suspense fallback={null}><LocalGridPanel /></React.Suspense>}{/* #2180 / #2288 — keep a local mine grid, tie it to a CRS */}
             <StepPane id="crs" label={tr("Project CRS")} steps={[{ key: "crs", label: tr("Project CRS"), question: tr("Which coordinate system?"), body: (<>
-            <div style={note}>{tr("Imports are reprojected into it:")}{" "}<b>{project.crsSet === false ? tr("not chosen yet") : nameOf(project.epsg)}</b>.{project.crsSet === false ? tr(" Pick your coordinates' CRS; maps with one are converted.") : ""}</div>
+            <div style={note}>{tr("Imports are reprojected into it:")}{" "}<b>{project.crsSet === false ? tr("not chosen yet") : nameOf(project.epsg)}</b>.{project.crsSet === false ? tr(" Pick your coordinates' CRS; maps are converted.") : ""}</div>
             <div style={{ marginTop: 12 }}><CrsPicker label={tr("Change to")} value={newCrs || (project.crsSet === false ? null : project.epsg) /* #2289: the placeholder is not a current choice */} onChange={setNewCrs} candidatesFirst /* #4100 */ /></div>
             {changing && isGeographic(newCrs) && (
               /* TASKS.csv #613 — a geographic CRS (WGS 84 lat/long, NAD83 geographic…) can't be the project CRS: the 3D
