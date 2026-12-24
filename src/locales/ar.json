@@ -3753,6 +3753,7 @@
   "below \"{name}\" (flattened)": "أسفل \"{name}\" (مُسطّح)",
   "Below a generated surface (flattened)": "أسفل سطح مُولَّد (مُسطّح)",
   "Only {n} composites lie over \"{name}\": too few to pair below it.": "يقع {n} مركّبًا فقط فوق \"{name}\": عدد قليل جدًا لتكوين أزواج أسفله.",
+  "{n} composites lie where the surface folds over itself and are left out.": "{n} من العينات المركبة تقع حيث ينطوي السطح على نفسه، وقد استُبعدت.",
   "{n} composites lie outside the surface's footprint and are left out.": "يقع {n} مركّبًا خارج امتداد السطح ويُستبعد.",
   "The block-estimation trend \"{name}\"": "اتجاه تقدير الكتل «{name}»",
   "Horizontal (no trend is set for block estimation)": "أفقي (لا اتجاه محدد لتقدير الكتل)",

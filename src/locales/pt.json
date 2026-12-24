@@ -3753,6 +3753,7 @@
   "below \"{name}\" (flattened)": "abaixo de \"{name}\" (aplanado)",
   "Below a generated surface (flattened)": "Abaixo de uma superfície gerada (aplanado)",
   "Only {n} composites lie over \"{name}\": too few to pair below it.": "Apenas {n} compósitos estão sobre \"{name}\": poucos demais para formar pares abaixo dela.",
+  "{n} composites lie where the surface folds over itself and are left out.": "{n} compostos estão onde a superfície se dobra sobre si mesma e são omitidos.",
   "{n} composites lie outside the surface's footprint and are left out.": "{n} compósitos ficam fora da projeção da superfície e são deixados de fora.",
   "The block-estimation trend \"{name}\"": "A tendência da estimativa de blocos \"{name}\"",
   "Horizontal (no trend is set for block estimation)": "Horizontal (nenhuma tendência definida para a estimativa de blocos)",

@@ -36,30 +36,16 @@ export function surfaceSheets(vertices, indices) {
   };
 }
 
-// vertices: [x, y, z, ...]; indices: [a, b, c, ...] -> (x, y, zNear) => the surface's elevation there (where several sheets of it lie above
-// one another, the one nearest zNear), or null outside its footprint.
-export function surfaceElevation(vertices, indices) {
-  const sheets = surfaceSheets(vertices, indices);
-  if (!sheets) return () => null;
-  return (x, y, zNear = null) => {
-    let best = null, bestD = Infinity;
-    sheets(x, y, (z) => {
-      const d = zNear == null ? -z : Math.abs(z - zNear); // no hint: the highest
-      if (d < bestD) { bestD = d; best = z; }
-    });
-    return best;
-  };
-}
-
-// points: [{ x, y, z, ... }] -> { points: the same with z = the depth below the surface, negative (z - surface), outside: how many lie
-// outside its footprint (left out) }
-export function flattenOnSurface(points, zAt) {
+// points: [{ x, y, z, ... }]; at: (x, y) => { z, why } as estimationHeights.js heightsOfSurface / heightsOfGround
+// -> { points: the same with z = the depth below the surface, negative (z - surface), outside: how many lie outside its footprint, folded: how many lie
+// where it folds over itself (TASKS.csv #5578: never the nearest sheet, that would be a guess) } — both left out
+export function flattenOnSurface(points, at) {
   const out = [];
-  let outside = 0;
+  let outside = 0, folded = 0;
   for (const p of points || []) {
-    const s = zAt(p.x, p.y, p.z);
-    if (s == null || !Number.isFinite(s)) { outside++; continue; }
-    out.push({ ...p, z: p.z - s });
+    const h = at(p.x, p.y);
+    if (h.z == null) { if (h.why === "many") folded++; else outside++; continue; }
+    out.push({ ...p, z: p.z - h.z });
   }
-  return { points: out, outside };
+  return { points: out, outside, folded };
 }
