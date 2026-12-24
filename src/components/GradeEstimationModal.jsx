@@ -674,7 +674,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           if (!sh || !closed?.closed) { setError(sh ? tr("\"{name}\" is not a closed solid ({boundaryEdges} open edges).", { name: sh.name, boundaryEdges: closed.boundaryEdges }) : tr("That volume is no longer in the project.")); setRunning(false); job.end(); return; }
           // TASKS.csv #860 — a shell that crosses itself has no well-defined inside (parity flips inside the overlap)
           const vs = await validateSolidAsync(sh.positions, sh.indices); // #3791 — in a worker, and kept for the session
-          if (vs.selfIntersectingPairs > 0) { setError(tr("\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it first.", { name: sh.name, n: vs.selfIntersectingPairs })); setRunning(false); job.end(); return; }
+          if (vs.selfIntersectingPairs > 0) { setError(tr("\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it.", { name: sh.name, n: vs.selfIntersectingPairs })); setRunning(false); job.end(); return; }
           const q = buildMeshQuery(sh.positions, sh.indices);
           inShell = (p) => isPointInsideMesh(q, p);
           const before = points.length;
@@ -1491,7 +1491,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           )}
           {error && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-icon-strong)" }}><ErrorDetails error={error} /></div>}
 
-          {result && resultSig != null && resultSig !== settingsSig && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("A setting has changed since this run. Run again to refresh.")}</div>}{/* TASKS.csv #3082 (4) */}
+          {result && resultSig != null && resultSig !== settingsSig && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("Settings changed since this run. Run again.")}</div>}{/* TASKS.csv #3082 (4) */}
           {result && (
             <div data-mcp="estimate-result" /* #3932 batch 3: read by build_grade_estimate */ style={{ opacity: resultSig != null && resultSig !== settingsSig ? 0.5 : 1, padding: 10, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-strong)", display: "flex", flexDirection: "column", gap: 6 }}>
               {result.supportCounts && result.blocksEstimated > 0 && (() => { // TASKS.csv #1573 — the support split first, in plain words

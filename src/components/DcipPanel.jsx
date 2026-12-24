@@ -850,7 +850,7 @@ function DataFit({ obs, result, onRunWithout }) {
     ? dataFitRows(obs.readings, obs.rho, result.predicted, result.standardDeviation, obs.leftOut)
     : dataFitRows(obs.readings, obs.ip, result.ip.predicted, result.ip.standardDeviation, obs.leftOut)), [k, obs, result]);
   if (!Array.isArray(result.predicted) || rows.length !== result.predicted.length) {
-    return <div style={{ marginTop: 8, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("No data fit kept with this section: run the inversion again to see it.")}</div>;
+    return <div style={{ marginTop: 8, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("No data fit kept. Run the inversion again.")}</div>;
   }
   const worst = worstReadings(rows, 3);
   // TASKS.csv #5598 — a few bad readings keep the fit out of reach: offered when it missed the target, never done by itself
