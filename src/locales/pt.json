@@ -7951,7 +7951,6 @@
   "Read as WGS 84 longitude / latitude (every X within ±180, every Y within ±90). Set the Source CRS if they use another datum.": "Lidos como longitude / latitude WGS 84 (todos os X dentro de ±180, todos os Y dentro de ±90). Escolha o SRC de origem se usarem outro datum.",
   "Its header names {crs} (EPSG:{epsg}), so its X / Y were read in it.": "Seu cabeçalho nomeia {crs} (EPSG:{epsg}), então seus X / Y foram lidos nele.",
   "The file's header names {crs} (EPSG:{epsg}): its X / Y are read in it.": "O cabeçalho do arquivo nomeia {crs} (EPSG:{epsg}): seus X / Y são lidos nele.",
-  "{x} and {y} are all within ±180 / ±90: longitude and latitude, not metres. Read as WGS 84 and reprojected; set the Source CRS above for another datum.": "{x} e {y} estão todos dentro de ±180 / ±90: longitude e latitude, não metros. Lidos como WGS 84 e reprojetados; escolha acima o SRC de origem para outro datum.",
   "Load the GPS file…": "Carregar o arquivo GPS…",
   "{fileName} will be placed from {name}: {stations} stations on {lines} lines. Readings follow their own line between stations.": "{fileName} será posicionado a partir de {name}: {stations} estações em {lines} linhas. As leituras seguem a própria linha entre as estações.",
   " {n} reading(s) have no GPS stations on their line: placed by a fit across the grid, good to about {rms} m.": " {n} leitura(s) não têm estações GPS na linha: posicionadas por um ajuste de toda a grade, com precisão de cerca de {rms} m.",

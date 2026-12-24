@@ -7951,7 +7951,6 @@
   "Read as WGS 84 longitude / latitude (every X within ±180, every Y within ±90). Set the Source CRS if they use another datum.": "قُرئت خطوطَ طول / عرض WGS 84 (كل قيم X ضمن ±180 وكل قيم Y ضمن ±90). اختر نظام الإحداثيات المصدر إن كانت بمرجع آخر.",
   "Its header names {crs} (EPSG:{epsg}), so its X / Y were read in it.": "يسمّي رأس الملف {crs} (EPSG:{epsg})، لذا قُرئت قيم X / Y فيه.",
   "The file's header names {crs} (EPSG:{epsg}): its X / Y are read in it.": "يسمّي رأس الملف {crs} (EPSG:{epsg}): تُقرأ قيم X / Y فيه.",
-  "{x} and {y} are all within ±180 / ±90: longitude and latitude, not metres. Read as WGS 84 and reprojected; set the Source CRS above for another datum.": "كل قيم {x} و{y} ضمن ±180 / ±90: خطوط طول وعرض لا أمتار. تُقرأ بنظام WGS 84 ويُعاد إسقاطها؛ اختر نظام الإحداثيات المصدر أعلاه لمرجع آخر.",
   "Load the GPS file…": "تحميل ملف GPS…",
   "{fileName} will be placed from {name}: {stations} stations on {lines} lines. Readings follow their own line between stations.": "سيوضع {fileName} استنادًا إلى {name}: {stations} محطة على {lines} خطًا. تتبع القراءات خطها بين المحطات.",
   " {n} reading(s) have no GPS stations on their line: placed by a fit across the grid, good to about {rms} m.": " لا توجد محطات GPS على خط {n} قراءة: وُضعت بمطابقة عبر الشبكة، بدقة نحو {rms} م.",
