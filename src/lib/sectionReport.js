@@ -203,3 +203,23 @@ export function closedRings(segs, tol = 0.01) {
   }
   return rings;
 }
+
+// where a unit's name goes: inside its shape [[x, y]] px, level if it fits and else turned, covering as little of the holes and marks (taken) as can be
+export function nameSpot(rings, tw, th, taken = []) {
+  const within = (x, y, r) => r.reduce((c, [ax, ay], i) => { const [bx, by] = r[(i + r.length - 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !c : c; }, false);
+  let best = null;
+  for (const turn of [0, -90]) {
+    const w = turn ? th : tw, h = turn ? tw : th;
+    for (const r of rings) {
+      const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      for (let i = 1; i < 16; i++) for (let j = 1; j < 12; j++) {
+        const x = x0 + ((x1 - x0) * i) / 16, y = y0 + ((y1 - y0) * j) / 12, box = { x: x - w / 2, y: y - h / 2, w, h };
+        if (![[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].every(([cx, cy]) => within(cx, cy, r))) continue;
+        const cost = (turn ? 1000 : 0) + 1000 * taken.filter((p) => inside(p, box)).length + Math.abs(x - (x0 + x1) / 2) + Math.abs(y - (y0 + y1) / 2);
+        if (!best || cost < best.cost) best = { cost, x, y, turn, tw: w, th: h };
+      }
+    }
+    if (best && best.cost < 1000) break;
+  }
+  return best;
+}

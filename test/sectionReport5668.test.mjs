@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges } from "../src/lib/sectionReport.js";
+import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges, nameSpot } from "../src/lib/sectionReport.js";
 
 test("ends named by direction, round marks", () => {
   assert.deepEqual([compassName(70), compassName(250), compassName(-5)], ["ENE", "WSW", "N"]);
@@ -76,4 +76,13 @@ test("to the edge, overburden up to the ground, a solid's closed cut", () => {
   const ob = fillAreas([{ id: "o", unit: "Overburden", pts: [[0, 80], [10, 80]] }], { minL: 0, maxL: 10, minZ: 0, ground: () => 100 });
   assert.deepEqual([Math.min(...ob.areas[0].rings[0].map((q) => q[1])), Math.max(...ob.areas[0].rings[0].map((q) => q[1]))], [80, 100]);
   assert.equal(closedRings([[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 0], [5, 5, 6, 6]]).length, 1);
+});
+
+test("a unit's name sits inside its shape, off the holes, turned where it only fits upright", () => {
+  const wide = [[[0, 0], [200, 0], [200, 100], [0, 100]]];
+  const got = nameSpot(wide, 80, 14, [[100, 50]]);
+  assert.equal(got.turn, 0);
+  assert.ok(Math.abs(got.x - 100) > 40 || Math.abs(got.y - 50) > 7);
+  assert.equal(nameSpot([[[0, 0], [30, 0], [30, 200], [0, 200]]], 80, 14).turn, -90);
+  assert.equal(nameSpot([[[0, 0], [10, 0], [10, 10]]], 80, 14), null);
 });

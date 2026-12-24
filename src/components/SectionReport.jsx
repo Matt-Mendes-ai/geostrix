@@ -9,7 +9,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, isOverburden, extendToEdges } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot } from "../lib/sectionReport.js";
 
 const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb", PAY = "#d7382f", HIGH = "#6e0b14";
 
@@ -108,10 +108,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const colourOf = new Map(contacts.map((c) => [c.unit, c.color || INK]));
   const ringPts = (r) => str(r.map(([l, zz]) => [sx(l), sz(zz)]));
   const solids = surfaceTraces.map((s) => ({ id: s.id, color: s.color, rings: closedRings(s.segs) })).filter((s) => s.rings.length);
-  const names2 = [...filled.areas.map((a) => ({ key: a.id, unit: a.unit, x: sx(a.at.l), y: sz(a.at.z), w: a.at.w * hScale, h: a.at.h * vScale })),
-    ...outlines.map((c) => { const p = lz(c), l = p.map((q) => q[0]), v = p.map((q) => q[1]); return { key: c.id, unit: c.unit, x: sx((Math.min(...l) + Math.max(...l)) / 2), y: sz((Math.min(...v) + Math.max(...v)) / 2), w: (Math.max(...l) - Math.min(...l)) * hScale, h: (Math.max(...v) - Math.min(...v)) * vScale }; })]
-    .map((n) => { const tw = String(n.unit).length * fs(8.4) + 8, th = fs(14); return n.w >= tw && n.h >= th ? { ...n, turn: 0, tw, th } : n.h >= tw && n.w >= th ? { ...n, turn: -90, tw: th, th: tw } : null; })
-    .filter((n) => n && inFrame([n.x, n.y]));
+  const inked = [...drawn.flatMap((h) => densify(h.pts, 6)), ...pads.map((p) => [p.x, p.y])];
+  const shapes = [...filled.areas.map((a) => ({ key: a.id, unit: a.unit, rings: a.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])) })), ...outlines.map((c) => ({ key: c.id, unit: c.unit, rings: [c.points.map(P)] }))];
+  const names2 = shapes.map((n) => { const spot = nameSpot(n.rings, String(n.unit).length * fs(9.4) + 6, fs(15), inked); return spot && { key: n.key, unit: n.unit, ...spot }; }).filter((n) => n && inFrame([n.x, n.y]));
   const clipGround = elevationProfile?.length > 1 ? str([[frame.x, frame.y + frame.h], [frame.x, sz(ground(minL))], ...elevationProfile.filter((p) => p.d > minL && p.d < maxL).map((p) => [sx(p.d), sz(p.z)]), [frame.x + frame.w, sz(ground(maxL))], [frame.x + frame.w, frame.y + frame.h]]) : null;
 
   // the title block: project, the side looked from, scale, projection and VE, key
