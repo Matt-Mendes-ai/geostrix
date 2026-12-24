@@ -2219,7 +2219,7 @@ export function createModellingRuns(ctx, mcRef) {
       l: left.length ? tr(" Left out of the stack (not stratigraphic): {u}.", { u: left.join(", ") }) : "",
     }), (pinched.size ? tr(" Pinched out where the map shows them missing between their neighbours: {u}.", { u: [...pinched].join(", ") }) : "")
       + (unpinched.size ? tr(" Missing between their neighbours in places, but a conformable stack cannot pinch them out (choose Erosional for that): {u}.", { u: [...unpinched].join(", ") }) : "")
-      + (estimatedIn.size ? tr(" No measurement in the package of: {u}. Their dip was estimated from their contact points.", { u: [...estimatedIn].join(", ") }) : "") // #1309
+      + (estimatedIn.size ? tr(" No measurement in the package of: {u}. Dip estimated from contact points.", { u: [...estimatedIn].join(", ") }) : "") // #1309
       + (farTops.length ? tr(" No measurement within {km} km of the contacts of: {u}. They take the nearest ones.", { km: NEAR_M / 1000, u: farTops.join(", ") }) : "") // #3989
       + (holeN ? tr(" {h} of the contact points are logged contacts in {k} drillhole(s).", { h: holeN, k: holeHoles }) : p.holeCodes ? tr(" No logged contact between two units of the order was found in the drillholes.") : "") // #1718
       + (holeGaps ? tr(" {g} logged contact(s) left out: over {m} m unlogged or not used between the two units.", { g: holeGaps, m: 10 }) : "")
@@ -2308,7 +2308,7 @@ export function createModellingRuns(ctx, mcRef) {
       const why = [fs?.noPreferred ? tr("no preferred orientation (k = {k})", { k: Number(fs.k).toFixed(1) }) : null, group.length >= 4 && perHole > 2.5 ? tr("{n} picks per hole", { n: perHole.toFixed(1) }) : null].filter(Boolean);
       return why.length ? `"${id ? `${structType} — ${id}` : structType}" (${group.length} picks, ${why.join(", ")})` : null;
     }).filter(Boolean);
-    if (setLike.length && !await askConfirm(tr("{list}: these picks behave like a vein set or fabric, not one surface; a surface through them defines no real structure. Model them anyway?", { list: setLike.join("; ") }))) {
+    if (setLike.length && !await askConfirm(tr("{list}: these picks behave like a vein set or fabric, not one surface. Model them anyway?", { list: setLike.join("; ") }))) {
       setNotices((p) => [...p, notice("Structure model cancelled before solving. For a vein set, its mean plane can be a structural trend (Stereonet > Add as structural trend), or give each structure its own name / ID.")]);
       return;
     }
@@ -2804,14 +2804,16 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);
         // TASKS.csv #5585 — the solid's volume between the holes and past them, and the holes that go through it and logged no vein there
-        const { veinVolumeParts, holeGroups, barrenHoles, veinPlaneHoles, patchyHoles } = await import("../../lib/veinExtent.js"), { isNotLogged } = await import("../../lib/notLogged.js");
+        const { veinVolumeParts, holeGroups, barrenHoles, veinPlaneHoles, patchyHoles, veinAboveGround } = await import("../../lib/veinExtent.js"), { isNotLogged } = await import("../../lib/notLogged.js");
         const parts = veinVolumeParts(model), hg = holeGroups(model), joinM = Math.ceil(hg.joinReach);
         const worldTraces = traces.map((t) => ({ hole_id: t.hole_id, pts: t.pts.map((p, i) => ({ md: p.md, x: t.wx[i], y: t.wy[i], z: t.wz[i] })) }));
         const holeRows = { veinRows: (layers[veinLayer] || []).filter(ofVein), loggedRows: [...(layers.litho || []), ...(layers.vein || [])].filter((r) => !isNotLogged(r.value)) };
         const { barren } = barrenHoles(model, worldTraces, { ...holeRows, used: new Set(used.map((i) => i.holeId)) });
         const patchy = patchyHoles(veinPlaneHoles(model, worldTraces, { ...holeRows, used })); // TASKS.csv #5621 — each sheet judged on its own (the study pooled a unit's sheets)
+        const vg = groundPastEdge(modelGround(terrainForClipRef.current, collars, survey).ground), above = veinAboveGround(model, vg); // TASKS.csv #5591 — said, not cut
         const base = {
           tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}),
+          ...(above ? { aboveGroundPercent: Math.round(above.percent), aboveGroundUpToM: Math.round(above.upToM), aboveGroundOf: vg.kind === "collars" ? "collars" : vg.name } : {}),
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
           ...(coreWins ? { coreOverride: { measurements: coreWins.n, angleDeg: coreWins.angle, alpha95: coreWins.alpha95, fittedDip: fitted0.dip, fittedDipDir: fitted0.dipDir } } : {}), // #5008 — was stamped user-supplied
@@ -2870,6 +2872,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // level: #5610 — "cannot cross" is good news; the wording test made it red
         setNotices((p) => [...p, { ...notice("\"{label}\": the walls stand half the thickness either side of one midplane, so they cannot cross (minimum thickness {v} m{v2}). They sit {v3} m RMS (max {v4} m) from the logged contacts: a check at the holes, not of the shape between them.{v5}", { label, v: fmt(ck.minSeparation, 3), v2: ck.pinchOut ? tr(" (it pinches out)") : "", v3: fmt(ck.contactResidualRms, 2), v4: fmt(ck.contactResidualMax, 2), v5: pl.rmsOffPlane != null ? tr(" The midpoints scatter {v} m RMS off one plane: {v2}°/{v3}° is a reference attitude.", { v: fmt(pl.rmsOffPlane, 1), v2: fmt(pl.dip, 0), v3: fmt(pl.dipDir, 0) }) : "" }), level: "info" }]);
         if (barren.length) setNotices((p) => [...p, { ...notice("\"{label}\" passes through {n} hole(s) that logged no vein there.", { label, n: barren.length }), more: barren.join(", ") }]); // TASKS.csv #5585
+        if (above) setNotices((p) => [...p, vg.kind === "collars" ? notice("\"{label}\": about {v} % of it is above the ground between the collars, by up to {m} m. It is not cut there.", { label, v: Math.round(above.percent), m: Math.round(above.upToM) })
+          : notice("\"{label}\": {v} % of it is above the terrain, by up to {m} m. It is not cut there.", { label, v: Math.round(above.percent), m: Math.round(above.upToM) })]);
         { const miss = veinMissM(base); if (miss != null) setNotices((p) => [...p, asFailure(notice("\"{label}\": its walls miss the logged vein by {m} m, more than its thickness.", { label, m: fmt(miss, 1) }))]); } // #5586
         // TASKS.csv #2534 — intercepts open at the collar or at the end of the hole: their thickness is a minimum, their wall there no contact
         {
