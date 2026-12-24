@@ -2,6 +2,7 @@
 // conductor in 2-5 mS/m ground was a faint band. The range comes from the layers above that depth. Made-up models.
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { sectionColourRange } from "../src/lib/emSection.js";
 
 // 21 stations, 10 layers of 10 m (the last one open): 5 mS/m cover, 100 mS/m from 30 to 50 m, 2 mS/m below; seen to 80 m
@@ -30,4 +31,14 @@ test("no depth of investigation, a missing model, one value, nothing", () => {
   assert.ok(one.hi > one.lo);
   const none = sectionColourRange({ thick: [], condMs: [null], doi: [null] }, [0]);
   assert.ok(none.hi > none.lo);
+});
+
+test("#5627: an FDEM section takes the same range, each sounding at its own layer depths", () => {
+  // sounding 0 sees its three thin layers; sounding 1's layers are 10 times thicker, and only its first is above 12 m
+  const r = { thick: [2, 2], thickBy: [[2, 2], [20, 20]], condMs: [[10, 20, 30], [15, 3000, 0.01], null], doi: [12, 12, null] };
+  const c = sectionColourRange(r, [0, 1, 2]);
+  assert.deepEqual([Math.round(10 ** c.lo), Math.round(10 ** c.hi), c.below, c.above], [10, 30, true, true]);
+  const src = fs.readFileSync(new URL("../src/components/FdemPane.jsx", import.meta.url), "utf8");
+  assert.match(src, /sectionColourRange\(result, result\.condMs\.map/);
+  assert.match(src, /\(range\.below \? "≤ " : ""\)/);
 });

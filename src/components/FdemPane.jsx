@@ -12,6 +12,7 @@ import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
 import { runEm1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js
 import { smallSel } from "../lib/sidebarStyles.js";
 import { percentile } from "../lib/arrayStats.js";
+import { sectionColourRange } from "../lib/emSection.js";
 import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5351
 import PaneMsg from "./PaneMsg.jsx";
@@ -63,7 +64,7 @@ function Section({ dist, ks, result, range, selected, onPick }) {
     const g = c.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
-    const [lo, hi] = range;
+    const { lo, hi } = range;
     const src = result;
     for (let n = 0; n < ks.length; n++) {
       const j = ks[n], x0 = sx(dist[j]), x1 = n + 1 < ks.length ? sx(dist[ks[n + 1]]) : x0 + 1.5;
@@ -245,7 +246,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
   const lines = useMemo(() => [...new Set(idx.map((k) => resultStations?.line[k]))], [idx, resultStations]);
   const line = lines.includes(lineKey) ? lineKey : lines[0];
   const ksLine = useMemo(() => idx.map((k, j) => ({ k, j })).filter((o) => resultStations?.line[o.k] === line), [idx, line, resultStations]);
-  const range = useMemo(() => { if (!result) return [0, 1]; const v = result.condMs.flat().filter((x) => x > 0).map(Math.log10); return [percentile(v, 0.02), percentile(v, 0.98)]; }, [result]);
+  const range = useMemo(() => (result ? sectionColourRange(result, result.condMs.map((_, j) => j)) : { lo: 0, hi: 1 }), [result]); // #5627
   const selJ = sel != null && ksLine.some((o) => o.j === sel) ? sel : ksLine[0]?.j;
   const used = (survey?.coils || []).map((c, i) => ({ c, i })).filter((u) => u.c.use);
   const sectionResult = useMemo(() => (result ? { ...result, condMs: reindex(result.condMs, idx, resultStations), doi: reindex(result.doi, idx, resultStations), ...(result.thickBy ? { thickBy: reindex(result.thickBy, idx, resultStations) } : {}) } : null), [result, idx, resultStations]);
@@ -326,7 +327,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
         action={survey?.data?.length > 0 ? { label: tr("Invert"), onClick: run, disabled: busy, icon: <Layers size={14} /> } : null}
         result={result && ksLine.length > 0 ? { key: result, body: (<>
           {lines.length > 1 && <label style={row}>{tr("Line")}<select style={smallSel} value={line} aria-label={tr("FDEM line")} onChange={(e) => { setLineKey(lines.find((l) => String(l) === e.target.value)); setSel(null); }}>{lines.map((l) => <option key={l} value={l}>{l}</option>)}</select></label>}
-          <div style={{ ...note, marginBottom: 4 }}>{result.from === "workbench" ? tr("Aarhus Workbench's models.") : tr("GeoStrix's models.")} {tr("Log colour scale {lo} to {hi} mS/m, conductive red.", { lo: fmt(10 ** range[0]), hi: fmt(10 ** range[1]) })}</div>
+          <div style={{ ...note, marginBottom: 4 }}>{result.from === "workbench" ? tr("Aarhus Workbench's models.") : tr("GeoStrix's models.")} {tr("Log colour scale {lo} to {hi} mS/m, conductive red.", { lo: (range.below ? "≤ " : "") + fmt(10 ** range.lo), hi: (range.above ? "≥ " : "") + fmt(10 ** range.hi) })}</div>
           <Section dist={dist} ks={ksLine.map((o) => o.k)} result={sectionResult} range={range} selected={idx[selJ]} onPick={(k) => setSel(idx.indexOf(k))} />
           <div style={{ ...note, margin: "4px 0 8px" }}>{tr("Depth down, distance along the line across. Black: the depth of investigation; paler below it. Click for a sounding.")}</div>
           {selJ != null && <SoundingView result={result} reference={st.reference} j={selJ} k={idx[selJ]} survey={survey} used={used} />}
