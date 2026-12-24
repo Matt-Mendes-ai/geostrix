@@ -6,10 +6,12 @@ const medianOf = (a) => { const s = [...a].sort((x, y) => x - y); return s.lengt
 
 // The results on the detection floor are left out of the split (#4230: the split fell just above the floor). When nothing lies between them and the rest over a
 // factor of GAP_RATIO, the floor IS the host and the split of what is left falls inside the body: the break is the body's own lower edge (the value LOW_SHARE of
-// it lies below). over: the grades above the floor. -> the break, or null (the grades start right above the floor)
+// it lies below). over: the measured grades; those at or below the floor (between two detection limits, #5573) are host too. -> the break, or null (the grades start right above the floor)
 export function floorBreak(over, floor) {
-  if (!floor || over.length < 20) return null;
-  const s = [...over].sort((a, b) => a - b), low = s[Math.floor(LOW_SHARE * s.length)];
+  if (!floor) return null;
+  const s = over.filter((v) => v > floor.floor * (1 + 1e-9)).sort((a, b) => a - b);
+  if (s.length < 20) return null;
+  const low = s[Math.floor(LOW_SHARE * s.length)];
   return low >= GAP_RATIO * floor.floor ? low : null;
 }
 
