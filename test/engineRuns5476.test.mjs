@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import React from "react";
-import { buildStore, mount, wait } from "./helpers/twoTabStore.mjs";
+import { buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
 
 const runs = [];
 globalThis.__engine = (name, args) => new Promise((done) => runs.push({ name, args, done }));
@@ -50,7 +50,8 @@ const dcResult = {
   iterations: 3, history: [], predicted: numbers.map(() => 100), standardDeviation: numbers.map(() => 5), mesh: {}, versions: {}, seconds: 4,
 };
 
-test("a DC / IP inversion that ends after a tab switch has its Result step and its message in its own project only", async () => {
+// the DC / IP pane under the first project, its file and line set, ready to run
+async function dcipReady() {
   runs.length = 0;
   const t = await twoProjects(() => React.createElement(B.Dcip, { numInput: {} }));
   const kept = B.keptIn(t.scope);
@@ -60,14 +61,19 @@ test("a DC / IP inversion that ends after a tab switch has its Result step and i
   kept.set("dcip.opts", { cell: "10", depth: "60", pct: "5", floor: "", ipPct: "", ipFloor: "", maxIter: 20, supportCutoff: 0.02, voxObserved: true, voxExtrapolated: false });
   await t.open();
   const pane = () => t.v.root.find((n) => n.props?.id === "dcip" && n.props.steps).props;
+  return { t, pane, lines: () => t.v.s.dcipLines };
+}
+
+test("a DC / IP inversion that ends after a tab switch has its Result step and its message in its own project only", async () => {
+  const { t, pane, lines } = await dcipReady();
   pane().action.onClick();
-  await wait();
+  await until(() => lines().length === 1, "the line kept"); // a fixed wait was too short on a loaded machine
   assert.equal(runs.length, 1, said(t.v) || "the run started");
   await t.away();
   assert.equal(pane().result, null);
   await t.back();
   runs[0].args.onDone(dcResult); // what lands once the project is shown again: the pane that started the run is gone
-  await wait();
+  await until(() => pane().result?.body && /Inverted 6 readings/.test(said(t.v)), "the result");
   assert.ok(pane().result?.body, "the Result step is there");
   assert.match(said(t.v), /Inverted 6 readings/);
   await t.away();
@@ -75,6 +81,29 @@ test("a DC / IP inversion that ends after a tab switch has its Result step and i
   assert.doesNotMatch(said(t.v), /Inverted 6 readings/);
   await t.back();
   assert.match(said(t.v), /Inverted 6 readings/);
+});
+
+// a write still waiting to render when a tab is left was in neither project: the snapshot reads the rendered fields, then the load replaced them
+test("the line a run keeps is not lost when the tab is left before it has rendered", async () => {
+  const { t, pane, lines } = await dcipReady();
+  pane().action.onClick(); // no render between
+  await t.away();
+  assert.deepEqual(lines(), [], "nothing of it in the other project");
+  await t.back();
+  assert.equal(lines().length, 1);
+  runs[0].args.onDone(dcResult);
+  await until(() => lines()[0]?.section, "its section");
+});
+
+test("the section of a run that ends as the tab is left is kept", async () => {
+  const { t, pane, lines } = await dcipReady();
+  pane().action.onClick();
+  await until(() => lines().length === 1, "the line kept");
+  runs[0].args.onDone(dcResult); // and the tab is left in the same turn
+  await t.away();
+  assert.deepEqual(lines(), []);
+  await t.back();
+  assert.ok(lines()[0]?.section, "said as saved, so it is saved");
 });
 
 // SYNTHETIC decays, as test/temInvert3440
