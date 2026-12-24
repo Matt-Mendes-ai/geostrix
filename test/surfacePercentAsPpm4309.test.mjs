@@ -21,7 +21,7 @@ test("the surface dialog runs the shared check on the ticked elements, shows the
   const s = rd("../src/components/SurfaceImportModal.jsx");
   assert.match(s, /percentColumnsReadingPpm\(modal\.allRows \|\| \[\], modal\.elements\.filter\(\(e\) => e\.checked\)\)/);
   assert.match(s, /<AssayImportPercentNote list=\{pctAsPpm\} onUse=\{\(syms\) => setUnits\(syms, "ppm"\)\} \/>/);
-  assert.match(s, /looksLine = \(\) => \(svOver\.length > 0 \|\| pctAsPpm\.length > 0\) &&/);
+  assert.match(s, /looksLine = \(\) => \(svOver\.length > 0 \|\| pctAsPpm\.length > 0 \|\| askSuspects\) &&/);
   assert.match(s, /unit, unitChosen: true/);
   assert.match(rd("../src/components/AssayImportPercentNote.jsx"), /Read these \{n\} as ppm/);
   assert.doesNotMatch(rd("../src/components/AssayImportModal.jsx"), /Pick ppm below if right/, "written once");

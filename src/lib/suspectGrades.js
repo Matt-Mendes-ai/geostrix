@@ -1,6 +1,9 @@
 // TASKS.csv #5531 — a positive code kept as a grade (9999 beside 5.9 g/t made the mean 23 times too high). A value is suspect when it is
 // all nines (999 and up) above the 99th percentile of the rest of its column, or more than 100 times that percentile. It is only ever asked
 // about (the import's Values step, Data QC): never dropped without an answer.
+import { t as tr } from "./i18n.js";
+import { parseAssayValue } from "./geochem.js";
+
 const NINES = /^9{3,}(\.9+)?$/;
 const isNines = (v) => v >= 999 && NINES.test(String(v));
 const BINS = 1500, binOf = (v) => Math.min(BINS - 1, Math.max(0, Math.floor((Math.log10(v) + 12) * 50))); // 50 per decade: a few per cent
@@ -29,6 +32,29 @@ export function gradeSpread() {
       for (const v of top) { if (is(v)) found.set(v, (found.get(v) || 0) + 1); else below = Math.max(below, v); }
       for (const [v, k] of nines) { if (is(v)) found.set(v, k); else below = Math.max(below, v); }
       return { is, found: [...found].sort((a, b) => b[0] - a[0]), below };
+    },
+  };
+}
+
+// TASKS.csv #5568 — one column judged, as the surface dialog and both imports read it
+export function judgeColumn(rows, key) { const s = gradeSpread(); for (const r of rows) s.add(parseAssayValue(r[key])); return s.judge(); }
+
+// one file's cells read with the answer (assay and surface imports). columnOf(header) -> [rows, key]; mode: "missing", "over", else real
+export function suspectReader(columnOf, mode) {
+  const judged = new Map(), codes = new Map(); // codes: "header value" -> cells
+  return {
+    answered(cell, header) {
+      let j = judged.get(header);
+      if (!j) judged.set(header, (j = judgeColumn(...columnOf(header))));
+      const out = readSuspect(cell, j, mode || "real");
+      if (out !== cell) { const k = `${header} ${cell.value}`; codes.set(k, (codes.get(k) || 0) + 1); }
+      return out;
+    },
+    note() { // what was done with them, for the import's notice
+      if (!codes.size) return null;
+      const list = [...codes].slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(", ");
+      const codeNote = mode === "missing" ? tr("Left blank: {list}.", { list }) : mode === "over" ? tr("Read as over range: {list}.", { list }) : tr("Kept as grades: {list}. Check them.", { list });
+      return codeNote;
     },
   };
 }

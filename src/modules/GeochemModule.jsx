@@ -47,7 +47,7 @@ import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { equivalentFromInputs, suggestedBase } from "../lib/equivalentElement.js"; // TASKS.csv #3923 — the metal equivalent from typed prices
 import EquivalentBuilder from "../components/EquivalentBuilder.jsx";
 import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
-import { gradeSpread, readSuspect } from "../lib/suspectGrades.js"; // TASKS.csv #5531
+import { suspectReader } from "../lib/suspectGrades.js"; // TASKS.csv #5531 / #5568
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
@@ -764,9 +764,7 @@ export default function GeochemModule() {
     const dlCache = new Map(); // #2158 — each column's detection limit, once
     const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { const [col, key] = columnOf(header); d = columnDetectionLimit(col.map((r) => r[key])); dlCache.set(header, d); } return d; };
     // TASKS.csv #5531 — the answer about codes like 9999, by the same rule the dialog asked with; kept as they are when nothing was asked
-    const judged = new Map(), codes = new Map(); // codes: "header value" -> cells
-    const judgedOf = (header) => { let j = judged.get(header); if (!j) { const s = gradeSpread(), [col, key] = columnOf(header); for (const r of col) s.add(parseAssayValue(r[key])); judged.set(header, (j = s.judge())); } return j; };
-    const answered = (c, header) => { const out = readSuspect(c, judgedOf(header), modal.suspectMode || "real"); if (out !== c) { const k = `${header} ${c.value}`; codes.set(k, (codes.get(k) || 0) + 1); } return out; };
+    const suspect = suspectReader(columnOf, modal.suspectMode), answered = suspect.answered;
     const read = (raw, sym, header) => {
       const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header)); // posMax: #2336
       if (c.kind === "txt_bdl") textCodes.bdl++; else if (c.kind === "txt_bdl_nodl") { textCodes.nodl++; textCodes.nodlCols.add(sym); } else if (c.kind === "na_text") textCodes.na++; // #2158
@@ -1005,10 +1003,8 @@ export default function GeochemModule() {
     setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.map(keptElement).forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")
     if (!colorElement && chosen.length) setColorElement((chosen.find((e) => e.symbol === "Au") || chosen[0]).symbol);
     const more = (list, k) => list.slice(0, k).map((h) => h.hole_id).join(", ") + (list.length > k ? ", …" : "");
-    const codeList = [...codes].slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(", ");
-    const codeNote = !codes.size ? null : modal.suspectMode === "missing" ? tr("Left blank: {list}.", { list: codeList }) : modal.suspectMode === "over" ? tr("Read as over range: {list}.", { list: codeList }) : tr("Kept as grades: {list}. Check them.", { list: codeList }); // #5531
     const extra = [
-      codeNote,
+      suspect.note(),
       chosen.some((e) => e.asSupplied) ? tr("Kept as supplied, not recalculated: {list}.", { list: chosen.filter((e) => e.asSupplied).map((e) => `${e.symbol} (${gradeUnitLabel(e.symbol, e.unitLabel || e.unit)})`).join(", ") }) : null, // #3923
       mixedUnitsList(assayElements, chosen) ? tr("This project's assays are in different units: {list}. A sum or ratio of two needs the same unit.", { list: mixedUnitsList(assayElements, chosen) }) : null, // #3923
       converted.length ? tr("Converted {list} to match the unit already used in this project.", { list: converted.map((e) => `${e.symbol} ${importStoreUnit(e)} → ${existingUnit[e.symbol]}`).join(", ") }) : null, // #2490: the unit actually read
@@ -1212,6 +1208,7 @@ export default function GeochemModule() {
     }
     let negBdl = 0, negMissing = 0;
     const overLimitFilled = new Map(); // #600 — as in commitAssayImport
+    const suspect = suspectReader((h) => [allRows, h], modal.suspectMode); // TASKS.csv #5568 — codes like 9999, as answered in the dialog
     const svDlCache = new Map(); // #2158 — each column's detection limit, for '<LOD' / BDL and the -1 / -9 codes
     const svDlOf = (h) => { let d = svDlCache.get(h); if (d === undefined) { d = columnDetectionLimit((modal.allRows || []).map((x) => x[h])); svDlCache.set(h, d); } return d; };
     // TASKS.csv #600 — surface samples in another CRS are reprojected into the project CRS like collars are
@@ -1251,13 +1248,14 @@ export default function GeochemModule() {
       const nd = []; // TASKS.csv #931 — elements a public layer reported as 0 (below detection or not analysed: it does not say), no value
       const notRead = {}; // #4678
       chosen.forEach((e) => {
-        const c = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header)); // svDlOf: #2158
+        const cell = e.symbol === LOI ? readLoiCell(r[e.header]) /* #2957 — a surface sample's LOI by the drill route (#2734 / #2887): negatives kept, -10 no data */ : readAssayCell(r[e.header], "bdl", 0, svDlOf(e.header)); // svDlOf: #2158
+        if (cell.kind === "neg_bdl") negBdl++; else if (cell.kind === "neg_missing") negMissing++; // the file's own codes, before the answer
+        const c = e.symbol === LOI ? cell : suspect.answered(cell, e.header); // #5568
         if (c.qualifier === ">") over.push(e.symbol);
         if (c.qualifier === "<") bdl.push(e.symbol);
         else if (c.value != null && !c.qualifier && flagCols.has(e.symbol) && flagQualifier(r[flagCols.get(e.symbol)]) === "<") { bdl.push(e.symbol); flaggedLo.set(e.symbol, (flaggedLo.get(e.symbol) || 0) + 1); } // #2018
         if (c.value == null && r.zeroReported?.includes(e.header)) nd.push(e.symbol);
         if (c.kind === "bad_text") notRead[e.symbol] = r[e.header]; // #4678
-        if (c.kind === "neg_bdl") negBdl++; else if (c.kind === "neg_missing") negMissing++;
         const ox = oxideOfHeader(e.header); // TASKS.csv #403
         // TASKS.csv #2627 part 2 — an oxide column kept as the oxide ('% Li2O') or stored as the element, as chosen, the drill import's rule (#2487)
         let v = convertUnit(c.value, ox ? oxideBasisUnit(oxideColumnUnit(e), ox.oxide) : e.unit, existingUnit[e.symbol] || importStoreUnit(e)); // oxideUnit: #2157
@@ -1340,6 +1338,7 @@ export default function GeochemModule() {
     // TASKS.csv #3869 (#3842) — a sample file that carries a Strike and a Dip says where those readings can go: Surface Geology reads them as outcrop structures
     const sampleStruct = structureRowsFromSamples(rows);
     const extra = [
+      suspect.note(), // #5568
       sampleStruct ? tr("{n} sample(s) carry a Strike and a Dip: Geological Mapping > Outcrop structures > 'Add the samples with a strike and dip as structures' reads them as outcrop measurements.", { n: sampleStruct.n.toLocaleString() }) : null,
       fbTotal ? tr("{n} sample(s) took the fallback medium ({medium}) because their type is not one the app reads: {list}.", { n: fbTotal.toLocaleString(), medium: defaultMedium, list: [...fbCount].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w, n]) => `${w} ${n.toLocaleString()}`).join(", ") }) : null, // #3731
       surfOx.length ? tr("Oxide columns stored as the element, in element %: {list}. Labels, colours and Identify show the element; the diagrams convert back to oxides.", { list: surfOx.join(", ") }) : null, // #2565
