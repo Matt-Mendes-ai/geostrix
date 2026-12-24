@@ -62,7 +62,7 @@ const METHODS = {
 };
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
-const NO_UNC = { floor: "", percent: "" }, NO_MESH = { coreCell: "", depth: "", type: "tensor", octree: { fine: "4", fine2: "4", maxFactor: "4" } };
+const NO_UNC = { floor: "", percent: "" }, NO_BOUNDS = { lower: "", upper: "" }, NO_MESH = { coreCell: "", depth: "", type: "tensor", octree: { fine: "4", fine2: "4", maxFactor: "4" } };
 const short = (v) => (v >= 10 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : String(Number(v.toPrecision(2)))); // 0.019 mGal, not 0.0
 const rmsOf = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1));
 
@@ -135,7 +135,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   useEffect(() => { const k = `${activeSurvey}|${method}`; if (noteSeen.current !== k) { noteSeen.current = k; setMsg(null); setIgrfMsg(null); } }, [activeSurvey, method]);
   // TASKS.csv #323 — drillhole logs as constraints: mag susceptibility (units stated) or SG (background stated)
   const [dh, setDh] = useKeptState(keptScope, "inversion.dh", { on: false, units: "", background: "", tolerance: "" });
-  const [adv, setAdv] = useKeptState(keptScope, "inversion.adv", { open: false, maxIter: 15, lx: 1, ly: 1, lz: 1, lower: "", upper: "", supportCutoff: 0.005 });
+  const [adv, setAdv] = useKeptState(keptScope, "inversion.adv", { open: false, maxIter: 15, lx: 1, ly: 1, lz: 1, supportCutoff: 0.005 });
   // supportCutoff default 0.005, MEASURED not guessed (TASKS.csv #321): normalised sensitivity falls off
   // steeply with depth (0.97 beside the stations, ~0.017 at 200 m, ~0.005 at 400 m on the synthetic plate
   // test). The first default, 0.02, hid 41% of the strongest recovered cells — the anomaly itself; 0.005
@@ -163,6 +163,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   }, [open]);
 
   const M = METHODS[method];
+  const [bounds, setBounds] = useKeptBy(keptScope, "inversion.bounds", runKey, NO_BOUNDS); // #5624: SI, or g/cm3
   // #775; #5599 — for gravity too, and on what the base level leaves: 2 % of a regional gradient would cover the anomaly
   const floorHint = useMemo(() => { const at = rows.filter((r) => Number.isFinite(r.value)); return method ? simpegMagFloorHint(afterBaseLevel(at.map((r) => r.value), at.map((r) => [r.x, r.y]), baseLevel === "plane" ? "plane" : "none")) : null; }, [rows, method, baseLevel]);
   const running = job?.status?.state === "running";
@@ -337,7 +338,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       request.uncertainty = { floor: num(unc.floor), percent: Number.isFinite(num(unc.percent)) ? num(unc.percent) : 0 };
       request.reg = { maxIter: Number(adv.maxIter) || 15, lengthX: Number(adv.lx) || 1, lengthY: Number(adv.ly) || 1, lengthZ: Number(adv.lz) || 1, style: regStyle };
       if (method === "mag") request.magModel = magModel; // #770
-      const lo = num(adv.lower), up = num(adv.upper);
+      const lo = num(bounds.lower), up = num(bounds.upper);
       request.bounds = { ...(Number.isFinite(lo) ? { lower: lo } : {}), ...(Number.isFinite(up) ? { upper: up } : {}) };
       request.baseLevel = baseLevel === "igrf" ? "mean" : baseLevel; // #368; igrf: subtracted above, then the mean (#1591)
       if (dh.on && method === "mag" && magModel === "vector") return { problems: [tr("Drillhole susceptibility logs can't constrain a vector (remanence) inversion — turn the constraints off, or choose induced magnetization.")] }; // #770
@@ -723,7 +724,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   ]} />}
                 <InResultArea slot={resultSlot}><FitView last={lastResult} method={method} mapSize={resultSlot ? 260 : 78} /></InResultArea>
               </>) } : null}
-              fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, "mean"], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${adv.lower}|${adv.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
+              fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, "mean"], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: every cell at core size. Octree: fine cells near the surface only, 4-6× less memory; exports as a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
@@ -817,7 +818,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     <div style={row} title={tr("Relative smoothness length along x (east), y (north), z (up). Larger along one axis = smoother (more elongated) that way.")}><span style={lbl}>{tr("Smoothness x/y/z")}</span>
                       {["lx", "ly", "lz"].map((k) => <NumberInput allowEmpty key={k} min={0.1} step={0.5} value={adv[k]} onChange={(v) => setAdv((p) => ({ ...p, [k]: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 44 }} aria-label={tr("Smoothness {v}", { v: k.slice(1) })} />)}
                     </div>
-                    <div style={row}><span style={lbl}>{tr("Bounds (optional)")}</span><NumberInput allowEmpty placeholder={tr("lower")} value={adv.lower} onChange={(v) => setAdv((p) => ({ ...p, lower: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Lower bound")} /><NumberInput allowEmpty placeholder={tr("upper")} value={adv.upper} onChange={(v) => setAdv((p) => ({ ...p, upper: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Upper bound")} /></div>
+                    <div style={row}><span style={lbl}>{tr("Bounds (optional)")}</span><NumberInput allowEmpty placeholder={tr("lower")} value={bounds.lower} onChange={(v) => setBounds((p) => ({ ...p, lower: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Lower bound")} /><NumberInput allowEmpty placeholder={tr("upper")} value={bounds.upper} onChange={(v) => setBounds((p) => ({ ...p, upper: (v == null ? "" : String(v)) }))} style={{ ...inp, width: 60 }} aria-label={tr("Upper bound")} /></div>
                       {regStyle === "compact" && <div style={{ ...small, marginBottom: 4 }}>{tr("Compact runs at least 60 iterations whatever is entered above: the sparse re-weighting needs its own after the smooth stage.")}</div>}
                     </>}
                   <div style={row} title={tr("Hides cells the data barely see; their values reflect the regularization. Display only.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty min={0} max={1} step={0.01} value={adv.supportCutoff} onChange={(v) => setAdv((p) => ({ ...p, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Hide cells below support")} /></div>

@@ -48,3 +48,14 @@ test("a floor that covers the whole anomaly is refused, with both numbers", asyn
   p.step().action.onClick(); await until(() => started.length === 1, "the run");
   assert.equal(started[0].uncertainty.floor, 0.02);
 });
+
+test("#5624: bounds typed for one survey and method do not limit another", async () => {
+  const p = await pane(), bound = (l) => p.all(p.step().fineTune).find((e) => e.props["aria-label"] === l)?.props;
+  await p.choose("mag.csv");
+  if (!bound("Lower bound")) { p.all(p.step().fineTune).find((e) => e.props["aria-expanded"] === false).props.onClick(); await wait(); }
+  bound("Lower bound").onChange(0); await wait(); bound("Upper bound").onChange(0.05); await wait(); // SI
+  await p.choose("grav.csv");
+  assert.deepEqual([bound("Lower bound").value, bound("Upper bound").value], ["", ""], "0.05 SI is no limit in g/cm3");
+  await p.choose("mag.csv");
+  assert.deepEqual([bound("Lower bound").value, bound("Upper bound").value], ["0", "0.05"]);
+});
