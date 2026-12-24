@@ -54,5 +54,5 @@ test("the Variogram offers the generated surfaces as the plane and pairs the fla
   assert.match(m, /(experimentalVariogram|vgClient\.current\.variogram)\(vgPoints, /); // in the worker since #3009
   assert.match(m, /lastRun\.current = \{ points: vgPoints, /, "the direction table pairs the same points");
   assert.match(m, /tr\("\{n\} composites lie outside the surface's footprint and are left out\."/);
-  assert.match(m, /tr\("\{n\} composites lie where the surface folds over itself and are left out\."/);
+  assert.match(m, /tr\("\{n\} composites under a fold are left out\."/);
 });

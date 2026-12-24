@@ -60,7 +60,7 @@ test("#5481 the run's settings: search, weighting, transform, and what the vario
 
 test("#5481 wired: the screen counts the scored holes and the CSV carries the settings", () => {
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"), c = read("components/GradeEstimationCrossVal.jsx");
-  assert.match(c, /h: r\.holesScored/); assert.match(c, /r\.holesNoEstimate > 0/); assert.match(c, /crossValSettings\(run, params\)/);
+  assert.match(c, /h: r\.holesScored/); assert.match(c, /r\.holesNoEstimate > 0/); assert.match(c, /crossValSettings\(state\.refitted \? .*, params, r\.keptFit\)/);
   assert.match(read("components/GradeEstimationModal.jsx"), /<GradeEstimationCrossVal run=\{result\.cvRun\} params=\{result\.params\}/);
   assert.match(read("help/pages/modelling.js"), /variogram is the run's, fitted with the left-out hole in it/);
 });

@@ -1580,7 +1580,9 @@ function settled(D2, P, n, safeD2, maxSamples, minSamples, minHoles, restrictToD
 // would otherwise predict it and flatter every method alike. A point with no hole id is left out alone. Each hole left out costs one rebuild
 // of the neighbour search over the rest, so on big data a stable sample is checked: at most CROSSVAL_MAX_GROUPS holes and CROSSVAL_MAX_POINTS
 // composites, chosen by a hash of each hole id and position (the same sample in any file order, and for any settings, so two runs compare like
-// with like). A variogram fitted automatically is fitted once on every composite. -> { n, skipped, holes, totalHoles, totalPoints, capped,
+// with like). A variogram fitted automatically is fitted once on every composite, unless opts.refitVariogram (TASKS.csv #5554): then, when the run's
+// own fit is given (variogram.fitted), it is fitted again without each hole left out; a hole without which no range can be fitted keeps the full one,
+// counted in keptFit. -> { n, skipped, holes, totalHoles, totalPoints, capped,
 // meanError (estimate - actual), rmse, mae, correlation (Pearson; null under 3 pairs or no spread), actual, estimate (Float64Array, n),
 // holeIds (n), xyz (Float64Array, 3n), variogram,
 // average: TASKS.csv #5382 — what the plain average gives at the same composites (Float64Array, n): the mean of the OTHER holes' composites as
@@ -1622,7 +1624,8 @@ export function crossValidate(samplePoints, opts = {}) {
   const othersMean = (k, dom) => { const a = ALL.get(dom), o = OWN.get(k)?.get(dom) || [0, 0]; return (a[1] - o[1]) / (a[0] - o[0]); };
   const average = new Float64Array(targets), actual = new Float64Array(targets), estimate = new Float64Array(targets), xyz = new Float64Array(3 * targets), holeIds = [];
   const domains = pts.some((p) => p.domain != null) ? { logged: [], used: [] } : null; // #5481 — per pair, for the CSV
-  let n = 0, skipped = 0, done = 0, holesScored = 0;
+  const refit = !!(opts.refitVariogram && opts.variogram?.fitted && variogram);
+  let n = 0, skipped = 0, done = 0, holesScored = 0, keptFit = 0;
   for (const g of chosen) {
     let rest = [];
     for (let i = 0; i < pts.length; i++) if (keys[i] !== g.k) rest.push(tw.pts[i]);
@@ -1631,7 +1634,9 @@ export function crossValidate(samplePoints, opts = {}) {
       dg = driftModel(rest.map((q) => (q.wx != null ? { ...q, x: q.wx, y: q.wy, z: q.wz } : q)), opts.drift);
       rest = rest.map((q, k) => ({ ...q, value: dg.points[k].value, rawValue: dg.points[k].rawValue }));
     }
-    const est0 = rest.length ? makeCellEstimator(rest, { ...estOpts, usedPoints: restrictToDomain /* #5382: the domain the estimate used */, ...(dg ? { driftAt: dg.at } : {}) }) : null;
+    let vg = variogram;
+    if (refit && rest.length) { try { vg = resolveVariogram(rest, { model: variogram.model }, opts.cellSize); } catch { keptFit++; } } // #5554
+    const est0 = rest.length ? makeCellEstimator(rest, { ...estOpts, variogram: vg, usedPoints: restrictToDomain /* #5382: the domain the estimate used */, ...(dg ? { driftAt: dg.at } : {}) }) : null;
     const before = n;
     for (const i of g.idx) {
       const p = pts[i];
@@ -1648,7 +1653,7 @@ export function crossValidate(samplePoints, opts = {}) {
   const A = actual.slice(0, n), E = estimate.slice(0, n);
   return {
     skipped, holes: chosen.length, holesScored, holesNoEstimate: chosen.length - holesScored, domains, totalHoles: groups.size, totalPoints: pts.length, capped: chosen.length < groups.size || targets < pts.length,
-    ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram,
+    ...crossValStats(A, E), actual: A, estimate: E, average: average.slice(0, n), xyz: xyz.slice(0, 3 * n), holeIds, variogram, ...(refit ? { keptFit } : {}),
   };
 }
 
