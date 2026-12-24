@@ -6,7 +6,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Eye, EyeOff, Trash2 } from "../../components/icons.js";
 import VoxelRangeNumber from "../../components/VoxelRangeNumber.jsx"; // TASKS.csv #1208
 import AssayStaleBadge from "../../components/AssayStaleBadge.jsx"; // TASKS.csv #3686
-import HeightsRecord from "../../components/HeightsRecord.jsx"; // TASKS.csv #5543
+import HeightsRecord from "../../components/GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
 import { voxelCellSupported } from "../../lib/viewer/geomath.js";
 import { coincidentModels } from "../../lib/voxelOverlap.js"; // TASKS.csv #1808

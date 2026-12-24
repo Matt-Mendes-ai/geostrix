@@ -41,7 +41,7 @@ clause is dropped, it repeated the setting beside it or explained a detail that 
 
 10. 40 -> 32 words
    - Old: {dominatedCells} of the estimated blocks ({v}%) use samples from two or more holes, but one hole carries at least 95% of the weight — in effect a single-hole estimate. Read their grade as that hole's: raising Min distinct holes does not change it.
-   - New: {dominatedCells} of the estimated blocks ({v}%) use two or more holes, but one carries at least 95% of the weight: read their grade as that hole's. Raising Min distinct holes does not change it.
+   - New: {dominatedCells} of the estimated blocks ({v}%) use two or more holes, but one carries at least 95% of the weight: in effect a single-hole estimate. Raising Min distinct holes does not change it.
 
 11. 42 -> 35 words
    - Old: How many blocks the grid may have. More allows smaller blocks, at a cost in time, memory (about 0.9 GB for 2 million blocks) and project-file size. Block models stop at 2 million; the grade shell goes higher. Remembered on this computer.

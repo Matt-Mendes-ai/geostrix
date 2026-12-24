@@ -17,7 +17,7 @@ mkdirSync(cache, { recursive: true });
 const dir = mkdtempSync(path.join(cache, "gs-heights5543-")), out = path.join(dir, "b.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
-writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeEstimationModal.jsx")}; export { StoreProvider, useStore } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")}; export { default as HeightsRecord } from ${js("components/HeightsRecord.jsx")};`, resolveDir: src, loader: "js" },
+writeFileSync(out, (await build({ stdin: { contents: `export { default as Modal } from ${js("components/GradeEstimationModal.jsx")}; export { StoreProvider, useStore } from ${js("lib/store.jsx")}; export { lastEstimateSettings } from ${js("lib/estimateMemory.js")}; export { default as HeightsRecord } from ${js("components/GradeEstimationHeightsRecord.jsx")};`, resolveDir: src, loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' }, jsx: "transform", external: ["react", "react-dom", "react-test-renderer"], loader: { ".js": "jsx" }, logLevel: "silent",
   // only the step shell (a portal) is replaced: every step is shown, and the last one's button runs it
   plugins: [{ name: "shell", setup(b) { b.onLoad({ filter: /[\\/]StepDialog\.jsx$/ }, () => ({ loader: "jsx", contents: `export default function StepDialog({ steps }) { return React.createElement("div", null, steps.map((s) => React.createElement("div", { key: s.key, "data-step": s.key }, s.render())), React.createElement("button", { "data-run": "", disabled: !!steps.at(-1).primary?.disabled, onClick: steps.at(-1).primary?.onClick })); }` })); } }] })).outputFiles[0].text);
@@ -56,7 +56,7 @@ async function open(surfaces, { saved = null, props = {}, body = drill() } = {})
   const one = (f) => r.root.findAll(f)[0], txt = (n) => (typeof n === "string" ? n : (n?.children || []).map(txt).join(""));
   const row = () => one((n) => n.props["data-heights-from"] != null), select = () => row().findByType("select");
   return {
-    st: () => st, added, wait, row: () => txt(row()), options: () => select().findAllByType("option").map((o) => [o.props.value, txt(o)]),
+    st: () => st, added, wait, row: () => txt(row()), options: () => select().findAllByType("option").map((o) => [o.props.value, txt(o), ...(o.props.disabled ? ["off"] : [])]),
     choose: async (v) => { await TestRenderer.act(async () => select().props.onChange({ target: { value: v } })); await wait(200); },
     run: async () => { const b = one((n) => n.props["data-run"] != null); assert.equal(b.props.disabled, false); await TestRenderer.act(async () => b.props.onClick());
       for (let i = 0; i < 300; i++) { await wait(100); const err = one((n) => n.type?.name === "ErrorDetails"), res = one((n) => n.props["data-mcp"] === "estimate-result"); if (err || res) return { error: err ? txt(err) : null, text: res ? txt(res) : "", record: txt(one((n) => n.props["data-heights-record"] != null)) }; } throw new Error("no answer"); },
@@ -67,7 +67,7 @@ async function open(surfaces, { saved = null, props = {}, body = drill() } = {})
 test("sea level is the default and changes nothing; closed solids are not offered", async () => {
   const box = { id: "b", name: "Box", vertices: [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10], indices: [0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2] };
   const d = await open([TOP, box]);
-  assert.deepEqual(d.options(), [["", "Sea level"], ["surface:t1", "Top"]]); assert.equal(d.row(), "Heights fromSea levelTop");
+  assert.deepEqual(d.options(), [["", "Sea level"], ["ground", "Ground (load a terrain)", "off"], ["surface:t1", "Top"]]); assert.equal(d.row(), "Heights fromSea levelGround (load a terrain)Top");
   const s = d.settings(); assert.deepEqual([s.heightsFrom, s.flatReach, s.cellTyped], ["", "", false]);
 });
 
@@ -96,7 +96,7 @@ test("a surface over half the holes: the samples left out are said before the ru
   const d = await open([HALF]); await d.choose("surface:h1");
   assert.match(d.row(), /No height for 975 of 2,275 samples: left out\./);
   const r = await d.run(); assert.equal(r.error, null);
-  assert.match(r.record, /^Heights from "Half"\. \d+% of the blocks have no height: the volume is too small\. No height for 975 of 2,275 samples: left out\.$/);
+  assert.match(r.record, /^Heights from "Half"\. No height for \d+% of the blocks: volume too small\. No height for 975 of 2,275 samples: left out\.$/);
 });
 
 test("refused: a surface over few of the samples, a steep one, a structural trend, a variogram made elsewhere, a surface that is gone", async () => {
@@ -108,9 +108,11 @@ test("refused: a surface over few of the samples, a steep one, a structural tren
   await say([TOP], "surface:zz", {}, /That surface is gone/);
 });
 
-test("heights from the ground: the collars' outline without a terrain, and not offered for underground drilling", async () => {
-  const d = await open([], { props: { groundAt: () => 0, groundSource: "collars" } });
-  assert.deepEqual(d.options(), [["", "Sea level"], ["ground", "Ground (from collars)"]]);
-  await d.choose("ground"); assert.match(d.row(), /follows the ground/); d.settings();
+test("heights from the ground need a loaded terrain: a ground between the collars is not offered (docs/ideas/estimation-heights-proof-3.md)", async () => {
+  for (const props of [{ groundAt: () => 0, groundSource: "collars" }, {}]) {
+    const d = await open([], { props }); assert.deepEqual(d.options(), [["", "Sea level"], ["ground", "Ground (load a terrain)", "off"]]); d.settings();
+  }
   const t = await open([], { props: { groundAt: () => 0, groundSource: "terrain" } }); assert.deepEqual(t.options()[1], ["ground", "Ground"]);
+  await t.choose("ground"); assert.match(t.row(), /Only for a thin body that follows the ground/); t.settings();
+  const g = await open([], { saved: { heightsFrom: "ground" }, props: { groundAt: () => 0, groundSource: "collars" } }); assert.match(g.row(), /That surface is gone/); // chosen before, and the terrain was removed since
 });

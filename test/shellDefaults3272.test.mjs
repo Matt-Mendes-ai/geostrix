@@ -30,7 +30,7 @@ test("wiring: the opening cut-off, the cap and the search from the holes the run
   assert.equal((m.match(/(?:const|let) p90 = /g) || []).length, 1, "one proposal, for the element change and the opening");
   assert.match(m, /<ShellCapNote assays=\{shellAreaAssays/);
   assert.match(m, /cutoffPct\(numericCutoff, sym, unit\) != null && <div/);
-  assert.match(m, /shellSearchSet && numericSearchRadius === shellSearchSet\.r && <div[^>]*>\{shellSearchSet\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the sample spacing \(\{m\} m to the nearest sample of another hole[^"]*", shellSearchSet\) : tr\("Search radius \{r\} m: 2\.5 times the \{m\} m typical spacing/);
+  assert.match(m, /shellSearchSet && numericSearchRadius === shellSearchSet\.r && <div[^>]*>\{shellSearchSet\.at === "samples" \? tr\("Search radius \{r\} m: 2\.5 times the \{m\} m between holes' samples\.\", shellSearchSet\) : tr\("Search radius \{r\} m: 2\.5 times the \{m\} m hole spacing/);
   const c = src("modules/viewer/ShellCapNote.jsx");
   assert.match(c, /\}, \[symbol, cv, src, cutoff\]\);/); // the cut-off: #3781
   const rule = src("lib/viewer/shellCapRule.js"); // #3650 — the decision, asked by the note
@@ -43,6 +43,6 @@ test("wiring: the opening cut-off, the cap and the search from the holes the run
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     for (const k of ["Cut-off {v}: the 90th percentile of the {n} {symbol} values in the holes the shell uses, proposed for the element it opened on. Type your own.", "{v} ppm {symbol} is {p} %.",
-      "Search radius {r} m: 2.5 times the {m} m typical spacing, so a block between two holes reaches both."]) assert.ok(d[k], `${l}: ${k}`);
+      "Search radius {r} m: 2.5 times the {m} m hole spacing."]) assert.ok(d[k], `${l}: ${k}`);
   }
 });

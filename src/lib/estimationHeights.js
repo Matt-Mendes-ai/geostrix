@@ -3,7 +3,6 @@
 // (it does not reach there, or stands upright) or "many" (it folds over itself). Never the nearest or the highest sheet: that would be a guess. Pure.
 import { surfaceSheets } from "./flattenOnSurface.js";
 import { gridShape, segmentReach, compositesToSegments, worldReach, verticalReach } from "./blockReach.js";
-import { hullOf, hullDistance } from "./thicknessCap.js";
 import { surfaceClosure } from "./solidChoices.js";
 
 export const STEEP_DEG = 45; // docs/ideas/estimation-heights-proof.md: a 45 degree sheet already failed one of its two hole patterns
@@ -25,7 +24,7 @@ export function heightsOfSurface(vertices, indices) {
   };
 }
 
-// ground: (x, y) => elevation, NaN where there is none (off the terrain, outside the collars' outline)
+// ground: (x, y) => elevation, NaN where there is none (off the terrain)
 export const heightsOfGround = (ground) => (x, y) => { const z = ground(x, y); return Number.isFinite(z) ? { z, why: null, dip: null } : NONE; };
 
 // samples -> { points: those with a height, each with it in `level`, none, many: how many were left out and why, holes: the Set of their holes }
@@ -46,12 +45,6 @@ export function columnHeights(bounds, { nx, ny, dx, dy }, at, steepDeg = STEEP_D
     if (h.z == null) n[h.why]++; else { level[i + nx * j] = h.z; if (h.dip > steepDeg) n.steep++; }
   }
   return { level, ...n };
-}
-
-// the ground from the collars, inside their outline only (it is an interpolation: past the outermost holes it would be an extrapolated height)
-export function groundInOutline(ground, collars) {
-  const H = hullOf((collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y)).map((c) => [c.x, c.y]));
-  return H.length < 3 ? () => NaN : (x, y) => (hullDistance(H, x, y) > 0 ? NaN : ground(x, y));
 }
 
 // Why a run may not go on: "samples" (over half of them have no height) or "steep" (over half the block columns with a height are over STEEP_DEG); null: it may

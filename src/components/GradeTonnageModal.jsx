@@ -14,7 +14,7 @@ import { threeFigures as sig, exactFigure } from "../lib/tonnageFigures.js"; // 
 import { saveFile } from "../lib/desktop.js";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3597
 import AssayStaleBadge from "./AssayStaleBadge.jsx"; // TASKS.csv #3686
-import HeightsRecord from "./HeightsRecord.jsx"; // TASKS.csv #5543
+import HeightsRecord from "./GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp, NOT_A_RESOURCE } from "../lib/provenance.js";
 import { valueUnit, valueColumnName } from "../lib/blockModelExport.js";

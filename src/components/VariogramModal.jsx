@@ -28,6 +28,7 @@ import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold say
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { cleanTrend, trendBasis } from "../lib/trend.js"; // TASKS.csv #2424 — the block-estimation trend's plane
 import { surfaceElevation, flattenOnSurface } from "../lib/flattenOnSurface.js"; // TASKS.csv #2710 — pairs below a modelled contact
+import { terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #5543
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // #2710 — repeated surface names told apart
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size attributes on the type scale
@@ -64,7 +65,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   // and silently fell back to the default method — meaning a project set to, say, tangential would
   // have had its variogram computed on minimum-curvature traces. Same store field GradeEstimationModal
   // reads.
-  const { desurveyMethod, customLayers = [], structuralTrends, setStructuralTrends, generatedSurfaces = [], getProjectToken } = useStore(); // getProjectToken: #4659 // customLayers: TASKS.csv #1571; structuralTrends: #2424 (read only); generatedSurfaces: #2710
+  const { desurveyMethod, customLayers = [], structuralTrends, setStructuralTrends, generatedSurfaces = [], terrain, getProjectToken } = useStore(); // getProjectToken: #4659 // customLayers: TASKS.csv #1571; structuralTrends: #2424 (read only); generatedSurfaces: #2710
   // TASKS.csv #2710 — a generated surface (a Top of a unit) the in-plane pairs may follow: the composites flattened on it
   const flatSurfaces = useMemo(() => generatedSurfaces.filter((x) => x.vertices?.length >= 9 && x.indices?.length >= 3), [generatedSurfaces]);
   const flatLabels = useMemo(() => surfaceOptionLabels(flatSurfaces), [flatSurfaces]);
@@ -131,8 +132,9 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const [planeKind, setPlaneKind] = useState("auto"); // "auto" (the trend if one is set for block estimation, else horizontal) | "horizontal"
   const [planeHalf, setPlaneHalf] = useState("");
   const planeChoice = (kind) => {
+    if (kind === "ground" && terrain) return { normal: { x: 0, y: 0, z: 1 }, label: tr("below \"{name}\" (flattened)", { name: tr("Ground") }), from: kind, name: tr("Ground"), surface: terrain, zAt: () => (x, y) => terrainGroundAt(terrain, x, y) }; // #5543: a loaded terrain, as Grade estimation's 'Heights from'
     const sf = String(kind).startsWith("surface:") ? flatSurfaces.find((x) => `surface:${x.id}` === kind) : null;
-    if (sf) return { normal: { x: 0, y: 0, z: 1 }, label: tr("below \"{name}\" (flattened)", { name: flatLabels.get(sf.id) ?? sf.name }), surface: sf }; // #2710
+    if (sf) return { normal: { x: 0, y: 0, z: 1 }, label: tr("below \"{name}\" (flattened)", { name: flatLabels.get(sf.id) ?? sf.name }), from: kind, name: flatLabels.get(sf.id) ?? sf.name, surface: sf, zAt: () => surfaceElevation(sf.vertices, sf.indices) }; // #2710
     return planeOf(kind === "horizontal" ? "horizontal" : "auto", estTrend);
   };
   const [model, setModel] = useState("spherical");
@@ -245,9 +247,9 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
         // TASKS.csv #2710 — below a surface: each composite's elevation becomes its depth below it, then the pairs are level within ± half
         let vgPoints = tPoints, flatOutside = 0;
         if (usePlane?.surface) {
-          const fl = flatCache.current.get([tPoints, usePlane.surface], () => flattenOnSurface(tPoints, surfaceElevation(usePlane.surface.vertices, usePlane.surface.indices))).value; // #3061 — kept too
+          const fl = flatCache.current.get([tPoints, usePlane.surface], () => flattenOnSurface(tPoints, usePlane.zAt())).value; // #3061 — kept too
           vgPoints = fl.points; flatOutside = fl.outside;
-          if (vgPoints.length < 20) { setError(tr("Only {n} composites lie over \"{name}\": too few to pair below it.", { n: vgPoints.length, name: flatLabels.get(usePlane.surface.id) ?? usePlane.surface.name })); setRunning(false); done(); return; }
+          if (vgPoints.length < 20) { setError(tr("Only {n} composites lie over \"{name}\": too few to pair below it.", { n: vgPoints.length, name: usePlane.name })); setRunning(false); done(); return; }
         }
         const direction = usePlane ? { plane: { normal: usePlane.normal, halfWidth: half } } : directional
           ? { azimuth, dip, angleTol, bandwidth: bandwidth > 0 ? bandwidth : null }
@@ -257,7 +259,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
         const fit = fitVariogramModel(vg.bins, { model });
         if (fit && transform === "none" && fit.range > 0 && vg.maxReliableLag > 0 /* #4707 — no reliable lag: no anisotropy from it */) { const f = { range: fit.range, nugget: fit.nugget, sill: fit.sill, rSquared: fit.rSquared, lag, label: usePlane ? usePlane.label : "" }; const side = holeMode === "downhole" ? "downhole" : holeMode === "between" || usePlane ? "across" : null, at = { symbol, projectKey, population: populationOf() }; if (side) setKept((k) => keepAnisotropyFit(k, at, side, f)); } // #3080; by population: #4850
         setResult({
-          projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, heights: usePlane?.surface ? { from: `surface:${usePlane.surface.id}`, print: heightsPrint(`surface:${usePlane.surface.id}`, { surfaces: generatedSurfaces }) } : null /* #5543 */, planeLagFrom, // #2221; planeLagFrom: #3015
+          projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, heights: usePlane?.surface ? { from: usePlane.from, print: heightsPrint(usePlane.from, { surfaces: generatedSurfaces, terrain }) } : null /* #5543 */, planeLagFrom, // #2221; planeLagFrom: #3015
           nLagsTyped: nLags, plane: usePlane ? { label: usePlane.label, half, outside: flatOutside } : null, holeMode, compositeLength, medianSampleM: medianSampleLength(srcAssays, symbol), // #2424
           nComposites: points.length, dropped, transform, model, tP95, tFloor, drift, // #1746; drift: #4964
           byDepthHoles: byDepth.holes, // #1843
@@ -421,7 +423,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
                 <label style={fieldLabel}>{tr("Plane")}<select value={planeKind} onChange={(e) => setPlaneKind(e.target.value)} style={inp} aria-label={tr("Plane of the pairs")}>
                     <option value="auto">{estTrend ? tr("The block-estimation trend \"{name}\"", { name: estTrend.name }) : tr("Horizontal (no trend is set for block estimation)")}</option>
                     {estTrend && <option value="horizontal">{tr("Horizontal")}</option>}
-                    {flatSurfaces.length > 0 && <optgroup label={tr("Below a generated surface (flattened)")}>{flatSurfaces.map((x) => <option key={x.id} value={`surface:${x.id}`}>{flatLabels.get(x.id) ?? x.name}</option>)}</optgroup>}{/* #2710 */}
+                    {(terrain || flatSurfaces.length > 0) && <optgroup label={tr("Below a generated surface (flattened)")}>{terrain && <option value="ground">{tr("Ground")}</option>}{flatSurfaces.map((x) => <option key={x.id} value={`surface:${x.id}`}>{flatLabels.get(x.id) ?? x.name}</option>)}</optgroup>}{/* #2710 */}
                   </select>
                 </label>
                 <label style={fieldLabel} title={tr("How far a pair may sit across the plane. Blank = the composite length.")}>{tr("Half-width across it (m)")}<NumberInput min="0" allowEmpty value={planeHalf === "" || planeHalf == null ? null : planeHalf} placeholder={String(compositeLength)} onChange={(n) => setPlaneHalf(n == null ? "" : n)} style={inp} aria-label={tr("Half-width across the plane (m)")} />

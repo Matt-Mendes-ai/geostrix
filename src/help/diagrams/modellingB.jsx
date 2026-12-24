@@ -5,6 +5,7 @@ import React from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { WEIGHT } from "./figureStyle.js"; // TASKS.csv #5207 — line weights from the figure tokens
 import { Box, T, ink, hole, dot, UNIT } from "./modelling.jsx";
+import { HeightsFrom } from "./GradeEstimationHeightsFigure.jsx"; // TASKS.csv #5543
 
 // #4611 — Cover and weathering: the ground, the blanket under it, the rock below, and the base of the cover as the surface through the point where each hole leaves it
 function CoverBase() {
@@ -72,4 +73,4 @@ function ContactPicksFig() {
   );
 }
 
-export const MODELLINGB_DIAGRAMS = { coverBase: CoverBase, domainBlocks: DomainBlocks, contactPicks: ContactPicksFig };
+export const MODELLINGB_DIAGRAMS = { coverBase: CoverBase, domainBlocks: DomainBlocks, contactPicks: ContactPicksFig, heightsFrom: HeightsFrom };
