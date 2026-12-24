@@ -119,9 +119,9 @@ export const HELP_AREAS = ["Getting started", "Geophysics", "Maps", "Mine Design
 export const helpIdForPane = (title) => PANE_HELP[title] || null;
 
 const EVENT = "geostrix:help";
-// open the Help panel at a page (or at the contents with no id)
-export function openHelp(id = null) {
-  try { window.dispatchEvent(new CustomEvent(EVENT, { detail: { id } })); } catch (_) { /* no window (tests) */ }
+// open the Help panel at a page (or at the contents with no id); query: what is already typed in its search (#5654)
+export function openHelp(id = null, query = "") {
+  try { window.dispatchEvent(new CustomEvent(EVENT, { detail: { id, query } })); } catch (_) { /* no window (tests) */ }
 }
 // TASKS.csv #3534 — the shortcuts / About dialog, opened from inside the Help panel (the status bar's "?" opens Help itself now)
 const SHORTCUTS_EVENT = "geostrix:shortcuts";
@@ -134,7 +134,7 @@ export function onShortcutsOpen(cb) {
   return () => window.removeEventListener(SHORTCUTS_EVENT, h);
 }
 export function onHelpOpen(cb) {
-  const h = (e) => cb(e.detail?.id ?? null);
+  const h = (e) => cb(e.detail?.id ?? null, e.detail?.query || "");
   window.addEventListener(EVENT, h);
   return () => window.removeEventListener(EVENT, h);
 }

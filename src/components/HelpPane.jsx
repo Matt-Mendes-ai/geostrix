@@ -26,9 +26,9 @@ function More({ text }) {
 }
 const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-link)", cursor: "pointer", textAlign: "left", fontSize: "inherit", font: "inherit" };
 
-export default function HelpPane({ initialId = null, area = null, onClose }) { // area: the tab the user is on (#3693: its pages rank first in a search)
+export default function HelpPane({ initialId = null, initialQuery = "", area = null, onClose }) { // area: the tab the user is on (#3693: its pages rank first in a search)
   const [id, setId] = useState(() => (initialId && pageById(initialId) ? initialId : null));
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [history, setHistory] = useState([]);
   const [focus, setFocus] = useState(null); // TASKS.csv #3973 — the search a page was opened from: its folds that hold the words open
   const bodyRef = useRef(null), searchRef = useRef(null);

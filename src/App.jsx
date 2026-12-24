@@ -235,7 +235,7 @@ export default function App() {
   const [helpAt, setHelpAt] = useState(null); // TASKS.csv #1966 — { id, n } while the Help panel is open (n re-opens it at a new page)
   // TASKS.csv #3759 (4) — a Help page opened from a dialog's "?" stays beside the NEXT dialog (it covered Best intercepts' close button): it closes with the dialog it was opened from
   const helpDialogRef = useRef(null);
-  useEffect(() => onHelpOpen((id) => { const d = document.activeElement?.closest?.('[role="dialog"]'); if (d) helpDialogRef.current = d; setHelpAt({ id, n: Date.now() }); }), []);
+  useEffect(() => onHelpOpen((id, query) => { const d = document.activeElement?.closest?.('[role="dialog"]'); if (d) helpDialogRef.current = d; setHelpAt({ id, query, n: Date.now() }); }), []);
   useEffect(() => {
     if (!helpAt) { helpDialogRef.current = null; return undefined; }
     const iv = setInterval(() => { const d = helpDialogRef.current; if (d && !d.isConnected) { helpDialogRef.current = null; setHelpAt(null); } }, 250);
@@ -558,6 +558,8 @@ export default function App() {
       else if (action === "ai-access") setAiAccessOpen(true); // TASKS.csv #3190
       else if (typeof action === "string" && action.startsWith("text-size:")) setTextSize(action.slice(10)); // TASKS.csv #3900 — View > Text size
       else if (typeof action === "string" && action.startsWith("sample:")) { const which = action.slice(7); openSample(which); } // #1120; a BC sample not on this computer asks to download it first: #3100
+      else if (action === "tools-all" || action === "tools-basic") setUiMode(action === "tools-all" ? "advanced" : "simple"); // TASKS.csv #5654 — Find
+      else if (action === "samples") (startLive.current.empty ? Promise.resolve() : newWorkspaceTab()).then((ok) => { if (ok !== false) setActive("viewer"); }); // #5654: the empty 3D View lists them; a project stays in its tab
       else if (action === "undo") undoSay();
       else if (action === "redo") redoSay();
       // TASKS.csv #3966 — Edit > Background colour...: the 3D view on screen, else StrixViewer's
@@ -817,7 +819,7 @@ export default function App() {
       {startDialog && <Suspense fallback={null}><StartDialogs reason={startDialog.reason} onClose={() => setStartDialog(null)} goTo={setActive} onOpenProject={doOpen} /></Suspense>}{/* TASKS.csv #3888 */}
       {sampleAsk && <Suspense fallback={null}><SampleDownloadModal id={sampleAsk} onClose={() => setSampleAsk(null)} onReady={(which) => { setSampleAsk(null); markSampleDownloaded(which); requestSampleProject(which); setActive(which === "perk" ? "surface" : "viewer"); }} /></Suspense>}{/* #3100 */}
       {reportProblem && <Suspense fallback={null}><ReportProblemModal screenshot={reportProblem.screenshot} crashed={reportProblem.crashed} onClose={() => setReportProblem(null)} /></Suspense>}
-      {helpAt && <Suspense fallback={null}><HelpPane key={helpAt.n} initialId={helpAt.id} area={MODULES.find((m) => m.id === active)?.label || null} onClose={() => setHelpAt(null)} /></Suspense>}{/* #1966 */}
+      {helpAt && <Suspense fallback={null}><HelpPane key={helpAt.n} initialId={helpAt.id} initialQuery={helpAt.query} area={MODULES.find((m) => m.id === active)?.label || null} onClose={() => setHelpAt(null)} /></Suspense>}{/* #1966 */}
       {dataTable && <Suspense fallback={null}><DrillTableModal key={dataTable.n} request={dataTable} onClose={() => setDataTable(null)} /></Suspense>}
       {shortcutsTab && <Suspense fallback={null}><ShortcutsModal initialTab={shortcutsTab} pyStatus={pyStatus} onClose={() => setShortcutsTab(null)} /></Suspense>}
       {showUpdatePrompt && <Suspense fallback={null}><UpdatePrompt updater={upd} onLater={() => setUpdateLater((s) => new Set(s).add(`${upd.version || ""}|${updateStage}`))} /></Suspense>}{/* TASKS.csv #915 */}

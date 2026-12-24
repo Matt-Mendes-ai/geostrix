@@ -5303,6 +5303,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     setMeasureMode(plane === true ? "plane" : "distance");
   };
   useModuleAction(["measure-plane"], () => toggleMeasureOnOff(true)); // TASKS.csv #5298 — Find > Measure a plane (the hook calls the latest handler)
+  useModuleAction(["zoom-holes"], () => zoomToHoles()); // TASKS.csv #5654 — Find > Zoom to the holes
   const planeItem = (close) => <ContextItem label={tr("Measure a plane")} onClick={() => { toggleMeasureOnOff(true); close(null); }} />;
   const switchMeasureMode = (mode) => {
     if (mode === measureMode) return;
