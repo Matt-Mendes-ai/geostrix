@@ -5665,6 +5665,33 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // passed on to it (a request waits for the dialog to load)
   useModuleAction(["mcp-estimate-open"], (_a, p) => { setGradeEstOpen(true); requestModuleAction("mcp-estimate", p); });
   const anomalyControls = <Suspense fallback={null}><SurfaceAnomalyControls cfg={layerStyles.surface_anomaly} setCfg={(cfg) => setLayerStyles((p) => ({ ...p, surface_anomaly: cfg }))} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} mapLayers={mapLayers} thresholds={geochemThresholds} result={surfaceAnomaly} drawn={surfaceSamples} /* #1819 — the class CSV holds every sample */ /></Suspense>; // #1603 — also on the Surface Geology tab
+  // TASKS.csv #5689 — the side panel's holes and its messages, drawn at the end of every tab's sidebar
+  const holesPart = (
+      <>
+        {collars.length > 0 && (
+          <>
+            <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: collars.length })}</div>
+            {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
+                finding; finding one hole by ID in a 200+ hole project by eye alone was the real
+                usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
+            {collars.length > 1 && <HoleFilterBar holeSets={holeSets} collars={collars} filter={holeFilter} setFilter={setHoleFilter} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} colourBy={holeColourBy} setColourBy={setHoleColourBy} /* #1504 */ onApplied={(m) => { if (m === "only" || m === "hide") framePendingRef.current = true; } /* #3695 */} onHighlight={(ids) => hl.highlight(ids, true) /* #4319 */} />}
+            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} lit={hl.lit} onHighlight={hl.highlight} />{/* #2173; lit: #4319 */}
+          </>
+        )}
+
+        <OrphanHoles layers={layers} assays={assays} collars={collars} onOpenStripLog={setStripLogHoleId} />{/* #1809 */}
+      </>
+  );
+  // TASKS.csv #298 — deliberately NOT a live region: the floating toast above already announces
+  // each new notice, and a second live region over the same message would make a screen reader
+  // read every message twice. This is the persistent record of the same messages, so it just
+  // gets a name so it can be found by landmark/region navigation.
+  const messagesPart = notices.length > 0 && (
+          <div role="region" aria-label={tr("Recent messages")} style={{ marginTop: 14, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: allNotices ? 360 : 140, overflowY: "auto" }}>
+            {notices.length > 6 && <div style={{ display: "flex", gap: 10, marginBottom: 4 }}><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllNotices((a) => !a)} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{allNotices ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</span><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => copyText(notices.map(noticeText).join("\n"))} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{tr("Copy")}</span></div>}{/* #1542 */}
+            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
+          </div>
+  );
   return (
     <div style={{ display: visible ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0, width: "100%", order: bare ? 1 : 0 }}>
       {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} setNotices={setNotices} />}
@@ -6376,28 +6403,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
         </>)}
 
-        {collars.length > 0 && (
-          <>
-            <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: collars.length })}</div>
-            {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
-                finding; finding one hole by ID in a 200+ hole project by eye alone was the real
-                usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
-            {collars.length > 1 && <HoleFilterBar holeSets={holeSets} collars={collars} filter={holeFilter} setFilter={setHoleFilter} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} colourBy={holeColourBy} setColourBy={setHoleColourBy} /* #1504 */ onApplied={(m) => { if (m === "only" || m === "hide") framePendingRef.current = true; } /* #3695 */} onHighlight={(ids) => hl.highlight(ids, true) /* #4319 */} />}
-            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} lit={hl.lit} onHighlight={hl.highlight} />{/* #2173; lit: #4319 */}
-          </>
-        )}
+        {holesPart}
 
-        <OrphanHoles layers={layers} assays={assays} collars={collars} onOpenStripLog={setStripLogHoleId} />{/* #1809 */}
-        {/* TASKS.csv #298 — deliberately NOT a live region: the floating toast above already announces
-            each new notice, and a second live region over the same message would make a screen reader
-            read every message twice. This is the persistent record of the same messages, so it just
-            gets a name so it can be found by landmark/region navigation. */}
-        {notices.length > 0 && (
-          <div role="region" aria-label={tr("Recent messages")} style={{ marginTop: 14, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: allNotices ? 360 : 140, overflowY: "auto" }}>
-            {notices.length > 6 && <div style={{ display: "flex", gap: 10, marginBottom: 4 }}><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllNotices((a) => !a)} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{allNotices ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</span><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => copyText(notices.map(noticeText).join("\n"))} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{tr("Copy")}</span></div>}{/* #1542 */}
-            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
-          </div>
-        )}
+        {messagesPart}
       </div>
 
       {sidebarTab === "home" && (<>

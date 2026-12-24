@@ -15,7 +15,7 @@ test("#1172 units follow the method unless the geologist typed their own", () =>
 });
 
 test("#1175 no message sends anyone to a pane that moved", () => {
-  for (const f of ["src/components/DcipPanel.jsx", "src/components/InterpretPane.jsx", "src/components/InversionPanel.jsx", "src/modules/viewer/modellingRuns.js", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx"]) {
+  for (const f of ["src/components/DcipPanel.jsx", "src/components/InterpretPane.jsx", "src/components/InversionPanel.jsx", "src/modules/viewer/modellingRuns.js", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/viewer/ModellingToolPart.jsx", "src/modules/viewer/ModellingModelPart.jsx", "src/modules/ViewerModule.jsx"]) {
     const s = read(f);
     assert.doesNotMatch(s, /tr\("[^"]*Geophysics (>|→) (Terrain|Map layers)/, f);
     assert.doesNotMatch(s, /Terrain section above/, f);
