@@ -17582,12 +17582,16 @@
   "Continuum removed": "إزالة المتصل",
   "Reflectance spectra by hole and depth": "أطياف الانعكاس حسب ثقب الحفر والعمق",
   "{gap} m away": "على بُعد {gap} م",
-  "Not a spectra table": "ليس جدول أطياف",
   "{mb} MB": "{mb} ميغابايت",
   "Sample list": "قائمة العينات",
   "Columns: name, hole, depth": "الأعمدة: الاسم، الثقب، العمق",
   "Columns not found": "لم يُعثر على الأعمدة",
   "Depth from names": "العمق من الأسماء",
   "The last number in each name": "آخر رقم في كل اسم",
-  "Left out: {n}": "المستبعدة: {n}"
+  "Left out: {n}": "المستبعدة: {n}",
+  "Mineral results, not spectra": "نتائج معادن، وليست أطيافًا",
+  "Not a spectra table: no wavelength axis": "ليس جدول أطياف: لا يوجد محور للطول الموجي",
+  "Left out, past the end of hole: {n}": "المستبعدة، بعد نهاية الثقب: {n}",
+  "1 reading, 1 hole": "قراءة واحدة، ثقب واحد",
+  "{n} readings, 1 hole": "{n} قراءة، ثقب واحد"
 }

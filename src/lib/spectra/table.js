@@ -28,19 +28,51 @@ const GUESS = {
 };
 const guess = (headers, key) => { for (const name of GUESS[key]) { const i = headers.findIndex((h) => plain(h) === name); if (i >= 0) return i; } return -1; };
 
-// text -> { layout: "rows" | "columns", headers, rows (without the header), wl: [{ i, nm }] | number[], guess: { hole, depth, from, to } } or null
+// a first column named as a depth, a sample or a hole is no wavelength axis, whatever its numbers (a header that names a wavelength always may be one)
+const WAVE = /wave|wvl|^wl|lambda|nanomet|micromet|longitudde|longonda|longueur|comprimento/;
+const NOT_WAVE = /depth|profund|profond|^prof|^from|^to|desde|hasta|^md|^m$|metre|meter|metros|sample|muestra|amostra|echant|station|hole|sondaje|sondage|furo|interval|distance|^id$|^no$/;
+// headers that name minerals, or a mineral pick and its weight ("Min1", "Wt1"): an instrument's mineral results, not its spectra
+const MINERAL = /kaolin|dickite|nacrite|muscov|phengit|illit|smectit|montmor|chlorit|epidot|carbonat|calcit|dolomit|alunit|pyrophyl|seric|biotit|actinolit|tremolit|talc|serpentin|gypsum|jarosit|hematit|goethit|amphibol|tourmalin|sideri|^\s*(min|wt)\s?\d/i;
+
+// The first column as a wavelength axis -> [nm] (one a row, strictly rising or falling, 200-3,000 nm; µm when the header or the cells say so, or all
+// are under 10), or null. The other columns must also run like spectra down it: a table of assays by sample number rises too, but its values jump.
+function axisOf(headers, rows) {
+  const head = plain(headers[0]);
+  if (headers.length < 2 || rows.length < 10 || (!WAVE.test(head) && NOT_WAVE.test(head))) return null;
+  const cells = rows.map((r) => /^\s*(\d+(?:[.,]\d+)?)\s*(nm|um|µm|μm)?\s*$/i.exec(String(r[0] ?? "")));
+  if (cells.some((m) => !m)) return null;
+  const v = cells.map((m) => Number(m[1].replace(",", "."))), units = new Set(cells.map((m) => (m[2] || "").toLowerCase()));
+  if (units.size > 1) return null;
+  const unit = [...units][0], um = unit ? unit !== "nm" : /µm|μm|micro|\(um\)/i.test(headers[0]) || v.every((x) => x < 10);
+  const nm = v.map((x) => (um ? x * 1000 : x)), up = nm[1] > nm[0];
+  if (nm.some((x, i) => x < 200 || x > 3000 || (i > 0 && (up ? x <= nm[i - 1] : x >= nm[i - 1])))) return null;
+  const rough = [];
+  for (let c = 1; c < headers.length; c += Math.max(1, Math.floor((headers.length - 1) / 50))) {
+    let lo = Infinity, hi = -Infinity, sum = 0, n = 0, last = NaN;
+    for (const r of rows) {
+      const x = numberIn(r[c]);
+      if (!(x >= 0)) { last = NaN; continue; } // a blank or a no-data code is a gap
+      if (x < lo) lo = x; if (x > hi) hi = x;
+      if (last >= 0) { sum += Math.abs(x - last); n++; }
+      last = x;
+    }
+    if (n >= 5 && hi > lo) rough.push(sum / n / (hi - lo));
+  }
+  rough.sort((a, b) => a - b);
+  return rough.length && rough[rough.length >> 1] > 0.25 ? null : nm; // values picked at random step a third of their range; a spectrum far less
+}
+
+// text -> { layout: "rows" | "columns", headers, rows (without the header), wl: [{ i, nm }] | number[], guess: { hole, depth, from, to } },
+// or { refused: "minerals" | "axis" }
 export function readTable(text) {
   const all = Papa.parse(String(text || "").replace(/^\ufeff/, ""), { skipEmptyLines: "greedy" }).data;
-  if (all.length < 2) return null;
+  if (all.length < 2) return { refused: "axis" };
   const headers = all[0].map((h) => String(h).trim()), rows = all.slice(1);
   const wide = headers.map((h, i) => ({ i, nm: wavelengthOf(h) })).filter((w) => w.nm != null);
   if (wide.length >= 10) return { layout: "rows", headers, rows, wl: wide, guess: { hole: guess(headers, "hole"), depth: guess(headers, "depth"), from: guess(headers, "from"), to: guess(headers, "to") } };
-  const first = rows.map((r) => wavelengthOf(r[0]));
-  if (headers.length >= 2 && first.filter((v) => v != null).length >= 10) {
-    const keep = first.map((v, k) => [v, k]).filter(([v]) => v != null);
-    return { layout: "columns", headers, rows: keep.map(([, k]) => rows[k]), wl: keep.map(([v]) => v), names: headers.slice(1) };
-  }
-  return null;
+  const nm = axisOf(headers, rows);
+  if (nm) return { layout: "columns", headers, rows, wl: nm, names: headers.slice(1) };
+  return { refused: headers.filter((h) => MINERAL.test(h)).length >= 2 ? "minerals" : "axis" };
 }
 
 // the number the file's reflectance is divided by: 1 (0-1), 100 (per cent) or 10,000, told from the 99th percentile of the measured values
@@ -57,6 +89,9 @@ export function depthInName(name) {
   const m = String(name ?? "").match(/\d+(?:[.,]\d+)?(?=\D*$)/);
   return m ? Number(m[0].replace(",", ".")) : null;
 }
+
+// whether the names can give depths: their last numbers differ. One that is the same in every name (an instrument's code) is no depth.
+export const namesGiveDepths = (names) => new Set((names || []).map(depthInName).filter((d) => d != null)).size > 1;
 
 // a second table for the columns layout: column name, hole, depth (or from, to) -> Map(name, { hole, at, to })
 export function readSampleList(text) {
@@ -104,10 +139,10 @@ export function onGrid(wl, value, grid) {
 }
 
 // The readings of a table. opts: rows layout { hole, depth, from, to } column indices (-1 = none); columns layout { list: readSampleList() } or
-// { holeId, fromNames: true }. holes: the project's collar ids. every: 2 keeps every second reading.
-// -> { grid, scale, readings: [{ hole, at, to, v }], left: { noHole, noDepth, empty }, unknown: [ids without a collar] }
+// { holeId, fromNames: true }. holes: the project's collars (or their ids). every: 2 keeps every second reading.
+// -> { grid, scale, readings: [{ hole, at, to, v }], left: { noHole, noDepth, pastEnd, empty }, unknown: [ids without a collar] }
 export function readReadings(table, opts, holes, { every = 1 } = {}) {
-  const known = new Map((holes || []).map((h) => [String(h).trim().toUpperCase(), h]));
+  const known = new Map((holes || []).map((h) => (typeof h === "object" ? [h.hole_id, Number(h.length)] : [h, NaN])).map(([id, length]) => [String(id).trim().toUpperCase(), { id, length }]));
   const order = table.layout === "rows" ? [...table.wl].sort((a, b) => a.nm - b.nm) : table.wl.map((nm, i) => ({ i, nm })).sort((a, b) => a.nm - b.nm);
   const nm = order.map((w) => w.nm), grid = gridFor(nm);
   const cell = table.layout === "rows" ? (r, c) => numberIn(table.rows[r][c.i]) : (r, c) => numberIn(table.rows[c.i][r + 1]);
@@ -116,7 +151,7 @@ export function readReadings(table, opts, holes, { every = 1 } = {}) {
   const probe = [];
   for (let r = 0; r < count; r += Math.max(1, Math.floor(count / 200))) for (const c of order) probe.push(cell(r, c));
   const scale = scaleOf(probe);
-  const readings = [], left = { noHole: 0, noDepth: 0, empty: 0 }, unknown = new Set();
+  const readings = [], left = { noHole: 0, noDepth: 0, pastEnd: 0, empty: 0 }, unknown = new Set();
   for (let r = 0; r < count; r += every) {
     let id = "", at = NaN, to = null;
     if (table.layout === "rows") {
@@ -128,9 +163,10 @@ export function readReadings(table, opts, holes, { every = 1 } = {}) {
       const m = opts.list?.get(String(table.names[r]).trim().toLowerCase());
       if (m) ({ hole: id, at, to } = m);
     }
-    const hole = known.get(id.toUpperCase());
-    if (hole === undefined) { left.noHole++; if (id) unknown.add(id); continue; }
+    const found = known.get(id.toUpperCase()), hole = found?.id;
+    if (!found) { left.noHole++; if (id) unknown.add(id); continue; }
     if (!(at >= 0)) { left.noDepth++; continue; }
+    if (found.length > 0 && at > found.length + 0.05) { left.pastEnd++; continue; }
     const raw = order.map((c) => { const v = cell(r, c) / scale; return v >= 0 && v <= 2 ? v : NaN; }); // a blank, a negative or a no-data code is a gap
     const v = onGrid(nm, raw, grid);
     if (!v.some(Number.isFinite)) { left.empty++; continue; }

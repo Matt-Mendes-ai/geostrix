@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { readTable, readReadings, readSampleList, wavelengthOf, scaleOf, depthInName, gridFor, onGrid } from "../src/lib/spectra/table.js";
+import { readTable, readReadings, readSampleList, wavelengthOf, scaleOf, depthInName, namesGiveDepths, gridFor, onGrid } from "../src/lib/spectra/table.js";
 import { prepareLibrary, matchReading, continuumRemoved, absorptions, sampleAt, LEFT_OUT, LIMITS } from "../src/lib/spectra/match.js";
 import { renameInSpectra, deleteInSpectra } from "../src/lib/holeEdit.js";
 import { emptyFields, fieldsFromPayload, projectJson } from "../src/lib/projectFields.js";
@@ -47,7 +47,7 @@ test("one reading per row: per cent, gaps, an unknown hole, from / to and depth 
   assert.equal(out.scale, 100);
   assert.deepEqual(out.grid, { from: 2100, step: 2, n: 116 });
   assert.deepEqual(out.readings.map((r) => [r.hole, r.at, r.to]), [["A-1", 10, 11], ["A-1", 25.5, null]]);
-  assert.deepEqual(out.left, { noHole: 1, noDepth: 1, empty: 1 });
+  assert.deepEqual(out.left, { noHole: 1, noDepth: 1, pastEnd: 0, empty: 1 });
   assert.deepEqual(out.unknown, ["ZZ-9"]);
   assert.ok(Math.abs(out.readings[0].v[50] - 0.3) < 1e-4, "2200 nm is the made absorption: 30 %");
 });
@@ -172,4 +172,58 @@ test("Undo carries the spectra with the fields: in the snapshot, watched, and pu
   assert.match(s, /snap\.spectra = live\.project\.spectra;/);
   assert.match(s, /surfaceIds, live\.project\.spectra\]\);/);
   assert.match(s, /if \(snap\.spectra !== replay\.spectra\) setProjectSpectra\(\(replay\.spectra = snap\.spectra\)\);/);
+});
+
+// TASKS.csv #5634 — a table that is not spectra is refused in words, never added (made-up tables of the shape of the files people hold)
+const csv = (rows) => rows.map((r) => r.join(",")).join("\n");
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const jumpy = (i, k = 1) => ((i * 7919 * k) % 101) / 100; // made-up values with no shape down the column, 0 to 1
+const why = (rows) => readTable(csv(rows)).refused;
+
+test("mineral results are said to be mineral results", () => {
+  const tsa = [["Depth (m)", "to depth", "Kaolinite WX (U_SWIR Mineral)", "Muscovite (U_SWIR Mineral)", "Dickite (U_SWIR Mineral)"], ...many(30, (i) => [(0.3 + i * 0.1).toFixed(4), (0.3 + i * 0.1).toFixed(4), i % 2, 0.5, 0])];
+  assert.equal(why(tsa), "minerals");
+  const picks = [["Sample", "Mask", "Min1 x", "Wt1 x", "Min2 x", "Wt2 x"], ...many(20, (i) => [`T_${i + 1}`, "Off", "NULL", "NULL", "NULL", "NULL"])];
+  assert.equal(why(picks), "minerals");
+});
+
+test("an assay file, a lithology log, a survey and a susceptibility log are refused: no wavelength axis", () => {
+  assert.equal(why([["hole_id", "from", "to", "Au_ppm", "Cu_pct"], ...many(30, (i) => ["A-1", i * 2, i * 2 + 2, jumpy(i), jumpy(i, 3)])]), "axis");
+  assert.equal(why([["SampleID", "Au_ppm", "Cu_pct"], ...many(40, (i) => [1001 + i, jumpy(i), jumpy(i, 3)])]), "axis", "sample numbers rise inside the range");
+  assert.equal(why([["Tag", "Au_ppm", "Cu_pct"], ...many(40, (i) => [1001 + i, jumpy(i), jumpy(i, 3)])]), "axis", "no name to go by: the values jump as no spectrum does");
+  assert.equal(why([["from", "to", "litho"], ...many(20, (i) => [300 + i * 5, 305 + i * 5, "AND"])]), "axis");
+  assert.equal(why([["Depth", "Azimuth", "Dip"], ...many(20, (i) => [300 + i * 30, 120 + i * 0.1, -60 + i * 0.2])]), "axis", "a smooth survey down a named depth");
+  assert.equal(why([["Depth_m", "magsus"], ...many(50, (i) => [(0.5 + i * 0.1).toFixed(2), (1 + i * 0.01).toFixed(3)])]), "axis", "depths of a few metres are not µm");
+  assert.equal(why([["MD (m)", "magsus"], ...many(50, (i) => [400 + i, (1 + i * 0.01).toFixed(3)])]), "axis");
+});
+
+test("the first column is an axis: one rising or falling value a row, in nm or µm", () => {
+  const head = ["Wavelength (micrometers)", "a"], body = many(30, (i) => [(2.1 + i * 0.01).toFixed(2), (0.4 + i * 0.001).toFixed(3)]);
+  assert.equal(readTable(csv([head, ...body])).wl[0], 2100);
+  assert.deepEqual(readTable(csv([head, ...[...body].reverse()])).wl.slice(0, 2), [2390, 2380], "falling is an axis too");
+  assert.equal(why([head, ...body, body[3]]), "axis", "not steadily rising");
+  assert.equal(why([head, ...body, ["", "0.4"]]), "axis", "a row with no wavelength");
+  assert.equal(why([head, ...body, ["9", "0.4"]]), "axis", "9000 nm: outside the range");
+  assert.equal(why([["nm", "a"], ...many(30, (i) => [i * 100, 0.4])]), "axis", "starts at 0");
+});
+
+test("a depth past the end of the hole is left out and counted", () => {
+  const text = csv([["hole", "depth", ...wl], ["A-1", "12", ...row(0)], ["A-1", "25.5", ...row(1)], ["B-2", "900", ...row(2)]]);
+  const t = readTable(text), out = readReadings(t, t.guess, [{ hole_id: "A-1", length: 20 }, { hole_id: "B-2" }]);
+  assert.deepEqual(out.readings.map((r) => [r.hole, r.at]), [["A-1", 12], ["B-2", 900]], "a hole with no length has no end to check");
+  assert.equal(out.left.pastEnd, 1);
+});
+
+test("a number that is the same in every name is no depth", () => {
+  assert.equal(namesGiveDepths(["TSA700 a", "TSA700 b"]), false);
+  assert.equal(namesGiveDepths(["s_12.5"]), false);
+  assert.equal(namesGiveDepths(["white ref", "black ref"]), false);
+  assert.equal(namesGiveDepths(["s_12.5", "s_14", "white ref"]), true);
+});
+
+test("the box offers the depth from names only when they differ, and says one hole", () => {
+  const src = fs.readFileSync(new URL("../src/components/SpectraDialog.jsx", import.meta.url), "utf8");
+  assert.match(src, /\{!list && namesGiveDepths\(table\.names\) && /);
+  assert.match(src, /tr\("\{n\} readings, 1 hole"/);
+  assert.match(src, /tr\("1 reading, 1 hole"\)/);
 });

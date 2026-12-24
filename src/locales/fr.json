@@ -17582,12 +17582,16 @@
   "Continuum removed": "Continuum retiré",
   "Reflectance spectra by hole and depth": "Spectres de réflectance par sondage et profondeur",
   "{gap} m away": "à {gap} m",
-  "Not a spectra table": "Pas un tableau de spectres",
   "{mb} MB": "{mb} Mo",
   "Sample list": "Liste d'échantillons",
   "Columns: name, hole, depth": "Colonnes : nom, sondage, profondeur",
   "Columns not found": "Colonnes introuvables",
   "Depth from names": "Profondeur d'après les noms",
   "The last number in each name": "Le dernier nombre de chaque nom",
-  "Left out: {n}": "Exclues : {n}"
+  "Left out: {n}": "Exclues : {n}",
+  "Mineral results, not spectra": "Résultats minéraux, pas des spectres",
+  "Not a spectra table: no wavelength axis": "Pas un tableau de spectres : aucun axe de longueur d'onde",
+  "Left out, past the end of hole: {n}": "Écartées, au-delà du fond du sondage : {n}",
+  "1 reading, 1 hole": "1 mesure, 1 sondage",
+  "{n} readings, 1 hole": "{n} mesures, 1 sondage"
 }
