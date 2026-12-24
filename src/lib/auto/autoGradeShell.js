@@ -142,7 +142,9 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   if (!split) return autoResult(null, [], notes, [say("All the grades are the same: there is nothing to separate into a shell.")]);
   // TASKS.csv #5542 — the host all on the detection floor, a wide empty gap, then the body: the split of what is left fell inside the body (4.92 % in a lens of 3 to
   // 10 %). The body's own lower edge is the break, where the grade also steps across it along the holes; a gradual body (P1's 0.137 % would go to 0.013) keeps the split
-  const low = floorBreak(measured.map((s) => s.value), floor), onFloor = low != null && edgeSharpness(pts, low).sharp;
+  // the floor: the repeated lowest value, or the highest limit of the results reported '<' (stored at half of it), which are left out above
+  const limit = pts.reduce((m, s) => (s.lt && 2 * s.value > m ? 2 * s.value : m), floor ? floor.floor : 0);
+  const low = limit > 0 ? floorBreak(measured.map((s) => s.value), { floor: limit }) : null, onFloor = low != null && edgeSharpness(pts, low).sharp;
   const { cutoff, digits } = splitCutoff(onFloor ? low : 10 ** split.cut, measured.map((s) => s.value)), cText = fmtNum(cutoff, { maximumSignificantDigits: digits }); // #5074
   let wAll = 0, wAbove = 0;
   const above = new Set();

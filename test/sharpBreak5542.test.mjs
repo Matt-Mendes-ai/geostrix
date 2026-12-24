@@ -14,7 +14,7 @@ const drill = (f) => {
   return { collars, samples, unit: "%" };
 };
 const inBody = (x, d) => d >= 30 + x / 20 && d < 42 + x / 20;
-const lens = drill((x, y, d, k) => (inBody(x, d) ? 3 + 0.65 * k : 0.005)); // 3 to 9.5 % in a host all on the floor
+const lens = drill((x, y, d, k) => (inBody(x, d) ? 3 + 0.65 * k + 0.0007 * x + 0.0003 * y + 0.001 * d : 0.005)); // 3 to 9.7 %, no value twice in a host all on the floor
 const sheet = drill((x, y, d, k) => (inBody(x, d) ? 0.5 + 0.1 * k : 0.07 + 0.004 * k)); // a host that is measured
 const gradual = drill((x, y, d, k) => Math.max(0.0025, 2 * Math.exp(-0.5 * ((d - 40) / 9) ** 2) * (0.9 + 0.02 * k))); // fades out to the floor
 const sharpNote = /^Sharp edges/;
@@ -46,4 +46,22 @@ test("the two readings by themselves", () => {
   assert.equal(edgeSharpness(gradual.samples, 0.2).share, 0);
   assert.equal(edgeSharpness(lens.samples.slice(0, 80), 1).sharp, false, "two contacts are too few");
   assert.equal(edgeSharpness(lens.samples.map((s) => (s.value < 1 ? { ...s, value: 5, lt: true } : s)), 1).contacts, 0, "a '<' result above the cut-off is no grade");
+});
+
+// the app keeps the '<' of an import: '<0.01' comes as 0.005 with lt, and such results are left out before the repeated lowest value is looked for
+const flagged = (D, limitOf = () => 0.01) => ({ ...D, samples: D.samples.map((s, i) => (s.value <= 0.005 ? { ...s, value: limitOf(i) / 2, lt: true } : s)) });
+test("a host reported '<' gives the same cut-off as one stored at its half limit, at one limit or several", () => {
+  const plain = autoGradeShell(lens).values;
+  for (const D of [flagged(lens), flagged(lens, (i) => [0.01, 0.02, 0.05][i % 3])]) {
+    const v = autoGradeShell(D).values;
+    assert.equal(v.cutoff, plain.cutoff);
+    assert.equal(v.sharp, true);
+  }
+});
+
+test("'<' results at a limit near the body's own grades are no floor under it, and a gradual body reported '<' keeps its cut-off", () => {
+  assert.notEqual(autoGradeShell(flagged(lens, () => 2)).values.cutoff, autoGradeShell(lens).values.cutoff);
+  const g = autoGradeShell(flagged(gradual)).values;
+  assert.equal(g.sharp, false);
+  assert.ok(g.cutoff > 0.02, String(g.cutoff));
 });
