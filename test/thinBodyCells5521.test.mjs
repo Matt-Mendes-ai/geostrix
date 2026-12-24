@@ -85,13 +85,15 @@ test("a shell holding under half of its composites gives no volume on the card",
 
 // a closed box of side s, in world coordinates
 const box = (s) => { const v = []; for (const z of [0, s]) for (const y of [0, s]) for (const x of [0, s]) v.push(x, y, z); return { positions: Float64Array.from(v), indices: Uint32Array.from([0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5]) }; };
-test("an estimate is not restricted by default to a shell closed at the search radius, or to one that misses its composites", () => {
-  const good = { ...shell("good", 90, 100), ...box(50) }, wall = { ...shell("wall", 90, 100, { wallShare: 0.1 }), ...box(100) }, miss = { ...shell("miss", 16, 215), ...box(100) };
+test("an estimate is not restricted by default to a shell with over 20 % of artificial wall (#5597), or to one that misses its composites", () => {
+  const good = { ...shell("good", 90, 100), ...box(50) }, wall = { ...shell("wall", 90, 100, { wallShare: 0.1, wallAreaShare: 0.21 }), ...box(100) }, miss = { ...shell("miss", 16, 215), ...box(100) };
   assert.equal(gradeShellOf([good], "Zn").notByDefault, undefined);
-  for (const bad of [wall, miss]) {
+  assert.equal(gradeShellOf([{ ...shell("some", 90, 100, { wallShare: 0.2 }), ...box(100) }], "Zn").notByDefault, undefined, "20 % itself is let through, as its volume is shown");
+  assert.equal(gradeShellOf([wall], "Zn").wallShare, 0.21);
+  for (const [bad, why] of [[wall, "wall"], [miss, "misses"]]) {
     const g = gradeShellOf([bad], "Zn");
     assert.equal(g.id, bad.id); // still offered
-    assert.equal(g.notByDefault, true);
+    assert.equal(g.notByDefault, why);
     assert.equal(ownShellFor([bad], "Zn", { auto: true, primaryId: "x" }), null);
     assert.equal(gradeShellOf([bad, good], "Zn").id, "good");
     assert.equal(gradeShellOf([good, bad], "Zn").id, "good");

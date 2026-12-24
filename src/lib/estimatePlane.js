@@ -12,7 +12,7 @@
 //    sphere's radius (60 x 19 x 11 m, a fifth of it, thinner than the 24 m between the holes' samples).
 import { shellPlaneSearch } from "./viewer/shellPlane.js";
 import { solidChoices } from "./solidChoices.js";
-import { shellMisses, wallShareOf } from "./paneSteps.js"; // #5521
+import { shellMisses, wallShareOf, WALL_WITHHOLD } from "./paneSteps.js"; // #5521
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -30,17 +30,18 @@ export function gradeShellOf(volumeShells, symbol) {
   if (!cands.length) return null;
   const closed = new Map(solidChoices(cands).closed.map((v) => [v.id, v.volumeM3]));
   // TASKS.csv #3790 — the LARGEST closed shell of the element (the newest was a forced 1,059 m³ envelope beside a 0.67 Mm³ shell at the same cut-off); ties go to the newest
-  // TASKS.csv #5521 — a shell closed at the search radius, or holding under half of its composites, never restricts an estimate by default (notByDefault): it is
-  // offered only, and a sound shell is taken before it whatever their sizes
-  const sound = (v) => !(wallShareOf(v) > 0) && !shellMisses(v);
-  let best = null, bestV = -1, bestOk = false;
+  // TASKS.csv #5521 — a shell holding under half of its composites never restricts an estimate by default (notByDefault: "misses"): it is offered only, and a
+  // sound shell is taken before it whatever their sizes. #5597 — nor one with over WALL_WITHHOLD (20 %) of artificial wall ("wall"), the line above which its
+  // own volume is not shown; #5521 had refused any wall, however small (docs/ideas/estimate-shell-default.md)
+  const whyNot = (v) => (shellMisses(v) ? "misses" : wallShareOf(v) > WALL_WITHHOLD ? "wall" : null);
+  let best = null, bestV = -1, bestOk = false, bestWhy = null;
   for (let i = 0; i < cands.length; i++) {
     if (!closed.has(cands[i].id)) continue;
     const v = Number(closed.get(cands[i].id)) || 0;
-    const ok = sound(cands[i]);
-    if (!best || (ok && !bestOk) || (ok === bestOk && v >= bestV)) { best = cands[i]; bestV = v; bestOk = ok; }
+    const why = whyNot(cands[i]), ok = !why;
+    if (!best || (ok && !bestOk) || (ok === bestOk && v >= bestV)) { best = cands[i]; bestV = v; bestOk = ok; bestWhy = why; }
   }
-  return best ? { id: best.id, name: best.name, cutoff: best.params.cutoff, volumeM3: closed.get(best.id), ...(bestOk ? {} : { notByDefault: true }) } : null;
+  return best ? { id: best.id, name: best.name, cutoff: best.params.cutoff, volumeM3: closed.get(best.id), ...(bestOk ? {} : { notByDefault: bestWhy, ...(bestWhy === "wall" ? { wallShare: wallShareOf(best) } : {}) }) } : null;
 }
 
 // TASKS.csv #3802 — a set member (Ag, Pb beside Zn) of an estimate restricted by DEFAULT to the primary's grade shell takes its own element's closed grade
