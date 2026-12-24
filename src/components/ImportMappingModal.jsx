@@ -154,7 +154,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const hasAbsoluteXY = schema.fields.some((f) => f.key === "x") && schema.fields.some((f) => f.key === "y");
   const setTarget = (target) => {
     // TASKS.csv #426 — re-guess the columns for the newly chosen type instead of clearing them all.
-    let mapping = guessMapping(target, modal.headers || []);
+    let mapping = guessMapping(target, modal.headers || [], modal.allRows || modal.sampleRows || []);
     // TASKS.csv #1654 (review #1645, Copley) — 'Custom layer' forgot the guesses: Value went back to '— none —' (Rock_Oxidation was the
     // guess), and a table of points (From = To on every row, the SWIR files) kept From / To instead of Depth
     if (target === "custom") mapping = customFromPrevious(mapping, modal.mapping || {}, modal.allRows || modal.sampleRows || []);
@@ -177,7 +177,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #2895 (review #2876, WA iron) — magnetic azimuths with no survey date: Import was enabled, the dialog closed and nothing
   // was imported (the commit refuses it), so the mapping had to be redone from a fresh drop. The button waits for the date instead.
   const needsDate = ["collars", "survey", "structure"].includes(modal.target) && modal.azimuthRef === "magnetic" && !/^\d{4}-\d{2}-\d{2}$/.test(modal.azimuthDate || "");
-  const sampleTable = useMemo(() => isSurfaceSampleTable(modal.headers || []) && !!qcColumns(modal.headers || []).sample_id, [modal.headers]); // TASKS.csv #4261 — a sample id with easting / northing
+  const sampleTable = useMemo(() => isSurfaceSampleTable(modal.headers || [], modal.allRows || modal.sampleRows) && !!qcColumns(modal.headers || []).sample_id, [modal.headers, modal.allRows, modal.sampleRows]); // TASKS.csv #4261 — a sample id with easting / northing
   // the Options notes that warn, each with the same condition as on the Options step (the units block shows only where there are lengths or collars;
   // the north block only for collars with an azimuth, surveys and structures)
   const unitsShown = (TARGET_SCHEMAS[modal.target]?.fields || []).some((f) => ["depth", "from", "to", "length", "z"].includes(f.key)) || modal.target === "collars";

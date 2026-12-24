@@ -60,7 +60,7 @@ test("wiring: the legend rows are buttons, the 3D view skips a hidden class and 
 
 test("#4261 (#4245, #4256) wiring: a sample table with no hole is offered as surface samples; the hints; the Stereonet key and the legend name", () => {
   const m = rd("../src/components/ImportMappingModal.jsx");
-  assert.match(m, /const sampleTable = useMemo\(\(\) => isSurfaceSampleTable\(modal\.headers \|\| \[\]\) && !!qcColumns\(modal\.headers \|\| \[\]\)\.sample_id/);
+  assert.match(m, /const sampleTable = useMemo\(\(\) => isSurfaceSampleTable\(modal\.headers \|\| \[\][^)]*\) && !!qcColumns\(modal\.headers \|\| \[\]\)\.sample_id/);
   assert.match(m, /requestModuleAction\("import-surface-file", \{ file \}\)/);
   assert.match(m, /!looksLikeSurfaceStructures\(modal\.headers\) && !sampleTable && looksLikeStationTable/, "survey stations only when it is not a sample table");
   assert.match(rd("../src/modules/GeochemModule.jsx"), /useModuleAction\(\["import-surface-file"\], \(_a, p\) => \{ if \(p\?\.file\) handleSurfaceFile\(p\.file\); \}\)/);

@@ -304,7 +304,7 @@ export default function GeochemModule() {
   useModuleAction(["import-assay-rows"], (_a, p) => {
     if (!p?.rows?.length) return;
     const file = { name: p.sourceName, dbSource: p.dbSource || null }; // dbSource: TASKS.csv #1963
-    if (isSurfaceSampleTable(p.headers)) {
+    if (isSurfaceSampleTable(p.headers, p.rows)) {
       const pv = detectLongAssay(p.headers) ? pivotLongAssays(p.rows, p.headers, (sym) => inferUnit(sym, sym), (a) => isElementColumn(a)) : null;
       if (pv?.rows.length) setNotices((q) => [...q, `${p.sourceName}: ${longAssayNote(pv.report)}`]);
       openSurfaceRows(file, pv?.rows.length ? pv.headers : p.headers, pv?.rows.length ? pv.rows : p.rows);
@@ -550,7 +550,7 @@ export default function GeochemModule() {
     // TASKS.csv #1086 (review #1016, onboarding) — a table with coordinates and no from / to is surface samples (soils,
     // silts, rocks): it went down the drill-assay path and ended as "{n} row(s) skipped: no hole id, or a blank from or to"
     // with no pointer to the Surface samples import. It now opens that dialog, with a notice saying why.
-    if (!preset && isSurfaceSampleTable(headers)) { // the #975 test the database path already uses
+    if (!preset && isSurfaceSampleTable(headers, data)) { // the #975 test the database path already uses
       setNotices((p) => [...p, tr("{name}: coordinates and no from / to depths, so it was opened as surface samples (soils, silts, rocks). Drillhole assays need a hole ID and from / to.", { name: file.name })]);
       openSurfaceRows(file, headers, data);
       return;
@@ -1118,8 +1118,8 @@ export default function GeochemModule() {
         // TASKS.csv #600 (40958Z) — the shared matcher + MX-style names: e_utm / n_utm, elev_m, samp_num, samp_type
         const guess = (aliases) => guessColumn(headers, aliases);
         const mapping = {
-          x: surfaceXYColumns(headers).x, // #2564: MGA_E / MGA_N too
-          y: surfaceXYColumns(headers).y,
+          x: surfaceXYColumns(headers, data).x, // #2564: MGA_E / MGA_N too; E / N: #5617
+          y: surfaceXYColumns(headers, data).y,
           z: guess(["z", "elevation", "elev", "elev_m", "rl", "elev_dem_m"]) || surfaceXYColumns(headers).z,
           sample_id: guess(SURFACE_ID_ALIASES), // #1670: shared with the join below
           medium: guess(["medium", "sample_medium", "samp_type", "sample_type", "smpl_medium", "sample_typ", "samp_typ", "type"]), // #4152: a dBase field name is cut at ten letters (Sample_Typ)
