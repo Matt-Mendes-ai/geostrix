@@ -157,3 +157,41 @@ export function barrenHoles(model, traces, { veinRows, loggedRows, used }) {
   }
   return { barren, unlogged };
 }
+
+// TASKS.csv #5621 — a patchy unit: cut by some holes and not by others between them, so its one solid is not to be read as one continuous vein. The test of
+// #5585's third round (docs/ideas/where-a-vein-solid-ends.md), over the holes that go through the vein's plane: of the four nearest to each hole that cut
+// the unit, how many cut it too (the mean share). Patchy under half, with 8 cutting holes or more. It changes no solid. holes: [{ u, v, hit }]
+export const PATCHY = { nearest: 4, share: 0.5, minHits: 8 };
+export function neighbourShare(holes) {
+  let hit = 0, n = 0;
+  for (const a of holes) if (a.hit) for (const b of holes.filter((x) => x !== a).sort((p, q) => Math.hypot(a.u - p.u, a.v - p.v) - Math.hypot(a.u - q.u, a.v - q.v)).slice(0, PATCHY.nearest)) { n++; if (b.hit) hit++; }
+  return n ? hit / n : 1;
+}
+export const patchyHoles = (holes) => holes.filter((h) => h.hit).length >= PATCHY.minHits && neighbourShare(holes) < PATCHY.share;
+
+// The holes of one sheet in its plane: those it was built from, and those that go through its midplane (anywhere, not only inside the solid), are logged
+// there and have no row of the vein within half its mean thickness. model: buildVeinModel's; used: its intercepts { holeId, hw, fw }; the rest as barrenHoles
+export function veinPlaneHoles(model, traces, { used, veinRows, loggedRows }) {
+  const local = model.field.toLocal, byHole = (rows) => Map.groupBy(rows || [], (r) => String(r.hole_id)), vein = byHole(veinRows), logged = byHole(loggedRows);
+  const mids = used.map((i) => local({ x: (i.hw.x + i.fw.x) / 2, y: (i.hw.y + i.fw.y) / 2, z: (i.hw.z + i.fw.z) / 2 }));
+  const own = Map.groupBy(used.map((_, k) => k), (k) => String(used[k].holeId));
+  const holes = [...own.values()].map((ids) => ({ u: ids.reduce((s, k) => s + mids[k].u, 0) / ids.length, v: ids.reduce((s, k) => s + mids[k].v, 0) / ids.length, hit: true }));
+  // the midplane's height at a place: 0 on a flat sheet, else from the intercepts' midpoints around it
+  const midAt = (q) => { if (model.plane.planar) return 0; let sw = 0, sm = 0; for (const p of mids) { const w = 1 / Math.max((p.u - q.u) ** 2 + (p.v - q.v) ** 2, 1e-9); sw += w; sm += w * p.w; } return sm / sw; };
+  const near = (rows, md, e) => (rows || []).some((r) => Number(r.from) <= md + e && Number(r.to) >= md - e);
+  for (const t of traces) {
+    const id = String(t.hole_id);
+    if (own.has(id) || !logged.has(id)) continue;
+    let a = null;
+    for (const p of t.pts) {
+      const q = local(p), b = { u: q.u, v: q.v, h: q.w - midAt(q), md: p.md };
+      if (a && a.h > 0 !== b.h > 0 && a.h !== b.h) {
+        const g = a.h / (a.h - b.h), md = a.md + g * (b.md - a.md);
+        if (near(logged.get(id), md, 0) && !near(vein.get(id), md, model.thickness.trueMean / 2)) holes.push({ u: a.u + g * (b.u - a.u), v: a.v + g * (b.v - a.v), hit: false });
+        break;
+      }
+      a = b;
+    }
+  }
+  return holes;
+}

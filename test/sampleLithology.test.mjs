@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lithologyBySample, lithologyCounts, NOT_LOGGED } from "../src/lib/sampleLithology.js";
+import { loadGuard } from "./helpers/loadRobust.mjs";
 
 test("#619 a sample takes the logged unit it overlaps most; unlogged and other holes give null", () => {
   const litho = [
@@ -26,8 +27,9 @@ test("#619 Harry-sized input is fast", () => {
   const litho = [], samples = [];
   for (let h = 0; h < 40; h++) for (let d = 0; d < 300; d += 3) litho.push({ hole_id: `H${h}`, from: d, to: d + 3, value: ["AND", "BAS", "DACT"][d % 3] });
   for (let h = 0; h < 40; h++) for (let d = 0; d < 300; d += 1.5) samples.push({ hole_id: `H${h}`, from: d, to: d + 1.5 });
+  const lg = loadGuard(); // #5622: the budget scales with the machine's load
   const t0 = performance.now();
   const m = lithologyBySample(samples, litho);
   assert.equal(m.size, samples.length);
-  assert.ok(performance.now() - t0 < 200, `${performance.now() - t0} ms`);
+  assert.ok(performance.now() - t0 < lg.limit(200), `${performance.now() - t0} ms`);
 });

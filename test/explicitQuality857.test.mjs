@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fitExplicitSurface, thinPlate, thinPlateLoo } from "../src/lib/explicitSurface.js";
+import { loadGuard } from "./helpers/loadRobust.mjs";
 
 let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 
@@ -47,8 +48,9 @@ test("#857 leave-one-out is skipped above the cap, and the report costs little a
   const r = fitExplicitSurface(pts);
   assert.equal(r.quality.looSkipped, true);
   assert.equal(r.quality.looRmsM, null);
+  const lg = loadGuard(); // #5622: the budget scales with the machine's load
   const at300 = pts.slice(0, 300), t0 = performance.now();
   const r3 = fitExplicitSurface(at300);
   assert.ok(r3.quality.looRmsM != null);
-  assert.ok(performance.now() - t0 < 2000, "a 300-point build with leave-one-out stays interactive");
+  assert.ok(performance.now() - t0 < lg.limit(2000), "a 300-point build with leave-one-out stays interactive");
 });
