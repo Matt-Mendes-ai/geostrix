@@ -7,6 +7,7 @@ import { t as tr } from "./i18n.js";
 import { rowsOf } from "./rowTable.js";
 import { rasterFileSet } from "./rasterSideFiles.js";
 import { DROP_KNOWN } from "./dropFormats.js"; // TASKS.csv #5652
+import { isMarkedQcRow } from "./qaqcCore.js";
 import { unreadableFormatAdvice } from "./unreadableFormats.js"; // TASKS.csv #3918 — a format GeoStrix knows it cannot read says so, with what to do // a layer or the assays can be a columnar Table (#3424): its length, and rows built on demand
 
 // ---------- dialog 1, the ground ----------
@@ -66,6 +67,31 @@ const others = (s) => [
   ...(count(s.surfaceStructures) ? [tr("{n} outcrop readings", { n: count(s.surfaceStructures).toLocaleString() })] : []),
   ...(s.voxelModels || []).map((v) => v?.name),
 ].filter(Boolean);
+// TASKS.csv #5655 — the holes a table names, by Data QC's own rule (the id as written; a QC sample belongs to no hole).
+// One pass per table, kept until the table changes.
+const named = new WeakMap();
+function holesIn(data) {
+  if (!data) return [];
+  let ids = named.get(data);
+  if (!ids) {
+    const set = new Set();
+    for (const r of rowsOf(data) || []) { const id = r?.hole_id; if (id != null && id !== "" && !isMarkedQcRow(r)) set.add(id); }
+    named.set(data, (ids = [...set]));
+  }
+  return ids;
+}
+const collarSets = new WeakMap();
+function unmatched(row, s, tables) {
+  if (!row.done || !s.collars?.length) return { ...row, bad: false };
+  let ids = collarSets.get(s.collars);
+  if (!ids) collarSets.set(s.collars, (ids = new Set(s.collars.map((c) => c.hole_id))));
+  const holes = new Set(tables.flatMap(holesIn));
+  let n = 0;
+  holes.forEach((h) => { if (ids.has(h)) n++; });
+  if (n === holes.size) return { ...row, bad: false };
+  return { ...row, done: false, bad: true, detail: tr(holes.size === 1 ? "Loaded, {n} of {total} hole matches" : "Loaded, {n} of {total} holes match", { n: n.toLocaleString(), total: holes.size.toLocaleString() }) };
+}
+
 // s: the store's collars, survey, layers, assays, assayElements, rasters, mapLayers, boundaries, surfaceSamples, surfaceStructures, voxelModels;
 // noDrill: "I'm not using drill hole data" (only 'Anything else'). -> [{ key, label, what, done, detail }]
 export function startChecklist(s = {}, { noDrill = false } = {}) {
@@ -81,7 +107,9 @@ export function startChecklist(s = {}, { noDrill = false } = {}) {
     { key: "structure", label: tr("Structures"), what: tr("measured angles of layers, veins and faults"), done: structure > 0, detail: structure ? tr("{n} measurements", { n: structure.toLocaleString() }) : "" },
     { key: "other", label: tr("Anything else"), what: tr("maps, samples, pictures, geophysics"), done: o.length > 0, detail: o.slice(0, 6).join(", ") + (o.length > 6 ? "…" : "") },
   ];
-  return noDrill ? rows.filter((r) => r.key === "other") : rows;
+  if (noDrill) return rows.filter((r) => r.key === "other");
+  const tables = { survey: [s.survey], litho: [s.layers?.litho], assays: [s.assays], structure: [s.layers?.structure, s.layers?.structzone] };
+  return rows.map((r) => (tables[r.key] ? unmatched(r, s, tables[r.key]) : r));
 }
 // where "Done: show my project" goes: Maps when there is no drilling, else the 3D view
 export const startDestination = ({ noDrill = false, collars = 0 } = {}) => (noDrill || !collars ? "maps" : "viewer");

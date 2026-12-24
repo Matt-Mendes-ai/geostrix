@@ -17538,5 +17538,7 @@
   "Choose From + To, or Depth": "Escolha De + Até, ou Profundidade",
   "Choose how azimuths were measured": "Indique como os azimutes foram medidos",
   "Type the survey date": "Digite a data do levantamento",
-  "Choose metres or feet": "Escolha metros ou pés"
+  "Choose metres or feet": "Escolha metros ou pés",
+  "Loaded, {n} of {total} hole matches": "Carregado, {n} de {total} furo corresponde",
+  "Loaded, {n} of {total} holes match": "Carregado, {n} de {total} furos correspondem"
 }

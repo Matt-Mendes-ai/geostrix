@@ -17538,5 +17538,7 @@
   "Choose From + To, or Depth": "اختر من + إلى، أو العمق",
   "Choose how azimuths were measured": "حدد كيف قيست السموت",
   "Type the survey date": "اكتب تاريخ المسح",
-  "Choose metres or feet": "اختر أمتارًا أو أقدامًا"
+  "Choose metres or feet": "اختر أمتارًا أو أقدامًا",
+  "Loaded, {n} of {total} hole matches": "تم التحميل، يتطابق {n} من {total} ثقب",
+  "Loaded, {n} of {total} holes match": "تم التحميل، يتطابق {n} من {total} ثقوب"
 }
