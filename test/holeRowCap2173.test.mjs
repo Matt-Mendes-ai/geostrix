@@ -18,7 +18,9 @@ test("the hole list stays bounded and starts again on a new filter (#3893: a scr
 });
 
 test("no layout read on every render in the ribbon fit or the legend fit", () => {
-  assert.ok(ribbon.includes("const key = `${mode}|${textSizeNow}|${[...el.querySelectorAll(\".ge-ribbon-label\")].map((x) => x.textContent).join(\"|\")}`;")); // #3900: the text size, no layout read
+  assert.ok(ribbon.includes("const key = ribbonFitKey(el, mode, textSizeNow);")); // #3900: the text size; the key is built in lib/overflowFit.js (#5539)
+  const keyOf = readFileSync(new URL("../src/lib/overflowFit.js", import.meta.url), "utf8").split("export const ribbonFitKey")[1].split("export const")[0];
+  assert.ok(keyOf.includes("textContent") && !/client(Width|Height)|scroll(Width|Height)|offset(Width|Height)|getBoundingClientRect|getComputedStyle/.test(keyOf), "no layout read");
   assert.ok(!/const key = `\$\{mode\}\|\$\{el\.clientWidth\}/.test(ribbon));
   assert.ok(overlay.includes("}, [fit, legendKey, boxH, boxW, config.title, config.legend, config.enabled, showScale, collapsed]);") /* boxW: #2044 */);
   assert.ok(overlay.includes("const k = Math.max(1, Math.ceil(over / 17)) * lay.cols, shownNow = Math.max(1, shownLenRef.current);"));
