@@ -68,7 +68,15 @@ export function faultLikeName(text) {
   const t = String(text || "").toLowerCase();
   return /fault|shear/.test(t) || t.split(/[^a-z0-9]+/).some((w) => FAULT_TOKENS.has(w));
 }
-const categoricalColorCache = new Map(); // namespace -> Map(code -> color), persists for the app session
+// TASKS.csv #5538 — a code's colour is the order this PROJECT's codes are first seen: one set per open project (the store names the one
+// shown), so what other tabs showed first cannot change it
+const colourSets = new Map(); // project key -> (namespace -> Map(code -> colour))
+let categoricalColorCache = new Map();
+export function setColourProject(key, from = null) { // from: the key the same data had before (a reprojection)
+  const kept = from == null ? null : colourSets.get(from);
+  if (kept) colourSets.set(key, kept); else if (!colourSets.has(key)) colourSets.set(key, new Map());
+  categoricalColorCache = colourSets.get(key);
+}
 function categoricalSafeColor(namespace, key) {
   let cache = categoricalColorCache.get(namespace);
   if (!cache) { cache = new Map(); categoricalColorCache.set(namespace, cache); }

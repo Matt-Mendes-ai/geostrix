@@ -40,7 +40,7 @@ import { importBatch } from "./importBatch.js"; // TASKS.csv #5436
 import { saveFile, saveFileTo, openFile, autosaveClear, saveLazy, dbConnect as dbConnectIpc, dbDisconnect as dbDisconnectIpc } from "./desktop.js";
 import { normalizeDesurveyMethod } from "./desurvey.js";
 import { readCellBudget, saveCellBudget } from "./estimationConsts.js"; // TASKS.csv #1970; estimationConsts: #3961
-import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings, setFormationMeanings /* #5278 */ } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
+import { nextGroupColour, lithologyNoteRoles, setLithologyNoteRoles, setLithologyMeanings, setFormationMeanings /* #5278 */, setColourProject } from "./layers.js"; // TASKS.csv #1377; note roles: #2046
 import { titleToKeep, withProjectTitle } from "./projectTitle.js"; // TASKS.csv #3611 / #3612 — the project's title, apart from its file's name
 import { askConfirm, askChoice, takeDownQuestions } from "./confirmDialog.js"; // TASKS.csv #3957; askChoice: #5429; takeDownQuestions: #5435
 import { clampPlannedWidth, PLANNED_WIDTH_DEFAULT } from "./plannedHoleWidth.js"; // TASKS.csv #4165
@@ -1170,6 +1170,7 @@ export function StoreProvider({ children }) {
     assertFreshRun(isSameProject(tok), live, liveRef.current, fields); // #4687: after the last await
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...fields }); // TASKS.csv #3493 — the moved fields as they are (was a write to columns and a read back of the whole project)
+    setColourProject(projectKeyRef.current, keyBefore); // #5538 — the same data: the same colours
     moveEstimates(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4659
     movePlan(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4670: without the view; loaded with projectReproject.js, so not raced by the close of the old key
     noteEdit(); setActiveTabDirty(true); // after the load (which marks a loaded project clean): this one has changed
@@ -1224,6 +1225,7 @@ export function StoreProvider({ children }) {
     assertFreshRun(isSameProject(tok), live, liveRef.current, changed); // #4687
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...changed }); // TASKS.csv #3493 — as reprojectProjectTo
+    setColourProject(projectKeyRef.current, keyBefore); // #5538
     moveEstimates(keyBefore, projectKeyRef.current); // #4659
     movePlan(keyBefore, projectKeyRef.current); // #4670
     noteEdit(); setActiveTabDirty(true);
@@ -1326,6 +1328,7 @@ export function StoreProvider({ children }) {
     undoRebaseline.current = true; setTimeout(() => { undoRebaseline.current = false; }, 0); // #478 (never left armed: it must not swallow a real edit)
     projectSeqRef.current++; // #466 — a different project now lives in this tab
     projectKeyRef.current = restoreKeyRef.current || newProjectKey(); restoreKeyRef.current = null; // #3953 — a tab shown again keeps its key
+    setColourProject(projectKeyRef.current); // #5538
     setActiveTabDirty(false);
   }, []);
 
@@ -1351,7 +1354,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #3953 — and its own key (lib/projectJobs.js), given when a project is created, opened or restored and carried by its tab across
   // switches: the counter above moves on every switch too, so a result whose tab was left and shown again was dropped as if its project had gone
   const projectKeyRef = useRef(null);
-  if (!projectKeyRef.current) projectKeyRef.current = newProjectKey();
+  if (!projectKeyRef.current) { projectKeyRef.current = newProjectKey(); setColourProject(projectKeyRef.current); } // #5538
   const tabKeysRef = useRef(new Map()); // tab id -> its project's key (the shown tab's is set after each render, below)
   const restoreKeyRef = useRef(null); // a tab coming forward keeps its key: set just before its payload is loaded
   // TASKS.csv #3963 — the tab that holds a project (null once it is closed): where a job's early notices go, whichever tab is shown now
@@ -1528,6 +1531,7 @@ export function StoreProvider({ children }) {
     undoRebaseline.current = true; setTimeout(() => { undoRebaseline.current = false; }, 0); // #478 (never left armed: it must not swallow a real edit)
     projectSeqRef.current++; // #466 — a different project now lives in this tab
     projectKeyRef.current = restoreKeyRef.current || newProjectKey(); restoreKeyRef.current = null; // #3953 — a tab shown again keeps its key
+    setColourProject(projectKeyRef.current); // #5538
     setActiveTabDirty(false);
   }, []);
 

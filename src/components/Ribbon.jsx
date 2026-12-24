@@ -13,7 +13,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #748 — Simple / Advanced
 import { createPortal } from "react-dom";
 import { X, Ellipsis } from "./icons.js";
-import { clearOverflow, fitByOverflow, hideLastTool, shownCount } from "../lib/overflowFit.js"; // TASKS.csv #4074 — the last tools of a group go into its More menu
+import { clearOverflow, fitByOverflow, hideLastTool, ribbonFitKey, ribbonNeedsFit, shownCount } from "../lib/overflowFit.js"; // TASKS.csv #4074 — the last tools of a group go into its More menu
 import { t } from "../lib/i18n.js"; // TASKS.csv #786 — every tab's ribbon labels, captions and tooltips translated here
 import { helpIdForPane, openHelp } from "../lib/help.js"; // TASKS.csv #1966 — the "?" of a tool pane
 import { noticeText, noticeLevel } from "../lib/notices.js"; // TASKS.csv #1602
@@ -42,8 +42,8 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
   // TASKS.csv #787 — fit the band: when the groups are wider than the window (Advanced mode at 1,024 px, longer
   // labels in Spanish / Portuguese / French / Arabic), groups collapse to icon-only buttons from the last one back
   // until it fits. The band itself never scrolls (overflow would clip the popovers that drop below it, #449).
-  // Re-measured only when the band's width or the set of buttons / labels changes, never on an ordinary re-render.
-  const fitKey = useRef("");
+  // Re-measured only when the band's width or what is in it changes (ribbonFitKey, #5539), never on an ordinary re-render.
+  const fitted = useRef(null), fitRef = useRef(null);
   const [textSizeNow] = useTextSize();
   const fit = () => {
     const el = innerRef.current;
@@ -82,13 +82,14 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
     if (!el) return;
     // TASKS.csv #2173 — no clientWidth here: reading it on every render forced a layout of the whole page each time the module re-rendered
     // (1.1 s while a 10,544-hole project opened). A width change is the ResizeObserver's job below; textContent needs no layout.
-    const key = `${mode}|${textSizeNow}|${[...el.querySelectorAll(".ge-ribbon-label")].map((x) => x.textContent).join("|")}`;
-    if (key !== fitKey.current) { fitKey.current = key; fit(); }
+    fitRef.current = fit; // #5539 — the observer below was made on an earlier render: it must fit with today's text size
+    const key = ribbonFitKey(el, mode, textSizeNow);
+    if (ribbonNeedsFit(fitted.current, el, key)) { fit(); fitted.current = { el, key: ribbonFitKey(el, mode, textSizeNow) }; }
   });
   useEffect(() => {
     if (!slot || !show || typeof ResizeObserver === "undefined") return undefined;
     let w = slot.clientWidth;
-    const ro = new ResizeObserver(() => { if (slot.clientWidth !== w) { w = slot.clientWidth; fit(); } }); // compacting never changes the band's width: no loop
+    const ro = new ResizeObserver(() => { if (slot.clientWidth !== w) { w = slot.clientWidth; fitRef.current?.(); } }); // compacting never changes the band's width: no loop
     ro.observe(slot);
     return () => ro.disconnect();
   }, [slot, show]);
