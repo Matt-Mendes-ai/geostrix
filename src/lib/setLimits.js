@@ -16,7 +16,7 @@ export function setJoin(lattice, members) {
 
 // limits: [{ op: "max" | "min", value }] by member index (a limit with no number is off). A block counts when every member with a limit has
 // a value at it and meets it: SiO2 <= 4 (max), or >= (min). A block with no value of a limited member is left out: its grade there is not known.
-// -> { cells, failed, missing: [per member], active: [indices] }
+// -> { cells, failed (blocks with a value past a limit), missing: [blocks with no value, per member], active: [indices] }; a block may be in both counts (#5552)
 export function applyLimits(cells, join, limits) {
   const active = (limits || []).map((l, m) => (l && Number.isFinite(Number(l.value)) && l.value !== "" ? m : -1)).filter((m) => m >= 0);
   if (!active.length) return { cells, failed: 0, missing: [], active };
@@ -24,14 +24,12 @@ export function applyLimits(cells, join, limits) {
   let failed = 0;
   const kept = [];
   for (const c of cells) {
-    let ok = true, gap = false;
-    for (const m of active) {
-      const v = join.valueAt(c, m);
-      if (v === undefined) { missing[m]++; gap = true; ok = false; break; }
-      const lim = Number(limits[m].value);
-      if (limits[m].op === "min" ? v < lim : v > lim) { ok = false; break; }
+    let bad = false, gap = false;
+    for (const m of active) { // TASKS.csv #5552 — every limit is looked at: it stopped at the first not met, so the counts changed with the order of the limits
+      const v = join.valueAt(c, m), lim = Number(limits[m].value);
+      if (v === undefined) { missing[m]++; gap = true; } else if (limits[m].op === "min" ? v < lim : v > lim) bad = true;
     }
-    if (ok) kept.push(c); else if (!gap) failed++;
+    if (bad) failed++; else if (!gap) kept.push(c);
   }
   return { cells: kept, failed, missing, active };
 }

@@ -22,11 +22,35 @@ function areaContext() {
   };
 }
 
+// TASKS.csv #5550 — points at one plan position share one cell, and its area went to the first of them read: the declustered mean hung on the order of the file (an IP
+// or downhole cloud has many). Each point takes the mean of the values at its position. -> { vs (vs itself when no position repeats), shared: the points beyond the first at a position }
+export function positionMeans(xs, ys, vs) {
+  const n = xs.length;
+  let size = 16;
+  while (size < 2 * n) size *= 2;
+  const table = new Int32Array(size).fill(-1), first = new Int32Array(n), f = new Float64Array(2), u = new Uint32Array(f.buffer), mask = size - 1;
+  let shared = 0;
+  for (let i = 0; i < n; i++) {
+    f[0] = xs[i] + 0; f[1] = ys[i] + 0; // + 0: -0 is 0
+    let h = Math.imul(u[0], 0x9e3779b1) ^ Math.imul(u[1], 0x85ebca6b) ^ Math.imul(u[2], 0xc2b2ae35) ^ Math.imul(u[3], 0x27d4eb2f);
+    h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 13;
+    let k = h & mask;
+    while (table[k] >= 0 && (xs[table[k]] !== xs[i] || ys[table[k]] !== ys[i])) k = (k + 1) & mask;
+    if (table[k] < 0) table[k] = i; else shared++;
+    first[i] = table[k];
+  }
+  if (!shared) return { vs, shared };
+  const sum = new Float64Array(n), k = new Int32Array(n), out = new Float64Array(n);
+  for (let i = 0; i < n; i++) if (Number.isFinite(vs[i])) { sum[first[i]] += vs[i]; k[first[i]]++; }
+  for (let i = 0; i < n; i++) { const j = first[i]; out[i] = k[j] ? sum[j] / k[j] : NaN; }
+  return { vs: out, shared };
+}
+
 // xs / ys / vs: Float64Arrays (vs NaN for no value); bounds: { xmin, ymin, xmax, ymax } (geoprocessing paddedBounds).
 // onProgress(done, total, phase): phase "triangulate" | "cells". -> { areas, n, totalArea, naiveMean, declusteredMean, declusteredStd,
-// delaunay, voronoi }: n counts the points with a value and a cell (a point at another's plan position has none), as declusteredStats does
-export function voronoiDecluster(xs, ys, vs, bounds, { onProgress = null, now = () => Date.now(), every = 100 } = {}) {
-  const n = xs.length;
+// delaunay, voronoi, vs, shared }: n counts the plan positions with a value and a cell; vs: each point's value, the mean at its position (#5550)
+export function voronoiDecluster(xs, ys, given, bounds, { onProgress = null, now = () => Date.now(), every = 100 } = {}) {
+  const n = xs.length, { vs, shared } = positionMeans(xs, ys, given);
   onProgress?.(0, n, "triangulate");
   const flat = new Float64Array(2 * n);
   for (let i = 0; i < n; i++) { flat[2 * i] = xs[i]; flat[2 * i + 1] = ys[i]; }
@@ -55,7 +79,7 @@ export function voronoiDecluster(xs, ys, vs, bounds, { onProgress = null, now = 
     }
   }
   onProgress?.(n, n, "cells");
-  return { areas, n: count, totalArea, naiveMean, declusteredMean, declusteredStd, delaunay, voronoi };
+  return { areas, n: count, totalArea, naiveMean, declusteredMean, declusteredStd, delaunay, voronoi, vs, shared };
 }
 
 // the colour stretch: the 2-98 % range of the values (geophysSurveys robustRange's rule, #1588; kept here so the worker does not load the

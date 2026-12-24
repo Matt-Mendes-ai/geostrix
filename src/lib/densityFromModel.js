@@ -34,18 +34,21 @@ export const latticeKeyer = ({ dx, dy, dz, ox, oy, oz }) => (c) => {
 };
 
 // densityCells: the density model's cells; lattice: the grade model's; fallback: the typed density (or null) ->
-// { of(cell) -> t/m³ | fallback, stats() -> { taken (density blocks in range), outOfRange } }
+// { of(cell) -> t/m³ | fallback, stats() -> { taken (density blocks in range), outOfRange, twice (blocks with two different densities: they count as none) } }
 export function densityFromModel(densityCells, lattice, fallback = null, range = DENSITY_RANGE) {
   const key = latticeKeyer(lattice); // #4863
   const by = new Map();
-  let taken = 0, outOfRange = 0;
+  let taken = 0, outOfRange = 0, twice = null; // twice: TASKS.csv #5549 — the last one read won, so the tonnes hung on the order of the rows
   for (const c of densityCells || []) {
     const v = Number(c.value);
     if (!(v >= range[0] && v <= range[1])) { if (Number.isFinite(v)) outOfRange++; continue; }
-    by.set(key(c), v); taken++;
+    const k = key(c), had = by.get(k);
+    if (had === undefined) by.set(k, v); else if (Math.abs(had - v) > 1e-9 * v) (twice ||= new Set()).add(k);
+    taken++;
   }
+  if (twice) for (const k of twice) by.delete(k);
   const def = Number(fallback) > 0 ? Number(fallback) : null;
-  return { of: (c) => { const v = by.get(key(c)); return v !== undefined ? v : def; }, has: (c) => by.has(key(c)), stats: () => ({ taken, outOfRange }) };
+  return { of: (c) => { const v = by.get(key(c)); return v !== undefined ? v : def; }, has: (c) => by.has(key(c)), stats: () => ({ taken, outOfRange, ...(twice ? { twice: twice.size } : {}) }) };
 }
 
 // TASKS.csv #4865 (audit 24, GS-218) — the densities 'Keep this density with the block model' writes: each block's density from `of` (a density

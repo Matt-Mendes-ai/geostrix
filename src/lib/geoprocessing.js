@@ -71,6 +71,7 @@ export function boundaryAreaHectares(polylines) {
 // and this module's d3-delaunay import should not come along); re-exported here for the existing callers.
 export { pointInPolygon, pointInBoundary } from "./pointInPolygon.js";
 import { ringInside } from "./pointInPolygon.js"; // TASKS.csv #4733
+import { positionMeans } from "./voronoiDecluster.js"; // TASKS.csv #5550
 
 // Padded bounding box: geoprocessing.js's own helper rather than reusing a raster/section bbox
 // helper, since those pad in pixel/SVG space — this pads in world units, sized relative to point
@@ -102,7 +103,8 @@ export function paddedBounds(points, padFrac = 0.15) {
 // statistics but still occupy space in the tessellation (their presence still affects neighbors'
 // cell shapes, same as it would physically).
 export function declusteredStats(points, bounds) {
-  const { cells } = voronoiTessellation(points, bounds || paddedBounds(points));
+  const mean = positionMeans(Float64Array.from(points, (p) => p.x), Float64Array.from(points, (p) => p.y), Float64Array.from(points, (p) => (Number.isFinite(p.value) ? p.value : NaN))); // TASKS.csv #5550
+  const { cells } = voronoiTessellation(mean.shared ? points.map((p, i) => ({ ...p, value: mean.vs[i] })) : points, bounds || paddedBounds(points));
   const valid = cells.filter((c) => Number.isFinite(c.point.value) && c.area > 0);
   const totalArea = valid.reduce((s, c) => s + c.area, 0);
   const weighted = valid.map((c) => ({ ...c, weight: totalArea > 0 ? c.area / totalArea : 0 }));

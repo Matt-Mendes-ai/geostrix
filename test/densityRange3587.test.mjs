@@ -68,5 +68,5 @@ test("the setters are in the store (project.densityRange, project.qcChecked), th
   const q = read("../src/components/DataQCModal.jsx");
   assert.match(q, /densityRange, terrain,/); assert.match(q, /setProjectDensityRange\?\.\(\{ min: a, max: b \}\)/); assert.match(q, /aria-label=\{tr\("Plausible density, highest \(t\/m³\)"\)\}/);
   assert.match(read("../src/lib/dataQC.js"), /range: densityRange \|\| opt\.range/);
-  for (const lang of ["es", "pt", "fr", "ar"]) { const d = loc(lang); for (const k of ["{n} density value(s) outside {min}–{max} t/m³ left out of the mean (the range is set in Data QC).", "Density (t/m³)", "Plausible density, highest (t/m³)"]) assert.ok(d[k], `${lang}: ${k.slice(0, 30)}`); }
+  for (const lang of ["es", "pt", "fr", "ar"]) { const d = loc(lang); for (const k of ["{n} density value(s) outside {min}–{max} t/m³ left out of the mean (range: Data QC).", "Density (t/m³)", "Plausible density, highest (t/m³)"]) assert.ok(d[k], `${lang}: ${k.slice(0, 30)}`); }
 });
