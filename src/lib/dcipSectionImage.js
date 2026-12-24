@@ -8,7 +8,7 @@ import { conductiveHotStops, spectrumStops, fitVerdict } from "./inversion.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { canvasHatch, HATCH } from "./supportHatch.js"; // TASKS.csv #535
 import { supportEnvelope } from "./supportEnvelope.js"; // TASKS.csv #641
-import { columnReach, smoothReachLine } from "./dcip.js"; // TASKS.csv #772
+import { columnReach, smoothReachLine, observedResult } from "./dcip.js"; // TASKS.csv #772, #5696
 
 // 1, 2, 5 x 10^n step giving about `n` ticks over [lo, hi]
 // TASKS.csv #322 — three significant figures without exponent notation ("1230", not toPrecision's "1.23e+3")
@@ -36,8 +36,8 @@ export function rampRange(vals, env, cutoff, isRho) {
 // 8-point compass name of an azimuth (deg from grid north)
 export const compass8 = (az) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round((((az % 360) + 360) % 360) / 45) % 8];
 
-export function renderDcipSectionPng({ result, name, field = "resistivity", cutoff = 0, width = 1600, azimuth = null }) {
-  const c = result.cells, vals = c[field];
+export function renderDcipSectionPng({ result, name, field = "resistivity", cutoff = 0, width = 1600, azimuth = null, outline = null }) {
+  const c = observedResult(result).cells, vals = c[field]; // #5696
   const s0 = arrMin(c.s.map((s, i) => s - c.ds[i] / 2)), s1 = arrMax(c.s.map((s, i) => s + c.ds[i] / 2));
   const z0 = arrMin(c.z.map((z, i) => z - c.dz[i] / 2)), z1 = arrMax(c.z.map((z, i) => z + c.dz[i] / 2));
   const isRho = field === "resistivity";
@@ -75,6 +75,11 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
     const pts = smoothReachLine(columnReach(c, (i) => c.doi[i] <= doiT).cols);
     g.save(); g.strokeStyle = colors.text; g.lineWidth = 2; g.setLineDash([10, 7]); g.beginPath();
     pts.forEach((o, k) => (k ? g.lineTo(X(o.s), Y(o.z)) : g.moveTo(X(o.s), Y(o.z))));
+    g.stroke(); g.restore();
+  }
+  if (outline) { // #5697 — the readings' outline, thin and solid
+    g.save(); g.strokeStyle = colors.text; g.lineWidth = 1.5; g.beginPath();
+    outline.forEach(([s, z], k) => (k ? g.lineTo(X(s), Y(z)) : g.moveTo(X(s), Y(z))));
     g.stroke(); g.restore();
   }
   g.fillStyle = colors.text;
@@ -128,6 +133,13 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
     g.strokeStyle = HATCH.line; g.strokeRect(hx, by, 34, bh);
     g.fillStyle = colors.textSecondary; g.textAlign = "left"; g.textBaseline = "middle";
     g.fillText(`below the depth the data see (support < ${cutoff} at and beneath)`, hx + 42, by + bh / 2);
+  }
+  // #5697 — the outline in the legend, under the hatch (the caption line above is already as wide as the image)
+  if (outline) {
+    const ox = L + bw + 40, oy = by + (cutoff > 0 ? bh + 5 + fpx(printPt.caption) * 1.3 : 0);
+    g.strokeStyle = colors.text; g.lineWidth = 1.5; g.beginPath(); g.moveTo(ox, oy + bh / 2); g.lineTo(ox + 34, oy + bh / 2); g.stroke();
+    g.fillStyle = colors.textSecondary; g.textAlign = "left"; g.textBaseline = "middle";
+    g.fillText("outline of the readings (pseudo-depth, not a true depth)", ox + 42, oy + bh / 2);
   }
   return { dataUrl: cv.toDataURL("image/png"), width, height, verticalExaggeration: ve };
 }

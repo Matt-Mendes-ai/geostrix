@@ -23,7 +23,7 @@ test("the result panel warns under the verdict; the observed voxel's range comes
   const p = read("src/components/DcipPanel.jsx");
   assert.match(p, /const rangeCheck = useMemo\(\(\) => \(c\.resistivity \? outsideDataRange\(c\.resistivity, used, env\.map\(\(v\) => v >= cutoff\)\) : null\)/);
   assert.match(p, /\{!imported && outside > 0 && <div role="alert"/);
-  assert.match(p, /const own = cut > 0 && result\.cells\.support \? result\.cells\.support\.map\(\(v\) => v >= cut\) : null;/);
+  assert.match(p, /const own = cut > 0 && shown\.cells\.support \? shown\.cells\.support\.map\(\(v\) => v >= cut\) : null;/);
   assert.match(p, /cells\.filter\(\(_, i\) => \(own \|\| seen\)\[i\]\)/);
   assert.match(p, /outsideDataRange: `\$\{rangeCheck\.below \+ rangeCheck\.above\} of \$\{rangeCheck\.n\} cells within the depth of investigation/);
   assert.match(p, /const used = useMemo\(\(\) => \(last\.obs \? leaveOutNoFactor\(last\.obs, last\.obs\.leftOut\)\.rho : null\)/); // #5403, #5598
