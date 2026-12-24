@@ -1009,6 +1009,9 @@ class ImplicitModelResponse(BaseModel):
     evaluated: List[int] | None = None
     # TASKS.csv #1054 — for each fault, the surfaces it offsets as GemPy applied them (from its fault-relations matrix)
     fault_offsets: Dict[str, List[str]] | None = None
+    # TASKS.csv #5528 / #5529 — surfaces meshed on a grid of our own instead of GemPy's octree: "split" at the faults that offset them, "filled" where
+    # GemPy's mesh had a hole; "ramped": still one sheet through the fault (its step could not be read)
+    remeshed: Dict[str, List[str]] | None = None
 
 
 MAX_RESOLUTION_CELLS = 64 * 64 * 64  # keeps a single request from blocking the sidecar for too long
@@ -1232,11 +1235,17 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
 
     try:
         model = _implicit_geomodel(req, res, frame, fault_group_names)
-        if req.evaluate_at:  # TASKS.csv #756 — the exact points, in the SAME solve as the block (dense + custom grids)
+        pts = np.asarray(req.evaluate_at, dtype=float) if req.evaluate_at else np.zeros((0, 3))
+        if pts.ndim != 2 or pts.shape[1] != 3 or not np.all(np.isfinite(pts)):
+            raise ValueError("evaluate_at must be finite [x, y, z] points")
+        exact_n = len(pts)
+        # TASKS.csv #756 — the exact points, in the SAME solve as the block (dense + custom grids); #5528 — and after them the nodes the faulted tops are meshed on
+        from app.faultmesh import mesh_grid
+        mesh_res, mesh_pts = mesh_grid(req.extent, res, req.surface_detail)
+        if mesh_pts is not None:
+            pts = np.concatenate([pts, mesh_pts])
+        if len(pts):
             from gempy.core.data import Grid
-            pts = np.asarray(req.evaluate_at, dtype=float)
-            if pts.ndim != 2 or pts.shape[1] != 3 or not np.all(np.isfinite(pts)):
-                raise ValueError("evaluate_at must be finite [x, y, z] points")
             gp.set_custom_grid(model.grid, pts, reset=False)
             gp.set_active_grid(model.grid, [Grid.GridTypes.DENSE, Grid.GridTypes.CUSTOM])
         _sc = np.asarray(model.input_transform.scale, dtype=float)
@@ -1275,11 +1284,33 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
     # position" hack — each StructuralElement carries its own .name, so surfaces are matched back to
     # the caller's names directly instead of assuming a specific reversal always holds.
     by_name = {el.name: el for el in model.structural_frame.structural_elements if el.vertices is not None}
+    # TASKS.csv #5528 / #5529 — the tops a fault offsets, broken at the fault, and a top GemPy's own mesh left a hole in (app/faultmesh.py). GemPy's mesh
+    # stays wherever that cannot be done; it never fails the run.
+    better, meshed = {}, {}
+    try:
+        from app.faultmesh import remesh
+        sg = model.structural_frame.structural_groups
+        rel = model.structural_frame.fault_relations
+        faults_n = len(fault_group_names or [])
+        level = sol.octrees_output[0]
+        if mesh_pts is None:
+            at = level.grid.dense_grid_slice
+        else:
+            at = slice(level.grid.custom_grid_slice.start + exact_n, level.grid.custom_grid_slice.stop)
+        better, meshed = remesh(level.outputs, at, [(k < faults_n, [e.name for e in g.elements]) for k, g in enumerate(sg)],
+                                np.asarray(rel) if rel is not None else np.zeros((len(sg), len(sg)), bool), list(req.extent), mesh_res,
+                                {n: (np.asarray(el.vertices), np.asarray(el.edges)) for n, el in by_name.items()})
+    except Exception as err:  # noqa: BLE001
+        print(f"[implicit] surfaces kept as GemPy meshed them: {err!r}", flush=True)
+        meshed = {"split": [], "filled": [], "ramped": [s.name for s in req.surfaces] if req.faults else []}
     out = []
     for surf in list(req.faults) + list(req.surfaces):  # #360: fault meshes come back too
         el = by_name.get(surf.name)
         if el is None:
             continue  # GemPy produced no mesh for this surface (e.g. ill-posed / outside the resolved extent)
+        if surf.name in better:
+            out.append(MeshOut(name=surf.name, vertices=better[surf.name][0].tolist(), faces=better[surf.name][1].tolist()))
+            continue
         out.append(MeshOut(name=surf.name, vertices=np.asarray(el.vertices).tolist(), faces=np.asarray(el.edges).tolist()))
     block = None
     if req.return_block:
@@ -1293,7 +1324,7 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
         block = {"resolution": res, "extent": list(req.extent), "ids": ids, "labels": labels}
     evaluated = None
     if req.evaluate_at:  # #756 — same id shift as the block (fault elements take the first ids)
-        evaluated = (np.rint(np.asarray(sol.raw_arrays.custom)).astype(int) - len(fault_elements)).tolist()
+        evaluated = (np.rint(np.asarray(sol.raw_arrays.custom)[:exact_n]).astype(int) - len(fault_elements)).tolist()
     # TASKS.csv #1054 — what each fault offsets, read back from GemPy's own matrix (rows: offsetting group)
     fault_offsets = None
     if fault_group_names:
@@ -1303,5 +1334,5 @@ def implicit_model(req: ImplicitModelRequest) -> ImplicitModelResponse:
         for gname in fault_group_names:
             i = next(k for k, g in enumerate(sg) if g.name == gname)
             fault_offsets[sg[i].elements[0].name] = [e.name for j, g in enumerate(sg) if fr[i, j] for e in g.elements]
-    return ImplicitModelResponse(fault_offsets=fault_offsets, evaluated=evaluated, surfaces=out, range_used=range_used, range_default=range_default, c_o=c_o, block=block, orientations_deduplicated=deduped,
+    return ImplicitModelResponse(fault_offsets=fault_offsets, remeshed=meshed or None, evaluated=evaluated, surfaces=out, range_used=range_used, range_default=range_default, c_o=c_o, block=block, orientations_deduplicated=deduped,
                                  input_scale_ratios=input_scale_ratios, precision=req.precision, surface_detail=surface_level_used)
