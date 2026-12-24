@@ -36,6 +36,19 @@ export function rampRange(vals, env, cutoff, isRho) {
 // 8-point compass name of an azimuth (deg from grid north)
 export const compass8 = (az) => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round((((az % 360) + 360) % 360) / 45) % 8];
 
+// TASKS.csv #5703 — the caption's parts in lines that fit `max` px: a part (between " · ") goes on the next line whole, one too long by
+// itself is broken between words
+function wrapParts(g, parts, max) {
+  const lines = [], fits = (s) => g.measureText(s).width <= max;
+  for (const part of parts) {
+    const whole = lines.length ? `${lines.at(-1)} · ${part}` : part;
+    if (lines.length && fits(whole)) lines[lines.length - 1] = whole;
+    else if (fits(part)) lines.push(part);
+    else part.split(" ").forEach((word, i) => { if (i && fits(`${lines.at(-1)} ${word}`)) lines[lines.length - 1] += ` ${word}`; else lines.push(word); });
+  }
+  return lines;
+}
+
 export function renderDcipSectionPng({ result, name, field = "resistivity", cutoff = 0, width = 1600, azimuth = null, outline = null }) {
   const c = observedResult(result).cells, vals = c[field]; // #5696
   const s0 = arrMin(c.s.map((s, i) => s - c.ds[i] / 2)), s1 = arrMax(c.s.map((s, i) => s + c.ds[i] / 2));
@@ -49,17 +62,32 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   // (theme printPt) at that placement; the margins grow with them.
   const k = width / PLACED_W;
   const fpx = (pt) => printPx(pt) * k;
-  const L = Math.round(fpx(printPt.small) * 5.6), R = 40, T = Math.round(fpx(printPt.label) * 2.8), B = Math.round(fpx(printPt.small) * 9);
+  const L = Math.round(fpx(printPt.small) * 5.6), R = 40, B = Math.round(fpx(printPt.small) * 9);
   const plotW = width - L - R;
   const sx = plotW / (s1 - s0);
   // vertical exaggeration: true scale unless the section would be thinner than ~22% of the width; capped at 5x
   const ve = Math.min(5, Math.max(1, (0.22 * plotW) / ((z1 - z0) * sx)));
   const sz = sx * ve, plotH = Math.round((z1 - z0) * sz);
-  const height = T + plotH + B;
   const cv = document.createElement("canvas");
-  cv.width = width; cv.height = height;
+  cv.width = width;
   const g = cv.getContext("2d");
   const font = (px, w = 400) => `${w} ${px}px 'Exo 2', system-ui, sans-serif`;
+  // TASKS.csv #772 — the DOI index line, when the run computed it
+  const doiT = result.doiMethod?.threshold ?? 0.2;
+  const doiOk = c.doi && !(result.doiMethod?.misfitOfEachRun || []).some((v) => !(v <= 1.5)); // as the panel: no line from a failed run
+  const chi = isRho ? fitVerdict(result).chi : result.ip ? result.ip.phi_d / (result.ip.target ?? result.target) /* #2704 */ : NaN;
+  // #5703 — the caption in lines no wider than the plot; the plot starts that much lower
+  g.font = font(fpx(printPt.caption));
+  const caption = wrapParts(g, [
+    "2.5D SimPEG inversion", ...(Number.isFinite(azimuth) ? [`azimuth ${azimuth.toFixed(0)}° (grid)`] : []), `misfit ${Number.isFinite(chi) ? chi.toFixed(2) : "?"}× the target`,
+    `vertical exaggeration ${ve.toFixed(1)}×`, `hatched = below the depth the data see (no cell at or beneath it reaches support ${cutoff})`,
+    ...(doiOk ? [`dashed = DOI index ${doiT} (Oldenburg & Li, median over 5 columns)`] : []),
+  ], plotW);
+  const lineH = fpx(printPt.caption) * 1.3;
+  // the compass names over the plot's corners come under the last line, not on it
+  const under = fpx(printPt.label) * 1.15 + fpx(printPt.caption) * 1.75 + (Number.isFinite(azimuth) ? fpx(printPt.small) + 4 : 8);
+  const T = Math.ceil(Math.max(fpx(printPt.label) * 2.8, under) + (caption.length - 1) * lineH), height = T + plotH + B;
+  cv.height = height; // sets the context back to its defaults: everything below sets what it draws with
   g.fillStyle = colors.bg; g.fillRect(0, 0, width, height);
   const X = (s) => L + (s - s0) * sx, Y = (z) => T + (z1 - z) * sz;
   // cells (a hair of overlap hides anti-aliasing seams between neighbours)
@@ -68,9 +96,7 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
     g.fillStyle = env[i] < cutoff ? hatch : colorForVoxelValue(model, vals[i]);
     g.fillRect(X(c.s[i] - c.ds[i] / 2), Y(c.z[i] + c.dz[i] / 2), c.ds[i] * sx + 0.6, c.dz[i] * sz + 0.6);
   }
-  // TASKS.csv #772 — the DOI index line, dashed, when the run computed it
-  const doiT = result.doiMethod?.threshold ?? 0.2;
-  const doiOk = c.doi && !(result.doiMethod?.misfitOfEachRun || []).some((v) => !(v <= 1.5)); // as the panel: no line from a failed run
+  // TASKS.csv #772 — the DOI index line, dashed
   if (doiOk) {
     const pts = smoothReachLine(columnReach(c, (i) => c.doi[i] <= doiT).cols);
     g.save(); g.strokeStyle = colors.text; g.lineWidth = 2; g.setLineDash([10, 7]); g.beginPath();
@@ -111,8 +137,7 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
     g.restore();
   }
   g.font = font(fpx(printPt.caption)); g.fillStyle = colors.textSecondary;
-  const chi = isRho ? fitVerdict(result).chi : result.ip ? result.ip.phi_d / (result.ip.target ?? result.target) /* #2704 */ : NaN;
-  g.fillText(`2.5D SimPEG inversion${Number.isFinite(azimuth) ? ` · azimuth ${azimuth.toFixed(0)}° (grid)` : ""} · misfit ${Number.isFinite(chi) ? chi.toFixed(2) : "?"}× the target · vertical exaggeration ${ve.toFixed(1)}× · hatched = below the depth the data see (no cell at or beneath it reaches support ${cutoff})${doiOk ? ` · dashed = DOI index ${doiT} (Oldenburg & Li, median over 5 columns)` : ""}`, L, fpx(printPt.label) * 1.15 + fpx(printPt.caption) * 1.5);
+  caption.forEach((line, i) => g.fillText(line, L, fpx(printPt.label) * 1.15 + fpx(printPt.caption) * 1.5 + i * lineH));
   // colour bar
   const by = T + plotH + 16 + fpx(printPt.small) * 3, bw = Math.min(Math.round(width * 0.325), plotW), bh = Math.round(fpx(printPt.caption) * 0.8);
   for (let k = 0; k < bw; k++) { // lo / hi: the seen cells' 2-98 % range (#1096)
