@@ -21,18 +21,21 @@ export function deleteInRows(rows, id) {
   return list.filter((r) => !(r && r.hole_id === id));
 }
 // TASKS.csv #5634 — the spectra (lib/spectra/sets.js: parallel lists a set, the values base64 of 2 n bytes a reading); the same object when the hole has no reading
+const decode = (s) => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : b64ToBytes(s)); // native in the app: these are megabytes
+const encode = (b) => (b.toBase64 ? b.toBase64() : bytesToB64(b));
 export function renameInSpectra(spectra, from, to) {
   if (!spectra?.sets.some((s) => s.hole.includes(from))) return spectra;
-  return { sets: spectra.sets.map((s) => ({ ...s, hole: s.hole.map((h) => (h === from ? to : h)) })) };
+  return { sets: spectra.sets.map((s) => (s.hole.includes(from) ? { ...s, hole: s.hole.map((h) => (h === from ? to : h)) } : s)) };
 }
 export function deleteInSpectra(spectra, id) {
   if (!spectra?.sets.some((s) => s.hole.includes(id))) return spectra;
   return { sets: spectra.sets.map((s) => {
-    const bytes = b64ToBytes(s.data), size = 2 * s.n, out = [], keep = s.hole.map((h, i) => i).filter((i) => s.hole[i] !== id);
-    keep.forEach((i) => out.push(bytes.subarray(i * size, (i + 1) * size)));
+    if (!s.hole.includes(id)) return s;
+    const bytes = decode(s.data), size = 2 * s.n, keep = [];
+    s.hole.forEach((h, i) => { if (h !== id) keep.push(i); });
     const data = new Uint8Array(keep.length * size);
-    out.forEach((b, k) => data.set(b, k * size));
-    return { ...s, hole: keep.map((i) => s.hole[i]), at: keep.map((i) => s.at[i]), to: keep.map((i) => s.to[i]), data: bytesToB64(data) };
+    keep.forEach((i, k) => data.set(bytes.subarray(i * size, (i + 1) * size), k * size));
+    return { ...s, hole: keep.map((i) => s.hole[i]), at: keep.map((i) => s.at[i]), to: keep.map((i) => s.to[i]), data: encode(data) };
   }).filter((s) => s.hole.length) };
 }
 // an object of tables (the layers): each value that is a table of rows is edited, the rest (point surveys, flags) kept
