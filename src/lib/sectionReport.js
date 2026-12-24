@@ -1,6 +1,7 @@
 // TASKS.csv #5668 — the Report look of a cross-section: the numbers behind its frame, pads and title block. Pure; components/SectionReport.jsx draws.
 
 const WINDS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+import { arrMin, arrMax } from "./arrayStats.js";
 import { sectionIntercepts } from "./sectionIntercepts.js";
 
 export const compassName = (az) => WINDS[Math.round((((Number(az) % 360) + 360) % 360) / 22.5) % 16];
@@ -77,7 +78,7 @@ export function reportIntercepts(points, rule = null) {
   const second = rule?.includeCutoff !== "" && Number.isFinite(inc) && inc > rows[0].cutoff ? inc : null;
   const highs = second == null ? [] : sectionIntercepts(mine, { ...opts, minLength: 0, cutoffs: { [sym]: second } }); // #4185: not the parent's Min length
   const E = 1e-6;
-  const digits = (t) => (t.match(/@ ≥?[\d,]+\.(\d+)/)?.[1] || "").length, dec = Math.min(2, Math.max(0, ...[...rows, ...highs].map((r) => digits(r.text))));
+  const digits = (t) => (t.match(/@ ≥?[\d,]+\.(\d+)/)?.[1] || "").length, dec = Math.min(2, arrMax([0, ...[...rows, ...highs].map((r) => digits(r.text))]));
   const even = (r) => (digits(r.text) < dec ? { ...r, text: r.text.replace(/(@ ≥?)([\d,]+(?:\.\d+)?)/, (_, at, v) => `${at}${Number(v.replace(/,/g, "")).toFixed(dec)}`) } : r);
   return {
     sym, unit: rows[0].unit, cutoff: rows[0].cutoff, includeCutoff: second, dilution: opts.dilution,
@@ -89,7 +90,7 @@ const withinRing = (x, y, r) => r.reduce((c, [ax, ay], i) => { const [bx, by] = 
 // points all over a drawn body [[x, y]] px, so a box cannot sit on it
 export function insidePoints(r) {
   const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]), out = densify([...r, r[0]], 6);
-  for (let x = Math.min(...xs); x <= Math.max(...xs); x += 8) for (let y = Math.min(...ys); y <= Math.max(...ys); y += 8) if (withinRing(x, y, r)) out.push([x, y]);
+  for (let x = arrMin(xs); x <= arrMax(xs); x += 8) for (let y = arrMin(ys); y <= arrMax(ys); y += 8) if (withinRing(x, y, r)) out.push([x, y]);
   return out;
 }
 const overlaps = (a, b, gap = 4) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
@@ -188,7 +189,7 @@ export function fillAreas(contacts, { minL, maxL, minZ, ground = null }) {
     }
     close();
     if (!rings.length || !at) continue;
-    at.w = rings.reduce((s, r) => Math.max(s, Math.max(...r.map((q) => q[0])) - Math.min(...r.map((q) => q[0]))), 0);
+    at.w = rings.reduce((s, r) => Math.max(s, arrMax(r.map((q) => q[0])) - arrMin(r.map((q) => q[0]))), 0);
     areas.push({ id: c.id, unit: c.unit, rings, at });
   }
   return { areas, crossing };
@@ -220,7 +221,7 @@ export function closedRings(segs, tol = 0.01) {
 // how wide the shape is level with (x, y)
 function chord(r, x, y) {
   const xs = r.flatMap(([ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) ? [ax + ((y - ay) * (bx - ax)) / (by - ay)] : []; });
-  return Math.max(0, Math.min(...xs.filter((v) => v >= x), 1e9) - Math.max(...xs.filter((v) => v <= x), -1e9));
+  return Math.max(0, arrMin([1e9, ...xs.filter((v) => v >= x)]) - arrMax([-1e9, ...xs.filter((v) => v <= x)]));
 }
 
 // where a unit's name goes: inside its shape [[x, y]] px, level if it fits and else turned, covering as little of the holes and marks (taken) as can be
@@ -229,7 +230,7 @@ export function nameSpot(rings, tw, th, taken = []) {
   for (const turn of [0, -90]) {
     const w = turn ? th : tw, h = turn ? tw : th;
     for (const r of rings) {
-      const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]), x0 = arrMin(xs), x1 = arrMax(xs), y0 = arrMin(ys), y1 = arrMax(ys);
       for (let i = 1; i < 16; i++) for (let j = 1; j < 12; j++) {
         const x = x0 + ((x1 - x0) * i) / 16, y = y0 + ((y1 - y0) * j) / 12, box = { x: x - w / 2, y: y - h / 2, w, h };
         if (![[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].every(([cx, cy]) => withinRing(cx, cy, r))) continue;
@@ -253,7 +254,7 @@ export function clearLabels(labels) {
 export function gridBoxes(items, { x, width, top, rowH, rows, gap = 8 }) {
   const out = new Map();
   if (!items.length || rows < 1) return out;
-  const bw = Math.max(...items.map((i) => i.w)), cols = Math.max(1, Math.floor((width + gap) / (bw + gap)));
+  const bw = arrMax(items.map((i) => i.w)), cols = Math.max(1, Math.floor((width + gap) / (bw + gap)));
   const chosen = items.slice(0, cols * rows).sort((a, b) => a.x - b.x), used = Math.min(cols, chosen.length);
   const step = used > 1 ? (width - bw) / (used - 1) : 0;
   for (let c = 0; c < used; c++) {

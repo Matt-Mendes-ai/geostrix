@@ -3,6 +3,7 @@
 // along it and its depth at the end, a marker per pad, one title block with the key. Result boxes: #5669; filled geology: #5670.
 import { groundToFrame } from "../lib/sectionGround.js";
 import React, { useEffect } from "react";
+import { arrMax } from "../lib/arrayStats.js";
 import { t as tr } from "../lib/i18n.js";
 import { crsName } from "../lib/crsDefs.js";
 import { bearingText } from "../lib/layoutLinks.js";
@@ -158,7 +159,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
     const lines = crowded ? [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, 1).map((i) => tr("including {v}", { v: i.text }))]
       : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
-    const w = Math.round(Math.max(r.hole_id.length + 2, ...lines.map((l) => l.length)) * fs(6) + 16);
+    const w = Math.round(arrMax([r.hole_id.length + 2, ...lines.map((l) => l.length)]) * fs(6) + 16);
     return { key: r.key, x: r.mid[0], y: r.mid[1], w, h: Math.round(fs(20) + lines.length * fs(15)), bar: densify(r.path, 6), id: r.hole_id, lines };
   });
 
