@@ -1337,9 +1337,10 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #5694 / #5699 — the other tabs' files of a drop that also had tables, handed over once its last window is closed. One tab can take
   // the screen (the last, as when they went at once; Geochem's assay import before any of them): the rest are asked for again
   const fileNames = (list) => list.slice(0, 4).map((f) => f.name).join(", ") + (list.length > 4 ? " …" : "");
+  const dropAgain = (list, where) => notice("{names}: drop again in {where}.", { names: fileNames(list), where });
   const handOverTabs = (list, assaysOpen) => {
     const takes = assaysOpen ? null : list[list.length - 1];
-    for (const x of list) if (x !== takes) setNotices((p) => [...p, notice("{names}: drop again in {where}.", { names: fileNames(x.files), where: x.where })]);
+    for (const x of list) if (x !== takes) setNotices((p) => [...p, dropAgain(x.files, x.where)]);
     if (takes) { goToModule(takes.module); requestModuleAction(takes.action, takes.payload); }
   };
   // TASKS.csv #4164 — the dialog's "Assays" answer to "What is this?": the file goes to the Geochem assay import (when a drop is running, at the queue's end, as any assay table)
@@ -1575,36 +1576,38 @@ export function makeImportPipeline(ctx, h) {
     if (gone()) return; // #5436 — nothing below goes to the project now shown
     if (lidarNames.length) files = files.filter((f) => !lidarNames.includes(f.name));
     // TASKS.csv #5694 / #5699 — with a table in the drop, its import window is on the 3D View: a file that belongs to another tab waits until
-    // that window is closed (switching at once left it hidden). `later` goes on the queue
+    // that window is closed (switching at once left it hidden). `later` lists those hand-offs, each with its "opened" notices
     const waits = files.length > 0, later = [];
-    const waiting = (list) => notice("{names}: waiting until this import is done.", { names: fileNames(list) });
     // TASKS.csv #3756 (2) — the pair is handed to Geophysics > Block models (its importer reads a mesh and its model(s) together), not only named; #4078: and a .inv
     const toBlocks = [...(ubcModels.length && ubcMeshes.length === 1 ? [ubcMeshes[0], ...ubcModels] : []), ...invFiles];
-    if (toBlocks.length) {
-      if (waits) {
-        later.push({ module: "geophysics", action: "geophysics-ubc", payload: { files: toBlocks }, files: toBlocks, where: `${tr("Geophysics")} > ${tr("Block models")}` });
-        for (const [said, list] of opening) advised[advised.indexOf(said)] = waiting(list); // not "opened": nothing is yet
-      } else { goToModule("geophysics"); requestModuleAction("geophysics-ubc", { files: toBlocks }); }
-    }
+    if (toBlocks.length) later.push({ module: "geophysics", action: "geophysics-ubc", payload: { files: toBlocks }, files: toBlocks, where: `${tr("Geophysics")} > ${tr("Block models")}`, said: opening });
     if (lidarNames.length) {
-      const cloud = grouped.files.find((f) => f.name === lidarNames[0]); // Maps > Terrain reads it
-      if (waits) {
-        later.push({ module: "maps", action: "maps-lidar", payload: { file: cloud }, files: [cloud], where: tr("Maps > Terrain") });
-        const rest = grouped.files.filter((f) => f !== cloud && lidarNames.includes(f.name));
-        if (rest.length) setNotices((p) => [...p, notice("{names}: drop again in {where}.", { names: fileNames(rest), where: tr("Maps > Terrain") })]);
-        advised.push(waiting([cloud]));
-      } else { goToModule("maps"); requestModuleAction("maps-lidar", { file: cloud }); advised.push(notice(lidarNames.length > 1 ? "{names}: lidar point clouds, read in Maps > Terrain one at a time. The first is open there; drop the others there after it." : "{names}: a lidar point cloud, opened in Maps > Terrain.", { names: lidarNames.slice(0, 4).join(", ") + (lidarNames.length > 4 ? " …" : "") })); }
+      const clouds = grouped.files.filter((f) => lidarNames.includes(f.name)); // Maps > Terrain reads the first
+      const said = notice(lidarNames.length > 1 ? "{names}: lidar point clouds, read in Maps > Terrain one at a time. The first is open there; drop the others there after it." : "{names}: a lidar point cloud, opened in Maps > Terrain.", { names: fileNames(clouds) });
+      advised.push(said);
+      later.push({ module: "maps", action: "maps-lidar", payload: { file: clouds[0] }, files: [clouds[0]], where: tr("Maps > Terrain"), said: new Map([[said, clouds]]), opens: 1 });
     }
     // TASKS.csv #3212 (#3195, Galore Creek) — an .xyz point file (an IP line, a survey's points) was refused with a list of formats that named
     // neither the file nor where .xyz goes; the Geophysics tab reads it (a column picker). Handed to that tab's drop import, as lidar goes to Maps.
     const xyzFiles = grouped.files.filter((f) => /\.xyz$/i.test(f.name));
     if (xyzFiles.length) {
-      if (waits) later.push({ module: "geophysics", action: "geophysics-drop", payload: { files: xyzFiles }, files: xyzFiles, where: tr("Geophysics") });
-      else { goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: xyzFiles }); }
-      advised.push(waits ? waiting(xyzFiles) : notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: fileNames(xyzFiles) }));
+      const said = notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: fileNames(xyzFiles) });
+      advised.push(said);
+      later.push({ module: "geophysics", action: "geophysics-drop", payload: { files: xyzFiles }, files: xyzFiles, where: tr("Geophysics"), said: new Map([[said, xyzFiles]]) });
     }
+    // TASKS.csv #5700 — one tab takes the screen (the last): what the others' notices say follows, with a table or without
+    const takes = later[later.length - 1];
+    let extra = 0; // notices beyond one per group, for the skipped count below
+    for (const x of later) for (const [said, list] of x.said) {
+      const at = advised.indexOf(said), n = x.opens || list.length;
+      if (waits) {
+        advised[at] = notice("{names}: waiting until this import is done.", { names: fileNames(list.slice(0, n)) });
+        if (n < list.length) { advised.push(dropAgain(list.slice(n), x.where)); extra++; }
+      } else if (x !== takes) advised[at] = dropAgain(list, x.where);
+    }
+    if (!waits && takes) { goToModule(takes.module); requestModuleAction(takes.action, takes.payload); }
     if (advised.length) setNotices((p) => [...p, ...advised]);
-    const skipped = grouped.files.length - files.length - direct.length - advised.length - voFiles.length - omfFiles.length /* #3895 */ - lonLatFiles.length /* #4127 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - dtmStrN /* #4620: read with their .dtm */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
+    const skipped = grouped.files.length - files.length - direct.length - (advised.length - extra) - voFiles.length - omfFiles.length /* #3895 */ - lonLatFiles.length /* #4127 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - dtmStrN /* #4620: read with their .dtm */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
     // TASKS.csv #3738 — the skipped files are NAMED ('1 unrecognized file(s) skipped' said nothing a person could act on)
     const handledName = (f) => files.includes(f) || direct.includes(f) || lonLatFiles.includes(f) || voFiles.includes(f) || voSide.has(f.name) || /\.(msh|vs|edi|la[sz]|xyz|omf)$/i.test(f.name) || sideUsed.has(f) || ubcPaired.has(f) || meshAdvised.has(f) || invFiles.includes(f) || loneNamed.has(f) /* #4078 */ || (dtmDropped && /\.str$/i.test(f.name)) /* #4620 */ || !!unreadableFormatAdvice(f.name);
     const skippedNames = [...grouped.files.filter((f) => !handledName(f)), ...grouped.unmatched].map((f) => f.name);

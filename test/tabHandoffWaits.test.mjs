@@ -126,3 +126,16 @@ test("two kinds waiting: one takes the screen, the other is asked for again", as
   assert.ok(said(seen, /cloud\.laz: drop again in Maps > Terrain/));
   assert.ok(said(seen, /second\.laz: drop again in Maps > Terrain/), "only the first cloud is handed over");
 });
+
+// TASKS.csv #5700 — with no table, two kinds each switched tabs at once: only the last reached its tab, the other's notice said it was opened
+test("two kinds and no table: one takes the screen, the other is asked for again, not called opened", async () => {
+  const { seen, pipeline } = viewer();
+  sent.length = 0;
+  await pipeline.handleDrop(drop([inversion(), lidar(), lidar("second.laz"), xyz()]));
+  assert.deepEqual(seen.tabs, ["geophysics"]);
+  assert.deepEqual(sent, ["geophysics-drop"]);
+  assert.ok(said(seen, /line\.inv: drop again in Geophysics > Block models/), seen.notices.map((n) => n.text || n).join(" | "));
+  assert.ok(said(seen, /cloud\.laz, second\.laz: drop again in Maps > Terrain/));
+  assert.ok(said(seen, /line\.xyz: XYZ point files are read on the Geophysics tab/), "the one that opened says so");
+  assert.ok(!said(seen, /inversion, opened|point clouds?, |unrecognized/), "nothing else says it is open, or skipped");
+});
