@@ -94,3 +94,16 @@ test("a project that starts with a byte-order mark is a whole one", async (t) =>
   assert.equal(read(`${f}.bak`), `﻿${A}`);
   assert.deepEqual(asides(f), []);
 });
+
+test("a file too large to read as text is not called cut: it is copied to the .bak as before", async (t) => {
+  const f = project(t);
+  const tooLong = { ...real, readFile: async () => ({ toString() { throw fail("ERR_STRING_TOO_LONG"); } }) };
+  const tooLarge = { ...real, readFile: async () => { throw fail("ERR_FS_FILE_TOO_LARGE"); } };
+  for (const fsp of [tooLong, tooLarge]) {
+    fs.writeFileSync(f, B);
+    fs.writeFileSync(`${f}.bak`, A);
+    assert.equal(await backupBeforeOverwrite(f, { project: true }, fsp), `${f}.bak`);
+    assert.equal(read(`${f}.bak`), B);
+    assert.deepEqual(asides(f), []);
+  }
+});

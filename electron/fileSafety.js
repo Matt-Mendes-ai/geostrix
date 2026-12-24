@@ -138,10 +138,13 @@ const PROJECT_FILE = /\.geostrix(\.json)?$/i;
 // over). `fsp` is injectable for tests. -> the .bak's path, or null
 // TASKS.csv #5631 — a save that stopped half-way leaves the project cut short, and the try after it copied that over the good .bak. Unless the
 // caller knows the file is as it was read or last written (`whole`), a project that does not parse never replaces a .bak: it is set aside as
-// "<name>.unreadable-<time>" and the .bak stays. A file that cannot be read stops the write, as a failed backup does
+// "<name>.unreadable-<time>" and the .bak stays. A file that cannot be read stops the write, as a failed backup does.
+// A file too large to read as text is not called cut (GeoStrix writes no project that large, #4812): it is copied to the .bak as before
 async function setAsideIfCut(filePath, fsp) {
-  const text = (await fsp.readFile(filePath)).toString("utf8").replace(/^\uFEFF/, "");
-  try { JSON.parse(text); return false; } catch { /* cut short or damaged */ }
+  const data = await fsp.readFile(filePath).catch((err) => { if (err.code === "ERR_FS_FILE_TOO_LARGE") return null; throw err; });
+  if (data === null) return false;
+  try { JSON.parse(data.toString("utf8").replace(/^\uFEFF/, "")); return false; }
+  catch (err) { if (!(err instanceof SyntaxError)) return false; /* only a parse error means cut short or damaged */ }
   if (!await fsp.stat(`${filePath}.bak`).then(() => true, (err) => { if (err.code === "ENOENT") return false; throw err; })) return false; // nothing to protect: it becomes the .bak
   const aside = `${filePath}.unreadable-${new Date().toISOString().replace(/[:.]/g, "-")}-${++tmpCount}`;
   await fsp.copyFile(filePath, aside).catch(async (err) => { await fsp.unlink(aside).catch(() => {}); throw err; }); // no half copy left
