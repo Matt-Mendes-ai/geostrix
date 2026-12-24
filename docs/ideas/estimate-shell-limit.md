@@ -59,3 +59,9 @@ Anything else is **mixed**. What follows, for Matt to decide:
 - Anything else: the data do not decide it. The table is given with the spread, so the choice rests on what each way gets wrong.
 
 The split at 20 % artificial wall (#5597's line) is reported as well, but decides nothing: it was not designed for.
+
+## Change made before any score was read
+
+2026-12-24. Section 2 did not say where in plan a body lies. It was first put at the mean of the holes' positions at its depth, which falls between holes: five bodies (both
+pods on two layouts and two thin sheets) were still met by fewer than 8 holes after halving the depth, one by none. Those five are moved, at the halved depth, to the hole
+position with the most others within 40 m. No shell or estimate had been run. One pod (second layout) is still met by only 3 holes and one by 6 or 7.
