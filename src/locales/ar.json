@@ -17552,7 +17552,7 @@
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "تحقق من الأعمدة التي خمّنها GeoStrix؛ تؤخذ الأحجام المتروكة على «استنتاج» من التباعد بين المراكز.",
   "full": "كامل",
   "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "الدمج مناسب للمحتويات والكثافات، ولا معنى له للسمات المرمّزة مثل نوع صخر رقمي.",
-  "Fills a block model from assays: nearest neighbour, inverse distance, least squares or kriging.": "يملأ نموذج الكتل من التحاليل: الجار الأقرب أو عكس المسافة أو المربعات الصغرى أو الكريغنغ.",
+  "Fills a block model from assays: nearest neighbour, inverse distance, moving least squares or kriging.": "يملأ نموذج الكتل من التحاليل: الجار الأقرب أو عكس المسافة أو المربعات الصغرى المتحركة أو الكريغنغ.",
   "Two veins under one code?": "عرقان تحت رمز واحد؟",
   "Draw on a second section, or pick on holes off this one: one section gives no shape across sections.": "ارسم على مقطع ثانٍ أو حدّد على ثقوب خارج هذا المقطع: المقطع الواحد لا يعطي شكلًا بين المقاطع.",
   "No terrain: cuts at the ground between collars (not underground ones). Load terrain in Maps > Terrain.": "لا توجد تضاريس: يقطع عند سطح الأرض بين أفواه الحفر (ليس تحت الأرض). حمّل التضاريس من Maps > Terrain.",

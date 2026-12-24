@@ -17552,7 +17552,7 @@
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "Confira as colunas que o GeoStrix adivinhou; os tamanhos em \"inferir\" vêm do espaçamento entre centroides.",
   "full": "completo",
   "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fundir serve para teores e densidades; não faz sentido para atributos codificados, como um tipo de rocha numérico.",
-  "Fills a block model from assays: nearest neighbour, inverse distance, least squares or kriging.": "Preenche um modelo de blocos com as análises: vizinho mais próximo, inverso da distância, mínimos quadrados ou krigagem.",
+  "Fills a block model from assays: nearest neighbour, inverse distance, moving least squares or kriging.": "Preenche um modelo de blocos com as análises: vizinho mais próximo, inverso da distância, mínimos quadrados móveis ou krigagem.",
   "Two veins under one code?": "Dois veios com o mesmo código?",
   "Draw on a second section, or pick on holes off this one: one section gives no shape across sections.": "Desenhe numa segunda seção, ou marque em furos fora desta: uma só seção não dá forma entre seções.",
   "No terrain: cuts at the ground between collars (not underground ones). Load terrain in Maps > Terrain.": "Sem terreno: corta no solo entre os colares (não os subterrâneos). Carregue o terreno em Maps > Terreno.",
