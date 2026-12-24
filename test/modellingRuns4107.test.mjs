@@ -117,6 +117,14 @@ test("#5616 a long vein's record has the Search used and the usual rule's figure
   assert.equal((await solid({ ...over, veinSearchRadius: 150 })).searchUsualM, undefined);
   assert.equal(veinRun.surfaces.find((q) => q.type === "vein_solid").params.searchUsualM, undefined);
 });
+// TASKS.csv #5649 — through the run itself: rows over the same metres are one intercept, another vein over the same metres is not, the log stays as it is
+test("#5649 a vein logged in overlapping rows builds the solid of one row a hole", async () => {
+  const vein2 = vein.flatMap((r, k) => [r, ...(k % 3 ? [] : [{ ...r, to: r.from + 0.9 }]), ...(k % 4 ? [] : [{ ...r }]), { ...r, from: r.from - 2, to: r.from + 4, value: "CARB" }]), before = structuredClone(vein2);
+  const x = harness({ layers: { litho: [], alt, vein: vein2 } }), made = await drive(x, () => x.runs.runVeinModel("QV")), of = (q) => q.surfaces.find((s) => s.type === "vein_solid").params;
+  for (const k of ["intercepts", "trueThicknessMeanM", "dip", "dipDir", "searchRadiusM", "cellSizeM", "volumeBetweenHolesM3", "volumePastHolesM3"]) assert.equal(of(made)[k], of(veinRun)[k], k);
+  assert.equal(of(made).intercepts, 16); assert.deepEqual(vein2, before);
+  assert.ok(x.got.notices.some((n) => /10 touching or overlapping row\(s\) merged/.test(String(n.text || n.message || n))), JSON.stringify(x.got.notices.map((n) => n.text || n)));
+});
 test("#4108 the vein has the dip and the true thickness built into the data", () => {
   const p = veinRun.surfaces.find((s) => s.type === "vein_solid").params;
   const dip = (Math.atan(0.1) * 180) / Math.PI;

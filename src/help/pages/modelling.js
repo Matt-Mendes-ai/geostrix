@@ -703,6 +703,7 @@ export default [
       { says: "\"Vein: QV\": no surface, solid or volume was made: the intercepts do not behave like one vein (…). This code is a vein SET or stockwork: …", do: "Split it into single veins in Modelling codes, or model the set as an envelope (Alteration > Layer: Veins)." },
       { says: "Vein model failed: Enter the vein's dip and dip direction to model it: …", do: "Type the Dip and Dip dir under Advanced, then Build vein again." },
       { says: "\"Vein QV\": 46 intercepts in 12 hole(s) — about 3.8 per hole. …", means: "One vein is cut once per hole; this code behaves like a vein set.", do: "Split it with Auto-number in Modelling codes, or read the result as an envelope." },
+      { says: "Vein \"QV\": 2 touching or overlapping row(s) merged into single intercepts.", means: "Rows of this vein that meet, or that cover the same metres of a hole, are one intercept, down to the deeper end. The log is not changed.", do: "Nothing, or check the log where rows overlap: a depth may be mistyped." },
       { says: "The holes that cut this vein lie along one line (one section of holes), …", do: "Type the dip and dip direction, or add a hole off the line." },
       { says: "\"Vein QV\": no solid and no volume were made — …", do: "Split the code into single veins and model each." },
       { says: "\"Vein QV\": leave-one-out cross-validation — … misses by 3.1 m RMS …", do: "Treat a large miss as a sign of several veins or offsets." },

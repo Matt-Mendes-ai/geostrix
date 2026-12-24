@@ -1347,7 +1347,7 @@
   "\"{label}\" closes partly against the search-radius boundary rather than a logged alteration boundary, so its extent there reflects the {v} m search radius, not the data.": "يُغلق «{label}» جزئيًا عند حد نصف قطر البحث لا عند حد تحوّل مسجّل، فيعكس امتداده هناك نصف قطر البحث {v} م لا البيانات.",
   "Alteration halo cancelled.": "أُلغيت هالة التحوّل.",
   "Load collars/survey data before running the vein model.": "حمّل بيانات الفوهات والمسح قبل تشغيل نموذج العرق.",
-  "Vein \"{veinValue}\": {v} back-to-back row split(s) merged into single intercepts.": "العرق «{veinValue}»: دُمج {v} تقسيم صفوف متتالية في تقاطعات مفردة.",
+  "Vein \"{veinValue}\": {v} touching or overlapping row(s) merged into single intercepts.": "العرق «{veinValue}»: دُمج {v} من الصفوف المتلامسة أو المتراكبة في تقاطعات مفردة.",
   "Domain \"{name}\": excluded {v} of {intercepts} vein intercept(s) outside the domain.": "النطاق «{name}»: استُبعد {v} من {intercepts} تقاطع عرق خارج النطاق.",
   "Added \"{label}\": {intercepts} paired intercept(s){v} → midplane {v2}° / {v3}° ({attitudeSource}), TRUE thickness {v4}–{v5} m (mean {v6} m; mean DOWNHOLE length {v7} m){v8} → {nu}×{nv} grid, {informedNodes} informed nodes, {v9} m cells, {v10} m search{v11}{v12}.": "أُضيف «{label}»: {intercepts} تقاطع متزاوج{v} ← مستوى أوسط {v2}° / {v3}° ({attitudeSource})، سماكة حقيقية {v4}–{v5} م (المتوسط {v6} م؛ متوسط الطول على الثقب {v7} م){v8} ← شبكة {nu}×{nv}، {informedNodes} عقدة مُغذّاة، خلايا {v9} م، بحث {v10} م{v11}{v12}.",
   ", {unplaceable} unplaceable": "، {unplaceable} تعذّر وضعها",
