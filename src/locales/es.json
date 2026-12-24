@@ -17583,6 +17583,7 @@
   "Projected": "Proyectado",
   "{v} from {m}": "{v} desde {m}",
   "Flat-body panels: thickness and grade × thickness per column above the cut-off; a panel counts when its mean reaches the cut-off below.": "Paneles de cuerpo plano: espesor y ley × espesor por columna sobre la ley de corte; un panel cuenta si su media alcanza el corte de abajo.",
+  "1 hole name not written": "1 nombre de sondaje sin escribir",
   "{n} hole names not written": "{n} nombres de sondajes sin escribir",
   "Switch to Working to draw.": "Cambie a Trabajo para dibujar.",
   "from {m}": "desde {m}",

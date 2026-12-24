@@ -12,7 +12,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
 
 const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb", PAY = "#d7382f", HIGH = "#6e0b14";
 
@@ -157,7 +157,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const inside = (c) => (c.pieces || [[c.from, c.to]]).map(([f, t]) => stretch(h, f, t));
     return { ...r, key: `box:${r.hole_id}|${r.from}`, paths: inside(r), highs: r.including.flatMap(inside), mid: h.at(((r.shownFrom ?? r.from) + (r.shownTo ?? r.to)) / 2) };
   }).filter((r) => inFrame(r.mid));
-  const wanted = (crowded ? bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i) /* one a hole: they spread */ : bars).slice(0, labels?.boxes ?? (crowded ? 6 : 8)).map((r) => {
+  const picked = crowded ? spreadTies(bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i) /* one a hole */, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
+  const wanted = picked.map((r) => {
     const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
     const lines = crowded ? [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, 1).map((i) => tr("including {v}", { v: i.text }))]
       : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
@@ -190,10 +191,12 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const at = byId.get(n.id).collar;
     return { id: n.id, x: at[0], y: at[1] - fs(10), ang: 0, collar: true };
   });
+  // TASKS.csv #5678 — on a crowded section an end depth is written only where no other hole runs through it
+  const depthClear = (h) => { if (!crowded) return true; const p = depthAt(h), half = (`${num(h.eoh)} ${unit}`.length * fs(7)) / 2; return !traces.some((t) => t.id !== h.id && t.pts.some(([px, py]) => Math.abs(px - p.x) < half && py > p.y - fs(11) && py < p.y + fs(2))); };
   const written = new Set(clearLabels([
     ...zMarks.flatMap((m) => [frame.x, frame.x + frame.w - fs(40)].map((x) => ({ key: "z", x, y: m.y - fs(18), w: fs(40), h: fs(18) }))),
     ...placedNames.map((n) => { const w = n.id.length * fs(8) + 2, a = (n.ang * Math.PI) / 180, bw = Math.abs(w * Math.cos(a)) + Math.abs(fs(13) * Math.sin(a)), bh = Math.abs(w * Math.sin(a)) + Math.abs(fs(13) * Math.cos(a)); return { key: `n${n.id}`, x: n.x - bw / 2, y: n.y - fs(6) - bh / 2, w: bw * snug, h: bh * snug }; }),
-    ...drawn.map((h) => { const p = depthAt(h), w = fs(40); return { key: `d${h.id}`, x: p.x - w / 2, y: p.y - fs(10), w, h: fs(13) }; }),
+    ...drawn.filter(depthClear).map((h) => { const p = depthAt(h), w = fs(40); return { key: `d${h.id}`, x: p.x - w / 2, y: p.y - fs(10), w, h: fs(13) }; }),
   ]).map((r) => r.key));
   const unnamed = placedNames.filter((n) => !written.has(`n${n.id}`)).length;
   const depthPts = drawn.filter((h) => written.has(`d${h.id}`)).flatMap((h) => { const p = depthAt(h); return [-18, -9, 0, 9, 18].flatMap((dx) => [[p.x + fs(dx), p.y - fs(9)], [p.x + fs(dx), p.y]]); });
@@ -338,7 +341,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           const x = keyX + (i % 2) * colW, y = keyY + Math.floor(i / 2) * fs(15);
           return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(29)} y={y} fontSize={fs(10.5)} fill={INK}>{String(label).slice(0, 20)}</text></g>;
         })}
-        {[best.length > 0 && tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }), [omitted > 0 && tr("{n} more not boxed", { n: omitted }), unnamed > 0 && tr("{n} hole names not written", { n: unnamed })].filter(Boolean).join(" · ")].filter(Boolean).map((t, i) => <text key={t} x={under ? keyX + colW : bcx} y={keyY + (rows - 1) * fs(15) + fs(14) + i * fs(12)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{t}</text>)}
+        {[best.length > 0 && tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }), [omitted > 0 && tr("{n} more not boxed", { n: omitted }), unnamed > 0 && (unnamed === 1 ? tr("1 hole name not written") : tr("{n} hole names not written", { n: unnamed }))].filter(Boolean).join(" · ")].filter(Boolean).map((t, i) => <text key={t} x={under ? keyX + colW : bcx} y={keyY + (rows - 1) * fs(15) + fs(14) + i * fs(12)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{t}</text>)}
         {project?.dataCredit && <text x={bpos.x + blockW / 2} y={bpos.y + blockH - logoH - fs(5)} textAnchor="middle" fontSize={fs(9.5)} fill="#566273">{String(project.dataCredit).slice(0, 60)}</text>}
         </g>
       </g>

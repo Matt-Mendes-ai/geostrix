@@ -264,24 +264,50 @@ export function clearLabels(labels) {
   return labels.filter((r) => !kept.some((k) => overlaps(k, r, 1)) && kept.push(r));
 }
 
-// The boxes of a crowded section: a grid above the ground, columns in the order of the holes, the best `items` first. A lower box drops its
-// leader straight to its interval; an upper one goes round through the gap beside its column, so no leader runs through a box.
+// TASKS.csv #5678 — `count` of `rows` (best first, one a hole) for the boxes of a crowded section. Results that are equal (within half a per cent
+// of grade x length) are taken spread along the line (x(row)), not in the order of the holes; a better one still comes before a weaker one
+export function spreadTies(rows, count, x) {
+  const out = [];
+  for (let i = 0; i < rows.length && out.length < count; ) {
+    let j = i + 1;
+    while (j < rows.length && rows[j].gt >= rows[i].gt * 0.995) j++;
+    const tie = rows.slice(i, j);
+    while (tie.length && out.length < count) {
+      const far = (r) => (out.length ? arrMin(out.map((o) => Math.abs(x(o) - x(r)))) : -x(r)); // the first: the leftmost
+      out.push(...tie.splice(tie.reduce((b, r, k) => (far(r) > far(tie[b]) ? k : b), 0), 1));
+    }
+    i = j;
+  }
+  return out;
+}
+
+// The boxes of a crowded section: a grid above the ground, columns in the order of the holes, the best `items` first. Each column stands over its
+// own intervals as far as the others leave room (#5678: was spread evenly over the width, and the leaders fanned across). A lower box drops its
+// leader straight to its interval; an upper one goes round through the gap left of its column (all on one side, or neighbours' leaders cross in
+// a shared gap), so no leader runs through a box.
 export function gridBoxes(items, { x, width, top, rowH, rows, gap = 8 }) {
   const out = new Map();
   if (!items.length || rows < 1) return out;
-  const bw = arrMax(items.map((i) => i.w)), cols = Math.max(1, Math.floor((width + gap) / (bw + gap)));
-  const chosen = items.slice(0, cols * rows).sort((a, b) => a.x - b.x), used = Math.min(cols, chosen.length);
-  const step = used > 1 ? (width - bw) / (used - 1) : 0;
-  for (let c = 0; c < used; c++) {
-    const mine = chosen.slice(Math.round((c * chosen.length) / used), Math.round(((c + 1) * chosen.length) / used));
-    const left = used > 1 ? x + c * step : x + (width - bw) / 2;
-    const side = c === 0 ? 1 : -1; // the gap an upper leader goes down: the first column's right, else the column's left
-    if (side < 0) mine.reverse(); // the item nearest that gap goes on top: its leader stays outside the others
+  const bw = arrMax(items.map((i) => i.w)), sp = Math.max(gap, (rows - 1) * 9 + 5); // room between columns for the leaders coming down
+  const cols = Math.max(1, Math.floor((width + sp) / (bw + sp)));
+  const chosen = items.slice(0, cols * rows).sort((a, b) => a.x - b.x), n = chosen.length;
+  // as many columns as shorten the leaders sideways: results bunched at one end want fewer, taller ones
+  let best = null;
+  for (let used = Math.min(cols, n); used >= Math.ceil(n / rows); used--) {
+    const columns = Array.from({ length: used }, (_, c) => chosen.slice(Math.round((c * n) / used), Math.round(((c + 1) * n) / used)));
+    const lefts = columns.map((m) => m.reduce((t, i) => t + i.x, 0) / m.length - bw / 2);
+    for (let c = 0; c < used; c++) lefts[c] = Math.max(lefts[c], c ? lefts[c - 1] + bw + sp : x);
+    for (let c = used - 1; c >= 0; c--) lefts[c] = Math.min(lefts[c], c < used - 1 ? lefts[c + 1] - bw - sp : x + width - bw);
+    const cost = columns.reduce((t, m, c) => t + m.reduce((u, i) => u + Math.abs(i.x - lefts[c] - bw / 2), 0), 0);
+    if (!best || cost < best.cost - 1) best = { columns, lefts, cost };
+  }
+  for (let c = 0; c < best.columns.length; c++) {
+    const mine = best.columns[c], left = best.lefts[c];
     const floor = top + rows * rowH;
-    mine.reverse().forEach((it, k) => { // k = 0 is the lowest box of the column
+    mine.reverse().forEach((it, k) => { // k = 0 is the lowest box; the leftmost interval goes on top, its leader clear of those below
       const y = top + (rows - 1 - k) * rowH;
       if (k === 0) { out.set(it.key, { x: left, y, lead: [Math.max(left + 12, Math.min(left + bw - 12, it.x)), y + it.h] }); return; }
-      const edge = side > 0 ? left + bw : left, gx = edge + side * k * 9, lead = [edge, y + it.h / 2];
+      const lead = [left, y + it.h / 2], gx = left - k * 9;
       out.set(it.key, { x: left, y, lead, via: [[gx, lead[1]], [gx, floor]] });
     });
   }

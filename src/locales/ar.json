@@ -17583,6 +17583,7 @@
   "Projected": "مُسقَط",
   "{v} from {m}": "{v} من {m}",
   "Flat-body panels: thickness and grade × thickness per column above the cut-off; a panel counts when its mean reaches the cut-off below.": "ألواح جسم منبسط: السمك والرتبة × السمك لكل عمود فوق حد القطع؛ يُحتسب اللوح إذا بلغ متوسطه حد القطع أدناه.",
+  "1 hole name not written": "لم يُكتب اسم ثقب واحد",
   "{n} hole names not written": "{n} أسماء حفر غير مكتوبة",
   "Switch to Working to draw.": "انتقل إلى العمل للرسم.",
   "from {m}": "من {m}",
