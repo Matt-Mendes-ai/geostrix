@@ -73,3 +73,28 @@ test("a GOCAD Voxet whose values are being read when another project is shown ad
   assert.equal(a.state.voxelModels.length, 1);
   assert.deepEqual(a.state.said, ["Another project was opened (files imported: 1, left out: 1)."]);
 });
+
+// #5487 — a dropped .dxf / .str / .pl read while another project is shown is added to its own project: nothing was left out, unless more was waiting
+const dxf = (n) => ["0", "SECTION", "2", "ENTITIES", "0", "LWPOLYLINE", "8", `fence${n}`, "90", "3", "70", "1", "10", "500050", "20", "6200050", "10", "500300", "20", "6200050", "10", "500300", "20", "6200250", "0", "ENDSEC", "0", "EOF"].join("\n");
+const dxfFile = (a, n, move) => { const f = new File([dxf(n)], `syn${n}.dxf`), read = f.arrayBuffer.bind(f); if (move) f.arrayBuffer = () => { a.state.moved = 1; return read(); }; return f; };
+
+test("a single .dxf dropped, another project shown while it is read: not said to be left out", async () => {
+  const a = await app();
+  await a.drop([dxfFile(a, 1, true)]);
+  assert.deepEqual(a.state.said, []);
+});
+
+test("two .dxf dropped, another project shown during the last: not said; during the first: the second is said left out", async () => {
+  const a = await app();
+  await a.drop([dxfFile(a, 1), dxfFile(a, 2, true)]);
+  assert.deepEqual(a.state.said, []);
+  const b = await app();
+  await b.drop([dxfFile(b, 1, true), dxfFile(b, 2)]);
+  assert.deepEqual(b.state.said, ["Another project was opened (files imported: 1, left out: 1)."]);
+});
+
+test("a .dxf dropped with a file read later: that one is said left out", async () => {
+  const a = await app();
+  await a.drop([dxfFile(a, 1, true), new File(["hole_id,from,to\nH1,0,1\n"], "syn.csv")]);
+  assert.deepEqual(a.state.said, ["Another project was opened (files imported: 1, left out: 1)."]);
+});

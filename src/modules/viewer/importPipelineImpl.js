@@ -1516,7 +1516,7 @@ export function makeImportPipeline(ctx, h) {
     const sideOf = (f) => rasterSides.images.find((i) => i.file === f) || {};
     grouped.unmatched = grouped.unmatched.filter((f) => !sideUsed.has(f));
     const sideInFiles = grouped.files.filter((f) => sideUsed.has(f)).length;
-    for (const f of direct) { if (gone()) return; if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else if (/\.dtm$/i.test(f.name)) importSolidFile(f, grouped.files); else if (await importBrowserFile(f, undefined, { ...sideOf(f), batched: true }) === false) { gone(); return; } gone.took?.(); if (gone()) return; }
+    for (const f of direct) { if (gone()) return; if (/\.(obj|ts|gp)$/i.test(f.name)) importSolidFile(f); else if (/\.dtm$/i.test(f.name)) importSolidFile(f, grouped.files); else if (await importBrowserFile(f, undefined, { ...sideOf(f), batched: true }) === false) { gone(); return; } gone.took?.(); if (gone(f === direct.at(-1) && direct.length + sideInFiles === grouped.files.length /* #5487: the last thing dropped landed in its own project: nothing was left out */)) return; }
     // TASKS.csv #1992 — a GOCAD VSet (points with properties) is a point survey: read on the Geophysics tab
     const vsNames = grouped.files.filter((f) => /\.vs$/i.test(f.name)).map((f) => f.name);
     // TASKS.csv #1991 — a Leapfrog .msh is a solid; a UBC-GIF tensor mesh (also .msh, text 'NX NY NZ') is a block model mesh
