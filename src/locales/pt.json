@@ -17422,5 +17422,8 @@
   "This Python engine has no SimPEG: update GeoStrix.": "Este motor Python não tem SimPEG: atualize o GeoStrix.",
   "{n} negative-voltage reading(s) left out.": "{n} leitura(s) com tensão negativa excluída(s).",
   "{name}: A or mA? Median current {i}.": "{name}: corrente em A ou mA? Mediana {i}.",
-  "{k} receiver(s) below ground left out: {names}.": "{k} estação(ões) excluída(s), receptor abaixo do terreno: {names}."
+  "{k} receiver(s) below ground left out: {names}.": "{k} estação(ões) excluída(s), receptor abaixo do terreno: {names}.",
+  "A tile names no height reference.": "Um arquivo não informa a referência de alturas.",
+  "Depths became negative heights.": "As profundidades viraram alturas negativas.",
+  "Different height references ({names}). Merge anyway?": "Referências de altura diferentes ({names}). Unir mesmo assim?"
 }

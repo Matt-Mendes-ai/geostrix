@@ -42,7 +42,7 @@ export async function loadMountRaymond(readFile, { addMapLayer, addSurfaceStruct
   // the terrain first, so the map layers drape on it
   try {
     const t = await parseDEMFiles([await readFile(RAYMOND_TERRAIN)], projectEpsg, null, { gridMax: 330 }); // the bundled grid as it is (90 m)
-    addTerrain({ name: tr("Terrain (Canadian Digital Elevation Model, 90 m)"), bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, source: { service: "Canadian Digital Elevation Model, Natural Resources Canada (bundled with the sample)", sourcePixelM: 90 } });
+    addTerrain({ name: tr("Terrain (Canadian Digital Elevation Model, 90 m)"), bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, verticalEpsg: t.verticalEpsg, source: { service: "Canadian Digital Elevation Model, Natural Resources Canada (bundled with the sample)", sourcePixelM: 90 } });
   } catch (e) { notes.push(sampleFailed(tr("The Mount Raymond terrain didn't load."), e)); }
   const added = [];
   for (const L of RAYMOND_LAYERS) {

@@ -80,6 +80,7 @@ const LISTED = [
   // wrappers: the caller stops on a falsy answer
   ["src/components/DcipPanel.jsx", "return askChoice(", ["src/components/DcipPanel.jsx", /if \(!u\) return;[\s\S]*if \(needs\.length && !unit\) return;/]], // #5499
   ["src/components/ProbableGradePanel.jsx", "confirmWeak:", ["src/lib/drillPlanner/prepareCache.js", /!\(await confirmWeak\(hit\.value\.model\)\)\) return null/]],
+  ["src/lib/headerUnits.js", "askMergeHeights", ["src/lib/raster.js", /!\(await askMerge\(names\)\)\) return null/]], // #5515
   ["src/lib/headerUnits.js", "askElevationUnit", ["src/modules/GeophysicsModule.jsx", /if \(!parsed\) return; \/\/ #5400/]],
   ["src/lib/projectKmzExport.js", "confirm = (m) => askConfirm(m)", ["src/lib/projectKmzExport.js", /!\(await confirm\(/]],
   ["src/lib/SaveRecoveredText.js", "Permanently delete the recovered work", ["src/App.jsx", /confirmDiscard/]],
