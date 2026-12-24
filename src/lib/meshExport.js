@@ -27,7 +27,7 @@ import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
 import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
-import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
+import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; import { veinMissM } from "./paneSteps.js" /* #5586 */; // TASKS.csv #5334
 
 // Reads a mesh's position/index buffers and returns plain arrays of world-space vertices + 0-based
 // triangle indices. `origin` is ViewerModule's originRef.current ({x,y,z} world coords of the scene
@@ -143,6 +143,10 @@ export function provenanceLines(name, provenance, extra = {}) {
       out.push(`Hangingwall and footwall cannot cross: both are offsets of one midplane by ±half a non-negative thickness field${pc(q.minSeparationM, (v) => ` (minimum modelled thickness ${v.toFixed(3)} m${q.pinchOut ? ", the vein pinches out to zero" : ""})`) || ""}.`);
       if (has(q.contactResidualRmsM)) out.push(`Fit at the logged contacts: ${q.contactResidualRmsM.toFixed(2)} m RMS${pc(q.contactResidualMaxM, (v) => ` (max ${v.toFixed(2)} m)`) || ""} — measured AT the intercepts, where an inverse-distance field nearly reproduces its own data.`);
       if (has(q.midplaneLooRmsM)) out.push(`Leave-one-out cross-validation of the midplane: ${q.midplaneLooRmsM.toFixed(1)} m RMS${pc(q.midplaneLooMaxM, (v) => ` (worst ${v.toFixed(1)} m)`) || ""}${pc(q.searchRadiusM, (v) => ` against a ${Math.round(v)} m search radius`) || ""}${q.incoherentSheet ? " — NO predictive skill at this hole spacing: these intercepts are not one continuous sheet" : ""}`);
+      // TASKS.csv #5585 — the solid runs one search radius past the last intercepts: how much of it that is, and the holes that say otherwise
+      if (has(q.volumeBetweenHolesM3) && has(q.volumePastHolesM3)) out.push(`Volume as built: ${q.volumeBetweenHolesM3} m3 between the holes (inside the outline of the intercepts), ${q.volumePastHolesM3} m3 past them${extra.volumeM3 != null && Math.abs(extra.volumeM3 - q.volumeBetweenHolesM3 - q.volumePastHolesM3) > 0.01 * (q.volumeBetweenHolesM3 + q.volumePastHolesM3) ? " (the solid was changed since)" : ""}`);
+      if (q.barrenHoles?.length) out.push(`Holes that go through the modelled vein and logged none there: ${q.barrenHoles.length} (${q.barrenHoles.join(", ")})`);
+      if (veinMissM(q) != null) out.push(`WARNING: the walls miss the logged contacts by more than the vein's mean true thickness: a fault offset, or more than one vein`); // #5586
       if (q.nominalHwFwLabels) out.push(`This structure is near-vertical, so "hangingwall" and "footwall" are nominal labels.`);
       out.push(`Away from the drillholes this vein's shape, thickness and extent are the interpolation's, not the data's — it is an interpretation, not a measurement.`);
     }
@@ -206,7 +210,7 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
   "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
-  "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
+  "volumeBetweenHolesM3", "volumePastHolesM3", "barrenHoles", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved
 // before says nothing. Each part only when it is there.

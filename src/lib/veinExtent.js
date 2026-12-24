@@ -1,0 +1,135 @@
+// TASKS.csv #5585 (Fable results review 2) — how much of a vein solid the holes hold up. The solid runs one search radius past the last intercepts at full
+// thickness, and through holes that logged no vein: a flat vein drilled 3 x 3 has 5 times the volume that lies between its holes, and nothing said so. These
+// measure the model as built; they change no geometry. Pure: no React, no three.js. Positions are world ENU, as vein.js.
+import { Delaunay } from "d3-delaunay";
+import { arrMin, arrMax } from "./arrayStats.js"; // #371
+
+const dist = (P, a, b) => Math.hypot(P[a].u - P[b].u, P[a].v - P[b].v);
+const areaOf = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a.u * b.v - b.u * a.v; } return s / 2; };
+
+// The ground between the intercepts, in the vein's plane: triangles whose corners are intercepts. Its outer edge is their outline, drawn in where drilling
+// leaves a hollow (an L of holes): an outer edge longer than twice the longest step from hole to hole is taken away (Duckham's characteristic shape).
+// Intercepts more than 2 x reach apart are separate groups: the solid does not join them. One or two intercepts, or a single line, have no ground between.
+// points: [{ u, v }] -> [[p, p, p]], anticlockwise
+export function betweenTriangles(points, reach) {
+  const P = [...new Map(points.map((p) => [`${p.u.toFixed(3)}|${p.v.toFixed(3)}`, p])).values()];
+  if (P.length < 3) return [];
+  const root = P.map((_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  const links = []; // every pair of neighbours, shortest first: joined up to 2 x reach, they give the groups and each one's longest step
+  { const D = Delaunay.from(P, (p) => p.u, (p) => p.v); for (let i = 0; i < P.length; i++) for (const j of D.neighbors(i)) if (j > i) links.push([dist(P, i, j), i, j]); }
+  links.sort((a, b) => a[0] - b[0]);
+  const step = new Map();
+  for (const [d, i, j] of links) { if (d > 2 * reach) break; const a = find(i), b = find(j); if (a !== b) { root[a] = b; step.set(b, d); } }
+  const groups = new Map();
+  P.forEach((p, i) => { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(p); });
+  const out = [];
+  for (const [r, G] of groups) {
+    if (G.length < 3) continue;
+    const maxEdge = 2 * step.get(r) * (1 + 1e-9), T = Delaunay.from(G, (p) => p.u, (p) => p.v).triangles, tris = [], byEdge = new Map(), key = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+    for (let k = 0; k < T.length; k += 3) {
+      const t = [T[k], T[k + 1], T[k + 2]], A = Math.abs(areaOf(t.map((i) => G[i]))), long = Math.max(dist(G, t[0], t[1]), dist(G, t[1], t[2]), dist(G, t[2], t[0]));
+      if (A > 1e-4 * long * long) tris.push(t); // a sliver along a line of holes is not ground between them
+    }
+    tris.forEach((t, k) => t.forEach((a, i) => { const e = key(a, t[(i + 1) % 3]); (byEdge.get(e) || byEdge.set(e, new Set()).get(e)).add(k); }));
+    const onEdge = new Set(), queue = [];
+    const outer = (e) => { const [a, b] = e.split("_").map(Number); onEdge.add(a).add(b); queue.push([dist(G, a, b), e]); };
+    for (const [e, s] of byEdge) if (s.size === 1) outer(e);
+    while (queue.length) {
+      queue.sort((a, b) => a[0] - b[0]);
+      const [d, e] = queue.pop();
+      if (d <= maxEdge) break;
+      const s = byEdge.get(e);
+      if (s?.size !== 1) continue;
+      const k = [...s][0], t = tris[k], [a, b] = e.split("_").map(Number), c = t.find((i) => i !== a && i !== b);
+      if (onEdge.has(c)) continue; // taking it away would cut the outline in two
+      for (const [x, y] of [[a, b], [b, c], [c, a]]) byEdge.get(key(x, y)).delete(k);
+      tris[k] = null;
+      outer(key(b, c)); outer(key(c, a));
+    }
+    for (const t of tris) if (t) { const p = t.map((i) => G[i]); out.push(areaOf(p) < 0 ? p.reverse() : p); }
+  }
+  return out;
+}
+
+// the part of a triangle carrying a linear thickness ({ u, v, t }) that lies in an anticlockwise triangle
+function clipTo(poly, tri) {
+  let p = poly;
+  for (let k = 0; k < 3 && p.length; k++) {
+    const a = tri[k], b = tri[(k + 1) % 3], side = (q) => (b.u - a.u) * (q.v - a.v) - (b.v - a.v) * (q.u - a.u), next = [];
+    for (let i = 0; i < p.length; i++) {
+      const q = p[i], r = p[(i + 1) % p.length], sq = side(q), sr = side(r);
+      if (sq >= 0) next.push(q);
+      if ((sq >= 0) !== (sr >= 0)) { const f = sq / (sq - sr); next.push({ u: q.u + f * (r.u - q.u), v: q.v + f * (r.v - q.v), t: q.t + f * (r.t - q.t) }); }
+    }
+    p = next;
+  }
+  return p;
+}
+const volumeOf = (p) => { let s = 0; for (let i = 1; i + 1 < p.length; i++) s += (Math.abs(areaOf([p[0], p[i], p[i + 1]])) * (p[0].t + p[i].t + p[i + 1].t)) / 3; return s; };
+
+// the model's grid cells that carry a solid (all four corners informed), as vein.js meshes them. each(i, j, [a, b, c, d]): the corners { u, v, w, t }
+const cellAt = (f, i, j) => {
+  if (i < 0 || j < 0 || i >= f.nu - 1 || j >= f.nv - 1) return null;
+  const node = (x, y) => { const k = y * f.nu + x; return f.ok[k] ? { u: f.uMin + x * f.du, v: f.vMin + y * f.dv, w: f.w[k], t: f.t[k] } : null; };
+  const a = node(i, j), b = node(i + 1, j), c = node(i + 1, j + 1), d = node(i, j + 1);
+  return a && b && c && d ? [a, b, c, d] : null;
+};
+
+// model: buildVeinModel's -> { between, past, total } m3; between + past = total, the solid's own volume
+export function veinVolumeParts(model) {
+  const f = model.field;
+  let total = 0, between = 0;
+  for (let j = 0; j < f.nv - 1; j++) for (let i = 0; i < f.nu - 1; i++) { const q = cellAt(f, i, j); if (q) total += volumeOf([q[0], q[1], q[2]]) + volumeOf([q[0], q[2], q[3]]); }
+  for (const tri of betweenTriangles(f.points, model.grid.searchRadius)) {
+    const us = tri.map((p) => p.u), vs = tri.map((p) => p.v), lo = (x, m, d) => Math.max(0, Math.floor((x - m) / d)), hi = (x, m, d, n) => Math.min(n - 2, Math.floor((x - m) / d));
+    for (let j = lo(arrMin(vs), f.vMin, f.dv); j <= hi(arrMax(vs), f.vMin, f.dv, f.nv); j++) for (let i = lo(arrMin(us), f.uMin, f.du); i <= hi(arrMax(us), f.uMin, f.du, f.nu); i++) {
+      const q = cellAt(f, i, j);
+      if (q) between += volumeOf(clipTo([q[0], q[1], q[2]], tri)) + volumeOf(clipTo([q[0], q[2], q[3]], tri));
+    }
+  }
+  between = Math.min(between, total);
+  return { between, past: total - between, total };
+}
+
+// Where a hole goes through the solid: it crosses the midplane inside the informed grid. trace: [{ md, x, y, z }]. -> [{ from, to }] (downhole metres in the solid)
+export function crossingsOf(model, trace) {
+  const f = model.field, step = Math.min(f.du, f.dv) / 2, out = [];
+  const at = (p) => { // height above the midplane and the thickness there, or null outside the solid's extent
+    const { u, v, w } = f.toLocal(p), i = Math.floor((u - f.uMin) / f.du), j = Math.floor((v - f.vMin) / f.dv), q = cellAt(f, i, j);
+    if (!q) return null;
+    const x = (u - q[0].u) / f.du, y = (v - q[0].v) / f.dv, [a, b, c, d] = q, mix = (k) => (y <= x ? a[k] + x * (b[k] - a[k]) + y * (c[k] - b[k]) : a[k] + y * (d[k] - a[k]) + x * (c[k] - d[k]));
+    return { h: w - mix("w"), t: mix("t") };
+  };
+  let last = null;
+  for (let k = 0; k + 1 < trace.length; k++) {
+    const p = trace[k], q = trace[k + 1], len = q.md - p.md;
+    if (!(len > 0)) continue;
+    const n = Math.max(1, Math.ceil(len / step));
+    for (let s = k ? 1 : 0; s <= n; s++) {
+      const g = s / n, md = p.md + g * len, now = at({ x: p.x + g * (q.x - p.x), y: p.y + g * (q.y - p.y), z: p.z + g * (q.z - p.z) });
+      if (now && last?.on && (now.h > 0) !== (last.on.h > 0) && now.h !== last.on.h) {
+        const r = last.on.h / (last.on.h - now.h), mid = last.md + r * (md - last.md), t = last.on.t + r * (now.t - last.on.t), half = t / 2 / (Math.abs(now.h - last.on.h) / (md - last.md));
+        if (t > 0.001) out.push({ from: Math.max(trace[0].md, mid - half), to: Math.min(trace[trace.length - 1].md, mid + half) });
+      }
+      last = { md, on: now };
+    }
+  }
+  return out;
+}
+
+// The holes that go through the solid and logged no vein there. traces: [{ hole_id, pts: [{ md, x, y, z }] }]; veinRows: every row of the vein's code (the
+// left-out ones too); loggedRows: the rows that show the hole was logged (not 'not logged' codes); used: the holes whose intercepts built this model.
+// A hole counts when at least half of its stretch in the solid is logged and none of it is vein. -> { barren: [hole ids], unlogged: [hole ids] }
+export function barrenHoles(model, traces, { veinRows, loggedRows, used }) {
+  const byHole = (rows) => { const m = new Map(); for (const r of rows || []) { const a = Number(r.from), b = Number(r.to); if (b > a) (m.get(String(r.hole_id)) || m.set(String(r.hole_id), []).get(String(r.hole_id))).push([a, b]); } return m; };
+  const vein = byHole(veinRows), logged = byHole(loggedRows), own = new Set([...used].map(String)), barren = [], unlogged = [];
+  const covered = (list, c) => { let end = c.from, sum = 0; for (const [a, b] of (list || []).slice().sort((x, y) => x[0] - y[0])) { const s = Math.max(a, end), e = Math.min(b, c.to); if (e > s) { sum += e - s; end = e; } } return sum; };
+  for (const t of traces) {
+    const id = String(t.hole_id);
+    if (own.has(id)) continue;
+    const cuts = crossingsOf(model, t.pts).filter((c) => !covered(vein.get(id), c));
+    if (!cuts.length) continue;
+    (cuts.some((c) => covered(logged.get(id), c) >= (c.to - c.from) / 2) ? barren : unlogged).push(id);
+  }
+  return { barren, unlogged };
+}

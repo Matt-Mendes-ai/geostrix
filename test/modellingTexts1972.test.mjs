@@ -26,7 +26,7 @@ test("#1972 icon-only run buttons carry an aria-label", () => {
   const panes = modellingPanesSource();
   // TASKS.csv #4070 — worded StepPane actions now (a label and a title), no icon-only button left
   assert.match(panes, /title: tr\("Build a closed alteration-halo envelope/);
-  assert.match(panes, /title: tr\("Build paired hangingwall\/footwall surfaces/);
+  assert.match(panes, /title: tr\("Hangingwall, footwall and closed solid from the logged vein intervals"/);
 });
 
 test("#1972 translations follow the renamed strings", () => {
