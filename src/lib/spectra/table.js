@@ -35,10 +35,12 @@ const NOT_WAVE = /depth|profund|profond|^prof|^from|^to|desde|hasta|^md|^m$|metr
 const MINERAL = /kaolin|dickite|nacrite|muscov|phengit|illit|smectit|montmor|chlorit|epidot|carbonat|calcit|dolomit|alunit|pyrophyl|seric|biotit|actinolit|tremolit|talc|serpentin|gypsum|jarosit|hematit|goethit|amphibol|tourmalin|sideri|^\s*(min|wt)\s?\d/i;
 
 // The first column as a wavelength axis -> [nm] (one a row, strictly rising or falling, 200-3,000 nm; µm when the header or the cells say so, or all
-// are under 10), or null. The other columns must also run like spectra down it: a table of assays by sample number rises too, but its values jump.
+// are under 10), or null. Under a header that names no wavelength the other columns must also run like spectra down it: a table of assays by sample
+// number rises too, but its values jump.
 function axisOf(headers, rows) {
   const head = plain(headers[0]);
-  if (headers.length < 2 || rows.length < 10 || (!WAVE.test(head) && NOT_WAVE.test(head))) return null;
+  const named = WAVE.test(head) || /^\s*\(?\s*(nm|um|µm|μm)\s*\)?\s*$/i.test(headers[0]); // the file says what the column is ("µm" would read as "m")
+  if (headers.length < 2 || rows.length < 10 || (!named && NOT_WAVE.test(head))) return null;
   const cells = rows.map((r) => /^\s*(\d+(?:[.,]\d+)?)\s*(nm|um|µm|μm)?\s*$/i.exec(String(r[0] ?? "")));
   if (cells.some((m) => !m)) return null;
   const v = cells.map((m) => Number(m[1].replace(",", "."))), units = new Set(cells.map((m) => (m[2] || "").toLowerCase()));
@@ -59,7 +61,8 @@ function axisOf(headers, rows) {
     if (n >= 5 && hi > lo) rough.push(sum / n / (hi - lo));
   }
   rough.sort((a, b) => a - b);
-  return rough.length && rough[rough.length >> 1] > 0.25 ? null : nm; // values picked at random step a third of their range; a spectrum far less
+  // values picked at random step a third of their range, a spectrum far less; a named wavelength column is taken at its word (a dark, noisy reading)
+  return !named && rough.length && rough[rough.length >> 1] > 0.25 ? null : nm;
 }
 
 // text -> { layout: "rows" | "columns", headers, rows (without the header), wl: [{ i, nm }] | number[], guess: { hole, depth, from, to } },

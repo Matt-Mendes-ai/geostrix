@@ -227,3 +227,28 @@ test("the box offers the depth from names only when they differ, and says one ho
   assert.match(src, /tr\("\{n\} readings, 1 hole"/);
   assert.match(src, /tr\("1 reading, 1 hole"\)/);
 });
+
+// Main's probe of the other direction (2026-12-24): tables that must be read
+const wlTable = (head, wls, k = 1, sep = ",", noise = 0, level = 0.4, depth = 0.1) => {
+  const shake = (i, c) => noise * (((i * 37 + c * 17) % 11) / 5 - 1); // made-up noise, -1 to 1 times the level
+  return [[head, ...Array.from({ length: k }, (_, c) => `s_${c + 1}`)].join(sep), ...wls.map((w, i) => [w, ...Array.from({ length: k }, (_, c) => (level * (1 + shake(i, c)) - depth * level * Math.exp(-(((Number(w) - (w < 10 ? 2.2 : 2200)) / (w < 10 ? 0.025 : 25)) ** 2))).toFixed(5))].join(sep))].join("\n");
+};
+const nmSteps = many(40, (i) => 2100 + i * 5);
+
+test("a column headed as a wavelength is read, however flat and noisy the reading", () => {
+  for (const head of ["Wavelength", "Wavelength (nm)", "nm", "µm"]) {
+    const wls = head === "µm" ? nmSteps.map((w) => (w / 1000).toFixed(3)) : nmSteps;
+    const t = readTable(wlTable(head, wls, 1, ",", 0.02, 0.04, 0));
+    assert.equal(t.layout, "columns", head);
+    assert.equal(t.wl[0], 2100, head);
+  }
+});
+
+test("tables that must be read: noise, a detector step, per cent, falling, tabs, 10 nm steps, depths as names, no header name", () => {
+  const ok = (text, why) => assert.equal(readTable(text).layout, "columns", why);
+  ok(wlTable("", nmSteps, 6, ",", 0.02), "six readings, no header name");
+  ok(wlTable("", nmSteps, 1, ",", 0, 40), "per cent");
+  ok(wlTable("X", [...nmSteps].reverse(), 2, "\t"), "falling, tabs");
+  ok(wlTable("Wavelength", many(30, (i) => 2000 + i * 10), 3, ",", 0.15), "15 % noise, 10 nm steps");
+  ok([["nm", "12.5", "14"], ...many(60, (i) => [1800 + i, (i < 30 ? 0.41 : 0.47) + i * 0.0005, 0.5 - i * 0.0005])].map((r) => r.join(",")).join("\n"), "a step at 1830 nm");
+});
