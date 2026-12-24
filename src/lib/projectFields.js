@@ -364,7 +364,7 @@ export function fieldShapeOk(value, empty) {
 // left out and counted, "collars (1)". -> { data (the same object when all rows are records), left }
 const isRecord = (r) => !!r && typeof r === "object" && !Array.isArray(r);
 export function recordsOnly(data) {
-  const left = [];
+  const left = [...(data[Symbol.for("geostrix.leftOut")] ?? [])]; // #5634 — the spectra sets lib/storedCounts.js left out
   const rows = (v, name) => {
     if (!Array.isArray(v) || v.every(isRecord)) return v;
     const out = v.filter(isRecord);
@@ -576,12 +576,14 @@ export function formatFingerprint() {
 // change geometry; a rename alone is handled by Save As, not an edit). Always the same length.
 // TASKS.csv #4681 — every other saved setting of `project` (CRS chosen, local grid, rates, programs, code classes, currency ...) as one value;
 // not the name and title, which a save sets itself (setProjectTitle marks the user's own change). Kept per object: this runs every render
-const settingsSeen = new WeakMap();
+const settingsSeen = new WeakMap(), setNos = new WeakMap();
+let setNo = 0; // TASKS.csv #5634 — the spectra are megabytes: a set is told by which object it is (every edit makes a new one), not by its values
+const setNoOf = (s) => setNos.get(s) ?? (setNos.set(s, ++setNo), setNo);
 const sorted = (_k, v) => (v === null ? undefined : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v);
 function settingsOf(project) {
   if (!project) return "";
   let text = settingsSeen.get(project);
-  if (text === undefined) { const { name, title, epsg, desurveyMethod, ...rest } = project; settingsSeen.set(project, (text = JSON.stringify(rest, sorted))); }
+  if (text === undefined) { const { name, title, epsg, desurveyMethod, spectra, ...rest } = project; settingsSeen.set(project, (text = JSON.stringify([rest, spectra?.sets.map(setNoOf)], sorted))); }
   return text;
 }
 export function extraDirtyValues(live) {
