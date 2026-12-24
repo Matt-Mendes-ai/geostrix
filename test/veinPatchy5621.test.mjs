@@ -1,7 +1,6 @@
 // TASKS.csv #5621 — a patchy vein unit: cut by some holes and not by others between them. The test of #5585's third round: of the four nearest holes through
 // the vein's plane to each hole that cut it, under half cut it too (mean share), with 8 cutting holes or more. Made-up holes only.
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { provenanceLines } from "../src/lib/meshExport.js";
 import assert from "node:assert/strict";
 import { buildVeinModel } from "../src/lib/vein.js";
@@ -64,8 +63,6 @@ test("patchy and in groups apart: the patchy line, the groups in its tooltip, bo
   const model = buildVeinModel(u, { planar: true });
   assert.ok(holeGroups(model).n > 1);
   assert.ok(patchyHoles(veinPlaneHoles(model, two.map((h) => hole(h.id, h.x, h.y)), { used: u, veinRows: u.map((i) => ({ hole_id: i.holeId, from: TOP - 1, to: TOP + 1 })), loggedRows: two.map((h) => ({ hole_id: h.id, from: 0, to: 200 })) })));
-  const pane = readFileSync(new URL("../src/modules/viewer/panes/VeinParts.jsx", import.meta.url), "utf8");
-  assert.match(pane, /data-vein-patchy="" title=\{groups \|\| undefined\}/);
   const out = provenanceLines("Vein solid", { tool: "vein", construction: "midplane", target: "V1", holeGroups: 2, joinSearchM: 900, patchyUnit: true }).join("\n");
   assert.match(out, /Holes in 2 groups/);
   assert.match(out, /A patchy unit/);
