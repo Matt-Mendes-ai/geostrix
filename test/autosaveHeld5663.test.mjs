@@ -16,7 +16,6 @@ test("a copy that could not be read: the store holds the reason, through edits a
     assert.equal(m.s.autosaveHeld, null);
     await m.run(() => m.s.checkAutosave(), 200);
     for (const id of ["A", "B"]) { await m.run(() => m.s.setCollars(collar(id))); await m.tick(200); }
-    assert.equal(m.s.autosaveHeld.said, "Autosave paused");
     assert.match(m.s.autosaveHeld.unread, /until restart.*Access denied/);
     assert.deepEqual([fake.autosave, fake.writes, fake.clears], [copy, 0, 0]);
   } finally { globalThis.window.desktop.autosaveRead = real; await m.unmount(); }
@@ -28,5 +27,6 @@ test("the status beside the project name reads the store's reason", () => {
   const bar = app.slice(app.indexOf("function StatusBar("));
   assert.match(bar, /autosaveHeld[^\n]*\} = useStore\(\);/);
   assert.match(bar, /\{\(autosaveHeld \|\| autosaveError != null\) && <span role="status" data-autosave-failed=""/);
-  assert.match(app, /\{autosaveHeld\?\.said \|\| tr\("Autosave failed"\)\}/);
+  // the words are put at drawing time, so they follow the language chosen after the copy was read
+  assert.match(bar, /\{autosaveHeld \? tr\("Autosave paused"\) : tr\("Autosave failed"\)\}/);
 });
