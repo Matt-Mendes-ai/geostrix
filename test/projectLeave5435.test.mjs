@@ -194,7 +194,7 @@ test("a prompt box still open is cancelled too (Rename hole)", { timeout: 30000 
 test("the questions whose Cancel does something stop on a question taken down", () => {
   const read = (f) => readFileSync(path.join(here, "..", f), "utf8");
   for (const [f, n] of [["src/components/PlannedHoleParts.jsx", 2], ["src/modules/GeophysicsModule.jsx", 4], ["src/modules/GeochemModule.jsx", 2], ["src/modules/viewer/importPipelineImpl.js", 4],
-    ["src/modules/viewer/importSolid.js", 1], ["src/modules/viewer/modellingRuns.js", 1], ["src/modules/ViewerModule.jsx", 1]]) {
+    ["src/modules/viewer/importSolid.js", 2], ["src/modules/viewer/modellingRuns.js", 1]]) {
     const hits = [...read(f).matchAll(/[^\n]*#5435 taken down[^\n]*/g)].map((x) => x[0]);
     assert.equal(hits.length, n, `${f}: ${hits.join(" | ")}`);
   }

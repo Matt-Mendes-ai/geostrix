@@ -55,7 +55,7 @@ test("a viewport whose print image cannot be read prints its page image, and is 
 
 test("the export asks before either a PNG or a PDF is made, and a No saves nothing", () => {
   const src = fs.readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  const run = src.slice(src.indexOf("if (!printing) return;"), src.indexOf("}, [printing]);"));
+  const from = src.indexOf("if (!printing) return;"), run = src.slice(from, src.indexOf("}, [printing]);", from)); // #5483: another effect on it comes first
   assert.doesNotMatch(run, /decode\(\)\.catch\(\(\) => null\)/, "a failure is not passed over");
   const read = run.indexOf("decodePrintImages("), ask = run.indexOf("askConfirm("), png = run.indexOf('printing.kind === "png") {'), pdf = run.indexOf("savePDF(");
   assert.ok(read > 0 && ask > read && png > ask && pdf > png, "read, asked, then the two kinds");

@@ -29,7 +29,7 @@ test("wiring: both surface dialogs take the project's basis; the surface commit 
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.equal((g.match(/checked: e\.n > 0, \.\.\.projectKeepsOxide\(e, projectUnits\)/g) || []).length, 2);
   assert.match(g, /const projectUnits = useMemo\(\(\) => \(\{ \.\.\.Object\.fromEntries\(assayElements/);
-  assert.match(g, /const c = e\.symbol === LOI \? readLoiCell\(r\[e\.header\]\)/);
+  assert.match(g, /const cell = e\.symbol === LOI \? readLoiCell\(r\[e\.header\]\)/);
   // the notice names a kept oxide column as kept (it listed every oxide column as converted to the element)
   assert.match(g, /const surfKept = surfOxAll\.filter\(\(\{ e, ox \}\) => unitBasis\(existingUnit\[e\.symbol\] \|\| importStoreUnit\(e\)\)\.oxide === ox\.oxide\);/);
   assert.match(g, /tr\("Oxide columns kept as the oxide, as the project stores them: \{list\}\."/);
