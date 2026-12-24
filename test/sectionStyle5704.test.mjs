@@ -1,7 +1,10 @@
 // #5704 — the Report section is drawn in GeoStrix's own figure style: the figure tokens' colours, legible on paper, intercepts told apart without colour.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildSync } from "esbuild";
 import { FIG_VALUES } from "../src/help/diagrams/figureStyle.js";
 
 const src = readFileSync(new URL("../src/components/SectionReport.jsx", import.meta.url), "utf8");
@@ -26,4 +29,34 @@ test("never colour alone: the second cut-off's bar is wider, in the drawing and 
   assert.match(src, /kind === "bar" \? line\(PAY, 7\) : kind === "high" \? line\(HIGH, 12\)/);
   assert.match(src, /stroke=\{PAPER\} strokeWidth="10"/);
   assert.match(src, /stroke=\{PAPER\} strokeWidth="4\.5"/);
+});
+
+test("the title block goes where the choice says, and the figure grows to hold it", async (t) => {
+  const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
+  mkdirSync(cache, { recursive: true });
+  const dir = mkdtempSync(path.join(cache, "gs-sr5704-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const out = path.join(dir, "sr.bundle.mjs");
+  writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "SectionReport.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
+  const { default: SectionReport } = await import(pathToFileURL(out).href);
+  const React = (await import("react")).default;
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const data = { holes: [{ hole_id: "Z-1", trace: [{ x: 100, y: 0, z: 500, md: 0 }, { x: 130, y: 0, z: 380, md: 124 }] }], section: { ax: 0, ay: 0, bx: 300, by: 0, azimuth: 90, lengthM: 300 } };
+  const draw = (block) => {
+    const svg = renderToStaticMarkup(React.createElement(SectionReport, { data, svgRef: null, geomRef: null, labels: { block, offsets: {} } }));
+    const [, , w, h] = /viewBox="([^"]+)"/.exec(svg)[1].split(" ").map(Number);
+    const rect = /<g data-title-block=""[^>]*><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(svg).slice(1).map(Number);
+    const frame = /<clipPath id="[^"]*"><rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(svg).slice(1).map(Number);
+    const moved = (/<g data-drawing="" transform="translate\(([\d.]+) ([\d.]+)\)"/.exec(svg) || [0, 0, 0]).slice(1).map(Number);
+    return { w, h, b: { x: rect[0], y: rect[1], w: rect[2], h: rect[3] }, f: { x: frame[0] + moved[0], y: frame[1] + moved[1], w: frame[2], h: frame[3] } };
+  };
+  const at = Object.fromEntries(["section", "below", "above", "left", "right"].map((k) => [k, draw(k)]));
+  for (const [k, { w, h, b }] of Object.entries(at)) assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, `${k}: inside the picture`);
+  const on = at.section;
+  assert.ok(on.b.x >= on.f.x && on.b.x + on.b.w <= on.f.x + on.f.w && on.b.y >= on.f.y && on.b.y + on.b.h <= on.f.y + on.f.h, "on the section");
+  assert.ok(at.below.b.y >= at.below.f.y + at.below.f.h, "below");
+  assert.ok(at.above.b.y + at.above.b.h <= at.above.f.y, "above");
+  assert.ok(at.left.b.x + at.left.b.w <= at.left.f.x, "left");
+  assert.ok(at.right.b.x >= at.right.f.x + at.right.f.w, "right");
+  assert.deepEqual(draw(undefined), on, "on the section by default");
 });

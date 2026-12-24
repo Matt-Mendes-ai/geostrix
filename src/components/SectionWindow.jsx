@@ -867,6 +867,11 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             <select value={labels.leaders} onChange={(e) => changeLabels({ leaders: e.target.value })} disabled={labels.mode === "off"} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Leader lines")}>
               <option value="auto">{tr("automatic")}</option><option value="always">{tr("always")}</option><option value="off">{tr("off")}</option>
             </select></label>
+          {report && <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Title block")}
+            {/* TASKS.csv #5704 — where the Report look puts it; a place it was dragged to does not carry to another */}
+            <select value={labels.block || "section"} onChange={(e) => { const { titleblock: _, ...offsets } = labels.offsets; changeLabels({ block: e.target.value, offsets }); }} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Title block")}>
+              <option value="section">{tr("On the section")}</option><option value="below">{tr("Below")}</option><option value="above">{tr("Above")}</option><option value="left">{tr("Left")}</option><option value="right">{tr("Right")}</option>
+            </select></label>}
           <button onClick={() => changeLabels({ offsets: {} })} disabled={!Object.keys(labels.offsets).length} className="gs-btn gs-btn--sm" style={{ opacity: Object.keys(labels.offsets).length ? 1 : 0.5 }}
             title={tr("Put dragged labels back. Drag a label to move it.")}><Undo2 size={14} />{" "}{tr("Reset labels")}</button>
         </span>

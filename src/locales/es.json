@@ -17595,5 +17595,8 @@
   "part outside the section": "parte fuera de la sección",
   "Heights converted from {unit} to metres.": "Alturas convertidas de {unit} a metros.",
   "Check the position: the file is in {unit}, the project in {to}.": "Revise la posición: el archivo está en {unit}, el proyecto en {to}.",
-  "{n} point(s) with no elevation left out.": "{n} punto(s) sin elevación omitido(s)."
+  "{n} point(s) with no elevation left out.": "{n} punto(s) sin elevación omitido(s).",
+  "On the section": "Sobre la sección",
+  "Left": "Izquierda",
+  "Right": "Derecha"
 }
