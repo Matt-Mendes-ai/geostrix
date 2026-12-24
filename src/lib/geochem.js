@@ -801,7 +801,7 @@ function duplicateCheck() {
     return false;
   };
 }
-function groupAssayRowsByHole(assays) {
+export function groupAssayRowsByHole(assays) {
   const byHole = new Map();
   const isDuplicate = duplicateCheck();
   const stats = { duplicatesSkipped: 0, overlappingRows: 0, negativeValues: 0 };

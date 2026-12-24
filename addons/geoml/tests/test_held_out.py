@@ -114,6 +114,42 @@ def test_a_failed_training_is_a_failure_not_an_eligibility_problem():
     assert r.get("unavailable") == "failed", r
     assert "synthetic training failure" in r.get("message", ""), r
 
+
+def test_the_apps_own_plan_is_what_the_test_trains_on():
+    # #5579: DH-1..DH-9 with the unit; GeoStrix holds back DH-4 and DH-8, trains on the rest and on DH-9, which the run itself left out
+    seen = {}
+    keep = models._domain_train
+    models._domain_train = lambda geoml, p, holes, progress: seen.update(p) or {"model": None}
+    try:
+        ivs = [iv(f"DH-{i}", a, b, v) for i in range(1, 10) for a, b, v in ((0, 50, "A"), (50, 100, "B"))]
+        p = params([f"DH-{i}" for i in range(1, 9)], [r for r in ivs if r["hole_id"] != "DH-9"])
+        p.update(train_spacing=11.8, inducing_spacing=94, focus_spacing=2.5, focus_other=1500, held_out_plan=dict(
+            train=["DH-1", "DH-2", "DH-3", "DH-5", "DH-9"], test=["DH-4"], held=2, train_spacing=12, inducing_spacing=96,
+            extra=dict(collars=[collar("DH-9")], survey=[], intervals=[r for r in ivs if r["hole_id"] == "DH-9"])))
+        r = check(p)
+    finally:
+        models._domain_train = keep
+    assert (seen["train_spacing"], seen["inducing_spacing"]) == (12, 96) and "focus_other" not in seen, seen
+    trained = sorted({str(x["hole_id"]) for x in seen["intervals"]})
+    assert trained == ["DH-1", "DH-2", "DH-3", "DH-5", "DH-9"] == sorted(c["hole_id"] for c in seen["collars"]), trained
+    assert SCORED == [["DH-4"]], SCORED
+    assert (r["holes_left_out"], r["holes_scored"], r["holes"], r["own_plan"]) == (2, 1, 8, True), r
+    assert (p["train_spacing"], p["focus_other"]) == (11.8, 1500), p  # the run's own request is untouched
+
+
+def test_a_hole_both_trained_and_held_back_is_refused():
+    ivs = [iv(f"DH-{i}", a, b, v) for i in range(1, 5) for a, b, v in ((0, 50, "A"), (50, 100, "B"))]
+    p = params([f"DH-{i}" for i in range(1, 5)], ivs)
+    p["held_out_plan"] = dict(train=["DH-1", "DH-4"], test=["DH-4"], held=1, train_spacing=5, inducing_spacing=40)
+    r = check(p)
+    assert r.get("unavailable") == "failed" and "both" in r["message"], r
+
+
+def test_the_plan_does_not_train_the_kept_model_again():
+    p = params(["DH-1"], [iv("DH-1", 0, 50, "A")])
+    assert models._training_key("domain", p) == models._training_key("domain", {**p, "held_out": True, "held_out_plan": {"train": []}})
+
+
 if __name__ == "__main__":
     stand_ins()
     failed = 0
