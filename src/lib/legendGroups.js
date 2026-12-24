@@ -11,7 +11,7 @@ import { assayBarScale, mineralBarScale, barLegendGroup, mineralBarColour } from
 import { slicesModule } from "./viewer/slicesRegistry.js"; // TASKS.csv #3990 — the slices' module when loaded (it is, while a layer draws in slices)
 import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium } from "./layers.js";
 import { STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS } from "./mapLayers.js"; // TASKS.csv #1437
-import { legendScale, clippedEnds } from "./legendScale.js";
+import { legendScale, clippedEnds, distinctBoundFormat } from "./legendScale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #3719 (g) — the unsampled group's two words follow the language
 import { displayUnitOf, toDisplay } from "./displayUnits.js"; // TASKS.csv #3236
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #2218; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
@@ -129,7 +129,9 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
     // TASKS.csv #3236 - the unit the project shows this element in (displayUnits), the classes' limits converted; else #3305's % for a ppm element of percent-sized grades
     const shown = displayUnitOf({ displayUnits }, sym, unitOf[sym]), chosen = !!unitOf[sym] && shown !== unitOf[sym];
     const pct = !chosen && ppmAsPercent(assays, sym, unitOf[sym]); // #3305
-    const unit = chosen ? shown : pct ? "%" : unitOf[sym] ? gradeUnitLabel(sym, unitOf[sym]) /* #3586 — g/t for Au / Ag / Pt / Pd stored in ppm, in every tool */ : "", fmt = chosen ? (v) => fmtLegendValue(toDisplay(v, unitOf[sym], shown)) : pct ? (v) => fmtLegendValue(v / 1e4) : fmtLegendValue;
+    const unit = chosen ? shown : pct ? "%" : unitOf[sym] ? gradeUnitLabel(sym, unitOf[sym]) /* #3586 — g/t for Au / Ag / Pt / Pd stored in ppm, in every tool */ : "", conv = chosen ? (v) => toDisplay(v, unitOf[sym], shown) : pct ? (v) => v / 1e4 : (v) => v;
+    // TASKS.csv #5646 — limits of 1,250 and 1,254 ppm read "0.125-0.125 %": as many digits as tell the limits apart, in the unit shown
+    const limits = [...(style?.breaks || []).map((b) => b.max), style?.minCutoff].filter(Number.isFinite), apart = distinctBoundFormat(limits.map(conv), fmtLegendValue), fmt = (v) => apart(conv(v));
     const items = style?.breaks?.length
       ? style.breaks.map((b, i) => {
         const lo = i ? style.breaks[i - 1].max : null;

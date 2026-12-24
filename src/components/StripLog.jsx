@@ -38,6 +38,7 @@ const headerSize = (label) => Math.max(7, Math.min(10.5, (TRACK_W - 8) / (String
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { fmtSig3 as fmtLegendValue } from "../lib/numberFormat.js"; // TASKS.csv #3713 - the 3D legend's number words
+import { distinctBoundFormat } from "../lib/legendScale.js"; // TASKS.csv #5646
 import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 — the subset Exo 2 inside the figure
 import { localDate } from "../lib/localDate.js";
@@ -241,7 +242,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   // TASKS.csv #3713 — the sheet explains its own hatch: a density bar drawn from a regression (hatched) against a measured one (solid) has a two-line key under the tracks, in the figure itself (so Add to Layout and the exports carry it)
   const calcBars = tracks.filter((t) => t.kind === "bar" && t.methodOf), hasCalc = calcBars.some((t) => t.rows.some((r) => isCalculatedMethod(t.methodOf(r)))), hasMeasured = calcBars.some((t) => t.rows.some((r) => !isCalculatedMethod(t.methodOf(r))));
   // TASKS.csv #3713 — each assay bar's colour classes, as the 3D View's legend words them: 'Au (ppm): ≤ 0.1 | 0.1–0.5 | > 0.5', one key row per element, in the figure
-  const classKeys = (assayClasses ? tracks.filter((t) => t.kind === "assaybar" && t.sym) : []).flatMap((t) => { const br = assayClasses(t.sym); if (!br?.length) return []; const u = elementUnits[t.sym] || "ppm"; return [{ sym: t.sym, label: `${t.sym} (${u})`, classes: br.map((b, i) => ({ color: b.color, text: i === 0 ? `≤ ${fmtLegendValue(b.max)}` : i === br.length - 1 ? `> ${fmtLegendValue(br[i - 1].max)}` : `${fmtLegendValue(br[i - 1].max)}–${fmtLegendValue(b.max)}` })) }]; });
+  const classKeys = (assayClasses ? tracks.filter((t) => t.kind === "assaybar" && t.sym) : []).flatMap((t) => { const br = assayClasses(t.sym); if (!br?.length) return []; const u = elementUnits[t.sym] || "ppm"; const word = distinctBoundFormat(br.map((b) => b.max), fmtLegendValue); /* #5646 — close limits stay apart, as in the 3D View */ return [{ sym: t.sym, label: `${t.sym} (${u})`, classes: br.map((b, i) => ({ color: b.color, text: i === 0 ? `≤ ${word(b.max)}` : i === br.length - 1 ? `> ${word(br[i - 1].max)}` : `${word(br[i - 1].max)}–${word(b.max)}` })) }]; });
   // TASKS.csv #4189 (Kendal review) — with two element tracks an element's key ran past the drawing, its last classes cut off: the classes wrap
   // at the figure's width (keyLayout), each key taking as many 16 px rows as it needs
   const figW = DEPTH_COL_W + tracks.length * TRACK_W + 40;

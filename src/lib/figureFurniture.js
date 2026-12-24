@@ -46,10 +46,10 @@ export function furnitureLayout(furniture, width, { fontSize = 11, pad = 10, tex
     if (k.title) { y += lineH; items.push({ type: "text", x, y, text: k.title, size: ks, weight: 600, fill: text }); x += k.title.length * CHAR_W * ks + 10; }
     else y += lineH;
     for (const it of k.items) {
-      const label = String(it.label ?? ""), w = sw + 4 + label.length * CHAR_W * ks + 12;
+      const label = String(it.label ?? ""), lead = it.shape === "none" ? 0 : sw + 4, w = lead + label.length * CHAR_W * ks + 12;
       if (x > pad && x + w > pad + usable) { x = pad; y += lineH; }
-      items.push({ type: "swatch", x, y: y - sw + 1, w: sw, h: sw, fill: it.color || "#999999", shape: it.shape || "box", ...(it.pattern ? { overlay: it.pattern } : {}) }); // overlay: #1995, a pattern fill drawn over the colour
-      items.push({ type: "text", x: x + sw + 4, y, text: label, size: ks, weight: 400, fill: text });
+      if (lead) items.push({ type: "swatch", x, y: y - sw + 1, w: sw, h: sw, fill: it.color || "#999999", shape: it.shape || "box", ...(it.pattern ? { overlay: it.pattern } : {}) }); // overlay: #1995, a pattern fill drawn over the colour
+      items.push({ type: "text", x: x + lead, y, text: label, size: ks, weight: 400, fill: text });
       x += w;
     }
   }
@@ -156,6 +156,7 @@ export function levelPlanFurniture(legend = []) {
 
 // TASKS.csv #2523 (review #2486) — a section's exported PNG / SVG carried no key: the grouped legend rows (lib/sectionLegend.js
 // groupSectionLegend: [heading, null, { heading: true }] then [label, colour, { pattern }?]) as one key per group, notes left out
+// but those marked keep (#5646, "below X hidden"): a line of text in its group, no swatch
 export function sectionKeyFurniture(rows = [], { maxPerKey = 40 } = {}) {
   const keys = [];
   let cur = null;
@@ -163,6 +164,7 @@ export function sectionKeyFurniture(rows = [], { maxPerKey = 40 } = {}) {
     if (!r) continue;
     const [label, color, opt] = r;
     if (opt?.heading) { cur = { title: String(label), items: [] }; keys.push(cur); continue; }
+    if (opt?.note && opt.keep && cur) cur.items.push({ label: String(label), shape: "none" });
     if (opt?.note || color == null) continue;
     if (!cur) { cur = { title: "Legend", items: [] }; keys.push(cur); }
     cur.items.push({ label: String(label), color, ...(opt?.pattern ? { pattern: opt.pattern } : {}) });
