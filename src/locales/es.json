@@ -1544,7 +1544,7 @@
   "Hole ID \"{id}\" appears {count} times in collars — duplicate import, or a genuine re-drill sharing a name?": "El ID de sondaje «{id}» aparece {count} veces en los collares — ¿importación duplicada, o una reperforación real con el mismo nombre?",
   "{unique} holes ({unique2}) share essentially the same collar location (within 1m) — check for a duplicate import or a coordinate entry error.": "{unique} sondajes ({unique2}) comparten prácticamente la misma ubicación de collar (a menos de 1 m) — revise si hay una importación duplicada o un error al ingresar coordenadas.",
   "Survey row references hole \"{hole_id}\", which has no matching collar — this hole cannot be desurveyed and won't render.{v}": "Una fila de survey hace referencia al sondaje «{hole_id}», que no tiene collar — este sondaje no se puede calcular (desurvey) y no se dibujará.{v}",
-  "Survey station has an invalid depth ({depth}).": "Una estación de survey tiene una profundidad inválida ({depth}).",
+  "Survey station depth {depth} invalid: left out.": "Profundidad de estación {depth} no válida: se omite.",
   "Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.": "El azimut del survey {azimuth}° está fuera de 0–360° @ {depth} m.",
   "Survey dip {dip}° is outside -90–90° @ {depth}m.": "La inclinación del survey {dip}° está fuera de -90–90° @ {depth} m.",
   "Two survey stations at the same depth ({depth}m) — only one will be used.": "Dos estaciones de survey a la misma profundidad ({depth} m) — solo se usará una.",

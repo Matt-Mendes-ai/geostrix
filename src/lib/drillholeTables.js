@@ -30,7 +30,19 @@ const cell = (v) => (typeof v === "number" && !Number.isFinite(v) ? "" : v ?? ""
 const mm = (v, places = 3) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10 ** places) / 10 ** places : cell(v));
 const coord = (v) => mm(v, Math.abs(v) <= 360 ? 8 : 3);
 const negDown = (d) => (Number.isFinite(d) ? -d : "");
-const rest = (r, skip) => Object.fromEntries(Object.entries(r).filter(([k, v]) => !k.startsWith("_") && !skip.has(k) && v !== undefined).map(([k, v]) => [k, cell(typeof v === "object" && v !== null ? JSON.stringify(v) : v)]));
+// the row's other fields, beside the table's own columns. TASKS.csv #5562 — one named like a column is written as <name>_file (as the
+// collars' fields are, #3613): it replaced the real value
+const rest = (r, skip, row = {}) => {
+  const taken = new Set(Object.keys(row).map((k) => k.toLowerCase())), out = {};
+  for (const [k, v] of Object.entries(r)) {
+    if (k.startsWith("_") || skip.has(k) || v === undefined) continue;
+    let name = k;
+    while (taken.has(name.toLowerCase()) || (name !== k && (name in r || name in out))) name = `${name}_file`;
+    out[name] = cell(typeof v === "object" && v !== null ? JSON.stringify(v) : v);
+  }
+  return out;
+};
+const withRest = (row, r, skip) => ({ ...row, ...rest(r, skip, row) });
 
 // TASKS.csv #3613 — the collar's own fields (collar.attrs) as one column each, the same columns on every row; #3615 — epsg: the project's CRS as a column, which the importer reads back, so the table set
 // opens with no question
@@ -42,23 +54,22 @@ export function collarTableRows(collars, { epsg = null, dataCredit = "" } = {}) 
 }
 export function surveyTableRows(survey) {
   const skip = new Set(["hole_id", "depth", "azimuth", "dip"]);
-  return (survey || []).map((s) => ({ hole_id: s.hole_id, depth: mm(s.depth), azimuth: cell(s.azimuth), dip: negDown(s.dip), ...rest(s, skip) }));
+  return (survey || []).map((s) => withRest({ hole_id: s.hole_id, depth: mm(s.depth), azimuth: cell(s.azimuth), dip: negDown(s.dip) }, s, skip));
 }
 export function layerTableRows(key, rows) {
   const valueCol = LAYER_COLUMNS[key]?.[0] || "value";
   if (key === "structure") {
     const skip = new Set(["hole_id", "depth", "value", "dip", "azimuth", "alpha", "beta", "structure_id", "overturned"]);
-    return (rows || []).map((r) => ({ hole_id: r.hole_id, depth: mm(r.depth), [valueCol]: cell(r.value), dip: cell(r.dip), dip_direction: cell(r.azimuth), alpha: cell(r.alpha), beta: cell(r.beta), structure_id: cell(r.structure_id), overturned: r.overturned ? "Y" : "", ...rest(r, skip) }));
+    return (rows || []).map((r) => withRest({ hole_id: r.hole_id, depth: mm(r.depth), [valueCol]: cell(r.value), dip: cell(r.dip), dip_direction: cell(r.azimuth), alpha: cell(r.alpha), beta: cell(r.beta), structure_id: cell(r.structure_id), overturned: r.overturned ? "Y" : "" }, r, skip));
   }
   const skip = new Set(["hole_id", "from", "to", "depth", "value", "extra"]);
-  return (rows || []).map((r) => ({
+  return (rows || []).map((r) => withRest({
     hole_id: r.hole_id,
     ...(r.from !== undefined || r.to !== undefined ? { from: mm(r.from), to: mm(r.to) } : {}),
     ...(r.depth !== undefined ? { depth: mm(r.depth) } : {}),
     [valueCol]: cell(r.value),
     ...(r.extra !== undefined ? { [key === "mnlgy" ? "pct" : "extra"]: cell(r.extra) } : {}),
-    ...rest(r, skip),
-  }));
+  }, r, skip));
 }
 export function layerTableFileName(key) {
   return `${LAYER_COLUMNS[key]?.[1] || String(key).replace(/[^\w-]+/g, "_").toLowerCase() || "layer"}.csv`;
@@ -76,7 +87,7 @@ export function assayTableRows(assays, assayElements = []) {
   return (assays || []).map((r) => {
     const row = { hole_id: r.hole_id, from: mm(r.from), to: mm(r.to) };
     for (const s of els) { const v = r.values?.[s], q = Number.isFinite(v) ? qualifierOf(r, s) : null; row[`${s}_${unitTag(unit[s])}`] = v == null ? "" : q === "<" ? `<${reportedLimit(v, 12)}` : q === ">" ? `>${v}` : cell(v); }
-    return { ...row, ...rest(r, skip) };
+    return withRest(row, r, skip);
   });
 }
 // a custom layer's file: its own name, made safe, under custom_
