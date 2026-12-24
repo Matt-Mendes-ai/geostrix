@@ -73,3 +73,12 @@ test("the warning: a shell cut from the floor is to be checked, not called too l
   assert.deepEqual(said(sheet), ["Sharp edges: this shell is likely too large."]);
   assert.deepEqual(said(gradual), []);
 });
+
+test("the reason for the cut-off (#5576): the low end of the body's grades where it was read from the floor, the best split elsewhere", () => {
+  const why = (D) => autoGradeShell(D).reasons.find((r) => r.field === "cutoff").text;
+  for (const D of [lens, flagged(lens)]) {
+    const r = autoGradeShell(D), c = r.values.cutoff, text = why(D);
+    assert.equal(text, `Cut-off ${c} %: the low end of the body's grades, above the detection floor (${Math.round(100 * r.values.shareAbove)} % of the sampled length is above it, in ${r.values.holesAbove} holes).`);
+  }
+  for (const D of [sheet, gradual, flagged(gradual)]) assert.match(why(D), /^Cut-off [\d.]+ %: where these grades split best into a low background and a higher group \(/);
+});

@@ -13115,6 +13115,7 @@
   "All the grades are the same: there is nothing to separate into a shell.": "كل القيم متساوية: لا شيء يمكن فصله في غلاف.",
   "Only one hole has grades above the cut-off ({c}): a shell around one hole would be a guess.": "ثقب واحد فقط فيه قيم فوق حد القطع ({c}): الغلاف حول ثقب واحد سيكون تخمينًا.",
   "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).": "حد القطع {c}: حيث تنقسم هذه القيم على أفضل وجه إلى خلفية منخفضة ومجموعة أعلى ({p} % من الطول المعاين فوقه، في {h} ثقوب).",
+  "Cut-off {c}: the low end of the body's grades, above the detection floor ({p} % of the sampled length is above it, in {h} holes).": "حد القطع {c}: الحد الأدنى لقيم الجسم، فوق أرضية الكشف ({p} % من الطول المعاين فوقه، في {h} ثقوب).",
   "The grades do not split clearly into two groups: check this cut-off against your geology, or choose one yourself.": "لا تنقسم القيم بوضوح إلى مجموعتين: قارن حد القطع هذا بجيولوجيتك أو اختر حدًا بنفسك.",
   "Shell cells {x} m: about a quarter of the median spacing between drill sites ({s} m), so the shell bends between holes, not only at them.": "خلايا الغلاف {x} م: نحو ربع التباعد الوسيط بين مواقع الحفر ({s} م)، لينحني الغلاف بين الثقوب لا عندها فقط.",
   "The drill sites are too few or too close to measure their spacing: the shell keeps its own cell size.": "مواقع الحفر قليلة أو متقاربة جدًا لقياس تباعدها: يحتفظ الغلاف بحجم خليته الخاص.",

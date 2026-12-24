@@ -157,8 +157,9 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   if (problems.length) return autoResult(null, [], notes, problems);
 
   const reasons = [];
-  reasons.push(because("cutoff", "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).",
-    { c: `${cText} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
+  const seen = { c: `${cText} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove };
+  reasons.push(onFloor ? because("cutoff", "Cut-off {c}: the low end of the body's grades, above the detection floor ({p} % of the sampled length is above it, in {h} holes).", seen) // TASKS.csv #5576
+    : because("cutoff", "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).", seen));
   if (floor) notes.push(say("{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.", { p: fmtNum(100 * floor.share, { maximumFractionDigits: 0 }), f: `${fmtNum(floor.floor, { maximumSignificantDigits: 3 })} ${unit}`.trim() }));
   const edge = edgeSharpness(pts, cutoff), sharp = edge.sharp && (onFloor || split.clear); // #5542 — a sharp-edged body
   if (sharp) notes.push(onFloor ? say("Sharp edges: check this shell against the holes.") : say("Sharp edges: this shell is likely too large.")); // the interpolated grade fades out past the edge; cut at the body's own lower edge the shell can be too small too
