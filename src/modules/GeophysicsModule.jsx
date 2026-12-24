@@ -79,6 +79,7 @@ import { idwGridToRasterInput, gridValuesToRasterInput, snappedGridExtent, uniqu
 import { surveySplineRequest, splineFinish, gridMethodTag } from "../lib/surveyGrid.js"; // TASKS.csv #2846
 import { useMcpGrid } from "../components/useMcpGrid.js"; // TASKS.csv #4093 (batch 5) — grid_survey
 import { gridSurveyAsync } from "../lib/surveyGridClient.js"; // #2846 — minimum curvature in a worker
+import { lineLevelNote } from "../lib/geophysLineLevels.js"; // TASKS.csv #5606
 import { idwGridAsync } from "../lib/idwGridClient.js"; // TASKS.csv #3444 — IDW in a worker, with progress and Cancel
 import { MINCURV_MAX_CELLS, SPLINE_MAX_CELLS } from "../lib/sampleGrid.js"; // #2846
 import { hillshadeToRasterInput, terrainDerivativeToRasterInput, autoZFactor, earlierDerivatives } from "../lib/hillshade.js"; // derivatives: TASKS.csv #797; autoZFactor: #2460; earlierDerivatives: #1764
@@ -2964,7 +2965,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                     const howText = idwMethod === "mincurv" ? tr(" Minimum curvature, tension {t} ({it} iterations).", { t: idwTension, it: (how.iterations ?? 0).toLocaleString() })
                       : idwMethod === "spline" ? tr(" Spline: fitted to {pts} block median(s) {b} m across; damping {d} chosen by cross-validation, R² {r} on the held-out blocks.", { pts: (how.splinePoints ?? 0).toLocaleString(), b: Math.round(how.blockM ?? idwCellSize), d: how.damping == null ? tr("none") : String(how.damping), r: Number.isFinite(how.cvR2) ? how.cvR2.toFixed(2) : "–" })
                       : potential ? tr(" Derivatives of an IDW grid show the station pattern (a bull's-eye at each station): grid with minimum curvature for derivatives.") : "";
-                    setError({ info: true, text: kept + howText + where }); // where: #2075
+                    setError({ info: true, text: kept + howText + where + (potential ? lineLevelNote(pts, geophysSurveys?.[idwKey]?.units) : "") }); // where: #2075; lines: #5606
                     } finally { pj.end(); } // TASKS.csv #3953
                   }}
                 >{tr("Generate raster")}</button>

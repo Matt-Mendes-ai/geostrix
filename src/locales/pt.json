@@ -17496,5 +17496,7 @@
   "E {e}, N {n} ({d} nT)": "E {e}, N {n} ({d} nT)",
   "Leave out of this run": "Deixar fora desta execução",
   "Plan at elevation {z} m": "Planta na cota {z} m",
-  "West–east section, northing {y}": "Seção oeste–leste no norte {y}"
+  "West–east section, northing {y}": "Seção oeste–leste no norte {y}",
+  "{list}: off the neighbouring lines. Levelling error unless rock runs along it; not corrected.": "{list}: fora do nível das linhas vizinhas. Erro de nivelamento, salvo se uma rocha seguir a linha; não corrigido.",
+  "{list}: off the neighbouring lines. Levelling errors unless rock runs along them; not corrected.": "{list}: fora do nível das linhas vizinhas. Erros de nivelamento, salvo se uma rocha seguir essas linhas; não corrigido."
 }

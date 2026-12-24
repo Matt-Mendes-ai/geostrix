@@ -17496,5 +17496,7 @@
   "E {e}, N {n} ({d} nT)": "E {e}، N {n} ({d} nT)",
   "Leave out of this run": "استبعادها من هذا التشغيل",
   "Plan at elevation {z} m": "مسقط أفقي عند المنسوب {z} م",
-  "West–east section, northing {y}": "مقطع غربي–شرقي عند الإحداثي الشمالي {y}"
+  "West–east section, northing {y}": "مقطع غربي–شرقي عند الإحداثي الشمالي {y}",
+  "{list}: off the neighbouring lines. Levelling error unless rock runs along it; not corrected.": "{list}: منزاحة عن الخطوط المجاورة. خطأ تسوية ما لم تمتد صخرة على طول الخط؛ لم يُصحَّح.",
+  "{list}: off the neighbouring lines. Levelling errors unless rock runs along them; not corrected.": "{list}: منزاحة عن الخطوط المجاورة. أخطاء تسوية ما لم تمتد صخرة على طول هذه الخطوط؛ لم تُصحَّح."
 }
