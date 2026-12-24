@@ -171,7 +171,8 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
 
 // TASKS.csv #2014 (review #2013, Woodjam) — true when the hole has no survey rows and no collar azimuth / dip, so its
 // trace is an ASSUMED vertical hole (below). The viewer draws such a hole dashed and says so in its tip, the collar
-// import notice counts them, and Data QC rates each one a warning. The attitude itself stays unknown: surveyAzimuthDipAt
+// import { planInDegrees } from "./planFrame.js"; // TASKS.csv #5623
+import notice counts them, and Data QC rates each one a warning. The attitude itself stays unknown: surveyAzimuthDipAt
 // still returns null for it, so nothing structural (core-orientation maths, alpha / beta picks) is computed from a guess.
 export function holeAttitudeAssumed(collar, survey) {
   if (survey && survey.some((s) => !stationLeftOut(s))) return false; // #4727 — rows with no usable attitude are not a survey
@@ -352,13 +353,9 @@ export function surveyAzimuthDipAt(collar, survey, depth, method) {
 // are generated inside each interval by segmentSamples() and always land on the chosen method's own
 // trajectory, so they can be sampled freely without pulling the result off-method.
 // TASKS.csv #5623 — in latitude / longitude x and y are degrees and depths metres (a 100 m step drew 100 degrees long): there is no path to give,
-// only the collar. store.jsx keeps this to the open project's CRS; the sizes worked out from hole spacing read it too.
-let degrees = false;
-export const setPathsInDegrees = (on) => { degrees = !!on; };
-export const pathsInDegrees = () => degrees;
-
+// only the collar (planInDegrees: the open project's CRS, kept by store.jsx, #5569).
 export function desurveyHole(collar, survey, method) {
-  if (degrees) return [];
+  if (planInDegrees()) return [];
   const m = normalizeDesurveyMethod(method);
   const withI = stationsWithInclination(collar, survey, true);
   if (!withI.length) return [];

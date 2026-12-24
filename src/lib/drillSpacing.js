@@ -1,4 +1,4 @@
-import { pathsInDegrees } from "./desurvey.js"; // TASKS.csv #5623
+import { planInDegrees } from "./planFrame.js"; // TASKS.csv #5623
 // TASKS.csv #2517 (review #2486, WA lithium) / #2343 — the section tool opened at ±100 m on a 25 m drill grid: eight drill lines stacked on
 // one plane, one dipping pegmatite sheet read as four. The default Buffer is half the drill spacing, measured from the collars: collars
 // within siteM of each other are one drill site (a fan from one pad or an underground cuddy counts once, so fans do not give 0 m), and the
@@ -7,7 +7,7 @@ import { pathsInDegrees } from "./desurvey.js"; // TASKS.csv #5623
 // collars [{ x, y }] -> { sites, spacing, buffer } | null (fewer than 3 sites, or no usable spacing)
 const NONE = []; // #2798 — no array per empty cell
 export function drillSiteSpacing(collars, { siteM = 2, minBuffer = 2, maxBuffer = 100 } = {}) {
-  if (pathsInDegrees()) return null; // TASKS.csv #5623 — degrees are not metres: the default size
+  if (planInDegrees()) return null; // TASKS.csv #5623 — degrees are not metres: the default size
   const pts = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y));
   if (pts.length < 3) return null;
   // sites: merge collars within siteM (one pass over a siteM grid)

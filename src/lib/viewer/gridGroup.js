@@ -6,7 +6,7 @@
 // the surface, and the grid had no numbers: a reader could not tell a 50 m cell from a 100 m one or where RL 0 is. With collars that look
 // underground the plane goes to the highest collar (lift) and the walls reach from there to the deepest hole; the edges carry easting,
 // northing and RL labels in the project's own metres (local numbers, no CRS claim).
-import { pathsInDegrees } from "../desurvey.js"; // TASKS.csv #5623
+import { planInDegrees } from "../planFrame.js"; // TASKS.csv #5623
 import * as THREE from "three";
 import { gridWallHeight, drillDepthBelowOrigin } from "./gridDepth.js";
 import { collarsLookUnderground } from "../collarGround.js"; // TASKS.csv #3159: not pitShell.js, which put the pit solver in startup
@@ -42,7 +42,7 @@ export function verticalStep(cell, range) {
 // collar). -> { size, divisions, cx, cy } or null without two collars apart
 const CELLS = [10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000];
 export function autoGridSize(collars) {
-  if (pathsInDegrees()) return null; // TASKS.csv #5623
+  if (planInDegrees()) return null; // TASKS.csv #5623
   const cs = (collars || []).filter((c) => Number.isFinite(Number(c?.x)) && Number.isFinite(Number(c?.y)));
   if (cs.length < 2) return null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

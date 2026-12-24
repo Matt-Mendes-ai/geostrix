@@ -51,7 +51,6 @@ import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
 import { applyHolePatches } from "./drillPlanner/plannedPatches.js"; // TASKS.csv #5170
 import { setUnitsProject } from "./metreUnits.js"; // TASKS.csv #5334
-import { setPathsInDegrees } from "./desurvey.js"; // TASKS.csv #5623
 import { isGeographicCrs } from "./crsDefs.js"; // TASKS.csv #5569
 import { setPlanInDegrees } from "./planFrame.js"; // TASKS.csv #5569
 import { freeProjectName } from "./freeProjectName.js"; // TASKS.csv #5540
@@ -1115,7 +1114,6 @@ export function StoreProvider({ children }) {
   box.unrendered = false; // #5476 — what has been written is in `live` now
   // Setters never change identity, so the first render's table is safe inside []-dependency callbacks.
   setUnitsProject(project); // TASKS.csv #5334 — what notices and exports ask before they give a volume or a tonnage
-  setPathsInDegrees(project.crsSet !== false && !project.localGrid && isGeographicCrs(project.epsg)); // TASKS.csv #5623
   const setFields = (vals) => { for (const k of FIELD_KEYS) fieldState[k][1](vals[k]); setSurfaceIds((vals.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null)); /* TASKS.csv #3494 — a load / New starts the model surfaces' undo ids over */ };
 
   const firstCrsRunning = useRef(false);

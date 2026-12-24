@@ -1,7 +1,8 @@
 // TASKS.csv #5623 — in a project in degrees there is no hole path and no size taken from hole spacing. Made-up holes.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { desurveyHole, setPathsInDegrees } from "../src/lib/desurvey.js";
+import { desurveyHole } from "../src/lib/desurvey.js";
+import { setPlanInDegrees as setPathsInDegrees } from "../src/lib/planFrame.js";
 import { drillSiteSpacing } from "../src/lib/drillSpacing.js";
 import { siteSpacingM } from "../src/lib/siteYardstick.js";
 import { autoGridSize } from "../src/lib/viewer/gridGroup.js";
