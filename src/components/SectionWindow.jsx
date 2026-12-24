@@ -867,7 +867,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
               <option value="auto">{tr("automatic")}</option><option value="always">{tr("always")}</option><option value="off">{tr("off")}</option>
             </select></label>
           <button onClick={() => changeLabels({ offsets: {} })} disabled={!Object.keys(labels.offsets).length} className="gs-btn gs-btn--sm" style={{ opacity: Object.keys(labels.offsets).length ? 1 : 0.5 }}
-            title={tr("Put every dragged label back where GeoStrix places it. Drag a label to move it.")}><Undo2 size={14} />{" "}{tr("Reset labels")}</button>
+            title={tr("Put dragged labels back. Drag a label to move it.")}><Undo2 size={14} />{" "}{tr("Reset labels")}</button>
         </span>
         {planAdded.length > 0 && !planning && <span style={{ color: "#2e7d4f" }}>{tr("Added {planAdded} {v} to Targeting.", { planAdded: planAdded.length, v: tr(planAdded.length > 1 ? "planned holes" : "planned hole") })}</span>}
       </div>

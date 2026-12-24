@@ -155,6 +155,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [inclFor, setInclFor] = useState(null); // #3565 — the row whose every 'including' line is listed under the table
   const [minGradeLen, setMinGradeLen] = useKeptState(keptScope, "bi.minGradeLen", 0); // grade × length screening cutoff, e.g. "gram-metres"
   const [includeCutoff, setIncludeCutoff] = useKeptState(keptScope, "bi.includeCutoff", ""); // TASKS.csv #402 — "" = off
+  // TASKS.csv #5669 — a section's Report look draws its intercepts by what this panel is set to
+  useEffect(() => { keptIn(keptScope).set("bi.rule", { sym: symbol, cutoff, includeCutoff, dilution: maxInternalDilution, minLength, cutoffs: cutoffBySymbol.current }); }, [keptScope, symbol, cutoff, includeCutoff, maxInternalDilution, minLength]);
   // TASKS.csv #3747 (Scottie Gold review, nuggety gold) — an optional top cut, stored like the cut-off (blank = uncut, the default): each sample cut to it inside an intercept, the cut grade shown beside the uncut one
   const [topCutKept, setTopCut] = useKeptState(keptScope, "bi.topCut", "");
   const topCutStored = topCutKept !== "" && Number(topCutKept) > 0 ? Number(topCutKept) : null;

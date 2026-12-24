@@ -1,5 +1,5 @@
 import { retryLazy } from "../lib/lazyRetry.js";
-import { scopeOf, shownScope } from "../lib/keptState.js"; // TASKS.csv #5486, #5488
+import { scopeOf, shownScope, keptIn } from "../lib/keptState.js"; // TASKS.csv #5486, #5488
 import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
@@ -5444,7 +5444,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     // to an actual litho unit, tagged as that unit's upper contact, is what #98 needs to feed drawn
     // contacts into 3D surface generation as real interface points later).
     const sectionImgs = await sectionImagesFor(a, b, corridor);
-    openSectionOrSay({ id, title: name, mineralBars, barKeyRows, numberChoices, compare /* #5302 */, section: { ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor }, holes, intervals, points, planes, assayLegend, assayBelow, contacts: [], lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
+    openSectionOrSay({ id, title: name, mineralBars, barKeyRows, numberChoices, compare /* #5302 */, section: { ax: a.x, ay: a.y, bx: b.x, by: b.y, azimuth, corridor }, holes, intervals, points, planes, assayLegend, assayBelow, bestRule: keptIn(scopeOf(getProjectToken())).get("bi.rule") /* #5669 */, contacts: [], lithoUnits: litho_units, unitTags: sectionUnitTags, elevationProfile, elevationProfileWide /* #4612 */, legendItems, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, scatter, scatterCounts, /* #1807 */ sectionImages: sectionImgs, modelBackdrop,
       ghostStrings: (await import("../lib/sectionDigitise.js")).ghostStrings({ id, ax: a.x, ay: a.y, bx: b.x, by: b.y }, sections), /* on use: #903 */ outlineNames: outlineNamesOf(sections) }); // #519; outlineNames: #874
   };
   launchSectionRef.current = launchSection; // #5374

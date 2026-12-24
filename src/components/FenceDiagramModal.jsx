@@ -265,7 +265,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
             {usableSections.length > 0 && <option value="section">{tr("Along a saved section…")}</option>}{/* #1552 */}
           </select>
         </label>
-        {azMode === "through" && <div style={warnNote}>{tr("Holes are joined in the order you tick them, collar to collar in plan, and drawn unfolded along that bent line. Untick and tick again to change the order.")}</div>}{/* #3560 B3 */}
+        {azMode === "through" && <div style={warnNote}>{tr("Holes join in the order ticked, drawn unfolded along that line. Tick again to reorder.")}</div>}{/* #3560 B3 */}
         {azMode === "section" && (
           <label style={rowLabel} title={tr("The section's own line from its start, with the holes mostly inside its corridor (at least half the hole). Tick or untick holes below.")}>{tr("Section")}
             <select value={sectionId} onChange={(e) => pickSection(e.target.value)} style={sel}>

@@ -9,15 +9,16 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes } from "../lib/sectionReport.js";
 
-const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb";
+const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb", PAY = "#d7382f", HIGH = "#6e0b14";
 
 export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null }) {
   const { holes = [], section, elevationProfile = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
   const autoRef = React.useRef(null), dragRef = React.useRef(null);
-  const [drag, setDrag] = React.useState(null); // the title block being dragged: its offset so far
+  const [drag, setDrag] = React.useState(null); // a box or the title block being dragged: { key, off }
   useEffect(() => { if (autoRef.current != null && vExagIn == null) onAutoVE?.(autoRef.current); });
+  const results = React.useMemo(() => reportIntercepts(data.points ? [...data.points, ...(data.assayBelow || [])] : [], data.bestRule), [data.points, data.assayBelow, data.bestRule]);
   if (!section) return null;
   const ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
   const W = 1100, PAD = Math.round(24 * ts), HEAD = Math.round(44 * ts);
@@ -86,28 +87,52 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     return { id: h.id, x: a[0], y: a[1], ang };
   }).filter(Boolean);
 
-  // the title block: project, the side looked from, scale, north, projection and VE, key
+  // TASKS.csv #5669 — the intercepts: a solid bar on the hole for each, a box with the numbers for the best ones
+  const byId = new Map(drawn.map((h) => [h.id, h]));
+  const stretch = (h, from, to) => [h.at(from), ...h.pts.filter((_, i) => { const md = holes.find((o) => o.hole_id === h.id).trace[i].md; return md > from && md < to; }), h.at(to)];
+  const bars = (results?.rows || []).filter((r) => byId.has(r.hole_id)).map((r) => {
+    const h = byId.get(r.hole_id);
+    return { ...r, key: `box:${r.hole_id}|${r.from}`, path: stretch(h, r.from, r.to), highs: r.including.map((i) => stretch(h, i.from, i.to)), mid: h.at((r.from + r.to) / 2) };
+  }).filter((r) => inFrame(r.mid));
+  const wanted = bars.slice(0, labels?.boxes ?? 8).map((r) => {
+    const lines = [r.text, ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: i.text }))];
+    const w = Math.round(Math.max(r.hole_id.length + 2, ...lines.map((l) => l.length)) * fs(6.4) + 16);
+    return { key: r.key, x: r.mid[0], y: r.mid[1], w, h: Math.round(fs(20) + lines.length * fs(15)), bar: densify(r.path, 6), id: r.hole_id, lines };
+  });
+
+  // the title block: project, the side looked from, scale, projection and VE, key
   const look = az - 90;
   const corridor = section.corridor ? tr("±{corridor} m from the line", { corridor: Math.round(section.corridor * unitM) }) : null;
   const facts = [project?.crsSet === false ? null : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), corridor].filter(Boolean);
   const keys = [
     ["hole", tr("Drill hole")],
-    drawn.some((h) => h.projected) && ["projected", tr("Projected from further off")],
-    drawn.some((h) => h.assumed.length) && ["assumed", tr("Path assumed (no survey)")],
+    drawn.some((h) => h.projected) && ["projected", tr("Projected")],
+    drawn.some((h) => h.assumed.length) && ["assumed", tr("Assumed path")],
     planned.length && ["planned", tr("Planned hole")],
     elevationProfile?.length > 1 && ["ground", tr("Ground surface")],
+    bars.length && ["bar", `≥ ${+results.cutoff.toPrecision(3)} ${results.unit} ${results.sym}`, PAY],
+    results?.includeCutoff != null && bars.some((r) => r.highs.length) && ["bar", `≥ ${+results.includeCutoff.toPrecision(3)} ${results.unit} ${results.sym}`, HIGH],
     ...[...new Map(surfaceTraces.map((s) => [s.name, ["line", s.name, s.color]])).values()],
     ...[...new Map(contacts.map((c) => [c.unit, ["line", c.unit, c.color]])).values()],
   ].filter(Boolean).slice(0, 14);
   const boxW = Math.round(330 * ts), rows = Math.ceil(keys.length / 2);
   const logoH = project?.logo ? fs(44) : 0;
-  const boxH = logoH + fs(132) + rows * fs(19) + (project?.dataCredit ? fs(15) : 0);
-  const taken = [...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts)), ...surfaceTraces.flatMap((s) => s.segs.flatMap((g) => densify([[sx(g[0]), sz(g[1])], [sx(g[2]), sz(g[3])]])))];
+  const noteH = bars.length ? fs(30) : 0;
+  const boxH = logoH + fs(132) + rows * fs(19) + noteH + (project?.dataCredit ? fs(15) : 0);
+  const taken = [...bars.flatMap((r) => densify(r.path, 6)), ...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts)), ...surfaceTraces.flatMap((s) => s.segs.flatMap((g) => densify([[sx(g[0]), sz(g[1])], [sx(g[2]), sz(g[3])]])))];
   const side = fs(48); // the elevation marks' width
   const corner = titleCorner(taken, { w: boxW, h: boxH }, { x: frame.x + side, y: frame.y, w: frame.w - 2 * side, h: frame.h });
   const home = corner || { x: frame.x + frame.w - boxW, y: frame.y + frame.h + 10 };
-  const moved = drag || labels?.offsets?.titleblock || [0, 0];
-  const bpos = { x: home.x + moved[0], y: home.y + moved[1] };
+  const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
+  const bpos = { x: home.x + offsetOf("titleblock")[0], y: home.y + offsetOf("titleblock")[1] };
+  const spots = placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: corner ? [{ ...corner, w: boxW, h: boxH }] : [], taken });
+  const omitted = bars.length - spots.size;
+  const dragProps = (key) => (onMoveLabel && !printing ? {
+    style: { cursor: "move", touchAction: "none" },
+    onPointerDown: (e) => { const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: offsetOf(key) }; },
+    onPointerMove: (e) => { const d = dragRef.current; if (d) setDrag({ key, off: [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k] }); },
+    onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
+  } : {});
   const H = frame.y + frame.h + PAD + (corner ? 0 : boxH + 10);
   const barM = niceStep(boxW * 0.62 / hScale * unitM, 1), barPx = (barM / unitM) * hScale;
   const bcx = bpos.x + boxW / 2;
@@ -116,7 +141,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const keyMark = (kind, x, y, color) => {
     const line = (stroke, width, dash) => <line x1={x} y1={y - fs(4)} x2={x + fs(24)} y2={y - fs(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
     return kind === "hole" ? line(HOLE, 2.6) : kind === "projected" ? line(HOLE, 1.2, "5 4") : kind === "assumed" ? line("#c9d3df", 9) : kind === "planned" ? line(colors.planned, 2, "6 4")
-      : kind === "ground" ? line("#8a5a3b", 2) : line(color || INK, 2);
+      : kind === "bar" ? line(color, 9) : kind === "ground" ? line("#8a5a3b", 2) : line(color || INK, 2);
   };
 
   return (
@@ -158,11 +183,27 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       )))}
       {[[compassName(az + 180), frame.x + 6, "start"], [compassName(az), frame.x + frame.w - 6, "end"]].map(([t, x, anchor]) => <text key={anchor} x={x} y={frame.y + fs(16)} textAnchor={anchor} fontSize={fs(18)} fontWeight="700" fill={INK}>{t}</text>)}
       {data.wrongPaths && wrapText(data.wrongPaths, Math.floor(frame.w / (0.56 * fs(12)))).map((line, i) => <text key={i} x={frame.x + frame.w / 2} y={frame.y + fs(36) + i * fs(15)} textAnchor="middle" fontSize={fs(12)} fill="#8a1c12">{line}</text>)}
+      {bars.map((r) => (
+        <g key={r.key} data-intercept="" clipPath={`url(#${clip})`}>
+          <polyline points={str(r.path)} fill="none" stroke={PAY} strokeWidth="11"><title>{`${r.hole_id}: ${r.text}`}</title></polyline>
+          {r.highs.map((p, i) => <polyline key={i} points={str(p)} fill="none" stroke={HIGH} strokeWidth="11" />)}
+        </g>
+      ))}
+      {wanted.filter((b) => spots.has(b.key)).map((b) => {
+        const at = spots.get(b.key), [dx, dy] = offsetOf(b.key), x = at.x + dx, y = at.y + dy;
+        const lx = x + b.w / 2 > b.x ? x : x + b.w, ly = dx || dy ? Math.max(y + 6, Math.min(y + b.h - 6, b.y)) : at.lead[1];
+        return (
+          <g key={b.key} data-result-box="" {...dragProps(b.key)}>
+            <line x1={lx} y1={ly} x2={b.x} y2={b.y} stroke={INK} strokeWidth="1" />
+            <circle cx={b.x} cy={b.y} r="2.6" fill={INK} />
+            <rect x={x} y={y} width={b.w} height={b.h} fill="#ffffff" stroke={INK} strokeWidth="1" />
+            <text x={x + 8} y={y + fs(15)} fontSize={fs(12)} fontWeight="700" fill={INK}>{b.id}</text>
+            {b.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i ? HIGH : "#1a2028"}>{l}</text>)}
+          </g>
+        );
+      })}
       {pads.map((p) => <circle key={p.ids[0]} cx={p.x} cy={p.y} r={p.ids.length > 1 ? 7 : 5} fill="#6ea8e8" stroke={INK} strokeWidth="1.8"><title>{p.ids.join(", ")}</title></circle>)}
-      <g data-title-block="" style={onMoveLabel && !printing ? { cursor: "move", touchAction: "none" } : undefined}
-        onPointerDown={onMoveLabel && !printing ? (e) => { const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: moved }; } : undefined}
-        onPointerMove={(e) => { const d = dragRef.current; if (d) setDrag([d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k]); }}
-        onPointerUp={() => { if (dragRef.current && drag) onMoveLabel?.("titleblock", drag.map(Math.round)); dragRef.current = null; setDrag(null); }}>
+      <g data-title-block="" {...dragProps("titleblock")}>
         <rect x={bpos.x} y={bpos.y} width={boxW} height={boxH} fill="#ffffff" stroke="#9fb4cf" />
         {project?.logo && <image href={project.logo} x={bpos.x + 12} y={bpos.y + 6} width={boxW - 24} height={logoH - 6} preserveAspectRatio="xMidYMid meet" />}
         <g transform={`translate(0 ${logoH})`}>
@@ -182,6 +223,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           const x = bpos.x + 12 + (i % 2) * (boxW / 2), y = bpos.y + fs(124) + Math.floor(i / 2) * fs(19);
           return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(30)} y={y} fontSize={fs(11)} fill={INK}>{String(label).slice(0, 22)}</text></g>;
         })}
+        {bars.length > 0 && [tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }), omitted > 0 && tr("{n} more not boxed", { n: omitted })].filter(Boolean).map((t, i) => <text key={t} x={bcx} y={bpos.y + fs(128) + rows * fs(19) + i * fs(13)} textAnchor="middle" fontSize={fs(10.5)} fill="#566273">{t}</text>)}
         {project?.dataCredit && <text x={bpos.x + boxW / 2} y={bpos.y + boxH - logoH - fs(7)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{String(project.dataCredit).slice(0, 60)}</text>}
         </g>
       </g>

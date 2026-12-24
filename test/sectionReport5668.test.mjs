@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify } from "../src/lib/sectionReport.js";
+import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes } from "../src/lib/sectionReport.js";
 
 test("ends named by direction, round marks", () => {
   assert.deepEqual([compassName(70), compassName(250), compassName(-5)], ["ENE", "WSW", "N"]);
@@ -32,4 +32,28 @@ test("wiring: the switch is saved in the section's labels, and Layout gets no se
   assert.match(w, /const report = labels\.look === "report";/);
   assert.match(w, /changeLabels\(\{ look: id \}\)/);
   assert.match(w, /legendItems: report \? \[\] : keyRows\(true\)/);
+});
+
+// TASKS.csv #5669 — made-up gold assays in two made-up holes
+const sample = (hole_id, from, to, value) => ({ hole_id, assay: { sym: "Au", from, to, value, u: "ppm" } });
+const PTS = [sample("A", 0, 2, 0.1), sample("A", 2, 4, 1), sample("A", 4, 6, 9), sample("A", 6, 8, 1), sample("A", 8, 10, 0.1), sample("B", 0, 2, 2), sample("B", 2, 4, 0.1)];
+
+test("intercepts by Best intercepts' rule, the including runs inside them, best first", () => {
+  const got = reportIntercepts(PTS, { sym: "Au", cutoff: 0.5, includeCutoff: "5", dilution: 2, minLength: 0 });
+  assert.deepEqual([got.cutoff, got.includeCutoff, got.dilution], [0.5, 5, 2]);
+  assert.deepEqual(got.rows.map((r) => [r.hole_id, r.from, r.to, r.including.map((i) => [i.from, i.to])]), [["A", 2, 8, [[4, 6]]], ["B", 0, 2, []]]);
+  assert.equal(reportIntercepts(PTS, { sym: "Au", cutoff: 0.5, includeCutoff: "", dilution: 2 }).includeCutoff, null);
+  assert.equal(reportIntercepts([], null), null);
+});
+
+test("boxes keep off each other and off the intercepts, leaders off other intercepts; one with no room is left out", () => {
+  const frame = { x: 0, y: 0, w: 600, h: 400 };
+  const item = (key, x, y) => ({ key, x, y, w: 100, h: 40, bar: densify([[x, y - 15], [x, y + 15]], 5) });
+  const items = [item("a", 300, 100), item("b", 340, 110), item("c", 360, 130)];
+  const got = placeBoxes(items, { frame });
+  assert.equal(got.size, 3);
+  const rects = [...got.values()].map((p) => ({ ...p, w: 100, h: 40 }));
+  for (const [i, a] of rects.entries()) for (const b of rects.slice(i + 1)) assert.ok(a.x + 100 <= b.x || b.x + 100 <= a.x || a.y + 40 <= b.y || b.y + 40 <= a.y);
+  for (const r of rects) for (const it of items) assert.ok(!it.bar.some(([x, y]) => x >= r.x && x <= r.x + 100 && y >= r.y && y <= r.y + 40));
+  assert.equal(placeBoxes(items, { frame: { x: 250, y: 60, w: 90, h: 60 } }).size, 0);
 });
