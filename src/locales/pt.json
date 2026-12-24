@@ -17494,7 +17494,6 @@
   "Collar x / y are degrees: re-import.": "Os x / y dos colares são graus: reimporte.",
   "{km} km from the other collars.": "A {km} km dos outros colares.",
   "No data fit kept with this section: run the inversion again to see it.": "Esta seção não guarda o ajuste aos dados: execute a inversão de novo para vê-lo.",
-  "Shown: iteration {k}. Later ones hardly fitted better.": "Mostrada: a iteração {k}. As seguintes quase não ajustaram melhor.",
   "Far from the model: {list}. Some may be good.": "Longe do modelo: {list}. Algumas podem ser boas.",
   "Leave out {n} reading and invert again": "Omitir {n} leitura e inverter de novo",
   "Leave out {n} readings and invert again": "Omitir {n} leituras e inverter de novo",
@@ -17521,5 +17520,6 @@
   "\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it first.": "\"{name}\" cruza a si mesmo ({n} pares de triângulos). Corrija ou reconstrua primeiro.",
   "A setting has changed since this run. Run again to refresh.": "Uma configuração mudou desde que este resultado foi obtido. Execute novamente para atualizá-lo.",
   "{n} left out in 2D": "{n} excluídas em 2D",
-  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "Precisa de duas linhas salvas e posicionadas no projeto (arquivo GPS / de estações, ou dois pontos cada)."
+  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "Precisa de duas linhas salvas e posicionadas no projeto (arquivo GPS / de estações, ou dois pontos cada).",
+  "Shown: iteration {k}. Later ones chased outliers.": "Mostrada: a iteração {k}. As seguintes perseguiam valores atípicos."
 }

@@ -17494,7 +17494,6 @@
   "Collar x / y are degrees: re-import.": "قيم x / y للفوهات درجات: أعد الاستيراد.",
   "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى.",
   "No data fit kept with this section: run the inversion again to see it.": "لا يحتفظ هذا المقطع بمطابقة البيانات: أعد النمذجة العكسية لرؤيتها.",
-  "Shown: iteration {k}. Later ones hardly fitted better.": "المعروض: التكرار {k}. ما بعده لم يحسّن المطابقة إلا قليلًا.",
   "Far from the model: {list}. Some may be good.": "بعيدة عن النموذج: {list}. قد يكون بعضها سليمًا.",
   "Leave out {n} reading and invert again": "استبعاد {n} قراءة وإعادة النمذجة العكسية",
   "Leave out {n} readings and invert again": "استبعاد {n} قراءات وإعادة النمذجة العكسية",
@@ -17521,5 +17520,6 @@
   "\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it first.": "\"{name}\" يتقاطع مع نفسه ({n} زوج مثلثات). أصلحه أو أعد بناءه أولًا.",
   "A setting has changed since this run. Run again to refresh.": "تغيّر إعداد منذ إنتاج هذه النتيجة. شغّل من جديد لتحديثها.",
   "{n} left out in 2D": "{n} مستبعدة في 2D",
-  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "يحتاج إلى خطين محفوظين وموضوعين في المشروع (ملف GPS / المحطات، أو نقطتان لكل خط)."
+  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "يحتاج إلى خطين محفوظين وموضوعين في المشروع (ملف GPS / المحطات، أو نقطتان لكل خط).",
+  "Shown: iteration {k}. Later ones chased outliers.": "المعروض: التكرار {k}. ما بعده لاحق القيم الشاذة."
 }

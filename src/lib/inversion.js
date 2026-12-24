@@ -132,7 +132,7 @@ const say = (key, vars = {}) => ({ text: fill(key, vars), shown: tr(key, vars) }
 const join = (a, b) => (b ? { text: `${a.text} ${b.text}`, shown: `${a.shown} ${b.shown}` } : a);
 export function fitVerdict(result) {
   const chi = result.phi_d / result.target, x = chi.toFixed(2), n = result.iterations;
-  if (chi > 1.5) return { chi, level: "under", ...join(say("Did not reach the target fit (misfit {x}x the target) — the model does not explain the data to the uncertainty you entered. Treat it as unfinished.", { x }), result.fitChoice?.how === "stalled" ? say("Shown: iteration {k}. Later ones hardly fitted better.", { k: result.fitChoice.iteration }) : null) }; // #5598
+  if (chi > 1.5) return { chi, level: "under", ...join(say("Did not reach the target fit (misfit {x}x the target) — the model does not explain the data to the uncertainty you entered. Treat it as unfinished.", { x }), result.fitChoice?.how === "stalled" ? say("Shown: iteration {k}. Later ones chased outliers.", { k: result.fitChoice.iteration }) : null) }; // #5598
   // TASKS.csv #536 — an overshoot by the solver's last step (beta halved past the target) is not the user's
   // uncertainty: the engine now returns an in-band iterate when it has one and says so in fitChoice.
   const fc = result.fitChoice;

@@ -38,7 +38,7 @@ test("the choice belongs to these readings: new data under the same name take it
 
 test("a run that missed the target says which model it shows, also after saving", () => {
   const r = { phi_d: 790, target: 100, iterations: 20, fitChoice: { how: "stalled", iteration: 5, lastPhi: 530, lastIteration: 20 }, cells: { s: [], z: [], ds: [], dz: [], resistivity: [], support: [] } };
-  assert.match(fitVerdict(r).shown, /Treat it as unfinished\. Shown: iteration 5\. Later ones hardly fitted better\./);
+  assert.match(fitVerdict(r).shown, /Treat it as unfinished\. Shown: iteration 5\. Later ones chased outliers\./);
   assert.match(fitVerdict(slimDcipResult(r)).shown, /iteration 5/);
   assert.doesNotMatch(fitVerdict({ ...r, fitChoice: { how: "last" } }).shown, /Shown:/);
 });

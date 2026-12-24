@@ -315,12 +315,16 @@ def test_stalled_run_shows_the_last_model_that_gained():
             t.push(k + 1, p, 1.0 / 2 ** k, [float(k + 1)])
         return t
     phis = [2477, 1544, 1140, 914, 790, 715, 665, 628, 598, 574, 562]
-    c = F.choose(track(phis), stalled=True)
+    few = lambda m: np.r_[np.ones(96), 9.0, 12.0, 11.0, 8.0]  # noqa: E731 - residuals in errors: four readings carry most of the misfit
+    c = F.choose(track(phis), stalled=few)
     assert c["how"] == "stalled" and c["iteration"] == 5 and c["phi"] == 790 and list(c["model"]) == [5.0], c
     assert c["lastPhi"] == 562 and c["lastIteration"] == 11 and not c["overshot"]
     assert F.choose(track(phis))["how"] == "last"  # asked for only by the 2D resistivity run, where it was tested
     for ok in ([900, 400, 180, 98], [900, 400, 180, 60], [900, 400, 200], [900, 500, 160, 145, 135]):  # reached, overshot, still gaining, close to the target
-        assert F.choose(track(ok), stalled=True)["how"] == "last", ok
+        assert F.choose(track(ok), stalled=few)["how"] == "last", ok
+    # where no few readings are why (errors stated too small, or strong structure), an earlier model lost a true body: the last one is shown
+    for r in (np.full(100, 2.8), np.r_[np.full(97, 2.0), 6.5, 7.0, 6.2], np.r_[np.ones(60), np.full(40, 9.0)]):
+        assert F.choose(track(phis), stalled=lambda m: r)["how"] == "last", r[-4:]
 
 
 def test_bad_readings_do_not_stripe_the_section():
