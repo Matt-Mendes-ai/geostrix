@@ -11,10 +11,13 @@ const geoml = { tool: "geoML grade shell", vertices: 10, triangles: 20, element:
 const vein = { tool: "vein/dyke (midplane + thickness field)", target: "V1", construction: "one midplane plus a thickness field", part: "hangingwall", attitudeSource: "fitted", dip: 70.2, dipDir: 95, shape: "planar", rmsOffReferencePlaneM: 2.1, intercepts: 9, trueThicknessMinM: 1, trueThicknessMaxM: 4, trueThicknessMeanM: 2, downholeThicknessMeanM: 3, trueThicknessFromCoreAngle: null, cellSizeM: 5, cellSizeAuto: true, searchRadiusM: 80, searchRadiusAuto: true, gridCoarsened: true, informedNodes: 300, contactResidualRmsM: 0.2, contactResidualMaxM: 0.5, midplaneLooRmsM: 3, midplaneLooMaxM: 9, incoherentSheet: false, minSeparationM: 0.1, pinchOut: true, nominalHwFwLabels: false, domain: null, interceptSet: null, generatedAt: at };
 const explicit = { tool: "explicit surface (thin-plate spline exactly through hand-picked contacts)", picks: 5, sectionLines: 1, sections: ["S1"], lineSpacingM: null, points: 12, mapContacts: [], mapLines: 0, dipGuide: null, drawnLines: 0, importedLines: 0, downholeGuide: null, frame: "elevation over the map", maxMisfitM: 1e-9, marginM: 50, looRmsM: null, looObserved: null, looConstructed: null, looMaxM: null, overshootM: 0, extrapolatedPct: 10, furthestFromInputM: 90, cutAtTerrain: false, builtAt: at, trend: { name: null, ratio: 2, alongAzimuthDeg: 40 } };
 const gempy = { tool: "stratigraphic stack (GemPy)", surface: "U1", sourcePoints: 9, orientations: 2, relation: "erode", resolution: [50, 50, 50], blockCellM: [10, 10, 10], surfaceDetail: 4, gempyRange: 1.7, gempyRangeDefault: null, engineDtype: "float64", gempyRangeMultiplier: null, gempyCO: null, anisotropy: null, searchEllipsoid: { enabled: true, azimuth: 45, dip: 20, major: 200, semiMajor: 100, minor: 50, minSamples: null }, domain: null, clippedToDomain: false, clippedToTopography: false, interceptSet: null, extent: [0, 100, 0, 100, -50, 50], extentOrigin: [5e5, 6e6, 1000], generatedAt: at };
+const envelope = { ...own, minHoles: 2, shellMode: "envelope", shellModeChoice: "envelope", envelope: { probability: 0.5, indicatorAt: 0.5, rangesInSpacings: { major: 4, semi: 3, minor: 1 }, sampleSpacingM: 41.5, maxSamples: 32, areas: [{ dip: 61.2, dipAzimuth: 94, pitch: 90, ellipsoidM: [166, 125, 42], composites: 88, holes: 9 }],
+  clean: { partsDropped: 3, voidsFilled: 1 }, coarsen: 1, trianglesBeforeCoarsening: 900, smoothing: "Taubin, 10 iterations", compositesInside: { n: 120, medianGrade: 0.7134, shareAtCutoff: 0.712 } } }; // TASKS.csv #5451
 const KINDS = {
   "own grade shell": own,
   "own shell, trend": { ...own, anisotropy: trend, searchEllipsoidM: [150, 100, 50] },
   "own shell, kriged, planes, cut by a fault": { ...own, method: "ok", variogram: { nugget: 0.1, sill: 1, range: 120, model: null }, searchPlanes: [null, { dip: 60, dipAzimuth: 90, pitch: null, ratios: { max: 2, int: 2, min: 1 } }], truncatedBy: [{ cutter: "F1", cutterId: "x", at }] },
+  "own shell, envelope": envelope, "own shell, envelope and tight": { ...envelope, shellMode: "envelope and tight", envelope: { ...envelope.envelope, areas: [envelope.envelope.areas[0], null] } }, "own shell, tight": { ...own, shellMode: "tight", shellModeChoice: "auto" }, // #5451
   "own shell, sculpted": { ...own, manuallyEdited: true, manualEditCount: 1, lastManualEditAt: at },
   "geoML grade shell": geoml, "geoML domain model": { tool: "geoML domain model", unit: ["A"], quality: "Standard", startingRangeM: 300, rangeInUseM: null, blocksWithinM: 200, generatedAt: at }, "geoML enclosed body": { tool: "geoML enclosed body", unit: ["A"], model: "implicit", levelPct: 50, volumeM3: 10, bodies: 1 },
   "domain update": { tool: "domain update", from: "Cu shell", element: "Cu", unit: "%", cutoff: 0.5, probability: 0.5, holesFromYear: 2023, newHoles: 3, indicatorSearch: { along: "the domain's own plane", dip: 60, dipAzimuth: 90, axesM: [90, 60, 20] }, sampleSpacingM: 2, cellSizeM: 8, holes: [{ hole_id: "DH-23-001", status: "changed", insideShare: null, outsideShare: 0.2 }], volumeM3: { old: 10, new: 12, added: 3, removed: 1, mesh: null }, seconds: 2, generatedAt: at },
@@ -66,4 +69,25 @@ test("#5448 the own shell's header is as it was, and does not deny a variogram, 
   assert.match(k, /Variogram: \{"nugget":0\.1,"sill":1,"range":120\}/); assert.match(k, /Cut after it was made by: F1/); assert.match(k, /\nNo classification, no dilution/); assert.match(k, /Search planes, one per drilled area: n\/a, \{"dip":60/);
   const edited = text(KINDS["own shell, sculpted"], { manualEdits: { count: 1, edits: [{ kind: "piece", at, action: "removed", piece: 1, piecesBefore: 2, facesBefore: 9, facesAfter: 5 }], volumeAsGeneratedM3: null, volumeNowM3: null } });
   assert.match(edited, /HAND-EDITED AFTER GENERATION/); assert.match(edited, /Method: idw2/); clean(edited, "edited");
+});
+
+test("#5451 an envelope's header names it and its settings, without the search radius and minimum holes it does not use", () => {
+  const t = text(envelope);
+  assert.match(t, /Shell: envelope: each composite counts 1 at or above 0\.5 and 0 below, and the surface is where their interpolation reaches 0\.5\./);
+  assert.match(t, /Envelope search: 4 x 3 x 1 sample spacings of 41\.5 m \| up to 32 samples \| smoothing: Taubin, 10 iterations/);
+  assert.match(t, /Envelope planes, by drilled area: 61\.2 deg towards 94, 166 x 125 x 42 m, 88 composites, 9 holes/);
+  assert.match(t, /Small parts dropped: 3 \| voids filled: 1 \| composites inside: 120, median 0\.713 %, 71 % at or above the cutoff/);
+  assert.match(t, /Method: idw2 on those 1 and 0 values \| cell size: 10 m/);
+  assert.match(t, /Mean grade of the composites inside the shell: 0\.812 %/); assert.match(text(own), /Mean interpolated grade inside the shell: 0\.812 %/);
+  assert.doesNotMatch(t, /search radius:|min distinct holes|[Nn]o anisotropy/);
+  const round = text({ ...envelope, envelope: { ...envelope.envelope, areas: [null] } }); // too few composites for a plane: a sphere
+  assert.doesNotMatch(round, /Envelope planes/); assert.match(round, /No anisotropy/);
+});
+
+test("#5451 a shell that is part envelope keeps the tight areas' settings and says whose they are; a tight one says tight; one saved before says nothing", () => {
+  const both = text(KINDS["own shell, envelope and tight"]);
+  assert.match(both, /Shell: envelope in some drilled areas, tight in the others\. Envelope: each/);
+  assert.match(both, /Method: idw2 \| search radius: 150 m \(tight areas\)/); assert.match(both, /min distinct holes: 2 \(tight areas\)/);
+  assert.match(text(KINDS["own shell, tight"]), /\nShell: tight \(follows the composites at the cutoff\)\nMethod: idw2 \| search radius: 150 m \|/);
+  assert.doesNotMatch(text({ ...own, shellMode: undefined }), /Shell:|nvelope/);
 });

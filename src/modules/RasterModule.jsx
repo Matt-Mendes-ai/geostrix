@@ -152,7 +152,7 @@ export default function RasterModule({ embedded = false } = {}) {
       const f = igrfField(lon, lat, zM / 1000, yr);
       const source = `IGRF-14 for ${filt.date} at ${lat.toFixed(3)}, ${lon.toFixed(3)}, ${Math.round(zM)} m (grid centre)`;
       setFilt((p) => ({ ...p, inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2), igrfSource: source }));
-      setError({ info: true, text: tr("Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Check them against your survey report — the contractor's values win.", { date: filt.date, total: f.total.toFixed(0), inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2) }) });
+      setError({ info: true, text: tr("Filled from IGRF-14 for {date}: {total} nT, inclination {inclination}°, declination {declination}° (true north). Your survey report's values win.", { date: filt.date, total: f.total.toFixed(0), inclination: f.inclination.toFixed(2), declination: f.declination.toFixed(2) }) });
     } catch (e) { setError(failedErr(tr("Couldn't compute the IGRF field."), e)); }
   };
   // TASKS.csv #2560 — a filter's product is drawn as its parent is (lib/eulerPlace.js filteredPlacement)
@@ -659,10 +659,10 @@ export default function RasterModule({ embedded = false } = {}) {
   const noteOf = (e) => {
     if (e.noise) return (<>
       <PaneMsg msg={{ text: e.text, level: "info" }} />
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
+      {e.noise.unknown ? <div title={tr("Uneven or shared band noise, or ground that changes from pixel to pixel.")} style={{ marginTop: 4, fontSize: "var(--font-size-sm)" }}>{tr("Noise: can't be judged here.")}</div> : <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4, fontSize: "var(--font-size-sm)" }}>
         {tr("Noise alone reaches {d}.", { d: e.noise.d })}
         <button type="button" className="gs-btn gs-btn--sm" onClick={() => applyNoise(e.noise)}>{tr("Use {d}", { d: e.noise.d })}</button>
-      </div>
+      </div>}
     </>);
     const first = firstSentence(e.text, 24);
     if (!e.info) return e.more ? <PaneMsg msg={{ text: e.text, level: "error", more: e.more }} /> : { text: e.text, level: "error" }; // #5288 — the raw message behind More

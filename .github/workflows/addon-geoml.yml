@@ -58,6 +58,10 @@ jobs:
       - name: Check probability test
         working-directory: addons/geoml
         run: python tests/test_check_probability.py
+      # TASKS.csv #5381 — with a trend, the ratios used beside those asked for (stand-ins for geoML)
+      - name: Trend ratios test
+        working-directory: addons/geoml
+        run: python tests/test_trend_ratios.py
       # TASKS.csv #5344 — the P10-P90 range holds more of a known truth, and the grade stays the same to the last digit (about a minute)
       - name: P10-P90 range test
         working-directory: addons/geoml

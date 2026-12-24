@@ -1,6 +1,6 @@
 {
   "name": "geostrix",
-  "version": "0.2.37",
+  "version": "0.2.39",
   "description": "Mineral exploration workspace: drillholes, geochemistry, geophysics and 3D modelling",
   "homepage": "https://geostrix.com",
   "author": "Matt Mendes",
@@ -8,10 +8,10 @@
   "main": "electron/main.js",
   "scripts": {
     "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env NODE_ENV=development electron .\"",
-    "build:web": "vite build",
+    "build:web": "node --max-old-space-size=8192 node_modules/vite/bin/vite.js build",
     "build:sidecar": "node python-sidecar/build_sidecar.js",
-    "build": "vite build && electron-builder",
-    "build:dir": "vite build && electron-builder --dir",
+    "build": "npm run build:web && electron-builder",
+    "build:dir": "npm run build:web && electron-builder --dir",
     "build:full": "npm run build:sidecar && npm run build",
     "build:local": "node scripts/build-local.mjs",
     "preview": "vite preview",

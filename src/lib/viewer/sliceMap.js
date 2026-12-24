@@ -47,7 +47,8 @@ export function sliceImage({ cells, lookup, slab, origin, rgb, discrete = false,
   }
   if (u1 < nc - t / 2 || u0 > nc + t / 2) return null; // the slab misses the model
   const cell = Number.isFinite(lookup.minCell) && lookup.minCell > 0 ? lookup.minCell : Math.max(a1 - a0, b1 - b0) / maxTex;
-  const step = Math.max(cell, (a1 - a0) / maxTex, (b1 - b0) / maxTex);
+  // a texel is as fine as the smallest cell (#5495: a 1 m sub-block among 20 m ones fell between the texels), up to maxTex of them
+  const step = Math.max(lookup.smallest > 0 ? Math.min(cell, lookup.smallest) : cell, (a1 - a0) / maxTex, (b1 - b0) / maxTex);
   const width = Math.max(1, Math.ceil((a1 - a0) / step)), height = Math.max(1, Math.ceil((b1 - b0) / step));
   const mean = !discrete && t > cell * 1.01, ns = mean ? Math.min(MAX_SAMPLES, Math.max(2, Math.ceil(t / cell))) : 1;
   const us = Array.from({ length: ns }, (_, k) => (ns === 1 ? nc : nc - t / 2 + ((k + 0.5) * t) / ns));

@@ -12,6 +12,7 @@
 //   decidesBy = the end of the first counted run: a hole can stop a little past it.
 // One interpretation (#5303b): entropyScoreHole sums the ensemble's entropy H (bits) x step down the trace over the same cost: drill where the geology is most uncertain.
 import { holeCost } from "./program.js";
+import { buildVoxelLookup } from "../voxelSample.js"; // #5495
 
 export const STEP_M = 2; // the probable-grade prediction's step (holePrediction.js)
 export const MIN_RUN_M = 10;
@@ -34,6 +35,10 @@ export function blockSampler(b) {
 // block-model cells [{ x, y, z, dx, dy, dz, value }] (world centres, sparse: an absent cell is 0) -> a lookup of the value at a point. The grid is the first cell's.
 function cellIndex(cells, origin) {
   const c0 = cells[0], o = origin || { x: 0, y: 0, z: 0 };
+  if (cells.some((c) => c.dx !== c0.dx || c.dy !== c0.dy || c.dz !== c0.dz)) { // TASKS.csv #5495 — sub-blocks: the block that holds the point, not the first block's grid
+    const { find } = buildVoxelLookup(cells);
+    return { get: (x, y, z) => find(x - o.x, y - o.y, z - o.z)?.value, cell: cells.reduce((m, c) => Math.max(m, c.dx, c.dy, c.dz), 0) };
+  }
   const g = { x: o.x + c0.x - c0.dx / 2, y: o.y + c0.y - c0.dy / 2, z: o.z + c0.z - c0.dz / 2, dx: c0.dx, dy: c0.dy, dz: c0.dz };
   const key = (i, j, k) => i + 4096 + 8192 * (j + 4096 + 8192 * (k + 4096));
   const map = new Map();

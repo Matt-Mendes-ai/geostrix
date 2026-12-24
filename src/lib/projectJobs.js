@@ -89,7 +89,20 @@ export function createProjectJobs(env) {
   }
 
   const running = (key) => [...jobs.values()].filter((j) => !j.ended && !j.gone && !j.landed && (key == null || j.key === key));
-  return { start, projectShown, projectClosed, running };
+
+  // TASKS.csv #5465 — the person chose to lose what is still going or waiting (a change of language): each stops as with a closed project, without
+  // that note, and a waiting note is taken away
+  function drop() {
+    for (const j of running()) {
+      j.gone = new ProjectGoneError(j.label, "dropped");
+      jobs.delete(j.id);
+      j.abort();
+      try { j.cancel?.(); } catch { /* a cancel that throws must not stop the others */ }
+      if (j.held) env.notify?.({ kind: "delivered", label: j.label, project: j.heldIn });
+      wake(j.key);
+    }
+  }
+  return { start, projectShown, projectClosed, running, drop };
 }
 
 // The store's bookkeeping after each render (pure, for the test): `keys` (Map tab id -> project key) gets the shown tab's live key and loses the

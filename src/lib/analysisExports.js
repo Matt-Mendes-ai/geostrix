@@ -16,11 +16,11 @@ import { ASSAY_READING_RULES } from "./provenance.js"; // TASKS.csv #5155
 
 // QAQC — a standard's series, the blanks, the duplicate pairs
 export function qaqcStandardRows(points, standardId, symbol) {
-  return points.map((p) => ({ standard: standardId, hole_id: p.hole_id, from: p.from, to: p.to, [symbol]: p.value, outside_2sd: p.outside2sd, outside_3sd: p.outside3sd }));
+  return points.map((p) => ({ standard: standardId, hole_id: p.hole_id, from: p.from, to: p.to, [symbol]: p.value, ...(p.q ? { qualifier: `${p.q}${p.bound}` } : {}), outside_2sd: p.outside2sd, outside_3sd: p.outside3sd, ...(p.unresolved ? { result: "can't be judged" } : {}) }));
 }
 export function qaqcBlankRows(blanks, symbol, limit) {
   // TASKS.csv #2772 — a blank judged against its own method's limit says the method and that limit
-  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.below ? { qualifier: `<${2 * b.value}` } : {}) /* #4718 */, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.unresolved ? "unresolved" : b.flagged }));
+  return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.below ? { qualifier: `<${2 * b.value}` } : b.above ? { qualifier: `>${b.value}` } : {}) /* #4718 */, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.unresolved ? "can't be judged" : b.flagged }));
 }
 // kindLabels: duplicate type -> its name; limitOf(d): the RPD limit for that pair's type
 export function qaqcDuplicateRows(dups, kindLabels, limitOf) {

@@ -61,7 +61,7 @@ test("#5470 a scene too varied for the window gets no figure", () => {
     const a = shapes.map(() => rnd()), sum = a.reduce((x, y) => x + y);
     wl.forEach((_, i) => { bands[i][p] = shapes.reduce((t, e, k) => t + (a[k] / sum) * e[i], 0) * (1 + 0.001 * gauss()); });
   }
-  assert.equal(noiseDepth(bands, wl), null);
+  assert.deepEqual(noiseDepth(bands, wl), { sigma: null, depth: null });
 });
 
 test("#5470 noise that differs between bands, or is shared by neighbouring bands, gets no figure", () => {

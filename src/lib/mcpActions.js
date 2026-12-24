@@ -281,7 +281,7 @@ export async function runChange(name, args, { getStore, client = "An AI app", to
   // TASKS.csv #3953 — a change that takes a while (a satellite image, a terrain) finishes into the project it was asked in, or not at all
   const job = s.startProjectJob?.({ label: tr("{client}: {what}", { client, what: String(name) }) }) || null;
   let r;
-  try { r = await act(args && typeof args === "object" ? args : {}, s, { getStore, client }); } catch { return { ok: false, error: "The change could not be made." }; } // a stack or a path never goes out
+  try { r = await act(args && typeof args === "object" ? args : {}, s, { getStore, client }); } catch { job?.end(); return { ok: false, error: "The change could not be made." }; } // a stack or a path never goes out
   if (!r?.ok) { job?.end(); return { ok: false, error: String(r?.error || "The change could not be made.").slice(0, 400) }; }
   if (job && !(await landed(job))) return { ok: false, error: "The project this change was asked in was closed before it finished; nothing was changed in another project." }; // #3953
   job?.end();

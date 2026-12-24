@@ -37,6 +37,18 @@ export function useProjectDraft(work, discard) {
 // -> true: keep editing (Escape, or the question taken down)
 const keptFor = async (names) => (await askChoice(tr("{what}: not finished, and not saved.", { what: [...new Set(names)].join(" · ") }), [{ label: tr("Keep editing"), value: "keep", primary: true }, { label: tr("Don't save"), value: "discard" }])) !== "discard";
 const stay = () => {};
+// TASKS.csv #5465 — a change of language re-mounts the app (main.jsx), and unfinished work on screen went with it without a word: the same one question
+// first, naming too what is still running or waiting for its project (a model run's surfaces go into the view, and that view is gone after the
+// re-mount). jobs: { running(): their names, drop(): stop them }. -> true: go ahead. No draft is discarded here: the re-mount does that, and
+// leaveProjectWindows would also drop the files still waiting to be imported, which go on across a re-mount. The windows that hold edits
+// (useLeaveGuard) are modals over the language list, so none can be open.
+export async function mayRemount(jobs) {
+  const names = [...[...drafts].map((d) => d.current.work).filter(Boolean), ...jobs.running()];
+  if (!names.length) return true;
+  if (await keptFor(names)) return false;
+  jobs.drop();
+  return true;
+}
 // #5436 — a form whose fields are kept only by its primary button: touched once anything in it was changed. -> [touch, clear]
 export function useTouchedDraft(name) {
   const [touched, setTouched] = useState(false);

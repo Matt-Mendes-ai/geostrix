@@ -16,7 +16,7 @@ const TYPE_RULES = [
   ["blank", /^(blk|blanks?|bl)(?![a-z])|^(field_?blank|coarse_?blank|pulp_?blank)/],
   // #534 — also the coarse-reject / prep / lab labels exports use ("Coarse reject dup", "Prep Duplicate", "CRD", "Lab rep"): unrecognised,
   // such a row on its original's interval was read as a drill sample (counted twice in grades, missing from QAQC)
-  ["duplicate", /^(dup|duplicate|fd|cd|pd|crd|rep|repeat|field_?dup|coarse_?(dup|rej|reject)|pulp_?(dup|rep)|prep_?dup|lab_?(dup|rep)|rej(ect)?_?dup|twin)/],
+  ["duplicate", /^(dup|duplicate|fd|cd|pd|crd|rep|repeat|field_?dup|coarse_?(dup|rej|reject)|pulp_?(dup|rep)|prep_?dup|lab_?(dup|rep)|rej(ect)?_?dup|twin|l_?(dup|rep)|triplicate|(check|umpire)s?(_(assay|sample|dup|pulp|check)[a-z]*|_?assay)?(?![a-z_]))/],
   ["standard", /^(std|standard|crm|srm|ref|reference|oreas|cert)/],
   ["regular", /^(sample|samp|core|rc|dd|reg|regular|primary|prim|original|orig|routine|drill|norm|normal|assay)/],
 ];

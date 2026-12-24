@@ -12,7 +12,7 @@
 // the evidence was what led to the drilling. All of that is printed with the result.
 import { populations, groupKeyFn, robustZ, defaultPopulations } from "./thresholds.js";
 import { quantileLinear } from "./arrayStats.js"; // TASKS.csv #1114
-import { PATHFINDER_PRESETS } from "./anomalyMap.js";
+import { PATHFINDER_PRESETS, unrankableBelow, notAboveMiddle } from "./anomalyMap.js";
 import { valueIn } from "./geochem.js";
 import { gridValues } from "./gridExport.js";
 
@@ -169,11 +169,17 @@ export function pointEvidence(g, points, { power = 2, maxDistance = 500, maxPoin
   return out;
 }
 
+// an element's robust z per sample within its population -> Map(index -> z); a limit too high to rank has none (#5508)
+function robustZOf(samples, sym, units, keyOf) {
+  const out = new Map(), valueOf = (s) => valueIn(s, sym, units[sym] || "ppm", units), skip = unrankableBelow(samples, sym, { valueOf, keyOf });
+  populations(samples, { valueOf: (s) => (skip.has(s) ? null : valueOf(s)), keyOf }).forEach((p) => p.idx.forEach((i, k) => { const v = robustZ(notAboveMiddle(p, k, samples[i], sym), p.summary); if (v != null) out.set(i, v); }));
+  return out;
+}
 // per-sample values for point evidence: an element's robust z within its medium, or a pathfinder index (mean robust z).
 // TASKS.csv #932 — within medium x source when public and project samples are both loaded.
 export function sampleValues(samples, { kind, symbol, preset, elements }, units) {
   const keyOf = groupKeyFn(defaultPopulations(samples));
-  const z = (sym) => { const out = new Map(); populations(samples, { valueOf: (s) => valueIn(s, sym, units[sym] || "ppm", units), keyOf }).forEach((p) => p.idx.forEach((i, k) => { const v = robustZ(p.values[k], p.summary); if (v != null) out.set(i, v); })); return out; };
+  const z = (sym) => robustZOf(samples, sym, units, keyOf);
   if (kind === "element") { const m = z(symbol); return samples.map((s, i) => ({ x: s.x, y: s.y, value: m.has(i) ? m.get(i) : NaN })); }
   // TASKS.csv #3819 (Scottie Gold review) — 'Orogenic Au index' on a project with only Au was the Au robust z under another name (the 'half of the
   // elements present' rule was half of ONE); an index needs two elements that have a spread, and a sample two of them
@@ -191,7 +197,7 @@ export function indexRecipe(preset, units, elements = null) {
 }
 export function indexReport(samples, preset, units, elements = null, z = null) {
   const r = indexRecipe(preset, units, elements);
-  const zf = z || ((sym) => { const out = new Map(); const keyOf = groupKeyFn(defaultPopulations(samples)); populations(samples, { valueOf: (s) => valueIn(s, sym, units[sym] || "ppm", units), keyOf }).forEach((p) => p.idx.forEach((i, k) => { const v = robustZ(p.values[k], p.summary); if (v != null) out.set(i, v); })); return out; });
+  const zf = z || ((sym) => robustZOf(samples, sym, units, groupKeyFn(defaultPopulations(samples))));
   const maps = new Map(r.present.map((e) => [e, zf(e)]));
   const used = r.present.filter((e) => maps.get(e).size > 0), flat = r.present.filter((e) => !maps.get(e).size);
   return { ...r, used, flat, maps };

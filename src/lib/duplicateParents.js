@@ -4,13 +4,13 @@
 import { sampleTypeClass } from "./qaqcCore.js";
 
 // rows: the file's rows in order; cols: the QC columns (sample_id, sample_type, parent_id) -> Map(file row -> the parent's sample id), empty when the file has a parent column
-export function duplicateParents(rows, cols) {
+export function duplicateParents(rows, cols, typeAs = null) { // typeAs: what the user said an unknown label is
   const out = new Map();
   if (!cols?.sample_id || !cols?.sample_type || cols.parent_id) return out;
   let prev = "";
   for (const r of rows || []) {
     const id = String(r?.[cols.sample_id] ?? "").trim();
-    const kind = sampleTypeClass(String(r?.[cols.sample_type] ?? "").trim());
+    const label = String(r?.[cols.sample_type] ?? "").trim(), kind = sampleTypeClass(typeAs?.[label] || label);
     if (kind === "duplicate") { if (prev && prev !== id) out.set(r, prev); }
     prev = kind === "duplicate" || kind === "blank" || kind === "standard" ? "" : id; // only a sample that is not a QC insert is an original
   }
