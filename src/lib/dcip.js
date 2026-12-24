@@ -153,6 +153,18 @@ function addRhoFromVpI(headers, rows, meta, asked) {
   for (const r of rows) { const v = rhoAt(r, unit === "mA" ? 1 / 1000 : 1); r.RHO = v == null ? "" : String(v); if (v < 0) negative++; }
   return { unit, negative };
 }
+// TASKS.csv #5570 — files whose currents clearly differ (A beside mA is 1,000 times) get their own question: in order of median current,
+// apart where one is more than 30 times the next
+export function groupCurrentNeeds(needs) {
+  const groups = [];
+  let last = 0;
+  for (const n of [...needs].sort((a, b) => a.median - b.median)) {
+    if (!groups.length || n.median > 30 * last) groups.push([]);
+    groups.at(-1).push(n);
+    last = n.median;
+  }
+  return groups;
+}
 // TASKS.csv #5499 — one question per import: the median currents and the resistivities of every file that needs the unit, taken together
 export function joinCurrentNeeds(needs) {
   return needs.reduce((s, x) => ({ iLo: Math.min(s.iLo, x.median), iHi: Math.max(s.iHi, x.median), lo: Math.min(s.lo, x.lo), hi: Math.max(s.hi, x.hi) }), { iLo: Infinity, iHi: -Infinity, lo: Infinity, hi: -Infinity });
