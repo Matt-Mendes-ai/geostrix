@@ -107,7 +107,10 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [zMode, setZMode] = useKeptState(keptScope, "inversion.zMode", ""); // "sensor" | "drape"
   const [sensorHeight, setSensorHeight] = useKeptState(keptScope, "inversion.sensorHeight", "");
   const [zDatum, setZDatum] = useKeptState(keptScope, "inversion.zDatum", "same"); // TASKS.csv #369 — "same" (as the terrain) | "ellipsoidal" | "unknown"
-  const [baseLevel, setBaseLevel] = useKeptState(keptScope, "inversion.baseLevel", "mean"); // TASKS.csv #368 — "none" | "mean" | "plane"
+  const [baseChoice, setBaseLevel] = useKeptState(keptScope, "inversion.baseLevel", ""); // TASKS.csv #368 — "none" | "mean" | "plane"; "" = the default
+  // TASKS.csv #5607 — a raw total field starts on the best-fit plane, which the Fit step advises; an anomaly or gravity on the mean
+  const rawTotal = useMemo(() => method === "mag" && rows.length > 0 && Math.abs(rows.reduce((a, r) => a + r.value, 0) / rows.length) > 10000, [method, rows]);
+  const usualBase = rawTotal ? "plane" : "mean", baseLevel = baseChoice || usualBase;
   const [regStyle, setRegStyle] = useKeptState(keptScope, "inversion.regStyle", "smooth"); // TASKS.csv #769 — "smooth" | "compact"
   const [magModel, setMagModel] = useKeptState(keptScope, "inversion.magModel", "scalar"); // TASKS.csv #770 — "scalar" (induced) | "vector" (remanence possible)
   const [thin, setThin] = useKeptState(keptScope, "inversion.thin", "");
@@ -717,7 +720,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   ]} />}
                 <InResultArea slot={resultSlot}><FitView last={lastResult} method={method} mapSize={resultSlot ? 260 : 78} /></InResultArea>
               </>) } : null}
-              fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, "mean"], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${adv.lower}|${adv.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
+              fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${adv.lower}|${adv.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: every cell at core size. Octree: fine cells near the surface only, 4-6× less memory; exports as a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
