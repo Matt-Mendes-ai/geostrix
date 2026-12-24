@@ -63,7 +63,7 @@ const traces = collars.map((c) => {
 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const text = (n) => String(n.text || n.message || n);
-async function build(target, { limit = true, opts = {}, source = null, search = 250, cell = 15 } = {}) {
+async function build(target, { limit = true, opts = {}, source = null, search = 250, cell = 15, data = {} } = {}) {
   const got = { notices: [], surfaces: [], meshes: [] };
   const base = {
     collars, survey, assays: [], assayElements: [], layers: { litho, alt, vein: [] }, customLayers: [], explicitSurfaces: [], domains: [], lithoGroups: [], modellingCodes: null,
@@ -73,7 +73,7 @@ async function build(target, { limit = true, opts = {}, source = null, search = 
     implicitGroupRef: { current: { add: (m) => { got.meshes.push(m); }, remove: () => {}, children: [] } }, implicitMeshesRef: { current: [] },
     apiToScene: (v) => ({ x: v[0], y: v[2], z: -v[1] }), sceneToApi: (p) => ({ x: p.x, y: -p.z, z: p.y }), originRef: { current: { x: 1150, y: 2150, z: 0 } },
     trendWarp: () => ({ enabled: false }), isSameProject: () => true, getProjectToken: () => 1, modelArea: "all", visibleHoles: {}, clipToTopo: true,
-    alterationCellSize: cell, alterationSearchRadius: search, alterationReachLimit: limit,
+    alterationCellSize: cell, alterationSearchRadius: search, alterationReachLimit: limit, ...data,
   };
   const ctx = new Proxy(base, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^set[A-Z]/.test(k) ? () => {} : typeof k === "string" && /Ref$/.test(k) ? { current: null } : undefined), has: () => true });
   createModellingRuns(ctx, { current: {} }).runAlterationModel(target, opts, source);
@@ -117,6 +117,22 @@ test("a thin flat sheet in few holes is pointed to Veins / dykes; the thick unit
   const thin = await build("QZ", { source: { layer: "litho" }, cell: 3, search: 120 }), thick = await build("SKN", { source: { layer: "litho" } });
   assert.ok(thin.said.some((t) => /thin against the hole spacing: Veins \/ dykes/.test(t)), thin.said.join(" | "));
   assert.ok(!thick.said.some((t) => /thin against/.test(t)), thick.said.join(" | "));
+});
+
+// the repository's made-up six-hole sample: FRESH is a 4 to 12 m layer at the top of each hole, holes 57 m apart. The search draws a rim 44 to 68 m
+// out, so the volume was withheld; the limit trims the rim and must not print what is left (15,000 m³ for about 140,000 logged)
+test("the limit never turns a withheld halo volume into a printed one", async () => {
+  const csv = (f) => { const [head, ...rows] = fs.readFileSync(path.join(root, "sample_data", f), "utf8").replace(/^\ufeff/, "").trim().split(/\r?\n/).map((l) => l.split(",")); return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]]))); };
+  const c = csv("collars.csv").map((r) => ({ hole_id: r.hole_id, x: +r.x, y: +r.y, z: +r.z, azimuth: +r.azimuth, dip: -r.dip, length: +r.length }));
+  const s = csv("survey.csv").map((r) => ({ hole_id: r.hole_id, depth: +r.depth, azimuth: +r.azimuth, dip: -r.dip }));
+  const origin = { x: c.reduce((n, q) => n + q.x, 0) / c.length, y: c.reduce((n, q) => n + q.y, 0) / c.length, z: 0 };
+  const paths = c.map((q) => { const raw = desurveyHole(q, s.filter((v) => v.hole_id === q.hole_id), "minimumCurvature"); return { hole_id: q.hole_id, pts: raw.map((p) => ({ md: p.md, x: p.x - origin.x, y: p.z, z: -(p.y - origin.y) })), wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z) }; });
+  const data = { collars: c, survey: s, tracesRef: { current: paths }, originRef: { current: origin }, layers: { litho: [], vein: [], alt: csv("alt.csv").map((r) => ({ hole_id: r.hole_id, from: +r.from, to: +r.to, value: r.assemblage })) } };
+  const on = await build("FRESH", { data, search: 0, cell: 0 }), off = await build("FRESH", { data, search: 0, cell: 0, limit: false });
+  assert.deepEqual([off.s.params.volumeWithheld, off.s.params.volumeWithheldWhy], [true, "far"]);
+  assert.deepEqual([on.s.params.volumeWithheld, on.s.params.volumeWithheldWhy, on.s.params.volumeM3, on.s.params.reachCut], [true, "far", undefined, true]);
+  assert.ok(on.said.some((t) => /no volume. Most of what the search drew is over 50 m/.test(t)), on.said.join(" | "));
+  assert.ok(!on.said.some((t) => /\b0% of its volume/.test(t)), on.said.join(" | "));
 });
 
 test("both panes show the switch, and it starts on", () => {

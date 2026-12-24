@@ -2582,6 +2582,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const reachM = limitAsked && altCellReal < haloSupport.REACH_SPACINGS * auto.spacing ? haloSupport.REACH_SPACINGS * auto.spacing : null;
         if (limitAsked && !reachM) setNotices((p) => [...p, notice("\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.", { label, c: +altCellReal.toFixed(1), d: Math.round(haloSupport.REACH_SPACINGS * auto.spacing) })]);
         const reach = reachM ? haloSupport.clipToReach(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts.filter((p) => p.value >= 0.5), reachM, { toReal: toRealAlt }) : null;
+        const searched = reach?.cut > 0 ? altCap.values : null; // #5590: what the search drew, for the withholding below
         if (reach) altCap.values = reach.values; // what the mesh and every check below read
         const mc = marchingCubes(altCap.values, grid.nx, grid.ny, grid.nz, iso, {
           origin: grid.origin, spacing: grid.cellSize, noData: "outside",
@@ -2621,7 +2622,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const beyondSp = auto.spacing > 0 ? farFromSamples(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts, auto.spacing, { toReal: toRealAlt }) : null;
         // TASKS.csv #4205 (Kendal review) — a halo half or more of which is far from every logged interval (the #1740 count) is the search's shape, not the logs':
         // drawn faint and with no volume, as a unit body that misses its own samples is (#1683). 5 holes at 3 sites: 99 % far, 1.4 billion m³ printed.
-        const farWithheld = !isCode && !withheld && !!farLogs.inside && farLogs.share >= 0.5;
+        // #5590 — judged on what the search drew, before the limit: the limit trims the far part, and a halo that was the search's shape would
+        // otherwise print a volume (the root sample's thin surface layer: 15,000 m³ for about 140,000 logged)
+        const drawn = searched ? farFromSamples(searched, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts, farLogs.dist, { toReal: toRealAlt }) : farLogs;
+        const farWithheld = !isCode && !withheld && !!drawn.inside && drawn.share >= 0.5;
         if (farWithheld) { mesh.material.opacity = 0.25; mesh.material.depthWrite = false; }
         // Same honesty rule as the grade shell (#257): if part of the boundary is the search-radius
         // wall rather than a real 0/1 alteration boundary, the enclosed volume is a parameter choice.
@@ -2667,8 +2671,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // #1740's line too when its distance is shorter than the spacing (it then also counts the gaps between holes)
         if (farLogs.inside && (!sayBeyond || farLogs.dist < 0.9 * auto.spacing)) { // #1740 — half or more of it far from the logs: a warning, not a grey note
           const farText = tr("\"{label}\": {p}% of its volume lies farther than {d} m from any logged interval: that part is the {r} m search reaching between holes, not logged rock.", { label, p: Math.round(farLogs.share * 100), d: Math.round(farLogs.dist), r: Math.round(radius) }) + ` ${spacingStep(farLogs.dist, cell)}`.trimEnd();
-          setNotices((p) => [...p, farLogs.share >= 0.5 ? errorNotice(farText) : notice(farText)]);
+          if (farLogs.share >= 0.005) setNotices((p) => [...p, farLogs.share >= 0.5 ? errorNotice(farText) : notice(farText)]); // #5590: the limit can leave none, and "0%" said nothing
         }
+        if (farWithheld && farLogs.share < 0.5) setNotices((p) => [...p, errorNotice(tr("\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.", { label, d: Math.round(drawn.dist) }))]); // #5590
         if (haloMisses) setNotices((p) => [...p, describeError({ what: tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from: the indicator reached {iso} away from the logs, so the envelope is mostly not where {code} was logged.", { label, n: contain.inside, m: contain.above, code: altValue, iso }), next: tr("A smaller cell or a shorter search may bring more of them inside.") })]); // #1740
         else if (contain) setNotices((p) => [...p, withheld
           ? errorNotice(tr("\"{label}\" holds only {n} of the {m} {code} sample points it was built from, so it is NOT that unit; its volume and tonnage are withheld. The indicator reached {iso} away from the logs ({cell} m cells, {r} m search): try a smaller cell and a shorter search.", { label, n: contain.inside, m: contain.above, code: altValue, iso, cell: cellZ !== cell ? cellText : +cell.toFixed(1) /* #2384 */, r: Math.round(radius) }))

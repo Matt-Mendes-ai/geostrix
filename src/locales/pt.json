@@ -15188,7 +15188,6 @@
   "Curved": "Curva",
   "Dip / dip direction": "Mergulho / direção de mergulho",
   "Envelope": "Envelope",
-  "Far from the logs": "Longe dos perfis",
   "Fill a block model from the assays?": "Preencher um modelo de blocos com as análises?",
   "Planar": "Plana",
   "Samples inside": "Amostras dentro",
@@ -17570,5 +17569,7 @@
   "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" é fina em relação ao espaçamento entre furos: Veios / diques pode ajustá-la melhor.",
   "This body stops at the reach limit.": "Este corpo para no limite de alcance.",
   "Its volume depends on that {d} m limit.": "Seu volume depende desse limite de {d} m.",
-  "At the limit": "No limite"
+  "At the limit": "No limite",
+  "Over {d} m from logs": "A mais de {d} m dos perfis",
+  "\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.": "\"{label}\": sem volume. A maior parte do que a busca desenhou está a mais de {d} m de qualquer intervalo descrito."
 }

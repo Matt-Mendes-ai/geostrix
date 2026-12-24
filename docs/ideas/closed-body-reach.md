@@ -146,6 +146,7 @@ not touched. Where it differs from the study:
 
 - The app's own run gives the study's volumes on the same bodies: 18 body-and-route pairs from three layouts, ground cut off on both
   sides, worst difference 0.17 %.
+- A halo's volume is withheld as before when most of what the search drew was far from the logs, whatever the limit then trims.
 - It is not applied on cells as wide as the limit or wider (coarsened grids over wide or tightly drilled ground): they cannot hold it.
 - "Beyond the drilling" is not recorded with the limit on (nothing can lie a whole spacing out), nor "Far from the logs" where the limit
   is under its distance: both would read 0 % by construction.
@@ -160,7 +161,7 @@ in m3 before and after ("withheld" is said of the new build):
 
 | sample | what | hole spacing (m) | before (m3) | after (m3) | change | notes |
 |---|---|---|---|---|---|---|
-| synthetic (root) | halo FRESH | 57 | 483,268 | 14,560 | -97 % |  |
+| synthetic (root) | halo FRESH | 57 | 483,268 | 14,560 | -97 % | volume withheld, before and after: see below |
 | synthetic (root) | body OBN | 57 | 31,966 | 31,966 | 0 % |  |
 | synthetic (root) | body S4 | 57 | 3,054,087 | 1,278,285 | -58 % |  |
 | gsq_altia_south | halo SI | 131 | 37,131,642 | 10,257,777 | -72 % | volume withheld |
@@ -198,6 +199,15 @@ in m3 before and after ("withheld" is said of the new build):
 | wa_zinc_copper | body CS | - | - | - | - | not built, before and after: grid limit |
 | wa_zinc_copper | body FD | 37 | 2,888,903 | 1,663,722 | -42 % |  |
 
-So "about a quarter smaller" is the study's figure for compact, well-cut bodies. On the samples, halos of codes logged in few holes lose
-half to nearly all of a volume that was mostly the search's, and closed bodies of thin units do not change (their search was already
-shorter than the limit).
+So "about a quarter smaller" is the study's figure for compact, well-cut bodies. On the samples, halos lose far more (55 to 97 %): much of
+what the search drew was a rim past the reach where only samples of the code are within the search radius. It does not depend on how many
+holes log the code (CLAY is logged in 59 of 66). Closed bodies of thin units do not change (their search was already shorter than the limit).
+
+**The root sample's FRESH, by hand.** A 4.4 to 12.3 m layer at the top of all six holes, 57 m apart: 44 logged metres times the spacing
+squared is about 141,000 m3. All six holes give sample points (14, against 458 of other codes); no run is lost, the points are 1 or 0. The
+envelope the search drew held 896 nodes: 46 within the 42 m limit, 850 between 44 and 68 m from any FRESH sample. The limit removes the 850
+and touches none of the 46, so the envelope near the samples is what it was: about 15,000 m3, a tenth of the layer. Inverse distance with
+long runs of other codes right under a thin layer outvotes it everywhere but at the collars; the layer is work for an implicit surface, not
+a halo. The volume was withheld before because most of it was far from the logs, and the limit must not change that: the far-from-logs rule
+reads the envelope the search drew, before the limit, so no halo goes from withheld to printed. (wa_gold CLAY for comparison: 1,697 logged
+m times the spacing squared is 1.33 million m3, the clipped halo 1.40 million, the unclipped 3.07 million.)

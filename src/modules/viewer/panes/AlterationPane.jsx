@@ -88,11 +88,11 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
                 ar.inside != null ? { label: tr("Samples inside"), value: `${Number(ar.inside).toLocaleString()} / ${Number(ar.insideOf).toLocaleString()}`, title: ar.target, level: ar.inside * 2 < ar.insideOf ? "high" : undefined } : null,
                 { label: tr("Altered samples"), value: `${Number(ar.altered).toLocaleString()} / ${Number(ar.samples).toLocaleString()}`, title: ar.target },
                 { label: tr("Cell / search"), value: `${m(ar.cellM)} / ${m(ar.searchM == null ? null : Math.round(ar.searchM))}` },
-                ar.farShare != null ? { label: tr("Far from the logs"), value: pct(ar.farShare), level: ar.farShare >= 0.5 ? "high" : ar.farShare >= 0.05 ? "some" : undefined } : null,
+                ar.farShare != null ? { label: tr("Over {d} m from logs", { d: Math.round(ar.farM) }), value: pct(ar.farShare), level: ar.farShare >= 0.5 ? "high" : ar.farShare >= 0.05 ? "some" : undefined } : null,
                 ar.beyondShare != null ? { label: tr("Beyond the drilling"), value: pct(ar.beyondShare), level: ar.beyondShare >= 0.5 ? "high" : ar.beyondShare >= 0.05 ? "some" : undefined } : null,
                 ar.reachM != null ? { label: tr("Reach limit"), value: m(Math.round(ar.reachM)) } : null, // #5590
                 { label: tr("Envelope"), value: ar.reachCut ? tr("At the limit") : ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
-                ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Far from the logs") : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${fig(Number(ar.volumeM3).toLocaleString())} m³` } : null, /* #4205 */
+                ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Over {d} m from logs", { d: Math.round(ar.farM) }) : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${fig(Number(ar.volumeM3).toLocaleString())} m³` } : null, /* #4205 */
               ]} /> }}
               fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), alterationCellSize, 0], [tr("Search"), alterationSearchRadius, 0]])} data-fine-tune="alteration">
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
