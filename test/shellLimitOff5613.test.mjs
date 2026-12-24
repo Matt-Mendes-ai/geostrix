@@ -64,6 +64,7 @@ test("a new estimate is not limited: the tick box is there and unticked, and the
   const d = await open(shell({})); assert.equal(d.limitedTo(), ""); assert.equal(d.ticked(), false); assert.ok(d.open().includes(LIMIT));
   assert.doesNotMatch(d.text(), /Restricted to the grade shell|Not limited/);
   const m = await d.model(); assert.equal(m.params.restrictedToVolumeName, undefined); assert.equal(m.params.restrictedByDefault, undefined); assert.ok(m.cells.some((c) => !inBox(c)));
+  assert.doesNotMatch(d.resultText(), /outside "Zn shell"/);
   const t = d.resultText(), v = /≥ 1 [^:]*Zn: ([\d.,]+) Mm³ total, ([\d.,]+) Mm³ in shell\./.exec(t);
   assert.ok(v, t); assert.ok(Number(v[1]) > Number(v[2]) && Number(v[2]) > 0, `${v[1]} whole, ${v[2]} inside`);
   assert.match(t, /\d+% over a hole spacing \([\d.]+ m\) from samples\./); d.close();
@@ -73,7 +74,8 @@ test("ticked, the estimate is limited, and the result still gives the whole grid
   const d = await open(shell({})); await d.tick(); assert.equal(d.limitedTo(), "s1"); assert.equal(d.ticked(), true);
   const m = await d.model(); assert.equal(m.params.restrictedToVolumeName, "Zn shell"); assert.equal(m.params.restrictedByDefault, undefined); assert.ok(m.cells.length > 0 && m.cells.every(inBox));
   const t = d.resultText(), v = /≥ 1 [^:]*Zn: ([\d.,]+) Mm³ limited, ([\d.,]+) Mm³ unlimited\./.exec(t);
-  assert.ok(v, t); assert.ok(Number(v[2]) > Number(v[1]) && Number(v[1]) > 0, `${v[1]} limited, ${v[2]} not`); assert.doesNotMatch(t, /hole spacing/); d.close();
+  assert.ok(v, t); assert.ok(Number(v[2]) > Number(v[1]) && Number(v[1]) > 0, `${v[1]} limited, ${v[2]} not`); assert.doesNotMatch(t, /hole spacing/);
+  assert.match(t, /2,?410 outside "Zn shell" not used\./); d.close(); // #5680: the 90 placed are not all there are
 });
 
 test("an estimate kept with the limit keeps it on the rerun; one kept without it stays without", async () => {
