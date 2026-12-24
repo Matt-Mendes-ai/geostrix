@@ -17559,6 +17559,5 @@
   "Limit to the grade shell \"{name}\"": "Limitar à envoltória de teor «{name}»",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el}: {a} com limite. Sem ele: não calculado.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "Cantos dos blocos em {e}, {n}, {z} (E, N, cota), {dx} × {dy} × {dz} m.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} com limite, {b} sem ele.",
-  "Grid: the string's box; blocks centred outside are dropped. All samples count.": "Grade: a caixa do polígono; blocos com centro fora são descartados. Todas as amostras contam."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} com limite, {b} sem ele."
 }

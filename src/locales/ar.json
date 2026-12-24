@@ -17559,6 +17559,5 @@
   "Limit to the grade shell \"{name}\"": "التقييد بغلاف المحتوى «{name}»",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el}: {a} مقيَّدًا. دون تقييد: لم يُحسب.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "زوايا الكتل عند {e}، {n}، {z} (E, N, المنسوب)، {dx} × {dy} × {dz} م.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} مقيَّدًا، و{b} دون تقييد.",
-  "Grid: the string's box; blocks centred outside are dropped. All samples count.": "الشبكة: صندوق المضلع؛ تُستبعد الكتل التي مركزها خارجه. كل العينات تُحتسب."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} مقيَّدًا، و{b} دون تقييد."
 }

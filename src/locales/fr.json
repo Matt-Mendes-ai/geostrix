@@ -17559,6 +17559,5 @@
   "Limit to the grade shell \"{name}\"": "Limiter à l'enveloppe de teneur « {name} »",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el} : {a} limité. Sans limite : non calculé.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "Coins des blocs à {e}, {n}, {z} (E, N, cote), {dx} × {dy} × {dz} m.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el} : {a} limité, {b} sans limite.",
-  "Grid: the string's box; blocks centred outside are dropped. All samples count.": "Grille : la boîte du contour ; les blocs centrés dehors sont écartés. Tous les échantillons comptent."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el} : {a} limité, {b} sans limite."
 }

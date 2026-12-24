@@ -17559,6 +17559,5 @@
   "Limit to the grade shell \"{name}\"": "Limitar a la envolvente de ley «{name}»",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el}: {a} con límite. Sin él: no calculado.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "Esquinas de bloques en {e}, {n}, {z} (E, N, cota), {dx} × {dy} × {dz} m.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} con límite, {b} sin él.",
-  "Grid: the string's box; blocks centred outside are dropped. All samples count.": "Grilla: la caja del polígono; los bloques con centro fuera se descartan. Todas las muestras cuentan."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} con límite, {b} sin él."
 }
