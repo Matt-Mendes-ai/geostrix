@@ -22,6 +22,11 @@ export const loadIgrf = () => (igrf ? Promise.resolve(igrf) : import("./igrf.js"
 import { trueNorthBearingInGridDeg } from "./gridConvergence.js"; // TASKS.csv #3159: not inversion.js, which put the inversion helpers in startup
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 
+// TASKS.csv #5650 — does this import bring compass bearings? One rule for what the dialog shows and blocks on, what the commit converts and
+// which north the project keeps: collars may have no azimuth column; a structure table may hold core angles only; a strike is a bearing too.
+export const importHasAzimuths = (target, mapping) => (target === "collars" || target === "survey" || target === "structure")
+  && !!(mapping?.azimuth || (target === "structure" && mapping?.strike));
+
 export const AZIMUTH_REFS = {
   grid: "Grid north (the project's grid, or the grid of the CRS given here)",
   true: "True north (e.g. gyro surveys)",

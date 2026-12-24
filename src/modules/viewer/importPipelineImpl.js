@@ -23,7 +23,7 @@ import { surveyAzimuthDipAt, holeAttitudeAssumed } from "../../lib/desurvey.js";
 import { fillMissingCollarZ, settleAssumedZ, zOptional } from "../../lib/collarElevation.js"; // TASKS.csv #2169; zOptional: #3955
 import { markSuspectElevations } from "../../lib/collarElevationTrust.js"; // TASKS.csv #3004 / #2896
 import { terrainGroundAt } from "../../lib/viewer/geomath.js"; // #2169 — a collar with no elevation on the terrain
-import { azimuthToGridOffset, wrap360, loadIgrf, detectAzimuthRef } from "../../lib/azimuthRef.js"; // loadIgrf: #552; detectAzimuthRef: #1647
+import { azimuthToGridOffset, wrap360, loadIgrf, detectAzimuthRef, importHasAzimuths } from "../../lib/azimuthRef.js"; // loadIgrf: #552; detectAzimuthRef: #1647
 import { orientFromAlphaBeta, reorientAlphaBetaPicks } from "../../lib/coreOrientation.js";
 import { fitSimilarity, parseControlPoints, transformImportRows } from "../../lib/localGrid.js";
 import { importUnitPlan, readUnitRow, hasFeet, feetNames, convertedNote, askLine, unitRowNote } from "../../lib/headerUnits.js"; // TASKS.csv #5400
@@ -427,7 +427,7 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #4153 (Kendal review) — the north this project's earlier import of the same kind recorded (#3588 (6)): the default when the file does not say, so the question is asked once
   const keptNorth = (target) => { const k = importStateRef.current?.project?.azimuthNorth?.[target]; return k?.ref ? { azimuthRef: k.ref, ...(k.date ? { azimuthDate: k.date } : {}) } : {}; };
   // a table with azimuths, no north stated in the file and none recorded: the dialog asks (a queued one opens it)
-  const northToAsk = (target, mapping) => AZ_TARGETS.has(target) && (target !== "collars" || !!mapping?.azimuth) && !keptNorth(target).azimuthRef;
+  const northToAsk = (target, mapping) => importHasAzimuths(target, mapping) && !keptNorth(target).azimuthRef;
   const azRefFor = (target, headers, rows) => { const d = AZ_TARGETS.has(target) ? detectAzimuthRef(headers, rows) : null; if (d?.tools && !d.ref) return { azimuthToolsCol: d.col }; /* #3209 */ return d?.ref ? { azimuthRef: d.ref, azimuthRefFrom: d.col, ...(d.also ? { azimuthRefAlso: d.also } : {}), ...(d.share ? { azimuthRefShare: d.share } : {}) /* #3734 */ } : AZ_TARGETS.has(target) ? keptNorth(target) : {}; }; // also: #2154
   // TASKS.csv #2015 — a survey sheet's corrected azimuth column (grid when filled, else true north) is the one read
   const azColFor = (target, headers, rows, mapping) => { if (target === "structure" && mapping?.value) return { ...mapping, value: fullestTypeColumn(headers, rows, mapping.value) }; /* #2188 — the fullest of several *_StrucType columns */ if (target !== "survey" && target !== "collars") return mapping; /* collars: #2154 (Azimuth_MAG beside Azimuth_TRUE) */ const d = detectAzimuthRef(headers, rows); return d?.azimuthCol ? { ...mapping, azimuth: d.azimuthCol } : mapping; };
@@ -469,7 +469,9 @@ export function makeImportPipeline(ctx, h) {
     return commitImportDataRaw({ ...data, allRows: out.rows, mapping: out.mapping, customFields: [...own, ...out.customFields], recordAs: data });
   };
   const commitImportDataRaw = async (data) => {
-    const { target, mapping, allRows: allRowsIn, dipConvention, fileName: shownName, sourceEpsg, perRowEpsgCol, customFields, azimuthRef, azimuthDate, betaRefLine, azimuthGridEpsg, unseen = false, dbSource = null, reload = null } = data; // dbSource, reload: #1963 (reload: an object the collar diff is written to; no overwrite question)
+    const { target, mapping, allRows: allRowsIn, dipConvention, fileName: shownName, sourceEpsg, perRowEpsgCol, customFields, azimuthDate, betaRefLine, unseen = false, dbSource = null, reload = null } = data; // dbSource, reload: #1963 (reload: an object the collar diff is written to; no overwrite question)
+    const hasAz = importHasAzimuths(target, mapping); // #5650 — a north choice left on a file with no bearings changes nothing
+    const azimuthRef = hasAz ? data.azimuthRef : "", azimuthGridEpsg = hasAz ? data.azimuthGridEpsg : "";
     // TASKS.csv #1506 (review #1497) — the dialog's title carries the drop's queue count ("Min Domain.csv (10 more queued)"), and it
     // became the custom layer's name, each row's source (_src) and every notice: the bare file name from here on
     const fileName = String(shownName ?? "").replace(/ \(\d+ more queued\)$/, "");
@@ -1413,7 +1415,7 @@ export function makeImportPipeline(ctx, h) {
       const dipCol = schema.dipConvention || target === "survey" ? mapping.dip : null;
       const dipsAgree = !dipCol || STATED_DIPS.has(file) /* #3496 */ || data.every((r) => { const d = Number(r[dipCol]); return r[dipCol] == null || r[dipCol] === "" || !Number.isFinite(d) || d <= 0; });
       // #1647 — a stated north: true is converted unseen; magnetic (needs a date) or a mix of norths opens the dialog
-      const azSeen = AZ_TARGETS.has(target) ? detectAzimuthRef(headers, data) : null;
+      const azSeen = importHasAzimuths(target, mapping) ? detectAzimuthRef(headers, data) : null; // #5650
       const azDetected = azSeen?.also && STATED_AZ.has(file) && azSeen.ref === "grid" ? { ...azSeen, also: undefined } : azSeen; // #4094 — a sample's stated grid north: the other north columns are kept, not asked about
       const azOk = !azDetected ? !northToAsk(target, mapping) || SAMPLE_FILES.has(file) /* #4153 */ : (!azDetected.mixed && azDetected.ref !== "magnetic" && !azDetected.hint && !azDetected.also); // hint (#2015): gyros only, no corrected column: asked; also (#2154): two azimuth columns, asked
       const guarded = guardGuess(target, mapping, headers, data, file.name); // #1649 — never unseen into another file's log

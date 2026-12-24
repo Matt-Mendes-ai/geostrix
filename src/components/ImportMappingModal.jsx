@@ -10,7 +10,7 @@ import { LAYER_META } from "../lib/layers.js";
 import { TARGET_SCHEMAS, guessMapping, formationCompanion } from "../lib/layersImport.js"; // TASKS.csv #3590; formationCompanion: #5278
 import { alterationStyleFromName, blankShare, isSurfaceSampleTable } from "../lib/viewer/importHelpers.js"; // TASKS.csv #1511; blankShare: #2182; isSurfaceSampleTable: #4261
 import { qcColumns } from "../lib/assayQcColumns.js"; // TASKS.csv #4261 — a sample id column
-import { AZIMUTH_REFS, azimuthToGridOffset } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
+import { AZIMUTH_REFS, azimuthToGridOffset, importHasAzimuths } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
 import { fitSimilarity, parseControlPoints } from "../lib/localGrid.js"; // TASKS.csv #412
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -176,12 +176,12 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     .concat(schema.oneOf && !schema.oneOf.some((keys) => keys.every((k) => modal.mapping[k])) ? [{ key: "oneOf", label: "From + To, or Depth" }] : []); // #605
   // TASKS.csv #2895 (review #2876, WA iron) — magnetic azimuths with no survey date: Import was enabled, the dialog closed and nothing
   // was imported (the commit refuses it), so the mapping had to be redone from a fresh drop. The button waits for the date instead.
-  const needsDate = ["collars", "survey", "structure"].includes(modal.target) && modal.azimuthRef === "magnetic" && !/^\d{4}-\d{2}-\d{2}$/.test(modal.azimuthDate || "");
+  const northShown = importHasAzimuths(modal.target, modal.mapping); // #5650: the north block, its date and what Import waits for
+  const needsDate = northShown && modal.azimuthRef === "magnetic" && !/^\d{4}-\d{2}-\d{2}$/.test(modal.azimuthDate || "");
   const sampleTable = useMemo(() => isSurfaceSampleTable(modal.headers || [], modal.allRows || modal.sampleRows) && !!qcColumns(modal.headers || []).sample_id, [modal.headers, modal.allRows, modal.sampleRows]); // TASKS.csv #4261 — a sample id with easting / northing
   // the Options notes that warn, each with the same condition as on the Options step (the units block shows only where there are lengths or collars;
-  // the north block only for collars with an azimuth, surveys and structures)
+  // the north block only with compass bearings, northShown above)
   const unitsShown = (TARGET_SCHEMAS[modal.target]?.fields || []).some((f) => ["depth", "from", "to", "length", "z"].includes(f.key)) || modal.target === "collars";
-  const northShown = ["collars", "survey", "structure"].includes(modal.target) && (modal.target !== "collars" || !!modal.mapping?.azimuth);
   // TASKS.csv #4153 (Kendal review) — no north in the file and none recorded on the project: asked, not taken as grid north in silence (in BC magnetic north is ~18° off)
   const needsNorth = northShown && !modal.azimuthRef;
   // TASKS.csv #5400 — feet or metres, per column: the person's choice, else what the headers say; a feet CRS with a silent header is asked
@@ -551,7 +551,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
 
           {/* TASKS.csv #396 — which north the file's azimuths are measured from. GeoStrix draws against the
               project grid; magnetic azimuths at Harry are ~17-19 deg off grid north. */}
-          {["collars", "survey", "structure"].includes(modal.target) && (modal.target !== "collars" || modal.mapping?.azimuth) /* #3542 — no azimuth column, no north to choose */ && (
+          {northShown /* #3542 — no azimuth column, no north to choose */ && (
             <div style={{ marginTop: 14 }}>
               <div style={label}>{tr("Azimuths in this file are measured from")}</div>
               {modal.azimuthRefFrom && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{modal.azimuthRef === "magnetic" ? tr("Set from its {col} column: magnetic north. Change if wrong.", { col: modal.azimuthRefFrom }) : tr("Set from the file's {col} column.", { col: modal.azimuthRefFrom })}</div>}{/* #1647; #4060 — said why magnetic is chosen */}
