@@ -31,7 +31,9 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body }] : steps;
   const last = all.length - 1;
-  const [at, setAtState] = useState(() => Math.min((fresh ? null : kept.get(id)) ?? (start === "result" ? last : start), last));
+  const [atNow, setAtState] = useState(() => Math.min((fresh ? null : kept.get(id)) ?? (start === "result" ? last : start), last));
+  const gone = atNow >= steps.length && !(result && (result.key != null || result.body)); // TASKS.csv #5690 — on Result, and the result is gone (its surface was removed)
+  const at = gone ? Math.max(0, steps.length - 1) : atNow; // the step that makes one, not an empty step
   const setAt = (i) => { const k = Math.max(0, Math.min(last, i)); kept.set(id, k); setAtState(k); };
   // a new result opens the Result step (not the one there when the pane opened)
   const seen = useRef(result?.key ?? null);
