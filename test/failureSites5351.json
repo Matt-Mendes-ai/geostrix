@@ -8,7 +8,7 @@
  "src/modules/GeochemModule.jsx": ["{skipped} other file(s) skipped."],
  "src/modules/viewer/surfaceChecksRun.js": ["\"{name}\" does not divide"],
  "src/modules/viewer/useSurfaceChecks.js": ["No generated surfaces to check yet."],
- "src/lib/useSculpt.js": ["That surface is hidden"],
+ "src/lib/sculptActions.js": ["That surface is hidden"],
  "src/modules/viewer/exportSurface.js": ["This surface was made before GeoStrix kept"],
  "src/modules/viewer/sectionPayload.js": ["No logged litho intervals fall inside"],
  "src/components/SampleGridPanel.jsx": ["Too few {el} values to grid", "Minimum curvature takes grids up to", "The spline takes grids up to", "Natural neighbour at this cell size", "That cell size would produce"],

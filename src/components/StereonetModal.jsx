@@ -17,6 +17,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { stereonetFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1068
 import { betaReferenceCounts } from "../lib/coreOrientation.js"; // TASKS.csv #2055
+import { pointInDomain } from "../lib/viewer/faultSide.js"; // TASKS.csv #5671
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 const deg1 = (v) => (Number.isFinite(Number(v)) ? +Number(v).toFixed(1) : v); // TASKS.csv #1238 — alpha/beta picks carry full double precision
 
@@ -100,7 +101,7 @@ export default function StereonetModal({ picks: downholePicks, surfacePicks: sur
     if (!domainId || !domainFilter) return picks;
     // Domains are defined against drillhole traces; outcrop readings have no hole, so a domain filter
     // keeps downhole picks only (stated next to the Source selector).
-    return domainFilter(picks.filter((p) => !p.outcrop), domainId);
+    return domainFilter(picks.filter((p) => !p.outcrop), domainId, pointInDomain);
   }, [picks, domainId, domainFilter]);
 
   // TASKS.csv #3843 — only the readings the 3D view shows now, and/or those inside one of the project's boundaries (locate: from the 3D view)

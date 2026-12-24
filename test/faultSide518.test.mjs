@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { classifyPointAgainstFault } from "../src/lib/viewer/modelHelpers.js";
+import { classifyPointAgainstFault } from "../src/lib/viewer/faultSide.js";
 
 // a vertical fault in the plane x = 0 (normal +x after computeVertexNormals), 200 x 200 m, in a 5 x 5 vertex grid,
 // plus one ORPHAN vertex (no face uses it) — GemPy meshes carry these (useModelling #416: one 85 m off the Harry DACT)
