@@ -6,7 +6,7 @@
 // Which pattern a logged code gets, first match wins:
 //   1. a pattern the user chose for the code (legendOverride.litho[code].pattern; "" = none),
 //   2. the code itself against common abbreviations (LMST, SST, DACT, BSL ...),
-//   3. the code's display name (UNIT_NAMES or the legend's label, e.g. "Meta-siltstone"),
+//   3. the code's display name (the code dictionary's or the legend's label, e.g. "Meta-siltstone"),
 //   4. the code's most frequent logged description ("mg qtz monz wt perv hem alt" -> a granitoid), by keywords.
 // Codes that mean overburden, casing, a fault zone or no recovery get none: a pattern would claim a rock that is not there.
 // Unmatched codes keep their plain colour. The assignments are GeoStrix's convention over the FGDC chart, not a standard of

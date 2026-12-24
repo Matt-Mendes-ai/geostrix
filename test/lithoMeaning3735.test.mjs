@@ -1,13 +1,13 @@
-// TASKS.csv #3735 (Scottie Gold import review) — a code's meaning in this project (the code dictionary) reaches the legend before the built-in name, and a
+// TASKS.csv #3735 (Scottie Gold import review) — a code's meaning in this project (the code dictionary) reaches the legend, and a
 // meaning of 'overburden' / 'casing' gives the code that role; a lith_name column is guessed as the Description.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LAYER_META, setLithologyMeanings, lithoMeaning, roleForLithology, roleIsAssumed, categoryLabel } from "../src/lib/layers.js";
 import { TARGET_SCHEMAS } from "../src/lib/layersImport.js";
 
-test("legend: the project's meaning first, the built-in name next, the bare code last", () => {
+test("legend: the project's meaning first, the bare code last", () => {
   setLithologyMeanings(null);
-  assert.equal(categoryLabel({}, LAYER_META.litho, "FLT"), "FLT — Fault zone");
+  assert.equal(categoryLabel({}, LAYER_META.litho, "FLT"), "FLT"); // #5612: no built-in name
   assert.equal(categoryLabel({}, LAYER_META.litho, "AND"), "AND");
   setLithologyMeanings({ flt: { code: "FLT", desc: "gouge" }, and: { code: "AND", desc: "andesite" }, x: { desc: "" } });
   assert.equal(categoryLabel({}, LAYER_META.litho, "FLT"), "FLT — gouge");

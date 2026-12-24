@@ -15,7 +15,7 @@ Coordinates are EPSG 3156 (NAD83 UTM Zone 9N), consistent with the project's def
 2. `survey.csv` — downhole survey stations every 50m, each hole drifting a steady ~1°/station
    shallower in dip and ~2°/station clockwise in azimuth from its collar orientation (a typical
    real-world deviation trend, replacing the earlier unstructured jitter)
-3. `litho.csv` — lithology intervals (unit codes match `src/lib/layers.js` `UNIT_NAMES`)
+3. `litho.csv` — lithology intervals; `description` names each made-up unit code, and the import keeps it in the code dictionary
 4. `alt.csv` — alteration intervals
 5. `vein.csv` — vein intervals
 6. `geotech.csv` — RQD% intervals (3m composites)

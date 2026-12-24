@@ -1824,7 +1824,7 @@ export default function LayoutModule() {
                 array set at creation with no way to touch it afterward. */}
             {"items" in sel && (() => { // TASKS.csv #4070 part 4 — a legend / key as steps: Source (bind + Load), Size, Rows
               // "The legend should be able to load the lithologies present in the view attached to it." Bind this legend to one of the page's viewport elements, then pull the
-              // lithology units actually visible in that viewport's saved theme (colour + name via the same colorForLithology/UNIT_NAMES the 3D viewer itself uses).
+              // lithology units actually visible in that viewport's saved theme (colour + name via the same colorForLithology/lithoLabel the 3D viewer itself uses).
                 const sizeStep = sel.type === "legend" ? (() => { /* TASKS.csv #3395 — the legend's height and its columns, as its width */
                   const fit = legendLayout(sel, A4.w, A4.h), mm = (px) => Math.round((px / PX_PER_MM) * 10) / 10;
                   // turning the box on with a bound 3D view: its codes are loaded in full, the box decides what shows

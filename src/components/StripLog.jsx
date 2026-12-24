@@ -5,7 +5,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, patternForUnit } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
 import StripLogPatterns from "./StripLogPatterns.jsx"; // TASKS.csv #4320
 import { X, Download } from "./icons.js";
-import { LAYER_META, UNIT_NAMES, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForStructure, colorForWeathering, colorForFormation } from "../lib/layers.js"; // weathering: #2162; formation: #5278
+import { LAYER_META, lithoLabel, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForStructure, colorForWeathering, colorForFormation } from "../lib/layers.js"; // weathering: #2162; formation: #5278
 import { logFrac, valueRange, recoveryMax, alphaTick, holeStructures } from "../lib/stripTracks.js"; // TASKS.csv #1400
 import { valueIn } from "../lib/geochem.js";
 import { saveFile } from "../lib/desktop.js";
@@ -80,7 +80,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   // TASKS.csv #1995 — FGDC lithology patterns over the litho colours: the choice is remembered on this computer
   const [patternsOn, setPatternsOn] = useState(() => { try { return localStorage.getItem("geostrix.stripLog.patterns") !== "0"; } catch { return true; } });
   const setPatterns = (on) => { setPatternsOn(on); try { localStorage.setItem("geostrix.stripLog.patterns", on ? "1" : "0"); } catch { /* private window */ } };
-  const lithoName = (v) => (labelFor ? labelFor("litho", v) : UNIT_NAMES[v] || v);
+  const lithoName = (v) => (labelFor ? labelFor("litho", v) : lithoLabel(v));
   const patternByCode = useMemo(() => lithoPatternMap(layers.litho || [], lithoName, patternOverride), [layers.litho, patternOverride, labelFor]); // lithoName reads labelFor
   const [tiles, setTiles] = useState({});
   useEffect(() => {
@@ -208,7 +208,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const photoRows = useMemo(() => photosOfHole(stripProject?.corePhotos?.items, holeId), [stripProject?.corePhotos?.items, holeId]); // #5296
   const allTracks = [
     // TASKS.csv #3557 (Fireweed rehearsal) — a project with no lithology log drew a blank "Litho" column on every hole; as for Alt. / Vein / Rec.% (#3141) it is drawn when the project has the log
-    ...(litho.length || (layers.litho || []).length ? [{ key: "litho", label: "Litho", rows: litho, kind: "fill", colorFn: (v) => fill("litho", LAYER_META.litho.colorFn, v), nameFn: (v) => (labelFor ? labelFor("litho", v) : UNIT_NAMES[v] || v) }] : []),
+    ...(litho.length || (layers.litho || []).length ? [{ key: "litho", label: "Litho", rows: litho, kind: "fill", colorFn: (v) => fill("litho", LAYER_META.litho.colorFn, v), nameFn: (v) => (labelFor ? labelFor("litho", v) : lithoLabel(v)) }] : []),
     // TASKS.csv #356 — the implicit model's unit at each logged interval, right beside the logged litho.
     ...modelledLayers.filter((ml) => !ml.rows?.[0]?.numeric).map((ml, i, arr) => { const rows = (ml.rows || []).filter((r) => r.hole_id === holeId).sort((a, b) => a.from - b.from); const col = Object.fromEntries(rows.map((r) => [r.value, r.modelColor])); return { key: `modelled_${ml.id}`, label: arr.length > 1 ? `Model ${i + 1}` : "Modelled", title: ml.name, rows, kind: "fill", colorFn: (v) => col[v] || "#d9dce1", nameFn: (v) => v }; }).filter((t) => t.rows.length),
     // TASKS.csv #323 — logged susceptibility / SG and a numeric model evaluated onto the hole, side by side

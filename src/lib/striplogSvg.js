@@ -14,7 +14,7 @@
 // litho/alteration/vein/geotech — the always-available columns — and skips the assay track (which
 // StripLog's interactive version needs a user-picked element for anyway, not meaningful to default
 // per-hole in an unattended batch run).
-import { LAYER_META, UNIT_NAMES, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForWeathering, colorForFormation, rqdColor } from "./layers.js"; // weathering: #2162; formation: #5278
+import { LAYER_META, lithoLabel, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForWeathering, colorForFormation, rqdColor } from "./layers.js"; // weathering: #2162; formation: #5278
 import { headerLines, sigText } from "./stripHeader.js"; // TASKS.csv #2481
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #3586 — g/t for Au / Ag / Pt / Pd stored in ppm
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
@@ -176,7 +176,7 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
   const syms = (assaySymbols || []).filter(Boolean).slice(0, 5); // #1480; five: #3024 (Fe, SiO2, Al2O3, P, LOI fit an A4 page)
   const holeAssays = syms.length ? (assays || []).filter((a) => a.hole_id === holeId && a.source !== "pXRF" && Number.isFinite(a.from) && Number.isFinite(a.to)).sort((a, b) => a.from - b.from) : [];
   const tracks = [
-    { label: "Litho", rows: litho, kind: "fill", colorFn: colorOf("litho", LAYER_META.litho.colorFn), nameFn: nameOf("litho", (v) => UNIT_NAMES[v] || v) },
+    { label: "Litho", rows: litho, kind: "fill", colorFn: colorOf("litho", LAYER_META.litho.colorFn), nameFn: nameOf("litho", lithoLabel) },
     { label: "Alt.", rows: alt, kind: "fill", colorFn: colorOf("alt", colorForAlteration), nameFn: nameOf("alt") },
     { label: "Vein", rows: vein, kind: "tick", colorFn: colorOf("vein", colorForVein) },
     { label: "Bx", rows: breccia, kind: "fill", colorFn: colorOf("breccia", colorForBreccia), nameFn: nameOf("breccia") }, // #608
@@ -250,7 +250,7 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
 export async function buildStripLogDataUrl({ holeId, collars, layers, legendOverride = null, assays = [], assaySymbols = [], elementUnits = {}, lithoPatterns = false, assayRanges = null, customTracks = [], logTracks = false }) { // lithoPatterns: #1995; assayRanges: #2605; logTracks: #3710
   let pats = null;
   if (lithoPatterns && (layers.litho || []).length) { // #1995 — the project's codes (the same pattern on every page), then this hole's tiles
-    const byCode = lithoPatternMap(layers.litho, (v) => legendOverride?.litho?.[v]?.label || UNIT_NAMES[v] || v, legendOverride?.litho);
+    const byCode = lithoPatternMap(layers.litho, (v) => legendOverride?.litho?.[v]?.label || lithoLabel(v), legendOverride?.litho);
     const here = [...new Set((layers.litho || []).filter((r) => r.hole_id === holeId).map((r) => byCode[r.value]).filter((c) => c != null))];
     pats = { byCode, tiles: await loadPatternTiles(here) };
   }
