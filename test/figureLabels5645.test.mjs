@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { layoutLongSection, drawLongSection } from "../src/lib/longSectionFigure.js";
 import { legendScale } from "../src/lib/legendScale.js";
 import { fmtSig3 } from "../src/lib/numberFormat.js";
-import { axisFig, axisTicks, tickDigits } from "../src/lib/numberFormat.js";
+import { axisFig, axisFigAt, axisTicks, tickDigits } from "../src/lib/numberFormat.js";
 
 function drawn(grid, levels) {
   const L = layoutLongSection(grid, { width: 1600, count: 1 }), texts = [];
@@ -66,11 +66,11 @@ test("#5645 a colour bar's ends and ticks: 1,500 to 1,504 m elevation reads as f
 
 test("#5645 box plot ticks: as many digits as the tick needs, three where that is exact", () => {
   const ticks = axisTicks(1001.2, 1009.4);
-  const p = tickDigits(ticks), labels = ticks.map((v) => axisFig(v, p));
+  const p = tickDigits(ticks), labels = ticks.map((v) => axisFigAt(v, p));
   assert.deepEqual(labels.map(Number), ticks);
   assert.equal(tickDigits(axisTicks(0, 1000)), 3);
   assert.equal(axisFig(1000), "1000");
   const src = readFileSync(new URL("../src/components/GradeStatistics.jsx", import.meta.url), "utf8");
-  assert.match(src, /axisFig\(v, digits\)/);
-  assert.match(src, /axisFig\(low, digits\)/);
+  assert.match(src, /axisFigAt\(v, digits\)/);
+  assert.match(src, /axisFigAt\(low, digits\)/);
 });

@@ -83,7 +83,7 @@ export default function ProjectReportModal({ store, onClose }) {
           <StatCard label={tr("Surface samples")} value={surfaceSamples.length} />
           <StatCard label={tr("Layers with data")} value={report.layerCounts.length} />
         </div>
-        {report.otherDepth > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: -8 }}>{report.otherDepth === 1 ? tr("1 hole: the total uses its survey depth, not the collar length.") : tr("{n} holes: the total uses their survey depth, not the collar length.", { n: report.otherDepth })}</div>}
+        {report.otherDepth > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: -8 }}>{report.otherDepth === 1 ? tr("1 hole: survey depth used, not collar length.") : tr("{n} holes: survey depth used, not collar length.", { n: report.otherDepth })}</div>}
 
         {report.assayStats.length > 0 && (
           <div>

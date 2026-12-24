@@ -24,7 +24,7 @@ import { metalShareAbove } from "../lib/metalAtRisk.js"; // TASKS.csv #3746
 import { arrMin, arrMax, sortedWeighted, quantileSorted } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); sortedWeighted: #2910
 import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size attributes on the type scale
 import { t as tr, fmtNum } from "../lib/i18n.js";
-import { axisFig, axisTicks, tickDigits } from "../lib/numberFormat.js";
+import { axisFigAt, axisTicks, tickDigits } from "../lib/numberFormat.js";
 import { distinctBoundFormat } from "../lib/legendScale.js"; // TASKS.csv #3293 — axis ends in plain digits // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { gradeStatsRows, gradeStatsSourceLines } from "../lib/analysisExports.js"; // TASKS.csv #1083; source lines: #5155
@@ -617,9 +617,9 @@ function BoxPlots({ groups, domainLabel, logScale, unit, fit = false }) { // fit
           </g>
         );
       })}
-      {ticks.map((v) => <g key={v}>{/* TASKS.csv #3481 — round ticks along the bottom, in plain digits */}<line x1={x(v)} x2={x(v)} y1={h - 30} y2={h - 26} stroke="#9aa5b3" /><text x={x(v)} y={h - 17} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{axisFig(v, digits)}</text></g>)}
-      <text x={padL} y={h - 6} fontSize={fontSizes.xs} fill="#55606e">{axisFig(low, digits)}</text>
-      <text x={w - padR} y={h - 6} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{axisFig(high, digits)} {unit}{logScale ? ` (${tr("log scale")})` : ""}</text>
+      {ticks.map((v) => <g key={v}>{/* TASKS.csv #3481 — round ticks along the bottom, in plain digits */}<line x1={x(v)} x2={x(v)} y1={h - 30} y2={h - 26} stroke="#9aa5b3" /><text x={x(v)} y={h - 17} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{axisFigAt(v, digits)}</text></g>)}
+      <text x={padL} y={h - 6} fontSize={fontSizes.xs} fill="#55606e">{axisFigAt(low, digits)}</text>
+      <text x={w - padR} y={h - 6} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{axisFigAt(high, digits)} {unit}{logScale ? ` (${tr("log scale")})` : ""}</text>
     </svg>
   );
 }

@@ -17518,8 +17518,8 @@
   "{km} km from the other collars.": "À {km} km des autres collets.",
   "Units overlap at 1 point: top one compared.": "Unités superposées en 1 point : celle du dessus est comparée.",
   "Units overlap at {n} points: top one compared.": "Unités superposées en {n} points : celle du dessus est comparée.",
-  "1 hole: the total uses its survey depth, not the collar length.": "1 sondage : le total prend la profondeur du levé, pas la longueur au collet.",
-  "{n} holes: the total uses their survey depth, not the collar length.": "{n} sondages : le total prend la profondeur du levé, pas la longueur au collet.",
+  "1 hole: survey depth used, not collar length.": "1 sondage : profondeur du levé retenue, pas celle du collet.",
+  "{n} holes: survey depth used, not collar length.": "{n} sondages : profondeur du levé retenue, pas celle du collet.",
   "Sum of lengths (m)": "Somme des longueurs (m)",
   "Covered once (m)": "Couverts une fois (m)",
   "Repeats or overlaps": "Répétés ou chevauchants"
