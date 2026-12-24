@@ -26,6 +26,6 @@ test("the result panel warns under the verdict; the observed voxel's range comes
   assert.match(p, /const own = cut > 0 && result\.cells\.support \? result\.cells\.support\.map\(\(v\) => v >= cut\) : null;/);
   assert.match(p, /cells\.filter\(\(_, i\) => \(own \|\| seen\)\[i\]\)/);
   assert.match(p, /outsideDataRange: `\$\{rangeCheck\.below \+ rangeCheck\.above\} of \$\{rangeCheck\.n\} cells within the depth of investigation/);
-  assert.match(p, /const used = useMemo\(\(\) => \(last\.obs \? leaveOutNoFactor\(last\.obs\)\.rho : null\)/); // #5403
+  assert.match(p, /const used = useMemo\(\(\) => \(last\.obs \? leaveOutNoFactor\(last\.obs, last\.obs\.leftOut\)\.rho : null\)/); // #5403, #5598
   assert.equal((p.match(/dataRho: (cut\.rho|used)\b/g) || []).length, 2, "both ways of adding the voxel pass the data");
 });

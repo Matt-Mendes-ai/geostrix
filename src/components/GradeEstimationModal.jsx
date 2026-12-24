@@ -44,6 +44,7 @@ import PreviewPlan from "./PreviewPlan.jsx"; // TASKS.csv #5290 — the live pre
 import { usePreviewJob, PREVIEW_SLICE } from "../lib/usePreviewJob.js"; // TASKS.csv #5290
 import { previewLevel, searchOutline, gradeStretch, levelCentre } from "../lib/searchPreview.js"; // TASKS.csv #5290
 import MoreFold from "./MoreFold.jsx";
+import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
 import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.csv #5287 — a failed run: what failed, how to go on, the raw words behind More
@@ -679,10 +680,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (shellId) {
           const sh = (volumeShells || []).find((v) => v.id === shellId);
           const closed = sh ? isMeshClosed(sh.positions, sh.indices) : null;
-          if (!sh || !closed?.closed) { setError(sh ? tr("\"{name}\" is not a closed solid ({boundaryEdges} open edges) — it has no inside to restrict to.", { name: sh.name, boundaryEdges: closed.boundaryEdges }) : tr("That volume is no longer in the project.")); setRunning(false); job.end(); return; }
+          if (!sh || !closed?.closed) { setError(sh ? tr("\"{name}\" is not a closed solid ({boundaryEdges} open edges).", { name: sh.name, boundaryEdges: closed.boundaryEdges }) : tr("That volume is no longer in the project.")); setRunning(false); job.end(); return; }
           // TASKS.csv #860 — a shell that crosses itself has no well-defined inside (parity flips inside the overlap)
           const vs = await validateSolidAsync(sh.positions, sh.indices); // #3791 — in a worker, and kept for the session
-          if (vs.selfIntersectingPairs > 0) { setError(tr("\"{name}\" crosses itself ({n} triangle pairs), so it has no well-defined inside to restrict to. Fix or rebuild it first.", { name: sh.name, n: vs.selfIntersectingPairs })); setRunning(false); job.end(); return; }
+          if (vs.selfIntersectingPairs > 0) { setError(tr("\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it.", { name: sh.name, n: vs.selfIntersectingPairs })); setRunning(false); job.end(); return; }
           const q = buildMeshQuery(sh.positions, sh.indices);
           inShell = (p) => isPointInsideMesh(q, p);
           const before = points.length;
@@ -1383,6 +1384,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {gridMode === "origin" && !originOk && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Type all three origin coordinates; until then the grid fits the drilling.")}</div>}
           {areaString && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("The grid is the string's box within the drilling; blocks centred outside it are dropped. Every sample still informs the estimate.")}</div>}{/* #1570 */}
           {gridMode === "checked" && !checkedBounds && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("None of the checked holes carries assays: the grid fits the drilling.")}</div>}
+        {/* TASKS.csv #5618 — whether the estimate is limited, seen with the fold closed */}
+        {shellId ? <div role="note" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Limited to \"{name}\".", { name: volumeShells.find((v) => v.id === shellId)?.name || "" })}</div> : gradeShell && (
+          <div role="note" style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.45 }}>
+            <ShellNotLimiting shell={gradeShell} />
+            <button type="button" onClick={() => { setShellPick(gradeShell.notByDefault || heightsFrom ? gradeShell.id : "") /* where the default would not take it: #5597, #5543 */; setShellDefaultOff(false); }} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Restrict to it")}</button>
+          </div>
+        )}
         <AdvancedFold changes={changedOnce([[adv.below, belowGround, true], [adv.shell, shellId, ""], [adv.support, classifySupport, true], [adv.budget, blockBudget, MAX_BLOCKS]])}>
           {/* TASKS.csv #803 */}
           {groundAt && (
@@ -1400,13 +1408,6 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
               {tr("Restricted to the grade shell \"{name}\" ({el} at or above {cutoff} {unit}) by default: only samples inside it inform blocks inside it ({v} Mm³{box}). Unrestricted, grade spreads across the whole grid.", { name: gradeShell.name, el: symbol, cutoff: gradeShell.cutoff, unit, v: fig((gradeShell.volumeM3 / 1e6).toFixed(2)), box: unrestrictedBox ? tr(", of a {b} Mm³ box around the drilling", { b: (((unrestrictedBox.xmax - unrestrictedBox.xmin) + 2 * padding) * ((unrestrictedBox.ymax - unrestrictedBox.ymin) + 2 * padding) * ((unrestrictedBox.zmax - unrestrictedBox.zmin) + 2 * padding) / 1e6).toFixed(0) }) : "" })}{" "}
               <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}><input type="checkbox" checked onChange={() => { setShellPick(""); setShellDefaultOff(true); }} />{tr("Restrict to the grade shell by default")}</label>
-            </div>
-          )}
-          {gradeShell && !shellId && (
-            <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-              {tr("The grade shell \"{name}\" ({el} at or above {cutoff} {unit}) is in the model. Restricted to it, only samples inside inform blocks inside.", { name: gradeShell.name, el: symbol, cutoff: gradeShell.cutoff, unit: gradeUnitLabel(symbol, unit) })}{" "}
-              {gradeShell.notByDefault === "wall" ? tr("Not the default: {p}% of its wall is the search radius, not grades.", { p: Math.round(100 * gradeShell.wallShare) }) + " " : gradeShell.notByDefault ? tr("Not the default: it holds under half of its composites.") + " " : ""}{/* #5597 */}
-              <button type="button" onClick={() => { setShellPick(gradeShell.notByDefault ? gradeShell.id : "") /* #5597: the default would not take it */; setShellDefaultOff(false); }} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Restrict to it")}</button>
             </div>
           )}
           {volumeShells.length > 0 && (
@@ -1447,8 +1448,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               v: (reachPending ? (reachSolid || reachRz || reachArgs?.metric /* #2696: an ellipsoid has no one radius */ ? tr(", counting the blocks within reach of the drilling…") : tr(", counting the blocks within {r} m of the drilling…", { r: reachRadius }))
                 : reach && blocksInReach < totalBlocksPreview ? (reachSolid /* #2422: the trace parts inside the solid, the search shaped by the trend */
                   ? tr(", {n} in reach of the drilling inside \"{name}\" (the budget counts these); about {k} inside it are kept", { n: Number.isFinite(blocksInReach) ? blocksInReach.toLocaleString() : "?", name: reachSolid.name, k: reachSolid.volumeM3 > 0 ? Math.round(reachSolid.volumeM3 / (cell3.dx * cell3.dy * cell3.dz)).toLocaleString() : "?" }) /* #4232 (10) */
-                  : reachRz || reachArgs?.metric ? tr(", {n} within reach of the drilling (only those can be estimated, and only those count)", { n: Number.isFinite(blocksInReach) ? blocksInReach.toLocaleString() : "?" })
-                  : tr(", {n} within {r} m of the drilling (only those can be estimated, and only those count)", { n: Number.isFinite(blocksInReach) ? blocksInReach.toLocaleString() : "?", r: reachRadius })) : "") + (overLimit ? tr(" — over the {blockBudget}-block budget.", { blockBudget: blockBudget.toLocaleString() }) : "") })}
+                  : reachRz || reachArgs?.metric ? tr(", {n} within reach of the drilling (only those count)", { n: Number.isFinite(blocksInReach) ? blocksInReach.toLocaleString() : "?" })
+                  : tr(", {n} within {r} m of the drilling (only those count)", { n: Number.isFinite(blocksInReach) ? blocksInReach.toLocaleString() : "?", r: reachRadius })) : "") + (overLimit ? tr(" — over the {blockBudget}-block budget.", { blockBudget: blockBudget.toLocaleString() }) : "") })}
               {overLimit && (
                 <span style={{ display: "inline-flex", gap: 6, marginLeft: 6, flexWrap: "wrap" }}>
                   {Number.isFinite(fitCell) && fitCell > 0 && <button type="button" onClick={() => { cellTouched.current = true; cellTyped.current = true; setCellSize(fitCell); }} className="gs-btn" style={{ padding: "2px 8px" }}>{tr("Use {fitCell} m blocks", { fitCell })}</button>}
@@ -1501,7 +1502,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           )}
           {error && <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-danger-icon-strong)" }}><ErrorDetails error={error} /></div>}
 
-          {result && resultSig != null && resultSig !== settingsSig && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("A setting has changed since this run: the result is greyed. Run again to refresh.")}</div>}{/* TASKS.csv #3082 (4) */}
+          {result && resultSig != null && resultSig !== settingsSig && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{tr("Settings changed since this run. Run again.")}</div>}{/* TASKS.csv #3082 (4) */}
           {result && (
             <div data-mcp="estimate-result" /* #3932 batch 3: read by build_grade_estimate */ style={{ opacity: resultSig != null && resultSig !== settingsSig ? 0.5 : 1, padding: 10, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-strong)", display: "flex", flexDirection: "column", gap: 6 }}>
               {result.supportCounts && result.blocksEstimated > 0 && (() => { // TASKS.csv #1573 — the support split first, in plain words
