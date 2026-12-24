@@ -95,6 +95,14 @@ function Get-UnpackedApp($runId, $dest, $repo, [int]$ghMinutes = 15, [int]$brows
   # afterwards - never on the command line or the screen.
   $zipPath = Join-Path (Split-Path $dest) "unpacked-app.zip"
   $hdrFile = Join-Path (Split-Path $dest) "gh-auth-header.txt"
+  # TASKS.csv #5620 - the zip outlives a run that stopped at signing (SimplySign signed out: v0.2.40 fetched the same 329 MB twice, 23 minutes each).
+  # Named by the artifact's id, used only at its size AND its SHA-256, checked again below before unpacking; removed once everything is signed.
+  $script:keptZip = Join-Path (Split-Path (Split-Path $dest)) "unpacked-app-$($a.id).zip"
+  if (Test-Path $script:keptZip) {
+    if ("$($a.digest)" -match '^sha256:([0-9a-fA-F]{64})$' -and (Get-Item $script:keptZip).Length -eq $a.size_in_bytes -and (Get-FileHash -Algorithm SHA256 -LiteralPath $script:keptZip).Hash -eq $Matches[1]) {
+      Move-Item $script:keptZip $zipPath -Force; Write-Host "  using the download kept from the last run"
+    } else { Remove-Item $script:keptZip -Force }
+  }
   $token = ((Probe { gh auth token }).out | Out-String).Trim()
   if ($token) {
     # TASKS.csv #988 — the header file is readable by this user only (no inherited access), set before the token is in it
@@ -129,7 +137,7 @@ function Get-UnpackedApp($runId, $dest, $repo, [int]$ghMinutes = 15, [int]$brows
       Assert-ArtifactDigest $zipPath $a
       Add-Type -AssemblyName System.IO.Compression.FileSystem
       try { [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $dest) } catch { Write-Host "  the zip did not unpack: $($_.Exception.Message)" }
-      if (Test-Path (Join-Path $dest "GeoStrix.exe")) { Remove-Item $zipPath -Force; Write-Host "  downloaded (resumable)"; return }
+      if (Test-Path (Join-Path $dest "GeoStrix.exe")) { Move-Item $zipPath $script:keptZip -Force; Write-Host "  downloaded (resumable)"; return }
     }
   }
   if (Test-Path $dest) { Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue }
@@ -351,6 +359,7 @@ foreach ($required in @("GeoStrix-Setup-$version.exe.blockmap", "latest.yml")) {
 Assert-Signed $exe
 foreach ($f in $engine) { Assert-Signed $f.FullName }
 Assert-Signed $installer.FullName
+if ($script:keptZip -and (Test-Path $script:keptZip)) { Remove-Item $script:keptZip -Force } # TASKS.csv #5620
 $latest = Get-Content (Join-Path $files "latest.yml") -Raw
 $declared = [regex]::Match($latest, "size:\s*(\d+)").Groups[1].Value
 $sha = [Convert]::ToBase64String([Security.Cryptography.SHA512]::Create().ComputeHash([IO.File]::ReadAllBytes($installer.FullName)))
