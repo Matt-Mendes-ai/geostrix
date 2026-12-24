@@ -101,7 +101,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
   const shown = byId(hoverId) || chosen;
 
   const look = () => {
-    const r = trendCandidates(gatherTrendData({ ...sources, gradeElement }));
+    const r = trendCandidates(gatherTrendData({ ...sources, gradeElement, symbolByType: project?.structureSymbolByType }));
     setResult(r); setSelId(r.suggestedId); setDone(null);
   };
   const use = () => {
