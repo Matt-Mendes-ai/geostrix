@@ -176,6 +176,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   const byHole = new Map();
   for (const s of survey) {
     if (++tick % ROW_STEP === 0) yield;
+    if (s.depth < 0) continue; // TASKS.csv #5560 — left out of the trace (desurvey.js): no dogleg, gap or survey is read from it
     if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []);
     byHole.get(s.hole_id).push(s);
   }
@@ -183,7 +184,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   for (const s of survey) {
     if (++tick % ROW_STEP === 0) yield;
     if (!collarIds.has(s.hole_id)) orphanStations.set(s.hole_id, (orphanStations.get(s.hole_id) || 0) + 1);
-    if (!Number.isFinite(s.depth) || s.depth < 0) pushIssue(issues, "error", "Survey", s.hole_id, tr("Survey station has an invalid depth ({depth}).", { depth: s.depth }));
+    if (!Number.isFinite(s.depth) || s.depth < 0) pushIssue(issues, "error", "Survey", s.hole_id, tr("Survey station depth {depth} invalid: left out.", { depth: s.depth }));
     if (Number.isFinite(s.azimuth) && (s.azimuth < 0 || s.azimuth >= 360)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.", { azimuth: s.azimuth, depth: s.depth }));
     if (Number.isFinite(s.dip) && (s.dip < -90 || s.dip > 90)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey dip {dip}° is outside -90–90° @ {depth}m.", { dip: s.dip, depth: s.depth }));
     // TASKS.csv #4727 — a station with no dip (or no azimuth, the hole not vertical there) was read as horizontal; now left out of the trace

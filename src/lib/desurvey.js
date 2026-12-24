@@ -191,8 +191,9 @@ export function holeAttitudeAssumed(collar, survey) {
 // (dataQC.js stationLeftOut). A vertical station with no azimuth takes the previous station's (any azimuth is the same straight down). 0 is a dip.
 const surveyNum = (v) => (v == null || (typeof v === "string" && !v.trim()) ? NaN : Number(v));
 export function stationLeftOut(s) {
-  const dip = surveyNum(s?.dip);
-  return !Number.isFinite(surveyNum(s?.depth)) || !Number.isFinite(dip) || (Math.abs(dip) !== 90 && !Number.isFinite(surveyNum(s?.azimuth)));
+  const dip = surveyNum(s?.dip), depth = surveyNum(s?.depth);
+  // TASKS.csv #5560 — a negative depth too: the trace started there, so depth 0 sat that far down the hole
+  return !(Number.isFinite(depth) && depth >= 0) || !Number.isFinite(dip) || (Math.abs(dip) !== 90 && !Number.isFinite(surveyNum(s?.azimuth)));
 }
 function usableStations(survey) {
   const out = [];

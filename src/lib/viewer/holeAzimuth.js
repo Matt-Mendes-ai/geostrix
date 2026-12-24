@@ -9,7 +9,7 @@ const RAD = Math.PI / 180;
 export function holeAzimuthOf(collar, rows) {
   let sx = 0, sy = 0, span = 0, w = 0;
   const add = (az, dip, len) => { if (!Number.isFinite(az) || !Number.isFinite(dip) || !(len > 0)) return; const h = Math.cos(dip * RAD); span += len; if (h <= 0) return; w += len * h; sx += len * h * Math.sin(2 * az * RAD); sy += len * h * Math.cos(2 * az * RAD); };
-  const st = (rows || []).filter((s) => Number.isFinite(Number(s.depth))).sort((a, b) => a.depth - b.depth);
+  const st = (rows || []).filter((s) => Number(s.depth) >= 0 /* #5560 */ && Number.isFinite(Number(s.depth))).sort((a, b) => a.depth - b.depth);
   if (st.length) {
     const end = Number.isFinite(Number(collar?.length)) && collar.length > st[st.length - 1].depth ? collar.length : st[st.length - 1].depth + 1;
     st.forEach((s, i) => add(Number(s.azimuth), Number(s.dip), (i + 1 < st.length ? st[i + 1].depth : end) - s.depth || 1));

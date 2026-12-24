@@ -64,7 +64,7 @@ export function ringPoints(center, normal, r, n = 48) {
 //    now: the bend needed if it starts at the next run (the last survey); atLatest: at the last start still inside maxDls; correctBy: that start's depth, or null
 export function trackDrilled({ collar, survey, target, tol = 0, maxDls = null, hold = false, method } = {}) {
   if (!collar || !target || !fin(target.x) || !fin(target.y) || !fin(target.z)) return null;
-  const rows = (survey || []).map((s) => ({ depth: Number(s.depth), azimuth: Number(s.azimuth), dip: Number(s.dip) })).filter((s) => fin(s.depth) && fin(s.azimuth) && fin(s.dip)).sort((a, b) => a.depth - b.depth);
+  const rows = (survey || []).map((s) => ({ depth: Number(s.depth), azimuth: Number(s.azimuth), dip: Number(s.dip) })).filter((s) => fin(s.depth) && s.depth >= 0 /* #5560 */ && fin(s.azimuth) && fin(s.dip)).sort((a, b) => a.depth - b.depth);
   const last = rows[rows.length - 1];
   if (!last || !(last.depth > 0)) return null; // the row at 0 m is the set-up attitude, not a measurement (#4284)
   const col = { ...collar, length: undefined }; // the trace ends at the last station, not at a length typed for the hole
