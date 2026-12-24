@@ -198,8 +198,17 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
   if (degrees === "ask") importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
+  // TASKS.csv #5653 — the first thing Import waits for, said beside it on either step; clicking it goes to the control (data-need)
+  const first = missingRequired[0];
+  const need = zeroRows ? { text: zeroRows, step: 1, on: "rows" }
+    : first ? { text: first.key === "oneOf" ? tr("Choose From + To, or Depth") : tr("Choose the {field} column", { field: tr(first.label) }), step: 0, on: first.key === "oneOf" ? schema.oneOf[0][0] : first.key }
+    : degrees === "ask" ? { text: degreesAsked(), step: 0, on: "degrees" }
+    : needsNorth ? { text: tr("Choose how azimuths were measured"), step: 1, on: "north" }
+    : needsDate ? { text: tr("Type the survey date"), step: 1, on: "date" }
+    : unitsAsked ? { text: tr("Choose metres or feet"), step: 1, on: "units" } : null;
+  const why = need ? { hint: need.text, hintGo: () => { setAt(need.step); setTimeout(() => { const el = document.querySelector(`[data-step-dialog] [data-need="${need.on}"]`); const c = el?.matches("input, select") ? el : el?.querySelector("input, select, button") || el; c?.focus(); c?.scrollIntoView?.({ block: "center" }); }, 0); } } : { hint: "" };
   const flow = [
-    { key: "columns", label: tr("Columns"), primary: importPrimary, hint: zeroRows || (degrees === "ask" ? degreesAsked() : ""), render: () => (
+    { key: "columns", label: tr("Columns"), missing: !!first || degrees === "ask", primary: importPrimary, ...why, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
           <div style={label}>{tr("What kind of data is this?")}</div>
           <select aria-label={tr("Import as")} value={modal.target} onChange={(e) => setTarget(e.target.value)} style={{ ...sel, width: "100%", marginBottom: 16 }}>
@@ -237,7 +246,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               <div style={{ width: 220, fontSize: "var(--font-size-base)", color: f.required ? "var(--color-text)" : "var(--color-text-secondary)", flexShrink: 0 }}>
                 {tr(f.label)}{f.required && <span style={{ color: "var(--color-danger-solid)" }}> *</span>}
               </div>
-              <select aria-label={tr(f.label)} value={modal.mapping[f.key] || ""} onChange={(e) => setMapping(f.key, e.target.value)} style={{ ...sel, flex: 1, borderColor: f.required && !modal.mapping[f.key] ? "var(--color-danger-border-strong)" : "var(--color-border)" }}>
+              <select data-need={f.key} aria-label={tr(f.label)} value={modal.mapping[f.key] || ""} onChange={(e) => setMapping(f.key, e.target.value)} style={{ ...sel, flex: 1, borderColor: f.required && !modal.mapping[f.key] ? "var(--color-danger-border-strong)" : "var(--color-border)" }}>
                 <option value="">{tr("— none —")}</option>
                 {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
               </select>
@@ -317,7 +326,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 </div>
               )}
           {/* TASKS.csv #4085 — on the Columns step, under the mapping: its gold button imports, so a collar file with no elevation column is asked here (it was on Options, never seen) */}
-          <DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326" })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} />{/* #5593 */}
+          {degrees && <div data-need="degrees" style={{ flexBasis: "100%" }}><DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326" })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} /></div>}{/* #5593 */}
           <CollarElevationChoice modal={modal} onChange={onChange} />{/* #3955 */}
           <div style={{ ...label, marginTop: 16 }}>{tr("Preview")}</div>
           {/* User request: highlight the columns currently selected in the mapping above, right in the
@@ -363,7 +372,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           })()}
       </div>
     ) },
-    { key: "options", label: tr("Options"), primary: importPrimary, hint: zeroRows || (degrees === "ask" ? degreesAsked() : ""), render: () => (
+    { key: "options", label: tr("Options"), primary: importPrimary, ...why, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
           {/* TASKS.csv #208 — "make it possible to add extra fields whenever importing csv or
               vectors" — a generic escape hatch for source columns that don't correspond to any of
@@ -379,7 +388,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           <CoordSetsNote modal={modal} project={storeProject} />{/* #2492 */}
           <LogChannelsBox modal={modal} onChange={onChange} sel={sel} />{/* #2160 */}
           {!logChannelsFor(modal.target, modal.headers, modal.allRows || modal.sampleRows || [], modal.mapping, modal.logChannels) && <MineralPercentBox modal={modal} onChange={onChange} sel={sel} />}{/* #3205 */}
-          <RowFilterBox modal={modal} onChange={onChange} sel={sel} />{/* #2330 */}
+          <div data-need="rows" tabIndex={-1} style={{ flexBasis: "100%" }}><RowFilterBox modal={modal} onChange={onChange} sel={sel} /></div>{/* #2330 */}
           {densityDoubt && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 12px", lineHeight: 1.4 }}>{tr("Divide by 1000 in the file if this is kg/m³: the middle value, {m}, is not a density in t/m³ (usually 1.5 to 6), and tonnes use this layer.", { m: String(+densityDoubt.median.toPrecision(4)) })}</div> /* #3529 */}
           {layerNoCollar && ( /* TASKS.csv #4149 */
             <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 12px", lineHeight: 1.4 }}>
@@ -522,7 +531,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 <div style={label}>{tr("Units")}</div>
                 {unitsText && <div role="note" data-units-line="" title={unitsTip} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{unitsText}</div>}
                 {hintShows && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{modal.depthUnitHint.kind === "feet" ? tr("Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) }) : tr("Choose Metres if these depths are already in metres: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) })}</div>}
-                <div style={{ display: "flex", gap: 14, fontSize: "var(--font-size-base)" }}>
+                <div data-need="units" style={{ display: "flex", gap: 14, fontSize: "var(--font-size-base)" }}>
                   {unitChoices(headerChoice).map(([v, name]) => (
                     <label key={v} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                       <input type="radio" name="units" checked={unitsFor.mode === v} onChange={() => onChange({ ...modal, units: v })} />{" "}{name}</label>
@@ -558,7 +567,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               {modal.azimuthRefShare && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{tr("Change to grid north if that is what these azimuths are: true north is chosen because {n} of {of} stations name a gyro ({others} on the rest).", { n: modal.azimuthRefShare.n.toLocaleString(), of: modal.azimuthRefShare.of.toLocaleString(), others: modal.azimuthRefShare.others.join(", ") })}</div>}{/* #3734 */}
               {modal.azimuthToolsCol && !modal.azimuthRefFrom && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 4 }}>{tr("The file's {col} column names both gyro and magnetic tools, which read different norths: choose the north these azimuths are in.", { col: modal.azimuthToolsCol })}</div>}{/* #3209 */}
               {modal.azimuthRefAlso?.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 4 }}>{tr("{col} is read of the azimuth columns {list}: pick another as the Azimuth column above, and set its north below, to read it.", { list: [modal.azimuthRefFrom, ...modal.azimuthRefAlso.map((a) => a.col)].join(", "), col: modal.azimuthRefFrom })}</div>}{/* #2154 */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--font-size-base)" }}>
+              <div data-need="north" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--font-size-base)" }}>
                 {Object.entries(AZIMUTH_REFS).map(([k, text]) => (
                   <label key={k} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                     <input type="radio" name="azref" checked={modal.azimuthRef === k /* #4153 — none until chosen */} onChange={() => onChange({ ...modal, azimuthRef: k })} /> {text}
@@ -593,7 +602,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                   </div>
                 )}
                 {modal.azimuthRef === "magnetic" && (
-                  <label style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 22 }}>{tr("Survey date")}<input type="date" value={modal.azimuthDate || ""} onChange={(e) => onChange({ ...modal, azimuthDate: e.target.value })} style={{ ...sel, width: "auto" }} />
+                  <label style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 22 }}>{tr("Survey date")}<input type="date" data-need="date" value={modal.azimuthDate || ""} onChange={(e) => onChange({ ...modal, azimuthDate: e.target.value })} style={{ ...sel, width: "auto" }} />
                     <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("IGRF-14 declination plus grid convergence")}</span>
                   </label>
                 )}
@@ -601,7 +610,6 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             </div>
           )}
               {needsNorth && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("Not in the file: choose one.")}</div>}{/* #4153 */}
-              {needsDate && <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr("Type the survey date above: magnetic azimuths need it to work out the declination.")}</div>}{/* #2895 */}
       </div>
     ) },
   ];

@@ -654,7 +654,6 @@
   "Style (colour, size, shape)…": "Estilo (cor, tamanho, forma)…",
   "Survey bends sharper than this are warned about. Ordinary deviated holes bend 3-7° per 30 m; bends of 10° per 30 m or more are always errors. Remembered on this computer.": "Curvas do survey mais fechadas que isto geram aviso. Furos desviados normais curvam 3-7° a cada 30 m; curvas de 10° a cada 30 m ou mais são sempre erros. Fica salvo neste computador.",
   "Survey date": "Data do survey",
-  "Type the survey date above: magnetic azimuths need it to work out the declination.": "Digite acima a data do levantamento: os azimutes magnéticos precisam dela para calcular a declinação.",
   "Survey": "Levantamento",
   "This computer": "Este computador",
   "Toggle all layers in this group": "Mostrar/ocultar todas as camadas deste grupo",
@@ -17534,5 +17533,10 @@
   "1 hole: survey depth used, not collar length.": "1 furo: usada a profundidade do levantamento, não a do colar.",
   "{n} holes: survey depth used, not collar length.": "{n} furos: usada a profundidade do levantamento, não a do colar.",
   "{name} needs {other}.": "{name} precisa de {other}.",
-  "{name} needs its data file {other}, without extension.": "{name} precisa do arquivo de dados {other}, sem extensão."
+  "{name} needs its data file {other}, without extension.": "{name} precisa do arquivo de dados {other}, sem extensão.",
+  "Choose the {field} column": "Escolha a coluna {field}",
+  "Choose From + To, or Depth": "Escolha De + Até, ou Profundidade",
+  "Choose how azimuths were measured": "Indique como os azimutes foram medidos",
+  "Type the survey date": "Digite a data do levantamento",
+  "Choose metres or feet": "Escolha metros ou pés"
 }

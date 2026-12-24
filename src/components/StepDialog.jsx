@@ -10,6 +10,7 @@
 // TASKS.csv #5214 — optional slots on a step, drawn in the standard order: purpose (one line), the inputs (render), advanced <AdvancedFold changes={…}>…</AdvancedFold> ("Advanced · N changed"),
 // preview { node, stale?, onCancel? } (tagged Approximate; Cancel while it is stale), then the hint / error and the named primary. A step with none of them is drawn as before.
 // The parts are exported too, with the shared styles, so a dialog that cannot be steps yet looks like the same family.
+// TASKS.csv #5653 — missing: true (something on this step is still needed: no tick once passed); hintGo: () => … makes the hint a button that goes there.
 // steps: [{ key, label, render: () => node, primary: { label, onClick?, disabled?, title?, attrs? }, secondary?: { label, onClick, disabled? } (#4169: a plain button beside the primary), hint?: string }] (labels already translated); at / onAt: the step index, owned by the dialog
 // (it needs to know it); panelStyle: extra panel styles merged last (a resizable dialog); help: node | null (a <details open>); error: string | null; title: the dialog's name; extra: header controls before the Help button.
 import React from "react";
@@ -54,13 +55,13 @@ export function StepBar({ steps, at, onAt, label, reachAll = false }) {
   return (
     <div role="list" aria-label={label} style={{ display: "flex", padding: "10px 16px", borderBottom: "1px solid var(--color-border)", background: "var(--color-bg-subtle)" }}>
       {steps.map((s, i) => {
-        const on = i === at, done = i < at && !s.skipped; // skipped: a step the user passed over shows a dash, not the tick of a step done (#4158 (10)); it can still be gone back to
+        const on = i === at, lacks = i < at && !!s.missing, done = i < at && !s.skipped && !lacks; // lacks: #5653 // skipped: a step the user passed over shows a dash, not the tick of a step done (#4158 (10)); it can still be gone back to
         return (
           <div key={s.key} role="listitem" aria-current={on ? "step" : undefined} style={{ flex: i < steps.length - 1 ? 1 : "none", display: "flex", alignItems: "center", gap: 8, fontSize: "var(--font-size-base)", color: on ? "var(--color-text)" : "var(--color-text-muted)", fontWeight: on ? 600 : 400 }}>
             {(() => { const open = i < at || (reachAll && !on); const Chip = open ? "button" : "span"; return (
             <Chip {...(open ? { type: "button", onClick: () => onAt(i), "aria-label": s.label } : {})} style={{ width: 22, height: 22, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: "var(--font-size-sm)", cursor: open ? "pointer" : "default", padding: 0, font: "inherit",
-              background: on ? "var(--btn-primary-bg)" : "var(--color-bg)", color: on ? "var(--btn-primary-text)" : done ? "var(--color-success-fg)" : "var(--color-text-muted)",
-              border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : done ? "var(--color-success-fg)" : "var(--color-border-light)"}` }}>{done ? "✓" : i < at ? "–" : i + 1}</Chip>); })()}
+              background: on ? "var(--btn-primary-bg)" : "var(--color-bg)", color: on ? "var(--btn-primary-text)" : done ? "var(--color-success-fg)" : lacks ? "var(--color-warn-text)" : "var(--color-text-muted)",
+              border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : done ? "var(--color-success-fg)" : lacks ? "var(--color-warn-border)" : "var(--color-border-light)"}` }}>{done ? "✓" : lacks ? "!" : i < at ? "–" : i + 1}</Chip>); })()}
             {s.label}{i < steps.length - 1 && <span style={{ flex: 1, height: 1, background: "var(--color-border-light)", marginInlineStart: 6 }} />}
           </div>
         );
@@ -109,7 +110,7 @@ export default function StepDialog({ asks = false, title, onClose, steps, at, on
         </div>
         {(reserveHint || step.hint || error) && (
           <div style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 6, minHeight: reserveHint ? 36 : undefined }}>
-            {step.hint && <div id={hintId} role="status" style={S.warn}>{step.hint}</div>}
+            {step.hint && <div id={hintId} role="status" style={S.warn}>{step.hintGo ? <button type="button" data-btn-own="" onClick={step.hintGo} style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", textDecoration: "underline", cursor: "pointer" }}>{step.hint}</button> : step.hint}</div>}
             {error && <div role="alert" style={S.error}>{typeof error === "string" ? error : error.text}{error.more && <MoreFold style={{ marginBottom: 0 }}><div style={{ whiteSpace: "pre-line" }}>{error.more}</div></MoreFold>}</div>}
           </div>
         )}
