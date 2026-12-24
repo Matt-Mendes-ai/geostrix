@@ -16,7 +16,9 @@ import { wrapText } from "../lib/figureFurniture.js";
 import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
 
 // the figure's roles as plain values (the picture is exported as a file, always on white); units keep the project's own colours
-const { ink: INK, context: QUIET, include: PAY, activeLine: HIGH, surface: PAPER } = FIG_VALUES.light;
+const { ink: INK, context: QUIET, include: PAY, surface: PAPER } = FIG_VALUES.light;
+// the second cut-off: the darkest role, so it stands out on any unit's fill; its bar is wider too
+const HIGH = INK;
 // a label or a line that crosses geology keeps the paper round it
 const HALO = { paintOrder: "stroke", stroke: PAPER, strokeWidth: 3, strokeLinejoin: "round" };
 

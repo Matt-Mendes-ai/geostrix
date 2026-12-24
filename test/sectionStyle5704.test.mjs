@@ -9,12 +9,14 @@ const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 25
 const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 test("ink, quiet text and both intercept colours read on paper", () => {
-  const { ink, context, include, activeLine, surface } = FIG_VALUES.light;
-  for (const [name, c] of Object.entries({ ink, context, include, activeLine })) assert.ok(contrast(c, surface) >= 4.5, `${name} ${contrast(c, surface).toFixed(2)}`);
+  const { ink, context, include, surface } = FIG_VALUES.light;
+  for (const [name, c] of Object.entries({ ink, context, include })) assert.ok(contrast(c, surface) >= 4.5, `${name} ${contrast(c, surface).toFixed(2)}`);
 });
 
 test("the roles come from the figure tokens; the earlier blue and red are gone", () => {
-  assert.match(src, /const \{ ink: INK, context: QUIET, include: PAY, activeLine: HIGH, surface: PAPER \} = FIG_VALUES\.light;/);
+  assert.match(src, /const \{ ink: INK, context: QUIET, include: PAY, surface: PAPER \} = FIG_VALUES\.light;/);
+  assert.match(src, /const HIGH = INK;/);
+  assert.ok(contrast(FIG_VALUES.light.ink, FIG_VALUES.light.include) >= 1.8, "the two bars differ in lightness too");
   assert.doesNotMatch(src, /#eef4fb|#2b4a85|#1f3a5f|#6ea8e8|#d7382f|#6e0b14/i);
 });
 
