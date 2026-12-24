@@ -22,6 +22,7 @@ export function pickColour(current, onPick, at = {}) {
   el.addEventListener("input", () => onPick(el.value));
   el.addEventListener("change", () => { el.remove(); if (open === el) open = null; });
   document.body.appendChild(open = el);
+  el.getBoundingClientRect(); // laid out before the click, or the box opens at the window's corner
   el.click();
 }
 
