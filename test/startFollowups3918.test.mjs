@@ -30,7 +30,7 @@ test("#3918 screen 3: after Done a small card (not a dialog) with the data check
 test("#3918 the place picker: the project's coordinate system, or an EPSG code typed in plain words; the terrain re-read through it", () => {
   assert.deepEqual(["32609", "EPSG:32609", "epsg 26917", " 3005 ", "abc", "12", ""].map(parseEpsgInput), [32609, 32609, 26917, 3005, null, null, null]);
   assert.match(d, /setPicker\(parsed\.epsgTag \? null : \{ files: tifs, typed: "", error: null \}\);/);
-  assert.match(d, /const parsed = await parseDEMFiles\(picker\.files, epsg, String\(code\), \{ askUnit: askElevationUnit \}\);/);
+  assert.match(d, /const parsed = await parseDEMFiles\(picker\.files, epsg, String\(code\), \{ askUnit: askElevationUnit, askMerge: askMergeHeights \}\);/);
   assert.match(d, /if \(!epsg \|\| Number\(code\) === Number\(epsg\)\) \{ if \(!epsg\) setEpsg\(code\);/);
   assert.match(d, /onClick=\{\(\) => pickCrs\(parseEpsgInput\(picker\.typed\)\)\}/);
 });

@@ -131,8 +131,8 @@ test("refusals in words: a downhole log, a table of positions with no electrodes
 
 test("wired: the panel reads the electrode formats in both routes, keeps a file's lines, and says an SL3 index holds no readings; keys in every language", () => {
   const p = read("../src/components/DcipPanel.jsx");
-  assert.match(p, /electrodeFile\(textAll, f\.name, t, \{ lineTag: lineTagOf\(textAll\) \}\)/); assert.match(p, /keepElectrodeLines\(f, el\.lines\)/);
-  assert.match(p, /for \(const p of await readLineFile\(f\)\)/); assert.match(p, /an SL3 header with no readings/);
+  assert.match(p, /electrodeFile\(textAll, f\.name, t, \{ lineTag: lineTagOf\(textAll\) \}\)/); assert.match(p, /keepElectrodeLines\(f, el\.lines, currentUnit\)/);
+  assert.match(p, /for \(const p of await readLineFile\(f, \(\) => unit\)\)/); assert.match(p, /an SL3 header with no readings/);
   for (const k of ["Electrodes read as one line (azimuth {az}°, {len} m){v}.", "; {n} repeats stacked",
     "UBC-2D file: V/A values turned into apparent resistivity.", "Placed from its name ({tag}).",
     "{name}: {kept} lines kept ({readings} readings). Pick one to invert.",

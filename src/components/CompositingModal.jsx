@@ -15,7 +15,7 @@ import { densityLookup, densityReadingNote } from "../lib/densityWeight.js"; // 
 import { spreadFormat } from "../lib/interceptTable.js"; // TASKS.csv #3579 — one number of decimals per column
 import CapAuditHint from "./CapAuditHint.jsx"; // TASKS.csv #533
 import { excludeQAQC, labAssays, classifyQAQCRow } from "../lib/qaqc.js"; // classifyQAQCRow: #1801
-import { commonestSampleLength } from "../lib/sampleLength.js"; // TASKS.csv #1801
+import { commonestSampleLength, lengthText } from "../lib/sampleLength.js"; // TASKS.csv #1801
 import { stampLines, ASSAY_READING_RULES, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #404
 import { desurveyHole } from "../lib/desurvey.js"; // TASKS.csv #411
 import { compositeRows, sig6 } from "../lib/drillReportExport.js"; // TASKS.csv #1083
@@ -227,7 +227,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
       <div style={col}>
         <div style={row}>
             <label style={fieldLabel}>{tr("Composite length (m)")}<NumberInput min="0.1" value={length} onChange={(v) => setLength(Math.max(0.1, v ?? 2))} style={inp} />
-              {usual && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("{length} m: the commonest sample length ({pct} % of the samples)", { length: usual.length, pct: Math.round(usual.share * 100) })}</span>}{/* #1801 */}
+              {usual && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", fontWeight: 400 }}>{tr("{length}: the commonest sample length ({pct} % of the samples)", { length: lengthText(usual.length), pct: Math.round(usual.share * 100) })}</span>}{/* #1801 */}
             </label>
             <label style={fieldLabel} title={tr("Honour a domain layer's boundaries: no composite straddles a change in its value, even if that makes it shorter than the target length.")}>{tr("Honour domain")}<select value={domainKey} onChange={(e) => setDomainKey(e.target.value)} style={inp}>
                 <option value="">{tr("— none —")}</option>

@@ -3,15 +3,18 @@
 // columnar row getters) froze the window for 3.1 s. One pass over the rows reads every candidate column at once, in chunks that
 // yield to the window between them, with progress; ticking an element re-sums the per-column results without a rescan (#583).
 import { parseAssayValue, isBlankAssayCell, isOverLimitCode, isNoDataCode, isElementColumn, isResultValue } from "./geochem.js"; // isNoDataCode: #2336; isResultValue: #3213
+import { gradeSpread } from "./suspectGrades.js"; // TASKS.csv #5531
 
 const yieldToWindow = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // rows x headers -> Map(header -> { max, negs: [negative values], zeros, blank: Uint8Array(rows) }), or null when cancelled.
 // max is the column's largest positive value (#1648); a zero is any cell that reads as 0 ("0", "<0" -> 0 / 2), as the dialog
-// counted it (#1677); blank is a truly empty cell (#502).
-export async function scanAssayColumns(rows, headers, { chunk = 25000, onProgress, isCancelled } = {}) {
+// counted it (#1677); blank is a truly empty cell (#502). spreads: the positive values' spread (#5531), by the group column's text in a
+// long file (group), else one under null.
+export async function scanAssayColumns(rows, headers, { chunk = 25000, onProgress, isCancelled, group = null } = {}) {
   const n = (rows || []).length, H = headers.length;
-  const st = headers.map(() => ({ max: 0, negs: [], zeros: 0, blank: new Uint8Array(n) }));
+  const st = headers.map(() => ({ max: 0, negs: [], zeros: 0, blank: new Uint8Array(n), spreads: new Map() }));
+  const spreadOf = (s, key) => { let sp = s.spreads.get(key); if (!sp) s.spreads.set(key, (sp = gradeSpread())); return sp; };
   for (let start = 0; start < n; start += chunk) {
     const end = Math.min(n, start + chunk);
     for (let i = start; i < end; i++) {
@@ -21,6 +24,7 @@ export async function scanAssayColumns(rows, headers, { chunk = 25000, onProgres
         if (isBlankAssayCell(raw)) { s.blank[i] = 1; continue; }
         const v = parseAssayValue(raw);
         if (v == null) continue;
+        if (v > 0) spreadOf(s, group ? String(r[group] ?? "") : null).add(v);
         if (v > s.max) s.max = v;
         else if (v < 0) s.negs.push(v);
         else if (v === 0) s.zeros++;

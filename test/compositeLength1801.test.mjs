@@ -19,5 +19,5 @@ test("Compositing opens on it, with the reason under the box", () => {
   const c = readFileSync(new URL("../src/components/CompositingModal.jsx", import.meta.url), "utf8");
   assert.match(c, /const usual = useMemo\(\(\) => commonestSampleLength\(assays, \(a\) => classifyQAQCRow\(a\) !== "regular"\), \[assays\]\);/);
   assert.match(c, /const \[length, setLength\] = useState\(\(\) => usual\?\.length \|\| 2\);/);
-  assert.match(c, /\{length\} m: the commonest sample length \(\{pct\} % of the samples\)/);
+  assert.match(c, /\{length\}: the commonest sample length \(\{pct\} % of the samples\)/);
 });

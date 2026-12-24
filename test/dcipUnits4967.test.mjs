@@ -11,10 +11,9 @@ const near = (v, w) => assert.ok(Math.abs(v - w) < w * 1e-4, `${v} is not ${w}`)
 test("#4967 declared amperes are not read as milliamperes", () => {
   for (const head of ["Vp (mV), I (A)", "I (in A)", "I [A]", "Current in amps", "I in A."]) near(rho(head), AMPS);
 });
-test("#4967 declared and inferred milliamperes, and the note names the unit used", () => {
+test("#4967 declared milliamperes, and the note names the unit used", () => {
   near(rho("I (in mA)"), MA);
-  near(rho("LINE: 1"), MA); // no declaration, 25 is above the threshold
-  assert.match(parseDcipWhitespaceText(file("LINE: 1")).note, /I \(mA\)/);
+  assert.match(parseDcipWhitespaceText(file("I (in mA)")).note, /I \(mA\)/);
   assert.match(parseDcipWhitespaceText(file("I (A)")).note, /I \(A\)/);
-  near(Number(parseDcipWhitespaceText("A B M N Vp I\n0 10 20 30 10 2.5\n").rows[0].RHO), AMPS * 10); // below it: amperes
+  assert.ok(parseDcipWhitespaceText(file("LINE: 1")).needsCurrentUnit); // #5499 — no declaration: asked, not guessed from the size
 });

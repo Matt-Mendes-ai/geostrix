@@ -38,7 +38,7 @@ const ALIASES = {
 // whitespace, keeps rows with the header's column count. Returns { headers, rows, note } or null when the text
 // has no such header (then it is read as an ordinary CSV).
 export const threeDError = (n, offline) => tr("This is a 3D IP survey: electrodes on {n} lines, {offline} reading(s) with current and potential on different lines. Read it with \"3D survey from electrode coordinates\" below, or load the contractor's 3D model under Block models.", { n, offline }); // #1660 / #1784
-export function parseDcipWhitespaceText(text) {
+export function parseDcipWhitespaceText(text, { currentUnit = null } = {}) {
   if (isZongeGdd(text)) return parseZongeGdd(text); // TASKS.csv #4082 — a raw Zonge dump: the electrodes as recorded, the repeats averaged
   if (isTqipdbPlot(text)) return parseTqipdbPlot(text); // TASKS.csv #4077 — Zonge TQIPdb "Line PltPt Nlevel Res Mx": plot points, the electrodes rebuilt from the array
   const lines = String(text).split(/\r?\n/);
@@ -81,35 +81,81 @@ export function parseDcipWhitespaceText(text) {
     if (lines3d.size > 1) return { headers, rows: [], note: "", error: threeDError(lines3d.size, offline) };
   }
   // TASKS.csv #1326 — a Geosoft IP file can hold Vp and I but no apparent resistivity: nothing could be imported from it
-  // #1660 — the current's unit: mA when the header block says so ("I (in mA)") or the currents look like milliamps
-  const made = addRhoFromVpI(headers, rows, meta);
-  if (made) return { headers: [...headers, "RHO"], rows, note: `${tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? "" : "" })} ${tr("This file has no apparent resistivity: it was computed from Vp (mV), I ({u}) and the electrode positions.", { u: made })}` };
-  return { headers, rows, note: tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: skipped ? tr(", {skipped} line(s) with a different column count skipped", { skipped }) : "" }) };
+  const made = addRhoFromVpI(headers, rows, meta, currentUnit);
+  const note = tr("Whitespace-separated line file{v}; {rows} readings{v2}.", { v: meta ? ` (${meta.slice(0, 160)})` : "", rows: rows.length, v2: !made && skipped ? tr(", {skipped} line(s) with a different column count skipped", { skipped }) : "" });
+  if (made) {
+    if (made.need) return { headers, rows, note, needsCurrentUnit: made.need }; // #5499 — no unit anywhere: the caller asks, then reads again
+    return { headers: [...headers, "RHO"], rows, currentUnit: made.unit, note: `${note} ${computedRhoNote(made.unit)}${negativeVoltageNote(made.negative)}` };
+  }
+  return { headers, rows, note };
 }
 // Apparent resistivity = K x V / I, K = 2 pi / (1/AM - 1/BM - 1/AN + 1/BN), an electrode at infinity leaving its terms out. Vp in mV and I in A, as these files state them:
 // 28944Z's 10050N.IPG gives 5,427 ohm.m on its first reading, and the contractor's own 10050N.ARW lists 5,424 for it.
-export function apparentResistivity(a, b, m, n, vpMv, iA) {
+export function apparentResistivity(a, b, m, n, vpMv, iA, signed = false) {
   if (a == null || m == null || !(iA > 0)) return null;
-  const inv = (p, q) => (p == null || q == null ? 0 : Math.abs(p - q) > 1e-9 ? 1 / Math.abs(p - q) : NaN);
-  const g = inv(a, m) - inv(b, m) - inv(a, n) + inv(b, n);
+  const g = electrodeFactor(a, b, m, n);
   if (!Number.isFinite(g) || g === 0) return null;
-  return ((2 * Math.PI) / Math.abs(g)) * ((vpMv / 1000) / iA);
+  return ((2 * Math.PI) / (signed ? g : Math.abs(g))) * ((vpMv / 1000) / iA);
 }
-function addRhoFromVpI(headers, rows, meta = "") {
-  const g = guessDcipColumns(headers);
-  const vp = headers.find((h) => norm(h) === "vp"), cur = headers.find((h) => norm(h) === "i" || norm(h) === "current");
-  if (g.rho || !vp || !cur || !g.a || !g.m) return false;
-  // #1660 — transmitter currents are a few amps: a median above 20 is milliamps. #4967 — only when the file declares neither unit
-  const cs = rows.map((r) => num(r[cur])).filter((x) => x > 0).sort((p, q) => p - q);
-  const saysMa = /\bI\b[^·]{0,20}\bmA\b/.test(meta);
-  const saysA = /\b(?:I|[Cc]urrent)\b\s*(?:[(\[]\s*(?:in\s+)?(?:A|[Aa]mps?|[Aa]mperes?)\s*[)\]]|(?:is\s+)?in\s+(?:A(?![A-Za-z])|[Aa]mps?\b|[Aa]mperes?\b))/.test(meta);
-  const unit = saysMa || (!saysA && cs.length && cs[cs.length >> 1] > 20) ? "mA" : "A";
-  const toA = unit === "mA" ? 1 / 1000 : 1;
-  for (const r of rows) {
-    const v = apparentResistivity(num(r[g.a]), g.b ? num(r[g.b]) : null, num(r[g.m]), g.n ? num(r[g.n]) : null, num(r[vp]), num(r[cur]) * toA);
-    r.RHO = v == null ? "" : String(v);
+function electrodeFactor(a, b, m, n) {
+  const inv = (p, q) => (p == null || q == null ? 0 : Math.abs(p - q) > 1e-9 ? 1 / Math.abs(p - q) : NaN);
+  return inv(a, m) - inv(b, m) - inv(a, n) + inv(b, n);
+}
+// TASKS.csv #5500 — potential electrodes written the other way round give a negative voltage and a negative factor: the same reading. Where the
+// file's voltage signs follow its electrode order (95 % of the readings or more) the signed factor is used; else its size, as before, and a
+// negative voltage is left out. Never flipped one by one: a truly negative reading is noise. list: [[a, b, m, n, vp]]
+export function signsFollowElectrodes(list) {
+  const x = list.map(([a, b, m, n, v]) => ({ v, g: a == null || m == null ? NaN : electrodeFactor(a, b, m, n) })).filter((r) => Number.isFinite(r.g) && r.g && r.v);
+  return x.some((r) => r.v < 0) && x.filter((r) => r.v < 0 === r.g < 0).length >= 0.95 * x.length;
+}
+export function computedRhoNote(u) {
+  const note = tr("Resistivity computed from Vp (mV), I ({u}) and electrode positions.", { u });
+  return note;
+}
+export function negativeVoltageNote(n) {
+  const note = n ? ` ${tr("{n} negative-voltage reading(s) left out.", { n })}` : "";
+  return note;
+}
+// TASKS.csv #5499 — the current's unit, from the column's own name ("I(mA)", "Current [A]") or the header block ("Tx current: milliamps").
+// A current in mA read as amperes gives a resistivity 1,000 times too low, so nothing is guessed from the size of the numbers.
+const unitOf = (s) => (/^(ma|milli-?a|milli-?amp(ere)?s?)$/i.test(s) ? "mA" : /^(a|amps?|amperes?)$/i.test(s) ? "A" : null);
+function currentColumn(headers) {
+  for (const h of headers) {
+    const m = String(h).trim().replace(/^["']+|["']+$/g, "").match(/^(?:tx[\s_]*)?(?:i|current)(?:[\s_/:.-]*[([{]\s*(?:in\s+)?([a-z-]+)\s*[)\]}]|[\s_/:.-]+(?:in[\s_]+)?([a-z-]+))?$/i);
+    if (!m) continue;
+    const said = m[1] || m[2], unit = said ? unitOf(said) : null;
+    if (!said || unit) return { name: h, unit };
   }
-  return unit;
+  return null;
+}
+function blockCurrentUnit(meta) {
+  const ma = /\b(?:i|current)\b[^·,;]{0,12}?\b(?:milli-?amp(?:ere)?s?|ma)\b/i.test(meta);
+  // a bare "in A" only with a capital A: "current in a dipole" declares nothing
+  const a = /\b(?:i|current)\b(?:\s+units?)?\s*(?:[([{]\s*(?:in\s+)?(?:a|amps?|amperes?)\s*[)\]}]|(?:is\s+)?(?:[:=]\s*)?(?:in\s+)?(?:amps?|amperes?)(?![a-z-]))/i.test(meta) || /\b(?:[Ii]|[Cc][Uu][Rr][Rr][Ee][Nn][Tt])\b\s*(?:is\s+)?in\s+A(?![A-Za-z-])/.test(meta);
+  if (ma || a) return ma === a ? null : ma ? "mA" : "A";
+  return /\bI\b[^·]{0,20}\bmA\b/.test(meta) ? "mA" : null; // "I and Vp in mA" (#1660)
+}
+// -> false (nothing to compute) | { unit } (rows now hold RHO) | { need } (no unit declared and none given)
+function addRhoFromVpI(headers, rows, meta, asked) {
+  const g = guessDcipColumns(headers);
+  const vp = headers.find((h) => norm(h) === "vp"), cur = currentColumn(headers);
+  if (g.rho || !vp || !cur || !g.a || !g.m) return false;
+  const unit = cur.unit || blockCurrentUnit(meta) || asked;
+  const at = (r) => [num(r[g.a]), g.b ? num(r[g.b]) : null, num(r[g.m]), g.n ? num(r[g.n]) : null, num(r[vp])];
+  const signed = signsFollowElectrodes(rows.map(at));
+  const rhoAt = (r, k) => apparentResistivity(...at(r), num(r[cur.name]) * k, signed);
+  if (!unit) {
+    const rhoA = rows.map((r) => rhoAt(r, 1)).filter((v) => v > 0);
+    if (!rhoA.length) return false;
+    return { need: { median: median(rows.map((r) => num(r[cur.name])).filter((x) => x > 0)), lo: rhoA.reduce((s, v) => Math.min(s, v)), hi: rhoA.reduce((s, v) => Math.max(s, v)) } }; // resistivities with the current in A
+  }
+  let negative = 0;
+  for (const r of rows) { const v = rhoAt(r, unit === "mA" ? 1 / 1000 : 1); r.RHO = v == null ? "" : String(v); if (v < 0) negative++; }
+  return { unit, negative };
+}
+// TASKS.csv #5499 — one question per import: the median currents and the resistivities of every file that needs the unit, taken together
+export function joinCurrentNeeds(needs) {
+  return needs.reduce((s, x) => ({ iLo: Math.min(s.iLo, x.median), iHi: Math.max(s.iHi, x.median), lo: Math.min(s.lo, x.lo), hi: Math.max(s.hi, x.hi) }), { iLo: Infinity, iHi: -Infinity, lo: Infinity, hi: -Infinity });
 }
 // Two passes: the full header (units included: "M (mV/V)" -> m_mv_v, a chargeability) first, then the header
 // without a bracketed unit ("Rho_a (ohm.m)" -> rho_a). A header is used for one field only.

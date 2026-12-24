@@ -31,6 +31,7 @@ import { qcList, withAll } from "./qcList.js"; // TASKS.csv #5567
 import { suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #3004 / #2896
 import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TASKS.csv #3882 follow-up
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5334
+import { gradeSpread } from "./suspectGrades.js"; // TASKS.csv #5531
 
 // TASKS.csv #2939 — a hole's direction as a unit vector (E, N, up) from its azimuth and dip below the horizontal (up: an uphole), and the
 // angle between two such directions in degrees
@@ -529,6 +530,20 @@ function* validateAssaysSteps(assays, collarIds, holeLengths) { // #3136
     const q = a.qualifiers;
     if (!q) continue;
     Object.keys(q).forEach((sym) => { if (q[sym] === ">") overRange.set(sym, (overRange.get(sym) || 0) + 1); });
+  }
+  // TASKS.csv #5531 — a code stored as a grade: said once per element, at the first row that has it
+  const spreads = new Map();
+  for (const a of assays) {
+    if (++tick % ROW_STEP === 0) yield;
+    if (isMarkedQcRow(a)) continue;
+    for (const sym in a.values || {}) { let s = spreads.get(sym); if (!s) spreads.set(sym, (s = gradeSpread())); if (!a.qualifiers?.[sym]) s.add(a.values[sym]); }
+  }
+  for (const [sym, spread] of spreads) {
+    const { is, found } = spread.judge();
+    if (!found.length) continue;
+    const first = assays.find((a) => !isMarkedQcRow(a) && !a.qualifiers?.[sym] && is(a.values?.[sym]));
+    const codeNote = tr("{sym}: {list} may be a code, not a grade.", { sym, list: found.slice(0, 3).map(([v, n]) => `${v} ×${n}`).join(", ") });
+    pushIssue(issues, "warning", "Assays", first?.hole_id, codeNote);
   }
   overRange.forEach((count, sym) => {
     pushIssue(issues, "warning", "Assays", null, tr(count === 1 ? "Re-assay {count} over-range {sym} value (lab \">x\") before any estimation: used at the ceiling x, it understates the grade." : "Re-assay {count} over-range {sym} values (lab \">x\") before any estimation: used at the ceiling x, they understate the grade.", { count, sym }));

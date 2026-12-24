@@ -25,6 +25,10 @@ const LAYER_COLUMNS = {
   structzone: ["structure_code", "structure_zones"], structure: ["structure_type", "structure"],
 };
 const cell = (v) => (typeof v === "number" && !Number.isFinite(v) ? "" : v ?? "");
+// TASKS.csv #5537 — depths and coordinates to the millimetre (a feet project wrote 5.486400000000001); a coordinate within ±360 may be
+// latitude / longitude, so only its float noise goes
+const mm = (v, places = 3) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10 ** places) / 10 ** places : cell(v));
+const coord = (v) => mm(v, Math.abs(v) <= 360 ? 8 : 3);
 const negDown = (d) => (Number.isFinite(d) ? -d : "");
 // the row's other fields, beside the table's own columns. TASKS.csv #5562 — one named like a column is written as <name>_file (as the
 // collars' fields are, #3613): it replaced the real value
@@ -46,23 +50,23 @@ export function collarTableRows(collars, { epsg = null, dataCredit = "" } = {}) 
   const skip = new Set(["hole_id", "x", "y", "z", "azimuth", "dip", "length", "attrs"]);
   const reserved = ["hole_id", "x", "y", "z", "azim_grid", "dip", "length", "epsg", "data_credit"];
   const names = collarAttrNames(collars, reserved), attFrom = (collars || []).some((c) => c?._attFrom);
-  return (collars || []).map((c, ci) => { const pairs = Object.fromEntries(collarAttrPairs(c, reserved)); return { hole_id: c.hole_id, x: cell(c.x), y: cell(c.y), z: cell(c.z), azim_grid: cell(c.azimuth), dip: negDown(c.dip), length: cell(c.length), ...(epsg ? { epsg } : {}), ...(dataCredit && ci === 0 ? { data_credit: dataCredit } : dataCredit ? { data_credit: "" } : {}), /* #3719 (f) — the credit once, on the first row (the importer takes the first one): it was 150 characters on 559 rows, 84 KB of 159 KB */ ...(attFrom ? { attitude_from: attFromText(c) } : {}), ...rest(c, skip), ...Object.fromEntries(names.map((n) => [n, cell(pairs[n])])) }; });
+  return (collars || []).map((c, ci) => { const pairs = Object.fromEntries(collarAttrPairs(c, reserved)); return { hole_id: c.hole_id, x: coord(c.x), y: coord(c.y), z: mm(c.z), azim_grid: cell(c.azimuth), dip: negDown(c.dip), length: mm(c.length), ...(epsg ? { epsg } : {}), ...(dataCredit && ci === 0 ? { data_credit: dataCredit } : dataCredit ? { data_credit: "" } : {}), /* #3719 (f) — the credit once, on the first row (the importer takes the first one): it was 150 characters on 559 rows, 84 KB of 159 KB */ ...(attFrom ? { attitude_from: attFromText(c) } : {}), ...rest(c, skip), ...Object.fromEntries(names.map((n) => [n, cell(pairs[n])])) }; });
 }
 export function surveyTableRows(survey) {
   const skip = new Set(["hole_id", "depth", "azimuth", "dip"]);
-  return (survey || []).map((s) => withRest({ hole_id: s.hole_id, depth: cell(s.depth), azimuth: cell(s.azimuth), dip: negDown(s.dip) }, s, skip));
+  return (survey || []).map((s) => withRest({ hole_id: s.hole_id, depth: mm(s.depth), azimuth: cell(s.azimuth), dip: negDown(s.dip) }, s, skip));
 }
 export function layerTableRows(key, rows) {
   const valueCol = LAYER_COLUMNS[key]?.[0] || "value";
   if (key === "structure") {
     const skip = new Set(["hole_id", "depth", "value", "dip", "azimuth", "alpha", "beta", "structure_id", "overturned"]);
-    return (rows || []).map((r) => withRest({ hole_id: r.hole_id, depth: cell(r.depth), [valueCol]: cell(r.value), dip: cell(r.dip), dip_direction: cell(r.azimuth), alpha: cell(r.alpha), beta: cell(r.beta), structure_id: cell(r.structure_id), overturned: r.overturned ? "Y" : "" }, r, skip));
+    return (rows || []).map((r) => withRest({ hole_id: r.hole_id, depth: mm(r.depth), [valueCol]: cell(r.value), dip: cell(r.dip), dip_direction: cell(r.azimuth), alpha: cell(r.alpha), beta: cell(r.beta), structure_id: cell(r.structure_id), overturned: r.overturned ? "Y" : "" }, r, skip));
   }
   const skip = new Set(["hole_id", "from", "to", "depth", "value", "extra"]);
   return (rows || []).map((r) => withRest({
     hole_id: r.hole_id,
-    ...(r.from !== undefined || r.to !== undefined ? { from: cell(r.from), to: cell(r.to) } : {}),
-    ...(r.depth !== undefined ? { depth: cell(r.depth) } : {}),
+    ...(r.from !== undefined || r.to !== undefined ? { from: mm(r.from), to: mm(r.to) } : {}),
+    ...(r.depth !== undefined ? { depth: mm(r.depth) } : {}),
     [valueCol]: cell(r.value),
     ...(r.extra !== undefined ? { [key === "mnlgy" ? "pct" : "extra"]: cell(r.extra) } : {}),
   }, r, skip));
@@ -81,7 +85,7 @@ export function assayTableRows(assays, assayElements = []) {
   const unit = Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit]));
   const skip = new Set(["hole_id", "from", "to", "values", "qualifiers", "bdl"]);
   return (assays || []).map((r) => {
-    const row = { hole_id: r.hole_id, from: cell(r.from), to: cell(r.to) };
+    const row = { hole_id: r.hole_id, from: mm(r.from), to: mm(r.to) };
     for (const s of els) { const v = r.values?.[s], q = Number.isFinite(v) ? qualifierOf(r, s) : null; row[`${s}_${unitTag(unit[s])}`] = v == null ? "" : q === "<" ? `<${reportedLimit(v, 12)}` : q === ">" ? `>${v}` : cell(v); }
     return withRest(row, r, skip);
   });
@@ -133,6 +137,7 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
       `GeoStrix drillhole tables${version ? ` | GeoStrix ${version}` : ""} | generated ${new Date().toISOString()}`,
       dataCredit ? `Data credit: ${String(dataCredit).replace(/\s+/g, " ")}` : null, // #3659
       epsg === "unset" ? "Project CRS: not set (local grid, no CRS: the coordinates are the project's own numbers, with no real-world reference)" : epsgNum ? `Project CRS: EPSG:${epsgNum}` : null,
+      "Depths, lengths and elevations: metres. x and y: the project CRS's own units.", // #5537
       "Dip: negative = down (import with the default \"Negative = down\"). Azimuths and dip directions: project-grid bearings (import as grid north).",
       "", ...notes,
     ].filter((l) => l !== null);
