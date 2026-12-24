@@ -9395,8 +9395,8 @@
   "Internal dilution (m)": "التخفيف الداخلي (م)",
   "Min. length (m)": "أدنى طول (م)",
   "{field} ({n} values)": "{field} ({n} قيم)",
-  "Each hole's grade × length is summed over its assayed metres, with no cut-off. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes, so they follow this project's own values.": "يُجمع المحتوى × الطول لكل ثقب على أمتاره المحللة، دون حد قطع. تنقسم فئات المفتاح عند المئين 50 و75 و90 لثقوب المخطط، فتتبع قيم هذا المشروع نفسه.",
-  "The key's classes break at the 50th, 75th and 90th percentile of the plan's holes, so they follow this project's own values.": "تنقسم فئات المفتاح عند المئين 50 و75 و90 لثقوب المخطط، فتتبع قيم هذا المشروع نفسه.",
+  "Each hole's grade × length is summed over its assayed metres, with no cut-off. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "يُجمع المحتوى × الطول لكل ثقب على أمتاره المحللة، دون حد قطع. تنقسم فئات المفتاح عند المئين 50 و75 و90 لثقوب المخطط.",
+  "The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "تنقسم فئات المفتاح عند المئين 50 و75 و90 لثقوب المخطط.",
   "Holes with no result for this element are hollow rings.": "الثقوب التي ليس لها نتيجة لهذا العنصر تظهر حلقات فارغة.",
   "Drawn from the collars, not the 3D view: traces run straight from each collar's azimuth, dip and length. Insert > Scale bar binds to it.": "مرسوم من الفوهات لا من العرض ثلاثي الأبعاد: تمتد المسارات مستقيمة وفق سمت كل فوهة وميلها وطولها. Insert > Scale bar يرتبط به.",
   "{g} (ribbon {n} of {t}, from the left)": "{g} (الشريط {n} من {t}، من اليسار)",
@@ -13605,8 +13605,8 @@
   "Per-hole values: all {n} hole(s) are already in the project; importing adds {cols} to them by hole id, and no hole is added.": "قيم لكل ثقب: جميع الثقوب ({n}) موجودة في المشروع؛ يضيف الاستيراد {cols} إليها حسب المعرّف، ولا يُضاف أي ثقب.",
   "Choose a column of mineral names (or the per-mineral amount columns): {col} holds numbers, and each number would be its own legend row.": "اختر عموداً لأسماء المعادن (أو أعمدة الكميات لكل معدن): يحتوي {col} على أرقام، وسيصبح كل رقم صفاً مستقلاً في المفتاح.",
   "Divide by 1000 in the file if this is kg/m³: the middle value, {m}, is not a density in t/m³ (usually 1.5 to 6), and tonnes use this layer.": "اقسم على 1000 في الملف إن كانت بوحدة كغ/م³: القيمة الوسطى {m} ليست كثافة بوحدة طن/م³ (عادةً 1.5 إلى 6)، والحمولات تستخدم هذه الطبقة.",
-  "The file's coordinate system, when it is not the project's (another UTM zone or datum): its x/y are reprojected on import.": "نظام إحداثيات الملف إن لم يكن نظام المشروع (نطاق UTM أو مرجع آخر): يُعاد إسقاط x/y عند الاستيراد.",
-  "A column giving each row's EPSG (a regional export over several UTM zones): each row is reprojected from its own; blank rows use the Source CRS above.": "عمود يعطي رمز EPSG لكل صف (تصدير إقليمي عبر عدة نطاقات UTM): يُعاد إسقاط كل صف من رمزه؛ والصفوف الفارغة تستخدم نظام المصدر أعلاه.",
+  "Only if not the project's: x/y are reprojected.": "فقط إن لم يكن نظام المشروع: يُعاد إسقاط x/y.",
+  "Each row's own EPSG; blank rows use the Source CRS above.": "رمز EPSG الخاص بكل صف؛ الصفوف الفارغة تستخدم نظام إحداثيات المصدر أعلاه.",
   "One table per logging style (oxidation, silicification…)? Name the style: its codes come in as 'Style: code' (Oxidation: Pchy). Blank keeps them as they are.": "جدول لكل نمط تسجيل (أكسدة، تسليك…)؟ سمِّ النمط: تُستورد رموزه بصيغة 'النمط: الرمز' (أكسدة: Pchy). اتركه فارغاً لتبقى كما هي.",
   "Choose Negative = down for underground up-holes: every dip here is positive and steep ({n} row(s)), so it is read as Positive = down.": "اختر سالب = للأسفل لثقوب صاعدة تحت الأرض: كل ميل هنا موجب وشديد ({n} صف)، لذا يُقرأ موجب = للأسفل.",
   "Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.": "اختر أقدام إن كانت هذه الأعماق بالأقدام: في {n} من {total} ثقب يبلغ أعمقها نحو {ratio} ضعف الطول في ملف الفوهات.",
@@ -17484,5 +17484,9 @@
   "{n} blocks left out: a model has no value there.": "استُبعدت {n} كتلة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
   "1 block left out: a model has no value there.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
   "Layout export": "تصدير التخطيط",
-  "Cell height {h} m: level body, about {t} m thick.": "ارتفاع الخلية {h} م: جسم أفقي بسماكة نحو {t} م."
+  "Cell height {h} m: level body, about {t} m thick.": "ارتفاع الخلية {h} م: جسم أفقي بسماكة نحو {t} م.",
+  "x / y look like degrees, not metres.": "تبدو x / y درجات لا أمتارًا.",
+  "Degrees, read as {crs}.": "درجات، تُقرأ على أنها {crs}.",
+  "Collar x / y are degrees: re-import.": "قيم x / y للفوهات درجات: أعد الاستيراد.",
+  "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى."
 }

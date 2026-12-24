@@ -33,6 +33,8 @@ import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TA
 import { collarsToCompare } from "./collarGround.js"; // TASKS.csv #5457
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5334
 import { gradeSpread } from "./suspectGrades.js"; // TASKS.csv #5531
+import { farCollars, projectedProject } from "./degreeCoords.js"; // TASKS.csv #5593
+import { xyLookLikeDegrees } from "./stationDegrees.js";
 
 // TASKS.csv #2939 — a hole's direction as a unit vector (E, N, up) from its azimuth and dip below the horizontal (up: an uphole), and the
 // angle between two such directions in degrees
@@ -170,7 +172,7 @@ export const DOGLEG_MIN_DEG = 2, DOGLEG_ERROR_MIN_DEG = 5, DOGLEG_ERROR_DEFAULT 
 export const SETUP_OFF_AZ = 5, SETUP_OFF_DIP = 3;
 const near = (a, b) => Math.abs(((a - b + 540) % 360) - 180) <= 0.05;
 const sameAttitude = (s, c) => Number.isFinite(s.azimuth) && Number.isFinite(s.dip) && Number.isFinite(c.azimuth) && Number.isFinite(c.dip) && near(s.azimuth, c.azimuth) && Math.abs(Math.abs(s.dip) - Math.abs(c.dip)) <= 0.05;
-function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, doglegError = DOGLEG_ERROR_DEFAULT } = {}) { // TASKS.csv #3136 — pauses (yield) for the sliced run
+function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, doglegError = DOGLEG_ERROR_DEFAULT, project } = {}) { // TASKS.csv #3136 — pauses (yield) for the sliced run
   const issues = [];
   let tick = 0;
   const collarIds = new Set(collars.map((c) => c.hole_id));
@@ -303,6 +305,9 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   // other collar): recomputed here, so a project saved before the rule is checked too
   { const sus = suspectElevationIds(collars); if (sus.size) { const ok = collars.filter((c) => Number.isFinite(c.z) && !c.zAssumed && !sus.has(c.hole_id)).map((c) => c.z); const lo = arrMin(ok), hi = arrMax(ok);
     collars.filter((c) => sus.has(c.hole_id)).forEach((c) => pushIssue(issues, "warning", "Collars", c.hole_id, tr("Check the collar RL and re-import the collars: elevation {z} m is far from the other collars ({lo}–{hi} m), probably a missing value.", { z: Math.round(c.z), lo: Number.isFinite(lo) ? Math.round(lo) : "?", hi: Number.isFinite(hi) ? Math.round(hi) : "?" }))); } }
+  // TASKS.csv #5593 — collars in degrees, or far from all the others (a file in another system): "Check my data" said all was fine
+  if (projectedProject(project) && xyLookLikeDegrees(collars, "x", "y", { min: 1 })) pushIssue(issues, "warning", "Collars", null, tr("Collar x / y are degrees: re-import."));
+  else farCollars(collars, project).forEach(({ c, km }) => pushIssue(issues, "warning", "Collars", c.hole_id, tr("{km} km from the other collars.", { km })));
   const untraceable = noSurvey.filter((c) => !Number.isFinite(c.azimuth) || !Number.isFinite(c.dip));
   untraceable.forEach((c) => pushIssue(issues, "warning", "Survey", c.hole_id, tr("Add the collar azimuth and dip, or a survey: it is drawn as an ASSUMED vertical hole (dashed).")));
   const traceable = noSurvey.filter((c) => !untraceable.includes(c));
@@ -811,7 +816,7 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
   const step = (k) => ({ step: k, of: 5 }); // #3136 — the progress the sliced run reports: collars, survey, logs, assays, the rest
   const parts = [];
   parts.push(validateProject(project), validateCollars(collars, survey), validateCollarsVsTerrain(collars, survey, terrain, terrainThreshold)); yield step(1);
-  parts.push(yield* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn, doglegError })); yield step(2); // #545
+  parts.push(yield* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn, doglegError, project })); yield step(2); // #545
   // TASKS.csv #4153 (Kendal review) — the north the azimuths were read from, when no import recorded it (project.azimuthNorth, #3588 (6)): they are drawn as grid north
   if (!project?.azimuthNorth?.survey && survey.some((s) => Number.isFinite(s.azimuth))) parts.push([{ severity: "info", category: "Survey", holeId: null, message: tr("No north is recorded for the survey azimuths: drawn as grid north.") }]);
   const gradesAt = gradesAtFn(assays, assayElements); // TASKS.csv #3569 — the sample's grades beside a density flag

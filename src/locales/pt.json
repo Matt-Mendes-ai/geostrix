@@ -9395,8 +9395,8 @@
   "Internal dilution (m)": "Diluição interna (m)",
   "Min. length (m)": "Comprimento mín. (m)",
   "{field} ({n} values)": "{field} ({n} valores)",
-  "Each hole's grade × length is summed over its assayed metres, with no cut-off. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes, so they follow this project's own values.": "O teor × comprimento de cada furo é somado nos metros analisados, sem teor de corte. As classes da legenda se dividem nos percentis 50, 75 e 90 dos furos da planta, então seguem os valores deste projeto.",
-  "The key's classes break at the 50th, 75th and 90th percentile of the plan's holes, so they follow this project's own values.": "As classes da legenda se dividem nos percentis 50, 75 e 90 dos furos da planta, então seguem os valores deste projeto.",
+  "Each hole's grade × length is summed over its assayed metres, with no cut-off. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "O teor × comprimento de cada furo é somado nos metros analisados, sem teor de corte. As classes da legenda se dividem nos percentis 50, 75 e 90 dos furos da planta.",
+  "The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "As classes da legenda se dividem nos percentis 50, 75 e 90 dos furos da planta.",
   "Holes with no result for this element are hollow rings.": "Os furos sem resultado para este elemento aparecem como anéis vazios.",
   "Drawn from the collars, not the 3D view: traces run straight from each collar's azimuth, dip and length. Insert > Scale bar binds to it.": "Desenhado a partir das bocas, não da vista 3D: os traços seguem em linha reta o azimute, a inclinação e o comprimento de cada boca. Insert > Scale bar vincula-se a ele.",
   "{g} (ribbon {n} of {t}, from the left)": "{g} (faixa {n} de {t}, a partir da esquerda)",
@@ -13605,8 +13605,8 @@
   "Per-hole values: all {n} hole(s) are already in the project; importing adds {cols} to them by hole id, and no hole is added.": "Valores por furo: todos os {n} furos já estão no projeto; importar acrescenta {cols} a eles pelo ID, sem adicionar furos.",
   "Choose a column of mineral names (or the per-mineral amount columns): {col} holds numbers, and each number would be its own legend row.": "Escolha uma coluna de nomes de minerais (ou as colunas de quantidade por mineral): {col} contém números, e cada número seria sua própria linha de legenda.",
   "Divide by 1000 in the file if this is kg/m³: the middle value, {m}, is not a density in t/m³ (usually 1.5 to 6), and tonnes use this layer.": "Divida por 1000 no arquivo se estiver em kg/m³: o valor médio, {m}, não é uma densidade em t/m³ (normalmente 1,5 a 6), e as tonelagens usam esta camada.",
-  "The file's coordinate system, when it is not the project's (another UTM zone or datum): its x/y are reprojected on import.": "O sistema de coordenadas do arquivo, quando não é o do projeto (outra zona UTM ou datum): seus x/y são reprojetados na importação.",
-  "A column giving each row's EPSG (a regional export over several UTM zones): each row is reprojected from its own; blank rows use the Source CRS above.": "Uma coluna com o EPSG de cada linha (uma exportação regional em várias zonas UTM): cada linha é reprojetada a partir do seu; as vazias usam o CRS de origem acima.",
+  "Only if not the project's: x/y are reprojected.": "Só se não for o do projeto: x/y são reprojetados.",
+  "Each row's own EPSG; blank rows use the Source CRS above.": "O EPSG de cada linha; linhas vazias usam o SRC de origem acima.",
   "One table per logging style (oxidation, silicification…)? Name the style: its codes come in as 'Style: code' (Oxidation: Pchy). Blank keeps them as they are.": "Uma tabela por estilo de descrição (oxidação, silicificação…)? Nomeie o estilo: seus códigos entram como 'Estilo: código' (Oxidação: Pchy). Em branco ficam como estão.",
   "Choose Negative = down for underground up-holes: every dip here is positive and steep ({n} row(s)), so it is read as Positive = down.": "Escolha Negativo = para baixo para furos ascendentes subterrâneos: cada mergulho aqui é positivo e íngreme ({n} linha(s)), então é lido como Positivo = para baixo.",
   "Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.": "Escolha Pés se estas profundidades estão em pés: em {n} de {total} furos a mais funda é cerca de {ratio} vezes o comprimento do arquivo de colares.",
@@ -17484,5 +17484,9 @@
   "{n} blocks left out: a model has no value there.": "{n} blocos de fora: um modelo que a fórmula lê não tem valor ali.",
   "1 block left out: a model has no value there.": "1 bloco de fora: um modelo que a fórmula lê não tem valor ali.",
   "Layout export": "Exportação da prancha",
-  "Cell height {h} m: level body, about {t} m thick.": "Altura da célula {h} m: corpo horizontal, com cerca de {t} m de espessura."
+  "Cell height {h} m: level body, about {t} m thick.": "Altura da célula {h} m: corpo horizontal, com cerca de {t} m de espessura.",
+  "x / y look like degrees, not metres.": "x / y parecem graus, não metros.",
+  "Degrees, read as {crs}.": "Graus, lidos como {crs}.",
+  "Collar x / y are degrees: re-import.": "Os x / y dos colares são graus: reimporte.",
+  "{km} km from the other collars.": "A {km} km dos outros colares."
 }
