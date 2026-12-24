@@ -18,10 +18,11 @@ export function interceptTablePlan(elements, page, { total, w = 560, fontPt = 7,
 
 // TASKS.csv #3019 (review #2876, WA iron) — a printed column showed '56.07', '59', '58.6', '60.7' (four significant figures each). One number
 // of decimals for the whole column, from its largest value: `sig` significant figures there (Fe 60 -> 2 decimals, 1,708 -> 0, 0.25 g/t -> 3),
-// between 0 and 4. -> (v) => text
+// between 0 and 4. #5531 — the largest value counts no further than 100 times the middle one: one 9999 took the decimals from every
+// other grade. -> (v) => text
 export function columnFormat(values, sig = 4) {
-  let max = 0;
-  for (const v of values || []) { const a = Math.abs(Number(v)); if (Number.isFinite(a) && a > max) max = a; }
+  const sizes = Float64Array.from(values || [], (v) => Math.abs(Number(v))).filter((a) => Number.isFinite(a) && a > 0).sort();
+  const max = sizes.length ? Math.min(sizes.at(-1), 100 * sizes[(sizes.length - 1) >> 1]) : 0;
   const d = max > 0 ? Math.min(4, Math.max(0, sig - 1 - Math.floor(Math.log10(max)))) : 2;
   return (v) => (v == null || !Number.isFinite(Number(v)) ? "" : toFixedHalfUp(v, d));
 }

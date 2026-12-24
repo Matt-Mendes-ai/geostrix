@@ -14,7 +14,7 @@ export function seedFromProject(elements, project, headers) {
   const seeded = [];
   const usable = (p) => p && inFile.has(p.header) && !oxideOfHeader(p.header) && p.symbol !== LOI; // an oxide's stored unit is its basis, not the column's
   // #4673 — a unit nobody picked is read from the header again: a project saved before could hold 'Fe_mg/kg' as %
-  const unitOf = (p) => (p.unitChosen ? p.unit : headerUnit(p.header)?.unit || p.unit);
+  const unitOf = (p) => p.fileUnit /* #5532 */ || (p.unitChosen ? p.unit : headerUnit(p.header)?.unit || p.unit);
   const out = (elements || []).map((e) => {
     const p = bySym.get(e.symbol);
     if (!usable(p) || oxideOfHeader(e.header)) return e;
@@ -37,7 +37,7 @@ export function seedFromProject(elements, project, headers) {
 
 // the import choices kept on the project's elements (commit writes them as lastImport), when every element of this file that has one agrees
 // -> { overLimitCodes?, negativeMode?, blankMode? }
-export const IMPORT_CHOICE_KEYS = ["overLimitCodes", "negativeMode", "blankMode"];
+export const IMPORT_CHOICE_KEYS = ["overLimitCodes", "negativeMode", "blankMode", "suspectMode"];
 export function projectImportChoices(project, symbols) {
   const want = new Set(symbols || []), out = {};
   for (const k of IMPORT_CHOICE_KEYS) {
@@ -46,7 +46,7 @@ export function projectImportChoices(project, symbols) {
   }
   return out;
 }
-export const importChoicesOf = (modal) => ({ overLimitCodes: modal.overLimitCodes !== false, negativeMode: modal.negativeMode || "bdl", blankMode: modal.blankMode || "missing" });
+export const importChoicesOf = (modal) => ({ overLimitCodes: modal.overLimitCodes !== false, negativeMode: modal.negativeMode || "bdl", blankMode: modal.blankMode || "missing", ...(modal.suspectMode ? { suspectMode: modal.suspectMode } : {}) });
 
 // a conversion to the project's unit that would put readings over 100 % (1,000,000 ppm): the file's column is not in the unit the dialog says
 // rows: the file's rows; clashes: the elements being converted ({ symbol, header, unit }) -> [{ symbol, header, unit, n, max }] (max in the dialog's unit)
