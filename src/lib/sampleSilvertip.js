@@ -19,13 +19,15 @@ const elementsOf = (fields) => fields.map((h) => { const m = /^([A-Z][a-z]?)_(pp
 
 // values as the Geochem importer reads them (#333): a negative number is the lab's below-detection code, <= -99 not assayed
 function valuesOf(r, elements) {
-  const values = {}, bdl = [];
+  const values = {}, bdl = [], qualifiers = {};
   for (const e of elements) {
     const c = readAssayCell(r[e.header]);
     if (c.kind === "neg_bdl" || c.qualifier === "<") bdl.push(e.symbol);
+    const q = c.kind === "neg_bdl" ? "<" : c.qualifier;
+    if (q && Number.isFinite(c.value)) qualifiers[e.symbol] = q; // #5479 — the drill rows keep '<' and '>'
     if (c.value != null && Number.isFinite(c.value)) values[e.symbol] = c.value;
   }
-  return { values, bdl };
+  return { values, bdl, qualifiers };
 }
 
 // assays.csv (hole_id, from, to, sample_id, <El>_ppm | <El>_pct ...) -> Geochem rows + element list
@@ -36,7 +38,8 @@ export function silvertipAssays(text, srcFile = "assays.csv") {
   for (const r of t.data) {
     const from = Number(r.from), to = Number(r.to), hole = String(r.hole_id || "").trim();
     if (!hole || !Number.isFinite(from) || !Number.isFinite(to) || !(to > from)) continue;
-    rows.push({ hole_id: hole, from, to, values: valuesOf(r, elements).values, source: "assay", srcFile, ...(r.sample_id ? { sample_id: String(r.sample_id).trim() } : {}) });
+    const { values, qualifiers } = valuesOf(r, elements);
+    rows.push({ hole_id: hole, from, to, values, ...(Object.keys(qualifiers).length ? { qualifiers } : {}), source: "assay", srcFile, ...(r.sample_id ? { sample_id: String(r.sample_id).trim() } : {}) });
   }
   return { rows, elements: withValues(elements, rows) };
 }

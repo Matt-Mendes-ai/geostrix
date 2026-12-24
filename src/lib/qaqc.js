@@ -19,6 +19,7 @@
 // anywhere in its assay import schema. Patterns are deliberately simple substring matches (not a
 // prescribed lab format) and exposed as an argument so a project whose lab uses different conventions
 // isn't stuck with these defaults.
+import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5479
 import { valueIn } from "./geochem.js";
 import { lowestFlaggedLimit, highestFlaggedLimit } from "./detectionLimit.js"; // TASKS.csv #4180
 
@@ -262,6 +263,8 @@ function parentOf(dup, candidates) {
 // counted in pairs.identicalRepeats.
 // TASKS.csv #4719 — an over-range side ('>x', stored at x) is a floor, not a result: the pair has no RPD and is left out of the percentages (the
 // surface path already drops it). A value taken from a method column is a measured one
+// TASKS.csv #5479 — which side the lab gave as below detection (the stored value is half the limit): the CSV writes it '<'
+const underSides = (orig, rep, symbol) => ({ ...(orig && isBelowDetection(orig, symbol) ? { under1: true } : {}), ...(isBelowDetection(rep, symbol) ? { under2: true } : {}) });
 const overSides = (v1, v2, o1, o2, mean) => (o1 || o2 ? { rpd: null, over: true, ...(o1 ? { over1: true } : {}), ...(o2 ? { over2: true } : {}) } : { rpd: mean !== 0 ? (Math.abs(v1 - v2) / mean) * 100 : 0 });
 
 export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_QAQC_PATTERNS, { minMean = 0, repeatedIntervals = false } = {}) {
@@ -295,7 +298,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
     const mean = (v1 + v2) / 2;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...overSides(v1, v2, !m && orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how, belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...underSides(!m && orig, a, symbol), ...overSides(v1, v2, !m && orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how, belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   const sid = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   repeats.forEach((a0) => { // #579
@@ -308,7 +311,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
     const v2 = valueIn(a, symbol, elementUnits[symbol] || "ppm", elementUnits);
     if (v1 == null || v2 == null) return;
     const mean = (v1 + v2) / 2;
-    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...overSides(v1, v2, orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
+    pairs.push({ original_hole: orig.hole_id, duplicate_hole: a.hole_id, from: a.from, to: a.to, v1, v2, ...underSides(orig, a, symbol), ...overSides(v1, v2, orig.qualifiers?.[symbol] === ">", a.qualifiers?.[symbol] === ">", mean), how: "repeated interval", belowLimit: minMean > 0 && mean < minMean, kind: duplicateKind(a), sample_id: a.sample_id ?? null });
   });
   pairs.identicalRepeats = identicalRepeats;
   pairs.unmatched = unmatched; // #4716
