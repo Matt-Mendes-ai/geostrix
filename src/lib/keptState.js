@@ -45,13 +45,15 @@ export function useKeptBy(scope, key, of, initial) {
 const listeners = new Set();
 export function setKept(scope, key, value) { keptIn(scope).set(key, value); for (const fn of listeners) fn(scope, key); }
 export function useKeptResult(scope, key) {
-  const [, again] = useState(0);
+  const [, again] = useState(0), drawn = useRef();
   useEffect(() => {
     const fn = (s, k) => { if (s === scope && k === key) again((n) => n + 1); };
     listeners.add(fn);
+    if (keptIn(scope).get(key) !== drawn.current) again((n) => n + 1); // written after the drawing, before this listened
     return () => listeners.delete(fn);
   }, [scope, key]);
-  return keptIn(scope).get(key) ?? null;
+  const now = drawn.current = keptIn(scope).get(key);
+  return now ?? null;
 }
 
 // TASKS.csv #5488 — the project on screen, told by the store on every render: for a lib or a pane with no store at hand
