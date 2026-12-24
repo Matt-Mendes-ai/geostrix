@@ -17446,8 +17446,8 @@
   "{n} block(s) listed twice with different values (first at {p}).": "{n} bloco(s) aparecem duas vezes com valores diferentes (o primeiro em {p}).",
   "{n} blocks left out: no number there (e.g. division by zero).": "{n} blocos de fora: a fórmula não dá um número ali (ex.: uma divisão por zero).",
   "1 block left out: no number there (e.g. division by zero).": "1 bloco de fora: a fórmula não dá um número ali (ex.: uma divisão por zero).",
-  "{n} blocks left out: a model has no value there.": "{n} blocos de fora: um modelo que a fórmula lê não tem valor ali.",
-  "1 block left out: a model has no value there.": "1 bloco de fora: um modelo que a fórmula lê não tem valor ali.",
+  "{n} blocks left out: no value in a model.": "{n} blocos de fora: um modelo que a fórmula lê não tem valor ali.",
+  "1 block left out: no value in a model.": "1 bloco de fora: um modelo que a fórmula lê não tem valor ali.",
   "Layout export": "Exportação da prancha",
   "Cell height {h} m: level body, about {t} m thick.": "Altura da célula {h} m: corpo horizontal, com cerca de {t} m de espessura.",
   "Nearest neighbour gives each block its closest composite; its mean is declustered. Block means count only blocks both models filled; grey ticks mark slices with composites.": "O vizinho mais próximo dá a cada bloco o composto mais próximo; sua média é desagrupada. As médias de bloco contam só os blocos que os dois modelos preencheram; as marcas cinza indicam fatias com compostos.",
@@ -17551,5 +17551,6 @@
   ", {n} counted whole (no usable {column})": ", {n} contados inteiros (sem {column} utilizável)",
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "Confira as colunas que o GeoStrix adivinhou; os tamanhos em \"inferir\" vêm do espaçamento entre centroides.",
   "full": "completo",
-  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fundir serve para teores e densidades; não faz sentido para atributos codificados, como um tipo de rocha numérico."
+  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fundir serve para teores e densidades; não faz sentido para atributos codificados, como um tipo de rocha numérico.",
+  "{n} blocks: smallest filled share used.": "{n} blocos: usada a menor fração preenchida."
 }

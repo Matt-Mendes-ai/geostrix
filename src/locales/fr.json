@@ -17446,8 +17446,8 @@
   "{n} block(s) listed twice with different values (first at {p}).": "{n} bloc(s) figurent deux fois avec des valeurs différentes (le premier en {p}).",
   "{n} blocks left out: no number there (e.g. division by zero).": "{n} blocs omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
   "1 block left out: no number there (e.g. division by zero).": "1 bloc omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
-  "{n} blocks left out: a model has no value there.": "{n} blocs omis : un modèle lu par la formule n'y a pas de valeur.",
-  "1 block left out: a model has no value there.": "1 bloc omis : un modèle lu par la formule n'y a pas de valeur.",
+  "{n} blocks left out: no value in a model.": "{n} blocs omis : un modèle lu par la formule n'y a pas de valeur.",
+  "1 block left out: no value in a model.": "1 bloc omis : un modèle lu par la formule n'y a pas de valeur.",
   "Layout export": "Export de la mise en page",
   "Cell height {h} m: level body, about {t} m thick.": "Hauteur de cellule {h} m : corps horizontal, d'environ {t} m d'épaisseur.",
   "Nearest neighbour gives each block its closest composite; its mean is declustered. Block means count only blocks both models filled; grey ticks mark slices with composites.": "Le plus proche voisin donne à chaque bloc son composite le plus proche; sa moyenne est dégroupée. Les moyennes de blocs ne comptent que les blocs remplis par les deux modèles; les tirets gris marquent les tranches avec des composites.",
@@ -17551,5 +17551,6 @@
   ", {n} counted whole (no usable {column})": ", {n} comptés entiers (sans {column} utilisable)",
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "Vérifiez les colonnes devinées par GeoStrix ; les tailles laissées sur « déduire » viennent de l'espacement des centroïdes.",
   "full": "plein",
-  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fusionner convient aux teneurs et aux densités, pas aux attributs codés, comme un type de roche numérique."
+  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fusionner convient aux teneurs et aux densités, pas aux attributs codés, comme un type de roche numérique.",
+  "{n} blocks: smallest filled share used.": "{n} blocs : la plus petite part remplie est prise."
 }

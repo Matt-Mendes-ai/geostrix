@@ -17446,8 +17446,8 @@
   "{n} block(s) listed twice with different values (first at {p}).": "{n} كتلة مدرجة مرتين بقيم مختلفة (أولها عند {p}).",
   "{n} blocks left out: no number there (e.g. division by zero).": "استُبعدت {n} كتلة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
   "1 block left out: no number there (e.g. division by zero).": "استُبعدت كتلة واحدة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
-  "{n} blocks left out: a model has no value there.": "استُبعدت {n} كتلة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
-  "1 block left out: a model has no value there.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
+  "{n} blocks left out: no value in a model.": "استُبعدت {n} كتلة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
+  "1 block left out: no value in a model.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
   "Layout export": "تصدير التخطيط",
   "Cell height {h} m: level body, about {t} m thick.": "ارتفاع الخلية {h} م: جسم أفقي بسماكة نحو {t} م.",
   "Nearest neighbour gives each block its closest composite; its mean is declustered. Block means count only blocks both models filled; grey ticks mark slices with composites.": "يعطي أقرب جار كل كتلة أقرب مركّب إليها؛ ومتوسطه مُزال التجمّع. لا تحسب متوسطات الكتل إلا الكتل التي ملأها النموذجان؛ وتُعلّم العلامات الرمادية الشرائح التي فيها مركّبات.",
@@ -17551,5 +17551,6 @@
   ", {n} counted whole (no usable {column})": "، {n} حُسبت كاملة (دون {column} صالح)",
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "تحقق من الأعمدة التي خمّنها GeoStrix؛ تؤخذ الأحجام المتروكة على «استنتاج» من التباعد بين المراكز.",
   "full": "كامل",
-  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "الدمج مناسب للمحتويات والكثافات، ولا معنى له للسمات المرمّزة مثل نوع صخر رقمي."
+  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "الدمج مناسب للمحتويات والكثافات، ولا معنى له للسمات المرمّزة مثل نوع صخر رقمي.",
+  "{n} blocks: smallest filled share used.": "{n} كتلة: تُستخدم أصغر حصة مملوءة."
 }
