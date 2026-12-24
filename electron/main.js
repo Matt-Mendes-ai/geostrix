@@ -868,7 +868,8 @@ async function writeChosenFile(filePath, content, encoding, project, seenAs, che
     if (check && await seenFiles.changed(seenAs, filePath)) throw Object.assign(new Error("This file was changed elsewhere."), { changed: true });
     // #341 — atomic write (see fileSafety.js); a project file's previous version is kept as .bak
     let backup; // #4644 — no backup of a project, no write
-    try { backup = await backupBeforeOverwrite(filePath, { project }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
+    const whole = !!check && seenFiles.known(seenAs); // #5631 — just found to be what was read or written
+    try { backup = await backupBeforeOverwrite(filePath, { project, whole }); } catch (err) { throw Object.assign(err, { backupFailed: true }); }
     if (project && typeof content === "string") content = Buffer.from(content, "utf8"); // #5319 — the bytes written are the bytes remembered
     // TASKS.csv #1040 — binary exports arrive as bytes (a Uint8Array / ArrayBuffer, structured-cloned over IPC), not base64
     if (ArrayBuffer.isView(content)) await writeFileAtomic(filePath, Buffer.from(content.buffer, content.byteOffset, content.byteLength));

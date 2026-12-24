@@ -23,7 +23,7 @@ export default function MineralSlicesRow({ rows, style, onChange, row, lbl }) {
         </label>
       </div>
       {noPct > 0 && <div style={note}>{tr("{n} interval(s) have minerals with no per cent: their slices are equal.", { n: noPct.toLocaleString() })}</div>}
-      {failed && <div role="alert" style={{ ...note, color: "var(--color-danger-text)" }}>{tr("The slices could not be loaded: {v}", { v: failed })}</div>}
+      {failed && <div role="alert" style={{ ...note, color: "var(--color-danger-fg)" }}>{tr("The slices could not be loaded: {v}", { v: failed })}</div>}
     </>
   );
 }

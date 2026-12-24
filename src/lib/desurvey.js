@@ -1,3 +1,4 @@
+import { planInDegrees } from "./planFrame.js"; // TASKS.csv #5623
 const toRad = (d) => (d * Math.PI) / 180;
 const toDeg = (r) => (r * 180) / Math.PI;
 const clamp1 = (v) => Math.min(1, Math.max(-1, v));
@@ -351,7 +352,10 @@ export function surveyAzimuthDipAt(collar, survey, depth, method) {
 // the whole point of the feature (reproducing a client's reported coordinates). Intermediate points
 // are generated inside each interval by segmentSamples() and always land on the chosen method's own
 // trajectory, so they can be sampled freely without pulling the result off-method.
+// TASKS.csv #5623 — in latitude / longitude x and y are degrees and depths metres (a 100 m step drew 100 degrees long): there is no path to give,
+// only the collar (planInDegrees: the open project's CRS, kept by store.jsx, #5569).
 export function desurveyHole(collar, survey, method) {
+  if (planInDegrees()) return [];
   const m = normalizeDesurveyMethod(method);
   const withI = stationsWithInclination(collar, survey, true);
   if (!withI.length) return [];

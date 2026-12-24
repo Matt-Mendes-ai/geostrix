@@ -163,7 +163,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
                 <div key={i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <input value={t} onChange={(e) => editTemplate(i, e.target.value)} aria-label={patternWord} placeholder="{hole}_{from}_{to}" style={{ ...inputStyle, flex: 1, fontFamily: "monospace" }} />
                   {i > 0 && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setTemplates((x) => x.filter((_, k) => k !== i))}>{tr("Remove")}</button>}
-                  {!checks[i]?.ok && t.trim() && <span style={{ color: "var(--color-danger-text)", fontSize: "var(--font-size-sm)" }}>{checks[i].error}</span>}
+                  {!checks[i]?.ok && t.trim() && <span style={{ color: "var(--color-danger-fg)", fontSize: "var(--font-size-sm)" }}>{checks[i].error}</span>}
                 </div>
               ))}
               {route === "names" && <div><button type="button" className="gs-btn gs-btn--sm" onClick={() => setTemplates((t) => [...t, ""])}>{tr("Add pattern")}</button></div>}

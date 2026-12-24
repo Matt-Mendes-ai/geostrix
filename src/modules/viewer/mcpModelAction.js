@@ -68,7 +68,7 @@ export async function modelAction(c, p, load = () => import("./guided/guidedRun.
     if (!r.ok) return r;
     const id = c0.addVoxelModel(r.model);
     return { ok: true, changed: "block model", name: line(r.model.name).slice(0, 120), id, cells: r.cells, element: r.model.params.element, unit: r.model.params.unit, cutoff: r.model.params.cutoff,
-      value: r.model.params.value, ...(r.grades ? {} : { note: "For grades in blocks use build_grade_estimate (it keeps to the closed shell)." }), not_a_resource_estimate: r.model.params.note,
+      value: r.model.params.value, ...(r.grades ? {} : { note: "For grades in blocks use build_grade_estimate (its result gives the volume inside the shell)." }), not_a_resource_estimate: r.model.params.note,
       revert: () => { try { now().removeVoxelModel?.(id); } catch { /* already gone */ } } };
   } else if (p.op === "vein") { // TASKS.csv #3932 batch 3 — the Veins and dykes card: a code of the Veins log, or a lithology code read as a vein or dyke
     const keys = G.VEINS.choices(ctx), want = lower(p.code);

@@ -302,16 +302,25 @@ export function sectionCells(result, geom, field, thickness) {
 // TASKS.csv #683 — observed vs predicted, per reading (file order, as the engine returns them since #652): position in
 // the pseudosection, both values and the normalised residual (obs - pred) / std. Readings missing any of the three
 // get r = null, and one left out of the run (#5403) has no observed value here either. The list of the worst ones is what makes an ordering or geometry error visible at a glance.
-export function dataFitRows(readings, obs, pred, std) {
-  const pos = pseudoPositions(readings);
+export function dataFitRows(readings, obs, pred, std, leftOut = null) { // leftOut: #5598
+  const pos = pseudoPositions(readings), out = new Set(leftOut || []);
   return readings.map((rd, i) => {
-    const o = noGeometricFactor(rd) ? null : obs?.[i], p = pred?.[i], sd = std?.[i];
+    const o = noGeometricFactor(rd) || out.has(i) ? null : obs?.[i], p = pred?.[i], sd = std?.[i];
     const r = Number.isFinite(o) && Number.isFinite(p) && Number.isFinite(sd) && sd > 0 ? (o - p) / sd : null;
     return { i, reading: rd, s: pos[i].s, depth: pos[i].depth, obs: o, pred: p, std: sd, r };
   });
 }
 export function worstReadings(rows, k = 3) {
   return rows.filter((x) => x.r != null && Math.abs(x.r) > k).sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
+}
+// TASKS.csv #5598 — the readings to offer for leaving out when a run missed its target: over 3 errors off, and over 3 times the usual misfit of this run
+// (so an uncertainty typed too small names none). On synthetic lines (4 or 8 bad of 229) it named every planted one, with good ones among them; [] when
+// that is over a quarter of the readings: not a few bad readings then
+export function suspectReadings(rows) {
+  const a = rows.filter((x) => x.r != null).map((x) => Math.abs(x.r)).sort((p, q) => p - q);
+  if (!a.length) return [];
+  const mid = (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2, far = worstReadings(rows, 3 * Math.max(1, 1.4826 * mid));
+  return far.length > a.length / 4 ? [] : far;
 }
 // TASKS.csv #5403 — a potential electrode on a current electrode (or both potential electrodes as far from it) gives no
 // geometric factor, and one such reading refused the whole run: it is left out. a, b, m, n: positions along the line,
@@ -320,12 +329,13 @@ export function noGeometricFactor([a, b, m, n]) {
   const t = [[a, m, 1], [a, n, -1], [b, m, -1], [b, n, 1]].map(([p, q, sign]) => (p == null || q == null ? 0 : sign / Math.abs(p - q)));
   return !t.every(Number.isFinite) || Math.abs(t[0] + t[1] + t[2] + t[3]) <= 1e-9 * Math.max(Math.abs(t[0]), Math.abs(t[1]), Math.abs(t[2]), Math.abs(t[3]));
 }
-// The readings a run takes, the values in step with them; keep = their places in the line
-export function leaveOutNoFactor(line) {
-  const keep = line.readings.map((r, i) => (noGeometricFactor(r) ? -1 : i)).filter((i) => i >= 0);
-  const left = line.readings.length - keep.length;
-  const pick = (a) => (left && a ? keep.map((i) => a[i]) : a);
-  return { keep, left, readings: pick(line.readings), rho: pick(line.rho), ip: pick(line.ip), err: pick(line.err) };
+// The readings a run takes, the values in step with them; keep = their places in the line; leftOut / dropped: the user's own (#5598)
+export function leaveOutNoFactor(line, leftOut = null) {
+  const factor = line.readings.map((r, i) => (noGeometricFactor(r) ? -1 : i)).filter((i) => i >= 0), out = new Set(leftOut || []);
+  const keep = factor.filter((i) => !out.has(i)), dropped = factor.filter((i) => out.has(i));
+  const left = line.readings.length - factor.length;
+  const pick = (a) => (keep.length < line.readings.length && a ? keep.map((i) => a[i]) : a);
+  return { keep, left, dropped, readings: pick(line.readings), rho: pick(line.rho), ip: pick(line.ip), err: pick(line.err) };
 }
 // TASKS.csv #5449 — where the `made` block models go beside the project's: { add: those not there yet (a taken name gets a
 // number), there: the project's own that already hold what the others would }. "The same" within what a saved result keeps
@@ -364,7 +374,7 @@ export function slimDcipResult(result) {
   const cells = { s: mm(c.s), z: mm(c.z), ds: mm(c.ds), dz: mm(c.dz), resistivity: sig5(c.resistivity), support: sig5(c.support), ...(c.chargeability ? { chargeability: sig5(c.chargeability) } : {}), ...(c.doi ? { doi: sig5(c.doi) } : {}) }; // doi: #772
   return { kind: "dcip2d", cells, electrodes: result.electrodes, phi_d: result.phi_d, target: result.target, reachedTarget: result.reachedTarget,
     iterations: result.iterations, ip: result.ip ? Object.fromEntries(Object.entries({ phi_d: result.ip.phi_d, target: result.ip.target /* #2704 — the readings the IP model used */, reachedTarget: result.ip.reachedTarget, iterations: result.ip.iterations, fitChoice: result.ip.fitChoice, predicted: sig5(result.ip.predicted), standardDeviation: sig5(result.ip.standardDeviation) }).filter(([, v]) => v !== undefined)) : null,
-    ...(Array.isArray(result.predicted) ? { predicted: sig5(result.predicted), standardDeviation: sig5(result.standardDeviation) } : {}), mesh: result.mesh, versions: result.versions, ...(result.geometricFactor ? { geometricFactor: result.geometricFactor } : {}), ...(result.doiMethod ? { doiMethod: result.doiMethod } : {}), ...(result.ipKind ? { ipKind: result.ipKind } : {}) }; // ip fields: #581; ipKind: #4059; geometricFactor: #580; doiMethod: #772
+    ...(Array.isArray(result.predicted) ? { predicted: sig5(result.predicted), standardDeviation: sig5(result.standardDeviation) } : {}), mesh: result.mesh, versions: result.versions, ...(result.geometricFactor ? { geometricFactor: result.geometricFactor } : {}), ...(result.doiMethod ? { doiMethod: result.doiMethod } : {}), ...(result.ipKind ? { ipKind: result.ipKind } : {}), ...(result.fitChoice?.how === "stalled" ? { fitChoice: result.fitChoice } : {}) /* #5598 */ }; // ip fields: #581; ipKind: #4059; geometricFactor: #580; doiMethod: #772
 }
 
 // A saved line back into the panel's import shape: one row per reading under fixed headers, so the normal

@@ -30,6 +30,8 @@ const GRADE_HINT = /^(au|ag|cu|zn|pb|mo|ni|co|u3o8|fe|grade|value|val|density|sg
 
 import { num } from "./layersImport.js"; // TASKS.csv #3590
 import { repeatedBlocks } from "./repeatedBlocks.js"; // TASKS.csv #5549
+import { ownColumns, fieldReader, saysMore, mergeFields } from "./blockFields.js"; // TASKS.csv #5643
+export { isStamped, SUPPORT_CLASSES } from "./blockFields.js";
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 export function numericColumns(headers, rows, sample = 200) {
@@ -43,16 +45,49 @@ export function numericColumns(headers, rows, sample = 200) {
   return out;
 }
 
-export function guessBlockModelMapping(headers, rows) {
+// TASKS.csv #5643 — own: the names of GeoStrix's own per-block columns (absent for another program's file: they are not read); volume: the column that says how
+// much of each block the model fills, set for our own file only (none = whole blocks). stamped: the file carries GeoStrix's stamp (isStamped).
+export function guessBlockModelMapping(headers, rows, { stamped = false } = {}) {
   const numeric = numericColumns(headers, rows);
   const byNorm = new Map();
   numeric.forEach((h) => { if (!byNorm.has(key(h))) byNorm.set(key(h), h); }); // first header wins; _EAST is its own key (#659)
   const used = new Set();
   const pick = (role) => { for (const s of SYN[role]) { const h = byNorm.get(s); if (h && (!used.has(h) || s === "size")) { used.add(h); return h; } } return ""; };
   const mapping = { x: pick("x"), y: pick("y"), z: pick("z"), dx: pick("dx"), dy: pick("dy"), dz: pick("dz") };
+  const own = ownColumns(headers, stamped);
+  if (own) { mapping.own = [...own]; mapping.volume = ["VOLUME_M3", "COVERAGE"].find((n) => own.has(n)) || ""; }
   const attributes = numeric.filter((h) => !used.has(h) && !NOT_ATTR.has(norm(h)) && !NOT_ATTR.has(key(h)));
   const preferred = attributes.find((h) => GRADE_HINT.test(norm(h))) || attributes[0] || "";
   return { mapping, attributes, defaultAttributes: preferred ? [preferred] : [] };
+}
+
+const isShare = (column) => norm(column) === "coverage"; // a share 0-1; any other column picked is a volume, m3
+// the share of a block of `box` m3 a column's cell gives: NaN when blank, -1 when it cannot be one (negative, larger than the block)
+const slack = (box) => 1e-3 + 1e-3 / box; // both columns are rounded in the file
+function shareIn(row, column, box) {
+  const v = num(row[column]);
+  if (!Number.isFinite(v)) return NaN;
+  const s = isShare(column) ? v : v / box;
+  return s >= 0 && s <= 1 + slack(box) ? Math.min(1, s) : -1;
+}
+// TASKS.csv #5643 — the columns that may say how much of each block is filled: a volume smaller than the block in some rows and larger in none (or a COVERAGE
+// from 0 to 1). -> [{ name, smaller: rows }], offered by the dialog. Sizes left to infer: the volumes cannot be held against them, so smaller is null.
+export function partialColumns(headers, rows, mapping) {
+  const sized = mapping.dx && mapping.dy && mapping.dz, out = [];
+  for (const h of headers || []) {
+    if (!isShare(h) && (!/(^|_)vol(ume)?(_|$)/.test(norm(h)) || /%|pct|perc|frac|prop/i.test(h))) continue; // a percentage is not m3
+    if (mapping.own?.includes(h)) { out.push({ name: h, smaller: null }); continue; }
+    let smaller = 0, any = false, bad = false;
+    for (const r of rows) {
+      const box = sized ? num(r[mapping.dx]) * num(r[mapping.dy]) * num(r[mapping.dz]) : 1;
+      if (!(box > 0)) continue;
+      const s = sized || isShare(h) ? shareIn(r, h, box) : num(r[h]) >= 0 ? 0 : NaN;
+      if (s === -1) { bad = true; break; }
+      if (s >= 0) { any = true; if (s < 1 - slack(box)) smaller++; }
+    }
+    if (!bad && any && smaller) out.push({ name: h, smaller: sized || isShare(h) ? smaller : null });
+  }
+  return out;
 }
 
 // Rows -> cells for ONE attribute. Missing / non-positive sizes are inferred per axis from the smallest
@@ -112,14 +147,27 @@ export function blockModelCellsFromRows(rows, mapping, attr) {
   };
   const wx = widths(DX, X), wy = widths(DY, Y), wz = widths(DZ, Z);
   const cells = [];
+  // TASKS.csv #5643 — the share of each block (a partial block came back whole), and what our own file says of it
+  const own = mapping.own?.length ? new Set(mapping.own) : null, vol = mapping.volume || "", other = own && vol ? ["VOLUME_M3", "COVERAGE"].find((c) => c !== vol && own.has(c)) : null;
+  const fields = own ? fieldReader(own, num) : null;
+  const part = vol ? { column: vol, partial: 0, clash: 0, bad: 0 } : null;
   for (let i = 0; i < m; i++) {
     if (!ok(i)) continue;
-    cells.push({ x: X[i], y: Y[i], z: Z[i], dx: DX[i] > 0 ? DX[i] : wx.get(X[i]), dy: DY[i] > 0 ? DY[i] : wy.get(Y[i]), dz: DZ[i] > 0 ? DZ[i] : wz.get(Z[i]), value: V[i] });
+    const c = { x: X[i], y: Y[i], z: Z[i], dx: DX[i] > 0 ? DX[i] : wx.get(X[i]), dy: DY[i] > 0 ? DY[i] : wy.get(Y[i]), dz: DZ[i] > 0 ? DZ[i] : wz.get(Z[i]), value: V[i] }, row = rows[keep[i]];
+    if (part) {
+      const box = c.dx * c.dy * c.dz, a = shareIn(row, vol, box), b = other ? shareIn(row, other, box) : NaN;
+      if ((a === -1 || b === -1 || Math.abs(a - b) > slack(box)) && !Number.isNaN(a) && !Number.isNaN(b)) part.clash++;
+      const s = a >= 0 ? a : b;
+      if (s >= 0) { c.coverage = s; if (s < 1 - slack(box)) part.partial++; }
+      else if (s === -1 || !own) part.bad++; // blank in our own file: a whole block, as it was written
+    }
+    if (fields) fields(c, (name) => row[name]);
+    cells.push(c);
   }
   const range = (mp) => { if (!mp) return null; let lo = Infinity, hi = -Infinity; for (const v of mp.values()) { if (v < lo) lo = v; if (v > hi) hi = v; } return { min: lo, max: hi, variable: hi - lo > 1e-6 }; };
   const inferred = wx || wy || wz ? { dx: range(wx), dy: range(wy), dz: range(wz) } : null;
   const again = repeatedBlocks(cells); // TASKS.csv #5549 — a block listed twice: once when the rows agree; when they do not, the caller refuses the column
-  return { cells: again ? again.cells : cells, repeats: again && { same: again.same, differ: again.differ, at: again.at }, badRows: n - m, inferred, air: air.count ? { count: air.count, value: air.value } : null };
+  return { cells: again ? again.cells : cells, repeats: again && { same: again.same, differ: again.differ, at: again.at }, badRows: n - m, part, inferred, air: air.count ? { count: air.count, value: air.value } : null };
 }
 
 // Cells -> at most maxCells cells: merge fx x fy x fz lattice blocks (lattice = the smallest cell size per
@@ -134,6 +182,8 @@ export function blockModelCellsFromRows(rows, mapping, attr) {
 // came out larger (+22 % in the review's file). Each merged cell now carries `coverage` (covered volume / cell volume,
 // 0-1) and the result the source and merged volumes, so the import can say so and the CSV export can write the real
 // volume per block.
+// TASKS.csv #5643 — a block that is itself partial (coverage) weighs by the volume it holds; with a density on every part the mean is by tonnes, so the metal
+// is kept; the counts, support and domain are the weakest of the parts (blockFields.js mergeFields).
 // log (TASKS.csv #1785): volume-weighted mean of log10, back-transformed, for a log-normal property (voxel.js wantsLogMean)
 export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
   if (cells.length <= maxCells) return { cells, factors: null };
@@ -194,10 +244,14 @@ export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
   const [bx, by, bz] = dims(), totalBins = bx * by * bz, denseAcc = totalBins <= 4e6;
   const Wd = denseAcc ? new Float64Array(totalBins) : null, Sd = denseAcc ? new Float64Array(totalBins) : null;
   const W = denseAcc ? null : new Map(), S = denseAcc ? null : new Map();
+  const more = cells.some(saysMore) ? new Map() : null, rho = cells.some((c) => c.density > 0) ? new Map() : null; // #5643 — bin -> fields; bin -> [mass, mass x value, volume without a density]
   const { keys, cx, cy } = bins((t, k, latticeCells) => {
     const c = cells[t];
     const per = (c.dx * c.dy * c.dz) / (AN[0][t] * AN[1][t] * AN[2][t]); // volume of one covered lattice cell
-    const w = per * latticeCells, v = log ? Math.log10(c.value) : c.value;
+    const w = per * latticeCells * (Number.isFinite(c.coverage) ? c.coverage : 1), v = log ? Math.log10(c.value) : c.value;
+    if (!(w > 0)) return; // nothing of this block is filled
+    if (more) more.set(k, mergeFields(more.get(k) || null, c));
+    if (rho) { let a = rho.get(k); if (!a) rho.set(k, (a = [0, 0, 0])); if (c.density > 0) { a[0] += w * c.density; a[1] += w * c.density * v; } else a[2] += w; }
     if (denseAcc) { Wd[k] += w; Sd[k] += w * v; } else { W.set(k, (W.get(k) || 0) + w); S.set(k, (S.get(k) || 0) + w * v); }
   });
   const [sx, sy, sz] = [ux * f[0], uy * f[1], uz * f[2]];
@@ -206,9 +260,12 @@ export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
   let sourceM3 = 0;
   for (const k of keys) {
     const w = denseAcc ? Wd[k] : W.get(k), s = denseAcc ? Sd[k] : S.get(k);
+    if (!(w > 0)) continue; // #5643
     const kx = k % cx, ky = Math.floor(k / cx) % cy, kz = Math.floor(k / (cx * cy));
     sourceM3 += w;
-    out.push({ x: x0 + (kx + 0.5) * sx, y: y0 + (ky + 0.5) * sy, z: z0 + (kz + 0.5) * sz, dx: sx, dy: sy, dz: sz, value: log ? 10 ** (s / w) : s / w, coverage: Math.min(1, w / full) });
+    out.push({ x: x0 + (kx + 0.5) * sx, y: y0 + (ky + 0.5) * sy, z: z0 + (kz + 0.5) * sz, dx: sx, dy: sy, dz: sz, value: log ? 10 ** (s / w) : s / w, coverage: Math.min(1, w / full), ...(more ? more.get(k) : {}) });
+    const a = rho?.get(k);
+    if (a && a[2] === 0) { const o = out[out.length - 1]; o.density = a[0] / w; if (!log) o.value = a[1] / a[0]; } // #5643
   }
   return { cells: out, factors: { fx: f[0], fy: f[1], fz: f[2] }, sourceM3, mergedM3: out.length * full };
 }
@@ -217,11 +274,11 @@ export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
 // property), as GeophysicsModule's importMappedBlockModel did on the UI thread. Runs in lib/blockModelCsv.worker.js.
 export function importBlockModelAttrs(rows, base, mapping, attrs, maxCells) {
   return attrs.map((attr) => {
-    const { cells: raw, badRows, inferred, air, repeats } = blockModelCellsFromRows(rows, mapping, attr);
+    const { cells: raw, badRows, part, inferred, air, repeats } = blockModelCellsFromRows(rows, mapping, attr);
     if (!raw.length) return { attr, empty: true };
     if (repeats?.differ) return { attr, repeats }; // #5549 — not loaded
     const guessed = guessVoxelProperty(base, attr); // #1786
     const logMean = wantsLogMean(raw.map((c) => c.value), guessed); // #1785
-    return { attr, raw: raw.length, repeats, badRows, inferred, air, guessed, logMean, ...coarsenBlockCells(raw, maxCells, { log: logMean }) };
+    return { attr, raw: raw.length, repeats, badRows, part, inferred, air, guessed, logMean, ...coarsenBlockCells(raw, maxCells, { log: logMean }) };
   });
 }

@@ -71,13 +71,13 @@ test("the dialog: the plane is the default without a trend, the radius keeps the
   assert.match(e, /\.\.\.\(ellTrend && !flatTrend \? \{ metric: \{ basis: trendBasis\(ellTrend\)/, "the reach count searches the same ellipsoid");
   assert.match(e, /searchPlane: \{ fittedTo:/);
   assert.match(e, /\{planeTrend && <div>\{tr\("A search direction, not evidence of a structure\."\)\}<\/div>\}/, "#5350: said under the tick, only with a plane in use");
-  assert.match(e, /\{gradeShell && !shellId && \(/);
+  assert.match(e, /\{gradeShell && \(!shellId \|\| gradeLimit\) \? \(/); // #5618, #5613: the tick box, seen with the fold closed
   // #3684 — a radius and a cell the dialog chose stay its own (proposed again, refitted) when it is reopened; a typed one is kept and said
   assert.match(e, /searchTyped: searchTouched\.current/);
   assert.match(e, /cellAuto: autoCell != null && cellSize === autoCell/);
   assert.match(e, /useState\(\(\) => \(saved && saved\.cellAuto \? saved\.cellSize : null\)\)/);
   assert.match(e, /tr\("Search radius \{r\} m as typed; from these holes' spacing it would be \{p\} m\."/);
-  assert.match(e, /onClick=\{\(\) => \{ setShellPick\([^)]*\)[^;]*; setShellDefaultOff\(false\); \}\}[^>]*>\{tr\("Restrict to it"\)\}/); // #3706: with the default off, the proposal turns it back on
+  assert.match(e, /tr\("Limit to the grade shell /); // #5613: proposed, never applied by itself
 });
 
 test("shellComparison: an unrestricted model beside its element's newest grade shell, at the shell's cut-off; a restricted model gets none", async () => {

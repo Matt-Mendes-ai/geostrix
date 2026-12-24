@@ -12,7 +12,7 @@ import { openHelp } from "../lib/help.js"; // TASKS.csv #3597
 import { blockModelLattice } from "../lib/estimationMeta.js";
 import { visibleOnLattice } from "../lib/viewer/modelLegendOnAdd.js"; // TASKS.csv #3596
 import { sameLattice } from "../lib/densityFromModel.js"; // TASKS.csv #3596
-import { blockCalc, calcModelRecord, calcVarFor, isCalcVar, joinRefusal, MAX_CALC_INPUTS } from "../lib/blockCalc.js";
+import { blockCalc, calcModelRecord, calcMean, calcVarFor, isCalcVar, joinRefusal, MAX_CALC_INPUTS } from "../lib/blockCalc.js";
 import { setMembersOf } from "../lib/estimateSet.js";
 import { budgetPause } from "../lib/compactTable.js";
 import { gradeStops } from "../lib/inversion.js";
@@ -58,7 +58,7 @@ export default function BlockCalculatorModal({ onClose }) {
     catch (err) { if (!err.cancelled) setError(dialogError(tr("Calculation failed."), err)); }
     finally { setRunning(false); acRef.current = null; }
   };
-  const mean = result?.cells.length ? result.cells.reduce((a, c) => a + c.value, 0) / result.cells.length : NaN;
+  const mean = result?.cells.length ? calcMean(result.cells) : NaN; // by filled volume: #5667
   const canAdd = result && result.cells.length && name.trim() && unit.trim() && !added;
   // TASKS.csv #3522 — colour the new model as its first input (its ramp, range and stops) when the new value is in the same unit: a calcined Fe
   // in % beside the Fe estimate in %. Offered only then; otherwise the grade ramp over its own values
@@ -111,7 +111,7 @@ export default function BlockCalculatorModal({ onClose }) {
                 <tr key={x.key}>
                   <td style={{ padding: "3px 8px 3px 0", width: 130 }}>
                     <input value={x.var} onChange={(e) => { const v = e.target.value; setInputs((cur) => cur.map((y) => (y.key === x.key ? { ...y, var: v } : y))); changed(); }} aria-label={tr("Name in the formula for {model}", { model: x.model.name })} style={{ ...sel, width: 120, fontFamily: "monospace" }} />
-                    {varError(x, i) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-text)" }}>{varError(x, i)}</div>}
+                    {varError(x, i) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{varError(x, i)}</div>}
                   </td>
                   <td style={{ padding: "3px 8px", color: "var(--color-text)" }}>{x.model.name}{x.model.params?.unit ? ` (${gradeUnitLabel(x.model.params.element || x.model.params.symbol || "", x.model.params.unit)})` : ""}{/* #4125: g/t, not ppm, for Au */}{i === 0 && <span style={{ ...small, marginInlineStart: 6 }}>{tr("(sets the blocks)")}</span>}</td>
                   <td style={{ padding: "3px 0", textAlign: "end" }}><button data-btn-own="" type="button" onClick={() => { setInputs((cur) => cur.filter((y) => y.key !== x.key)); changed(); }} aria-label={tr("Remove {model}", { model: x.model.name })} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-secondary)" }}><X size={14} /></button></td>
@@ -147,10 +147,11 @@ export default function BlockCalculatorModal({ onClose }) {
         {result && (
           <div style={{ fontSize: "var(--font-size-sm)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 9px", marginBottom: 12, lineHeight: 1.5 }}>
             <div>{result.cells.length ? tr(result.blocks === 1 ? "1 block calculated; value {mean}." : "{blocks} blocks calculated; mean {mean}, from {min} to {max}.", { blocks: result.blocks.toLocaleString(), mean: fmt(mean) + unitSuffix, min: fmt(rampOf(result.cells).min) + unitSuffix, max: fmt(rampOf(result.cells).max) + unitSuffix } /* #3607 (7): with its unit */) : tr("No block got a value.")}</div>
-            {result.missing > 0 && <div>{tr(result.missing === 1 ? "1 block left out: a model has no value there." : "{n} blocks left out: a model has no value there.", { n: result.missing.toLocaleString() })}</div>}
+            {result.missing > 0 && <div>{tr(result.missing === 1 ? "1 block left out: no value in a model." : "{n} blocks left out: no value in a model.", { n: result.missing.toLocaleString() })}</div>}
             {result.repeated > 0 && <div>{tr("{n} repeated block(s) counted once.", { n: result.repeated.toLocaleString() })}</div>}{/* #5549 */}
+            {result.sharesDiffer > 0 && <div>{tr("{n} blocks: smallest filled share used.", { n: result.sharesDiffer.toLocaleString() })}</div>}{/* #5667 */}
             {result.blank > 0 && <div>{tr(result.blank === 1 ? "1 block left out: no number there (e.g. division by zero)." : "{n} blocks left out: no number there (e.g. division by zero).", { n: result.blank.toLocaleString() })}</div>}
-            {added && <div style={{ color: "var(--color-success-text)" }}>{tr("Added \"{name}\". It is a snapshot: it does not change when its inputs do.", { name: added })}</div>}
+            {added && <div style={{ color: "var(--color-success-fg)" }}>{tr("Added \"{name}\". It is a snapshot: it does not change when its inputs do.", { name: added })}</div>}
           </div>
         )}
         <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "6px 12px", marginBottom: 12 }}>

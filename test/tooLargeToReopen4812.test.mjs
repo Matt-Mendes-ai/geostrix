@@ -17,7 +17,7 @@ function handlers(chosen) {
     ipcMain: { handle: (name, fn) => { out[name] = fn; } }, BrowserWindow: { fromWebContents: () => null }, mainWindow: null, L: (s) => s,
     pickSavePath: async () => ({ canceled: false, filePath: chosen }), userChosenPaths: new Set([path.normalize(chosen).toLowerCase()]), pathKey: (p) => path.normalize(p).toLowerCase(),
     writeFileAtomic, backupBeforeOverwrite, withFileTurn, fs, path,
-    seenFiles: { changed: async () => false, note: async () => {} }, seenKey: () => "", // #5319
+    seenFiles: { changed: async () => false, note: async () => {}, known: () => false /* #5631 */ }, seenKey: () => "", // #5319
   };
   new Function(...Object.keys(stubs), code.replace(LIMIT, "const MAX_OPEN_BYTES = 10;"))(...Object.values(stubs));
   return out;

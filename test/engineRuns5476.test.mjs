@@ -25,7 +25,7 @@ const B = await buildStore([
   `export { default as Dcip } from "./src/components/DcipPanel.jsx";`,
   `export { default as Tem } from "./src/components/TemInvertPanel.jsx";`,
   `export { readTemText } from "./src/lib/temLines.js";`,
-  `export { keptIn, scopeOf } from "./src/lib/keptState.js";`,
+  `export { keptIn, scopeOf, setKept, useKeptResult } from "./src/lib/keptState.js";`,
 ].join("\n"), { plugins: [fake] });
 
 // two project tabs, the pane under the first; `open` mounts it keyed by the tab, as App keys GeophysicsModule
@@ -111,6 +111,16 @@ const HM = [0.05, 0.08, 0.12, 0.2, 0.35, 0.6, 1.0];
 const temHead = ["LINE_NO", "E_UTM12N", "N_UTM12N", "Ytopbathv2", "TX_ALTITUDE", ...HM.map((_, i) => `HM_Time[${i}]`), ...HM.map((_, i) => `HM_Data[${i}]`)];
 const temRows = Array.from({ length: 4 }, (_, i) => [100, 540000 + i * 30, 4930000, 2400, 30, ...HM.map((ms) => ms / 1000), ...HM.map((ms) => 2e-9 * Math.exp(-ms / 0.4))].join(","));
 const tem = B.readTemText([temHead.join(","), ...temRows].join("\n"), "SYNTHETIC_tem.csv");
+
+test("a result written after a pane is drawn and before it listens is shown", async () => {
+  const seen = [];
+  const Writes = () => { React.useLayoutEffect(() => { B.setKept("early", "result", "ended"); }, []); return null; }; // after the drawing, before the panes' effects
+  const Shows = () => { seen.push(B.useKeptResult("early", "result")); return React.createElement(Writes); };
+  const v = await mount(B);
+  v.put(() => React.createElement(Shows));
+  await wait(200);
+  assert.equal(seen.at(-1), "ended");
+});
 
 test("a running TEM inversion still shows as running after a tab switch, and how it ended is said", async () => {
   runs.length = 0;

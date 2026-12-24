@@ -12,6 +12,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 const confirm = await import("../src/lib/confirmDialog.js");
+const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server"); // before the first test: a load between two tests can let the runner think it is done (5 cancelled once, 2026-12-24)
 
 test("#3994 askChoice: the value of the button clicked; Escape or no host answers null (the caller cancels); several asks queue", async () => {
   // no host yet and the host never appears (a test, a window without App): null, nothing runs by default
@@ -33,7 +34,6 @@ const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-sort
 const bundle = (entry, name) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", ...entry)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text); return pathToFileURL(out).href; };
 const sortFile = bundle(["src", "modules", "viewer", "SortByHoles.jsx"], "sort.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
-const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
 
 test("#3994 the host draws a choice as its buttons, Escape answering null", () => {
   const host = read("src/components/ConfirmHost.jsx");

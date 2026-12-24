@@ -189,7 +189,7 @@ def run_job(req, progress):
     sim = dc.Simulation2DNodal(mesh, survey=survey, sigmaMap=cmap, storeJ=True)
     max_iter = int(req.get("maxIter", 20))
 
-    def inv_run(dmis, reg, opt, m_start, label, target, phi_fn=None, opt_factory=None):
+    def inv_run(dmis, reg, opt, m_start, label, target, phi_fn=None, opt_factory=None, stalled=None):
         history = []
         track = fit_target.Track(target)  # TASKS.csv #536
 
@@ -215,7 +215,7 @@ def run_job(req, progress):
             p.beta = beta
             mm = inversion.BaseInversion(p, directiveList=[directives.UpdatePreconditioner()]).run(m0_)
             return mm, phi_fn(mm)
-        choice = fit_target.choose(track, refine if (phi_fn and opt_factory) else None)
+        choice = fit_target.choose(track, refine if (phi_fn and opt_factory) else None, stalled=stalled)
         return (choice["model"] if choice else m), history, fit_target.fit_report(choice)
 
     progress({"stage": "dc", "iter": 0, "maxIter": max_iter, "message": "Inverting resistivity"})
@@ -226,7 +226,8 @@ def run_job(req, progress):
     opt = optimization.ProjectedGNCG(maxIter=max_iter, lower=np.log(1e-5), upper=np.log(1e2), cg_maxiter=30)
     m_dc, hist_dc, fit_dc = inv_run(data_misfit.L2DataMisfit(data=dc_data, simulation=sim), reg, opt, m0, "dc", float(len(rho)),
                                     phi_fn=lambda m: float(np.sum(((rho - sim.dpred(m)) / std) ** 2)),
-                                    opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=np.log(1e-5), upper=np.log(1e2), cg_maxiter=30))
+                                    opt_factory=lambda: optimization.ProjectedGNCG(maxIter=1, lower=np.log(1e-5), upper=np.log(1e2), cg_maxiter=30),
+                                    stalled=lambda m: (rho - sim.dpred(m)) / std)  # #5598 - not the two DOI runs (restarted from where they stop) nor the IP run (not tested)
     pred = sim.dpred(m_dc)
     phi_d = float(np.sum(((rho - pred) / std) ** 2))
     J = sim.getJ(m_dc)

@@ -84,7 +84,7 @@ export default function Dcip3dPanel({ numInput }) {
     return dcipLines.length >= 2 ? (
       <div style={{ marginTop: 14 }}>
         <div className="ge-section-label">{tr("True 3D inversion")}</div>
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 }}>{tr("Needs at least two saved lines placed in the project (their GPS / station file, or two points each).")}</div>
+        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 }}>{tr("Needs two saved lines placed in the project (GPS / station file, or two points each).")}</div>
       </div>
     ) : null;
   }
@@ -119,8 +119,9 @@ export default function Dcip3dPanel({ numInput }) {
     const names = chosen.map((x) => x.e.name), fellBack = plan?.fellBack;
     const token = getProjectToken();
     const left = chosen.filter((x) => x.l.left).map((x) => `${x.e.name} (${x.l.left})`).join(", "); // #5403
+    const dropped = chosen.filter((x) => x.l.dropped).map((x) => `${x.e.name} (${x.l.dropped})`).join(", ");
     const params = {
-      ...(left ? { leftOutNoGeometricFactor: left } : {}),
+      ...(left ? { leftOutNoGeometricFactor: left } : {}), ...(dropped ? { leftOutByUserIn2d: dropped } : {}), // #5625
       tool: "3D DC resistivity / IP inversion of several lines (SimPEG, octree mesh, reciprocity)", lines: names.join(", "), lineCount: names.length, readings: req.rho.length,
       currentPositions: Number(o.step) > 1 ? `every ${o.step}nd current position of each line` : "all", mesh: { coreM: req.mesh.core, verticalCoreM: req.mesh.core / 2, coreDepthM: req.mesh.depth }, ...(req.spacing ? { electrodeSpacingM: req.spacing } : {}) /* #5411 */,
       uncertainty: { resistivityPercent: req.uncertainty.percent, resistivityFloor: req.uncertainty.floor, ...(req.ipUncertainty ? { chargeabilityPercent: req.ipUncertainty.percent, chargeabilityFloorMvV: req.ipUncertainty.floor, ipKind: phaseIp ? "phase" : "chargeability" /* #4059 */ } : {}), source: errLines("rhoPct").length || (req.ipUncertainty && errLines("ipMvV").length) ? `entered by user; per-reading floors from the error columns of ${[errLines("rhoPct").length ? `${errLines("rhoPct").join(", ")} (resistivity error, %)` : "", req.ipUncertainty && errLines("ipMvV").length ? `${errLines("ipMvV").join(", ")} (chargeability error, mV/V)` : ""].filter(Boolean).join("; ")}` : "entered by user" }, // #929
@@ -159,7 +160,7 @@ export default function Dcip3dPanel({ numInput }) {
         {placed.map(({ e, l }) => (
           <label key={e.id} style={{ fontSize: "var(--font-size-xs)", color: l.ok ? "var(--color-text-secondary)" : "var(--color-text-faint)" }} title={l.ok ? "" : tr(REASONS[l.reason] || l.reason)}>
             <input type="checkbox" disabled={!l.ok} checked={l.ok && !off[e.id]} onChange={(ev) => { setOff((p) => ({ ...p, [e.id]: !ev.target.checked })); setPlan(null); }} />{" "}
-            {tr("{name} — {n} readings", { name: e.name, n: e.readings.length })}{l.ok ? "" : ` (${tr(REASONS[l.reason] || l.reason)})`}
+            {tr("{name} — {n} readings", { name: e.name, n: e.readings.length - (l.dropped || 0) })}{l.dropped ? ` (${tr("{n} left out in 2D", { n: l.dropped })})` : ""}{/* #5625 */}{l.ok ? "" : ` (${tr(REASONS[l.reason] || l.reason)})`}
           </label>
         ))}
       </div>

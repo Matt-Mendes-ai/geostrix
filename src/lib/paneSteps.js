@@ -108,6 +108,12 @@ export function veinParts(p, volumeM3 = null) {
   return volumeM3 != null && Math.abs(volumeM3 - between - past) > 0.01 * (between + past) ? null : { between, past };
 }
 
+// TASKS.csv #5591 — how much of a vein solid, as built, stands above the ground -> { percent, upToM } | null (little or none, not recorded, or cut since)
+export const veinAbove = (p, volumeM3 = null) => (p?.aboveGroundPercent > 0 && veinParts(p, volumeM3) ? { percent: p.aboveGroundPercent, upToM: p.aboveGroundUpToM } : null);
+// TASKS.csv #5616 — an automatic Search set by 1/20 of the unit's length, at least twice the 1.5 x usual spacing: the solid runs that far past the holes ->
+// { searchM, usualM } | null (not so, or the solid was edited or cut since). volumeM3: as veinParts
+export const veinFarSearch = (p, volumeM3 = null) => (p?.searchUsualM > 0 && veinParts(p, volumeM3) ? { searchM: Math.round(p.searchRadiusM), usualM: p.searchUsualM } : null);
+
 // the Vein / dyke pane's Result step: the newest vein landing (its walls and solid share one record, params.generatedAt) in numbers -> { key, target, surfaces,
 // intercepts, meanM, minM, maxM, dip, dipDir, shape, source, rmsM, pinchOut } | null
 export function veinResult(surfaces) {
@@ -116,7 +122,7 @@ export function veinResult(surfaces) {
   const p = v[v.length - 1].params;
   return { key: p.generatedAt || null, target: p.target, surfaces: v.filter((s) => s.params.generatedAt === p.generatedAt && s.params.target === p.target).length,
     intercepts: p.intercepts, meanM: p.trueThicknessMeanM, minM: p.trueThicknessMinM, maxM: p.trueThicknessMaxM, dip: p.dip, dipDir: p.dipDir, shape: p.shape,
-    source: p.attitudeSource, rmsM: p.contactResidualRmsM, pinchOut: !!p.pinchOut, missM: veinMissM(p), parts: veinParts(p), barren: p.barrenHoles || [], line: p.tracedLine || null /* TASKS.csv #4103 — a vein surface from a traced line: no intercepts, no thickness */ };
+    source: p.attitudeSource, rmsM: p.contactResidualRmsM, pinchOut: !!p.pinchOut, missM: veinMissM(p), parts: veinParts(p), patchy: !!p.patchyUnit, far: veinFarSearch(p), two: p.twoVeins, barren: p.barrenHoles || [], above: veinAbove(p), line: p.tracedLine || null /* TASKS.csv #4103 — a vein surface from a traced line: no intercepts, no thickness */ };
 }
 
 // the Alteration pane's Result step: the newest halo or unit body (indicator envelope) -> { key, target, samples, altered, farShare, beyondShare, closure,

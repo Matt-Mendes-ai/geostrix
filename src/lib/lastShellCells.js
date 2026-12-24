@@ -23,7 +23,7 @@ export function shellBlockModel(rec, { surfaces = [], sameProject = () => true, 
   if (!sameProject(rec.key)) return fail("The last grade shell was built in another project: build one in this project first.", "none");
   const s = (surfaces || []).find((x) => x.id === rec.surfaceId);
   if (!s) return fail(`The last grade shell ("${rec.name}") has been removed: build it again first.`, "removed", { name: rec.name });
-  if (rec.warped) return fail(`"${s.name}" was built along a structural trend, on a warped grid that is not a block grid. For grades in blocks use build_grade_estimate (it keeps to the closed shell).`, "warped", { name: s.name });
+  if (rec.warped) return fail(`"${s.name}" was built along a structural trend, on a warped grid that is not a block grid. For grades in blocks use build_grade_estimate (its result gives the volume inside the shell).`, "warped", { name: s.name });
   const boxes = (rec.boxes || []).filter((b) => b?.idx?.length);
   const n = boxes.reduce((t, b) => t + b.idx.length, 0);
   if (!n) return fail(`"${s.name}" has no cells at or above its cut-off.`, "empty", { name: s.name });

@@ -67,7 +67,7 @@ test("a project write keeps a .bak whatever the file is called; an export is lef
 
 test("a backup that cannot be made throws, and the previous .bak stays whole", async (t) => {
   const dir = tmpDir(t), f = path.join(dir, "p.geostrix.json"), real = fs.promises;
-  fs.writeFileSync(f, "v2"); fs.writeFileSync(`${f}.bak`, "v1");
+  fs.writeFileSync(f, '"v2"'); fs.writeFileSync(`${f}.bak`, "v1");
   const full = { ...real, copyFile: async (src, dst) => { await real.writeFile(dst, "v"); throw Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }); } };
   await assert.rejects(backupBeforeOverwrite(f, { project: true }, full), /ENOSPC/);
   assert.equal(fs.readFileSync(`${f}.bak`, "utf8"), "v1");
@@ -82,7 +82,7 @@ test("the main process refuses a path another tab holds before writing, and writ
   assert.match(save, /if \(avoid\?\.some\(\(p\) => pathKey\(p\) === pathKey\(filePath\)\)\) return \{ ok: false, inUse: true, filePath \};/);
   assert.ok(save.indexOf("inUse") < save.indexOf("userChosenPaths.add") && save.indexOf("inUse") < save.indexOf("writeChosenFile("), "before the path is allowed or written");
   const fn = main.slice(main.indexOf("async function writeChosenFile"), main.indexOf('ipcMain.handle("save-file-to"'));
-  assert.match(fn, /backupBeforeOverwrite\(filePath, \{ project \}\); \} catch \(err\) \{ throw Object\.assign\(err, \{ backupFailed: true \}\); \}/);
+  assert.match(fn, /backupBeforeOverwrite\(filePath, \{ project[^}]*\}\); \} catch \(err\) \{ throw Object\.assign\(err, \{ backupFailed: true \}\); \}/);
   assert.equal((main.match(/backupFailed: true, filePath, error: /g) || []).length, 2, "both save handlers report it");
   assert.match(save, /const isProject = !!project \|\| /, "a locked project of any name keeps its complete copy");
 });

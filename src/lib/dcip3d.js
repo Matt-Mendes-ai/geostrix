@@ -66,13 +66,13 @@ export function lineIn3d(entry, terrain) {
   const pos = [...new Set(flat.map((v) => +v.toFixed(3)))].sort((a, b) => a - b);
   let spacing = Infinity;
   for (let i = 1; i < pos.length; i++) if (pos[i] - pos[i - 1] > 1e-6) spacing = Math.min(spacing, pos[i] - pos[i - 1]);
-  const cut = leaveOutNoFactor({ readings: entry.readings, rho: entry.rho, ip: entry.ip, err: Array.isArray(entry.err) && entry.err.length === entry.rho.length ? entry.err : null }); // #5403
+  const cut = leaveOutNoFactor({ readings: entry.readings, rho: entry.rho, ip: entry.ip, err: Array.isArray(entry.err) && entry.err.length === entry.rho.length ? entry.err : null }, entry.leftOut); // #5403; leftOut: the user's own, in 2D (#5625)
   return {
     // TASKS.csv #969 — chain is the FILE's positions (along the ground for a slope-chained line): the contractor's flat-ground
     // K came from those nominal spacings; the horizontal ones made K 1/cos(slope) too large (13 % at 30 deg). Electrodes are
     // still placed at the horizontal positions above.
-    ok: true, readings: cut.left ? cut.keep.map((i) => out[i]) : out, chain: cut.readings, rho: cut.rho, ip: cut.ip?.some((v) => v != null) ? cut.ip : null, // #4980
-    err: cut.err, errKind: entry.opts?.errKind || null, left: cut.left, // #929; left: #5403
+    ok: true, readings: cut.keep.map((i) => out[i]), chain: cut.readings, rho: cut.rho, ip: cut.ip?.some((v) => v != null) ? cut.ip : null, // #4980
+    err: cut.err, errKind: entry.opts?.errKind || null, left: cut.left, dropped: cut.dropped.length, // #929; left: #5403; dropped: #5625
     stations: st.filter((p) => [p.x, p.y, p.z].every(Number.isFinite)).map((p) => [p.x, p.y, p.z]),
     spacing: Number.isFinite(spacing) ? spacing : null, depth: suggestModelDepth(readings, [s0, s1], null),
   };

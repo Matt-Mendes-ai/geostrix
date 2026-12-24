@@ -30,9 +30,10 @@ test("an older, missing or unreachable file: the offer as before", async () => {
   assert.equal(asked.length, 0, "a copy with no file asks nothing");
 });
 
-test("a project shown but not changed in the copy is not compared: the copy holds nothing of it to lose", async () => {
+test("a project the copy says was saved is compared too (#5632): its file may hold newer work than the copy", async () => {
   const found = await offer({ activeFilePath: "C:/p/a.geostrix.json", activeDirty: false, backgroundTabs: [{ name: "B", payload: { project: { name: "B" } } }] }, { "C:/p/a.geostrix.json": at + 60000 });
-  assert.equal(found.savedNewer, undefined);
+  assert.deepEqual(found.savedNewer, ["C:/p/a.geostrix.json"]);
+  assert.equal(found.data.activeDirty, true);
 });
 
 test("a check that throws leaves the offer as before", async () => {

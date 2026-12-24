@@ -44,8 +44,8 @@ export function gradeShellOf(volumeShells, symbol) {
   return best ? { id: best.id, name: best.name, cutoff: best.params.cutoff, volumeM3: closed.get(best.id), ...(bestOk ? {} : { notByDefault: bestWhy, ...(bestWhy === "wall" ? { wallShare: wallShareOf(best) } : {}) }) } : null;
 }
 
-// TASKS.csv #3802 — a set member (Ag, Pb beside Zn) of an estimate restricted by DEFAULT to the primary's grade shell takes its own element's closed grade
-// shell when it has one (its samples inside that, its blocks kept inside that), not the primary's. null: no default restriction, no shell of its own, or the
+// TASKS.csv #3802 — a set member (Ag, Pb beside Zn) of an estimate limited to the primary element's grade shell (#5613: a choice now, `auto`) takes its own element's closed grade
+// shell when it has one (its samples inside that, its blocks kept inside that), not the primary's. null: not limited to a grade shell, no shell of its own, or the
 // primary's own (the member then follows the primary, as before). -> { id, name, cutoff, volumeM3 } | null
 export function ownShellFor(volumeShells, element, { auto, primaryId } = {}) {
   if (!auto) return null;

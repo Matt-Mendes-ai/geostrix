@@ -58,7 +58,7 @@
   --color-success-text: #8fd9ab; /* for text ON the dark success background only — see success-fg */
   /* TASKS.csv #384 — success/danger text for LIGHT backgrounds. success-text/danger-text are dark-theme
      tokens (1.66:1 and 2.16:1 on white) that ~50 lines used as plain text on white. */
-  --color-success-fg: #2e7d4f;
+  --color-success-fg: #2d7b4d; /* #5672: 4.5:1 or more on every light surface, the selected blue one too (#2e7d4f was 4.44:1 there) */
   --color-danger-fg: #b23a2e;
   --color-planned: #e27f1a; /* #1121 — planned holes, every view */
   --color-danger-bg-soft: #fdeceb; /* #579 — a flagged row / card on white (danger-bg is the DARK one) */

@@ -12,7 +12,7 @@ test("#5287 Grade estimation: its three Fine-tune folds count their changed choi
   assert.equal(m.split("<AdvancedFold changes={changedOnce([").length - 1, 3);
   for (const pair of ["[adv.log, logValues, false]", "[adv.qc, includeQAQC, false]", "[adv.plane, planePref, true]", "[adv.flat, flatReach, \"\"]", "[adv.minHoles, minHoles, 2]",
     "[adv.minHoles, materialHoles, true]", "[adv.maxSamples, maxSamples, 16]", "[adv.maxPerHole, maxPerHole, 0]", "[adv.hgMin, hgMin, \"\"]", "[adv.hgMin, hgFactor, 0.5]",
-    "[adv.below, belowGround, true]", "[adv.shell, shellId, \"\"]", "[adv.support, classifySupport, true]", "[adv.budget, blockBudget, MAX_BLOCKS]"]) assert.ok(m.includes(pair), pair);
+    "[adv.below, belowGround, true]", "[adv.shell, gradeLimit ? \"\" : shellId, \"\"]", "[adv.support, classifySupport, true]", "[adv.budget, blockBudget, MAX_BLOCKS]"]) assert.ok(m.includes(pair), pair);
   // a cap (typed, automatic or per domain) and a floor rule count too
   assert.ok(m.includes("[adv.cap, capOn, false]") && m.includes("[adv.floor, floorOn, false]"));
   // short labels for the count; the controls keep their own (still behind the fold), and two settings of one control share a label

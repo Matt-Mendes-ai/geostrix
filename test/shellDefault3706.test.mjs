@@ -1,5 +1,4 @@
-// TASKS.csv #3706 (Matt: "yes") — the estimate is restricted to the element's closed grade shell BY DEFAULT, with a line saying so (the shell's volume against the box around the drilling) and a
-// switch to turn it off; Grade-tonnage reports inside the same shell by default. Wiring pins + the volume of the shell the default line quotes.
+// TASKS.csv #3706, changed on purpose by #5613 (Matt: yes) — neither the estimate nor Grade-tonnage limits to the grade shell unless asked. Wiring pins and the comparison's volumes.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,29 +6,20 @@ import { shellComparison } from "../src/lib/shellCompare.js";
 
 const rd = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
-test("Estimation: the default is the closed grade shell; a picked volume wins; '— none —' or the switch turns it off, and that is kept", () => {
+test("Estimation: no limit unless chosen (#5613, changing #3706's default on purpose); the choice is kept", () => {
   const e = rd("components/GradeEstimationModal.jsx");
-  assert.match(e, /const \[shellPick, setShellPick\] = useState\(\(\) => keep\("shellId", ""/);
-  assert.match(e, /const \[shellDefaultOff, setShellDefaultOff\] = useState\(\(\) => keep\("shellDefaultOff", false\)\);/);
-  assert.match(e, /const shellAuto = !shellPick && !!gradeShell && !gradeShell\.notByDefault [^;]*&& !shellDefaultOff && !heightsFrom [^;]*;/);
-  assert.match(e, /const shellId = shellPick \|\| \(shellAuto \? gradeShell\.id : ""\);/);
-  assert.match(e, /const setShellId = \(id\) => \{ setShellPick\(id\); setShellDefaultOff\(!id\); \};/);
-  assert.match(e, /shellId: shellPick, shellDefaultOff \/\* #3706 \*\//);
-  assert.match(e, /if \(shellAuto\) params\.restrictedByDefault = /);
-  assert.match(e, /\{shellAuto && \(/);
-  assert.match(e, /<input type="checkbox" checked onChange=\{\(\) => \{ setShellPick\(""\); setShellDefaultOff\(true\); \}\} \/>\{tr\("Restrict to the grade shell by default"\)\}/);
-  // the button "Restrict to it" is pressed in the mounted dialog: test/shellDefaultLimit5597.test.mjs
+  assert.match(e, /const \[shellId, setShellId\] = useState\(\(\) => keep\("shellId", ""/);
+  assert.doesNotMatch(e, /shellAuto|shellDefaultOff|params\.restrictedByDefault/);
+  assert.match(e, /<input type="checkbox" checked=\{gradeLimit\} onChange=\{\(e\) => setShellId\(e\.target\.checked \? gradeShell\.id : ""\)\} \/>/);
+  // ticked and unticked in the mounted dialog: test/shellLimitOff5613.test.mjs and test/shellDefaultLimit5597.test.mjs
   assert.equal((e.match(/const gradeShell = useMemo/g) || []).length, 1, "declared once, before its first use");
   assert.ok(e.indexOf("const gradeShell = useMemo") < e.indexOf("const shellBox = useMemo"));
 });
 
-test("Grade-tonnage: the same default, inside the element's grade shell for an unrestricted model; a pick or the switch turns it off", () => {
+test("Grade-tonnage: the same — the whole model unless 'Report inside it' or a solid is chosen (#5613)", () => {
   const g = rd("components/GradeTonnageModal.jsx");
-  assert.match(g, /const \[solidPick, setSolidPick\] = useState\(null\);/);
-  assert.match(g, /const solidId = solidPick \?\? \(shellCmp \? shellCmp\.id : ""\);/);
-  assert.match(g, /const insideByDefault = solidPick == null && !!shellCmp && !!solid;/);
-  assert.match(g, /<input type="checkbox" checked onChange=\{\(\) => setSolidPick\(""\)\} \/>\{tr\("Report inside the grade shell by default"\)\}/);
-  assert.ok(g.indexOf("const shellCmp = useMemo") < g.indexOf("const solidId ="));
+  assert.match(g, /const \[solidId, setSolidId\] = useState\(""\);/);
+  assert.doesNotMatch(g, /insideByDefault|Report inside the grade shell by default/);
 });
 
 test("a model already restricted to a volume gets no default (its own record says so)", () => {
