@@ -74,8 +74,8 @@ test("#5499 one question for the whole import, with the resistivity range each a
 
 test("#5499 the pane asks once per import, A first, and says the answer", () => {
   const src = fs.readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8");
-  assert.match(src, /const unit = needs\.length \? await askCurrentUnit\(needs\) : null;/);
-  assert.match(src, /if \(needs\.length && !unit\) return;/); // no answer, nothing imported
+  assert.match(src, /for \(const group of groupCurrentNeeds\(needs\)\)/); // #5570
+  assert.match(src, /if \(!answer\) return;/); // no answer, nothing imported
   assert.match(src, /\{ value: "A", label: `A: [^`]*` \}, \{ value: "mA"/);
   assert.equal(src.match(/askCurrentUnit\(/g).length, 2); // one file, and one import of several
   assert.equal(src.match(/computedRhoNote\((currentUnit|unit)\)/g).length, 3); // one line, several in one file, several files

@@ -14,7 +14,7 @@ import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js
 import { dcipRevision, newDcipLineId } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
-import { joinCurrentNeeds, computedRhoNote, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { askChoice } from "../lib/confirmDialog.js";
 import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
@@ -57,8 +57,8 @@ const num = (v) => (v === "" || v == null ? NaN : Number(v));
 // TASKS.csv #970 — ipFitOf now lives in lib/inversion.js, shared with the 3D panel.
 const FIELDS = [["a", "A (current)"], ["b", "B (current; blank = pole)"], ["m", "M (potential)"], ["n", "N (potential; blank = pole)"], ["rho", "Apparent resistivity (ohm·m)"], ["ip", "Chargeability (mV/V, optional)"], ["err", "Reading error (optional)"]];
 
-// TASKS.csv #5499 — line files whose current has no unit: asked once per import, with the resistivity range each answer gives; dismissed,
-// nothing is read
+// TASKS.csv #5499 — line files whose current has no unit: asked once per import (#5570: once per group of similar currents), with the
+// resistivity range each answer gives; dismissed, nothing is read
 const three = (v) => v.toLocaleString(undefined, { maximumSignificantDigits: 3 });
 const span = (lo, hi) => (three(lo) === three(hi) ? three(lo) : `${three(lo)}–${three(hi)}`);
 const askCurrentUnit = (needs) => {
@@ -283,11 +283,16 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
     for (const f of stationFiles) {
       try { files.push({ name: f.name, ...parseStationFile(decodeTableBytes(await f.arrayBuffer()).text, f.name) }); } catch (e) { problems.push(`${f.name}: ${e.message}`); }
     }
-    // #5499 — one question for the whole import: what needs a current unit is found first, so the question covers those files together
+    // #5499 — what needs a current unit is found and asked first; #5570 — one question for files of similar current, apart where they differ
     const needs = [];
     for (const f of lineFiles) await readLineFile(f, (name, need) => { needs.push({ name, ...need }); return null; }).catch(() => {});
-    const unit = needs.length ? await askCurrentUnit(needs) : null;
-    if (needs.length && !unit) return;
+    const unitOf = new Map();
+    for (const group of groupCurrentNeeds(needs)) {
+      const answer = await askCurrentUnit(group);
+      if (!answer) return; // dismissed: nothing is read in
+      for (const n of group) unitOf.set(n.name, answer);
+    }
+    const unit = [...new Set(unitOf.values())].join(" / "); // said at the end
     const stated = files.find((x) => x.epsg)?.epsg;
     const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: stated || null, fileName: files.find((x) => x.epsg)?.name || "" }); // #4966
     if (!crs) return; // #5436 taken down
@@ -301,7 +306,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
       setMsg({ ok: true, text: tr("Importing {name} ({i} of {n})…", { name: f.name, i: i + 1, n: lineFiles.length }) });
       await new Promise((r) => setTimeout(r, 0));
       try {
-        for (const p of await readLineFile(f, () => unit)) { // #4065 — a file can hold several lines
+        for (const p of await readLineFile(f, (name) => unitOf.get(name))) { // #4065 — a file can hold several lines
         if (!p.readings.length) throw new Error(tr("no usable readings."));
         const name = p.name || f.name.replace(/\.(csv|txt|dat|ipg|ipd|ip|avg|gdd)$/i, ""), as = lineNameFor(now, name, p); // #5323
         if (as !== name) renamed.push(as);

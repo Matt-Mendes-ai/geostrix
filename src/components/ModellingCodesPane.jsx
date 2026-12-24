@@ -105,6 +105,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
   const [numberMsg, setNumberMsg] = useState(""); // TASKS.csv #2533
   // TASKS.csv #2625 / #2635 — sheets correlated between holes along an attitude (fitted to the runs, or typed); gap blank = the median run
   const [sheetAtt, setSheetAtt] = useState({ mode: "fitted", dip: "", dipDir: "", gap: "" });
+  const dipMissing = sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""); // TASKS.csv #5570 — a greyed button's title says why
   const [sheetMsg, setSheetMsg] = useState("");
   // TASKS.csv #2537 — a role no rule gave (no name, notes or group rule) and the geologist has not set
   const assumedRole = (name) => !(mc?.codes || []).some((x) => x.name === name && x.role) && !(groupOf && groupOf(name)) && roleIsAssumed(name);
@@ -348,7 +349,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           <b>{tr("{n} interval(s) in {holes} hole(s) are now {code}.", boxResult)}</b>
           {boxResult.total > boxResult.n && <div style={{ ...small, marginTop: 3 }}>{tr("{code} now holds {total} interval(s) in {totalHoles} hole(s) in all.", boxResult)}</div>}
           {boxResult.repeats > 0 && <div style={{ ...small, marginTop: 3 }}>{tr("{repeats} hole(s) have {code} in more than one run: a closed body treats them as one unit, an implicit surface uses the top of every run.", boxResult)}</div>}
-          {onBuildBody && <button disabled={!!metresBlock()} onClick={() => onBuildBody(boxResult.code)} className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }}><Layers3 size={14} /> {tr("Build a closed body from {code}", boxResult)}</button>}
+          {onBuildBody && <button title={metresBlock() || undefined} disabled={!!metresBlock()} onClick={() => onBuildBody(boxResult.code)} className="gs-btn gs-btn--block" style={{ marginTop: 5, marginBottom: 0 }}><Layers3 size={14} /> {tr("Build a closed body from {code}", boxResult)}</button>}
         </div>
       )}
       {selected && (
@@ -387,7 +388,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
       {loggedCodes.length > 6
         ? <MoreFold summary={numberCodes.length ? tr("Codes to number: {codes}", { codes: numberCodes.join(", ") }) : tr("Codes to number ({n})", { n: loggedCodes.length })} data-more-number="" style={{ marginTop: 4, marginBottom: 0 }}>{codePicker}</MoreFold>
         : codePicker}
-      <button disabled={!numberCodes.length} onClick={async () => {
+      <button title={numberCodes.length ? undefined : tr("Choose a code first.")} disabled={!numberCodes.length} onClick={async () => {
         // TASKS.csv #2533 (review #2486) — Auto-number re-coded 3,870 intervals in all 2,248 holes, not the 30 checked ones, and said nothing:
         // it follows the Model area (the holes checked, when it says so) and says what it did
         const rows = inArea ? litho.filter((r) => inArea(r.hole_id)) : litho;
@@ -412,7 +413,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           </>)}
           <label style={{ display: "flex", alignItems: "center", gap: 4 }} title={tr("The largest distance across the sheets between two runs of one sheet. Blank = the median logged run of the code.")}>{tr("Gap (m)")}<NumberInput min={0} allowEmpty value={sheetAtt.gap === "" || sheetAtt.gap == null ? null : sheetAtt.gap} placeholder={tr("auto")} onChange={(n) => setSheetAtt((a) => ({ ...a, gap: n == null ? "" : String(n) }))} style={{ ...inputStyle, width: 56 }} aria-label={tr("Gap between sheets (m)")} /></label>
         </div>
-        <button title={metresBlock() || undefined} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={async () => {
+        <button title={metresBlock() || (!numberCodes.length ? tr("Choose a code first.") : dipMissing ? tr("A dip needs both the dip (0–90°) and the dip direction (0–360°).") : undefined)} disabled={!!metresBlock() || !numberCodes.length || dipMissing} onClick={async () => {
           const { rows, assign, matched, msgs } = computeSheets(); // #2722 — the same matching the preview shows
           if (!matched.size) { setSheetMsg(msgs.join(" ")); return; } // #5088 — nothing matched: nothing written
           const touched = rows.filter((r) => matched.has(rowKey(r)) && mc.assign?.[rowKey(r)]).length;
@@ -420,7 +421,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           setModellingCodes((p) => { const base = p || mc; return { ...base, assign, codes: inheritNumberedRoles(base, assign, numberCodes) }; });
           setSheetMsg(msgs.join(" ")); setSheetPreview(null);
         }} className="gs-btn gs-btn--block" style={{ marginTop: 6, opacity: numberCodes.length ? 1 : 0.5 }}>{tr("Correlate {v} into sheets", { v: numberCodes.join(", ") || "…" })}</button>
-        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} title={metresBlock() || tr("Colours each sheet's matched runs on the holes without writing codes: check the matches, and change the gap or attitude, first.")} disabled={!!metresBlock() || !numberCodes.length || (sheetAtt.mode === "typed" && !(sheetAtt.dip !== "" && sheetAtt.dipDir !== ""))} onClick={() => {
+        {view && <button data-btn-own="" aria-pressed={!!sheetPreview} title={metresBlock() || (!numberCodes.length ? tr("Choose a code first.") : dipMissing ? tr("A dip needs both the dip (0–90°) and the dip direction (0–360°).") : undefined)} disabled={!!metresBlock() || !numberCodes.length || dipMissing} onClick={() => {
           if (sheetPreview) { setSheetPreview(null); return; }
           const r = computeSheets();
           setSheetPreview(r.preview); setSheetMsg(r.msgs.join(" "));
@@ -483,8 +484,8 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
       {pickedNames.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", marginTop: 4, background: "var(--color-selected-bg)", border: "1px solid var(--color-selected-border)", borderRadius: 6, fontSize: "var(--font-size-xs)" }}>
           <span style={{ flex: 1, color: "var(--color-text)" }}>{tr("{n} picked", { n: pickedNames.length })}</span>
-          {pickedNames.some((n) => !leftOutList.includes(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => leaveOut(pickedNames, true)} title={tr("Leave out of the model")} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Leave out")}</span>}
-          {pickedNames.some((n) => leftOutList.includes(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => leaveOut(pickedNames, false)} title={tr("Put back in the model")} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Put back")}</span>}
+          {pickedNames.some((n) => !leftOutList.includes(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => leaveOut(pickedNames, true)} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Leave out")}</span>}
+          {pickedNames.some((n) => leftOutList.includes(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => leaveOut(pickedNames, false)} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }}>{tr("Put back")}</span>}
           {pickedNames.some((n) => overrideCount.has(n)) && <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => deleteCodesNamed(pickedNames)} style={{ cursor: "pointer", color: "var(--color-danger-icon)" }}>{tr("Delete")}</span>}
           <span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => { setPickedCodes(new Set()); codeAnchor.current = null; }} style={{ cursor: "pointer", color: "var(--color-link)" }}>{tr("Clear")}</span>
         </div>
