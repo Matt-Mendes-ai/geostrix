@@ -58,4 +58,67 @@ Not tested: kriging, moving least squares, real drilling, and surfaces from logs
 
 ## 5. Results
 
-To be added.
+Run once in Node on 2026-12-23, engine at edf0d7d53, no case dropped or changed. Not run in the app.
+
+### By the rules above
+
+1. **Go on or stop: STOP.** On the eight thin draped and folded cases the metal error of *Heights* is the smaller in only two (six were needed), and its middle metal error is
+   7.1 % against 5.9 %. Rules (a) and (b) fail. Rule (c) holds: the middle volume error is 8 % against 52 %.
+2. **Thick control:** the metal error is 5.4 points smaller in one pattern and 3.3 larger in the other, so the rule asks for no warning. The other measures do: volume is 19 to
+   20 % too large against 1 to 5 %, and less of it is ore (82 % against 91 %).
+3. **Wrong choice (h5 from the ground):** volume 80 to 90 % too large, and under half of it is ore. At sea level with the same search, 82 to 90 % is.
+4. **Steep limit:** 45 degrees fails in pattern b (10.1 points; 3.0 in a). So the limit is 45 degrees. At 60 and 70 degrees it fails by up to 125 points. In five of these six
+   cases over half the samples have no height, so the run would have been refused anyway.
+
+### Every case
+
+Volume error % / metal error % / share of the reported volume that is really ore %.
+
+| | Cut-off | Today | Heights | Level | Today, thin cells | Ground |
+|---|---|---|---|---|---|---|
+| h1a | 0.34 | +73 / -5 / 55 | -13 / -11 / 89 | +65 / -9 / 50 | +82 / -5 / 53 | -13 / -11 / 89 |
+| h1b | 0.34 | +75 / -14 / 47 | -21 / -17 / 83 | +46 / -20 / 42 | +76 / -13 / 47 | -21 / -17 / 83 |
+| h2a | 0.298 | +57 / +0 / 62 | +6 / +2 / 92 | +65 / -3 / 57 | +66 / +0 / 59 | -2 / -15 / 84 |
+| h2b | 0.3 | +15 / -7 / 72 | -8 / -9 / 92 | +46 / -18 / 50 | +58 / -10 / 54 | -4 / -20 / 77 |
+| h3a | 0.366 | +50 / -5 / 65 | +5 / +2 / 93 | +56 / -10 / 59 | +64 / -5 / 60 | +28 / -30 / 53 |
+| h3b | 0.49 | +29 / -23 / 59 | -8 / -6 / 91 | +7 / -36 / 58 | +24 / -26 / 59 | -13 / -48 / 51 |
+| h4a | 0.27 | -2 / +1 / 96 | +6 / +3 / 86 | +50 / -12 / 42 | +35 / -0 / 74 | +34 / -29 / 49 |
+| h4b | 0.27 | -1 / -7 / 89 | -10 / -8 / 86 | +38 / -29 / 37 | +24 / -10 / 72 | +16 / -38 / 43 |
+| h5a | 0.27 | +32 / +1 / 76 | +22 / +7 / 82 | +22 / +7 / 82 | +72 / +5 / 58 | +80 / -14 / 46 |
+| h5b | 0.25 | +95 / -0 / 47 | -0 / -6 / 90 | -0 / -6 / 90 | +73 / -5 / 52 | +90 / -20 / 38 |
+| h6a | 0.32 | +5 / +8 / 91 | +19 / -2 / 82 | +18 / -2 / 84 | +14 / +8 / 86 | +23 / -4 / 81 |
+| h6b | 0.38 | +1 / +4 / 91 | +20 / -7 / 81 | +18 / -10 / 83 | +6 / +5 / 89 | +22 / -12 / 80 |
+| h7a | 0.285 | +43 / -2 / 69 | +12 / +2 / 85 | +51 / -4 / 61 | +55 / -2 / 64 | +43 / -23 / 53 |
+| h7b | 0.23 | +55 / -7 / 59 | +4 / -8 / 81 | +72 / -10 / 50 | +62 / -9 / 55 | +57 / -26 / 43 |
+| h8a | 0.343 | +55 / +4 / 64 | +9 / +6 / 85 | +10 / +4 / 91 | +60 / +2 / 62 | +53 / -18 / 52 |
+| h8b | 0.461 | +21 / -12 / 74 | -4 / -5 / 83 | -5 / -10 / 93 | +34 / -15 / 65 | +10 / -36 / 56 |
+| h9a | 0.31 | +15 / +12 / 85 | +4 / +15 / 69 | +4 / -17 / 23 | +10 / +8 / 85 | -12 / -35 / 31 |
+| h9b | 0.34 | +8 / -3 / 83 | -11 / +13 / 63 | -22 / -36 / 24 | +2 / -0 / 82 | -40 / -52 / 32 |
+| h10a | 0.514 | +6 / +0 / 84 | +29 / +25 / 58 | -27 / -38 / 23 | +8 / +2 / 77 | -41 / -52 / 29 |
+| h10b | 0.45 | +6 / -14 / 77 | -10 / +20 / 64 | -58 / -61 / 30 | -9 / -8 / 76 | -64 / -68 / 34 |
+| h11a | 0.662 | -2 / +5 / 89 | +41 / +57 / 48 | -42 / -44 / 25 | -2 / +8 / 83 | -49 / -52 / 28 |
+| h11b | 0.7 | -16 / -17 / 86 | +96 / +142 / 25 | -58 / -53 / 20 | +29 / +47 / 53 | -68 / -65 / 23 |
+
+- In 20 of the 22 cases the dialog does not limit *Today* to the grade shell. The body runs to the edge of the drilling, so part of the shell closes at the search radius, and
+  such a shell is not chosen by default (#5521). Only the thick lens used it.
+- h1 from the ground is short by 13 to 21 % because the ground from the collars stops at the outermost holes: 11 to 15 % of the block columns have no height.
+- A body with an even dip gains nothing from a surface: at 15 degrees *Today*, which searches along the samples' plane, is as good or better.
+
+### After the fact: why metal misled the first rule
+
+These runs were added after the results were seen, so they explain the result and do not replace the rules. Same eight cases, middle errors.
+
+| | Cut-off of the tool, 0.23 to 0.49 | Cut-off 1.0 |
+|---|---|---|
+| | volume / metal / really ore | volume / metal / really ore |
+| Today | 52 / 6 / 61 % | 67 / 69 / 80 % |
+| Today, limited to the shell by hand | 57 / 28 / 60 % | 38 / 25 / 52 % |
+| Heights | 8 / 7 / 90 % | 8 / 8 / 89 % |
+
+*Today* spreads the metal over about half as much rock again, at a grade 38 % too low. The two errors cancel at a low cut-off, and only there. At 1.0 it finds about a third of the
+tonnes. Metal at one low cut-off was a poor first rule, and it was mine.
+
+### Limits of this test
+
+Every body has a sharp edge, a surface that can be picked in nearly every hole, and folds about 300 m long against holes 50 to 70 m apart. Real picks are fewer and less sure.
+Only inverse distance was run.
