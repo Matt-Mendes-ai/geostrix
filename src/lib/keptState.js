@@ -55,6 +55,11 @@ export const shownScope = () => shown;
 // a mutable object of this session's choices, one per project
 export function shownObject(key, make) { const s = keptIn(shown); let o = s.get(key); if (!o) s.set(key, (o = make())); return o; }
 
+// TASKS.csv #5488 — a reprojection gives the project a new key: the person's choices go with it (one of them drives estimates: never back to the
+// default without a word). Not what holds coordinates (the grade × thickness circles on the plan, pane results): that stays behind
+const CHOICES = ["unsampled", "predictive.runs", "endInOre", "designLines.next", "designLines.toTarget", "designStrings.draw", "geophys.sourceEpsg", "raster.sourceEpsg"];
+export function moveChoices(from, to) { const a = scopes.get(from); if (a) for (const k of CHOICES) if (a.has(k)) keptIn(to).set(k, a.get(k)); }
+
 // TASKS.csv #5476 — a ref that stays with the project: a run's abort handle, still there for Cancel in a pane mounted again
 export function keptRef(scope, key) { const s = keptIn(scope); let r = s.get(key); if (!r) s.set(key, (r = { current: null })); return r; }
 

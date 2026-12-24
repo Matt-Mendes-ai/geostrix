@@ -86,6 +86,35 @@ test("'holes that stopped in ore' keeps its cut-off per project", async () => {
   assert.equal(element().props.value, "Cu");
 });
 
+test("a reprojection keeps the project's choices: the same unsampled reading, and nothing moves in another tab", async () => {
+  const { v, A, Bt, show } = await twoProjects();
+  await show(Bt);
+  B.choices.setUnsampledChoice("gradeShell", "Au", { mode: "unknown" });
+  await show(A);
+  v.s.setCollars([{ hole_id: "H1", x: 500000, y: 6200000, z: 0, length: 100 }]);
+  v.s.setEpsg(26909);
+  await wait(200);
+  B.choices.setUnsampledChoice("gradeShell", "Au", { mode: "barren", value: 0.001 });
+  B.runs.beginRun("run", new AbortController());
+  B.runs.endRun({ id: "kept" });
+  B.planGt.showGtOnPlan({ symbol: "Au", holes: [{ hole_id: "H1", x: 500000, y: 6200000, gt: 1 }] });
+  const key = () => v.s.getProjectToken().key;
+  const before = key();
+  await v.s.reprojectProjectTo(32609);
+  await wait(200);
+  assert.notEqual(key(), before, "a reprojection issues a new key");
+  assert.deepEqual(B.choices.getUnsampledChoice("gradeShell", "Au"), { mode: "barren", value: 0.001 });
+  assert.deepEqual(B.runs.getRunHistory().map((r) => r.id), ["kept"]);
+  const again = key(); // one object moved into the project CRS does the same
+  await v.s.reprojectObjectTo({ kind: "drillholes" }, 26909);
+  await wait(200);
+  assert.notEqual(key(), again);
+  assert.deepEqual(B.choices.getUnsampledChoice("gradeShell", "Au"), { mode: "barren", value: 0.001 });
+  await show(Bt);
+  assert.deepEqual(B.choices.getUnsampledChoice("gradeShell", "Au"), { mode: "unknown" });
+  assert.deepEqual(B.runs.getRunHistory(), []);
+});
+
 test("the source CRS and the design settings are kept per project, and the design panes are keyed by it", () => {
   const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   assert.match(src("modules/GeophysicsModule.jsx"), /useKeptState\(shownScope\(\), "geophys\.sourceEpsg", ""\)/);
