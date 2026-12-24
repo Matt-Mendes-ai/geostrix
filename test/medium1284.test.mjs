@@ -25,7 +25,7 @@ test("#1174 the inversion form and the DC/IP result survive a tab switch; a runn
   for (const k of ["method", "confirmed", "zMode", "field", "unc", "mesh"]) assert.match(inv, new RegExp(`\\[${k}, set\\w+\\] = useKeptState\\(`), k);
   assert.match(inv, /\[job, setJob\] = useState\(/);
   const dc = read("src/components/DcipPanel.jsx");
-  for (const k of ["line", "opts", "last", "pick"]) assert.match(dc, new RegExp(`\\[${k}, set\\w+\\] = useKeptState\\(`), k);
+  for (const k of ["line", "opts", "last", "pick"]) assert.match(dc, new RegExp(`\\[${k}, set\\w+\\] = useKept${k === "last" ? "Pane" : "State"}\\(`), k); // last: #5476
 });
 
 test("#1186 #1278 Isocon renders a window of its intervals, not all of them", () => {

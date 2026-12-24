@@ -7,7 +7,7 @@ import { readFailure } from "../lib/importErrors.js"; // TASKS.csv #5285 / #5214
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214 — the closed Fine-tune fold says how many choices differ from the usual
 import { tableRefusal } from "../lib/tableRefusal.js"; // TASKS.csv #3320
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
-import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174
+import { useKeptState, useKeptPane, useKeptOutcome, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174, #5476
 import { Upload, Play, Download, Trash2 } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
@@ -80,10 +80,10 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   // #602 — scale: chaining scale ("" = 1); stations: { file, line, list: [{s, x, y, z}] } from a station / GPS file
   const [line, setLine] = useKeptState(keptScope, "dcip.line", { x0: "", y0: "", x1: "", y1: "", ground: "", scale: "", stations: null });
   const [opts, setOpts] = useKeptState(keptScope, "dcip.opts", { cell: "", depth: "", pct: "", floor: "", ipPct: "", ipFloor: "", maxIter: 20, supportCutoff: 0.02, voxObserved: true, voxExtrapolated: false, doi: false }); // vox*: #683 follow-up; doi: #772
-  const [msg, setMsg] = useState(null);
+  const [msg, setMsg, sayDone] = useKeptOutcome(keptScope, "dcip.done"); // #5476
   const [mesh3d, setMesh3d] = useState(null); // TASKS.csv #3883 (#3812) — the files of a 3D UBC mesh chosen here, for 'Import as a block model'
   const [job, setJob] = useState(null);
-  const [last, setLast] = useKeptState(keptScope, "dcip.last", null); // { result, geom, name, restored? }
+  const [last, setLast] = useKeptPane(keptScope, "dcip.last", null); // { result, geom, name, restored? } — #5476: written where the run began
   const [pick, setPick] = useKeptState(keptScope, "dcip.pick", "");
   // TASKS.csv #1348 — a contractor's UBC-GIF DCIP2D inversion read as a section: { name, result, thick, sEnd, topElevation, pts, summary, placeNote }
   const ubcRef = useRef(null);
@@ -484,8 +484,8 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
         const kinds = [opts.voxObserved !== false && "observed", opts.voxExtrapolated && "extrapolated"].filter(Boolean);
         lineVoxelModels(result, lineGeom, { name, thick: num(opts.cell), cut: Number(opts.supportCutoff) || 0, params: runParams, kinds, dataRho: cut.rho }).forEach((m) => addVoxelModelToTab(token, m)); // dataRho: #2072
         // TASKS.csv #2077 (review #2013, Woodjam) — the status line kept 'Inverting 335 readings …' after the result was on screen
-        if (!attached) setMsg({ ok: false, text: tr("\"{name}\" was removed or re-imported while inverting: its section was not saved.", { name }) }); // #4816
-        else setMsg({ ok: true, text: Number.isFinite(result?.seconds) ? `${tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: cut.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote })}${leftOut}` : `${tr("Inverted {readings} readings ({groundNote}).", { readings: cut.readings.length, groundNote })}${leftOut}` });
+        if (!attached) sayDone({ ok: false, text: tr("\"{name}\" was removed or re-imported while inverting: its section was not saved.", { name }) }); // #4816
+        else sayDone({ ok: true, text: Number.isFinite(result?.seconds) ? `${tr("Inverted {readings} readings in {s} s ({groundNote}).", { readings: cut.readings.length, s: Math.round(result.seconds).toLocaleString(), groundNote })}${leftOut}` : `${tr("Inverted {readings} readings ({groundNote}).", { readings: cut.readings.length, groundNote })}${leftOut}` });
       },
     });
     if (!res.ok) setMsg({ ok: false, text: res.error });

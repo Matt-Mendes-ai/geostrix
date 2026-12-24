@@ -4,6 +4,7 @@
 // file is read as it is (lib/dcipArray.js), the same 3D engine runs on it (each reading's own geometric factor from the file), an
 // estimate comes first, and the result lands as block models that can be compared with the contractor's model.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
 import { Play, Box, Upload } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseElectrodeArrayText, selectArrayReadings, buildArrayRequest, suggestArrayMesh, medianRelErrorPct, compareBlockModels } from "../lib/dcipArray.js";
@@ -29,13 +30,14 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const { terrain, voxelModels = [], addVoxelModelToTab, getProjectToken, startProjectJob /* #3953 */ } = useStore();
   const setTaskProgress = useSetTaskProgress();
   const fileRef = useRef(null);
-  const [file, setFile] = useState(null); // { name, parsed }
+  const scope = scopeOf(getProjectToken()); // #5476 — the file, the settings, the outcome and the block to compare stay with the project
+  const [file, setFile] = useKeptPane(scope, "dcip3dArray.file", null); // { name, parsed }
   const [readMsg, setReadMsg] = useState(null);
-  const [o, setO] = useState({ core: "", depth: "", step: 1, honour: true, fileErr: true, pct: "", floor: "", useIp: true, ipUnits: "ms", ipPct: "", ipFloor: "", maxIter: 12, cutoff: 0.02, voxObserved: true, voxExtrapolated: true }); // vox*: #1978
+  const [o, setO] = useKeptPane(scope, "dcip3dArray.options", { core: "", depth: "", step: 1, honour: true, fileErr: true, pct: "", floor: "", useIp: true, ipUnits: "ms", ipPct: "", ipFloor: "", maxIter: 12, cutoff: 0.02, voxObserved: true, voxExtrapolated: true }); // vox*: #1978
   const [plan, setPlan] = useState(null);
-  const [msg, setMsg] = useState(null);
+  const [msg, setMsg, sayDone] = useKeptOutcome(scope, "dcip3dArray.done");
   const [job, setJob] = useState(null);
-  const [made, setMade] = useState(null); // { resistivity: model, chargeability: model } of the last run
+  const [made, setMade] = useKeptPane(scope, "dcip3dArray.made", null); // { resistivity: model, chargeability: model } of the last run
   const [against, setAgainst] = useState({ resistivity: "", chargeability: "" });
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   const running = job?.status?.state === "running";
@@ -118,7 +120,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
         for (const m of made) { addVoxelModelToTab(token, m.model); if (!models[m.field] || m.kind === "observed") models[m.field] = m.model; }
         setMade({ ...models, names: made.map((m) => m.model.name) });
         const fit = result.phi_d / result.target;
-        setMsg({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", {
+        sayDone({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", {
           t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
       },
     });

@@ -14,7 +14,7 @@ import { retryLazy } from "../lib/lazyRetry.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
-import { useKeptState, scopeOf, keptIn } from "../lib/keptState.js"; // TASKS.csv #1174; keptIn: #1431
+import { useKeptState, useKeptResult, setKept, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; setKept, useKeptResult: #5476
 import { ChevronDown, ChevronRight, Activity, Square, Compass, Play, Gauge } from "./icons.js";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 2 — the inversion as steps
 import MoreFold from "./MoreFold.jsx";
@@ -146,10 +146,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [job, setJob] = useState(null);
   // { result, prepared, verdict } — TASKS.csv #1431: kept per project, so leaving the pane (or the tab) and coming back shows the
   // fit again. The run's own scope is written even when this pane closed before the run finished; a pane open again picks it up below.
-  const [lastResult, setLastResultState] = useKeptState(keptScope, "inversion.lastResult", null);
-  const scopeNow = useRef(keptScope);
-  scopeNow.current = keptScope;
-  const setLastResult = (v, scope = keptScope) => { keptIn(scope).set("inversion.lastResult", v); if (scope === scopeNow.current) setLastResultState(v); };
+  const lastResult = useKeptResult(keptScope, "inversion.lastResult"); // #5476 — hears the write, whenever and from wherever it comes
+  const setLastResult = (v, scope = keptScope) => setKept(scope, "inversion.lastResult", v);
 
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   useEffect(() => {
@@ -161,11 +159,6 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
 
   const M = METHODS[method];
   const running = job?.status?.state === "running";
-  useEffect(() => { // #1431 — a run that finished while another pane was open (onDone runs before the job's last emit)
-    if (running) return;
-    const kept = keptIn(keptScope).get("inversion.lastResult");
-    if (kept && kept !== lastResult) setLastResultState(kept);
-  }, [running, keptScope]);
   const xs = useMemo(() => rows.map((r) => r.x), [rows]), ys = useMemo(() => rows.map((r) => r.y), [rows]); // #3803 — not two 250,000-long arrays every render
   // TASKS.csv #3803 (Scottie Gold) — the survey's checks (station spacing, core-cell hint, the share below the ground, the thinning suggestion) in a worker and kept
   // per survey (lib/surveyChecksClient.js): on a 213,270-point IP cloud they froze the window about 9 s every time the survey was chosen. Until they are back the

@@ -19,7 +19,7 @@ import { t as tr } from "../lib/i18n.js";
 import { describeError, runFailure, lockedSave, saveError } from "../lib/describeError.js"; // TASKS.csv #5351
 import PaneMsg from "./PaneMsg.jsx";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
-import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
+import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477, #5476
 import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
@@ -150,9 +150,10 @@ export default function TemInvertPanel({ data, groups, timesOf, line, setLayers,
   const [kept, save] = useKeptPane(scopeOf(getProjectToken()), "tem.invert", null); // between visits, per project (#5477)
   const [initial] = useState(fresh);
   const st = kept?.key === key ? kept : initial;
-  const [busy, setBusy] = useState(null);
-  const [msg, setMsg] = useState(null);
-  const ctl = useRef(null);
+  const scope = scopeOf(getProjectToken()); // #5476 — a run, its progress and how it ended stay with the project, not with this mounting
+  const [busy, setBusy] = useKeptPane(scope, "tem.busy", null);
+  const [told, setTold] = useKeptPane(scope, "tem.msg", null), msg = told?.key === key ? told.msg : null, setMsg = (m) => setTold(m && { key, msg: m });
+  const ctl = keptRef(scope, "tem.abort");
   const times = groups.map((g) => timesOf(g));
   const ready = times.every(Boolean);
 

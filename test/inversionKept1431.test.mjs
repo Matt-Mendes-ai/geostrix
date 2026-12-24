@@ -8,16 +8,14 @@ import { keptIn } from "../src/lib/keptState.js";
 const src = readFileSync(new URL("../src/components/InversionPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("the last result is kept state, not the panel's own", () => {
-  assert.match(src, /const \[lastResult, setLastResultState\] = useKeptState\(keptScope, "inversion\.lastResult", null\);/);
+  assert.match(src, /const lastResult = useKeptResult\(keptScope, "inversion\.lastResult"\);/);
   assert.ok(!/const \[lastResult, setLastResult\] = useState\(/.test(src));
-  assert.match(src, /const setLastResult = \(v, scope = keptScope\) => \{ keptIn\(scope\)\.set\("inversion\.lastResult", v\); if \(scope === scopeNow\.current\) setLastResultState\(v\); \};/);
+  assert.match(src, /const setLastResult = \(v, scope = keptScope\) => setKept\(scope, "inversion\.lastResult", v\);/);
 });
 
 test("a pane opened again picks up a run that finished while it was closed", () => {
-  const i = src.indexOf('const running = job?.status?.state === "running";');
-  const eff = src.slice(i, i + 400);
-  assert.match(eff, /if \(running\) return;\n\s*const kept = keptIn\(keptScope\)\.get\("inversion\.lastResult"\);\n\s*if \(kept && kept !== lastResult\) setLastResultState\(kept\);\n\s*\}, \[running, keptScope\]\);/);
-  // the job runner calls onDone before its last emit, so the kept value is there when `running` turns false
+  // #5476: every write is heard (useKeptResult), so no effect has to guess when to look again
+  assert.ok(!src.includes("setLastResultState"));
   const jobs = readFileSync(new URL("../src/lib/inversionJobs.js", import.meta.url), "utf8");
   assert.match(jobs, /onDone\?\.\(r\.data, job\);[\s\S]{0,450}emit\(\);/);
 });
