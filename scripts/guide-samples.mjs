@@ -14,7 +14,7 @@ import { guessStyleField } from "../src/lib/mapLayers.js";
 import { lithologyNoteRoles, setLithologyNoteRoles } from "../src/lib/layers.js"; // TASKS.csv #4036 - the roles the app reads from the logged notes
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SAMPLES = ["(synthetic)", "wa_gold", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "wa_lead_zinc", "wa_uranium", "geomet", "mount_raymond", "silvertip", "harry_property"];
+const SAMPLES = ["(synthetic)", "wa_gold", "wa_wallaby", "yk_macpass", "qld_century", "wa_iron", "wa_zinc_copper", "wa_lead_zinc", "wa_uranium", "geomet", "mount_raymond", "silvertip", "harry_property"];
 
 function csv(file) {
   if (!existsSync(file)) return [];

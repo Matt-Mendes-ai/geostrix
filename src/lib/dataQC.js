@@ -29,6 +29,7 @@ import { surveyIdsWithoutCollar, holeRows, noCollarText } from "./surveyCollarCh
 import { belowDetectionInfos } from "./dataQcBelowDetection.js"; // TASKS.csv #4153
 import { suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #3004 / #2896
 import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TASKS.csv #3882 follow-up
+import { collarsToCompare } from "./collarGround.js"; // TASKS.csv #5457
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5334
 
 // TASKS.csv #2939 — a hole's direction as a unit vector (E, N, up) from its azimuth and dip below the horizontal (up: an uphole), and the
@@ -708,13 +709,21 @@ export function collarTerrainSide(offs, { share = 0.9, minMed = 1 } = {}) {
   const med = abs[Math.floor(abs.length / 2)];
   return med >= minMed ? { n, below: below.length, above: above.length, side, lo: abs[0], hi: abs[abs.length - 1], med } : { n, below: below.length, above: above.length, side: null };
 }
-function validateCollarsVsTerrain(collars, terrain, threshold) {
+// TASKS.csv #5457 — the collars against a terrain, the underground ones set aside: -> { offs: compared, off: those over the threshold, under: set aside }
+export function collarsOffTerrain(collars, survey, terrain, threshold) {
+  const all = collarTerrainOffsets(collars, terrain);
+  if (!all.length) return { offs: all, off: [], under: [] };
+  const offs = collarTerrainOffsets(collarsToCompare(collars, survey, (x, y) => terrainGroundAt(terrain, x, y), threshold), terrain);
+  const compared = new Set(offs.map((o) => o.hole_id));
+  return { offs, off: offs.filter((o) => Math.abs(o.dz) > threshold), under: all.filter((o) => !compared.has(o.hole_id)) };
+}
+function validateCollarsVsTerrain(collars, survey, terrain, threshold) {
   const issues = [];
-  const offs = collarTerrainOffsets(collars, terrain);
+  const { offs, off, under } = collarsOffTerrain(collars, survey, terrain, threshold);
+  if (under.length) pushIssue(issues, "info", "Collar vs terrain", null, tr("{n} underground collar(s) {lo} to {hi} m below the terrain \"{v}\": not compared.", { n: under.length, lo: Math.round(-under[under.length - 1].dz).toLocaleString(), hi: Math.round(-under[0].dz).toLocaleString(), v: terrain.name || "DEM" }));
   if (!offs.length) return issues;
   const abs = offs.map((o) => Math.abs(o.dz)).sort((a, b) => a - b);
   const med = abs[Math.floor(abs.length / 2)];
-  const off = offs.filter((o) => Math.abs(o.dz) > threshold);
   const nodeM = terrainNodeM(terrain); // #3807 — a number, whatever the terrain stored
   const grid = nodeM ? ` The terrain's nodes are ≈ ${Math.round(nodeM)} m apart, so on steep ground a correct collar can differ from it by tens of metres.` : ""; // #726
   pushIssue(issues, "info", "Collar vs terrain", null, tr("{offs} collar(s) compared with the terrain \"{v}\": median difference {med} m, {off} over {threshold} m.{grid}{v2}", { offs: offs.length, v: terrain.name || "DEM", med: med.toFixed(1), off: off.length, threshold, grid, v2: off.length && off.every((o) => Math.sign(o.dz) === Math.sign(off[0].dz)) && off.length >= 3 ? tr(" All {off} are {v} the ground — a datum or unit problem (ellipsoidal vs orthometric height, feet vs metres) rather than GPS scatter?", { off: off.length, v: off[0].dz > 0 ? "above" : "below" }) : "" }) + (() => { const sd = collarTerrainSide(offs); return sd?.side ? " " + tr(sd.side === "below" ? "{k} of the {n} collars are {lo} to {hi} m below this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter." : "{k} of the {n} collars are {lo} to {hi} m above this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter.", { k: sd.side === "below" ? sd.below : sd.above, n: sd.n, lo: sd.lo.toFixed(1), hi: sd.hi.toFixed(1), m: sd.med.toFixed(1) }) : ""; })()); // #3807 — which way
@@ -771,7 +780,7 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
 
   const step = (k) => ({ step: k, of: 5 }); // #3136 — the progress the sliced run reports: collars, survey, logs, assays, the rest
   const parts = [];
-  parts.push(validateProject(project), validateCollars(collars, survey), validateCollarsVsTerrain(collars, terrain, terrainThreshold)); yield step(1);
+  parts.push(validateProject(project), validateCollars(collars, survey), validateCollarsVsTerrain(collars, survey, terrain, terrainThreshold)); yield step(1);
   parts.push(yield* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn, doglegError })); yield step(2); // #545
   // TASKS.csv #4153 (Kendal review) — the north the azimuths were read from, when no import recorded it (project.azimuthNorth, #3588 (6)): they are drawn as grid north
   if (!project?.azimuthNorth?.survey && survey.some((s) => Number.isFinite(s.azimuth))) parts.push([{ severity: "info", category: "Survey", holeId: null, message: tr("No north is recorded for the survey azimuths: drawn as grid north.") }]);

@@ -82,7 +82,10 @@ export function shortMeaning(entry) {
   const d = tidy(entry?.desc);
   if (!d) return "";
   if (entry.source === "user" && d.split(" ").length <= SHORT_WORDS) return d;
-  return capWords(descriptionHead(d));
+  const head = descriptionHead(d), code = codeKey(entry.code);
+  // #5456 — 'MT', 'I1B[gf]': a logged entry that only repeats its code names no rock (the legend read 'MT — MT')
+  if (code && (codeKey(head) === code || codeKey(head).startsWith(`${code}[`))) return "";
+  return capWords(head);
 }
 // The rock name the file logged for each code (rows' rock_name, #3945): the only one, or the most used when it is not tied -> Map codeKey -> name
 export function loggedNames(rows) {

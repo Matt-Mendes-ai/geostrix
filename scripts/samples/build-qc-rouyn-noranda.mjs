@@ -3,7 +3,8 @@
 // and a terrain from the federal Canadian Digital Elevation Model, tile 032D (Open Government Licence - Canada):
 //   - the regional geology polygons that touch the block, and the outcrop structural measurements inside it;
 //   - the diamond drillholes of the block whose location SIGEOM rates medium or high: collar, start and end azimuth and dip, depth.
-// SIGEOM keeps no downhole assay table, and its service gives no log intervals: these holes are traces with a depth. Nothing is invented.
+// SIGEOM keeps no downhole assay table. The log intervals are not in its map service but in the province's CSV file: build-qc-rouyn-logs.mjs writes
+// litho.csv from it. Nothing is invented.
 //
 //   node scripts/samples/build-qc-rouyn-noranda.mjs "<folder with the service's GeoJSON answers>" "<cdem_dem_032D.tif>"
 //

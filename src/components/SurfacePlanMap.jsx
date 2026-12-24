@@ -103,7 +103,7 @@ export default function SurfacePlanMap({ onClose }) {
     ctx.fillStyle = "#222"; ctx.font = "12px sans-serif"; ctx.fillText("0", sx - 3, sy - 6); ctx.fillText(sb.label, sx + sb.px - ctx.measureText(sb.label).width / 2, sy - 6);
     // legend
     const rows = [];
-    if (a) a.classes.forEach((c, k) => rows.push([`${c.label} (${(counts.get(k) || 0).toLocaleString("en-US")})`, c.color]));
+    if (a) a.classes.forEach((c, k) => rows.push([`${pc.labels[k]} (${(counts.get(k) || 0).toLocaleString("en-US")})`, c.color]));
     if (counts.get(pc.bdlK)) rows.push([`below detection (${counts.get(pc.bdlK).toLocaleString("en-US")})`, BDL_COLOUR]);
     if (counts.get(-1)) rows.push([`no value (${counts.get(-1).toLocaleString("en-US")})`, a?.noDataColor || "#e6e6e6"]);
     if (slice.length) { const vs = slice.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); rows.push([`${model.name} ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
@@ -117,7 +117,7 @@ export default function SurfacePlanMap({ onClose }) {
 
   const legendItems = () => {
     const g = `${symbol} in ${medium || "surface samples"}`, out = [];
-    if (a) a.classes.forEach((c) => out.push([`${g}: ${c.label}`, c.color]));
+    if (a) a.classes.forEach((c, k) => out.push([`${g}: ${pc.labels[k]}`, c.color]));
     if (counts.get(pc.bdlK)) out.push([`${g}: below detection`, BDL_COLOUR]);
     if (slice.length) { const vs = slice.map((c) => c.value); const lo = arrMin(vs), hi = arrMax(vs); out.push([`${model.name} at ${fmtV(level)} m: ${fmtV(lo)}`, colorForVoxelValue(model, lo)], [`${model.name} at ${fmtV(level)} m: ${fmtV(hi)}`, colorForVoxelValue(model, hi)]); }
     return out;

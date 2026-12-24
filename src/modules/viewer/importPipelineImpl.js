@@ -942,7 +942,7 @@ export function makeImportPipeline(ctx, h) {
       let svExtraNote = "";
       {
         const up = rows.filter((r) => r.dip < 0), upHoles = new Set(up.map((r) => r.hole_id));
-        if (up.length) svExtraNote += dipConvention === "pos_down" // #2886 — the sign that points up depends on the convention chosen
+        if (up.length && !STATED_DIPS.has(data.file) /* #5457: a sample that states its signs is not asked */) svExtraNote += dipConvention === "pos_down" // #2886 — the sign that points up depends on the convention chosen
           ? tr(" {n} station(s) in {h} hole(s) point upward (a negative dip, read with positive = down): upholes, or a sign error in the file?", { n: up.length, h: upHoles.size })
           : tr(" {n} station(s) in {h} hole(s) point upward (a positive dip, read with negative = down): upholes, or a sign error in the file?", { n: up.length, h: upHoles.size });
         // TASKS.csv #3756 (1) — a stretch with no survey station (DH-23-299: 0 m, then 339 m) is said here too, not only when Data QC is opened
@@ -1686,6 +1686,13 @@ export function makeImportPipeline(ctx, h) {
       files: ["collars.csv", "survey.csv", "litho.csv", "weath.csv", "alt.csv", "vein.csv", "structure.csv"],
       notice: "WA lode gold (WAMEX report A122506): 66 inclined holes from 2018-2019 on a gold prospect east of Kalgoorlie, with lithology, alteration, veining, oriented structures and 14,664 gold assays — nothing synthesized.",
     },
+    // TASKS.csv #5457 — WAMEX report A124711, underground: upholes keep positive dips; the azimuth_true column is turned to grid north
+    wa_wallaby: {
+      dir: "wa_wallaby", epsg: 28351, crs: "GDA94 / MGA zone 51",
+      files: ["collars.csv", "survey.csv", "litho.csv", "alt.csv", "mnlgy.csv", "geotech.csv", "structure.csv"],
+      notice: sampleSource("wa_wallaby"),
+      dipsStated: ["survey.csv"],
+    },
     // TASKS.csv #3496 — Fireweed Metals' Macpass drilling (Yukon), used with their permission; its assays are loaded by the caller (lib/sampleWa.js); credit: shown as its own notice
     yk_macpass: {
       dir: "yk_macpass", epsg: 26909, crs: "NAD83 / UTM zone 9N",
@@ -1697,8 +1704,8 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #3107 — its geology, measurements and terrain are loaded by the caller (lib/sampleRegional.js)
     qc_rouyn_noranda: {
       dir: "qc_rouyn_noranda", epsg: 26917, crs: "NAD83 / UTM zone 17N",
-      files: ["collars.csv", "survey.csv"],
-      notice: "Rouyn-Noranda (Quebec's SIGEOM, CC BY 4.0): the geology, 299 structural measurements and 280 historical drillhole traces of a 7 km block of the Abitibi, on a terrain, inside the Blake River gravity sample — nothing synthesized.",
+      files: ["collars.csv", "survey.csv", "litho.csv"],
+      notice: "Rouyn-Noranda (Quebec's SIGEOM, CC BY 4.0): the geology, 299 structural measurements and 280 historical drillholes with rock logs of a 7 km block of the Abitibi, on a terrain, inside the Blake River gravity sample — nothing synthesized.",
     },
     // TASKS.csv #2006 — a research dataset on a LOCAL grid (no CRS): the project keeps it as a local grid; its assays are loaded by the caller (lib/sampleWa.js)
     geomet: {

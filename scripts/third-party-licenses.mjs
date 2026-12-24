@@ -156,6 +156,10 @@ export function bundledData() {
   { const p = path.join(ROOT, "sample_data", "wa_gold", "README.md");
     if (existsSync(p)) out.push({ name: "WA lode gold sample (WAMEX company mineral drillhole database, Department of Energy, Mines, Industry Regulation and Safety, Western Australia)", version: "2024", license: "CC-BY-4.0",
       url: "https://catalogue.data.wa.gov.au/dataset/mineral-exploration-drillholes-open-file", text: readFileSync(p, "utf8").trim() }); }
+  // TASKS.csv #5457 — the underground sample, listed like the other WA ones
+  { const p = path.join(ROOT, "sample_data", "wa_wallaby", "README.md");
+    if (existsSync(p)) out.push({ name: "Wallaby underground gold sample (WAMEX company mineral drillhole database, Department of Energy, Mines, Industry Regulation and Safety, Western Australia)", version: "2024", license: "CC-BY-4.0",
+      url: "https://catalogue.data.wa.gov.au/dataset/mineral-exploration-drillholes-open-file", text: readFileSync(p, "utf8").trim() }); }
   // TASKS.csv #2006 — two openly licensed research datasets, listed like the Blake River sample: the README carries the credit lines the owners ask for and says what was done
   { const p = path.join(ROOT, "sample_data", "osborne", "README.md");
     if (existsSync(p)) out.push({ name: "Osborne mine airborne magnetics sample (Geoscience Australia survey P1029, processed by Leonardo Uieda, Fatiando a Terra Data)", version: "2026-11", license: "CC-BY-4.0",

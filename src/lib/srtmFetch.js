@@ -25,6 +25,7 @@ import { gridDims, finishTerrain } from "./terrainGrid.js"; // TASKS.csv #814 �
 import { copernicusRise, isArtifactCone } from "./copernicusDem.js"; // TASKS.csv #814
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { DEFAULT_TERRAIN_SOURCE } from "./terrainSource.js"; // TASKS.csv #3882
+import { collarsToCompare } from "./collarGround.js"; // TASKS.csv #5457
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const MAX_TILES = 36; // 6x6 budget — keeps a single fetch to a few dozen requests/~1-2MB, not runaway
@@ -272,10 +273,11 @@ export function resampleElevationMosaic(elev, mw, mh, tiles, bbox, gridW, gridH)
 // collars are not where the CRS puts them. Returns { n, medianDz } (null under 3 comparable collars).
 // TASKS.csv #3918 — the misfit above which a fetch looks for a better UTM zone (Maps > Terrain's fetch and the start dialog's 'make one for me')
 export const MISFIT_ZONE_M = 100;
-export function collarGroundMisfit(collars, terrain) {
+// With the survey, underground collars under the ground are left out (#5457): a mine is not a wrong UTM zone.
+export function collarGroundMisfit(collars, terrain, survey) {
   const d = [];
   const [x0, y0, x1, y1] = terrain?.bbox || [];
-  for (const c of collars || []) {
+  for (const c of collarsToCompare(collars, survey, (x, y) => terrainGroundAt(terrain, x, y))) {
     if (!Number.isFinite(c.x) || !Number.isFinite(c.y) || !Number.isFinite(c.z)) continue;
     if (!(c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1)) continue; // sampling clamps to the edge outside
     const g = terrainGroundAt(terrain, c.x, c.y);

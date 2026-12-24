@@ -78,6 +78,16 @@ export function typedUnderground(c) {
   }
   return false;
 }
+// TASKS.csv #5457 (the underground sample) — a terrain lies far above a mine: a collar more than tolM under it is no misfit when the collar is underground
+// (its type, a hole starting upward, under a drill station), or when the project's collars look underground and at least half of them lie that far under it
+// (a few surface collars under the ground stay named). A collar ABOVE the ground is always compared. -> the collars to compare with the terrain
+export function collarsToCompare(collars, survey, groundAt, tolM = 15) {
+  const list = collars || [];
+  const under = new Set(list.filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z) && groundAt(c.x, c.y) - c.z > tolM));
+  if (!under.size) return list;
+  const ids = undergroundCollars(collars, survey).ids, mine = 2 * under.size >= list.length && collarsLookUnderground(collars, survey).underground;
+  return list.filter((c) => !(under.has(c) && (mine || ids.has(c.hole_id))));
+}
 const UGC_SEEN = new WeakMap(), NO_IDS = { ids: new Map(), typed: 0, upward: 0, under: 0 };
 export function undergroundCollars(collars, survey) {
   if (!Array.isArray(collars) || !collars.length) return NO_IDS;

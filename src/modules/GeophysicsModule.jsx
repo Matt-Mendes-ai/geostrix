@@ -1310,7 +1310,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // coordinates, as the terrain is; not after a zone relabel, whose outline would be in the old zone)
       { const o = !ai && !epsgOverride && clipTerrain ? optionForBox(srtmAreaOptions, bboxLonLat) : null; if (o?.outline?.length) parsed = clipTerrainToOutline(parsed, o.outline); }
       // TASKS.csv #614 — collars hundreds of metres off the fetched ground: is the project in the wrong UTM zone?
-      const misfit = tie ? null : collarGroundMisfit(collars, parsed); // #2648 — not on a tied grid: its CRS is the tie, not a UTM zone to relabel
+      const misfit = tie ? null : collarGroundMisfit(collars, parsed, survey); // #2648 — not on a tied grid: its CRS is the tie, not a UTM zone to relabel
       let misfitNote = "";
       if (tie) {
         const cc = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y));

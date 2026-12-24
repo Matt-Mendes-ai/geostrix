@@ -121,7 +121,7 @@ function customClasses(samples, c, sym, unit, units, mapLayers, classOf, cant) {
     label: pops.length === 1 ? `${breakLabels(breaks[pops[0].key], u)[i]} (${count[i]})` : pops.filter((p) => i <= breaks[p.key].length).map((p) => `${breakLabels(breaks[p.key], u)[i]} ${p.key}`).join("; ") + ` (${count[i]})`,
     color: colours[i],
   }));
-  if (under) classes[0] = { ...classes[0], label: classes[0].label.replace(/ \((\d+)\)$/, ", or below detection ($1)") };
+  if (under) classes[0] = { ...classes[0], plainLabel: classes[0].label, label: classes[0].label.replace(/ \((\d+)\)$/, ", or below detection ($1)") };
   const label = `${sym} (${u}): typed classes${groupBy ? ` within each population (${groupLabelOf(groupBy)})` : ""}`;
   return { classes, label, anomalousFrom: K - 1, custom: { breaks, started, keys: pops.map((p) => p.key), colours } };
 }
@@ -211,7 +211,7 @@ export function anomalyClasses(samples, cfg, { units = {}, mapLayers = [], thres
       label = `${sym} (${gradeUnitLabel(sym, unit)}): percentile classes within each population (${groupLabelOf(groupBy)})`;
     }
     classes = classes.map((x, i) => ({ ...x, color: SCHEMES[scheme][i] }));
-    if (under) classes[0] = { ...classes[0], label: `${classes[0].label}, or below detection` }; // #5508
+    if (under) classes[0] = { ...classes[0], plainLabel: classes[0].label, label: `${classes[0].label}, or below detection` }; // #5508
     if (scheme === "percentile") { // #5507 — no spread: one neutral class
       const flat = pops.filter((p) => p.summary.min === p.summary.max);
       if (pops.length && flat.length === pops.length) { classes = [{ label: "No spread", color: SCHEMES.percentile[0] }]; anomalousFrom = 1; pops.forEach((p) => p.idx.forEach((i) => { classOf[i] = 0; })); }
