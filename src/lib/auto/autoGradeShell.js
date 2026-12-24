@@ -28,6 +28,7 @@ import { thin, fin, metres, siteSpacing, holesOf, autoResult, because, say } fro
 import { fmtNum } from "../i18n.js";
 import { censoringFloor } from "../qaqc.js"; // TASKS.csv #4230
 import { drilledBoxes, gradeBoxes, boxesBlocks } from "../viewer/shellBoxes.js";
+import { thinBodyCells, THIN_MAX_BLOCKS } from "../viewer/thinBodyCells.js"; // TASKS.csv #5521
 import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_PAD_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../estimationMeta.js";
 
 export const CLEAR_VALLEY = 0.5;
@@ -88,16 +89,20 @@ export const cellStep = (v) => (v >= 20 ? Math.floor(v / 5) * 5 : v >= 5 ? Math.
 const stepUp = (c) => (c >= 20 ? c + 5 : c >= 5 ? c + 1 : c + 0.5);
 const searchStep = (v) => (v >= 20 ? Math.round(v / 5) * 5 : Math.max(1, Math.round(v)));
 
+// the points of each drilled area, as the run parts them (#5521)
+const areasOf = (points, search, padM) => { const b = { xmin: -Infinity, xmax: Infinity, ymin: -Infinity, ymax: Infinity, zmin: -Infinity, zmax: Infinity }; return drilledBoxes(points, { bounds: b, padM, linkM: 2 * Math.max(search, padM), maxShare: Infinity }).map((g) => g.idx.map((i) => points[i])); };
+
 // the grid the run would make at a cell and a search: { blocks, areas, drilledBlocks } (lib/viewer/shellBoxes.js, as modellingRuns.js uses it)
-export function shellBlocks(points, cutoff, { cell, search, padM = GRADE_SHELL_PAD_DEFAULT, tight = true }) {
+export function shellBlocks(points, cutoff, { cell, height = null, search, padM = GRADE_SHELL_PAD_DEFAULT, tight = true }) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const p of points) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; if (p.z < z0) z0 = p.z; if (p.z > z1) z1 = p.z; }
   const bounds = { xmin: x0 - padM, xmax: x1 + padM, ymin: y0 - padM, ymax: y1 + padM, zmin: z0 - padM, zmax: z1 + padM };
   const linkM = 2 * Math.max(search, padM);
-  const drilled = drilledBoxes(points, { bounds, padM, linkM }), drilledBlocks = boxesBlocks(drilled, cell);
+  const h = height > 0 ? height : cell, size = { dx: cell, dy: cell, dz: h }; // height: #5521
+  const drilled = drilledBoxes(points, { bounds, padM, linkM }), drilledBlocks = boxesBlocks(drilled, size);
   if (!tight) return { blocks: drilledBlocks, areas: drilled.length, drilledBlocks };
-  const g = gradeBoxes(points, cutoff, { bounds, padM, linkM, drilled, marginM: search + Math.max(padM, cell) });
-  return { blocks: boxesBlocks(g, cell), areas: g.length, drilledBlocks };
+  const g = gradeBoxes(points, cutoff, { bounds, padM, linkM, drilled, marginM: search + Math.max(padM, cell, h) });
+  return { blocks: boxesBlocks(g, size), areas: g.length, drilledBlocks };
 }
 
 // TASKS.csv #5074 (audit 37) — the cut-off rounded to the fewest figures (two or more) that leave every measured grade on the side of the split it was on:
@@ -113,7 +118,7 @@ export function splitCutoff(rawCut, values) {
 // hole, then depth, then grade: a stable order for thinning, whatever order the rows came in (#5073)
 const byHoleDepth = (a, b) => (String(a.hole_id) < String(b.hole_id) ? -1 : String(a.hole_id) > String(b.hole_id) ? 1 : (Number(a.from) - Number(b.from)) || (Number(a.to) - Number(b.to)) || (a.value - b.value));
 
-export function autoGradeShell({ collars = [], samples = [], unit = "", tight = true, budget = GRADE_SHELL_BLOCK_BUDGET, padM = GRADE_SHELL_PAD_DEFAULT } = {}) {
+export function autoGradeShell({ collars = [], samples = [], unit = "", tight = true, trend = false, budget = GRADE_SHELL_BLOCK_BUDGET, padM = GRADE_SHELL_PAD_DEFAULT } = {}) {
   // TASKS.csv #5073 (audit 37) — the split and the support counts read EVERY eligible row (one histogram pass): thinning to every k-th row let the row order
   // decide what was seen (low and high grades alternating: every second row was a low grade). The geometry below is thinned from rows in hole and depth order.
   const pts = samples.filter((s) => fin(s.value) && s.value > 0);
@@ -153,7 +158,7 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   // #3922 — the drill spacing of the holes that carry grades
   const graded = new Set(pts.map((s) => s.hole_id));
   const { spacing } = siteSpacing(collars.filter((c) => graded.has(c?.hole_id)));
-  const placed = thin(pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z)).sort(byHoleDepth)); // #5073 — the same rows whatever the input order
+  const placedAll = pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z)).sort(byHoleDepth), placed = thin(placedAll); // #5073 — the same rows whatever the input order
   if (!(spacing > 0) || placed.length < 2) {
     reasons.push(because("cells", "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.", { c: NUMERIC_CELL_DEFAULT, r: GRADE_SHELL_SEARCH_DEFAULT }));
     return autoResult({ cutoff, cellSize: NUMERIC_CELL_DEFAULT, searchRadius: GRADE_SHELL_SEARCH_DEFAULT, fromData: false, spacing: null, blocks: null, areas: null, refit: false, shareAbove, holesAbove }, reasons, notes, problems);
@@ -170,13 +175,17 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
     cellSize = guess > cellSize ? guess : stepUp(cellSize);
     grid = shellBlocks(placed, cutoff, { cell: cellSize, search: searchRadius, padM, tight });
   }
+  // TASKS.csv #5521 — a body thinner than two of those cells: cells from its thickness, across the plane it lies in (not under a trend: its cell is a cube)
+  const thinCells = tight && !trend ? thinBodyCells(placed, cutoff, { cellM: cellSize, spacingM: between, searchM: searchRadius, runPoints: placedAll, groups: areasOf(placed, searchRadius, padM), maxBlocks: Math.min(THIN_MAX_BLOCKS, budget), blocksOf: (c, h) => shellBlocks(placed, cutoff, { cell: c, height: h, search: searchRadius, padM }).blocks }) : null;
+  if (thinCells) { cellSize = thinCells.cell; grid = shellBlocks(placed, cutoff, { cell: cellSize, height: thinCells.cellHeight, search: searchRadius, padM }); }
   const refit = cellSize > want;
-  if (refit) reasons.push(because("cellSize", "Cells {c} x {c} m: half your {s} m drill spacing ({w} m) would need more blocks than the {b}-block budget here, so the cells are the finest that fit.", { c: metres(cellSize), s: metres(spacing), w: metres(want), b: fmtNum(budget) }));
+  if (thinCells && !refit) reasons.push(because("cellSize", "Cells {c} m: the body above the cut-off is about {t} m thick.", { c: `${metres(cellSize)} x ${metres(cellSize)} x ${metres(thinCells.cellHeight)}`, t: metres(thinCells.thickM) }));
+  else if (refit) reasons.push(because("cellSize", "Cells {c} x {c} m: half your {s} m drill spacing ({w} m) would need more blocks than the {b}-block budget here, so the cells are the finest that fit.", { c: metres(cellSize), s: metres(spacing), w: metres(want), b: fmtNum(budget) }));
   else if (held) reasons.push(because("cellSize", "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.", { c: metres(cellSize), g: metres(between), s: metres(spacing) })); // #4204
-  else reasons.push(because("cellSize", "Cells {c} x {c} m: about half your {s} m drill spacing (the median distance between the drill sites that carry grades), so the shell bends between holes, not only at them.", { c: metres(cellSize), s: metres(spacing) }));
+  else reasons.push(because("cellSize", "Cells {c} x {c} m: about half your {s} m drill spacing.", { c: metres(cellSize), s: metres(spacing) }));
   reasons.push(because("searchRadius", "Search {r} m: about three drill spacings, so each block reaches the holes round it.", { r: metres(searchRadius) }));
   if (tight && grid.blocks < 0.95 * grid.drilledBlocks) reasons.push(grid.areas === 1
     ? because("box", "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in one area, not the {d} the drilled ground would need.", { n: fmtNum(grid.blocks), d: fmtNum(grid.drilledBlocks) })
     : because("box", "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in {a} areas, not the {d} the drilled ground would need.", { n: fmtNum(grid.blocks), a: grid.areas, d: fmtNum(grid.drilledBlocks) }));
-  return autoResult({ cutoff, cellSize, searchRadius, fromData: true, spacing, blocks: grid.blocks, areas: grid.areas, refit, shareAbove, holesAbove }, reasons, notes, problems);
+  return autoResult({ cutoff, cellSize, ...(thinCells ? { cellHeight: thinCells.cellHeight } : {}), searchRadius, fromData: true, spacing, blocks: grid.blocks, areas: grid.areas, refit, shareAbove, holesAbove }, reasons, notes, problems);
 }

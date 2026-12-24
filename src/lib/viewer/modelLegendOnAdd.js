@@ -29,6 +29,16 @@ export function classStops(breaks, min) {
   for (let i = 1; i < b.length; i++) { const v = Number(b[i - 1].max); if (Number.isFinite(v)) stops.push({ value: v, color: b[i].color }); }
   return stops.length >= 2 ? { colorMode: "discrete", stops } : null;
 }
+// TASKS.csv #5530 — a new estimate was drawn whole, its outside all in the lowest class: a pale box over the holes and the shell. It opens from its second
+// class up (threshold, the Min box of its row; its Reset draws every block); whole when it lies in a solid already, or when under 1 % of the blocks would
+// stay. shownFrom: the value it opened at, so the legend says it and the planned-hole checks do not take it for a target range (lib/targetModel.js)
+export function openFrom(cells, ramp, { inSolid = false } = {}) {
+  const v = !inSolid && ramp?.colorMode === "discrete" ? ramp.stops?.[1]?.value : null;
+  if (!Number.isFinite(v) || !cells?.length) return {};
+  let n = 0;
+  for (const c of cells) if (c.value >= v) n++;
+  return n === cells.length || n < 0.01 * cells.length ? {} : { threshold: v, shownFrom: v };
+}
 export function visibleOnLattice(voxelModels, cells, { latticeOf, sameLattice }) {
   const L = cells?.length ? latticeOf({ cells }) : null;
   if (!L) return [];

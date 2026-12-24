@@ -15,4 +15,6 @@ export function hiddenShare(m) {
   const upper = (v) => { let lo = 0, hi = s.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (s[mid] <= v) lo = mid + 1; else hi = mid; } return lo; };
   return (lower(m.threshold) + (s.length - upper(m.rangeMax))) / s.length;
 }
-export const isTargetModel = (m) => hiddenShare(m) >= BAND_MIN_SHARE;
+// TASKS.csv #5530 — an estimate still as it opened (its lowest class not drawn) is not narrowed by the user
+const asOpened = (m) => Number.isFinite(m?.shownFrom) && m.threshold === m.shownFrom && !(m.rangeMax < m.max);
+export const isTargetModel = (m) => !asOpened(m) && hiddenShare(m) >= BAND_MIN_SHARE;

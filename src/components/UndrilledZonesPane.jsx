@@ -29,7 +29,7 @@ import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — th
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
-import { undrilledNumbers } from "../lib/paneSteps.js";
+import { undrilledNumbers, volumeWithheld /* #5540 */ } from "../lib/paneSteps.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between" };
@@ -172,7 +172,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
             { key: "unit", label: tr("Unit"), question: tr("Which unit?"), body: (<>
               <select value={unitId} onChange={(e) => { setUnitId(e.target.value); setResult(null); }} style={{ ...smallSel, width: "100%" }} aria-label={tr("Modelled unit")}>
                 <option value="">{tr("Modelled unit…")}</option>
-                {choices.closed.map((s) => <option key={s.id} value={s.id}>{tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
+                {choices.closed.map((s) => <option key={s.id} value={s.id}>{volumeWithheld(s) ? s.name : tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
                 {choices.open.length > 0 && (
                   <optgroup label={tr("Open meshes (no inside to search)")}>
                     {choices.open.map((s) => <option key={s.id} value={s.id} disabled>{tr("{name} (open: {n} edges)", { name: s.name, n: s.openEdges.toLocaleString() })}</option>)}

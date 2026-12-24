@@ -30,8 +30,9 @@ import { sampledByHole, unsampledDrillPoints } from "../lib/insideSampling.js"; 
 import { verticalReach } from "../lib/blockReach.js"; // TASKS.csv #2422 — a flat trend's vertical reach, as the estimator counts it
 import { desurveyHole, pointOnTrace } from "../lib/desurvey.js"; // pointOnTrace: #3592
 import { sampleSpacing } from "../lib/sampleSpacing.js"; // TASKS.csv #3592 — the spacing at the samples
+import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5540
 import { estimatePlane, gradeShellOf, ownShellFor, sameVolumeMajorM, ellipsoidAxesM } from "../lib/estimatePlane.js"; // TASKS.csv #3679 — the shell's search, for the estimate
-import { classStops, visibleOnLattice, elementClasses } from "../lib/viewer/modelLegendOnAdd.js"; // TASKS.csv #3596
+import { classStops, visibleOnLattice, elementClasses, openFrom /* #5530 */ } from "../lib/viewer/modelLegendOnAdd.js"; // TASKS.csv #3596
 import { sameLattice } from "../lib/densityFromModel.js"; // TASKS.csv #3596 — one model of a grid shown
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #702
 import { LAYER_META } from "../lib/layers.js";
@@ -48,7 +49,7 @@ import { useStore } from "../lib/store.jsx";
 import { pointInPolygon } from "../lib/pointInPolygon.js"; // TASKS.csv #1570 // TASKS.csv #135 — project desurvey method
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { trendBasis, trendSearchScales, describeTrend } from "../lib/trend.js"; // TASKS.csv #650
-import { flatSearchTrend, flatSearchProposal } from "../lib/estimationShape.js"; // TASKS.csv #2418
+import { flatSearchTrend, flatSearchProposal, flatIsClear /* #5523 */ } from "../lib/estimationShape.js"; // TASKS.csv #2418
 import { t as tr } from "../lib/i18n.js";
 import GeochemCompositingNote from "./GeochemCompositingNote.jsx"; // TASKS.csv #2224
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
@@ -268,7 +269,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [shellPick, setShellPick] = useState(() => keep("shellId", "", (id) => !id || (volumeShells || []).some((v) => v.id === id)));
   const [shellDefaultOff, setShellDefaultOff] = useState(() => keep("shellDefaultOff", false));
   const gradeShell = useMemo(() => gradeShellOf(volumeShells, symbol), [volumeShells, symbol]);
-  const shellAuto = !shellPick && !!gradeShell && !shellDefaultOff;
+  const shellAuto = !shellPick && !!gradeShell && !gradeShell.notByDefault /* #5521 */ && !shellDefaultOff;
   const shellId = shellPick || (shellAuto ? gradeShell.id : "");
   const setShellId = (id) => { setShellPick(id); setShellDefaultOff(!id); }; // a pick turns the default's 'off' back to none; '— none —' is the switch off
   // TASKS.csv #1570 (review #1497, Lawyers) — the grid spanned the whole district even when the estimate was restricted to one solid
@@ -522,6 +523,18 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (!cellTouched.current) { cellTouched.current = true; setAutoCell(fitCell); setCellSize(fitCell); return; }
     if (!cellTyped.current && (autoCell == null || cellSize === autoCell) && fitCell > cellSize) { setAutoCell(fitCell); setCellSize(fitCell); } // #3706: a cell the user never typed
   }, [fitCell]); // autoCell / cellSize read as they are when the fit changes
+  // TASKS.csv #5523 — a clearly flat body (lib/estimationShape.js flatIsClear): the dialog starts from the flat search and cells, once, when nothing was typed or
+  // remembered; the cell stays the dialog's own, so it is still grown to the block budget
+  const flatStarted = useRef(!!saved), [flatByDefault, setFlatByDefault] = useState(false);
+  const startFlat = () => { setAutoCell(null); searchTouched.current = true /* #3684: kept */; setSearchRadius(flatProposal.radius); setFlatReach(flatProposal.reachV); setCellSize(flatProposal.cell); setCellHeight(flatProposal.cellHeight); };
+  const startCubic = () => { setFlatByDefault(false); setAutoCell(null); cellTouched.current = cellTyped.current = false; searchTouched.current = false; setFlatReach(""); setCellHeight(""); setCellSize(10); if (sphereFromSpacing) setSearchRadius(sphereFromSpacing); };
+  const flatClear = flatIsClear(flatProposal, planeTrend);
+  useEffect(() => {
+    if (!flatClear || flatStarted.current) return;
+    flatStarted.current = true;
+    if (searchTouched.current || cellTyped.current || Number(flatReach) > 0 || Number(cellHeight) > 0) return;
+    setFlatByDefault(true); startFlat();
+  }, [flatClear]);
   // #1570 — a restricting solid changes the box: a cell the dialog chose (not typed) is chosen again for it, 10 m when that fits
   useEffect(() => {
     if (!bounds || matched || cellTyped.current || (autoCell != null && cellSize !== autoCell)) return undefined; // #3706: a cell never typed is the dialog's to refit
@@ -803,10 +816,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         }
         await new Promise((r) => setTimeout(r, 0)); // TASKS.csv #3060 — the ground cut (a terrain lookup per block) is a task of its own
         // TASKS.csv #3589 (Macpass Tom West: 195 drilled blocks dropped as 'above the ground' by the collar surface through the adit's collars) —
-        // the collar surface, an estimate of the ground, is raised over the samples as the grade shell's is (#3580, lib/groundNotBelowSamples.js):
-        // a block that holds a composite is never taken for air. A terrain is not changed.
-        const cellReal = Math.max(Number(cellSize) || 10, Number(cellHeight) || 0);
-        const cutGround = groundAt && cutAtGround ? (groundSource === "collars" ? (await import("../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAt, points, { reachM: cellReal, marginM: cellReal }).at : groundAt) : null;
+        // the collar surface, an estimate of the ground, is raised over the samples above it as the grade shell's is (#3580, lib/groundNotBelowSamples.js):
+        // the block that holds one is not taken for air, unless its centre is above that hole's own collar (#5520). A terrain is not changed.
+        const cutGround = groundAt && cutAtGround ? (groundSource === "collars" ? (await import("../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAt, points, { reachM: Math.max(cell3.dx, cell3.dy), marginM: cell3.dz / 2, collars }).at : groundAt) : null;
         if (cutGround) { // cutAtGround: #2217
           const before = est.cells.length;
           est.cells = est.cells.filter((c) => { const g = cutGround(c.x, c.y); return !(Number.isFinite(g) && c.z > g); });
@@ -814,6 +826,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           est.blocksSkipped += cut; est.blocksEstimated = est.cells.length;
           params.cutAtTerrain = groundSource === "collars" ? `${cut} block(s) whose centre is above the ground interpolated between the collars dropped (no terrain)${collarGroundRecord(levelCollars, survey)}` /* #2584; #3653: the collars and checks the dialog's note and the cut use */ : `${cut} block(s) whose centre is above the terrain dropped`; // #1616
           params.groundFrom = groundSource || "terrain";
+          // TASKS.csv #5520 — the blocks kept above the collar surface, round samples that lie above it
+          est.keptAboveGround = cutGround === groundAt ? 0 : est.cells.reduce((n, c) => n + (c.z > groundAt(c.x, c.y) ? 1 : 0), 0);
+          if (est.keptAboveGround) params.keptAboveCollarSurface = est.keptAboveGround;
           est.cutAboveGround = cut;
         }
         // TASKS.csv #2106 — every trim above (volume, area, terrain) drops blocks: recount the one-hole / dominated / support tallies from
@@ -963,6 +978,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     const classes = ec ? classStops(ec.breaks, gMin) : null;
     return classes ? { min: gMin, max: gMax, ...classes, legendFrom: ec.seeded ? `the classes GeoStrix seeds for ${element} on the holes (not shown on them yet)` : `the classes of ${element} on the holes` } : { min: gMin, max: gMax, colorMode: "continuous", stops: gradeStops(gMin, gMax) };
   };
+  const drawn = (cells, element, params) => { const r = rampOf(cells, element); return { ...r, ...openFrom(cells, r, { inSolid: !!params?.restrictedToVolumeName }) }; }; // TASKS.csv #5530
   const addToProject = () => {
     if (!result || !result.cells.length || !resultIsHere()) return; // #3953
     const name = resultName(); // #1737
@@ -970,9 +986,9 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     const p0 = result.params?.element || symbol, typed = !!modelName.trim();
     // TASKS.csv #3596 — one model of a grid shown at a time: the others on the same blocks are hidden (a density or calculated model drew over Zn)
     for (const m of visibleOnLattice(voxelModels, result.cells, { latticeOf: blockModelLattice, sameLattice })) updateVoxelModel?.(m.id, { visible: false });
-    onAddModel({ name: set ? memberName(name, p0, p0, set, typed) : name, source: `estimate-${method}`, cells: result.cells, ...rampOf(result.cells, sourceKey === "assay" ? p0 : null), params: result.params }); // params: TASKS.csv #404
+    onAddModel({ name: set ? memberName(name, p0, p0, set, typed) : name, source: `estimate-${method}`, cells: result.cells, ...drawn(result.cells, sourceKey === "assay" ? p0 : null, result.params), params: result.params }); // params: TASKS.csv #404
     // TASKS.csv #3286 (5) — the set's other elements are added hidden: all shown, they share the blocks and each row warned 'the two colour each other's blocks'
-    if (set) for (const m of result.members || []) if (m.cells.length) onAddModel({ name: ((nm, mine, prim) => (mine && prim && mine !== prim ? nm.split(prim).join(mine) : nm))(memberName(name, p0, m.element, set, typed, m.method, result.params?.method), m.params?.restrictedToVolumeName, result.params?.restrictedToVolumeName) /* #3164; #3802 — the member's own shell named, not the primary's */, source: `estimate-${m.method || method}` /* #3164 */, cells: m.cells, ...rampOf(m.cells, sourceKey === "assay" ? m.element : null) /* #3596 */, params: m.params, visible: false });
+    if (set) for (const m of result.members || []) if (m.cells.length) onAddModel({ name: ((nm, mine, prim) => (mine && prim && mine !== prim ? nm.split(prim).join(mine) : nm))(memberName(name, p0, m.element, set, typed, m.method, result.params?.method), m.params?.restrictedToVolumeName, result.params?.restrictedToVolumeName) /* #3164; #3802 — the member's own shell named, not the primary's */, source: `estimate-${m.method || method}` /* #3164 */, cells: m.cells, ...drawn(m.cells, sourceKey === "assay" ? m.element : null, m.params) /* #3596 */, params: m.params, visible: false });
     setAdded(true);
   };
   // TASKS.csv #3932 batch 3 — build_grade_estimate (only while 'Allow AI apps to make changes' is on): this dialog's own element, defaults, Run and Add to project
@@ -1206,11 +1222,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             <label style={fieldLabel} title={tr("Counts samples, not holes: one hole can supply most of them. To require more than one hole per block, use Min distinct holes.")}>{tr("Min samples/block")}<NumberInput min="1" value={minSamples} onChange={(n) => setMinSamples(n)} style={inp} />
             </label>
         </div>
+        {flatByDefault && Number(flatReach) > 0 && Number(cellHeight) > 0 && <div role="note" data-flat-default="" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Flat-lying: {r} × {h} m search, {c} × {c} × {ch} m cells.", { r: searchRadius, h: flatReach, c: cellSize, ch: cellHeight })}{" "}
+          <button type="button" onClick={startCubic} className="gs-btn gs-btn--sm">{tr("Use cubic")}</button></div>}{/* #5523 */}
         <AdvancedFold changes={changedOnce([[adv.plane, planePref, true], [adv.flat, flatReach, ""], [adv.minHoles, minHoles, 2], [adv.minHoles, materialHoles, true], [adv.maxSamples, maxSamples, 16], [adv.maxPerHole, maxPerHole, 0], [adv.hgMin, hgMin, ""], [adv.hgMin, hgFactor, 0.5]])}>
-            {flatProposal && !proposalApplied && ( /* TASKS.csv #2418 — offered, from these holes; never applied by itself */
+            {flatProposal && !proposalApplied && ( /* TASKS.csv #2418 — offered, from these holes; applied by itself only when clear (#5523) */
               <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                {tr("These holes look flat-lying: {v}% of {n} holes are within 5° of vertical, drilled over {d} m of depth across {w} m (the holes {sp} m apart, sampled over a median {span} m). Suggested flat search: {r} m across, {h} m up and down, on {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), span: Math.round(flatProposal.spanM), sp: Math.round(flatProposal.spacingM), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight })}{" "}
-                <button type="button" onClick={() => { cellTouched.current = true; cellTyped.current = true; searchTouched.current = true /* #3684: chosen, kept */; setAutoCell(null); setSearchRadius(flatProposal.radius); setFlatReach(flatProposal.reachV); setCellSize(flatProposal.cell); setCellHeight(flatProposal.cellHeight); }} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Use it")}</button>
+                {tr("Flat-lying holes: {v}% of {n} within 5° of vertical, {d} m of depth across {w} m. Suggested search: {r} m across, {h} m up and down, {c} × {c} × {ch} m cells.", { v: Math.round(flatProposal.vertical * 100), n: flatProposal.holes, d: Math.round(flatProposal.depthM), w: Math.round(flatProposal.widthM).toLocaleString(), /* #3011 */ r: flatProposal.radius, h: flatProposal.reachV, c: flatProposal.cell, ch: flatProposal.cellHeight })}{" "}
+                <button type="button" onClick={() => { cellTouched.current = true; cellTyped.current = true; startFlat(); }} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Use it")}</button>
               </div>
             )}
             {spacing && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4, lineHeight: 1.4 }}>{tr(spacing.sites === 2 ? "Holes: the two drill sites are {near} m apart. A block counts only if both holes lie within its search radius (Min distinct holes)." : "Holes: {sites} drill sites, the nearest {near} m apart, typically {median} m from the next (up to {far} m). A block counts only if two holes lie within its search radius (Min distinct holes).", { sites: spacing.sites, near: Math.round(spacing.nearestM), median: Math.round(spacing.medianM), far: Math.round(spacing.farthestM) })}</div>}{/* #1738 */}
@@ -1278,7 +1296,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             {/* TASKS.csv #2418 — a flat, thin body needs a thin cell: the height on its own (blank = cubic) */}
             <label style={fieldLabel} title={tr("The block height on its own, for a flat, thin body: a seam, a palaeochannel, a laterite. Blank = the same as the cell size (cubic).")}>{tr("Cell height (m)")}<NumberInput min="0.25" allowEmpty value={matched || cellHeight === "" || cellHeight == null ? null : cellHeight} placeholder={matched ? String(cell3.dz) : tr("cubic")} disabled={!!matched} onChange={(n) => { setCellHeight(n == null ? "" : n); }} style={{ ...inp, width: 70 }} aria-label={tr("Cell height (m)")} />
             </label>
-            {autoCell != null && autoCell === cellSize && !matched && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Cell size set to {c} m: the 10 m default needs more blocks than the {b}-block budget.", { c: autoCell, b: blockBudget.toLocaleString() })}</div>}{/* #1416 */}
+            {autoCell != null && autoCell === cellSize && !matched && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Cell size {c} m: 10 m is over the {b}-block budget.", { c: autoCell, b: blockBudget.toLocaleString() })}</div>}{/* #1416 */}
             <label style={fieldLabel} title={tr("Fit to the drilling: the box of the assayed holes plus padding. Match: another model's cell size and origin, so the blocks line up for comparing or merging. Origin: the cell size above, on block corners at a typed E / N / RL.")}>{tr("Grid")}
               <select value={gridMode} onChange={(e) => setGridMode(e.target.value)} style={inp}>
                 <option value="data">{tr("Fit to the drilling")}</option>
@@ -1334,7 +1352,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                 {/* TASKS.csv #1578 (review #1497, Lawyers) — closed solids with their volumes (two 'Au > 1 ppm shell' told apart), open meshes
                     greyed with their open edges: the 12 VLF isosurfaces and an open shell were offered and refused only after Run */}
                 {(() => { const ch = solidChoices(volumeShells); return (<>
-                  {ch.closed.map((v) => <option key={v.id} value={v.id}>{tr("{name} — {v}", { name: v.name, v: fig(v.volumeM3 >= 1e5 ? `${(v.volumeM3 / 1e6).toFixed(2)} Mm³` : `${Math.round(v.volumeM3).toLocaleString()} m³`) })}</option>)}
+                  {ch.closed.map((v) => <option key={v.id} value={v.id}>{volumeWithheld(v) ? v.name : tr("{name} — {v}", { name: v.name, v: fig(v.volumeM3 >= 1e5 ? `${(v.volumeM3 / 1e6).toFixed(2)} Mm³` : `${Math.round(v.volumeM3).toLocaleString()} m³`) })}</option>)}
                   {ch.open.length > 0 && <optgroup label={tr("Open meshes (no inside to search)")}>{ch.open.map((v) => <option key={v.id} value={v.id} disabled>{tr("{name} (open: {n} edges)", { name: v.name, n: v.openEdges.toLocaleString() })}</option>)}</optgroup>}
                 </>); })()}
               </select>
@@ -1424,7 +1442,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {result && (
             <div data-mcp="estimate-result" /* #3932 batch 3: read by build_grade_estimate */ style={{ opacity: resultSig != null && resultSig !== settingsSig ? 0.5 : 1, padding: 10, background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-strong)", display: "flex", flexDirection: "column", gap: 6 }}>
               {result.supportCounts && result.blocksEstimated > 0 && (() => { // TASKS.csv #1573 — the support split first, in plain words
-                // TASKS.csv #4213 — the share said is of the blocks whose samples surround them: a block 'between holes' estimated from one side (oneSided) is said with the extrapolated
+                // TASKS.csv #4213 — the share said is of the blocks with drill holes round them: a block 'between holes' with all of them to one side (oneSided, #5522) is said with the extrapolated
                 const sc0 = result.supportCounts, k = surroundedOf(sc0), sc = { ...sc0, interpolated: k, extrapolated: (sc0.extrapolated || 0) + (sc0.interpolated - k) }, n = result.blocksEstimated, pct = Math.round((100 * sc.interpolated) / n);
                 const one = result.singleHoleCells || 0, dom = result.dominatedCells || 0;
                 const tail = one || dom ? " " + tr("{one} rest on one hole and {dom} effectively on one hole.", { one: one.toLocaleString(), dom: dom.toLocaleString() }) : "";
@@ -1457,7 +1475,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                   : tr("No block met the rules (a composite within {r} m, plus the minimum samples and {k} distinct holes). Raise the search radius first: the holes are {near}–{far} m from their nearest neighbour.", { r: Number.isFinite(r) && r > 0 ? r : "∞", k, near: spacing ? Math.round(spacing.nearestM) : "?", far: spacing ? Math.round(spacing.farthestM) : "?" })}</div>;
               })()}
               {result.cutOutsideArea > 0 && <div>{tr("{n} of those lie outside the string and were left out.", { n: result.cutOutsideArea.toLocaleString() })}</div>}{/* #1570 */}
-              {result.cutAboveGround > 0 && <div>{groundSource === "collars" ? tr("{n} blocks above the ground interpolated between the collars (no terrain) were left out.", { n: result.cutAboveGround.toLocaleString() }) : tr("{n} blocks above the terrain surface were left out.", { n: result.cutAboveGround.toLocaleString() })}</div>}{/* collars: #1932 */}
+              {result.cutAboveGround > 0 && <div>{groundSource === "collars" ? tr("{n} blocks above the ground between the collars (no terrain) left out.", { n: result.cutAboveGround.toLocaleString() }) : tr("{n} blocks above the terrain surface were left out.", { n: result.cutAboveGround.toLocaleString() })}{result.keptAboveGround > 0 && " " + tr("{n} kept above it, by samples.", { n: result.keptAboveGround.toLocaleString() })}</div>}{/* collars: #1932; kept: #5520 */}
               {/* TASKS.csv #258 */}
               {/* TASKS.csv #516 — say how MLS (linear) actually ran */}
               {result.variogram && (

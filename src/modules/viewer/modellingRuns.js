@@ -95,6 +95,7 @@ import { spacingStep, unestimatedStep, noneInsideNotice } from "./runNextSteps.j
 import { arrMin, arrMax } from "../../lib/arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 import { sheetPoints } from "../../lib/faultSheetPoints.js"; // TASKS.csv #5258
 import { fig } from "../../lib/metreUnits.js"; // TASKS.csv #5334
+import { volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540
 
 // TASKS.csv #803 — the interpolated grid intersected with "below the terrain" (lib/groundCap.js), so a grade shell or
 // alteration envelope that reaches the surface closes ON the ground instead of in the air. toReal: grid frame ->
@@ -2550,7 +2551,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const altG = clipToTopo ? modelGround(terrainForClipRef.current, collars, survey) : null, altGround = altG?.ground || null;
         // TASKS.csv #3580 — the collar surface raised over the logged samples (a drilled sample is never air), within a real cell of them
         const altCellReal = Math.max(cell, cellZ) / (anisotropy.enabled ? Math.min(scl.major, scl.semiMajor, scl.minor) : 1);
-        const altLift = altGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(altGround, o), pts, { reachM: altCellReal, marginM: altCellReal }) : null;
+        const altLift = altGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(altGround, o), pts, { reachM: altCellReal, marginM: altCellReal / 2, collars, originZ: o.z }) : null;
         const altCap = groundCappedGrid(grid, iso, altLift ? altLift.at : groundAtInFrame(altGround, o), anisotropy.enabled ? (q) => anisoWarpPoint(q, center, basis, altUnwarp) : null);
         if (altLift?.lifted) setNotices((p) => [...p, notice("The collar surface ran below {n} of the samples \"{label}\" was built from (rock the holes went through, in steep ground between collars): the cut was raised over them, so they stay in it. A terrain (Maps > Terrain) gives the real ground.", { n: altLift.lifted.toLocaleString(), label })]);
         // TASKS.csv #2711 (split from #2634) — the cut closes within a cell of the ground: 37-43 m cells on Harry kept up to a cell of air
@@ -3050,7 +3051,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3062 — the cell height on its own (blank = cubic), as Estimation's; under a structural trend the cell stays the cube in
         // its frame (#3010). cellOf(c): the grid's cell for a real E x N of c. In a flat search's warp E / N and Z scale apart (dip 0: the
         // warp stays axis-aligned), so the grid's cell is the typed one in real metres.
-        const cz = !anisotropy.enabled || anisotropy.flat ? (Number(numericCellHeight) > 0 ? Math.max(0.25, Number(numericCellHeight)) : null) : null;
+        let cz = !anisotropy.enabled || anisotropy.flat ? (Number(numericCellHeight) > 0 ? Math.max(0.25, Number(numericCellHeight)) : null) : null;
         const cellOf = (c) => (anisotropy.flat ? { dx: c * gsScl.major, dy: c * gsScl.major, dz: (cz ?? c) * gsScl.minor } : { dx: c, dy: c, dz: anisotropy.enabled ? c : cz ?? c });
         const boxBlocks = (b, c) => { const g = cellOf(c), n = (a, z, d) => Math.max(1, Math.round((z - a) / Math.max(0.01, d))); return n(b.xmin, b.xmax, g.dx) * n(b.ymin, b.ymax, g.dy) * n(b.zmin, b.zmax, g.dz); }; // gridBlockCount per axis
         const blocksOf = (c) => gridBoxes.reduce((s, b) => s + boxBlocks(b.bounds, c), 0); // #3580 (a): over the drilled clusters' boxes (gridBoxes, below)
@@ -3093,6 +3094,19 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const ramInfo = await problemReportInfo().catch(() => null), shellRamGB = ramInfo?.memoryGB?.total > 0 ? ramInfo.memoryGB.total : null;
         const shellBudgets = shellBudgetsFor((mb) => fetchFits(mb, shellRamGB)), maxBudget = shellBudgets[shellBudgets.length - 1];
         const blockBudget = Math.min(maxBudget, Math.max(MAX_BLOCKS, Number(numericMaxBlocks) || MAX_BLOCKS));
+        // TASKS.csv #5521 — a body thinner than two of these cells (lib/viewer/thinBodyCells.js): the untouched default runs at the cells its thickness asks
+        // for, within the budget; cells the user chose stay, and the Result step offers those
+        const gsSampleSpacing = (await import("../../lib/sampleSpacing.js")).sampleSpacing(points)?.medianM; // #3654 (4), below
+        let thinCells = null, thinRan = false;
+        if (!anisotropy.enabled && !envelopeMode) {
+          const czSet = cz, tl = await import("../../lib/viewer/thinBodyCells.js");
+          thinCells = tl.thinBodyCells(points, numericCutoff, { cellM: cs, spacingM: gsSampleSpacing, searchM: numericSearchRadius > 0 ? numericSearchRadius : 200, maxBlocks: Math.min(tl.THIN_MAX_BLOCKS, blockBudget), groups: drilledBoxList.map((g) => g.idx.map((i) => points[i])),
+            blocksOf: (c, h) => { cz = h; gridBoxes = boxesAt(c); return blocksOf(c); } });
+          cz = czSet;
+          if (thinCells && thinCells.cell >= cs && thinCells.cellHeight >= (cz ?? cs)) thinCells = null; // already as fine
+          if (thinCells && numericCellSize === NUMERIC_CELL_DEFAULT && cz == null) { cs = thinCells.cell; cz = thinCells.cellHeight; thinRan = true; }
+          gridBoxes = boxesAt(cs);
+        }
         let blocksNeeded = blocksOf(cs);
         // TASKS.csv #1416 (review #1352, Silvertip) — the untouched default (10 m) failed on Silvertip's three pads (2,152,305 blocks): as
         // Grade estimation does, it now runs at the cell size that fits the budget and says so; a cell size the user chose still stops here
@@ -3125,7 +3139,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3580 (Matt: "where min is present the grade shell doesn't model it") — the collar surface ran up to 189 m below Macpass's
         // composites (311 of 1,595 at/above 29.8 g/t), and the cut took them for air: raised over the samples, within a real cell of them
         const gsCellReal = ((c) => Math.max(c.dx, c.dy, c.dz))(cellOf(cs)) / (anisotropy.enabled ? Math.min(gsScl.major, gsScl.semiMajor, gsScl.minor) : 1);
-        const gsLift = gsGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(gsGround), points, { reachM: gsCellReal, marginM: gsCellReal }) : null;
+        const gsLift = gsGround?.kind === "collars" ? (await import("../../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAtInFrame(gsGround), points, { reachM: gsCellReal, marginM: gsCellReal / 2, collars }) : null;
         const gsGroundAt = gsLift ? gsLift.at : groundAtInFrame(gsGround);
         // TASKS.csv #3286 (2) — the spacing Estimation and this pane's search say (holeSpacingSummary: the typical distance from a site to the next);
         // the halo rule's own spacing gave 160 m beside Estimation's 200 m for the same 14 holes
@@ -3133,7 +3147,6 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #3654 (4) — the spacing at the samples, as the pane's search is taken from (#3580: lib/sampleSpacing.js): the share 'beyond
         // the drilling' was said against the 15 m between Tom West's collar sites beside a search from its 24 m between samples. The sites'
         // spacing stays the fallback (no two holes' samples within reach of each other).
-        const gsSampleSpacing = (await import("../../lib/sampleSpacing.js")).sampleSpacing(points)?.medianM;
         const gsSpacing = gsSampleSpacing > 0 ? gsSampleSpacing : (await import("../../lib/holeSpacing.js")).holeSpacingSummary(gsCollars)?.medianM || autoHaloParams(gsCollars, tracesRef.current || null).spacing;
         // TASKS.csv #3580 (b) — with no trend warp and no log values the cut, the iso-surface and the counts run in the worker after the estimate
         // (lib/viewer/shellPost.js): the window gets the mesh and the counts, not the grid. The ground goes per column of each box's lattice.
@@ -3389,6 +3402,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           singleHoleCells: gridSum.singleHoleCells, meanGradeInShell, ...(gridSum.okCounts ? { okCounts: gridSum.okCounts } : {}), // okCounts: #4112 — a kriged shell's negative weights, clamps, fallbacks
           ...(grids.length > 1 ? { drilledAreas: { grids: grids.length, nodes: boxTotal, wholeBoxNodes: boxBlocks(bounds, cs), note: "one grid per drilled cluster: the box round all the samples would have had wholeBoxNodes" } } : {}),
           ...(!envelopeMode ? { gradeAreas: { grids: gridBoxes.length, nodes: boxTotal, drilledNodes: drilledBoxList.reduce((n, b) => n + boxBlocks(b.bounds, cs), 0), note: "the grid only round the composites at or above the cut-off, within the search and the pad of them ; drilledNodes: the drilled clusters' boxes" } } : {}), // #3922
+          ...(thinCells && !thinRan ? { thinCells } : {}), // #5521 — the cells its thickness asks for, when it ran at coarser ones
           compositesInShell: inShell, // #1735 — { above, inside, outside, noData }: the at/above-cutoff composites against the shell
           ...(alongHoles ? { alongHoles } : {}), // #3785
           ...(gsBeyond ? { beyondDrilling: { share: +gsBeyond.share.toFixed(3), holeSpacingM: Math.round(gsSpacing), spacingAt: gsSampleSpacing > 0 ? "samples" : "collars" } } : {}), // #2757; spacingAt: #3654 (4)
@@ -3399,7 +3413,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           generatedAt: new Date().toISOString(),
         };
         if (!(await landed(job))) { ownTask(taskLabel).clear(); setNumericBusy(false); return; } // TASKS.csv #3953 — again, right before the delivery (the imports above take a moment)
-        mesh.userData = { tip: `${label}\n${mc.vertices.length} vertices, ${mc.faces.length} faces\n${numericMethod.toUpperCase()} on ${points.length} points, ${anisotropy.enabled ? `cells of about ${trendCellText(trendCellM(anisotropy.trend, cs))} m along the trend` : `${cs} m cells`}${vol.watertight ? `\n${fig(vol.volumeM3.toLocaleString(undefined, { maximumFractionDigits: 0 }))} m³ enclosed${closure === "artificial" ? " (artificially closed — see panel)" : ""}` : "\n(open shell)"}` };
+        mesh.userData = { tip: `${label}\n${mc.vertices.length} vertices, ${mc.faces.length} faces\n${numericMethod.toUpperCase()} on ${points.length} points, ${anisotropy.enabled ? `cells of about ${trendCellText(trendCellM(anisotropy.trend, cs))} m along the trend` : `${cs} m cells`}${volumeWithheld({ closure, params }) ? "\n(no volume: closed at the search radius)" /* #5540 */ : vol.watertight ? `\n${fig(vol.volumeM3.toLocaleString(undefined, { maximumFractionDigits: 0 }))} m³ enclosed${closure === "artificial" ? " (artificially closed — see panel)" : ""}` : "\n(open shell)"}` };
         implicitGroupRef.current?.add(mesh);
         const id = `impl_${Date.now()}_numeric_${symbol}`;
         implicitMeshesRef.current[id] = mesh;
@@ -3443,7 +3457,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // #3580 (a) — said when the grid was split: the nodes it took against the single box's, and the cell that bought
         if (grids.length > 1) setNotices((p) => [...p, { ...notice("\"{label}\" was gridded over its {n} drilled areas only: {nodes} grid nodes at {cs} m instead of the {whole} of one box round all of them.", { label, n: grids.length, nodes: boxTotal.toLocaleString(), cs, whole: boxBlocks(bounds, cs).toLocaleString() }), level: "info" }]);
         setNotices((p) => [...p, notice("Added \"{label}\": {points} ({intervals}{v4}, {dropped} dropped{v5}, {above} at/above cut-off{v6}) → {nx}×{ny}×{nz} grid ({estimated} cells estimated, {skipped} outside the search radius{v7}{v8}) → {vertices} vertices / {faces} faces{v9}. Exploration target volume only — not a Mineral Resource.", { label, points: tr(points.length === 1 ? "{n} sample point" : "{n} sample points", { n: points.length }) /* #1116 */,
-          intervals: numericUseComposites ? tr(intervals.length === 1 ? "{n} {len} m composite" : "{n} {len} m composites", { n: intervals.length, len: numericCompositeLength }) : tr(intervals.length === 1 ? "{n} raw interval" : "{n} raw intervals", { n: intervals.length }), v4: rawStats && (rawStats.duplicatesSkipped || rawStats.overlappingRows) ? tr(" after {duplicatesSkipped} exact duplicate(s) left out and {overlappingRows} overlapping row(s) resolved", { duplicatesSkipped: rawStats.duplicatesSkipped, overlappingRows: rawStats.overlappingRows }) : "", dropped, v5: beyondTrace ? tr(" ({beyondTrace} deeper than the hole's trace)", { beyondTrace }) : "", above, v6: clamped ? tr(clamped === 1 ? ", {clamped} negative grade clamped to zero" : ", {clamped} negative grades clamped to zero", { clamped }) : "", nx: grid.nx, ny: grid.ny, nz: grid.nz, estimated: gridSum.estimated.toLocaleString(), skipped: gridSum.skipped.toLocaleString(), v7: gridSum.singleHoleCells ? tr(", {singleHoleCells} informed by only ONE hole", { singleHoleCells: gridSum.singleHoleCells.toLocaleString() }) : "", v8: gsVariogram ? tr("; kriged with a {model} variogram {v}: nugget {v2}, sill {v3}, range {v4} m", { model: gsVariogram.model, v: gsVariogram.fitted ? tr("fitted to the samples") : tr("as entered"), v2: +gsVariogram.nugget.toPrecision(3), v3: +gsVariogram.sill.toPrecision(3), v4: Math.round(gsVariogram.range) }) + (anisotropy.enabled ? tr(" (along the trend \"{name}\")", { name: anisotropy.trend?.name || "" }) : "") : "" /* #935 */, vertices: mc.vertices.length.toLocaleString(), faces: mc.faces.length.toLocaleString(), v9: vol.watertight ? tr(", closed ({volumeM3} m³)", { volumeM3: fig(Number(vol.volumeM3.toPrecision(3)).toLocaleString()) /* TASKS.csv #3082 (7) — 3 significant figures, as the Volume row and the Tonnage (#3284) */ }) : tr(", open ({openEdgeCount} open edges — shell reaches the edge of the estimated region)", { openEdgeCount: vol.openEdgeCount }) })]);
+          intervals: numericUseComposites ? tr(intervals.length === 1 ? "{n} {len} m composite" : "{n} {len} m composites", { n: intervals.length, len: numericCompositeLength }) : tr(intervals.length === 1 ? "{n} raw interval" : "{n} raw intervals", { n: intervals.length }), v4: rawStats && (rawStats.duplicatesSkipped || rawStats.overlappingRows) ? tr(" after {duplicatesSkipped} exact duplicate(s) left out and {overlappingRows} overlapping row(s) resolved", { duplicatesSkipped: rawStats.duplicatesSkipped, overlappingRows: rawStats.overlappingRows }) : "", dropped, v5: beyondTrace ? tr(" ({beyondTrace} deeper than the hole's trace)", { beyondTrace }) : "", above, v6: clamped ? tr(clamped === 1 ? ", {clamped} negative grade clamped to zero" : ", {clamped} negative grades clamped to zero", { clamped }) : "", nx: grid.nx, ny: grid.ny, nz: grid.nz, estimated: gridSum.estimated.toLocaleString(), skipped: gridSum.skipped.toLocaleString(), v7: gridSum.singleHoleCells ? tr(", {singleHoleCells} informed by only ONE hole", { singleHoleCells: gridSum.singleHoleCells.toLocaleString() }) : "", v8: gsVariogram ? tr("; kriged with a {model} variogram {v}: nugget {v2}, sill {v3}, range {v4} m", { model: gsVariogram.model, v: gsVariogram.fitted ? tr("fitted to the samples") : tr("as entered"), v2: +gsVariogram.nugget.toPrecision(3), v3: +gsVariogram.sill.toPrecision(3), v4: Math.round(gsVariogram.range) }) + (anisotropy.enabled ? tr(" (along the trend \"{name}\")", { name: anisotropy.trend?.name || "" }) : "") : "" /* #935 */, vertices: mc.vertices.length.toLocaleString(), faces: mc.faces.length.toLocaleString(), v9: volumeWithheld({ closure, params }) ? tr(", closed at the search radius: no volume") : vol.watertight ? tr(", closed ({volumeM3} m³)", { volumeM3: fig(Number(vol.volumeM3.toPrecision(3)).toLocaleString()) /* TASKS.csv #3082 (7) — 3 significant figures, as the Volume row and the Tonnage (#3284) */ }) : tr(", open ({openEdgeCount} open edges — shell reaches the edge of the estimated region)", { openEdgeCount: vol.openEdgeCount }) })]);
         // TASKS.csv #2223 — the refit above counted the whole box; say how little of it the search reaches, and the budget that keeps the
         // default cell (marching cubes needs every node, so the shell cannot budget on reachable blocks as Estimation does)
         const budgetAdvice = shellBudgetAdvice({ refit: cellRefit, neededAtDefault, estimated: gridSum.estimated, skipped: gridSum.skipped, budget: blockBudget, budgets: shellBudgets /* #3581 — those that fit here */ });
@@ -3452,6 +3466,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           : "Only {p}% of the grid lies within the search radius of a sample, but the iso-surface needs every node of the box, so the block budget counts the empty part too (Estimation counts only reachable blocks). The default {cs} m cells need {n} blocks here, over the largest budget.",
         { p: sharePct(budgetAdvice.pct), b: budgetAdvice.budget?.toLocaleString(), cost: budgetAdvice.budget ? tr(gradeShellBudgetNote(budgetAdvice.budget)) : "", cs: NUMERIC_CELL_DEFAULT, n: budgetAdvice.needed.toLocaleString() }), level: "info" }]);
         // TASKS.csv #2882 — the advice offered in the pane too, as a button (the over-budget hint's way, #625): that budget and the default cell
+        if (thinRan) { setNotices((p) => [...p, { ...notice("Cells {c} m: the body above the cut-off is about {t} m thick.", { c: `${cs} × ${cs} × ${cz}`, t: thinCells.thickM }), level: "info" }]); } // #5521
         if (budgetAdvice?.budget || cellRefit) setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true, budget: budgetAdvice.budget, cell: NUMERIC_CELL_DEFAULT } : {}), ...(cellRefit ? { ranAt: cs, ranBudget: blockBudget } : {}) }); // ranAt: #3651
         if (gsBeyond && gsBeyond.inside && gsBeyond.share >= 0.05) setNotices((p) => [...p, (gsBeyond.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one sample spacing ({s} m) from any sample, so its shape there comes from the search and the cells, not assayed rock.", { label, p: Math.round(gsBeyond.share * 100), s: Math.round(gsSpacing) }))]); // #2757
         // #2059 — which holes it was modelled from, when not all of them

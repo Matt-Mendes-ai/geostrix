@@ -5,6 +5,7 @@ import { ensureExportCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #
 import { budgetPause, nextTask, pacedSteps } from "../../lib/compactTable.js"; // TASKS.csv #5450
 import { meshVolumeSteps } from "../../lib/volumetrics.js";
 import { solidCrossing, withoutVolume } from "../../lib/solidCrossing.js";
+import { volumeWithheld } from "../../lib/paneSteps.js";
 import { supportedFaces } from "../../lib/explicitSupport.js"; // TASKS.csv #1103
 import { version as APP_VERSION } from "../../../package.json"; // TASKS.csv #1034
 import { saveFile } from "../../lib/desktop.js";
@@ -48,7 +49,7 @@ async function writeSurface(c, id, format, started) {
     // TASKS.csv #5504 — surfaces that cross: no volume and no tonnage in the file
     const { crossing, unchecked } = vol.watertight ? await solidCrossing(geometry) : {};
     if (crossing) { vol.watertight = false; prov = withoutVolume(prov); }
-    const extra = { epsg, crsUnset, crossing, unchecked, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: crossing ? null : surf.density ?? null, volumeM3: vol.watertight ? vol.volumeM3 : null, ...(vol.watertight || crossing ? {} : { openSurface: true }) };
+    const extra = { epsg, crsUnset, crossing, unchecked, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: crossing ? null : surf.density ?? null, volumeM3: vol.watertight && !volumeWithheld(surf) /* #5540: as its row and the pane; "Closure mode" says why */ ? vol.volumeM3 : null, ...(vol.watertight || crossing ? {} : { openSurface: true }) };
     // TASKS.csv #145 — a hand-sculpted surface must not leave this app claiming to be a clean
     // interpolation of its stated parameters. The edit log travels with the mesh (see
     // meshExport.js's provenanceLines, where it is stamped ahead of every parameter line), including

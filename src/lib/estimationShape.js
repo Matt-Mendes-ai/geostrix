@@ -15,10 +15,16 @@ export function flatSearchTrend(radius, vertical, name = "flat search") {
 // a few degrees of vertical, the sampled span is under half the hole spacing, and the drilled depth is a small part of the drilling's
 // width (WA uranium: 430 vertical holes 76 m apart, 27 m sampled each, ~80 m deep over ~10 km), the body is flat at the drilling's
 // scale: a search of 2.5 x the spacing across and 1.5 composites up and down, on cells of a quarter of the spacing by one composite.
-// Derived from these holes only, never from a deposit type; the dialog offers it, it is not applied by itself.
+// Derived from these holes only, never from a deposit type; the dialog offers it, and starts from it when it is clear (flatIsClear, #5523).
 // TASKS.csv #3011 (WA iron review) — the sampled span no longer has to be under half the hole spacing: holes 22 m apart sampled over 50 m
 // on a field 21 km wide (the flattest deposit reviewed) were never offered a flat search. Near-vertical holes and a drilled depth that is a
 // small part of the drilling's width are the evidence; maxSpanShare stays as an option (Infinity by default) and the span is reported.
+// TASKS.csv #5523 — clear enough to start from: practically every hole within 5 degrees of vertical AND the plane of the samples at the cut-off
+// (lib/estimatePlane.js) dipping 5 degrees or less; then the dialog opens on the flat search and cells, cubic one press away. On a level 7 m sheet the
+// 10 m cubes gave +43 / -89 / -100 % of the tonnes at a low, middle and high cut-off, the flat cells +9 / -12 / -36 %. Without that plane (a steep
+// body under a field of short vertical holes) they stay an offer. A sheet that follows hills is not mended by either (the search cuts across it).
+export const flatIsClear = (proposal, planeTrend) => !!proposal && proposal.vertical >= 0.99 && !!planeTrend && planeTrend.dip <= 5;
+
 export function flatSearchProposal({ traces, spans, spacingM, compositeM, maxTiltDeg = 5, maxSpanShare = Infinity, maxDepthShare = 0.1 }) {
   const comp = Number(compositeM) > 0 ? Number(compositeM) : 2;
   if (!(spacingM > 0) || !traces?.length || !spans?.length) return null;

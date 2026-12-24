@@ -27,7 +27,7 @@ test("Macpass Tom West, Zn >= 2 %: the worker's post-process equals the window's
   const [x0, x1] = mm("x"), [y0, y1] = mm("y"), [z0, z1] = mm("z"), pad = 25, iso = 2, cell = { dx: 13, dy: 13, dz: 13 };
   const bounds = { xmin: x0 - pad, xmax: x1 + pad, ymin: y0 - pad, ymax: y1 + pad, zmin: z0 - pad, zmax: z1 + pad };
   const grid = estimateDenseGrid(points, { bounds, cellSize: cell, method: "idw2", searchRadius: 60, minSamples: 1, maxSamples: 16, minHoles: 2, maxBlocks: 5e7, support: true });
-  const groundAt = groundNotBelowSamples(groundAtInFrame(modelGround(null, collars, survey).ground), points, { reachM: 13, marginM: 13 }).at;
+  const groundAt = groundNotBelowSamples(groundAtInFrame(modelGround(null, collars, survey).ground), points, { reachM: 13, marginM: 6.5, collars }).at;
   const hi = points.filter((p) => p.value >= iso);
   // the window's steps
   const cut = capFieldAtGround(grid.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, groundAt);

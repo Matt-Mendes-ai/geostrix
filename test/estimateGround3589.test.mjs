@@ -31,7 +31,7 @@ test("Macpass Tom West, Zn: composites above the collar ground, as on 759cee7e a
   assert.equal(points.length, 2509);
   assert.equal(wasAbove, 650, "composites above the collar ground as on 759cee7e");
   assert.equal(above(now), 0, "none above the ground without the adit's collars (#3551)");
-  assert.equal(above(groundNotBelowSamples(old, points, { reachM: 10, marginM: 10 }).at), 0, "and with the old ground raised over the samples, none either");
+  assert.equal(above(groundNotBelowSamples(old, points, { reachM: 10, marginM: 5, collars }).at), 0, "and with the old ground raised over the samples, none either");
   // the note: the 53 UDDH collars named as underground, not as benches
   const note = collarLevelsText(collars.filter((c) => tw.has(c.hole_id)), survey);
   assert.match(note, /^53 collar\(s\) look like underground drilling: 53 by their hole type/);
@@ -42,7 +42,7 @@ test("wiring: the dialog's ground with the survey; the cut and the members' trim
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /terrain \? \(x, y\) => terrainGroundAt\(terrain, x, y\) : collarGround\(collars, survey\)\), \[gradeEstOpen, terrain, collars, survey\]\);/);
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /const cutGround = groundAt && cutAtGround \? \(groundSource === "collars" \? \(await import\("\.\.\/lib\/groundNotBelowSamples\.js"\)\)\.groundNotBelowSamples\(groundAt, points, \{ reachM: cellReal, marginM: cellReal \}\)\.at : groundAt\) : null;/);
+  assert.match(m, /const cutGround = groundAt && cutAtGround \? \(groundSource === "collars" \? \(await import\("\.\.\/lib\/groundNotBelowSamples\.js"\)\)\.groundNotBelowSamples\(groundAt, points, \{ reachM: Math\.max\(cell3\.dx, cell3\.dy\), marginM: cell3\.dz \/ 2, collars \}\)\.at : groundAt\) : null;/);
   assert.match(m, /est\.cells = est\.cells\.filter\(\(c\) => \{ const g = cutGround\(c\.x, c\.y\);/);
   assert.match(m, /trimLikeSliced\(me\.cells, \{ inShell: msh \? msh\.inShell : inShell, inArea, groundAt: cutGround \}, \{ signal: ac\.signal \}\)/);
   assert.match(m, /<CollarLevelsNote collars=\{levelCollars\} survey=\{survey\}/);

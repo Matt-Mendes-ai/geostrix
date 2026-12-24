@@ -14,5 +14,5 @@ test("22 m spacing, 50 m sampled, a 21 km field: offered, with the depth and wid
 
 test("the dialog says depth and width, not 'a small part of the hole spacing'", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /drilled over \{d\} m of depth across \{w\} m \(the holes \{sp\} m apart, sampled over a median \{span\} m\)/);
+  assert.match(m, /\{d\} m of depth across \{w\} m\./);
 });

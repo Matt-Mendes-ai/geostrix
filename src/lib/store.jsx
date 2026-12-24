@@ -50,6 +50,7 @@ import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
 import { applyHolePatches } from "./drillPlanner/plannedPatches.js"; // TASKS.csv #5170
 import { setUnitsProject } from "./metreUnits.js"; // TASKS.csv #5334
+import { freeProjectName } from "./freeProjectName.js"; // TASKS.csv #5540
 
 const StoreContext = createContext(null);
 export const useStore = () => useContext(StoreContext);
@@ -1470,7 +1471,7 @@ export function StoreProvider({ children }) {
       // TASKS.csv #186 — project format renamed from .geox(.json) to .geostrix(.json). "json" stays
       // in the filter list so old .geox.json project files the user already has on disk still show up
       // and open fine (JSON.parse doesn't care about the filename, and both extensions end in "json").
-      suggestedName: `${(project.name || "project").replace(/[^\w\- ]/g, "")}${copy ? " copy" : ""}.geostrix.json`,
+      suggestedName: freeProjectName(`${(project.name || "project").replace(/[^\w\- ]/g, "")}${copy ? " copy" : ""}`, autosaveTabsRef.current.workspaceTabs.filter((t) => t.id !== tabId).map((t) => t.filePath)), // #5540
       filters: [{ name: "GeoStrix Project", extensions: ["geostrix.json", "geox.json", "json"] }],
       content, project: true,
       avoid: autosaveTabsRef.current.workspaceTabs.filter((t) => t.id !== tabId && t.filePath).map((t) => t.filePath), // #4643

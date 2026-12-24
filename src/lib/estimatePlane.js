@@ -12,6 +12,7 @@
 //    sphere's radius (60 x 19 x 11 m, a fifth of it, thinner than the 24 m between the holes' samples).
 import { shellPlaneSearch } from "./viewer/shellPlane.js";
 import { solidChoices } from "./solidChoices.js";
+import { shellMisses, wallShareOf } from "./paneSteps.js"; // #5521
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -29,13 +30,17 @@ export function gradeShellOf(volumeShells, symbol) {
   if (!cands.length) return null;
   const closed = new Map(solidChoices(cands).closed.map((v) => [v.id, v.volumeM3]));
   // TASKS.csv #3790 — the LARGEST closed shell of the element (the newest was a forced 1,059 m³ envelope beside a 0.67 Mm³ shell at the same cut-off); ties go to the newest
-  let best = null, bestV = -1;
+  // TASKS.csv #5521 — a shell closed at the search radius, or holding under half of its composites, never restricts an estimate by default (notByDefault): it is
+  // offered only, and a sound shell is taken before it whatever their sizes
+  const sound = (v) => !(wallShareOf(v) > 0) && !shellMisses(v);
+  let best = null, bestV = -1, bestOk = false;
   for (let i = 0; i < cands.length; i++) {
     if (!closed.has(cands[i].id)) continue;
     const v = Number(closed.get(cands[i].id)) || 0;
-    if (!best || v >= bestV) { best = cands[i]; bestV = v; }
+    const ok = sound(cands[i]);
+    if (!best || (ok && !bestOk) || (ok === bestOk && v >= bestV)) { best = cands[i]; bestV = v; bestOk = ok; }
   }
-  return best ? { id: best.id, name: best.name, cutoff: best.params.cutoff, volumeM3: closed.get(best.id) } : null;
+  return best ? { id: best.id, name: best.name, cutoff: best.params.cutoff, volumeM3: closed.get(best.id), ...(bestOk ? {} : { notByDefault: true }) } : null;
 }
 
 // TASKS.csv #3802 — a set member (Ag, Pb beside Zn) of an estimate restricted by DEFAULT to the primary's grade shell takes its own element's closed grade
@@ -44,7 +49,7 @@ export function gradeShellOf(volumeShells, symbol) {
 export function ownShellFor(volumeShells, element, { auto, primaryId } = {}) {
   if (!auto) return null;
   const g = gradeShellOf(volumeShells, element);
-  return g && g.id !== primaryId ? g : null;
+  return g && !g.notByDefault && g.id !== primaryId ? g : null;
 }
 
 // The cut-off whose samples give the plane: the grade shell's, else the 90th percentile of the positive values

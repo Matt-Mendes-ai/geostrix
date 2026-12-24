@@ -32,7 +32,7 @@ test("wiring: the estimate's colours from the classes, the others on the grid hi
   assert.match(e, /const ec = element \? elementClasses\(assayStyle, element, \{ rows: assays, unit: elementUnits\[element\]/); // #3596 reopened
   assert.match(e, /const classes = ec \? classStops\(ec\.breaks, gMin\) : null;/);
   assert.match(e, /for \(const m of visibleOnLattice\(voxelModels, result\.cells, \{ latticeOf: blockModelLattice, sameLattice \}\)\) updateVoxelModel\?\.\(m\.id, \{ visible: false \}\);/);
-  assert.match(e, /\.\.\.rampOf\(result\.cells, sourceKey === "assay" \? p0 : null\)/);
+  assert.match(e, /\.\.\.drawn\(result\.cells, sourceKey === "assay" \? p0 : null, result\.params\)/);
   const c = readFileSync(new URL("../src/components/BlockCalculatorModal.jsx", import.meta.url), "utf8");
   assert.match(c, /for \(const m of visibleOnLattice\(voxelModels, rec\.cells, \{ latticeOf: blockModelLattice, sameLattice \}\)\) updateVoxelModel\?\.\(m\.id, \{ visible: false \}\);/);
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");

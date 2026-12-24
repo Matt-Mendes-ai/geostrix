@@ -25,6 +25,7 @@ import { paramRows } from "../../lib/paramRows.js";
 import NumberInput from "../../components/NumberInput.jsx";
 import { candidatePredecessors } from "../../lib/surfaceLineage.js";
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
+import { volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540
 
 const ModellingPanes = retryLazy(() => import("./ModellingPanes.jsx"));
 const MapModelPanel = retryLazy(() => import("../../components/MapModelPanel.jsx")); // TASKS.csv #817
@@ -337,7 +338,7 @@ export default function ModellingSidebar(props) {
                           className="gs-btn gs-btn--block" style={{ width: "auto", marginBottom: 0, padding: "4px 8px", opacity: !cutterDraft || crossCutBusy ? 0.5 : 1, cursor: !cutterDraft || crossCutBusy ? "default" : "pointer" }}
                         >{crossCutBusy ? tr("Cutting…") : tr("Apply")}</button>
                       </div>
-                      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.45 }}>{tr("A closed body (vein or dyke solid, shell) removes the part of this surface inside it; an open one (a fault) splits it into two fault blocks, with no displacement. Regenerating either undoes the cut.")}</div>
+                      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.45 }}>{tr("A closed body removes the surface inside it; an open one (a fault) splits it in two, without displacement. Regenerating either undoes the cut.")}</div>
                     </>
                   ) : (
                     <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Model a dyke, vein or fault to cut this surface with it.")}</div>
@@ -367,6 +368,8 @@ export default function ModellingSidebar(props) {
                         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>
                           {s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume (far from the logs)") /* the shares: the Alteration pane's Result step */
                             : tr("Rebuild this body with a smaller cell and a search near the logged intervals: it holds only {n} of the {m} {code} sample points it was built from, so no volume or tonnage.", { n: s.params.samplesInside?.inside ?? 0, m: s.params.samplesInside?.of ?? 0, code: s.params.target })}</div>
+                      ) : volumeWithheld(s) ? ( /* TASKS.csv #5540 — the pane's rule (#4257): the row printed 11.2 Mm³ and 17.9 Mt where the pane said Withheld */
+                        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>{tr("Closed at the search radius: no volume.")}</div>
                       ) : (
                       <>
                       {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={`${Math.round(expandedSurfaceVolume.volumeM3).toLocaleString()} m³`}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}{expandedSurfaceVolume.unchecked && ` (${tr("unchecked")})`}

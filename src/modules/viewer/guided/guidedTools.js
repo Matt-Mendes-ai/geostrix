@@ -17,7 +17,7 @@ import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { gradeRunScope, gradeRunIntervals } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069, #5071
 import { mergeTouchingIntervals } from "../../../lib/viewer/intervals.js"; // TASKS.csv #5075
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
-import { volumeWithheld } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
+import { volumeWithheld, shellMisses } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
 import { faultPlan, minutesOf } from "../../../lib/auto/autoFault.js";
 import { gempyRate } from "../../../lib/gempyLimits.js";
@@ -393,7 +393,7 @@ export const GRADE = {
   auto(ctx, sym) {
     const scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep); // #5069 — the checked holes only, when the run reads only them
     const samples = gradeSamples(ctx, sym, true, scope), unit = elementUnit(ctx, sym);
-    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell() });
+    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell(), trend: !!ctx.gradeTrend });
     if (!gs.ok) return gs;
     const bm = autoBlockModel({ collars: scope.collars, samples, hasDensity: ctx.hasDensity });
     if (!bm.ok) return bm;
@@ -409,14 +409,14 @@ export const GRADE = {
     // surface with no volume. It is closed there, as the pane's 'Close shell artificially' does: a virtual layer of no-data round the grid (lib/marchingCubes.js),
     // no extra blocks and no second run, so it costs nothing on a small computer. The result says that part of the volume is the search's (the run's closure)
     if (ctx.gradeTrend) reasons.push({ field: "trend", text: tr("It follows the trend helper's trend.") });
-    else notes.push(tr("No trend is set: the shell grows evenly in every direction."));
+    // TASKS.csv #5530 — said by the result, from the run's record: 'No trend is set: the shell grows evenly in every direction' stood on a shell searched along the plane of its grades
     // TASKS.csv #3920 — the unsampled core inside the sampled holes: barren by default at half the lowest grade; the user's own choice if made
     const saved = getUnsampledChoice("gradeShell", sym);
     if (saved?.mode === "unknown") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as not known (your choice in the grade shell pane).") });
     else if (saved?.mode === "barren" && saved.value != null && saved.value !== "") reasons.push({ field: "unsampled", text: tr("Unsampled core inside the sampled holes is read as barren at {v} {unit} (your value in the grade shell pane).", { v: saved.value, unit }) });
     else if (saved?.mode !== "log") { const d = barrenDefault(scope.assays, sym); reasons.push({ field: "unsampled", text: d.lowest != null ? tr("Unsampled core in the sampled holes is read as barren at {v} {unit}, half the lowest {el} grade ({low} {unit}).", { v: d.value, unit, el: sym, low: d.lowest }) : tr("Unsampled core inside the sampled holes is read as barren at 0: no sample is above zero.") }); }
     // the grade shell's own settings, in the order api.numeric lists them: metal, cut-off, cell across, cell height, search radius, holes
-    return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, "", gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
+    return { ok: true, values: { list: [sym, gs.values.cutoff, gs.values.cellSize ?? NUMERIC_CELL_DEFAULT, gs.values.cellHeight ?? "" /* #5521 */, gs.values.searchRadius ?? GRADE_SHELL_SEARCH_DEFAULT, bm.values.minHoles], fromData: !!gs.values.fromData }, reasons, notes, verdict: null };
   },
   prepare(api, v) {
     v.list.forEach((x, i) => api.numeric.set[i](x));
@@ -441,16 +441,21 @@ export const GRADE = {
       // #3922 — the grid round the grades, as the run made it (its record's gradeAreas), when it saved blocks
       const ga = s.params?.gradeAreas;
       if (ga?.nodes > 0 && ga.drilledNodes > 1.05 * ga.nodes) out.push(ga.grids === 1
-        ? tr("The grid covers only the ground near the grades above the cut-off: {n} blocks, not {d}.", { n: fmtNum(ga.nodes), d: fmtNum(ga.drilledNodes) })
-        : tr("The grid covers only the ground near the grades above the cut-off: {n} blocks in {a} areas, not {d}.", { n: fmtNum(ga.nodes), a: ga.grids, d: fmtNum(ga.drilledNodes) }));
+        ? tr("Grid only near these grades: {n} blocks, not {d}.", { n: fmtNum(ga.nodes), d: fmtNum(ga.drilledNodes) })
+        : tr("Grid only near these grades: {n} blocks in {a} areas, not {d}.", { n: fmtNum(ga.nodes), a: ga.grids, d: fmtNum(ga.drilledNodes) }));
       // TASKS.csv #4204 (Kendal review) — an open sheet of 2 faces was given '360,000 m³ above the cut-off': a volume only for a closed shell, else what was built
       const geo = api?.meshOf?.(s.id)?.geometry, mv = geo ? computeMeshVolume(geo) : null, vol = mv ? (mv.watertight ? mv.volumeM3 : 0) : Number(s.params?.volumeM3);
       if (mv && !mv.watertight) out.push(tr("{name} is an open surface of {f} faces, not a closed shell: no volume.", { name: s.name, f: fmtNum(mv.triangleCount) }));
       else if (volumeWithheld(s)) out.push(tr("Closed at the search radius: no volume.")); // #4257 — the volume would be mostly the search radius's
+      else if (shellMisses(s)) out.push(tr("Holds {n} of {m} composites: no volume.", { n: fmtNum(s.params.compositesInShell.inside), m: fmtNum(s.params.compositesInShell.above) })); // #5521
       else if (vol > 0) out.push(tr("{name}: {v} m³ above the cut-off.", { name: s.name, v: fig(fmtNum(Number(vol.toPrecision(3)))) }));
-      if (s.closure === "artificial" && !volumeWithheld(s)) out.push(tr("Part of this shell is closed at the search radius: its volume depends on that radius too."));
+      if (s.closure === "artificial" && !volumeWithheld(s) && !shellMisses(s)) out.push(tr("Partly closed at the search radius: the volume depends on it."));
+      if (!s.params?.anisotropy) { // #5530
+        const pl = [...new Set((s.params?.searchPlanes || []).filter(Boolean).sort((a, b) => b.composites - a.composites).map((p) => tr("{dip}° towards {dir}°", { dip: Math.round(p.dip), dir: String(Math.round(p.dipAzimuth) % 360).padStart(3, "0") })))];
+        out.push(pl.length ? tr("Searched along the plane of the grades: {list}.", { list: pl.slice(0, 3).join("; ") }) : tr("No trend is set: the shell grows evenly in every direction."));
+      }
     }
-    out.push(tr("A picture of where the grade is, not a resource estimate. Tonnes are in All tools."));
+    out.push(tr("Where the grade is, not a resource estimate. Tonnes are in All tools."));
     return out;
   },
   actions: [{ label: "Set a trend", run: (api) => api.openPane("settings") }],
