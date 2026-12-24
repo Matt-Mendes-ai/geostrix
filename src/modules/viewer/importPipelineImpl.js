@@ -352,11 +352,11 @@ export function makeImportPipeline(ctx, h) {
         const here = startBatch(); // #5487 — the boundaries go to the project they were read in; so does what is said of them
         // TASKS.csv #408 — one boundary per DXF layer, keeping Z; a face-only DXF is a solid.
         const { dxfToBoundaries, dxfSkippedText } = await import("../../lib/dxf.js"); // #552 — on demand; dxfSkippedText: #550
-        const { readDXF } = await import("../../lib/dxfEncode.js"); // #5369
-        const specs = dxfToBoundaries(await readDXF(file), file.name.replace(/\.dxf$/i, ""));
+        const { readDXF } = await import("../../lib/dxfEncode.js"), { dxfUnitNote } = await import("../../lib/dxfUnits.js"); // #5369, #5685
+        const text = await readDXF(file), unitNote = dxfUnitNote(text), specs = dxfToBoundaries(text, file.name.replace(/\.dxf$/i, ""));
         specs.forEach((sp) => addBoundary({ ...sp, elevation: defaultElevation }));
         const n3d = specs.filter((sp) => sp.useVertexZ).length;
-        if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\" as {specs} boundary layer(s) ({v} string(s)){v2} — edit or remove them under Geophysics → Boundaries. DXF coordinates are assumed to already be in the project's EPSG.{v3}{v4}", { name: file.name, specs: specs.length, v: specs.reduce((t, sp) => t + sp.polylines.length, 0), v2: n3d ? tr(", {n3d} with real 3D elevations", { n3d }) : "", v3: specs[0]?.dxfZerosDropped ? tr(" Every string had elevation 0, so the file was read as a 2D plan (no elevation).") : "", v4: dxfSkippedText(specs[0]?.dxfSkipped) ? ` ${dxfSkippedText(specs[0].dxfSkipped)[0].toUpperCase()}${dxfSkippedText(specs[0].dxfSkipped).slice(1)}.` : "" })]); // #550
+        if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}", { name: file.name, specs: specs.length, v: specs.reduce((t, sp) => t + sp.polylines.length, 0), v2: n3d ? tr(", {n3d} with real 3D elevations", { n3d }) : "", v3: specs[0]?.dxfZerosDropped ? tr(" Every elevation is 0: read as a 2D plan.") : "", v4: dxfSkippedText(specs[0]?.dxfSkipped) ? ` ${dxfSkippedText(specs[0].dxfSkipped)[0].toUpperCase()}${dxfSkippedText(specs[0].dxfSkipped).slice(1)}.` : "" }), ...(unitNote ? [notice(unitNote)] : [])]); // #550
       } catch (err) {
         if (err.facesOnly) { importSolidFile(file); return; } // #408 — 3DFACE / polyface only: import as a solid
         setNotices((p) => [...p, readFailure([{ file, error: err }])]);

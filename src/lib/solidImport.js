@@ -28,6 +28,7 @@ import { dxfHeader } from "./dxfEncode.js"; // TASKS.csv #5369
 import { parseLeapfrogMsh } from "./leapfrogMsh.js"; // TASKS.csv #1991
 import { createGocadParser, gocadCrsText } from "./gocad.js"; // TASKS.csv #1992
 import { gocadUnitNotes } from "./gocadUnits.js"; // TASKS.csv #5684
+import { dxfUnitNote } from "./dxfUnits.js"; // TASKS.csv #5685
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 
 // Above this the import asks first: fine on a gaming PC, slow to orbit on the modest laptops GeoStrix is
@@ -111,7 +112,7 @@ export function createGocadMeshParser() {
       const parts = surfs.map((o) => ({ layer: o.name, positions: o.positions, indices: o.indices }));
       const others = objs.filter((o) => !surfs.includes(o));
       return { parts, triangleCount: surfs.reduce((s, o) => s + o.triangleCount, 0), vertexCount: surfs.reduce((s, o) => s + o.vertexCount, 0),
-        gocad: { surfaces: surfs.length, others: others.map((o) => o.type), crs: gocadCrsText(surfs[0].crs), depthDown: surfs.some((o) => o.crs.zSign < 0), units: gocadUnitNotes(surfs.map((o) => o.crs), true), skippedLines: objs.reduce((s, o) => s + o.skippedLines, 0) } };
+        gocad: { surfaces: surfs.length, others: others.map((o) => o.type), crs: gocadCrsText(surfs[0].crs), depthDown: surfs.some((o) => o.crs.zSign < 0), unitCrs: surfs.map((o) => o.crs), skippedLines: objs.reduce((s, o) => s + o.skippedLines, 0) } };
     },
   };
 }
@@ -124,15 +125,15 @@ function parserFor(fileName) {
   if (name.endsWith(".ts") || name.endsWith(".gp")) return { format: "GOCAD", parser: createGocadMeshParser() }; // #1992
   throw new Error(tr("Unsupported solid format \"{v}\" — import a .dxf (3DFACE / polyface mesh), .obj, Leapfrog .msh or GOCAD .ts file.", { v: name.split(".").pop() }));
 }
-function describe(format, m) {
+function describe(format, m, unit, head = "") { // unit: the project's (#5692); head: the start of a DXF, which names its own
   if (format === "GOCAD") { // #1992
     const g = m.gocad;
-    return [`TSurf objects: ${g.surfaces}`, g.depthDown ? "Z read as depth (ZPOSITIVE Depth), made elevation" : "", ...g.units, g.crs ? `the file names its coordinate system "${g.crs}"` : "",
+    return [`TSurf objects: ${g.surfaces}`, g.depthDown ? "Z read as depth (ZPOSITIVE Depth), made elevation" : "", ...gocadUnitNotes(g.unitCrs, true, unit), g.crs ? `the file names its coordinate system "${g.crs}"` : "",
       g.others.length ? `${g.others.length} other object(s) not read here (${[...new Set(g.others)].join(", ")})` : "", g.skippedLines ? `${g.skippedLines} line(s) skipped` : ""].filter(Boolean).join(", ");
   }
   const layers = m.parts.length > 1 ? `, ${m.parts.length} ${format === "DXF" ? "layers" : "objects"}` : "";
   // TASKS.csv #3817 (#3815 (2), (6)) — the count with its separators (project text: English), and the faces left out said: '3104 3DFACE entities' beside '2,890 triangles' left 214 unexplained
-  if (format === "DXF") return `${m.nFaceEntities.toLocaleString("en-US")} 3DFACE entit${m.nFaceEntities === 1 ? "y" : "ies"}${m.nFlatFaces ? ` (${m.nFlatFaces.toLocaleString("en-US")} with no area left out: their corners weld to a line or a point)` : ""}${m.nPolyfaceMeshes ? `, ${m.nPolyfaceMeshes.toLocaleString("en-US")} polyface mesh${m.nPolyfaceMeshes === 1 ? "" : "es"}` : ""}${layers}${m.badRefs ? `, ${m.badRefs.toLocaleString("en-US")} face(s) with a bad vertex number` : ""}`;
+  if (format === "DXF") { const u = dxfUnitNote(head, true, unit); return `${m.nFaceEntities.toLocaleString("en-US")} 3DFACE entit${m.nFaceEntities === 1 ? "y" : "ies"}${m.nFlatFaces ? ` (${m.nFlatFaces.toLocaleString("en-US")} with no area left out: their corners weld to a line or a point)` : ""}${m.nPolyfaceMeshes ? `, ${m.nPolyfaceMeshes.toLocaleString("en-US")} polyface mesh${m.nPolyfaceMeshes === 1 ? "" : "es"}` : ""}${layers}${m.badRefs ? `, ${m.badRefs.toLocaleString("en-US")} face(s) with a bad vertex number` : ""}${u ? `, ${u}` : ""}`; }
   return `${m.quads ? `${m.quads} quad(s) triangulated` : "all faces triangular"}${m.ngons ? `, ${m.ngons} n-gon(s) fan-triangulated` : ""}${layers}${m.badRefs ? `, ${m.badRefs.toLocaleString("en-US")} face(s) with a bad vertex number` : ""}${m.flat ? `, ${m.flat.toLocaleString("en-US")} face(s) with no area left out` : ""}`;
 }
 
@@ -145,28 +146,28 @@ function leapfrog(fileName, data) {
 }
 
 // A file's text already in memory.
-export function parseSolidFile(fileName, text) {
+export function parseSolidFile(fileName, text, unit) {
   if (/\.msh$/i.test(String(fileName))) return leapfrog(fileName, text); // #1991: binary (bytes, or a string of byte codes)
   const { format, parser } = parserFor(fileName);
   parser.feed(text);
   const m = parser.finish();
-  return { ...m, format, note: describe(format, m) };
+  return { ...m, format, note: describe(format, m, unit, text) };
 }
 
 // A File / Blob, streamed in chunks (never one big string). onProgress(bytesRead, totalBytes).
-export async function parseSolidFileStream(file, onProgress) {
+export async function parseSolidFileStream(file, onProgress, unit) {
   if (/\.msh$/i.test(file.name)) { const buf = await file.arrayBuffer(); onProgress?.(file.size, file.size); return leapfrog(file.name, buf); } // #1991
-  if (!/\.dxf$/i.test(file.name)) return streamSolid(file, new TextDecoder(), onProgress);
+  if (!/\.dxf$/i.test(file.name)) return streamSolid(file, new TextDecoder(), onProgress, unit);
   // #5369 — the DXF's own encoding (dxfEncode.js): UTF-8 as it is read; an old file that turns out not to be is read again in its code page
-  const { utf8Only, page } = dxfHeader(new Uint8Array(await file.slice(0, 1 << 16).arrayBuffer()));
+  const bytes = new Uint8Array(await file.slice(0, 1 << 16).arrayBuffer()), { utf8Only, page } = dxfHeader(bytes), head = new TextDecoder("latin1").decode(bytes);
   if (!utf8Only) {
-    try { return await streamSolid(file, new TextDecoder("utf-8", { fatal: true }), onProgress); } catch (err) { if (err !== NOT_UTF8) throw err; }
+    try { return await streamSolid(file, new TextDecoder("utf-8", { fatal: true }), onProgress, unit, head); } catch (err) { if (err !== NOT_UTF8) throw err; }
   }
-  return streamSolid(file, new TextDecoder(utf8Only ? "utf-8" : page), onProgress);
+  return streamSolid(file, new TextDecoder(utf8Only ? "utf-8" : page), onProgress, unit, head);
 }
 
 const NOT_UTF8 = new Error("not UTF-8");
-async function streamSolid(file, dec, onProgress) {
+async function streamSolid(file, dec, onProgress, unit, head) {
   const { format, parser } = parserFor(file.name);
   const reader = file.stream().getReader();
   const decode = (bytes) => { try { return bytes ? dec.decode(bytes, { stream: true }) : dec.decode(); } catch (err) { if (dec.fatal) { reader.cancel(); throw NOT_UTF8; } throw err; } };
@@ -180,7 +181,7 @@ async function streamSolid(file, dec, onProgress) {
   }
   parser.feed(decode());
   const m = parser.finish();
-  return { ...m, format, note: describe(format, m) };
+  return { ...m, format, note: describe(format, m, unit, head) };
 }
 
 // Axis-aligned bounding box of a parsed solid's parts, in world coordinates. The import UI reports this so a
