@@ -654,7 +654,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           {dxfNo && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{dxfNo}</span>}{/* #5393 */}
           {dxfLeftOut.length > 0 && <span role="status" style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }}>{tr("Too many blocks for DXF: {names}", { names: dxfLeftOut.join(", ") })}</span>}{/* #5357 */}
           {labelsLeftOut > 0 && <span style={{ color: "#8a6a1f", fontSize: "var(--font-size-sm)" }} title={tr("Narrow buffer or raise VE.")}>{labelsLeftOut === 1 ? tr("1 label left out: no room") : tr("{n} labels left out: no room", { n: labelsLeftOut })}</span>}{/* #1536 */}
-          {fitWhole && fitTextPx != null && fitTextPx < 7 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }} title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
+          {fitWhole && !report && fitTextPx != null && fitTextPx < 7 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }} title={tr("Lower the VE or untick Fit to window to read the labels: fitted whole, they are under 7 px tall.")}>{tr("Text under 7 px: lower the VE, or untick to scroll")}</span>}{/* #3304 */}
           <span data-section-group-row="output" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <button data-bent-off="" onClick={() => snapshotToLayout()} className="gs-btn gs-btn--sm gs-btn--primary">
             <Camera size={14} /> {snapped ? tr("Sent ✓") : tr("Snapshot to Layout")}

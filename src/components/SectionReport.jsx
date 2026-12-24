@@ -21,7 +21,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const results = React.useMemo(() => reportIntercepts(data.points ? [...data.points, ...(data.assayBelow || [])] : [], data.bestRule), [data.points, data.assayBelow, data.bestRule]);
   if (!section) return null;
   const ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
-  const W = 1100, PAD = Math.round(24 * ts), HEAD = Math.round(44 * ts);
+  const W = 900, PAD = Math.round(24 * ts), HEAD = Math.round(44 * ts);
   const { ax, ay, bx, by } = section;
   const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
   const along = (x, y) => (x - ax) * ux + (y - ay) * uy;
@@ -116,7 +116,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // the title block: project, the side looked from, scale, projection and VE, key
   const look = az - 90;
   const corridor = section.corridor ? tr("±{corridor} m from the line", { corridor: Math.round(section.corridor * unitM) }) : null;
-  const facts = [project?.crsSet === false ? null : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), corridor].filter(Boolean);
+  const facts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
   const keys = [
     ["hole", tr("Drill hole")],
     drawn.some((h) => h.projected) && ["projected", tr("Projected")],
@@ -131,7 +131,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const boxW = Math.round(330 * ts), rows = Math.ceil(keys.length / 2);
   const logoH = project?.logo ? fs(44) : 0;
   const noteH = bars.length ? fs(30) : 0;
-  const boxH = logoH + fs(132) + rows * fs(19) + noteH + (project?.dataCredit ? fs(15) : 0);
+  const boxH = logoH + fs(146) + rows * fs(19) + noteH + (project?.dataCredit ? fs(15) : 0);
   const taken = [...bars.flatMap((r) => densify(r.path, 6)), ...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts)), ...surfaceTraces.flatMap((s) => s.segs.flatMap((g) => densify([[sx(g[0]), sz(g[1])], [sx(g[2]), sz(g[3])]])))];
   const side = fs(48); // the elevation marks' width
   const corner = titleCorner(taken, { w: boxW, h: boxH }, { x: frame.x + side, y: frame.y, w: frame.w - 2 * side, h: frame.h });
@@ -147,7 +147,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
   const H = frame.y + frame.h + PAD + (corner ? 0 : boxH + 10);
-  const barM = niceStep(boxW * 0.62 / hScale * unitM, 1), barPx = (barM / unitM) * hScale;
+  const barT = (boxW * 0.6) / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
   const bcx = bpos.x + boxW / 2;
   const clip = "sectionReportPlot";
 
@@ -251,13 +251,14 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
             <text x={x0 + barPx} y={y - 4} textAnchor="middle" fontSize={fs(11)} fill={INK}>{`${barM} ${unit}`}</text>
           </g>;
         })()}
-        <text x={bpos.x + boxW / 2} y={bpos.y + fs(92)} textAnchor="middle" fontSize={fs(11)} fill={INK}>{facts.join(" · ")}</text>
-        <line x1={bpos.x + 10} y1={bpos.y + fs(104)} x2={bpos.x + boxW - 10} y2={bpos.y + fs(104)} stroke="#9fb4cf" />
+        <text x={bpos.x + boxW / 2} y={bpos.y + fs(92)} textAnchor="middle" fontSize={fs(11)} fill={INK}>{facts[0]}</text>
+        <text x={bpos.x + boxW / 2} y={bpos.y + fs(106)} textAnchor="middle" fontSize={fs(11)} fill={INK}>{facts.slice(1).join(" · ")}</text>
+        <line x1={bpos.x + 10} y1={bpos.y + fs(118)} x2={bpos.x + boxW - 10} y2={bpos.y + fs(118)} stroke="#9fb4cf" />
         {keys.map(([kind, label, color], i) => {
-          const x = bpos.x + 12 + (i % 2) * (boxW / 2), y = bpos.y + fs(124) + Math.floor(i / 2) * fs(19);
+          const x = bpos.x + 12 + (i % 2) * (boxW / 2), y = bpos.y + fs(138) + Math.floor(i / 2) * fs(19);
           return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(30)} y={y} fontSize={fs(11)} fill={INK}>{String(label).slice(0, 22)}</text></g>;
         })}
-        {bars.length > 0 && [tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }), omitted > 0 && tr("{n} more not boxed", { n: omitted })].filter(Boolean).map((t, i) => <text key={t} x={bcx} y={bpos.y + fs(128) + rows * fs(19) + i * fs(13)} textAnchor="middle" fontSize={fs(10.5)} fill="#566273">{t}</text>)}
+        {bars.length > 0 && [tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }), omitted > 0 && tr("{n} more not boxed", { n: omitted })].filter(Boolean).map((t, i) => <text key={t} x={bcx} y={bpos.y + fs(142) + rows * fs(19) + i * fs(13)} textAnchor="middle" fontSize={fs(10.5)} fill="#566273">{t}</text>)}
         {project?.dataCredit && <text x={bpos.x + boxW / 2} y={bpos.y + boxH - logoH - fs(7)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{String(project.dataCredit).slice(0, 60)}</text>}
         </g>
       </g>
