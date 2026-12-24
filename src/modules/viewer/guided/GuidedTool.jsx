@@ -27,10 +27,11 @@ import { MetresNote } from "../../../components/MetresOnly.jsx";
 import { VeinCardResult } from "../panes/VeinParts.jsx"; // TASKS.csv #5585
 import NumberInput from "../../../components/NumberInput.jsx";
 import { trendInUse } from "../../../lib/trend.js"; // TASKS.csv #5544
+import { GUIDE_CARD } from "../../../lib/viewer/toastBox.js"; // TASKS.csv #5610
 // the guide and its facts load when Start here first opens (about 29 KB minified): the single cards do not pay for it
 const GuideSteps = retryLazy(() => import("./GuideSteps.jsx"));
 
-const card = { position: "absolute", top: 12, left: 12, width: 360, maxHeight: "calc(100% - 24px)", overflowY: "auto", zIndex: 30, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.14)", padding: 14, color: "var(--color-text)", fontSize: "var(--font-size-base)", lineHeight: 1.45 };
+const card = { position: "absolute", ...GUIDE_CARD, maxHeight: "calc(100% - 24px)", overflowY: "auto", zIndex: 30, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.14)", padding: 14, color: "var(--color-text)", fontSize: "var(--font-size-base)", lineHeight: 1.45 };
 const head = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6, fontSize: "var(--font-size-lg)", fontWeight: "var(--font-weight-title)" };
 const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" };
 

@@ -6519,7 +6519,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         <div
           aria-live={toast?.level === "error" ? "assertive" : "polite"}
           aria-atomic="true"
-          style={toastBoxStyle(identify.on) /* #3537: clear of the Identify panel while it is open */}
+          style={toastBoxStyle(identify.on, !!guided && (mode === "view" || mode === "modelling")) /* #3537, #5610: clear of the Identify panel and the guided card while they are open */}
         >
           {toast && toast.level === "error" && (
             // #390 — errors: danger colours, an icon, and a close button (pointer events back on for it)
