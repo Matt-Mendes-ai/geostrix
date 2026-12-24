@@ -350,11 +350,12 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     const { intervals, stats } = rawSampleIntervals(regular, element, el?.unit || "ppm", elementUnits);
     const samples = intervals.filter((iv) => Number.isFinite(iv.avgGrade)).map((iv) => ({ hole_id: String(iv.hole_id), from: iv.from, to: iv.to, value: iv.avgGrade }));
     const conflicts = intervals.filter((iv) => iv.conflict).length;
+    const left = all.length - regular.length;
     const cleaned = [
-      all.length > regular.length ? tr("{n} QA/QC rows left out.", { n: (all.length - regular.length).toLocaleString() }) : "",
-      stats.duplicatesSkipped ? tr("{n} duplicate rows dropped.", { n: stats.duplicatesSkipped.toLocaleString() }) : "",
-      conflicts ? tr("{n} overlapping intervals averaged.", { n: conflicts.toLocaleString() }) : "",
-      stats.negativeValues ? tr("{n} negative lab codes read as unassayed.", { n: stats.negativeValues.toLocaleString() }) : "",
+      left ? tr(left === 1 ? "{n} QA/QC row left out." : "{n} QA/QC rows left out.", { n: left.toLocaleString() }) : "",
+      stats.duplicatesSkipped ? tr("Duplicate rows dropped: {n}.", { n: stats.duplicatesSkipped.toLocaleString() }) : "",
+      conflicts ? tr("Overlapping intervals averaged: {n}.", { n: conflicts.toLocaleString() }) : "",
+      stats.negativeValues ? tr("Negative lab codes read as unassayed: {n}.", { n: stats.negativeValues.toLocaleString() }) : "",
     ].filter(Boolean).join(" "); // TASKS.csv #4137 — sentences through tr()
     if (!samples.length) { setNotices((q) => [...q, asFailure(notice("geoML grade model: no {element} samples to model after QA/QC rows were left out.", { element }))]); return; }
     // TASKS.csv #5057 — a typed cut-off that is not a positive number stops here, before training; only a blank box takes the suggestion
