@@ -16,5 +16,6 @@ export function hiddenShare(m) {
   return (lower(m.threshold) + (s.length - upper(m.rangeMax))) / s.length;
 }
 // TASKS.csv #5530 — an estimate still as it opened (its lowest class not drawn) is not narrowed by the user
-const asOpened = (m) => Number.isFinite(m?.shownFrom) && m.threshold === m.shownFrom && !(m.rangeMax < m.max);
+// TASKS.csv #5601 — or an inverted model opened on its anomaly (lib/inversionOpen.js), whose stronger side may be the low one (shownTo)
+const asOpened = (m) => (Number.isFinite(m?.shownFrom) && m.threshold === m.shownFrom && !(m.rangeMax < m.max)) || (Number.isFinite(m?.shownTo) && m.rangeMax === m.shownTo && !(m.threshold > m.min));
 export const isTargetModel = (m) => !asOpened(m) && hiddenShare(m) >= BAND_MIN_SHARE;

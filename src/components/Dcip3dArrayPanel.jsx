@@ -21,6 +21,7 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the intro and the 
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "./MetresOnly.jsx";
+import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
@@ -38,6 +39,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
   const [msg, setMsg, sayDone] = useKeptOutcome(scope, "dcip3dArray.done");
   const [job, setJob] = useState(null);
   const [made, setMade] = useKeptPane(scope, "dcip3dArray.made", null); // { resistivity: model, chargeability: model } of the last run
+  const [picture, setPicture] = useKeptPane(scope, "dcip3dArray.picture", null); // #5601
   const [against, setAgainst] = useState({ resistivity: "", chargeability: "" });
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   const running = job?.status?.state === "running";
@@ -55,7 +57,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
 
   const read = async (f) => {
     if (!f) return;
-    setReadMsg({ ok: true, text: tr("Reading {name}…", { name: f.name }) }); setPlan(null); setMade(null);
+    setReadMsg({ ok: true, text: tr("Reading {name}…", { name: f.name }) }); setPlan(null); setMade(null); setPicture(null);
     try {
       const text = await f.text();
       const p = parseElectrodeArrayText(text);
@@ -119,6 +121,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
         const models = {};
         for (const m of made) { addVoxelModelToTab(token, m.model); if (!models[m.field] || m.kind === "observed") models[m.field] = m.model; }
         setMade({ ...models, names: made.map((m) => m.model.name) });
+        setPicture(pictureOf(made)); // #5601
         const fit = result.phi_d / result.target;
         sayDone({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", {
           t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? tr(", chargeability {f}x", { f: (result.ip.phi_d / result.ip.target).toFixed(2) }) : "", cells: addedText(made, cut) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) }); // #5395
@@ -203,6 +206,7 @@ export default function Dcip3dArrayPanel({ numInput }) {
             </div>
           )}
           {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+          {picture && <BlockPicture {...picture} />}{/* #5601 */}
           {made && Object.keys(made).length > 0 && (
             <div style={{ marginTop: 10, borderTop: "1px solid var(--color-border)", paddingTop: 8 }}>
               <div style={{ fontSize: "var(--font-size-sm)", fontWeight: 600, color: "var(--color-text)" }}>{tr("Compare with a loaded model")}</div>

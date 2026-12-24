@@ -16,6 +16,7 @@ import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplac
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
 import { useKeptState, useKeptResult, setKept, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; setKept, useKeptResult: #5476
 import { useFarOffStations } from "./InversionFarOff.jsx"; // TASKS.csv #5600
+import { openAnomaly } from "../lib/inversionOpen.js"; // TASKS.csv #5601
 import { ChevronDown, ChevronRight, Activity, Square, Compass, Play, Gauge } from "./icons.js";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 2 — the inversion as steps
 import MoreFold from "./MoreFold.jsx";
@@ -442,6 +443,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           stops: method === "mag" ? spectrumStops(Math.max(0, vmin), colourTop) : divergingStops(absMax),
           colorMode: "continuous",
           supportCutoff: Number(adv.supportCutoff) || 0,
+          ...openAnomaly(vals), // TASKS.csv #5601 — opens with the anomalous part, not as a closed box
           // TASKS.csv #368 — what was actually applied: the bounds (the susceptibility default lower = 0 was
           // recorded as {}) and the base level removed from the data before inverting.
           params: { ...params, ...(result.direction ? { magnetisationDirection: { ...result.direction, declinationTrue: trueDeclination(result.direction.declinationGrid, p.meta.convergence), gridConvergence: p.meta.convergence, cellDirections: "per cell: inc (positive down), dec (grid north)" } } : {}), constraintsApplied: result.constraintsApplied || null, boundsApplied: result.boundsApplied || null, baseLevelRemoved: result.baseLevelRemoved || null, versions: result.versions, fit: { phiD: result.phi_d, target: result.target, chiFactor: verdict.chi, reachedTarget: result.reachedTarget, iterations: result.iterations, verdict: verdict.text }, localOrigin: result.localOrigin, generatedAt: new Date().toISOString(), runSeconds: Math.round(result.seconds) },

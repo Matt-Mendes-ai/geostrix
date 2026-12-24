@@ -132,7 +132,7 @@ test("#5395 a run that ends above its target is told apart, with the finer cell 
 
 test("#5395 a run that makes both shows the extrapolated block and hides the observed one, names as before", () => {
   const both = make(octree(), ["observed", "extrapolated"]);
-  assert.deepEqual(both.map((m) => [m.model.name, m.model.visible]), [["rho", false], ["rho, extrapolated to the model depth", undefined], ["ip", false], ["ip, extrapolated to the model depth", undefined]]);
+  assert.deepEqual(both.map((m) => [m.model.name, m.model.visible]), [["rho", false], ["rho, extrapolated to the model depth", undefined], ["ip", false], ["ip, extrapolated to the model depth", false]]); // #5601: one property shown at a time
   assert.equal(make(octree(), ["observed"])[0].model.visible, undefined); // alone, it is shown
   for (const file of ["Dcip3dPanel.jsx", "Dcip3dArrayPanel.jsx"]) assert.match(readFileSync(new URL(`../src/components/${file}`, import.meta.url), "utf8"), /voxObserved: true, voxExtrapolated: true/, file);
 });

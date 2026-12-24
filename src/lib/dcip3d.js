@@ -189,6 +189,7 @@ export function voxel3dModels(result, { cut, request, kinds = ["observed"], fiel
         min: lo, max: hi, stops: method === "dc" ? conductiveHotStops(lo, hi) : spectrumStops(0, hi), threshold: arrMin(v), rangeMax: arrMax(v),
         opacity: obs ? 0.85 : 0.6, supportCutoff: 0,
         ...(obs && kinds.includes("extrapolated") ? { visible: false } : {}), // #5395: with both, the filled block is the one shown
+        ...(out.length && out[0].field !== field ? { visible: false } : {}), // #5601: one property at a time, else they draw through each other
         params: obs ? { ...params, voxel: `${size}, cut at the depth of investigation (support ${cut}), smoothed over neighbouring columns`, interpretation: `${params?.interpretation || ""} ${SMOOTHING}`.trim() }
           : { ...params, supportCutoff: 0, voxel: `${size}, down to the model depth, not cut at the depth of investigation: below it the values are the inversion's extrapolation, not data`,
             interpretation: `One smooth 3D model fitting the readings to the stated uncertainty. The whole block down to the model depth is kept, including what the data do not see (support below the cut-off): there the values are the regularization's extrapolation, a prediction to test, not a measurement. ${SMOOTHING} Each cell keeps its support.` },

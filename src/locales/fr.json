@@ -17494,5 +17494,7 @@
   "1 station far off its neighbours:": "1 station s’écarte fortement de ses voisines :",
   "{n} stations far off their neighbours:": "{n} stations s’écartent fortement de leurs voisines :",
   "E {e}, N {n} ({d} nT)": "E {e}, N {n} ({d} nT)",
-  "Leave out of this run": "Exclure de ce calcul"
+  "Leave out of this run": "Exclure de ce calcul",
+  "Plan at elevation {z} m": "Vue en plan à l’altitude {z} m",
+  "West–east section, northing {y}": "Coupe ouest–est à l’ordonnée {y}"
 }

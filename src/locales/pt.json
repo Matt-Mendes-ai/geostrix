@@ -17494,5 +17494,7 @@
   "1 station far off its neighbours:": "1 estação lê muito diferente das vizinhas:",
   "{n} stations far off their neighbours:": "{n} estações leem muito diferente das vizinhas:",
   "E {e}, N {n} ({d} nT)": "E {e}, N {n} ({d} nT)",
-  "Leave out of this run": "Deixar fora desta execução"
+  "Leave out of this run": "Deixar fora desta execução",
+  "Plan at elevation {z} m": "Planta na cota {z} m",
+  "West–east section, northing {y}": "Seção oeste–leste no norte {y}"
 }

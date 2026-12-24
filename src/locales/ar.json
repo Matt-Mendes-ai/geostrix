@@ -17494,5 +17494,7 @@
   "1 station far off its neighbours:": "محطة واحدة تقرأ قيمة بعيدة جدًا عن جاراتها:",
   "{n} stations far off their neighbours:": "محطات تقرأ قيمًا بعيدة جدًا عن جاراتها: {n}",
   "E {e}, N {n} ({d} nT)": "E {e}، N {n} ({d} nT)",
-  "Leave out of this run": "استبعادها من هذا التشغيل"
+  "Leave out of this run": "استبعادها من هذا التشغيل",
+  "Plan at elevation {z} m": "مسقط أفقي عند المنسوب {z} م",
+  "West–east section, northing {y}": "مقطع غربي–شرقي عند الإحداثي الشمالي {y}"
 }
