@@ -100,7 +100,7 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
  * (the title block, the end names); taken points along the holes (covered as little as can be). A box never covers another box or an intercept, and
  * its leader never crosses another intercept. -> Map key -> { x, y, lead: [x, y] } — an item with no such place is left out
  */
-export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [], strict = false }) {
+export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [] }) {
   const solid = bodies.flatMap(insidePoints);
   const out = new Map(), used = [...avoid];
   for (const it of [...items].sort((a, b) => a.y - b.y)) {
@@ -115,7 +115,6 @@ export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [], 
       const line = densify([[it.x, it.y], lead], 5);
       if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
       const on = taken.filter((p) => inside(p, box)).length;
-      if (on && strict) continue;
       const crosses = taken.some(([px, py]) => Math.hypot(px - it.x, py - it.y) > 12 && line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 4));
       const cost = (on ? 1e5 + 6 * on : 0) + (crosses ? 60 : 0) + dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
       if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
@@ -247,4 +246,28 @@ export function nameSpot(rings, tw, th, taken = []) {
 export function clearLabels(labels) {
   const kept = [];
   return labels.filter((r) => !kept.some((k) => overlaps(k, r, 1)) && kept.push(r));
+}
+
+// The boxes of a crowded section: a grid above the ground, columns in the order of the holes, the best `items` first. A lower box drops its
+// leader straight to its interval; an upper one goes round through the gap beside its column, so no leader runs through a box.
+export function gridBoxes(items, { x, width, top, rowH, rows, gap = 8 }) {
+  const out = new Map();
+  if (!items.length || rows < 1) return out;
+  const bw = Math.max(...items.map((i) => i.w)), cols = Math.max(1, Math.floor((width + gap) / (bw + gap)));
+  const chosen = items.slice(0, cols * rows).sort((a, b) => a.x - b.x), used = Math.min(cols, chosen.length);
+  const step = used > 1 ? (width - bw) / (used - 1) : 0;
+  for (let c = 0; c < used; c++) {
+    const mine = chosen.slice(Math.round((c * chosen.length) / used), Math.round(((c + 1) * chosen.length) / used));
+    const left = used > 1 ? x + c * step : x + (width - bw) / 2;
+    const side = c === 0 ? 1 : -1; // the gap an upper leader goes down: the first column's right, else the column's left
+    if (side < 0) mine.reverse(); // the item nearest that gap goes on top: its leader stays outside the others
+    const floor = top + rows * rowH;
+    mine.reverse().forEach((it, k) => { // k = 0 is the lowest box of the column
+      const y = top + (rows - 1 - k) * rowH;
+      if (k === 0) { out.set(it.key, { x: left, y, lead: [Math.max(left + 12, Math.min(left + bw - 12, it.x)), y + it.h] }); return; }
+      const edge = side > 0 ? left + bw : left, gx = edge + side * k * 9, lead = [edge, y + it.h / 2];
+      out.set(it.key, { x: left, y, lead, via: [[gx, lead[1]], [gx, floor]] });
+    });
+  }
+  return out;
 }

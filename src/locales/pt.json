@@ -17565,5 +17565,6 @@
   "{a} and {b} cross: not filled": "{a} e {b} cruzam-se: sem preenchimento",
   "To the edge": "Até à borda",
   "{v} from {m}": "{v} desde {m}",
-  "{n} hole names not written": "{n} nomes de furos não escritos"
+  "{n} hole names not written": "{n} nomes de furos não escritos",
+  "from {m}": "desde {m}"
 }

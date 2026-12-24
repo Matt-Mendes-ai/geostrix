@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { tieStarterFurniture } from "../src/lib/layoutLinks.js";
 import { readFileSync } from "node:fs";
-import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges, nameSpot, clearLabels } from "../src/lib/sectionReport.js";
+import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges, nameSpot, clearLabels, gridBoxes } from "../src/lib/sectionReport.js";
 
 test("ends named by direction, round marks", () => {
   assert.deepEqual([compassName(70), compassName(250), compassName(-5)], ["ENE", "WSW", "N"]);
@@ -97,4 +97,18 @@ test("Report grades share their decimals; a Report picture adds no second scale 
   const view = { id: "i", type: "image", naturalW: 900, naturalH: 900, w: 500, h: 500, worldWidthAtCaptureM: 200 };
   assert.equal(tieStarterFurniture(els, view).length, 1);
   assert.equal(tieStarterFurniture(els, { ...view, barDrawn: true }).length, 0);
+});
+
+test("crowded section: a grid in the order of the holes, no leader through a box", () => {
+  const items = [500, 100, 300, 120, 520, 320, 700].map((x, i) => ({ key: i, x, y: 400, w: 200, h: 70 }));
+  const m = gridBoxes(items, { x: 0, width: 800, top: 0, rowH: 80, rows: 2 });
+  assert.equal(m.size, 6, "the first six, the best");
+  const boxes = [...m].map(([key, p]) => ({ key, x: p.x, y: p.y, w: 200, h: 70 }));
+  for (const [key, p] of m) {
+    const path = [p.lead, ...(p.via || []), [items[key].x, items[key].y]];
+    for (let i = 1; i < path.length; i++) for (let t = 0.01; t < 1; t += 0.01) {
+      const px = path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t, py = path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t;
+      assert.ok(!boxes.some((b) => b.key !== key && px > b.x && px < b.x + b.w && py > b.y && py < b.y + b.h), `leader ${key}`);
+    }
+  }
 });

@@ -17565,5 +17565,6 @@
   "{a} and {b} cross: not filled": "{a} et {b} se croisent : pas de remplissage",
   "To the edge": "Jusqu’au bord",
   "{v} from {m}": "{v} à partir de {m}",
-  "{n} hole names not written": "{n} noms de sondages non écrits"
+  "{n} hole names not written": "{n} noms de sondages non écrits",
+  "from {m}": "à partir de {m}"
 }
