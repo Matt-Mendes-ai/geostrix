@@ -17551,5 +17551,12 @@
   ", {n} counted whole (no usable {column})": "، {n} حُسبت كاملة (دون {column} صالح)",
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "تحقق من الأعمدة التي خمّنها GeoStrix؛ تؤخذ الأحجام المتروكة على «استنتاج» من التباعد بين المراكز.",
   "full": "كامل",
-  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "الدمج مناسب للمحتويات والكثافات، ولا معنى له للسمات المرمّزة مثل نوع صخر رقمي."
+  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "الدمج مناسب للمحتويات والكثافات، ولا معنى له للسمات المرمّزة مثل نوع صخر رقمي.",
+  "Working": "العمل",
+  "Switch to Working to draw.": "انتقل إلى العمل للرسم.",
+  "±{corridor} m from the line": "±{corridor} م من الخط",
+  "Drill hole": "ثقب حفر",
+  "Projected from further off": "مُسقَط من مسافة أبعد",
+  "Path assumed (no survey)": "مسار مفترض (دون مسح)",
+  "Section looking {look} ({az}°)": "مقطع باتجاه النظر {look} ({az}°)"
 }

@@ -1,0 +1,186 @@
+// TASKS.csv #5668 — the Report look of a cross-section: a figure for a report, from the same payload the working view draws.
+// Frame with elevations on both sides and eastings or northings on top, the ends named by direction, one stroke per hole with its name
+// along it and its depth at the end, a marker per pad, one title block with the key. Result boxes: #5669; filled geology: #5670.
+import React, { useEffect } from "react";
+import { t as tr } from "../lib/i18n.js";
+import { crsName } from "../lib/crsDefs.js";
+import { bearingText } from "../lib/layoutLinks.js";
+import { drawnZRange } from "../lib/sectionExtent.js";
+import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
+import { colors } from "../lib/theme.js";
+import { wrapText } from "../lib/figureFurniture.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify } from "../lib/sectionReport.js";
+
+const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb";
+
+export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale = 1, textFont, printing = false, printSpanM = null, contacts = [] }) {
+  const { holes = [], section, elevationProfile = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
+  const autoRef = React.useRef(null);
+  useEffect(() => { if (autoRef.current != null && vExagIn == null) onAutoVE?.(autoRef.current); });
+  if (!section) return null;
+  const ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
+  const W = 1100, PAD = Math.round(24 * ts), HEAD = Math.round(44 * ts);
+  const { ax, ay, bx, by } = section;
+  const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
+  const along = (x, y) => (x - ax) * ux + (y - ay) * uy;
+  const unitM = section.unitM || 1, unit = unitM === 1 ? "m" : "ft";
+
+  let minL = 0, maxL = len, minZ = Infinity, maxZ = -Infinity;
+  const inRun = (h, md) => !h.runs || h.runs.some(([a, b]) => md >= a && md <= b);
+  holes.forEach((h) => h.trace.forEach((p) => { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }));
+  if (!(section.lengthM > 0)) {
+    holes.forEach((h) => h.trace.forEach((p) => { if (!inRun(h, p.md)) return; const l = along(p.x, p.y); minL = Math.min(minL, l); maxL = Math.max(maxL, l); }));
+    const m = 0.02 * (maxL - minL); if (minL < 0) minL -= m; if (maxL > len) maxL += m;
+  }
+  if (printing && Number(printSpanM) > maxL - minL) { const c = (minL + maxL) / 2; minL = c - printSpanM / 2; maxL = c + printSpanM / 2; }
+  for (const p of elevationProfile || []) { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+  for (const c of contacts) for (const p of c.points) { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+  for (const h of plannedHoles) for (const p of h.trace) { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+  if (!Number.isFinite(minZ)) { minZ = 0; maxZ = 100; }
+  const z = drawnZRange(minZ, maxZ, section.zTop, section.zBottom);
+  const autoVE = defaultSectionVE(len, maxZ - minZ, typeof window !== "undefined" ? plotAspect(window.innerWidth, window.innerHeight) : null);
+  autoRef.current = autoVE;
+  const vExag = vExagIn ?? autoVE ?? 1;
+  minZ = z.minZ; maxZ = z.maxZ;
+
+  const hScale = (W - 2 * PAD) / (maxL - minL), vScale = hScale * vExag;
+  const plotH = Math.max(Math.round(260 * ts), Math.round((maxZ - minZ) * vScale));
+  const frame = { x: PAD, y: HEAD, w: W - 2 * PAD, h: plotH };
+  const sx = (l) => frame.x + (l - minL) * hScale;
+  const sz = (v) => frame.y + frame.h - (v - minZ) * vScale;
+  const P = (p) => [sx(along(p.x, p.y)), sz(p.z)];
+  const str = (pts) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  if (geomRef) geomRef.current = { hScale, span: maxL - minL, ve: vExag, fit: null };
+
+  const az = sectionAzimuth(section);
+  const step = niceStep((maxZ - minZ) * unitM, Math.max(2, Math.round(frame.h / (110 * ts))));
+  const rlOff = Number.isFinite(rlOffset) ? rlOffset : 0;
+  const zMarks = ticksIn((minZ + rlOff) * unitM, (maxZ + rlOff) * unitM, step).map((v) => ({ v, y: sz(v / unitM - rlOff) })).filter((m) => m.y > frame.y + fs(30) && m.y < frame.y + frame.h - 4);
+  const top = topMarks(section, minL, maxL);
+  const num = (v) => Math.round(v * unitM).toLocaleString("en-CA").replace(/,/g, " ");
+
+  // holes: solid where in the corridor, dashed where projected from further off, a pale sleeve where no survey says where it went
+  const drawn = holes.filter((h) => h.trace?.length > 1).map((h) => {
+    const at = (md) => {
+      const t = h.trace; let i = 1; while (i < t.length - 1 && t[i].md < md) i++;
+      const a = t[i - 1], b = t[i], f = b.md === a.md ? 0 : Math.max(0, Math.min(1, (md - a.md) / (b.md - a.md)));
+      return P({ x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), z: a.z + f * (b.z - a.z) });
+    };
+    const piece = (m0, m1) => [at(m0), ...h.trace.filter((p) => p.md > m0 && p.md < m1).map(P), at(m1)];
+    const pts = h.trace.map(P);
+    return { id: h.hole_id, pts, projected: !!h.runs, solid: h.runs ? h.runs.map(([a, b]) => piece(a, b)) : [pts], assumed: (h.assumed || []).map((s) => piece(s.from, s.to)), eoh: h.trace[h.trace.length - 1].md, collar: pts[0], at };
+  });
+  const planned = plannedHoles.filter((h) => h.trace?.length > 1).map((h) => ({ name: h.name, pts: h.trace.map(P) }));
+  const inFrame = ([x, y]) => x >= frame.x && x <= frame.x + frame.w && y >= frame.y && y <= frame.y + frame.h;
+  const pads = padGroups(drawn.filter((h) => inFrame(h.collar)).map((h) => ({ id: h.id, x: h.collar[0], y: h.collar[1] })));
+
+  // the hole's name along its trace, about three quarters down the part in the frame, always read left to right
+  const names = drawn.map((h) => {
+    const vis = densify(h.pts, 8).filter(inFrame);
+    if (vis.length < 2) return null;
+    const i = Math.min(vis.length - 2, Math.floor(vis.length * 0.72)), a = vis[i], b = vis[i + 1];
+    let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+    if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+    return { id: h.id, x: a[0], y: a[1], ang };
+  }).filter(Boolean);
+
+  // the title block: project, the side looked from, scale, north, projection and VE, key
+  const look = az - 90;
+  const corridor = section.corridor ? tr("±{corridor} m from the line", { corridor: Math.round(section.corridor * unitM) }) : null;
+  const facts = [project?.crsSet === false ? null : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), corridor].filter(Boolean);
+  const keys = [
+    ["hole", tr("Drill hole")],
+    drawn.some((h) => h.projected) && ["projected", tr("Projected from further off")],
+    drawn.some((h) => h.assumed.length) && ["assumed", tr("Path assumed (no survey)")],
+    planned.length && ["planned", tr("Planned hole")],
+    elevationProfile?.length > 1 && ["ground", tr("Ground surface")],
+    ...[...new Map(surfaceTraces.map((s) => [s.name, ["line", s.name, s.color]])).values()],
+    ...[...new Map(contacts.map((c) => [c.unit, ["line", c.unit, c.color]])).values()],
+  ].filter(Boolean).slice(0, 14);
+  const boxW = Math.round(330 * ts), rows = Math.ceil(keys.length / 2);
+  const boxH = fs(132) + rows * fs(19) + (project?.dataCredit ? fs(15) : 0);
+  const taken = [...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts)), ...surfaceTraces.flatMap((s) => s.segs.flatMap((g) => densify([[sx(g[0]), sz(g[1])], [sx(g[2]), sz(g[3])]])))];
+  const corner = titleCorner(taken, { w: boxW, h: boxH }, frame);
+  const bpos = corner || { x: frame.x + frame.w - boxW, y: frame.y + frame.h + 10 };
+  const H = frame.y + frame.h + PAD + (corner ? 0 : boxH + 10);
+  const barM = niceStep(boxW * 0.62 / hScale * unitM, 1), barPx = (barM / unitM) * hScale;
+  const bcx = bpos.x + boxW / 2 - fs(12);
+  const clip = "sectionReportPlot";
+
+  const keyMark = (kind, x, y, color) => {
+    const line = (stroke, width, dash) => <line x1={x} y1={y - fs(4)} x2={x + fs(24)} y2={y - fs(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
+    return kind === "hole" ? line(HOLE, 2.6) : kind === "projected" ? line(HOLE, 1.2, "5 4") : kind === "assumed" ? line("#c9d3df", 9) : kind === "planned" ? line(colors.planned, 2, "6 4")
+      : kind === "ground" ? line("#8a5a3b", 2) : line(color || INK, 2);
+  };
+
+  return (
+    <svg ref={svgRef} data-section-report="" direction="ltr" fontFamily={textFont} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "#ffffff" }}>
+      <defs><clipPath id={clip}><rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} /></clipPath></defs>
+      <rect x={frame.x} y={4} width={frame.w} height={frame.y + frame.h - 4} fill={SKY} />
+      {top.marks.filter((m) => sx(m.l) > frame.x + fs(50) && sx(m.l) < frame.x + frame.w - fs(50)).map((m) => (
+        <g key={m.value}>
+          <line x1={sx(m.l)} y1={4} x2={sx(m.l)} y2={4 + fs(12)} stroke={INK} strokeWidth="1.2" />
+          <text x={sx(m.l)} y={4 + fs(28)} textAnchor="middle" fontSize={fs(13)} fill={INK}>{`${num(m.value)} ${unit}${top.axis}`}</text>
+        </g>
+      ))}
+      <g clipPath={`url(#${clip})`}>
+        {surfaceTraces.map((s) => <path key={s.id} d={s.segs.map((g) => `M${sx(g[0]).toFixed(1)},${sz(g[1]).toFixed(1)}L${sx(g[2]).toFixed(1)},${sz(g[3]).toFixed(1)}`).join("")} stroke={s.color} strokeWidth="2" fill="none" strokeLinecap="round" />)}
+        {contacts.map((c) => <polyline key={c.id} points={str(c.points.map(P))} fill="none" stroke={c.color || INK} strokeWidth="1.8" />)}
+        {elevationProfile?.length > 1 && <polyline points={elevationProfile.map((p) => `${sx(p.d).toFixed(1)},${sz(p.z).toFixed(1)}`).join(" ")} fill="none" stroke="#8a5a3b" strokeWidth="2" />}
+        {drawn.map((h) => (
+          <g key={h.id}>
+            {h.assumed.map((seg, i) => <polyline key={`a${i}`} points={str(seg)} fill="none" stroke="#c9d3df" strokeWidth="9" strokeLinecap="round" />)}
+            {h.projected && <polyline points={str(h.pts)} fill="none" stroke={HOLE} strokeWidth="1.2" strokeDasharray="5 4" />}
+            {h.solid.map((seg, i) => <polyline key={i} points={str(seg)} fill="none" stroke={HOLE} strokeWidth="2.6" />)}
+            {(() => {
+              const e = h.pts[h.pts.length - 1], f = h.pts[h.pts.length - 2], d = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, u = [(e[0] - f[0]) / d, (e[1] - f[1]) / d];
+              return <>
+                <line x1={e[0] - u[1] * 8} y1={e[1] + u[0] * 8} x2={e[0] + u[1] * 8} y2={e[1] - u[0] * 8} stroke={HOLE} strokeWidth="2.6" />
+                <text x={e[0] + u[0] * fs(20)} y={e[1] + u[1] * fs(20) + fs(4)} textAnchor="middle" fontSize={fs(13)} fill={HOLE}>{`${num(h.eoh)} ${unit}`}</text>
+              </>;
+            })()}
+          </g>
+        ))}
+        {planned.map((h, i) => <g key={`p${i}`}><polyline points={str(h.pts)} fill="none" stroke={colors.planned} strokeWidth="2" strokeDasharray="6 4" /><text x={h.pts[h.pts.length - 1][0]} y={h.pts[h.pts.length - 1][1] + fs(15)} textAnchor="middle" fontSize={fs(12)} fill={colors.planned}>{h.name}</text></g>)}
+        {names.map((n) => <text key={n.id} transform={`rotate(${n.ang.toFixed(1)} ${n.x} ${n.y})`} x={n.x} y={n.y - fs(6)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK}>{n.id}</text>)}
+      </g>
+      {zMarks.map((m) => [frame.x, frame.x + frame.w - fs(26)].map((x, side) => (
+        <g key={`${m.v}-${side}`}>
+          <line x1={x} y1={m.y} x2={x + fs(26)} y2={m.y} stroke={INK} strokeWidth="1.4" />
+          <text x={side ? frame.x + frame.w - 4 : frame.x + 4} y={m.y - fs(5)} textAnchor={side ? "end" : "start"} fontSize={fs(12)} fill={INK}>{`${m.v.toLocaleString("en-CA").replace(/,/g, " ")} ${unit}`}</text>
+        </g>
+      )))}
+      {[[compassName(az + 180), frame.x + 6, "start"], [compassName(az), frame.x + frame.w - 6, "end"]].map(([t, x, anchor]) => <text key={anchor} x={x} y={frame.y + fs(16)} textAnchor={anchor} fontSize={fs(18)} fontWeight="700" fill={INK}>{t}</text>)}
+      {data.wrongPaths && wrapText(data.wrongPaths, Math.floor(frame.w / (0.56 * fs(12)))).map((line, i) => <text key={i} x={frame.x + frame.w / 2} y={frame.y + fs(36) + i * fs(15)} textAnchor="middle" fontSize={fs(12)} fill="#8a1c12">{line}</text>)}
+      {pads.map((p) => <circle key={p.ids[0]} cx={p.x} cy={p.y} r={p.ids.length > 1 ? 7 : 5} fill="#6ea8e8" stroke={INK} strokeWidth="1.8"><title>{p.ids.join(", ")}</title></circle>)}
+      <g data-title-block="">
+        <rect x={bpos.x} y={bpos.y} width={boxW} height={boxH} fill="#ffffff" stroke="#9fb4cf" />
+        <text x={bcx} y={bpos.y + fs(24)} textAnchor="middle" fontSize={fs(16)} fontWeight="700" fill={INK}>{(project?.name || title || tr("Cross-section")).slice(0, 34)}</text>
+        <text x={bcx} y={bpos.y + fs(44)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK}>{tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) })}</text>
+        {(() => {
+          const x0 = bcx - barPx / 2, y = bpos.y + fs(66);
+          return <g>
+            {[0, 1, 2, 3].map((i) => <rect key={i} x={x0 + (i * barPx) / 4} y={y} width={barPx / 4} height={fs(6)} fill={i % 2 ? "#ffffff" : INK} stroke={INK} />)}
+            <text x={x0} y={y - 4} textAnchor="middle" fontSize={fs(11)} fill={INK}>0</text>
+            <text x={x0 + barPx} y={y - 4} textAnchor="middle" fontSize={fs(11)} fill={INK}>{`${barM} ${unit}`}</text>
+          </g>;
+        })()}
+        {(() => {
+          // north as seen on a plan with the looked-at direction up the page
+          const nx = bpos.x + boxW - fs(20), ny = bpos.y + fs(36);
+          return <g>
+            <g transform={`rotate(${(-look).toFixed(1)} ${nx} ${ny})`}><path d={`M${nx} ${ny - fs(14)}L${nx - fs(6)} ${ny + fs(10)}L${nx} ${ny + fs(4)}L${nx + fs(6)} ${ny + fs(10)}Z`} fill={INK} /></g>
+            <text x={nx} y={bpos.y + fs(16)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK}>N</text>
+          </g>;
+        })()}
+        <text x={bpos.x + boxW / 2} y={bpos.y + fs(92)} textAnchor="middle" fontSize={fs(11)} fill={INK}>{facts.join(" · ")}</text>
+        <line x1={bpos.x + 10} y1={bpos.y + fs(104)} x2={bpos.x + boxW - 10} y2={bpos.y + fs(104)} stroke="#9fb4cf" />
+        {keys.map(([kind, label, color], i) => {
+          const x = bpos.x + 12 + (i % 2) * (boxW / 2), y = bpos.y + fs(124) + Math.floor(i / 2) * fs(19);
+          return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(30)} y={y} fontSize={fs(11)} fill={INK}>{String(label).slice(0, 22)}</text></g>;
+        })}
+        {project?.dataCredit && <text x={bpos.x + boxW / 2} y={bpos.y + boxH - fs(7)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{String(project.dataCredit).slice(0, 60)}</text>}
+      </g>
+    </svg>
+  );
+}

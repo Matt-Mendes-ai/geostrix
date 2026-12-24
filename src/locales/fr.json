@@ -17551,5 +17551,12 @@
   ", {n} counted whole (no usable {column})": ", {n} comptés entiers (sans {column} utilisable)",
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "Vérifiez les colonnes devinées par GeoStrix ; les tailles laissées sur « déduire » viennent de l'espacement des centroïdes.",
   "full": "plein",
-  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fusionner convient aux teneurs et aux densités, pas aux attributs codés, comme un type de roche numérique."
+  "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fusionner convient aux teneurs et aux densités, pas aux attributs codés, comme un type de roche numérique.",
+  "Working": "Travail",
+  "Switch to Working to draw.": "Passez en Travail pour dessiner.",
+  "±{corridor} m from the line": "±{corridor} m de la ligne",
+  "Drill hole": "Sondage",
+  "Projected from further off": "Projeté de plus loin",
+  "Path assumed (no survey)": "Trajectoire supposée (sans levé)",
+  "Section looking {look} ({az}°)": "Coupe vue vers {look} ({az}°)"
 }
