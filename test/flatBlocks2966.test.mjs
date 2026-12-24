@@ -35,7 +35,7 @@ test("#2966 a shell of a block model's range: its own cells, and the cells' volu
   const kept = shellCellsVolume({ ...shell, params: { ...shell.params, largestBodyOnly: true, keptShareOfRange: 0.9 } });
   assert.ok(Math.abs(kept.volumeM3 - 4649 * 400 * 0.9) < 1e-6 && kept.cells === Math.round(4649 * 0.9), "the largest body only");
   const vs = fs.readFileSync(new URL("../src/lib/voxelShell.js", import.meta.url), "utf8");
-  assert.match(vs, /cellsInside\+\+; cellVolumeM3 \+= c\.dx \* c\.dy \* c\.dz;/, "the shell saves the cells' total volume");
+  assert.match(vs, /cellsInside\+\+; cellVolumeM3 \+= blockVolume\(c\);/, "the shell saves the cells' total volume");
 });
 
 test("#2966 the pane: the height field, the shell's own cells by default, the three volumes said", () => {

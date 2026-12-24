@@ -66,7 +66,7 @@ export default [
     keys: ["Block models in the formula", "Formula"],
     strip: ["Fine-tune…: Block calculator…", "Formula: Zn + 0.8 * Pb", "Calculate, then name and unit"],
     summary: "Makes a new block model from a formula over models on the same blocks, such as a zinc equivalent, in three steps: Models, Formula and Result. A block missing an input is left out, not zeroed.",
-    more: "The result is added as an ordinary block model, a snapshot that does not change when its inputs do. It is not a resource or reserve figure: its output is for colouring, filtering and comparing.",
+    more: "The result is added as an ordinary block model, a snapshot that does not change when its inputs do. A partial block stays partial; where the inputs' filled shares differ, the smallest is used. It is not a resource or reserve figure: its output is for colouring, filtering and comparing.",
     notFor: [
       "It estimates nothing: it combines models already on identical blocks.",
     ],

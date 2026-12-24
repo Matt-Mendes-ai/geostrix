@@ -37,7 +37,7 @@ const D = {
   BlockCalculatorModal: { steps: ["models", "formula", "result"], help: true,
     reach: ["setInputs((cur) => cur.map((y) => (y.key === x.key ? { ...y, var: v } : y)))", "setInputs((cur) => cur.filter((y) => y.key !== x.key))", "add([m])", "add(set)", "setFormula(e.target.value)", "onClick: run, disabled: !ready",
       "acRef.current?.abort()", "setName(e.target.value)", "setUnit(e.target.value)", "setLikeFirst(e.target.checked)", "onClick: addModel, disabled: !canAdd", 'openHelp("block-calculator")', "error={error}", "disabled: !namesOk"],
-    seen: { result: ["blocks left out: a model has no value there.", "blocks left out: no number there", "It is a snapshot: it does not change when its inputs do.", "State the unit of the new value first"] } },
+    seen: { result: ["blocks left out: no value in a model.", "blocks left out: no number there", "It is a snapshot: it does not change when its inputs do.", "State the unit of the new value first"] } },
 };
 
 for (const [f, d] of Object.entries(D)) {

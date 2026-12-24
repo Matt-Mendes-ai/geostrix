@@ -119,5 +119,5 @@ test("#1992 routes: .pl as boundaries, .ts / .gp as solids and .vs to Geophysics
   assert.match(geo, /accept="\.xyz,\.fld,\.bse,\.txt,\.gpx,\.wpt,\.dfn,\.dat,\.vs"/);
   assert.match(geo, /const columns = \["X", "Y", "Z", \.\.\.props/);
   // #1990 / #1992: files this drop read are not also listed as 'Not imported'
-  assert.match(geo, /laz\|vs\)\$\/i\.test\(f\.name\) && !\(\/\\\.\(dfn\|dat\)\$\/i\.test\(f\.name\) && gdfPair\(files\)\)/);
+  assert.match(geo, /laz\|vs\)\$\/i\.test\(f\.name\) && !gdfs\.includes\(f\)/);
 });
