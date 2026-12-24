@@ -11,7 +11,7 @@ import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyNam
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
 import { blockAt } from "../lib/repeatedBlocks.js"; // TASKS.csv #5549
-import { guessBlockModelMapping, numericColumns, importBlockModelAttrs } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
+import { guessBlockModelMapping, numericColumns, importBlockModelAttrs, isStamped } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
 import { parseTableFile, toExportCsv, skipPreamble } from "../lib/tabular.js"; // TASKS.csv #444; toExportCsv: #1094; skipPreamble: #1666
 import { guessGeophysColumns, guessXyColumns, rowsToGeophysPoints, isGpsAltitudeName } from "../lib/geophysColumns.js"; // TASKS.csv #484; guessXyColumns: #4233; isGpsAltitudeName: #4239
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
@@ -2324,11 +2324,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setVoxelError({ info: false, text: tr("\"{name}\" is {v} MB, too large for the block-model CSV reader. Import it as UBC (.msh + .mod) or OMF, which are streamed and reduced.", { name: file.name, v: (file.size / 1e6).toFixed(0) }) });
       return;
     }
-    parseTableFile(file) // TASKS.csv #444 — comma decimals (Datamine/Micromine exports on a European locale) + encoding fallback
-      .then((t) => {
+    Promise.all([parseTableFile(file), file.slice(0, 1000).text()]) // TASKS.csv #444 — comma decimals (Datamine/Micromine exports on a European locale) + encoding fallback; the head: #5643 (our own stamp)
+      .then(([t, head]) => {
         // TASKS.csv #410 — confirm the columns first (BlockModelMappingModal) instead of fixed synonyms.
         if (!t.rows.length) { setVoxelError({ info: false, text: tr("{name}: no rows.", { name: file.name }) }); return; }
-        setBmPending({ file, fileName: file.name, rows: t.rows, headers: t.headers, numeric: numericColumns(t.headers, t.rows), guess: guessBlockModelMapping(t.headers, t.rows), note: t.note });
+        setBmPending({ file, fileName: file.name, rows: t.rows, headers: t.headers, numeric: numericColumns(t.headers, t.rows), guess: guessBlockModelMapping(t.headers, t.rows, { stamped: isStamped(head) }), note: t.note });
       })
       .catch((err) => setVoxelError({ info: false, ...readFailure([{ file: file, error: err }]) }));
   };
@@ -2358,8 +2358,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const results = await blockModelAttrsAsync(p, base, mapping, attrs).catch((e) => { job.end(); throw e; });
     if (!(await landed(job))) { setVoxelError(null); return; } // TASKS.csv #3953 — into the project it started in
     job.end();
-    let refused = false; // #5549
-    results.forEach(({ attr, empty, repeats, raw: rawCount, badRows, inferred, air, guessed, logMean, cells, factors, sourceM3, mergedM3 }) => {
+    let refused = false, clash = false; // #5549; #5643
+    results.forEach(({ attr, empty, repeats, raw: rawCount, badRows, part, inferred, air, guessed, logMean, cells, factors, sourceM3, mergedM3 }) => {
       if (empty) { msgs.push(tr("{attr}: no usable rows (x/y/z and {attr} all need numbers).", { attr })); return; }
       if (repeats?.differ) { refused = true; msgs.push(tr("{attr} not loaded: {n} block(s) listed twice with different values (first at {p}).", { attr, n: repeats.differ.toLocaleString(), p: blockAt(repeats.at) })); return; } // TASKS.csv #5549
       const { min, max } = cellValueRange(cells);
@@ -2368,19 +2368,23 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const ramp = propertyRamp(guessed); // #1788 — resistivity low = red
       addVoxelModel({ name: `${base} (${attr})`, source: "csv", cells, min, max, ...(guessed ? { property: guessed } : {}), ...(logColours ? { stops: logStops(min, max, ramp?.anchors || SEQUENTIAL_ANCHORS), colorMode: "continuous", logScale: true, ...(ramp?.palette ? { palette: ramp.palette } : {}) } : {}) });
       let m = farNote(cells) + tr("{attr}: {n} block(s)", { attr, n: cells.length.toLocaleString() }); // far: #1427
+      // TASKS.csv #5643 — the partial blocks read, those that could not be, and two columns that disagree
+      if (part?.partial) m += tr(", {n} partial", { n: part.partial.toLocaleString() });
+      if (part?.bad) m += tr(", {n} counted whole (no usable {column})", { n: part.bad.toLocaleString(), column: part.column });
+      if (part?.clash) { clash = true; m += tr(", COVERAGE and VOLUME_M3 differ in {n} ({column} used)", { n: part.clash.toLocaleString(), column: part.column }); }
       if (air) m += tr(", {n} block(s) at {v} (the value this model uses for air above the ground) left out", { n: air.count.toLocaleString(), v: Number(air.value).toExponential(2) }); // #1662
       if (logColours) m += tr(", log-spaced colours (the values span {d} decades)", { d: Math.log10(max / min).toFixed(1) });
       if (guessed) m += tr(", values read as {p} from the name (change it under Values are)", { p: tr(guessed) }); // #1786
       if (factors) m += tr(" ({raw} merged {fx}×{fy}×{fz} to fit the {budget}-cell budget — volume-weighted means)", { raw: rawCount.toLocaleString(), fx: factors.fx, fy: factors.fy, fz: factors.fz, budget: effectiveMaxCells.toLocaleString() });
       if (factors && logMean) m += tr(", merged on the logs (geometric means: a log-normal property)"); // #1785
       // TASKS.csv #943 — merged blocks are full cells: where the model did not fill them, they are larger than it
-      if (factors && mergedM3 > sourceM3 * 1.005) m += tr(". The merged blocks cover {pct}% more volume than the model's own ({src} m³); each keeps its true share (COVERAGE, VOLUME_M3): take volume and tonnage from those", { pct: (((mergedM3 - sourceM3) / sourceM3) * 100).toFixed(0), src: fig(Math.round(sourceM3).toLocaleString()) });
+      if (factors && mergedM3 > sourceM3 * 1.005) m += tr(". The merged blocks cover {pct}% more volume than the model's own ({src} m³): each keeps its true share (COVERAGE)", { pct: (((mergedM3 - sourceM3) / sourceM3) * 100).toFixed(0), src: fig(Math.round(sourceM3).toLocaleString()) });
       if (badRows) m += tr(", {n} row(s) without numbers skipped", { n: badRows.toLocaleString() });
       if (repeats) m += tr(", {n} repeated row(s) counted once", { n: repeats.same.toLocaleString() }); // #5549
       msgs.push(m + ".");
       if (inferred && msgs.length === 1) msgs.push(tr("Block size inferred from centroid spacing: {v} — check it matches the model.", { v: ["dx", "dy", "dz"].map((k) => (inferred[k] != null ? (inferred[k].variable ? `${k} ${+inferred[k].min.toFixed(3)}–${+inferred[k].max.toFixed(3)} (${tr("variable")})` : `${k} ${+inferred[k].min.toFixed(3)}`) : null)).filter(Boolean).join(", ") })); // variable widths: #1662
     });
-    setVoxelError({ info: !refused, text: tr("Imported \"{fileName}\": {msgs}{v}", { fileName: p.fileName, msgs: msgs.join(" "), v: p.note ? ` ${p.note.trim()}` : "" }) });
+    setVoxelError({ info: !refused && !clash, text: tr("Imported \"{fileName}\": {msgs}{v}", { fileName: p.fileName, msgs: msgs.join(" "), v: p.note ? ` ${p.note.trim()}` : "" }) });
   };
   // Plain loop, not Math.min(...vals)/Math.max(...vals) — a large geophysics point cloud (real
   // airborne survey exports easily run into hundreds of thousands of points) can exceed the JS
@@ -3741,7 +3745,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       </div>
 
       {bmPending && (
-        <BlockModelMappingModal fileName={bmPending.fileName} headers={bmPending.headers} numeric={bmPending.numeric} rowCount={bmPending.rows.length}
+        <BlockModelMappingModal fileName={bmPending.fileName} headers={bmPending.headers} rows={bmPending.rows} numeric={bmPending.numeric} rowCount={bmPending.rows.length}
           guess={bmPending.guess} maxCells={effectiveMaxCells} onImport={importMappedBlockModel} onClose={() => setBmPending(null)} />
       )}
       <SidebarResizeHandle width={sidebarWidth} onResize={setSidebarWidth} />

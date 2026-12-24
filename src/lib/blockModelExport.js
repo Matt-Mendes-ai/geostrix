@@ -245,7 +245,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   if (model.exportExtraNote) lines.push(model.exportExtraNote); // #3014 part c — the set's columns
   if (derivedValue(model)) lines.push(`Values: ${vname}${valueUnit(model) ? ` in ${valueUnit(model)}` : " (no unit)"}`); // #1026
   else if (p.unit) lines.push(`Values: ${vname} in ${p.unit}${p.capValue != null ? `; cap ${p.capValue} ${p.capUnit || p.unit}` : ""}`); // #529
-  if ((model.cells || []).some((c) => Number.isFinite(c.coverage))) lines.push("COVERAGE: the share of each block filled by the imported model's own blocks (blocks were merged on import to fit the cell budget)" + (figuresOff() ? `. ${WITHHELD}.` : "; VOLUME_M3 = COVERAGE x the block size. Take volume and tonnage from VOLUME_M3, not from the block size.")); // #943
+  if ((model.cells || []).some((c) => Number.isFinite(c.coverage))) lines.push("COVERAGE: the share of each block the model fills (a partial block, or blocks merged on import to fit the cell budget)" + (figuresOff() ? `. ${WITHHELD}.` : "; VOLUME_M3 = COVERAGE x the block size. Take volume and tonnage from VOLUME_M3, not from the block size.")); // #943
   if ((model.cells || []).some((c) => typeof c.support === "string")) lines.push(`SUPPORT_CODE: ${Object.entries(SUPPORT_CODES).map(([k, v]) => `${v} = ${k}`).join(", ")}`);
   if ((model.cells || []).some((c) => c.oneSided === true)) lines.push("ONE_SIDED: 1 = the drill holes within the search are all on one side of the block; a grade-tonnage table of interpolated blocks leaves it out"); // #5522
   Object.entries(p).forEach(([k, v]) => {
