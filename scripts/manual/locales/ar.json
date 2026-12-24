@@ -169,7 +169,7 @@
  "{n} tool": "أداة واحدة",
  "Plot one hole's log": "رسم سجل ثقب واحد",
  "Sample: six made-up holes, as five CSV files. They are for testing, not real data.": "العيّنة: ستة ثقوب مُختلَقة في خمسة ملفات CSV. هي للتجربة وليست بيانات حقيقية.",
- "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.": "نزّل ملفات التدريب وفُكّ ضغطها في أي مكان. هي collars.csv وsurvey.csv وlitho.csv وalt.csv وassay_wide.csv؛ وملفاتك تعمل بالطريقة نفسها. ثم اضغط «جديد» في الشريط العلوي لبدء مشروع فارغ.",
+ "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project, and press Close on the window that opens.": "نزّل ملفات التدريب وفُكّ ضغطها في أي مكان. هي collars.csv وsurvey.csv وlitho.csv وalt.csv وassay_wide.csv؛ وملفاتك تعمل بالطريقة نفسها. ثم اضغط «جديد» في الشريط العلوي لبدء مشروع فارغ، ثم اضغط إغلاق في النافذة التي تفتح.",
  "Download the practice files (zip, 5 files)": "تنزيل ملفات التدريب (zip، 5 ملفات)",
  "The Geochem ribbon and sidebar before any assays are loaded, with Assays ringed.": "شريط Geochem واللوحة الجانبية قبل تحميل أي تحاليل، مع تمييز Assays.",
  "The Geochem sidebar saying 955 intervals and 13 elements, above a chart of gold against silver.": "اللوحة الجانبية في Geochem تُظهر 955 فاصلًا و13 عنصرًا، فوق مخطط للذهب مقابل الفضة.",

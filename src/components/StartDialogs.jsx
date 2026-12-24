@@ -308,6 +308,6 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     ) },
   ];
   return <StepDialog title={heading} onClose={onClose} steps={flow} at={step - 1} onAt={(i) => (i === 1 ? next() : setStep(1))} width="min(560px, calc(100vw - 32px))" zIndex={Z} cancelLabel={tr("Close")}
-    help={<DialogHelpCard page="first-project" lines={[tr("No terrain? GeoStrix can make one.")]} />}
+    help={<DialogHelpCard page="your-own-files" lines={[tr("No terrain? GeoStrix can make one.")]} />}
     overlayProps={{ "data-start-dialog": step, onDragOver: (e) => { e.preventDefault(); e.stopPropagation(); }, onDrop: (e) => { e.preventDefault(); e.stopPropagation(); } }} />;
 }

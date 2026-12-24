@@ -46,7 +46,7 @@ test("'Use instead' chips: the plan's routes, each a link to a page that exists"
 test("a step strip only where the walk-through was in view (not folded) in the page as it was", () => {
   const strip = (id) => pageById(id).strip;
   assert.deepEqual(strip("first-project"), ["Open Macpass", "All tools", "Data QC", "Open Geochem"]); // #4335: All tools before Data QC
-  assert.deepEqual(strip("your-own-files"), ["New Project", "Add data", "Assays", "Save"]); // #4336
+  assert.deepEqual(strip("your-own-files"), ["New Project", "Drop files", "Done", "Save"]); // #4336; the window's steps: #5656
   assert.deepEqual(strip("export-formats"), ["Open Macpass", "Export tables", "Read provenance.txt", "Export OMF", "Read the message"]); // #4337
   assert.deepEqual(strip("help-start"), ["Open a sample", "All tools", "Click the ?"]); // #4430
   assert.deepEqual(strip("view-basics"), ["Open Macpass", "Drag, then scroll", "Press Top"]); // #4343
