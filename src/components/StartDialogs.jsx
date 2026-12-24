@@ -258,7 +258,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     { key: "data", label: noDrill ? tr("Your data") : tr("Your drilling"), primary: { label: tr("Done: show my project"), onClick: finish, attrs: { "data-start-done": "" } }, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
           <DropArea busy={false} multiple onFiles={importFiles} picture={noDrill ? "map" : "holes"}
-            label={noDrill ? tr("Drop maps, samples, pictures or geophysics here. GeoStrix sorts them.") : tr("Drop all your files here at once. GeoStrix works out which is which.")} />
+            label={noDrill ? tr("Drop maps, samples, pictures or geophysics here.") : tr("Drop all your files here at once.")} />
           {unplaced.map((u) => (
             <div key={u.files[0].name + u.files[0].size} data-start-unplaced="" style={{ marginTop: 8, padding: 8, border: "1px solid var(--color-warn-border)", borderRadius: 6 }}>
               {u.needs ? <b>{u.text}</b> : <><b>{tr("What is this?")}</b> <span style={small}>{u.text}</span></>}

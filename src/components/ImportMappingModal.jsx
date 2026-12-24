@@ -283,7 +283,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           <span style={{ flex: 1 }}>{tr(optionLooks === 1 ? "One thing needs a look before you import." : "{n} things need a look before you import.", { n: optionLooks })}</span>
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(1)}>{tr("Options")}</button></div>}
               {missingRequired.length > 0 && (
-                <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>{tr(missingRequired.length === 1 ? "Map the required field above:" : "Map the required fields above:")}{" "}{missingRequired.map((f) => tr(f.label)).join(", ")}
+                <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-icon)" }}>
                   {/* TASKS.csv #2165 — which column names were looked for: the file's own name for it is then easy to spot (or it is not this kind of table) */}
                   {missingRequired.filter((f) => f.aliases?.length).map((f) => <div key={f.key} style={{ color: "var(--color-text-muted)" }}>{tr("{field}: no column matched; the names looked for are {names}.", { field: tr(f.label), names: f.aliases.slice(0, 10).join(", ") + (f.aliases.length > 10 ? ", …" : "") })}</div>)}
                 </div>
