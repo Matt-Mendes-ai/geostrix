@@ -77,15 +77,17 @@ export function reportIntercepts(points, rule = null) {
   const second = rule?.includeCutoff !== "" && Number.isFinite(inc) && inc > rows[0].cutoff ? inc : null;
   const highs = second == null ? [] : sectionIntercepts(mine, { ...opts, minLength: 0, cutoffs: { [sym]: second } }); // #4185: not the parent's Min length
   const E = 1e-6;
+  const digits = (t) => (t.match(/@ ≥?[\d,]+\.(\d+)/)?.[1] || "").length, dec = Math.min(2, Math.max(0, ...[...rows, ...highs].map((r) => digits(r.text))));
+  const even = (r) => (digits(r.text) < dec ? { ...r, text: r.text.replace(/(@ ≥?)([\d,]+(?:\.\d+)?)/, (_, at, v) => `${at}${Number(v.replace(/,/g, "")).toFixed(dec)}`) } : r);
   return {
     sym, unit: rows[0].unit, cutoff: rows[0].cutoff, includeCutoff: second, dilution: opts.dilution,
-    rows: rows.map((r) => ({ ...r, including: highs.filter((h) => h.hole_id === r.hole_id && h.from >= r.from - E && h.to <= r.to + E && !(Math.abs(h.from - r.from) < E && Math.abs(h.to - r.to) < E)) })),
+    rows: rows.map((r) => ({ ...even(r), including: highs.map(even).filter((h) => h.hole_id === r.hole_id && h.from >= r.from - E && h.to <= r.to + E && !(Math.abs(h.from - r.from) < E && Math.abs(h.to - r.to) < E)) })),
   };
 }
 
 const withinRing = (x, y, r) => r.reduce((c, [ax, ay], i) => { const [bx, by] = r[(i + r.length - 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !c : c; }, false);
 // points all over a drawn body [[x, y]] px, so a box cannot sit on it
-function insidePoints(r) {
+export function insidePoints(r) {
   const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]), out = densify([...r, r[0]], 6);
   for (let x = Math.min(...xs); x <= Math.max(...xs); x += 8) for (let y = Math.min(...ys); y <= Math.max(...ys); y += 8) if (withinRing(x, y, r)) out.push([x, y]);
   return out;
@@ -112,7 +114,8 @@ export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [] }
       const lead = [right ? box.x : box.x + box.w, Math.max(box.y + 6, Math.min(box.y + box.h - 6, it.y))];
       const line = densify([[it.x, it.y], lead], 5);
       if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
-      const cost = dx + Math.abs(dy) + 6 * taken.filter((p) => inside(p, box)).length - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
+      const on = taken.filter((p) => inside(p, box)).length;
+      const cost = (on ? 1e5 + 6 * on : 0) + dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
       if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
     }
     if (!best) continue;
@@ -213,6 +216,12 @@ export function closedRings(segs, tol = 0.01) {
   return rings;
 }
 
+// how wide the shape is level with (x, y)
+function chord(r, x, y) {
+  const xs = r.flatMap(([ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) ? [ax + ((y - ay) * (bx - ax)) / (by - ay)] : []; });
+  return Math.max(0, Math.min(...xs.filter((v) => v >= x), 1e9) - Math.max(...xs.filter((v) => v <= x), -1e9));
+}
+
 // where a unit's name goes: inside its shape [[x, y]] px, level if it fits and else turned, covering as little of the holes and marks (taken) as can be
 export function nameSpot(rings, tw, th, taken = []) {
   let best = null;
@@ -223,7 +232,7 @@ export function nameSpot(rings, tw, th, taken = []) {
       for (let i = 1; i < 16; i++) for (let j = 1; j < 12; j++) {
         const x = x0 + ((x1 - x0) * i) / 16, y = y0 + ((y1 - y0) * j) / 12, box = { x: x - w / 2, y: y - h / 2, w, h };
         if (![[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].every(([cx, cy]) => withinRing(cx, cy, r))) continue;
-        const cost = (turn ? 1000 : 0) + 1000 * taken.filter((p) => inside(p, box)).length + Math.abs(x - (x0 + x1) / 2) + Math.abs(y - (y0 + y1) / 2);
+        const cost = (turn ? 1000 : 0) + 1000 * taken.filter((p) => inside(p, box)).length + (Math.abs(x - (x0 + x1) / 2) + Math.abs(y - (y0 + y1) / 2)) / 2 - chord(r, x, y);
         if (!best || cost < best.cost) best = { cost, x, y, turn, tw: w, th: h };
       }
     }

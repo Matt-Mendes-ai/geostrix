@@ -1,6 +1,7 @@
 // TASKS.csv #5668 — the Report look of a section: compass ends, marks along the top, pads, where the title block goes. Made-up numbers.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { tieStarterFurniture } from "../src/lib/layoutLinks.js";
 import { readFileSync } from "node:fs";
 import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges, nameSpot, clearLabels } from "../src/lib/sectionReport.js";
 
@@ -89,4 +90,11 @@ test("a unit's name sits inside its shape, off the holes, turned where it only f
 
 test("crowded labels: each kept only clear of those before it", () => {
   assert.deepEqual(clearLabels([{ k: 1, x: 0, y: 0, w: 10, h: 5 }, { k: 2, x: 5, y: 1, w: 10, h: 5 }, { k: 3, x: 20, y: 0, w: 10, h: 5 }]).map((r) => r.k), [1, 3]);
+});
+
+test("Report grades share their decimals; a Report picture adds no second scale bar", () => {
+  const els = [{ id: "scale", type: "scale", meters: 100 }];
+  const view = { id: "i", type: "image", naturalW: 900, naturalH: 900, w: 500, h: 500, worldWidthAtCaptureM: 200 };
+  assert.equal(tieStarterFurniture(els, view).length, 1);
+  assert.equal(tieStarterFurniture(els, { ...view, barDrawn: true }).length, 0);
 });
