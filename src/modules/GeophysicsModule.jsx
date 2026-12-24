@@ -154,6 +154,7 @@ import { clampCellBudget, MIN_CELL_BUDGET, MAX_BLOCK_MODEL_BUDGET } from "../lib
 import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { sniffTable, estimateRows, streamTableRows, streamXyzRows, headText } from "../lib/streamTable.js"; // TASKS.csv #1351
 import { parseDfn, parseGdfText, streamGdfRows, gdfPair } from "../lib/asegGdf.js"; // TASKS.csv #1990 — ASEG-GDF2
+import { readEach } from "../lib/surveyPicks.js"; // TASKS.csv #5665
 import { useSetTaskProgress } from "../lib/store.jsx"; // TASKS.csv #1351
 // TASKS.csv #1351 — a point-survey CSV over this size is streamed and thinned on the way in instead of read whole
 const STREAM_FROM_BYTES = 150e6;
@@ -1857,11 +1858,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       { const r = tableRefusal(files[0].name, columns, parsedRows, "point", text); if (r) { setXyzError({ info: false, text: r }); return; } } // TASKS.csv #3804 — the several-files route refuses a multi-channel EM file too
       const g = guessXyzChannels(columns, parsedRows);
       if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; } // #3737
+      // TASKS.csv #5665 — each file's day read under its own name: a failure here was blamed on the first file. #4938 — once, for the preview and the import
+      const days = await readEach(files, async (f) => [f.name, roverDate(await f.slice(0, 16384).text(), f.name)]);
+      if (days.failed.length) { setXyzError({ info: false, ...readFailure(days.failed) }); return; }
       const bytes = files.reduce((a, f) => a + f.size, 0), estimate = Math.round((parsedRows.length / Math.max(1, files[0].size)) * bytes);
       const { x: gx, y: gy } = xyGuess(columns, parsedRows, headerless); /* #4233 */ // TASKS.csv #3364; #3737 — headerless: Column 1, 2 — the first file's one column left is the Value, as the single-file picker does since #3208
       setXyzPending({ fileName: files[0].name, columns, rows: parsedRows, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), parsedRows), header: gemHeaderInfo(text), headerEpsg: gemHeaderEpsg(text), ...cleaningDefaults(columns) /* #1583 */,
         batch: { files, gpsFiles, estimate, keepEvery: suggestKeepEvery(estimate, 100000, (layers.geophys_pts || []).length), timeCol: columns.find((c) => /^time$/i.test(c)) || columns.find((c) => /time/i.test(c)) || null, bases: [],
-          dates: Object.fromEntries(await Promise.all(files.map(async (f) => [f.name, roverDate(await f.slice(0, 16384).text(), f.name)]))) /* #4938 — each file's day, once, for the preview and the import */ } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
+          dates: Object.fromEntries(days.values) } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
     } catch (err) {
       // TASKS.csv #3737 — every file of the drop gets its own line, not only the first
       const bad = [{ name: files[0].name, message: err.message }];
