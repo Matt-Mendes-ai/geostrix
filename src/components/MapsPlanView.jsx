@@ -32,6 +32,7 @@ import { terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #4290 (
 import { planElevation } from "../lib/drapeElevation.js"; // TASKS.csv #4288 — a drawn boundary's level when there is no terrain
 import { surveysOnPlan, surveyOutlineBoundary, ringArea, surveyViewPoints, nearestSurveyReading, lineLabelPoints } from "../lib/planSurveys.js"; // #4276: thinned per view, line names, the reading under the cursor // TASKS.csv #3342 — the point surveys on the plan
 import { drawCallouts } from "../lib/collarCallouts.js"; // TASKS.csv #3397 — holes from one pad: one ring and a callout listing them
+import { clippedEnds } from "../lib/legendScale.js"; // TASKS.csv #5594
 import { contourLabelSpots } from "../lib/contourLabels.js"; // TASKS.csv #3505 — the index contours' levels on the plan
 import { collarSpacing, dotStyle, dotsInView, drawDots, polylineInView, drawShapedDots, dotKey, SIZE_SCALE, shapePath } from "../lib/planDots.js"; // TASKS.csv #2988 / #2989
 import HoleValueGridPanel from "./HoleValueGridPanel.jsx"; // TASKS.csv #2658
@@ -788,6 +789,7 @@ function FigureLegend({ f, chip }) {
   // TASKS.csv #4846 — a grid in typed classes: its classes, one swatch each (the stops are two per class), not a ramp
   const breaks = f.r.colourStyle?.stretch === "classes" ? [...new Set((f.r.colourStyle.breaks || []).filter(Number.isFinite))].sort((a, b) => a - b) : [];
   const classes = breaks.length && stops.length === 2 * (breaks.length + 1) ? breakLabels(breaks, unit).map((l, i) => [l, stops[2 * i].color]) : null;
+  const ends = clippedEnds(f.r, stops[0].value, stops[stops.length - 1].value); // TASKS.csv #5594 — the grid goes past the bar's end
   return (
     <div style={{ ...chip, left: 10, bottom: 52, maxWidth: 300, display: "flex", flexDirection: "column", gap: 4, lineHeight: 1.35 }} aria-label={tr("Figure legend")}>
       <span style={{ fontWeight: 700 }}>{f.r.name}</span>
@@ -795,7 +797,7 @@ function FigureLegend({ f, chip }) {
       {classes ? classes.map(([l, c]) => <span key={l} data-figure-class="" style={{ fontSize: "var(--font-size-xs)", display: "flex", alignItems: "center", gap: 5, fontVariantNumeric: "tabular-nums" }}><span style={{ width: 12, height: 9, background: c, border: "1px solid rgba(0,0,0,0.25)", flex: "0 0 auto" }} />{l}</span>) : <>
       <div style={{ height: 9, background: grad, border: "1px solid rgba(0,0,0,0.25)" }} />
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--font-size-xs)", fontVariantNumeric: "tabular-nums" }}>
-        <span>{fmtV(stops[0].value)}</span><span>{f.log ? tr("{unit}, log scale", { unit }) : unit}</span><span>{fmtV(stops[stops.length - 1].value)}</span>
+        <span>{ends.below ? "≤ " : ""}{fmtV(stops[0].value)}</span><span>{f.log ? tr("{unit}, log scale", { unit }) : unit}</span><span>{ends.above ? "≥ " : ""}{fmtV(stops[stops.length - 1].value)}</span>
       </div></>}
       <span style={{ fontSize: "var(--font-size-xs)", display: "flex", alignItems: "center", gap: 5 }}>
         <span style={{ width: 9, height: 9, borderRadius: "50%", border: "1px solid #14181e", background: stops[Math.floor(stops.length / 2)].color, flex: "0 0 auto" }} />

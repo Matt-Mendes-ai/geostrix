@@ -11,7 +11,7 @@ import { assayBarScale, mineralBarScale, barLegendGroup, mineralBarColour } from
 import { slicesModule } from "./viewer/slicesRegistry.js"; // TASKS.csv #3990 — the slices' module when loaded (it is, while a layer draws in slices)
 import { LAYER_META, CATEGORICAL_SAFE_COLORS, colorForMedium } from "./layers.js";
 import { STRUCTURE_CLASS_COLORS, STRUCTURE_CLASS_LABELS } from "./mapLayers.js"; // TASKS.csv #1437
-import { legendScale } from "./legendScale.js";
+import { legendScale, clippedEnds } from "./legendScale.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #3719 (g) — the unsampled group's two words follow the language
 import { displayUnitOf, toDisplay } from "./displayUnits.js"; // TASKS.csv #3236
 import { gradeUnitLabel } from "./geochemColumns.js"; // TASKS.csv #2218; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
@@ -170,8 +170,9 @@ export function rasterLegendGroups(rasters, { pictureNote = null } = {}) {
       groups.push({ key: `raster_${r.id}`, label: named, items: breakLabels(typedBreaks).map((l, i) => [l, r.colourStops[2 * i].color, { kind: "fill" }]), grade: true });
     } else if (r.colourStops?.length > 1 && r.colourRange) {
       const g = scaleLegendGroup(`raster_${r.id}`, r.colourStyle?.stretch === "equalise" ? `${named} (equalized)` : named, { colorMode: "continuous", stops: r.colourStops }, r.colourRange[0], r.colourRange[1], { linearTicks: true });
-      // #4280 — a value grid coloured on its 2-98 % stretch (gridPicture, rasterColour 'p2-98') holds values past both ends of the bar
-      if (g.ramp && r.grid && /^p\d/.test(r.colourStyle?.stretch || "p2-98")) g.ramp = { ...g.ramp, minLabel: g.ramp.minLabel.startsWith("≤") ? g.ramp.minLabel : `≤ ${g.ramp.minLabel}`, maxLabel: g.ramp.maxLabel.startsWith("≥") ? g.ramp.maxLabel : `≥ ${g.ramp.maxLabel}`, stretched: true };
+      // #4280 / #5594 — a bar's end that the grid goes past reads <= / >= (lib/legendScale clippedEnds)
+      const ends = clippedEnds(r, r.colourRange[0], r.colourRange[1]);
+      if (g.ramp && (ends.below || ends.above)) g.ramp = { ...g.ramp, minLabel: !ends.below || g.ramp.minLabel.startsWith("≤") ? g.ramp.minLabel : `≤ ${g.ramp.minLabel}`, maxLabel: !ends.above || g.ramp.maxLabel.startsWith("≥") ? g.ramp.maxLabel : `≥ ${g.ramp.maxLabel}`, stretched: true };
       groups.push(g);
     }
     // TASKS.csv #2011 — a Macrostrat geology drape: its map units as swatches, youngest first (as the legend under the layer lists them);

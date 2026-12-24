@@ -86,8 +86,8 @@ export const BODY_ROLES = new Set(["dyke", "vein", "breccia", "intrusion", "cros
 export const BODIES = {
   id: "bodies",
   title: "Intrusions and bodies",
-  line: "One rock as a solid shape that cuts through the others.",
-  sentence: "Builds one rock as a solid shape from where the holes cut it: an intrusion, a dyke, a breccia body.",
+  line: "The top of a rock that cuts the others.",
+  sentence: "Builds the top surface of an intrusion, dyke or breccia, not a solid. Dykes: Veins and dykes.",
   question: "Which rock?",
   multi: false,
   help: "implicit-surface",
@@ -200,8 +200,9 @@ export const VEINS = {
   ready: () => true,
   contacts: () => [],
   notes: () => [],
-  run: (api, value) => api.runVeinModel(value),
+  run: (api, value, ctx, values) => api.runVeinModel(value, values?.card), // #5589: the card's dip / dip direction
   prefill: (api, value) => api.setVeinTarget(value),
+  asksAttitude: true,
 };
 
 // TASKS.csv #3932 batch 3 — an alteration halo from the Alteration log, as its pane runs it (modellingRuns.js runAlterationModel: 1 inside the intervals

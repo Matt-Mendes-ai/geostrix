@@ -1126,7 +1126,7 @@
  "It asks for an attitude: PFH is cut in only two holes.": "Pide una orientación: PFH se corta en solo dos sondajes.",
  "Under Fine-tune…, type a Dip and a Dip dir from your sections (for example 70 and 90).": "En Fine-tune…, escriba un Dip y un Dip dir según sus secciones (por ejemplo 70 y 90).",
  "Press Build vein and read True thickness and Contact misfit.": "Pulse Build vein y lea True thickness y Contact misfit.",
- "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid tapers over the search distance.": "En sección, tres sondajes cortan una veta con buzamiento: sus extremos superiores forman la pared colgante, los inferiores la pared yacente, con un plano medio punteado entre ambas; más allá del último sondaje el sólido se adelgaza a lo largo de la distancia de búsqueda.",
+ "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid runs on, as thick, over the search distance.": "En sección, tres sondajes cortan una veta con buzamiento: sus extremos superiores forman la pared colgante, los inferiores la pared yacente, con un plano medio punteado entre ambas; más allá del último sondaje el sólido continúa, con la misma potencia, a lo largo de la distancia de búsqueda.",
  "A closed halo round one alteration code, from the logs.": "Un halo cerrado alrededor de un código de alteración, a partir de los registros.",
  "Between distant holes the halo is the interpolator's shape.": "Entre sondajes distantes el halo es la forma del interpolador.",
  "Alteration (All tools)": "Alteration (All tools)",

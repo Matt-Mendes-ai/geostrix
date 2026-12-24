@@ -683,7 +683,7 @@ export default [
     // TASKS.csv #3980 — the card; #4527 / #4528 / #4529 (manual review) — the list (veins, cross-cutting codes, modelling codes), Build vein, the dip
     // that stops a run; Fine-tune… named; its own figure of the walls
     line: "Models a vein or dyke: hangingwall, footwall and a solid.",
-    picture: { diagram: "veinWalls", alt: "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid tapers over the search distance." },
+    picture: { diagram: "veinWalls", alt: "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid runs on, as thick, over the search distance." },
     cautions: ["A code cut many times per hole is a vein set: no vein is made."],
     keys: ["Vein or dyke", "Build vein", "Dip / dip direction"],
     strip: ["Veins / dykes (All tools)", "Vein or dyke: PFH", "Advanced: type the dip", "Build vein"],
@@ -694,9 +694,9 @@ export default [
     ],
     fields: [
       { name: "Vein or dyke", gist: "a vein, cross-cutting or modelling code", what: "Which vein or dyke? A Veins log code, a lithology code with the cross-cutting role, or a modelling code.", choose: "A code that stands for one structure, cut once per hole.", more: "Use a line… builds only the vein's surface from a mapped line: a line has no thickness." },
-      { name: "Build vein", gist: "walls, then a solid", what: "Builds the hangingwall and footwall, and a closed solid when they do not cross.", more: "The result shows Intercepts, True thickness, Dip / dip direction, Shape and Contact misfit (RMS)." },
+      { name: "Build vein", gist: "walls, then a solid", what: "Builds the hangingwall and footwall, and a closed solid when they do not cross.", more: "The result shows Intercepts, True thickness, Dip / dip direction, Shape, Contact misfit (RMS), and what the holes say about the solid. Between / past the holes splits its volume: between is the part inside the outline of the intercepts, in the vein's own plane; past them the solid runs on for the Search distance as thick as at the nearest holes, so the second number is a guess. The outline is drawn in where drilling leaves a hollow, such as an L of holes. Holes drilled in fans from a few pads often fall into groups farther apart than the Search joins (twice its distance): the split is then left out, and a line gives the number of groups and the shortest Search that joins them. A longer Search also runs the solid farther past the last holes, so go no longer than that. One line of holes, or fewer than three, has nothing between. Barren holes inside counts the holes that go through the solid and logged no vein there; hover over it for their names. The vein is not cut at them. A hole with no log over that stretch is not counted." },
       { name: "Dip / dip direction", gist: "blank: fitted from the holes", what: "Under Advanced: an attitude you type; blank fits it from the intercepts.", choose: "Type it when the holes lie on one line, or from oriented core or mapping.", more: "Dip direction, not strike; used only with a dip." },
-      { name: "Cell size (m) / Search (m)", what: "Under Advanced: grid spacing across the vein, and how far it may run past the last intercept; 0 is automatic.", choose: "Leave 0; shorten Search if it runs into undrilled ground." },
+      { name: "Cell size (m) / Search (m)", what: "Under Advanced: grid spacing across the vein, and how far it runs past the last intercept; 0 is automatic (Search: one and a half times the usual distance between intercepts).", choose: "Leave 0; shorten Search if it runs into undrilled ground or through barren holes. Shorter than half the hole spacing, it leaves gaps between them." },
       { name: "Export", what: "Open its row in Generated surfaces (▾), then Export mesh.", choose: "See Export: what goes where." },
     ],
     warnings: [
@@ -706,6 +706,8 @@ export default [
       { says: "The holes that cut this vein lie along one line (one section of holes), …", do: "Type the dip and dip direction, or add a hole off the line." },
       { says: "\"Vein QV\": no solid and no volume were made — …", do: "Split the code into single veins and model each." },
       { says: "\"Vein QV\": leave-one-out cross-validation — … misses by 3.1 m RMS …", do: "Treat a large miss as a sign of several veins or offsets." },
+      { says: "The walls miss the vein by 6.6 m: a fault, two veins, or a rolling vein?", means: "The walls stand farther from the logged contacts than the vein is thick. One flat sheet does not fit these intercepts. A small offset, up to about twice the thickness, can pass without this warning.", do: "Look for a fault between two groups of holes, or two veins under one code: give each its own code, and model each. If the vein rolls, or its contacts were picked unevenly, read the walls as an average." },
+      { says: "\"Vein: QV\" passes through 3 hole(s) that logged no vein there.", means: "The solid runs through ground these holes show to be barren, so its volume is too large.", do: "Shorten Search to end the solid before a barren hole at its edge. One inside the drilling stays in the solid: read the volume between the holes as a maximum." },
       { says: "The vein intercepts come from only 2 hole(s), …", do: "Type the dip and dip direction from mapping or oriented core." },
       { says: "\"Vein QV\": the logged angle to core axis (angle_to_core in Veins) on 18 of 24 intercept(s) gives a TRUE thickness of 0.6–1.4 m …", do: "If the logged angles are the better guide, type the dip and dip direction." },
       { says: "\"Vein QV\": the intercept midpoints are not very planar …", do: "Type the dip and dip direction from oriented core or mapping." },

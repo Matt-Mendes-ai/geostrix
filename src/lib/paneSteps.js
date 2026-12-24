@@ -96,6 +96,18 @@ export function runResult(surfaces, only = () => true) {
 // the Strat. stack's own: a run is looked up by its stratigraphic contacts
 export const stackResult = (surfaces) => runResult(surfaces, (s) => s.type === "stratigraphic_contact");
 
+// TASKS.csv #5586 — how far a vein's walls stand from the contacts it was built from, when that is more than its own mean true thickness (else null): the
+// vein is offset by a fault, or the code is two veins. A fitted vein sits within centimetres of its contacts. params: a vein surface's record
+export const veinMissM = (p) => (p?.contactResidualRmsM > 0 && p.trueThicknessMeanM > 0 && p.contactResidualRmsM > p.trueThicknessMeanM ? p.contactResidualRmsM : null);
+// TASKS.csv #5585 — a vein solid's volume between the holes and past them, as built -> { between, past } | null (not recorded, or the solid was edited or cut
+// since). volumeM3: the solid's volume now, where known. Holes in groups the Search does not join (fans from pads) have no such split -> { groups, joinM }
+export function veinParts(p, volumeM3 = null) {
+  if (p?.holeGroups > 1 && p.joinSearchM > 0) return p.manuallyEdited || p.truncatedBy?.length ? null : { groups: p.holeGroups, joinM: p.joinSearchM };
+  const between = p?.volumeBetweenHolesM3, past = p?.volumePastHolesM3;
+  if (!(between >= 0) || !(past >= 0) || p.manuallyEdited || p.truncatedBy?.length) return null;
+  return volumeM3 != null && Math.abs(volumeM3 - between - past) > 0.01 * (between + past) ? null : { between, past };
+}
+
 // the Vein / dyke pane's Result step: the newest vein landing (its walls and solid share one record, params.generatedAt) in numbers -> { key, target, surfaces,
 // intercepts, meanM, minM, maxM, dip, dipDir, shape, source, rmsM, pinchOut } | null
 export function veinResult(surfaces) {
@@ -104,7 +116,7 @@ export function veinResult(surfaces) {
   const p = v[v.length - 1].params;
   return { key: p.generatedAt || null, target: p.target, surfaces: v.filter((s) => s.params.generatedAt === p.generatedAt && s.params.target === p.target).length,
     intercepts: p.intercepts, meanM: p.trueThicknessMeanM, minM: p.trueThicknessMinM, maxM: p.trueThicknessMaxM, dip: p.dip, dipDir: p.dipDir, shape: p.shape,
-    source: p.attitudeSource, rmsM: p.contactResidualRmsM, pinchOut: !!p.pinchOut, line: p.tracedLine || null /* TASKS.csv #4103 — a vein surface from a traced line: no intercepts, no thickness */ };
+    source: p.attitudeSource, rmsM: p.contactResidualRmsM, pinchOut: !!p.pinchOut, missM: veinMissM(p), parts: veinParts(p), barren: p.barrenHoles || [], line: p.tracedLine || null /* TASKS.csv #4103 — a vein surface from a traced line: no intercepts, no thickness */ };
 }
 
 // the Alteration pane's Result step: the newest halo or unit body (indicator envelope) -> { key, target, samples, altered, farShare, beyondShare, closure,

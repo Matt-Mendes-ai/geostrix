@@ -3,12 +3,14 @@
 // Now what it rests on is said (the nearest collar's distance, the elevations of the collars used); past one site spacing it is given to the
 // metre only; past FAR_SPACINGS site spacings nothing is offered (type the Elev, or load a terrain). Only for the collar ground: a terrain
 // (no .near) is read as before.
+import { mapUnitMetres, otherUnit } from "./metreUnits.js"; // TASKS.csv #5592
 export const FAR_SPACINGS = 3;
 // TASKS.csv #4265 (Kendal review, High) — 'far' and 'near' were judged in site spacings ONLY, and a sparse programme's spacing is large (5 holes on 3 pads: 508 m), so an Elev to a tenth
 // of a metre was offered 400 m from the pad ('545.8', the ground 639.8: 94 m low) and one to the metre 1.5 km out (319 m low). The yardstick is now the smaller of the spacing and a fixed
 // distance, so it cannot grow with a sparse programme: a tenth of a metre only within NEAR_CAP_M of a collar, the metre to FAR_CAP_M, nothing beyond (type the Elev, or load a terrain).
 export const NEAR_CAP_M = 100, FAR_CAP_M = 200;
-export const fillLimits = (spacing) => { const s = Number(spacing) > 0 ? Number(spacing) : null; return { near: s != null ? Math.min(s, NEAR_CAP_M) : NEAR_CAP_M, far: s != null ? Math.min(FAR_SPACINGS * s, FAR_CAP_M) : FAR_CAP_M }; };
+// #5592 — the caps are metres on the ground; spacing and the limits returned are in the map's unit (feet in a feet project)
+export const fillLimits = (spacing) => { const s = Number(spacing) > 0 ? Number(spacing) : null, k = mapUnitMetres(), near = NEAR_CAP_M / k, far = FAR_CAP_M / k; return { near: s != null ? Math.min(s, near) : near, far: s != null ? Math.min(FAR_SPACINGS * s, far) : far }; };
 // ground(x, y) -> z, with .near(x, y) for the collar ground; spacing: the drilled site spacing (m) or null
 // -> null (no ground) | { z (null when too far), nearestM, zMin, zMax, spacing, far, coarse } (a terrain: { z } only)
 export function collarFillAt(ground, spacing, x, y) {
@@ -34,7 +36,7 @@ export function judgedCollarZ(terrain, collarGround, spacing, x, y) {
   return { z: f.z, source: collarFillSource(f), far: !!f.far, f };
 }
 // a distance as it is said: metres under a kilometre, else kilometres to one decimal
-export const distanceText = (m) => (m < 1000 ? `${Math.round(m).toLocaleString()} m` : `${(m / 1000).toFixed(1)} km`);
+export const distanceText = (m) => otherUnit(Math.round(m).toLocaleString()) /* #5592: a feet project's map distances are feet */ || (m < 1000 ? `${Math.round(m).toLocaleString()} m` : `${(m / 1000).toFixed(1)} km`);
 // the z_source words (English: they travel in the project file and the rig sheet's CSV)
 export function collarFillSource(f) {
   if (!f || f.nearestM == null) return "the ground interpolated between the nearest collars (no terrain)";

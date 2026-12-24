@@ -19,9 +19,9 @@ test("every action that replaces the project asks first, and stops on Cancel", (
   const s = src("../src/lib/store.jsx");
   assert.match(s, /if \(!\(await sectionWindowsMayClose\(\)\)\) return \{ cancelled: true \}; \/\/ #2620/); // reproject
   // switch tab (#3931 also ends the load it began; #4000: the question is awaited, a newer click decides, and the rest of the switch runs on the state as it is then)
-  assert.match(s, /const ok = await sectionWindowsMayClose\(\);[^\n]*\n\s+if \(seq !== switchSeqRef\.current\) return;[^\n]*\n\s+if \(!ok\) \{ endProjectLoad\(\); return; \}\n\s+switchChecked\(tabId, seq\);/);
+  assert.match(s, /const ok = await sectionWindowsMayClose\(\);[^\n]*\n\s+if \(seq !== switchSeqRef\.current\) return;[^\n]*\n\s+if \(!ok\) \{ endProjectLoad\(\); return; \}\n\s+return switchChecked\(tabId, seq\);/);
   assert.match(s, /const switchToTab = useLatestCallback\(async \(tabId\) => \{/);
-  assert.match(s, /const newWorkspaceTab = use(?:Callback|LatestCallback)\(async \(\) => \{[^\n]*\n\s+if \(!\(await leaveProjectWindows\(\)\)\) return false;[^\n]*\n\s+if \(!\(await sectionWindowsMayClose\(\)\)\) return false;[^\n]*\n\s+return newTabNow\(\);/);
+  assert.match(s, /const newWorkspaceTab = use(?:Callback|LatestCallback)\(async \(\) => \{[^\n]*\n\s+if \(!\(await leaveProjectWindows\(\)\)\) return false;[^\n]*\n\s+if \(!\(await sectionWindowsMayClose\(\)\)\) return false;[^\n]*\n\s+await rendered\(\);[^\n]*\n\s+return newTabNow\(\);/);
   assert.match(s, /if \(!\(await sectionWindowsMayClose\(\)\)\) return \{ ok: false, canceled: true \}; \/\/ #2620/); // open
   assert.match(s, /if \(tabId === activeTabId && !\(await sectionWindowsMayClose\(\)\)\) return;/); // close the shown tab
   assert.match(s, /if \(hasWorkRef\.current && \(await newWorkspaceTab\(\)\) === false\) return;/); // a sample never loads over the project

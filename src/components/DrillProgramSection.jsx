@@ -37,6 +37,7 @@ import NumberInput from "./NumberInput.jsx";
 import MoreFold from "./MoreFold.jsx"; // #3962: the detail behind More (Matt: less text first)
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 import { MetresNote } from "./MetresOnly.jsx";
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
 
 const label = { display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" };
 const row = { display: "flex", gap: 4, marginBottom: 6, alignItems: "flex-end" };
@@ -273,7 +274,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
       <div style={row}>
         <label style={label}>{tr("Max. metres")}<NumberInput value={maxMetres ?? ""} allowEmpty placeholder={tr("none")} onChange={setMaxMetres} disabled={off} style={{ width: "100%" }} /></label>
         <label style={label}>{tr("Budget ($)")}<NumberInput value={budget ?? ""} allowEmpty placeholder={hasRate ? tr("none") : tr("no rate set")} onChange={setBudget} disabled={off || !hasRate} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Min. spacing (m)")}<NumberInput value={minSpacing || ""} allowEmpty placeholder={tr("none")} onChange={(v) => setSpacing(v == null ? 0 : Math.max(0, v))} disabled={off} style={{ width: "100%" }} /></label>
+        <label style={label}>{acrossLabel(tr("Min. spacing (m)"))}<NumberInput value={minSpacing || ""} allowEmpty placeholder={tr("none")} onChange={(v) => setSpacing(v == null ? 0 : Math.max(0, v))} disabled={off} style={{ width: "100%" }} /></label>
       </div>
       </details>
       <label style={{ ...label, marginBottom: 2 }}>{tr("Rule")}

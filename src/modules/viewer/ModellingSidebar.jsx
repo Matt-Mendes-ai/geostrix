@@ -85,6 +85,7 @@ const SURFACE_TYPES = [
   { key: "other", label: "Other" },
 ];
 const NarrowRangeNote = lazyPart(() => import("../../components/NarrowRangeNote.jsx")); // TASKS.csv #5344
+const VeinParts = lazyPart(() => import("./panes/VeinParts.jsx")); // TASKS.csv #5585
 const ClosureNote = lazyPart(() => import("./ClosureNote.jsx")); // TASKS.csv #1689; #3961: lazy (an artificially closed surface's card)
 const SurfaceTonnage = lazyModal(() => import("./SurfaceTonnage.jsx")); // TASKS.csv #1690; #3159: lazy, it brought gradeTonnage.js into startup
 const SculptPanel = lazyModal(() => import("../../components/SculptPanel.jsx")); // TASKS.csv #476 // TASKS.csv #145
@@ -374,6 +375,7 @@ export default function ModellingSidebar(props) {
                       <>
                       {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={`${Math.round(expandedSurfaceVolume.volumeM3).toLocaleString()} m³`}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}{expandedSurfaceVolume.unchecked && ` (${tr("unchecked")})`}
                       </div>}{/* #1229 */}
+                      {expandedSurfaceVolume.watertight && s.type === "vein_solid" && <VeinParts params={s.params} volumeM3={expandedSurfaceVolume.volumeM3} />}{/* #5585 */}
                       {/* TASKS.csv #257 — an ARTIFICIALLY closed shell is watertight, so the old
                           !watertight-only caution never fired for the single most misleading case in
                           the whole tool. Closure mode is recorded on the surface at generation time. */}

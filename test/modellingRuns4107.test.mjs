@@ -11,6 +11,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { desurveyHole } from "../src/lib/desurvey.js";
 import { buildMeshQuery, isPointInsideMesh } from "../src/lib/meshQuery.js";
+import { veinResult, veinParts, veinMissM } from "../src/lib/paneSteps.js";
+import { provenanceLines } from "../src/lib/meshExport.js"; import { paramRows } from "../src/lib/paramRows.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
@@ -33,13 +35,14 @@ for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
   const top = 60 + 0.1 * (x - 1000); vein.push({ hole_id: id, from: top, to: top + 1.5, value: "QV" });
 }
 // the traces the 3D view builds (drillholeScene.js): scene frame x east, y up, z = -north (origin at 0), and the world coordinates beside them
-const traces = collars.map((c) => {
-  const raw = desurveyHole(c, survey.filter((s) => s.hole_id === c.hole_id), "minimumCurvature");
+const traceOf = (c, sv = survey) => {
+  const raw = desurveyHole(c, sv.filter((s) => s.hole_id === c.hole_id), "minimumCurvature");
   return { hole_id: c.hole_id, pts: raw.map((p) => ({ md: p.md, x: p.x, y: p.z, z: -p.y })), wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z) };
-});
+};
+const traces = collars.map((c) => traceOf(c));
 
 // the viewer's context: the data and the settings these runs read (the app's own defaults), recorders for what they add; any other setter is a no-op
-function harness() {
+function harness(over = {}) {
   const got = { notices: [], surfaces: [], meshes: [], voxels: [] };
   const base = {
     collars, survey, assays, assayElements: [{ symbol: "Cu", unit: "%" }], layers: { litho: [], alt, vein }, customLayers: [], explicitSurfaces: [], domains: [], lithoGroups: [], modellingCodes: null,
@@ -52,7 +55,7 @@ function harness() {
     trendWarp: () => ({ enabled: false }), isSameProject: () => true, getProjectToken: () => 1, modelArea: "all", visibleHoles: Object.fromEntries(collars.map((c) => [c.hole_id, true])),
     numericSymbol: "Cu", numericCutoff: 1, numericCellSize: 10, numericSearchRadius: 80, numericFlatReach: "", numericCellHeight: "", numericMethod: "idw2", numericCloseShell: false,
     numericMinHoles: 2, numericIncludeQAQC: false, numericPadding: 25, numericUseComposites: true, numericCompositeLength: 2, numericMinCoverage: 0.5, numericMaxBlocks: 200000,
-    alterationCellSize: 10, alterationSearchRadius: 60, veinDip: "", veinDipDir: "", veinCellSize: 0, veinSearchRadius: 0,
+    alterationCellSize: 10, alterationSearchRadius: 60, veinDip: "", veinDipDir: "", veinCellSize: 0, veinSearchRadius: 0, ...over,
   };
   const ctx = new Proxy(base, { get: (t, k) => (k in t ? t[k] : typeof k === "string" && /^set[A-Z]/.test(k) ? () => {} : typeof k === "string" && /Ref$/.test(k) ? { current: null } : undefined), has: () => true });
   return { got, runs: createModellingRuns(ctx, { current: {} }) };
@@ -112,4 +115,52 @@ test("#4108 the vein has the dip and the true thickness built into the data", ()
   assert.equal(p.dipDir, 90); // deepening to the east
   assert.ok(Math.abs(p.trueThicknessMeanM - 1.5 * Math.cos(Math.atan(0.1))) < 0.005, `true thickness ${p.trueThicknessMeanM}`);
   assert.equal(p.intercepts, 16);
+});
+
+// TASKS.csv #5585 / #5586 — the same vein with three more holes: one in the middle and one 40 m past the edge, both logged as andesite through it, and one with no log
+const more = [["BAR-IN", 1075, 2075], ["BAR-OUT", 1190, 2075], ["NOLOG", 1025, 2075]].map(([hole_id, x, y]) => ({ hole_id, x, y, z: TOP, azimuth: 0, dip: 90, length: 120 }));
+const moreSurvey = more.map((c) => ({ hole_id: c.hole_id, depth: 0, azimuth: 0, dip: 90 }));
+const withMore = (veinRows) => harness({ collars: [...collars, ...more], survey: [...survey, ...moreSurvey], layers: { litho: ["BAR-IN", "BAR-OUT"].map((hole_id) => ({ hole_id, from: 0, to: 120, value: "AND" })), alt, vein: veinRows },
+  tracesRef: { current: [...traces, ...more.map((c) => traceOf(c, moreSurvey))] } });
+const says = (x, re) => x.got.notices.filter((q) => re.test(q.text || ""));
+
+test("#5585 the run says how much of the solid lies between the holes, and names the holes that logged no vein in it", async () => {
+  const x = withMore(vein), r = await drive(x, () => x.runs.runVeinModel("QV")), s = r.surfaces.find((q) => q.type === "vein_solid"), p = s.params;
+  const between = 150 * 150 * 1.5; // the drilled square, in plan, times the thickness down the hole
+  assert.ok(Math.abs(p.volumeBetweenHolesM3 - between) < 0.001 * between, `${p.volumeBetweenHolesM3} against ${between}`);
+  assert.ok(p.volumePastHolesM3 > 2 * between, String(p.volumePastHolesM3));
+  assert.deepEqual(p.barrenHoles, ["BAR-IN", "BAR-OUT"]);
+  assert.equal(says(x, /Solid [\d,]+ m³: [\d,]+ between the holes, [\d,]+ past them/).length, 1);
+  assert.deepEqual(says(x, /passes through 2 hole\(s\) that logged no vein there/).map((n) => n.more), ["BAR-IN, BAR-OUT"]);
+  assert.equal(says(x, /walls miss the logged vein/).length, 0); assert.equal(veinMissM(p), null);
+  const v = veinResult(r.surfaces); assert.deepEqual([v.parts.between, v.barren.length, v.missM], [p.volumeBetweenHolesM3, 2, null]);
+  assert.equal(paramRows(p).find((q) => q.key === "barrenHoles").text, "BAR-IN, BAR-OUT"); // the card's Parameters used
+  // the project keeps them; an edited or cut solid no longer shows the split
+  const kept = JSON.parse(JSON.stringify(p)), total = p.volumeBetweenHolesM3 + p.volumePastHolesM3;
+  assert.deepEqual(veinParts(kept, total), v.parts);
+  for (const [q, vol] of [[kept, total * 0.9], [{ ...kept, manuallyEdited: true }, total], [{ ...kept, truncatedBy: [{ cutter: "F1" }] }, null], [{}, 5]]) assert.equal(veinParts(q, vol), null);
+  const head = provenanceLines("QV", kept, { volumeM3: total }).join("\n");
+  assert.match(head, /Volume as built: \d+ m3 between the holes \(inside the outline of the intercepts\), \d+ m3 past them\n/); assert.match(head, /logged none there: 2 \(BAR-IN, BAR-OUT\)/);
+  assert.doesNotMatch(head, /Other parameters:.*(barrenHoles|HolesM3)/); assert.match(provenanceLines("QV", kept, { volumeM3: total / 2 }).join("\n"), /changed since/);
+});
+
+test("#5586 a vein offset 28 m by a fault: the walls miss it by more than its thickness, and the run says so", async () => {
+  const cut = vein.map((r) => ({ ...r, ...(Number(r.hole_id[3]) > 1 ? { from: r.from + 28, to: r.to + 28 } : {}) })), x = withMore(cut), r = await drive(x, () => x.runs.runVeinModel("QV")), p = r.surfaces.at(-1).params;
+  assert.ok(p.contactResidualRmsM > 3 * p.trueThicknessMeanM, `${p.contactResidualRmsM} m for a ${p.trueThicknessMeanM} m vein`);
+  const [n] = says(x, /its walls miss the logged vein by [\d.]+ m, more than its thickness/); assert.equal(n?.level, "error");
+  assert.equal(veinResult(r.surfaces).missM, p.contactResidualRmsM);
+  assert.match(provenanceLines("QV", p).join("\n"), /WARNING: the walls miss the logged contacts/);
+});
+
+test("#5585 holes in two groups the Search does not join: no split anywhere, the groups and the Search that joins them instead", async () => {
+  const rows = vein.filter((r) => /^DH-[03]/.test(r.hole_id)); // the first and the last row of holes, 150 m apart east
+  const x = harness({ layers: { litho: [], alt, vein: rows }, veinSearchRadius: 60 }), r = await drive(x, () => x.runs.runVeinModel("QV")), p = r.surfaces.find((q) => q.type === "vein_solid").params;
+  const want = Math.ceil(Math.hypot(150 / Math.cos(Math.atan(0.1)), 50) / 2); // it covers the ground from row to row, not only half the gap
+  assert.deepEqual([p.holeGroups, p.joinSearchM, p.volumeBetweenHolesM3, p.volumePastHolesM3], [2, want, undefined, undefined]);
+  assert.equal(says(x, new RegExp(`Solid [\\d,]+ m³, on 2 hole groups farther apart than Search: ${want} m joins them`)).length, 1); assert.equal(says(x, /between the holes, /).length, 0);
+  assert.deepEqual(veinResult(r.surfaces).parts, { groups: 2, joinM: want }); assert.equal(veinParts({ ...p, manuallyEdited: true }), null);
+  const head = provenanceLines("QV", p, { volumeM3: 1 }).join("\n");
+  assert.match(head, new RegExp(`Holes in 2 groups farther apart than the search reaches.* a search of ${want} m joins them`)); assert.doesNotMatch(head, /Volume as built|Other parameters:.*(holeGroups|joinSearchM)/);
+  const y = harness({ layers: { litho: [], alt, vein: rows }, veinSearchRadius: want }), q = (await drive(y, () => y.runs.runVeinModel("QV"))).surfaces.find((z) => z.type === "vein_solid").params;
+  assert.equal(q.holeGroups, undefined); assert.ok(q.volumeBetweenHolesM3 > 0);
 });

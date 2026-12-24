@@ -6,6 +6,9 @@
 // to the store directly, the same way AddWebLayerModal does.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import SourceCrsField from "../components/SourceCrsField.jsx"; // TASKS.csv #488
+import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
+import { degreesState } from "../lib/degreeCoords.js";
+import { lonLatColumns } from "../lib/lonLat.js";
 import AzimuthRefPicker from "./AzimuthRefPicker.jsx"; // TASKS.csv #547
 import { bearingsToGrid, northRefText, loadIgrf } from "../lib/azimuthRef.js";
 import Papa from "papaparse";
@@ -540,12 +543,18 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
     // Header hints like "Easting UTM09" say the zone but not the datum, so the source CRS defaults to the
     // project's and is shown for the user to correct (NAD83 vs NAD83(CSRS) is only ~1-2 m, but a zone
     // or NAD27 mix-up is hundreds of metres).
-    setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */ });
+    const ll = !cols.x && !cols.y ? lonLatColumns(headers, res.data) : null; // TASKS.csv #5593 — as for collars and samples
+    if (ll) { cols.x = ll.x; cols.y = ll.y; }
+    setPendingStruct({ name: file.name.replace(/\.[^.]+$/, ""), rows: res.data, headers, cols, sourceEpsg: projectTargetEpsg(project) ? String(project.epsg) : "" /* #4160 */, ...(ll ? { sourceEpsg: String(ll.epsg) } : {}) });
   };
 
   useEffect(() => { if (handedFiles?.length) { readStructCsv(handedFiles); onHandedTaken?.(); } }, [handedFiles]); // TASKS.csv #4128 — the 3D View import dialog's "Add to Outcrop structures"
 
+  // TASKS.csv #5593 — the project's CRS is preselected here, so for degree-like x / y it is not an answer
+  const structEpsg = String(pendingStruct?.sourceEpsg ?? "") === String(project?.epsg) ? "" : pendingStruct?.sourceEpsg;
+  const degrees = pendingStruct && !pendingStruct.typed ? degreesState({ project, rows: pendingStruct.rows, mapping: pendingStruct.cols, sourceEpsg: structEpsg, metres: pendingStruct.degreesAreMetres }) : null;
   const commitStructs = async () => {
+    if (degrees === "ask") return setStructMsg({ ok: false, text: degreesAsked() }); // TASKS.csv #5593 — never metres unasked
     const p = pendingStruct;
     if (!p) return;
     const north = p.north || { ref: "grid", date: "" }; // #547
@@ -971,6 +980,7 @@ export default function SurfaceMappingPanel({ pBtn, numInput, part = null, hande
             defaultText={project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2262 */ : tr("Same as project — {v}", { v: crsName(project?.epsg) || tr("EPSG:{v}", { v: project?.epsg ?? "?" }) })}
             title={tr("The CRS of this file's easting/northing. It is reprojected into the project CRS on import.")}
           />
+          <DegreesLine state={degrees} epsg={pendingStruct.sourceEpsg} onDegrees={() => setPendingStruct((p) => ({ ...p, sourceEpsg: "4326" }))} onMetres={() => setPendingStruct((p) => ({ ...p, degreesAreMetres: true }))} />{/* #5593 */}
           <AzimuthRefPicker value={pendingStruct.north} onChange={(n) => setPendingStruct((p) => ({ ...p, north: n }))} selectStyle={select} labelStyle={lbl} rowStyle={row} />
           {unknownCodes.length > 0 && ( /* TASKS.csv #2266 — a class for each type code no rule knows, in place of 'rename them in the file' */
             <div style={{ marginTop: 7 }}>
