@@ -59,6 +59,26 @@ test("boxes keep off each other and off the intercepts, leaders off other interc
   assert.equal(placeBoxes(items, { frame: { x: 250, y: 60, w: 90, h: 60 } }).size, 0);
 });
 
+// four holes closing in on each other, eight intercepts best first: the weak ones near the top took the room, and the best of two holes had no box
+test("where the boxes do not all fit, only the weakest go without: never a better one than one boxed", () => {
+  const holes = { a: [[557, 277], [703, 543]], b: [[837, 275], [673, 559]], c: [[873, 275], [680, 643]], d: [[904, 275], [680, 684]] };
+  const at = [[684, 507, "a"], [688, 532, "b"], [707, 499, "b"], [712, 627, "d"], [651, 443, "a"], [695, 615, "c"], [656, 455, "a"], [717, 482, "b"]];
+  for (const k of [1, 1.1, 1.23, 1.35]) {
+    const line = Object.fromEntries(Object.entries(holes).map(([h, p]) => [h, p.map((q) => q.map((v) => v / k))]));
+    const items = at.map(([X, Y, h], i) => {
+      const [[x0, y0], [x1, y1]] = line[h], L = Math.hypot(x1 - x0, y1 - y0), u = [((x1 - x0) / L) * 4, ((y1 - y0) / L) * 4], x = X / k, y = Y / k;
+      return { key: `r${i}`, x, y, w: 268 / k, h: 43 / k, bar: densify([[x - u[0], y - u[1]], [x + u[0], y + u[1]]], 6) };
+    });
+    const opts = { frame: { x: 429 / k, y: 205 / k, w: 826 / k, h: 552 / k }, avoid: [{ x: 881 / k, y: 568 / k, w: 355 / k, h: 181 / k }], taken: Object.values(line).flatMap((p) => densify(p)) };
+    const got = placeBoxes(items, opts);
+    assert.ok(got.size >= 4 && got.size < 8, `${got.size} boxes at ${k}`);
+    assert.deepEqual([...got.keys()].sort(), items.slice(0, got.size).map((i) => i.key), `the best ${got.size} at ${k}`);
+    const again = placeBoxes(items, opts);
+    assert.deepEqual([...again], [...got]);
+    assert.notEqual(again, got); // a caller's change does not reach the layout kept
+  }
+});
+
 // TASKS.csv #5670 — made-up contacts
 test("only what was drawn is filled: down to the next contact, across the drawn length; crossing lines fill nothing", () => {
   const got = fillAreas([{ id: "u", unit: "Shale", pts: [[0, 90], [100, 90]] }, { id: "l", unit: "Dolostone", pts: [[20, 50], [60, 50]] }], { minL: 0, maxL: 120, minZ: 0 });

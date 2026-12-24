@@ -72,7 +72,7 @@ export function surpacStrPoints(text) {
     if (!Number.isFinite(sn) || sn === 0) { out.push(NaN, NaN, NaN); continue; }
     const y = Number(f[1]), x = Number(f[2]), z = Number(f[3]);
     // an unreadable point still takes its number, so the triangles after it keep pointing at the right points
-    out.push(Number.isFinite(x) ? x : NaN, Number.isFinite(y) ? y : NaN, Number.isFinite(z) ? z : 0);
+    out.push(Number.isFinite(x) ? x : NaN, Number.isFinite(y) ? y : NaN, f[3]?.trim() && Number.isFinite(z) ? z : NaN); // #5686 — a missing elevation is not 0
   }
   return Float64Array.from(out);
 }
@@ -81,7 +81,7 @@ export function surpacStrPoints(text) {
 export function surpacDtmSolid(dtm, strText, baseName = "Surpac DTM") {
   const pts = surpacStrPoints(strText), nPts = pts.length / 3;
   if (!dtm.objects.length) throw new Error("no triangles in the DTM");
-  let bad = 0, flat = 0, maxRef = 0;
+  let bad = 0, noZ = 0, flat = 0, maxRef = 0;
   const parts = dtm.objects.map((o) => {
     const map = new Map(), local = [], idx = [];
     for (const s of o.shells) {
@@ -89,6 +89,7 @@ export function surpacDtmSolid(dtm, strText, baseName = "Surpac DTM") {
         const tri = [s.faces[k], s.faces[k + 2], s.faces[k + 1]]; // #5376 — facing, see the header
         if (tri[0] === tri[1] || tri[1] === tri[2] || tri[0] === tri[2]) { flat++; continue; }
         if (tri.some((p) => p > nPts || !Number.isFinite(pts[3 * (p - 1)]))) { bad++; maxRef = Math.max(maxRef, ...tri); continue; }
+        if (tri.some((p) => !Number.isFinite(pts[3 * (p - 1) + 2]))) { noZ++; continue; } // #5686
         for (const p of tri) {
           let j = map.get(p);
           if (j === undefined) { j = local.length / 3; map.set(p, j); local.push(pts[3 * (p - 1)], pts[3 * (p - 1) + 1], pts[3 * (p - 1) + 2]); }
@@ -99,13 +100,15 @@ export function surpacDtmSolid(dtm, strText, baseName = "Surpac DTM") {
     return { layer: dtm.objects.length > 1 ? `object ${o.id}` : baseName, positions: Float64Array.from(local), indices: Uint32Array.from(idx), shells: o.shells.length };
   }).filter((p) => p.indices.length);
   // every triangle pointing past the string file's points: the wrong .str, or one saved again after the DTM
+  if (!parts.length && noZ) throw new Error("its string file has no elevations for the triangles"); // #5686
   if (!parts.length) throw new Error(`not this DTM's string file: triangles use point ${maxRef}, the file has ${nPts}`);
   const triangleCount = parts.reduce((s, p) => s + p.indices.length / 3, 0);
   const shells = parts.reduce((s, p) => s + p.shells, 0);
   // one wording for one or many (#1116: no plural endings glued on)
   const note = [`objects: ${parts.length}, trisolations: ${shells}`,
     bad ? `triangles skipped (points missing from the string file): ${bad}` : "",
+    noZ ? `triangles skipped (a corner with no elevation): ${noZ}` : "",
     flat ? `triangles left out (a corner repeated): ${flat}` : "",
     dtm.skipped ? `unreadable records: ${dtm.skipped}` : ""].filter(Boolean).join(", ");
-  return { parts: parts.map(({ shells: _s, ...p }) => p), triangleCount, vertexCount: parts.reduce((s, p) => s + p.positions.length / 3, 0), format: "Surpac DTM", note, skippedTriangles: bad };
+  return { parts: parts.map(({ shells: _s, ...p }) => p), triangleCount, vertexCount: parts.reduce((s, p) => s + p.positions.length / 3, 0), format: "Surpac DTM", note, skippedTriangles: bad + noZ };
 }

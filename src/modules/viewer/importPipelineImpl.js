@@ -322,8 +322,8 @@ export function makeImportPipeline(ctx, h) {
         const objs = parseGocad(await file.text()), plines = objs.filter((o) => o.type.toLowerCase() === "pline" && o.lines.length);
         if (!plines.length) throw new Error(tr("no GOCAD PLine with segments in it"));
         for (const o of plines) addBoundary({ name: o.name, polylines: o.lines, closedFlags: o.lines.map(() => false), useVertexZ: true, elevation: defaultElevation });
-        const crs = gocadCrsText(plines[0].crs);
-        if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: plines.length, lines: plines.reduce((s, o) => s + o.lines.length, 0), v: crs ? tr(" (the file names \"{crs}\")", { crs }) : "", w: "" })]);
+        const crs = gocadCrsText(plines[0].crs), { gocadUnitText } = await import("../../lib/gocadUnits.js"); // #5684
+        if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: plines.length, lines: plines.reduce((s, o) => s + o.lines.length, 0), v: crs ? tr(" (the file names \"{crs}\")", { crs }) : "", w: gocadUnitText(plines.map((o) => o.crs)) })]);
       } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); }
       return;
     }
@@ -343,7 +343,7 @@ export function makeImportPipeline(ctx, h) {
         const r = isSurpacStr(text, file.name) ? parseSurpacStr(text, file.name.replace(/\.str$/i, "")) : null;
         if (!r?.specs.length) throw new Error(tr("no Surpac lines")); // not a Surpac file, or single points only
         for (const sp of r.specs) addBoundary({ ...sp, elevation: defaultElevation });
-        if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: r.specs.length, lines: r.segments, v: "", w: r.spots ? " " + tr("{n} single point(s) skipped.", { n: r.spots }) : "" })]);
+        if (!here(true)) setNotices((p) => [...p, notice("Imported \"{name}\": {n} boundary layer(s), {lines} line(s), under Geophysics → Boundaries. Coordinates taken as the project's{v}.{w}", { name: file.name, n: r.specs.length, lines: r.segments, v: "", w: (r.noZ ? " " + tr("{n} point(s) with no elevation left out.", { n: r.noZ.toLocaleString() }) /* #5686 */ : "") + (r.spots ? " " + tr("{n} single point(s) skipped.", { n: r.spots }) : "") })]);
       } catch (err) { setNotices((p) => [...p, readFailure([{ file, error: err }])]); } // #739; #5285
       return;
     }
@@ -1461,7 +1461,7 @@ export function makeImportPipeline(ctx, h) {
   const importVoxet = async (vo, allIn, fromFolder = false, batched = false) => { // allIn: the dropped files, or (header) => the side files (#2725)
     const used = [], gone = startBatch(); // #5436 — a big Voxet reads for seconds
     try {
-      const vx = await import("../../lib/gocadVoxet.js"), vox = await import("../../lib/voxel.js");
+      const vx = await import("../../lib/gocadVoxet.js"), vox = await import("../../lib/voxel.js"), { gocadUnitNotes } = await import("../../lib/gocadUnits.js");
       const h = vx.parseVoxetHeader(await vo.text()), n = h.n[0] * h.n[1] * h.n[2];
       // TASKS.csv #2692 — a rotated voxet is resampled onto an east / north / up lattice (each block the nearest voxet node), and says so
       const lattice = vx.isVoxetAligned(h) ? null : vx.alignedLattice(h), g = vx.voxetGrid(lattice ? lattice.header : h);
@@ -1487,6 +1487,7 @@ export function makeImportPipeline(ctx, h) {
       }
       const parts = [made.length ? tr("Imported the GOCAD Voxet \"{name}\" as {n} block model(s) ({list}): {nx} × {ny} × {nz} blocks of {dx} × {dy} × {dz} m, in the project's coordinates.", { name: h.name || vo.name, n: made.length, list: made.join(", "), nx: g.nx, ny: g.ny, nz: g.nz, dx: +g.step[0].toFixed(2), dy: +g.step[1].toFixed(2), dz: +g.step[2].toFixed(2) }) : "",
         made.length && lattice ? tr("The Voxet is rotated {deg}° in plan, so it was resampled onto {nx} × {ny} × {nz} east-north blocks of {dx} × {dy} × {dz} m, each from its nearest node.", { deg: +lattice.rotationDeg.toFixed(1), nx: g.nx, ny: g.ny, nz: g.nz, dx: +lattice.step[0].toFixed(2), dy: +lattice.step[1].toFixed(2), dz: +lattice.step[2].toFixed(2) }) : "",
+        ...(made.length ? gocadUnitNotes([h]) : []), // #5684
         coarse ? tr("Averaged {fx} × {fy} × {fz} nodes into each block to stay within the block budget.", coarse) : "",
         missing.length ? (fromFolder ? tr("Not found beside the .vo in its folder, so not read: {list}.", { list: missing.join(", ") }) : tr("Not in the drop, so not read: {list}. Drop the .vo together with the files its PROP_FILE lines name.", { list: missing.join(", ") })) : "",
         failed.length ? tr("Could not read: {list}.", { list: failed.join("; ") }) : ""].filter(Boolean).join(" ");

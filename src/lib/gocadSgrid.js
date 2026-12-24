@@ -9,6 +9,7 @@
 // lattice: each block takes the value of the nearest sample within one cell of it, blocks farther from every sample are left empty. A
 // header with an ASCII_DATA_FILE (points and values in one text file) is refused with the reason (not read yet). Pure: no DOM.
 import { readVoxetValues } from "./gocadVoxet.js";
+import { axisUnits, heightFactor } from "./gocadUnits.js"; // TASKS.csv #5684
 import { median } from "./arrayStats.js"; // TASKS.csv #1114 — the one median
 
 const nums = (s) => String(s).trim().split(/\s+/).map(Number);
@@ -17,7 +18,7 @@ const nums = (s) => String(s).trim().split(/\s+/).map(Number);
 export function parseSgridHeader(text) {
   const h = { name: "", n: null, zSign: 1, align: "POINTS", pointsFile: "", pointsOffset: 0, asciiFile: "", props: [] };
   const prop = (id) => { let p = h.props.find((q) => q.id === id); if (!p) h.props.push((p = { id, name: `property ${id}`, file: "", esize: 4, etype: "IEEE", noData: null, unit: "", offset: 0, signed: true, format: "RAW" })); return p; };
-  let inHeader = false, saw = false;
+  let inHeader = false, saw = false, inCrs = false;
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line[0] === "#") continue;
@@ -25,6 +26,8 @@ export function parseSgridHeader(text) {
     if (/^HEADER\s*\{/i.test(line)) { inHeader = !/\}\s*$/.test(line); const m = /name\s*:\s*([^}]+)/i.exec(line); if (m) h.name = m[1].trim(); continue; }
     if (inHeader) { if (line.startsWith("}")) inHeader = false; else { const m = /^\*?name\s*:\s*(.+)$/i.exec(line); if (m && !h.name) h.name = m[1].trim(); } continue; }
     const sp = line.indexOf(" "), kw = (sp < 0 ? line : line.slice(0, sp)).toUpperCase(), rest = sp < 0 ? "" : line.slice(sp + 1).trim();
+    if (kw === "GOCAD_ORIGINAL_COORDINATE_SYSTEM" || kw === "END_ORIGINAL_COORDINATE_SYSTEM") { inCrs = kw[0] === "G"; continue; }
+    if (inCrs && kw === "AXIS_UNIT") { h.axisUnits = axisUnits(rest); continue; } // #5684
     if (kw === "ZPOSITIVE") { h.zSign = /depth/i.test(rest) ? -1 : 1; continue; }
     if (kw === "AXIS_N") { h.n = nums(rest).map((v) => Math.round(v)); continue; }
     if (kw === "PROP_ALIGNMENT") { h.align = /cell/i.test(rest) ? "CELLS" : "POINTS"; continue; }
@@ -58,7 +61,8 @@ export function readSgridPoints(bytes, h) {
   if (u8.byteLength < off + n * 12) throw new Error(`its points file holds ${u8.byteLength.toLocaleString()} bytes, ${(off + n * 12).toLocaleString()} expected (${n.toLocaleString()} nodes of three 4-byte numbers)`);
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), out = new Float64Array(n * 3);
   for (let i = 0; i < n * 3; i++) out[i] = dv.getFloat32(off + i * 4, false);
-  if (h.zSign < 0) for (let i = 2; i < out.length; i += 3) out[i] = -out[i];
+  const k = (h.zSign < 0 ? -1 : 1) * heightFactor(h.axisUnits); // #5684
+  if (k !== 1) for (let i = 2; i < out.length; i += 3) out[i] *= k;
   return out;
 }
 
