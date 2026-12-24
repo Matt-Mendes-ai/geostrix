@@ -4,6 +4,7 @@
 // interval, carrying the assay elements, the density and the other numbers of that interval, NaN where the interval has no value); text columns (lithology codes) are not carried: OMF v1 holds
 // numbers, and the message says how many were left out. Pure but for the save.
 import { projectGeoh5Elements } from "./geoh5Export.js";
+import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
 import { collarAttrNames, collarAttrPairs } from "./collarAttrExport.js"; // TASKS.csv #3712
 import { gradeUnitLabel } from "./geochemColumns.js";
@@ -22,7 +23,7 @@ function volumeFromBlockModel(el) {
   return { type: "volume", name: el.name, origin: el.origin, tensor: { u: el.u, v: el.v, w: el.z }, data };
 }
 const numericColumn = (d, n) => { const out = new Float64Array(n); for (let i = 0; i < n; i++) { const v = d.values[i]; const x = typeof v === "number" ? v : v === "" || v == null ? NaN : Number(v); out[i] = Number.isFinite(x) ? x : NaN; } return out; };
-const isNumeric = (d) => d.values.some((v) => v !== "" && v != null) && d.values.every((v) => v === "" || v == null || Number.isFinite(Number(v)));
+const isNumeric = (d) => !d.text && d.values.some((v) => v !== "" && v != null) && d.values.every((v) => v === "" || v == null || Number.isFinite(Number(v)));
 
 // TASKS.csv #3712 — a column named for what it holds: 'Ag (g/t)' and 'Pb (%)' (the geoh5 name carried the unit twice, 'Ag_ppm (ppm)', and silver in ppm reads g/t as everywhere else, #3698),
 // the interval depths 'Assays: from (m)' / 'Specific gravity: to (m)' by their source (the 'FROM (1)' pair is the second source's)
@@ -96,13 +97,13 @@ export function omfElementsFromProject(store) {
     const collarData = [{ name: "hole", strings: ids, location: "vertices" }, { name: "end_of_hole_m", values: f8(holes.map((h) => (Number.isFinite(h.endOfHole) ? h.endOfHole : NaN))), location: "vertices" }];
     for (const n of attrNames) {
       const raw = collars.map((c) => (c ? collarAttrPairs(c, ["hole_id", "x", "y", "z", "end_of_hole_m", "hole", "length"]).find(([k]) => k === n)?.[1] : undefined));
-      const numeric = raw.some((v) => v !== "" && v != null) && raw.every((v) => v === "" || v == null || (typeof v !== "boolean" && Number.isFinite(Number(v))));
+      const numeric = !isIdentifierHeader(n) && !needsText(raw) /* #5682 */ && raw.some((v) => v !== "" && v != null) && raw.every((v) => v === "" || v == null || (typeof v !== "boolean" && Number.isFinite(Number(v))));
       collarData.push(numeric ? { name: n, values: f8(raw.map((v) => (v === "" || v == null ? NaN : Number(v)))), location: "vertices" } : { name: n, strings: raw.map((v) => (v == null ? "" : String(v))), location: "vertices" });
     }
     out.push({ type: "points", name: "Collars", description: `${holes.length} collars with their own fields`, vertices: f8(holes.flatMap((h) => h.collar)), data: collarData });
   }
   for (const e of geo) {
-    if (e.kind === "points") out.push({ type: "points", name: e.name, vertices: f8(e.vertices), data: (e.data || []).filter((d) => isNumeric(d) && d.values.length === e.vertices.length / 3).map((d) => ({ name: d.name, values: numericColumn(d, d.values.length), location: "vertices" })) });
+    if (e.kind === "points") out.push({ type: "points", name: e.name, vertices: f8(e.vertices), data: (e.data || []).filter((d) => (isNumeric(d) || d.text) && d.values.length === e.vertices.length / 3).map((d) => (d.text ? { name: d.name, strings: Array.from(d.values, (v) => (v == null ? "" : String(v))), location: "vertices" } /* #5682: the sample ids */ : { name: d.name, values: numericColumn(d, d.values.length), location: "vertices" })) });
     else if (e.kind === "curve") out.push({ type: "lines", name: e.name, vertices: f8(e.vertices), segments: Uint32Array.from(e.cells), data: [] });
     else if (e.kind === "surface") out.push({ type: "surface", name: e.name, vertices: f8(e.vertices), triangles: Uint32Array.from(e.cells), data: [] });
     else if (e.kind === "blockmodel") out.push(volumeFromBlockModel(e));

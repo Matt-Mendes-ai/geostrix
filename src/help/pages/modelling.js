@@ -202,7 +202,7 @@ export default [
       { name: "Connect to an interval in another hole", what: "After picking one interval, click the matching one in another hole: it gets the same code.", choose: "Connect only where you would draw the same contact on your section." },
       { name: "Auto-number alternations", gist: "PF → PF1, PF2…", what: "Number: tick codes under Codes to number, then Auto-number numbers each run top-down in every hole.", more: "Fix a hole where a flow is missing by connecting intervals. Codes you set by hand are replaced after a confirmation." },
       { name: "Correlate sheets between holes (optional)", what: "Matches runs of the ticked codes between holes along an attitude (pegmatites, dykes, stacked reefs) and numbers them for the Vein tool.", more: "Preview the sheets in 3D first, and change the gap or the attitude if the matches are wrong." },
-      { name: "Closed body", what: "Body: one code's intervals inside, every other logged interval outside, built with Build a closed body.", more: "Inside at 0.5 stops about halfway to the nearest other interval. Under Fine-tune…, keep Cell size below the thinnest run; a larger Search invents rock between holes." },
+      { name: "Closed body", what: "Body: one code's intervals inside, every other logged interval outside, built with Build a closed body.", more: "Inside at 0.5 stops about halfway to the nearest other interval. Under Fine-tune…, keep Cell size below the thinnest run; a larger Search invents rock between holes. Limit reach (on by default) stops it three quarters of a hole spacing from the nearest interval inside; a thin, flat unit may fit better in Veins / dykes." },
       { name: "Reset all", what: "Returns every interval to its logged code and removes the connections; Undo brings them back." },
     ],
     warnings: [
@@ -749,14 +749,15 @@ export default [
       { name: "Layer", what: "The log the halo is read from: Alteration, Veins, Lithology, Weathering, a custom layer or a point log." },
       { name: "Code", gist: "one code logged across the holes", what: "Which alteration? A code of that layer; intervals with none logged are not offered.", choose: "One logged consistently across the holes." },
       { name: "Count logged rock with no alteration row as unaltered", gist: "for logs of altered zones only", what: "Rock logged in Lithology between the alteration rows counts as unaltered, closing the halo there.", choose: "Tick it when the log records altered zones only." },
-      { name: "Build halo", what: "Builds the closed halo; the result shows Samples inside, Altered samples, Far from the logs, Beyond the drilling, Envelope and Volume." },
+      { name: "Build halo", what: "Builds the closed halo; the result shows Samples inside, Altered samples, Over 50 m from logs, Beyond the drilling, Reach limit, Envelope and Volume." },
+      { name: "Limit reach", gist: "stops it near the logs", what: "On by default: the halo stops three quarters of a hole spacing from the nearest altered sample.", more: "On made-up bodies it brought the middle size close to the truth, where it was about a third too large; thin lenses can come out too small. Off: the search alone decides. Halos already built stay as they are." }, // TASKS.csv #5590
       { name: "Only where … At least", what: "Only intervals whose field is at or above this value count as altered." },
       { name: "Altered from", what: "For a point log: a reading at or above it is altered, below it unaltered, a blank unknown.", more: "Each reading stands for the core half-way to its neighbours, at most half the hole's usual step." }, // TASKS.csv #4210
       { name: "Cell size (m) / Search (m)", what: "Under Advanced: grid cell, and how far past the last altered sample the halo may close; 0 is automatic.", choose: "Leave 0; shorten Search if it joins holes that log no alteration between them." },
       { name: "Export", what: "Open its row in Generated surfaces (▾), then Export mesh.", choose: "See Export: what goes where." },
     ],
     warnings: [
-      { says: "Volume: Withheld (far from the logs).", means: "Half or more of the halo lies far from any logged interval: its size is the search's.", do: "Shorten Search (Advanced), or model fewer, closer holes." }, // TASKS.csv #4205
+      { says: "Volume: Withheld (over 50 m from logs).", means: "Half or more of what the search drew is far from any logged interval, with Limit reach on or off: its size is the search's.", do: "Shorten Search (Advanced), or model fewer, closer holes." }, // TASKS.csv #4205
       { says: "No alteration intervals found for \"Sericite\" — nothing to model.", do: "Check the code and the intercept set in Model settings." },
       { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it on 0." },
       { says: "The interpolated \"Sericite\" indicator never crosses 0.5 — no envelope to extract …", do: "Use a smaller cell or a larger search." },

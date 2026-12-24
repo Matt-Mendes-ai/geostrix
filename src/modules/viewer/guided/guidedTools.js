@@ -225,7 +225,9 @@ function altChoices(ctx) {
 export function haloResult(s) {
   const p = s?.params || {};
   if (p.volumeWithheld) return [tr("{name}: no volume.", { name: s.name })]; // why: the Result step's Volume row (its tooltip)
-  return Number.isFinite(p.volumeM3) ? [tr("{name}: about {v} m³.", { name: s.name, v: fig(fmtNum(p.volumeM3)) })] : [];
+  if (!Number.isFinite(p.volumeM3)) return [];
+  const v = fig(fmtNum(p.volumeM3));
+  return [p.reachLimitM ? tr("{name}: about {v} m³ (reach {d} m).", { name: s.name, v, d: Math.round(p.reachLimitM) }) /* #5590 */ : tr("{name}: about {v} m³.", { name: s.name, v })];
 }
 export const ALTERATION = {
   id: "alteration",

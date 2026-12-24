@@ -51,7 +51,7 @@ function readData(dataNode) {
   const name = str(attrOf(dataNode, "Name")) || "data";
   const association = str(attrOf(dataNode, "Association")).toLowerCase();
   const type = getSafe(dataNode, "Type");
-  const prim = str(attrOf(type, "Primitive type")).toLowerCase();
+  const prim = str(attrOf(type, "Primitive type")).toLowerCase(), units = str(attrOf(type, "Units")).trim(); // units: TASKS.csv #5688
   const ds = getSafe(dataNode, "Data");
   if (!ds) return null;
   const raw = ds.value;
@@ -62,7 +62,7 @@ function readData(dataNode) {
     const values = Float64Array.from(raw, (v) => (nd(Number(v)) ? NaN : clean(Number(v))));
     let min = Infinity, max = -Infinity;
     for (const v of values) if (Number.isFinite(v)) { if (v < min) min = v; if (v > max) max = v; }
-    return { name, association, kind: "numeric", values, ...(min <= max ? { min, max } : {}) };
+    return { name, association, kind: "numeric", values, ...(units ? { units } : {}), ...(min <= max ? { min, max } : {}) };
   }
   if (prim === "referenced") { // codes keyed into the type's Value map (0 = Unknown)
     const map = new Map();
@@ -149,7 +149,7 @@ function fromToSets(data) {
   }
   return pairs.filter((p) => p.rows.length).map((p) => {
     const j = pairs.indexOf(p), pickRows = (vals) => (vals instanceof Float64Array ? Float64Array.from(p.rows, (i) => vals[i]) : p.rows.map((i) => vals[i]));
-    return { from: p.rows.map((i) => Number(p.f.values[i])), to: p.rows.map((i) => Number(p.to.values[i])), columns: Object.fromEntries(owned[j].map((a) => [a.name, pickRows(a.values)])) };
+    return { from: p.rows.map((i) => Number(p.f.values[i])), to: p.rows.map((i) => Number(p.to.values[i])), columns: Object.fromEntries(owned[j].map((a) => [a.name, pickRows(a.values)])), units: Object.fromEntries(owned[j].filter((a) => a.units).map((a) => [a.name, a.units])) /* #5688 */ };
   });
 }
 // the drillhole export step — every vertex carries a DEPTH (objects.rst), the intervals' ends too: the point rows are the vertices where some other vertex data has a

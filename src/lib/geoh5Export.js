@@ -2,7 +2,8 @@
 // lines (imported OMF / geoh5 lines; boundaries and map-layer lines draped on the terrain), surfaces (the model surfaces, imported surfaces, the terrain),
 // block models and the drillholes (collars, surveys, path, interval and point data), written by lib/geoh5Write.js. Loaded on demand from App.jsx (h5wasm with it). The coordinates are the project's
 // (a .geoh5 has no coordinate system: the message says which they are).
-import { omfVolumeToGeoh5 } from "./geoh5Write.js";
+import { omfVolumeToGeoh5, needsText } from "./geoh5Write.js";
+import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeGeoh5Async } from "./geoh5WriteClient.js"; // the writer in a worker: a project of 559 holes took ~45 s
 import { volumeElementFromModel } from "./omfWriter.js";
 import { surfaceMesh, terrainMesh } from "./kmzModels.js";
@@ -81,7 +82,7 @@ export function drillholeElements(store) {
   const survey = byHole(store.survey || []);
   // the interval sources: { name (the value's column), by hole, value(row), extras(row) -> [[name, value]], units? }
   const sources = [];
-  for (const k of INTERVAL_KEYS) { const rows = store.layers?.[k]; if (rowCount(rows)) sources.push({ name: LAYER_META[k]?.label || k, by: byHole(rows), value: (r) => r.value, extras: extraFields }); }
+  for (const k of INTERVAL_KEYS) { const rows = store.layers?.[k]; if (rowCount(rows)) sources.push({ name: LAYER_META[k]?.label || k, by: byHole(rows), value: (r) => r.value, extras: extraFields, coded: LAYER_META[k]?.numeric === false }); }
   for (const l of store.customLayers || []) if (rowCount(l?.rows) && !rowAt(l.rows, 0)?.modelled && isIntervalRows(l.rows)) sources.push({ name: String(l.name || "Custom layer"), by: byHole(l.rows), value: (r) => r.value, extras: extraFields });
   const assays = store.assays || [];
   if (assays.length) {
@@ -89,7 +90,7 @@ export function drillholeElements(store) {
     sources.push({ name: null, by: byHole(assays), value: null, extras: (r) => [...(r.sample_id != null && r.sample_id !== "" ? [["sample_id", r.sample_id]] : []), ...els.map((e) => [col(e), r.values?.[e.symbol]])], units: new Map(els.map((e) => [col(e), e.unit || undefined])) });
   }
   const points = [];
-  for (const k of POINT_KEYS) { const rows = store.layers?.[k]; if (rowCount(rows)) points.push({ name: LAYER_META[k]?.label || k, by: byHole(rows) }); }
+  for (const k of POINT_KEYS) { const rows = store.layers?.[k]; if (rowCount(rows)) points.push({ name: LAYER_META[k]?.label || k, by: byHole(rows), coded: LAYER_META[k]?.numeric === false }); }
   for (const l of store.customLayers || []) if (rowCount(l?.rows) && !rowAt(l.rows, 0)?.modelled && isPointRows(l.rows)) points.push({ name: String(l.name || "Custom layer"), by: byHole(l.rows) });
 
   const elements = [];
@@ -143,6 +144,10 @@ export function drillholeElements(store) {
     const surveys = st.length ? st.map((s) => [s.depth, s.azimuth, -s.dip]) : fin(c.azimuth) && fin(c.dip) ? [[0, c.azimuth, -c.dip]] : [];
     elements.push({ kind: "drillhole", name: id, collar: [c.x, c.y, c.z], endOfHole: eoh ?? undefined, surveys, trace: trace.map((p) => [p.x, p.y, p.z]), vertices, cells, data, intervalSources: sources.map((s) => s.name) /* #3712: null = the assays */ });
   }
+  // TASKS.csv #5682 — an identifier or a code is text in every hole ('0001' came back as 1, and one hole's numbers were a number column beside the others' text)
+  const text = new Set([...sources, ...points].filter((s) => s.coded).map((s) => s.name));
+  for (const el of elements) for (const d of el.data) if (isIdentifierHeader(d.name) || needsText(d.values)) text.add(d.name);
+  for (const el of elements) for (const d of el.data) if (text.has(d.name)) d.text = true;
   return { elements, left };
 }
 
@@ -184,7 +189,7 @@ export function projectGeoh5Elements(store) {
     }
     if (v.length) {
       const units = new Map((store.surfaceElements || []).map((e) => [e.symbol, e.unit]));
-      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [{ name: "sample_id", values: ids }, ...els.map((e, k) => ({ name: units.get(e) ? `${e}_${units.get(e)}` : e, values: cols[k], units: units.get(e) || undefined }))] });
+      elements.push({ kind: "points", name: "Surface samples", vertices: v, data: [{ name: "sample_id", values: ids, text: true }, ...els.map((e, k) => ({ name: units.get(e) ? `${e}_${units.get(e)}` : e, values: cols[k], units: units.get(e) || undefined }))] });
     }
     if (noZ) left.push(tr("{n} surface sample(s) with no elevation and no terrain under them.", { n: noZ.toLocaleString() }));
   }
@@ -192,7 +197,7 @@ export function projectGeoh5Elements(store) {
   for (const o of store.omfObjects || []) {
     const org = o.origin || [0, 0, 0], v = Array.from(o.vertices || [], (x, i) => x + (org[i % 3] || 0));
     const data = (o.attributes || []).filter((a) => a.location === "vertices" || a.location === "segments" || a.location === "faces")
-      .map((a) => ({ name: a.name, values: Array.from(a.values || []), association: a.location === "vertices" ? "vertex" : "cell" }));
+      .map((a) => ({ name: a.name, values: Array.from(a.values || []), association: a.location === "vertices" ? "vertex" : "cell", ...(a.units ? { units: a.units } : {}) /* #5688 */, ...(a.kind === "string" ? { text: true } : {}) }));
     if (o.kind === "points") elements.push({ kind: "points", name: o.name, vertices: v, data });
     else if (o.kind === "lines") elements.push({ kind: "curve", name: o.name, vertices: v, cells: Array.from(o.segments || []), data });
     else if (o.kind === "surface") elements.push({ kind: "surface", name: o.name, vertices: v, cells: Array.from(o.triangles || []), data });

@@ -7,7 +7,7 @@ import { resultText } from "./detectionLimit.js";
 import { gradeText } from "./gradeText.js";
 import { labelShow } from "./sectionLabelKinds.js";
 import { numberChoice } from "./sectionNumbers.js";
-import { sectionIntercepts } from "./sectionIntercepts.js";
+import { sectionIntercepts, sectionAssayRows } from "./sectionIntercepts.js";
 
 export const MAX_BLOCK_OUTLINES = 20000; // past this a block model is left out whole and NOTES says so: a part of one would read as all of it
 const US_FT = 1200 / 3937, INT_FT = 0.3048;
@@ -194,7 +194,7 @@ export function sectionDxf(input, { mode = "section", contacts = [], labels = nu
   // assays: a lane per element beside the trace towards B, a bar to the highest value here and every shown value as text, or (the window's
   // other grade label) the best intercepts
   const points = data.points || [], assayBelow = data.assayBelow || [];
-  const intercepts = gradeLabels?.mode === "intercepts" ? sectionIntercepts([...points, ...assayBelow], { cutoffs: gradeLabels.cutoffs || {} }) : [];
+  const intercepts = gradeLabels?.mode === "intercepts" ? sectionIntercepts(sectionAssayRows(data), { cutoffs: gradeLabels.cutoffs || {}, holes: data.holes }) : [];
   const valueText = (a) => `${resultText({ values: { [a.sym]: a.value }, qualifiers: a.q ? { [a.sym]: a.q } : undefined }, a.sym, gradeText)}${a.u ? ` ${a.u}` : ""}${a.pxrf ? " (pXRF)" : ""}`;
   const top = new Map(), widest = []; // per element: the value of the longest bar (6 text heights); per lane: its widest text
   const laneOf = new Map();
@@ -205,7 +205,7 @@ export function sectionDxf(input, { mode = "section", contacts = [], labels = nu
     if (a.value > (top.get(a.sym) || 0)) top.set(a.sym, a.value);
     if (show.grades && !intercepts.length) widest[idx] = Math.max(widest[idx] || 0, wide(valueText(a)) + 0.6 * h);
   }
-  if (show.grades) for (const c of intercepts) widest[laneOf.get(c.sym) || 0] = Math.max(widest[laneOf.get(c.sym) || 0] || 0, wide(c.text) + 1.6 * h);
+  if (show.grades) for (const c of intercepts) widest[laneOf.get(c.sym) || 0] = Math.max(widest[laneOf.get(c.sym) || 0] || 0, wide(c.outside ? `${c.text} (part outside the section)` : c.text) + 1.6 * h);
   const lanes = [...laneOf.values()].reduce((n, i) => Math.max(n, i + 1), 0);
   const laneStart = []; // metres from the trace
   for (let i = 0, at0 = 0; i < lanes; i++) { laneStart[i] = at0; at0 += 6 * h + (widest[i] || 0) + 1.5 * h; }
@@ -240,12 +240,13 @@ export function sectionDxf(input, { mode = "section", contacts = [], labels = nu
     }
   }
   for (const c of intercepts) {
-    const trace = byId.get(c.hole_id)?.trace, pts = traceBetween(trace, c.from, c.to), mid = pts.length ? traceAt(trace, (c.from + c.to) / 2) : null;
+    const from = c.shownFrom ?? c.from, to = c.shownTo ?? c.to; // #5691: the part inside
+    const trace = byId.get(c.hole_id)?.trace, pts = traceBetween(trace, from, to), mid = pts.length ? traceAt(trace, (from + to) / 2) : null;
     if (!mid) continue;
     const name = `ASSAY_${c.sym}`, off = (laneStart[laneOf.get(c.sym) || 0] || 0) + 7 * h, end = (p) => across2(pts, p, 1);
     const a = end(pts[0]), b = end(pts[pts.length - 1]);
     line(name, [a(off - 0.6 * h), a(off), b(off), b(off - 0.6 * h)]);
-    if (show.grades) { const [l, z] = end(mid)(off + 0.6 * h); label(name, l, z, c.text, null); reachTo(c.hole_id, 1, off + 0.6 * h + wide(c.text)); }
+    if (show.grades) { const [l, z] = end(mid)(off + 0.6 * h); const said = c.outside ? `${c.text} (part outside the section)` : c.text; label(name, l, z, said, null); reachTo(c.hole_id, 1, off + 0.6 * h + wide(said)); }
   }
 
   // the 3D view's mineral bars, where the window draws them: towards A, a lane each

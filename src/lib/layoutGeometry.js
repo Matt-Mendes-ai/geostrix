@@ -261,7 +261,7 @@ export function roundScaleSize({ worldWidthAtCaptureM, aspect }, scales, maxW, m
 export const FIT_SCALES = [500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7500, 10000, 12500, 15000, 20000, 25000, 30000, 40000, 50000, 60000, 75000, 100000, 125000, 150000, 200000, 250000, 300000, 400000, 500000, 750000, 1000000];
 // a section picture whose caption would print too small to read: the text factor to draw it again at 7 pt, else null
 export function readableTextFactor(el, minPt = 6) {
-  const pt = isSectionImage(el) && el.sectionTabId && !el.keyDrawn ? sectionTextPt(el) : null;
+  const pt = isSectionImage(el) && el.sectionTabId && !el.keyDrawn && !el.barDrawn /* #5668: drawn for the printed width already */ ? sectionTextPt(el) : null;
   return pt != null && pt < minPt ? sectionTextFactor(el) : null;
 }
 // drawn again with bigger text the figure spans more metres: its scale steps down when needed to stay in the room it was fitted to (el.autoFit), only while the user has not resized it

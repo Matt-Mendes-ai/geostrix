@@ -7,7 +7,7 @@
 //    VOXEL cells. BINARY (big-endian, as the format requires), so NaN is exact and the file stays compact.
 import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { blockModelLattice } from "./estimationMeta.js";
-import { blockFieldMap, numericCellFields, sectionTrueSize, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #1050; sectionTrueSize: #1093
+import { blockNumber /* #5683 */, blockFieldMap, numericCellFields, sectionTrueSize, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #1050; sectionTrueSize: #1093
 
 const title = (s) => String(s).replace(/[\r\n]+/g, " ").slice(0, 250); // the format's title line: one line, <= 256 chars
 // TASKS.csv #1053 (review #1016) — the title is all the provenance a legacy VTK file can carry, and it said only
@@ -61,7 +61,7 @@ export function blockModelToVtk(model, note = "") {
       let p = 0;
       for (const sz of [-1, 1]) for (const [sa, sb] of corners) { pts.set([c.x + sa * u[0] + sb * v[0], c.y + sa * u[1] + sb * v[1], c.z + sz * dz / 2], n * 24 + p * 3); p++; }
       conn[n * 9] = 8; for (let k = 0; k < 8; k++) conn[n * 9 + 1 + k] = n * 8 + k;
-      vals[n] = c.value;
+      vals[n] = blockNumber(c.value);
     });
     const bytes = assemble([
       head("UNSTRUCTURED_GRID"), `POINTS ${cells.length * 8} double\n`, f64be(pts), "\n",
@@ -78,7 +78,7 @@ export function blockModelToVtk(model, note = "") {
     for (const c of cells) { const i = ix(c), j = iy(c), k = iz(c); if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; if (k < k0) k0 = k; if (k > k1) k1 = k; }
     const nx = i1 - i0 + 1, ny = j1 - j0 + 1, nz = k1 - k0 + 1;
     const vals = new Float32Array(nx * ny * nz).fill(NaN); // x fastest, then y, then z (VTK image order)
-    for (const c of cells) vals[(iz(c) - k0) * nx * ny + (iy(c) - j0) * nx + (ix(c) - i0)] = c.value;
+    for (const c of cells) vals[(iz(c) - k0) * nx * ny + (iy(c) - j0) * nx + (ix(c) - i0)] = blockNumber(c.value);
     const bytes = assemble([
       head("STRUCTURED_POINTS"),
       `DIMENSIONS ${nx + 1} ${ny + 1} ${nz + 1}\nORIGIN ${L.ox + i0 * L.dx} ${L.oy + j0 * L.dy} ${L.oz + k0 * L.dz}\nSPACING ${L.dx} ${L.dy} ${L.dz}\n`,
@@ -94,7 +94,7 @@ export function blockModelToVtk(model, note = "") {
     let p = 0;
     for (const sz of [-1, 1]) for (const sy of [-1, 1]) for (const sx of [-1, 1]) { pts.set([c.x + sx * hx, c.y + sy * hy, c.z + sz * hz], n * 24 + p * 3); p++; }
     conn[n * 9] = 8; for (let k = 0; k < 8; k++) conn[n * 9 + 1 + k] = n * 8 + k;
-    vals[n] = c.value;
+    vals[n] = blockNumber(c.value);
   });
   const bytes = assemble([
     head("UNSTRUCTURED_GRID"), `POINTS ${cells.length * 8} double\n`, f64be(pts), "\n",

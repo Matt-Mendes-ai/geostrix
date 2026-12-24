@@ -20,7 +20,7 @@ export default function FlatPanels({ model, cutoff, density, unit, element, inpu
   if (!model) return <div style={note}>{tr("Block model removed: run the outlines again.")}</div>; // TASKS.csv #5035 — never another model in its place
   return (
     <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--color-border)" }}>
-      <div style={{ ...note, marginTop: 0 }}>{tr("Panels for a flat body: each column's thickness at or above the cut-off, and its grade × thickness; a panel counts when its mean grade × thickness reaches the cut-off below.")}</div>
+      <div style={{ ...note, marginTop: 0 }}>{tr("Flat-body panels: thickness and grade × thickness per column above the cut-off; a panel counts when its mean reaches the cut-off below.")}</div>
       <label style={row}>{tr("Panel side (m)")}<NumberInput allowEmpty min={0} value={panelText} onChange={(v) => setPanelText(v == null ? "" : String(v))} style={inputStyle} aria-label={tr("Panel side (m)")} /></label>
       <label style={row}>{tr("Grade × thickness cut-off ({u}·m)", { u })}<NumberInput allowEmpty min={0} value={gtText} onChange={(v) => setGtText(v == null ? "" : String(v))} style={inputStyle} aria-label={tr("Grade × thickness cut-off")} /></label>
       {res && <div style={{ ...note, color: "var(--color-text-secondary)" }}>{res.totals.orePanels

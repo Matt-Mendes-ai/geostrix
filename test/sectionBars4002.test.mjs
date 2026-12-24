@@ -74,5 +74,5 @@ test("#4002 wiring: the payload sends the bars, SectionSVG draws the mineral lan
   // the key (the window's, its PNG / SVG / PDF furniture and Snapshot to Layout's legendItems all come from keyRows)
   assert.match(s, /\.\.\.\(data\.barKeyRows \|\| \[\]\)/);
   assert.match(s, /exportOpts = \(\) => \(showKey \? \{ furniture: sectionKeyFurniture\(keyRows\(true\)\) \}/);
-  assert.match(s, /legendItems: keyRows\(true\)/);
+  assert.match(s, /legendItems: report \? \[\] : keyRows\(true\)/);
 });

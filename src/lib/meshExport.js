@@ -27,7 +27,7 @@ import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
 import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
-import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; import { veinMissM } from "./paneSteps.js" /* #5586 */; // TASKS.csv #5334
+import { figuresOff, metresPerUnit } from "./metreUnits.js"; import { unitLine } from "./gocadUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; import { veinMissM } from "./paneSteps.js" /* #5586 */; // TASKS.csv #5334
 
 // Reads a mesh's position/index buffers and returns plain arrays of world-space vertices + 0-based
 // triangle indices. `origin` is ViewerModule's originRef.current ({x,y,z} world coords of the scene
@@ -169,7 +169,8 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.extent && Array.isArray(q.extentOrigin) && !q.anisotropy) { const o = q.extentOrigin, e = q.extent, r = (v) => Math.round(v); out.push(`Solve-grid extent (project coordinates, #1378): E ${r(e[0] + o[0])}-${r(e[1] + o[0])}, N ${r(e[2] + o[1])}-${r(e[3] + o[1])}, Z ${r(e[4] + o[2])}-${r(e[5] + o[2])}`); }
     else if (q.extent) out.push(`Solve-grid extent (internal frame: relative to the scene origin${q.anisotropy ? ", in the trend's warped frame" : ""}; not the exported coordinates): ${q.extent.join(", ")}`);
     if (q.samplePoints != null) out.push(`Sample points: ${q.samplePoints}${q.alteredSamplePoints != null ? ` (${q.alteredSamplePoints} inside the assemblage)` : ""}${q.cellsEstimated != null ? ` | cells estimated: ${q.cellsEstimated}` : ""}`);
-    if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? " (part of the boundary is the search-radius wall, NOT a logged boundary)" : ""}`);
+    if (q.reachLimitM) out.push(`Reach limit: nothing farther than ${q.reachLimitM} m from a logged sample inside it (three quarters of the hole spacing)`); // #5590
+    if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? ` (part of the boundary is ${q.reachCut ? "the reach limit" : "the search-radius wall"}, NOT a logged boundary)` : ""}`);
     if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
     constructionLines(q).forEach((l) => out.push(l)); // TASKS.csv #862
     // #862 — and every field no line above knows, so a tool added later never leaves with only "Tool: ..."
@@ -214,7 +215,7 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "searchRadiusM", "searchRadiusAuto", "gridCoarsened", "informedNodes", "minSeparationM", "pinchOut", "contactResidualRmsM", "contactResidualMaxM",
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
-  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
+  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
   "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved
@@ -371,7 +372,7 @@ function* tsSteps(name, geometry, origin, provenance, extra) {
   provenanceLines(name, provenance, extra).forEach((l) => head.push(`# ${l}`));
   head.push("GOCAD TSurf 1", "HEADER {", `name:${String(name).replace(/[\r\n}]/g, " ")}`, "}",
     // TASKS.csv #3283 (6) — the coordinate system is named by the project's EPSG code, not 'Default' (the CRS was only a comment line)
-    "GOCAD_ORIGINAL_COORDINATE_SYSTEM", `NAME ${extra?.epsg ? `EPSG:${extra.epsg}` : "Default"}`, 'AXIS_NAME "X" "Y" "Z"', 'AXIS_UNIT "m" "m" "m"', "ZPOSITIVE Elevation", "END_ORIGINAL_COORDINATE_SYSTEM", "TFACE");
+    "GOCAD_ORIGINAL_COORDINATE_SYSTEM", `NAME ${extra?.epsg ? `EPSG:${extra.epsg}` : "Default"}`, 'AXIS_NAME "X" "Y" "Z"', unitLine(metresPerUnit(extra?.epsg)) /* #5684 */, "ZPOSITIVE Elevation", "END_ORIGINAL_COORDINATE_SYSTEM", "TFACE");
   yield head.join("\n");
   let buf = [];
   const flush = () => { const text = buf.join("\n"); buf = []; return text; };

@@ -16,11 +16,13 @@
 
 const nums = (s) => String(s).trim().split(/\s+/).map(Number);
 
+import { axisUnits, heightFactor } from "./gocadUnits.js"; // TASKS.csv #5684
+
 // header text -> { name, origin, axes: { u, v, w }, min, max, n, zSign, props: [{ id, name, file, esize, etype, noData, unit, offset, signed, format }] }
 export function parseVoxetHeader(text) {
   const h = { name: "", origin: [0, 0, 0], axes: { u: null, v: null, w: null }, min: [0, 0, 0], max: [1, 1, 1], n: null, zSign: 1, props: [] };
   const prop = (id) => { let p = h.props.find((q) => q.id === id); if (!p) h.props.push((p = { id, name: `property ${id}`, file: "", esize: 4, etype: "IEEE", noData: null, unit: "", offset: 0, signed: true, format: "RAW" })); return p; };
-  let inHeader = false, sawVoxet = false;
+  let inHeader = false, sawVoxet = false, inCrs = false;
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line[0] === "#") continue;
@@ -28,6 +30,8 @@ export function parseVoxetHeader(text) {
     if (/^HEADER\s*\{/i.test(line)) { inHeader = !/\}\s*$/.test(line); const m = /name\s*:\s*([^}]+)/i.exec(line); if (m) h.name = m[1].trim(); continue; }
     if (inHeader) { if (line.startsWith("}")) inHeader = false; else { const m = /^\*?name\s*:\s*(.+)$/i.exec(line); if (m && !h.name) h.name = m[1].trim(); } continue; }
     const sp = line.indexOf(" "), kw = (sp < 0 ? line : line.slice(0, sp)).toUpperCase(), rest = sp < 0 ? "" : line.slice(sp + 1).trim();
+    if (kw === "GOCAD_ORIGINAL_COORDINATE_SYSTEM" || kw === "END_ORIGINAL_COORDINATE_SYSTEM") { inCrs = kw[0] === "G"; continue; }
+    if (inCrs && kw === "AXIS_UNIT") { h.axisUnits = axisUnits(rest); continue; } // #5684
     if (kw === "ZPOSITIVE") { h.zSign = /depth/i.test(rest) ? -1 : 1; continue; }
     if (kw === "AXIS_O") { h.origin = nums(rest); continue; }
     if (kw === "AXIS_U") { h.axes.u = nums(rest); continue; }
@@ -51,6 +55,8 @@ export function parseVoxetHeader(text) {
   }
   if (!sawVoxet) throw new Error("not a GOCAD Voxet (no 'GOCAD Voxet' line)");
   if (!h.n || h.n.length < 3 || !h.axes.u || !h.axes.v || !h.axes.w) throw new Error("the Voxet header lacks AXIS_N or an axis vector");
+  const k = heightFactor(h.axisUnits); // #5684 — the heights in metres, once
+  if (k !== 1) for (const v of [h.origin, h.axes.u, h.axes.v, h.axes.w]) v[2] *= k;
   return h;
 }
 

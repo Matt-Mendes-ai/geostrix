@@ -118,18 +118,26 @@ export function ppmAsPercent(assays, sym, unit) {
   return r;
 }
 
+// the unit an assay element is said in, classes and bar key alike: the one chosen for the project (#3236), else % for a ppm element of percent-sized
+// grades (#3305), else its stored unit (g/t for Au / Ag / Pt / Pd stored in ppm, #3586). conv: a stored value in that unit
+export function assayShownUnit(assays, sym, stored, displayUnits = null) {
+  const shown = displayUnitOf({ displayUnits }, sym, stored), chosen = !!stored && shown !== stored;
+  const pct = !chosen && ppmAsPercent(assays, sym, stored);
+  return { unit: chosen ? shown : pct ? "%" : stored ? gradeUnitLabel(sym, stored) : "", conv: chosen ? (v) => toDisplay(v, stored, shown) : pct ? (v) => v / 1e4 : (v) => v };
+}
+
 // Assay grade classes are discrete swatches (one per class, with its range); an element with no classes gets one swatch
 // saying size shows grade.
 export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false }) { // withNote: #3588 (2) // displayUnits: TASKS.csv #3236 - project.displayUnits
   if (!assayVisible || !assayDisplayElements.length || !(assays || []).length) return [];
-  if (bars) { const s = assayBarScale(assays, assayDisplayElements, Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]))); return s.length ? [barLegendGroup("assay_bars", "Assay bars", s, (id) => assayHue(id, assayElements))] : []; } // TASKS.csv #3943 — the bars' scale
   const unitOf = Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]));
+  if (bars) { // TASKS.csv #3943 — the bars' scale, in the classes' unit (#5679)
+    const s = assayBarScale(assays, assayDisplayElements, unitOf).map((x) => { const u = assayShownUnit(assays, x.id, unitOf[x.id], displayUnits); return { ...x, full: u.conv(x.full), unit: u.unit }; });
+    return s.length ? [barLegendGroup("assay_bars", "Assay bars", s, (id) => assayHue(id, assayElements))] : [];
+  }
   const groups = assayDisplayElements.map((sym, idx) => {
     const style = assayStyle[sym];
-    // TASKS.csv #3236 - the unit the project shows this element in (displayUnits), the classes' limits converted; else #3305's % for a ppm element of percent-sized grades
-    const shown = displayUnitOf({ displayUnits }, sym, unitOf[sym]), chosen = !!unitOf[sym] && shown !== unitOf[sym];
-    const pct = !chosen && ppmAsPercent(assays, sym, unitOf[sym]); // #3305
-    const unit = chosen ? shown : pct ? "%" : unitOf[sym] ? gradeUnitLabel(sym, unitOf[sym]) /* #3586 — g/t for Au / Ag / Pt / Pd stored in ppm, in every tool */ : "", conv = chosen ? (v) => toDisplay(v, unitOf[sym], shown) : pct ? (v) => v / 1e4 : (v) => v;
+    const { unit, conv } = assayShownUnit(assays, sym, unitOf[sym], displayUnits);
     // TASKS.csv #5646 — limits of 1,250 and 1,254 ppm read "0.125-0.125 %": as many digits as tell the limits apart, in the unit shown
     const limits = [...(style?.breaks || []).map((b) => b.max), style?.minCutoff].filter(Number.isFinite), apart = distinctBoundFormat(limits.map(conv), fmtLegendValue), fmt = (v) => apart(conv(v));
     const items = style?.breaks?.length
