@@ -43,7 +43,7 @@ import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../
 import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx"; // TASKS.csv #2473
 import DrillPlanElement, { drillPlanDrawing } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
-import { legibleGridStep, keepLabelsApart } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
+import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
 import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
@@ -2039,11 +2039,11 @@ export default function LayoutModule() {
                 )}
                 <label style={lab} title={tr("Any scale: type 1 : 6,000 or 1 : 7,500, which the list lacks.")}>{tr("Scale 1 :")}{/* TASKS.csv #3611 — a typed scale, as the section picture has */}
                   <select value={String(sel.scale)} onChange={(e) => updateSelected({ scale: Number(e.target.value) })} style={{ ...inp, marginTop: 4 }}>
-                    {[...new Set([...SCALE_PRESETS, sel.scale])].sort((a, b) => a - b).map((s) => <option key={s} value={String(s)}>{Number(s).toLocaleString()}</option>)}
+                    {[...new Set([...SCALE_PRESETS, sel.scale])].sort((a, b) => a - b).map((s) => <option key={s} value={String(s)}>{printedScale(Number(s)).toLocaleString()}</option>)}
                   </select></label>
                 <button onClick={() => { const fit = fitDrillPlan(holesToFit(sel, tableCollars || [], plannedHoles) /* #2259 */, sel.w, sel.h, SCALE_PRESETS, traces /* #3367 */); if (fit) updateSelected(fit); }} className="gs-btn gs-btn--block" style={{ justifyContent: "center", marginBottom: 8 }}><Maximize2 size={14} />{" "}{tr("Fit the holes")}</button>
                 {(() => { const t = turnedFrameFit(holesToFit(sel, tableCollars || [], plannedHoles) /* #5129 — the same holes as Fit the holes, the planned ones along their trace */, sel.w, sel.h, SCALE_PRESETS, traces /* #3367 */); return t && sel.scale >= t.from ? ( /* TASKS.csv #2305 — the holes run the other way: offer the turned frame */
-                  <div style={note}>{tr("Turned ({w} × {h} mm) the frame fits them at 1 : {scale}.", { w: Math.round(t.w / PX_PER_MM), h: Math.round(t.h / PX_PER_MM), scale: t.scale.toLocaleString() })}{" "}
+                  <div style={note}>{tr("Turned ({w} × {h} mm) the frame fits them at 1 : {scale}.", { w: Math.round(t.w / PX_PER_MM), h: Math.round(t.h / PX_PER_MM), scale: printedScale(t.scale).toLocaleString() })}{" "}
                     <button type="button" onClick={() => updateSelected({ w: t.w, h: t.h, scale: t.scale, centre: t.centre })} className="gs-btn gs-btn--block" style={{ display: "inline-flex", marginBottom: 0, padding: "1px 6px" }}>{tr("Turn the frame")}</button>
                     {(sel.x + t.w > A4.w - 10 || sel.y + t.h > A4.h - 10) && (A4.w > A4.h) === (t.w < t.h) && <>{" "}{/* TASKS.csv #3383 (2) — a 127 x 201 mm frame hung 28 mm off an A4 landscape sheet */}
                       {tr("Turned, it runs off this page: turn the page as well.")}{" "}
@@ -2074,7 +2074,7 @@ export default function LayoutModule() {
               const keyEdited = !!(sel.keyEdits && (sel.keyEdits.title || sel.keyEdits.note || Object.values(sel.keyEdits.rows || {}).some(Boolean)));
               const fine = (
                 <AdvancedFold data-fine-tune="drillplan" changes={changedOf([[tr("Grid"), sel.gridM != null, false], [tr("Labels"), (sel.labelWith || "id") !== "id" || !!sel.labelFilter, false], [tr("Text size"), sel.fontPt || 7, 7], [tr("Key lines"), keyEdited, false]])}>
-                  <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }}>{tr("Typed scale 1 :")}<NumberInput min="1" step="100" value={Math.round(sel.scale) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1) updateSelected({ scale: v }); })} style={{ ...inp, marginBottom: 0, flex: 1, minWidth: 0 }} /></label>
+                  <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }}>{tr("Typed scale 1 :")}<NumberInput min="1" step="100" value={Math.round(printedScale(sel.scale)) || ""} onChange={asEvent((e) => { const v = Number(e.target.value); if (v >= 1 && v !== Math.round(printedScale(sel.scale))) updateSelected({ scale: scaleFromPrinted(v) }); })} style={{ ...inp, marginBottom: 0, flex: 1, minWidth: 0 }} /></label>
                   <label style={{ ...lab, display: "flex", alignItems: "center", gap: 6 }} title={tr("The coordinate grid's spacing. Blank: about five lines across the frame; 0: no grid.")}>{acrossLabel(tr("Grid (m)"))}<NumberInput allowEmpty min="0" value={sel.gridM ?? ""} placeholder={tr("auto")} onChange={asEvent((e) => updateSelected({ gridM: e.target.value === "" ? undefined : Number(e.target.value) }))} style={{ width: 80 }} aria-label={acrossLabel(tr("Grid spacing (m)"))} /></label>{/* #2301 */}
                   <div style={{ display: "flex", gap: 6 }}>
                     <label style={{ ...lab, flex: 1 }}>{tr("Centre E")}<NumberInput value={Math.round(sel.centre?.x || 0)} onChange={asEvent((e) => updateSelected({ centre: { ...sel.centre, x: Number(e.target.value) } }))} style={inp} /></label>
@@ -2471,7 +2471,7 @@ function Ruler2D({ axis, length, mmStep }) {
 // on the page, and the scale it was set to
 function viewportName(el, i, themes) {
   const theme = (themes || []).find((t) => t.id === el.themeId)?.name;
-  return `${theme || tr("Viewport {n}", { n: i + 1 })}${el.fixedScale > 0 ? ` (1 : ${el.fixedScale.toLocaleString()})` : ""}`;
+  return `${theme || tr("Viewport {n}", { n: i + 1 })}${el.fixedScale > 0 ? ` (1 : ${printedScale(el.fixedScale).toLocaleString()})` : ""}`;
 }
 function UtmGridOverlay({ el, crs = "" }) {
   const W = el.w, H = el.h, m = el.worldHeightAtTarget / H; // metres per page px
@@ -2620,7 +2620,7 @@ function DepthScaleControls({ sel, pageH, updateSelected, split = null, onSplit 
 function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = null }) { // #4070 part 4 — the numbers first, one short line per warning
   const [custom, setCustom] = useState(false);
   const [resnapNote, setResnapNote] = useState(""); // #1485
-  const d = sectionScaleDenom(sel), n = d ? Math.round(d) : 0;
+  const d = sectionScaleDenom(sel), n = d ? Math.round(printedScale(d)) : 0; // n: as printed, #5608
   const preset = SCALE_PRESETS.find((p) => Math.abs(d - p) < 0.5);
   const choice = custom ? "custom" : preset ? String(preset) : "";
   // #2483 (3) — onResize: its bound scale bar and legend below / right of it move with its new edge (layoutPlace followResize)
@@ -2640,12 +2640,12 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
           if (v) setScale(Number(v));
         }} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
           <option value="">{tr("as sized (1 : {n})", { n: n.toLocaleString() })}</option>
-          {SCALE_PRESETS.map((p) => { const fits = sectionFitsPage(sel, p, pageW, pageH) || String(p) === choice; /* TASKS.csv #3874 — a scale that makes the picture larger than the page is greyed (it moved the legend and 'Looking N' off the sheet) */ return <option key={p} value={String(p)} disabled={!fits} title={fits ? undefined : tr("Larger than the page at this scale")}>{fits ? p.toLocaleString() : tr("{scale} (larger than the page)", { scale: p.toLocaleString() })}</option>; })}
+          {SCALE_PRESETS.map((p) => { const fits = sectionFitsPage(sel, p, pageW, pageH) || String(p) === choice, shown = printedScale(p).toLocaleString(); /* TASKS.csv #3874 — a scale that makes the picture larger than the page is greyed (it moved the legend and 'Looking N' off the sheet) */ return <option key={p} value={String(p)} disabled={!fits} title={fits ? undefined : tr("Larger than the page at this scale")}>{fits ? shown : tr("{scale} (larger than the page)", { scale: shown })}</option>; })}
           <option value="custom">{tr("custom…")}</option>
         </select>
         {choice === "custom" && (
           <NumberInput min={1} value={n || ""} aria-label={tr("Section plot scale denominator")} /* #3926 — taken on leaving or Enter, as before; '0,5' reads too */
-            onChange={(v) => setScale(v)} style={{ width: 72, fontSize: "var(--font-size-sm)" }} />
+            onChange={(v) => { if (v !== n) setScale(scaleFromPrinted(v)); }} style={{ width: 72, fontSize: "var(--font-size-sm)" }} />
         )}
       </label>
       <StepNumbers rows={[
@@ -2712,13 +2712,13 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
           else { setCustomScale(false); onRescale(Number(v)); }
         }} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
           <option value="">{tr("free (as framed)")}</option>
-          {SCALE_PRESETS.map((n) => <option key={n} value={String(n)}>{n.toLocaleString()}</option>)}
+          {SCALE_PRESETS.map((n) => <option key={n} value={String(n)}>{printedScale(n).toLocaleString()}</option>)}
           <option value="custom">{tr("custom…")}</option>
         </select>
         {scaleChoice === "custom" && (
-          <NumberInput allowEmpty min={1} value={sel.fixedScale || ""} aria-label={tr("Fixed plot scale denominator")}
+          <NumberInput allowEmpty min={1} value={sel.fixedScale ? printedScale(sel.fixedScale) : ""} aria-label={tr("Fixed plot scale denominator")}
             // #1007 — a typed scale applies on leaving the box or Enter (#3926: NumberInput commits there, so the rescale goes with it); blank: free
-            onChange={(v) => { const n = v || 0; if (n > 0 && sel.capturedFixedScale !== n) onRescale(n); else updateSelected(n > 0 ? { fixedScale: n, trueScale: true } : { fixedScale: 0 }); }}
+            onChange={(v) => { if (v && sel.fixedScale && v === printedScale(sel.fixedScale) && sel.capturedFixedScale === sel.fixedScale) return; const n = v || 0, s = n && scaleFromPrinted(n); if (s > 0 && sel.capturedFixedScale !== s) onRescale(s); else updateSelected(s > 0 ? { fixedScale: s, trueScale: true } : { fixedScale: 0 }); }}
             style={{ width: 72, fontSize: "var(--font-size-sm)" }} />
         )}
       </label>
@@ -2727,13 +2727,13 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
       {sel.fitInfo && sel.fitInfo.scale === sel.fixedScale && ( /* TASKS.csv #2132 — what the fit framed */
         <div style={sel.fitInfo.drilledScale ? warn : note}>
           {sel.fitInfo.of > 0 /* #3371 — the holes the view shows */
-            ? tr("Fitted the {n} hole(s) this view shows, of {all}, at 1:{scale}.", { n: sel.fitInfo.holes.toLocaleString(), all: sel.fitInfo.of.toLocaleString(), scale: sel.fitInfo.scale.toLocaleString() })
-            : tr("Fitted {n} hole(s) at 1:{scale}.", { n: sel.fitInfo.holes.toLocaleString(), scale: sel.fitInfo.scale.toLocaleString() })}
+            ? tr("Fitted the {n} hole(s) this view shows, of {all}, at 1:{scale}.", { n: sel.fitInfo.holes.toLocaleString(), all: sel.fitInfo.of.toLocaleString(), scale: printedScale(sel.fitInfo.scale).toLocaleString() })
+            : tr("Fitted {n} hole(s) at 1:{scale}.", { n: sel.fitInfo.holes.toLocaleString(), scale: printedScale(sel.fitInfo.scale).toLocaleString() })}
           {sel.fitInfo.of > 0 && onFitAll && <> <button type="button" onClick={onFitAll} disabled={sel.refreshing} className="gs-btn gs-btn--sm" style={small}>{tr("Fit all {n}", { n: sel.fitInfo.of.toLocaleString() })}</button></>}
           {sel.fitInfo.allHoles && sel.fitInfo.hidden > 0 && <> {tr("{k} of them are hidden in this view.", { k: sel.fitInfo.hidden.toLocaleString() })}{" "}
             <button type="button" onClick={onFit} disabled={sel.refreshing} className="gs-btn gs-btn--sm" style={small}>{tr("Fit the {n} shown", { n: (sel.fitInfo.holes - sel.fitInfo.hidden).toLocaleString() })}</button></>}
-          {sel.fitInfo.drilledScale > 0 && " " + tr("{k} are assumed vertical (no survey) and widen the frame; the rest fit at 1:{s}.", { k: sel.fitInfo.assumed.toLocaleString(), s: sel.fitInfo.drilledScale.toLocaleString() })}{/* #2304 — only when they do */}
-          {sel.fitInfo.turnedScale > 0 && sel.w !== sel.h && <> {tr("Turned ({w} × {h} mm) they would fit at 1:{s}.", { w: Math.round(sel.h / PX_PER_MM), h: Math.round(sel.w / PX_PER_MM), s: sel.fitInfo.turnedScale.toLocaleString() })}{" "}
+          {sel.fitInfo.drilledScale > 0 && " " + tr("{k} are assumed vertical (no survey) and widen the frame; the rest fit at 1:{s}.", { k: sel.fitInfo.assumed.toLocaleString(), s: printedScale(sel.fitInfo.drilledScale).toLocaleString() })}{/* #2304 — only when they do */}
+          {sel.fitInfo.turnedScale > 0 && sel.w !== sel.h && <> {tr("Turned ({w} × {h} mm) they would fit at 1:{s}.", { w: Math.round(sel.h / PX_PER_MM), h: Math.round(sel.w / PX_PER_MM), s: printedScale(sel.fitInfo.turnedScale).toLocaleString() })}{" "}
             <button type="button" onClick={() => updateSelected({ w: sel.h, h: sel.w, fitInfo: null })} className="gs-btn gs-btn--sm" style={small}>{tr("Turn the frame")}</button></>}{/* #2737 — then Fit again */}
         </div>
       )}

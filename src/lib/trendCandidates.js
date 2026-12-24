@@ -14,7 +14,7 @@ import { samplesTrendByArea, samplesTrend } from "./samplesTrend.js";
 import { planeVsDrilling } from "./drillingPlane.js";
 import { fitPlane } from "./vein.js";
 import { t as tr } from "./i18n.js";
-import { inMetresXY, figuresOff } from "./metreUnits.js"; // TASKS.csv #5367
+import { inMetresXY, figuresOff, mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
 
 export const MAX_CANDIDATES = 4, PER_SOURCE = 2, AGREE_DEG = 20, MIN_PICKS = 3, MIN_TOPS = 3, FEW_READINGS = 10, FAR_M = 1000;
 export const STRENGTH_RATIOS = { gentle: 2, medium: 3, strong: 5 }; // Step 3, 'How strongly?': medium is the start
@@ -83,7 +83,7 @@ function fromStructures(structures, zone) {
     const placed = rows.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
     if (zone && placed.length) {
       const d = placed.map((p) => Math.hypot(Math.max(zone.x0 - p.x, 0, p.x - zone.x1), Math.max(zone.y0 - p.y, 0, p.y - zone.y1))).sort((a, b) => a - b);
-      const far = d[Math.floor((d.length - 1) / 2)];
+      const far = d[Math.floor((d.length - 1) / 2)] * mapUnitMetres(); // #5608: map units, feet in some projects
       if (far > FAR_M) { warnings.push(tr("The readings are far from this zone (about {km} km).", { km: (far / 1000).toFixed(1) })); if (strength === "strong") strength = "fair"; }
     }
     out.push({ id: `structures:${kind}`, source: "structures", kind, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n, strength, score: s1,

@@ -5,6 +5,9 @@ import { t as tr } from "./i18n.js";
 import { mapUnitMetres } from "./metreUnits.js";
 // TASKS.csv #5334 — the ratio as printed: with the ground in feet, 1 : 5,000 of map units is 1 : 1,524 of the ground
 const ratio = (n) => Math.round(n * mapUnitMetres()).toLocaleString();
+// TASKS.csv #5608 — the scale controls show and take that printed ratio too; stored scales stay in map units
+export const printedScale = (n) => (mapUnitMetres() === 1 ? n : Math.round(n * mapUnitMetres()));
+export const scaleFromPrinted = (n) => n / mapUnitMetres();
 // TASKS.csv #3961 — the capture's own figures (#398 fixedScaleHalfHeight, #1486 scaleForHalfHeight, #1479 / #2303 captureLongPx) live in
 // captureScale.js, which the 3D View loads at startup; re-exported here unchanged
 import { M_PER_PAGE_PX, fixedScaleHalfHeight, scaleForHalfHeight, captureLongPx } from "./captureScale.js";
