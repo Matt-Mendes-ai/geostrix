@@ -14,5 +14,5 @@ test("log: the decades, 1-2-5 when fewer than three", () => {
 });
 test("wired in BoxPlots", () => {
   const s = fs.readFileSync(new URL("../src/components/GradeStatistics.jsx", import.meta.url), "utf8");
-  assert.ok(s.includes("axisTicks(low, high, logScale && low > 0).map((v) =>") && s.includes("groups.length * rowH + 48"));
+  assert.ok(s.includes("ticks = axisTicks(low, high, logScale && low > 0)") && s.includes("ticks.map((v) =>") && s.includes("groups.length * rowH + 48"));
 });

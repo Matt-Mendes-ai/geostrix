@@ -19,7 +19,7 @@ import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no 
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #405
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
-import { projectReportRows } from "../lib/analysisExports.js"; // TASKS.csv #1083
+import { projectReportRows, sampleCoverage, holeDepths } from "../lib/analysisExports.js"; // TASKS.csv #1083, #5647
 
 // TASKS.csv #405 — `weighted` (drillhole assays): the mean is length-weighted (interval to - from), the
 // same basis as Grade Statistics (#267); an unweighted mean over 0.3 m and 3 m intervals is biased toward
@@ -28,14 +28,15 @@ import { projectReportRows } from "../lib/analysisExports.js"; // TASKS.csv #108
 function elementStats(rows, elements, weighted = false) {
   const unitOf = Object.fromEntries(elements.map((e) => [e.symbol, e.unit]));
   return elements.map((e) => {
-    const pairs = rows.map((r) => ({ v: valueIn(r, e.symbol, unitOf[e.symbol] || "ppm", unitOf), w: weighted ? Number(r.to) - Number(r.from) : 1 })).filter((p) => p.v != null);
+    const pairs = rows.map((r) => ({ v: valueIn(r, e.symbol, unitOf[e.symbol] || "ppm", unitOf), w: weighted ? Number(r.to) - Number(r.from) : 1, r })).filter((p) => p.v != null);
     const unit = unitOf[e.symbol] || "ppm";
     if (!pairs.length) return { symbol: e.symbol, unit, n: 0, metres: "", mean: "", min: "", max: "", noLength: 0 };
     const usable = pairs.filter((p) => Number.isFinite(p.w) && p.w > 0);
     const W = usable.reduce((s, p) => s + p.w, 0);
     const mean = W > 0 ? usable.reduce((s, p) => s + p.w * p.v, 0) / W : null;
     const vals = pairs.map((p) => p.v);
-    return { symbol: e.symbol, unit, n: pairs.length, metres: weighted ? W.toFixed(1) : "", mean: mean == null ? "" : gradeText(mean), min: gradeText(arrMin(vals)), max: gradeText(arrMax(vals)), noLength: pairs.length - usable.length };
+    const cover = weighted ? sampleCoverage(usable.map((p) => p.r)) : null; // #5647 — repeats stay in the mean; how many, and the metres once
+    return { symbol: e.symbol, unit, n: pairs.length, metres: weighted ? W.toFixed(1) : "", ...(cover ? { covered: cover.covered.toFixed(1), overlaps: cover.overlaps } : {}), mean: mean == null ? "" : gradeText(mean), min: gradeText(arrMin(vals)), max: gradeText(arrMax(vals)), noLength: pairs.length - usable.length };
   });
 }
 
@@ -43,15 +44,8 @@ export default function ProjectReportModal({ store, onClose }) {
   const { project, collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements } = store;
 
   const report = useMemo(() => {
-    const surveyByHole = new Map();
-    survey.forEach((s) => { if (!surveyByHole.has(s.hole_id)) surveyByHole.set(s.hole_id, []); surveyByHole.get(s.hole_id).push(s); });
-    // TASKS.csv #405/#339 — end of hole = the deeper of the collar length and the last survey station.
-    const totalMetres = collars.reduce((sum, c) => {
-      const hs = surveyByHole.get(c.hole_id);
-      const surveyMax = hs?.length ? arrMax(hs.map((s) => s.depth).filter(Number.isFinite)) : -Infinity;
-      const maxDepth = Math.max(Number.isFinite(c.length) ? c.length : 0, surveyMax);
-      return sum + (Number.isFinite(maxDepth) ? maxDepth : 0);
-    }, 0);
+    const depths = holeDepths(collars, survey); // #405/#339, #5647
+    const totalMetres = depths.reduce((sum, d) => sum + (d.used ?? 0), 0), otherDepth = depths.filter((d) => d.differs).length;
 
     const layerCounts = Object.keys(LAYER_META)
       .filter((k) => k !== "geophys_pts" && (layers[k]?.length || 0) > 0)
@@ -65,7 +59,7 @@ export default function ProjectReportModal({ store, onClose }) {
     const mediumCounts = {};
     surfaceSamples.forEach((s) => { mediumCounts[s.medium] = (mediumCounts[s.medium] || 0) + 1; });
 
-    return { totalMetres, layerCounts, assayStats, surfaceStats, mediumCounts, qaqcExcluded };
+    return { totalMetres, otherDepth, layerCounts, assayStats, surfaceStats, mediumCounts, qaqcExcluded };
   }, [collars, survey, layers, assays, assayElements, surfaceSamples, surfaceElements]);
 
   const exportCSV = () => {
@@ -89,6 +83,7 @@ export default function ProjectReportModal({ store, onClose }) {
           <StatCard label={tr("Surface samples")} value={surfaceSamples.length} />
           <StatCard label={tr("Layers with data")} value={report.layerCounts.length} />
         </div>
+        {report.otherDepth > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: -8 }}>{report.otherDepth === 1 ? tr("1 hole: survey depth used, not collar length.") : tr("{n} holes: survey depth used, not collar length.", { n: report.otherDepth })}</div>}
 
         {report.assayStats.length > 0 && (
           <div>
@@ -121,18 +116,19 @@ function StatCard({ label: l, value }) {
 }
 
 function MiniTable({ rows }) {
+  const overlapped = rows.some((r) => r.overlaps > 0); // #5647 — the sum, the metres once and the count, when an interval repeats or overlaps
   return (
     <div style={{ overflowX: "auto", border: "1px solid var(--color-border)", borderRadius: 6 }}>
       <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
         <thead>
           <tr>
-            <th style={th}>{tr("Element")}</th><th style={th}>{tr("Unit")}</th><th style={th}>n</th><th style={th}>{tr("Mean")}</th><th style={th}>{tr("Min")}</th><th style={th}>{tr("Max")}</th>
+            <th style={th}>{tr("Element")}</th><th style={th}>{tr("Unit")}</th><th style={th}>n</th>{overlapped && <><th style={th}>{tr("Sum of lengths (m)")}</th><th style={th}>{tr("Covered once (m)")}</th><th style={th}>{tr("Repeats or overlaps")}</th></>}<th style={th}>{tr("Mean")}</th><th style={th}>{tr("Min")}</th><th style={th}>{tr("Max")}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.symbol}>
-              <td style={td}>{r.symbol}</td><td style={td}>{r.unit}</td><td style={td}>{r.n}</td><td style={td}>{r.mean}</td><td style={td}>{r.min}</td><td style={td}>{r.max}</td>
+              <td style={td}>{r.symbol}</td><td style={td}>{r.unit}</td><td style={td}>{r.n}</td>{overlapped && <><td style={td}>{r.metres}</td><td style={td}>{r.covered}</td><td style={td}>{r.overlaps}</td></>}<td style={td}>{r.mean}</td><td style={td}>{r.min}</td><td style={td}>{r.max}</td>
             </tr>
           ))}
         </tbody>

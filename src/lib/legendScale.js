@@ -27,8 +27,9 @@ export function distinctBoundFormat(values, fmt = (x) => String(+Number(x).toPre
   const v = [...new Set((values || []).filter(Number.isFinite))].sort((a, b) => a - b);
   const ok = (g) => v.every((x, i) => i === 0 || g(x) !== g(v[i - 1]));
   if (ok(fmt)) return fmt;
+  const grouped = fmt(1000).includes(","); // #5645 / #5646 — the longer numbers keep the separators fmt writes
   for (let p = 3; p <= 10; p++) {
-    const g = (x) => (x !== 0 && (Math.abs(x) < 1e-3 || Math.abs(x) >= 1e6) ? sci(x, p) : String(+x.toPrecision(p)));
+    const g = (x) => (x !== 0 && (Math.abs(x) < 1e-3 || Math.abs(x) >= 1e6) ? sci(x, p) : grouped && Math.abs(x) >= 1000 ? Number(x.toPrecision(p)).toLocaleString("en-US", { maximumFractionDigits: 10 }) : String(+x.toPrecision(p)));
     if (ok(g)) return g;
   }
   return (x) => String(x);
@@ -64,11 +65,11 @@ export function legendScale(model, lo, hi, fmt = (x) => String(+Number(x).toPrec
   const n = 17;
   const at = (t) => (log ? 10 ** (Math.log10(lo) + t * (Math.log10(hi) - Math.log10(lo))) : lo + t * (hi - lo));
   const colors = Array.from({ length: n }, (_, i) => colorForVoxelValue(model, at(i / (n - 1))));
-  const ticks = [];
+  const ticks = []; // { at, v }: worded below, with the ends
   if (log) {
     for (let e = Math.ceil(Math.log10(lo) - 1e-9); 10 ** e <= hi * (1 + 1e-9); e++) {
       const t = (e - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo));
-      if (t > 0.04 && t < 0.96) ticks.push({ at: t, label: fmt(10 ** e) });
+      if (t > 0.04 && t < 0.96) ticks.push({ at: t, v: 10 ** e });
     }
   }
   // TASKS.csv #4280 (Kendal review) — a linear ramp printed its two ends only ('54,800' and '55,300' under a magnetic map): round values between them,
@@ -77,11 +78,12 @@ export function legendScale(model, lo, hi, fmt = (x) => String(+Number(x).toPrec
     const raw = (hi - lo) / 5, mg = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * mg).find((s) => s >= raw * 0.99);
     for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
       const t = (v - lo) / (hi - lo);
-      if (t > 0.06 && t < 0.94) ticks.push({ at: t, label: fmt(+v.toPrecision(12)) });
+      if (t > 0.06 && t < 0.94) ticks.push({ at: t, v: +v.toPrecision(12) });
     }
   }
   // #736 — the end labels in the ticks' own format (they were "1.00 | 10 100 | 10000" with a second formatter)
-  return { kind: "ramp", log, min: lo, max: hi, minLabel: `${clipLo ? "≤ " : ""}${fmt(lo)}`, maxLabel: `${clipHi || over ? "≥ " : ""}${fmt(hi)}`, colors, ticks, stretched: !!(clipLo || clipHi || over) };
+  const f = distinctBoundFormat([lo, ...ticks.map((t) => t.v), hi], fmt); // #5645 — 1,500 to 1,504 m read "1,500" at every mark
+  return { kind: "ramp", log, min: lo, max: hi, minLabel: `${clipLo ? "≤ " : ""}${f(lo)}`, maxLabel: `${clipHi || over ? "≥ " : ""}${f(hi)}`, colors, ticks: ticks.map((t) => ({ at: t.at, label: f(t.v) })), stretched: !!(clipLo || clipHi || over) };
 }
 
 // TASKS.csv #736 — which tick labels fit under a ramp bar of `width` px between its min and max labels. A label is

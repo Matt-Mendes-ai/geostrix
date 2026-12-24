@@ -17528,5 +17528,10 @@
   "1 station far off its neighbours:": "1 estação lê muito diferente das vizinhas:",
   "Leave out of this run": "Deixar fora desta execução",
   "Plan at elevation {z} m": "Planta na cota {z} m",
-  "{list}: off the neighbouring lines. Levelling error unless rock runs along it; not corrected.": "{list}: fora do nível das linhas vizinhas. Erro de nivelamento, salvo se uma rocha seguir a linha; não corrigido."
+  "{list}: off the neighbouring lines. Levelling error unless rock runs along it; not corrected.": "{list}: fora do nível das linhas vizinhas. Erro de nivelamento, salvo se uma rocha seguir a linha; não corrigido.",
+  "Repeats or overlaps": "Repetidos ou sobrepostos",
+  "Sum of lengths (m)": "Soma dos comprimentos (m)",
+  "Covered once (m)": "Cobertos uma vez (m)",
+  "1 hole: survey depth used, not collar length.": "1 furo: usada a profundidade do levantamento, não a do colar.",
+  "{n} holes: survey depth used, not collar length.": "{n} furos: usada a profundidade do levantamento, não a do colar."
 }

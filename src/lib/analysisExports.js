@@ -113,6 +113,39 @@ export function isoconRows(table) {
   }));
 }
 
+// TASKS.csv #5647 — the metres of a set of intervals counted once, and how many repeat or overlap an earlier one of their hole (nothing is removed)
+export function sampleCoverage(rows) {
+  const byHole = new Map();
+  for (const r of rows || []) {
+    const a = Number(r.from), b = Number(r.to);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || !(b > a)) continue;
+    const k = String(r.hole_id);
+    (byHole.get(k) || byHole.set(k, []).get(k)).push([a, b]);
+  }
+  let covered = 0, overlaps = 0;
+  for (const list of byHole.values()) {
+    list.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    let end = -Infinity;
+    for (const [a, b] of list) {
+      if (a < end - 1e-9) overlaps++;
+      covered += Math.max(0, b - Math.max(a, end));
+      end = Math.max(end, b);
+    }
+  }
+  return { covered: +covered.toFixed(6), overlaps };
+}
+
+// TASKS.csv #405/#339 — end of hole: the deeper of the collar length and the last survey station. #5647 — differs: it is not the collar's own length
+export function holeDepths(collars, survey) {
+  const last = new Map();
+  for (const s of survey || []) if (Number.isFinite(s.depth)) { const k = String(s.hole_id); if (!(last.get(k) >= s.depth)) last.set(k, s.depth); }
+  return (collars || []).map((c) => {
+    const s = last.get(String(c.hole_id)), len = Number.isFinite(c.length) ? c.length : null;
+    const used = len == null && s == null ? null : Math.max(len ?? 0, s ?? 0);
+    return { used, differs: used != null && used !== len };
+  });
+}
+
 // The project report: sections of plain rows (arrays), each under a [TITLE] line ("=== TITLE ===" until #1083: a
 // leading "=" is a formula to a spreadsheet, so the CSV writer had to escape it as '=== ...). report: { totalMetres, layerCounts, assayStats, surfaceStats,
 // mediumCounts, qaqcExcluded }; generated: the timestamp text.
@@ -129,8 +162,9 @@ export function projectReportRows({ project, collars: collarsIn, survey, surface
 
   rows.push(["[DRILLHOLES]"]);
   const attFrom = collars.some((c) => c._attFrom);
-  rows.push(["hole_id", "x", "y", "z", "azimuth", "dip", "length", ...(attFrom ? ["attitude_from"] : [])]);
-  collars.forEach((c) => rows.push([c.hole_id, c.x, c.y, c.z, c.azimuth ?? "", Number.isFinite(c.dip) ? -c.dip : "", c.length ?? "", ...(attFrom ? [attFromText(c)] : [])])); // #1033 — dip negative = down, as imported
+  const depths = holeDepths(collars, survey), marked = depths.some((d) => d.differs); // #5647 — the depths the total adds, where one is not the length
+  rows.push(["hole_id", "x", "y", "z", "azimuth", "dip", "length", ...(marked ? ["depth_used", "depth_note"] : []), ...(attFrom ? ["attitude_from"] : [])]);
+  collars.forEach((c, i) => rows.push([c.hole_id, c.x, c.y, c.z, c.azimuth ?? "", Number.isFinite(c.dip) ? -c.dip : "", c.length ?? "", ...(marked ? [depths[i].used ?? "", depths[i].differs ? "not the collar length" : ""] : []), ...(attFrom ? [attFromText(c)] : [])])); // #1033 — dip negative = down, as imported
   rows.push([]);
 
   if (report.layerCounts.length) {
@@ -143,8 +177,8 @@ export function projectReportRows({ project, collars: collarsIn, survey, surface
   if (report.assayStats.length) {
     rows.push(["[ASSAY STATISTICS (length-weighted mean; QAQC inserts excluded; all domains combined; not composited or capped)]"]);
     rows.push(["QAQC rows excluded", report.qaqcExcluded]);
-    rows.push(["Element", "Unit", "n", "Metres", "Length-weighted mean", "Min", "Max", "Intervals without a usable length (not in the mean)"]);
-    report.assayStats.forEach((s) => rows.push([s.symbol, s.unit, s.n, s.metres, s.mean, s.min, s.max, s.noLength]));
+    rows.push(["Element", "Unit", "n", "Sum of sample lengths (m)", "Metres covered once", "Repeated or overlapping intervals", "Length-weighted mean", "Min", "Max", "Intervals without a usable length (not in the mean)"]);
+    report.assayStats.forEach((s) => rows.push([s.symbol, s.unit, s.n, s.metres, s.covered ?? "", s.overlaps ?? "", s.mean, s.min, s.max, s.noLength]));
     rows.push([]);
   }
 

@@ -11,7 +11,13 @@ export function fmtSig3(x) {
 }
 
 // TASKS.csv #3293 (#3226 (5)) — an axis end in plain digits: toPrecision(3) wrote 1000 as "1.00e+3" beside "100"
-export const axisFig = (v) => (Number.isFinite(v) ? String(+Number(v).toPrecision(3)) : "");
+export const axisFigAt = (v, digits) => (Number.isFinite(v) ? String(+Number(v).toPrecision(digits)) : "");
+export const axisFig = (v) => axisFigAt(v, 3); // one argument: it is handed to .map()
+// TASKS.csv #5645 — the digits an axis needs so that every tick prints its own value: 3, more where three would round a tick (1,002 read 1000)
+export function tickDigits(ticks) {
+  for (let p = 3; p < 12; p++) if (ticks.every((v) => Math.abs(Number(v.toPrecision(p)) - v) <= Math.abs(v) * 1e-9)) return p;
+  return 12;
+}
 
 // TASKS.csv #3481 (#3293) — the box plot's axis ticks: about five round values between lo and hi in plain digits (1, 2 or 5 times a power of ten apart), or, on a log axis, the powers
 // of ten inside the range (1, 2, 5 times them when fewer than three fall inside). -> [value]

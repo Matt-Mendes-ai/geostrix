@@ -20,7 +20,7 @@ test("2: Including rounds like the grade column; the count column says what it c
 
 test("3: the log histogram's end labels in significant figures", () => {
   const s = read("../src/components/GradeStatistics.jsx");
-  assert.match(s, /logScale \? \+Math\.pow\(10, v\)\.toPrecision\(3\)/ /* #3576: the axis ticks, the ends among them */);
+  assert.match(s, /logScale \? \(v\) => String\(\+v\.toPrecision\(3\)\)/ /* #3576: the axis ticks, the ends among them */);
 });
 
 test("4: colour by element in the element's own unit", () => {

@@ -37,14 +37,14 @@ export function groupSectionLegend(items, ribbons = null) {
   // TASKS.csv #2669 — a ramp row (a numeric custom layer's) becomes its own group after the others: a heading and five value swatches (rampRows),
   // which the window's key, its export and Layout's legend all draw; any other row with options means the list was grouped already
   const ramps = all.filter((it) => it[2]?.ramp), rows = all.filter((it) => !it[2]?.ramp);
-  if (rows.some((it) => it[2])) return all;
+  if (rows.some((it) => it[2] && !it[2].note)) return all;
   const groups = new Map(), long = new Map();
-  for (const [label, color, , pattern] of rows) {
+  for (const [label, color, opt, pattern] of rows) {
     const s = String(label), i = s.indexOf(": ");
     const g = i > 0 ? s.slice(0, i) : "", name = i > 0 ? s.slice(i + 2) : s;
     if (!groups.has(g)) groups.set(g, []);
     if (name.length > LONG_VALUE) { long.set(g, (long.get(g) || 0) + 1); continue; }
-    groups.get(g).push(pattern != null ? [name, color, { pattern }] : [name, color]); // #1995 — an FGDC pattern drawn over the colour
+    groups.get(g).push(opt?.note ? [name, null, opt] : pattern != null ? [name, color, { pattern }] : [name, color]); // #1995 — an FGDC pattern drawn over the colour; #5646 a note under its group
   }
   const where = (g) => { const n = ribbons?.length > 1 ? ribbons.indexOf(g) : -1; return n < 0 ? g : tr("{g} (ribbon {n} of {t}, from the left)", { g, n: n + 1, t: ribbons.length }); };
   const multi = groups.size > 1, out = [];
@@ -104,7 +104,8 @@ export function sectionAssayLegend(points, assayGroups) {
   const out = [];
   for (const g of assayGroups || []) {
     if (!drawn.has(String(g.key).replace(/^assay_/, ""))) continue;
-    for (const [label, color] of g.items || []) if (color && color !== "transparent") out.push([`${g.label}: ${label}`, color]);
+    // TASKS.csv #5646 — "below X hidden" stays, as a line of text: without it hidden low grades looked like no samples
+    for (const [label, color] of g.items || []) if (color) out.push(color === "transparent" ? [`${g.label}: ${label}`, null, { note: true, keep: true /* exported figures too */ }] : [`${g.label}: ${label}`, color]);
   }
   return out;
 }

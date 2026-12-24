@@ -17528,5 +17528,10 @@
   "1 station far off its neighbours:": "محطة واحدة تقرأ قيمة بعيدة جدًا عن جاراتها:",
   "Leave out of this run": "استبعادها من هذا التشغيل",
   "Plan at elevation {z} m": "مسقط أفقي عند المنسوب {z} م",
-  "{list}: off the neighbouring lines. Levelling error unless rock runs along it; not corrected.": "{list}: منزاحة عن الخطوط المجاورة. خطأ تسوية ما لم تمتد صخرة على طول الخط؛ لم يُصحَّح."
+  "{list}: off the neighbouring lines. Levelling error unless rock runs along it; not corrected.": "{list}: منزاحة عن الخطوط المجاورة. خطأ تسوية ما لم تمتد صخرة على طول الخط؛ لم يُصحَّح.",
+  "Repeats or overlaps": "المكررة أو المتداخلة",
+  "Sum of lengths (m)": "مجموع الأطوال (م)",
+  "Covered once (m)": "المغطى مرة واحدة (م)",
+  "1 hole: survey depth used, not collar length.": "ثقب واحد: استُخدم عمق المسح لا طول الفوهة.",
+  "{n} holes: survey depth used, not collar length.": "{n} ثقوب: استُخدم عمق المسح لا طول الفوهة."
 }

@@ -12,7 +12,8 @@ test("the prop is the 3D View's class breaks per element", () => {
 });
 
 test("one key row per assay bar with classes: <= first, a-b between, > last; the figure grows by 14 px a row", () => {
-  assert.match(strip, /i === 0 \? `≤ \$\{fmtLegendValue\(b\.max\)\}` : i === br\.length - 1 \? `> \$\{fmtLegendValue\(br\[i - 1\]\.max\)\}` : `\$\{fmtLegendValue\(br\[i - 1\]\.max\)\}–\$\{fmtLegendValue\(b\.max\)\}`/);
+  assert.match(strip, /i === 0 \? `≤ \$\{word\(b\.max\)\}` : i === br\.length - 1 \? `> \$\{word\(br\[i - 1\]\.max\)\}` : `\$\{word\(br\[i - 1\]\.max\)\}–\$\{word\(b\.max\)\}`/);
+  assert.match(strip, /const word = distinctBoundFormat\(br\.map\(\(b\) => b\.max\), fmtLegendValue\);/); // #5646
   assert.match(strip, /const keyH = \(hasCalc \? 38 : 0\) \+ keyRowsBefore\(classKeys\.length\) \* 16;/); // #4189: the wrapped rows (keyLayout); #3900: the key rows at 10 px
   assert.match(strip, /\{classKeys\.map\(\(k, ki\) =>/);
 });
