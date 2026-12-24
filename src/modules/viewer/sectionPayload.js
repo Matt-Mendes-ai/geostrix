@@ -24,7 +24,7 @@ import { distToSegment } from "../../lib/sectionCorridor.js";
 import { selectSectionTraces } from "../../lib/sectionHoles.js"; // TASKS.csv #5210
 import * as THREE from "three";
 import { findOnTrace } from "../../lib/viewer/modelHelpers.js";
-import { ABOVE_TOPS } from "../../lib/aboveTops.js";
+import { ABOVE_TOPS, notModelledText, notModelledShort } from "../../lib/aboveTops.js";
 import { notice, asFailure } from "../../lib/notices.js";
 import { noCollarsNotice } from "../../lib/noCollars.js";
 import { t as tr } from "../../lib/i18n.js";
@@ -57,7 +57,8 @@ export function makeSectionPayload(c) {
   const modelBackdropFor = (a, b, secId, showTerrain, corridor) => {
     const lb = lastLithBlock;
     if (!lb?.block) return null;
-    const colorOf = (u) => (u === lb.aboveLabel || /^above the top of /.test(u) ? "#d4d4d4" : lithUnitColor(lb, u));
+    const none = notModelledText(lb); // #5498: under a cover, 'below the base of'
+    const colorOf = (u) => (u === none || (u === lb.aboveLabel && !lb.belowBase) || /^above the top of /.test(u) ? "#d4d4d4" : lithUnitColor(lb, u));
     const ev = secId && lb.sections?.[secId];
     let grid, units, source, cellM;
     if (ev && sameLine({ ax: a.x, ay: a.y, bx: b.x, by: b.y }, ev)) {
@@ -74,8 +75,7 @@ export function makeSectionPayload(c) {
       const cake = lb.slabs ? slabUnitAt(lb.slabs, lb.block) : null; // #5525: a layer-cake fills between its own tops
       grid = sectionGrid(a, b, zl, zh, { ...(cake ? { maxPts: 300000, minSpacing: 0.5 } : { maxPts: 40000, minSpacing: Math.max(1, Math.min(sp.horizontal, sp.vertical) / 2) }), groundAt, at: c.sectionAt /* #3678 */ });
       if (!grid) return null;
-      const above = `above the top of ${lb.units[0]?.name || "the model"} (not modelled)`;
-      units = grid.nodes.map((n) => { const u = cake ? cake(n.x - o.x, n.y - o.y, n.z - o.z) : unitAt(lb.block, n.x - o.x, n.y - o.y, n.z - o.z); return u === undefined ? null : u === null ? above : u; });
+      units = grid.nodes.map((n) => { const u = cake ? cake(n.x - o.x, n.y - o.y, n.z - o.z) : unitAt(lb.block, n.x - o.x, n.y - o.y, n.z - o.z); return u === undefined ? null : u === null ? none : u; });
       if (!cake) cellM = Math.round(sp.horizontal);
       source = cake ? "filled between the model's unit tops" : `read from the model's block (cells about ${Math.round(sp.horizontal)} x ${Math.round(sp.vertical)} m; a model run evaluates the most recent sections exactly)`;
     }
@@ -330,8 +330,9 @@ export function makeSectionPayload(c) {
 export async function addModelledLayerWith(c) {
   const { lastLithBlock, unitLayers, tracesRef, sceneToApi, lithUnitColor, setNotices, collars, layers, assays, layerGroupsRef, sceneRef, setCustomLayers } = c;
   const lb = lastLithBlock; if (!lb) return;
+  const none = notModelledShort(lb); // #5498
   // TASKS.csv #756 — the units GemPy evaluated exactly at each interval's midpoint, when the run asked for them
-  const exactRows = lb.intervals ? lb.intervals.map((q) => ({ hole_id: q.hole_id, from: q.from, to: q.to, value: q.modelled ?? ABOVE_TOPS, logged: q.logged })) : null;
+  const exactRows = lb.intervals ? lb.intervals.map((q) => ({ hole_id: q.hole_id, from: q.from, to: q.to, value: q.modelled ?? none, logged: q.logged })) : null;
   // TASKS.csv #2906 — the samples only when the run gave no exact intervals, from one pass over the rows (was every trace x every row: 27 s)
   const samples = [], traceOf = exactRows ? null : new Map(tracesRef.current.map((t) => [t.hole_id, t]));
   if (traceOf) for (const r of unitLayers.litho || []) { // #2378
@@ -344,8 +345,8 @@ export async function addModelledLayerWith(c) {
   }
   const rows = (exactRows || (await import("../../lib/modelCheck.js")).modelledIntervals(lb.block, samples)).map( // #4264 — on use
     (r) => {
-    const unit = lb.units.find((u) => u.name === r.value);
-    return { ...r, value: unit?.label || r.value, modelled: true, modelColor: r.value === ABOVE_TOPS ? "#d9dce1" : lithUnitColor(lb, r.value) };
+    const unit = lb.units.find((u) => u.name === r.value), out = r.value === ABOVE_TOPS || r.value === none;
+    return { ...r, value: out ? none : unit?.label || r.value, modelled: true, modelColor: out ? "#d9dce1" : lithUnitColor(lb, r.value) };
   });
   if (!rows.length) { setNotices((p) => [...p, collars.length ? asFailure(notice("No logged litho intervals fall inside the last model's box.")) : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
   const id = `custom_${Date.now()}`;

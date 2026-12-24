@@ -54,7 +54,7 @@ test("#4264 ViewerModule loads each where it is used", () => {
   assert.match(v, /\(await import\("\.\/viewer\/drillholeExport\.js"\)\)\.exportDrillholeTablesWith\(/);
   assert.match(v, /\(await import\("\.\.\/lib\/modelCheck\.js"\)\)\.blockToCells\(lb\.block, lb\.origin\)/);
   assert.match(read("../src/modules/viewer/sectionPayload.js"), /\(await import\("\.\.\/\.\.\/lib\/modelCheck\.js"\)\)\.modelledIntervals\(lb\.block, samples\)/); // #5301: the Modelled layer moved there, as it was
-  assert.match(v, /const \{ unitShell, (?:slabShell, shellRecord, )?meshVolume \} = await import\("\.\.\/lib\/unitVolumes\.js"\)/);
+  assert.match(v, /const \{ unitSolid, volumeUnits, tooThin, shellRecord, meshVolume \} = await import\("\.\.\/lib\/unitVolumes\.js"\)/);
   assert.match(v, /const addModelledLayer = async \(\) => \(await import\("\.\/viewer\/sectionPayload\.js"\)\)\.addModelledLayerWith\(\{/, "loaded when pressed (#5301)");
   assert.ok(!/^import .*from "\.\.\/lib\/(modelCheck|unitVolumes)\.js"/m.test(v) && !/^import .*viewer\/(drillholeExport|OmfObjectRow)\.jsx?"/m.test(v));
   const h = read("../src/modules/viewer/useSurfaceChecks.js");

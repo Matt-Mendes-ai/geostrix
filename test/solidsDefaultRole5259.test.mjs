@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { defaultSolidRole } from "../src/lib/surfaceSolids.js";
+import { defaultSolidRole, surfaceStart } from "../src/lib/surfaceSolids.js";
 
 test("a hidden surface starts as Not used, whatever it is", () => {
   assert.equal(defaultSolidRole({ type: "stratigraphic_contact", hidden: true }), "none");
@@ -23,6 +23,8 @@ test("a shown surface keeps the role it had", () => {
 
 test("the panel takes its default from defaultSolidRole, with the surface's visibility", () => {
   const src = readFileSync(new URL("../src/components/SurfaceSolidsPanel.jsx", import.meta.url), "utf8");
-  assert.match(src, /defaultRole: defaultSolidRole\(\{/);
-  assert.match(src, /hidden: s\.visible === false/);
+  assert.match(src, /surfaceStart\(s, \{ surfaces/); // TASKS.csv #5498: through surfaceStart
+  assert.match(src, /defaultRole: start\.role/);
+  assert.equal(surfaceStart({ type: "stratigraphic_contact", name: "Top of A", visible: false }).role, "none");
+  assert.equal(surfaceStart({ type: "stratigraphic_contact", name: "Top of A" }).role, "top");
 });

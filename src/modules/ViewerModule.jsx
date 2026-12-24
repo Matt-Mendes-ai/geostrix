@@ -3292,8 +3292,9 @@ ${describeTrend(t)}` };
     const out = [], say = (n) => { out.push(n.text); setNotices((p) => [...p, n]); };
     if (sum.topUnit?.ground === "collars") say(notice("{unit} reaches up to the ground through the collars: no terrain is loaded.", { unit: sum.topUnit.unit })); // #4123
     if (sum.notExtended?.length) say(notice("Not extended: {names}. A contact under 5% of the box stays as drawn; others reach at most three times their own radius.", { names: sum.notExtended.join(", ") })); // #1194
+    if (sum.thinner?.length) say(notice("Thinner than one block: {list}. Lower Block height.", { list: sum.thinner.join(", ") })); // #5527
     const partial = Object.entries(sum.coverage).filter(([, f]) => f < 0.999).map(([u, f]) => tr("{unit} covers {pct}% of the box", { unit: u, pct: Math.round(100 * f) }));
-    say(notice("Built {n} blocks ({nx} × {ny} × {nz}) from the surfaces: {units}. Use \"Add unit volumes (closed)\" or \"Add as block model\" in the Result block at the top of the panel.{v}", { n: sum.resolution.reduce((a, b) => a * b, 1).toLocaleString(), nx: sum.resolution[0], ny: sum.resolution[1], nz: sum.resolution[2], units: units || tr("no unit cells"), v: (partial.length ? (sum.extended /* #1138 */ ? tr(" Contacts were extended past their own edges until they meet ({list} as drawn).", { list: partial.join("; ") }) : tr(" Beyond a top's footprint the unit above it continues down: {list}.", { list: partial.join("; ") })) : "")
+    say(notice("Built {n} blocks ({nx} × {ny} × {nz}, {box} m): {units}. Use \"Add unit volumes (closed)\" or \"Add as block model\" in the Result block.{v}", { n: sum.resolution.reduce((a, b) => a * b, 1).toLocaleString(), nx: sum.resolution[0], ny: sum.resolution[1], nz: sum.resolution[2], box: [0, 1, 2].map((a) => Math.round(lb.block.extent[2 * a + 1] - lb.block.extent[2 * a])).join(" × ") /* #5527: not the model box */, units: units || tr("no unit cells"), v: (partial.length ? (sum.extended /* #1138 */ ? tr(" Contacts were extended past their own edges until they meet ({list} as drawn).", { list: partial.join("; ") }) : tr(" Beyond a top's footprint the unit above it continues down: {list}.", { list: partial.join("; ") })) : "")
       + (sum.inverted?.baseAboveTop ? tr(" In {n} of {m} columns a unit's base lies above its own top (negative thickness): the blocks there follow the rules but not the geology.", { n: sum.inverted.baseAboveTop, m: sum.inverted.columns }) : "") // #860
       + (sum.inverted?.crossingTops ? tr(" In {n} of {m} columns the tops cross (a lower unit's top above a higher one's): check the stack order and the surfaces there.", { n: sum.inverted.crossingTops, m: sum.inverted.columns }) : "") }));
     { const xn = extrapolationNotice(implicitSurfaces.filter((s) => lb.source?.ids?.includes(s.id))); if (xn) say(xn); } // #1840
@@ -3330,10 +3331,10 @@ ${describeTrend(t)}` };
   const addUnitVolumes = async () => {
     const lb = lastLithBlock; if (!lb) return;
     const { isOpenUnit, openUnitText } = await import("../lib/viewer/openUnitVolume.js"); // #3112, on use
-    const { unitShell, slabShell, shellRecord, meshVolume } = await import("../lib/unitVolumes.js"); // #4264 — on use; slabShell, shellRecord: #5231
+    const { unitSolid, volumeUnits, tooThin, shellRecord, meshVolume } = await import("../lib/unitVolumes.js"); // #4264 — on use; shellRecord: #5231; the rest: #5524
     if (!lb.slabs) { const n = unitCellCount(lb); if (n > BIG_UNIT_BLOCKS && !await askConfirm(tr("The last model has {n} unit blocks: building their closed volumes takes a few seconds and makes large meshes. Build them anyway?", { n: n.toLocaleString() }))) return; } // #891
-    const o = originRef.current, stamp = Date.now(), added = [], lines = [];
-    const ust = blockUnitStats(lb.block); // TASKS.csv #877
+    const o = originRef.current, stamp = Date.now(), added = [], lines = [], counted = [], units = volumeUnits(lb); // #5524: with the youngest unit, up to the ground
+    const ust = blockUnitStats({ ...lb.block, labels: lb.block.labels.map((l, i) => l ?? units.find((u) => u.at === i)?.label ?? null) }); // TASKS.csv #877
     // #3112 — the run's lowest unit with no base (openBelow, #2917) is everything to the box floor: built only when asked, and named so
     const ob = lb.openBelow, openLabel = lb.block.labels.find((l) => l != null && isOpenUnit(ob, l)), whereTr = openLabel == null ? "" : ob.floorRL != null ? tr("below {top}, to the box floor at RL {rl}", { top: ob.top, rl: ob.floorRL }) : tr("below {top}, to the box floor", { top: ob.top });
     const sm = await import("../lib/viewer/sameModelBlocks.js"), rep = await sm.toReplace(sm.sameModelVolumes(implicitSurfaces, lb), "volumes"); // #3989
@@ -3342,12 +3343,12 @@ ${describeTrend(t)}` };
     if (withOpen === null) return; // #5435 taken down (asked before the earlier volumes go)
     rep.drop.forEach((id) => removeImplicitSurface(id));
     if (rep.drop.length) setNotices((p) => [...p, notice("Replaced {n} unit volume(s) of the same model.", { n: rep.drop.length })]);
-    lb.block.labels.forEach((label, k) => {
-      if (label == null) return;
+    units.forEach((u) => {
+      const { label, at: k } = u;
       const ot = openLabel != null && label === openLabel ? openUnitText(ob, label, lb.title, lb.when) : null;
       if (ot && !withOpen) return;
       // the block is in the model's API frame; lb.origin is the world origin it was built with
-      const s = lb.slabs ? slabShell(lb.slabs, lb.block.labels.indexOf(label) - 1, lb.origin) : unitShell(lb.block, label, lb.origin); // #5231 — a layer-cake's unit: its slab
+      const s = unitSolid(lb, u); // #5231 — a layer-cake's unit: its slab; #5524: a GemPy unit's too
       if (!s) return;
       const w = s.positions, scene = new Float32Array(w.length);
       for (let i = 0; i < w.length; i += 3) { scene[i] = w[i] - o.x; scene[i + 1] = w[i + 2] - o.z; scene[i + 2] = o.y - w[i + 1]; }
@@ -3366,15 +3367,17 @@ ${describeTrend(t)}` };
       added.push({
         id, name: ot ? ot.name : `${label} volume (${lb.title.replace(/^stack /, "")}, ${lb.when})`, visible: true, vertexCount: nVerts, faceCount: nTris,
         type: "unit_volume", relationships: [], closure: "closed",
-        params: { tool: "unit volume from the implicit model's lithology block", unit: label, model: lb.title, ...(ot ? { openBelow: ot.where } : {}), builtAt: lb.builtAtIso || lb.when, ...(lb.source ? { sourceKey: lb.source.key, sourceIds: lb.source.ids, sourceRecipe: lb.source.recipe } : {}), /* builtAtIso / source: #878 */ ...shellRecord(s, vol) /* #5231: a slab has no block count */,
+        params: { tool: "unit volume from the implicit model's lithology block", unit: label, model: lb.title, ...(ot ? { openBelow: ot.where } : {}), builtAt: lb.builtAtIso || lb.when, ...(lb.source ? { sourceKey: lb.source.key, sourceIds: lb.source.ids, sourceRecipe: lb.source.recipe } : {}), /* builtAtIso / source: #878 */ ...shellRecord(s, vol, lb.slabs?.from) /* #5231: a slab has no block count */,
           ...(ust.units[label] ? (lb.slabs ? { cutByBox: ust.units[label].box } : { volumeBandM3: Math.round(ust.units[label].bandM3), blockSizeM: ust.blockM.map((v) => +v.toFixed(2)), cutByBox: ust.units[label].box }) : {}), /* TASKS.csv #877; a slab has no block band (#5231) */ note: lb.block.resampledFromTrend ? tr("Built from the trend model resampled onto a grid, so the shell follows its steps; the exact volume is in the Model check message. A unit beyond the model box is closed there.") : tr("Cut at the model box: a unit that continues beyond it is closed there.") },
       });
-      lines.push(ot ? tr("{label} {v} Mm³ ({where})", { label, v: fig((vol / 1e6).toFixed(2)), where: whereTr }) : tr("{label} {v} Mm³", { label, v: fig((vol / 1e6).toFixed(2)) }));
+      const band = lb.slabs ? null : ust.units[label]?.bandM3; if (band != null) counted.push({ label, volume: vol, bandM3: band }); // #5524 — cells only: half a cell at every contact
+      lines.push(ot ? tr("{label} {v} Mm³ ({where})", { label, v: fig((vol / 1e6).toFixed(2)), where: whereTr }) : tr("{label} {v} Mm³", { label, v: fig((vol / 1e6).toFixed(2)) + (band != null ? ` ± ${fig((band / 1e6).toFixed(2))}` : "") }));
     });
     if (openLabel != null && !withOpen) setNotices((p) => [...p, notice("{unit} was left out: no base is modelled, so its solid would be everything {where}. Model the surface under it to close it, or choose to build it the next time.", { unit: openLabel, where: whereTr })]);
     if (!added.length) { if (openLabel == null || withOpen) setNotices((p) => [...p, asFailure(notice("The last model has no modelled unit cells inside its box — no volumes to build."))]); return; }
     setImplicitSurfaces((p) => [...p, ...added]);
-    setNotices((p) => [...p, notice("Added {added} closed unit volume(s) from {title}: {lines} (inside the model box — a unit that continues beyond it is closed at the box). They are listed with the model surfaces: export, sections, the volume readout and \"Restrict to a modelled volume\" in Grade estimation work on them.", { added: added.length, title: lb.title, lines: lines.join(", ") })]);
+    setNotices((p) => [...p, notice("Added {added} closed unit volume(s) from {title}: {lines} (closed at the model box). They are listed with the model surfaces.{thin}{young}", { added: added.length, title: lb.title, lines: lines.join(", "),
+      thin: tooThin(counted).length ? " " + tr("Too thin for the {m} m cells: {list}.", { m: Math.round(Math.max(ust.blockM[0], ust.blockM[1], ust.blockM[2])), list: tooThin(counted).join(", ") }) : "", young: lb.youngest && !lb.youngest.ground ? " " + tr("{unit}, the youngest, needs the ground.", { unit: lb.youngest.unit }) : "" })]); // #5524
   };
   // TASKS.csv #1139 — the undrilled zones of a unit as a closed solid (world E, N, Z from UndrilledZonesPane)
   // #1341 — a pit shell comes through here too: an open surface of its own type

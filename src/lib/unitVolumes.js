@@ -99,8 +99,10 @@ export function unitShell(block, unitName, origin = { x: 0, y: 0, z: 0 }) {
 // nodes out to the box (gridAt), so the slab does too: a ring of nodes on the box edges with the edge nodes' values, and the slab fills the box
 // as the blocks did (ending at the edge nodes lost half a cell a side: 28 % of a seam on an 8 x 6 grid). -> { positions (world), indices,
 // nodes: the nodes with thickness } or null when the unit has none.
-export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
-  const { cellX, cellY, tops, ground, zmin, zmax } = s, T = tops[k], B = k + 1 < tops.length ? tops[k + 1] : null, S = s.pinch?.[k] || null, SP = s.spline?.[k] || null;
+// TASKS.csv #5524 — k = -1: the youngest unit, from the ground (needed) down to the first top. Its roof is the ground itself, not the box ceiling (that is
+// the highest contact plus a margin); it ends where the ground is not known. measure: only the volume of that same solid, no mesh (a number).
+export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3, measure = false) {
+  const { cellX, cellY, tops, ground, zmin, zmax } = s, young = k < 0, T = young ? ground : tops[k], B = k + 1 < tops.length ? tops[k + 1] : null, S = s.pinch?.[k] || null, SP = s.spline?.[k] || null;
   if (!T) return null;
   const nx = s.nx + 2, ny = s.ny + 2, N = nx * ny; // with the ring on the box edges
   const src = new Int32Array(N); // the grid node each node takes its values from
@@ -116,7 +118,7 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   let nodes = 0;
   for (let i = 0; i < N; i++) {
     const q = src[i];
-    Tz[i] = Math.min(T[q], zmax); Gz[i] = ground && Number.isFinite(ground[q]) ? ground[q] : Infinity; Lz[i] = Math.max(B ? B[q] : zmin, zmin);
+    Tz[i] = young ? T[q] : Math.min(T[q], zmax); Gz[i] = ground && Number.isFinite(ground[q]) ? ground[q] : Infinity; Lz[i] = Math.max(B ? B[q] : zmin, zmin);
     Qz[i] = S ? S[q] : 1; Fz[i] = SP ? SP[q] : 1;
     let a = Math.min(Tz[i], Gz[i]), b = Lz[i];
     b = Math.max(Math.min(b, a), zmin);
@@ -124,7 +126,7 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
     top[i] = a; base[i] = b;
     if (Number.isFinite(a) && Number.isFinite(b) && a - b > eps) { thick[i] = 1; nodes++; }
   }
-  if (!nodes) return null;
+  if (!nodes) return measure ? 0 : null;
   const R = new Int32Array(N).fill(-1), F = new Int32Array(N).fill(-1), pos = [], idx = [];
   const X = (i) => origin.x + s.xmin + at(i % nx, nx, cellX), Y = (i) => origin.y + s.ymax - at(Math.floor(i / nx), ny, cellY);
   const roof = (i) => { if (R[i] < 0) { R[i] = pos.length / 3; pos.push(X(i), Y(i), origin.z + top[i]); if (!thick[i]) F[i] = R[i]; } return R[i]; };
@@ -139,6 +141,7 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   const bits = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     const g = Gz[i];
+    if (young && g === Infinity) { bits[i] = 128; continue; } // #5524
     const past = (Math.min(Tz[i], g) - Lz[i] < 0 || Qz[i] < 0 || Fz[i] < 0 ? 4 : 0) | (Qz[i] < 0 ? 32 : 0) | (Fz[i] < 0 ? 64 : 0); // #5237 — also off the terrain
     if (g === Infinity) { bits[i] = 16 | past | (thick[i] ? 8 : 0); continue; }
     const sg = Tz[i] - g;
@@ -149,6 +152,7 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
     const a = Math.floor(c / (nx - 1)) * nx + (c % (nx - 1)), ba = bits[a], bb = bits[a + 1], bc = bits[a + nx], bd = bits[a + nx + 1];
     for (let up = 0; up < 2; up++) {
       const o = up ? bd : ba, m = bb | bc | o; // the lower triangle (a, a + nx, a + 1), the upper (a + 1, a + nx, a + nx + 1)
+      if (m & 128) continue; // #5524
       if (bb & bc & o & 96) continue; // #5237 — wholly past the half-distance line or the spline's 0 (each linear in it): nothing
       // cut where the top crosses the ground, or the floor's ground line runs through it; wholly past that line (no corner thick): nothing
       if ((!(m & 16) && (m & 3) === 3) || ((m & 4) && (m & 8))) cutT[2 * c + up] = 1;
@@ -165,9 +169,12 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
   };
   // the roof runs u -> w here; the wall runs back w -> u along the roof, and u -> w along the floor
   const wall = (ru, rw, fu, fw) => { if (fu !== ru) idx.push(rw, ru, fu); if (fw !== rw) idx.push(rw, fu, fw); };
+  let vol = 0; // #5524, measure: each grid triangle's plan area times its mean thickness
+  const xy = (i) => [at(i % nx, nx, cellX), -at(Math.floor(i / nx), ny, cellY)], area2 = (a, b, c) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
   for (let t = 0; t < 2 * C; t++) {
     if (!on[t]) continue;
     const v = corners(t);
+    if (measure) { let h = 0; for (const i of v) h += thick[i] ? top[i] - base[i] : 0; vol += (area2(xy(v[0]), xy(v[1]), xy(v[2])) * h) / 6; continue; }
     idx.push(roof(v[0]), roof(v[1]), roof(v[2]));
     idx.push(floor(v[0]), floor(v[2]), floor(v[1]));
     for (let e = 0; e < 3; e++) {
@@ -234,6 +241,7 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
       if (S && Q.length >= 3) Q = clip(Q, hq, t, true); // #5237 — and where the unit ends
       if (SP && Q.length >= 3) Q = clip(Q, hf, t, true);
       if (Q.length < 3 || Q.every((V) => th(V) <= eps)) continue;
+      if (measure) { const p = Q.map((V) => [V.x, V.y]), h = Q.map((V) => Math.max(0, th(V))); for (let a = 1; a + 1 < Q.length; a++) vol += (area2(p[0], p[a], p[a + 1]) * (h[0] + h[a] + h[a + 1])) / 6; continue; }
       const I = Q.map(vert);
       for (let a = 1; a + 1 < I.length; a++) { idx.push(I[0][0], I[a][0], I[a + 1][0]); idx.push(I[0][1], I[a + 1][1], I[a][1]); }
       // walls where the part meets the box edge (or a triangle with no slab)
@@ -248,16 +256,29 @@ export function slabShell(s, k, origin = { x: 0, y: 0, z: 0 }, eps = 1e-3) {
       }
     }
   }
+  if (measure) return vol;
   if (!idx.length) return null;
   return { positions: Float64Array.from(pos), indices: Uint32Array.from(idx), nodes };
 }
 
 // TASKS.csv #5231 — what a unit volume's record says about its shell: a block shell its block count (TASKS.csv #517), a slab that it is one (it
 // has no blocks: the record read a block count and threw, and no volume was added). vol: the shell's meshVolume.
-export function shellRecord(s, vol) {
-  if (s.cells == null) return { slab: true, shellVolumeM3: Math.round(vol) };
+export function shellRecord(s, vol, from = null) {
+  if (s.cells == null) return { slab: true, ...(from ? { slabFrom: from } : {}) /* #5524: between a GemPy model's own surfaces */, shellVolumeM3: Math.round(vol) };
   return { cells: s.cells, cellVolumeM3: +s.cellVolume.toFixed(3), cellsVolumeM3: Math.round(s.blockVolume), shellVolumeM3: Math.round(vol) };
 }
+
+// TASKS.csv #5524 — the units a model has volumes for, with the block label's place: the labels, and the youngest unit (above the first top; it has no
+// surface of its own, so it was left out without a word) when the ground is known. lb: { block, youngest?: { unit, ground } } -> [{ label, at }]
+export function volumeUnits(lb) {
+  const L = lb.block.labels, y = lb.youngest;
+  return [...(L[0] == null && y?.ground && !L.includes(y.unit) ? [{ label: y.unit, at: 0 }] : []), ...L.map((label, at) => ({ label, at })).filter((u) => u.label != null)];
+}
+// one unit's closed shell: its slab where the model has slabs, else its cells
+export const unitSolid = (lb, u) => (lb.slabs ? slabShell(lb.slabs, u.at - 1, lb.origin) : unitShell({ ...lb.block, labels: lb.block.labels.map((l, i) => (i === u.at ? u.label : l)) }, u.label, lb.origin));
+export const slabVolume = (lb, u) => slabShell(lb.slabs, u.at - 1, undefined, undefined, true);
+// the units whose volume a count of cells cannot give: the +/- (half a cell at every contact) is over half of it
+export const tooThin = (units) => units.filter((u) => u.bandM3 > 0.5 * u.volume).map((u) => u.label);
 
 // signed volume of a closed triangle mesh (divergence theorem), in the positions' units — for the tests and the notice
 export function meshVolume(positions, indices) {

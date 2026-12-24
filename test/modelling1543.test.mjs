@@ -1,6 +1,7 @@
 // TASKS.csv #1543 / #1544 / #1547 — fault pick warnings before the solve; solid-block defaults; logged codes in the Explicit unit picker
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { surfaceStart } from "../src/lib/surfaceSolids.js"; // TASKS.csv #5498
 import { readFileSync } from "node:fs";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TASKS.csv #4070 — the panes in their own files
 
@@ -16,10 +17,10 @@ test("#1543 the stack says its fault warnings before solving and asks once about
 
 test("#1544 solid blocks: structures and older runs not used by default; units named after the unit", () => {
   const s = read("../src/components/SurfaceSolidsPanel.jsx");
-  assert.match(s, /const notATop = \/\^structure:\/i\.test\(s\.name \|\| ""\)/);
-  assert.match(s, /notATop: s\.type === "fault" \|\| s\.type === "vein_hangingwall" \|\| s\.type === "vein_footwall" \|\| SOLID_SURFACE_TYPES\.has\(s\.type\) \|\| notATop \}\)/); // #5259: through defaultSolidRole
+  assert.equal(surfaceStart({ type: "stratigraphic_contact", name: "Structure: Vn1a" }).role, "none"); // #5498: the rules are in surfaceStart (test/coverBlocks5498)
+  for (const type of ["fault", "vein_hangingwall", "vein_footwall"]) assert.equal(surfaceStart({ type, name: "A" }).role, "none");
   assert.match(s, /older \? \{ \.\.\.it, older, defaultRole: "none" \} : it/);
-  assert.ok(s.includes("const unitName = String(s.name || \"\").replace(/^top of"), "a Top of X surface names the unit X");
+  assert.equal(surfaceStart({ type: "stratigraphic_contact", name: "Top of X" }).unit, "X", "a Top of X surface names the unit X");
 });
 
 test("#1547 the Explicit unit picker lists the logged lithology codes", () => {
