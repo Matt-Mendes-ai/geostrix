@@ -17465,5 +17465,6 @@
   "Answer about codes.": "Responda sobre os códigos.",
   "Different height references ({names}). Merge anyway?": "Referências de altura diferentes ({names}). Unir mesmo assim?",
   "{length}: the commonest sample length ({pct} % of the samples)": "{length}: o comprimento de amostra mais comum ({pct} % das amostras)",
-  "Kept as grades: {list}. Check them.": "Mantidos como teores: {list}. Confira."
+  "Kept as grades: {list}. Check them.": "Mantidos como teores: {list}. Confira.",
+  "Layout export": "Exportação da prancha"
 }

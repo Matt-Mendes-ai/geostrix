@@ -3,7 +3,8 @@
 // lib/drillPlanner/decidingHole.js, run in the drill planner's worker on the planner's own candidates (every drilled pad x the program's bearings and dips);
 // each solved model is the compact block of #5301b. Matt's decisions (2026-12-21): disagreement per metre drilled, per dollar when drilling rates are set,
 // two interpretations at a time. Lazy: nothing here is in the startup bundle (PlannedHoleParts renders it only when there is something to compare).
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo } from "react";
+import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5483
 import { useStore } from "../lib/store.jsx";
 import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js";
@@ -19,7 +20,7 @@ const isEntropy = (m) => m?.source === "gempy-ensemble" && /^Entropy/.test(m.nam
 const cell = { padding: "3px 4px", textAlign: "left", verticalAlign: "top", borderBottom: "1px solid var(--color-border)" };
 
 export default function DecidingHolePane({ collars }) {
-  const { project, interpretations, voxelModels, plannedHoles, addPlannedHole, undoCheckpoint } = useStore();
+  const { project, interpretations, voxelModels, plannedHoles, addPlannedHole, undoCheckpoint, getProjectToken } = useStore();
   const cur = currencyOf(project), tr = (k, v) => withCurrency(trRaw(k, v), cur);
   const rates = project?.drillRates || {};
   const list = interpretations?.list || [];
@@ -30,8 +31,10 @@ export default function DecidingHolePane({ collars }) {
     for (const m of entropies) out.push({ key: `e:${m.id}`, label: m.name, model: m });
     return out;
   }, [interpretations, entropies]);
-  const [pick, setPick] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(null), [result, setResult] = useState(null), [sent, setSent] = useState(null);
-  const abort = useRef(null);
+  // #5483 — the run and what it found stay with the project: a change of language or another tab mounts this pane again
+  const scope = scopeOf(getProjectToken()), useKept = (k, v) => useKeptPane(scope, `deciding.${k}`, v);
+  const [pick, setPick] = useKept("pick", ""), [busy, setBusy] = useKept("busy", false), [error, setError] = useKept("error", null), [result, setResult] = useKept("result", null), [sent, setSent] = useKept("sent", null);
+  const abort = keptRef(scope, "deciding.abort");
   const basis = bases.find((b) => b.key === pick) || bases[0];
   if (!basis) return null;
 

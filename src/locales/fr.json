@@ -17465,5 +17465,6 @@
   "Answer about codes.": "Répondez sur les codes.",
   "Different height references ({names}). Merge anyway?": "Références altimétriques différentes ({names}). Fusionner quand même ?",
   "{length}: the commonest sample length ({pct} % of the samples)": "{length} : la longueur d'échantillon la plus courante ({pct} % des échantillons)",
-  "Kept as grades: {list}. Check them.": "Conservés comme teneurs : {list}. Vérifiez-les."
+  "Kept as grades: {list}. Check them.": "Conservés comme teneurs : {list}. Vérifiez-les.",
+  "Layout export": "Export de la mise en page"
 }

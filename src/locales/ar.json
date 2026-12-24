@@ -17465,5 +17465,6 @@
   "Answer about codes.": "أجب عن سؤال الرموز.",
   "Different height references ({names}). Merge anyway?": "مراجع ارتفاع مختلفة ({names}). هل تريد الدمج رغم ذلك؟",
   "{length}: the commonest sample length ({pct} % of the samples)": "{length}: طول العينة الأكثر شيوعاً ({pct} % من العينات)",
-  "Kept as grades: {list}. Check them.": "أُبقيت كرتب: {list}. تحقق منها."
+  "Kept as grades: {list}. Check them.": "أُبقيت كرتب: {list}. تحقق منها.",
+  "Layout export": "تصدير التخطيط"
 }
