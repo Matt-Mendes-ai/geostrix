@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const src = viewerWithSidebar().replace(/\r\n/g, "\n"); // a CRLF checkout (CI) reads the same
-const deps = src.match(/\}, \[collars, survey, desurveyBites \? desurveyMethod[^\n]*\]\);/)[0]; // #2371: desurveyBites
+const deps = src.match(/\}, \[collars, survey, planInDegrees\(\) \/\* #5623 \*\/, desurveyBites \? desurveyMethod[^\n]*\]\);/)[0]; // #2371: desurveyBites
 
 test("map layers, other anchors, surface samples and block models count only without holes", () => {
   assert.ok(src.includes("  const noHoles = !collars.length;\n"));
