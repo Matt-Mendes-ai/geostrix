@@ -20,7 +20,7 @@ import { terrainGroundAt } from "./viewer/geomath.js"; // TASKS.csv #558; #927 �
 import { didYouMean } from "./holeIds.js"; // TASKS.csv #541 (own module: dataQC stays out of the startup bundle)
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
-import { surveyAzimuthDipAt, stationLeftOut } from "./desurvey.js"; // TASKS.csv #1109; stationLeftOut: #4727
+import { surveyAzimuthDipAt, stationLeftOut, oneStationPerDepth, sameAttitude as oneAttitude } from "./desurvey.js"; // TASKS.csv #1109; stationLeftOut: #4727
 import { reorientAlphaBetaPicks } from "./coreOrientation.js"; // TASKS.csv #4725
 import { surveyMethodByHole } from "./surveyMethod.js"; // TASKS.csv #2494
 import { surveyGapFinder } from "./surveyGaps.js"; // TASKS.csv #3730
@@ -199,7 +199,15 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   const collarAt = new Map(collars.map((c) => [c.hole_id, c])); // #4153
   for (const [holeId, stations] of byHole) {
     if (++tick % HOLE_STEP === 0) yield;
-    const sorted = [...stations].sort((a, b) => a.depth - b.depth);
+    let sorted = [...stations].sort((a, b) => a.depth - b.depth);
+    // TASKS.csv #5561 — different stations at one depth: the one the trace uses is named, and only it is read below
+    const { picks } = oneStationPerDepth(sorted.filter((s) => !stationLeftOut(s)), collarAt.get(holeId));
+    if (picks.length) {
+      const used = new Map(picks.map((p) => [p.depth, p.used]));
+      const att = (s) => `${Number.isFinite(s.azimuth) ? +s.azimuth.toFixed(1) : "—"}°/${+s.dip.toFixed(1)}°`;
+      for (const p of picks) pushIssue(issues, "warning", "Survey", holeId, tr("Two survey stations at {depth}m: {used} used, not {other}.", { depth: p.depth, used: att(p.used), other: p.others.map(att).join(", ") }));
+      sorted = sorted.filter((s) => !used.has(s.depth) || stationLeftOut(s) || oneAttitude(s, used.get(s.depth)));
+    }
     // TASKS.csv #714 — a survey that stops well above the end of the hole: desurvey carries the last attitude on to
     // EOH (#338), and the trace, sections, exports and estimation samples below it all use that guess with no flag
     // (Woodjam WJ23-105: stations at 0 and 50 m for a 111 m hole). Warned when the gap is over 30 m, or over 15 m and 20 %
