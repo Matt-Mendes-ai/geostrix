@@ -7,6 +7,8 @@
 import { isGeomlSpread } from "./blockModelExport.js"; // TASKS.csv #5345
 import { compileCalc } from "./calcExpr.js";
 import { blockModelLattice } from "./estimationMeta.js";
+import { sameBlockFields } from "./blockFields.js"; // TASKS.csv #5667
+import { blockVolume } from "./gradeTonnage.js";
 import { sameLattice } from "./densityFromModel.js";
 import { repeatedBlocks, blockAt } from "./repeatedBlocks.js"; // TASKS.csv #5549
 import { t as tr } from "./i18n.js";
@@ -60,7 +62,7 @@ const cancelled = () => Object.assign(new Error("cancelled"), { cancelled: true 
 
 // inputs: [{ var, model }] (the first fixes the lattice); formula: the calcExpr text.
 // opts.pause: () => null | Promise (lib/compactTable.js budgetPause), opts.signal: an AbortSignal, opts.onProgress(fraction 0-1) at each slice (#3521).
-// -> { cells: [{ x, y, z, dx, dy, dz, value, support?, nHoles?, beyond?, fromLog? }], read: [vars], blocks, missing (blocks with some read input but not all), blank (the formula gave no number) }
+// -> { cells: [{ x, y, z, dx, dy, dz, value, support?, nHoles?, beyond?, fromLog?, coverage?, … }], read: [vars], blocks, missing (blocks with some read input but not all), blank (the formula gave no number) }
 // TASKS.csv #3685 — each block keeps what its inputs' estimates said of it, so Grade-tonnage reads a calculated model as it reads an estimate
 // (a 'Zn + Pb' model had no Interpolated column and no 'carried outward' caution): the WEAKEST support of its inputs' blocks, the fewest
 // holes, beyond the samples when any input's block is, and the most metres filled from a log.
@@ -89,6 +91,7 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
   if (!L && used.length === 1) {
     const cells = [], row = Object.fromEntries(vars.map((v) => [v, NaN])), src = used[0];
     let blank = 0, n = 0;
+    const tally = { sharesDiffer: 0 };
     const total = src.model.cells.length;
     for (const c of src.model.cells) {
       if (signal?.aborted) throw cancelled();
@@ -98,14 +101,9 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
       row[src.var] = v;
       const value = fn(row);
       if (!Number.isFinite(value)) { blank++; continue; }
-      const out = { x: c.x, y: c.y, z: c.z, dx: c.dx, dy: c.dy, dz: c.dz, value };
-      if (typeof c.support === "string") out.support = c.support;
-      if (Number.isFinite(c.nHoles)) out.nHoles = c.nHoles;
-      if (c.beyond) out.beyond = true;
-      if (c.fromLog > 0) out.fromLog = c.fromLog;
-      cells.push(out);
+      cells.push(withInputsBasis({ x: c.x, y: c.y, z: c.z, dx: c.dx, dy: c.dy, dz: c.dz, value }, [c], tally));
     }
-    return { cells, read, blocks: cells.length, missing: 0, blank, repeated };
+    return { cells, read, blocks: cells.length, missing: 0, blank, repeated, ...tally };
   }
   for (const x of used) { const why = joinRefusal(L, x.model); if (why) throw new Error(tr("{name}: {why}", { name: x.model.name, why })); }
   const { dx, dy, dz, ox, oy, oz } = L;
@@ -132,6 +130,7 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
   const row = Object.fromEntries(vars.map((v) => [v, NaN]));
   const cells = [];
   let all = 0, blank = 0;
+  const tally = { sharesDiffer: 0 };
   for (const c of used[base].model.cells) {
     const k = key(c);
     if (!maps[base].has(k)) { await step(++n); continue; }
@@ -140,18 +139,20 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
     if (ok) {
       all++;
       const value = fn(row);
-      if (Number.isFinite(value)) cells.push(withInputsBasis({ x: c.x, y: c.y, z: c.z, dx: c.dx, dy: c.dy, dz: c.dz, value }, maps, k)); else blank++;
+      if (Number.isFinite(value)) cells.push(withInputsBasis({ x: c.x, y: c.y, z: c.z, dx: c.dx, dy: c.dy, dz: c.dz, value }, maps.map((m) => m.get(k)), tally)); else blank++;
     }
     await step(++n);
   }
-  return { cells, read, blocks: cells.length, missing: union.size - all, blank, repeated };
+  return { cells, read, blocks: cells.length, missing: union.size - all, blank, repeated, ...tally };
 }
 
 const SUPPORT_RANK = { unsupported: 0, extrapolated: 1, interpolated: 2 }; // estimation.js SUPPORT_CODES
-function withInputsBasis(out, maps, k) {
-  let sup = null, holes = Infinity, beyond = false, log = 0;
-  for (const m of maps) {
-    const b = m.get(k);
+// TASKS.csv #5667 — and its filled share: without it a partial block became a whole one (volume, tonnes and metal grew). A model that says none has whole
+// blocks. Where the shares differ the smallest is taken: every input has a value in no more than that. Two partial blocks that differ are counted.
+function withInputsBasis(out, blocks, tally) {
+  let sup = null, holes = Infinity, beyond = false, log = 0, share = Infinity, partMax = 0;
+  for (const b of blocks) {
+    if (Number.isFinite(b.coverage)) { if (b.coverage < share) share = b.coverage; if (b.coverage < 1 && b.coverage > partMax) partMax = b.coverage; }
     if (typeof b.support === "string" && (sup == null || (SUPPORT_RANK[b.support] ?? 0) < (SUPPORT_RANK[sup] ?? 0))) sup = b.support;
     if (Number.isFinite(b.nHoles) && b.nHoles < holes) holes = b.nHoles;
     if (b.beyond) beyond = true;
@@ -161,7 +162,9 @@ function withInputsBasis(out, maps, k) {
   if (Number.isFinite(holes)) out.nHoles = holes;
   if (beyond) out.beyond = true;
   if (log > 0) out.fromLog = log;
-  return out;
+  if (share < Infinity) out.coverage = share;
+  if (partMax - share > 0.005) tally.sharesDiffer++;
+  return sameBlockFields(out, blocks);
 }
 
 // TASKS.csv #3685 — the inputs' basis on the new model's record: the holes they were estimated from (the union, said when they differ), whether
@@ -185,6 +188,13 @@ export function inputsBasis(models) {
   return out;
 }
 
+// the mean of the result, by filled volume, as Grade-tonnage has it (#5667)
+export function calcMean(cells) {
+  let v = 0, m = 0;
+  for (const c of cells) { const w = blockVolume(c); v += w; m += w * c.value; }
+  return v > 0 ? m / v : NaN;
+}
+
 // the new model: an ordinary block model on that lattice, a snapshot that names its inputs (it does not follow them)
 export function calcModelRecord({ name, unit, formula, inputs, result }) {
   const n = String(name || "").trim(), u = String(unit || "").trim();
@@ -200,6 +210,7 @@ export function calcModelRecord({ name, unit, formula, inputs, result }) {
       ...inputsBasis(inputs.filter((x) => read.has(x.var)).map((x) => x.model)), // #3685
       ...(result.missing ? { blocksLeftOutMissingInput: result.missing } : {}),
       ...(result.blank ? { blocksLeftOutNoValue: result.blank } : {}),
+      ...(result.sharesDiffer ? { blocksWithSmallestShare: result.sharesDiffer } : {}), // #5667
       snapshot: "Calculated once from the inputs named here; it does not change when they do.",
     },
   };

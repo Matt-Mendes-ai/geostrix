@@ -45,7 +45,7 @@ export default function RasterPictureLegend({ raster: r, updateRaster }) {
         )
         : <button data-btn-own="" type="button" onClick={() => input.current?.click()} style={{ ...link, marginTop: 3 }}>{tr("Attach the map's colour bar (a picture)…")}</button>}
       <input ref={input} type="file" accept=".png,.jpg,.jpeg,.webp,.gif" aria-label={tr("Colour bar picture of \"{name}\"", { name: r.name })} style={{ display: "none" }} onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
-      {err && <div role="status" style={{ ...xs, color: "var(--color-danger-text)" }}>{err}</div>}
+      {err && <div role="status" style={{ ...xs, color: "var(--color-danger-fg)" }}>{err}</div>}
     </div>
   );
 }

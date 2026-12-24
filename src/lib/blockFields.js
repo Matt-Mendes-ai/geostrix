@@ -60,6 +60,18 @@ export function mergeFields(into, c) { // into: null for the first part
   return into;
 }
 
+// TASKS.csv #5667 — the same block of several models (the Block calculator): the weakest among those that say, a domain or a density only when they agree
+const CALC = ["nSamples", "supportIndex", "holeShare", "nearestSampleM", "domain"].map((f) => [f, RULE[f]]).concat([["density", (a, b) => (Math.abs(a - b) <= 1e-6 * Math.abs(a) ? a : undefined)]]);
+export function sameBlockFields(out, blocks) {
+  for (const [f, rule] of CALC) {
+    let v;
+    for (const b of blocks) { if (!has(b[f])) continue; if (v === undefined) v = b[f]; else if ((v = rule(v, b[f])) === undefined) break; }
+    if (v !== undefined) out[f] = v;
+  }
+  if (blocks.some((b) => b.oneSided === true)) out.oneSided = true;
+  return out;
+}
+
 // "DOMAIN_CODE: 1 = Upper, 2 = Lower." in an exported volume's description (blockModelExport.js domainLegendText) -> Map(code -> name), or null
 export function readDomainLegend(text) {
   const at = String(text || "").indexOf("DOMAIN_CODE: ");

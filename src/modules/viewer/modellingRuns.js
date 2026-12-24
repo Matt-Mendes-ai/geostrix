@@ -78,7 +78,7 @@ import { smoothClusteredSpec } from "../../lib/contactSmoothing.js"; // TASKS.cs
 import { pickReport } from "../../lib/pickDiagnostics.js"; // TASKS.csv #762
 import { fitToMap, orientationsNear, mapUnitColour, overlapNote } from "../../lib/mapFit.js"; // TASKS.csv #3989
 import { gempyLimitCheck, mapContactStep, MAP_CONTACT_STEP_M, plainEngineError, thinForWork, gempyWork, GEMPY_WORK_BUDGET, gempyRate, recordGempyRate, gempyPeakGB, GEMPY_RAM_SHARE, GEMPY_ASSUMED_RAM_GB } from "../../lib/gempyLimits.js"; // TASKS.csv #3162
-import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType, pointInDomain } from "../../lib/viewer/modelHelpers.js";
+import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType } from "../../lib/viewer/modelHelpers.js"; import { pointInDomain } from "../../lib/viewer/faultSide.js";
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
 import { nextShellColour } from "../../lib/shellColour.js";
 import { capFieldAtGround, sumInsideShell } from "../../lib/groundCap.js"; // TASKS.csv #803; sumInsideShell: #3580 (a)
@@ -1720,7 +1720,7 @@ export function createModellingRuns(ctx, mcRef) {
     const ovbSkipped = isOverburdenUnit ? structRows.length : 0;
     if (ovbSkipped) structRows = [];
     if (!silent && structRows.length) setNotices((p) => [...p, notice("Orientations for \"{unitName}\" from structure type(s) {v} ({structRows} pick(s) before spatial filtering). Change which types count as contacts under Contact orientations.", { unitName, v: [...useTypes].join(", "), structRows: picksAtStart })]);
-    structRows = filterRowsByDomain(structRows, traces, (s) => s.depth);
+    structRows = filterRowsByDomain(structRows, traces, (s) => s.depth, pointInDomain);
     const preSearchCount = structRows.length;
     structRows = filterRowsBySearchEllipsoid(structRows, traces, (s) => s.depth);
     if (searchEllipsoid.enabled && structRows.length < preSearchCount && !silent) {
@@ -2280,7 +2280,7 @@ export function createModellingRuns(ctx, mcRef) {
     let rows = (opts.rows || layers.structure || []).filter((s) => String(s.value).toUpperCase() === String(structType).toUpperCase() && s.dip != null && s.azimuth != null && !isNaN(s.dip) && !isNaN(s.azimuth));
     if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" structure picks with dip/azimuth found — nothing to model.", { structType }))]); return; }
     const domain = domains.find((d) => d.id === modelDomainId);
-    rows = filterRowsByDomain(rows, traces, (s) => s.depth);
+    rows = filterRowsByDomain(rows, traces, (s) => s.depth, pointInDomain);
     if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" picks fall inside domain \"{v}\" — nothing to model.", { structType, v: domain?.name }))]); return; }
     const preEllipsoid = rows.length;
     rows = filterRowsBySearchEllipsoid(rows, traces, (s) => s.depth);
@@ -2737,10 +2737,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           && !excludedIntercepts.includes(interceptId(veinLayer, r)) // #84 — reviewed-out intercepts never model
           && interceptInActiveSet(interceptId(veinLayer, r))); // #52 (c) — restricted to the active intercept set, if any
         if (!rows.length) throw new Error(tr("No \"{veinValue}\" intervals found — nothing to model.", { veinValue }));
-        // TASKS.csv #354 — back-to-back rows of this vein in one hole are one intercept (HW of the first,
-        // FW of the last), not several thin ones that the midplane/thickness fit would read as separate veins.
+        // TASKS.csv #354, #5649 — back-to-back or overlapping rows of this vein in one hole are one intercept (HW of the
+        // first, FW at the deepest end), not several thin ones that the midplane/thickness fit would read as separate veins.
         const mergedRows = mergeTouchingIntervals(rows);
-        if (mergedRows.length < rows.length) jobNotices((q) => [...q, notice("Vein \"{veinValue}\": {v} back-to-back row split(s) merged into single intercepts.", { veinValue, v: rows.length - mergedRows.length })]);
+        if (mergedRows.length < rows.length) jobNotices((q) => [...q, notice("Vein \"{veinValue}\": {v} touching or overlapping row(s) merged into single intercepts.", { veinValue, v: rows.length - mergedRows.length })]);
 
         // Both contacts of every intercept, in world ENU (east, north, elevation) — the frame vein.js,
         // trueWidth.js and stereonet.js all speak, so no conversion happens inside the maths.

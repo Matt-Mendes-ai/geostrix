@@ -36,7 +36,7 @@ test("a pick that could not be oriented is an error", () => {
 test("a user's own cancel and a usual modelling choice stay quiet", () => {
   const read = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   const quiet = [["modules/viewer/modellingRuns.js", ["Stack run cancelled before solving", "Structure model cancelled before solving", "No terrain is loaded, so no predicted geological map"]],
-    ["lib/useSculpt.js", ["Offset is 0", "No vertices within"]], ["modules/viewer/importSolid.js", ["{unit} was left out"]], ["modules/ViewerModule.jsx", ["Theme \"{name}\" refers to"]]];
+    ["lib/sculptActions.js", ["Offset is 0", "No vertices within"]], ["modules/viewer/importSolid.js", ["{unit} was left out"]], ["modules/ViewerModule.jsx", ["Theme \"{name}\" refers to"]]];
   for (const [f, keys] of quiet) {
     const found = findSites(read(f), keys);
     for (const k of keys) assert.ok(found.some((s) => s.key === k), `not found: ${k}`);

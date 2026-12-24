@@ -54,6 +54,7 @@ import { toastBoxStyle } from "../lib/viewer/toastBox.js"; // #3537 — a copy t
 import { rlOffsetOf } from "../lib/localGridDatum.js"; // TASKS.csv #2809 — the grid RL in Identify and the section
 import { relinkDraft } from "../lib/projectFields.js"; // TASKS.csv #5343
 import { useStore, useSetCursor, useSetTaskProgress, useViewSynced } from "../lib/store.jsx";
+import { planInDegrees } from "../lib/planFrame.js"; // TASKS.csv #5623
 import { surveyAzimuthDipAt, desurveyMatters } from "../lib/desurvey.js"; // desurveyMatters: #2371; // desurveyHole, holeAttitudeAssumed (#2014): used by viewer/drillholeScene.js (#2176)
 import { unitSupport } from "../lib/unitSupport.js"; // #2096
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
@@ -249,7 +250,7 @@ import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #269
 import { fig, mapUnitMetres, acrossLabel } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
 import { metresOnly } from "../lib/metresOnlyLazy.js";
 import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
-import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole, pointInDomain } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
+import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
 import { useLodTiles } from "./viewer/useLodTiles.js"; // TASKS.csv #3252
@@ -3075,7 +3076,8 @@ ${describeTrend(t)}` };
   // the Modelling tab's domain selector currently holds. Added for the Stereonet's own domain filter,
   // which is a QC choice made inside that modal and must not silently retarget (or be retargeted by)
   // the modelling tools' selection. Every existing caller omits it and behaves exactly as before.
-  const filterRowsByDomain = (rows, traces, getDepth, domainIdOverride) => {
+  // pointInDomain: the caller's (viewer/faultSide.js loads on use, TASKS.csv #5671).
+  const filterRowsByDomain = (rows, traces, getDepth, pointInDomain, domainIdOverride) => {
     const wantId = domainIdOverride === undefined ? modelDomainId : domainIdOverride;
     const domain = domains.find((d) => d.id === wantId);
     if (!domain) return rows;
@@ -3130,7 +3132,7 @@ ${describeTrend(t)}` };
   // and a pick can't be inside "Fault block A" for modelling but outside it for QC.
   const stereonetLocate = () => (stereonetOpen ? makeStereonetLocate(activeCameraRef.current, mountRef.current, originRef.current, boundaries, collars) : null); // TASKS.csv #3843
   const domainStereonetFilter = useCallback(
-    (rows, domainId) => filterRowsByDomain(rows, tracesRef.current, (s) => s.depth, domainId || ""),
+    (rows, domainId, pointInDomain) => filterRowsByDomain(rows, tracesRef.current, (s) => s.depth, pointInDomain, domainId || ""),
     [domains, implicitSurfaces]
   );
 
@@ -3847,7 +3849,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // reasonable per-hole proxy; the actual modelling tools classify each individual control point,
   // finer-grained than one classification per hole, see gatherLithoSurfaceSpec/runStructuralModel/
   // runAlterationModel below).
-  const countCollarsInDomain = useCallback((domain) => {
+  const countCollarsInDomain = useCallback((domain, pointInDomain) => { // pointInDomain: as filterRowsByDomain's
     const traces = tracesRef.current;
     return traces.filter((t) => t.pts.length && pointInDomain(t.pts[0], domain, implicitMeshesRef.current)).length;
   }, []);
@@ -4127,7 +4129,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   useEffect(() => {
     // TASKS.csv #2176 step 1 — the drillhole scene build, moved unchanged into viewer/drillholeScene.js (#1084 size cap)
     buildDrillholeScene({ slice: true /* #3648 */, applyCategoryVisibility, applyHoleVisibilityRef /* #3253 */, applyLegendOverrideColors, autoFitInitial, baseColorForBuild, bgColorRef, boundaries, buildAssaySpheresRef, buildDefer, buildGeophysPtsRef, buildSurfaceSamplesRef, collarMaterialRef, collarSize, collars, customLayers, desurveyMethod, effectiveLabel, fitBox, hasAutoFitRef, holeLabelAnchorsRef, holeLabelModeRef, isRowVisibleForBuild, lastHoleTraceCountRef, lastTracesRef, layerGroupsRef, layers: sceneLayers /* #3241 */, layerStyles, mapLayers, numericLayerColor, numericRange, numericSymbology, omfObjects, originRef, placedSurfaceSamples, rasters, rebuildSeq, requestRebuild: () => setRebuildSeq((n) => n + 1) /* #3990 */, setDataLoaded, setNotices, setTracesSeq, surfaceStructures, survey, syncImplicitOrigin, terrain, tracesRef, voxelModels, pointBuildersStale: () => [!sameInputs(assayBuiltRef.current, assayInputs), !sameInputs(geophysBuiltRef.current, geophysInputs), !sameInputs(surfaceBuiltRef.current, surfaceInputs)] /* #2176 */ });
-  }, [collars, survey, desurveyBites ? desurveyMethod : "" /* #135 — switching method must rebuild every trace; #1528 / #2371 — not when every hole keeps one attitude (straight holes, the same for every method) */, noHoles ? sceneLayers : layersForBuild /* #1582; sceneLayers: #3241 */, customLayers, numericRange, isRowVisibleForBuild, baseColorForBuild, effectiveLabel, numericLayerColor, fitView, layerStylesBuildKey /* #635; #1528 — not the in-place opacities */, noHoles && anchorSourcesKey /* #435 — extents only, NOT terrain/rasters/boundaries/omfObjects themselves */, noHoles && mapAnchorKey /* #316 — extents only, NOT mapLayers: a colour edit must not rebuild every drillhole */, noHoles && voxelGeomSignature /* #1569 — with holes, only the fit box below */, fitBox, rebuildSeq, noHoles && placedSurfaceSamples /* #606 — and the no-drillhole camera anchor */, deferRound /* #3544 — a held build runs once at its release */]); // #551: assay / geophysics-legend / surface-visibility inputs moved to their own builders
+  }, [collars, survey, planInDegrees() /* #5623 */, desurveyBites ? desurveyMethod : "" /* #135 — switching method must rebuild every trace; #1528 / #2371 — not when every hole keeps one attitude (straight holes, the same for every method) */, noHoles ? sceneLayers : layersForBuild /* #1582; sceneLayers: #3241 */, customLayers, numericRange, isRowVisibleForBuild, baseColorForBuild, effectiveLabel, numericLayerColor, fitView, layerStylesBuildKey /* #635; #1528 — not the in-place opacities */, noHoles && anchorSourcesKey /* #435 — extents only, NOT terrain/rasters/boundaries/omfObjects themselves */, noHoles && mapAnchorKey /* #316 — extents only, NOT mapLayers: a colour edit must not rebuild every drillhole */, noHoles && voxelGeomSignature /* #1569 — with holes, only the fit box below */, fitBox, rebuildSeq, noHoles && placedSurfaceSamples /* #606 — and the no-drillhole camera anchor */, deferRound /* #3544 — a held build runs once at its release */]); // #551: assay / geophysics-legend / surface-visibility inputs moved to their own builders
   // TASKS.csv #1569 (review #1497, Lawyers) — with drillholes, a block model only widens the fit box (the origin and the first
   // fit come from the holes): adding one re-derives that box here instead of rebuilding every drillhole and custom layer
   // (25-26 s per 'Add as block model' on Lawyers). Without holes the build above still runs, since the models anchor it.

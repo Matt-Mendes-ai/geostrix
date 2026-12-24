@@ -61,7 +61,8 @@ export function upperContactOf(r, zAt, { startIndex, endIndex, codes }) {
   return { md: Number(r.to), upHole: true, continues: !!next && next.some((v) => codes.has(v)) };
 }
 // TASKS.csv #354 — back-to-back rows of one code in one hole (a vein logged as 12.0-12.4 + 12.4-13.1)
-// are one intercept, not two thin ones.
+// are one intercept, not two thin ones. TASKS.csv #5649 — so are rows over the same metres (111.3-111.7 and 111.3-111.9): one piece of core counted once,
+// down to the deeper end, so a row inside another never shortens it. rows: of ONE unit (the caller picks them); they are not changed.
 export function mergeTouchingIntervals(rows) {
   const byHole = new Map();
   rows.forEach((r) => { if (!byHole.has(r.hole_id)) byHole.set(r.hole_id, []); byHole.get(r.hole_id).push(r); });
@@ -70,7 +71,7 @@ export function mergeTouchingIntervals(rows) {
     list.sort((a, b) => Number(a.from) - Number(b.from));
     let cur = null;
     list.forEach((r) => {
-      if (cur && Math.abs(Number(r.from) - Number(cur.to)) < 1e-3) { cur = { ...cur, to: Number(r.to), merged: (cur.merged || 1) + 1 }; return; }
+      if (cur && Number(r.from) - cur.to < 1e-3) { cur = { ...cur, to: Math.max(cur.to, Number(r.to)), merged: (cur.merged || 1) + 1 }; return; }
       if (cur) out.push(cur);
       cur = { ...r, from: Number(r.from), to: Number(r.to) };
     });

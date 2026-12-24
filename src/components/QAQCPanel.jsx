@@ -287,7 +287,7 @@ export default function QAQCPanel({ assays, assayElements, onClose }) {
               {!reviewOpen && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setReviewOpen(true)} title={tr("Marks ticked pairs' second rows as duplicates.")}>{tr("Review {n} repeated interval(s) and mark duplicates…", { n: fmtNum(dups.repeatedRows) })}</button>}
               {reviewOpen && <QcPairReview assays={assays} symbol={symbol} unit={unit} elementUnits={elementUnits} unitLabel={unitL} onClose={() => setReviewOpen(false)}
                 onApply={(rows, marked) => { setAssays?.(rows); setReviewNote(tr("{n} pair(s) marked: each second row is now a field duplicate.", { n: fmtNum(marked) })); setReviewOpen(false); }} />}
-              {reviewNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-success-text)", marginTop: 4 }}>{reviewNote}</div>}
+              {reviewNote && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-success-fg)", marginTop: 4 }}>{reviewNote}</div>}
             </div>
           )}
           {tab === "duplicates" && (

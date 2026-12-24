@@ -453,7 +453,7 @@ export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS
     cells = r.cells;
     merged = { raw: from, new: cells.length, fu, fv, fw };
   }
-  if (merged) coarsenNote = tr("Coarsened from {raw} to {new} cells (merged {fu}×{fv}×{fw} blocks) to stay within GeoStrix's {max}-cell 3D view budget — values are block-averaged, total volume is unchanged.", { ...merged, raw: merged.raw.toLocaleString(), new: merged.new.toLocaleString(), max: maxCells.toLocaleString() }); // #1974
+  if (merged) coarsenNote = tr("Coarsened from {raw} to {new} cells (merged {fu}×{fv}×{fw} blocks) to fit the {max}-cell budget: total volume unchanged, values averaged, so figures above a cut-off change.", { ...merged, raw: merged.raw.toLocaleString(), new: merged.new.toLocaleString(), max: maxCells.toLocaleString() }); // #1974
   return { cells, attrName: attrObj.name, availableAttrs: numericAttrs.map((a) => a.name), coarsenNote, coarsenedFrom, cropNote, colormap: attrObj.colormap || null, air };
 }
 

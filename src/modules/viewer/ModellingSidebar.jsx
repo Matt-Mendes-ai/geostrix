@@ -10,7 +10,7 @@ import { terrainGroundAt } from "../../lib/viewer/geomath.js";
 import { t as tr } from "../../lib/i18n.js";
 import { Box, Check, ChevronDown, ChevronUp, Eye, EyeOff, GitCompare, GitFork, Maximize2, Ruler, ShieldAlert, X } from "../../components/icons.js";
 import { linkDisabledReason, linkableOutline, outlineOptionText } from "../../lib/viewer/outlineLink.js";
-import { SOLID_SURFACE_TYPES, surfaceMadeAt } from "../../lib/viewer/modelHelpers.js";
+import { SOLID_SURFACE_TYPES, surfaceMadeAt } from "../../lib/viewer/modelHelpers.js"; import { pointInDomain } from "../../lib/viewer/faultSide.js"; /* #5671 */
 import { SOLID_IMPORT_EXTENSIONS } from "../../lib/solidImportMeta.js";
 import { surfaceBaseLook } from "../../lib/surfaceStyle.js";
 import { activateOnKey, iconAction } from "../../lib/a11y.js";
@@ -595,7 +595,7 @@ export default function ModellingSidebar(props) {
                   ) : (
                     <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("No fault surfaces yet — generate one with the Structural tool above and set its type to \"Fault\".")}</div>
                   )}
-                  <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 8 }}>{tr("{n} of {total} collars fall inside this domain (collar-only estimate — the modelling tools above classify each control point individually).", { n: countCollarsInDomain(d), total: collars.length })}</div>
+                  <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 8 }}>{tr("{n} of {total} collars fall inside this domain (collar-only estimate — the modelling tools above classify each control point individually).", { n: countCollarsInDomain(d, pointInDomain), total: collars.length })}</div>
                 </div>
               )}
             </div>

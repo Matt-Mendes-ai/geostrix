@@ -25,8 +25,8 @@ test("textTableRefusal: a .gdb by its name, a binary file under any name, a CSV 
 
 test("wiring: both Point survey imports and the raster input ask first", () => {
   const g = fs.readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /const importFile = async \(file\) => \{\s*if \(!file\) return;\s*const here = startBatch\(\);[^\n]*\s*setError\(null\);\s*\{ const refusal = await textTableRefusal\(file\); if \(refusal\) \{ setError\(refusal\); return; \} \}/);
-  assert.match(g, /const importXYZFile = async \(file\) => \{\s*if \(!file\) return;\s*setXyzError\(null\);\s*\{ const refusal = await textTableRefusal\(file\);/);
+  assert.match(g, /const importFile = async \(file\) => \{\s*if \(!file\) return;\s*const pick = pickNow\.current;[^\n]*\s*const here = startBatch\(\);[^\n]*\s*setError\(null\);\s*\{ const refusal = await textTableRefusal\(file\); if \(refusal\) \{ setError\(refusal\); return; \} \}/);
+  assert.match(g, /const importXYZFile = async \(file, pick\) => \{\s*if \(!file\) return;\s*setXyzError\(null\);\s*\{ const refusal = await textTableRefusal\(file\);/);
   assert.match(g, /all\.map\(textTableRefusal\)/);
   const r = fs.readFileSync(new URL("../src/lib/raster.js", import.meta.url), "utf8");
   assert.match(r, /const advice = unreadableFormatAdvice\(file\.name\);[^\n]*\n\s*if \(advice\) throw new Error\(advice\);/);

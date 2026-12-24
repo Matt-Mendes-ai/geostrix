@@ -768,7 +768,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
     // "surface" would be a sheet standing in the section, which says nothing about the contact in 3D
     const drawnImages = new Set((def.lines || []).filter((l) => l.pts?.length >= 2).map((l) => l.imageId));
     if (onlyOneSection(ep, drawnImages.size)) { // #901: lib/explicitBuild.js
-      setStatus({ ok: false, stale: !!stale, text: tr("Draw on a second section, or pick on holes off this one: one section gives no shape across sections.") + stale });
+      setStatus({ ok: false, stale: !!stale, text: tr("Draw on a second section, or pick on holes off this one.") + stale });
       return undefined;
     }
     clearTimeout(timer.current);

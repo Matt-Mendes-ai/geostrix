@@ -262,7 +262,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
         <summary style={{ cursor: "pointer" }}>{tr("Angles and limits: up to {n} holes", { n: maxHoles })}</summary>
       <div style={row}>
         <label style={label}>{tr("Azimuth step (°)")}<NumberInput value={azStep} min={5} max={180} onChange={setAzStep} disabled={off} style={{ width: "100%" }} /></label>
-        <label style={label}>{tr("Dips (°)")}<input value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} aria-invalid={dipsBad || undefined} placeholder={PROGRAM_DEFAULTS.dips.join(", ")} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{dipsBad && <span role="alert" style={{ color: "var(--color-danger-text)" }}>{badDipsText()} <button type="button" className="gs-btn gs-btn--sm" onClick={() => setDipsText(PROGRAM_DEFAULTS.dips.join(", "))} disabled={off} style={{ width: "auto" }}>{tr("Reset")}</button></span>}{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
+        <label style={label}>{tr("Dips (°)")}<input value={dipsText} onChange={(e) => setDipsText(e.target.value)} disabled={off} aria-invalid={dipsBad || undefined} placeholder={PROGRAM_DEFAULTS.dips.join(", ")} style={{ width: "100%", fontSize: "var(--font-size-base)" }} />{dipsBad && <span role="alert" style={{ color: "var(--color-danger-fg)" }}>{badDipsText()} <button type="button" className="gs-btn gs-btn--sm" onClick={() => setDipsText(PROGRAM_DEFAULTS.dips.join(", "))} disabled={off} style={{ width: "auto" }}>{tr("Reset")}</button></span>}{/\d,\d/.test(dipsText) && <span role="note" style={{ color: "var(--color-warn-text)" }}>{tr("Write -62.5 with a point.")}</span> /* TASKS.csv #4287 (3): -62,5 ran as -62 and 5 (dropped) with no word */}</label>
         <label style={label}>{tr("Max. length (m)")}<NumberInput value={maxLength ?? autoMaxLength} min={10} onChange={setMaxLength} disabled={off} style={{ width: "100%" }} /></label>
       </div>
       <div style={row}>
@@ -295,7 +295,7 @@ export default function DrillProgramSection({ source, unit, step, prepare, rules
         <>{metresBlock() && <MetresNote />}
         <button type="button" onClick={suggest} disabled={off || dipsBad} className="gs-btn gs-btn--sm" style={{ width: "100%" }}>{tr("Suggest a program")}</button></>
       )}
-      {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-text)", lineHeight: 1.4 }}>{error}</div>}
+      {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)", lineHeight: 1.4 }}>{error}</div>}
       {programs.length > 0 && (
         <div data-drill-programs="" style={{ marginTop: 8, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
           {programs.slice(-3).reverse().map((prog) => {

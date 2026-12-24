@@ -110,6 +110,7 @@ const hashFile = (filePath) => new Promise((resolve, reject) => { const h = crea
 function createSeenFiles(fsp = fs.promises) {
   const seen = new Map();
   return {
+    known: (key) => seen.has(key),
     // `bytes`: what was read or written; `stamp`: the file's stat taken before a read (a change during it then shows), else taken now
     async note(key, filePath, bytes, stamp) {
       const st = stamp || await fsp.stat(filePath).catch(() => null);
@@ -135,11 +136,26 @@ const PROJECT_FILE = /\.geostrix(\.json)?$/i;
 // TASKS.csv #4644 — `project` marks a project write whatever the file is called (older .geox.json / .json names too). Only a missing file
 // means there is nothing to keep: any other failure throws, and the .bak that was there stays (the new one is made beside it, then moved
 // over). `fsp` is injectable for tests. -> the .bak's path, or null
-async function backupBeforeOverwrite(filePath, { project = false } = {}, fsp = fs.promises) {
+// TASKS.csv #5631 — a save that stopped half-way leaves the project cut short, and the try after it copied that over the good .bak. Unless the
+// caller knows the file is as it was read or last written (`whole`), a project that does not parse never replaces a .bak: it is set aside as
+// "<name>.unreadable-<time>" and the .bak stays. A file that cannot be read stops the write, as a failed backup does.
+// A file too large to read as text is not called cut (GeoStrix writes no project that large, #4812): it is copied to the .bak as before
+async function setAsideIfCut(filePath, fsp) {
+  const data = await fsp.readFile(filePath).catch((err) => { if (err.code === "ERR_FS_FILE_TOO_LARGE") return null; throw err; });
+  if (data === null) return false;
+  try { JSON.parse(data.toString("utf8").replace(/^\uFEFF/, "")); return false; }
+  catch (err) { if (!(err instanceof SyntaxError)) return false; /* only a parse error means cut short or damaged */ }
+  if (!await fsp.stat(`${filePath}.bak`).then(() => true, (err) => { if (err.code === "ENOENT") return false; throw err; })) return false; // nothing to protect: it becomes the .bak
+  const aside = `${filePath}.unreadable-${new Date().toISOString().replace(/[:.]/g, "-")}-${++tmpCount}`;
+  await fsp.copyFile(filePath, aside).catch(async (err) => { await fsp.unlink(aside).catch(() => {}); throw err; }); // no half copy left
+  return true;
+}
+async function backupBeforeOverwrite(filePath, { project = false, whole = false } = {}, fsp = fs.promises) {
   if (!project && !PROJECT_FILE.test(filePath)) return null;
   try { await fsp.stat(filePath); }
   catch (err) { if (err.code === "ENOENT") return null; throw err; }
   const bak = `${filePath}.bak`, tmp = `${bak}.${process.pid}.${Date.now()}.${++tmpCount}.tmp`;
+  if (!whole && await setAsideIfCut(filePath, fsp)) return bak;
   try {
     await fsp.copyFile(filePath, tmp);
     await fsp.rename(tmp, bak).catch(() => fsp.copyFile(tmp, bak)); // a sync client can hold the old .bak against a rename

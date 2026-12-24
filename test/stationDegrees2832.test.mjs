@@ -32,7 +32,7 @@ test("both import routes use them, and say so", () => {
   assert.match(g, /const srcEpsg = mineSrc \? "" : geophysSourceEpsg \|\| \(cols\.geographic \? "4326" : ""\) \|\| \(hdrEpsg \? String\(hdrEpsg\) : ""\);/);
   // the picker: header read, warned before Import, read as WGS 84 at Import, notes appended (not overwritten)
   assert.match(g, /headerEpsg: gemHeaderEpsg\(text\) \|\| geosoftHeaderEpsg\(text\)/);
-  assert.match(g, /setXyzPending\(\{ headerEpsg: geosoftHeaderEpsg\(head\) \/\* #2832 \*\/, \.\.\.extra,/);
+  assert.match(g, /openPick\(pick, \{ headerEpsg: geosoftHeaderEpsg\(head\) \/\* #2832 \*\/, \.\.\.extra,/);
   assert.match(g, /\|\| \(pickerDegrees \? 4326 : null\) \|\| null;/);
   assert.match(g, /<DegreesLine state=\{pickerDegreesState\(\)\}/); // #5611: asked, never converted unasked
   assert.match(g, /openPicker\(degreesAsked\(\)\); return;/);
