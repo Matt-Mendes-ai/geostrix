@@ -57,8 +57,10 @@ import { fetchSRTMTerrain, collarGroundMisfit, findBetterUtmZone, planTerrainFet
 import { fetchCopernicusTerrain } from "../lib/copernicusDem.js"; // TASKS.csv #814
 import { terrainColour } from "../lib/terrainColour.js"; // TASKS.csv #3947
 import { savedTerrainSource, TERRAIN_SOURCE_KEY, DEFAULT_TERRAIN_SOURCE } from "../lib/terrainSource.js"; // TASKS.csv #3882 — Copernicus GLO-30 is the default online source
-import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg, isGeographicCrs } from "../lib/reproject.js";
-import { geosoftHeaderEpsg, xyLookLikeDegrees } from "../lib/stationDegrees.js"; // TASKS.csv #2832
+import { toLonLat, reprojectXY, crsName, pointTransform, getProj4Def, isMetricProjectedEpsg } from "../lib/reproject.js";
+import { geosoftHeaderEpsg } from "../lib/stationDegrees.js"; // TASKS.csv #2832
+import { degreesState } from "../lib/degreeCoords.js"; // TASKS.csv #5611
+import DegreesLine, { degreesAsked } from "../components/DegreesLine.jsx";
 import { omfToProjectObjectsAsync } from "../lib/omfImport.js"; // TASKS.csv #637; #1280
 import { isDcip2dMeshText } from "../lib/ubc2d.js"; // TASKS.csv #1348
 import { parseUBCMesh, isUBCMeshText, parseUBCModelStream, maskAirCells, ubcMeshToCells, cellValueRange, MAX_CELLS, planCoarsenFactors, coarsenUBCModel, coarsenRecord, wantsLogMean, MEAN_RULE } from "../lib/voxel.js"; // coarsenRecord: #1095
@@ -79,6 +81,7 @@ import { idwGridToRasterInput, gridValuesToRasterInput, snappedGridExtent, uniqu
 import { surveySplineRequest, splineFinish, gridMethodTag } from "../lib/surveyGrid.js"; // TASKS.csv #2846
 import { useMcpGrid } from "../components/useMcpGrid.js"; // TASKS.csv #4093 (batch 5) — grid_survey
 import { gridSurveyAsync } from "../lib/surveyGridClient.js"; // #2846 — minimum curvature in a worker
+import { lineLevelNote } from "../lib/geophysLineLevels.js"; // TASKS.csv #5606
 import { idwGridAsync } from "../lib/idwGridClient.js"; // TASKS.csv #3444 — IDW in a worker, with progress and Cancel
 import { MINCURV_MAX_CELLS, SPLINE_MAX_CELLS } from "../lib/sampleGrid.js"; // #2846
 import { hillshadeToRasterInput, terrainDerivativeToRasterInput, autoZFactor, earlierDerivatives } from "../lib/hillshade.js"; // derivatives: TASKS.csv #797; autoZFactor: #2460; earlierDerivatives: #1764
@@ -669,6 +672,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           openPicker(tr("\"{name}\" has {n} readings, and every reading is a point in the 3D view: choose how many to keep.", { name: file.name, n: res.data.length.toLocaleString() }), { thin: { total: res.data.length, keepEvery: suggestKeepEvery(res.data.length, undefined, (layers.geophys_pts || []).length) } });
           return;
         }
+        // TASKS.csv #5611 — x / y that could be degrees or a small local grid: asked in the column picker, as the other imports ask (#5593)
+        if (degreesState({ project, rows: res.data, mapping: cols, sourceEpsg: geophysSourceEpsg, metres: cols.geographic || isMineSource(geophysSourceEpsg) || !!geosoftHeaderEpsg(head) }) === "ask") { openPicker(degreesAsked()); return; }
         const parsed = rowsToGeophysPoints(res.data, cols);
         const bad = parsed.filter((r) => !Number.isFinite(r.x) || !Number.isFinite(r.y) || !Number.isFinite(r.value));
         let good = parsed.filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.value)).map((r) => ({ ...r, _src: file.name }));
@@ -679,14 +684,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         }
         // Longitude/latitude columns and no Source CRS typed: they can only be WGS84.
         const mineSrc = isMineSource(geophysSourceEpsg); // #2684 — 'Local mine grid' as the Source CRS
-        // TASKS.csv #2832 — no Source CRS set: the file's Geosoft header ('/ Projection:"WGS 84"', '/ Unit:dega'), else X / Y that can only be
-        // degrees in a projected project (Blake River's columns are called X and Y): never metres in a 1.3 m pillar
+        // TASKS.csv #2832 — no Source CRS set: the file's Geosoft header ('/ Projection:"WGS 84"', '/ Unit:dega') says it (degree-like X / Y
+        // with nothing stating them were asked about above, #5611)
         const hdrEpsg = !mineSrc && !geophysSourceEpsg && !cols.geographic ? geosoftHeaderEpsg(head) : null;
-        const projected = project?.crsSet !== false && !!project?.epsg && !isGeographicCrs(project.epsg);
-        const asDegrees = !mineSrc && !geophysSourceEpsg && !cols.geographic && !hdrEpsg && projected && xyLookLikeDegrees(res.data, cols.x, cols.y);
-        const srcEpsg = mineSrc ? "" : geophysSourceEpsg || (cols.geographic ? "4326" : "") || (hdrEpsg ? String(hdrEpsg) : "") || (asDegrees ? "4326" : "");
-        let reprojectNote = hdrEpsg ? " " + tr("Its header names {crs} (EPSG:{epsg}), so its X / Y were read in it.", { crs: crsName(hdrEpsg) || `EPSG:${hdrEpsg}`, epsg: hdrEpsg })
-          : asDegrees ? " " + tr("Read as WGS 84 longitude / latitude (every X within ±180, every Y within ±90). Set the Source CRS if they use another datum.") : "";
+        const srcEpsg = mineSrc ? "" : geophysSourceEpsg || (cols.geographic ? "4326" : "") || (hdrEpsg ? String(hdrEpsg) : "");
+        let reprojectNote = hdrEpsg ? " " + tr("Its header names {crs} (EPSG:{epsg}), so its X / Y were read in it.", { crs: crsName(hdrEpsg) || `EPSG:${hdrEpsg}`, epsg: hdrEpsg }) : "";
         // TASKS.csv #4160 — a project whose CRS was never chosen takes the file's (#615), else keeps its coordinates: never the placeholder
         let toEpsg = projectTargetEpsg(project);
         if (!mineSrc && !toEpsg && srcEpsg && project?.crsSet === false) {
@@ -1988,6 +1990,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzError({ info: false, ...readFailure([{ file: file, error: err }]) });
     }
   };
+  // TASKS.csv #5611 — the picked columns' degree question: "ask", "set" (answered WGS 84, or longitude / latitude columns) or null
+  const pickerDegreesState = () => degreesState({ project, rows: xyzPending.rows, mapping: { x: xyzPending.xCol, y: xyzPending.yCol },
+    sourceEpsg: geophysSourceEpsg || (xyzPending.degrees === "wgs84" || (/lon/i.test(xyzPending.xCol) && /lat/i.test(xyzPending.yCol)) ? "4326" : ""),
+    metres: xyzPending.degrees === "metres" || !!xyzPending.headerEpsg });
   const confirmImportXYZ = async (streamedRows = null, streamNote = "", gone = startBatch()) => { // gone: #5487
     if (!xyzPending) return;
     if (xyzPending.batch) { confirmBatchXYZ(); return; } // #1329
@@ -2001,6 +2007,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       setXyzError({ info: false, text: tr("Pick an X, Y, and Value column before importing.") });
       return;
     }
+    if (pickerDegreesState() === "ask") { setXyzError({ info: false, text: degreesAsked() }); return; } // #5611
     // TASKS.csv #1583 — the signal-quality floor and the despike, before anything else reads the values
     const cleaned = cleanRows(parsedRows, xyzPending, (r) => Number(r[valueCol]), (r) => (xyzPending.source === "csv" ? (xyzPending.lineCol ? r[xyzPending.lineCol] : null) : r._line ?? null));
     const cleanedRows = cleaned.rows;
@@ -2056,7 +2063,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const mineSrc = !placed?.epsg && isMineSource(geophysSourceEpsg); // #2684 — 'Local mine grid' as the Source CRS (a GPS file's own CRS wins)
     if (mineSrc) { const m = mineRowsToProject(mapped, project); mapped = m.rows; reprojectNote += m.note; }
     // TASKS.csv #2832 — nothing stated and X / Y that can only be degrees in a projected project: read as WGS 84 longitude / latitude, and said
-    const pickerDegrees = !placed?.epsg && !mineSrc && !geophysSourceEpsg && !xyzPending.headerEpsg && project?.crsSet !== false && !!project?.epsg && !isGeographicCrs(project.epsg) && xyLookLikeDegrees(xyzPending.rows, xyzPending.xCol, xyzPending.yCol);
+    const pickerDegrees = !placed?.epsg && !mineSrc && !geophysSourceEpsg && pickerDegreesState() === "set"; // #5611 — answered "WGS 84", or longitude / latitude columns
     if (pickerDegrees) reprojectNote += " " + tr("Read as WGS 84 longitude / latitude (every X within ±180, every Y within ±90). Set the Source CRS if they use another datum.");
     const statedEpsg = placed?.epsg || (mineSrc ? null : geophysSourceEpsg) || (mineSrc ? null : xyzPending.headerEpsg) || (pickerDegrees ? 4326 : null) || null; // headerEpsg: #1329 — a GEM file says, a Source CRS set by hand still wins; degrees: #2832
     // TASKS.csv #2833 — the stations' place for a CRS in degrees (the metric CRS there is offered, never the degrees themselves), and nothing asked
@@ -2742,11 +2749,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                 })()}
               </div>
             )}
-            {!geophysSourceEpsg && !xyzPending.headerEpsg && project?.crsSet !== false && !!project?.epsg && !isGeographicCrs(project.epsg) && xyLookLikeDegrees(xyzPending.rows, xyzPending.xCol, xyzPending.yCol) && ( /* TASKS.csv #2832 */
-              <div style={{ marginTop: 8, padding: "6px 8px", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, color: "var(--color-warn-text)", fontSize: "var(--font-size-sm)" }}>
-                {tr("{x} and {y} are all within ±180 / ±90: longitude and latitude, not metres. Read as WGS 84 and reprojected; set the Source CRS above for another datum.", { x: xyzPending.xCol, y: xyzPending.yCol })}
-              </div>
-            )}
+            <DegreesLine state={pickerDegreesState()} epsg={4326} onDegrees={() => { setXyzError(null); setXyzPending((p) => ({ ...p, degrees: "wgs84" })); }} onMetres={() => { setXyzError(null); setXyzPending((p) => ({ ...p, degrees: "metres" })); }} />{/* TASKS.csv #2832, asked: #5611 */}
             {xyzPending.headerEpsg && !geophysSourceEpsg && ( /* TASKS.csv #2832 — said before Import, not only after */
               <div style={{ marginTop: 8, color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{tr("The file's header names {crs} (EPSG:{epsg}): its X / Y are read in it.", { crs: crsName(xyzPending.headerEpsg) || `EPSG:${xyzPending.headerEpsg}`, epsg: xyzPending.headerEpsg })}</div>
             )}
@@ -2965,7 +2968,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
                     const howText = idwMethod === "mincurv" ? tr(" Minimum curvature, tension {t} ({it} iterations).", { t: idwTension, it: (how.iterations ?? 0).toLocaleString() })
                       : idwMethod === "spline" ? tr(" Spline: fitted to {pts} block median(s) {b} m across; damping {d} chosen by cross-validation, R² {r} on the held-out blocks.", { pts: (how.splinePoints ?? 0).toLocaleString(), b: Math.round(how.blockM ?? idwCellSize), d: how.damping == null ? tr("none") : String(how.damping), r: Number.isFinite(how.cvR2) ? how.cvR2.toFixed(2) : "–" })
                       : potential ? tr(" Derivatives of an IDW grid show the station pattern (a bull's-eye at each station): grid with minimum curvature for derivatives.") : "";
-                    setError({ info: true, text: kept + howText + where }); // where: #2075
+                    setError({ info: true, text: kept + howText + where + (potential ? lineLevelNote(pts, geophysSurveys?.[idwKey]?.units) : "") }); // where: #2075; lines: #5606
                     } finally { pj.end(); } // TASKS.csv #3953
                   }}
                 >{tr("Generate raster")}</button>

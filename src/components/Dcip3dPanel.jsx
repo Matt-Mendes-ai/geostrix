@@ -4,7 +4,7 @@
 // status bar), and the result lands as resistivity / chargeability block models. The 2D lines and their merge (#640)
 // stay the quick route; this is the thorough one.
 import React, { useEffect, useMemo, useState } from "react";
-import { useKeptOutcome, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
+import { useKeptOutcome, useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5476
 import { Play, Box } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { lineIn3d, suggest3d, build3dRequest, voxel3dModels, aboveTarget, linesHaveIp, planDefaultCell } from "../lib/dcip3d.js";
@@ -19,6 +19,7 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4089 — the intro and the 
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "./MetresOnly.jsx";
+import BlockPicture, { pictureOf } from "./DcipBlockPicture.jsx"; // TASKS.csv #5601
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 const minutes = (s) => (s < 90 ? tr("{s} s", { s: Math.round(s) }) : s < 5400 ? tr("{m} min", { m: Math.round(s / 60) }) : tr("{h} h", { h: (s / 3600).toFixed(1) }));
@@ -73,6 +74,7 @@ export default function Dcip3dPanel({ numInput }) {
   const ipLeftOut = !withIp && !mixedIp && noIp.length < chosen.length; // some lines have chargeability, not all
   const [plan, setPlan] = useState(null);
   const scope = scopeOf(getProjectToken()), [msg, setMsg, sayDone] = useKeptOutcome(scope, "dcip3d.done"); // #5476
+  const [picture, setPicture] = useKeptPane(scope, "dcip3d.picture", null); // #5601
   const [job, setJob] = useState(null);
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
   const running = job?.status?.state === "running";
@@ -135,6 +137,7 @@ export default function Dcip3dPanel({ numInput }) {
         const made = voxel3dModels(result, { cut, request: req, kinds: voxKinds(o), params: runParams,
           fields: [["resistivity", "dc", "Resistivity (ohm·m)", `Resistivity (ohm·m) — 3D inversion (${names.length} lines)`], ["chargeability", "ip", phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)", `${phaseIp ? "IP phase (mrad)" : "Chargeability (mV/V)"} — 3D inversion (${names.length} lines)`]] });
         made.forEach((m) => addVoxelModelToTab(token, m.model));
+        setPicture(pictureOf(made)); // #5601
         const fit = result.phi_d / result.target;
         sayDone({ ok: true, text: tr("3D inversion done in {t}: resistivity misfit {fit}x the target{ip}; added {cells}.", { t: minutes(result.seconds), fit: fit.toFixed(2), ip: result.ip ? (ipFitOf(result).dcUnfitted ? (phaseIp ? tr(", IP phase {v}x (resistivity model unfitted: unfinished)", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x but computed on a resistivity model that did not fit, so treat it as unfinished too", { v: (result.ip.phi_d / result.target).toFixed(2) })) : (phaseIp ? tr(", IP phase {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }) : tr(", chargeability {v}x", { v: (result.ip.phi_d / result.target).toFixed(2) }))) : "", cells: addedText(made, cut, phaseIp) }) + " " + aboveTargetHint(result, req.mesh.core, sug.core, fellBack) + (left ? ` ${tr("Left out, no geometric factor: {list}.", { list: left })}` : "") }); // #5395
       },
@@ -189,6 +192,7 @@ export default function Dcip3dPanel({ numInput }) {
         </div>
       )}
       {msg && <div role="status" style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+      {picture && <BlockPicture {...picture} />}{/* #5601 */}
     </div>
   );
 }

@@ -26,7 +26,7 @@ test("stations on lines: spacing, direction, sensor height over the ground, a ca
 
 test("the pane: the empty state lists what a survey allows, the planned grid stands in for a survey, the result says the predicted range", () => {
   const p = readFileSync(new URL("../src/components/InversionPanel.jsx", import.meta.url), "utf8");
-  assert.match(p, /const rows = planned\.on \? plannedGrid\.rows : surveyRows;/);
+  assert.match(p, /const rows = planned\.on \? plannedGrid\.rows : far\.rows;/);
   assert.match(p, /const zModeEff = planned\.on \? "sensor" : zMode;/);
   assert.match(p, /if \(!confirmed && !planned\.on\) problems\.push/);
   assert.match(p, /A planned grid has no measured values to invert: untick it, or import a survey\./);

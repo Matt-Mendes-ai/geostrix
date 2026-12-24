@@ -5714,9 +5714,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Length (m)")}<NumberInput allowEmpty min={10} step={50} value={typedSection.length === "" ? null : typedSection.length} onChange={(v) => setTypedSection((s) => ({ ...s, length: v == null ? "" : String(v) }))} style={typedSectionInput} aria-label={tr("Section length")} /></label>
         </div>
           ) }]}
-          action={{ label: tr("Open section"), onClick: openTypedSection, icon: <Scissors size={14} />, title: tr("Open a vertical section along the azimuth, centred on the point, with the section Buffer ({sectionCorridor} m). The scissors in the Holes list cut one through a hole.", { sectionCorridor }) }}
+          action={{ label: tr("Open section"), onClick: openTypedSection, icon: <Scissors size={14} />, title: acrossLabel(tr("Open a vertical section along the azimuth, centred on the point, with the section Buffer ({sectionCorridor} m). The scissors in the Holes list cut one through a hole.", { sectionCorridor })) }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="sectionCoords">
-        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 12 }}>{tr("Buffer {sectionCorridor} m (set on the section tool). Scissors in the Holes list: a section through that hole.", { sectionCorridor })}</div>
+        <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 12 }}>{acrossLabel(tr("Buffer {sectionCorridor} m (set on the section tool). Scissors in the Holes list: a section through that hole.", { sectionCorridor }))}</div>
           </MoreFold>} />
         </>)}
         {toolPane === "slice3d" && (<>

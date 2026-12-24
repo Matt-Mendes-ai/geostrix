@@ -25,3 +25,9 @@ export function mergeSavedLine(old, entry) {
   }
   return { ...base, ...entry, id: old.id };
 }
+
+// TASKS.csv #5605 — whether the Place step's position is a whole one that the kept line does not hold yet
+export function placementChanged(kept, now) {
+  if (!["x0", "y0", "x1", "y1"].every((k) => String(now?.[k] ?? "").trim() !== "" && Number.isFinite(Number(now[k])))) return false;
+  return ["x0", "y0", "x1", "y1", "scale", "ground", "positions", "stations", "pts"].some((k) => JSON.stringify(kept?.[k] || null) !== JSON.stringify(now[k] || null));
+}

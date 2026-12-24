@@ -1,6 +1,7 @@
 // TASKS.csv #3803 — the UI side of surveyChecks.worker.js: one worker for the session, and the answers kept per survey, so choosing IP chargeability,
 // then resistivity, then chargeability again computes each once. With no worker (tests, an old runtime) the same function runs after a tick.
 import { surveyChecks, surveyChecksInput, packSurvey, pointDefaults } from "./surveyChecks.js"; // packSurvey, pointDefaults: #3883 (#3803)
+import { farOffPacked } from "./badStations.js"; // TASKS.csv #5600
 
 let worker = null, nextId = 0;
 const pending = new Map();
@@ -24,7 +25,7 @@ function request(w, input) {
     try { w.postMessage({ id, ...input }); } catch (err) { pending.delete(id); reject(err); }
   });
 }
-const runHere = (input) => (input.kind === "points" ? pointDefaults(input.packed, input.opts) : surveyChecks(input.packed, input.terrain, input.collars));
+const runHere = (input) => (input.kind === "farOff" ? farOffPacked(input.packed) : input.kind === "points" ? pointDefaults(input.packed, input.opts) : surveyChecks(input.packed, input.terrain, input.collars));
 // TASKS.csv #4658 (audit of 5dd0fc2, GS-36) — what names a survey's checks: the survey and a fingerprint of everything the checks read (each station's x, y,
 // z, value and line; the terrain's bbox, grid, elevations and no-data mask; each collar's x, y, z). The key was the name, the size, the two end stations, the
 // terrain's name / grid / bbox and the collar count, so interior stations moved (spacing 100 m -> 10 m) or a terrain replaced at the same size came back from
@@ -98,4 +99,10 @@ export function pointDefaultsFor(key, rows, opts = {}) {
   const w = start();
   const p = request(w, input); // #4665
   return keep(k, p);
+}
+// TASKS.csv #5600 — a survey's stations far off their neighbours (lib/badStations.js), in the same worker. key: surveyChecksKey(survey, rows).
+export function farOffFor(key, rows) {
+  const k = `farOff|${key}`;
+  if (cache.has(k)) { const p = cache.get(k); cache.delete(k); cache.set(k, p); return p; }
+  return keep(k, request(start(), { kind: "farOff", packed: packSurvey(rows, { values: true }) }));
 }

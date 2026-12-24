@@ -7948,7 +7948,6 @@
   "Read as WGS 84 longitude / latitude (every X within ±180, every Y within ±90). Set the Source CRS if they use another datum.": "Lus comme longitude / latitude WGS 84 (tous les X entre ±180, tous les Y entre ±90). Choisissez le SCR source s'ils utilisent un autre datum.",
   "Its header names {crs} (EPSG:{epsg}), so its X / Y were read in it.": "Son en-tête nomme {crs} (EPSG:{epsg}) : ses X / Y ont été lus dans ce système.",
   "The file's header names {crs} (EPSG:{epsg}): its X / Y are read in it.": "L'en-tête du fichier nomme {crs} (EPSG:{epsg}) : ses X / Y sont lus dans ce système.",
-  "{x} and {y} are all within ±180 / ±90: longitude and latitude, not metres. Read as WGS 84 and reprojected; set the Source CRS above for another datum.": "{x} et {y} sont tous entre ±180 / ±90 : longitude et latitude, pas des mètres. Lus en WGS 84 et reprojetés ; choisissez le SCR source ci-dessus pour un autre datum.",
   "Load the GPS file…": "Charger le fichier GPS…",
   "{fileName} will be placed from {name}: {stations} stations on {lines} lines. Readings follow their own line between stations.": "{fileName} sera placé à partir de {name} : {stations} stations sur {lines} lignes. Les lectures suivent leur propre ligne entre les stations.",
   " {n} reading(s) have no GPS stations on their line: placed by a fit across the grid, good to about {rms} m.": " {n} lecture(s) n'ont pas de stations GPS sur leur ligne : placées par un ajustement de toute la grille, à environ {rms} m près.",
@@ -17521,5 +17520,13 @@
   "Collar x / y are degrees: re-import.": "Les x / y des collets sont en degrés : réimportez.",
   "{km} km from the other collars.": "À {km} km des autres collets.",
   "Units overlap at 1 point: top one compared.": "Unités superposées en 1 point : celle du dessus est comparée.",
-  "Units overlap at {n} points: top one compared.": "Unités superposées en {n} points : celle du dessus est comparée."
+  "Units overlap at {n} points: top one compared.": "Unités superposées en {n} points : celle du dessus est comparée.",
+  "West–east section, northing {y}": "Coupe ouest–est à l’ordonnée {y}",
+  "E {e}, N {n} ({d} nT)": "E {e}, N {n} ({d} nT)",
+  "{list}: off the neighbouring lines. Levelling errors unless rock runs along them; not corrected.": "{list} : décalage par rapport aux lignes voisines. Erreurs de nivellement, sauf si une roche suit ces lignes ; non corrigé.",
+  "{n} stations far off their neighbours:": "{n} stations s’écartent fortement de leurs voisines :",
+  "1 station far off its neighbours:": "1 station s’écarte fortement de ses voisines :",
+  "Leave out of this run": "Exclure de ce calcul",
+  "Plan at elevation {z} m": "Vue en plan à l’altitude {z} m",
+  "{list}: off the neighbouring lines. Levelling error unless rock runs along it; not corrected.": "{list} : décalage par rapport aux lignes voisines. Erreur de nivellement, sauf si une roche suit la ligne ; non corrigé."
 }

@@ -58,7 +58,7 @@ test("blank keeps its meaning only where a pane gives it one; elsewhere an empti
   // the design cells still commit on leaving, and a refused number puts the stored one back (#1363)
   for (const f of ["components/DesignLinesPane.jsx", "components/DesignStringsPane.jsx"]) assert.match(rd(f), /onChange=\{\(v\) => \{ if \(v !== \(value \?\? null\) && onCommit\(v\) === false\) setReset\(\(k\) => k \+ 1\); \}\}/);
   // a typed fixed plot scale still rescales the viewport when it is committed (#1007)
-  assert.match(L, /onChange=\{\(v\) => \{ const n = v \|\| 0; if \(n > 0 && sel\.capturedFixedScale !== n\) onRescale\(n\);/);
+  assert.match(L, /onChange=\{\(v\) => \{ [^\n]*const n = v \|\| 0, s = n && scaleFromPrinted\(n\); if \(s > 0 && sel\.capturedFixedScale !== s\) onRescale\(s\);/); // #5608: typed as printed
 });
 
 test("a full-row box (style width 100%) fills its row again: the wrapper becomes a full-width block; any other box stays inline; wrapStyle still wins", () => {
