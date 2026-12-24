@@ -56,6 +56,9 @@ export function legendScale(model, lo, hi, fmt = (x) => String(+Number(x).toPrec
   const st = voxelStretch(model), clipLo = st && lo < st[0] && st[0] < hi, clipHi = st && hi > st[1] && st[1] > lo;
   if (clipLo) lo = st[0];
   if (clipHi) hi = st[1];
+  // TASKS.csv #5600 — colours of its own that end below the highest value shown (those cells take the end colour): the bar ends there, ≥
+  const top = stops.length > 1 ? stops[stops.length - 1].value : Infinity, over = top > lo && top < hi - 1e-6 * Math.abs(hi);
+  if (over) hi = top;
   const log = (model?.log === true || stopsAreLogSpaced(stops)) && lo > 0 && hi > lo;
   const n = 17;
   const at = (t) => (log ? 10 ** (Math.log10(lo) + t * (Math.log10(hi) - Math.log10(lo))) : lo + t * (hi - lo));
@@ -77,7 +80,7 @@ export function legendScale(model, lo, hi, fmt = (x) => String(+Number(x).toPrec
     }
   }
   // #736 — the end labels in the ticks' own format (they were "1.00 | 10 100 | 10000" with a second formatter)
-  return { kind: "ramp", log, min: lo, max: hi, minLabel: `${clipLo ? "≤ " : ""}${fmt(lo)}`, maxLabel: `${clipHi ? "≥ " : ""}${fmt(hi)}`, colors, ticks, stretched: !!(clipLo || clipHi) };
+  return { kind: "ramp", log, min: lo, max: hi, minLabel: `${clipLo ? "≤ " : ""}${fmt(lo)}`, maxLabel: `${clipHi || over ? "≥ " : ""}${fmt(hi)}`, colors, ticks, stretched: !!(clipLo || clipHi || over) };
 }
 
 // TASKS.csv #736 — which tick labels fit under a ramp bar of `width` px between its min and max labels. A label is

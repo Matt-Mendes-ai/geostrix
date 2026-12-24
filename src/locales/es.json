@@ -17490,5 +17490,9 @@
   "x / y look like degrees, not metres.": "x / y parecen grados, no metros.",
   "Degrees, read as {crs}.": "Grados, leídos como {crs}.",
   "Collar x / y are degrees: re-import.": "Las x / y de los collares son grados: reimporte.",
-  "{km} km from the other collars.": "A {km} km de los demás collares."
+  "{km} km from the other collars.": "A {km} km de los demás collares.",
+  "1 station far off its neighbours:": "1 estación lee muy distinto de sus vecinas:",
+  "{n} stations far off their neighbours:": "{n} estaciones leen muy distinto de sus vecinas:",
+  "E {e}, N {n} ({d} nT)": "E {e}, N {n} ({d} nT)",
+  "Leave out of this run": "Excluir de esta ejecución"
 }

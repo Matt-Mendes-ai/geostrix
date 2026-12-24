@@ -15,6 +15,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
 import { useKeptState, useKeptResult, setKept, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; setKept, useKeptResult: #5476
+import { useFarOffStations } from "./InversionFarOff.jsx"; // TASKS.csv #5600
 import { ChevronDown, ChevronRight, Activity, Square, Compass, Play, Gauge } from "./icons.js";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 2 — the inversion as steps
 import MoreFold from "./MoreFold.jsx";
@@ -37,7 +38,7 @@ import {
 import { remanenceText } from "../lib/geophysDirectionText.js"; // #5496
 import { subscribeInversionJob, startInversionJob, cancelInversionJob } from "../lib/inversionJobs.js";
 import { orientationAt } from "../lib/mapLayers.js";
-import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
+import { arrMin, arrMax, percentile } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
 import { constraintSamples, SUSC_UNITS, suscUnitHint, PHYSICAL_MAX_SI, EXTREME_X, suscUnitFromRows } from "../lib/drillholeConstraints.js"; // suscUnitFromRows: #2668 // TASKS.csv #323; suscUnitHint: #1435; EXTREME_X: #1713
 import { categoricalModels, modelUnits, unitMedians, modelBody } from "../lib/geologyForward.js"; // TASKS.csv #760
 const StructFitPanel = retryLazy(() => import("./StructFitPanel.jsx")); // TASKS.csv #2640 Stage 1 — loaded when the section is opened
@@ -63,6 +64,7 @@ const METHODS = {
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
 
+const NO_ROWS = []; // #5600
 export default function InversionPanel({ numInput, inPane = false, resultSlot = null }) { // inPane: TASKS.csv #458
   const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
   const keptScope = scopeOf(getProjectToken()); // TASKS.csv #1284 — survives a tab switch
@@ -94,11 +96,12 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     const groundAt = terrain ? (x, y) => { const g = terrainElevationAt(terrain, x, y); return Number.isFinite(g) ? g : meanZ; } : () => meanZ;
     return generatePlannedStations({ ...plannedExtent, line: planned.line, station: planned.station, dir: planned.dir, height: planned.height }, groundAt);
   }, [plannedExtent, planned.line, planned.station, planned.dir, planned.height, collars, terrain]);
-  const rows = planned.on ? plannedGrid.rows : surveyRows;
 
   const [open, setOpen] = useState(inPane);
   const [engine, setEngine] = useState(null); // null = checking, {ok, available, simpeg} otherwise
   const [method, setMethod] = useKeptState(keptScope, "inversion.method", "");
+  const far = useFarOffStations(keptScope, activeSurvey, planned.on ? NO_ROWS : surveyRows, method); // TASKS.csv #5600
+  const rows = planned.on ? plannedGrid.rows : far.rows;
   const [confirmed, setConfirmed] = useKeptState(keptScope, "inversion.confirmed", false);
   const [zMode, setZMode] = useKeptState(keptScope, "inversion.zMode", ""); // "sensor" | "drape"
   const [sensorHeight, setSensorHeight] = useKeptState(keptScope, "inversion.sensorHeight", "");
@@ -172,7 +175,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
     return () => { alive = false; };
   }, [checksKey]); // the key names rows, terrain and collars
   const checksNow = checks.key === checksKey ? checks.value : null;
-  const checking = !checksNow && rows.length > 0;
+  const checking = (!checksNow && rows.length > 0) || far.pending; // far: #5600
   const spacing = checksNow?.spacing ?? null;
   // TASKS.csv #1590 (review #1497, Lawyers) — on line data the nearest neighbour is the next reading along the line (0.6 m on a walk-mag
   // line), not the next line (96.5 m): '≈ half spacing' gave a 5 m core cell and Estimate then refused ~9.5 M cells. With lines much
@@ -408,6 +411,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       dataUnits: M.unit, dataStatement: M.confirm, stationZ: zMode === "sensor" ? "sensor elevation (z column)" : zMode === "ground" ? `ground elevation (z column) + ${num(sensorHeight)} m sensor height` : `terrain + ${num(sensorHeight)} m (draped — an assumption)`,
       stationZDatum: zMode === "sensor" || zMode === "ground" ? { same: "same vertical datum as the terrain (stated by user)", ellipsoidal: "GPS ellipsoidal heights (stated by user) — the terrain is geoid-based, so clearance is off by the local geoid height", unknown: "not known" }[zDatum] : "draped on the terrain", // #369
       sensorClearanceM: p.clearance || null, // #369
+      ...(far.left ? { farOffStationsLeftOut: far.left } : {}), // TASKS.csv #5600
       stationsUsed: p.meta.stationsUsed, stationsTotal: p.meta.stationsTotal, thinnedToM: p.meta.thinnedTo, droppedOutsideTerrain: p.meta.dropped,
       uncertainty: { floor: num(unc.floor), percent: Number.isFinite(num(unc.percent)) ? num(unc.percent) : 0, units: M.unit, source: "entered by user" },
       ...(method === "mag" ? { inducingField: { strengthNT: num(field.strength), inclination: num(field.inclination), declinationTrue: num(field.declination), declinationGrid: p.meta.gridDeclination, gridConvergence: p.meta.convergence, gridConvergenceMeaning: "the bearing of true north measured from grid north (+ = east of grid north); the surveying convergence is the same angle with the opposite sign" /* TASKS.csv #2969 */, surveyDate: field.date || null, source: field.source || "entered by user" } } : { signConvention: "positive gz over dense rock (converted to/from SimPEG's up-positive gz)" }),
@@ -430,9 +434,12 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
         const vals = model.cells.map((c) => c.value);
         const vmin = arrMin(vals), vmax = arrMax(vals);
         const absMax = Math.max(Math.abs(vmin), Math.abs(vmax));
+        // TASKS.csv #5600 — a few cells far above the rest (under a bad station, say) do not take the colour scale: it ends at the 99.5th
+        // percentile when the maximum is over 1.5 times that, and the legend says ≥ there (lib/legendScale.js)
+        const p995 = percentile(vals, 0.995), colourTop = p995 > Math.max(0, vmin) && vmax > 1.5 * p995 ? p995 : vmax;
         const where = addVoxelModelToTab(own.token, { // #466 — the project that started the run
           ...model,
-          stops: method === "mag" ? spectrumStops(Math.max(0, vmin), vmax) : divergingStops(absMax),
+          stops: method === "mag" ? spectrumStops(Math.max(0, vmin), colourTop) : divergingStops(absMax),
           colorMode: "continuous",
           supportCutoff: Number(adv.supportCutoff) || 0,
           // TASKS.csv #368 — what was actually applied: the bounds (the susceptibility default lower = 0 was
@@ -599,6 +606,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 {area.mode === "typed" && <div style={{ ...row, flexWrap: "wrap" }}>{[["xmin", tr("East from")], ["ymin", tr("North from")], ["xmax", tr("East to")], ["ymax", tr("North to")]].map(([k, t]) => <label key={k} style={{ ...small, display: "flex", alignItems: "center", gap: 4 }}>{t}<NumberInput allowEmpty value={area[k]} onChange={(v) => setArea((p) => ({ ...p, [k]: v == null ? "" : String(v) }))} style={{ ...inp, width: 84 }} /></label>)}</div>}
                 {areaBox && <div style={{ ...small, color: areaBox.error || !rows.length ? "var(--color-warn-text)" : undefined }}>{areaBox.error ? (areaBox.error === "no collars" ? tr("No drillholes: whole survey used.") : tr("Incomplete corners: whole survey used.")) : tr("{n} of {total} stations in the area.", { n: rows.length.toLocaleString(), total: surveyRowsAll.length.toLocaleString() })}</div>}
               </>)}
+              {far.note}{/* #5600 */}
               <div style={small}>{tr("{rows} survey stations loaded{v}. SimPEG {simpeg}.", { rows: rows.length.toLocaleString(), v: spacing ? tr(", median spacing {spacing} m", { spacing: spacing.toFixed(spacing < 10 ? 1 : 0) }) + (coreHint?.lineSpacing ? tr(" along lines {l} m apart", { l: Math.round(coreHint.lineSpacing) }) : "") : checking ? tr(" (checking the stations…)") : "", simpeg: engine.simpeg })}</div>
               {downhole?.isDownhole && <div style={{ ...small, color: "var(--color-warn-text)", marginBottom: 8 }}>{tr("Not survey stations: {pct}% sit over 10 m below the {ground} (typically {med} m): points at depth, a downhole log, an inversion model or a pseudo-section as points.", { pct: Math.round(100 * downhole.share), ground: terrain ? tr("terrain") : tr("nearest collar"), med: Math.round(downhole.medianDropM) })}</div>}{/* #1709 */}
                 <div role="radiogroup" aria-label={tr("Survey type")} style={{ display: "flex", gap: 10, marginTop: 4 }}>

@@ -38,5 +38,5 @@ test("#5396 the 2D sections, the merged model, the section image and the magneti
   for (const f of ["components/DcipPanel.jsx", "components/DcipMergePanel.jsx", "lib/dcipSectionImage.js", "lib/dcip3d.js", "lib/pseudosectionPlot.js"]) {
     assert.doesNotMatch(src(f), /sequentialStops\(|logStops\(/, f);
   }
-  assert.match(src("components/InversionPanel.jsx"), /stops: method === "mag" \? spectrumStops\(Math\.max\(0, vmin\), vmax\) : divergingStops\(absMax\)/);
+  assert.match(src("components/InversionPanel.jsx"), /stops: method === "mag" \? spectrumStops\(Math\.max\(0, vmin\), colourTop\) : divergingStops\(absMax\)/);
 });
