@@ -42,7 +42,7 @@ test("wiring: the dialog's ground with the survey; the cut and the members' trim
   const v = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /terrain \? \(x, y\) => terrainGroundAt\(terrain, x, y\) : collarGround\(collars, survey\)\), \[gradeEstOpen, terrain, collars, survey\]\);/);
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /const cutGround = groundAt && cutAtGround \? \(groundSource === "collars" \? \(await import\("\.\.\/lib\/groundNotBelowSamples\.js"\)\)\.groundNotBelowSamples\(groundAt, points, \{ reachM: Math\.max\(cell3\.dx, cell3\.dy\), marginM: cell3\.dz \/ 2, collars \}\)\.at : groundAt\) : null;/);
+  assert.match(m, /const cutGround = groundAt && cutAtGround \? \(groundSource === "collars" \? \(await import\("\.\.\/lib\/groundNotBelowSamples\.js"\)\)\.groundNotBelowSamples\(groundAt, allPoints[^,]*, \{ reachM: Math\.max\(cell3\.dx, cell3\.dy\), marginM: cell3\.dz \/ 2, collars \}\)\.at : groundAt\) : null;/);
   assert.match(m, /est\.cells = est\.cells\.filter\(\(c\) => \{ const g = cutGround\(c\.x, c\.y\);/);
   assert.match(m, /trimLikeSliced\(me\.cells, \{ inShell: msh \? msh\.inShell : inShell, inArea, groundAt: cutGround \}, \{ signal: ac\.signal \}\)/);
   assert.match(m, /<CollarLevelsNote collars=\{levelCollars\} survey=\{survey\}/);

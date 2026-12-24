@@ -65,7 +65,7 @@ test("estimatePlane: a dipping zone of high grade in low-grade drilling comes ba
 test("the dialog: the plane is the default without a trend, the radius keeps the sphere's volume under an ellipsoid, the grade shell is proposed", () => {
   const e = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(e, /localStorage\.getItem\("geostrix\.estimatePlaneSearch"\) !== "0"/);
-  assert.match(e, /const planeOn = planePref && !modelTrend && !flatTrend/);
+  assert.match(e, /const planeOn = planePref && !heightsFrom [^&]*&& !modelTrend && !flatTrend/);
   assert.match(e, /const ellTrend = modelTrend \|\| planeTrend;/);
   assert.match(e, /\(ellTrend \? Math\.round\(sameVolumeMajorM\(sphereFromSpacing, ellTrend\.ratios\)\) : sphereFromSpacing\)/);
   assert.match(e, /\.\.\.\(ellTrend && !flatTrend \? \{ metric: \{ basis: trendBasis\(ellTrend\)/, "the reach count searches the same ellipsoid");

@@ -19,5 +19,5 @@ test("the dialog uses it when matching, and says so", () => {
   const g = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(g, /const matchedExtent = useMemo\(\(\) => \(matched \? blockModelExtent\(matched\.m\) : null\), \[matched\]\);/);
   assert.match(g, /const bounds = matchedExtent \|\| \(dataBounds && lattice \? snapBoundsToLattice\(dataBounds, lattice\) : dataBounds\);/);
-  assert.match(g, /\{matchedExtent && <div[^>]*>\{tr\("The grid takes \{name\}'s blocks and its extent/);
+  assert.match(g, /\{matchedExtent && <div[^>]*>\{tr\("The grid takes \{name\}'s blocks and extent\./);
 });

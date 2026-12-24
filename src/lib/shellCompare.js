@@ -7,7 +7,7 @@ import { meshVolume } from "./unitVolumes.js";
 // surfaces ({ id, name, vertices, indices, params: { tool, element, cutoff } }). -> null or { id, name, cutoff, shellM3, modelM3 }
 export function shellComparison(model, solids) {
   const el = model?.params?.element;
-  if (!el || model.params.restrictedToVolumeName || model.params.restrictedToVolume) return null;
+  if (!el || model.params.restrictedToVolumeName || model.params.restrictedToVolume || model.params.heightsFrom /* #5543: the shell was built level, and would cut a body that bends */) return null;
   // TASKS.csv #3790 (Scottie Gold) — the NEWEST shell of the element was 'the' shell: after a forced Envelope of 1,059 m³ the table said 'the grade shell ... encloses 0.00 Mm³' beside a 0.67 Mm³ shell
   // at the same cut-off. The element's LARGEST shell is the comparison (a slim envelope is rarely what a report is read against); ties go to the newest
   let sh = null, shellM3 = 0;

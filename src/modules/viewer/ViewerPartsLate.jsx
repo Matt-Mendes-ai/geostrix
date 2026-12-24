@@ -6,6 +6,7 @@ import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Eye, EyeOff, Trash2 } from "../../components/icons.js";
 import VoxelRangeNumber from "../../components/VoxelRangeNumber.jsx"; // TASKS.csv #1208
 import AssayStaleBadge from "../../components/AssayStaleBadge.jsx"; // TASKS.csv #3686
+import HeightsRecord from "../../components/GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
 import { iconAction, activateOnKey } from "../../lib/a11y.js";
 import { voxelCellSupported } from "../../lib/viewer/geomath.js";
 import { coincidentModels } from "../../lib/voxelOverlap.js"; // TASKS.csv #1808
@@ -140,6 +141,7 @@ export function VoxelRangeRow({ model, onUpdate, compact = false, onShell = null
         </div>
         <div style={{ flex: 1, minWidth: 0, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={modelListName(model, others)}>{modelListName(model, others)}</div>{/* #1839 — the property beside a shared name */}
         <AssayStaleBadge params={model.params} />{/* TASKS.csv #3686 */}
+        <HeightsRecord params={model.params} tag />{/* #5543 */}
         {isBand && <span style={{ color: "var(--color-link)", fontSize: "var(--font-size-xs)", flexShrink: 0 }} title={tr("A range filter is active on this model")}>{tr("band")}</span>}
       </div>}
       <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 6 }}>

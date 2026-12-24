@@ -35,6 +35,6 @@ test("wiring: a source of readings under a quarter of the composite is not compo
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     for (const k of ["{k} of the {n} readings were left out: every composite they fell in was under the minimum coverage ({c} %).",
-      "All {n} readings were left out: every composite they fell in was under the minimum coverage ({c} %). Lower the minimum coverage, or untick compositing to estimate the readings as they are."]) assert.ok(d[k], `${l}: ${k}`);
+      "All {n} readings were left out, in composites under the minimum coverage ({c} %). Lower it, or untick compositing."]) assert.ok(d[k], `${l}: ${k}`);
   }
 });

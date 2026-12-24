@@ -31,7 +31,7 @@ test("(3) the spacing between samples of different holes has one name", () => {
   assert.match(runs, /is over one sample spacing \(\{s\} m\) from any sample/);
   assert.match(est, /is under the sample spacing \(\{s\} m\)\{v\}/);
   assert.match(est, /s: Math\.round\(v\.betweenHoleM\)/);
-  assert.match(est, /2\.5 times the sample spacing \(\{m\} m to the nearest sample of another hole\)/);
+  assert.match(est, /2\.5 times the \{m\} m between holes' samples/);
   assert.match(est, /2\.5 times the \{m\} m sample spacing\)/);
   assert.ok(!/typical hole spacing \(\{s\} m\)/.test(est));
 });

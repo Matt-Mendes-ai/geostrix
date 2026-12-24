@@ -292,6 +292,36 @@ export function segmentReach(segments, bounds, cell, radius, { margin = 0, rz = 
   return { ...g, reach, mask };
 }
 
+// TASKS.csv #5543 — the blocks in reach when heights are measured from a surface: the segments are in its frame (z less the surface's height), the
+// blocks stay on the real grid. level: the surface's height per block column (x fastest; not finite: no height there, so no block). Per column the
+// upright line meets a segment's capsule in one interval (capsuleRow with x and z changed over), lifted by the column's height.
+export function segmentReachOnHeights(segments, bounds, cell, radius, level, { margin = 0, rz = null } = {}) {
+  const g = gridShape(bounds, cell), { dx, dy, dz, nx, ny, nz } = g;
+  if (g.total > REACH_MAX_GRID) return { ...g, reach: NaN, mask: null, tooBig: true };
+  const mask = new Uint8Array(g.total), nxy = nx * ny, R = radius > 0 && Number.isFinite(radius) ? radius + Math.max(0, margin) : null;
+  if (!R) { for (let i = 0; i < g.total; i++) if (Number.isFinite(level[i % nxy])) mask[i] = 1; }
+  else {
+    const Rz = rz > 0 && Number.isFinite(rz) ? Math.min(R, rz + Math.max(0, margin)) : R, kz = R / Rz, R2 = R * R * (1 + 1e-12) + 1e-12, pad = R * 1e-9 + 1e-9;
+    const x0 = bounds.xmin + 0.5 * dx, y0 = bounds.ymin + 0.5 * dy, z0 = bounds.zmin + 0.5 * dz;
+    const lo = (v, o, d) => Math.max(0, Math.ceil((v - o) / d - 1e-9)), hi = (v, o, d, n) => Math.min(n - 1, Math.floor((v - o) / d + 1e-9));
+    for (const [ax, ay, az, bx, by, bz] of segments) {
+      const ux = bx - ax, uy = by - ay, uz = (bz - az) * kz, L2 = ux * ux + uy * uy + uz * uz;
+      const ix0 = lo(Math.min(ax, bx) - R, x0, dx), ix1 = hi(Math.max(ax, bx) + R, x0, dx, nx), iy1 = hi(Math.max(ay, by) + R, y0, dy, ny);
+      for (let iy = lo(Math.min(ay, by) - R, y0, dy); iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) {
+        const s = level[ix + nx * iy];
+        if (!Number.isFinite(s)) continue;
+        const iv = capsuleRow(uz, uy, ux, L2, y0 + iy * dy - ay, x0 + ix * dx - ax, R2);
+        if (!iv) continue;
+        const iz1 = hi(s + az + (iv[1] + pad) / kz, z0, dz, nz);
+        for (let iz = lo(s + az + (iv[0] - pad) / kz, z0, dz); iz <= iz1; iz++) mask[ix + nx * (iy + ny * iz)] = 1;
+      }
+    }
+  }
+  let reach = 0;
+  for (let i = 0; i < mask.length; i++) reach += mask[i];
+  return { ...g, reach, mask };
+}
+
 // TASKS.csv #5290 — the plan of a reach mask: a column is 1 when any block in it is in reach. Over maxCols columns (a fine cell on a big box) the
 // columns are taken step x step at a time, so the picture stays small (at most maxCols bytes). -> { x0, y0, dx, dy, nx, ny, values: Uint8Array }
 export function planFootprint(mask, { nx, ny, nz, dx, dy }, bounds, maxCols = 250000) {

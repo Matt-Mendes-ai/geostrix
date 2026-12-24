@@ -39,7 +39,7 @@ test("the dialog: a cell height, a vertical reach, and the proposal behind a but
   assert.match(m, /const trend = ellTrend \|\| flatTrend;/); // #3679: the chosen trend or the samples' plane, else the flat search
   assert.match(m, /const ellTrend = modelTrend \|\| planeTrend;/);
   assert.match(m, /aria-label=\{tr\("Cell height \(m\)"\)\}/);
-  assert.match(m, /\{flatProposal && !proposalApplied && \(/);
+  assert.match(m, /\{flatProposal && !proposalApplied && !heightsFrom && \(/);
 });
 
 test("the block reach of a flat search is the flat ellipsoid, not the sphere of its radius", async () => {

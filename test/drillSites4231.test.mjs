@@ -62,5 +62,5 @@ test("Grade-tonnage: one-sided blocks are not counted interpolated", () => {
 });
 
 test("the tooltip says the rule in one sentence", () => {
-  assert.match(readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8"), /lie within its search radius; holes of one pad count once where their samples lie close together\./);
+  assert.match(readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8"), /within its search radius; holes of one pad count once where their samples lie close together\./);
 });

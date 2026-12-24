@@ -14,6 +14,7 @@ import { threeFigures as sig, exactFigure } from "../lib/tonnageFigures.js"; // 
 import { saveFile } from "../lib/desktop.js";
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3597
 import AssayStaleBadge from "./AssayStaleBadge.jsx"; // TASKS.csv #3686
+import HeightsRecord from "./GradeEstimationHeightsRecord.jsx"; // TASKS.csv #5543
 import { toExportCsv } from "../lib/tabular.js";
 import { stampLines, withStamp, NOT_A_RESOURCE } from "../lib/provenance.js";
 import { valueUnit, valueColumnName } from "../lib/blockModelExport.js";
@@ -274,6 +275,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const steps = [
     { key: "cutoffs", label: tr("Cut-offs"), primary: { label: tr("Next: report") }, render: () => (
       <div style={col}>
+        <HeightsRecord params={model.params} />{/* #5543 */}
         <AssayStaleBadge params={model.params} text />{/* TASKS.csv #3686 — the model was made from assays that have changed since */}
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
           <label style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, minWidth: 260 }}>{tr("Cut-offs ({unit})", { unit: unitL || tr("no unit stated") })}

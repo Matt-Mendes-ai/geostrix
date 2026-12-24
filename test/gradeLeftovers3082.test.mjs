@@ -17,6 +17,6 @@ test("wiring: levelCollars, the stale-result signature, the search shape in the 
   assert.match(g, /<CollarLevelsNote collars=\{levelCollars\}/);
   assert.match(g, /resultSig !== settingsSig/);
   assert.match(g, /setResultSig\(runSig\.current\)/);
-  assert.match(g, /two domains; \{shape\} still searches all the data, across contacts and faults/); // #3899: the action first; #5287: shorter
+  assert.match(g, /restrict the search too: \{shape\} still searches across contacts and faults/); // #3899: the action first; #5287: shorter
   assert.match(src("../src/modules/GeophysicsModule.jsx"), /samples from the \$\{p\.samplesFrom\}/);
 });

@@ -11,7 +11,7 @@ test("Estimation: the default is the closed grade shell; a picked volume wins; '
   const e = rd("components/GradeEstimationModal.jsx");
   assert.match(e, /const \[shellPick, setShellPick\] = useState\(\(\) => keep\("shellId", ""/);
   assert.match(e, /const \[shellDefaultOff, setShellDefaultOff\] = useState\(\(\) => keep\("shellDefaultOff", false\)\);/);
-  assert.match(e, /const shellAuto = !shellPick && !!gradeShell && !gradeShell\.notByDefault [^;]*&& !shellDefaultOff;/);
+  assert.match(e, /const shellAuto = !shellPick && !!gradeShell && !gradeShell\.notByDefault [^;]*&& !shellDefaultOff && !heightsFrom [^;]*;/);
   assert.match(e, /const shellId = shellPick \|\| \(shellAuto \? gradeShell\.id : ""\);/);
   assert.match(e, /const setShellId = \(id\) => \{ setShellPick\(id\); setShellDefaultOff\(!id\); \};/);
   assert.match(e, /shellId: shellPick, shellDefaultOff \/\* #3706 \*\//);
@@ -37,6 +37,7 @@ test("a model already restricted to a volume gets no default (its own record say
   const cells = [{ value: 3, dx: 10, dy: 10, dz: 10 }];
   assert.ok(shellComparison({ cells, params: { element: "Zn" } }, [box]));
   assert.equal(shellComparison({ cells, params: { element: "Zn", restrictedToVolumeName: "Zn > 2 shell" } }, [box]), null);
+  assert.equal(shellComparison({ cells, params: { element: "Zn", heightsFrom: { from: "surface:a", name: "Top" } } }, [box]), null, "#5543: a shell built level is no limit for heights from a surface");
 });
 
 test("turning the default off refits a cell the dialog chose (it went over the budget and left Run disabled): only a typed cell is kept", () => {
@@ -45,6 +46,6 @@ test("turning the default off refits a cell the dialog chose (it went over the b
   assert.match(e, /const cellTouched = useRef\(cellTyped\.current\);/);
   assert.match(e, /cellTyped: cellTyped\.current \/\* #3706 \*\//);
   assert.match(e, /if \(!cellTyped\.current && \(autoCell == null \|\| cellSize === autoCell\) && fitCell > cellSize\)/);
-  assert.match(e, /if \(!bounds \|\| matched \|\| cellTyped\.current \|\| \(autoCell != null && cellSize !== autoCell\)\) return undefined;/);
+  assert.match(e, /if \(!bounds \|\| matched \|\| heightsFrom [^|]*\|\| cellTyped\.current \|\| \(autoCell != null && cellSize !== autoCell\)\) return undefined;/);
   assert.match(e, /onChange=\{\(n\) => \{ cellTouched\.current = true; cellTyped\.current = true; setAutoCell\(null\);/);
 });

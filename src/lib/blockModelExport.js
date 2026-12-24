@@ -270,6 +270,8 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   if ((model.cells || []).some((c) => Number.isFinite(c.inc))) lines.push("INC_DEG / DEC_GRID_DEG: the cell's magnetization direction from the vector inversion: inclination in degrees, positive down; declination in degrees clockwise from GRID north (add the grid convergence's opposite for true north). An estimate, not a palaeomagnetic measurement."); // #1044
   const t = p.searchTrend;
   if (t) lines.push(`searchTrend: "${t.name}" dip ${t.dip} towards ${t.dipAzimuth}, pitch ${t.pitch}, ratios ${t.ratios?.max} : ${t.ratios?.int} : ${t.ratios?.min}${t.ellipsoidM ? `; search ellipsoid ${t.ellipsoidM.join(" x ")} m` : ""}`);
+  const hf = p.heightsFrom; // TASKS.csv #5543 — an object param
+  if (hf) lines.push(`heightsFrom: "${hf.name}": the search measured up and down from it; ${hf.samplesLeftOut} of ${hf.samples} sample(s) without a height left out${hf.samplesUnderAFold ? ` (${hf.samplesUnderAFold} where it folds over itself)` : ""}; ${hf.blocksWithoutHeight} block(s) in reach without a height not estimated${hf.blocksWithoutHeight ? ` (${(100 * hf.blocksWithoutHeight / hf.blocksInReach).toFixed(1)} % of those in reach: the volume is too small by that much)` : ""}`);
   if (p.capAudit) lines.push(`capAudit: ${capAuditText(p.capAudit, p.unit || "")}`);
   if (p.mlsBlocks) lines.push(`mlsBlocks: ${Object.entries(p.mlsBlocks).map(([k, v]) => `${k} ${v}`).join(", ")}`);
   // TASKS.csv #3164 — a block-calculator model: its formula and what each name in it was (an object param, so not in the loop above)

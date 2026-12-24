@@ -25,7 +25,7 @@ test("a member takes its own closed grade shell under the default; not when the 
 test("wiring: the member's samples and blocks are tested against its own solid, and its record says so", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /const own = ownShellFor\(volumeShells, el, \{ auto: shellAuto, primaryId: shellId \}\);/);
-  assert.match(m, /const msh = inShell \? await shellOfMember\(el\) : null, mAll = mp\.length; \/\/ #3802/);
+  assert.match(m, /const msh = inShell \? await shellOfMember\(el\) : null, mAll = mp\.length; let mBare = 0; \/\/ #3802/);
   assert.match(m, /if \(msh\) mp = mp\.filter\(\(q\) => msh\.inShell\(q\)\);/);
   assert.match(m, /inShell: msh \? msh\.inShell : inShell, inArea, groundAt: cutGround/);
   assert.match(m, /restrictedToVolumeName: msh\.name, restrictedByDefault: `the element's own closed grade shell/);

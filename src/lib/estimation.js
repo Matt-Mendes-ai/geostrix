@@ -14,7 +14,7 @@
 // still routinely used for early-stage/scoping estimates). The variogram-modelling UI now exists (#147, the Variogram
 // tool fits nugget / sill / range); TASKS.csv #709 adds ordinary kriging with it (method "ok", okEstimate below):
 // point kriging at the block centre with the nearest maxSamples composites, the kriging variance reported per block.
-import { worldReach, verticalReach, gridShape, segmentReach, compositesToSegments } from "./blockReach.js"; // segmentReach, compositesToSegments: #2694 // TASKS.csv #1416
+import { worldReach, verticalReach, gridShape, segmentReach, compositesToSegments, segmentReachOnHeights } from "./blockReach.js"; // segmentReach, compositesToSegments: #2694 // TASKS.csv #1416
 import { makePointIndex } from "./nearestIndex.js"; // TASKS.csv #2596
 import { buildMeshQuery, isPointInsideMesh } from "./meshQuery.js"; // TASKS.csv #3784 — the blocks whose metal is credited
 import { MAX_BLOCKS, MAX_BLOCK_BUDGET, SUPPORT_COLORS, ESTIMATION_METHODS } from "./estimationMeta.js"; // #552; budget: #625
@@ -46,12 +46,13 @@ const EXACT_D2 = 1e-6;
 // TASKS.csv #2694 — the blocks any composite reaches, counted on its composites' runs (segments) rather than one sphere per composite:
 // the same mask (widened by a tolerance of an eighth of the smallest cell, so it never leaves out a reached block) at a fraction of the
 // work on long, densely composited holes. The noReach comparison (#1416) still gives the same estimates.
-function reachOfComposites(points, bounds, cell, searchRadius, trend) {
+function reachOfComposites(points, bounds, cell, searchRadius, trend, heights = null) {
   const R = worldReach(searchRadius, trend), rz = verticalReach(searchRadius, trend); // #2418
   const c = cell && typeof cell === "object" ? cell : { dx: cell, dy: cell, dz: cell };
   const tol = Math.max(0, Math.min(c.dx, c.dy, c.dz) / 8);
   // TASKS.csv #2696 — under a structural trend, the search's own (tilted) ellipsoid, not the sphere of its major semi-axis
   const metric = trend?.basis && trend?.scales ? { basis: trend.basis, scales: trend.scales } : null;
+  if (heights) return segmentReachOnHeights(compositesToSegments(points.map(onLevel), tol), bounds, cell, R, heights.level, { margin: tol, rz }); // #5543
   return segmentReach(compositesToSegments(points, tol), bounds, cell, R, { margin: tol, rz, metric });
 }
 
@@ -172,7 +173,19 @@ function resolveVariogram(pts, given, cellSize) {
   return gaussianFloor({ model, nugget, sill: fit.sill, range: fit.range, fitted: true, rSquared: Number.isFinite(fit.rSquared) ? +fit.rSquared.toFixed(3) : null, lagM: +lag.toFixed(2), betweenHoleM, nuggetFrom, stationarity: { noSill: st.noSill, rising: st.rising, endRatio: st.endRatio != null ? +st.endRatio.toFixed(2) : null, rangeBeyond: st.rangeBeyond, reliableLagM: st.reliableLagM != null ? +st.reliableLagM.toFixed(1) : null } }); // #4111
 }
 
+// TASKS.csv #5543 — opts.heights: heights measured from the ground or a surface. { level: its elevation per block column, x fastest, NaN where it has none };
+// each sample carries its own in `level` (lib/estimationHeights.js, the same function for both). The search runs on z - level, then in the trend's frame;
+// q gives null where a block has no height.
+const onLevel = (p) => ({ ...p, z: p.z - p.level });
+function withHeights(samplePoints, opts) {
+  const { bounds, cellSize: c, heights, ...rest } = opts, { nx, ny, dx, dy } = gridShape(bounds, c), L = heights.level;
+  if (L?.length !== nx * ny) throw new Error("heights: not one per column of this block grid"); // a caller's mistake, never a user's
+  const t = withTrend(samplePoints.map(onLevel), rest), f = t.q || ((x, y, z) => [x, y, z]);
+  const at = (x, y) => { const i = Math.floor((x - bounds.xmin) / dx), j = Math.floor((y - bounds.ymin) / dy); return i >= 0 && j >= 0 && i < nx && j < ny ? L[i + nx * j] : NaN; };
+  return { pts: t.pts.map((p, i) => ({ ...p, wx: samplePoints[i].x, wy: samplePoints[i].y, wz: samplePoints[i].z })), q: (x, y, z, s = at(x, y)) => (Number.isFinite(s) ? f(x, y, z - s) : null) };
+}
 function withTrend(samplePoints, opts) {
+  if (opts.heights && samplePoints.length) return withHeights(samplePoints, opts); // #5543
   if (!opts.trend || !samplePoints.length) return { pts: samplePoints, q: null };
   const n = samplePoints.length;
   const center = samplePoints.reduce((m, p) => ({ x: m.x + p.x / n, y: m.y + p.y / n, z: m.z + p.z / n }), { x: 0, y: 0, z: 0 });
@@ -213,7 +226,7 @@ export function estimateBlockModel(samplePoints, opts) {
   const { bounds, cellSize, method = "idw2", searchRadius = null, minSamples = 1, maxSamples = 16, minHoles = 1, maxPerHole = 0, lengthWeight = true, restrictToDomain = false, noCodeAsDomain = false } = opts; // noCodeAsDomain: #2541
   // TASKS.csv #1416 — the blocks any composite can reach (lib/blockReach.js): the budget counts them, the loop skips the rest
   // (opts.noReach: the whole box, for the tests that hold the two equal)
-  const reachInfo = opts.noReach ? null : reachOfComposites(samplePoints, bounds, cellSize, searchRadius, opts.trend); // #2694
+  const reachInfo = opts.noReach ? null : reachOfComposites(samplePoints, bounds, cellSize, searchRadius, opts.trend, opts.heights); // #2694; heights: #5543
   const { dx, dy, dz, nx, ny, nz, totalBlocks } = gridDims(bounds, cellSize, opts.maxBlocks, reachInfo); // maxBlocks: #626
   const mask = reachInfo?.mask || null;
   if (!samplePoints.length) return { cells: [], blocksEstimated: 0, blocksSkipped: totalBlocks, singleHoleCells: 0 };
@@ -246,7 +259,7 @@ export function estimateBlockModel(samplePoints, opts) {
   // is half a cell, so bracketing has to be real at the scale the block model is drawn at.
   const tw = tw0 || withTrend(samplePoints, opts); // #650
   const est0 = makeCellEstimator(tw.pts, { ...estOpts, carry, carryState /* #3784 */, support: !!opts.support, bracketTol: Math.min(dx, dy, dz) / 2, zRange: true, usedPoints: !!opts.unsampledPoints?.length || !!mem?.unsampled?.some((u) => u?.length), logShare: !!opts.logShare, ...(mem ? { memberValues: mem.values } : {}) }); // zRange: #2417; usedPoints: #2596, #2721; memberValues: #3163
-  const est = tw.q ? (x, y, z) => est0(...tw.q(x, y, z), x, y, z) : est0; // the real position too: #4964
+  const est = opts.heights ? (x, y, z) => { const c = tw.q(x, y, z); return c ? est0(...c, x, y, z) : null; } /* #5543 */ : tw.q ? (x, y, z) => est0(...tw.q(x, y, z), x, y, z) : est0; // the real position too: #4964
   const wantSupport = !!opts.support;
   // TASKS.csv #2417 / #2542 — a block whose whole height lies above (1) or below (2) every sample informing it: the estimate carried
   // grade up or down the holes into metres no sample of them reaches (unsampled core, the top of selectively sampled aircore)
@@ -1622,7 +1635,7 @@ export function crossValidate(samplePoints, opts = {}) {
     const before = n;
     for (const i of g.idx) {
       const p = pts[i];
-      const r = est0 ? (tw.q ? est0(...tw.q(p.x, p.y, p.z), p.x, p.y, p.z) : est0(p.x, p.y, p.z)) : null;
+      const r = est0 ? (tw.q ? est0(...tw.q(p.x, p.y, p.z, p.level /* #5543 */), p.x, p.y, p.z) : est0(p.x, p.y, p.z)) : null;
       if (!r || r.skip || !Number.isFinite(r.value)) { skipped++; continue; }
       average[n] = othersMean(g.k, domOf(r.used?.[0]));
       if (domains) { domains.logged.push(p.domain ?? null); domains.used.push(domOf(r.used?.[0])); }
