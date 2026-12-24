@@ -17471,5 +17471,6 @@
   "Benches of {h} m from a datum of {d} m, at the {c} {unit} cut-off; a block spanning two is split by its overlap.": "Bancos de {h} m desde un datum de {d} m, a la ley de corte de {c} {unit}; un bloque que abarca dos bancos se reparte por su traslape.",
   "Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.": "Mayormente el piso de detección: {list}. La mitad del límite se mantuvo como ley baja, así que el metal contenido de estos elementos es en gran parte el límite de detección, no una medición.",
   ", {n} repeated row(s) counted once": ", {n} fila(s) repetida(s) contadas una vez",
-  "Averaged (same plan position)": "Promediados (misma posición en planta)"
+  "Averaged (same plan position)": "Promediados (misma posición en planta)",
+  "Sharp edges: this shell is likely too large.": "Bordes netos: es probable que esta envolvente sea demasiado grande."
 }

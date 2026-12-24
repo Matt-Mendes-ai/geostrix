@@ -17471,5 +17471,6 @@
   "Benches of {h} m from a datum of {d} m, at the {c} {unit} cut-off; a block spanning two is split by its overlap.": "Bancadas de {h} m a partir de um datum de {d} m, ao teor de corte de {c} {unit}; um bloco que abrange duas bancadas é dividido pela sua sobreposição.",
   "Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.": "Em sua maioria o piso de detecção: {list}. A metade do limite foi mantida como teor baixo, então o metal contido desses elementos é em grande parte o limite de detecção, não uma medição.",
   ", {n} repeated row(s) counted once": ", {n} linha(s) repetida(s) contadas uma vez",
-  "Averaged (same plan position)": "Pela média (mesma posição em planta)"
+  "Averaged (same plan position)": "Pela média (mesma posição em planta)",
+  "Sharp edges: this shell is likely too large.": "Bordas nítidas: esta envoltória provavelmente é grande demais."
 }

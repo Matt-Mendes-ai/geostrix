@@ -17471,5 +17471,6 @@
   "Benches of {h} m from a datum of {d} m, at the {c} {unit} cut-off; a block spanning two is split by its overlap.": "درجات بارتفاع {h} م من مرجع {d} م، عند حد قطع {c} {unit}؛ والكتلة الممتدة على درجتين تُقسم بتداخلها.",
   "Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.": "في معظمها حد الكشف: {list}. بقي نصف الحد رتبة منخفضة، لذا فالمعدن المحتوى لهذه العناصر هو في معظمه حد الكشف لا قياس.",
   ", {n} repeated row(s) counted once": "، {n} صف مكرر احتُسب مرة واحدة",
-  "Averaged (same plan position)": "بالمتوسط (الموضع المسقطي نفسه)"
+  "Averaged (same plan position)": "بالمتوسط (الموضع المسقطي نفسه)",
+  "Sharp edges: this shell is likely too large.": "حواف حادة: هذا الغلاف أكبر من اللازم على الأرجح."
 }

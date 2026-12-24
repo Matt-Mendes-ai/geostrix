@@ -17471,5 +17471,6 @@
   "Benches of {h} m from a datum of {d} m, at the {c} {unit} cut-off; a block spanning two is split by its overlap.": "Gradins de {h} m depuis un datum de {d} m, à la coupure de {c} {unit} ; un bloc à cheval sur deux gradins est partagé selon son recouvrement.",
   "Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.": "Surtout le plancher de détection : {list}. La moitié de la limite a été gardée comme basse teneur, donc le métal contenu de ces éléments est en grande partie la limite de détection, pas une mesure.",
   ", {n} repeated row(s) counted once": ", {n} ligne(s) répétée(s) comptées une fois",
-  "Averaged (same plan position)": "Moyennés (même position en plan)"
+  "Averaged (same plan position)": "Moyennés (même position en plan)",
+  "Sharp edges: this shell is likely too large.": "Bords nets : cette enveloppe est probablement trop grande."
 }
