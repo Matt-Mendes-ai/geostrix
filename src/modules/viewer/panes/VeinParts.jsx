@@ -2,7 +2,7 @@
 // them, the holes that go through it and logged no vein, and a warning when the walls miss the logged vein by more than its own thickness
 import { t as tr } from "../../../lib/i18n.js";
 import { fig } from "../../../lib/metreUnits.js";
-import { veinParts } from "../../../lib/paneSteps.js";
+import { veinParts, veinMissM } from "../../../lib/paneSteps.js";
 import { StepNumbers } from "../../../components/StepPane.jsx";
 
 const m3 = (v) => Number(v.toPrecision(3)).toLocaleString();
@@ -12,6 +12,17 @@ export const veinPartRows = (parts, barren) => [
 ];
 export function VeinMiss({ missM }) {
   return missM == null ? null : <div role="alert" data-vein-miss="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "4px 6px", marginBottom: 6, lineHeight: 1.4 }}>{tr("The walls miss the logged vein by {m} m: a fault offset, or two veins?", { m: missM.toFixed(1) })}</div>;
+}
+// the guided card (#5585): each solid it built, with the pane's own two volumes, barren holes and misfit warning
+export function VeinCardResult({ made }) {
+  const solids = (made || []).filter((s) => s.params?.part === "solid");
+  return solids.map((s) => { const rows = veinPartRows(veinParts(s.params), s.params.barrenHoles).filter(Boolean); return (
+    <div key={s.id} data-vein-card="" style={{ marginTop: 6 }}>
+      {solids.length > 1 && <div style={{ fontWeight: 600 }}>{s.name}</div>}
+      <VeinMiss missM={veinMissM(s.params)} />
+      {rows.length > 0 && <StepNumbers rows={rows} />}
+    </div>
+  ); });
 }
 // the solid's card: volumeM3 the mesh's volume now (an edited or cut solid has no such split any more)
 export default function VeinParts({ params, volumeM3 }) {

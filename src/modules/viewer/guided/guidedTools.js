@@ -200,8 +200,9 @@ export const VEINS = {
   ready: () => true,
   contacts: () => [],
   notes: () => [],
-  run: (api, value) => api.runVeinModel(value),
+  run: (api, value, ctx, values) => api.runVeinModel(value, values?.card), // #5589: the card's dip / dip direction
   prefill: (api, value) => api.setVeinTarget(value),
+  asksAttitude: true,
 };
 
 // TASKS.csv #3932 batch 3 — an alteration halo from the Alteration log, as its pane runs it (modellingRuns.js runAlterationModel: 1 inside the intervals
