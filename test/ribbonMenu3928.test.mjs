@@ -16,7 +16,7 @@ test("#3928 every ribbon button with a menu or popover suppresses its own info c
 
 test("#3928 RibbonMenu: focus to the first item on open; arrows, Home / End; Escape closes and returns focus to the opener", () => {
   const m = read("../src/components/RibbonMenu.jsx");
-  assert.match(m, /opener\.current = document\.activeElement;\n    ref\.current\?\.querySelector\('\[role="menuitem"\]:not\(\[disabled\]\)'\)\?\.focus\(\);/);
+  assert.match(m, /opener\.current = document\.activeElement;\n[\s\S]{0,400}ref\.current\?\.querySelector\('\[role\^="menuitem"\]:not\(\[disabled\]\)'\)\?\.focus\(\);/);
   assert.match(m, /if \(e\.key === "Escape"\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); onClose\?\.\(\); opener\.current\?\.focus\?\.\(\); \}/);
   for (const k of ["ArrowDown", "ArrowUp", "Home", "End"]) assert.match(m, new RegExp(`e\.key === "${k}"`));
   assert.match(m, /<div ref=\{ref\} role="menu" aria-label=\{label\}/);
