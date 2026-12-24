@@ -881,7 +881,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
   if (buildErrors.length) setNotices((p) => [...p, errorNotice(`${tr("{buildErrors} row(s) failed to render (skipped, rest of the model is unaffected).", { buildErrors: buildErrors.length })} ${tr("Fix the rows in their file and import it again.")}`,
     `${tr("Rows")}: ${buildErrors.slice(0, 10).join(" · ")}${buildErrors.length > 10 ? ` … +${buildErrors.length - 10}` : ""}`)]); // TASKS.csv #5217 B4 — the rows behind More (not describeError: this module loads at startup)
   if (allTraces.length) {
-    if (!hasAutoFitRef.current) { autoFitInitial(allTraces, nHoleTraces); hasAutoFitRef.current = true; }
+    if (!hasAutoFitRef.current) { autoFitInitial(allTraces, nHoleTraces); hasAutoFitRef.current = !planInDegrees(); } // #5623 — in degrees only collars are framed: the first build in metres frames again
     setDataLoaded(true);
   }
   // TASKS.csv #227 (continuation) — categoryFilter was pulled out of this effect's own dependency
