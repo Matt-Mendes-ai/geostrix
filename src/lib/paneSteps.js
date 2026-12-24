@@ -100,8 +100,9 @@ export const stackResult = (surfaces) => runResult(surfaces, (s) => s.type === "
 // vein is offset by a fault, or the code is two veins. A fitted vein sits within centimetres of its contacts. params: a vein surface's record
 export const veinMissM = (p) => (p?.contactResidualRmsM > 0 && p.trueThicknessMeanM > 0 && p.contactResidualRmsM > p.trueThicknessMeanM ? p.contactResidualRmsM : null);
 // TASKS.csv #5585 — a vein solid's volume between the holes and past them, as built -> { between, past } | null (not recorded, or the solid was edited or cut
-// since). volumeM3: the solid's volume now, where known
+// since). volumeM3: the solid's volume now, where known. Holes in groups the Search does not join (fans from pads) have no such split -> { groups, joinM }
 export function veinParts(p, volumeM3 = null) {
+  if (p?.holeGroups > 1 && p.joinSearchM > 0) return p.manuallyEdited || p.truncatedBy?.length ? null : { groups: p.holeGroups, joinM: p.joinSearchM };
   const between = p?.volumeBetweenHolesM3, past = p?.volumePastHolesM3;
   if (!(between >= 0) || !(past >= 0) || p.manuallyEdited || p.truncatedBy?.length) return null;
   return volumeM3 != null && Math.abs(volumeM3 - between - past) > 0.01 * (between + past) ? null : { between, past };

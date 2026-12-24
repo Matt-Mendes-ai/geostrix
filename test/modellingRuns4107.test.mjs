@@ -12,7 +12,7 @@ import { buildSync } from "esbuild";
 import { desurveyHole } from "../src/lib/desurvey.js";
 import { buildMeshQuery, isPointInsideMesh } from "../src/lib/meshQuery.js";
 import { veinResult, veinParts, veinMissM } from "../src/lib/paneSteps.js";
-import { provenanceLines } from "../src/lib/meshExport.js";
+import { provenanceLines } from "../src/lib/meshExport.js"; import { paramRows } from "../src/lib/paramRows.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
@@ -134,6 +134,7 @@ test("#5585 the run says how much of the solid lies between the holes, and names
   assert.deepEqual(says(x, /passes through 2 hole\(s\) that logged no vein there/).map((n) => n.more), ["BAR-IN, BAR-OUT"]);
   assert.equal(says(x, /walls miss the logged vein/).length, 0); assert.equal(veinMissM(p), null);
   const v = veinResult(r.surfaces); assert.deepEqual([v.parts.between, v.barren.length, v.missM], [p.volumeBetweenHolesM3, 2, null]);
+  assert.equal(paramRows(p).find((q) => q.key === "barrenHoles").text, "BAR-IN, BAR-OUT"); // the card's Parameters used
   // the project keeps them; an edited or cut solid no longer shows the split
   const kept = JSON.parse(JSON.stringify(p)), total = p.volumeBetweenHolesM3 + p.volumePastHolesM3;
   assert.deepEqual(veinParts(kept, total), v.parts);
@@ -149,4 +150,17 @@ test("#5586 a vein offset 28 m by a fault: the walls miss it by more than its th
   const [n] = says(x, /its walls miss the logged vein by [\d.]+ m, more than its thickness/); assert.equal(n?.level, "error");
   assert.equal(veinResult(r.surfaces).missM, p.contactResidualRmsM);
   assert.match(provenanceLines("QV", p).join("\n"), /WARNING: the walls miss the logged contacts/);
+});
+
+test("#5585 holes in two groups the Search does not join: no split anywhere, the groups and the Search that joins them instead", async () => {
+  const rows = vein.filter((r) => /^DH-[03]/.test(r.hole_id)); // the first and the last row of holes, 150 m apart east
+  const x = harness({ layers: { litho: [], alt, vein: rows }, veinSearchRadius: 60 }), r = await drive(x, () => x.runs.runVeinModel("QV")), p = r.surfaces.find((q) => q.type === "vein_solid").params;
+  const want = Math.ceil(Math.hypot(150 / Math.cos(Math.atan(0.1)), 50) / 2); // it covers the ground from row to row, not only half the gap
+  assert.deepEqual([p.holeGroups, p.joinSearchM, p.volumeBetweenHolesM3, p.volumePastHolesM3], [2, want, undefined, undefined]);
+  assert.equal(says(x, new RegExp(`Solid [\\d,]+ m³, on 2 hole groups farther apart than Search: ${want} m joins them`)).length, 1); assert.equal(says(x, /between the holes, /).length, 0);
+  assert.deepEqual(veinResult(r.surfaces).parts, { groups: 2, joinM: want }); assert.equal(veinParts({ ...p, manuallyEdited: true }), null);
+  const head = provenanceLines("QV", p, { volumeM3: 1 }).join("\n");
+  assert.match(head, new RegExp(`Holes in 2 groups farther apart than the search reaches.* a search of ${want} m joins them`)); assert.doesNotMatch(head, /Volume as built|Other parameters:.*(holeGroups|joinSearchM)/);
+  const y = harness({ layers: { litho: [], alt, vein: rows }, veinSearchRadius: want }), q = (await drive(y, () => y.runs.runVeinModel("QV"))).surfaces.find((z) => z.type === "vein_solid").params;
+  assert.equal(q.holeGroups, undefined); assert.ok(q.volumeBetweenHolesM3 > 0);
 });
