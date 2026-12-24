@@ -29,9 +29,10 @@ async function autosaveRead(n) {
   } catch (err) { return { ok: false, error: err.message }; }
 }
 
-// TASKS.csv #5404 — of the files the copy's unsaved tabs belong to, those written after the copy was. A file that is missing, cannot be reached or cannot be asked about is not named
+// TASKS.csv #5404 — of the files the copy's tabs belong to, those written after the copy was. A file that is missing, cannot be reached or cannot be asked about is not named.
+// #5632 — the open tab too when the copy says it was saved: its file may have been saved since, and the copy then holds older work
 async function savedAfter(data, at) {
-  const files = [data.activeDirty !== false ? data.activeFilePath : null, ...(data.backgroundTabs || []).map((t) => t.filePath)].filter(Boolean);
+  const files = [data.activeFilePath, ...(data.backgroundTabs || []).map((t) => t.filePath)].filter(Boolean);
   if (!at || !files.length || !window.desktop?.projectFileTimes) return [];
   try { const times = await window.desktop.projectFileTimes(files); return files.filter((_, i) => times[i] > at); } catch { return []; }
 }
@@ -95,6 +96,7 @@ async function offerFrom(res, unread) {
     // asks first, as opening a newer file does). #4804 — and when a tab in it holds work from a newer file
     const newer = chk.newer || [data, ...(data.backgroundTabs || [])].reduce((top, t) => Math.max(top, Number(t.newerFormat) || 0), 0);
     const autosavedAt = data.autosavedAt || res.mtime || null, savedNewer = await savedAfter(data, autosavedAt);
+    if (data.activeDirty === false && savedNewer.includes(data.activeFilePath)) data = { ...data, activeDirty: true }; // #5632 — not what its file holds: not shown as saved
     return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt, ...(savedNewer.length ? { savedNewer } : {}), ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
   } catch (_) {
     return null;
