@@ -66,3 +66,31 @@ What follows, from Main's message:
 2026-12-23. Macpass has holes drilled from underground (hole type UDDH, some of them upward). The first layout L3 put them on the hillside, and the app rightly gave no ground from such
 collars, so its two cases stopped without a result. L3 now takes surface holes only, and its window is chosen again by the same rule: 92 holes, 148 m of relief at the collars. L1 and L2
 have no such holes and are unchanged. The rule on depth was also applied as written, one halving: C1a is met by 7 holes and C2a by 4.
+
+## 6. Results
+
+All 18 cases ran, in Node, with the app's own code. By the rule on thin cut-offs, 5 or 6 of the 18 comparisons on each body type were left out, so 12 or 13 are scored.
+
+| | Scored | Volume better | Metal better | Overlap better | Really ore, middle | By layout | |
+|---|---|---|---|---|---|---|---|
+| A, Ground from collars | 12 | 7 | 6 | 7 | 51 % (Today 53 %) | no layout worse | **loses** (rules 1, 2, 3) |
+| A, Ground from a terrain | 12 | 8 | 8 | 12 | 66 % (Today 53 %) | no layout worse | **holds** |
+| B, Surface | 13 | 12 | 12 | 13 | 74 % (Today 56 %) | no layout worse | **holds** |
+
+Middle errors, version / Today:
+
+| | Volume | Metal | Overlap |
+|---|---|---|---|
+| A, Ground from collars | 51 / 70 % | 56 / 75 % | 32 / 27 % |
+| A, Ground from a terrain | 44 / 70 % | 49 / 75 % | 52 / 27 % |
+| B, Surface | 50 / 88 % | 49 / 89 % | 50 / 20 % |
+
+- **So "Ground" asks for a loaded terrain.** It passes rules 1 and 2 with nothing to spare (8 of 12, exactly two thirds); its overlap is better in all 12.
+- Why the collars lose: 41 to 53 % of the block columns lie outside the collars' outline and get no height, and on Macpass the ground between the collars is about 11 m off, against 2 m
+  for the terrain.
+- The errors are large for every version: these are thin bodies cut by exploration drilling, not by a grid. The option makes the estimate less wrong, not right.
+- "Position less exact" came from the second proof, where the ground was always made from the collars. With a terrain the position is better than Today's, so that line does not apply.
+- **C, a body that follows neither:** Ground is better than Today in 11 of 36 (the same for both grounds), so it does harm there and Help must say so. The body's own top is better in 24 of
+  36; on C1a and C2a the app refused it, because over half the samples had no height, and those count as losses.
+- Only 7 and 4 holes meet C1a and C2a, so they say little.
+- Checked by a second script with its own search, heights and truth on two cases (A2a on 60 % of the columns, A1b on 5 %): every volume error, share of ore and overlap within 6 points.

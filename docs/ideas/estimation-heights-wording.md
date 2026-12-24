@@ -1,6 +1,6 @@
 # Heights from a surface (TASKS.csv #5543): texts to shorten first
 
-Proposed 2026-12-23 (side 2), before any translation. The new control adds about 85 words, and the Modelling area had 8 to spare. These changes make room. Meaning is kept; where a
+Agreed by Main 2026-12-23 with changes to 11 and 24, written in below. Proposed the same day (side 2), before any translation. The new control adds about 85 words, and the Modelling area had 8 to spare. These changes make room. Meaning is kept; where a
 clause is dropped, it repeated the setting beside it or explained a detail that does not change what to do.
 
 1. 64 -> 43 words
@@ -43,9 +43,9 @@ clause is dropped, it repeated the setting beside it or explained a detail that 
    - Old: {dominatedCells} of the estimated blocks ({v}%) use samples from two or more holes, but one hole carries at least 95% of the weight — in effect a single-hole estimate. Read their grade as that hole's: raising Min distinct holes does not change it.
    - New: {dominatedCells} of the estimated blocks ({v}%) use two or more holes, but one carries at least 95% of the weight: read their grade as that hole's. Raising Min distinct holes does not change it.
 
-11. 42 -> 30 words
+11. 42 -> 35 words
    - Old: How many blocks the grid may have. More allows smaller blocks, at a cost in time, memory (about 0.9 GB for 2 million blocks) and project-file size. Block models stop at 2 million; the grade shell goes higher. Remembered on this computer.
-   - New: The most blocks the grid may have. More allows smaller blocks, at a cost in time, memory (about 0.9 GB for 2 million) and project-file size. Remembered on this computer.
+   - New: The most blocks the grid may have. More allows smaller blocks, at a cost in time, memory (about 0.9 GB for 2 million) and project-file size. Block models: at most 2 million. Remembered on this computer.
 
 12. 32 -> 26 words
    - Old: Rebuild the unit volume at {c} m, or estimate in {b} m blocks: "{name}" was counted in {b} m blocks, so its boundary steps every {b} m and {c} m blocks place the contact no closer than {b} m.
@@ -97,7 +97,7 @@ clause is dropped, it repeated the setting beside it or explained a detail that 
 
 24. 14 -> 8 words
    - Old: Measures up and down from here. Keep Sea level for flat or thick bodies.
-   - New: Keep Sea level for flat or thick bodies.
+   - New: Keep Sea level for level or thick bodies.
 
 25. 11 -> 9 words
    - Old: {p}% of the blocks have no height: the volume is too small.
