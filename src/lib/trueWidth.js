@@ -24,7 +24,7 @@
 // {x = easting, y = northing, z = elevation}, and stereonet.js's trendPlungeToVec uses that identical
 // convention, so the dot product is directly meaningful with no frame conversion.
 import { poleTrendPlunge, trendPlungeToVec } from "./stereonet.js";
-import { pointOnTrace } from "./desurvey.js";
+import { pointOnTrace, stationLeftOut } from "./desurvey.js";
 
 // The hole's advance per drilled metre ACROSS a specific intercept: the straight step from its top to its bottom (not a tangent at one point),
 // divided by the metres drilled between them. TASKS.csv #5023: not the unit chord — on a curved hole the chord is shorter than the drilled
@@ -56,11 +56,19 @@ export function trueWidthFactor(holeDir, structureDipDirDeg, structureDipDeg) {
   return Math.min(1, Math.abs(dot));
 }
 
+// TASKS.csv #5563 — why no true width can be given: "direction" (no survey, and no usable azimuth / dip on the collar: the trace is only drawn
+// vertical), "past" (the intercept runs past the end of the hole, by more than the half metre Data QC allows), else null
+export function noTrueWidth(trace, toMD, collar = null, survey = null) {
+  if (collar && !(survey || []).some((s) => !stationLeftOut(s)) && stationLeftOut({ depth: 0, azimuth: collar.azimuth, dip: collar.dip })) return "direction";
+  return trace?.length && toMD > trace[trace.length - 1].md + 0.5 ? "past" : null;
+}
+
 // Convenience for the reporting path: returns { factor, trueWidth } or null when the geometry can't
-// be resolved (hole not found / no survey / degenerate interval). Deliberately returns null rather
+// be resolved (hole not found / past its end / degenerate interval). Deliberately returns null rather
 // than silently falling back to the downhole length — a report column showing the UNCORRECTED number
 // under a "True width" heading would be worse than showing nothing.
 export function trueWidthForIntercept(trace, fromMD, toMD, structureDipDirDeg, structureDipDeg) {
+  if (noTrueWidth(trace, toMD)) return null;
   const dir = holeDirectionOverInterval(trace, fromMD, toMD);
   const factor = trueWidthFactor(dir, structureDipDirDeg, structureDipDeg);
   if (factor == null) return null;

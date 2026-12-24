@@ -12,7 +12,7 @@ import { computeBestIntercepts, makeRangeAverager, domainsForInterval, attachInc
 import { excludeQAQC, labAssays } from "../lib/qaqc.js";
 import { desurveyHole } from "../lib/desurvey.js";
 import { interceptLocations } from "../lib/interceptLocation.js"; // TASKS.csv #1047
-import { trueWidthForIntercept } from "../lib/trueWidth.js";
+import { noTrueWidth, trueWidthForIntercept } from "../lib/trueWidth.js";
 import { useVirtualRows } from "../lib/useVirtualRows.js";
 import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
@@ -108,6 +108,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const pct = conv; // the name the code below reads (#3221): 'the grades are shown converted'
   const dispUnit = shownUnit || unitL; // a chosen unit, else the stored one's label (g/t for a precious metal in ppm, #1680)
   const dg = (v) => (conv ? toDisplay(v, unit, shownUnit) : v);
+  const noWidthText = (r) => (r.noTw === "direction" ? tr("No survey, azimuth or dip") : r.noTw === "past" ? tr("Past the end of the hole") : undefined); // TASKS.csv #5563
   // TASKS.csv #3221 (review #3195, Galore Creek) — 'Show as %' left the cut-off and 'Including at' boxes in ppm (a 0.2 typed for 0.2 % was a
   // 0.2 ppm cut-off) and the CuEq column in ppm: with it on, the boxes are typed in % and stored in ppm, rounded so the box shows what was typed
   const toStored = (v) => (conv ? fromDisplay(v, unit, shownUnit) : v), shownBox = (v) => (conv ? +toDisplay(v, unit, shownUnit).toPrecision(12) : v); // #3236 — any plain unit
@@ -189,9 +190,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     const byHole = new Map();
     survey?.forEach((s) => { if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []); byHole.get(s.hole_id).push(s); });
     const out = new Map();
+    out.noDirection = new Set(); // TASKS.csv #5563
     collars.forEach((c) => {
       const t = desurveyHole(c, byHole.get(c.hole_id) || [], desurveyMethod); // TASKS.csv #135
       if (t.length) out.set(c.hole_id, t);
+      if (noTrueWidth(null, 0, c, byHole.get(c.hole_id))) out.noDirection.add(c.hole_id);
     });
     return out;
   }, [twEnabled, collars, survey, desurveyMethod]); // #135 — recompute traces when the method changes
@@ -254,7 +257,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       // null (not a fallback to downhole length) whenever the geometry can't be resolved — see
       // trueWidth.js: showing the UNCORRECTED number under a "True width" heading would be worse
       // than showing nothing.
-      tw: tracesByHole ? trueWidthForIntercept(tracesByHole.get(r.hole_id), r.from, r.to, twDipDir, twDip) : null,
+      noTw: !tracesByHole ? null : tracesByHole.noDirection.has(r.hole_id) ? "direction" : noTrueWidth(tracesByHole.get(r.hole_id), r.to), // #5563
+      tw: tracesByHole && !tracesByHole.noDirection.has(r.hole_id) ? trueWidthForIntercept(tracesByHole.get(r.hole_id), r.from, r.to, twDipDir, twDip) : null,
       dom: domainByHole ? domainsForInterval(domainByHole.get(r.hole_id) || [], r.hole_id, r.from, r.to) : null,
     }));
     out.stats = rows.stats; // TASKS.csv #331/#333 — duplicates skipped, overlapping rows, negative codes
@@ -342,7 +346,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     const open = interceptOpenEnds(results.slice(0, printed), eqData ? eqData.rows : reportAssays, gradeSym, collars); // #2608 — a length that is a minimum; #5031 — on the equivalent's coverage when cut on it
     // #3019 — one number of decimals per column (the grade printed '56.07', '59', '58.6'); #2708 — over every printed row, one format on all pages
     const shownRows = results.slice(0, printed), fGrade = columnFormat(shownRows.map((r) => dg(r.avgGrade))), fGT = columnFormat(shownRows.map((r) => dg(interceptGradeLength(r)))), fExtra = Object.fromEntries(shownExtras.map((s) => [s, columnFormat(shownRows.map((r) => r.extras?.[s]))]));
-    const allRows = results.slice(0, printed).map((r, i) => [String(r.hole_id), Number(r.from).toFixed(2), Number(r.to).toFixed(2), `${r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}${open[i].top || open[i].bottom ? "+" : ""}` /* #2475; + open: #2608 */, ...(twEnabled ? [r.tw ? r.tw.trueWidth.toFixed(2) : ""] : []), `${r.overRange ? "≥" : ""}${fGrade(dg(r.avgGrade))}`, ...(topCutStored != null ? [r.cutGrade == null ? "" : fGrade(dg(r.cutGrade))] : []) /* #3747 */, fGT(dg(interceptGradeLength(r))) /* #2479; fixed decimals: #3019 */, ...(concCol ? [r.concentration ? String(Math.round(r.concentration.top2 * 100)) : "—"] : []) /* #3876 (#3758) */, ...shownExtras.map((s) => (r.extras?.[s] == null ? "—" : fExtra[s](r.extras[s]))), ...(incOn ? [incCell(r)] : [])]);
+    const allRows = results.slice(0, printed).map((r, i) => [String(r.hole_id), Number(r.from).toFixed(2), Number(r.to).toFixed(2), `${r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}${open[i].top || open[i].bottom ? "+" : ""}` /* #2475; + open: #2608 */, ...(twEnabled ? [r.tw ? r.tw.trueWidth.toFixed(2) : "—"] : []), `${r.overRange ? "≥" : ""}${fGrade(dg(r.avgGrade))}`, ...(topCutStored != null ? [r.cutGrade == null ? "" : fGrade(dg(r.cutGrade))] : []) /* #3747 */, fGT(dg(interceptGradeLength(r))) /* #2479; fixed decimals: #3019 */, ...(concCol ? [r.concentration ? String(Math.round(r.concentration.top2 * 100)) : "—"] : []) /* #3876 (#3758) */, ...shownExtras.map((s) => (r.extras?.[s] == null ? "—" : fExtra[s](r.extras[s]))), ...(incOn ? [incCell(r)] : [])]);
     const from = tr("{symbol} ≥ {cutoff} {unit}, dilution ≤ {dil} m, min {min} m", { symbol: gradeSym, cutoff: shownBox(cutoff), unit: dispUnit /* #4283 — the unit the grades print in (480 ppm over a % column) */, dil: maxInternalDilution, min: minLength });
     // TASKS.csv #936 — a printed intercept table is what gets lifted into a report or a news release: it carries the
     // caveats the dialog and the CSV stamp give (QC, over-range, below detection, true width, screening)
@@ -616,8 +620,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                       <td style={td}>{r.from.toFixed(2)}</td>
                       <td style={td}>{r.to.toFixed(2)}</td>
                       <td style={td} title={r.unsampledM > 0.05 ? tr("{u} m of this intercept has no result: the grade and grade × length are over the {s} m sampled.", { u: r.unsampledM.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : undefined}>{r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}</td>{/* #2511 — the unsampled metres shown in the dialog too (#2475 did the sheet) */}
-                      {twEnabled && <td style={td}>{r.tw ? r.tw.trueWidth.toFixed(2) : "—"}</td>}
-                      {twEnabled && <td style={{ ...td, color: r.tw && r.tw.factor < 0.5 ? "#b06a1f" : undefined }} title={r.tw && r.tw.factor < 0.5 ? tr("Oblique intersection — the downhole width overstates true thickness by more than 2x.") : undefined}>{r.tw ? r.tw.factor.toFixed(3) : "—"}</td>}
+                      {twEnabled && <td style={td} title={noWidthText(r)}>{r.tw ? r.tw.trueWidth.toFixed(2) : "—"}</td>}
+                      {twEnabled && <td style={{ ...td, color: r.tw && r.tw.factor < 0.5 ? "#b06a1f" : undefined }} title={r.tw && r.tw.factor < 0.5 ? tr("Oblique intersection — the downhole width overstates true thickness by more than 2x.") : noWidthText(r)}>{r.tw ? r.tw.factor.toFixed(3) : "—"}</td>}
                       {domainLayer && (() => {
                         const d = r.dom;
                         const partial = d && d.parts.length > 0 && d.covered < 0.99;
