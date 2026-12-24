@@ -12,6 +12,8 @@
 //     subscribe() returns; clear() (a project closed) cancels the decodes still running.
 // Pure: the decode is the injected load(url, keyColour, done(img, bytes), fail) -> cancel; loadPlanImage is the browser one.
 
+import { b64ToBytes } from "./base64.js";
+
 export const PLAN_IMAGE_BUDGET = 512 * 1024 * 1024; // decoded bytes (RGBA): 32 pictures of 2048 x 2048, 8 of 4096 x 4096
 export const PLAN_IMAGE_PENDING = 6;
 
@@ -23,10 +25,10 @@ export function dataUrlBytes(url) {
   const m = typeof url === "string" ? /^data:image\/(png|webp);base64,/.exec(url.slice(0, 40)) : null;
   if (!m) return null;
   let b;
-  try { b = atob(url.slice(m[0].length, m[0].length + 40)); } catch { return null; }
+  try { b = b64ToBytes(url.slice(m[0].length, m[0].length + 40)); } catch { return null; }
   if (b.length < 30) return null;
-  const n = (at, len, big = false) => { let v = 0; for (let i = 0; i < len; i++) v = v * 256 + b.charCodeAt(at + (big ? i : len - 1 - i)); return v; };
-  const kind = b.slice(12, 16);
+  const n = (at, len, big = false) => { let v = 0; for (let i = 0; i < len; i++) v = v * 256 + b[at + (big ? i : len - 1 - i)]; return v; };
+  const kind = String.fromCharCode(...b.subarray(12, 16));
   let w = 0, h = 0;
   if (m[1] === "png" && kind === "IHDR") { w = n(16, 4, true); h = n(20, 4, true); }
   else if (kind === "VP8X") { w = n(24, 3) + 1; h = n(27, 3) + 1; }
