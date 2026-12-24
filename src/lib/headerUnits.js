@@ -3,7 +3,7 @@
 import { TARGET_SCHEMAS, guessColumn } from "./layersImport.js";
 import { FEET } from "./localGrid.js";
 import { t as tr } from "./i18n.js";
-import { askChoice } from "./confirmDialog.js";
+import { askChoice, askConfirm } from "./confirmDialog.js";
 
 export const FT_US = 1200 / 3937; // the US survey foot, for elevations that say so
 const FOOT_WORDS = new Set(["ft", "feet", "foot", "usft", "ftus", "ftrl", "fasl", "ftasl", "famsl", "pies", "pieds"]);
@@ -135,6 +135,9 @@ export const askElevationUnit = (fileName) => askChoice(tr("{fileName}: elevatio
 // the units a person can choose, [value, label]: the two dialogs and the terrain question
 export const unitChoices = (perHeader) => [["m", tr("Metres")], ["ft", tr("Feet")], ...(perHeader ? [["headers", tr("Per header")]] : [])];
 export const elevationNote = () => convertedNote(fieldName("z"));
+// TASKS.csv #5514, #5515 — what an imported terrain's heights were made of, and the question about tiles on different references
+export const terrainHeightNote = (parsed) => { const depthNote = parsed.fromDepth ? tr("Depths became negative heights.") : ""; return [parsed.fromFeet ? elevationNote() : "", depthNote, parsed.verticalNote || ""].filter(Boolean).join(" "); };
+export const askMergeHeights = (names) => { const mergeWarning = tr("Different height references ({names}). Merge anyway?", { names }); return askConfirm(mergeWarning); };
 export const hasFeet = (plan) => Object.values(plan.units).some(foot);
 // metres per the column's unit; a US survey foot only matters for elevations
 export const unitFactor = (field, unit) => (unit === "usft" && field === "z" ? FT_US : foot(unit) ? FEET : 1);

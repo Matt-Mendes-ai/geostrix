@@ -27,7 +27,7 @@ import { openHelp } from "../lib/help.js"; // TASKS.csv #3887 — the First step
 import { DropPicture } from "./DropDiagram.jsx"; // TASKS.csv #3939 — pictures first
 import { Rotate3d, ListChecks, Scissors } from "lucide-react"; // TASKS.csv #3939 — the card's three lines
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import { askElevationUnit, elevationNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 const Z = 55; // under every other dialog (60; the import's column matching 62): they open over this one
 const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.45 };
@@ -88,7 +88,12 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     goTo?.(startDestination({ noDrill, collars: collars?.length || 0 }));
     const checking = !noDrill && !!collars?.length;
     setCard({ qc: null, checking });
-    if (!checking) return;
+    if (checking) await check();
+  };
+  const checkedCrs = useRef(null); // TASKS.csv #5537 — the CRS the card's count was made in
+  const check = async () => {
+    checkedCrs.current = project?.epsg;
+    setCard({ qc: null, checking: true });
     try {
       const { runDataQCSliced } = await import("../lib/dataQC.js");
       const r = await runDataQCSliced({ project, collars, survey: store.survey || [], layers: store.layers || {}, boundaries: store.boundaries || [], assays: store.assays || [], assayElements: store.assayElements || [], terrain, customLayers: store.customLayers || [] });
@@ -96,6 +101,8 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
       setCard({ qc: r ? qcLine(r.summary) : null, qcOpen: !!r && (Number(r.summary?.error) || 0) + (Number(r.summary?.warning) || 0) > 0 /* #4178 */, checking: false });
     } catch { setCard({ qc: null, checking: false }); }
   };
+
+  useEffect(() => { if (card && !card.checking && checkedCrs.current != null && checkedCrs.current !== project?.epsg) check(); }, [project?.epsg, card?.checking]); // #5537
 
   // TASKS.csv #3953 / #3963 — the ground the dialog brings in (a file, its CRS, the download) is a job of the project it started in
   const terrainJob = () => { const label = tr("Terrain"); return startProjectJob ? startProjectJob({ label }) : noJob(label); };
@@ -111,16 +118,16 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     try {
       const { parseDEMFiles } = await import("../lib/raster.js");
       const tie = tieOf(project);
-      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, askUnit: askElevationUnit /* #5400 */, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
+      const parsed = await parseDEMFiles(tifs, tie ? null : epsg, null, { tie, askUnit: askElevationUnit /* #5400 */, askMerge: askMergeHeights /* #5515 */, chooseProjectEpsg: projectEpsgChooser({ isEmpty: projectIsEmpty, setEpsg, fileName: tifs[0].name, live: job.isLive, crsUnset: project?.crsSet === false }) }); // live: #3963; crsUnset: #4160
       if (!parsed) return; // #5400 — the feet / metres question was dismissed
       if (terrain && !await askConfirm(tr("Replace the current terrain (\"{name}\") with \"{name2}\"? Only one terrain surface is supported at a time.", { name: terrain.name, name2: parsed.name }))) { setBusy(false); return; }
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in; after the awaited question (#3957) (the finally clears the busy state)
-      addTerrain({ name: parsed.name, bbox: parsed.bbox, gridW: parsed.gridW, gridH: parsed.gridH, elevations: parsed.elevations, noDataMask: parsed.noDataMask || null });
+      addTerrain({ name: parsed.name, bbox: parsed.bbox, gridW: parsed.gridW, gridH: parsed.gridH, elevations: parsed.elevations, noDataMask: parsed.noDataMask || null, verticalEpsg: parsed.verticalEpsg });
       setGround("file");
       const sum = terrainSummary(parsed), crsNow = parsed.reprojectedTo || parsed.epsgTag || epsg;
       const where = parsed.epsgTag ? crsWords(crsNow, crsName(crsNow)) : ""; // #3918 — no tag: the place picker asks
       setPicker(parsed.epsgTag ? null : { files: tifs, typed: "", error: null });
-      setNote({ text: [sum?.text, where, parsed.fromFeet ? elevationNote() : "", rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" ") });
+      setNote({ text: [sum?.text, where, terrainHeightNote(parsed), rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" ") });
     } catch (e) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
       setNote({ text: tr("{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make one for me.", { name: tifs[0].name, error: String(e?.message || e) }), warn: true });
@@ -137,12 +144,12 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     const job = terrainJob(); // TASKS.csv #3963
     try {
       const { parseDEMFiles } = await import("../lib/raster.js");
-      const parsed = await parseDEMFiles(picker.files, epsg, String(code), { askUnit: askElevationUnit });
+      const parsed = await parseDEMFiles(picker.files, epsg, String(code), { askUnit: askElevationUnit, askMerge: askMergeHeights });
       if (!parsed) return; // #5400
       if (!(await landed(job))) return; // TASKS.csv #3963 — into the project it started in (the finally clears the busy state)
-      addTerrain({ name: parsed.name, bbox: parsed.bbox, gridW: parsed.gridW, gridH: parsed.gridH, elevations: parsed.elevations, noDataMask: parsed.noDataMask || null });
+      addTerrain({ name: parsed.name, bbox: parsed.bbox, gridW: parsed.gridW, gridH: parsed.gridH, elevations: parsed.elevations, noDataMask: parsed.noDataMask || null, verticalEpsg: parsed.verticalEpsg });
       setPicker(null);
-      setNote({ text: [terrainSummary(parsed)?.text, tr("Read as {name} (EPSG:{code}) and brought into the project's coordinate system.", { name: crsName(code), code })].filter(Boolean).join(" ") });
+      setNote({ text: [terrainSummary(parsed)?.text, tr("Read as {name} (EPSG:{code}) and brought into the project's coordinate system.", { name: crsName(code), code }), terrainHeightNote(parsed)].filter(Boolean).join(" ") });
     } catch (e) { if (!job.gone) setPicker((p) => ({ ...p, error: String(e?.message || e) })); } finally { setBusy(false); job.end(); } // job: #3963
   };
 

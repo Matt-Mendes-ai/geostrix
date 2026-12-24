@@ -16,6 +16,13 @@ export function headerUnit(header) {
   const other = /(?<![a-z])(oz|ozt|opt|ounces?|ppt|lbs?)(?![a-z])/.exec(h) || /(?:au|ag|pt|pd)(oz|ozt|opt)(?![a-z])/.exec(h); // and run together, as AUPPB is
   return other ? { unknown: other[1] } : null;
 }
+// TASKS.csv #5532 — ounces per ton are offered for a precious metal and converted on import (grams per tonne in one ounce); the header
+// 'oz/t' alone still asks, as it does not say which ton. The project stores ppm and keeps the file's unit (fileUnit) for the next import.
+export const OUNCE = { "oz/st": 34.2857142857, "oz/tonne": 31.1034768 };
+export const ounceOptions = (symbol) => (["Au", "Ag", "Pt", "Pd"].includes(symbol) ? Object.keys(OUNCE) : []); // unit symbols, as "%" is
+export const storedUnit = (unit) => (OUNCE[unit] ? "ppm" : unit);
+export const ounceStored = (elements) => elements.filter((e) => OUNCE[e.unit]).map((e) => [e.symbol, "ppm"]); // [symbol, unit] pairs
+export const keptElement = (e) => (OUNCE[e?.unit] ? { ...e, unit: "ppm", fileUnit: e.unit } : e);
 // no unit picked yet for a column in a unit that is not read; and the ticked elements in that state (Import waits for them)
 export const needsUnit = (e) => !e.unitChosen && !!headerUnit(e.header)?.unknown;
 export const unitsNeeded = (elements) => (elements || []).filter((e) => e.checked && needsUnit(e));

@@ -183,7 +183,7 @@ test("plain file imports are jobs of their project: raster (two panes), the Star
   // #3957 — the replace question is a dialog now: asked first, then the landing check (nothing awaited between landing and delivery)
   assert.match(ground, /if \(terrain && !await askConfirm\([^\n]*\n\s*if \(!\(await landed\(job\)\)\) return;[^\n]*\n\s*addTerrain\(/);
   const crs = s.slice(s.indexOf("const pickCrs = async"), s.indexOf("const strip = step === 2"));
-  assert.match(crs, /const parsed = await parseDEMFiles\(picker\.files, epsg, String\(code\), \{ askUnit: askElevationUnit \}\);\n\s*if \(!parsed\) return;[^\n]*\n\s*if \(!\(await landed\(job\)\)\) return;/);
+  assert.match(crs, /const parsed = await parseDEMFiles\(picker\.files, epsg, String\(code\), \{ askUnit: askElevationUnit, askMerge: askMergeHeights \}\);\n\s*if \(!parsed\) return;[^\n]*\n\s*if \(!\(await landed\(job\)\)\) return;/);
 });
 
 test("a run's notices before it lands go to its own project; the gridding pane says Cancelled only when the user cancelled", () => {

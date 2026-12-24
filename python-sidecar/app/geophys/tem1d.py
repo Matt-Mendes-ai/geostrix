@@ -407,7 +407,8 @@ def run_job(req, progress):
     Progress events carry each finished batch ('partial': idx, condMs, chi, doi, pred, sdLog [, heightM, heightSdM, rzM, rzSdM]), so a
     cancelled run keeps the stations it finished.
     -> thick, condMs (mS/m per layer), chi, doi, pred (pV / (A m^4)), sdLog (the posterior sd of log10 cond per layer, linearised: it
-    depends on the regularisation), [heightM, heightSdM, rzM, rzSdM], seconds, leftOut (readings <= 0)"""
+    depends on the regularisation), [heightM, heightSdM, rzM, rzSdM], seconds, leftOut (readings <= 0), [belowGround: station indices left
+    out, the receiver below the ground]"""
     import time as _time
 
     from .em1d import ALPHA, DOI_FRAC, depth_of_investigation, invert_batch, layer_thicknesses, neighbour_mean
@@ -419,7 +420,7 @@ def run_job(req, progress):
     rel, ab = float(req.get("errRel", 0.05)), float(req.get("errAbs", 0.0))
     if req.get("std") is not None:
         std = np.array([[np.nan if v is None else float(v) for v in row] for row in req["std"]], float)
-        sd = np.where(np.isfinite(std), np.abs(std) * np.abs(data), rel * np.abs(data)) + ab
+        sd = np.where(np.isfinite(std) & (std != 0), np.abs(std) * np.abs(data), rel * np.abs(data)) + ab  # 0 is not given: #5502
     else:
         sd = rel * np.abs(data) + ab
     lay = {**TEM_LAYERS, **(req.get("layers") or {})}
@@ -449,6 +450,14 @@ def run_job(req, progress):
         rxs = np.asarray([0.0 if v is None else v for v in req["rxOffset"]], float)
         rxs = np.where(np.isfinite(rxs) & (rxs >= 0), rxs, 0.0)
     left_out = int((np.isfinite(data) & (data <= 0)).sum())
+    no_sd = int(((data > 0) & ~(sd > 0)).sum())  # TASKS.csv #5502 — no uncertainty at all (errRel and errAbs both 0): left out, counted apart
+    # TASKS.csv #5501 — the receiver is h + rz above the ground: a station with it below is left out and named (only 2 h + rz was checked, so a
+    # receiver 3 m under the ground gave the model of another geometry)
+    below = (hs + rzs < -1e-6) | (2.0 * hs + rzs <= 0)
+    good = np.flatnonzero(~below)
+    if not len(good):
+        raise ValueError("Every station has the receiver below the ground.")
+    G = len(good)
     N = len(thick) + 1
     # TASKS.csv #1987 — the prior on the layers, broadcast to (S, N) (NaN: no prior on that layer)
     pm = ps = None
@@ -470,13 +479,13 @@ def run_job(req, progress):
     pred = np.full_like(data, np.nan)
     doi = np.full(S, np.nan)
     # batches: in file order, BATCH stations at a time (numba spreads a batch over the engine's threads)
-    batches = [np.arange(c0, min(c0 + BATCH, S)) for c0 in range(0, S, BATCH)]
+    batches = [good[c0:c0 + BATCH] for c0 in range(0, G, BATCH)]
     nan = lambda a: [None if not np.isfinite(v) else round(float(v), 6) for v in np.ravel(a)]
     done = 0
     first = None  # (seconds, stations) at the end of the first batch: it carries numba's compile, so the time left is timed from the next ones
     recent = []  # the last few finished batches: the app reads the latest progress event about once a second, so one event carries several
     # at once: the first batch (32 stations and numba's compile) takes a minute on a laptop, and the app should say it has started
-    progress({"stage": "inverting", "message": f"0 of {S:,} stations…", "iter": 0, "maxIter": passes * S, "etaS": None, "pass": 0, "passes": passes, "stations": S})
+    progress({"stage": "inverting", "message": f"0 of {G:,} stations…", "iter": 0, "maxIter": passes * G, "etaS": None, "pass": 0, "passes": passes, "stations": G})
     for p in range(passes):
         ref = None if p == 0 else neighbour_mean(m, line, x, y, int(req.get("window", 3)), float(req.get("gapM", 100.0)))
         for idx in batches:
@@ -495,13 +504,13 @@ def run_job(req, progress):
             el = _time.time() - t0
             if first is None:
                 first = (el, done)
-            eta = round((el - first[0]) / (done - first[1]) * (passes * S - done)) if done > first[1] else None
+            eta = round((el - first[0]) / (done - first[1]) * (passes * G - done)) if done > first[1] else None
             part = {"idx": [int(i) for i in idx], "condMs": [nan(1000.0 * 10.0 ** row) for row in mm], "chi": nan(cc), "doi": nan(doi[idx]),
                     "pred": [nan(row) for row in pp_out], "sdLog": [nan(row) for row in inf["sd"]], "pass": p}
             part.update(_geo_fields(free_sd, inf["g"], inf["gsd"], nan))
             recent = (recent + [part])[-RECENT_BATCHES:]
-            progress({"stage": "inverting", "message": (f"Pass {p + 1} of {passes}: " if passes > 1 else "") + f"{done - p * S:,} of {S:,} stations…",
-                      "iter": done, "maxIter": passes * S, "etaS": eta, "pass": p, "passes": passes, "stations": S, "partials": recent})
+            progress({"stage": "inverting", "message": (f"Pass {p + 1} of {passes}: " if passes > 1 else "") + f"{done - p * G:,} of {G:,} stations…",
+                      "iter": done, "maxIter": passes * G, "etaS": eta, "pass": p, "passes": passes, "stations": G, "partials": recent})
     pred[~np.isfinite(data)] = np.nan
     return {
         "thick": [round(float(t), 4) for t in thick],
@@ -511,6 +520,8 @@ def run_job(req, progress):
         "sdLog": [nan(row) for row in sd_log],
         **_geo_fields(free_sd, geo_out, geo_sd, nan),
         "leftOut": left_out,
+        **({"noSd": no_sd} if no_sd else {}),
+        **({"belowGround": [int(i) for i in np.flatnonzero(below)]} if below.any() else {}),
         "seconds": round(_time.time() - t0, 1),
     }
 

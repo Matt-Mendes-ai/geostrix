@@ -3,7 +3,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 import { sampleDensity, weightedGrade } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
 export * from "./geochemColumns.js"; // TASKS.csv #3159
-import { splitAssay, headerUnit } from "./assayCells.js"; // TASKS.csv #4673, #4678
+import { splitAssay, headerUnit, OUNCE, storedUnit } from "./assayCells.js"; // TASKS.csv #4673, #4678
 // TASKS.csv #718 — the unit was not in the header: it came from the element symbol alone (shown as "assumed")
 export const unitAssumed = (header) => !headerUnit(header) && !oxideOfHeader(header);
 // TASKS.csv #718 — whole-rock oxides are wt% (was implied by Cr / Mn / P being on MAJOR_PCT); #2157 — unless the header says ppm / ppb
@@ -33,7 +33,7 @@ export function projectKeepsOxide(e, units) {
 // the unit an import element is stored in: an oxide column kept as the oxide -> "% Li2O"; stored as the element -> the header's % / ppm / ppb
 // #2490 — a unit the user picked in the dialog wins over the header's (the box beside an oxide column was inert)
 export const oxideColumnUnit = (e, header = e?.header) => (header === e?.header && e?.unitChosen && e?.unit ? e.unit : oxideUnit(header));
-export function importStoreUnit(e) { const ox = oxideOfHeader(e?.header); return !ox ? e.unit : keepsOxide(e) ? oxideBasisUnit(oxideColumnUnit(e), ox.oxide) : oxideColumnUnit(e); }
+export function importStoreUnit(e) { const ox = oxideOfHeader(e?.header); return !ox ? storedUnit(e.unit) : keepsOxide(e) ? oxideBasisUnit(oxideColumnUnit(e), ox.oxide) : oxideColumnUnit(e); }
 // TASKS.csv #2490 — the values over 100 in the per-cent oxide columns of the chosen elements (impossible as wt%): -> [{ symbol, header, n,
 // example: { hole, from, to, value } }]
 export function oxidesOver100(rows, elements, mapping = {}) {
@@ -50,6 +50,7 @@ export function oxidesOver100(rows, elements, mapping = {}) {
 // (the plain units first: valueIn runs per sample in every estimate, so they take no lookup)
 const elementPpm = (v, unit) => {
   if (unit === "%") return v * 10000; if (unit === "ppb") return v / 1000; if (unit === "ppm" || unit == null) return v;
+  if (OUNCE[unit]) return v * OUNCE[unit]; // #5532
   const b = unitBasis(unit); return (b.base === "%" ? v * 10000 : b.base === "ppb" ? v / 1000 : v) / b.factor;
 };
 const fromElementPpm = (ppm, unit) => {

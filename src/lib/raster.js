@@ -40,6 +40,7 @@ import { borderKeyColour, colourFraction, hexRgb } from "./rasterKey.js"; // TAS
 import { tieReaches, tieImageToLocal, tieGridToLocal, mineReaches, mineImageToProject, mineGridToProject, mineBoxOf } from "./rasterTie.js"; // TASKS.csv #2587 / #2322; mine*: #2684
 import { isMineSource, mineSourceSentence } from "./mineGrid.js"; // TASKS.csv #2684
 import { tieDemGridToLocal, tieWorldBox } from "./terrainTie.js"; // TASKS.csv #2648
+import { verticalSystem, heightCodeOf } from "./verticalCrs.js"; // TASKS.csv #5514, #5515
 
 // TASKS.csv #707 — a GeoTIFF's CRS as an EPSG code. 32767 means "user-defined" (what ArcGIS and Oasis montaj write for a
 // CRS they have no code for, the BC NAD83(CSRS) UTM zones being the usual case); the CRS is then named in a citation
@@ -287,12 +288,17 @@ export function worldFileBbox(w, width, height) {
 }
 // TASKS.csv #4734 — a world file (or a ModelTransformation) may run its columns east to west or its rows south to north. The extent
 // is sorted and the picture draws row 0 north, column 0 west, so the bands are turned north-up as they are read.
-function turnBands(bands, w, h, { flipX, flipY }) {
+export function turnBands(bands, w, h, { flipX, flipY }) {
   for (const a of bands) {
     if (flipX) for (let y = 0; y < h; y++) a.subarray(y * w, (y + 1) * w).reverse();
     if (flipY) for (let y = 0; y < h >> 1; y++) { const i = y * w, k = (h - 1 - y) * w, row = a.slice(i, i + w); a.copyWithin(i, k, k + w); a.set(row, k); }
   }
   return bands;
+}
+// TASKS.csv #5513 — which way a TIFF's own ModelTransformation runs, for every reader of its pixels
+export function tiffTurn(image) {
+  const m = tiffTag(image, "ModelTransformation");
+  return { flipX: m?.[0] < 0, flipY: m?.[5] > 0 };
 }
 // TASKS.csv #1855 — any TIFF geotiff.js reads (RGB, palette, grey, YCbCr...) as an RGBA canvas for the Georeferencer, which
 // had refused TIFFs ("browsers can't decode plain TIFF") the GeoTIFF import decodes. Kept to maxSide on the long side.
@@ -365,8 +371,7 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData0 = nd; } catch (_) { /* not all files have it */ }
   const isNoData0 = (v) => noData0 !== null && v === noData0;
   const sel = samples ? { samples } : {}; // #807
-  const m = placedBy ? null : tiffTag(image, "ModelTransformation"); // #4734
-  const turn = { flipX: (placedBy ? worldFile.a : m?.[0]) < 0, flipY: (placedBy ? worldFile.e : m?.[5]) > 0 };
+  const turn = placedBy ? { flipX: worldFile.a < 0, flipY: worldFile.e > 0 } : tiffTurn(image); // #4734
   const readBands = async (opts) => { const b = await readRastersCapped(tiff, image, opts, `"${file.name}"`); return turn.flipX || turn.flipY ? turnBands(b, opts.width, opts.height, turn) : b; };
   // TASKS.csv #1351 — a single-band file too big to decode whole is read ONCE, at the value grid's size (the mean per cell), and the
   // texture shrunk from that: two streamed passes over a 226-million-value DTM would cost twice the ~20 s
@@ -543,13 +548,13 @@ const notTerrain = (file, err) => new Error(tr("\"{name}\" is not a GeoTIFF, .gr
 function demExtent(image, world) {
   let bbox = null;
   try { bbox = demNodeBbox(image); } catch (err) { if (err.code === "rotated") throw err; } // #560
-  if (bbox?.every(Number.isFinite)) return { bbox };
+  if (bbox?.every(Number.isFinite)) return { bbox, ...tiffTurn(image) }; // #5513 — a south-up or westward file is turned as it is read
   if (!world) return { bbox: null };
   const b = worldFileBbox(world, image.getWidth(), image.getHeight()), hx = Math.abs(world.a) / 2, hy = Math.abs(world.e) / 2; // a rotated one is refused
   return { bbox: [b[0] + hx, b[1] + hy, b[2] - hx, b[3] - hy], flipX: world.a < 0, flipY: world.e > 0 };
 }
 async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg = null, world = null) { // sideEpsg: #4151 — a grid's (or a world-filed TIFF's, #4758) CRS from its .xml / .prj
-  if (isGridDemName(file.name)) { const rows = await gridDemRows(file); return rowsDemTile(rows, { crop, readMax, epsgTag: rows.epsgTag || sideEpsg || null }); }
+  if (isGridDemName(file.name)) { const rows = await gridDemRows(file), tile = rowsDemTile(rows, { crop, readMax, epsgTag: rows.epsgTag || sideEpsg || null }); return tile && { ...tile, vertical: demVertical(null) }; }
   let tiff, image;
   try {
     tiff = await openTiff(file); // #1351 — by byte range
@@ -600,10 +605,10 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg =
     band[i] = (Number.isFinite(v) && (noData === null || v !== noData)) ? v : NaN;
   }
 
-  let epsgTag = null, geographic = false, vertical = null, footXY = false;
+  let epsgTag = null, geographic = false, vertical = demVertical(null), footXY = false;
   try {
     const geoKeys = image.getGeoKeys();
-    vertical = demVerticalUnit(geoKeys); // #5400
+    vertical = demVertical(geoKeys); // #5400
     footXY = geoKeys?.ProjLinearUnitsGeoKey === 9002 || geoKeys?.ProjLinearUnitsGeoKey === 9003;
     epsgTag = epsgFromGeoKeys(geoKeys); // #707
     geographic = isGeographicGeoKeys(geoKeys);
@@ -612,14 +617,15 @@ async function readDemTile(file, crop = null, readMax = DEM_READ_MAX, sideEpsg =
 
   return { name: file.name, bbox, srcW, srcH, band, epsgTag, geographic, vertical, footXY, fullW, fullH, cropped: !!crop, resampled };
 }
-// TASKS.csv #5400 — the unit a terrain's elevations are in, as the file states it: VerticalUnitsGeoKey, else a vertical CRS defined in feet
-export function demVerticalUnit(geoKeys) {
-  const u = geoKeys?.VerticalUnitsGeoKey;
-  if (u === 9001) return "m";
-  if (u === 9002) return "ft";
-  if (u === 9003) return "usft";
-  const cs = geoKeys?.VerticalCSTypeGeoKey;
-  return cs === 5702 || cs === 6360 ? "usft" : cs === 8228 ? "ft" : null;
+// TASKS.csv #5400 — the unit a terrain's elevations are in, as the file states it: VerticalUnitsGeoKey, else its vertical system's (#5514, from
+// the EPSG list), which also says when the numbers are depths. unknown: a system the list does not have and no unit key, so the unit is asked.
+// ref: the height reference (#5515), the same for one datum in any unit
+export function demVertical(geoKeys) {
+  const said = { 9001: "m", 9002: "ft", 9003: "usft" }[geoKeys?.VerticalUnitsGeoKey];
+  const cs = geoKeys?.VerticalCSTypeGeoKey || 0;
+  const system = cs ? verticalSystem(cs) : null;
+  const named = system || (cs >= 5101 && cs <= 5106 ? verticalSystem(heightCodeOf(cs)) : null); // GeoTIFF 1.0 wrote the datum's code (5103 = NAVD88): its reference, not its unit
+  return { unit: said || system?.unit || null, down: !!system?.down, unknown: !!cs && !system && !said, ref: named ? { key: named.datum, name: named.name } : cs ? { key: `code ${cs}`, name: `EPSG:${cs}` } : null };
 }
 // Just the georeferencing + CRS of a tile, without decoding pixels (#422: needed to express the crop area
 // in the tile's own CRS before reading).
@@ -630,6 +636,10 @@ async function peekDemTile(file, sideEpsg = null, world = null) {
   let epsgTag = null;
   try { epsgTag = epsgFromGeoKeys(image.getGeoKeys()); /* #707 */ } catch (_) { /* optional */ }
   return { epsgTag: epsgTag || sideEpsg, bbox: demExtent(image, world).bbox }; // #4758 — no georeferencing: the read says so, not the library
+}
+
+function noTileOverlaps() {
+  return new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS."));
 }
 
 // files: one or more browser Files (GeoTIFFs) — pass several adjacent tiles (e.g. two neighboring
@@ -646,7 +656,9 @@ async function peekDemTile(file, sideEpsg = null, world = null) {
 // grid's tie, nearest node (lib/rasterTie.js mineGridToProject); on a project with no CRS its numbers are the project's own.
 // Elevations come out in metres (TASKS.csv #5400). askUnit(fileName) -> "ft" | "m" | null is asked only when the horizontal CRS is in feet
 // and the file states no vertical unit; null (the question dismissed) imports nothing and returns null. Without askUnit: metres.
-export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null, { cropTo = null, chooseProjectEpsg = null, gridMax = DEM_MAX_GRID, tie = null, mineSource = null, askUnit = null } = {}) { // gridMax: TASKS.csv #796
+// Depths come out as heights below zero (fromDepth, #5514). askMerge(names) -> true to merge tiles that name different height references
+// (#5515); anything else imports nothing and returns null. verticalEpsg: the reference all the tiles share, for metre heights.
+export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null, { cropTo = null, chooseProjectEpsg = null, gridMax = DEM_MAX_GRID, tie = null, mineSource = null, askUnit = null, askMerge = null } = {}) { // gridMax: TASKS.csv #796
   let list = Array.from(files || []).filter(Boolean);
   if (!list.length) throw new Error(tr("No file selected."));
   // TASKS.csv #4151 — with a .grd / .gxf / .ers grid its side files come too (a Geosoft .xml or a .prj names its CRS, an ER Mapper header
@@ -693,7 +705,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     const t = await readDemTile(file, crop, Math.max(DEM_READ_MAX, Math.ceil(gridMax * 1.6)), sideEpsg.get(file), worldOf.get(file)); // #796: read finer for a finer grid
     if (t) tiles.push(t);
   }
-  if (!tiles.length) throw new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS."));
+  if (!tiles.length) throw noTileOverlaps();
 
   if (tiles.length > 1) {
     const first = tiles[0].epsgTag;
@@ -703,19 +715,29 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     }
   }
 
+  // TASKS.csv #5515 — tiles on different height references are named and asked about before they are merged; no shift is computed
+  const refs = tiles.map((t) => t.vertical.ref), known = refs.filter(Boolean), different = new Set(known.map((r) => r.key)).size > 1;
+  if (different && askMerge) {
+    const names = [...new Set(known.map((r) => r.name))].join(", ");
+    if (!(await askMerge(names))) return null;
+  }
+  const shared = !different && known.length === tiles.length ? heightCodeOf(known[0].key) : null;
+  const verticalNote = known.length && known.length < tiles.length ? tr("A tile names no height reference.") : "";
+
   // TASKS.csv #5400 — a feet elevation model was drawn 3.28 times too high with nothing said
-  const units = tiles.map((t) => t.vertical || (t.footXY || isFootCrs(sourceEpsgOverride || t.epsgTag || targetEpsg) ? null : "m"));
+  const units = tiles.map((t) => t.vertical.unit || (t.vertical.unknown || t.footXY || isFootCrs(sourceEpsgOverride || t.epsgTag || targetEpsg) ? null : "m"));
   if (units.includes(null) && askUnit) {
     const said = await askUnit(tiles[units.indexOf(null)].name);
     if (!said) return null;
     units.forEach((u, i) => { units[i] = u || said; });
   }
-  let fromFeet = false;
+  let fromFeet = false, fromDepth = false;
   tiles.forEach((t, i) => {
-    const f = units[i] === "usft" ? 1200 / 3937 : units[i] === "ft" ? 0.3048 : 1;
-    if (f === 1) return;
-    fromFeet = true;
-    for (let k = 0; k < t.band.length; k++) t.band[k] *= f;
+    const f = { usft: 1200 / 3937, ft: 0.3048, ftbr: 0.3048007491 }[units[i]] || 1, s = t.vertical.down ? -f : f; // #5514 — a depth is below zero
+    if (s === 1) return;
+    if (f !== 1) fromFeet = true;
+    if (s < 0) fromDepth = true;
+    for (let k = 0; k < t.band.length; k++) if (t.band[k] !== 0) t.band[k] *= s; // zero stays zero, not -0; no data (NaN) stays
   });
 
   const xmin = arrMin(tiles.map((t) => t.bbox[0]));
@@ -780,7 +802,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     srcCellM = Math.sqrt(((outBbox[2] - outBbox[0]) * (outBbox[3] - outBbox[1])) / Math.max(1, tiles.reduce((s, x) => s + x.srcW * x.srcH, 0))) / (tie.scale || 1); // the read window's cell, in grid units
     const clip = cropTo ? (() => { const px = (cropTo[2] - cropTo[0]) * 0.02, py = (cropTo[3] - cropTo[1]) * 0.02; return [cropTo[0] - px, cropTo[1] - py, cropTo[2] + px, cropTo[3] + py]; })() : null; // the crop box asked for
     const g = tieDemGridToLocal({ bbox: outBbox, gridW: outGridW, gridH: outGridH, values: outElevations }, tie, tieTo, gridMax, clip);
-    if (!g) throw new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS."));
+    if (!g) throw noTileOverlaps();
     outBbox = g.bbox; outGridW = g.gridW; outGridH = g.gridH; outElevations = g.values;
     const label = sourceEpsgOverride ? tr("the Source CRS you set") : tr("this file's own CRS tag");
     tiedNote = Number(epsgTag) === tieTo
@@ -795,7 +817,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
       srcCellM = Math.sqrt(((xmax - xmin) * (ymax - ymin)) / Math.max(1, tiles.reduce((s, x) => s + x.srcW * x.srcH, 0))) * (mineTie.tie.scale || 1); // the read window's cell, in project units
       const clip = cropTo ? [cropTo[0] - (cropTo[2] - cropTo[0]) * 0.02, cropTo[1] - (cropTo[3] - cropTo[1]) * 0.02, cropTo[2] + (cropTo[2] - cropTo[0]) * 0.02, cropTo[3] + (cropTo[3] - cropTo[1]) * 0.02] : null;
       const g = mineGridToProject(src, mineTie, targetEpsg, gridMax, clip);
-      if (!g || !g.valid) throw new Error(tr("None of these DEM tiles overlaps the drillhole area — untick 'Crop to the drillholes' to import them whole, or check the source CRS."));
+      if (!g || !g.valid) throw noTileOverlaps();
       outBbox = [g.x0, g.yTop - g.dy * (g.ny - 1), g.x0 + g.dx * (g.nx - 1), g.yTop]; outGridW = g.nx; outGridH = g.ny; outElevations = g.values;
       tiedNote = mineSourceSentence(mineSource, targetEpsg).trim() + " " + tr("It was resampled onto the project's own north.");
     } else if (mineSource.kind === "tie") tiedNote = tr("Check where it lies: it kept its own numbers, as GeoStrix cannot bring it through the mine grid's tie to EPSG:{dst} (no definition for one of the CRSs).", { dst: targetEpsg || mineSource.mg.tie.epsg });
@@ -817,6 +839,7 @@ export async function parseDEMFiles(files, targetEpsg, sourceEpsgOverride = null
     reprojectNote,
     tiedNote, srcCellM, // #2648
     fromFeet, // #5400
+    fromDepth, verticalEpsg: shared, verticalNote, // #5514, #5515
     tileCount: tiles.length,
   };
 }
@@ -1220,16 +1243,16 @@ export function rasterAreaBbox(image) {
   const [b0, b1, b2, b3] = tiffBoundingBox(image);
   if (image.getGeoKeys?.()?.GTRasterTypeGeoKey !== 2) return [b0, b1, b2, b3];
   const [rx, ry] = image.getResolution();
-  const ax = Math.abs(rx), ay = Math.abs(ry);
-  return [b0 - ax / 2, b1 + ay / 2, b2 - ax / 2, b3 + ay / 2];
+  const { flipX, flipY } = tiffTurn(image); // #5513 — the first node is at the east or the south edge of a turned file
+  const dx = (flipX ? 1 : -1) * (Math.abs(rx) / 2), dy = (flipY ? -1 : 1) * (Math.abs(ry) / 2);
+  return [b0 + dx, b1 + dy, b2 + dx, b3 + dy];
 }
 export function demNodeBbox(image) {
   assertNorthUp(image); // #560
-  const [b0, b1, b2, b3] = tiffBoundingBox(image);
+  const [a0, a1, a2, a3] = rasterAreaBbox(image); // the nodes are the pixel centres, PixelIsArea or PixelIsPoint
   const [rx, ry] = image.getResolution();
-  const ax = Math.abs(rx), ay = Math.abs(ry);
-  if (image.getGeoKeys?.()?.GTRasterTypeGeoKey === 2) return [b0, b1 + ay, b2 - ax, b3]; // PixelIsPoint: the origin IS the first node
-  return [b0 + ax / 2, b1 + ay / 2, b2 - ax / 2, b3 - ay / 2]; // PixelIsArea (the default): nodes are pixel centres
+  const ax = Math.abs(rx) / 2, ay = Math.abs(ry) / 2;
+  return [a0 + ax, a1 + ay, a2 - ax, a3 - ay];
 }
 export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
   const { bbox, gridW, gridH, elevations } = terrain;
@@ -1261,6 +1284,7 @@ export function terrainToGeoTIFFArrayBuffer(terrain, projectEpsg) {
     GTRasterTypeGeoKey: 1, // 1 = PixelIsArea, the conventional default
     ProjectedCSTypeGeoKey: Number(projectEpsg),
     VerticalUnitsGeoKey: 9001, // TASKS.csv #5393 — the elevations are metres whatever the CRS's own unit is
+    ...(terrain.verticalEpsg ? { VerticalCSTypeGeoKey: terrain.verticalEpsg } : {}), // #5515
     GDAL_NODATA: String(NODATA),
   };
   const buf = writeGeoTiff(values, metadata);

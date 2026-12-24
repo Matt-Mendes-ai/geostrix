@@ -52,7 +52,7 @@ export async function loadRegionalSample(which, readFile, store, { projectEpsg =
     try {
       const { parseDEMFiles } = await import("./raster.js");
       const t = await parseDEMFiles([await readFile(S.terrain.file)], epsg, null, { gridMax: S.terrain.gridMax || 320 });
-      store.addTerrain({ name: S.terrain.name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, source: { service: S.terrain.source, sourcePixelM: S.terrain.pixel } });
+      store.addTerrain({ name: S.terrain.name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask || null, verticalEpsg: t.verticalEpsg, source: { service: S.terrain.source, sourcePixelM: S.terrain.pixel } });
       hasTerrain = true;
     } catch (e) { notes.push(sampleFailed(tr("The {name} terrain didn't load.", { name: S.label }), e)); }
   }

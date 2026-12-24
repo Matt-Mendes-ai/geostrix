@@ -4,6 +4,8 @@
 // turned into the { features, geomType } shape the existing writers take (buildGeoPackage, buildShapefileZip), plus a
 // KML writer (reprojected to WGS84 longitude / latitude) and CSV rows. Loaded on demand (ViewerModule /
 // SurfaceMappingPanel), like the writers.
+import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5479
+import { reportedLimit } from "./detectionLimit.js";
 import { polygonsFromRings } from "./polygonRings.js";
 import { splitRings } from "./ringSplit.js"; // TASKS.csv #3126 — a polygon ring crossing itself as written, split into simple loops (Google Earth leaves it unfilled)
 import { getProj4Def, pointTransform } from "./reproject.js";
@@ -101,7 +103,9 @@ export function boundaryPlacemarkFeatures(b, { areaHa = null } = {}) {
 // elements: store.surfaceElements ([{ symbol, unit }]); anomaly (optional): { result, drawn } from the 3D view, so each
 // sample also carries its class. Columns: sample_id, medium, z, then <symbol>_<unit> for every element, the below-
 // detection / not-detected lists, then the sample's own extra columns (domain, project, ...).
-export function surfaceSampleRows(samples, elements, anomaly = null) {
+// limits: a below-detection value written '<' and the limit, for the CSV (#5479: it wrote half the limit, and the import does not read
+// below_detection); the map formats keep a number
+export function surfaceSampleRows(samples, elements, anomaly = null, { limits = true } = {}) {
   const unitCol = (e) => `${e.symbol}_${String(e.unit || "ppm").replace("%", "pct")}`;
   // keyed by id / medium / position: a sample draped on the terrain is a copy in the drawn list (#606)
   const keyOf = (s) => `${s.sample_id ?? ""}|${s.medium ?? ""}|${s.x}|${s.y}`;
@@ -112,7 +116,7 @@ export function surfaceSampleRows(samples, elements, anomaly = null) {
   });
   return (samples || []).filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y)).map((s) => {
     const row = { sample_id: s.sample_id ?? "", medium: s.medium ?? "", x: s.x, y: s.y, z: Number.isFinite(s.z) ? s.z : "" };
-    (elements || []).forEach((e) => { const v = s.values?.[e.symbol]; row[unitCol(e)] = v == null || !Number.isFinite(v) ? "" : v; });
+    (elements || []).forEach((e) => { const v = s.values?.[e.symbol]; row[unitCol(e)] = v == null || !Number.isFinite(v) ? "" : limits && isBelowDetection(s, e.symbol) ? `<${reportedLimit(v, 12)}` : v; });
     row.below_detection = (s.bdl || []).join(" ");
     row.not_detected = (s.nd || []).join(" ");
     Object.entries(s.attrs || {}).forEach(([k, v]) => { if (!(k in row)) row[k] = v; });
@@ -122,7 +126,7 @@ export function surfaceSampleRows(samples, elements, anomaly = null) {
   });
 }
 export function surfaceSampleFeatures(samples, elements, anomaly = null) {
-  const rows = surfaceSampleRows(samples, elements, anomaly);
+  const rows = surfaceSampleRows(samples, elements, anomaly, { limits: false });
   // TASKS.csv #2090 (review #2013) — an unknown elevation is NaN in the geometry, not 0 m: the GeoPackage's POINT Z carries NaN (QGIS shows
   // it as no value) and the KML writes lon,lat only; the CSV leaves the cell blank as before
   return { features: rows.map(({ x, y, z, ...attributes }) => ({ geometry: [[x, y, z === "" ? NaN : z]], attributes })), geomType: "point" };

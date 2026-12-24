@@ -251,3 +251,12 @@ function modelPointsAll(stations, result, { pick, src, aboveDoi }) {
   });
   return { rows, noZ };
 }
+
+// TASKS.csv #5502 — a value axis from the lowest to the highest reading, zero included: at(v) is its place between x0 and x1, zero the place
+// of 0 when something is below it (a negative ppm reading has its own place; it was drawn at zero)
+export function valueAxis(values, x0, x1) {
+  let lo = 0, hi = 0;
+  for (const v of values) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const at = (v) => x0 + ((v - lo) / (hi - lo || 1)) * (x1 - x0);
+  return { at, zero: lo < 0 ? at(0) : null };
+}

@@ -18,7 +18,7 @@ import { percentColumnsReadingPpm } from "../lib/percentAsPpm.js"; // TASKS.csv 
 import AssayImportPercentNote from "./AssayImportPercentNote.jsx";
 import { commonestMedium } from "../lib/surfaceMedium.js"; // TASKS.csv #3731
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
-import { needsUnit, unitsNeeded, repointed } from "../lib/assayCells.js"; // TASKS.csv #4673
+import { needsUnit, unitsNeeded, repointed, ounceOptions } from "../lib/assayCells.js"; // TASKS.csv #4673
 import { unitHint } from "./AssayImportUnitHint.js";
 import QcLabelAsk from "./QcLabelAsk.jsx";
 import { unknownSampleTypes } from "../lib/assayQcColumns.js";
@@ -206,7 +206,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
               </select>
               <select value={needsUnit(e) ? "" : e.unit} onChange={(ev) => setUnit(e.symbol, ev.target.value)} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
                 {needsUnit(e) && <option value="" disabled>?</option>}
-                <option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>
+                <option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>{ounceOptions(e.symbol).map((u) => <option key={u}>{u}</option>)}
               </select>
               {oxideOfHeader(e.header) && ( /* TASKS.csv #2627 — the basis this oxide column is stored in, as the drill import (#2487) */
                 <select value={keepsOxide(e) ? "oxide" : "element"} onChange={(ev) => setKeepOxide(e.symbol, ev.target.value === "oxide")} aria-label={tr("Basis of {symbol}", { symbol: e.symbol })} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
