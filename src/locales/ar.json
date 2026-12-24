@@ -5368,7 +5368,7 @@
   "Strip log — {hole_id}": "سجل الشريط — {hole_id}",
   "Expand": "توسيع",
   "Zoom to the {label} layer": "التكبير إلى طبقة {label}",
-  "Filter / legend / sources for the {label} layer (full view)": "المرشح / المفتاح / المصادر لطبقة {label} (العرض الكامل)",
+  "Colours / filter / legend / sources for the {label} layer": "الألوان / المرشح / المفتاح / المصادر لطبقة {label}",
   "Remove all data from the {label} layer": "إزالة كل البيانات من طبقة {label}",
   "Import CSV": "استيراد CSV",
   "Import CSV into {label} ({count} rows)": "استيراد CSV إلى {label} ({count} صف)",

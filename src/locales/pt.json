@@ -5368,7 +5368,7 @@
   "Strip log — {hole_id}": "Perfil gráfico — {hole_id}",
   "Expand": "Expandir",
   "Zoom to the {label} layer": "Aproximar da camada {label}",
-  "Filter / legend / sources for the {label} layer (full view)": "Filtro / legenda / origens da camada {label} (visão completa)",
+  "Colours / filter / legend / sources for the {label} layer": "Cores / filtro / legenda / origens da camada {label}",
   "Remove all data from the {label} layer": "Remover todos os dados da camada {label}",
   "Import CSV": "Importar CSV",
   "Import CSV into {label} ({count} rows)": "Importar CSV para {label} ({count} linhas)",

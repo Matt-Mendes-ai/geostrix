@@ -46,6 +46,8 @@ import { useTextSize } from "../lib/useTextSize.js"; // TASKS.csv #4010 — the 
 import { rampTickLabels, endLabelsFit } from "../lib/legendScale.js"; // TASKS.csv #736; endLabelsFit: #4010
 import { allocateLegendRows, foldLegendGroups } from "../lib/legendGroups.js"; // TASKS.csv #1398; fold: #3398
 import { swatchShape } from "../lib/legendGroups.js"; // TASKS.csv #948
+import { pickColour, codesOfRow, recolourable } from "../lib/pickColour.js"; // TASKS.csv #5636
+import { LAYER_META } from "../lib/layers.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { MAX_LEGEND_ITEMS, legendLayout } from "../lib/legendLayout.js"; // startup size: apart from this component
 
@@ -99,7 +101,7 @@ export const legendFullSize = (groups) => { let rows = 1; for (const g of groups
 // TASKS.csv #3398 (Matt: 'make the legend in the 3d view always collapsable') — the legend's collapse and each group's fold are the user's,
 // kept in the figure settings (config.legendCollapsed, config.legendFolded: saved with the view, per project, and with its themes) through
 // onConfig; a saved choice also stops #3280 (1)'s collapse at open.
-export default function ViewportFigureOverlay({ config, title, legendGroups: allGroups, camStateRef, cameraRef, mountRef, camSignalRef, openKey = 0, onConfig = null }) {
+export default function ViewportFigureOverlay({ config, title, legendGroups: allGroups, camStateRef, cameraRef, mountRef, camSignalRef, openKey = 0, onConfig = null, recolour = null }) {
   useTextSize(); // TASKS.csv #4010 — a new text size measures the tick labels again
   const legendGroups = foldLegendGroups(allGroups, config.legendFolded); // #3398
   const barRectRef = useRef(null);
@@ -228,6 +230,10 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
     const ro = new ResizeObserver(set); ro.observe(m);
     return () => ro.disconnect();
   }, [mountRef]);
+  const swatchClick = (it, e) => { // #5636
+    const { layers, labelOf, colorOf, set } = recolour, codes = codesOfRow(layers[it.gkey], it.gkey, it.label, it.color, labelOf, colorOf);
+    if (codes.length) pickColour(it.color, (c) => codes.forEach((v) => set(it.gkey, v, c)), { x: e.clientX, y: e.clientY });
+  };
   const veTag = ve > 1 ? tr("VE {v}x", { v: ve }) : null;
 
   if (!config.enabled) return veTag ? <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }} aria-hidden="true"><div style={{ ...card, position: "absolute", bottom: 12, left: SCALE_LEFT_PX, padding: "4px 9px", fontSize: "var(--font-size-sm)", fontWeight: 600, color: "var(--color-text)" }}>{veTag}</div></div> : null; // #2623 — stated even with the overlay off
@@ -275,7 +281,7 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
               {onConfig && it.gkey && <button data-btn-own="" type="button" onClick={() => toggleGroup(it.gkey)} aria-expanded={!it.folded} aria-label={it.folded ? tr("Show {group} in the legend", { group: (it.gtr ? it.group : tr(it.group)) }) : tr("Fold {group} to its heading", { group: (it.gtr ? it.group : tr(it.group)) })} title={it.folded ? tr("Show {group} in the legend", { group: (it.gtr ? it.group : tr(it.group)) }) : tr("Fold {group} to its heading", { group: (it.gtr ? it.group : tr(it.group)) })} style={{ pointerEvents: "auto", cursor: "pointer", background: "none", border: "none", padding: 0, width: 12, color: "var(--color-text-caption)", fontSize: "var(--font-size-xs)", lineHeight: 1 }}>{it.folded ? "▸" : "▾"}</button>}{/* #3398 */}
               <span>{(it.gtr ? it.group : tr(it.group))}{it.folded ? " " + tr("({n} rows)", { n: Number(it.label) }) : it.classesShown ? " " + tr("({n} of {m} classes)", { n: it.classesShown[0], m: it.classesShown[1] }) : ""}</span></div>}{/* classesShown: #2039 */}
             {!it.folded && <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 2.5 }}>
-              <span style={{ width: 18, display: "inline-flex", justifyContent: "center", flexShrink: 0 }}>{it.svg ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: it.svg }} /> /* #3066 — a USGS structure symbol */ : <span style={{ borderRadius: 2, ...swatchShape(it.kind, 12), background: it.color, opacity: it.opacity ?? 1 /* #1122 */, border: it.kind === "line" ? "none" : "1px solid var(--color-border-light)" }} />}</span>{/* #948 — square / line / dot */}
+              <span style={{ width: 18, display: "inline-flex", justifyContent: "center", flexShrink: 0 }}>{it.svg ? <span style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: it.svg }} /> /* #3066 — a USGS structure symbol */ : recolour && recolourable(it.gkey, recolour.layers, recolour.styles, LAYER_META) ? <button data-btn-own="" data-legend-swatch="" type="button" onClick={(e) => swatchClick(it, e)} title={tr("Colour")} aria-label={tr("Colour of {name}", { name: it.label })} style={{ borderRadius: 2, padding: 0, ...swatchShape(it.kind, 12), background: it.color, opacity: it.opacity ?? 1, border: "1px solid var(--color-border-light)", pointerEvents: "auto", cursor: "pointer" }} /> /* #5636 */ : <span style={{ borderRadius: 2, ...swatchShape(it.kind, 12), background: it.color, opacity: it.opacity ?? 1 /* #1122 */, border: it.kind === "line" ? "none" : "1px solid var(--color-border-light)" }} />}</span>{/* #948 — square / line / dot */}
               <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 /* #4261 (#4256 (2)) — a long name is cut at its column, not drawn over the next */ }} title={it.value ? tr("{group}: {label}, values {range}", { group: (it.gtr ? it.group : tr(it.group)), label: it.label, range: it.value }) : `${(it.gtr ? it.group : tr(it.group))}: ${it.label}`}>{it.label}</span>
               {it.value && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", whiteSpace: "nowrap", flexShrink: 0 }}>{it.value}</span>}{/* #3332 — a mineral's values (Total min) */}
             </div>}
