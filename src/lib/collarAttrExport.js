@@ -38,7 +38,7 @@ export function collarAttrNames(collars, reserved = []) {
 // which the exports write as an attitude_from column. A value the collar has is never replaced; the collars are not changed.
 export function collarsWithFirstStation(collars, survey) {
   const first = new Map();
-  for (const s of survey || []) { if (!Number.isFinite(s?.depth)) continue; const f = first.get(s.hole_id); if (!f || s.depth < f.depth) first.set(s.hole_id, s); }
+  for (const s of survey || []) { if (!(s?.depth >= 0 && s.depth < Infinity)) continue; /* #5560 */ const f = first.get(s.hole_id); if (!f || s.depth < f.depth) first.set(s.hole_id, s); }
   return (collars || []).map((c) => {
     const s = first.get(c?.hole_id);
     if (!s) return c;

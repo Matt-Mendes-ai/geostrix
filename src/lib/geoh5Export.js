@@ -94,7 +94,7 @@ export function drillholeElements(store) {
 
   const elements = [];
   for (const c of collars) {
-    const id = String(c.hole_id), st = (survey.get(id) || []).filter((s) => fin(s.depth) && fin(s.azimuth) && fin(s.dip)).sort((a, b) => a.depth - b.depth);
+    const id = String(c.hole_id), st = (survey.get(id) || []).filter((s) => fin(s.depth) && s.depth >= 0 /* #5560 */ && fin(s.azimuth) && fin(s.dip)).sort((a, b) => a.depth - b.depth);
     // TASKS.csv #3712 — each source keeps its own column suffix (its index in `sources`): the suffix was the position among the sets THIS hole has, so a hole with assays and no
     // density wrote its assay depths in the density's FROM / TO pair while the others wrote them in 'FROM (1)' / 'TO (1)'
     const sets = sources.map((s, si) => ({ s, si, rows: (s.by.get(id) || []).filter((r) => fin(r.from) && fin(r.to)) })).filter((x) => x.rows.length);

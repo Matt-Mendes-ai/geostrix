@@ -57,7 +57,7 @@ export function depthSites(holes, survey) {
   for (const r of survey || []) {
     if (r?.hole_id == null) continue;
     const depth = coord(r.depth), dip = coord(r.dip), az = coord(r.azimuth);
-    if (!fin(depth) || !fin(dip) || (!fin(az) && Math.abs(dip) !== 90)) continue;
+    if (!(fin(depth) && depth >= 0) /* #5560 */ || !fin(dip) || (!fin(az) && Math.abs(dip) !== 90)) continue;
     let l = rowsOf.get(r.hole_id); if (!l) rowsOf.set(r.hole_id, (l = []));
     l.push({ depth, d: across(fin(az) ? az : 0, dip) });
   }
