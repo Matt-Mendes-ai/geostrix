@@ -115,6 +115,38 @@ export function veinVolumeParts(model) {
   return { between, past: total - between, total };
 }
 
+// TASKS.csv #5591 — how much of the solid stands above the ground: it is not cut there, and a steep vein runs its Search distance up past the top intercepts.
+// ground: modelGround's { at(x, y) } in the world (the terrain, or the surface through the collars), or null. The thickness is taken in three sheets, so a
+// flat, thick vein is measured too. -> { m3, percent, upToM: the highest point's height } | null (no ground, or under 1 % of the solid)
+export function veinAboveGround(model, ground) {
+  const f = model.field;
+  if (!ground?.at) return null;
+  const memo = new Map();
+  const up = (q, off) => { // height above the ground of a corner, `off` thicknesses off the midplane
+    const k = `${q.u}|${q.v}|${off}`; let h = memo.get(k);
+    if (h === undefined) { const p = f.toWorld(q.u, q.v, q.w + off * q.t), g = ground.at(p.x, p.y); memo.set(k, (h = Number.isFinite(g) ? p.z - g : NaN)); }
+    return h;
+  };
+  let total = 0, m3 = 0, upToM = 0;
+  for (let j = 0; j < f.nv - 1; j++) for (let i = 0; i < f.nu - 1; i++) {
+    const q = cellAt(f, i, j); if (!q) continue;
+    for (const off of [-0.5, 0.5]) for (const c of q) { const h = up(c, off); if (h > upToM) upToM = h; }
+    for (const T of [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]) {
+      const V = volumeOf(T); total += V;
+      for (const off of [-1 / 3, 0, 1 / 3]) {
+        const H = T.map((c) => up(c, off));
+        if (H.some(Number.isNaN) || !H.some((h) => h > 0)) continue;
+        if (H.every((h) => h >= 0)) { m3 += V / 3; continue; }
+        const above = [];
+        T.forEach((a, k) => { const b = T[(k + 1) % 3], x = H[k], y = H[(k + 1) % 3]; if (x > 0) above.push(a); if (x > 0 !== y > 0 && x !== y) { const s = x / (x - y); above.push({ u: a.u + s * (b.u - a.u), v: a.v + s * (b.v - a.v), t: a.t + s * (b.t - a.t) }); } });
+        m3 += volumeOf(above) / 3;
+      }
+    }
+  }
+  const percent = total > 0 ? (100 * m3) / total : 0;
+  return percent >= 1 ? { m3, percent, upToM } : null;
+}
+
 // Where a hole goes through the solid: it crosses the midplane inside the informed grid. trace: [{ md, x, y, z }]. -> [{ from, to }] (downhole metres in the solid)
 export function crossingsOf(model, trace) {
   const f = model.field, step = Math.min(f.du, f.dv) / 2, out = [];
