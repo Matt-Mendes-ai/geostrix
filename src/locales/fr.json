@@ -17564,11 +17564,11 @@
   "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Arrête le corps aux trois quarts de la maille de forage depuis l'échantillon intérieur décrit le plus proche. Désactivé : aussi loin que va la recherche.",
   "Reach limit": "Limite de portée",
   "Reach limit (m)": "Limite de portée (m)",
-  "Stopped at the limit": "Arrêtée à la limite",
   "{name}: about {v} m³ (reach {d} m).": "{name} : environ {v} m³ (portée {d} m).",
   "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "« {label} » : les cellules de {c} m sont trop grossières pour la limite de portée de {d} m, elle n'a donc pas été appliquée.",
   "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "« {label} » s'arrête à la limite de portée : à {d} m de l'échantillon intérieur décrit le plus proche.",
   "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "« {label} » est mince par rapport à la maille de forage : Veines / dykes peut mieux convenir.",
   "This body stops at the reach limit.": "Ce corps s'arrête à la limite de portée.",
-  "Part of its boundary is {d} m from the nearest logged sample inside it, not a logged contact: its volume depends on that limit.": "Une partie de sa surface est à {d} m de l'échantillon intérieur décrit le plus proche, et non à un contact décrit : son volume dépend de cette limite."
+  "Its volume depends on that {d} m limit.": "Son volume dépend de cette limite de {d} m.",
+  "At the limit": "À la limite"
 }
