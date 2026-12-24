@@ -87,7 +87,7 @@ test("wiring (B): the Search step's preview runs one dense level in the estimati
   assert.match(m, /key: "search", label: tr\("Search"\), primary: \{ label: tr\("Next: blocks"\) \},\n\s*preview: searchPreview\.result && bounds \? \{ node: <PreviewPlan[^\n]*onCancel: searchPreview\.cancel \}/);
   // the search preview's job: the estimation worker's dense grid, and nothing written
   const job = m.slice(m.indexOf("const searchPreview = usePreviewJob("), m.indexOf("}, { enabled: stepAt === 1 });"));
-  assert.match(job, /runEstimation\("dense", pts, \{/);
+  assert.match(job, /runEstimation\("dense", onHeights \? onHeights\.points : pts, \{/);
   assert.doesNotMatch(job, /set[A-Z]\w*\(|storeProject|addVoxelModel|setNotices|update[A-Z]\w*\(/);
   for (const f of ["lib/previewJob.js", "lib/usePreviewJob.js", "lib/searchPreview.js"]) {
     for (const eager of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/viewer/ModellingSidebar.jsx", "modules/ViewerModule.jsx"]) assert.doesNotMatch(src(eager), new RegExp(f.split("/").pop().replace(/\./g, "\\.")), `${eager} imports ${f}`);

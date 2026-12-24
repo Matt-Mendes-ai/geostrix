@@ -7,6 +7,7 @@ import { makeVariogramClient } from "../lib/variogramClient.js"; // TASKS.csv #3
 import { Play } from "./icons.js";
 import { gradeUnitLabel } from "../lib/geochem.js";
 import { compositeDownholeSliced, samplePointsSliced } from "../lib/compositeSliced.js"; // TASKS.csv #3111 — compositing and placing in slices of holes // gradeUnitLabel: #2429
+import { heightsPrint } from "../lib/heightsPrint.js"; // TASKS.csv #5543
 import { sendVariogramToEstimation, sendFlatSearchToEstimation, anisotropyFromFits, rememberAnisotropy, forgetAnisotropy, anisotropyPopulationKey, keepAnisotropyFit } from "../lib/estimateMemory.js"; // TASKS.csv #3273; the rest: #3079 / #3080; population: #4850
 import { excludeQAQC, labAssays } from "../lib/qaqc.js"; // TASKS.csv #266 — same QAQC exclusion the estimator uses; labAssays: #1744
 import { preferredElement, rememberElement } from "../lib/preferredElement.js"; // TASKS.csv #2552
@@ -256,7 +257,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
         const fit = fitVariogramModel(vg.bins, { model });
         if (fit && transform === "none" && fit.range > 0 && vg.maxReliableLag > 0 /* #4707 — no reliable lag: no anisotropy from it */) { const f = { range: fit.range, nugget: fit.nugget, sill: fit.sill, rSquared: fit.rSquared, lag, label: usePlane ? usePlane.label : "" }; const side = holeMode === "downhole" ? "downhole" : holeMode === "between" || usePlane ? "across" : null, at = { symbol, projectKey, population: populationOf() }; if (side) setKept((k) => keepAnisotropyFit(k, at, side, f)); } // #3080; by population: #4850
         setResult({
-          projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, planeLagFrom, // #2221; planeLagFrom: #3015
+          projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, heights: usePlane?.surface ? { from: `surface:${usePlane.surface.id}`, print: heightsPrint(`surface:${usePlane.surface.id}`, { surfaces: generatedSurfaces }) } : null /* #5543 */, planeLagFrom, // #2221; planeLagFrom: #3015
           nLagsTyped: nLags, plane: usePlane ? { label: usePlane.label, half, outside: flatOutside } : null, holeMode, compositeLength, medianSampleM: medianSampleLength(srcAssays, symbol), // #2424
           nComposites: points.length, dropped, transform, model, tP95, tFloor, drift, // #1746; drift: #4964
           byDepthHoles: byDepth.holes, // #1843
@@ -588,7 +589,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <button className="gs-btn gs-btn--sm" type="button" onClick={() => {
                     const how = tr("{mode}, lag {lag} m, r² {r}", { mode: result.holeMode === "downhole" ? tr("Downhole only (resolves nugget)") : result.holeMode === "between" ? tr("Between holes only") : tr("All pairs"), lag: +Number(result.lag).toPrecision(3), r: result.fit.rSquared != null ? result.fit.rSquared.toFixed(2) : "—" });
-                    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how, drift: result.drift || "none" /* #4964 */ });
+                    sendVariogramToEstimation(result.projectKey, { symbol, model: result.fit.model, nugget: result.fit.nugget, sill: result.fit.sill, range: result.fit.range, from: how, drift: result.drift || "none" /* #4964 */, heights: result.heights || null /* #5543 */ });
                     setSentToEst({ symbol, how, downhole: result.holeMode === "downhole", range: result.fit.range }); // downhole: the range is along the holes
                   }} title={tr("The next Estimation dialog for {el} opens on ordinary kriging with this model, nugget, sill and range", { el: symbol })}>{tr("Use this model in Estimation")}</button>
                   {sentToEst && sentToEst.symbol === symbol && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Sent: the next Estimation dialog for {el} opens on ordinary kriging with it ({how}). With a structural trend, its range runs along the trend's major axis.", { el: symbol, how: sentToEst.how })}{sentToEst.downhole ? ` ${tr("Its range ({r} m) is measured down the holes; between holes it may differ. Compare All pairs or Between holes only before kriging with it.", { r: +Number(sentToEst.range).toPrecision(3) })}` : ""}</span>}

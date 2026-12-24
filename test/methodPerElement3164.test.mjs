@@ -86,7 +86,7 @@ test("a member by its own method says it in its name; by the primary's, the name
 test("wiring: the per-element select, the remembered choice, the member runs and records, the result line", () => {
   const s = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(s, /const \[memberMethods, setMemberMethods\] = useState\(\(\) => keep\("memberMethods", \{\}/);
-  assert.match(s, /remember\.current = \{ memberMethods \/\* #3164 \*\//);
+  assert.match(s, /remember\.current = \{ [^}]*memberMethods \/\* #3164 \*\//);
   assert.match(s, /const memberMethodOf = \(el\) => memberMethodFor\(memberMethods\[el\], method, ESTIMATION_METHODS\.map\(\(m\) => m\.id\)\);/);
   assert.match(s, /sharesPrimarySearch\(memberMethodOf\(q\.el\), method, !!logInfo\)/);
   assert.match(s, /runEstimation\("block", mp, \{ \.\.\.baseOpts, method: mMethod \/\* #3164 \*\/, \.\.\.\(mMethod === "ok" \? \{ variogram: \{ model: vgModel \} \} : \{\}\)/);

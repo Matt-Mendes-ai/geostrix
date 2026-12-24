@@ -3,7 +3,8 @@
 // height, nothing is guessed: the sample is left out, the block is not estimated, both are counted.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { heightsOfSurface, heightsOfGround, placeOnHeights, columnHeights } from "../src/lib/estimationHeights.js";
+import { heightsPrint, heightsStale } from "../src/lib/heightsPrint.js";
+import { heightsOfSurface, heightsOfGround, placeOnHeights, columnHeights, groundInOutline, heightsRefusal, blocksWithoutHeight, heightSurfaces } from "../src/lib/estimationHeights.js";
 import { estimateBlockModel, crossValidate } from "../src/lib/estimation.js";
 import { flatSearchTrend } from "../src/lib/estimationShape.js";
 import { trendBasis, trendSearchScales } from "../src/lib/trend.js";
@@ -124,4 +125,45 @@ test("a height grid that is not this block grid's is refused, and the height sur
   const { placed, run, heights } = runs();
   assert.throws(() => run({ heights: { level: heights.level.slice(1) } }), /heights/i);
   assert.equal(unpackPoints(packPoints(placed.points))[3].level, placed.points[3].level);
+});
+
+test("the ground from the collars ends at their outline, not at the box around them", () => {
+  const at = heightsOfGround(groundInOutline(() => 70, [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 100 }]));
+  assert.equal(at(20, 20).z, 70); assert.equal(at(80, 80).z, null);
+  assert.equal(heightsOfGround(groundInOutline(() => 70, [{ x: 0, y: 0 }, { x: 100, y: 0 }]))(50, 0).z, null, "two collars have no outline");
+});
+
+test("a run is refused when over half the samples have no height, or over half its columns are steep", () => {
+  const cols = (o) => ({ level: { length: 100 }, none: 0, many: 0, steep: 0, ...o }), pts = (n) => ({ points: { length: n }, none: 0, many: 0 });
+  assert.equal(heightsRefusal({ ...pts(50), none: 30, many: 20 }, cols()), null, "half is not over half");
+  assert.equal(heightsRefusal({ ...pts(49), none: 31, many: 20 }, cols()), "samples");
+  assert.equal(heightsRefusal(pts(50), cols({ steep: 50 })), null);
+  assert.equal(heightsRefusal(pts(50), cols({ none: 40, steep: 31 })), "steep", "of the columns that have a height");
+});
+
+test("the blocks lost to missing heights are those in reach of a sample, inside the run's own limits", async () => {
+  const { pts, heights } = runs({}, gridSurface(fold, -10, 120, -10, 200, 2)), o = { bounds, cellSize, searchRadius: 60, trend, level: heights.level };
+  const { lost: all, reached: whole } = await blocksWithoutHeight(pts, o), { lost: under } = await blocksWithoutHeight(pts, o, (p) => p.z < 100), cells = estimateBlockModel(pts, { ...base, minHoles: 1, materialHoles: false, trend, searchRadius: 60 }).cells, reached = cells.filter((c) => c.x > 120);
+  const near = (a, b) => a >= b && a <= 1.01 * b; // the samples of a hole are joined into lines, so a block between two of them counts too
+  assert.ok(near(all, reached.length), `${all} ${reached.length}`); assert.ok(near(whole, cells.length), `${whole} ${cells.length}`); assert.ok(near(under, reached.filter((c) => c.z < 100).length)); assert.ok(under > 0 && under < all);
+  assert.deepEqual(await blocksWithoutHeight(pts, { ...o, level: heights.level.map(() => 1) }), { lost: 0, reached: 0 });
+});
+
+test("only open surfaces are offered, and the print tells a changed or removed one from the same one read back", () => {
+  const s = { id: "a", ...gridSurface(fold, 0, 40, 0, 40, 10) }, box = { id: "b", vertices: [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 10], indices: [0, 2, 1, 0, 1, 3, 1, 2, 3, 0, 3, 2] };
+  assert.deepEqual(heightSurfaces([s, box, { id: "c" }, null]).map((x) => x.id), ["a"]);
+  const p = (surfaces, x = {}) => heightsPrint("surface:a", { surfaces, ...x }), one = p([s]);
+  assert.equal(p([{ ...s, vertices: Float64Array.from(s.vertices) }]), one, "saved and opened again");
+  const moved = [...s.vertices]; moved[2] += 0.5;
+  assert.notEqual(p([{ ...s, vertices: moved }]), one); assert.equal(p([box]), null, "removed");
+  const c = [{ x: 0, y: 0, z: 5 }], g = heightsPrint("ground", { collars: c }); assert.equal(heightsPrint("ground", { collars: [{ x: 0, y: 0, z: 5, name: "n" }] }), g); assert.notEqual(heightsPrint("ground", { collars: [{ x: 0, y: 0, z: 6 }] }), g);
+});
+
+test("a model's heights are out of date once their surface changed or went, and a terrain loaded later does not touch a ground from the collars", () => {
+  const collars = [{ x: 0, y: 0, z: 5 }], terrain = { bbox: [0, 0, 1, 1], gridW: 2, gridH: 2, elevations: [1, 2, 3, 4] }, s = { id: "a", ...gridSurface(fold, 0, 40, 0, 40, 10) };
+  const now = { surfaces: [s], terrain: null, collars }, rec = (from, x = now) => ({ from, print: heightsPrint(from, x) });
+  assert.equal(heightsStale(rec("surface:a"), now), false); assert.equal(heightsStale(rec("surface:a"), { ...now, surfaces: [] }), true);
+  assert.equal(heightsStale(rec("ground"), { ...now, terrain }), false); assert.equal(heightsStale(rec("ground"), { ...now, collars: [{ x: 0, y: 0, z: 6 }] }), true);
+  const t = rec("ground", { ...now, terrain }); assert.equal(heightsStale(t, { ...now, terrain }), false); assert.equal(heightsStale(t, now), true);
+  assert.equal(heightsStale(undefined, now), false, "sea level");
 });
