@@ -80,3 +80,26 @@ export function thinTrendCell(points, cutoff, trend, { cellM, runPoints = points
   for (let f = 1.05; blocksOf && blocksOf(cell) > maxBlocks; f *= 1.05) { cell = Math.ceil(2 * want * f) / 2; fitted = true; if (cell >= cellM) return null; }
   return { cell, thickM: +thickM.toPrecision(2), fitted };
 }
+
+// TASKS.csv #5571 — Grade estimation starts from 10 m cells, so its volume is right on a dipping thin body whatever the cells (a 3-15 m lens at 35 degrees:
+// -1 % at 10 m and at the finer cells above, for three times the blocks). A body that lies level is another matter: whole layers of blocks fall in or
+// out of it with the grid's position (8 m thick: from no body at all to +25 %). So only the height, and only for a plane within LEVEL_DIP_DEG of level: a
+// third of the thickness, no finer than a third of the cell (three times the blocks) unless half the thickness is finer still.
+// plane: the trend searched along; cutoff: a grade shell's (a high percentile reads a thick body with noisy grades as many thin ones). A body thicker than
+// twice the cell keeps it: null.
+export const LEVEL_DIP_DEG = 5;
+export function levelCellHeight(points, cutoff, plane, { cellM = 10 } = {}) {
+  if (!plane || !(Math.abs(plane.dip) <= LEVEL_DIP_DEG) || !Number.isFinite(cutoff) || !(cellM > 0) || !points?.length) return null;
+  const runs = runThickness(points, cutoff, trendBasis(plane).minor).filter((r) => r.thickM > 0).sort((a, b) => a.thickM - b.thickM), total = runs.reduce((t, r) => t + r.metres, 0);
+  let sum = 0, thickM = null;
+  for (const r of runs) { sum += r.metres; if (sum >= total / 2) { thickM = r.thickM; break; } } // by metres
+  if (!(thickM > 0) || thickM / 2 >= cellM) return null;
+  const h = Math.min(thickM / 2, Math.max(thickM / 3, cellM / 3));
+  return { cellHeight: Math.max(0.5, Math.round(h * 2) / 2), thickM: +thickM.toPrecision(2) };
+}
+// the dialog's own height follows the proposal; one the user typed or cleared, or any height once the cell was typed, stays. -> null (leave it) or { cellHeight, auto }
+export function followLevelHeight(proposed, { cellHeight, auto = null, typed = false }) {
+  if (typed || (cellHeight !== "" && cellHeight !== auto)) return null;
+  const next = proposed ?? "";
+  return next === cellHeight ? null : { cellHeight: next, auto: proposed ?? null };
+}

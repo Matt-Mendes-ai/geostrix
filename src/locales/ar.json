@@ -17476,5 +17476,6 @@
   "1 block left out: no number there (e.g. division by zero).": "استُبعدت كتلة واحدة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
   "{n} blocks left out: a model has no value there.": "استُبعدت {n} كتلة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
   "1 block left out: a model has no value there.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
-  "Layout export": "تصدير التخطيط"
+  "Layout export": "تصدير التخطيط",
+  "Cell height {h} m: level body, about {t} m thick.": "ارتفاع الخلية {h} م: جسم أفقي بسماكة نحو {t} م."
 }
