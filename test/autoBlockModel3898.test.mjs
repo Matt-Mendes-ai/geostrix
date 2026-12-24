@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { autoBlockModel } from "../src/lib/auto/autoBlockModel.js";
 import { niceNumber, thin, SAMPLE_MAX } from "../src/lib/auto/autoCommon.js";
+import { loadGuard } from "./helpers/loadRobust.mjs";
 
 // nx x ny vertical holes on a square grid, sampled every `len` m down `depth` m
 function grid({ nx = 5, ny = 5, spacing = 50, len = 2, depth = 100 } = {}) {
@@ -56,9 +57,10 @@ test("a large box keeps the blocks under what one run can estimate, and says so"
 
 test("cheap: a big project is thinned first and the choice takes well under a second", () => {
   const big = grid({ nx: 60, ny: 60, spacing: 20, len: 1, depth: 60 }); // 216,000 samples
+  const lg = loadGuard(); // #5622: the budget scales with the machine's load
   const t0 = performance.now();
   autoBlockModel(big);
-  assert.ok(performance.now() - t0 < 1000);
+  assert.ok(performance.now() - t0 < lg.limit(1000));
   assert.equal(thin(big.samples).length, SAMPLE_MAX);
   assert.deepEqual([12.5, 17, 30, 70, 80, 0.42].map(niceNumber), [10, 20, 25, 50, 100, 0.5]);
 });

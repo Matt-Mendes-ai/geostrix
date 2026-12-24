@@ -3,6 +3,7 @@
 // Synthetic names only (no real core photo set was seen): underscores, dashes, spaces, zero-padded boxes, decimal commas, project-code prefixes, dry / wet labels.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { relativeTime, timeMs } from "./helpers/loadRobust.mjs";
 import { applyTemplate, applyTemplates, templateCheck, templateFromParts, guessTemplate, parseNumber, normHole, holeMatch } from "../src/lib/corePhotos/names.js";
 import { classifyFiles, buildFromTemplates, guessTableMapping, rowsFromTable, joinBoxTable, analyseIntervals, itemsOf, mergeItems } from "../src/lib/corePhotos/records.js";
 
@@ -233,12 +234,14 @@ test("the project keeps one small record per photo, and merging the same photos 
 test("twenty thousand names are read quickly (the preview must not stall)", () => {
   const names = []; for (let i = 0; i < 20000; i++) names.push(`DDH-${100 + (i % 50)}_${i}.0_${i + 3}.0.jpg`);
   const ids = []; for (let h = 100; h < 150; h++) ids.push(`DDH-${h}`);
-  // the best of three: on a machine busy with other test runs one try took 1.9 to 2.1 s, alone 0.8 s
-  let g, guess = Infinity; for (let k = 0; k < 3 && !(guess < 1500); k++) { const t0 = performance.now(); g = guessTemplate(names, ids); guess = Math.min(guess, performance.now() - t0); }
-  const t1 = performance.now();
-  const { rows } = buildFromTemplates(classifyFiles(listing(names)), [g.template], { holeIds: ids }); const t2 = performance.now();
+  // TASKS.csv #5622 — no limit in milliseconds: a busy machine failed it. Each step is timed against a plain pass over the same names (loadRobust.mjs). Seen:
+  // the guess at 1.2 to 3.5 passes, the build at under 0.7; a search of name against name would be thousands.
+  const plain = () => timeMs(() => { const m = new Map(); for (let k = 0; k < 5; k++) for (const n of names) { const t = n.toLowerCase().split(/[_.\-]/); m.set(t.join(" ") + k, t.length); } });
+  let g, rows;
+  const guess = relativeTime({ op: () => timeMs(() => { g = guessTemplate(names, ids); }), ref: plain, limit: 10 });
+  const build = relativeTime({ op: () => timeMs(() => { rows = buildFromTemplates(classifyFiles(listing(names)), [g.template], { holeIds: ids }).rows; }), ref: plain, limit: 5 });
   assert.equal(g.template, "{hole}_{from}_{to}"); assert.equal(rows.length, 20000);
-  assert.ok(guess < 1500 && t2 - t1 < 3000, `guess ${Math.round(guess)} ms, build ${Math.round(t2 - t1)} ms`);
+  assert.ok(guess.ok, `guess: ${guess.text}`); assert.ok(build.ok, `build: ${build.text}`);
 });
 
 // ---- many naming styles at once: write the names the way a company might, ask for the guess, and read every name back to the truth it was made from

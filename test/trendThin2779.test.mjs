@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { trendThinness, medianSampleLength, trendContext } from "../src/lib/trendThin.js";
+import { loadGuard } from "./helpers/loadRobust.mjs";
 
 test("200 : 200 : 1 on holes 50 m apart is 0.25 m thick: less than a 2 m sample", () => {
   const r = trendThinness({ max: 200, int: 200, min: 1 }, 50, 2);
@@ -53,7 +54,8 @@ test("the grid-hashed site spacing equals a brute-force median nearest-site dist
   const fans = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 100, y: 0 }, { x: 101, y: 1 }];
   assert.equal(Math.round(medianSiteSpacing(fans)), 100, "two pads 100 m apart");
   assert.equal(medianSiteSpacing([{ x: 0, y: 0 }, { x: 2, y: 2 }]), null, "one pad");
+  const lg = loadGuard(); // #5622: the budget scales with the machine's load
   const t0 = performance.now(), big = []; for (let i = 0; i < 8000; i++) big.push({ x: rnd() * 5000, y: rnd() * 5000 });
   medianSiteSpacing(big);
-  assert.ok(performance.now() - t0 < 1500, "8,000 collars well under the 8 s of a pairwise search");
+  assert.ok(performance.now() - t0 < lg.limit(1500), "8,000 collars well under the 8 s of a pairwise search");
 });
