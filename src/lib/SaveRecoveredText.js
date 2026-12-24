@@ -12,11 +12,11 @@ export async function saveFailed(res, saveAs) {
 }
 
 // TASKS.csv #4645 — added to the recovery banner: what would come back empty, and where the copy as it was went
-export const recoveryNote = (damaged, kept) => ` ${tr("Unreadable, left empty: {list}.", { list: damaged.join(", ") })}${kept ? ` ${tr("Original kept: {path}", { path: kept })}` : ""}`;
+export const recoveryNote = (damaged, kept) => ` ${tr("Unreadable, left out: {list}.", { list: damaged.join(", ") })}${kept ? ` ${tr("Original kept: {path}", { path: kept })}` : ""}`;
 
 // TASKS.csv #1262 / #4633 — said once after opening a file: fields of the wrong form, a local-grid tie that cannot be used
 export function openNotes(res) {
-  if (res.dropped?.length) askAlert(tr("Save under another name to keep the original. Wrong form, left empty: {list}.", { list: res.dropped.join(", ") }));
+  if (res.dropped?.length) askAlert(tr("Save under another name to keep the original. Wrong form, left out: {list}.", { list: res.dropped.join(", ") }));
   if (res.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
 }
 
