@@ -86,5 +86,5 @@ test("#2634: the closed-body run and its pane carry the assay cut-off (no defaul
   assert.match(pane, /aria-label=\{tr\("Element that decides where the log is blank"\)\}/);
   assert.match(pane, /allowEmpty value=\{unitBody\.assayCutoff === "" \|\| unitBody\.assayCutoff == null \? null : unitBody\.assayCutoff\} placeholder=\{tr\("cut-off"\)\}/); // #3926: a NumberInput, empty = no cut-off
   assert.match(panes, /assayElements=\{assayElements\} \/\* #2634 \*\//);
-  assert.match(panes, /useState\(\{ iso: 0\.5, largest: false, search: 0, cell: 0 \}\)/, "no assay element or cut-off by default");
+  assert.match(panes, /useState\(\{ iso: 0\.5, largest: false, search: 0, cell: 0, reachLimit: true[^}]*\}\)/, "no assay element or cut-off by default");
 });

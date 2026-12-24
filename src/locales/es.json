@@ -17557,5 +17557,16 @@
   "Draw on a second section, or pick on holes off this one: one section gives no shape across sections.": "Dibuje en una segunda sección, o marque en sondajes fuera de esta: una sola sección no da forma entre secciones.",
   "No terrain: cuts at the ground between collars (not underground ones). Load terrain in Maps > Terrain.": "Sin terreno: corta en el suelo entre los collares (no los subterráneos). Cargue el terreno en Maps > Terreno.",
   "{a} ({n} holes) and {b} ({m} holes). Or scattered veinlets: check the logs. Give each its own.": "{a} ({n} sondajes) y {b} ({m} sondajes). O vetillas dispersas: revise los registros. Dé a cada una el suyo.",
-  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "Parte de esta envolvente termina donde el radio de búsqueda se queda sin muestras: su volumen depende de ese radio."
+  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "Parte de esta envolvente termina donde el radio de búsqueda se queda sin muestras: su volumen depende de ese radio.",
+  "Limit reach": "Limitar alcance",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Lo detiene a tres cuartos del espaciamiento de sondajes desde la muestra registrada interior más cercana. Desactivado: hasta donde llegue la búsqueda.",
+  "Reach limit": "Límite de alcance",
+  "Reach limit (m)": "Límite de alcance (m)",
+  "Stopped at the limit": "Detenida en el límite",
+  "{name}: about {v} m³ (reach {d} m).": "{name}: unos {v} m³ (alcance {d} m).",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "\"{label}\": las celdas de {c} m son demasiado gruesas para el límite de alcance de {d} m, así que no se aplicó.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "\"{label}\" se detiene en el límite de alcance: a {d} m de la muestra registrada interior más cercana.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" es delgada frente al espaciamiento de sondajes: Vetas / diques puede ajustarla mejor.",
+  "This body stops at the reach limit.": "Este cuerpo se detiene en el límite de alcance.",
+  "Part of its boundary is {d} m from the nearest logged sample inside it, not a logged contact: its volume depends on that limit.": "Parte de su borde está a {d} m de la muestra registrada interior más cercana, no en un contacto registrado: su volumen depende de ese límite."
 }

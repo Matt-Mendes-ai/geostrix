@@ -17557,5 +17557,16 @@
   "Draw on a second section, or pick on holes off this one: one section gives no shape across sections.": "Desenhe numa segunda seção, ou marque em furos fora desta: uma só seção não dá forma entre seções.",
   "No terrain: cuts at the ground between collars (not underground ones). Load terrain in Maps > Terrain.": "Sem terreno: corta no solo entre os colares (não os subterrâneos). Carregue o terreno em Maps > Terreno.",
   "{a} ({n} holes) and {b} ({m} holes). Or scattered veinlets: check the logs. Give each its own.": "{a} ({n} furos) e {b} ({m} furos). Ou vênulas dispersas: confira as descrições. Dê a cada um o seu.",
-  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "Parte deste envelope termina onde o raio de busca fica sem amostras: o volume depende desse raio."
+  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "Parte deste envelope termina onde o raio de busca fica sem amostras: o volume depende desse raio.",
+  "Limit reach": "Limitar alcance",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Para a três quartos do espaçamento entre furos a partir da amostra interna registrada mais próxima. Desligado: até onde a busca alcançar.",
+  "Reach limit": "Limite de alcance",
+  "Reach limit (m)": "Limite de alcance (m)",
+  "Stopped at the limit": "Parada no limite",
+  "{name}: about {v} m³ (reach {d} m).": "{name}: cerca de {v} m³ (alcance {d} m).",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "\"{label}\": as células de {c} m são grosseiras demais para o limite de alcance de {d} m, por isso não foi aplicado.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "\"{label}\" para no limite de alcance: a {d} m da amostra interna registrada mais próxima.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" é fina em relação ao espaçamento entre furos: Veios / diques pode ajustá-la melhor.",
+  "This body stops at the reach limit.": "Este corpo para no limite de alcance.",
+  "Part of its boundary is {d} m from the nearest logged sample inside it, not a logged contact: its volume depends on that limit.": "Parte do seu limite fica a {d} m da amostra interna registrada mais próxima, não em um contato registrado: o volume depende desse limite."
 }

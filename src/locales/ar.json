@@ -17557,5 +17557,16 @@
   "Draw on a second section, or pick on holes off this one: one section gives no shape across sections.": "ارسم على مقطع ثانٍ أو حدّد على ثقوب خارج هذا المقطع: المقطع الواحد لا يعطي شكلًا بين المقاطع.",
   "No terrain: cuts at the ground between collars (not underground ones). Load terrain in Maps > Terrain.": "لا توجد تضاريس: يقطع عند سطح الأرض بين أفواه الحفر (ليس تحت الأرض). حمّل التضاريس من Maps > Terrain.",
   "{a} ({n} holes) and {b} ({m} holes). Or scattered veinlets: check the logs. Give each its own.": "{a} ({n} ثقوب) و{b} ({m} ثقوب). أو عريقات متفرقة: راجع السجلات. امنح كلًا رمزه.",
-  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "ينتهي جزء من هذا الغلاف حيث تنفد العينات ضمن نصف قطر البحث، لذا يعتمد حجمه عليه."
+  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "ينتهي جزء من هذا الغلاف حيث تنفد العينات ضمن نصف قطر البحث، لذا يعتمد حجمه عليه.",
+  "Limit reach": "تقييد المدى",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "يوقفه عند ثلاثة أرباع تباعد الثقوب من أقرب عينة مسجلة داخله. عند إيقافه: يمتد بقدر ما يصل البحث.",
+  "Reach limit": "حد المدى",
+  "Reach limit (m)": "حد المدى (م)",
+  "Stopped at the limit": "توقف عند الحد",
+  "{name}: about {v} m³ (reach {d} m).": "{name}: نحو {v} م³ (المدى {d} م).",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "\"{label}\": خلايا {c} م أخشن من أن تستوعب حد المدى البالغ {d} م، لذا لم يُطبَّق.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "يتوقف \"{label}\" عند حد المدى: على بعد {d} م من أقرب عينة مسجلة داخله.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" رقيق مقارنة بتباعد الثقوب: قد تناسبه أداة العروق / السدود أكثر.",
+  "This body stops at the reach limit.": "يتوقف هذا الجسم عند حد المدى.",
+  "Part of its boundary is {d} m from the nearest logged sample inside it, not a logged contact: its volume depends on that limit.": "يقع جزء من حدوده على بعد {d} م من أقرب عينة مسجلة داخله، لا عند تماس مسجل: يعتمد حجمه على هذا الحد."
 }

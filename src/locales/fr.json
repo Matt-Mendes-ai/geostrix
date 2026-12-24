@@ -17557,5 +17557,16 @@
   "Draw on a second section, or pick on holes off this one: one section gives no shape across sections.": "Tracez sur une seconde coupe, ou pointez sur des sondages hors de celle-ci : une seule coupe ne donne aucune forme d’une coupe à l’autre.",
   "No terrain: cuts at the ground between collars (not underground ones). Load terrain in Maps > Terrain.": "Sans terrain : coupe au sol entre les collets (hors sondages souterrains). Chargez le terrain dans Maps > Terrain.",
   "{a} ({n} holes) and {b} ({m} holes). Or scattered veinlets: check the logs. Give each its own.": "{a} ({n} sondages) et {b} ({m} sondages). Ou des filonnets épars : vérifiez les descriptions. Donnez à chacun le sien.",
-  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "Une partie de cette enveloppe s’arrête là où le rayon de recherche n’a plus d’échantillons : son volume dépend de ce rayon."
+  "Part of this shell ends where the search radius runs out of samples, so its volume depends on that radius.": "Une partie de cette enveloppe s’arrête là où le rayon de recherche n’a plus d’échantillons : son volume dépend de ce rayon.",
+  "Limit reach": "Limiter la portée",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Arrête le corps aux trois quarts de la maille de forage depuis l'échantillon intérieur décrit le plus proche. Désactivé : aussi loin que va la recherche.",
+  "Reach limit": "Limite de portée",
+  "Reach limit (m)": "Limite de portée (m)",
+  "Stopped at the limit": "Arrêtée à la limite",
+  "{name}: about {v} m³ (reach {d} m).": "{name} : environ {v} m³ (portée {d} m).",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "« {label} » : les cellules de {c} m sont trop grossières pour la limite de portée de {d} m, elle n'a donc pas été appliquée.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "« {label} » s'arrête à la limite de portée : à {d} m de l'échantillon intérieur décrit le plus proche.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "« {label} » est mince par rapport à la maille de forage : Veines / dykes peut mieux convenir.",
+  "This body stops at the reach limit.": "Ce corps s'arrête à la limite de portée.",
+  "Part of its boundary is {d} m from the nearest logged sample inside it, not a logged contact: its volume depends on that limit.": "Une partie de sa surface est à {d} m de l'échantillon intérieur décrit le plus proche, et non à un contact décrit : son volume dépend de cette limite."
 }

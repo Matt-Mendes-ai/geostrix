@@ -146,6 +146,7 @@ export function createModellingRuns(ctx, mcRef) {
     activeInterceptSetRef,
     alterationCellSize,
     alterationSearchRadius,
+    alterationReachLimit,
     trendWarp, // TASKS.csv #650 — (tool) => { enabled, basis, scales, params } from the trend that model uses
     apiToScene,
     assayElements,
@@ -2573,6 +2574,15 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // TASKS.csv #2711 (split from #2634) — the cut closes within a cell of the ground: 37-43 m cells on Harry kept up to a cell of air
         if (altCap.capped && cellZ >= 10) setNotices((p) => [...p, notice("\"{label}\" is cut at the ground on {z} m tall cells, so its top follows the ground only to within about a cell: up to {z} m of air kept, or of rock lost, where it meets the surface. A smaller cell height follows the ground closer.", { label, z: +(+cellZ).toFixed(1) })]);
         if (altCap.capped && altGround?.kind === "collars") setNotices((p) => [...p, notice("No terrain is loaded, so \"{label}\" was cut at the collar surface: the ground interpolated between the {n} collars, inside their footprint. A terrain (Maps > Terrain) gives the real ground.", { label, n: altG.collars })]); // #2634
+        // TASKS.csv #5590 (Matt, 2026-12-24) — nothing of a halo or body farther than three quarters of the hole spacing from a sample inside the
+        // unit, unless switched off. Not on cells wider than that: they cannot hold the limit, and it would leave nothing.
+        const haloSupport = await import("../../lib/haloSupport.js"); // #1740; on demand
+        const toRealAlt = anisotropy.enabled ? (q) => anisoWarpPoint(q, center, basis, altUnwarp) : null;
+        const limitAsked = (bodyOpts.reachLimit ?? alterationReachLimit) !== false && auto.spacing > 0;
+        const reachM = limitAsked && altCellReal < haloSupport.REACH_SPACINGS * auto.spacing ? haloSupport.REACH_SPACINGS * auto.spacing : null;
+        if (limitAsked && !reachM) setNotices((p) => [...p, notice("\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.", { label, c: +altCellReal.toFixed(1), d: Math.round(haloSupport.REACH_SPACINGS * auto.spacing) })]);
+        const reach = reachM ? haloSupport.clipToReach(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts.filter((p) => p.value >= 0.5), reachM, { toReal: toRealAlt }) : null;
+        if (reach) altCap.values = reach.values; // what the mesh and every check below read
         const mc = marchingCubes(altCap.values, grid.nx, grid.ny, grid.nz, iso, {
           origin: grid.origin, spacing: grid.cellSize, noData: "outside",
         });
@@ -2603,19 +2613,19 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: isCode ? (codeInfo(modellingCodes, altValue).color || colorForLithology(altValue)) : colorForAlteration(altValue), side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
         const vol = computeMeshVolume(geo);
         // TASKS.csv #1740 — the share of the envelope farther than 50 m (or a cell) from every sample point: search, not logs
-        const { farFromSamples } = await import("../../lib/haloSupport.js");
-        const farLogs = farFromSamples(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts, Math.max(50, cell), { toReal: anisotropy.enabled ? (q) => anisoWarpPoint(q, center, basis, altUnwarp) : null });
+        const { farFromSamples } = haloSupport;
+        const farLogs = farFromSamples(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts, Math.max(50, cell), { toReal: toRealAlt });
         // TASKS.csv #2757 (from #2384) — the share more than ONE HOLE SPACING from every logged interval: beyond the drilling. #1740's
         // distance is the larger of 50 m and the cell, and a coarse plan cell (180.7 m on WA uranium's LIG, holes 76 m apart) hid that
         // 7.6 of the body's 14.1 Mm³ lay beyond the drilling
-        const beyondSp = auto.spacing > 0 ? farFromSamples(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts, auto.spacing, { toReal: anisotropy.enabled ? (q) => anisoWarpPoint(q, center, basis, altUnwarp) : null }) : null;
+        const beyondSp = auto.spacing > 0 ? farFromSamples(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts, auto.spacing, { toReal: toRealAlt }) : null;
         // TASKS.csv #4205 (Kendal review) — a halo half or more of which is far from every logged interval (the #1740 count) is the search's shape, not the logs':
         // drawn faint and with no volume, as a unit body that misses its own samples is (#1683). 5 holes at 3 sites: 99 % far, 1.4 billion m³ printed.
         const farWithheld = !isCode && !withheld && !!farLogs.inside && farLogs.share >= 0.5;
         if (farWithheld) { mesh.material.opacity = 0.25; mesh.material.depthWrite = false; }
         // Same honesty rule as the grade shell (#257): if part of the boundary is the search-radius
         // wall rather than a real 0/1 alteration boundary, the enclosed volume is a parameter choice.
-        const closure = mc.closingVertices > 0 ? "artificial" : "natural";
+        const closure = mc.closingVertices > 0 || reach?.cut > 0 ? "artificial" : "natural"; // #5590: the limit closes it too
         // TASKS.csv #276 — provenance for this surface, so the panel and every export can stamp it.
         const params = {
           tool: isCode ? "unit body (indicator envelope)" : "alteration halo (indicator envelope)", target: altValue, isoLevel: iso,
@@ -2630,8 +2640,9 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           domain: domain ? domain.name : null,
           interceptSet: activeInterceptSetRef.current ? { name: activeInterceptSetRef.current.name, intercepts: (activeInterceptSetRef.current.ids || []).length } : null, // TASKS.csv #52 (c)
           samplePoints: pts.length, alteredSamplePoints: insideCount, cellsEstimated: grid.estimated,
-          farFromLogs: { share: +farLogs.share.toFixed(3), beyondM: farLogs.dist }, // #1740
-          ...(beyondSp ? { beyondDrilling: { share: +beyondSp.share.toFixed(3), holeSpacingM: Math.round(auto.spacing) } } : {}), // #2757
+          ...(reach ? { reachLimitM: Math.round(reachM * 10) / 10, reachCut: reach.cut > 0 } : {}), // #5590
+          ...(reach && reachM <= farLogs.dist ? {} : { farFromLogs: { share: +farLogs.share.toFixed(3), beyondM: farLogs.dist } }), // #1740; #5590: not when the limit makes it 0 by itself
+          ...(beyondSp && !reach /* #5590: the reach limit leaves nothing that far, so no 0 % is recorded */ ? { beyondDrilling: { share: +beyondSp.share.toFixed(3), holeSpacingM: Math.round(auto.spacing) } } : {}), // #2757
           ...(contain ? { samplesInside: { inside: contain.inside, of: contain.above }, volumeWithheld: withheld } : {}), // #1683
           ...(farWithheld ? { volumeWithheld: true, volumeWithheldWhy: "far" } : vol.watertight && !withheld ? { volumeM3: roundVolume(vol.volumeM3) } : {}), // #4205 — the Result step and the guided card read it
           ...(isCode && autoB.fromRuns ? { loggedRuns: { n: autoB.runs, medianM: +autoB.medianRunM.toFixed(2), maxM: +autoB.maxRunM.toFixed(2) } } : {}),
@@ -2667,7 +2678,13 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           : notice(anisotropy.enabled /* TASKS.csv #2538 (review #2486): with a trend on, 'a geology trend can join them' was wrong (23 bodies with it, 16 without) */
             ? "\"{label}\": threshold {iso} gives {n} separate bodies under the structural trend; the largest has {p} % of the triangles. The trend's ratios shorten the search across its plane, which can split a body: compare a run without the trend. A lower \"Inside at\" can join them, but can also add small separate bodies around isolated holes (Modelling codes)."
             : "\"{label}\": threshold {iso} gives {n} separate bodies; the largest has {p} % of the triangles. A lower \"Inside at\" or a geology trend can join them, but a lower threshold can also add small separate bodies around isolated holes (Modelling codes).", { label, iso, n: bodies.count, p: Math.round(bodies.largestShare * 100) })]);
-        if (closure === "artificial") setNotices((p) => [...p, notice(isCode ? "\"{label}\" closes partly against the search-radius boundary rather than a logged interval of another code, so its extent there reflects the {v} m search radius, not the data." : "\"{label}\" closes partly against the search-radius boundary rather than a logged alteration boundary, so its extent there reflects the {v} m search radius, not the data.", { label, v: Math.round(radius) })]);
+        if (reach?.cut > 0) setNotices((p) => [...p, notice("\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.", { label, d: Math.round(reachM) })]); // #5590
+        // #5590 — a thin lens or sheet: the limit leaves it small; Veins / dykes takes the same rock code (the flat-cell notice #2384 says so already)
+        if ((isCode || sourceKey === "litho") && codeRuns.length && !seam) {
+          const mids = samplePointsFromIntervals(codeRuns.map((r) => ({ hole_id: r.hole_id, from: (r.from + r.to) / 2, to: (r.from + r.to) / 2 + 0.01, avgGrade: 1 })), collars, survey, desurveyHole, desurveyMethod).points;
+          if (haloSupport.thinSheet(codeRuns, auto.spacing, planeMisfitM(mids), loggedHoles.size)) setNotices((p) => [...p, notice("\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.", { label })]);
+        }
+        if (closure === "artificial" && !(reach?.cut > 0)) setNotices((p) => [...p, notice(isCode ? "\"{label}\" closes partly against the search-radius boundary rather than a logged interval of another code, so its extent there reflects the {v} m search radius, not the data." : "\"{label}\" closes partly against the search-radius boundary rather than a logged alteration boundary, so its extent there reflects the {v} m search radius, not the data.", { label, v: Math.round(radius) })]);
         fitBox(new THREE.Box3().setFromObject(mesh));
       } catch (e) {
         if (!isProjectGone(e)) setNotices((p) => [...p, e?.cancelled ? notice(isCode ? "Unit body cancelled." : "Alteration halo cancelled.") : e?.stopped ? infoNotice(tr("Unit body not built: {v}", { v: e.message })) /* #2047 */ : describeError(isCode ? runFailure(tr("Unit body failed."), e) : runFailure(tr("Alteration halo failed."), e))]); // #5287

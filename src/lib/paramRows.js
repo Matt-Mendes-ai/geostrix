@@ -8,8 +8,9 @@ const LABELS = {
   gempyRangeMultiplier: "Range multiplier", engineDtype: "Engine precision", surfaceDetail: "Surface detail (octree level)",
   sourcePoints: "Contact points", orientations: "Orientations", relation: "Unit relationship", resolution: "Model grid (cells)",
   rangeInUseM: "Range in use (m)", blocksWithinM: "Blocks within (m of a sample)", // #5346
+  reachLimitM: "Reach limit (m)", // #5590
 };
-const SKIP = new Set(["generatedAt", "builtAt", "importedAt", "extentOrigin"]);
+const SKIP = new Set(["generatedAt", "builtAt", "importedAt", "extentOrigin", "reachCut"]);
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
 const keyLabel = (k) => LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 const valueText = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(3)) : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(", ") /* #5585: hole names */ : typeof v === "object" ? JSON.stringify(v) : String(v));
