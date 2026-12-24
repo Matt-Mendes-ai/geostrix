@@ -17517,5 +17517,10 @@
   "Collar x / y are degrees: re-import.": "قيم x / y للفوهات درجات: أعد الاستيراد.",
   "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى.",
   "Units overlap at 1 point: top one compared.": "تتداخل الوحدات عند نقطة واحدة: تُقارَن العليا.",
-  "Units overlap at {n} points: top one compared.": "تتداخل الوحدات عند {n} نقطة: تُقارَن العليا."
+  "Units overlap at {n} points: top one compared.": "تتداخل الوحدات عند {n} نقطة: تُقارَن العليا.",
+  "1 hole: the total uses its survey depth, not the collar length.": "ثقب واحد: يستخدم الإجمالي عمق المسح، لا طول الفوهة.",
+  "{n} holes: the total uses their survey depth, not the collar length.": "{n} ثقوب: يستخدم الإجمالي عمق المسح، لا طول الفوهة.",
+  "Sum of lengths (m)": "مجموع الأطوال (م)",
+  "Covered once (m)": "المغطى مرة واحدة (م)",
+  "Repeats or overlaps": "المكررة أو المتداخلة"
 }
