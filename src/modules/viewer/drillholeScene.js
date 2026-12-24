@@ -569,6 +569,9 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
       const st = resolveLayerStyle(layerStyles[groupKey], "interval", { opacity: meta.opacity }); // TASKS.csv #635
       const radius = meta.radius * st.size, bf = byField(groupKey), rb = rampBy(groupKey); // rb: #3941
       const ws = widthOf(groupKey); setTubeBaseRadius(groupKey, ws ? radius : 0); // #3942 — the tube size choice sizes this radius, the factors stay
+      // TASKS.csv #5648 — the hover text is made on first read, from the row alone, by a function written HERE: written in the row's own function it
+      // kept that row's stand-in and trace points alive after its batch had taken their few numbers (32,000 holes, 155,000 intervals: gigabytes)
+      const tipOf = (row, sliceLabel) => () => `${c.hole_id}\n${meta.label}: ${meta.numeric ? row.value + (meta.unit ? " " + meta.unit : "") /* #3529 */ : effectiveLabel(groupKey, row.value)}${row.extra != null ? ` (${row.extra}${meta.extraSuffix || ""})` : ""}\n${+row.from.toFixed(2)}–${+row.to.toFixed(2)} m${row.intensity ? ` · intensity ${row.intensity}` : ""}${Number.isFinite(row.alpha) ? ` · alpha ${row.alpha}°` : ""}${row.description ? `\n${row.description}` : ""}${sliceLabel ? `\n${sliceLabel}` : ""}`; // sliceLabel: #3990
       (rowsByHole[groupKey]?.get(c.hole_id) || []).filter((r) => isRowVisibleForBuild(groupKey, r) && (!opt.filter || opt.filter(r)) && (!bf || bf.shown(r)) && (!rb || rb.shown(r))).forEach((row) => { // bf: #3553
        try {
         if (!Number.isFinite(row.from) || !Number.isFinite(row.to)) return; // #613 — null (a blank "to" after a JSON round-trip) passed isNaN
@@ -649,7 +652,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
         // TASKS.csv #208 — a mapped Description in the tooltip; #227 — catValue for the category pass; #1500 — the tooltip made on first
         // read (lazyTip), holeId for the visible-holes pass
         for (const mesh of pieces || [mesh_]) {
-        mesh.userData = lazyTip({ row, holeId: c.hole_id, catValue: row.value, ...(groupKey === "litho" ? { lithoRow: row } : {}) }, () => `${c.hole_id}\n${meta.label}: ${meta.numeric ? row.value + (meta.unit ? " " + meta.unit : "") /* #3529 */ : effectiveLabel(groupKey, row.value)}${row.extra != null ? ` (${row.extra}${meta.extraSuffix || ""})` : ""}\n${+row.from.toFixed(2)}–${+row.to.toFixed(2)} m${row.intensity ? ` · intensity ${row.intensity}` : ""}${Number.isFinite(row.alpha) ? ` · alpha ${row.alpha}°` : ""}${row.description ? `\n${row.description}` : ""}${mesh.sliceLabel ? `\n${mesh.sliceLabel}` : ""}`); // lithoRow: TASKS.csv #599 picking; sliceLabel: #3990
+        mesh.userData = lazyTip({ row, holeId: c.hole_id, catValue: row.value, ...(groupKey === "litho" ? { lithoRow: row } : {}) }, tipOf(row, mesh.sliceLabel)); // lithoRow: TASKS.csv #599 picking
         groups[groupKey].add(mesh);
         }
        } catch (err) { buildErrors.push(`${groupKey} ${c.hole_id} ${row.from}-${row.to}: ${err.message}`); }
