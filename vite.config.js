@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { workerNoDictionaries } from "./scripts/worker-no-dictionaries.mjs";
 import { writeThirdPartyLicenses } from "./scripts/third-party-licenses.mjs"; // TASKS.csv #639
 
 // TASKS.csv #633 — PDF.js (lazy-loaded for PDF section images) fetches its image decoders (JBIG2 / JPEG 2000 /
@@ -82,7 +83,7 @@ export default defineConfig({
   optimizeDeps: { entries: ["index.html"] },
   // TASKS.csv #3188 — workers are built as ES modules (every `new Worker` here already passes { type: "module" }): the GeoTIFF import worker
   // runs geotiff.js, whose decoders load by dynamic import, and the default IIFE worker format cannot split code
-  worker: { format: "es" },
+  worker: { format: "es", plugins: () => [workerNoDictionaries()] }, // #5555: the dictionaries stay out of the worker builds
   server: { port: 5173, strictPort: true, watch: { ignored: ["**/.claude/**", "**/dist/**", "**/release/**", "**/python-sidecar/**", "**/sample_data/**", "**/docs/**", "**/test/**", "**/TASKS.csv*", "**/*.log"] } },
   build: {
     outDir: "dist",
