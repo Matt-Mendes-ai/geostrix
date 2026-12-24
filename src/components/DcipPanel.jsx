@@ -141,7 +141,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   useEffect(() => {
     const kept = file?.lineAs && (dcipLines || []).find((l) => l.name === file.lineAs);
     if (kept && placementChanged(kept.line, line)) saveDcipLine({ name: kept.name, line: { ...line } });
-  }, [line, file?.lineAs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [line, file?.lineAs]);
   useEffect(() => {
     let alive = true;
     ensureSidecarUp().then(pythonHealth).then((h) => { if (alive) setEngine({ ok: h.ok, available: !!h.capabilities?.dcip2d?.available, simpeg: h.capabilities?.dcip2d?.simpeg }); });
