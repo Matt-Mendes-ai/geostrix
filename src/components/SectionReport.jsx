@@ -13,14 +13,14 @@ import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, ti
 
 const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb", PAY = "#d7382f", HIGH = "#6e0b14";
 
-export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null }) {
+export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale: chosen = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null }) {
   const { holes = [], section, elevationProfile = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
   const autoRef = React.useRef(null), dragRef = React.useRef(null);
   const [drag, setDrag] = React.useState(null); // a box or the title block being dragged: { key, off }
   useEffect(() => { if (autoRef.current != null && vExagIn == null) onAutoVE?.(autoRef.current); });
   const results = React.useMemo(() => reportIntercepts(data.points ? [...data.points, ...(data.assayBelow || [])] : [], data.bestRule), [data.points, data.assayBelow, data.bestRule]);
   if (!section) return null;
-  const ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
+  const textScale = chosen * 1.25, ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
   const W = 900, PAD = Math.round(24 * ts), HEAD = Math.round(44 * ts);
   const { ax, ay, bx, by } = section;
   const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
@@ -59,6 +59,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const step = niceStep((maxZ - minZ) * unitM, Math.max(2, Math.round(frame.h / (110 * ts))));
   const rlOff = Number.isFinite(rlOffset) ? rlOffset : 0;
   const zMarks = ticksIn((minZ + rlOff) * unitM, (maxZ + rlOff) * unitM, step).map((v) => ({ v, y: sz(v / unitM - rlOff) })).filter((m) => m.y > frame.y + fs(30) && m.y < frame.y + frame.h - 4);
+  const gz = elevationProfile?.length > 1 ? [elevationProfile[0].z, elevationProfile[elevationProfile.length - 1].z] : []; // the ground at each side
   const top = topMarks(section, minL, maxL);
   const num = (v) => Math.round(v * unitM).toLocaleString("en-CA").replace(/,/g, " ");
 
@@ -95,8 +96,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     return { ...r, key: `box:${r.hole_id}|${r.from}`, path: stretch(h, r.from, r.to), highs: r.including.map((i) => stretch(h, i.from, i.to)), mid: h.at((r.from + r.to) / 2) };
   }).filter((r) => inFrame(r.mid));
   const wanted = bars.slice(0, labels?.boxes ?? 8).map((r) => {
-    const lines = [r.text, ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: i.text }))];
-    const w = Math.round(Math.max(r.hole_id.length + 2, ...lines.map((l) => l.length)) * fs(6.4) + 16);
+    const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
+    const lines = [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
+    const w = Math.round(Math.max(r.hole_id.length + 2, ...lines.map((l) => l.length)) * fs(6) + 16);
     return { key: r.key, x: r.mid[0], y: r.mid[1], w, h: Math.round(fs(20) + lines.length * fs(15)), bar: densify(r.path, 6), id: r.hole_id, lines };
   });
 
@@ -126,7 +128,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     bars.length && ["bar", `≥ ${+results.cutoff.toPrecision(3)} ${results.unit} ${results.sym}`, PAY],
     results?.includeCutoff != null && bars.some((r) => r.highs.length) && ["bar", `≥ ${+results.includeCutoff.toPrecision(3)} ${results.unit} ${results.sym}`, HIGH],
     ...[...new Map(surfaceTraces.map((s) => [s.name, ["line", s.name, s.color]])).values()],
-    ...[...new Map(contacts.map((c) => [c.unit, [(c.kind || "contact") === "contact" || c.kind === "outline" ? "fill" : "line", c.unit, c.color]])).values()],
+    ...[...new Map(contacts.map((c) => [c.unit, [c.kind === "outline" ? "body" : (c.kind || "contact") === "contact" ? "fill" : "line", c.unit, c.color]])).values()],
   ].filter(Boolean).slice(0, 14);
   const boxW = Math.round(330 * ts), rows = Math.ceil(keys.length / 2);
   const logoH = project?.logo ? fs(44) : 0;
@@ -138,7 +140,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const home = corner || { x: frame.x + frame.w - boxW, y: frame.y + frame.h + 10 };
   const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
   const bpos = { x: home.x + offsetOf("titleblock")[0], y: home.y + offsetOf("titleblock")[1] };
-  const spots = placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...(corner ? [{ ...corner, w: boxW, h: boxH }] : []), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken });
+  const spots = placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...(corner ? [{ ...corner, w: boxW, h: boxH }] : []), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken, bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
   const omitted = bars.length - spots.size;
   const dragProps = (key) => (onMoveLabel && !printing ? {
     style: { cursor: "move", touchAction: "none" },
@@ -155,6 +157,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const line = (stroke, width, dash) => <line x1={x} y1={y - fs(4)} x2={x + fs(24)} y2={y - fs(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
     return kind === "hole" ? line(HOLE, 2.6) : kind === "projected" ? line(HOLE, 1.2, "5 4") : kind === "assumed" ? line("#c9d3df", 9) : kind === "planned" ? line(colors.planned, 2, "6 4")
       : kind === "fill" ? <rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={color || INK} fillOpacity="0.35" stroke={color || INK} />
+      : kind === "body" ? <g><rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={color || INK} fillOpacity="0.6" stroke={color || INK} /><rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill="url(#sectionReportHatch)" /></g>
       : kind === "bar" ? line(color, 9) : kind === "ground" ? line("#8a5a3b", 2) : line(color || INK, 2);
   };
 
@@ -177,7 +180,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           {filled.areas.filter((a) => !isOverburden(a.unit)).map((a) => a.rings.map((r, i) => <polygon key={`${a.id}${i}`} data-fill={a.unit} points={ringPts(r)} fill={colourOf.get(a.unit)} fillOpacity="0.35" />))}
           {filled.areas.filter((a) => isOverburden(a.unit)).map((a) => a.rings.map((r, i) => <polygon key={`${a.id}${i}`} data-fill={a.unit} points={ringPts(r)} fill="#e9e0c4" />))}
           {solids.map((s) => s.rings.map((r, i) => <polygon key={`${s.id}${i}`} data-fill="" points={ringPts(r)} fill={s.color} fillOpacity="0.45" />))}
-          {outlines.map((c) => <g key={c.id}><polygon data-fill={c.unit} points={str(c.points.map(P))} fill={c.color || INK} fillOpacity="0.45" /><polygon points={str(c.points.map(P))} fill="url(#sectionReportHatch)" stroke={c.color || INK} strokeWidth="1.6" strokeDasharray={c.inferred ? "7 5" : undefined} /></g>)}
+          {outlines.map((c) => <g key={c.id}><polygon points={str(c.points.map(P))} fill="#ffffff" /><polygon data-fill={c.unit} points={str(c.points.map(P))} fill={c.color || INK} fillOpacity="0.6" /><polygon points={str(c.points.map(P))} fill="url(#sectionReportHatch)" stroke={c.color || INK} strokeWidth="1.6" strokeDasharray={c.inferred ? "7 5" : undefined} /></g>)}
         </g>
         {names2.map((n) => <text key={n.key} data-unit-name="" transform={n.turn ? `rotate(${n.turn} ${n.x} ${n.y})` : undefined} x={n.x} y={n.y + fs(5)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" letterSpacing="1" fill="#3d4656">{String(n.unit).toUpperCase()}</text>)}
         {surfaceTraces.map((s) => <path key={s.id} d={s.segs.map((g) => `M${sx(g[0]).toFixed(1)},${sz(g[1]).toFixed(1)}L${sx(g[2]).toFixed(1)},${sz(g[3]).toFixed(1)}`).join("")} stroke={s.color} strokeWidth="2" fill="none" strokeLinecap="round" />)}
@@ -208,7 +211,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
         {planned.map((h, i) => <g key={`p${i}`}><polyline points={str(h.pts)} fill="none" stroke={colors.planned} strokeWidth="2" strokeDasharray="6 4" /><text x={h.pts[h.pts.length - 1][0]} y={h.pts[h.pts.length - 1][1] + fs(15)} textAnchor="middle" fontSize={fs(12)} fill={colors.planned}>{h.name}</text></g>)}
         {names.map((n) => <text key={n.id} transform={`rotate(${n.ang.toFixed(1)} ${n.x} ${n.y})`} x={n.x} y={n.y - fs(6)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK}>{n.id}</text>)}
       </g>
-      {zMarks.map((m) => [frame.x, frame.x + frame.w - fs(26)].map((x, side) => (
+      {zMarks.map((m) => [frame.x, frame.x + frame.w - fs(26)].map((x, side) => (gz.length && Math.abs(sz(gz[side]) - (m.y - fs(8))) < fs(12) ? null :
         <g key={`${m.v}-${side}`}>
           <line x1={x} y1={m.y} x2={x + fs(26)} y2={m.y} stroke={INK} strokeWidth="1.4" />
           <text x={side ? frame.x + frame.w - 4 : frame.x + 4} y={m.y - fs(5)} textAnchor={side ? "end" : "start"} fontSize={fs(12)} fill={INK}>{`${m.v.toLocaleString("en-CA").replace(/,/g, " ")} ${unit}`}</text>

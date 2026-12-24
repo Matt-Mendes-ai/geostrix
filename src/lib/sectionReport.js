@@ -83,6 +83,13 @@ export function reportIntercepts(points, rule = null) {
   };
 }
 
+const withinRing = (x, y, r) => r.reduce((c, [ax, ay], i) => { const [bx, by] = r[(i + r.length - 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !c : c; }, false);
+// points all over a drawn body [[x, y]] px, so a box cannot sit on it
+function insidePoints(r) {
+  const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]), out = densify([...r, r[0]], 6);
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += 8) for (let y = Math.min(...ys); y <= Math.max(...ys); y += 8) if (withinRing(x, y, r)) out.push([x, y]);
+  return out;
+}
 const overlaps = (a, b, gap = 4) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 
@@ -91,19 +98,21 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
  * (the title block, the end names); taken points along the holes (covered as little as can be). A box never covers another box or an intercept, and
  * its leader never crosses another intercept. -> Map key -> { x, y, lead: [x, y] } — an item with no such place is left out
  */
-export function placeBoxes(items, { frame, avoid = [], taken = [] }) {
+export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [] }) {
+  const solid = bodies.flatMap(insidePoints);
   const out = new Map(), used = [...avoid];
   for (const it of [...items].sort((a, b) => a.y - b.y)) {
     let best = null;
-    for (const right of [true, false]) for (const dx of [22, 55, 100, 160]) for (const k of [0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2]) {
-      const box = { x: right ? it.x + dx : it.x - dx - it.w, y: it.y - it.h / 2 + k * it.h, w: it.w, h: it.h };
+    const column = [...out.values()].map((p) => p.x);
+    for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - it.w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + it.w <= it.x - 22))]) for (const k of [0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3]) {
+      const box = { x, y: it.y - it.h / 2 + k * it.h, w: it.w, h: it.h }, dx = right ? x - it.x : it.x - x - it.w;
       if (box.x < frame.x || box.y < frame.y || box.x + box.w > frame.x + frame.w || box.y + box.h > frame.y + frame.h) continue;
       if (used.some((u) => overlaps(u, box))) continue;
-      if (items.some((o) => o.bar.some((p) => inside(p, box)))) continue;
+      if (items.some((o) => o.bar.some((p) => inside(p, box))) || solid.some((p) => inside(p, box))) continue;
       const lead = [right ? box.x : box.x + box.w, Math.max(box.y + 6, Math.min(box.y + box.h - 6, it.y))];
       const line = densify([[it.x, it.y], lead], 5);
       if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
-      const cost = dx + Math.abs(k) * it.h + 6 * taken.filter((p) => inside(p, box)).length;
+      const cost = dx + Math.abs(k) * it.h + 6 * taken.filter((p) => inside(p, box)).length - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
       if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
     }
     if (!best) continue;
@@ -206,7 +215,6 @@ export function closedRings(segs, tol = 0.01) {
 
 // where a unit's name goes: inside its shape [[x, y]] px, level if it fits and else turned, covering as little of the holes and marks (taken) as can be
 export function nameSpot(rings, tw, th, taken = []) {
-  const within = (x, y, r) => r.reduce((c, [ax, ay], i) => { const [bx, by] = r[(i + r.length - 1) % r.length]; return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !c : c; }, false);
   let best = null;
   for (const turn of [0, -90]) {
     const w = turn ? th : tw, h = turn ? tw : th;
@@ -214,12 +222,12 @@ export function nameSpot(rings, tw, th, taken = []) {
       const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
       for (let i = 1; i < 16; i++) for (let j = 1; j < 12; j++) {
         const x = x0 + ((x1 - x0) * i) / 16, y = y0 + ((y1 - y0) * j) / 12, box = { x: x - w / 2, y: y - h / 2, w, h };
-        if (![[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].every(([cx, cy]) => within(cx, cy, r))) continue;
+        if (![[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].every(([cx, cy]) => withinRing(cx, cy, r))) continue;
         const cost = (turn ? 1000 : 0) + 1000 * taken.filter((p) => inside(p, box)).length + Math.abs(x - (x0 + x1) / 2) + Math.abs(y - (y0 + y1) / 2);
         if (!best || cost < best.cost) best = { cost, x, y, turn, tw: w, th: h };
       }
     }
     if (best && best.cost < 1000) break;
   }
-  return best;
+  return best && best.cost < 2000 && !taken.some((p) => inside(p, { x: best.x - best.tw / 2, y: best.y - best.th / 2, w: best.tw, h: best.th })) ? best : null;
 }
