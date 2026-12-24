@@ -175,13 +175,6 @@ export const LITHO_COLORS = {
   bas: "#2e4433", "and-bas": "#567c42", and: "#769961", "rhy-dac": "#dc7f4c",
   "alk-bas": "#743e65", trachy: "#d884c5", "sub-alk": "#327378", fono: "#5d78df",
 };
-export const UNIT_NAMES = {
-  OBN: "OBN — Overburden", V1: "V1 — Meta-rhyolite flow", SILBX: "SILBX — Hydrothermal breccia",
-  S5: "S5 — Meta-siltstone", S4: "S4 — Meta-greywacke", S7: "S7 — Argillite (graphitic)",
-  V5: "V5 — Meta-andesite flow", V6: "V6 — Meta-basalt flow", I6: "I6 — Meta-gabbro/diabase dyke",
-  M1: "M1 — Basalt-phyllite", M4: "M4 — Quartzite / silica phyllite", S6: "S6 — Calc-silicate rock",
-  FLT: "FLT — Fault zone",
-};
 export function colorForLithology(u) { const k = (u || "").toLowerCase(); return LITHO_COLORS[k] || categoricalSafeColor("litho", u); }
 
 // TASKS.csv #241 — Matt's own synthetic-dataset request came bundled with a second, standing ask: a
@@ -353,6 +346,9 @@ export function setLithologyMeanings(dict) {
 export function lithoMeaningText(u) { return lithoMeanings?.get(String(u ?? "").trim().toLowerCase()) || null; }
 // #3945 — 'CODE — rock name' for the legend, the pills, the figure overlay and the section key (not the whole description)
 export function lithoMeaning(u) { const d = lithoNames?.get(String(u ?? "").trim().toLowerCase()); return d ? `${u} — ${d}` : null; }
+// TASKS.csv #5612 — a code is named only by what the project itself says of it (its code dictionary, filled from the file's descriptions or typed): the same
+// code is a different rock in another project, so GeoStrix keeps no list of its own
+export function lithoLabel(u) { return lithoMeaning(u) || u; }
 // TASKS.csv #3840 — a description is read by its first words too: 'Overburden (till)', 'overburden and casing', 'glacial till', 'no core recovery' are cover or no recovery; only the HEAD of the
 // text counts ('Tricone through overburden' and 'sandstone under overburden' are not cover)
 const MEANING_HEAD = [[/^\W*(overburden|casing|casing and overburden|(glacial |basal )?(till|drift)|topsoil)\b/, "overburden"], [/^\W*(no (core )?recovery|lost core|core loss)\b/, "no recovery"]];
@@ -864,7 +860,7 @@ function jenksBreaks(sorted, nClasses) {
 }
 
 export const LAYER_META = {
-  litho:    { label: "Lithology",      kind: "interval", radius: 2.2, opacity: 1,    colorFn: colorForLithology, nameFn: (u) => lithoMeaning(u) || UNIT_NAMES[u] || u /* #3735: this project's own meaning first */, numeric: false },
+  litho:    { label: "Lithology",      kind: "interval", radius: 2.2, opacity: 1,    colorFn: colorForLithology, nameFn: lithoLabel, numeric: false },
   alt:      { label: "Alteration",     kind: "interval", radius: 3.4, opacity: 0.4,  colorFn: colorForAlteration, numeric: false },
   vein:     { label: "Veins",          kind: "interval", radius: 1.0, opacity: 0.9,  colorFn: colorForVein, numeric: false },
   breccia:  { label: "Breccia",        kind: "interval", radius: 1.6, opacity: 0.85, colorFn: colorForBreccia, numeric: false }, // TASKS.csv #608

@@ -30,7 +30,7 @@ test("the values follow the drilling: a quarter of the spacing across, two sampl
   assert.deepEqual(wide.values.blockSize, { x: 50, y: 50, z: 2 });
   for (const f of ["blockSize", "bounds", "searchRadius", "minHoles", "maxSamples"]) assert.ok(r.reasons.some((x) => x.field === f), f);
   assert.match(r.reasons[0].text, /^Blocks 10 x 10 m across: about a quarter of the median spacing between drill sites \(50 m\)\.$/);
-  assert.match(r.notes[0], /no density/); // the blocks get grades, not tonnes
+  assert.match(r.notes[0], /No density/); // the blocks get grades, not tonnes
   assert.deepEqual(autoBlockModel({ ...grid(), hasDensity: true }).notes, []);
 });
 

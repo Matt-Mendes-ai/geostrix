@@ -25,7 +25,7 @@ import { useVirtualRows } from "../lib/useVirtualRows.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
-import { LAYER_META, UNIT_NAMES, CODED_INTERVAL_KEYS } from "../lib/layers.js";
+import { LAYER_META, lithoLabel, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { rememberCompositing, compositingToSave } from "../lib/lastCompositing.js"; // TASKS.csv #2224 — these settings, offered by Estimation and the grade shell
@@ -131,7 +131,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
   const dupInfo = useMemo(() => countDuplicateAssayIntervals(compAssays), [compAssays]);
   const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(results.length, RESULT_ROW_H, { containerHeight: 380 });
 
-  const domainLabel = (v) => (domainKey === "litho" ? (UNIT_NAMES[v] || v) : v);
+  const domainLabel = (v) => (domainKey === "litho" ? lithoLabel(v) : v);
 
   // TASKS.csv #3567 — 'Keep as a layer in the project': the composites as one numeric layer (value = the first element, a field per element and its coverage, the density)
   const keepAsLayer = () => {

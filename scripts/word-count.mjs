@@ -22,6 +22,8 @@
 //    A string used in two places counts twice: it is shown in two places.
 //    TASKS.csv #3939 — a string in the body of a closed fold (a <MoreFold> or a <details>, not its <summary> or an attribute) is "behind More":
 //    left out of the surfaces above and counted apart (interfaceBehindMore), as Help's `more` is.
+//      suggestions   the guided suggestions' reasons, notes and problems (TASKS.csv #5575): the text key of say(key) and because(field, key)
+//                    as imported from lib/auto/autoCommon.js, which calls tr() itself, so no tr() call is there to see. Their own surface, not in "all".
 // Not counted: strings that are not translated (data, keys, codes), the locale files, Help bodies in other languages (there are none), a project's own text.
 // Re-run it after any rewording; the "before" report of #3899 is the first run of this file.
 import fs from "node:fs";
@@ -188,13 +190,27 @@ export function trStringsOf(file) {
   return out;
 }
 
+// TASKS.csv #5575 — the text keys a file hands to the guided suggestions' say() / because()
+export function suggestionStringsOf(file) {
+  const text = fs.readFileSync(file, "utf8");
+  if (!/autoCommon(\.js)?["']/.test(text)) return [];
+  let ast;
+  try { ast = parse(text, { sourceType: "module", plugins: ["jsx"] }); } catch { return []; }
+  const at = new Map(); // local name -> which argument is the key
+  for (const n of ast.program.body) if (n.type === "ImportDeclaration" && /\/autoCommon(\.js)?$/.test(n.source.value)) for (const s of n.specifiers) if (s.type === "ImportSpecifier" && (s.imported.name === "say" || s.imported.name === "because")) at.set(s.local.name, s.imported.name === "say" ? 0 : 1);
+  const out = [];
+  if (at.size) traverse(ast, { CallExpression(p) { const c = p.node.callee; if (c.type === "Identifier" && at.has(c.name)) out.push(...stringsOf(p.node.arguments[at.get(c.name)])); } });
+  return out;
+}
+
 export function collectInterface() {
   const src = path.join(ROOT, "src");
-  const acc = { files: {}, strings: { tooltip: [], info: [], notice: [], interface: [] }, more: [] };
+  const acc = { files: {}, strings: { tooltip: [], info: [], notice: [], interface: [] }, more: [], suggestions: [] };
   const info = {}; // file -> { n, words }
   for (const file of listFiles(src)) {
     const rel = path.relative(src, file).split(path.sep).join("/");
     const area = areaOf(rel);
+    for (const text of suggestionStringsOf(file)) { const w = wordsOf(text); if (w) acc.suggestions.push({ file: rel, area, words: w, text }); } // #5575
     for (const { cat, text, more } of trStringsOf(file)) {
       const w = wordsOf(text);
       if (!w) continue;
@@ -208,7 +224,7 @@ export function collectInterface() {
   const sum = (arr) => { const words = arr.reduce((t, x) => t + x.words, 0), ws = arr.map((x) => x.words), long = arr.filter((x) => x.words > LONG_WORDS); return { count: arr.length, words, median: median(ws), long: long.length, longWords: long.reduce((t, x) => t + x.words, 0) }; };
   const byArea = {};
   for (const [name] of AREAS) byArea[name] = sum(acc.strings.interface.filter((x) => x.area === name));
-  return { tooltips: sum(acc.strings.tooltip), infoPopups: { ...sum(acc.strings.info), files: Object.keys(info).length }, notices: sum(acc.strings.notice), interface: { ...sum(acc.strings.interface), byArea }, all: sum(Object.values(acc.strings).flat()), interfaceBehindMore: sum(acc.more), files: acc.files };
+  return { tooltips: sum(acc.strings.tooltip), infoPopups: { ...sum(acc.strings.info), files: Object.keys(info).length }, notices: sum(acc.strings.notice), interface: { ...sum(acc.strings.interface), byArea }, all: sum(Object.values(acc.strings).flat()), interfaceBehindMore: sum(acc.more), suggestions: { ...sum(acc.suggestions), strings: acc.suggestions }, files: acc.files };
 }
 
 export async function collect() {
@@ -219,7 +235,7 @@ export async function collect() {
 
 // ---- the numbers a rewording must not raise: the ratchet's surfaces
 export function surfaces(r) {
-  const s = { "help.seenFirst": r.help.seenFirst, "help.seenFirstWithoutMineDesign": r.help.seenFirstWithoutMineDesign, "tooltips": r.tooltips.words, "infoPopups": r.infoPopups.words, "notices": r.notices.words, "interface.other": r.interface.words, "interface.all": r.all.words };
+  const s = { "help.seenFirst": r.help.seenFirst, "help.seenFirstWithoutMineDesign": r.help.seenFirstWithoutMineDesign, "tooltips": r.tooltips.words, "infoPopups": r.infoPopups.words, "notices": r.notices.words, "interface.other": r.interface.words, "interface.all": r.all.words, "suggestions": r.suggestions.words };
   for (const [id, p] of Object.entries(r.help.pages)) s[`help.page.${id}`] = p.first;
   for (const [name, a] of Object.entries(r.interface.byArea)) s[`interface.area.${name}`] = a.words;
   return s;
@@ -237,6 +253,7 @@ export function markdown(r, stamp = "") {
   L.push(row("Tooltips", n(r.tooltips.words), n(r.tooltips.words), n(r.tooltips.count), n(r.tooltips.long)));
   L.push(row("Info pop-ups", n(r.infoPopups.words), n(r.infoPopups.words), `${n(r.infoPopups.count)} in ${r.infoPopups.files} files`, n(r.infoPopups.long)));
   L.push(row("Notices and warnings on screen", n(r.notices.words), n(r.notices.words), n(r.notices.count), n(r.notices.long)));
+  L.push(row("Guided suggestions", n(r.suggestions.words), n(r.suggestions.words), n(r.suggestions.count), n(r.suggestions.long)));
   L.push(row("Other interface strings", n(r.interface.words), n(r.interface.words), n(r.interface.count), `${n(r.interface.long)} (${n(r.interface.longWords)} words)`));
   L.push(row("**All interface strings outside Help**", `**${n(r.all.words)}**`, `**${n(r.all.words + (r.interfaceBehindMore?.words || 0))}**`, n(r.all.count), `${n(r.all.long)} (${n(r.all.longWords)} words)`));
   L.push(row("Interface text behind a closed More (not in the rows above)", "", n(r.interfaceBehindMore?.words || 0), n(r.interfaceBehindMore?.count || 0), ""), ""); // #3939

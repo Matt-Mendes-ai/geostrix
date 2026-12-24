@@ -8,7 +8,7 @@ import { useStore } from "../lib/store.jsx";
 import { stampLines, withStamp, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #1099
 import { version as APP_VERSION } from "../../package.json";
 import { excludeQAQC, labAssays } from "../lib/qaqc.js";
-import { LAYER_META, UNIT_NAMES, CODED_INTERVAL_KEYS } from "../lib/layers.js";
+import { LAYER_META, lithoLabel, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
 
 // TASKS.csv #136 — univariate grade statistics per domain: a prerequisite step before any estimation
@@ -144,7 +144,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
   const domainRows = domainKey === HOLE_KEY ? null : domainKey === HOLE_LITHO_KEY ? layers.litho : domainKey ? (customDomain ? customDomain.rows : layers[domainKey]) : null;
   const domainIdx = useMemo(() => (domainRows ? codeIndex(domainRows) : null), [domainRows]); // #1515; the shared rule: #2510
   const domainName = (k) => (k === HOLE_KEY ? "Hole" : k === HOLE_LITHO_KEY ? "Hole + lithology" : covLog && k === domainKey ? `${covLog.label} quartiles` /* #2672 */ : customDomains.find((d) => d.key === k)?.label || LAYER_META[k]?.label || k); // #1678; hole: #2029
-  const domainLabel = (v) => (v === NO_CODE ? tr("no code logged") : v === NO_READING ? tr("no reading") /* #2672 */ : domainKey === "litho" ? (UNIT_NAMES[v] || v) : v === "All" || v === "(unclassified)" ? tr(v) : v); // #786: the built-in group names; no code: #2510
+  const domainLabel = (v) => (v === NO_CODE ? tr("no code logged") : v === NO_READING ? tr("no reading") /* #2672 */ : domainKey === "litho" ? lithoLabel(v) : v === "All" || v === "(unclassified)" ? tr(v) : v); // #786: the built-in group names; no code: #2510
 
   // Per-sample {value, domain} pairs — every row that has a real numeric value for the selected
   // element (log scale needs strictly positive values; a handful of at/below-zero rows, e.g. a

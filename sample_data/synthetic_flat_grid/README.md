@@ -11,9 +11,8 @@ data, don't use it for anything but testing.
 - **Vertical holes** (azimuth 0, dip -90 — this app's CSV convention is negative = down), 250 m long,
   no `survey.csv` — a straight hole needs none (see `desurveyHole`'s own "no survey stations" branch).
 - **5 flat-lying units in every hole, same order, same thicknesses** — `OBN` (overburden), `V1`,
-  `S5`, `V5`, `S4` (basement, to hole bottom) — reusing this app's own existing `UNIT_NAMES`/
-  `LITHO_COLORS` codes (`src/lib/layers.js`) rather than inventing new ones, so they render with
-  real, already-defined colours/labels.
+  `S5`, `V5`, `S4` (basement, to hole bottom) — codes with a colour in `src/lib/layers.js` `LITHO_COLORS`; `litho.csv`'s
+  `description` names each, and the import keeps it in the code dictionary.
 - **Contact depths vary only gently** — every internal contact (base of OBN, base of V1, base of S5,
   base of V5) gets the exact same smooth, shared warp added to its nominal depth (a low-frequency
   `sin(i)·cos(j)` function of grid position, not per-unit noise), scaled so the total spread of any

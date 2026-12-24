@@ -27,7 +27,7 @@ test("two populations: the cut-off falls between them, from the data alone", () 
   assert.ok(r.values.shareAbove > 0.08 && r.values.shareAbove < 0.2);
   assert.equal(r.values.cellSize, 20); // half of 40 m (#3922)
   assert.equal(r.values.searchRadius, 120); // three spacings (#3922)
-  assert.match(r.reasons[0].text, /^Cut-off 0\.\d+ g\/t: where these grades split best/);
+  assert.match(r.reasons[0].text, /^Cut-off 0\.\d+ g\/t: the best split of background from higher grades/);
   assert.deepEqual(r.notes, ["Sharp edges: this shell is likely too large."]); // #5542: 0.05 beside 2 from one sample to the next
   // the same holes with grades ten times higher: the cut-off moves with them (no "usual" cut-off for a metal)
   const p = project(); p.samples.forEach((x) => { x.value *= 10; });
