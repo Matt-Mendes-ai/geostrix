@@ -31,10 +31,10 @@ export function edgeSharpness(samples, cutoff) {
     for (let i = 0; i + 1 < P.length; i++) {
       const up = P[i + 1].value >= cutoff;
       if ((P[i].value >= cutoff) === up || !touch(i)) continue;
-      const a = [P[i].value, ...(touch(i - 1) ? [P[i - 1].value] : [])], b = [P[i + 1].value, ...(touch(i + 1) ? [P[i + 2].value] : [])];
+      const a = [P[i].value, touch(i - 1) ? P[i - 1].value : P[i].value], b = [P[i + 1].value, touch(i + 1) ? P[i + 2].value : P[i + 1].value];
       const [out, inn] = up ? [a, b] : [b, a];
       contacts++;
-      if (log(Math.max(...inn)) - log(Math.min(...out)) >= EDGE_STEP * apart) sharp++;
+      if (log(Math.max(inn[0], inn[1])) - log(Math.min(out[0], out[1])) >= EDGE_STEP * apart) sharp++;
     }
   }
   const share = contacts ? sharp / contacts : 0;
