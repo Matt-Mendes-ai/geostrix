@@ -1334,6 +1334,14 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, surface ? notice("{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }) /* #2268 */ : notice("{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }), // the way out: #2185
       ...(files.length > 1 ? [notice("{n} more assay file(s) follow in the Geochem import, one after another: {list}.", { n: files.length - 1, list: files.slice(1).map((f) => fileShown(f)).join(", ") })] : [])]);
   };
+  // TASKS.csv #5694 — the .xyz files of a drop that also had tables, handed to Geophysics once its last window is closed. Geochem's assay
+  // import takes the screen first, so with one they are asked for again
+  const fileNames = (list) => list.slice(0, 4).map((f) => f.name).join(", ") + (list.length > 4 ? " …" : "");
+  const handOverXyz = (files, assaysOpen) => {
+    if (!files) return;
+    if (assaysOpen) { setNotices((p) => [...p, notice("{names}: XYZ point files are read on the Geophysics tab. Drop them there.", { names: fileNames(files) })]); return; }
+    goToModule("geophysics"); requestModuleAction("geophysics-drop", { files });
+  };
   // TASKS.csv #4164 — the dialog's "Assays" answer to "What is this?": the file goes to the Geochem assay import (when a drop is running, at the queue's end, as any assay table)
   const importAsAssays = (file) => { assayHandoffRef.current.push(file); if (!importActiveRef.current) handOverAssays(); };
   // TASKS.csv #3071 (#2899) — a multi-file drop ended with no word on what became of each file (a cancelled dialog, a file handed to Geochem):
@@ -1372,10 +1380,10 @@ export function makeImportPipeline(ctx, h) {
   };
   const processImportQueue = () => { // #3159 split: a plain function here; the hook keeps the useCallback
     const queue = importQueueRef.current;
-    if (queue.gone?.(!(queue.length || assayHandoffRef.current.length))) { dropQueue(); return; } // #5436
+    if (queue.gone?.(!(queue.length || assayHandoffRef.current.length || queue.xyz))) { dropQueue(); return; } // #5436
     const file = queue.shift();
     if (!file) sampleLithOnly.end(); // TASKS.csv #4039 — the sample's own tables are in: the user's imports show their layers as before
-    if (!file) { importActiveRef.current = false; batchRowsRef.current = null; buildDefer?.release?.() /* #3544: the held build runs once */; busyUntilQuiet(setTaskProgress, tr("Drawing the imported data…")) /* #3539: until the builds the commits started are done (was cleared at once) */; importQueueTotalRef.current = 0; queueSummary(); /* #3071 */ handOverAssays(); reportDeferredAssumed(); return; } // #1350; #3535
+    if (!file) { handOverXyz(queue.xyz, assayHandoffRef.current.length > 0); queue.xyz = null; importActiveRef.current = false; batchRowsRef.current = null; buildDefer?.release?.() /* #3544: the held build runs once */; busyUntilQuiet(setTaskProgress, tr("Drawing the imported data…")) /* #3539: until the builds the commits started are done (was cleared at once) */; importQueueTotalRef.current = 0; queueSummary(); /* #3071 */ handOverAssays(); reportDeferredAssumed(); return; } // #1350; #3535
     const total = importQueueTotalRef.current || importQueueRef.current.length + 1;
     // TASKS.csv #3544 — a drop of two or more files: the 3D View builds once, after the last (it was built after each commit: on the Macpass
     // sample five builds, every hole desurveyed twice). A single file builds at once, as before. Each file restarts the hold's 30 s guard.
@@ -1574,9 +1582,11 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #3212 (#3195, Galore Creek) — an .xyz point file (an IP line, a survey's points) was refused with a list of formats that named
     // neither the file nor where .xyz goes; the Geophysics tab reads it (a column picker). Handed to that tab's drop import, as lidar goes to Maps.
     const xyzFiles = grouped.files.filter((f) => /\.xyz$/i.test(f.name));
+    const xyzWaits = xyzFiles.length > 0 && files.length > 0; // TASKS.csv #5694 — switching now left a table's import window on the hidden 3D View
     if (xyzFiles.length) {
-      goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: xyzFiles });
-      advised.push(notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: xyzFiles.slice(0, 4).map((f) => f.name).join(", ") + (xyzFiles.length > 4 ? " …" : "") }));
+      if (!xyzWaits) { goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: xyzFiles }); }
+      advised.push(xyzWaits ? notice("{names}: XYZ point files open on the Geophysics tab after this import.", { names: fileNames(xyzFiles) })
+        : notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: fileNames(xyzFiles) }));
     }
     if (advised.length) setNotices((p) => [...p, ...advised]);
     const skipped = grouped.files.length - files.length - direct.length - advised.length - voFiles.length - omfFiles.length /* #3895 */ - lonLatFiles.length /* #4127 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - dtmStrN /* #4620: read with their .dtm */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
@@ -1611,20 +1621,20 @@ export function makeImportPipeline(ctx, h) {
         } catch (err) { setNotices((p) => [...p, readFailure([{ file: f, error: err }])]); }
       }
       files = expanded;
-      if (!files.length) return;
+      if (!files.length) { handOverXyz(xyzWaits ? xyzFiles : null); return; }
     }
     if (gone()) return; // #5436
-    if (files.length === 1 && !window.gsWatched?.delete(files[0].name)) { openImportModal(files[0]); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
+    if (files.length === 1 && !window.gsWatched?.delete(files[0].name) && !xyzWaits /* #5694: the queue says when its window closed */) { openImportModal(files[0]); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
     // TASKS.csv #229 — ignore a second drop-queue start while one is still draining (see
     // importActiveRef's own comment above processImportQueue) instead of stomping the in-flight queue.
     if (importActiveRef.current && importQueueRef.current.gone?.(true)) dropQueue(); // #5436 — a queue left by another project
     if (importActiveRef.current) { setNotices((p) => [...p, asFailure(notice("Already importing a previous drop — please wait for it to finish before dropping more files."))]); return; }
     importActiveRef.current = true;
     batchRowsRef.current = new WeakSet(); // #605
-    setNotices((p) => [...p, notice("Importing {files} files — auto-detecting each one, will ask when unsure…", { files: files.length })]);
+    if (files.length > 1) setNotices((p) => [...p, notice("Importing {files} files — auto-detecting each one, will ask when unsure…", { files: files.length })]);
     importQueueTotalRef.current = files.length;
     if (queueLogRef) queueLogRef.current = []; // #3071 — a drop's files are summed up at its end (a sample project says its own)
-    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone, drop: dropQueue }); // #600: collars, then surveys, then the rest; gone, drop: #5436
+    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone, drop: dropQueue, xyz: xyzWaits ? xyzFiles : null }); // #600: collars, then surveys, then the rest; gone, drop: #5436
     processImportQueue();
   };
 

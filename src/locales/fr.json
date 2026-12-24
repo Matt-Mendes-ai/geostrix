@@ -17597,5 +17597,7 @@
   "Type the survey date": "Saisissez la date du levé",
   "Choose metres or feet": "Choisissez mètres ou pieds",
   "Loaded, {n} of {total} hole matches": "Chargé, {n} sondage sur {total} correspond",
-  "Loaded, {n} of {total} holes match": "Chargé, {n} sondages sur {total} correspondent"
+  "Loaded, {n} of {total} holes match": "Chargé, {n} sondages sur {total} correspondent",
+  "{names}: XYZ point files open on the Geophysics tab after this import.": "{names} : les fichiers de points XYZ s'ouvrent dans l'onglet Géophysique après cette importation.",
+  "{names}: XYZ point files are read on the Geophysics tab. Drop them there.": "{names} : les fichiers de points XYZ se lisent dans l'onglet Géophysique. Déposez-les là."
 }
