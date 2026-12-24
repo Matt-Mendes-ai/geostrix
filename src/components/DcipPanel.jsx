@@ -11,7 +11,7 @@ import { useKeptState, useKeptPane, useKeptOutcome, scopeOf } from "../lib/keptS
 import { Upload, Play, Download, Trash2 } from "./icons.js";
 import { useStore, useSetTaskProgress } from "../lib/store.jsx";
 import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js";
-import { dcipRevision, newDcipLineId } from "../lib/dcipBind.js"; // TASKS.csv #4816
+import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
 import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
@@ -137,6 +137,11 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   };
 
   useEffect(() => subscribeInversionJob((j) => setJob(j ? { ...j } : null)), []);
+  // TASKS.csv #5605 — a position given or changed on Place reaches the kept line too: the 3D run reads only that, and called it "not placed"
+  useEffect(() => {
+    const kept = file?.lineAs && (dcipLines || []).find((l) => l.name === file.lineAs);
+    if (kept && placementChanged(kept.line, line)) saveDcipLine({ name: kept.name, line: { ...line } });
+  }, [line, file?.lineAs]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let alive = true;
     ensureSidecarUp().then(pythonHealth).then((h) => { if (alive) setEngine({ ok: h.ok, available: !!h.capabilities?.dcip2d?.available, simpeg: h.capabilities?.dcip2d?.simpeg }); });
