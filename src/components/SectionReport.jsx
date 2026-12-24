@@ -13,9 +13,10 @@ import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, ti
 
 const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb";
 
-export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale = 1, textFont, printing = false, printSpanM = null, contacts = [] }) {
+export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null }) {
   const { holes = [], section, elevationProfile = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
-  const autoRef = React.useRef(null);
+  const autoRef = React.useRef(null), dragRef = React.useRef(null);
+  const [drag, setDrag] = React.useState(null); // the title block being dragged: its offset so far
   useEffect(() => { if (autoRef.current != null && vExagIn == null) onAutoVE?.(autoRef.current); });
   if (!section) return null;
   const ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
@@ -37,13 +38,14 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   for (const c of contacts) for (const p of c.points) { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
   for (const h of plannedHoles) for (const p of h.trace) { minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
   if (!Number.isFinite(minZ)) { minZ = 0; maxZ = 100; }
-  const z = drawnZRange(minZ, maxZ, section.zTop, section.zBottom);
+  const z = drawnZRange(minZ, maxZ, section.zTop, section.zBottom), rawTop = maxZ;
   const autoVE = defaultSectionVE(len, maxZ - minZ, typeof window !== "undefined" ? plotAspect(window.innerWidth, window.innerHeight) : null);
   autoRef.current = autoVE;
   const vExag = vExagIn ?? autoVE ?? 1;
   minZ = z.minZ; maxZ = z.maxZ;
 
   const hScale = (W - 2 * PAD) / (maxL - minL), vScale = hScale * vExag;
+  if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) maxZ = rawTop + fs(40) / vScale;
   const plotH = Math.max(Math.round(260 * ts), Math.round((maxZ - minZ) * vScale));
   const frame = { x: PAD, y: HEAD, w: W - 2 * PAD, h: plotH };
   const sx = (l) => frame.x + (l - minL) * hScale;
@@ -98,13 +100,17 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     ...[...new Map(contacts.map((c) => [c.unit, ["line", c.unit, c.color]])).values()],
   ].filter(Boolean).slice(0, 14);
   const boxW = Math.round(330 * ts), rows = Math.ceil(keys.length / 2);
-  const boxH = fs(132) + rows * fs(19) + (project?.dataCredit ? fs(15) : 0);
+  const logoH = project?.logo ? fs(44) : 0;
+  const boxH = logoH + fs(132) + rows * fs(19) + (project?.dataCredit ? fs(15) : 0);
   const taken = [...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts)), ...surfaceTraces.flatMap((s) => s.segs.flatMap((g) => densify([[sx(g[0]), sz(g[1])], [sx(g[2]), sz(g[3])]])))];
-  const corner = titleCorner(taken, { w: boxW, h: boxH }, frame);
-  const bpos = corner || { x: frame.x + frame.w - boxW, y: frame.y + frame.h + 10 };
+  const side = fs(48); // the elevation marks' width
+  const corner = titleCorner(taken, { w: boxW, h: boxH }, { x: frame.x + side, y: frame.y, w: frame.w - 2 * side, h: frame.h });
+  const home = corner || { x: frame.x + frame.w - boxW, y: frame.y + frame.h + 10 };
+  const moved = drag || labels?.offsets?.titleblock || [0, 0];
+  const bpos = { x: home.x + moved[0], y: home.y + moved[1] };
   const H = frame.y + frame.h + PAD + (corner ? 0 : boxH + 10);
   const barM = niceStep(boxW * 0.62 / hScale * unitM, 1), barPx = (barM / unitM) * hScale;
-  const bcx = bpos.x + boxW / 2 - fs(12);
+  const bcx = bpos.x + boxW / 2;
   const clip = "sectionReportPlot";
 
   const keyMark = (kind, x, y, color) => {
@@ -153,8 +159,13 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {[[compassName(az + 180), frame.x + 6, "start"], [compassName(az), frame.x + frame.w - 6, "end"]].map(([t, x, anchor]) => <text key={anchor} x={x} y={frame.y + fs(16)} textAnchor={anchor} fontSize={fs(18)} fontWeight="700" fill={INK}>{t}</text>)}
       {data.wrongPaths && wrapText(data.wrongPaths, Math.floor(frame.w / (0.56 * fs(12)))).map((line, i) => <text key={i} x={frame.x + frame.w / 2} y={frame.y + fs(36) + i * fs(15)} textAnchor="middle" fontSize={fs(12)} fill="#8a1c12">{line}</text>)}
       {pads.map((p) => <circle key={p.ids[0]} cx={p.x} cy={p.y} r={p.ids.length > 1 ? 7 : 5} fill="#6ea8e8" stroke={INK} strokeWidth="1.8"><title>{p.ids.join(", ")}</title></circle>)}
-      <g data-title-block="">
+      <g data-title-block="" style={onMoveLabel && !printing ? { cursor: "move", touchAction: "none" } : undefined}
+        onPointerDown={onMoveLabel && !printing ? (e) => { const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: moved }; } : undefined}
+        onPointerMove={(e) => { const d = dragRef.current; if (d) setDrag([d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k]); }}
+        onPointerUp={() => { if (dragRef.current && drag) onMoveLabel?.("titleblock", drag.map(Math.round)); dragRef.current = null; setDrag(null); }}>
         <rect x={bpos.x} y={bpos.y} width={boxW} height={boxH} fill="#ffffff" stroke="#9fb4cf" />
+        {project?.logo && <image href={project.logo} x={bpos.x + 12} y={bpos.y + 6} width={boxW - 24} height={logoH - 6} preserveAspectRatio="xMidYMid meet" />}
+        <g transform={`translate(0 ${logoH})`}>
         <text x={bcx} y={bpos.y + fs(24)} textAnchor="middle" fontSize={fs(16)} fontWeight="700" fill={INK}>{(project?.name || title || tr("Cross-section")).slice(0, 34)}</text>
         <text x={bcx} y={bpos.y + fs(44)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK}>{tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) })}</text>
         {(() => {
@@ -165,21 +176,14 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
             <text x={x0 + barPx} y={y - 4} textAnchor="middle" fontSize={fs(11)} fill={INK}>{`${barM} ${unit}`}</text>
           </g>;
         })()}
-        {(() => {
-          // north as seen on a plan with the looked-at direction up the page
-          const nx = bpos.x + boxW - fs(20), ny = bpos.y + fs(36);
-          return <g>
-            <g transform={`rotate(${(-look).toFixed(1)} ${nx} ${ny})`}><path d={`M${nx} ${ny - fs(14)}L${nx - fs(6)} ${ny + fs(10)}L${nx} ${ny + fs(4)}L${nx + fs(6)} ${ny + fs(10)}Z`} fill={INK} /></g>
-            <text x={nx} y={bpos.y + fs(16)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK}>N</text>
-          </g>;
-        })()}
         <text x={bpos.x + boxW / 2} y={bpos.y + fs(92)} textAnchor="middle" fontSize={fs(11)} fill={INK}>{facts.join(" · ")}</text>
         <line x1={bpos.x + 10} y1={bpos.y + fs(104)} x2={bpos.x + boxW - 10} y2={bpos.y + fs(104)} stroke="#9fb4cf" />
         {keys.map(([kind, label, color], i) => {
           const x = bpos.x + 12 + (i % 2) * (boxW / 2), y = bpos.y + fs(124) + Math.floor(i / 2) * fs(19);
           return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(30)} y={y} fontSize={fs(11)} fill={INK}>{String(label).slice(0, 22)}</text></g>;
         })}
-        {project?.dataCredit && <text x={bpos.x + boxW / 2} y={bpos.y + boxH - fs(7)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{String(project.dataCredit).slice(0, 60)}</text>}
+        {project?.dataCredit && <text x={bpos.x + boxW / 2} y={bpos.y + boxH - logoH - fs(7)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{String(project.dataCredit).slice(0, 60)}</text>}
+        </g>
       </g>
     </svg>
   );

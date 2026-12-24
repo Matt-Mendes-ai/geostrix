@@ -28,7 +28,15 @@ path (no survey) keeps its mark. Each is in the key when present.
 | Pads | collars closer than 5 m share one marker and name (the rule of `collarCallouts`) |
 | Intercepts | solid bar on the trace, two classes: above the cut-off, above the higher one |
 | Units | soft fill, name inside, turned along the unit when it is narrow |
-| Title block | project, "Section looking NNW (340°)", scale bar, north arrow, projection, VE, corridor, credit, logo if the project has one, key |
+| Title block | logo, project, "Section looking NNW (340°)", scale bar, projection, VE, corridor, key, credit |
+
+No north arrow: on a vertical section it reads as "up is north", and "looking NNW (340°)" already says it. The top
+of the frame follows the ground with a small margin. The title block takes an empty lower corner, inside the elevation
+marks, or goes under the figure; it can be dragged and **Reset labels** puts it back. The logo is the one placed on a
+Layout page.
+
+A contact can be carried on to the frame with **Extend to the edge**: the added stretch is straight, dashed as
+inferred, undoable, and never goes into a model as drawn.
 
 Type: 14 px in the window, never under 9 pt printed (`docs/figure-standard.md`). Nothing is told by colour alone: the
 two intercept classes differ in lightness, breccia and veins carry a pattern, inferred edges are dashed.
@@ -41,7 +49,7 @@ dilution and "downhole widths" are printed in the key. No number is typed by han
 
 - One box per intercept run: hole name, the composite line, then "incl." and "and" lines.
 - With many intercepts, only the best 8 by grade × length get a box (a setting); the rest keep their bar.
-- Placed in the emptier side of the frame, in depth order, so leaders do not cross; never over a bar, a name or the
+- Placed beside their intervals, in depth order; a leader never crosses another hole's intercept; never over a bar, a name or the
   title block. A box that fits nowhere is left out and counted in the toolbar, as hole names are today.
 - Drag to move; the position is kept with the section. **Reset labels** puts all back.
 
