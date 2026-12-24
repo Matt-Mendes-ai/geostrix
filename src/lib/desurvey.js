@@ -1,3 +1,4 @@
+import { planInDegrees } from "./planFrame.js"; // TASKS.csv #5623
 const toRad = (d) => (d * Math.PI) / 180;
 const toDeg = (r) => (r * 180) / Math.PI;
 const clamp1 = (v) => Math.min(1, Math.max(-1, v));
@@ -171,8 +172,7 @@ function segmentSamples(method, dMD, I1, Az1, I2, Az2) {
 
 // TASKS.csv #2014 (review #2013, Woodjam) — true when the hole has no survey rows and no collar azimuth / dip, so its
 // trace is an ASSUMED vertical hole (below). The viewer draws such a hole dashed and says so in its tip, the collar
-// import { planInDegrees } from "./planFrame.js"; // TASKS.csv #5623
-import notice counts them, and Data QC rates each one a warning. The attitude itself stays unknown: surveyAzimuthDipAt
+// import notice counts them, and Data QC rates each one a warning. The attitude itself stays unknown: surveyAzimuthDipAt
 // still returns null for it, so nothing structural (core-orientation maths, alpha / beta picks) is computed from a guess.
 export function holeAttitudeAssumed(collar, survey) {
   if (survey && survey.some((s) => !stationLeftOut(s))) return false; // #4727 — rows with no usable attitude are not a survey

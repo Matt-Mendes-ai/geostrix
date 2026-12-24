@@ -18,7 +18,7 @@ test("two assayed holes 67 m apart among a grid of 80 m district collars: the as
 test("the dialog takes the holes with the element (QC excluded as the run does), falling back to every collar", () => {
   assert.match(g, /const assayedHoles = useMemo\(\(\) => \{ const s = new Set\(\); for \(const a of srcAssays\) if \(Number\.isFinite\(a\.values\?\.\[symbol\]\)\) s\.add\(a\.hole_id\); return s; \}, \[srcAssays, symbol\]\);/);
   assert.match(g, /const spacingCollars = useMemo\(\(\) => \{ const c = collars\.filter\(\(x\) => assayedHoles\.has\(x\.hole_id\)\); return c\.length \? c : collars; \}/);
-  assert.match(g, /const spacing = useMemo\(\(\) => holeSpacingSummary\(spacingCollars\), \[spacingCollars\]\);/);
+  assert.match(g, /const spacing = useMemo\(\(\) => holeSpacingSummary\(spacingCollars\), \[spacingCollars, planInDegrees\(\) \/\* #5623 \*\/\]\);/);
   assert.match(g, /\{h\} of the holes have \{symbol\} values\{v\}\./);
   assert.ok(g.indexOf("const spacing = useMemo") > g.indexOf("const srcAssays = useMemo"), "defined after the QC-filtered rows");
 });
