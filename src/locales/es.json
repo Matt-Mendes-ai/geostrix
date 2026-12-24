@@ -17473,5 +17473,6 @@
   "{n} blocks left out: no number there (e.g. division by zero).": "{n} bloques omitidos: la fórmula no da un número allí (p. ej. una división por cero).",
   "1 block left out: no number there (e.g. division by zero).": "1 bloque omitido: la fórmula no da un número allí (p. ej. una división por cero).",
   "{n} blocks left out: a model has no value there.": "{n} bloques omitidos: un modelo que lee la fórmula no tiene valor allí.",
-  "1 block left out: a model has no value there.": "1 bloque omitido: un modelo que lee la fórmula no tiene valor allí."
+  "1 block left out: a model has no value there.": "1 bloque omitido: un modelo que lee la fórmula no tiene valor allí.",
+  "Cell height {h} m: level body, about {t} m thick.": "Altura de celda {h} m: cuerpo horizontal, de unos {t} m de espesor."
 }

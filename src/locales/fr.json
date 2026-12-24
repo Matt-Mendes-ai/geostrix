@@ -17473,5 +17473,6 @@
   "{n} blocks left out: no number there (e.g. division by zero).": "{n} blocs omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
   "1 block left out: no number there (e.g. division by zero).": "1 bloc omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
   "{n} blocks left out: a model has no value there.": "{n} blocs omis : un modèle lu par la formule n'y a pas de valeur.",
-  "1 block left out: a model has no value there.": "1 bloc omis : un modèle lu par la formule n'y a pas de valeur."
+  "1 block left out: a model has no value there.": "1 bloc omis : un modèle lu par la formule n'y a pas de valeur.",
+  "Cell height {h} m: level body, about {t} m thick.": "Hauteur de cellule {h} m : corps horizontal, d'environ {t} m d'épaisseur."
 }

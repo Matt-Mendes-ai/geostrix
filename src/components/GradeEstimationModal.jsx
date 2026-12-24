@@ -31,6 +31,7 @@ import { verticalReach } from "../lib/blockReach.js"; // TASKS.csv #2422 — a f
 import { desurveyHole, pointOnTrace } from "../lib/desurvey.js"; // pointOnTrace: #3592
 import { sampleSpacing } from "../lib/sampleSpacing.js"; // TASKS.csv #3592 — the spacing at the samples
 import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5540
+import { levelCellHeight, followLevelHeight } from "../lib/viewer/thinBodyCells.js"; // TASKS.csv #5571
 import { estimatePlane, gradeShellOf, ownShellFor, sameVolumeMajorM, ellipsoidAxesM } from "../lib/estimatePlane.js"; // TASKS.csv #3679 — the shell's search, for the estimate
 import { classStops, visibleOnLattice, elementClasses, openFrom /* #5530 */ } from "../lib/viewer/modelLegendOnAdd.js"; // TASKS.csv #3596
 import { sameLattice } from "../lib/densityFromModel.js"; // TASKS.csv #3596 — one model of a grid shown
@@ -224,6 +225,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const setCellSize = (v) => setCellSizeRaw((p) => { const n = typeof v === "function" ? v(p) : v; return Number.isFinite(n) && n > 0 ? n : p; });
   // TASKS.csv #2418 — a cell height of its own (blank = cubic) and a flat search typed here (the vertical reach; blank = a sphere)
   const [cellHeight, setCellHeight] = useState(() => { const v = Number(keep("cellHeight", "")); return Number.isFinite(v) && v > 0 ? v : ""; });
+  const [autoHeight, setAutoHeight] = useState(() => (saved?.heightAuto ? saved.cellHeight : null)), heightTyped = useRef(!!saved?.heightTyped); // #5571: the dialog's own height, or the user's
   const [flatReach, setFlatReach] = useState(() => { const v = Number(keep("flatReach", "")); return Number.isFinite(v) && v > 0 ? v : ""; });
   // TASKS.csv #724 — the grid: "data" (the drilling's box + padding, as before), "model:<id>" (an existing block model's
   // cell size and origin, so the estimate's centroids coincide with it), or "origin" (the cell size above on a typed origin)
@@ -387,7 +389,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     for (const a of srcAssays) {
       if (!Number.isFinite(a.values?.[symbol]) || !Number.isFinite(a.from) || !Number.isFinite(a.to)) continue;
       const t = tof.get(a.hole_id), q = t && pointOnTrace(t, (a.from + a.to) / 2);
-      if (q) pts.push({ hole_id: a.hole_id, x: q.x, y: q.y, z: q.z, value: a.values[symbol] });
+      if (q) pts.push({ hole_id: a.hole_id, x: q.x, y: q.y, z: q.z, value: a.values[symbol], from: a.from, to: a.to /* #5571 */ });
     }
     return pts;
   }, [traceBounds, srcAssays, symbol]);
@@ -530,7 +532,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   // remembered; the cell stays the dialog's own, so it is still grown to the block budget
   const flatStarted = useRef(!!saved), [flatByDefault, setFlatByDefault] = useState(false);
   const startFlat = () => { setAutoCell(null); searchTouched.current = true /* #3684: kept */; setSearchRadius(flatProposal.radius); setFlatReach(flatProposal.reachV); setCellSize(flatProposal.cell); setCellHeight(flatProposal.cellHeight); };
-  const startCubic = () => { setFlatByDefault(false); setAutoCell(null); cellTouched.current = cellTyped.current = false; searchTouched.current = false; setFlatReach(""); setCellHeight(""); setCellSize(10); if (sphereFromSpacing) setSearchRadius(sphereFromSpacing); };
+  const startCubic = () => { setFlatByDefault(false); setAutoCell(null); cellTouched.current = cellTyped.current = false; searchTouched.current = false; heightTyped.current = true /* #5571: cubic was asked for */; setFlatReach(""); setCellHeight(""); setCellSize(10); if (sphereFromSpacing) setSearchRadius(sphereFromSpacing); };
   const flatClear = flatIsClear(flatProposal, planeTrend);
   useEffect(() => {
     if (!flatClear || flatStarted.current) return;
@@ -538,6 +540,14 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
     if (searchTouched.current || cellTyped.current || Number(flatReach) > 0 || Number(cellHeight) > 0) return;
     setFlatByDefault(true); startFlat();
   }, [flatClear]);
+  // TASKS.csv #5571 — a thin body that lies level gets a cell height from its thickness at the grade shell's cut-off (E x N as they were, grown to the budget as before);
+  // a clearly flat one starts from the flat search above instead
+  const levelPlane = matched || flatClear || Number(flatReach) > 0 ? null : modelTrend || planeTrend;
+  const levelBody = useMemo(() => (levelPlane && samplePoints?.length ? levelCellHeight(samplePoints, gradeShell?.cutoff, levelPlane) : null), [levelPlane, gradeShell?.cutoff, samplePoints]);
+  useEffect(() => {
+    const next = matched ? null : followLevelHeight(levelBody?.cellHeight ?? null, { cellHeight, auto: autoHeight, typed: heightTyped.current || cellTyped.current });
+    if (next) { setAutoHeight(next.auto); setCellHeight(next.cellHeight); }
+  }, [levelBody?.cellHeight]); // the height read as it is when the proposal changes
   // #1570 — a restricting solid changes the box: a cell the dialog chose (not typed) is chosen again for it, 10 m when that fits
   useEffect(() => {
     if (!bounds || matched || cellTyped.current || (autoCell != null && cellSize !== autoCell)) return undefined; // #3706: a cell never typed is the dialog's to refit
@@ -551,7 +561,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
 
   // #1580 — what to restore next time: kept current every render, stored when the dialog closes
   const remember = useRef(null);
-  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, method, vgModel, vgNugget, vgSill, vgRange, drift /* #4964 */, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
+  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, heightAuto: autoHeight != null && cellHeight === autoHeight, heightTyped: heightTyped.current /* #5571 */, method, vgModel, vgNugget, vgSill, vgRange, drift /* #4964 */, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
   useEffect(() => () => { storeEstimateSettings(openedKey, remember.current); }, [openedKey]); // #4120: keeps a hand-off this dialog did not take
   // TASKS.csv #520 — the estimate runs in a worker: the window keeps repainting, shows progress and can be cancelled
   const [progress, setProgress] = useState(null); // 0..1 while running
@@ -1297,9 +1307,10 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             <label style={fieldLabel}>{cellHeight > 0 && !matched ? tr("Cell E × N (m)") : tr("Cell size (m, cubic)")}<NumberInput min="0.5" value={matched ? null : cellSize} placeholder={matched ? `${cell3.dx} × ${cell3.dy} × ${cell3.dz}` : undefined} disabled={!!matched} onChange={(n) => { cellTouched.current = true; cellTyped.current = true; setAutoCell(null); setCellSize(n); }} style={inp} />
             </label>
             {/* TASKS.csv #2418 — a flat, thin body needs a thin cell: the height on its own (blank = cubic) */}
-            <label style={fieldLabel} title={tr("The block height on its own, for a flat, thin body: a seam, a palaeochannel, a laterite. Blank = the same as the cell size (cubic).")}>{tr("Cell height (m)")}<NumberInput min="0.25" allowEmpty value={matched || cellHeight === "" || cellHeight == null ? null : cellHeight} placeholder={matched ? String(cell3.dz) : tr("cubic")} disabled={!!matched} onChange={(n) => { setCellHeight(n == null ? "" : n); }} style={{ ...inp, width: 70 }} aria-label={tr("Cell height (m)")} />
+            <label style={fieldLabel} title={tr("The block height on its own, for a flat, thin body: a seam, a palaeochannel, a laterite. Blank = the same as the cell size (cubic).")}>{tr("Cell height (m)")}<NumberInput min="0.25" allowEmpty value={matched || cellHeight === "" || cellHeight == null ? null : cellHeight} placeholder={matched ? String(cell3.dz) : tr("cubic")} disabled={!!matched} onChange={(n) => { heightTyped.current = true; setAutoHeight(null); setCellHeight(n == null ? "" : n); }} style={{ ...inp, width: 70 }} aria-label={tr("Cell height (m)")} />
             </label>
             {autoCell != null && autoCell === cellSize && !matched && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Cell size {c} m: 10 m is over the {b}-block budget.", { c: autoCell, b: blockBudget.toLocaleString() })}</div>}{/* #1416 */}
+            {autoHeight != null && autoHeight === cellHeight && levelBody && !matched && <div data-level-height="" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("Cell height {h} m: level body, about {t} m thick.", { h: cellHeight, t: levelBody.thickM })}</div>}{/* #5571 */}
             <label style={fieldLabel} title={tr("Fit to the drilling: the box of the assayed holes plus padding. Match: another model's cell size and origin, so the blocks line up for comparing or merging. Origin: the cell size above, on block corners at a typed E / N / RL.")}>{tr("Grid")}
               <select value={gridMode} onChange={(e) => setGridMode(e.target.value)} style={inp}>
                 <option value="data">{tr("Fit to the drilling")}</option>
