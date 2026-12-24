@@ -78,9 +78,9 @@ test("the reason for the cut-off (#5576): the low end of the body's grades where
   const why = (D) => autoGradeShell(D).reasons.find((r) => r.field === "cutoff").text;
   for (const D of [lens, flagged(lens)]) {
     const r = autoGradeShell(D), c = r.values.cutoff, text = why(D);
-    assert.equal(text, `Cut-off ${c} %: the low end of the body's grades, above the detection floor (${Math.round(100 * r.values.shareAbove)} % of the sampled length is above it, in ${r.values.holesAbove} holes).`);
+    assert.equal(text, `Cut-off ${c} %: the low end of the body's grades, above the detection floor (${Math.round(100 * r.values.shareAbove)} % of the sampled length above, ${r.values.holesAbove} holes).`);
   }
-  for (const D of [sheet, gradual, flagged(gradual)]) assert.match(why(D), /^Cut-off [\d.]+ %: where these grades split best into a low background and a higher group \(/);
+  for (const D of [sheet, gradual, flagged(gradual)]) assert.match(why(D), /^Cut-off [\d.]+ %: the best split of background from higher grades \(/);
 });
 
 // TASKS.csv #5573 — two detection limits, and some host results measured between them: the body's lower edge is still read

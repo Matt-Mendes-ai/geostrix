@@ -49,8 +49,8 @@ export function autoBlockModel({ collars = [], samples = [], hasDensity = false 
   const maxPerHole = Math.max(2, Math.ceil((2 * z) / len));
   const holesInReach = Math.max(2, Math.round((Math.PI * searchRadius * searchRadius) / (spacing * spacing)));
   const maxSamples = Math.min(64, holesInReach * maxPerHole);
-  reasons.push(because("maxSamples", "Up to {k} samples from each hole (those within about two block heights) and {n} in all: about {h} holes lie within the search radius.", { k: maxPerHole, n: maxSamples, h: holesInReach }));
+  reasons.push(because("maxSamples", "Up to {k} samples per hole, {n} in all: about {h} holes within the search radius.", { k: maxPerHole, n: maxSamples, h: holesInReach }));
 
-  if (!hasDensity) notes.push(say("The project has no density: the blocks get grades, but no tonnes. Add a density log or a density per unit for tonnes."));
+  if (!hasDensity) notes.push(say("No density: grades but no tonnes. Add a density log or a density per unit."));
   return autoResult({ blockSize: { x: xy, y: xy, z }, bounds, searchRadius, minHoles, maxSamples, maxPerHole }, reasons, notes, problems);
 }

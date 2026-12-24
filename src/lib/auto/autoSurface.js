@@ -24,7 +24,7 @@ export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxR
   else if (holes < 3) problems.push(holes === 1 ? say("Contacts in only one hole: a surface needs contacts in three or more holes.") : say("Contacts in only {n} holes: a surface needs contacts in three or more holes.", { n: holes }));
   // the spacing of the drill sites that cut the contacts (the collars when given, else the contacts' own positions)
   const { spacing } = siteSpacing(collars.length ? depthSites(collars, survey || []) : pts); // #4037: a fan from a pad is not 3 m between holes; #5084: from the collar angles too, with no survey rows
-  if (!problems.length && !spacing) problems.push(say("The holes are too few or too close together to measure their spacing, so the size of the model cannot be read from them."));
+  if (!problems.length && !spacing) problems.push(say("Too few or too close holes to measure spacing or size the model."));
   if (problems.length) return autoResult(null, [], notes, problems);
 
   const reasons = [];
@@ -51,14 +51,14 @@ export function autoSurface({ collars = [], contacts = [], hasLogs = false, maxR
   }
   const cellsM = best.cells.map((v) => +v.toFixed(2));
   // each sentence only claims what the cells are: the quick cap or the engine's grid can leave them coarser than the aim (said in the notes)
-  if (best.across <= target * 1.05) reasons.push(because("resolution", "Cells about {x} m across: no coarser than half the spacing between drill sites ({s} m), the detail the holes can show between them.", { x: metres(best.across), s: metres(spacing) }));
+  if (best.across <= target * 1.05) reasons.push(because("resolution", "Cells about {x} m across: at most half the {s} m drill spacing.", { x: metres(best.across), s: metres(spacing) }));
   else reasons.push(because("resolution", "Cells about {x} m across; half the spacing between drill sites ({s} m) would be {t} m.", { x: metres(best.across), s: metres(spacing), t: metres(target) }));
-  if (gap && cellsM[2] <= (gap / 3) * 1.05) reasons.push(because("resolution", "Cells {z} m high: the units are about {g} m thick between contacts down the holes, so each is at least three cells thick where the engine allows.", { z: metres(cellsM[2]), g: metres(gap) }));
+  if (gap && cellsM[2] <= (gap / 3) * 1.05) reasons.push(because("resolution", "Cells {z} m high: units about {g} m thick get at least three cells where possible.", { z: metres(cellsM[2]), g: metres(gap) }));
   else if (gap) reasons.push(because("resolution", "Cells {z} m high; the units are about {g} m thick between contacts down the holes.", { z: metres(cellsM[2]), g: metres(gap) }));
   const capped = top < RES_MAX && best.n === top && ((gap && cellsM[2] > (gap / 3) * 1.05) || best.across > target * 1.05); // the same test as the reasons below
-  if (capped) notes.push(say("For a quick first model the detail is kept to Resolution {n}: raise it under Change these for finer cells, in a longer run.", { n: top }));
-  else if (gap && cellsM[2] > gap / 3) notes.push(say("The units are thin for the engine's finest grid: some are under three cells thick. Model a smaller area for more detail."));
-  if (!capped && best.across > target * 1.5) notes.push(say("The area is large for the engine's finest grid: the cells are {x} m across, coarser than the drilling. Model a smaller area for more detail.", { x: metres(best.across) }));
+  if (capped) notes.push(say("Quick first model at Resolution {n}: raise it under Change these for finer cells.", { n: top }));
+  else if (gap && cellsM[2] > gap / 3) notes.push(say("Some units are under three cells thick: model a smaller area for detail."));
+  if (!capped && best.across > target * 1.5) notes.push(say("Cells are {x} m across, coarser than the drilling: model a smaller area for detail.", { x: metres(best.across) }));
   if (holes < 6) notes.push(say("Contacts in only {n} holes: between them the surface is a broad guess. Check it on a section.", { n: holes }));
   return autoResult({ extent, resolution: best.n, axes: best.axes, cellsM, spacingM: spacing, atHalfDepth: collars.some((c) => Number(c?.length) > 0) /* #4206; #5084: a hole with a length is placed at half of it, survey rows or not */ }, reasons, notes, problems);
 }

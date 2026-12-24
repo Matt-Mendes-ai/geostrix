@@ -76,7 +76,7 @@ test("no measurable spacing: GeoStrix's standard 50 m / 200 m, said so", () => {
   const r = autoGradeShell({ collars, samples, unit: "g/t" });
   assert.equal(r.ok, true);
   assert.deepEqual([r.values.cellSize, r.values.searchRadius, r.values.fromData], [50, 200, false]);
-  assert.match(r.reasons.find((x) => x.field === "cells").text, /standard grade-shell settings, because your data didn't give a clear drill spacing/);
+  assert.match(r.reasons.find((x) => x.field === "cells").text, /standard grade-shell settings, as your data give no clear drill spacing/);
 });
 
 test("over the block budget the cells grow and the reason says so; the search stays tied to the spacing", () => {
@@ -84,7 +84,7 @@ test("over the block budget the cells grow and the reason says so; the search st
   assert.equal(r.values.refit, true);
   assert.ok(r.values.cellSize > 20 && r.values.blocks <= 2000, JSON.stringify(r.values));
   assert.equal(r.values.searchRadius, 120);
-  assert.match(r.reasons.find((x) => x.field === "cellSize").text, /^Cells \d+ x \d+ m: half your 40 m drill spacing \(20 m\) would need more blocks than the 2,000-block budget here/);
+  assert.match(r.reasons.find((x) => x.field === "cellSize").text, /^Cells \d+ x \d+ m: the finest within 2,000 blocks here; half your 40 m drill spacing would need more/);
   assert.deepEqual([cellStep(23.5), cellStep(13.9), cellStep(4.4)], [20, 13, 4]); // rounded down to 5 m, 1 m, 0.5 m steps
 });
 

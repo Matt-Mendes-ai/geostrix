@@ -158,8 +158,8 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
 
   const reasons = [];
   const seen = { c: `${cText} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove };
-  reasons.push(onFloor ? because("cutoff", "Cut-off {c}: the low end of the body's grades, above the detection floor ({p} % of the sampled length is above it, in {h} holes).", seen) // TASKS.csv #5576
-    : because("cutoff", "Cut-off {c}: where these grades split best into a low background and a higher group ({p} % of the sampled length is above it, in {h} holes).", seen));
+  reasons.push(onFloor ? because("cutoff", "Cut-off {c}: the low end of the body's grades, above the detection floor ({p} % of the sampled length above, {h} holes).", seen) // TASKS.csv #5576
+    : because("cutoff", "Cut-off {c}: the best split of background from higher grades ({p} % of the sampled length above, {h} holes).", seen));
   if (floor) notes.push(say("{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.", { p: fmtNum(100 * floor.share, { maximumFractionDigits: 0 }), f: `${fmtNum(floor.floor, { maximumSignificantDigits: 3 })} ${unit}`.trim() }));
   const edge = edgeSharpness(pts, cutoff), sharp = edge.sharp && (onFloor || split.clear); // #5542 — a sharp-edged body
   if (sharp) notes.push(onFloor ? say("Sharp edges: check this shell against the holes.") : say("Sharp edges: this shell is likely too large.")); // the interpolated grade fades out past the edge; cut at the body's own lower edge the shell can be too small too
@@ -170,7 +170,7 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   const { spacing } = siteSpacing(collars.filter((c) => graded.has(c?.hole_id)));
   const placedAll = pts.filter((p) => fin(p.x) && fin(p.y) && fin(p.z)).sort(byHoleDepth), placed = thin(placedAll); // #5073 — the same rows whatever the input order
   if (!(spacing > 0) || placed.length < 2) {
-    reasons.push(because("cells", "Cells {c} x {c} m and a {r} m search: GeoStrix's standard grade-shell settings, because your data didn't give a clear drill spacing (fewer than three drill sites with grades). Change them in the grade shell pane.", { c: NUMERIC_CELL_DEFAULT, r: GRADE_SHELL_SEARCH_DEFAULT }));
+    reasons.push(because("cells", "Cells {c} x {c} m, search {r} m: standard grade-shell settings, as your data give no clear drill spacing.", { c: NUMERIC_CELL_DEFAULT, r: GRADE_SHELL_SEARCH_DEFAULT }));
     return autoResult({ cutoff, sharp, cellSize: NUMERIC_CELL_DEFAULT, searchRadius: GRADE_SHELL_SEARCH_DEFAULT, fromData: false, spacing: null, blocks: null, areas: null, refit: false, shareAbove, holesAbove }, reasons, notes, problems);
   }
   // #4204 — the spacing between holes as the samples see it, when it is the smaller; the drilled ground's own size as a guard
@@ -190,12 +190,12 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
   if (thinCells) { cellSize = thinCells.cell; grid = shellBlocks(placed, cutoff, { cell: cellSize, height: thinCells.cellHeight, search: searchRadius, padM }); }
   const refit = cellSize > want;
   if (thinCells && !refit) reasons.push(because("cellSize", "Cells {c} m: the body above the cut-off is about {t} m thick.", { c: thinCells.cellHeight ? `${metres(cellSize)} x ${metres(cellSize)} x ${metres(thinCells.cellHeight)}` : trendCellM(trend, cellSize).map((v) => metres(Math.round(v * 10) / 10)).join(" x "), t: metres(thinCells.thickM) }));
-  else if (refit) reasons.push(because("cellSize", "Cells {c} x {c} m: half your {s} m drill spacing ({w} m) would need more blocks than the {b}-block budget here, so the cells are the finest that fit.", { c: metres(cellSize), s: metres(spacing), w: metres(want), b: fmtNum(budget) }));
+  else if (refit) reasons.push(because("cellSize", "Cells {c} x {c} m: the finest within {b} blocks here; half your {s} m drill spacing would need more.", { c: metres(cellSize), s: metres(spacing), w: metres(want), b: fmtNum(budget) }));
   else if (held) reasons.push(because("cellSize", "Cells {c} x {c} m: about half the {g} m between samples of neighbouring holes.", { c: metres(cellSize), g: metres(between), s: metres(spacing) })); // #4204
   else reasons.push(because("cellSize", "Cells {c} x {c} m: about half your {s} m drill spacing.", { c: metres(cellSize), s: metres(spacing) }));
   reasons.push(because("searchRadius", "Search {r} m: about three drill spacings, so each block reaches the holes round it.", { r: metres(searchRadius) }));
   if (tight && grid.blocks < 0.95 * grid.drilledBlocks) reasons.push(grid.areas === 1
-    ? because("box", "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in one area, not the {d} the drilled ground would need.", { n: fmtNum(grid.blocks), d: fmtNum(grid.drilledBlocks) })
-    : because("box", "The grid covers only the ground within the search of the grades above the cut-off: {n} blocks in {a} areas, not the {d} the drilled ground would need.", { n: fmtNum(grid.blocks), a: grid.areas, d: fmtNum(grid.drilledBlocks) }));
+    ? because("box", "Grid kept near the grades above the cut-off: {n} blocks, not {d} for all drilled ground.", { n: fmtNum(grid.blocks), d: fmtNum(grid.drilledBlocks) })
+    : because("box", "Grid kept near the grades above the cut-off: {n} blocks in {a} areas, not {d} for all drilled ground.", { n: fmtNum(grid.blocks), a: grid.areas, d: fmtNum(grid.drilledBlocks) }));
   return autoResult({ cutoff, sharp, cellSize, ...(thinCells?.cellHeight ? { cellHeight: thinCells.cellHeight } : {}), searchRadius, fromData: true, spacing, blocks: grid.blocks, areas: grid.areas, refit, shareAbove, holesAbove }, reasons, notes, problems);
 }
