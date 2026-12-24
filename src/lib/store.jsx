@@ -1494,7 +1494,7 @@ export function StoreProvider({ children }) {
     }
     if (res.ok) { wrote = res.filePath || null; savedInto(tabId, taken, res.filePath, keptTitle); }
     return res;
-    } finally { done(wrote || earlier); }
+    } finally { before.then((path) => done(wrote || path)); } // #5662 — never before the save ahead of this one has ended, also when this one failed early
   });
   // TASKS.csv #4639 / #4640 — what a finished save does: to the tab it was taken from, marked saved only if nothing changed in it since
   const savedInto = (tabId, taken, filePath, keptTitle) => {
