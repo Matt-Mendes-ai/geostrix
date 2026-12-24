@@ -73,10 +73,10 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const roomAt = (lo, hi) => {
     const hs = (W - 2 * PAD) / (hi - lo), vs = hs * vExag;
     let z0 = minZ, z1 = maxZ;
-    if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) z1 = rawTop + fs(40) / vs;
+    if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) z1 = rawTop + (holes.length > 8 && data.points?.length ? 230 * ts : fs(40)) / vs;
     if (!Number.isFinite(section.zBottom)) {
       z0 -= fs(34) / vs; // the depth written past the deepest hole
-      if (holes.length > 3 && (data.points?.length || 0) > 0) z0 = Math.min(z0, z1 - (520 * ts) / vs); // and room for the boxes
+      if (holes.length > 3 && (data.points?.length || 0) > 0) z0 = Math.min(z0, z1 - (380 * ts) / vs); // and room for the boxes
     }
     const ph = Math.max(Math.round(260 * ts), Math.round((z1 - z0) * vs));
     const at = ([l, v]) => [PAD + (l - lo) * hs, HEAD + ph - (v - z0) * vs];
@@ -171,8 +171,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const clipGround = elevationProfile?.length > 1 ? str([[frame.x, frame.y + frame.h], [frame.x, sz(ground(minL))], ...elevationProfile.filter((p) => p.d > minL && p.d < maxL).map((p) => [sx(p.d), sz(p.z)]), [frame.x + frame.w, sz(ground(maxL))], [frame.x + frame.w, frame.y + frame.h]]) : null;
 
   const depthAt = (h) => { const e = h.pts[h.pts.length - 1], f = h.pts[h.pts.length - 2], d = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1, u = [(e[0] - f[0]) / d, (e[1] - f[1]) / d]; return { u, e, x: e[0] + u[0] * fs(20), y: e[1] + u[1] * fs(20) + fs(4) }; };
+  const snug = holes.length > 30 ? 2.2 : holes.length > 8 ? 1 : 0.7; // many holes: fewer names, none in a heap
   const written = new Set(clearLabels([
-    ...names.map((n) => { const w = n.id.length * fs(8) + 2, a = (n.ang * Math.PI) / 180, bw = Math.abs(w * Math.cos(a)) + Math.abs(fs(13) * Math.sin(a)), bh = Math.abs(w * Math.sin(a)) + Math.abs(fs(13) * Math.cos(a)); return { key: `n${n.id}`, x: n.x - bw / 2, y: n.y - fs(6) - bh / 2, w: bw * 0.7, h: bh * 0.7 }; }),
+    ...names.map((n) => { const w = n.id.length * fs(8) + 2, a = (n.ang * Math.PI) / 180, bw = Math.abs(w * Math.cos(a)) + Math.abs(fs(13) * Math.sin(a)), bh = Math.abs(w * Math.sin(a)) + Math.abs(fs(13) * Math.cos(a)); return { key: `n${n.id}`, x: n.x - bw / 2, y: n.y - fs(6) - bh / 2, w: bw * snug, h: bh * snug }; }),
     ...drawn.map((h) => { const p = depthAt(h), w = fs(40); return { key: `d${h.id}`, x: p.x - w / 2, y: p.y - fs(10), w, h: fs(13) }; }),
   ]).map((r) => r.key));
   const unnamed = names.filter((n) => !written.has(`n${n.id}`)).length;
@@ -191,7 +192,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const home = corner || { x: frame.x, y: frame.y + frame.h + 10 };
   const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
   const bpos = { x: home.x + offsetOf("titleblock")[0], y: home.y + offsetOf("titleblock")[1] };
-  const spots = placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...block, ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken, bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
+  const spots = placeBoxes(wanted, { strict: holes.length > 8, frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...block, ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken: [...taken, ...pads.map((p) => [p.x, p.y])], bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
   const omitted = bars.length - spots.size;
   const dragProps = (key) => (onMoveLabel && !printing ? {
     style: { cursor: "move", touchAction: "none" },

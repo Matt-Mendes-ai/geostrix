@@ -100,13 +100,13 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
  * (the title block, the end names); taken points along the holes (covered as little as can be). A box never covers another box or an intercept, and
  * its leader never crosses another intercept. -> Map key -> { x, y, lead: [x, y] } — an item with no such place is left out
  */
-export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [] }) {
+export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [], strict = false }) {
   const solid = bodies.flatMap(insidePoints);
   const out = new Map(), used = [...avoid];
   for (const it of [...items].sort((a, b) => a.y - b.y)) {
     let best = null;
     const column = [...out.values()].map((p) => p.x);
-    for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - it.w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + it.w <= it.x - 22))]) for (const dy of [...[0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3].map((k) => k * it.h), 180, 260, 340, -180, -260]) {
+    for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - it.w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + it.w <= it.x - 22))]) for (const dy of [...[0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3].map((k) => k * it.h), 180, 260, 340, -130, -180, -220, -260, -320]) {
       const box = { x, y: it.y - it.h / 2 + dy, w: it.w, h: it.h }, dx = right ? x - it.x : it.x - x - it.w;
       if (box.x < frame.x || box.y < frame.y || box.x + box.w > frame.x + frame.w || box.y + box.h > frame.y + frame.h) continue;
       if (used.some((u) => overlaps(u, box))) continue;
@@ -115,7 +115,9 @@ export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [] }
       const line = densify([[it.x, it.y], lead], 5);
       if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
       const on = taken.filter((p) => inside(p, box)).length;
-      const cost = (on ? 1e5 + 6 * on : 0) + dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
+      if (on && strict) continue;
+      const crosses = taken.some(([px, py]) => Math.hypot(px - it.x, py - it.y) > 12 && line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 4));
+      const cost = (on ? 1e5 + 6 * on : 0) + (crosses ? 60 : 0) + dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
       if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
     }
     if (!best) continue;
