@@ -147,8 +147,9 @@ export default function BlockCalculatorModal({ onClose }) {
         {result && (
           <div style={{ fontSize: "var(--font-size-sm)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 9px", marginBottom: 12, lineHeight: 1.5 }}>
             <div>{result.cells.length ? tr(result.blocks === 1 ? "1 block calculated; value {mean}." : "{blocks} blocks calculated; mean {mean}, from {min} to {max}.", { blocks: result.blocks.toLocaleString(), mean: fmt(mean) + unitSuffix, min: fmt(rampOf(result.cells).min) + unitSuffix, max: fmt(rampOf(result.cells).max) + unitSuffix } /* #3607 (7): with its unit */) : tr("No block got a value.")}</div>
-            {result.missing > 0 && <div>{tr(result.missing === 1 ? "1 block left out: a model the formula reads has no value there." : "{n} blocks left out: a model the formula reads has no value there.", { n: result.missing.toLocaleString() })}</div>}
-            {result.blank > 0 && <div>{tr(result.blank === 1 ? "1 block left out: the formula gives no number there (e.g. a division by zero)." : "{n} blocks left out: the formula gives no number there (e.g. a division by zero).", { n: result.blank.toLocaleString() })}</div>}
+            {result.missing > 0 && <div>{tr(result.missing === 1 ? "1 block left out: a model has no value there." : "{n} blocks left out: a model has no value there.", { n: result.missing.toLocaleString() })}</div>}
+            {result.repeated > 0 && <div>{tr("{n} repeated block(s) counted once.", { n: result.repeated.toLocaleString() })}</div>}{/* #5549 */}
+            {result.blank > 0 && <div>{tr(result.blank === 1 ? "1 block left out: no number there (e.g. division by zero)." : "{n} blocks left out: no number there (e.g. division by zero).", { n: result.blank.toLocaleString() })}</div>}
             {added && <div style={{ color: "var(--color-success-text)" }}>{tr("Added \"{name}\". It is a snapshot: it does not change when its inputs do.", { name: added })}</div>}
           </div>
         )}

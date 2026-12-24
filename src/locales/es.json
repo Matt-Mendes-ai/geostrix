@@ -3511,10 +3511,10 @@
   "1 block calculated; value {mean}.": "1 bloque calculado; valor {mean}.",
   "{blocks} blocks calculated; mean {mean}, from {min} to {max}.": "{blocks} bloques calculados; media {mean}, de {min} a {max}.",
   "No block got a value.": "Ningún bloque recibió un valor.",
-  "1 block left out: a model the formula reads has no value there.": "1 bloque omitido: un modelo que lee la fórmula no tiene valor allí.",
-  "{n} blocks left out: a model the formula reads has no value there.": "{n} bloques omitidos: un modelo que lee la fórmula no tiene valor allí.",
-  "1 block left out: the formula gives no number there (e.g. a division by zero).": "1 bloque omitido: la fórmula no da un número allí (p. ej. una división por cero).",
-  "{n} blocks left out: the formula gives no number there (e.g. a division by zero).": "{n} bloques omitidos: la fórmula no da un número allí (p. ej. una división por cero).",
+  "1 block left out: a model has no value there.": "1 bloque omitido: un modelo que lee la fórmula no tiene valor allí.",
+  "{n} blocks left out: a model has no value there.": "{n} bloques omitidos: un modelo que lee la fórmula no tiene valor allí.",
+  "1 block left out: no number there (e.g. division by zero).": "1 bloque omitido: la fórmula no da un número allí (p. ej. una división por cero).",
+  "{n} blocks left out: no number there (e.g. division by zero).": "{n} bloques omitidos: la fórmula no da un número allí (p. ej. una división por cero).",
   "Added \"{name}\". It is a snapshot: it does not change when its inputs do.": "Se agregó \"{name}\". Es una instantánea: no cambia cuando cambian sus entradas.",
   "Calculating…": "Calculando…",
   "State the unit of the new value first": "Indique primero la unidad del nuevo valor",
@@ -17425,5 +17425,6 @@
   "{n} block(s) listed twice with different values (first at {p}): no tonnage.": "{n} bloque(s) aparecen dos veces con valores distintos (el primero en {p}): sin tonelaje.",
   "{n} repeated block(s) counted once.": "{n} bloque(s) repetido(s) contados una vez.",
   "{n} with two densities count as none.": "{n} con dos densidades cuentan como ninguna.",
-  "The angle is logged over {c} of the {l} m of those intercepts.": "El ángulo está registrado en {c} de los {l} m de esos interceptos."
+  "The angle is logged over {c} of the {l} m of those intercepts.": "El ángulo está registrado en {c} de los {l} m de esos interceptos.",
+  "{n} block(s) listed twice with different values (first at {p}).": "{n} bloque(s) aparecen dos veces con valores distintos (el primero en {p})."
 }

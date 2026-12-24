@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { repeatedBlocks, blockAt } from "../src/lib/repeatedBlocks.js";
 import { blockModelCellsFromRows, importBlockModelAttrs } from "../src/lib/blockModelCsv.js";
 import { gradeTonnageTable } from "../src/lib/gradeTonnage.js";
+import { blockCalc } from "../src/lib/blockCalc.js";
 import { densityFromModel } from "../src/lib/densityFromModel.js";
 
 const map = { x: "X", y: "Y", z: "Z", dx: "DX", dy: "DY", dz: "DZ" };
@@ -43,4 +44,13 @@ test("200,000 blocks with one repeat are read in well under a second", () => {
   const cells = []; for (let i = 0; i < 200000; i++) cells.push({ x: 500000 + 10 * (i % 100), y: 6e6 + 10 * (Math.floor(i / 100) % 100), z: 5 * Math.floor(i / 10000), dx: 10, dy: 10, dz: 5, value: i });
   assert.equal(repeatedBlocks(cells), null); cells.push({ ...cells[777] });
   const t = performance.now(), r = repeatedBlocks(cells); assert.deepEqual([r.same, r.differ, r.cells.length], [1, 0, 200000]); assert.ok(performance.now() - t < 2000);
+});
+
+test("the Block calculator: a repeated block once, and no result when its rows differ, with one model or two", async () => {
+  const b = (x, value) => ({ x, y: 5, z: 5, dx: 10, dy: 10, dz: 10, value }), cu = [b(5, 1), b(15, 2), b(25, 3)], au = { name: "Au", cells: [b(5, 10), b(15, 20), b(25, 30)] }, m = (cells) => ({ name: "Cu", cells });
+  for (const [f, more] of [["Cu * 2", []], ["Cu + Au", [{ var: "Au", model: au }]]]) {
+    const plain = await blockCalc([{ var: "Cu", model: m(cu) }, ...more], f), twice = await blockCalc([{ var: "Cu", model: m([...cu, b(15, 2)]) }, ...more], f);
+    assert.deepEqual([plain.repeated, twice.repeated, twice.missing], [0, 1, 0]); assert.deepEqual(twice.cells, plain.cells);
+    for (const cells of [[...cu, b(15, 9)], [b(15, 9), ...cu]]) await assert.rejects(blockCalc([{ var: "Cu", model: m(cells) }, ...more], f), /Cu: 1 block\(s\) listed twice with different values \(first at 15, 5, 5\)\./);
+  }
 });

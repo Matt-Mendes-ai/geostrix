@@ -3511,10 +3511,10 @@
   "1 block calculated; value {mean}.": "1 bloc calculé; valeur {mean}.",
   "{blocks} blocks calculated; mean {mean}, from {min} to {max}.": "{blocks} blocs calculés; moyenne {mean}, de {min} à {max}.",
   "No block got a value.": "Aucun bloc n'a reçu de valeur.",
-  "1 block left out: a model the formula reads has no value there.": "1 bloc omis : un modèle lu par la formule n'y a pas de valeur.",
-  "{n} blocks left out: a model the formula reads has no value there.": "{n} blocs omis : un modèle lu par la formule n'y a pas de valeur.",
-  "1 block left out: the formula gives no number there (e.g. a division by zero).": "1 bloc omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
-  "{n} blocks left out: the formula gives no number there (e.g. a division by zero).": "{n} blocs omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
+  "1 block left out: a model has no value there.": "1 bloc omis : un modèle lu par la formule n'y a pas de valeur.",
+  "{n} blocks left out: a model has no value there.": "{n} blocs omis : un modèle lu par la formule n'y a pas de valeur.",
+  "1 block left out: no number there (e.g. division by zero).": "1 bloc omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
+  "{n} blocks left out: no number there (e.g. division by zero).": "{n} blocs omis : la formule n'y donne pas de nombre (p. ex. une division par zéro).",
   "Added \"{name}\". It is a snapshot: it does not change when its inputs do.": "« {name} » ajouté. C'est un instantané : il ne change pas quand ses entrées changent.",
   "Calculating…": "Calcul…",
   "State the unit of the new value first": "Indiquez d'abord l'unité de la nouvelle valeur",
@@ -17425,5 +17425,6 @@
   "{n} block(s) listed twice with different values (first at {p}): no tonnage.": "{n} bloc(s) figurent deux fois avec des valeurs différentes (le premier en {p}) : pas de tonnage.",
   "{n} repeated block(s) counted once.": "{n} bloc(s) répété(s) comptés une fois.",
   "{n} with two densities count as none.": "{n} avec deux densités comptent comme sans densité.",
-  "The angle is logged over {c} of the {l} m of those intercepts.": "L'angle est relevé sur {c} des {l} m de ces intersections."
+  "The angle is logged over {c} of the {l} m of those intercepts.": "L'angle est relevé sur {c} des {l} m de ces intersections.",
+  "{n} block(s) listed twice with different values (first at {p}).": "{n} bloc(s) figurent deux fois avec des valeurs différentes (le premier en {p})."
 }

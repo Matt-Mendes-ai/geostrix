@@ -8,6 +8,7 @@ import { isGeomlSpread } from "./blockModelExport.js"; // TASKS.csv #5345
 import { compileCalc } from "./calcExpr.js";
 import { blockModelLattice } from "./estimationMeta.js";
 import { sameLattice } from "./densityFromModel.js";
+import { repeatedBlocks, blockAt } from "./repeatedBlocks.js"; // TASKS.csv #5549
 import { t as tr } from "./i18n.js";
 
 const RESERVED = new Set(["and", "or", "not", "if"]);
@@ -73,7 +74,16 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
   const fn = compileCalc(formula, vars);
   const read = formulaVars(formula, vars);
   if (!read.length) throw new Error(tr("The formula reads no block model: use the names listed beside the models."));
-  const used = inputs.filter((x) => read.includes(x.var));
+  const given = inputs.filter((x) => read.includes(x.var));
+  // TASKS.csv #5549 — a block an older model lists twice: once when the rows agree; when they do not, no result (the last one read was taken)
+  let repeated = 0;
+  const used = given.map((x) => {
+    const r = repeatedBlocks(x.model.cells);
+    if (r?.differ) throw new Error(tr("{name}: {why}", { name: x.model.name, why: tr("{n} block(s) listed twice with different values (first at {p}).", { n: r.differ.toLocaleString(), p: blockAt(r.at) }) }));
+    if (!r) return x;
+    repeated += r.same;
+    return { ...x, model: { ...x.model, cells: r.cells } };
+  });
   const L = blockModelLattice(inputs[0].model) || blockModelLattice(used[0].model);
   // TASKS.csv #3852 (#3809) — one model off a lattice, alone: each of its blocks as it is (1 / x of a conductivity model on a UBC mesh with two cell heights)
   if (!L && used.length === 1) {
@@ -95,7 +105,7 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
       if (c.fromLog > 0) out.fromLog = c.fromLog;
       cells.push(out);
     }
-    return { cells, read, blocks: cells.length, missing: 0, blank };
+    return { cells, read, blocks: cells.length, missing: 0, blank, repeated };
   }
   for (const x of used) { const why = joinRefusal(L, x.model); if (why) throw new Error(tr("{name}: {why}", { name: x.model.name, why })); }
   const { dx, dy, dz, ox, oy, oz } = L;
@@ -134,7 +144,7 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
     }
     await step(++n);
   }
-  return { cells, read, blocks: cells.length, missing: union.size - all, blank };
+  return { cells, read, blocks: cells.length, missing: union.size - all, blank, repeated };
 }
 
 const SUPPORT_RANK = { unsupported: 0, extrapolated: 1, interpolated: 2 }; // estimation.js SUPPORT_CODES
