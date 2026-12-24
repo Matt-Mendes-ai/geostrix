@@ -308,7 +308,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
             <circle cx={b.x} cy={b.y} r="2.6" fill={INK} />
             <rect x={x} y={y} width={b.w} height={b.h} fill="#ffffff" stroke={INK} strokeWidth="1" />
             <text x={x + 8} y={y + fs(15)} fontSize={fs(12)} fontWeight="700" fill={INK}>{b.id}</text>
-            {b.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i ? HIGH : "#1a2028"}>{l}</text>)}
+            {b.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i && !(crowded && i === 1) /* a wrapped line keeps the colour of the one it continues */ ? HIGH : "#1a2028"}>{l}</text>)}
           </g>
         );
       })}
