@@ -58,6 +58,7 @@ test("a run started in one project goes on, is not shown in the next one, and it
   runs.length = 0;
   const t = await twoProjects();
   await t.find();
+  assert.equal(t.v.s.runningJobs().length, 1, "named to a change of language (#5465), which asks before it mounts the app again");
   assert.equal(t.busy(), true);
   await t.show(t.Bt);
   assert.equal(t.busy(), false);
