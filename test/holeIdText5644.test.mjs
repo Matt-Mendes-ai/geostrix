@@ -2,11 +2,11 @@
 // domains, surveys, caps, variogram pairs. GeoStrix's imports make text, so only a file written elsewhere holds numbers: made text as it opens.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fieldsFromPayload, TABLE_FIELDS } from "../src/lib/projectFields.js";
+import { fieldsFromPayload } from "../src/lib/projectFields.js";
 import { compactTable } from "../src/lib/compactTable.js";
-import { tableFromCompact } from "../src/lib/rowTableBuild.js";
-import { colOf, cellOf, isTable } from "../src/lib/rowTable.js";
 import { classifyQAQCRow } from "../src/lib/qaqc.js";
+import { holeNamesAsText } from "../src/lib/holeNameText.js";
+import { mount, fake, reset } from "./helpers/saveHarness.mjs";
 
 const row = (hole_id) => ({ hole_id, from: 0, to: 1, code: "BAS", values: {} });
 const foreign = () => ({
@@ -19,7 +19,7 @@ const foreign = () => ({
 });
 
 test("numbers become text wherever a hole is named; 1 and 001 stay two holes, other numbers stay numbers", () => {
-  const out = fieldsFromPayload(foreign());
+  const out = fieldsFromPayload(holeNamesAsText(foreign()));
   assert.deepEqual(out.collars.map((c) => c.hole_id), ["1", "001"]);
   assert.deepEqual([out.survey[0].hole_id, out.layers.lithology[0].hole_id, out.customLayers[0].rows[0].hole_id], ["1", "1", "1"]);
   assert.deepEqual(out.assays.map((a) => [a.hole_id, a.from]), [["1", 0], ["001", 0]]);
@@ -30,27 +30,39 @@ test("numbers become text wherever a hole is named; 1 and 001 stay two holes, ot
 test("a packed table with numbers, and a project of text names, which is not rebuilt", () => {
   const packed = foreign();
   packed.assays = compactTable(Array.from({ length: 3000 }, (_, i) => row(1 + (i % 3))));
-  const out = fieldsFromPayload(packed);
+  const out = fieldsFromPayload(holeNamesAsText(packed));
   assert.deepEqual([out.assays.length, out.assays[0].hole_id, out.assays[2].hole_id], [3000, "1", "3"]);
   const text = { ...foreign(), collars: [{ hole_id: "1" }], survey: [], assays: [row("1")], layers: {}, customLayers: [], sections: [] };
-  const same = fieldsFromPayload(text);
-  assert.equal(same.collars[0], text.collars[0]);
-  assert.equal(same.assays[0], text.assays[0]);
-});
-
-test("a column table keeps its columns: only the hole names change", () => {
-  TABLE_FIELDS.add("assays");
-  try {
-    const stored = compactTable(Array.from({ length: 3000 }, (_, i) => row(5 + (i % 2))));
-    assert.ok(tableFromCompact);
-    const out = fieldsFromPayload({ ...foreign(), assays: stored });
-    assert.ok(isTable(out.assays));
-    assert.deepEqual([cellOf(colOf(out.assays, "hole_id"), 0), cellOf(colOf(out.assays, "hole_id"), 1), cellOf(colOf(out.assays, "from"), 0)], ["5", "6", 0]);
-  } finally { TABLE_FIELDS.clear(); }
+  assert.equal(holeNamesAsText(text), text);
 });
 
 // lib/qaqc.js reads the name as text: a number threw there, and the report and every QA/QC step stopped
 test("QA/QC by name reads the rows of such a file, hole 0 included", () => {
-  const out = fieldsFromPayload({ ...foreign(), assays: [row(0), row(7)] });
+  const out = fieldsFromPayload(holeNamesAsText({ ...foreign(), assays: [row(0), row(7)] }));
   assert.deepEqual(out.assays.map((a) => [a.hole_id, classifyQAQCRow(a, undefined, new Set())]), [["0", "regular"], ["7", "regular"]]);
+});
+
+// through the store: the two ways a file from elsewhere gets in
+test("an opened file: the names are text in the project", async () => {
+  reset();
+  const m = await mount();
+  try {
+    await m.run(async () => { await m.s.openProject({ ok: true, filePath: "C:/p/E.geostrix.json", name: "E.geostrix.json", content: JSON.stringify({ ...foreign(), assays: compactTable(Array.from({ length: 3000 }, (_, i) => row(1 + (i % 2)))) }) }); }, 300);
+    assert.deepEqual([m.s.collars.map((c) => c.hole_id), m.s.assays.length, m.s.assays[1].hole_id, m.s.layers.lithology[0].hole_id], [["1", "001"], 3000, "2", "1"]);
+  } finally { await m.unmount(); }
+});
+
+test("a recovery copy: the names are text in the open project and in another tab's packed tables", async () => {
+  reset();
+  const other = { ...foreign(), assays: compactTable(Array.from({ length: 3000 }, (_, i) => row(1 + (i % 2)))) };
+  fake.autosave = JSON.stringify({ ...foreign(), backgroundTabs: [{ name: "Other", payload: other }] });
+  const m = await mount();
+  try {
+    let found;
+    await m.run(async () => { found = await m.s.checkAutosave(); }, 300);
+    await m.run(() => m.s.restoreAutosave(found.data), 300);
+    assert.deepEqual(m.s.collars.map((c) => c.hole_id), ["1", "001"]);
+    await m.run(() => m.s.switchToTab(m.s.workspaceTabs.find((t) => t.name === "Other").id), 300);
+    assert.deepEqual([m.s.collars.map((c) => c.hole_id), m.s.assays.length, m.s.assays[1].hole_id], [["1", "001"], 3000, "2"]);
+  } finally { await m.unmount(); }
 });

@@ -1731,7 +1731,7 @@ export function StoreProvider({ children }) {
       const lazy = await saveLazy(), check = lazy.checkProjectFile(data); // TASKS.csv #342
       if (!check.ok) return { ok: false, error: check.error };
       if (check.newer && !await askConfirm(tr("This project was saved by a newer GeoStrix (file format {newer}; this version reads up to {reads}). What that version added will not be shown, and saving it here would remove it from the file for good.\n\nOpen it anyway? (Update GeoStrix to keep everything.)", { newer: check.newer, reads: PROJECT_VERSION }))) return { ok: false, cancelled: true };
-      data = await expandPayloadSliced(lazy.withoutBadCounts(data)); // #4686; TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
+      data = await expandPayloadSliced(lazy.holeNamesAsText(lazy.withoutBadCounts(data))); // #4686; #5644; TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
       // #4742 — opens go one at a time, each on the tabs the one before has rendered
       const turn = openTurnRef.current.then(async () => {
         if (!tabOfFile(res.filePath) && !(await leaveProjectWindows())) return { ok: false, cancelled: true }; // #5435 (a file already open: switchToTab asks)
