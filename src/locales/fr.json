@@ -17484,5 +17484,7 @@
   "Layout export": "Export de la mise en page",
   "Cell height {h} m: level body, about {t} m thick.": "Hauteur de cellule {h} m : corps horizontal, d'environ {t} m d'épaisseur.",
   "x / y look like degrees, not metres.": "x / y ressemblent à des degrés, pas à des mètres.",
-  "Degrees, read as {crs}.": "Degrés, lus comme {crs}."
+  "Degrees, read as {crs}.": "Degrés, lus comme {crs}.",
+  "Collar x / y are degrees: re-import.": "Les x / y des collets sont en degrés : réimportez.",
+  "{km} km from the other collars.": "À {km} km des autres collets."
 }

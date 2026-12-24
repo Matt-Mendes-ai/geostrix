@@ -17484,5 +17484,7 @@
   "Layout export": "تصدير التخطيط",
   "Cell height {h} m: level body, about {t} m thick.": "ارتفاع الخلية {h} م: جسم أفقي بسماكة نحو {t} م.",
   "x / y look like degrees, not metres.": "تبدو x / y درجات لا أمتارًا.",
-  "Degrees, read as {crs}.": "درجات، تُقرأ على أنها {crs}."
+  "Degrees, read as {crs}.": "درجات، تُقرأ على أنها {crs}.",
+  "Collar x / y are degrees: re-import.": "قيم x / y للفوهات درجات: أعد الاستيراد.",
+  "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى."
 }
