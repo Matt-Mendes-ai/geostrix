@@ -17564,5 +17564,6 @@
   "{n} more not boxed": "{n} más sin cuadro",
   "{a} and {b} cross: not filled": "{a} y {b} se cruzan: sin relleno",
   "To the edge": "Hasta el borde",
-  "{v} from {m}": "{v} desde {m}"
+  "{v} from {m}": "{v} desde {m}",
+  "{n} hole names not written": "{n} nombres de sondajes sin escribir"
 }

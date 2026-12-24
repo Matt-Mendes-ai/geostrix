@@ -17564,5 +17564,6 @@
   "{n} more not boxed": "{n} autres sans encadré",
   "{a} and {b} cross: not filled": "{a} et {b} se croisent : pas de remplissage",
   "To the edge": "Jusqu’au bord",
-  "{v} from {m}": "{v} à partir de {m}"
+  "{v} from {m}": "{v} à partir de {m}",
+  "{n} hole names not written": "{n} noms de sondages non écrits"
 }

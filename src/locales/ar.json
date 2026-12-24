@@ -17564,5 +17564,6 @@
   "{n} more not boxed": "{n} أخرى بلا مربع",
   "{a} and {b} cross: not filled": "{a} و{b} يتقاطعان: بلا تعبئة",
   "To the edge": "إلى الحافة",
-  "{v} from {m}": "{v} من {m}"
+  "{v} from {m}": "{v} من {m}",
+  "{n} hole names not written": "{n} أسماء حفر غير مكتوبة"
 }

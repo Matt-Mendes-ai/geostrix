@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges, nameSpot } from "../src/lib/sectionReport.js";
+import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges, nameSpot, clearLabels } from "../src/lib/sectionReport.js";
 
 test("ends named by direction, round marks", () => {
   assert.deepEqual([compassName(70), compassName(250), compassName(-5)], ["ENE", "WSW", "N"]);
@@ -85,4 +85,8 @@ test("a unit's name sits inside its shape, off the holes, turned where it only f
   assert.ok(Math.abs(got.x - 100) > 40 || Math.abs(got.y - 50) > 7);
   assert.equal(nameSpot([[[0, 0], [30, 0], [30, 200], [0, 200]]], 80, 14).turn, -90);
   assert.equal(nameSpot([[[0, 0], [10, 0], [10, 10]]], 80, 14), null);
+});
+
+test("crowded labels: each kept only clear of those before it", () => {
+  assert.deepEqual(clearLabels([{ k: 1, x: 0, y: 0, w: 10, h: 5 }, { k: 2, x: 5, y: 1, w: 10, h: 5 }, { k: 3, x: 20, y: 0, w: 10, h: 5 }]).map((r) => r.k), [1, 3]);
 });

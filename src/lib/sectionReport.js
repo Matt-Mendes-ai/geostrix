@@ -104,15 +104,15 @@ export function placeBoxes(items, { frame, avoid = [], taken = [], bodies = [] }
   for (const it of [...items].sort((a, b) => a.y - b.y)) {
     let best = null;
     const column = [...out.values()].map((p) => p.x);
-    for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - it.w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + it.w <= it.x - 22))]) for (const k of [0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3]) {
-      const box = { x, y: it.y - it.h / 2 + k * it.h, w: it.w, h: it.h }, dx = right ? x - it.x : it.x - x - it.w;
+    for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - it.w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + it.w <= it.x - 22))]) for (const dy of [...[0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3].map((k) => k * it.h), 180, 260, 340, -180, -260]) {
+      const box = { x, y: it.y - it.h / 2 + dy, w: it.w, h: it.h }, dx = right ? x - it.x : it.x - x - it.w;
       if (box.x < frame.x || box.y < frame.y || box.x + box.w > frame.x + frame.w || box.y + box.h > frame.y + frame.h) continue;
       if (used.some((u) => overlaps(u, box))) continue;
       if (items.some((o) => o.bar.some((p) => inside(p, box))) || solid.some((p) => inside(p, box))) continue;
       const lead = [right ? box.x : box.x + box.w, Math.max(box.y + 6, Math.min(box.y + box.h - 6, it.y))];
       const line = densify([[it.x, it.y], lead], 5);
       if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
-      const cost = dx + Math.abs(k) * it.h + 6 * taken.filter((p) => inside(p, box)).length - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
+      const cost = dx + Math.abs(dy) + 6 * taken.filter((p) => inside(p, box)).length - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
       if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
     }
     if (!best) continue;
@@ -230,4 +230,10 @@ export function nameSpot(rings, tw, th, taken = []) {
     if (best && best.cost < 1000) break;
   }
   return best && best.cost < 2000 && !taken.some((p) => inside(p, { x: best.x - best.tw / 2, y: best.y - best.th / 2, w: best.tw, h: best.th })) ? best : null;
+}
+
+// labels in the order given, each kept only where it covers none kept before it (a crowded pad cannot name every hole)
+export function clearLabels(labels) {
+  const kept = [];
+  return labels.filter((r) => !kept.some((k) => overlaps(k, r, 1)) && kept.push(r));
 }
