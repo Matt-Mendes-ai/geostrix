@@ -1383,7 +1383,8 @@ export function makeImportPipeline(ctx, h) {
     if (queue.gone?.(!(queue.length || assayHandoffRef.current.length || queue.xyz))) { dropQueue(); return; } // #5436
     const file = queue.shift();
     if (!file) sampleLithOnly.end(); // TASKS.csv #4039 — the sample's own tables are in: the user's imports show their layers as before
-    if (!file) { handOverXyz(queue.xyz, assayHandoffRef.current.length > 0); queue.xyz = null; importActiveRef.current = false; batchRowsRef.current = null; buildDefer?.release?.() /* #3544: the held build runs once */; busyUntilQuiet(setTaskProgress, tr("Drawing the imported data…")) /* #3539: until the builds the commits started are done (was cleared at once) */; importQueueTotalRef.current = 0; queueSummary(); /* #3071 */ handOverAssays(); reportDeferredAssumed(); return; } // #1350; #3535
+    if (!file && queue.xyz) { handOverXyz(queue.xyz, assayHandoffRef.current.length > 0); queue.xyz = null; } // #5694
+    if (!file) { importActiveRef.current = false; batchRowsRef.current = null; buildDefer?.release?.() /* #3544: the held build runs once */; busyUntilQuiet(setTaskProgress, tr("Drawing the imported data…")) /* #3539: until the builds the commits started are done (was cleared at once) */; importQueueTotalRef.current = 0; queueSummary(); /* #3071 */ handOverAssays(); reportDeferredAssumed(); return; } // #1350; #3535
     const total = importQueueTotalRef.current || importQueueRef.current.length + 1;
     // TASKS.csv #3544 — a drop of two or more files: the 3D View builds once, after the last (it was built after each commit: on the Macpass
     // sample five builds, every hole desurveyed twice). A single file builds at once, as before. Each file restarts the hold's 30 s guard.
