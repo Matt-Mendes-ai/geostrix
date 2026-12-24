@@ -4,6 +4,11 @@ import { pathToFileURL } from "node:url";
 
 const RAD = Math.PI / 180;
 export const SEEDS = 20;
+// Second run (Main, committed before it): new seeds for every case, from FIRST_SEED. A crossing case counts only if BOTH veins have the
+// detector's own minimum (4 intercepts from 3 holes), else the next seed is drawn and the passed-over ones are reported. Same marks,
+// detector ca6cd8139. If a mark fails again there is no third run.
+export const FIRST_SEED = 101, VEIN_MIN = 4, VEIN_HOLES = 3;
+export const bothDrilled = (points) => [0, 1].every((v) => { const p = points.filter((q) => q.vein === v); return p.length >= VEIN_MIN && new Set(p.map((q) => q.holeId)).size >= VEIN_HOLES; });
 // Marks: crossing at 45 / 60 / 90 degrees flagged in AT LEAST 18 of 20; each single-vein, faulted and parallel case flagged in AT MOST 1;
 // 30 degrees is reported only.
 export const MARKS = { cross30: null, cross45: { min: 18 }, cross60: { min: 18 }, cross90: { min: 18 }, flat: { max: 1 }, noisy: { max: 1 }, rolling: { max: 1 }, faulted: { max: 1 }, parallel: { max: 1 } };
@@ -35,7 +40,7 @@ export function drill(name, seed) {
   const points = [];
   for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
     const collar = [87 + (i - 3) * 40 + 10 * (r.u() - 0.5), (j - 3) * 40 + 10 * (r.u() - 0.5), 150], holeId = `H${i}-${j}`;
-    for (const v of veins) {
+    for (const [vein, v] of veins.entries()) {
       const along = dot(v.n, DIR);
       if (Math.abs(along) < 0.17) continue; // the hole runs along the vein
       const t = dot(v.n, v.c.map((c, k) => c - collar[k])) / along;
@@ -43,7 +48,7 @@ export function drill(name, seed) {
       const p = collar.map((c, k) => c + DIR[k] * t);
       if (Math.hypot(p[0] - v.c[0], p[1] - v.c[1], p[2] - v.c[2]) > REACH) continue;
       const off = v.shift(p) + v.noise * r.n(), q = p.map((c, k) => c + v.n[k] * off);
-      points.push({ x: q[0], y: q[1], z: q[2], holeId });
+      points.push({ x: q[0], y: q[1], z: q[2], holeId, vein });
     }
   }
   return { points, meanThickness: T };
@@ -53,11 +58,16 @@ async function main() {
   const { twoVeins } = await import("../../src/lib/twoVeins.js");
   let failed = 0;
   for (const [name, mark] of Object.entries(MARKS)) {
-    let flagged = 0, n = 0;
-    for (let seed = 1; seed <= SEEDS; seed++) { const d = drill(name, seed); n += d.points.length; if (twoVeins(d.points, { meanThickness: d.meanThickness })) flagged++; }
+    let flagged = 0, n = 0, counted = 0, passed = 0;
+    for (let seed = FIRST_SEED; counted < SEEDS && seed < FIRST_SEED + 1000; seed++) {
+      const d = drill(name, seed);
+      if (name.startsWith("cross") && !bothDrilled(d.points)) { passed++; continue; }
+      counted++; n += d.points.length; if (twoVeins(d.points, { meanThickness: d.meanThickness })) flagged++;
+    }
+    if (counted < SEEDS) throw new Error(`${name}: only ${counted} seeds counted`);
     const pass = !mark || (mark.min != null ? flagged >= mark.min : flagged <= mark.max);
     if (!pass) failed++;
-    console.log(`${name.padEnd(9)} flagged ${String(flagged).padStart(2)}/${SEEDS}  mean intercepts ${Math.round(n / SEEDS)}  ${!mark ? "reported only" : `mark ${mark.min != null ? ">= " + mark.min : "<= " + mark.max}: ${pass ? "PASS" : "FAIL"}`}`);
+    console.log(`${name.padEnd(9)} flagged ${String(flagged).padStart(2)}/${SEEDS}  mean intercepts ${Math.round(n / SEEDS)}  passed over ${passed}  ${!mark ? "reported only" : `mark ${mark.min != null ? ">= " + mark.min : "<= " + mark.max}: ${pass ? "PASS" : "FAIL"}`}`);
   }
   console.log(failed ? `${failed} mark(s) failed` : "every mark passed");
 }

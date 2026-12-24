@@ -19,3 +19,17 @@ rolling, faulted (offset 5 to 28 m) and parallel pairs flagged in 1 at most. 30 
 code with 8 or more intercepts is run, and each flag is read against its logs before the warning ships.
 
 **Limits.** A tight fold missed by the fold test reads the same as two veins, which is why it asks. Fewer than 8 intercepts: nothing said.
+
+## First run (seeds 1-20, detector ca6cd8139)
+
+Flagged of 20: crossing 30 degrees 20, 45 20, 60 18, **90 11 (mark 18: failed)**; flat, noisy, rolling, faulted and parallel 0.
+Reason, checked: in 9 of the 90 degree seeds the made-up second vein ran along the holes and had no intercept; all 11 where it was
+drilled were flagged. The case was at fault.
+
+## Second run: the rule, fixed before running
+
+New seeds for every case (from 101). A crossing case counts only if both veins have 4 or more intercepts from 3 or more holes, else the
+next seed is drawn; the number passed over is reported per angle. 20 counted seeds per case, the same marks, the detector untouched.
+If a mark fails again there is no third run.
+
+"Show none of its sheets" is left out: the warning goes on the shown sheets only, and a refused sheet keeps its own message.
