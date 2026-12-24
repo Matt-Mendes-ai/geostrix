@@ -83,7 +83,7 @@ test("the CSV rows and the stats a log run is re-scored with, and the dialog sho
   assert.match(m, /const cvRun = \{ points: estPts, opts: \{ \.\.\.baseOpts,/);
   assert.match(m, /<GradeEstimationCrossVal run=\{result\.cvRun\}/);
   const c = readFileSync(new URL("../src/components/GradeEstimationCrossVal.jsx", import.meta.url), "utf8");
-  assert.match(c, /runEstimation\("crossval", run\.points, run\.opts/);
+  assert.match(c, /runEstimation\("crossval", run\.points, canRefit && refit \? \{ \.\.\.run\.opts, refitVariogram: true \} : run\.opts/);
 });
 
 test("the line never reads -0, and the CSV header's unit goes through gradeUnitLabel", () => {

@@ -1,0 +1,21 @@
+# Proposal: two crossing veins logged under one code (TASKS.csv #5587)
+
+Not tested yet. A warning only: no new solid, no automatic split.
+
+**Today.** Crossing veins come out as 2 or 3 flat parallel sheets (all 20 seeds of side 5's study). Each sheet is judged alone, so a refused
+group can sit beside a small mixed sheet that is shown (review: 8 of 32 intercepts give 64 / 116).
+
+**Recognize (intercept midpoints, per unit, not when the unit reads as folded).** Fit two planes: start from planes through three intercepts
+(a fixed-seed sample when there are many), give each intercept to the nearer, refit. Say "two veins" only when all hold: each plane has 4 or
+more intercepts from 3 or more holes; 85 % of intercepts lie within max(mean true thickness, 2 m) of their plane; the planes differ by 20
+degrees or more (so a fault offset or parallel veins never count); and the misfit is under half that of the parallel sheets. Core orientations
+in two sets, where logged, are named in the tooltip but not required.
+
+**Say.** On each sheet and its record: "Two veins under one code? Give each its own." Tooltip: the two attitudes and their hole counts.
+Where any sheet of the unit is refused as not one vein, show none of its sheets: the leftover is mixed.
+
+**Check, marks fixed before running.** Made-up, 20 seeds each: crossing at 45, 60 and 90 degrees flagged in 18 or more; single flat, noisy,
+rolling, faulted (offset 5 to 28 m) and parallel pairs flagged in 1 at most. 30 degrees is reported only. Bundled open samples: every vein
+code with 8 or more intercepts is run, and each flag is read against its logs before the warning ships.
+
+**Limits.** A tight fold missed by the fold test reads the same as two veins, which is why it asks. Fewer than 8 intercepts: nothing said.

@@ -24,7 +24,7 @@ export function crossValRows(r, { symbol = "value" } = {}) {
 // TASKS.csv #5481 — the run's settings as the CSV's header lines, so a check can be told from another and done again. run: { opts } as the check took them;
 // params: the estimate's record (composites, cap, unit, search ellipsoid).
 const WEIGHTING = { nn: "nearest composite", idw1: "inverse distance", idw2: "inverse distance squared", idw3: "inverse distance cubed", mls1: "moving least squares", ok: "ordinary kriging" };
-export function crossValSettings(run, params = {}) {
+export function crossValSettings(run, params = {}, keptFit = 0) {
   const o = run?.opts || {}, p = params || {}, t = p.searchTrend, hg = o.highGrade, v = o.method === "ok" ? o.variogram : null;
   const per = [o.minHoles > 1 ? Math.max(1, Math.ceil(o.maxSamples / o.minHoles)) : null, o.maxPerHole > 0 ? Math.floor(o.maxPerHole) : null].filter((x) => x != null); // perHoleCap's rule (estimation.js imports this file)
   return [
@@ -34,7 +34,7 @@ export function crossValSettings(run, params = {}) {
       + (p.heightsFrom ? `; heights from "${p.heightsFrom.name}" (built from every hole, the left-out one too, so the error can read low)` : "") /* #5543 */,
     `Composites: ${p.compositeLengthM ? `${p.compositeLengthM} m` : "the samples as they are"}${p.capValue != null ? `, capped at ${p.capValue}${p.unit ? ` ${p.unit}` : ""}` : ", not capped"}`,
     `Weighting: ${WEIGHTING[o.method] || o.method}${/^idw/.test(o.method) && o.lengthWeight !== false ? ", each composite by its length and coverage" : ""} | Transform: ${o.log10 ? "log10, back in data units" : "none"}`,
-    v && Number.isFinite(v.range) ? `Variogram: ${v.model}, nugget ${v.nugget}, sill ${v.sill}, range ${v.range} m. ${v.fitted ? "It was fitted once on every hole, the left-out one's composites too, so the error can read slightly low." : "It was entered, not fitted by the check."}` : null,
+    v && Number.isFinite(v.range) ? `Variogram: ${v.model}, nugget ${v.nugget}, sill ${v.sill}, range ${v.range} m. ${o.refitVariogram && v.fitted ? `These are the run's values; for the check it was fitted again without each left-out hole${keptFit > 0 ? ` (${keptFit} hole(s) kept the full fit)` : ""}.` : v.fitted ? "It was fitted once on every hole, the left-out one's composites too, so the error can read slightly low." : "It was entered, not fitted by the check."}` : null,
     v && o.drift && o.drift !== "none" ? `Drift: ${o.drift}, refitted without the left-out hole` : null,
   ].filter(Boolean);
 }
