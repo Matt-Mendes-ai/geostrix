@@ -108,6 +108,15 @@ test("#4108 the alteration halo holds every SER interval and none of the holes l
   assert.ok(chl.every((r) => mids(r).every((p) => !isPointInsideMesh(q, p))), "a CHL-only hole inside the SER halo");
 });
 
+// TASKS.csv #5616 — through the run itself: it rebuilds the vein flat with the Search given, which lost the usual rule's figure (found in the app)
+test("#5616 a long vein's record has the Search used and the usual rule's figure; a short one and a typed Search have none", async () => {
+  const cs = Array.from({ length: 183 }, (_, k) => ({ hole_id: `LV-${k}`, x: 1000 + Math.floor(k / 3) * 50, y: 2000 + (k % 3) * 50, z: TOP, azimuth: 0, dip: 90, length: 100 }));
+  const over = { collars: cs, survey: [], layers: { litho: [], alt: [], vein: cs.map((c, k) => ({ hole_id: c.hole_id, from: 60 + (k % 4) * 0.2, to: 62 + (k % 4) * 0.2, value: "LV" })) }, tracesRef: { current: cs.map((c) => traceOf(c, [])) }, veinCellSize: 0 };
+  const solid = async (o) => { const x = harness(o); return (await drive(x, () => x.runs.runVeinModel("LV"))).surfaces.find((q) => q.type === "vein_solid").params; };
+  const auto = await solid(over); assert.ok(Math.abs(auto.searchRadiusM - 150) < 0.5, String(auto.searchRadiusM)); assert.equal(auto.searchUsualM, 75);
+  assert.equal((await solid({ ...over, veinSearchRadius: 150 })).searchUsualM, undefined);
+  assert.equal(veinRun.surfaces.find((q) => q.type === "vein_solid").params.searchUsualM, undefined);
+});
 test("#4108 the vein has the dip and the true thickness built into the data", () => {
   const p = veinRun.surfaces.find((s) => s.type === "vein_solid").params;
   const dip = (Math.atan(0.1) * 180) / Math.PI;
