@@ -215,12 +215,19 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const home = corner || { x: frame.x, y: frame.y + frame.h + 10 };
   const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
   const bpos = { x: home.x + offsetOf("titleblock")[0], y: home.y + offsetOf("titleblock")[1] };
+  // TASKS.csv #5701 — no box on a collar, a written end depth or an elevation mark
+  const keepClear = [
+    ...pads.map((p) => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })),
+    ...drawn.filter((h) => written.has(`d${h.id}`)).map((h) => { const p = depthAt(h), w = `${num(h.eoh)} ${unit}`.length * fs(7) + 2; return { x: p.x - w / 2, y: p.y - fs(11), w, h: fs(14) }; }),
+    ...zMarks.flatMap((m) => [frame.x, frame.x + frame.w - fs(46)].map((x) => ({ x, y: m.y - fs(17), w: fs(46), h: fs(19) }))),
+  ];
+  const nameLines = placedNames.filter((n) => !n.collar && written.has(`n${n.id}`)).flatMap((n) => { const a = (n.ang * Math.PI) / 180, half = (n.id.length * fs(8)) / 2, mx = n.x + Math.sin(a) * fs(10), my = n.y - Math.cos(a) * fs(10); return densify([[mx - Math.cos(a) * half, my - Math.sin(a) * half], [mx + Math.cos(a) * half, my + Math.sin(a) * half]], 6); }); // #5701: covered as little as the holes
   const spots = crowded ? gridBoxes(wanted, { x: frame.x + side, width: frame.w - 2 * side, top: frame.y + fs(22), rowH, rows: rowsN })
-    : placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...block, ...placedNames.filter((n) => n.collar && written.has(`n${n.id}`)).map((n) => ({ x: n.x - n.id.length * fs(4.5), y: n.y - fs(16), w: n.id.length * fs(9), h: fs(14) })), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken: [...taken, ...pads.flatMap((p) => [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].map(([dx, dy]) => [p.x + dx, p.y + dy])), ...densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6)], bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
+    : placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...block, ...keepClear, ...placedNames.filter((n) => n.collar && written.has(`n${n.id}`)).map((n) => ({ x: n.x - n.id.length * fs(4.5), y: n.y - fs(16), w: n.id.length * fs(9), h: fs(14) })), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken: [...taken, ...nameLines, ...pads.flatMap((p) => [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].map(([dx, dy]) => [p.x + dx, p.y + dy])), ...densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6)], bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
   const omitted = bars.length - spots.size;
   const dragProps = (key) => (onMoveLabel && !printing ? {
     style: { cursor: "move", touchAction: "none" },
-    onPointerDown: (e) => { const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: offsetOf(key) }; },
+    onPointerDown: (e) => { e.preventDefault(); /* #5701 — or the drag selects the text of the boxes it passes */ const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: offsetOf(key) }; },
     onPointerMove: (e) => { const d = dragRef.current; if (d) setDrag({ key, off: [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k] }); },
     onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
@@ -239,7 +246,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   };
 
   return (
-    <svg ref={svgRef} data-section-report="" direction="ltr" fontFamily={textFont} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "#ffffff" }}>
+    <svg ref={svgRef} data-section-report="" direction="ltr" fontFamily={textFont} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "#ffffff", userSelect: onMoveLabel ? "none" : undefined }}>
       <defs>
         <clipPath id={clip}><rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} /></clipPath>
         {clipGround && <clipPath id={`${clip}Ground`}><polygon points={clipGround} /></clipPath>}

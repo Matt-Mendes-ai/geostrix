@@ -98,7 +98,9 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
 
 /**
  * Result boxes beside their intervals. items [{ key, x, y (the interval's middle), w, h, bar: [[x, y]] }] in px; frame the plot; avoid rectangles
- * (the title block, the end names); taken points along the holes (covered as little as can be). A box never covers another box or an intercept, and
+ * never covered (the title block, the names, the collars, end depths and elevation marks); taken points along the holes (covered as little as can
+ * be); bodies outlines and solids [[x, y]], stood on where there is no clear room off them, before a hole is covered (#5701: were never
+ * covered, and one box of 9 was placed). A box never covers another box or an intercept, and
  * its leader never crosses another intercept. items come best first: where they do not all fit, the weakest go until the rest do, so no box is
  * given to a result while a better one has none (one with no place even alone is passed over). -> Map key -> { x, y, lead: [x, y] }
  */
@@ -116,6 +118,7 @@ function bestFirst(items, { frame, avoid = [], taken = [], bodies = [] }) {
   }
   return new Map();
 }
+const ON_BODY = 5e4; // more than any clear place can cost, less than covering a hole
 function placeInOrder(items, { frame, avoid, taken, solid }) {
   const out = new Map(), used = [...avoid];
   for (const it of items) {
@@ -126,13 +129,15 @@ function placeInOrder(items, { frame, avoid, taken, solid }) {
       if (box.x < frame.x || box.y < frame.y || box.x + box.w > frame.x + frame.w || box.y + box.h > frame.y + frame.h) continue;
       const near = dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
       if ((best && near >= best.cost) || used.some((u) => overlaps(u, box))) continue; // no better than the one it has
-      if (items.some((o) => o.bar.some((p) => inside(p, box))) || solid.some((p) => inside(p, box))) continue;
+      if (items.some((o) => o.bar.some((p) => inside(p, box)))) continue;
+      const onBody = solid.some((p) => inside(p, box));
+      if (onBody && best && best.cost < ON_BODY) continue;
       const lead = [right ? box.x : box.x + box.w, Math.max(box.y + 6, Math.min(box.y + box.h - 6, it.y))];
       const line = densify([[it.x, it.y], lead], 5);
       if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
       const on = taken.filter((p) => inside(p, box)).length;
       const crosses = taken.some(([px, py]) => Math.hypot(px - it.x, py - it.y) > 12 && line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 4));
-      const cost = (on ? 1e5 + 6 * on : 0) + (crosses ? 60 : 0) + near;
+      const cost = (onBody ? ON_BODY : 0) + (on ? 1e5 + 6 * on : 0) + (crosses ? 60 : 0) + near;
       if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
     }
     if (!best) return out; // the list is tried again without its weakest
