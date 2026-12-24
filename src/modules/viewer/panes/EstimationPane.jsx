@@ -10,7 +10,7 @@ import MoreFold from "../../../components/MoreFold.jsx";
 import StepPane from "../../../components/StepPane.jsx";
 import { t as tr } from "../../../lib/i18n.js";
 import { Suspense } from "react";
-import { metresOnlyDialog } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresOnlyDialog } from "../../../lib/metresOnlyLazy.js"; // TASKS.csv #5334
 
 const GradeThicknessModal = retryLazy(() => import("../../../components/GradeThicknessModal.jsx"), metresOnlyDialog(() => tr("Grade × thickness"))); // TASKS.csv #2419
 

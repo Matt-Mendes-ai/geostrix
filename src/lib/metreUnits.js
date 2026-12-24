@@ -60,10 +60,6 @@ export function otherUnit(n) {
   return u === "m" ? null : u === "°" ? `${n}°` : u ? `${n} ${u}` : String(n);
 }
 
-// a tool given only in a metric project: retryLazy(() => import("./X.jsx"), metresOnly); the wrapper loads with the tool, not at the start
-export const metresOnly = (m) => import("../components/MetresOnly.jsx").then((x) => x.metresOnly(m));
-export const metresOnlyDialog = (title) => (m) => import("../components/MetresOnly.jsx").then((x) => x.metresOnlyDialog(title)(m));
-
 // TASKS.csv #5340 — the label (or hint) of distances typed across the ground, which are used in the project's unit: its own "m" reads ft. Only
 // for text whose every metre is across the ground; depths and elevations stay m.
 export const acrossLabel = (text, project) => (inFeet(project) ? String(text).replace(/(?<![\p{L}\p{N}{])[m\u0645](?![\p{L}\p{N}}])/gu, "ft") : text);

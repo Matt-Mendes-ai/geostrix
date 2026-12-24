@@ -246,7 +246,8 @@ const SectionGuideCard = lazyPart(() => import("./viewer/ViewerPartsSectionGuide
 import { sectionGuideCheck, guidePending, setGuidePending } from "../lib/sectionGuide.js";
 import { hideTraceHoles } from "../lib/viewer/traceBatch.js"; // TASKS.csv #2176
 import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #2695
-import { fig, mapUnitMetres, metresOnly, acrossLabel } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
+import { fig, mapUnitMetres, acrossLabel } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
+import { metresOnly } from "../lib/metresOnlyLazy.js";
 import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
 import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole, pointInDomain } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443

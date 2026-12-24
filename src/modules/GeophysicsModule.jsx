@@ -180,7 +180,8 @@ import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/hea
 import LineWidthSelect from "../components/LineWidthSelect.jsx"; // TASKS.csv #5230
 import FeetGridNote from "../components/FeetGridNote.jsx"; // TASKS.csv #5352
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
-import { fig, metresOnlyDialog, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { fig, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../components/MetresOnly.jsx";
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths

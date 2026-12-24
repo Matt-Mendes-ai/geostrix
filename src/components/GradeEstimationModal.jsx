@@ -91,7 +91,8 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the estimate belongs to the project it was run in
 import { DriftSelect, driftLabel } from "./GradeEstimationDrift.jsx"; // TASKS.csv #4964
 import { useMcpEstimate } from "./useMcpEstimate.js"; // TASKS.csv #3932 batch 3 — an AI app's build_grade_estimate runs this dialog
-import { fig, metresOnlyDialog } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "./MetresOnly.jsx";
 export { estimateSettingsKey };
