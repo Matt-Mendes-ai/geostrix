@@ -1764,10 +1764,10 @@ export function StoreProvider({ children }) {
       await switchToTab(tabId); await whenProjectLoaded(); await settle();
       if (autosaveTabsRef.current.activeTabId !== tabId) return false;
     }
-    const res = await saveProject();
-    if (!res.ok && (res.error || res.inUse)) (await saveLazy()).saveFailed(res, () => saveProject({ saveAs: true }));
+    const save = async (opts) => { const r = await saveProject(opts); return !r.ok && (r.error || r.inUse) ? (await saveLazy()).saveFailed(r, () => save({ saveAs: true })) : r; };
+    const res = await save(); // #5664 — with the Save As offered after a failure: saveFailed hands back what it gave, and a second failure is said too
     await settle();
-    return !!res.ok && !autosaveTabsRef.current.activeTabDirty;
+    return !!res?.ok && autosaveTabsRef.current.activeTabId === tabId && !autosaveTabsRef.current.activeTabDirty;
   });
   // Save on the app's close question: every tab with unsaved changes, one at a time. -> true: none is left unsaved
   const saveAllForClose = useLatestCallback(async () => {
