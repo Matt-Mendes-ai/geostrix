@@ -1,7 +1,7 @@
 // TASKS.csv #758 — the predicted geological map: the implicit model evaluated where the ground is, the map-view twin
 // of the #356 check against the logs. A model can fit every hole and still contradict the outcrop; this shows it.
 // Pure (no DOM, no three.js): the run evaluates the grid's nodes in the same GemPy solve (#756) and draws the raster.
-import { pointInRings } from "./mapLayers.js";
+import { unitPolygons, polygonOnTop, otherUnitUnder } from "./mapLayers.js"; // TASKS.csv #5583
 import { terrainGroundAt } from "./viewer/geomath.js"; // TASKS.csv #927 — no map nodes over the fill
 
 // Terrain nodes over `box` [xmin, ymin, xmax, ymax] (project CRS) at >= minSpacing metres, coarsened so there are at
@@ -55,18 +55,14 @@ const norm = (s) => String(s ?? "").trim().toLowerCase();
 export function mapAgreement(grid, units, layer, modelUnits) {
   if (!layer?.styleField || !(layer.features || []).length) return null;
   const known = new Set((modelUnits || []).map(norm));
-  const feats = layer.features.map((f) => {
-    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-    f.parts.forEach((p) => p.forEach(([x, y]) => { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }));
-    const v = f.attributes?.[layer.styleField];
-    return { parts: f.parts, box: [a, b, c, d], unit: v == null || v === "" ? null : String(v) };
-  });
+  const polys = unitPolygons(layer);
   const by = new Map();
-  let mapped = 0;
+  let mapped = 0, overlapNodes = 0;
   grid.nodes.forEach((n, k) => {
-    const f = feats.find((q) => q.unit && n.x >= q.box[0] && n.x <= q.box[2] && n.y >= q.box[1] && n.y <= q.box[3] && pointInRings([n.x, n.y], q.parts));
-    if (!f) return;
+    const f = polygonOnTop(polys, n.x, n.y); // TASKS.csv #5583 — the unit the map shows
+    if (!f?.unit) return;
     mapped++;
+    if (otherUnitUnder(polys, n.x, n.y, f)) overlapNodes++;
     let e = by.get(f.unit);
     if (!e) by.set(f.unit, (e = { unit: f.unit, nodes: 0, agree: 0, blank: 0, modelled: new Map(), inModel: known.has(norm(f.unit)) }));
     e.nodes++;
@@ -83,7 +79,7 @@ export function mapAgreement(grid, units, layer, modelUnits) {
   const comparable = rows.filter((r) => r.inModel);
   const cmpNodes = comparable.reduce((s, r) => s + r.nodes - r.blank, 0);
   return {
-    layer: layer.name, field: layer.styleField, mappedNodes: mapped, units: rows,
+    layer: layer.name, field: layer.styleField, mappedNodes: mapped, overlapNodes, units: rows,
     overall: cmpNodes ? comparable.reduce((s, r) => s + r.agree, 0) / cmpNodes : null,
     unmatchedMapUnits: rows.filter((r) => !r.inModel).map((r) => r.unit),
   };

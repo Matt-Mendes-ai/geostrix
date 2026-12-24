@@ -10522,7 +10522,7 @@
   "The binary data does not match the [index]: the triangles do not point at the vertices.": "Los datos binarios no coinciden con el [index]: los triángulos no apuntan a los vértices.",
   "{name}: a UBC-GIF mesh. Load it with its model file in Geophysics > Block models.": "{name}: una malla UBC-GIF. Cárguela con su archivo de modelo en Geofísica > Modelos de bloques.",
   "The units inside the drape's area, read from the {n} tiles it was drawn from (zoom {z}). Colours as Macrostrat lists them: the map adds relief shading, so the drape is darker in places.": "Las unidades dentro del área del drapeado, leídas de las {n} teselas con que se dibujó (zoom {z}). Colores tal como los da Macrostrat: el mapa añade sombreado de relieve, por lo que el drapeado es más oscuro en partes.",
-  "This legend was read before GeoStrix cut it to the drape's area, so it can list units of the surrounding tiles that are not on the map.": "Esta leyenda se leyó antes de que GeoStrix la recortara al área del drapeado, por lo que puede incluir unidades de las teselas vecinas que no están en el mapa.",
+  "Read before the cut to the drape's area: may list extra units.": "Leída antes del recorte al área del drapeado: puede incluir unidades de más.",
   "Fetch it again for the area only": "Volver a obtenerla solo para el área",
   "No project area yet: draw an area on the map, or load holes, samples or a map first.": "Todavía no hay área del proyecto: dibuje un área en el mapa, o cargue antes sondajes, muestras o un mapa.",
   "Map units at the centre of this area": "Unidades del mapa en el centro de esta área",
@@ -17509,5 +17509,7 @@
   "x / y look like degrees, not metres.": "x / y parecen grados, no metros.",
   "Degrees, read as {crs}.": "Grados, leídos como {crs}.",
   "Collar x / y are degrees: re-import.": "Las x / y de los collares son grados: reimporte.",
-  "{km} km from the other collars.": "A {km} km de los demás collares."
+  "{km} km from the other collars.": "A {km} km de los demás collares.",
+  "Units overlap at 1 point: top one compared.": "Unidades superpuestas en 1 punto: se compara la de encima.",
+  "Units overlap at {n} points: top one compared.": "Unidades superpuestas en {n} puntos: se compara la de encima."
 }

@@ -76,7 +76,7 @@ import { terrainGrid, unitRaster, mapAgreement } from "../../lib/predictedMap.js
 import { sectionGrid, pickSections, packUnits, sectionZRange } from "../../lib/modelSection.js"; // TASKS.csv #759
 import { smoothClusteredSpec } from "../../lib/contactSmoothing.js"; // TASKS.csv #761
 import { pickReport } from "../../lib/pickDiagnostics.js"; // TASKS.csv #762
-import { fitToMap, orientationsNear, mapUnitColour } from "../../lib/mapFit.js"; // TASKS.csv #3989
+import { fitToMap, orientationsNear, mapUnitColour, overlapNote } from "../../lib/mapFit.js"; // TASKS.csv #3989
 import { gempyLimitCheck, mapContactStep, MAP_CONTACT_STEP_M, plainEngineError, thinForWork, gempyWork, GEMPY_WORK_BUDGET, gempyRate, recordGempyRate, gempyPeakGB, GEMPY_RAM_SHARE, GEMPY_ASSUMED_RAM_GB } from "../../lib/gempyLimits.js"; // TASKS.csv #3162
 import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType, pointInDomain } from "../../lib/viewer/modelHelpers.js";
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
@@ -1090,12 +1090,12 @@ export function createModellingRuns(ctx, mcRef) {
             dc.width = mapGrid.nx; dc.height = mapGrid.ny;
             dc.getContext("2d").putImageData(new ImageData(fit.px, mapGrid.nx, mapGrid.ny), 0, 0);
             const rid = addRaster({ name: dName, bbox: mapGrid.bbox, dataUrl: dc.toDataURL("image/png"), drapeMode: "terrain", opacity: 0.9, visible: false, provenance: { tool: DIFFER_TOOL, cellM, differ: fit.differ, compared: fit.compared, overall: fit.overall /* #4037: the guide's step 7 */ } });
-            stackOpts.onFit({ overall: fit.overall, units: fit.units, unscored: fit.unscored, differ: fit.differ, compared: fit.compared, cellM, show: (on) => updateRaster?.(rid, { visible: !!on }) });
+            stackOpts.onFit({ overall: fit.overall, units: fit.units, unscored: fit.unscored, differ: fit.differ, compared: fit.compared, overlapNodes: fit.overlapNodes, cellM, show: (on) => updateRaster?.(rid, { visible: !!on }) });
           }
         }
         const pctTxt = (v) => (v == null ? "—" : `${Math.round(100 * v)}%`);
         const agreeTxt = agreements.length
-          ? agreements.map((a) => ` Against the mapped geology "${a.layer}" (field ${a.field}): the model agrees on ${pctTxt(a.overall)} of the mapped ground where it has a unit of the same name — ${a.units.filter((u) => u.inModel).slice(0, 6).map((u) => `${u.unit} ${pctTxt(u.pct)}${u.pct != null && u.pct < 0.5 && u.modelledAs[0] ? ` (mostly modelled as ${u.modelledAs[0].unit})` : ""}`).join(", ") || "no mapped unit shares a name with a model unit"}.${a.unmatchedMapUnits.length ? ` Mapped units with no model unit of that name (not scored): ${a.unmatchedMapUnits.slice(0, 6).join(", ")}${a.unmatchedMapUnits.length > 6 ? "…" : ""}.` : ""}`).join("")
+          ? agreements.map((a) => ` Against the mapped geology "${a.layer}" (field ${a.field}): the model agrees on ${pctTxt(a.overall)} of the mapped ground where it has a unit of the same name — ${a.units.filter((u) => u.inModel).slice(0, 6).map((u) => `${u.unit} ${pctTxt(u.pct)}${u.pct != null && u.pct < 0.5 && u.modelledAs[0] ? ` (mostly modelled as ${u.modelledAs[0].unit})` : ""}`).join(", ") || "no mapped unit shares a name with a model unit"}.${a.unmatchedMapUnits.length ? ` Mapped units with no model unit of that name (not scored): ${a.unmatchedMapUnits.slice(0, 6).join(", ")}${a.unmatchedMapUnits.length > 6 ? "…" : ""}.` : ""}${a.overlapNodes ? ` ${overlapNote(a.overlapNodes)}` : ""}`).join("")
           : " No mapped geology polygons with a unit field are loaded, so there is nothing to compare it with.";
         setNotices((p) => [...p, baseRun ? notice("Predicted geology added to Maps: {unit} on {covered} of {nodes} terrain nodes.", { unit: aboveLabel, covered: covered.toLocaleString(), nodes: mapGrid.nodes.length.toLocaleString() }) : aboveUnit
           ? notice("Predicted geological map added to Maps / rasters (draped on the terrain): the model's unit at the ground surface, every {cellM} m over {nodes} terrain nodes: {covered} in a modelled unit ({aboveN} of them in {unit}, the youngest, above the top of {meshName}){v}.{agreeTxt}", { cellM, nodes: mapGrid.nodes.length.toLocaleString(), covered: covered.toLocaleString(), aboveN: aboveN.toLocaleString(), unit: aboveUnit, meshName: topSpec.meshName, v: outsideBox ? tr(", {outsideBox} outside the model box (blank)", { outsideBox: outsideBox.toLocaleString() }) : "", agreeTxt })

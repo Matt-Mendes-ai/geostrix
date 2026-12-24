@@ -6,6 +6,7 @@
 // painted as seven equal steps that could skip a whole class. Pure; tested in test/core.test.mjs.
 import { voxelStretch } from "./voxelStretch.js"; // TASKS.csv #1812
 import { colorForVoxelValue } from "./layers.js";
+import { b64ToF32 } from "./base64.js";
 
 // Stops that are spaced evenly in log10 (and not evenly in value) — how logStops builds them.
 export function stopsAreLogSpaced(stops) {
@@ -98,10 +99,25 @@ export function rampTickLabels(ticks, minLabel, maxLabel, width, measure, gap = 
 }
 
 // TASKS.csv #5594 — which ends of a grid's colour bar leave values out (those take the end colour): the grid's own lowest and highest against the bar's.
-// A grid that does not keep them (an imported one) is taken as clipped at both ends on the 2-98 % and log stretches (#4280). A picture has no values.
+// A grid that does not keep them is read: its source's range when block-averaged, else its cells (#5615). With nothing to read, the 2-98 % and log
+// stretches are taken as clipped at both ends (#4280). A picture has no values.
+const ownRanges = new WeakMap(); // #5615 — a soil grid stores no lowest / highest: its cells are read, once per grid
+function gridRange(grid) {
+  if (typeof grid !== "object") return [Infinity, -Infinity];
+  let range = ownRanges.get(grid);
+  if (!range && Array.isArray(grid.sourceRange) && grid.sourceRange.every(Number.isFinite)) range = grid.sourceRange;
+  if (!range) {
+    const v = typeof grid.values === "string" ? b64ToF32(grid.values) : grid.values || [];
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < v.length; i++) { const x = v[i]; if (Number.isFinite(x)) { if (x < min) min = x; if (x > max) max = x; } }
+    ownRanges.set(grid, (range = [min, max]));
+  }
+  return range;
+}
 export function clippedEnds(raster, lo, hi) {
   if (!raster?.grid) return { below: false, above: false };
-  const { gridMin: min, gridMax: max } = raster;
+  const stored = [raster.gridMin, raster.gridMax];
+  const [min, max] = stored.every(Number.isFinite) ? stored : gridRange(raster.grid);
   if (Number.isFinite(min) && Number.isFinite(max)) { const eps = 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)); return { below: min < lo - eps, above: max > hi + eps }; }
   const clips = /^(p\d|log$)/.test(raster.colourStyle?.stretch || "p2-98");
   return { below: clips, above: clips };

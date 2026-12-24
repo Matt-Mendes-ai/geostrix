@@ -25,7 +25,7 @@
 //
 // Robust z-score of a sample within its group: (log10 x - median) / (1.4826 MAD), both of the group's log10 values.
 import { isLabMetaField, fieldLabel } from "./labMetaFields.js"; // TASKS.csv #1828
-import { pointInRings } from "./mapLayers.js";
+import { unitPolygons, polygonOnTop } from "./mapLayers.js"; // TASKS.csv #5583
 import { quantileSorted, median, sortedWeighted, lengthQuantile } from "./arrayStats.js"; // TASKS.csv #1114; sortedWeighted: #2910; lengthQuantile: #5150
 import { codeIndex, codeAt, NO_CODE } from "./sampleLithology.js"; // TASKS.csv #2510
 import { histogramWantsLog, convertUnit } from "./geochem.js"; // TASKS.csv #3070 — Grade stats' scale rule (#2912)
@@ -305,18 +305,8 @@ export function groupKeyFn(groupBy, mapLayers = [], samples = null) {
     const [, id, ...rest] = groupBy.split(":"), field = rest.join(":");
     const layer = mapLayers.find((l) => String(l.id) === id);
     if (!layer) return () => "(no layer)";
-    const feats = layer.features.map((f) => {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      f.parts.forEach((r) => r.forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }));
-      return { f, box: [x0, y0, x1, y1] };
-    });
-    return (s) => {
-      for (const { f, box } of feats) {
-        if (s.x < box[0] || s.x > box[2] || s.y < box[1] || s.y > box[3]) continue;
-        if (pointInRings([s.x, s.y], f.parts)) { const v = f.attributes?.[field]; return v == null || v === "" ? "(blank)" : String(v); }
-      }
-      return "(outside the map)";
-    };
+    const polys = unitPolygons(layer, field);
+    return (s) => { const top = polygonOnTop(polys, s.x, s.y); return top ? top.unit ?? "(blank)" : "(outside the map)"; }; // TASKS.csv #5583 — the unit the map shows
   }
   return () => "All";
 }
