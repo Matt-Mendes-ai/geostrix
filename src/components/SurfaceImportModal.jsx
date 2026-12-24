@@ -206,7 +206,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
           <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "0 0 6px", lineHeight: 1.45 }}>{tr("As last time in this project: {list}.", { list: svLast.slice(0, 12).map((e) => `${e.symbol} ${e.header} (${e.unit})`).join(", ") + (svLast.length > 12 ? ", …" : "") })}</div>
         )}
         {svOver.length > 0 && ( /* TASKS.csv #3217 */
-          <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-text)", margin: "0 0 6px", lineHeight: 1.45 }}>{tr("Converting {list} would put readings over 100 %: set their unit to the one the column is in, or Import will refuse them.", { list: svOver.map((b) => `${b.header} (${b.unit})`).join(", ") })}</div>
+          <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-fg)", margin: "0 0 6px", lineHeight: 1.45 }}>{tr("Converting {list} would put readings over 100 %: set their unit to the one the column is in, or Import will refuse them.", { list: svOver.map((b) => `${b.header} (${b.unit})`).join(", ") })}</div>
         )}
         <AssayImportPercentNote list={pctAsPpm} onUse={(syms) => setUnits(syms, "ppm")} />
         <SuspectAsk suspects={suspects} value={modal.suspectMode} onChange={(v) => onChange({ ...modal, suspectMode: v })} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "0 0 6px" }} />

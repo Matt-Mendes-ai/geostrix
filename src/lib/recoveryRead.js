@@ -1,8 +1,9 @@
 // TASKS.csv #4642 / #4645 — reading the crash-recovery copy, loaded when it is first read so it is not startup JavaScript (#476).
 // The store holds the copy (nothing writes over or removes it) from before this is called until the user answers.
 import { AUTOSAVE_KEY } from "./desktop.js";
-import { FIELDS, PROJECT_VERSION, fieldShapeOk, fieldsFromPayload, expandPayloadSliced } from "./projectFields.js";
+import { FIELDS, PROJECT_VERSION, fieldShapeOk, fieldsFromPayload, expandPayloadSliced, recordsOnly } from "./projectFields.js";
 import { recoveryNote } from "./SaveRecoveredText.js";
+import { holeNamesAsText } from "./holeNameText.js";
 import { t as tr } from "./i18n.js";
 import { checkProjectFile } from "./projectFileCheck.js";
 import { withoutBadCounts } from "./storedCounts.js";
@@ -29,24 +30,30 @@ async function autosaveRead(n) {
   } catch (err) { return { ok: false, error: err.message }; }
 }
 
-// TASKS.csv #5404 — of the files the copy's unsaved tabs belong to, those written after the copy was. A file that is missing, cannot be reached or cannot be asked about is not named
+// TASKS.csv #5404 — of the files the copy's tabs belong to, those written after the copy was. A file that is missing, cannot be reached or cannot be asked about is not named.
+// #5632 — the open tab too when the copy says it was saved: its file may have been saved since, and the copy then holds older work
 async function savedAfter(data, at) {
-  const files = [data.activeDirty !== false ? data.activeFilePath : null, ...(data.backgroundTabs || []).map((t) => t.filePath)].filter(Boolean);
+  const files = [data.activeFilePath, ...(data.backgroundTabs || []).map((t) => t.filePath)].filter(Boolean);
   if (!at || !files.length || !window.desktop?.projectFileTimes) return [];
   try { const times = await window.desktop.projectFileTimes(files); return files.filter((_, i) => times[i] > at); } catch { return []; }
 }
 
-// What of a copy would come back empty, for the open project and every other tab in it (a tab with no project at all is left out).
-// -> { data, damaged: ["collars", "Other tab: survey", "Broken tab"] }
+// What of a copy would come back empty, or short of rows (#5630), for the open project and every other tab in it (a tab with no project at all
+// is left out). -> { data, damaged: ["collars", "Other tab: survey", "Other tab: collars (1)", "Broken tab"] }
+// #5633 — each tab is checked as the open project is: one that is no project is named, one from a newer GeoStrix is marked so, as the autosave marks it
 export function recoveryDamage(data) {
-  const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const misshapen = (d) => FIELDS.filter((f) => !fieldShapeOk(d[f.key], f.empty())).map((f) => f.key);
-  const damaged = misshapen(data), tabs = [];
+  const open = recordsOnly(data);
+  data = open.data;
+  const damaged = [...misshapen(data), ...open.left], tabs = [];
   if (data.backgroundTabs != null && !Array.isArray(data.backgroundTabs)) damaged.push("backgroundTabs");
   for (const t of Array.isArray(data.backgroundTabs) ? data.backgroundTabs : []) {
     const name = String(t?.name || "?");
-    if (!isObject(t?.payload)) { damaged.push(name); continue; }
-    tabs.push(t); damaged.push(...misshapen(t.payload).map((k) => `${name}: ${k}`));
+    const chk = checkProjectFile(t?.payload);
+    if (!chk.ok) { damaged.push(name); continue; }
+    const own = recordsOnly(t.payload);
+    tabs.push(own.data === t.payload && !chk.newer ? t : { ...t, payload: own.data, ...(chk.newer ? { newerFormat: Math.max(chk.newer, Number(t.newerFormat) || 0) } : {}) });
+    damaged.push(...[...misshapen(own.data), ...own.left].map((k) => `${name}: ${k}`));
   }
   return { data: data.backgroundTabs != null ? { ...data, backgroundTabs: tabs } : data, damaged };
 }
@@ -76,8 +83,9 @@ async function offerFrom(res, unread) {
     let data = JSON.parse(res.content); // TASKS.csv #475 — parsed only here (not also in the main process)
     const chk = checkProjectFile(data);
     if (!chk.ok) return null; // #342 / #4645
-    data = withoutBadCounts(data); // #4686 — the shown project's fields, then each other tab's: a failing one is named with the rest below
-    if (Array.isArray(data.backgroundTabs)) data = { ...data, backgroundTabs: data.backgroundTabs.map((t) => (t?.payload ? { ...t, payload: withoutBadCounts(t.payload) } : t)) };
+    const clean = (p) => holeNamesAsText(withoutBadCounts(p)); // #4686, #5644
+    data = clean(data); // the shown project's fields, then each other tab's: a failing one is named with the rest below
+    if (Array.isArray(data.backgroundTabs)) data = { ...data, backgroundTabs: data.backgroundTabs.map((t) => (t?.payload ? { ...t, payload: clean(t.payload) } : t)) };
     data = await expandPayloadSliced(data); // TASKS.csv #3423 — expanded a slice at a time here, so restoreAutosave (synchronous: App reads its result) finds rows
     // #4645 — parts that would come back empty are named in the banner, and the copy as it is goes aside before anything can write over it
     const checked = recoveryDamage(data);
@@ -91,6 +99,7 @@ async function offerFrom(res, unread) {
     // asks first, as opening a newer file does). #4804 — and when a tab in it holds work from a newer file
     const newer = chk.newer || [data, ...(data.backgroundTabs || [])].reduce((top, t) => Math.max(top, Number(t.newerFormat) || 0), 0);
     const autosavedAt = data.autosavedAt || res.mtime || null, savedNewer = await savedAfter(data, autosavedAt);
+    if (data.activeDirty === false && savedNewer.includes(data.activeFilePath)) data = { ...data, activeDirty: true }; // #5632 — not what its file holds: not shown as saved
     return { data, projectName: data.project?.name || "Untitled project", otherTabs: bgNames, autosavedAt, ...(savedNewer.length ? { savedNewer } : {}), ...(newer > PROJECT_VERSION ? { newer } : {}), ...(checked.damaged.length ? { damaged: checked.damaged, kept, note: recoveryNote(checked.damaged, kept) } : {}) };
   } catch (_) {
     return null;

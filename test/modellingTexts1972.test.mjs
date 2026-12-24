@@ -14,7 +14,7 @@ test("#1972 no stale modelling text", () => {
   assert.doesNotMatch(panes, /oriented along the structural trend below/);
   assert.match(panes, /oriented by its own Azimuth and Dip here/);
   assert.doesNotMatch(panes, /nearest-neighbour or inverse- distance/);
-  assert.match(panes, /moving least squares or ordinary kriging/);
+  assert.match(panes, /moving least squares or kriging/);
   assert.doesNotMatch(panes, /with the Structural tool instead, not here/);
   assert.doesNotMatch(runs + help, /along the declared trend/);
   assert.doesNotMatch(sg, /Maps → Map layers/);

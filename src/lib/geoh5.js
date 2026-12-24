@@ -195,6 +195,7 @@ export async function parseGeoh5(arrayBuffer) {
     f = new h5wasm.File(path, "r");
     const root = getSafe(f, "GEOSCIENCE");
     if (!root) throw new Error(tr("This is not a geoh5 file: it has no GEOSCIENCE group (another kind of HDF5 file?)."));
+    const by = attrOf(root, "Contributors"), fromGeoStrix = (Array.isArray(by) || ArrayBuffer.isView(by) ? Array.from(by) : [by]).some((v) => str(v) === "GeoStrix"); // TASKS.csv #5643 — geoh5Write.js names itself there
     const objects = getSafe(root, "Objects");
     const elements = [];
     for (const id of keysOf(objects)) {
@@ -217,7 +218,7 @@ export async function parseGeoh5(arrayBuffer) {
           const base = { name, description: "", color: null, origin: [0, 0, 0], vertices: Array.from(vertices), attributes };
           elements.push(kind === "points" ? { ...base, kind: "points", count: nV } : kind === "curve" ? { ...base, kind: "lines", segments: cells } : { ...base, kind: "surface", triangles: cells });
         } else if (kind === "blockmodel") {
-          elements.push({ name, description: "", color: null, ...blockModel(obj, data) });
+          elements.push({ name, description: "", color: null, fromGeoStrix, ...blockModel(obj, data) });
         } else if (kind === "drillhole") { // #1993 step 1b
           elements.push(drillhole(obj, data, name));
         } else if (kind === "grid2d") {

@@ -75,7 +75,7 @@ export default function BoundaryInterceptsModal({ intercepts: interceptsProp = n
     return (
       <tr key={i.id} style={{ borderTop: "1px solid var(--color-border-subtle)", opacity: excluded ? 0.45 : 1 }}>
         <td role="button" tabIndex={0} onKeyDown={activateOnKey} style={{ ...td, cursor: "pointer" }} onClick={() => handlers.current.onToggle(i.id)} title={excluded ? tr("Excluded — click to include") : tr("Included — click to exclude")}>
-          {excluded ? <Square size={14} color="#55606e" /> : <CheckSquare size={14} color="#7fd9c9" />}
+          {excluded ? <Square size={14} color="#55606e" /> : <CheckSquare size={14} color="var(--color-success-fg)" />}
         </td>
         <td role="button" tabIndex={0} onKeyDown={activateOnKey} style={{ ...td, cursor: excluded ? "default" : "pointer" }} onClick={() => !excluded && handlers.current.onToggleSoft(i.id)} title={soft ? tr("Soft (approximate) — click to make hard again") : tr("Hard (exact) — click to make soft")}>
           {soft ? <Circle size={12} color="#e2a63c" fill="#e2a63c" /> : <Circle size={12} color="#c7ccd3" />}

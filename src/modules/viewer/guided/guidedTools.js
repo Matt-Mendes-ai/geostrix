@@ -159,7 +159,7 @@ const holesWith = (rows, test) => new Set(rows.filter(test).map((r) => r.hole_id
 // per choice: the holes that cut it and its intervals per hole. Many per hole is a vein SET or stockwork, not one sheet (the Vein run refuses it,
 // found live on WA lode gold: QTZ, about 17 per hole), so those are offered last and stopped with a plain verdict
 export const SET_PER_HOLE = 3;
-// TASKS.csv #5075 (audit 37) — counted as the Vein run counts them: back-to-back rows of one code in a hole are one intercept (mergeTouchingIntervals;
+// TASKS.csv #5075 (audit 37) — counted as the Vein run counts them: back-to-back or overlapping (#5649) rows of one code in a hole are one intercept (mergeTouchingIntervals;
 // four touching one-metre rows per hole read as a vein set and were refused), rows apart stay separate
 const validRow = (r) => r.from != null && r.to != null && !isNaN(r.from) && !isNaN(r.to) && Number(r.to) > Number(r.from);
 function veinChoices(ctx) {

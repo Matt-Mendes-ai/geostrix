@@ -35,7 +35,7 @@ test("no resolved days given: by file name, as before (the control)", () => {
 
 test("wired: the days are read at the drop, and the preview and the import both use them", () => {
   const g = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
-  assert.match(g, /dates: Object\.fromEntries\(await Promise\.all\(files\.map\(async \(f\) => \[f\.name, roverDate\(await f\.slice\(0, 16384\)\.text\(\), f\.name\)\]\)\)\)/);
+  assert.match(g, /const days = await readEach\(files, async \(f\) => \[f\.name, roverDate\(await f\.slice\(0, 16384\)\.text\(\), f\.name\)\]\);[^]*dates: Object\.fromEntries\(days\.values\)/);
   assert.match(g, /batchDiurnalPlan\(xyzPending\.batch\.files\.map\(\(f\) => f\.name\), xyzPending\.batch\.bases, xyzPending\.batch\.dates\)/);
   assert.match(g, /const day = \(batch\.dates\?\.\[f\.name\] \|\| roverDate\(text, f\.name\)\)\.date;/);
 });

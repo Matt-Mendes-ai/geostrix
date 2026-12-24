@@ -13,6 +13,7 @@ import { saveFile } from "../lib/desktop.js";
 import { runTem1dJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { smallSel } from "../lib/sidebarStyles.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js";
+import { sectionColourRange } from "../lib/emSection.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #4132 — the project terrain, for stations the file gives no elevation
 import { terrainElevationAt } from "../lib/inversion.js";
 import { t as tr } from "../lib/i18n.js";
@@ -53,8 +54,7 @@ function Section({ stations, result, bottom, onPick, sel, fadeSd = 0 }) {
   const ref = useRef(null);
   const tops = useMemo(() => { const t = [0]; for (const d of result.thick) t.push(t[t.length - 1] + d); return t; }, [result.thick]);
   const withM = stations.filter((s) => result.condMs[s.j]);
-  const all = withM.flatMap((s) => result.condMs[s.j].filter((v) => v > 0).map((v) => Math.log10(v)));
-  const lo = all.length ? Math.floor(arrMin(all)) : -1, hi = all.length ? Math.ceil(arrMax(all)) : 3;
+  const { lo, hi, below, above } = sectionColourRange(result, withM.map((s) => s.j)); // #5604
   const d0 = withM.length ? withM[0].d : 0, d1 = withM.length ? Math.max(d0 + 1, withM[withM.length - 1].d) : 1;
   const sx = (d) => pl + ((d - d0) / (d1 - d0)) * (W - pl - 2), sy = (z) => pt + (z / bottom) * (H - pt - pb);
   React.useEffect(() => {
@@ -90,7 +90,7 @@ function Section({ stations, result, bottom, onPick, sel, fadeSd = 0 }) {
       <svg viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
         {[0, 0.25, 0.5, 0.75, 1].map((f) => <text key={f} x={pl - 3} y={sy(f * bottom) + 4} fontSize={CAP} textAnchor="end" fill="var(--color-text-muted)">{Math.round(f * bottom)}</text>)}
         {s && <line x1={sx(s.d)} x2={sx(s.d)} y1={pt} y2={H - pb} stroke="var(--color-text)" strokeWidth={0.8} strokeDasharray="2 2" />}
-        {capLines(tr("{lo} to {hi} mS/m, log scale; depth in m", { lo: fmt(10 ** lo), hi: fmt(10 ** hi) }), W - 2 - pl).map((l, k, all) => <text key={k} x={W - 2} y={H - 4 - (all.length - 1 - k) * (CAP + 1)} fontSize={CAP} textAnchor="end" fill="var(--color-text-muted)">{l}</text>)}
+        {capLines(tr("{lo} to {hi} mS/m, log scale; depth in m", { lo: (below ? "≤ " : "") + fmt(10 ** lo), hi: (above ? "≥ " : "") + fmt(10 ** hi) }), W - 2 - pl).map((l, k, all) => <text key={k} x={W - 2} y={H - 4 - (all.length - 1 - k) * (CAP + 1)} fontSize={CAP} textAnchor="end" fill="var(--color-text-muted)">{l}</text>)}
       </svg>
     </div>
   );

@@ -20,6 +20,7 @@ import { noticeText, noticeLevel } from "../lib/notices.js"; // TASKS.csv #1602
 import { useTextSize } from "../lib/useTextSize.js"; // TASKS.csv #3900 — a new text size re-fits the band
 import { useToolInfo } from "./HoverToolInfo.jsx"; // TASKS.csv #3940 — the styled info card on every tool
 import { twoTone } from "./ribbonIcons.jsx"; // TASKS.csv #3958 — the ribbon's two-tone look
+import RibbonMenu from "./RibbonMenu.jsx"; // TASKS.csv #5657 — the More menu's keyboard
 
 export const RibbonSlotContext = createContext(null);
 
@@ -125,42 +126,42 @@ export function RibbonGroup({ label, children, advanced = false }) {
     const from = Number(holder.current?.getAttribute("data-overflow-from"));
     if (!(from >= 0)) return;
     const r = btn.getBoundingClientRect();
-    setMenu({ from, top: Math.round(r.bottom) + 2, x: r.left > window.innerWidth / 2 ? window.innerWidth - Math.round(r.right) : Math.round(r.left), end: r.left > window.innerWidth / 2 });
+    setMenu({ btn, from, top: Math.round(r.bottom) + 2, x: r.left > window.innerWidth / 2 ? window.innerWidth - Math.round(r.right) : Math.round(r.left), end: r.left > window.innerWidth / 2 });
   };
   return (
     <div className={`ge-ribbon-group${advanced ? " ge-adv" : ""}`} role="group" aria-label={t(label)}>
       <div className="ge-ribbon-items" ref={holder}>
         {kids.map((c, i) => <div key={c.key ?? i} className="ge-ribbon-slot">{c}</div>)}
         <div className="ge-ribbon-more-wrap" data-more-wrap="">
-          <button data-btn-own="" type="button" className="ge-ribbon-btn ge-ribbon-more-btn" aria-haspopup="menu" aria-expanded={!!menu} title={t("More")}
+          <button data-btn-own="" type="button" className="ge-ribbon-btn ge-ribbon-more-btn" aria-haspopup="menu" aria-expanded={!!menu} title={`${t("More")}: ${t(label)}`}
             onClick={(e) => openMenu(e.currentTarget)}>
             <Ellipsis size={22} strokeWidth={1.7} aria-hidden="true" />
           </button>
         </div>
       </div>
       <div className="ge-ribbon-caption" title={t(label)}>{t(label)}</div>
-      {menu && <RibbonMenu menu={menu} simple={mode === "simple"} onClose={() => setMenu(null)}>
+      {menu && <OverflowMenu menu={menu} label={`${t("More")}: ${t(label)}`} simple={mode === "simple"} onClose={() => setMenu(null)}>
         {kids.slice(menu.from).map((c, i) => <div key={c.key ?? i} role="none">{c.props?.buttonRef ? React.cloneElement(c, { buttonRef: undefined }) : c}</div>)}
-      </RibbonMenu>}
+      </OverflowMenu>}
     </div>
   );
 }
 
-// The More menu: under the button, over the band, closed by a click elsewhere, Escape, a resize, or choosing a tool (a tool that opens its own popover keeps it open).
-function RibbonMenu({ menu, simple, onClose, children }) {
-  const ref = useRef(null);
+// The More menu: under the button, over the band, closed by a click elsewhere (another group's More too, #5658: one menu at a time), Escape, a resize,
+// or choosing a tool (a tool that opens its own popover keeps it open).
+function OverflowMenu({ menu, label, simple, onClose, children }) {
   useEffect(() => {
-    const down = (e) => { if (ref.current && !ref.current.contains(e.target) && !e.target.closest?.(".ge-ribbon-more-btn")) onClose(); };
+    const down = (e) => { if (!e.target.closest?.(".ge-ribbon-menu") && !menu.btn.contains(e.target)) onClose(); };
     const key = (e) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("mousedown", down); window.addEventListener("keydown", key); window.addEventListener("resize", onClose);
-    return () => { window.removeEventListener("mousedown", down); window.removeEventListener("keydown", key); window.removeEventListener("resize", onClose); };
-  }, [onClose]);
+    window.addEventListener("mousedown", down); window.addEventListener("click", down, true); window.addEventListener("keydown", key); window.addEventListener("resize", onClose);
+    return () => { window.removeEventListener("mousedown", down); window.removeEventListener("click", down, true); window.removeEventListener("keydown", key); window.removeEventListener("resize", onClose); };
+  }, [menu, onClose]);
   const style = { top: menu.top, ...(menu.end ? { right: menu.x } : { left: menu.x }) };
   return createPortal(
-    <div ref={ref} role="menu" className={`ge-ribbon-menu${simple ? " ge-ribbon-simple" : ""}`} style={style}
-      onClick={(e) => { const b = e.target.closest?.(".ge-ribbon-btn"); if (b && !b.hasAttribute("aria-expanded")) setTimeout(onClose, 0); }}>
+    <RibbonMenu label={label} onClose={onClose} className={`ge-ribbon-menu${simple ? " ge-ribbon-simple" : ""}`} style={style}
+      onClick={(e) => { const m = e.currentTarget, b = e.target.closest?.(".ge-ribbon-btn"); if (b && !b.hasAttribute("aria-expanded")) setTimeout(() => { if (m.contains(document.activeElement)) menu.btn.focus(); onClose(); }, 0); }}>
       {children}
-    </div>, document.body);
+    </RibbonMenu>, document.body);
 }
 
 // Icon colours by kind of action — the friendly, colour-coded look of an office ribbon, from a small fixed
@@ -185,7 +186,7 @@ const SR_ONLY = { position: "absolute", width: 1, height: 1, padding: 0, margin:
 // hovering or keyboard-focusing a button shows the same styled card as the 3D View's own buttons (heading = the label, body =
 // the title; a disabled button's body leads with its disabledReason). Not while the button's own menu is open (#3928, `expanded`).
 // The body is also the button's aria-describedby, so a screen reader hears it on focus; there is no native title beside the card.
-export function RibbonButton({ icon: Icon, label: label0, title: title0, onClick, active = false, expanded, disabled = false, disabledReason: reason0, tone = "neutral", ariaLabel: aria0, children, buttonRef, advanced = false }) {
+export function RibbonButton({ icon: Icon, label: label0, title: title0, onClick, active, expanded, disabled = false, disabledReason: reason0, tone = "neutral", ariaLabel: aria0, children, buttonRef, advanced = false }) {
   const label = t(label0), title = t(title0), disabledReason = t(reason0), ariaLabel = t(aria0); // #786
   const soft = disabled && !!disabledReason;
   const anchorRef = useRef(null);
@@ -198,7 +199,7 @@ export function RibbonButton({ icon: Icon, label: label0, title: title0, onClick
         ref={setRef}
         type="button"
         className={`ge-ribbon-btn${active ? " active" : ""}${soft ? " is-disabled" : ""}`}
-        aria-pressed={expanded === undefined ? active || undefined : undefined}
+        aria-pressed={expanded === undefined ? active : undefined /* #5659: a switch says on or off, a command (no `active`) neither */}
         aria-expanded={expanded}
         aria-label={ariaLabel || label}
         aria-disabled={soft || undefined}

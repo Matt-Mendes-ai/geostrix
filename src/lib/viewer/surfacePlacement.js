@@ -9,6 +9,7 @@
 // from points (the collars) has no data over its voids, not a DEM hole: those samples are drawn flat too, and since
 // #2571 they are marked as lying over a gap of that terrain (zTinGap), not outside it.
 
+import { planInDegrees } from "../planFrame.js"; // TASKS.csv #5623
 import { median, arrMax } from "../arrayStats.js";
 import { collarGround } from "../collarGround.js"; // TASKS.csv #3368
 
@@ -96,6 +97,7 @@ export function samePlacement(a, b) {
 // 2,000) so a big file stays quick. -> { far, of, maxM } or null when none is placed on the collars
 export const FAR_FROM_COLLAR_M = 500;
 export function collarGapStats(placed, collars) {
+  if (planInDegrees()) return null; // TASKS.csv #5623 — a gap in degrees is not metres
   const pts = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y));
   const on = (placed || []).filter((r) => r.zCollars);
   if (!pts.length || !on.length) return null;

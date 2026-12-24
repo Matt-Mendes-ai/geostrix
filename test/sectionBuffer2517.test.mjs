@@ -38,7 +38,7 @@ test("matches a brute-force nearest-neighbour median on scattered collars", () =
 
 test("the toolbar sets it until a buffer is typed, and says where it came from", () => {
   const s = readFileSync(new URL("../src/modules/viewer/ViewerParts.jsx", import.meta.url), "utf8");
-  assert.match(s, /const spacing = useMemo\(\(\) => drillSiteSpacing\(spacingCollars\), \[spacingCollars\]\);/);
+  assert.match(s, /const spacing = useMemo\(\(\) => drillSiteSpacing\(spacingCollars\), \[spacingCollars, planInDegrees\(\) \/\* #5623 \*\/\]\);/);
   assert.match(s, /if \(!bufferTyped\.current && spacing\?\.buffer && setSectionCorridor\) setSectionCorridor\(spacing\.buffer\);/);
   assert.match(s, /bufferTyped\.current = true; setSectionCorridor\(/);
   assert.match(s, /half the \{s\} m drill spacing/);

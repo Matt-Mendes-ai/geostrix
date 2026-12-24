@@ -6,6 +6,7 @@ import { readCutoffs } from "../lib/cutoffTable.js"; // TASKS.csv #4225
 import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Download } from "./icons.js";
+import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
@@ -68,7 +69,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const setSolidId = (id) => setSolidPick(id);
   const [insideMode, setInsideMode] = useState("centre");
   const shellCmp = useMemo(() => shellComparison(model, solids), [model, solids]); // TASKS.csv #3679 — the element's grade shell beside an unrestricted model
-  const solidId = solidPick ?? (shellCmp ? shellCmp.id : "");
+  const solidId = solidPick ?? (shellCmp && !shellCmp.notByDefault /* #5614 */ ? shellCmp.id : "");
   const solid = solids.find((s) => s.id === solidId) || null;
   const insideByDefault = solidPick == null && !!shellCmp && !!solid;
   // TASKS.csv #5549 — a model imported before the check may list a block twice: once when the rows agree, no table when they do not
@@ -443,13 +444,14 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         )}
         {shellCmp && !solid && ( /* TASKS.csv #3679 */
           <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-            {tr("Report inside the grade shell \"{name}\" to count only its zone: the estimate was not restricted to it. At {cutoff} {unit} the model holds {m} of blocks, the shell {s}.", { cutoff: shellCmp.cutoff, unit: unitL || unit /* #3792 (1) — g/t */, m: shellCmp.modelM3 < 1e4 ? `${Math.round(shellCmp.modelM3).toLocaleString()} m³` : `${(shellCmp.modelM3 / 1e6).toFixed(2)} Mm³`, s: shellCmp.shellM3 < 1e4 ? `${Math.round(shellCmp.shellM3).toLocaleString()} m³` : `${(shellCmp.shellM3 / 1e6).toFixed(2)} Mm³`, name: shellCmp.name })}{" "}
+            <ShellNotLimiting shell={shellCmp} />
+            {tr("At {cutoff} {unit} the model holds {m}, the shell {s}.", { cutoff: shellCmp.cutoff, unit: unitL || unit /* #3792 (1) — g/t */, m: shellCmp.modelM3 < 1e4 ? `${Math.round(shellCmp.modelM3).toLocaleString()} m³` : `${(shellCmp.modelM3 / 1e6).toFixed(2)} Mm³`, s: shellCmp.shellM3 < 1e4 ? `${Math.round(shellCmp.shellM3).toLocaleString()} m³` : `${(shellCmp.shellM3 / 1e6).toFixed(2)} Mm³` })}{" "}
             <button type="button" onClick={() => setSolidId(shellCmp.id)} className="gs-btn gs-btn--sm">{tr("Report inside it")}</button>
           </div>
         )}
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 6 }}>
           {tonnesOn && <>{tr("Tonnes and metal are shown to three significant figures: they are conceptual. Hover one for the exact sum.")}{" "}</>}{/* #3284 */}
-          {perBlock && rows.some((r) => r.tonnes > 0) ? tr("Mean grade is tonnage-weighted; blocks with no density are left out.") : tr("Mean grade is volume-weighted over the blocks at or above each cut-off.")}{anyVolumeOnly ? ` ${tr("A row with no density at all is weighted by volume and has no tonnes.")}` : ""}{/* #3270; #4629 */}{means && means.some((r) => r.means.some((x) => x.covered != null && x.covered < 0.9995)) ? ` ${tr("* the element's estimate did not reach every block of that volume; the mean is over the blocks it has.")}` : ""}{merged ? ` ${tr("Blocks merged on import count only the share of the block the model filled (COVERAGE).")}` : ""}{!rho && !perBlock ? ` ${tr("Enter a density to get tonnes: no default is assumed.")}` : !rho && (noDensCol || noDensBench) ? ` ${tr("Enter a Density to give the blocks with none a value: no default is assumed.")}` : ""}{/* #3270 */}
+          {perBlock && rows.some((r) => r.tonnes > 0) ? tr("Mean grade is tonnage-weighted; blocks with no density are left out.") : tr("Mean grade is volume-weighted over the blocks at or above each cut-off.")}{anyVolumeOnly ? ` ${tr("A row with no density at all is weighted by volume and has no tonnes.")}` : ""}{/* #3270; #4629 */}{means && means.some((r) => r.means.some((x) => x.covered != null && x.covered < 0.9995)) ? ` ${tr("* the element's estimate did not reach every block of that volume; the mean is over the blocks it has.")}` : ""}{merged ? ` ${tr("Partial blocks count only the share the model fills (COVERAGE).")}` : ""}{!rho && !perBlock ? ` ${tr("Enter a density to get tonnes: no default is assumed.")}` : !rho && (noDensCol || noDensBench) ? ` ${tr("Enter a Density to give the blocks with none a value: no default is assumed.")}` : ""}{/* #3270 */}
         </div>
         </CautionFold>
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 6, padding: "7px 9px", lineHeight: 1.5, marginBottom: 10 }}>

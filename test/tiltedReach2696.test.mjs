@@ -47,6 +47,6 @@ test("the dialog counts with the trend's metric and says 'within reach', not one
   const { readFileSync } = await import("node:fs");
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(m, /\.\.\.\(ellTrend && !flatTrend \? \{ metric: \{ basis: trendBasis\(ellTrend\), scales: trendSearchScales\(ellTrend\) \} \} : \{\}\)/);
-  assert.match(m, /: reachRz \|\| reachArgs\?\.metric \? tr\(", \{n\} within reach of the drilling \(only those can be estimated, and only those count\)"/);
+  assert.match(m, /: reachRz \|\| reachArgs\?\.metric \? tr\(", \{n\} within reach of the drilling \(only those count\)"/);
   assert.match(m, /reachPending \? \(reachSolid \|\| reachRz \|\| reachArgs\?\.metric /);
 });

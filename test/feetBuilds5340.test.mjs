@@ -249,7 +249,7 @@ test("the sculpt brush, a 3D distance, waits for metres", () => {
     assert.ok(!/disabled=""/.test(panel(project)), name);
     assert.ok(!panel(project).includes(REASON), name);
   }
-  assert.match(fs.readFileSync(path.join(root, "src/lib/useSculpt.js"), "utf8"), /const begin = useCallback\(\(id\) => \{\s*if \(metresBlock\(\)\)/);
+  assert.match(fs.readFileSync(path.join(root, "src/lib/sculptActions.js"), "utf8"), /export function begin\(c, id\) \{[^\n]*\s*const \{[^}]*\} = c;\s*if \(metresBlock\(\)\)/);
 });
 
 test("the surface query reads along the hole's path, so it waits for metres; model values along holes too", async () => {

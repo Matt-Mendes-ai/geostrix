@@ -78,7 +78,7 @@ import { smoothClusteredSpec } from "../../lib/contactSmoothing.js"; // TASKS.cs
 import { pickReport } from "../../lib/pickDiagnostics.js"; // TASKS.csv #762
 import { fitToMap, orientationsNear, mapUnitColour, overlapNote } from "../../lib/mapFit.js"; // TASKS.csv #3989
 import { gempyLimitCheck, mapContactStep, MAP_CONTACT_STEP_M, plainEngineError, thinForWork, gempyWork, GEMPY_WORK_BUDGET, gempyRate, recordGempyRate, gempyPeakGB, GEMPY_RAM_SHARE, GEMPY_ASSUMED_RAM_GB } from "../../lib/gempyLimits.js"; // TASKS.csv #3162
-import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType, pointInDomain } from "../../lib/viewer/modelHelpers.js";
+import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType } from "../../lib/viewer/modelHelpers.js"; import { pointInDomain } from "../../lib/viewer/faultSide.js";
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
 import { nextShellColour } from "../../lib/shellColour.js";
 import { capFieldAtGround, sumInsideShell } from "../../lib/groundCap.js"; // TASKS.csv #803; sumInsideShell: #3580 (a)
@@ -1719,7 +1719,7 @@ export function createModellingRuns(ctx, mcRef) {
     const ovbSkipped = isOverburdenUnit ? structRows.length : 0;
     if (ovbSkipped) structRows = [];
     if (!silent && structRows.length) setNotices((p) => [...p, notice("Orientations for \"{unitName}\" from structure type(s) {v} ({structRows} pick(s) before spatial filtering). Change which types count as contacts under Contact orientations.", { unitName, v: [...useTypes].join(", "), structRows: picksAtStart })]);
-    structRows = filterRowsByDomain(structRows, traces, (s) => s.depth);
+    structRows = filterRowsByDomain(structRows, traces, (s) => s.depth, pointInDomain);
     const preSearchCount = structRows.length;
     structRows = filterRowsBySearchEllipsoid(structRows, traces, (s) => s.depth);
     if (searchEllipsoid.enabled && structRows.length < preSearchCount && !silent) {
@@ -2219,7 +2219,7 @@ export function createModellingRuns(ctx, mcRef) {
       l: left.length ? tr(" Left out of the stack (not stratigraphic): {u}.", { u: left.join(", ") }) : "",
     }), (pinched.size ? tr(" Pinched out where the map shows them missing between their neighbours: {u}.", { u: [...pinched].join(", ") }) : "")
       + (unpinched.size ? tr(" Missing between their neighbours in places, but a conformable stack cannot pinch them out (choose Erosional for that): {u}.", { u: [...unpinched].join(", ") }) : "")
-      + (estimatedIn.size ? tr(" No measurement in the package of: {u}. Their dip was estimated from their contact points.", { u: [...estimatedIn].join(", ") }) : "") // #1309
+      + (estimatedIn.size ? tr(" No measurement in the package of: {u}. Dip estimated from contact points.", { u: [...estimatedIn].join(", ") }) : "") // #1309
       + (farTops.length ? tr(" No measurement within {km} km of the contacts of: {u}. They take the nearest ones.", { km: NEAR_M / 1000, u: farTops.join(", ") }) : "") // #3989
       + (holeN ? tr(" {h} of the contact points are logged contacts in {k} drillhole(s).", { h: holeN, k: holeHoles }) : p.holeCodes ? tr(" No logged contact between two units of the order was found in the drillholes.") : "") // #1718
       + (holeGaps ? tr(" {g} logged contact(s) left out: over {m} m unlogged or not used between the two units.", { g: holeGaps, m: 10 }) : "")
@@ -2279,7 +2279,7 @@ export function createModellingRuns(ctx, mcRef) {
     let rows = (opts.rows || layers.structure || []).filter((s) => String(s.value).toUpperCase() === String(structType).toUpperCase() && s.dip != null && s.azimuth != null && !isNaN(s.dip) && !isNaN(s.azimuth));
     if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" structure picks with dip/azimuth found — nothing to model.", { structType }))]); return; }
     const domain = domains.find((d) => d.id === modelDomainId);
-    rows = filterRowsByDomain(rows, traces, (s) => s.depth);
+    rows = filterRowsByDomain(rows, traces, (s) => s.depth, pointInDomain);
     if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" picks fall inside domain \"{v}\" — nothing to model.", { structType, v: domain?.name }))]); return; }
     const preEllipsoid = rows.length;
     rows = filterRowsBySearchEllipsoid(rows, traces, (s) => s.depth);
@@ -2308,7 +2308,7 @@ export function createModellingRuns(ctx, mcRef) {
       const why = [fs?.noPreferred ? tr("no preferred orientation (k = {k})", { k: Number(fs.k).toFixed(1) }) : null, group.length >= 4 && perHole > 2.5 ? tr("{n} picks per hole", { n: perHole.toFixed(1) }) : null].filter(Boolean);
       return why.length ? `"${id ? `${structType} — ${id}` : structType}" (${group.length} picks, ${why.join(", ")})` : null;
     }).filter(Boolean);
-    if (setLike.length && !await askConfirm(tr("{list}: these picks behave like a vein set or fabric, not one surface; a surface through them defines no real structure. Model them anyway?", { list: setLike.join("; ") }))) {
+    if (setLike.length && !await askConfirm(tr("{list}: these picks behave like a vein set or fabric, not one surface. Model them anyway?", { list: setLike.join("; ") }))) {
       setNotices((p) => [...p, notice("Structure model cancelled before solving. For a vein set, its mean plane can be a structural trend (Stereonet > Add as structural trend), or give each structure its own name / ID.")]);
       return;
     }
@@ -2720,10 +2720,10 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           && !excludedIntercepts.includes(interceptId(veinLayer, r)) // #84 — reviewed-out intercepts never model
           && interceptInActiveSet(interceptId(veinLayer, r))); // #52 (c) — restricted to the active intercept set, if any
         if (!rows.length) throw new Error(tr("No \"{veinValue}\" intervals found — nothing to model.", { veinValue }));
-        // TASKS.csv #354 — back-to-back rows of this vein in one hole are one intercept (HW of the first,
-        // FW of the last), not several thin ones that the midplane/thickness fit would read as separate veins.
+        // TASKS.csv #354, #5649 — back-to-back or overlapping rows of this vein in one hole are one intercept (HW of the
+        // first, FW at the deepest end), not several thin ones that the midplane/thickness fit would read as separate veins.
         const mergedRows = mergeTouchingIntervals(rows);
-        if (mergedRows.length < rows.length) jobNotices((q) => [...q, notice("Vein \"{veinValue}\": {v} back-to-back row split(s) merged into single intercepts.", { veinValue, v: rows.length - mergedRows.length })]);
+        if (mergedRows.length < rows.length) jobNotices((q) => [...q, notice("Vein \"{veinValue}\": {v} touching or overlapping row(s) merged into single intercepts.", { veinValue, v: rows.length - mergedRows.length })]);
 
         // Both contacts of every intercept, in world ENU (east, north, elevation) — the frame vein.js,
         // trueWidth.js and stereonet.js all speak, so no conversion happens inside the maths.
@@ -2787,6 +2787,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const { sheetedPlanes, foldTest, normalOf } = await import("../../lib/sheetedPlanes.js");
         const midOf = (i) => ({ x: (i.hw.x + i.fw.x) / 2, y: (i.hw.y + i.fw.y) / 2, z: (i.hw.z + i.fw.z) / 2 });
         const setN = normalOf(model.plane.dip, model.plane.dipDir), fold = foldTest(used.map(midOf), setN);
+        const usualM = model.grid.usualSearch; // TASKS.csv #5616 — of the whole vein: its flat sheets are rebuilt with this Search given, and say no usual one
         let runs = [{ model, label, used }];
         if (fold.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label })]);
         else {
@@ -2799,19 +2800,23 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
             jobNotices((q) => [...q, notice("\"{label}\": {n} flat sheets.", { label, n: sheets.length })]);
           } else runs = [{ model: flat(used, { rmsOffPlane: model.plane.rmsOffPlane, planarity: model.plane.planarity }), label, used }];
         }
+        // TASKS.csv #5587 — do the code's intercepts lie on two crossing planes? Asked of the whole set, said on each sheet that is made; nothing is split
+        const two = (await import("../../lib/twoVeins.js")).twoVeins(used.map((i) => ({ ...midOf(i), holeId: i.holeId })), { meanThickness: model.thickness.trueMean, normal: setN });
         const landOne = async ({ model, label, used }) => { // one sheet: its own model, label and intercepts (the names shadow the whole run's)
         const th = model.thickness, ck = model.checks, pl = model.plane;
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);
         // TASKS.csv #5585 — the solid's volume between the holes and past them, and the holes that go through it and logged no vein there
-        const { veinVolumeParts, holeGroups, barrenHoles, veinPlaneHoles, patchyHoles } = await import("../../lib/veinExtent.js"), { isNotLogged } = await import("../../lib/notLogged.js");
+        const { veinVolumeParts, holeGroups, barrenHoles, veinPlaneHoles, patchyHoles, veinAboveGround } = await import("../../lib/veinExtent.js"), { isNotLogged } = await import("../../lib/notLogged.js");
         const parts = veinVolumeParts(model), hg = holeGroups(model), joinM = Math.ceil(hg.joinReach);
         const worldTraces = traces.map((t) => ({ hole_id: t.hole_id, pts: t.pts.map((p, i) => ({ md: p.md, x: t.wx[i], y: t.wy[i], z: t.wz[i] })) }));
         const holeRows = { veinRows: (layers[veinLayer] || []).filter(ofVein), loggedRows: [...(layers.litho || []), ...(layers.vein || [])].filter((r) => !isNotLogged(r.value)) };
         const { barren } = barrenHoles(model, worldTraces, { ...holeRows, used: new Set(used.map((i) => i.holeId)) });
         const patchy = patchyHoles(veinPlaneHoles(model, worldTraces, { ...holeRows, used })); // TASKS.csv #5621 — each sheet judged on its own (the study pooled a unit's sheets)
+        const vg = groundPastEdge(modelGround(terrainForClipRef.current, collars, survey).ground), above = veinAboveGround(model, vg); // TASKS.csv #5591 — said, not cut
         const base = {
-          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}),
+          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}), ...(two ? { twoVeins: two.planes.map((p) => [Math.round(p.dip), Math.round(p.dipDir) % 360, p.holes]) } : {}), // #5587
+          ...(above ? { aboveGroundPercent: Math.round(above.percent), aboveGroundUpToM: Math.round(above.upToM), aboveGroundOf: vg.kind === "collars" ? "collars" : vg.name } : {}),
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
           ...(coreWins ? { coreOverride: { measurements: coreWins.n, angleDeg: coreWins.angle, alpha95: coreWins.alpha95, fittedDip: fitted0.dip, fittedDipDir: fitted0.dipDir } } : {}), // #5008 — was stamped user-supplied
@@ -2822,6 +2827,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           trueThicknessFromCoreAngle: tca ? { column: tca.column, layer: tca.layer, intercepts: tca.n, minM: tca.min, maxM: tca.max, meanM: tca.mean, coveredM: +tca.coveredM.toFixed(2), lengthM: +tca.lengthM.toFixed(2) } : null, // #1739; coveredM: #5565
           cellSizeM: model.grid.cellSize, cellSizeAuto: !(veinCellSize > 0),
           searchRadiusM: model.grid.searchRadius, searchRadiusAuto: !(veinSearchRadius > 0),
+          ...(usualM > 0 && model.grid.searchRadius >= 2 * usualM ? { searchUsualM: Number(usualM.toPrecision(2)) } : {}), // #5616
           gridCoarsened: model.grid.coarsened, informedNodes: model.grid.informedNodes,
           contactResidualRmsM: ck.contactResidualRms, contactResidualMaxM: ck.contactResidualMax,
           midplaneLooRmsM: ck.midplaneLooRms, midplaneLooMaxM: ck.midplaneLooMax, incoherentSheet: ck.incoherentSheet,
@@ -2870,6 +2876,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // level: #5610 — "cannot cross" is good news; the wording test made it red
         setNotices((p) => [...p, { ...notice("\"{label}\": the walls stand half the thickness either side of one midplane, so they cannot cross (minimum thickness {v} m{v2}). They sit {v3} m RMS (max {v4} m) from the logged contacts: a check at the holes, not of the shape between them.{v5}", { label, v: fmt(ck.minSeparation, 3), v2: ck.pinchOut ? tr(" (it pinches out)") : "", v3: fmt(ck.contactResidualRms, 2), v4: fmt(ck.contactResidualMax, 2), v5: pl.rmsOffPlane != null ? tr(" The midpoints scatter {v} m RMS off one plane: {v2}°/{v3}° is a reference attitude.", { v: fmt(pl.rmsOffPlane, 1), v2: fmt(pl.dip, 0), v3: fmt(pl.dipDir, 0) }) : "" }), level: "info" }]);
         if (barren.length) setNotices((p) => [...p, { ...notice("\"{label}\" passes through {n} hole(s) that logged no vein there.", { label, n: barren.length }), more: barren.join(", ") }]); // TASKS.csv #5585
+        if (above) setNotices((p) => [...p, vg.kind === "collars" ? notice("\"{label}\": about {v} % of it is above the ground between the collars, by up to {m} m. It is not cut there.", { label, v: Math.round(above.percent), m: Math.round(above.upToM) })
+          : notice("\"{label}\": {v} % of it is above the terrain, by up to {m} m. It is not cut there.", { label, v: Math.round(above.percent), m: Math.round(above.upToM) })]);
         { const miss = veinMissM(base); if (miss != null) setNotices((p) => [...p, asFailure(notice("\"{label}\": its walls miss the logged vein by {m} m, more than its thickness.", { label, m: fmt(miss, 1) }))]); } // #5586
         // TASKS.csv #2534 — intercepts open at the collar or at the end of the hole: their thickness is a minimum, their wall there no contact
         {

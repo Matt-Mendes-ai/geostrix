@@ -304,7 +304,52 @@ def test_ip_from_a_subset_of_readings():
     assert 260 <= s[hi] <= 380 and np.median(eta[inb]) > 5 * max(1e-3, np.median(eta[far]))
 
 
+def test_stalled_run_shows_the_last_model_that_gained():
+    """TASKS.csv #5598 - when no step reaches the target, the model of the last step that still lowered the misfit by 10 %, not the
+    most cooled one. The rule alone, without a mesh: phi_d of a run with a few bad readings (target 100), then runs it must not touch."""
+    from app.geophys import fit_target as F
+
+    def track(phis, target=100.0):
+        t = F.Track(target)
+        for k, p in enumerate(phis):
+            t.push(k + 1, p, 1.0 / 2 ** k, [float(k + 1)])
+        return t
+    phis = [2477, 1544, 1140, 914, 790, 715, 665, 628, 598, 574, 562]
+    few = lambda m: np.r_[np.ones(96), 9.0, 12.0, 11.0, 8.0]  # noqa: E731 - residuals in errors: four readings carry most of the misfit
+    c = F.choose(track(phis), stalled=few)
+    assert c["how"] == "stalled" and c["iteration"] == 5 and c["phi"] == 790 and list(c["model"]) == [5.0], c
+    assert c["lastPhi"] == 562 and c["lastIteration"] == 11 and not c["overshot"]
+    assert F.choose(track(phis))["how"] == "last"  # asked for only by the 2D resistivity run, where it was tested
+    for ok in ([900, 400, 180, 98], [900, 400, 180, 60], [900, 400, 200], [900, 500, 160, 145, 135]):  # reached, overshot, still gaining, close to the target
+        assert F.choose(track(ok), stalled=few)["how"] == "last", ok
+    # where no few readings are why (errors stated too small, or strong structure), an earlier model lost a true body: the last one is shown
+    for r in (np.full(100, 2.8), np.r_[np.full(97, 2.0), 6.5, 7.0, 6.2], np.r_[np.ones(60), np.full(40, 9.0)]):
+        assert F.choose(track(phis), stalled=lambda m: r)["how"] == "last", r[-4:]
+
+
+def test_bad_readings_do_not_stripe_the_section():
+    """TASKS.csv #5598 - 6 of 339 readings far off (the row's synthetic had 4 of 229): the section shown stays near the 100 ohm.m host. The most
+    cooled model swung by more than a factor of 10 from cell to cell. The run still says that it missed the target."""
+    rows, rho, _, topo = _synthetic()
+    bad = [20, 75, 130, 190, 250, 310]
+    rho = rho.copy()
+    rho[bad] *= [4, 0.25, 3, 0.3, 5, 0.2]
+    out = D.run_job({"readings": rows.tolist(), "rho": rho.tolist(), "topo": topo.tolist(), "mesh": {"cell": 10.0, "depth": 100.0},
+                     "uncertainty": {"percent": 5, "floor": 0.0}, "maxIter": 12}, lambda e: None)
+    s, sup, res = (np.asarray(out["cells"][k]) for k in ("s", "support", "resistivity"))
+    host = res[(sup >= 0.02) & ((s < 220) | (s > 420))]
+    p2, p98 = np.percentile(host, [2, 98])
+    r = (rho - np.asarray(out["predicted"])) / np.asarray(out["standardDeviation"])
+    print(f"bad readings: fit {out['phi_d'] / out['target']:.1f}x, {out['fitChoice']['how']}, iteration {out['fitChoice']['iteration']}; host 2-98 % {p2:.0f}-{p98:.0f} ohm.m; planted residuals {np.round(np.abs(r[bad]), 1).tolist()}")
+    assert not out["reachedTarget"] and out["phi_d"] > 1.5 * out["target"]
+    assert out["fitChoice"]["how"] == "stalled"
+    assert p98 / p2 < 6, (p2, p98)
+    assert np.all(np.abs(r[bad]) > 3)  # each planted one is still named as far from the model
+
+
 if __name__ == "__main__":
+    test_stalled_run_shows_the_last_model_that_gained()
+    test_bad_readings_do_not_stripe_the_section()
     test_ip_zero_reading_needs_a_floor()
     test_pole_dipole_homogeneous()
     test_dcip2d_recovers_block()

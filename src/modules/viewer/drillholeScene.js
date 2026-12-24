@@ -16,6 +16,7 @@ import { t as tr } from "../../lib/i18n.js";
 import { LAYER_META, minMax, CATEGORICAL_SAFE_COLORS } from "../../lib/layers.js"; // CATEGORICAL_SAFE_COLORS: #3990, a wide layer's wedges
 import { arrMin, arrMax } from "../../lib/arrayStats.js";
 import { desurveyHole, holeAttitudeAssumed } from "../../lib/desurvey.js";
+import { planInDegrees } from "../../lib/planFrame.js"; // TASKS.csv #5623
 import { errorNotice, notice } from "../../lib/notices.js"; // notice: #2937
 import { resolveLayerStyle } from "../../lib/layerStyle.js";
 import { customColour } from "../../lib/customColour.js";
@@ -92,8 +93,8 @@ export function planHoles(prev, collars, surveyByHole, method, { ox, oy, oz, reb
     if (holeEntries.has(c.hole_id)) return { full: true, holeEntries: null, changedHoles: new Set(collars.map((x) => x.hole_id)), shift: null };
     const hs = surveyByHole.get(c.hole_id) || [];
     const old = prev?.holes.get(c.hole_id);
-    if (old && old.collar === c && old.method === method && sameRefs(old.hs, hs)) { holeEntries.set(c.hole_id, originSame ? old : { ...old, hs, pts: null, look: null, trace: null }); continue; }
-    if (desurvey && originSame && old?.raw && old.collar === c && sameRefs(old.hs, hs)) { // #2937 — only the method changed
+    if (old && old.collar === c && old.method === method && !!old.flat === planInDegrees() /* #5623 */ && sameRefs(old.hs, hs)) { holeEntries.set(c.hole_id, originSame ? old : { ...old, hs, pts: null, look: null, trace: null }); continue; }
+    if (desurvey && originSame && old?.raw && old.collar === c && !!old.flat === planInDegrees() && sameRefs(old.hs, hs)) { // #2937 — only the method changed
       const raw = desurvey(c, hs, method), d = maxStationShift(old.raw, raw);
       shift = shift || { max: 0, hole: null, moved: 0, kept: 0 };
       if (d > shift.max) { shift.max = d; shift.hole = c.hole_id; }
@@ -496,10 +497,26 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
   const traceHoles = []; // #2176 step 3 — { holeId, pts, dashed } for addTraceChunks
   const sleeveHoles = []; // #3761 — { holeId, spans: [trace points] }: the pale sleeve over a hole's unsurveyed stretches
   const traceById = new Map(); // #5222: this build's holes only (never another project's, or a removed hole); a map, not a filter per hole (#2170)
+  // TASKS.csv #5623 — a hole with no path (latitude / longitude): its marker and label at the collar, nothing below
+  const collarOnly = (c) => {
+    const x = c.x - ox, y = c.z - oz, z = -(c.y - oy);
+    allTraces.push([{ md: 0, x, y, z }]);
+    labelAnchors.push({ id: c.hole_id, x, y, z, zWorld: c.z, depth: 0, tx: x, ty: y, tz: z });
+    if (!rebuildHoles) return;
+    if (!collarMaterialRef.current) collarMaterialRef.current = collarMarkerMaterial(new THREE.MeshBasicMaterial({ color: collarColorFor(bgColorRef.current), transparent: true }));
+    const marker = new THREE.Mesh(lightSolid(PROTO_SPHERE_12), collarMaterialRef.current);
+    marker.scale.setScalar(3.2);
+    marker.renderOrder = DRAW_ORDER.collars;
+    marker.position.set(x, y, z);
+    marker.userData = { collarMarker: true, tip: `${c.hole_id}\ncollar\n${tr("Needs a CRS in metres.")}`, collar: c };
+    groups.holes.add(marker);
+  };
+
   const perHole = (c) => { // TASKS.csv #3648 — one hole; the loop below runs them all, in slices when ctx.slice
    try {
     // #2176 — the hole's kept desurvey, trace and lookup when its collar, survey rows, method and the origin are the same
     const e = holeEntries?.get(c.hole_id) || { collar: c, hs: surveyByHole.get(c.hole_id) || [], method: desurveyMethod };
+    e.flat = planInDegrees(); // #5623
     if (!e.raw) {
       const hs = e.hs;
       e.raw = desurveyHole(c, hs, desurveyMethod); // TASKS.csv #135
@@ -507,7 +524,10 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
       e.assumedVertical = assumedVertical;
     }
     const raw = e.raw;
-    if (!raw.length) return;
+    if (!raw.length) {
+      if (e.flat && [c.x, c.y, c.z].every(Number.isFinite)) collarOnly(c); // #5623 — in degrees: the collar, and no path
+      return;
+    }
     const assumedVertical = e.assumedVertical;
     if (!e.pts) {
       e.pts = raw.map((p) => ({ md: p.md, x: p.x - ox, y: p.z - oz, z: -(p.y - oy) }));

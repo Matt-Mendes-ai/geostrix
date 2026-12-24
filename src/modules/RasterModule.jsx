@@ -55,7 +55,7 @@ import { mineSourceOf, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #2
 import { fetchAreaChoices, optionForBox, boxToLonLat, fetchTargetEpsg, fetchAreasFor } from "../lib/fetchAreas.js"; // TASKS.csv #3954 — the areas every online fetch offers; fetchTargetEpsg, fetchAreasFor: #4166
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #2287 — no reprojection INTO the placeholder CRS
 import { acrossLabel, mapUnitMetres } from "../lib/metreUnits.js"; // TASKS.csv #5352
-import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement, eulerRequest, eulerOnMap } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
+import { rasterLevelM, filteredLevelM, placeEulerSolutions, filteredPlacement, eulerRequest, eulerOnMap, madeByIdw } from "../lib/eulerPlace.js"; // TASKS.csv #2553; filteredPlacement: #2560
 import { pickRaster, filterPlan } from "../lib/mcpFilter.js"; // TASKS.csv #4093 (batch 5) — filter_raster
 import { rasterMethodOf, filterBlockedBy, ternaryChoices, fieldFilterNeedsMethod, rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #2557; fieldFilterNeedsMethod: #2835; rasterUnitOf: #2837
 import { SURVEY_METHODS } from "../lib/geophysSurveys.js"; // TASKS.csv #2557 — the method's label
@@ -218,7 +218,7 @@ export default function RasterModule({ embedded = false } = {}) {
         const rows = d.x.map((x, i) => ({ x, y: d.y[i], z: placed.z[i], value: +d.depth[i].toFixed(1), depthSd: +d.depth_sd[i].toFixed(1), _src: src }));
         setLayers((l) => ({ ...l, geophys_pts: [...(l.geophys_pts || []).filter((p) => p._src !== src), ...rows] }));
         updateGeophysSurvey(src, { method: "euler_depth", units: "m", lengthsIn: "m" });
-        done(d.count ? tr("Added the point survey \"{src}\": {n} solutions from {w} windows, depth {lo} to {hi} m below the grid's level (median {med} m, each good to 15 %){v}. Depths are below the sensor: subtract its height above ground.", { src, n: d.count.toLocaleString(), w: d.windows.toLocaleString(), lo: Math.round(arrMin(d.depth)), hi: Math.round(arrMax(d.depth)), med: Math.round([...d.depth].sort((a, b) => a - b)[d.depth.length >> 1]), v: placed.byLevel ? " " + tr("— in 3D at the grid's level ({lv} m) minus each depth ({n} of {all})", { lv: Math.round(levelM), n: placed.byLevel.toLocaleString(), all: d.count.toLocaleString() }) : placed.byTerrain ? " " + tr("— in 3D under the terrain ({n} of {all}; {m} with no ground under them show in plan only)", { n: placed.byTerrain.toLocaleString(), all: d.count.toLocaleString(), m: placed.missing.toLocaleString() }) : tr("; with no terrain they have no elevation and show in plan only") }) /* #2553 */ : tr("No Euler solution passed the checks in \"{name}\": try another structural index or a larger window.", { name: r.name }));
+        done(d.count ? tr("Added the point survey \"{src}\": {n} solutions from {w} windows, depth {lo} to {hi} m below the grid's level (median {med} m){v}. Depth below ground: subtract the sensor's height.", { src, n: d.count.toLocaleString(), w: d.windows.toLocaleString(), lo: Math.round(arrMin(d.depth)), hi: Math.round(arrMax(d.depth)), med: Math.round([...d.depth].sort((a, b) => a - b)[d.depth.length >> 1]), v: placed.byLevel ? " " + tr("— in 3D at the grid's level ({lv} m) minus each depth ({n} of {all})", { lv: Math.round(levelM), n: placed.byLevel.toLocaleString(), all: d.count.toLocaleString() }) : placed.byTerrain ? " " + tr("— in 3D under the terrain ({n} of {all}; {m} with no ground under them show in plan only)", { n: placed.byTerrain.toLocaleString(), all: d.count.toLocaleString(), m: placed.missing.toLocaleString() }) : tr("; with no terrain they have no elevation and show in plan only") }) /* #2553 */ : tr("No Euler solution passed the checks in \"{name}\": try another structural index or a larger window.", { name: r.name }));
         return;
       }
       // TASKS.csv #1988 — worms: each node holds the greatest continuation height at which it is still an edge
@@ -844,6 +844,9 @@ export default function RasterModule({ embedded = false } = {}) {
                     </select>
                     <NumberInput allowEmpty min={0} placeholder={tr("Window (m)")} value={filt.window} onChange={(v) => setFilt((p) => ({ ...p, window: (v == null ? "" : String(v)) }))} style={{ ...numInput, flex: 1 }} aria-label={tr("Euler window size")} />
                   </div>
+                )}
+                {filt.kind === "euler" && madeByIdw(fr, rasters) && ( /* TASKS.csv #5602 */
+                  <div style={{ marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("IDW grids make depths too shallow: use minimum curvature.")}</div>
                 )}
                 {filt.kind === "worms" && (
                   <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>

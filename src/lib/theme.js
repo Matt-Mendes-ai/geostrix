@@ -145,7 +145,7 @@ export const colors = {
   // Success / positive / primary-action (green) — this app's "primary button" color pair
   successBg: "#1e3629",
   successText: "#8fd9ab", // on the dark success background only
-  successFg: "#2e7d4f", // TASKS.csv #384 — success text on light backgrounds (5.05:1 on white)
+  successFg: "#2d7b4d", // TASKS.csv #384, #5672 — success text on light backgrounds (5.18:1 on white, 4.56:1 on the selected blue)
   successBorder: "#3d6b52",
   successBorderSoft: "#4a6b4a", // the softer green outline on the updater's own buttons
 

@@ -155,7 +155,7 @@ export default function SurfacePlanMap({ onClose }) {
           <canvas ref={canvasRef} width={W} height={H} style={{ maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto", border: "1px solid var(--color-border)", background: "#fff" }} />
         </div>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center", padding: "10px 16px" }}>
-          {msg && <span style={{ color: "var(--color-danger-text)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{msg}</span>}
+          {msg && <span style={{ color: "var(--color-danger-fg)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{msg}</span>}
           <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{shown.length === ofMedium.length ? tr("{n} sample(s) drawn", { n: shown.length.toLocaleString() }) : tr("{n} of {m} sample(s) in the frame", { n: shown.length.toLocaleString(), m: ofMedium.length.toLocaleString() }) + (frame === "model" ? " " + tr("{k} more are outside it: set Frame to All the samples.", { k: (ofMedium.length - shown.length).toLocaleString() }) : "") /* #3753 */}</span>
           <button type="button" className="gs-btn" onClick={savePng}>{tr("Save PNG")}</button>
           <button type="button" className="gs-btn gs-btn--primary" onClick={sendToLayout} disabled={!shown.length}>{tr("Send to Layout")}</button>

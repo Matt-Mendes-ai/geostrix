@@ -22,7 +22,7 @@ test("#1743: Surface query's point needs all three coordinates (a blank box is n
 
 test("#1847: the Estimation pane does not point at tools 'below' that are not there", () => {
   const s = modellingPanesSource();
-  assert.ok(s.includes("a separate workflow from the implicit surface tools.") && !s.includes("implicit surface tools below"));
+  assert.ok(s.includes("Fills a block model from assays:") /* #5587: shorter */ && !s.includes("implicit surface tools below"));
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(!read("src", "locales", `${l}.json`).includes("implicit surface tools below"), l);
 });
 

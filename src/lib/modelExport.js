@@ -178,9 +178,9 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
   if (adaptive) {
     const ext = (k, w) => ({ min: arrMin(cells.map((c) => c[k] - c[w] / 2)), max: arrMax(cells.map((c) => c[k] + c[w] / 2)) }); // #371: no spread over 10^5 cells
     t = { adaptive: true, n: cells.length, sizes: [...new Set(cells.map((c) => c.dx))].sort((a, b) => a - b), x: ext("x", "dx"), y: ext("y", "dy"), z: ext("z", "dz") };
-    const hasSupport = cells.some((c) => Number.isFinite(c.support)), hasDir = cells.some((c) => Number.isFinite(c.inc)); // hasDir: #1044
-    const rows = cells.map((c) => [c.x, c.y, c.z, c.dx, c.dy, c.dz, Number.isFinite(c.value) ? c.value : "", ...(hasSupport ? [Number.isFinite(c.support) ? c.support : ""] : []), ...(hasDir ? [Number.isFinite(c.inc) ? c.inc : "", Number.isFinite(c.dec) ? c.dec : ""] : [])].join(","));
-    files.push({ name: `${base}_cells.csv`, data: enc([`x,y,z,dx,dy,dz,value${hasSupport ? ",support" : ""}${hasDir ? ",inc_deg,dec_grid_deg" : ""}`, ...rows].join("\n") + "\n") });
+    const hasSupport = cells.some((c) => Number.isFinite(c.support)), hasDir = cells.some((c) => Number.isFinite(c.inc)), hasShare = cells.some((c) => Number.isFinite(c.coverage)), volumes = hasShare && !figuresOff(); // hasDir: #1044; hasShare: #5643
+    const rows = cells.map((c) => [c.x, c.y, c.z, c.dx, c.dy, c.dz, Number.isFinite(c.value) ? c.value : "", ...(hasSupport ? [Number.isFinite(c.support) ? c.support : ""] : []), ...(hasDir ? [Number.isFinite(c.inc) ? c.inc : "", Number.isFinite(c.dec) ? c.dec : ""] : []), ...(hasShare ? [Number.isFinite(c.coverage) ? +c.coverage.toFixed(4) : ""] : []), ...(volumes ? [Number.isFinite(c.coverage) ? +(c.coverage * c.dx * c.dy * c.dz).toFixed(3) : ""] : [])].join(","));
+    files.push({ name: `${base}_cells.csv`, data: enc([`x,y,z,dx,dy,dz,value${hasSupport ? ",support" : ""}${hasDir ? ",inc_deg,dec_grid_deg" : ""}${hasShare ? ",COVERAGE" : ""}${volumes ? ",VOLUME_M3" : ""}`, ...rows].join("\n") + "\n") });
     notes.push(`Cells (.csv): one row per cell — centre x, y, z (elevation) and size dx, dy, dz in metres, value${hasSupport ? " and data support" : ""}.`);
     // #324 follow-up — the same model as UBC-GIF OcTree files (GIFtools, Geoscience ANALYST, the UBC-GIF codes)
     const oct = ubcOctreeFromCells(cells, UBC_NODATA);
@@ -202,6 +202,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
       notes.push("Direction (_inc.mod / _dec.mod): each cell's magnetization inclination (degrees, positive down) and declination (degrees clockwise from grid north), on the same mesh as the amplitude.");
     }
   }
+  if (cells.some((c) => Number.isFinite(c.coverage))) notes.push("Partial blocks: the UBC files hold whole blocks, with no place for the share of each that is filled. Take volume and tonnage from the coverage in the OMF, or from COVERAGE in the cell list or the block-model CSV."); // TASKS.csv #5643
   const d = decodeStationData(model.stationData);
   const f = model.params?.inducingField;
   if (d && model.method) {

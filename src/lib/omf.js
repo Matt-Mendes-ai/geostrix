@@ -33,6 +33,8 @@
 // cell shape the existing UBC-mesh/block-model-CSV importers already produce (see voxel.js), so it
 // reuses that renderer rather than inventing a new one.
 
+import { isBlockField, fieldReader, readDomainLegend } from "./blockFields.js"; // TASKS.csv #5643
+import { coarsenBlockCells } from "./blockModelCsv.js"; // TASKS.csv #5643
 import { MAX_CELLS, planCoarsenFactors, maskAirCells, coarsenRecord } from "./voxel.js"; // coarsenRecord: #1095
 import { inflateCapped, MB } from "./inflate.js"; // TASKS.csv #351
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -378,19 +380,27 @@ export function cropOmfTensorGrid(vol, values, crop) {
   return { tensor_u: tensor_u.slice(i0, i1 + 1), tensor_v: tensor_v.slice(j0, j1 + 1), values: out, origin: newOrigin, kept: cu * cv * nw, of: nu * nv * nw, note: null };
 }
 
+// TASKS.csv #5643 — the per-block fields a GeoStrix file carries beside the value (omfWriter.js, lower case): [[name, values]], or null for another program's
+const ownArrays = (vol, numeric) => {
+  if (!vol.fromGeoStrix && !/^Exported from GeoStrix /.test(String(vol.description || ""))) return null;
+  const own = numeric.filter((a) => a.name === a.name.toLowerCase() && isBlockField(a.name));
+  return own.length ? own.map((a) => [a.name.toUpperCase(), a.values]) : null;
+};
 export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS, crop = null) {
   const { axis_u, axis_v, axis_w, attributes } = vol;
   let { origin, tensor_u, tensor_v, tensor_w } = vol;
   const numericAttrs = (attributes || []).filter((a) => a.kind === "numeric");
-  const attrObj = attributeName ? numericAttrs.find((a) => a.name === attributeName) : numericAttrs[0];
+  const attrObj = attributeName ? numericAttrs.find((a) => a.name === attributeName) : (vol.fromGeoStrix && numericAttrs.find((a) => !isBlockField(a.name))) || numericAttrs[0]; // fromGeoStrix: a geoh5 file keeps no order, and opened on a count (#5643)
   if (!attrObj) return { cells: [], attrName: null, availableAttrs: numericAttrs.map((a) => a.name), coarsenNote: null };
 
   // TASKS.csv #482 — SimPEG / UBC air (conductivity 1e-8) is no-data, as in the UBC importer (#481). On a
   // copy: the parsed attribute stays as read, so choosing it again starts from the file's own values.
   let values = Float64Array.from(attrObj.values);
   const air = maskAirCells(values);
-  let coarsenNote = null, coarsenedFrom = null, cropNote = null;
+  let own = ownArrays(vol, numericAttrs); // #5643
+  let coarsenNote = null, merged = null, coarsenedFrom = null, cropNote = null;
   if (crop) { // #1596 — before the coarsening
+    own = own?.map(([name, vals]) => [name, cropOmfTensorGrid({ origin, axis_u, axis_v, tensor_u, tensor_v, tensor_w }, vals, crop).values]); // #5643
     const c = cropOmfTensorGrid({ origin, axis_u, axis_v, tensor_u, tensor_v, tensor_w }, values, crop);
     if (c.note === "rotated") cropNote = tr("The grid is rotated, so it was not cropped.");
     else if (c.note === "outside") cropNote = tr("No column of the model lies in the crop area, so nothing was kept.");
@@ -399,21 +409,25 @@ export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS
     if (!tensor_u.length) return { cells: [], attrName: attrObj.name, availableAttrs: numericAttrs.map((a) => a.name), coarsenNote: null, cropNote, colormap: attrObj.colormap || null, air };
   }
   const rawTotal = tensor_u.length * tensor_v.length * tensor_w.length;
-  if (rawTotal > maxCells) {
+  const shares = own?.some(([name]) => name === "COVERAGE"); // #5643 — partial blocks are merged by the volume they hold, as cells (below)
+  if (rawTotal > maxCells && !shares) {
+    own = null; // the counts and support of merged cells are not known
     const shape = [tensor_u.length, tensor_v.length, tensor_w.length], fine = values; // #1095 — before averaging
     const { fx: fu, fy: fv, fz: fw } = planCoarsenFactors(tensor_u.length, tensor_v.length, tensor_w.length, maxCells);
     const coarse = coarsenOmfTensorGrid(tensor_u, tensor_v, tensor_w, values, fu, fv, fw);
     tensor_u = coarse.tensor_u; tensor_v = coarse.tensor_v; tensor_w = coarse.tensor_w; values = coarse.values;
     const newTotal = tensor_u.length * tensor_v.length * tensor_w.length;
     coarsenedFrom = coarsenRecord({ shape, factors: [fu, fv, fw], cellsTo: newTotal, values: fine, valid: (v) => Number.isFinite(v) && v > NODATA_MAX });
-    coarsenNote = tr("Coarsened from {raw} to {new} cells (merged {fu}×{fv}×{fw} blocks) to stay within GeoStrix's {max}-cell 3D view budget — values are block-averaged, total volume is unchanged.", { raw: rawTotal.toLocaleString(), new: newTotal.toLocaleString(), fu, fv, fw, max: maxCells.toLocaleString() }); // #1974
+    merged = { raw: rawTotal, new: newTotal, fu, fv, fw };
   }
 
   const nu = tensor_u.length, nv = tensor_v.length, nw = tensor_w.length;
   const offsets = (tensor) => { const out = []; let c = 0; for (const w of tensor) { out.push(c + w / 2); c += w; } return out; };
   const uOff = offsets(tensor_u), vOff = offsets(tensor_v), wOff = offsets(tensor_w);
 
-  const cells = [];
+  let cells = [];
+  const at = own && Object.fromEntries(own), codes = at && ("SUPPORT_INDEX" in at || "N_SAMPLES" in at || / support = 0 unsupported/.test(vol.description || ""));
+  const fields = at && fieldReader(Object.keys(at), (v) => (typeof v === "number" ? v : NaN), { codes, domains: readDomainLegend(vol.description) }); // #5643
   let idx = 0;
   // w fastest, then v, then u slowest — see this file's header comment for how this was verified
   // against a real Geosoft export (the previous u-fastest assumption rendered as flat horizontal
@@ -421,16 +435,25 @@ export function omfVolumeToCells(vol, attributeName = null, maxCells = MAX_CELLS
   for (let i = 0; i < nu; i++) {
     for (let j = 0; j < nv; j++) {
       for (let k = 0; k < nw; k++) {
-        const v = values[idx++];
+        const n = idx, v = values[idx++];
         if (Number.isFinite(v) && v > NODATA_MAX) {
           const x = origin[0] + axis_u[0] * uOff[i] + axis_v[0] * vOff[j] + axis_w[0] * wOff[k];
           const y = origin[1] + axis_u[1] * uOff[i] + axis_v[1] * vOff[j] + axis_w[1] * wOff[k];
           const z = origin[2] + axis_u[2] * uOff[i] + axis_v[2] * vOff[j] + axis_w[2] * wOff[k];
-          cells.push({ x, y, z, dx: tensor_u[i], dy: tensor_v[j], dz: tensor_w[k], value: v });
+          const c = { x, y, z, dx: tensor_u[i], dy: tensor_v[j], dz: tensor_w[k], value: v };
+          if (fields) { fields(c, (name) => at[name][n]); if (at.COVERAGE?.[n] >= 0) c.coverage = Math.min(1, at.COVERAGE[n]); } // #5643
+          cells.push(c);
         }
       }
     }
   }
+  if (shares && cells.length > maxCells) { // #5643
+    const from = cells.length, r = coarsenBlockCells(cells, maxCells), { fx: fu, fy: fv, fz: fw } = r.factors;
+    coarsenedFrom = coarsenRecord({ shape: [nu, nv, nw], factors: [fu, fv, fw], cellsTo: r.cells.length, values, valid: (v) => Number.isFinite(v) && v > NODATA_MAX });
+    cells = r.cells;
+    merged = { raw: from, new: cells.length, fu, fv, fw };
+  }
+  if (merged) coarsenNote = tr("Coarsened from {raw} to {new} cells (merged {fu}×{fv}×{fw} blocks) to fit the {max}-cell budget: total volume unchanged, values averaged, so figures above a cut-off change.", { ...merged, raw: merged.raw.toLocaleString(), new: merged.new.toLocaleString(), max: maxCells.toLocaleString() }); // #1974
   return { cells, attrName: attrObj.name, availableAttrs: numericAttrs.map((a) => a.name), coarsenNote, coarsenedFrom, cropNote, colormap: attrObj.colormap || null, air };
 }
 

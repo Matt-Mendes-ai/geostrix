@@ -1,6 +1,7 @@
 // TASKS.csv #1084 — the 3D View's toolbar and sidebar rows, moved out of ViewerModule.jsx when it reached its size cap
 // (test/viewerModuleSize1084.test.mjs). Unchanged code: ViewToolbar, ContextItem, HoleRow, LayerRow, LayerQuickPanel,
 // VoxelRangeRow, distToSegment and the shared sidebar styles, plus the two lazy modals only they use.
+import { planInDegrees } from "../../lib/planFrame.js"; // TASKS.csv #5623
 import { openDataTable } from "../../lib/dataTableRequests.js"; // TASKS.csv #3563
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { windowRange } from "../../lib/listWindow.js"; // TASKS.csv #3893
@@ -53,11 +54,11 @@ export function ViewToolbar({
   const [gradeIntOpen, setGradeIntOpen] = useState(false); // #1702
   const addDataRef = useRef(null); // TASKS.csv #3914
   // TASKS.csv #4293 — the section window's own 2 m pad: its default buffer keeps drillSiteSpacing's 2 m rule (the 25 m grid case of #2517 relies on it), not the pad rule every other default takes (lib/siteYardstick.js)
-  const spacing = useMemo(() => drillSiteSpacing(spacingCollars), [spacingCollars]);
+  const spacing = useMemo(() => drillSiteSpacing(spacingCollars), [spacingCollars, planInDegrees() /* #5623 */]);
   // TASKS.csv #2778 (Matt: b) — no collars: Simple shows 3D slice and Level plan instead of the drillhole tools
   const noHoles = !spacingCollars.length;
   // TASKS.csv #2318 — the grid's size from the data while it is on auto; a typed size or divisions turns auto off
-  const gridAuto = useMemo(() => autoGridSize(spacingCollars), [spacingCollars]);
+  const gridAuto = useMemo(() => autoGridSize(spacingCollars), [spacingCollars, planInDegrees() /* #5623 */]);
   const gridOnAuto = !!gridAuto && isAutoGrid(gridConfig);
   const bufferTyped = useRef(false);
   useEffect(() => { if (!bufferTyped.current && spacing?.buffer && setSectionCorridor) setSectionCorridor(spacing.buffer); }, [spacing]); // the setter is stable

@@ -32,6 +32,6 @@ test("and indeed: with one attitude every method gives the same trace", () => {
 test("wiring: the build's dependency, the notice", () => {
   const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /const desurveyBites = useMemo\(\(\) => desurveyMatters\(collars, survey\), \[collars, survey\]\);/);
-  assert.match(v, /\}, \[collars, survey, desurveyBites \? desurveyMethod : "" \/\* #135/);
+  assert.match(v, /\}, \[collars, survey, planInDegrees\(\) \/\* #5623 \*\/, desurveyBites \? desurveyMethod : "" \/\* #135/);
   assert.match(v, /if \(desurveySeenRef\.current !== desurveyMethod && survey\.length && !desurveyBites\) setNotices\(\(p\) => replaceNotices\(p, "desurveySame", /, "one notice, replaced on each switch");
 });

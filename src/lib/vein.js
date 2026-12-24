@@ -329,6 +329,13 @@ export function buildVeinModel(intercepts, opts = {}) {
   const vMin = vMin0 - padding, vMax = vMax0 + padding;
   let nu = Math.max(2, Math.round((uMax - uMin) / cellSize) + 1);
   let nv = Math.max(2, Math.round((vMax - vMin) / cellSize) + 1);
+  // TASKS.csv #5629 — a typed Search shorter than the way across a grid cell: an intercept can lie farther than that from the corners of its own cell, so it
+  // fell out of the solid, or nothing was left to build. Such a Search takes cells of a third of it. The automatic one is never that short.
+  if (opts.searchRadius > 0 && Math.hypot((uMax - uMin) / (nu - 1), (vMax - vMin) / (nv - 1)) > searchRadius) {
+    cellSize = searchRadius / 3;
+    nu = Math.max(2, Math.round((uMax - uMin) / cellSize) + 1);
+    nv = Math.max(2, Math.round((vMax - vMin) / cellSize) + 1);
+  }
   let coarsened = false;
   while (nu * nv > MAX_NODES) {
     cellSize *= 1.5; coarsened = true;
@@ -344,11 +351,13 @@ export function buildVeinModel(intercepts, opts = {}) {
     const ok = new Uint8Array(nu * nv);
     for (let j = 0; j < nv; j++) {
       const vv = vMin + j * (nv > 1 ? (vMax - vMin) / (nv - 1) : 0);
+      const inRow = (s) => Math.abs(s.v - vv) <= searchRadius, wRow = wSamples.filter(inRow), tRow = tSamples.filter(inRow); // the others are out of reach: only faster
+      if (!wRow.length) continue;
       for (let i = 0; i < nu; i++) {
         const uu = uMin + i * (nu > 1 ? (uMax - uMin) / (nu - 1) : 0);
-        const wr = idw2(wSamples, uu, vv, searchRadius, power);
+        const wr = idw2(wRow, uu, vv, searchRadius, power);
         if (!wr) continue;
-        const tv = idw2(tSamples, uu, vv, searchRadius, power);
+        const tv = idw2(tRow, uu, vv, searchRadius, power);
         const idx = j * nu + i;
         wGrid[idx] = wr.value;
         // Thickness is a convex combination of non-negative sampled thicknesses, so it is already >= 0.
@@ -523,9 +532,9 @@ export function buildVeinModel(intercepts, opts = {}) {
   const sampled = thick.map((t) => t.t);
   return {
     plane: { centroid: plane.centroid, normal: N, dip: plane.dip, dipDir: plane.dipDir, rmsOffPlane: plane.rmsOffPlane, planarity: plane.planarity, attitudeSource, planar: !!opts.planar },
-    grid: { nu, nv, cellSize, searchRadius, padding, informedNodes: informed, coarsened, uMin, uMax, vMin, vMax },
+    grid: { nu, nv, cellSize, searchRadius, usualSearch: opts.searchRadius > 0 ? null : spacing * 1.5 /* #5616 */, padding, informedNodes: informed, coarsened, uMin, uMax, vMin, vMax },
     // TASKS.csv #5585 — the fields the walls were drawn from, in the plane (u along strike, v down dip, w off it): veinExtent.js measures the solid with them
-    field: { nu, nv, uMin, vMin, du: (uMax - uMin) / (nu - 1), dv: (vMax - vMin) / (nv - 1), w: wGrid, t: tGrid, ok, points: local, toLocal },
+    field: { nu, nv, uMin, vMin, du: (uMax - uMin) / (nu - 1), dv: (vMax - vMin) / (nv - 1), w: wGrid, t: tGrid, ok, points: local, toLocal, toWorld /* #5591 */ },
     hangingwall: { positions: hw, faces },
     footwall: { positions: fw, faces },
     midplane: { positions: mid, faces },

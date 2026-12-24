@@ -1183,6 +1183,8 @@ export function StoreProvider({ children }) {
     assertFreshRun(isSameProject(tok), live, live, {}); // #5416 — another project shown meanwhile is not the one to move
     const fromEpsg = live.project?.epsg;
     const { fields, report } = reprojectProject(live, fromEpsg, toEpsg, opts);
+    const view = fields.viewerUiState || live.viewerUiState; // TASKS.csv #5623 — a camera saved in degrees would be restored over metres: drop it, the view frames the holes
+    if (view?.camera && isGeographicCrs(fromEpsg)) fields.viewerUiState = { ...view, camera: null };
     if (live.rasters?.some((r) => r.dataUrl)) {
       const { reprojectRasterImages } = await import("./rasterImagesReproject.js");
       fields.rasters = await reprojectRasterImages(fields.rasters || live.rasters, fromEpsg, toEpsg, opts.onProgress);
@@ -1500,7 +1502,7 @@ export function StoreProvider({ children }) {
     }
     if (res.ok) { wrote = res.filePath || null; savedInto(tabId, taken, res.filePath, keptTitle); }
     return res;
-    } finally { done(wrote || earlier); }
+    } finally { before.then((path) => done(wrote || path)); } // #5662 — never before the save ahead of this one has ended, also when this one failed early
   });
   // TASKS.csv #4639 / #4640 — what a finished save does: to the tab it was taken from, marked saved only if nothing changed in it since
   const savedInto = (tabId, taken, filePath, keptTitle) => {
@@ -1708,7 +1710,7 @@ export function StoreProvider({ children }) {
     switchSeqRef.current++; endProjectLoad(); // a tab switch still expanding is dropped
     setWorkspaceTabs([
       ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
-      { id, name: displayName, payload: null, dirty: false, filePath: res.filePath || null }, // #553
+      { id, name: displayName, payload: null, dirty: false, filePath: (!lastDroppedFieldsRef.current.length && res.filePath) || null }, // #553; #5630
     ]);
     setActiveTabId(id);
     if (newer) newerFormatTabsRef.current.set(id, newer);
@@ -1737,7 +1739,7 @@ export function StoreProvider({ children }) {
       const lazy = await saveLazy(), check = lazy.checkProjectFile(data); // TASKS.csv #342
       if (!check.ok) return { ok: false, error: check.error };
       if (check.newer && !await askConfirm(tr("This project was saved by a newer GeoStrix (file format {newer}; this version reads up to {reads}). What that version added will not be shown, and saving it here would remove it from the file for good.\n\nOpen it anyway? (Update GeoStrix to keep everything.)", { newer: check.newer, reads: PROJECT_VERSION }))) return { ok: false, cancelled: true };
-      data = await expandPayloadSliced(lazy.withoutBadCounts(data)); // #4686; TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
+      data = await expandPayloadSliced(lazy.holeNamesAsText(lazy.withoutBadCounts(data))); // #4686; #5644; TASKS.csv #3423 — the column tables built into rows a slice at a time (one 1.4-1.9 s task before), before anything changes
       // #4742 — opens go one at a time, each on the tabs the one before has rendered
       const turn = openTurnRef.current.then(async () => {
         if (!tabOfFile(res.filePath) && !(await leaveProjectWindows())) return { ok: false, cancelled: true }; // #5435 (a file already open: switchToTab asks)
@@ -1770,10 +1772,10 @@ export function StoreProvider({ children }) {
       await switchToTab(tabId); await whenProjectLoaded(); await settle();
       if (autosaveTabsRef.current.activeTabId !== tabId) return false;
     }
-    const res = await saveProject();
-    if (!res.ok && (res.error || res.inUse)) (await saveLazy()).saveFailed(res, () => saveProject({ saveAs: true }));
+    const save = async (opts) => { const r = await saveProject(opts); return !r.ok && (r.error || r.inUse) ? (await saveLazy()).saveFailed(r, () => save({ saveAs: true })) : r; };
+    const res = await save(); // #5664 — with the Save As offered after a failure: saveFailed hands back what it gave, and a second failure is said too
     await settle();
-    return !!res.ok && !autosaveTabsRef.current.activeTabDirty;
+    return !!res?.ok && autosaveTabsRef.current.activeTabId === tabId && !autosaveTabsRef.current.activeTabDirty;
   });
   // Save on the app's close question: every tab with unsaved changes, one at a time. -> true: none is left unsaved
   const saveAllForClose = useLatestCallback(async () => {
@@ -1896,6 +1898,7 @@ export function StoreProvider({ children }) {
   // was moved into tabs automatically.
   const heldAutosaveRef = useRef(null);
   const [recoveryStashed, setRecoveryStashed] = useState(null);
+  const [autosaveHeld, setAutosaveHeld] = useState(null); // TASKS.csv #5663 — why autosave is off for the session: kept here, over the remount of <App> a language change makes
   const recoveryRef = useRef(null); // lib/saveLazy.js: there once checkAutosave has a copy to offer (lib/recoveryRestore.js)
   // TASKS.csv #341 — references of what was last written; an unchanged project is not re-serialised
   // every 60 s (the old tick stringified rasters/terrain/surfaces every minute regardless).
@@ -1981,7 +1984,7 @@ export function StoreProvider({ children }) {
     autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
     let found; // lib/recoveryRead.js, loaded on use (#476). A copy that was not read is not written over: the hold stays, and it is said
     try { found = await (recoveryRef.current = await saveLazy()).readRecovery(); } catch (err) { found = { unread: err.message }; }
-    if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); return null; }
+    if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); setAutosaveHeld(found); return null; }
     if (found?.data) heldAutosaveRef.current = found.data; // #465
     else autosaveHoldRef.current = false;
     return found;
@@ -2445,7 +2448,7 @@ export function StoreProvider({ children }) {
     layoutPrintRequest, requestLayoutPrint, // TASKS.csv #908
     newProject, saveProject, openProject,
     workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, saveAllForClose, projectLoading, whenProjectLoaded /* #3931 */,
-    checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
+    checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, autosaveHeld, // #465, #5663
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
     startBatch, // #5436

@@ -71,7 +71,7 @@ test("the dialog: the plane is the default without a trend, the radius keeps the
   assert.match(e, /\.\.\.\(ellTrend && !flatTrend \? \{ metric: \{ basis: trendBasis\(ellTrend\)/, "the reach count searches the same ellipsoid");
   assert.match(e, /searchPlane: \{ fittedTo:/);
   assert.match(e, /\{planeTrend && <div>\{tr\("A search direction, not evidence of a structure\."\)\}<\/div>\}/, "#5350: said under the tick, only with a plane in use");
-  assert.match(e, /\{gradeShell && !shellId && \(/);
+  assert.match(e, /\{shellId \? [^\n]* : gradeShell && \(/); // #5618
   // #3684 — a radius and a cell the dialog chose stay its own (proposed again, refitted) when it is reopened; a typed one is kept and said
   assert.match(e, /searchTyped: searchTouched\.current/);
   assert.match(e, /cellAuto: autoCell != null && cellSize === autoCell/);
