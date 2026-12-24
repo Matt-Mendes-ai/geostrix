@@ -3,6 +3,7 @@
 // and the intercept ids that carry it — as one step (the store applies these in one handler, so one Undo restores all). Pure: rows in, rows out; a table
 // with no row for the hole comes back as the same object (no copy, no change).
 import { rowsOf } from "./rowTable.js";
+import { bytesToB64, b64ToBytes } from "./base64.js";
 import { parseInterceptKey, escapeHoleId } from "./interceptKey.js"; // TASKS.csv #5177
 
 const rowsArray = (x) => (Array.isArray(x) ? x : rowsOf(x));
@@ -18,6 +19,21 @@ export function deleteInRows(rows, id) {
   const list = rowsArray(rows);
   if (!Array.isArray(list) || !list.some((r) => r && r.hole_id === id)) return rows;
   return list.filter((r) => !(r && r.hole_id === id));
+}
+// TASKS.csv #5634 — the spectra (lib/spectra/sets.js: parallel lists a set, the values base64 of 2 n bytes a reading); the same object when the hole has no reading
+export function renameInSpectra(spectra, from, to) {
+  if (!spectra?.sets.some((s) => s.hole.includes(from))) return spectra;
+  return { sets: spectra.sets.map((s) => ({ ...s, hole: s.hole.map((h) => (h === from ? to : h)) })) };
+}
+export function deleteInSpectra(spectra, id) {
+  if (!spectra?.sets.some((s) => s.hole.includes(id))) return spectra;
+  return { sets: spectra.sets.map((s) => {
+    const bytes = b64ToBytes(s.data), size = 2 * s.n, out = [], keep = s.hole.map((h, i) => i).filter((i) => s.hole[i] !== id);
+    keep.forEach((i) => out.push(bytes.subarray(i * size, (i + 1) * size)));
+    const data = new Uint8Array(keep.length * size);
+    out.forEach((b, k) => data.set(b, k * size));
+    return { ...s, hole: keep.map((i) => s.hole[i]), at: keep.map((i) => s.at[i]), to: keep.map((i) => s.to[i]), data: bytesToB64(data) };
+  }).filter((s) => s.hole.length) };
 }
 // an object of tables (the layers): each value that is a table of rows is edited, the rest (point surveys, flags) kept
 export function mapLayers(layers, fn) {
