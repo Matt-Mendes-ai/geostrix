@@ -161,8 +161,8 @@ export function autoGradeShell({ collars = [], samples = [], unit = "", tight = 
     { c: `${cText} ${unit}`.trim(), p: fmtNum(100 * shareAbove, { maximumFractionDigits: shareAbove < 0.1 ? 1 : 0 }), h: holesAbove }));
   if (floor) notes.push(say("{p} % of the samples are on the detection floor ({f}): the cut-off is read from the rest.", { p: fmtNum(100 * floor.share, { maximumFractionDigits: 0 }), f: `${fmtNum(floor.floor, { maximumSignificantDigits: 3 })} ${unit}`.trim() }));
   const edge = edgeSharpness(pts, cutoff), sharp = edge.sharp && (onFloor || split.clear); // #5542 — a sharp-edged body
-  if (sharp) notes.push(say("Sharp edges: this shell is likely too large.")); // the interpolated grade fades out past the edge
-  if (!split.clear && !onFloor) notes.push(say("The grades do not split clearly into two groups: this cut-off is the best split, not a natural one. Check it against your geology, or choose one yourself."));
+  if (sharp) notes.push(onFloor ? say("Sharp edges: check this shell against the holes.") : say("Sharp edges: this shell is likely too large.")); // the interpolated grade fades out past the edge; cut at the body's own lower edge the shell can be too small too
+  if (!split.clear && !onFloor) notes.push(say("The grades do not split clearly into two groups: check this cut-off against your geology, or choose one yourself."));
 
   // #3922 — the drill spacing of the holes that carry grades
   const graded = new Set(pts.map((s) => s.hole_id));

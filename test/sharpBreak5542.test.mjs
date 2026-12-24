@@ -65,3 +65,11 @@ test("'<' results at a limit near the body's own grades are no floor under it, a
   assert.equal(g.sharp, false);
   assert.ok(g.cutoff > 0.02, String(g.cutoff));
 });
+
+test("the warning: a shell cut from the floor is to be checked, not called too large; elsewhere it is likely too large", () => {
+  const said = (D) => autoGradeShell(D).notes.filter((n) => sharpNote.test(n));
+  assert.deepEqual(said(lens), ["Sharp edges: check this shell against the holes."]);
+  assert.deepEqual(said(flagged(lens)), ["Sharp edges: check this shell against the holes."]);
+  assert.deepEqual(said(sheet), ["Sharp edges: this shell is likely too large."]);
+  assert.deepEqual(said(gradual), []);
+});
