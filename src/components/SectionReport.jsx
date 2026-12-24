@@ -225,7 +225,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
   const dx = place === "left" ? boxW + 10 : 0, dy = place === "above" ? boxH + 10 : 0;
   const home = corner || { below: { x: frame.x, y: frame.y + frame.h + 10 }, above: { x: frame.x, y: 8 }, left: { x: PAD, y: frame.y }, right: { x: W - PAD + 10, y: frame.y } }[place];
-  const bpos = { x: home.x + offsetOf("titleblock")[0], y: home.y + offsetOf("titleblock")[1] };
+  const blockKey = onSection ? "titleblock" : `titleblock-${where}`; // #5704: a drag belongs to the place it was made in
+  const bpos = { x: home.x + offsetOf(blockKey)[0], y: home.y + offsetOf(blockKey)[1] };
   // TASKS.csv #5701 — no box on a collar, a written end depth or an elevation mark
   const keepClear = [
     ...pads.map((p) => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })),
@@ -341,7 +342,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       })}
       {pads.map((p) => { const k = p.ids.length > 1 ? 9 : 7; return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
       </g>
-      <g data-title-block="" {...dragProps("titleblock")}>
+      <g data-title-block="" {...dragProps(blockKey)}>
         <rect x={bpos.x} y={bpos.y} width={boxW} height={boxH} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
         <rect x={bpos.x} y={bpos.y} width="4" height={boxH} fill={PAY} />
         {project?.logo && <image href={project.logo} x={tx} y={bpos.y + 4} width={boxW - 28} height={logoH - 4} preserveAspectRatio="xMinYMid meet" />}

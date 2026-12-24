@@ -60,3 +60,10 @@ test("the title block goes where the choice says, and the figure grows to hold i
   assert.ok(at.right.b.x >= at.right.f.x + at.right.f.w, "right");
   assert.deepEqual(draw(undefined), on, "on the section by default");
 });
+
+test("exports add no second key to the Report figure, and each place keeps its own drag", () => {
+  const w = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
+  assert.match(w, /const exportOpts = \(\) => \(showKey && !report /);
+  assert.match(w, /onChange=\{\(e\) => changeLabels\(\{ block: e\.target\.value \}\)\}/);
+  assert.match(src, /const blockKey = onSection \? "titleblock" : `titleblock-\$\{where\}`;/);
+});
