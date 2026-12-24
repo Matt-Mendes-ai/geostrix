@@ -174,7 +174,7 @@ export default function SpatialAnalysis({ points, surveys = [], onClose }) {
                 <button type="button" onClick={cancel} className="gs-btn gs-btn--block" style={{ width: "auto", padding: "4px 12px" }}>{tr("Cancel")}</button>
               </div>
             )}
-            {error && <div style={{ color: "var(--color-danger-text, var(--color-warn-text))" }}>{tr("The tessellation failed: {error}", { error })}</div>}
+            {error && <div style={{ color: "var(--color-danger-fg)" }}>{tr("The tessellation failed: {error}", { error })}</div>}
           </div>
         ) : (
           <div style={{ display: "flex", gap: 14, padding: 14, overflow: "auto" }}>

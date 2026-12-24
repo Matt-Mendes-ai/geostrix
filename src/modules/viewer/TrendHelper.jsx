@@ -153,7 +153,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
         </div>
         <div style={small}>{tr("Strength: {s}", { s: strengthWord(c.strength) })} · {c.numbers}</div>
         <div style={small}>{c.reason}</div>
-        {c.agreeText && <div style={{ ...small, color: "var(--color-success-text)" }}>{c.agreeText}</div>}
+        {c.agreeText && <div style={{ ...small, color: "var(--color-success-fg)" }}>{c.agreeText}</div>}
         {c.warnings.map((w) => <div key={w} style={{ ...small, color: "var(--color-warn-text)" }}>{w}</div>)}
       </button>
     );
