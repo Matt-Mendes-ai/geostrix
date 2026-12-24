@@ -73,7 +73,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
                 { label: tr("Shape"), value: vr.shape === "planar" ? tr("Planar") : tr("Curved") },
                 { label: tr("Contact misfit (RMS)"), value: m(vr.rmsM), level: vr.missM != null ? "some" : undefined },
                 ...veinPartRows(vr.parts, vr.barren, vr.above),
-              ]} /><VeinGroups parts={vr.parts} patchy={vr.patchy} far={vr.far} /></>) }}
+              ]} /><VeinGroups parts={vr.parts} patchy={vr.patchy} far={vr.far} two={vr.two} /></>) }}
               fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), veinCellSize, 0], [tr("Search"), veinSearchRadius, 0], [tr("Dip"), `${veinDip}|${veinDipDir}`, "|"]])} data-fine-tune="vein">
         {vein_units.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("The list holds the Veins log and every lithology code whose role is cross-cutting in Modelling codes. A unit that is missing: set its role there.")}</div> /* TASKS.csv #3779 (8) — how a unit gets into the list */}
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>

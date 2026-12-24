@@ -20,7 +20,7 @@ export default function EstimationPane({ assayElements, assays, collars, gtOpen,
         {paneHeader("Grade estimation", Calculator, "model", true /* #4070 */)}
         <StepPane id="estimation" label={tr("Grade estimation")}
           steps={[
-            { key: "estimate", label: tr("Estimate"), question: tr("Fill a block model from the assays?"), hint: tr("Fills a block model from composited assays by nearest neighbour, inverse distance, moving least squares or ordinary kriging: a separate workflow from the implicit surface tools."), body: (<>
+            { key: "estimate", label: tr("Estimate"), question: tr("Fill a block model from the assays?"), hint: tr("Fills a block model from assays: nearest neighbour, inverse distance, least squares or kriging."), body: (<>
         {gtOpen && <Suspense fallback={null}><GradeThicknessModal assays={assays} assayElements={assayElements} collars={collars} survey={survey} layers={layers} inArea={modelArea === "checked" ? (id) => visibleHoles?.[id] !== false : null} /* #3016 */ onClose={() => setGtOpen(false)} /></Suspense>}
             </>) },
           ]}
