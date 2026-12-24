@@ -37,6 +37,17 @@ export function placeEulerSolutions(d, { levelM = null, groundAt = null } = {}) 
   return { z, placed: byLevel + byTerrain, byLevel, byTerrain, missing };
 }
 
+// TASKS.csv #5602 — IDW steepens the field at each station, so Euler puts the source too shallow (a sphere at 150 m: median 104 m, against 131 m
+// on a minimum-curvature grid). A filtered raster is followed to the one it was made from.
+export function madeByIdw(r, rasters) {
+  for (let at = r, k = 0; at && k < 20; k++) {
+    if (/^IDW gridding/.test(at.provenance?.tool || "")) return true;
+    const from = at.filter?.sourceRaster;
+    at = from ? (rasters || []).find((q) => q.name === from) : null;
+  }
+  return false;
+}
+
 // TASKS.csv #5352 — Euler's depth comes out in the unit of the grid's cells, so the engine is given metres (k: metres in one unit of the project's
 // coordinates, 1 in a metre project) and the solutions' x and y go back to the project's unit. g: the raster's grid; windowM: metres, blank = 10 cells.
 export function eulerRequest(g, k, { si, windowM = null } = {}) {
