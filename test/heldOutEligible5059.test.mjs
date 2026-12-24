@@ -15,7 +15,7 @@ test("the add-on picks among logged holes and reports picked and scored apart", 
 });
 
 test("the panel shows the scored count, the old field for an older add-on", () => {
-  assert.match(read("../src/components/PredictivePanel.jsx"), /k: res\.held_out\.holes_scored \?\? res\.held_out\.holes_left_out/);
+  assert.match(read("../src/components/PredictivePanel.jsx"), /k: ho\.holes_scored \?\? ho\.holes_left_out/);
 });
 
 test("the add-on's CI runs the stand-in test", () => {

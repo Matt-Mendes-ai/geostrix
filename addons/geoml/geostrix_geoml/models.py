@@ -43,7 +43,7 @@ GRADE_KERNEL = "exponential"
 # re-predicts without training. One per kind, replaced by the next training.
 _TRAINED = {}
 _PREDICT_ONLY = {
-    "domain": {"block_size", "max_blocks", "bounds", "pad", "pad_z", "surface_block", "refine_levels", "check_points", "held_out"},
+    "domain": {"block_size", "max_blocks", "bounds", "pad", "pad_z", "surface_block", "refine_levels", "check_points", "held_out", "held_out_plan"},
     "grade": {"block_size", "max_blocks", "bounds", "pad", "simulations", "range_only"},
 }
 
@@ -321,6 +321,22 @@ def _held_out_split(p):
     return with_unit, without, set(with_unit[3::4]) | set(without[3::4])
 
 
+def _held_out_own_plan(p):
+    """TASKS.csv #5579 — the request the test trains and scores on when GeoStrix planned it from the training holes alone (p["held_out_plan"]: train and
+    test hole ids, how many are held back, the test's own spacings, and any hole the run itself left out). The spacings of the run were worked out
+    with the held-back holes' own logs. -> (request, test ids, held back)"""
+    plan = p["held_out_plan"]
+    extra = plan.get("extra") or {}
+    train, test = set(map(str, plan["train"])), set(map(str, plan["test"]))
+    if train & test:
+        raise ValueError("a hole is both trained on and held back")
+    q = _only_holes({**p, **{k: list(p.get(k) or []) + list(extra.get(k) or []) for k in ("collars", "survey", "intervals")}}, lambda h: h in train or h in test)
+    for k in ("focus_spacing", "focus_other"):
+        q.pop(k, None)
+    q.update({k: plan[k] for k in ("train_spacing", "inducing_spacing", "focus_spacing", "focus_other") if plan.get(k)})
+    return q, test, int(plan.get("held") or len(test))
+
+
 def _held_out_check(geoml, p, progress, lo, hi):
     """TASKS.csv #1312 — the model against holes it never saw. The fit on the training points flatters: Treaty Creek PS_POR read 66 % there
     and 24 % on unseen holes. Every 4th hole, taken separately among holes with and without the unit, is left out; the same settings train
@@ -332,6 +348,11 @@ def _held_out_check(geoml, p, progress, lo, hi):
         with_unit, without, held = _held_out_split(p)  # #5059
         if len(with_unit) < 4 or not held:
             return {"unavailable": "few_holes", "holes_with_unit": len(with_unit)}
+        n_held, own = len(held), bool(p.get("held_out_plan"))
+        if own:  # #5579
+            p, held, n_held = _held_out_own_plan(p)
+            if not held:
+                return {"unavailable": "no_class"}
         test = _only_holes(p, lambda h: h in held)
         iv = pd.DataFrame(test["intervals"])
         iv["hole_id"] = iv["hole_id"].astype(str)
@@ -351,7 +372,7 @@ def _held_out_check(geoml, p, progress, lo, hi):
         scored = set(iv["hole_id"]) & held
         if not fit:
             return {"unavailable": "failed", "message": "the score could not be computed"}
-        return {**fit, "holes_left_out": len(held), "holes_scored": len(scored), "holes": len(with_unit) + len(without)}
+        return {**fit, "holes_left_out": n_held, "holes_scored": len(scored), "holes": len(with_unit) + len(without), **({"own_plan": True} if own else {})}
     except Exception as e:  # noqa: BLE001 — the result is already built; say what failed
         return {"unavailable": "failed", "message": str(e)[:200] or type(e).__name__}
 

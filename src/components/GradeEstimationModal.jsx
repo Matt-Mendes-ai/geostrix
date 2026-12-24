@@ -85,6 +85,7 @@ const GradeTonnageModal = lazyModal(() => import("./GradeTonnageModal.jsx"), met
 import { lastEstimateSettings, estimateSettingsKey, onVariogramHandoff, storeEstimateSettings } from "../lib/estimateMemory.js"; // TASKS.csv #3273 — shared with the Variogram tool
 import { CAP_WARN_PCT } from "../lib/capWarning.js"; // TASKS.csv #3783
 import { floorElements, applyFloorModes } from "../lib/floorShare.js"; // TASKS.csv #3788
+import { limitCounts, limitText, limitParams } from "../lib/limitCounts.js"; // TASKS.csv #5582
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the estimate belongs to the project it was run in
 import { DriftSelect, driftLabel } from "./GradeEstimationDrift.jsx"; // TASKS.csv #4964
@@ -351,6 +352,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const floorsFound = useMemo(() => floorElements(srcAssaysRaw, floorSyms, elementUnits), [srcAssaysRaw, floorSyms, elementUnits]);
   const [floorModes, setFloorModes] = useState({});
   const srcAssays = useMemo(() => applyFloorModes(srcAssaysRaw, floorsFound, floorModes), [srcAssaysRaw, floorsFound, floorModes]);
+  // TASKS.csv #5582 — the '<' and '>' results the run takes at half the limit and at it, per element: said on the Data step, kept in each model's record
+  const limits = useMemo(() => new Map(floorSyms.map((el) => {
+    const m = floorModes[el], set = floorsFound.some((f) => f.symbol === el) && m?.mode === "set" && String(m.value ?? "").trim() !== "" ? Number(m.value) : null;
+    return [el, limitCounts(srcAssays, el, elementUnits[el] || "ppm", elementUnits, set)];
+  })), [floorSyms, srcAssays, elementUnits, floorsFound, floorModes]);
+  const limitLines = [...limits].map(([el, c]) => [el, limitText(c)]).filter(([, text]) => text);
+  const limitRecord = (el) => (limits.has(el) ? limitParams(limits.get(el)) : {});
   const memberProposals = useMemo(() => Object.fromEntries(others.map((el) => [el, memberCapProposal(srcAssays, el, elementUnits[el] || "ppm", elementUnits)])), [others, srcAssays, elementUnits]); // #3271
   const memberCapOf = (el) => (el in memberCaps ? memberCaps[el] : memberProposals[el]?.proposed ?? ""); // #3271
   // TASKS.csv #3164 (Matt, 2026-11-13) — a set member may use its own method (e.g. kriging for Au, IDW for Fe); "" = as the primary (the default)
@@ -787,6 +795,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           ...(compositingSkipped ? { compositingSkipped: `the readings are ${Math.round(compositingSkipped.medianM * 100) / 100} m long (median), under a quarter of the ${compositeLength} m composites: each reading estimated as a sample of its own` } : {}), // #3269
           ...(coverageStats.leftOut > 0 ? { readingsUnderCoverage: `${coverageStats.leftOut} of ${coverageStats.readings} readings in no composite with at least ${Math.round(minCoverage * 100)} % coverage` } : {}), // #3269
           capValue: Number.isFinite(cap) ? cap : null, capAudit: cap != null ? capAudit(srcAssays, symbol, unit, elementUnits, cap) : null, includeQAQC, // capAudit: #533
+          ...limitRecord(symbol), // #5582
           ...(floorsFound.length ? { floorValues: floorsFound.map((f) => ({ symbol: f.symbol, sharePct: Math.round(f.share * 1000) / 10, floor: f.floor, mode: floorModes[f.symbol]?.mode || "keep", kind: f.kind || "floor", ...(floorModes[f.symbol]?.mode === "set" ? { setTo: Number(floorModes[f.symbol].value) } : {}) })) } : {}), // #3788 — which elements were mostly the detection floor, and what was done with it
           // TASKS.csv #529 — the unit of the estimated values and of the cap (an "Au" column could be ppm or ppb); and the
           // domain fields, which #533's edit had left inside the comment above (estimates since then lacked them)
@@ -910,7 +919,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const mParams = { ...params };
           for (const key of MEMBER_OWN_KEYS) delete mParams[key];
           Object.assign(mParams, {
-            element: el, unit: u, method: mMethod /* #3164 */, capValue: mCap, capUnit: mCap != null ? u : null, ...(mAudit ? { capAudit: mAudit } : {}), samplePoints: mp.length, ...unsM.params(fm), unsampledDrillPoints: mUns.length, // cap: #3271
+            element: el, unit: u, method: mMethod /* #3164 */, capValue: mCap, capUnit: mCap != null ? u : null, ...(mAudit ? { capAudit: mAudit } : {}), samplePoints: mp.length, ...unsM.params(fm), unsampledDrillPoints: mUns.length, ...limitRecord(el) /* #5582 */, // cap: #3271
             ...(me.variogram ? { variogram: { ...me.variogram, frame: params.variogram?.frame || (trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") /* #3164: a kriged member of a non-kriged run */ }, krigingBlocks: me.okCounts } : {}), ...(me.mlsCounts ? { mlsBlocks: me.mlsCounts } : {}),
             ...(dominated ? { effectivelyOneHoleBlocks: dominated } : {}),
             ...(msh?.own ? { restrictedToVolume: `${msh.name}: ${mp.length} sample(s) inside used, ${mOutside} outside left out; ${t.dropped} block(s) dropped by the restricting solid, the area string or the ground`, restrictedToVolumeName: msh.name, restrictedByDefault: `the element's own closed grade shell "${msh.name}" (the default when one is in the model: the switch in the dialog turns it off)` } : {}), // #3802
@@ -1112,6 +1121,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               </details>
             )}
         </div>
+          {limitLines.map(([el, text]) => <div key={el} data-lab-limits="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{el}: {text}</div>)}{/* #5582 */}
           <div style={{ padding: 10, background: "#f9fafb", border: "1px solid var(--color-hover-bg)", borderRadius: 6, display: "flex", flexDirection: "column", gap: 8 }}>
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", cursor: "pointer" }}>
               <input type="checkbox" checked={useComposites} onChange={(e) => setUseComposites(e.target.checked)} />{tr("Composite raw assays first (recommended)")}</label>

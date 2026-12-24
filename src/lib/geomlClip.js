@@ -111,7 +111,9 @@ export function checkBlocks(blocks, fields) {
 export function withRange(b, r) {
   const n = checkBlocks(r, ["p10", "p90"]);
   if (n !== b.x.length || r.cell !== b.cell || ["x", "y", "z"].some((k) => b[k].some((v, i) => v !== r[k][i]))) checkBlocks({ ...r, p10: null }, ["p10", "p90"]); // other blocks: the same message
-  return { ...b, p10: r.p10, p90: r.p90 };
+  // TASKS.csv #5584 — a block whose P10 or P90 is missing, or whose P10 is above its P90, has no range: it gave a spread of -2, or of P90 itself. Equal values are a range
+  const bad = Array.from(r.p10, (v, i) => !(Number.isFinite(v) && Number.isFinite(r.p90[i]) && v <= r.p90[i])), of = (a) => (bad.includes(true) ? Array.from(a, (v, i) => (bad[i] ? NaN : v)) : a);
+  return { ...b, p10: of(r.p10), p90: of(r.p90), noRange: bad };
 }
 export const blockPoints = (b) => Array.from(b.x, (x, i) => ({ x, y: b.y[i], z: b.z[i] }));
 export function blockCells(b, keep, valueAt) {

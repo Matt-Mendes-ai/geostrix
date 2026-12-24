@@ -13,6 +13,7 @@ import { rangeExtraSeconds } from "../lib/geomlBodies.js"; // TASKS.csv #5344 �
 import { RANGE_METHOD, rangeParams, trendUsed } from "../lib/geomlRange.js";
 import { newResult, setResult, extendResult, getResult } from "../lib/geomlResult.js"; // TASKS.csv #4028 - a run lands in a Result, and the Add buttons put it in the project
 import { planDomain, planGrade, roughTime, INDUCING_CAP, INDUCING_LIMIT_NO_CAP, FOCUS_SPACING, FOCUS_OTHER, gradeRunCounts } from "../lib/geomlPlan.js"; // TASKS.csv #1146; #1312; gradeRunCounts: #5065
+import { heldOutSplit, heldOutPlan, heldOutRequest, heldOutDistance } from "../lib/geomlHoldout.js"; // TASKS.csv #5579, #5580
 import { useSetTaskProgress, useStartProjectJob } from "../lib/store.jsx"; // useStartProjectJob: TASKS.csv #3953 (stable, like the progress setter)
 import { noJob, isProjectGone } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a geoML model lands only in the project it was run for
 import { addonStatus, addonCpuCheck, addonInstall, addonCancelInstall, addonUninstall, onAddonEvent, addonReady, runJob, cancelJob, addonHas, addonWarm, addonHold, addonRelease, takeFreedNote, addonCanRange } from "../lib/geomlAddon.js";
@@ -24,6 +25,7 @@ import { isOverturnedValue } from "../lib/layers.js"; // TASKS.csv #5244
 import { smallSel } from "../lib/sidebarStyles.js"; // TASKS.csv #704
 import { rawSampleIntervals } from "../lib/geochem.js"; // TASKS.csv #658
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #658
+import { limitCounts, limitText, limitParams } from "../lib/limitCounts.js"; // TASKS.csv #5582
 import { checkBlocks, blockPoints, blockCells, supportIntervals, withRange } from "../lib/geomlClip.js"; // TASKS.csv #741; supportIntervals: #5051
 import { errorNotice, notice, asFailure } from "../lib/notices.js"; // TASKS.csv #739
 import { describeError } from "../lib/describeError.js"; // TASKS.csv #5217 B4
@@ -159,10 +161,11 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
   const gradePlan = useMemo(() => {
     if (!element) return null;
     const units = Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]));
-    const { intervals } = rawSampleIntervals(excludeQAQC(assays || []), element, units[element] || "ppm", units);
+    const rows = excludeQAQC(assays || []);
+    const { intervals } = rawSampleIntervals(rows, element, units[element] || "ppm", units);
     const samples = intervals.filter((iv) => Number.isFinite(iv.avgGrade));
     const q = QUALITY[quality].grade;
-    return samples.length ? { ...planGrade({ samples, composite: q.composite, inducing: q.inducing, iterations: q.iterations }), cutSuggestion: gradeCutoffSuggestion(samples.map((s) => s.avgGrade)) } : null;
+    return samples.length ? { ...planGrade({ samples, composite: q.composite, inducing: q.inducing, iterations: q.iterations }), cutSuggestion: gradeCutoffSuggestion(samples.map((s) => s.avgGrade)), limits: limitText(limitCounts(rows, element, units[element] || "ppm", units)) /* #5582 */ } : null;
   }, [assays, assayElements, element, quality]);
 
   // TASKS.csv #644 — GeoStrix stores dips as degrees BELOW horizontal (positive down: importHelpers turns a
@@ -180,13 +183,15 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
   const clipper = async (intervals, range) => {
     const [{ samplePointsFromIntervals }, { desurveyHole }, { makeGround, makeNearData, clipBlocks }] = await Promise.all([
       import("../lib/estimation.js"), import("../lib/desurvey.js"), import("../lib/geomlClip.js")]);
-    const { points, dropped } = samplePointsFromIntervals(intervals.map((r) => ({ ...r, avgGrade: Number.isFinite(r.value) ? r.value : 1 })), collars, survey || [], desurveyHole, GEOML_DESURVEY);
+    const place = (list) => samplePointsFromIntervals(list.map((r) => ({ ...r, avgGrade: Number.isFinite(r.value) ? r.value : 1 })), collars, survey || [], desurveyHole, GEOML_DESURVEY);
+    const { points, dropped } = place(intervals);
     // TASKS.csv #5054 — with no support point the distance test was skipped and the whole box kept: stop instead
     if (intervals.length && !points.length) throw new Error(tr("No interval matches a collar: check the hole ids."));
     const ground = makeGround({ terrain, collars }), near = points.length ? makeNearData(points.map((q) => [q.x, q.y, q.z]), range) : null;
     const clip = (blocks) => clipBlocks(blocks, { ground, near });
     clip.ground = ground; // TASKS.csv #4017 — the body is cut at it
     clip.points = points; // and a grade run's samples (with their values) are checked against its shells
+    clip.place = place; // #5581
     clip.dropped = dropped; // #5054 — intervals that could not be placed (no collar, past the trace)
     return clip;
   };
@@ -220,6 +225,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       if (kind === "domain" && (unitPlan?.inducingBuilt || 0) > INDUCING_LIMIT_NO_CAP && !addonHas(health, "max_inducing")) {
         throw new Error(tr("{c} contacts need {n} inducing points; add-on {v} holds fewer: update it, merge thin codes or choose fewer holes.", { c: unitPlan.contacts.toLocaleString(), n: unitPlan.inducingBuilt.toLocaleString(), v: health?.version || "?" }));
       }
+      if (params.held_out_plan && !addonHas(health, "held_out_plan")) { params = { ...params }; delete params.held_out_plan; } // TASKS.csv #5579
       if (trend) params = { ...params, trend: trendToGeoml(trend) };
       const part = twice ? 0.5 : 1;
       const step = (from) => (s) => { const progress = from + part * (s.progress || 0); if (!getRun()?.cancelling) updateRun({ progress, message: s.message, elapsed: from ? (Date.now() - t0) / 1000 : s.elapsed }); toBar(progress); };
@@ -234,7 +240,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       };
       const note = `${await onResult(res, pj, again)}${trend ? (oldAddon ? tr(" — the trend \"{name}\" was NOT applied: add-on {v} predates trends", { name: trend.name, v: health?.version || "?" }) : tr("; following the trend \"{name}\"", { name: trend.name })) : ""}${res.reused_training ? ` ${tr("Training skipped: same as the last run.")}` : takeFreedNote() ? ` ${tr("Trained again: the add-on had been freed.")}` : ""}${Object.values(getResult()?.added || {}).some(Boolean) ? "" /* #5344: added while the range ran */ : ` ${tr("Nothing is added yet: use the Result block.")}`}`; // TASKS.csv #4055 — the model kept from the last run
       const secs = Math.round((Date.now() - t0) / 1000);
-      record = { label, note, secs, at: new Date().toLocaleTimeString(), intercepts: res.intercepts || null, advice: res.advice || null, mix: res.mix || null, blockM: res.blocks?.cell ?? null }; // advice, mix, blockM: #4019
+      record = { label, note, secs, at: new Date().toLocaleTimeString(), intercepts: res.intercepts || null, advice: res.advice || null, mix: res.mix || null, blockM: res.blocks?.cell ?? null, tested: res.tested }; // tested: the held-back score's point counts (#5580); advice, mix, blockM: #4019
       setNotices((p) => [...p, notice("geoML — {label}: {note} ({secs} s).", { label, note, secs })]);
     } catch (e) {
       if (e.busyJobId) setBusyJob(e.busyJobId); // #691 — a model left running earlier: offer to cancel it
@@ -262,8 +268,12 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
     // #1146 — sized before it is sent: holes near the unit only, then a coarser spacing, when the whole project will not fit
     const plan = unitPlan;
     const sent = plan?.holeIds ? intervals.filter((r) => plan.holeIds.has(r.hole_id)) : intervals;
+    const leftOut = new Set([...leaveOut].filter((v) => !unit.has(v)).map(String)), targets = new Set([...unit].map(String)), dq = QUALITY[quality].domain;
     const params = { ...holes(plan?.holeIds), intervals: sent, target_values: [...unit], exclude_values: [...leaveOut].filter((v) => !unit.has(v)), model: deep ? "deep" : "stationary", ...QUALITY[quality].domain, ...(plan ? { train_spacing: plan.trainSpacing, inducing_spacing: plan.inducingSpacing } : {}), max_inducing: INDUCING_CAP, ...(plan?.denseOn ? { focus_spacing: FOCUS_SPACING, focus_other: FOCUS_OTHER } : {}), ...(heldOut ? { held_out: true } : {}) }; // #1312: an older add-on ignores these
     params.block_size = unitSize.m; // TASKS.csv #4054 — what was typed (a #4019 fix fills it), else the quality's, halved for a body (#4017)
+    // TASKS.csv #5579 — the test's own plan, from the training holes alone (the same quality and dense tick); run() drops it for an add-on that cannot read it
+    const ownTest = heldOut ? heldOutPlan({ collars, intervals, targets, exclude: leftOut, trainSpacing: dq.train_spacing, inducingSpacing: dq.inducing_spacing, iterations: dq.iterations, dense: denseNear, deep }) : null;
+    if (ownTest) params.held_out_plan = heldOutRequest(ownTest, params, holes, intervals);
     const { desurveyHole, pointOnTrace } = await import("../lib/desurvey.js");
     const check = interceptCheckPoints(unitIntercepts(sent, unit), collars, survey || [], desurveyHole, pointOnTrace, GEOML_DESURVEY); // #1318
     params.check_points = check.points;
@@ -314,7 +324,12 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       // #1158 — a finished run is not a good model: the fit to the logs, plainly (add-on 0.1.3+)
       // #1312 — that is on the points it trained on, which flatters it (PS_POR 66% there, 24% on unseen holes): said, and tested if asked
       const ho = res.held_out, why = ho?.unavailable; // #5060 — the add-on says why there is no score
-      const unseen = ho && !why ? ` ${tr("On {k} of {n} held-back holes: {a}% of unit points inside, {b}% of others outside.", { k: res.held_out.holes_scored ?? res.held_out.holes_left_out /* #5059: the holes actually scored */, n: res.held_out.holes, a: Math.round(res.held_out.in_unit * 100), b: Math.round(res.held_out.other * 100) })}` : why === "failed" ? ` ${tr("Held-back score failed: {message}.", { message: ho.message || "?" })}` : why === "no_class" ? ` ${tr("No held-back score: those holes lack unit or other rock.")}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score.")}`;
+      // TASKS.csv #5580 — which holes it was tested on: the test's own plan, else the add-on's rule on the holes sent (an add-on before #5059 picked others: no distance)
+      const old = ho?.holes_scored != null && !ho.own_plan ? heldOutSplit({ collars: params.collars, intervals: sent, targets, exclude: leftOut }) : null;
+      const pair = ho?.own_plan ? ownTest : old && old.held.size === ho.holes_left_out ? { test: old.held, train: [...old.withUnit, ...old.without].filter((h) => !old.held.has(h)) } : null;
+      if (ho && !why && pair) { const d = heldOutDistance({ ...pair, intervals: intervals.filter((r) => !leftOut.has(String(r.value))), collars, survey, desurveyHole, pointOnTrace, method: GEOML_DESURVEY }); if (d != null) ho.nearest_trained_m = +d.toFixed(d < 10 ? 1 : 0); }
+      if (ho?.n_in_unit != null) res.tested = tr("{a} unit points, {b} others", { a: ho.n_in_unit.toLocaleString(), b: ho.n_other.toLocaleString() });
+      const unseen = ho && !why ? ` ${tr("Tested on {k} of {h} held-back holes ({n} in the model): {a}% of unit points inside, {b}% of others outside.", { k: ho.holes_scored ?? ho.holes_left_out /* #5059: the holes actually scored */, h: ho.holes_left_out, n: ho.holes, a: Math.round(ho.in_unit * 100), b: Math.round(ho.other * 100) })}${ho.nearest_trained_m != null ? ` ${tr("Nearest trained hole: about {d} m.", { d: ho.nearest_trained_m })}` : ""}` : why === "failed" ? ` ${tr("Held-back score failed: {message}.", { message: ho.message || "?" })}` : why === "no_class" ? ` ${tr("No held-back score: those holes lack unit or other rock.")}` : heldOut ? ` ${tr("No held-back score: it needs 4 holes with the unit and an up-to-date add-on.")}` : ` ${tr("Unseen holes usually score lower: tick the held-back score.")}`;
       const fit = res.fit ? ` ${tr("On its training points: {a}% of unit points inside, {b}% of others outside.", { a: Math.round(res.fit.in_unit * 100), b: Math.round(res.fit.other * 100) })}${res.fit.in_unit < 0.3 ? ` ${tr("That is weak. Try a higher quality, fewer holes or a merged code.")}` : ""}` : "";
       const reach = intercepts ? ` ${intercepts.missed.length ? tr("It reaches {a} of {n} logged intercepts; misses listed below.", { a: intercepts.reached, n: intercepts.logged }) : tr("It reaches all {n} logged intercepts.", { n: intercepts.logged })}${intercepts.untestable ? ` ${intercepts.untestable === 1 ? tr("{n} intercept off its trace: untested.", { n: 1 }) : tr("{n} intercepts off their traces: untested.", { n: intercepts.untestable })}` : ""}` : ""; // #5055
       parts.forEach((p) => R.line(p)); trendLine(R, res.range); setResult(R.done()); // TASKS.csv #4028 — pending until a button of the Result block adds it
@@ -355,7 +370,8 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       const b = res.blocks;
       checkBlocks(b, ["prediction"]); // #741 (p10 / p90 are optional)
       const range = Math.round(res.range?.trained || 150); // #673, #5346 — as for a unit, above
-      const gclip = await clipper(samples, range), r = gclip(blockPoints(b));
+      const gclip = await clipper(supportIntervals(samples, { spacing: gq.composite }), range), r = gclip(blockPoints(b)); // TASKS.csv #5581 — along each interval, as the model composited it: a 100 m interval counted from its middle alone
+      const own = gclip.place(samples).points; // one point a sample, for the counts of samples in a shell
       await pj.landing(); // TASKS.csv #3953 — into the project it started in (its project gone: throws, and run says nothing more)
       const keep = r.keep.map((k, i) => k && Number.isFinite(b.prediction[i])); // a spread only where there is a grade
       // TASKS.csv #5344 — the P10 / P90 this job returns are too narrow and are not used: the range is a second job, below
@@ -367,11 +383,11 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
       // "not a resource" statement go with it (exporters treat source "geoml" like estimate-*). #678 — the number of
       // simulations behind P10 / P90 is stated (20 draws gave P10 a 47 % relative error at a grade CV of 131 %).
       const nsim = QUALITY[quality].grade.simulations;
-      const gparams = { tool: "geoML grade model", element, unit: el?.unit || null, quality: QUALITY[quality].label, compositeLengthM: gq.composite, ...gradeRunCounts(res, QUALITY[quality].grade) /* #5065 */, blockSizeM: b.cell, simulations: nsim, ...rangeParams(res.range, range), kernel: res.kernel || "gaussian" /* #4106: an add-on before 0.1.7 used geoML's default */, trend: trend?.name || null, sampleIntervals: samples.length, composites: res.composites, qaqcExcluded: all.length - regular.length, addonVersion: st?.version || null, generatedAt: new Date().toISOString() };
+      const gparams = { tool: "geoML grade model", element, unit: el?.unit || null, quality: QUALITY[quality].label, compositeLengthM: gq.composite, ...gradeRunCounts(res, QUALITY[quality].grade) /* #5065 */, blockSizeM: b.cell, simulations: nsim, ...rangeParams(res.range, range), kernel: res.kernel || "gaussian" /* #4106: an add-on before 0.1.7 used geoML's default */, trend: trend?.name || null, sampleIntervals: samples.length, ...limitParams(limitCounts(regular, element, el?.unit || "ppm", elementUnits)) /* #5582 */, composites: res.composites, qaqcExcluded: all.length - regular.length, addonVersion: st?.version || null, generatedAt: new Date().toISOString() };
       R.voxel("blocks", { name: `geoML — ${element}${unitTxt}`, source: "geoml", cells, min, max, colorMode: "continuous", stops: gradeStops(min, max) /* #702 — the same ramp an IDW estimate gets */, threshold: p75, opacity: 0.6, params: { ...gparams, value: "predicted grade (back-transformed mean)" } });
       // TASKS.csv #4017 (b) — closed shells at the cut-offs, from the predicted grade (and the P10 / P90 of its simulations), cut at the ground like the Grade shell
       const cuts = !shellsOn ? [] : typedCuts.blank ? (gradePlan?.cutSuggestion?.first ? [gradePlan.cutSuggestion.first] : []) : typedCuts.cutoffs; // #5057
-      const shellOpts = { cutoffs: cuts, dropped: r.outOfRange, groundAt: cutAtTopo ? gclip.ground : null, samples: gclip.points };
+      const shellOpts = { cutoffs: cuts, dropped: r.outOfRange, groundAt: cutAtTopo ? gclip.ground : null, samples: own, support: gclip.points };
       const addShells = (made, R, key, gparams) => { // -> the lines that say what they are
         const shellParts = [];
         const tag = (k) => (k === "p10" ? " (P10)" : k === "p90" ? " (P90)" : "");
@@ -403,11 +419,13 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
             const b2 = withRange(b, res2.blocks);
             await pj2.landing();
             const L = newResult(gradeLabel, "grade"), rparams = { ...gparams, rangeMethod: RANGE_METHOD };
+            const noRange = b2.noRange.filter((bad, i) => bad && keep[i]).length; if (noRange) rparams.blocksWithoutRange = noRange; // TASKS.csv #5584
             const spread = blockCells(b2, keep, (i) => b2.p90[i] - b2.p10[i]), smax = arrMax(spread.map((c) => c.value));
             if (spread.length) {
               L.voxel("range", { name: `geoML — ${element} P90 − P10 from ${nsim} simulations`, source: "geoml", cells: spread, min: 0, max: smax, colorMode: "continuous", stops: sequentialStops(0, smax), visible: false, params: { ...rparams, value: `P90 - P10 of ${nsim} simulations` } });
               L.line(tr("P90 − P10 up to {m}{unit} (hidden)", { m: smax.toPrecision(3), unit: unitTxt }));
             }
+            if (noRange) { const said = tr("Blocks with no sound range: {n}", { n: noRange.toLocaleString() }); L.line(said); rangeNote = ` ${said}.`; } // #5584
             if (bandsOn) addShells(gradeShells(b2, { ...shellOpts, bands: true, mean: false }), L, "range", rparams).forEach((p) => L.line(p));
             extendResult(R.res.id, L.done());
           });
@@ -434,12 +452,12 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           <div style={h}>{tr("Install the add-on")}</div>
           {/* TASKS.csv #688 — what you get, what it costs and what the licence means, then ONE confirm step: the button
               used to start a 553 MB download on the click (wrong on a metered camp connection) */}
-          {modelableHoles === 0 && <div role="note" style={{ marginBottom: 6, color: "var(--color-warn-text)" }}>{tr("Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none. The add-on installs any time.")}</div>}{/* #1845 */}
+          {modelableHoles === 0 && <div role="note" style={{ marginBottom: 6, color: "var(--color-warn-text)" }}>{tr("Load drillholes first: geoML needs a hole with a collar and a lithology log or assays; this project has none.")}</div>}{/* #1845 */}
           <div><strong>{tr("What you get:")}</strong>{" "}{tr("rock-unit and grade models with their uncertainty.")}</div>
-          <div style={{ marginTop: 4 }}><strong>{tr("What it costs:")}</strong>{" "}{tr("a download{v} from GitHub, {v2} (with TensorFlow), about 2 GB of free memory while a model runs, and a processor with AVX (most since 2012).", { v: st.downloadBytes ? tr(" of about {v}", { v: fmtMB(st.downloadBytes) }) : "", v2: st.installedBytes ? tr("{v} on disk", { v: fmtMB(st.installedBytes) }) : tr("a few GB on disk") })}</div>
-          <div style={{ marginTop: 4 }}><strong>{tr("Licence:")}</strong>{" "}{tr("free to use; it is GPL-3.0, which only matters if you redistribute it (")}<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">{tr("licence text")}</a>{tr("). GeoStrix itself stays MIT. You can remove it here at any time.")}</div>
+          <div style={{ marginTop: 4 }}><strong>{tr("What it costs:")}</strong>{" "}{tr("a download{v} from GitHub, {v2}, about 2 GB free memory while a model runs, and a processor with AVX (most since 2012).", { v: st.downloadBytes ? tr(" of about {v}", { v: fmtMB(st.downloadBytes) }) : "", v2: st.installedBytes ? tr("{v} on disk", { v: fmtMB(st.installedBytes) }) : tr("a few GB on disk") })}</div>
+          <div style={{ marginTop: 4 }}><strong>{tr("Licence:")}</strong>{" "}{tr("free to use; GPL-3.0 only matters if you redistribute it (")}<a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">{tr("licence text")}</a>{tr("). GeoStrix itself stays MIT. Remove it here at any time.")}</div>
           {cpu?.avx === false && (
-            <div role="alert" style={{ marginTop: 8, padding: 8, borderRadius: 6, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)" }}>{tr("This processor lacks AVX, which the add-on needs. GeoStrix's own modelling tools work without it.")}</div>
+            <div role="alert" style={{ marginTop: 8, padding: 8, borderRadius: 6, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)" }}>{tr("This processor lacks AVX, which the add-on needs. GeoStrix's own tools work without it.")}</div>
           )}
           <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center" }}>
             {confirmInstall && !inst?.phase ? (
@@ -509,7 +527,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
           )}
             </>}
             steps={[
-              { key: "kind", label: tr("Model"), question: tr("A rock unit or a grade?"), hint: `${tr("Models with")} ${tr("uncertainty")} ${tr("from Gaussian processes (")}geoML${tr(", Ítalo Gonçalves). Results appear in the 3D view as \"geoML — …\". Everything runs on this computer.")}`, body: (<>
+              { key: "kind", label: tr("Model"), question: tr("A rock unit or a grade?"), hint: `${tr("Models with")} ${tr("uncertainty")} ${tr("from Gaussian processes (")}geoML${tr(", Ítalo Gonçalves). Results appear in the 3D view. Everything runs on this computer.")}`, body: (<>
                 <StepChoices label={tr("Model")} columns={2} value={kind} onChange={setKind} options={[
                   { value: "rock", label: tr("Rock unit"), title: rockEmpty ? tr("Load drillholes with a lithology log first.") : undefined },
                   { value: "grade", label: tr("Grade"), title: gradeEmpty ? tr("Load assays (Geochem tab) first.") : undefined },
@@ -564,6 +582,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
                   {elements.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
                   )}
+                  {gradePlan?.limits && <div data-lab-limits="" style={{ fontSize: "var(--font-size-xs)", marginTop: 4 }}>{gradePlan.limits}</div>}{/* TASKS.csv #5582 */}
                 </>) },
               { key: "shape", label: tr("Shape"), question: kind === "rock" ? tr("Draw it how?") : tr("Shells and blocks"), body: kind === "rock" ? (<>
                 {unit.size > 0 && (
@@ -602,7 +621,7 @@ export default function PredictivePanel({ structure = null, surfaceStructures = 
             result={{ key: runs.length ? runs.length : null, body: (
             <div style={box}>
               <div style={h}>{tr("This session")}</div>
-              {runs.map((r, i) => <div key={i} style={{ marginBottom: 4 }}><strong>{r.label}</strong> · {r.secs} s · {r.at}<br />{r.note}<GeomlRunAdvice advice={r.advice} mix={r.mix} blockM={r.blockM} onFix={applyFix} /* #4019 */ /><GeomlMissedIntercepts result={r.intercepts} label={r.label} /></div>)}
+              {runs.map((r, i) => <div key={i} style={{ marginBottom: 4 }}><strong>{r.label}</strong> · {r.secs} s · {r.at}<br /><span title={r.tested}>{r.note}</span><GeomlRunAdvice advice={r.advice} mix={r.mix} blockM={r.blockM} onFix={applyFix} /* #4019 */ /><GeomlMissedIntercepts result={r.intercepts} label={r.label} /></div>)}
             </div>
             ) }}
             fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="geoml">

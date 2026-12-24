@@ -44,9 +44,9 @@ export function GeomlRunAdvice({ advice, mix, blockM, onFix }) {
   const c = advice.counts, causes = advice.causes.map((k) => (
     k === "mixed" ? mixText(mix)
       : k === "thin" ? tr("{n} missed intercept(s) are thinner than the {b} m blocks.", { n: c.thin, b: blockM })
-        : k === "near" ? tr("{n} came within 30 % to 50 %: the model saw the unit there, just under its line.", { n: c.near })
+        : k === "near" ? tr("{n} came within 30 % to 50 %, just under the model's line.", { n: c.near })
           : k === "fast" ? tr("A Fast run: coarse blocks and fewer iterations.")
-            : tr("Its shape may be more than this model follows (folds, changes in thickness).")));
+            : tr("Its shape may be too complex (folds, changing thickness).")));
   return (
     <div role="status" style={warn}>
       {advice.weak && <div style={{ fontWeight: 600 }}>{tr("A weak fit to the logs.")}</div>}
@@ -71,5 +71,5 @@ export function mixText(mix) {
   if (mix.groups) parts.push(tr("in different litho groups ({g})", { g: mix.groups.join(", ") }));
   if (mix.roles) parts.push(tr("with different roles in Modelling codes ({r})", { r: mix.roles.map((r) => tr(r)).join(", ") }));
   if (mix.shapes) parts.push(tr("whose intercepts differ in length ({a}: median {am} m; {b}: {bm} m)", { a: mix.shapes[0].code, am: +mix.shapes[0].medianM.toFixed(1), b: mix.shapes[1].code, bm: +mix.shapes[1].medianM.toFixed(1) }));
-  return tr("These codes look like different units, {how}: one unit (or one package) per run models best.", { how: parts.join("; ") });
+  return tr("These codes look like different units, {how}: model one per run.", { how: parts.join("; ") });
 }

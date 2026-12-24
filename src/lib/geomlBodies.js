@@ -217,14 +217,14 @@ export function shellEmptyReason(body) {
   if (!body.qualified) return "none";
   return body.positions.length ? "open" : "specks";
 }
-export function gradeShells(b, { cutoffs, bands = false, mean: withMean = true /* #5344: false, the P10 / P90 shells alone */, dropped = null, groundAt = null, samples = null, reachBlocks = SHELL_REACH_BLOCKS } = {}) {
+export function gradeShells(b, { cutoffs, bands = false, mean: withMean = true /* #5344: false, the P10 / P90 shells alone */, dropped = null, groundAt = null, samples = null, support = samples /* #5581: the same grades along their intervals, for the reach */, reachBlocks = SHELL_REACH_BLOCKS } = {}) {
   const kinds = [...(withMean ? [["mean", "prediction"]] : []), ...(bands && b.p10 ? [["p10", "p10"]] : []), ...(bands && b.p90 ? [["p90", "p90"]] : [])];
   const out = [];
   for (const cutoff of cutoffs || []) {
     const above = (samples || []).filter((s) => Number.isFinite(s.value) && s.value >= cutoff);
     let reachDropped = null, farLeftOut = 0;
     if (withMean && samples && reachBlocks > 0) { // #4106
-      const nearAbove = makeNearData(above.map((s) => [s.x, s.y, s.z]), reachBlocks * b.cell);
+      const nearAbove = makeNearData((support || []).filter((s) => Number.isFinite(s.value) && s.value >= cutoff).map((s) => [s.x, s.y, s.z]), reachBlocks * b.cell);
       reachDropped = b.x.map((x, i) => {
         if (dropped?.[i]) return true;
         const far = !nearAbove(x, b.y[i], b.z[i]);

@@ -240,7 +240,7 @@ test("#4017 (b) the wiring: the grade run draws its shells from the blocks, with
   const read = (p) => fs.readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const p = read("src/components/PredictivePanel.jsx");
   assert.match(p, /const cutAtTopo = clipToTopo && \(!!terrain \|\| \(collars \|\| \[\]\)\.length >= 3\);/);
-  assert.match(p, /const shellOpts = \{ cutoffs: cuts, dropped: r\.outOfRange, groundAt: cutAtTopo \? gclip\.ground : null, samples: gclip\.points \};/); // #5344: the P10 / P90 shells come from the range job
+  assert.match(p, /const shellOpts = \{ cutoffs: cuts, dropped: r\.outOfRange, groundAt: cutAtTopo \? gclip\.ground : null, samples: own, support: gclip\.points \};/); // #5344: the P10 / P90 shells come from the range job
   assert.match(p, /type: "mineralization_envelope", closure: s\.body\.closingShare > 0 \? "artificial" : "natural"/);
   assert.match(p, /params: \{ \.\.\.gparams, tool: "geoML grade shell", cutoff: s\.cutoff/);
   assert.match(p, /<GeomlBlockSize size=\{unitSize\} plan=\{unitBlocks\}/, "the finer blocks' count and time are in the Block size box (#4054), which says 'Yours' when a fix or the person set it");
