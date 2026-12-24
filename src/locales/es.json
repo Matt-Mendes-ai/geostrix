@@ -9393,8 +9393,8 @@
   "Internal dilution (m)": "Dilución interna (m)",
   "Min. length (m)": "Longitud mín. (m)",
   "{field} ({n} values)": "{field} ({n} valores)",
-  "Each hole's grade × length is summed over its assayed metres, with no cut-off. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes, so they follow this project's own values.": "La ley × longitud de cada sondaje se suma sobre sus metros ensayados, sin ley de corte. Las clases de la leyenda se cortan en los percentiles 50, 75 y 90 de los sondajes del plano, de modo que siguen los valores de este proyecto.",
-  "The key's classes break at the 50th, 75th and 90th percentile of the plan's holes, so they follow this project's own values.": "Las clases de la leyenda se cortan en los percentiles 50, 75 y 90 de los sondajes del plano, de modo que siguen los valores de este proyecto.",
+  "Each hole's grade × length is summed over its assayed metres, with no cut-off. The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "La ley × longitud de cada sondaje se suma sobre sus metros ensayados, sin ley de corte. Las clases de la leyenda se cortan en los percentiles 50, 75 y 90 de los sondajes del plano.",
+  "The key's classes break at the 50th, 75th and 90th percentile of the plan's holes.": "Las clases de la leyenda se cortan en los percentiles 50, 75 y 90 de los sondajes del plano.",
   "Holes with no result for this element are hollow rings.": "Los sondajes sin resultado para este elemento se dibujan como anillos vacíos.",
   "Drawn from the collars, not the 3D view: traces run straight from each collar's azimuth, dip and length. Insert > Scale bar binds to it.": "Dibujado a partir de los collares, no de la vista 3D: las trazas siguen en línea recta el azimut, la inclinación y la longitud de cada collar. Insert > Scale bar se vincula a él.",
   "{g} (ribbon {n} of {t}, from the left)": "{g} (cinta {n} de {t}, desde la izquierda)",
@@ -13603,8 +13603,8 @@
   "Per-hole values: all {n} hole(s) are already in the project; importing adds {cols} to them by hole id, and no hole is added.": "Valores por sondaje: los {n} sondajes ya están en el proyecto; al importar se les añade {cols} por su ID, sin añadir sondajes.",
   "Choose a column of mineral names (or the per-mineral amount columns): {col} holds numbers, and each number would be its own legend row.": "Elija una columna de nombres de minerales (o las columnas de cantidad por mineral): {col} contiene números, y cada número sería su propia fila de leyenda.",
   "Divide by 1000 in the file if this is kg/m³: the middle value, {m}, is not a density in t/m³ (usually 1.5 to 6), and tonnes use this layer.": "Divida entre 1000 en el archivo si está en kg/m³: el valor medio, {m}, no es una densidad en t/m³ (normalmente 1,5 a 6), y los tonelajes usan esta capa.",
-  "The file's coordinate system, when it is not the project's (another UTM zone or datum): its x/y are reprojected on import.": "El sistema de coordenadas del archivo, cuando no es el del proyecto (otra zona UTM u otro datum): sus x/y se reproyectan al importar.",
-  "A column giving each row's EPSG (a regional export over several UTM zones): each row is reprojected from its own; blank rows use the Source CRS above.": "Una columna con el EPSG de cada fila (una exportación regional en varias zonas UTM): cada fila se reproyecta desde el suyo; las vacías usan el CRS de origen de arriba.",
+  "Only if not the project's: x/y are reprojected.": "Solo si no es el del proyecto: x/y se reproyectan.",
+  "Each row's own EPSG; blank rows use the Source CRS above.": "El EPSG de cada fila; las filas vacías usan el SRC de origen de arriba.",
   "One table per logging style (oxidation, silicification…)? Name the style: its codes come in as 'Style: code' (Oxidation: Pchy). Blank keeps them as they are.": "¿Una tabla por estilo de logueo (oxidación, silicificación…)? Nombre el estilo: sus códigos entran como 'Estilo: código' (Oxidación: Pchy). En blanco quedan como están.",
   "Choose Negative = down for underground up-holes: every dip here is positive and steep ({n} row(s)), so it is read as Positive = down.": "Elija Negativo = abajo para sondajes ascendentes de interior mina: cada inclinación aquí es positiva y fuerte ({n} fila(s)), así que se lee como Positivo = abajo.",
   "Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.": "Elija Pies si estas profundidades están en pies: en {n} de {total} sondajes la más profunda es unas {ratio} veces la longitud del archivo de collares.",
@@ -17482,5 +17482,7 @@
   "{n} blocks left out: a model has no value there.": "{n} bloques omitidos: un modelo que lee la fórmula no tiene valor allí.",
   "1 block left out: a model has no value there.": "1 bloque omitido: un modelo que lee la fórmula no tiene valor allí.",
   "Layout export": "Exportación de la lámina",
-  "Cell height {h} m: level body, about {t} m thick.": "Altura de celda {h} m: cuerpo horizontal, de unos {t} m de espesor."
+  "Cell height {h} m: level body, about {t} m thick.": "Altura de celda {h} m: cuerpo horizontal, de unos {t} m de espesor.",
+  "x / y look like degrees, not metres.": "x / y parecen grados, no metros.",
+  "Degrees, read as {crs}.": "Grados, leídos como {crs}."
 }

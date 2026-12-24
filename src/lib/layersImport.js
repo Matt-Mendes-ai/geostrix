@@ -9,6 +9,7 @@ import { gridCoordinateColumns, gridElevation } from "./gridColumns.js"; // TASK
 import { isElementColumn } from "./geochemColumns.js"; // TASKS.csv #2150; #3159: geochemColumns, not geochem.js (the whole geochem library in startup)
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { decimal } from "./decimal.js";
+import { lonLatColumns } from "./lonLat.js"; // TASKS.csv #5593
 
 // ============================================================
 // generic CSV import: target schemas + column-mapping helpers
@@ -557,6 +558,8 @@ export function guessTargetFor(headers, name, rows = null) {
   const t = guessTargetForRaw(headers, name, rows);
   // TASKS.csv #4085 — a table guessed survey (or structure / custom) by a plain Depth with an azimuth, whose rows hold each hole once with its east / north and no elevation, is collars
   if ((t === "survey" || t === "structure" || t === "custom") && collarNoElevation(headers) && onePerHole(headers, rows) && !CUSTOM_LOG_NAMES.test(String(name || ""))) return "collars";
+  // TASKS.csv #5593 — a hole id with longitude / latitude columns, each hole once: a collar table in degrees
+  if ((t === "custom" || t === "survey" || t === "structure") && rows && holeIdColumn(headers) && !guessMapping("litho", headers).from && lonLatColumns(headers, rows) && onePerHole(headers, rows) && !CUSTOM_LOG_NAMES.test(String(name || ""))) return "collars";
   return valueColumnIsWords(t, headers, rows) ? "custom" : t; // #3210
 }
 function guessTargetForRaw(headers, name, rows) {

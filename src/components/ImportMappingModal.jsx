@@ -22,6 +22,9 @@ import CoordSetsNote from "./CoordSetsNote.jsx"; // TASKS.csv #2492 — two coor
 import LogChannelsBox from "./LogChannelsBox.jsx"; // TASKS.csv #2160 — one numeric layer per log channel
 import MineralPercentBox from "./MineralPercentBox.jsx"; // TASKS.csv #3205 — one numeric layer per mineral column
 import CollarElevationChoice from "./CollarElevationChoice.jsx"; // TASKS.csv #3955 — where a collar file with no elevation column takes it from
+import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
+import { degreesState } from "../lib/degreeCoords.js";
+import { lonLatForCollars } from "../lib/projectCrs.js";
 import { zOptional } from "../lib/collarElevation.js"; // TASKS.csv #3955
 // TASKS.csv #3307 — a Mineralization code column that holds numbers (most of its first 200 filled cells): each number would be a legend category
 const numericCodes = (rows, col) => {
@@ -155,9 +158,13 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     // TASKS.csv #1654 (review #1645, Copley) — 'Custom layer' forgot the guesses: Value went back to '— none —' (Rock_Oxidation was the
     // guess), and a table of points (From = To on every row, the SWIR files) kept From / To instead of Depth
     if (target === "custom") mapping = customFromPrevious(mapping, modal.mapping || {}, modal.allRows || modal.sampleRows || []);
-    onChange({ ...modal, target, mapping });
+    // TASKS.csv #5593 — switched to Collars: longitude / latitude columns as on a first open (#1235); switched away, that CRS goes too
+    const ll = lonLatForCollars(target, mapping, modal.headers || [], modal.allRows || modal.sampleRows || []);
+    const preset = !!ll && !modal.sourceEpsg;
+    onChange({ ...modal, target, mapping: ll ? ll.mapping : mapping, sourceEpsg: preset ? ll.sourceEpsg : modal.degreesPreset ? "" : modal.sourceEpsg, degreesPreset: preset, degreesAreMetres: false });
   };
-  const setMapping = (key, col) => onChange({ ...modal, mapping: { ...modal.mapping, [key]: col } });
+  const setMapping = (key, col) => onChange({ ...modal, mapping: { ...modal.mapping, [key]: col }, ...(key === "x" || key === "y" ? { degreesAreMetres: false } : {}) });
+  const degrees = modal.target === "collars" ? degreesState({ project: storeProject, rows: modal.allRows || modal.sampleRows || [], mapping: modal.mapping, sourceEpsg: modal.sourceEpsg, metres: modal.degreesAreMetres, perRowEpsgCol: modal.perRowEpsgCol }) : null; // #5593
 
   // TASKS.csv #4073 (Matt: "similar for all pop up windows") — two steps: 1 Columns (what it is, the column matching, the preview) whose gold Import
   // takes the guesses at once (Enter, #3533), 2 Options (units, grids, norths, extra fields, the row filter); an option that needs a look is said on
@@ -189,9 +196,10 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const optionLooks = [densityDoubt, uncollared, layerNoCollar, unitsShown && hintShows, needsDate, needsNorth,
     northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic"), unitsAsked].filter(Boolean).length;
   const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
+  if (degrees === "ask") importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
   const flow = [
-    { key: "columns", label: tr("Columns"), primary: importPrimary, hint: zeroRows, render: () => (
+    { key: "columns", label: tr("Columns"), primary: importPrimary, hint: zeroRows || (degrees === "ask" ? degreesAsked() : ""), render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
           <div style={label}>{tr("What kind of data is this?")}</div>
           <select aria-label={tr("Import as")} value={modal.target} onChange={(e) => setTarget(e.target.value)} style={{ ...sel, width: "100%", marginBottom: 16 }}>
@@ -309,6 +317,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 </div>
               )}
           {/* TASKS.csv #4085 — on the Columns step, under the mapping: its gold button imports, so a collar file with no elevation column is asked here (it was on Options, never seen) */}
+          <DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326" })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} />{/* #5593 */}
           <CollarElevationChoice modal={modal} onChange={onChange} />{/* #3955 */}
           <div style={{ ...label, marginTop: 16 }}>{tr("Preview")}</div>
           {/* User request: highlight the columns currently selected in the mapping above, right in the
@@ -354,7 +363,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
           })()}
       </div>
     ) },
-    { key: "options", label: tr("Options"), primary: importPrimary, hint: zeroRows, render: () => (
+    { key: "options", label: tr("Options"), primary: importPrimary, hint: zeroRows || (degrees === "ask" ? degreesAsked() : ""), render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
           {/* TASKS.csv #208 — "make it possible to add extra fields whenever importing csv or
               vectors" — a generic escape hatch for source columns that don't correspond to any of
@@ -436,7 +445,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 value={modal.sourceEpsg || ""} onChange={(c) => onChange({ ...modal, sourceEpsg: c === "" ? "" : String(c) })} mineGrid={modal.target === "collars" ? mineSourceOf(storeProject) : null /* #2811 — collars are what this import reprojects */}
                 defaultText={perRowCrsText ? perRowCrsText /* TASKS.csv #3542 — the file's own CRS column says it */ : crsUnset ? tr("The project CRS isn't chosen yet — pick these coordinates' CRS here, or GeoStrix asks on import") : tr("Same as project — {v}", { v: crsName(projectEpsg) || tr("EPSG:{v}", { v: projectEpsg ?? "?" }) })}
               />
-              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: -4, lineHeight: 1.4 }}>{tr("The file's coordinate system, when it is not the project's (another UTM zone or datum): its x/y are reprojected on import.")}</div>
+              <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: -4, lineHeight: 1.4 }}>{tr("Only if not the project's: x/y are reprojected.")}</div>
 
               {/* TASKS.csv #205 — a merged/regional dataset can have DIFFERENT rows in different
                   EPSGs (e.g. one collar list spanning two UTM zones), which the single Source CRS
@@ -454,7 +463,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                   <option value="">{tr("— none, use one Source CRS for the whole file —")}</option>
                   {modal.headers.map((h) => <option key={h} value={h}>{h}</option>)}
                 </select>
-                <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("A column giving each row's EPSG (a regional export over several UTM zones): each row is reprojected from its own; blank rows use the Source CRS above.")}</div>
+                <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("Each row's own EPSG; blank rows use the Source CRS above.")}</div>
               </div>
             </div>
           )}

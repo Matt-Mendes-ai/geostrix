@@ -12,6 +12,7 @@
 import { dbImportRecord, upsertDbImport, dbImportFrom, dbLayersOf, findDbLayer, liveDbRecords, dbStamp } from "../../lib/dbImports.js"; // TASKS.csv #1963, #5409
 import { pullAllRows } from "../../lib/useTablePull.js"; // TASKS.csv #1963
 import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
+import { degreesState } from "../../lib/degreeCoords.js"; // TASKS.csv #5593
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
 import { notice, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
@@ -1418,7 +1419,9 @@ export function makeImportPipeline(ctx, h) {
       const guarded = guardGuess(target, mapping, headers, data, file.name); // #1649 — never unseen into another file's log
       // TASKS.csv #2893 — never unseen into a code layer whose codes this file shares none of (another code system: the dialog says so)
       const otherCodes = !LAYER_META[target]?.numeric && otherCodeSystem(codeOverlap(importStateRef.current.layers?.[target], data, mapping.value, mapping.hole_id));
-      const confident = target !== "custom" && !guarded.guessNote && missingRequired.length === 0 && exactRequired && dipsAgree && azOk && !otherCodes;
+      // TASKS.csv #5593 — degree-like x / y with no CRS saying so: never committed unseen
+      const degreesUnasked = target === "collars" && degreesState({ project: importStateRef.current.project || project, rows: data, mapping, sourceEpsg: queueLl?.sourceEpsg || meta?.detectedEpsg, perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES) }) === "ask";
+      const confident = target !== "custom" && !guarded.guessNote && !degreesUnasked && missingRequired.length === 0 && exactRequired && dipsAgree && azOk && !otherCodes;
       // TASKS.csv #609 — the file's own CRS (.prj / GeoPackage) and a per-row EPSG column, as openImportModal passes
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM
       // zone's numbers inside a project in another zone (~400 km from the same drop's reprojected map layers).
