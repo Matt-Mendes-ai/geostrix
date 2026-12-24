@@ -37,6 +37,20 @@ function segHitsTri(p, q, a, b, c, eps) {
   return t > eps && t < 1 - eps;
 }
 
+// TASKS.csv #5556 — where p->q meets the triangle's edge or corner, or ends on it: segHitsTri leaves those undecided, and two 10 m cubes 5 m apart on each
+// axis met only so in 64 of their 4,096 triangulations. -> the place along p->q (0-1), or -1. A segment within about 0.006 degrees of the plane is not looked at.
+const BAND = 1e-6;
+function segTouchesTri(p, q, a, b, c) {
+  const d = sub(q, p), e1 = sub(b, a), e2 = sub(c, a), h = cross(d, e2), det = dot(e1, h), n = cross(e1, e2);
+  if (Math.abs(det) <= 1e-4 * Math.sqrt(dot(d, d) * dot(n, n))) return -1;
+  const f = 1 / det, s = sub(p, a), u = f * dot(s, h);
+  if (u < -BAND || u > 1 + BAND) return -1;
+  const qv = cross(s, e1), v = f * dot(d, qv);
+  if (v < -BAND || u + v > 1 + BAND) return -1;
+  const t = f * dot(e2, qv);
+  return t >= -BAND && t <= 1 + BAND ? t : -1;
+}
+
 // TASKS.csv #4699 — do coplanar triangles A and B (3 points each, relative coordinates), both facing along n, overlap over an area? Two
 // bodies whose faces lie in one plane facing the same way have material on the same side there: they overlap (the tetrahedron and its
 // copy shifted along x met only in shared planes, with no crossing for segHitsTri). Separating axes in the plane, with a margin relative
@@ -104,9 +118,31 @@ function overlappingParts(positions, indices, nT, parts) {
   let tris = null;
   for (let a = 0; a < nP; a++) for (let b = a + 1; b < nP; b++) {
     if (!meet(a, b)) continue;
-    if (!tris) { tris = Array.from({ length: nP }, () => []); for (let t = 0; t < nT; t++) tris[parts.part[t]].push(t); }
+    if (!tris) tris = trianglesOf(parts, nT);
     const hit = sidesOf(positions, indices, tris[a], tris[b], B[b]) || sidesOf(positions, indices, tris[b], tris[a], B[a]);
     if (hit) return hit;
+  }
+  return null;
+}
+const trianglesOf = (parts, nT) => { const tris = parts.box.map(() => []); for (let t = 0; t < nT; t++) tris[parts.part[t]].push(t); return tris; };
+// TASKS.csv #5556 — the undecided contacts of one part's edges with another part (touches: "part of the edge, other part" -> Map of edge -> places along it):
+// the points of the edge just before and after each contact. One strictly inside the other body and one strictly outside: the surface goes through it.
+// Bodies that only touch have none inside. -> the contact, or null
+function throughContact(X, ix, nT, parts, touches) {
+  const nV = X.length / 3, nP = parts.box.length, tris = touches.size ? trianglesOf(parts, nT) : null, grids = new Map();
+  for (const [pair, edges] of touches) {
+    const other = pair % nP, o = parts.box[other], size = Math.max(o[1] - o[0], o[3] - o[2], o[5] - o[4]) || 1;
+    let inside = null, outside = false;
+    for (const [edge, at] of edges) for (const t of at) for (const w of [t - 1e-3, t + 1e-3]) {
+      if (w <= 0 || w >= 1) continue;
+      const a = 3 * Math.floor(edge / nV), b = 3 * (edge % nV), c = [0, 1, 2].map((d) => X[a + d] + w * (X[b + d] - X[a + d]));
+      if (c[0] < o[0] || c[0] > o[1] || c[1] < o[2] || c[1] > o[3] || c[2] < o[4] || c[2] > o[5]) { outside = true; if (inside) return inside; continue; }
+      let grid = grids.get(other);
+      if (!grid) grids.set(other, (grid = rayGrid(X, ix, tris[other])));
+      const r = rayParity(X, ix, grid.cell(c), c, size, tris[other]);
+      if (r === 1) inside ||= c; else if (r === 0) outside = true;
+      if (inside && outside) return inside;
+    }
   }
   return null;
 }
@@ -237,6 +273,25 @@ export function validateSolid(positions, indices, { maxTriangles = 200000 } = {}
         for (let k = ci(boxes[6 * t + 2], 2); k <= ci(boxes[6 * t + 5], 2); k++) ent[e++] = ((i * 1024 + j) * 1024 + k) * TRI + t;
   }
   ent.sort();
+  const many = !openEdges && parts.box.length > 1, touches = new Map(), nP = parts.box.length, nV = positions.length / 3; // #5556
+  const touch = (e, p, q, i, j, f, T) => { // the edge i-j (points p, q) of triangle e's part against triangle f (points T)
+    const w = segTouchesTri(p, q, T[0], T[1], T[2]);
+    if (w < 0) return;
+    const pair = parts.part[e] * nP + parts.part[f], edge = i < j ? i * nV + j : j * nV + i, at = i < j ? w : 1 - w;
+    let edgesOf = touches.get(pair);
+    if (!edgesOf) touches.set(pair, (edgesOf = new Map()));
+    const seen = edgesOf.get(edge);
+    if (!seen) edgesOf.set(edge, [at]); else if (!seen.some((z) => Math.abs(z - at) < 1e-5)) seen.push(at);
+  };
+  // the edges of triangle e that can meet triangle f's plane and are not in it, as bits: by the corners' distances from that plane, no arrays (most pairs of two
+  // bodies sharing a meshed face end here)
+  const N = parts.normal, off = (v, f, o) => N[3 * f] * (positions[3 * v] - positions[o]) + N[3 * f + 1] * (positions[3 * v + 1] - positions[o + 1]) + N[3 * f + 2] * (positions[3 * v + 2] - positions[o + 2]);
+  const reach = (e, f) => {
+    const o = 3 * indices[3 * f], l2 = N[3 * f] ** 2 + N[3 * f + 1] ** 2 + N[3 * f + 2] ** 2, near = 1e-5 * l2 ** 0.75; // 1e-5 of the triangle's size
+    const d0 = off(indices[3 * e], f, o), d1 = off(indices[3 * e + 1], f, o), d2 = off(indices[3 * e + 2], f, o);
+    const s0 = d0 > near ? 1 : d0 < -near ? -1 : 0, s1 = d1 > near ? 1 : d1 < -near ? -1 : 0, s2 = d2 > near ? 1 : d2 < -near ? -1 : 0;
+    return (s0 * s1 < 1 && (s0 || s1) ? 1 : 0) | (s1 * s2 < 1 && (s1 || s2) ? 2 : 0) | (s2 * s0 < 1 && (s2 || s0) ? 4 : 0);
+  };
   // each candidate pair is tested once: in the cell holding the low corner of the overlap of the two boxes (no Set of
   // pairs - at 150k triangles that Set alone cost more than the tests)
   for (let r0 = 0, r1 = 0; r0 < nEnt; r0 = r1) {
@@ -259,12 +314,20 @@ export function validateSolid(positions, indices, { maxTriangles = 200000 } = {}
           const RA = A.map((p) => sub(p, A[0])), RB = B.map((p) => sub(p, A[0]));
           if (RB.every((p) => Math.abs(dot(nA, p)) <= 1e-9 * lA * size)) hit = coplanarOverlap(RA, RB, nA, size);
         }
+        if (!hit && many && !out.selfIntersectingPairs && parts.part[s] !== parts.part[t]) { // #5556 — looked at after the loop, when no pair crosses outright
+          const ra = reach(s, t), rb = reach(t, s);
+          for (let k = 0; k < 3 && (ra || rb); k++) {
+            const m = (k + 1) % 3;
+            if (ra & (1 << k)) touch(s, A[k], A[m], indices[3 * s + k], indices[3 * s + m], t, B);
+            if (rb & (1 << k)) touch(t, B[k], B[m], indices[3 * t + k], indices[3 * t + m], s, A);
+          }
+        }
         if (hit) { out.selfIntersectingPairs++; if (!out.firstIntersection) out.firstIntersection = A[0]; }
       }
     }
   }
   if (!out.selfIntersectingPairs) { // #4699 — overlapping parts no triangle pair shows
-    const p = overlappingParts(positions, indices, nT, parts);
+    const p = throughContact(positions, indices, nT, parts, touches) || overlappingParts(positions, indices, nT, parts); // through: #5556
     if (p) { out.selfIntersectingPairs = 1; out.firstIntersection = p; }
   }
   return out;

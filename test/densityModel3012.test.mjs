@@ -30,7 +30,7 @@ test("the modal offers the models on the same blocks and says what was used", ()
   const g = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
   assert.match(g, /densityModels\.map\(\(m\) => <option key=\{m\.id\} value=\{`model:\$\{m\.id\}`\}>/);
   assert.match(g, /densityOf: byModel\?\.of \|\| byCode\?\.of \|\| null/);
-  assert.match(g, /tr\("Density from the block model \\"\{name\}\\" on the same blocks:/);
+  assert.match(g, /tr\("Density from the block model \\"\{name\}\\": \{k\} block/);
 });
 
 test("with a density model and no single density typed: the tonnage columns and the CSV's tonnes", () => {

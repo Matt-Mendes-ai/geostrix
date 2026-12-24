@@ -80,3 +80,13 @@ test("#4614 the No density column (by-code and by-model densities) has its cell 
   assert.equal((benchPart.match(/noDensBench && <th/g) || []).length, 1); assert.equal((benchPart.match(/noDensBench && <td/g) || []).length, 1);
   assert.equal((mainPart.match(/noDensCol && <th/g) || []).length, 1); assert.equal((mainPart.match(/noDensCol && <td/g) || []).length, 1);
 });
+
+// TASKS.csv #5549 — a model from before the import check, with a block listed twice
+test("#5549 a block listed twice: once when the rows agree, and no tonnage when they do not; the dialog says which", () => {
+  const main = (cells) => { const html = renderToStaticMarkup(h(StoreProvider, null, h(M, { model: { ...model, params: { element: "Zn", unit: "%" }, cells }, epsg: 32609, onClose: () => {} }))); return { html, table: tables(html).at(-1), text: html.match(/<tbody>[\s\S]*?<\/tbody>/g).at(-1) }; };
+  const plain = main(zn), again = main([...zn, { ...zn[2] }]), differ = main([...zn, { ...zn[2], value: 9 }]);
+  assert.ok(!/repeated block|listed twice/.test(plain.html));
+  assert.match(again.html, /1 repeated block\(s\) counted once\./); assert.equal(again.text, plain.text);
+  assert.match(differ.html, /1 block\(s\) listed twice with different values \(first at 5, 5, 25\): no tonnage\./);
+  assert.notEqual(differ.text, plain.text);
+});

@@ -84,7 +84,7 @@ export default function SpatialAnalysis({ points, surveys = [], onClose }) {
     const list = sliced, id = ++seqRef.current;
     setError(null); setHeld(false); setHoverIdx(null); setProgress({ of: list, done: 0, total: list.length, phase: "triangulate" });
     handlers.current.progress = (d) => { if (d.id === id) setProgress({ of: list, done: d.done, total: d.total, phase: d.phase }); };
-    handlers.current.done = (d) => { if (d.id !== id) return; setResult({ of: list, stats: d.stats, bounds: d.bounds, stretch: d.stretch, areas: d.areas, bitmap: d.bitmap }); setProgress(null); };
+    handlers.current.done = (d) => { if (d.id !== id) return; setResult({ of: list, stats: d.stats, bounds: d.bounds, stretch: d.stretch, areas: d.areas, vs: d.vs, bitmap: d.bitmap }); setProgress(null); };
     handlers.current.failed = (d) => { if (d.id != null && d.id !== id) return; setError(d.error); setProgress(null); };
     const xs = Float64Array.from(list, (p) => p.x), ys = Float64Array.from(list, (p) => p.y), vs = Float64Array.from(list, (p) => p.value);
     const scale = Math.min(2, window.devicePixelRatio || 1);
@@ -116,12 +116,13 @@ export default function SpatialAnalysis({ points, surveys = [], onClose }) {
     handlers.current.found = (d) => { pending.current = false; if (d.seq === seq) setHoverIdx(d.index >= 0 && shown.areas[d.index] > 0 ? d.index : null); };
     workerRef.current.postMessage({ type: "find", seq, x, y });
   };
-  const hp = shown && hoverIdx != null ? shown.of[hoverIdx] : null;
+  const valueOf = (p, i) => (shown.vs ? { ...p, value: shown.vs[i] } : p); // TASKS.csv #5550 — the mean at its plan position
+  const hp = shown && hoverIdx != null ? valueOf(shown.of[hoverIdx], hoverIdx) : null;
 
   const exportCSV = () => {
     if (!shown) return;
     const cells = [];
-    shown.of.forEach((p, i) => { const a = shown.areas[i]; if (a > 0 && Number.isFinite(p.value)) cells.push({ point: p, area: a, weight: a / shown.stats.totalArea }); }); // #3310 — the cells with a value and an area, as before
+    shown.of.forEach((p0, i) => { const p = valueOf(p0, i), a = shown.areas[i]; if (a > 0 && Number.isFinite(p.value)) cells.push({ point: p, area: a, weight: a / shown.stats.totalArea }); }); // #3310 — the cells with a value and an area, as before
     const rows = voronoiRows(cells, { crs: crsCell(project) /* #1053 — the CRS of x / y, as a column (#1064) */ }); // #1083 — rows in lib, tested
     // TASKS.csv #444 — through the normal Save dialog (was a blob download that bypassed it).
     saveFile({ suggestedName: "voronoi_decluster.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows) });
@@ -195,10 +196,10 @@ export default function SpatialAnalysis({ points, surveys = [], onClose }) {
                 <span>{tr("Each point's Voronoi cell area is its declustering weight (polygonal method): clustered points get low weight, isolated ones high, correcting a naive mean's bias toward over-sampled areas.")}</span>
               </div>
 
-              {shape?.is3D && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("A 3D point cloud ({lo} to {hi} m elevation): cells and means use its plan projection, as if on one surface. Points at the same plan position count once.", { lo: Math.round(shape.zMin).toLocaleString(), hi: Math.round(shape.zMax).toLocaleString() })}</div>}{/* #1783 */}
+              {shape?.is3D && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("A 3D point cloud ({lo} to {hi} m elevation): cells and means use its plan projection, as if on one surface. Points at the same plan position are averaged.", { lo: Math.round(shape.zMin).toLocaleString(), hi: Math.round(shape.zMax).toLocaleString() })}</div>}{/* #1783 */}
               {shown.of !== valid && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Elevation {lo} to {hi} m only.", { lo: lo === -Infinity ? "…" : lo.toLocaleString(), hi: hi === Infinity ? "…" : hi.toLocaleString() })}</div>}{/* #3310 */}
               <StatRow label={tr("Points")} value={fmtNum(stats.n) /* #3817 (#3815 (2)) — with its separators */} />
-              {stats.n < shown.of.length && <StatRow label={tr("Left out (same plan position)")} value={fmtNum(shown.of.length - stats.n)} />}{/* #1783 — said, not silent */}
+              {stats.shared > 0 && <StatRow label={tr("Averaged (same plan position)")} value={fmtNum(stats.shared)} />}{/* #1783 — said, not silent; averaged: #5550 */}
               <StatRow label={tr("Naive mean")} value={fmt(stats.naiveMean)} />
               <StatRow label={tr("Declustered mean")} value={fmt(stats.declusteredMean)} highlight />
               {stats.declusteredStd !== null && <StatRow label={tr("Declustered std dev")} value={fmt(stats.declusteredStd)} />}

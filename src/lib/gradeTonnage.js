@@ -261,13 +261,16 @@ export const EXPLORATION_TARGET_CAUTION = "Any tonnage and grade from this table
 // columns (#1577): metalColumns(...) to write the metal as kg / troy oz / t instead of metalOf's own unit
 // pctOf (#1747): a base metal in ppm also gets its cut-off in % (cutoff_pct)
 // TASKS.csv #4629 (audit GS-02) — the bench export too (rows with floorRL): a mass not known stays blank, never 0, and a row in which no
-// block has a density says so (volume_only_no_density), apart from blocks_no_density, the blocks LEFT OUT of a row
+// block has a density says so (volume_only_no_density), beside blocks_no_density, the blocks with none (#5553: all of such a row; else those LEFT OUT of it)
+// TASKS.csv #5551 — volumes and tonnes in the file: whole numbers from 100,000 up, else six significant digits (a 0.5 m block was 0 m3 and 0 t beside its 0.025 t of copper)
+const inFile = (v) => (Math.abs(v) >= 1e5 ? Math.round(v) : Number(v.toPrecision(6)));
 export function gradeTonnageRows(rows, { vname, density = null, metal = null, columns = null, pctOf = null }) {
-  const noDens = rows.some((r) => r.noDensityBlocks > 0); // TASKS.csv #3270 — the blocks at the cutoff left out for want of a density
+  // TASKS.csv #3270 — the blocks at the cutoff left out for want of a density; #5553 — and all of a row where none has one (it said 0)
+  const none = (r) => (density && r.volumeOnly ? [r.blocks, r.volumeM3] : [r.noDensityBlocks || 0, r.noDensityVolumeM3 || 0]), noDens = rows.some((r) => none(r)[0] > 0);
   const volOnly = !!density && rows.some((r) => r.volumeOnly);
   const mcol = (r) => (columns ? Object.fromEntries(columns.map((c) => [c.key, r.metal == null ? "" : Number((r.metal * c.factor).toPrecision(6))])) : { [`metal_${metal.unit}`]: r.metal == null ? "" : Math.round(r.metal) });
-  return rows.map((r) => ({ ...(r.floorRL != null ? { bench_floor_rl: Math.round(r.floorRL * 100) / 100 } : {}), cutoff: r.cutoff, ...(pctOf ? { cutoff_pct: Number(pctOf(r.cutoff).toPrecision(6)) } : {}), blocks: r.blocks, volume_m3: Math.round(r.volumeM3), [`mean_${vname}`]: r.meanGrade == null ? "" : Number(r.meanGrade.toPrecision(5)),
-    ...(density ? { tonnes: r.tonnes == null ? "" : Math.round(r.tonnes) } : {}), ...(density && metal ? mcol(r) : {}), ...(noDens ? { blocks_no_density: r.noDensityBlocks || 0, volume_no_density_m3: Math.round(r.noDensityVolumeM3 || 0) } : {}), ...(volOnly ? { volume_only_no_density: r.volumeOnly ? "yes" : "no" } : {}),
+  return rows.map((r) => ({ ...(r.floorRL != null ? { bench_floor_rl: Math.round(r.floorRL * 100) / 100 } : {}), cutoff: r.cutoff, ...(pctOf ? { cutoff_pct: Number(pctOf(r.cutoff).toPrecision(6)) } : {}), blocks: r.blocks, volume_m3: inFile(r.volumeM3), [`mean_${vname}`]: r.meanGrade == null ? "" : Number(r.meanGrade.toPrecision(5)),
+    ...(density ? { tonnes: r.tonnes == null ? "" : inFile(r.tonnes) } : {}), ...(density && metal ? mcol(r) : {}), ...(noDens ? { blocks_no_density: none(r)[0], volume_no_density_m3: inFile(none(r)[1]) } : {}), ...(volOnly ? { volume_only_no_density: r.volumeOnly ? "yes" : "no" } : {}),
     ...(r.interpolatedShare != null ? { interpolated_pct: Math.round(r.interpolatedShare * 100) } : {}), ...(r.singleHoleShare != null ? { one_hole_pct: Math.round(r.singleHoleShare * 100) } : {}), ...(r.beyondShare != null ? { beyond_samples_metal_pct: Math.round(r.beyondShare * 100) } : {}), ...(r.logShare != null ? { from_log_metal_pct: Math.round(r.logShare * 100) } : {}) })); // #1409; #2417; #2721
 }
 

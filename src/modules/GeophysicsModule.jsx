@@ -10,6 +10,7 @@ import { askAdoptCrs, projectEpsgChooser, medianLonLat, placeIn /* #5334 */, uns
 import { gemHeaderEpsg, KEEP_CHOICES, suggestKeepEvery, everyNth, batchSurveyName, pairGpsFile, batchSourceOf /* #4931 */ } from "../lib/xyzBatch.js"; // TASKS.csv #1329
 const THIN_FROM_ROWS = 100000; // TASKS.csv #3208 — a file read whole over this many readings offers thinning
 import BlockModelMappingModal from "../components/BlockModelMappingModal.jsx"; // TASKS.csv #410
+import { blockAt } from "../lib/repeatedBlocks.js"; // TASKS.csv #5549
 import { guessBlockModelMapping, numericColumns, importBlockModelAttrs } from "../lib/blockModelCsv.js"; // importBlockModelAttrs: #1671 (in a worker)
 import { parseTableFile, toExportCsv, skipPreamble } from "../lib/tabular.js"; // TASKS.csv #444; toExportCsv: #1094; skipPreamble: #1666
 import { guessGeophysColumns, guessXyColumns, rowsToGeophysPoints, isGpsAltitudeName } from "../lib/geophysColumns.js"; // TASKS.csv #484; guessXyColumns: #4233; isGpsAltitudeName: #4239
@@ -2356,8 +2357,10 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const results = await blockModelAttrsAsync(p, base, mapping, attrs).catch((e) => { job.end(); throw e; });
     if (!(await landed(job))) { setVoxelError(null); return; } // TASKS.csv #3953 — into the project it started in
     job.end();
-    results.forEach(({ attr, empty, raw: rawCount, badRows, inferred, air, guessed, logMean, cells, factors, sourceM3, mergedM3 }) => {
+    let refused = false; // #5549
+    results.forEach(({ attr, empty, repeats, raw: rawCount, badRows, inferred, air, guessed, logMean, cells, factors, sourceM3, mergedM3 }) => {
       if (empty) { msgs.push(tr("{attr}: no usable rows (x/y/z and {attr} all need numbers).", { attr })); return; }
+      if (repeats?.differ) { refused = true; msgs.push(tr("{attr} not loaded: {n} block(s) listed twice with different values (first at {p}).", { attr, n: repeats.differ.toLocaleString(), p: blockAt(repeats.at) })); return; } // TASKS.csv #5549
       const { min, max } = cellValueRange(cells);
       // TASKS.csv #1662 — the UBC rule (#481): a positive property spanning two decades or more gets log-spaced colours and log-stepped sliders
       const logColours = isLogProperty(guessed, min, max); // #1786
@@ -2372,10 +2375,11 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // TASKS.csv #943 — merged blocks are full cells: where the model did not fill them, they are larger than it
       if (factors && mergedM3 > sourceM3 * 1.005) m += tr(". The merged blocks cover {pct}% more volume than the model's own ({src} m³); each keeps its true share (COVERAGE, VOLUME_M3): take volume and tonnage from those", { pct: (((mergedM3 - sourceM3) / sourceM3) * 100).toFixed(0), src: fig(Math.round(sourceM3).toLocaleString()) });
       if (badRows) m += tr(", {n} row(s) without numbers skipped", { n: badRows.toLocaleString() });
+      if (repeats) m += tr(", {n} repeated row(s) counted once", { n: repeats.same.toLocaleString() }); // #5549
       msgs.push(m + ".");
       if (inferred && msgs.length === 1) msgs.push(tr("Block size inferred from centroid spacing: {v} — check it matches the model.", { v: ["dx", "dy", "dz"].map((k) => (inferred[k] != null ? (inferred[k].variable ? `${k} ${+inferred[k].min.toFixed(3)}–${+inferred[k].max.toFixed(3)} (${tr("variable")})` : `${k} ${+inferred[k].min.toFixed(3)}`) : null)).filter(Boolean).join(", ") })); // variable widths: #1662
     });
-    setVoxelError({ info: true, text: tr("Imported \"{fileName}\": {msgs}{v}", { fileName: p.fileName, msgs: msgs.join(" "), v: p.note ? ` ${p.note.trim()}` : "" }) });
+    setVoxelError({ info: !refused, text: tr("Imported \"{fileName}\": {msgs}{v}", { fileName: p.fileName, msgs: msgs.join(" "), v: p.note ? ` ${p.note.trim()}` : "" }) });
   };
   // Plain loop, not Math.min(...vals)/Math.max(...vals) — a large geophysics point cloud (real
   // airborne survey exports easily run into hundreds of thousands of points) can exceed the JS

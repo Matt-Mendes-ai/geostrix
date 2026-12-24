@@ -76,18 +76,30 @@ export function apparentDip(pts) {
   const c = [0, 0, 0];
   for (const p of pts) { c[0] += p.x; c[1] += p.y; c[2] += p.z; }
   c[0] /= pts.length; c[1] /= pts.length; c[2] /= pts.length;
-  // power iteration on the 3x3 covariance: the principal direction
+  // the principal direction of the 3x3 covariance
   const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
   for (const p of pts) { const d = [p.x - c[0], p.y - c[1], p.z - c[2]]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += d[i] * d[j]; }
-  const a = pts[pts.length - 1];
-  let v = [a.x - pts[0].x, a.y - pts[0].y, a.z - pts[0].z];
-  v = len(v) > 0 ? unit(v) : [1, 0, 0];
-  for (let k = 0; k < 50; k++) v = unit([C[0][0] * v[0] + C[0][1] * v[1] + C[0][2] * v[2], C[1][0] * v[0] + C[1][1] * v[1] + C[1][2] * v[2], C[2][0] * v[0] + C[2][1] * v[1] + C[2][2] * v[2]]);
+  const a = pts[pts.length - 1], v = mainAxis(C) || (len([a.x - pts[0].x, a.y - pts[0].y, a.z - pts[0].z]) > 0 ? unit([a.x - pts[0].x, a.y - pts[0].y, a.z - pts[0].z]) : [1, 0, 0]);
   return (Math.asin(Math.min(1, Math.abs(v[2]))) * 180) / Math.PI;
 }
+// TASKS.csv #5558 — the direction of the largest eigenvalue of a symmetric 3x3 matrix, worked out directly. It was searched for from the direction between the
+// line's two ends, and stayed there when the ends lay straight above each other: a flat 100 m line read 90 degrees. null: no one direction is the longest.
+function mainAxis(C) {
+  const [[a, b, c], [, d, e], [, , f]] = C, q = (a + d + f) / 3, p = Math.sqrt(((a - q) ** 2 + (d - q) ** 2 + (f - q) ** 2 + 2 * (b * b + c * c + e * e)) / 6);
+  if (!(p > 1e-12 * q)) return null;
+  const A = a - q, D = d - q, F = f - q, det = A * (D * F - e * e) - b * (b * F - e * c) + c * (b * e - D * c);
+  const l = 2 * p * Math.cos(Math.acos(Math.max(-1, Math.min(1, det / (2 * p ** 3)))) / 3), R = [[A - l, b, c], [b, D - l, e], [c, e, F - l]];
+  let best = null, most = 0;
+  for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) {
+    const u = R[i], w = R[j], x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], n = len(x);
+    if (n > most) { most = n; best = x; }
+  }
+  return most > 1e-6 * p * p ? unit(best) : null;
+}
+// TASKS.csv #5557 — of an even number of lines, the mean of the two middle dips (the steeper one was taken: lines at 10 and 60 degrees read 60, and the fit stood on edge)
 export function medianApparentDip(lines) {
   const d = lines.map((l) => apparentDip(l.pts || l)).filter((x) => x != null).sort((p, q) => p - q);
-  return d.length ? d[d.length >> 1] : null;
+  return d.length ? (d[(d.length - 1) >> 1] + d[d.length >> 1]) / 2 : null;
 }
 
 // TASKS.csv #825 — CAD snapping on a section image. sectionSnapTargets(plane, traces, litho, { maxOffM, margin }) ->

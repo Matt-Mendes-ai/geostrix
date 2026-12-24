@@ -29,6 +29,7 @@ const NOT_ATTR = new Set(["ijk", "i", "j", "k", "ix", "iy", "iz", "index", "idx"
 const GRADE_HINT = /^(au|ag|cu|zn|pb|mo|ni|co|u3o8|fe|grade|value|val|density|sg|resistivity|susceptibility|chargeability)(_|$)/;
 
 import { num } from "./layersImport.js"; // TASKS.csv #3590
+import { repeatedBlocks } from "./repeatedBlocks.js"; // TASKS.csv #5549
 import { arrMin, arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 export function numericColumns(headers, rows, sample = 200) {
@@ -117,7 +118,8 @@ export function blockModelCellsFromRows(rows, mapping, attr) {
   }
   const range = (mp) => { if (!mp) return null; let lo = Infinity, hi = -Infinity; for (const v of mp.values()) { if (v < lo) lo = v; if (v > hi) hi = v; } return { min: lo, max: hi, variable: hi - lo > 1e-6 }; };
   const inferred = wx || wy || wz ? { dx: range(wx), dy: range(wy), dz: range(wz) } : null;
-  return { cells, badRows: n - m, inferred, air: air.count ? { count: air.count, value: air.value } : null };
+  const again = repeatedBlocks(cells); // TASKS.csv #5549 — a block listed twice: once when the rows agree; when they do not, the caller refuses the column
+  return { cells: again ? again.cells : cells, repeats: again && { same: again.same, differ: again.differ, at: again.at }, badRows: n - m, inferred, air: air.count ? { count: air.count, value: air.value } : null };
 }
 
 // Cells -> at most maxCells cells: merge fx x fy x fz lattice blocks (lattice = the smallest cell size per
@@ -215,10 +217,11 @@ export function coarsenBlockCells(cells, maxCells, { log = false } = {}) {
 // property), as GeophysicsModule's importMappedBlockModel did on the UI thread. Runs in lib/blockModelCsv.worker.js.
 export function importBlockModelAttrs(rows, base, mapping, attrs, maxCells) {
   return attrs.map((attr) => {
-    const { cells: raw, badRows, inferred, air } = blockModelCellsFromRows(rows, mapping, attr);
+    const { cells: raw, badRows, inferred, air, repeats } = blockModelCellsFromRows(rows, mapping, attr);
     if (!raw.length) return { attr, empty: true };
+    if (repeats?.differ) return { attr, repeats }; // #5549 — not loaded
     const guessed = guessVoxelProperty(base, attr); // #1786
     const logMean = wantsLogMean(raw.map((c) => c.value), guessed); // #1785
-    return { attr, raw: raw.length, badRows, inferred, air, guessed, logMean, ...coarsenBlockCells(raw, maxCells, { log: logMean }) };
+    return { attr, raw: raw.length, repeats, badRows, inferred, air, guessed, logMean, ...coarsenBlockCells(raw, maxCells, { log: logMean }) };
   });
 }

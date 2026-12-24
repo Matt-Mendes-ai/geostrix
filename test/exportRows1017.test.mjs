@@ -20,7 +20,7 @@ test("#1017 grade-tonnage rows: tonnes and metal only with a density", () => {
   const t = [{ cutoff: 0.5, blocks: 120, volumeM3: 1234.6, meanGrade: 1.234567, tonnes: 3333.4, metal: 4115.2 }, { cutoff: 5, blocks: 0, volumeM3: 0, meanGrade: null, tonnes: 0, metal: null }];
   assert.deepEqual(Object.keys(gradeTonnageRows(t, { vname: "Au_gpt" })[0]), ["cutoff", "blocks", "volume_m3", "mean_Au_gpt"]);
   const full = gradeTonnageRows(t, { vname: "Au_gpt", density: 2.7, metal: { unit: "g" } });
-  assert.deepEqual(full[0], { cutoff: 0.5, blocks: 120, volume_m3: 1235, mean_Au_gpt: 1.2346, tonnes: 3333, metal_g: 4115 });
+  assert.deepEqual(full[0], { cutoff: 0.5, blocks: 120, volume_m3: 1234.6, mean_Au_gpt: 1.2346, tonnes: 3333.4, metal_g: 4115 }); // six significant digits under 100,000: #5551
   assert.deepEqual([full[1].mean_Au_gpt, full[1].metal_g], ["", ""]);
 });
 

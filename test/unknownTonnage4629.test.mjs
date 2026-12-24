@@ -16,11 +16,11 @@ test("the audit's two blocks: cut-off 0 leaves one out, cut-off 2 has a volume a
   assert.deepEqual([r2.blocks, r2.volumeM3, r2.meanGrade, r2.tonnes, r2.metal, r2.noDensityBlocks, r2.volumeOnly], [1, 1, 3, null, null, 0, true]);
   const [a, b] = gradeTonnageRows([r0, r2], opts);
   assert.deepEqual([a.tonnes, a.metal_g, a.blocks_no_density, a.volume_only_no_density], [2, 2, 1, "no"]);
-  assert.deepEqual([b.tonnes, b.metal_g, b.blocks_no_density, b.volume_only_no_density, b.volume_m3], ["", "", 0, "yes", 1]);
+  assert.deepEqual([b.tonnes, b.metal_g, b.blocks_no_density, b.volume_only_no_density, b.volume_m3], ["", "", 1, "yes", 1]); // 1: all of its blocks (#5553)
   assert.deepEqual(Object.keys(a), Object.keys(b));
   // alone, with no row that left blocks out, the volume-only row is still told apart
   const [alone] = gradeTonnageRows([r2], opts);
-  assert.deepEqual([alone.tonnes, alone.volume_only_no_density, "blocks_no_density" in alone], ["", "yes", false]);
+  assert.deepEqual([alone.tonnes, alone.volume_only_no_density, alone.blocks_no_density], ["", "yes", alone.blocks]); // #5553
 });
 
 test("a cut-off that nothing reaches: 0 t, not blank, with a density per block or one density", () => {
