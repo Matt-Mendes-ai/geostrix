@@ -11,7 +11,7 @@ test("the store says a project is loading while a switch expands, and resolves t
   assert.match(s, /startProjectLoad\(\); \/\/ #3931\r?\n\s+expandPayloadSliced\(stashed\)\.then\(/);
   assert.match(s, /\.finally\(\(\) => \{ if \(seq === switchSeqRef\.current\) setTimeout\(endProjectLoad, 0\); \}\)/);
   assert.match(s, /if \(tabId === activeTabId\) \{ endProjectLoad\(\); return; \}/); // a cancelled switch ends the wait too
-  assert.match(s, /if \(!payloadHasTables\(target\.payload\)\) \{ switchNow\(tabId, null, null\); endProjectLoad\(\); return; \}/);
+  assert.match(s, /if \(!payloadHasTables\(target\.payload\)\) \{ await rendered\(\); if \(seq === switchSeqRef\.current\) \{ switchNow\(tabId, null, null\); endProjectLoad\(\); \} return; \}/);
   assert.match(s, /projectLoading, whenProjectLoaded \/\* #3931 \*\//);
 });
 

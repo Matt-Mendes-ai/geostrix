@@ -1,6 +1,7 @@
 // TASKS.csv #3678 — a section along a bent line (docs/bent-section.md): distance along the line <-> plan position. Pure, plan units only.
 import { corridorRuns, signedOffset } from "./sectionCorridor.js";
 import { arrMin, arrMax } from "./arrayStats.js";
+import { clipSegment as cutToBox } from "./macrostrat.js"; // TASKS.csv #5595 (its own clipSegment, below, cuts along the line only)
 
 // Every point belongs to its nearest leg (a tie: the earlier one); the first and last legs carry on straight past the ends; offset is + left of the line.
 
@@ -174,4 +175,16 @@ export function bentSectionFrom(points, corridor, taken, label, epsg) {
   while (taken.some((s) => s.name === `${label} ${n}`)) n++;
   const vertices = path.points, a = vertices[0], b = vertices.at(-1);
   return { section: { id: `bent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, name: `${label} ${n}`, ...(epsg ? { epsg } : {}), vertices, ax: a.x, ay: a.y, bx: b.x, by: b.y, corridor }, short: problems.short.length > 0 };
+}
+
+// TASKS.csv #5595 — the first and last point of a drawn polyline that show inside a frame [x0, y0, x1, y1], segments cut at its edges; null when none of it does
+export function visibleEnds(pts, frame) {
+  let first = null, last = null;
+  for (let i = pts.length > 1 ? 1 : 0; i < pts.length; i++) {
+    const cut = cutToBox(pts[Math.max(0, i - 1)], pts[i], frame);
+    if (!cut) continue;
+    first ??= cut[0];
+    last = cut[1];
+  }
+  return first && [first, last];
 }

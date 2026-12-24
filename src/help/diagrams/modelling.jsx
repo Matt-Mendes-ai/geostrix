@@ -296,7 +296,7 @@ function FaultExtents() {
 }
 
 // #4528 — Vein / dyke: in section, the vein intervals' upper and lower ends make the hangingwall and footwall, the midplane between; past the
-// last hole the solid tapers over the search distance
+// last hole the solid runs on, as thick, over the search distance (it was drawn tapering, which the tool does not do: #5585)
 function VeinWalls() {
   const hw = (x) => 40 + 0.3 * (x - 20), th = (x) => 18 - 0.03 * (x - 20), fw = (x) => hw(x) + th(x);
   const cut = (x0, f) => { let x = x0; for (let i = 0; i < 30; i++) x = x0 - 0.3 * (f(x) - 8); return [x, f(x)]; }; // where an inclined hole meets a wall
@@ -308,11 +308,11 @@ function VeinWalls() {
   return (
     <Box w={400} h={160}>
       <g transform="translate(96 0)">
-      <path d={`${P(band)} L270 ${hw(270) + 6} ${P(back).replace("M", "L")} Z`} style={{ fill: UNIT[4] }} opacity={0.18} />
+      <path d={`M210 ${hw(210)} L270 ${hw(270)} L270 ${fw(270)} L210 ${fw(210)} Z`} style={{ fill: UNIT[4] }} opacity={0.18} />
       <path d={`${P(band)} ${P(back).replace("M", "L")} Z`} style={{ fill: UNIT[4] }} opacity={0.5} />
       <path d={P(band)} style={ink(1.6)} /><path d={P(back.slice().reverse())} style={ink(1.6)} />
       <path d={P(band.map(([x]) => [x, hw(x) + th(x) / 2]))} style={{ ...ink(1.2, "text"), strokeDasharray: "4 3" }} />
-      <path d={`M210 ${hw(210)} L270 ${hw(270) + 6} L210 ${fw(210)}`} style={{ ...ink(1, "text-muted"), strokeDasharray: "3 3" }} />
+      <path d={`M210 ${hw(210)} L270 ${hw(270)} L270 ${fw(270)} L210 ${fw(210)}`} style={{ ...ink(1, "text-muted"), strokeDasharray: "3 3" }} />
       {holes.map((x0) => { const [xa, ya] = cut(x0, hw), [xb, yb] = cut(x0, fw), xe = x0 - 0.3 * (140 - 8); return (<g key={x0}>
         <line x1={x0} y1={8} x2={xe} y2={140} style={{ stroke: "var(--fig-context)" }} strokeWidth={SW.boundary} vectorEffect="non-scaling-stroke" />
         <line x1={xa} y1={ya} x2={xb} y2={yb} style={{ stroke: UNIT[4] }} strokeWidth={SW.focus} vectorEffect="non-scaling-stroke" />

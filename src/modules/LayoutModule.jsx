@@ -123,7 +123,7 @@ import MapRedrawControl from "../components/MapRedrawControl.jsx"; // TASKS.csv 
 import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // TASKS.csv #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
-import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
+import { acrossLabel, acrossFilled } from "../lib/metreUnits.js"; // TASKS.csv #5340, #5592
 import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393
 // TASKS.csv #3926 — NumberInput hands back a number (null when emptied); the handlers here read e.target.value, so it goes back to them as text
 const azimuthHeading = (grid) => (grid ? tr("Azimuth (grid)") : tr("Azimuth")); // TASKS.csv #4299 — the collar table's heading says grid only when a north was recorded
@@ -2191,7 +2191,7 @@ export default function LayoutModule() {
           {metersPerPx ? (
             <>
               <NumberInput min={1} value={gridMeters} onChange={asEvent((e) => setGridMeters(Math.max(1, Number(e.target.value) || 100)))} style={{ width: 46, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, color: "var(--color-text)", fontSize: "var(--font-size-sm)", padding: "3px 5px" }} />
-              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>m</span>
+              <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{mapUnit()}</span>
             </>
           ) : (
             <>
@@ -2216,7 +2216,7 @@ export default function LayoutModule() {
           <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }}>{tr("Refresh that viewport once to get a scale to bind to.")}</div>
         )}
         {metersPerPx && (
-          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }}>{tr("Grid spacing is {gridMeters} m on the ground, following that viewport.", { gridMeters })}</div>
+          <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10, lineHeight: 1.4 }}>{acrossFilled(tr("Grid spacing is {gridMeters} m on the ground, following that viewport."), { gridMeters })}</div>
         )}
 
       </div>
@@ -2496,7 +2496,7 @@ function UtmGridOverlay({ el, crs = "" }) {
   const toPx = ([u, v]) => [u + W / 2, v + H / 2];
   // #1488 — a label that would print over another (or over the grid's own note, bottom left) is left off; its line stays
   const fpx = printPx(printPt.caption), estW = (s) => s.length * fpx * 0.56;
-  const gridNote = crs ? tr("Grid: {crs}, {step} m", { crs, step: step.toLocaleString() }) : tr("Grid: {step} m", { step: step.toLocaleString() });
+  const gridNote = crs ? acrossFilled(tr("Grid: {crs}, {step} m"), { crs, step: step.toLocaleString() }) : acrossFilled(tr("Grid: {step} m"), { step: step.toLocaleString() });
   const placed = lines.map((l) => {
     const [a, b] = l.seg.map(toPx);
     const lab = a[1] <= b[1] ? a : b; // label at the end nearer the top (or left) edge
@@ -2773,7 +2773,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
     <div>
       <StepNumbers rows={[
         { label: oblique ? tr("Scale in the view plane") : sel.trueScale ? tr("Scale") : tr("Approx. scale"), value: scaleText || "—", title: oblique ? tr("Set the 3D view to Top for a map scale: in an oblique view distances are foreshortened.") : sel.trueScale ? undefined : tr("Tick True scale and refresh for an exact figure: this one is estimated at the camera target.") },
-        ground && { label: tr("Frame shows"), value: tr("{w} × {h} m", { w: Math.round(ground.w).toLocaleString(), h: Math.round(ground.h).toLocaleString() }) },
+        ground && { label: tr("Frame shows"), value: acrossFilled(tr("{w} × {h} m"), { w: Math.round(ground.w).toLocaleString(), h: Math.round(ground.h).toLocaleString() }) },
         sel.capturedAt > 0 && { label: tr("Captured"), value: new Date(sel.capturedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) },
       ]} />
       {legendReloaded && <div style={note}>{tr("The bound legend reloaded with the refreshed viewport.")}</div>}
@@ -2801,7 +2801,7 @@ function ViewportControls({ steepHoles = false, legendReloaded = false, sel, the
       </label>
       {gridOk && sel.utmGrid && sel.utmGridStep > 0 && (() => { // TASKS.csv #1488 — a spacing too tight to read is drawn wider, and said so
         const g = legibleGridStep(sel.utmGridStep, metresPerPagePx(sel));
-        return g.bumped ? <div role="status" style={{ ...warn, marginTop: -4 }}>{tr("{typed} m is too close to read at this scale: drawn every {step} m.", { typed: sel.utmGridStep.toLocaleString(), step: g.step.toLocaleString() })}</div> : null;
+        return g.bumped ? <div role="status" style={{ ...warn, marginTop: -4 }}>{acrossFilled(tr("{typed} m is too close to read at this scale: drawn every {step} m."), { typed: sel.utmGridStep.toLocaleString(), step: g.step.toLocaleString() })}</div> : null;
       })()}
       <label style={lab}>{tr("Rotation (°)")}<NumberInput value={sel.rotation || 0} onChange={asEvent((e) => updateSelected({ rotation: Number(e.target.value) || 0 }))} style={inp} />
       </label>

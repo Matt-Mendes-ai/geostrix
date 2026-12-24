@@ -1109,6 +1109,7 @@ export function StoreProvider({ children }) {
   // (they were re-created on every edit of anything). Assigned during render: current by the time a handler runs.
   const liveRef = useRef(live);
   liveRef.current = live;
+  box.unrendered = false; // #5476 — what has been written is in `live` now
   // Setters never change identity, so the first render's table is safe inside []-dependency callbacks.
   setUnitsProject(project); // TASKS.csv #5334 — what notices and exports ask before they give a volume or a tonnage
   const setFields = (vals) => { for (const k of FIELD_KEYS) fieldState[k][1](vals[k]); setSurfaceIds((vals.generatedSurfaces || []).map((x) => x?.id).filter((id) => id != null)); /* TASKS.csv #3494 — a load / New starts the model surfaces' undo ids over */ };
@@ -1175,6 +1176,7 @@ export function StoreProvider({ children }) {
     if (!(await leaveProjectWindows())) return { cancelled: true }; // #5435 — an open table is in the old coordinates
     if (!(await sectionWindowsMayClose())) return { cancelled: true }; // #2620 — the reload closes the section windows: their unsaved lines first
     const { reprojectProject, assertFreshRun, movePlan } = await import("./projectReproject.js"); // movePlan: #4670
+    await rendered(); // #5577 — a write still waiting to render is read with the rest
     const live = liveRef.current; // TASKS.csv #4687 — checked again just before applying (assertFreshRun); read after the question, whose answer may save lines
     assertFreshRun(isSameProject(tok), live, live, {}); // #5416 — another project shown meanwhile is not the one to move
     const fromEpsg = live.project?.epsg;
@@ -1184,6 +1186,7 @@ export function StoreProvider({ children }) {
       fields.rasters = await reprojectRasterImages(fields.rasters || live.rasters, fromEpsg, toEpsg, opts.onProgress);
       report.counts.rasters = fields.rasters.length;
     }
+    await rendered(); // #5577 — one made meanwhile is seen by the check
     assertFreshRun(isSameProject(tok), live, liveRef.current, fields); // #4687: after the last await
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...fields }); // TASKS.csv #3493 — the moved fields as they are (was a write to columns and a read back of the whole project)
@@ -1201,7 +1204,9 @@ export function StoreProvider({ children }) {
   //   "voxelModels" | "generatedSurfaces" | "rasters" | "boundaries" | "mapLayers" | "surfaceStructures" |
   //   "omfObjects" (id = object id) }.
   const reprojectObjectTo = useCallback(async (target, fromEpsg, opts = {}) => {
-    const tok = getProjectToken(), live = liveRef.current; // TASKS.csv #4687 — as reprojectProjectTo
+    const tok = getProjectToken();
+    await rendered(); // #5577
+    const live = liveRef.current; // TASKS.csv #4687 — as reprojectProjectTo
     const toEpsg = live.project?.epsg;
     const { reprojectProject, assertFreshRun, movePlan } = await import("./projectReproject.js"); // movePlan: #4670
     // TASKS.csv #2826 (Main's OK, 2026-11-14) — Maps > A layer 'Its coordinates are really in: Local mine grid': the layer moves through the project's
@@ -1240,6 +1245,7 @@ export function StoreProvider({ children }) {
       const [moved] = await reprojectRasterImages([r], fromEpsg, toEpsg);
       changed.rasters = changed.rasters.map((x) => (x.id === target.id ? moved : x));
     }
+    await rendered(); // #5577
     assertFreshRun(isSameProject(tok), live, liveRef.current, changed); // #4687
     const keyBefore = projectKeyRef.current;
     applyLoadedFields({ ...liveRef.current, ...changed }); // TASKS.csv #3493 — as reprojectProjectTo
@@ -1581,6 +1587,12 @@ export function StoreProvider({ children }) {
   const startProjectLoad = () => { projectLoadingRef.current = true; setProjectLoading(true); };
   const endProjectLoad = () => { if (!projectLoadingRef.current) return; projectLoadingRef.current = false; setProjectLoading(false); const w = loadWaitersRef.current; loadWaitersRef.current = []; for (const f of w) f(); };
   const whenProjectLoaded = useLatestCallback(() => (projectLoadingRef.current ? new Promise((ok) => { loadWaitersRef.current.push(ok); }) : Promise.resolve()));
+  // TASKS.csv #5476 — a tab switch, New tab and Open snapshot the RENDERED fields and then replace them: a write still waiting to render (a run that
+  // ended in the same turn as the click) was in neither project. When a field is written and not yet rendered (box.unrendered) rendered() waits for that
+  // render (with nothing waiting they go on at once, #3492); the timer is for a caller inside React's act(). A reprojection too (#5577)
+  const [renderTick, setRenderTick] = useState(0), renderWaitersRef = useRef([]);
+  useLayoutEffect(() => { const w = renderWaitersRef.current; renderWaitersRef.current = []; for (const f of w) setTimeout(f, 0); }, [renderTick]); // a task of its own: inside this commit, a load's setTimeout below could run before its render
+  const rendered = useCallback(() => box.unrendered && new Promise((ok) => { renderWaitersRef.current.push(ok); setRenderTick((n) => n + 1); setTimeout(ok, 100); }), []);
   const switchToTab = useLatestCallback(async (tabId) => {
     const seq = ++switchSeqRef.current; // first: a click back on the active tab also cancels a switch still expanding
     if (tabId === activeTabId) { endProjectLoad(); return; } // #3931: a click back on the active tab cancels a switch still expanding
@@ -1589,16 +1601,16 @@ export function StoreProvider({ children }) {
     const ok = await sectionWindowsMayClose(); // #2620 — asked in the app's own dialog since #4000, so this waits for the answer
     if (seq !== switchSeqRef.current) return; // a newer click came while the question was up: that one decides
     if (!ok) { endProjectLoad(); return; }
-    switchChecked(tabId, seq);
+    return switchChecked(tabId, seq);
   });
-  const switchChecked = useLatestCallback((tabId, seq) => { // the rest of the switch, on the state as it is now (the question may have taken a while)
+  const switchChecked = useLatestCallback(async (tabId, seq) => { // the rest of the switch, on the state as it is now (the question may have taken a while)
     if (tabId === activeTabId) { endProjectLoad(); return; }
     const target = workspaceTabs.find((t) => t.id === tabId);
     if (!target) { endProjectLoad(); return; }
-    if (!payloadHasTables(target.payload)) { switchNow(tabId, null, null); endProjectLoad(); return; }
-    const from = activeTabIdRef.current, stashed = target.payload;
+    const from = activeTabIdRef.current, stashed = target.payload, still = () => seq === switchSeqRef.current && activeTabIdRef.current === from;
+    if (!payloadHasTables(target.payload)) { await rendered(); if (seq === switchSeqRef.current) { switchNow(tabId, null, null); endProjectLoad(); } return; }
     startProjectLoad(); // #3931
-    expandPayloadSliced(stashed).then((expanded) => { if (seq === switchSeqRef.current && activeTabIdRef.current === from) switchNow(tabId, stashed, expanded); })
+    expandPayloadSliced(stashed).then(async (expanded) => { await rendered(); if (still()) switchNow(tabId, stashed, expanded); })
       .finally(() => { if (seq === switchSeqRef.current) setTimeout(endProjectLoad, 0); }); // #3931 — the latest switch ends it (after its state lands); a newer one ends its own
   });
   // #4745 — loadProjectPayload builds every field before it sets any, so it goes first: one that cannot be built is said and changes nothing
@@ -1634,6 +1646,7 @@ export function StoreProvider({ children }) {
   const newWorkspaceTab = useLatestCallback(async () => { // #4000: false when the person kept a section's unsaved lines (the question is in the app's own dialog, so this waits)
     if (!(await leaveProjectWindows())) return false; // #5435
     if (!(await sectionWindowsMayClose())) return false; // #2620
+    await rendered(); // #5476
     return newTabNow();
   });
   const newTabNow = useLatestCallback(() => {
@@ -1722,6 +1735,7 @@ export function StoreProvider({ children }) {
       // #4742 — opens go one at a time, each on the tabs the one before has rendered
       const turn = openTurnRef.current.then(async () => {
         if (!tabOfFile(res.filePath) && !(await leaveProjectWindows())) return { ok: false, cancelled: true }; // #5435 (a file already open: switchToTab asks)
+        await rendered(); // #5476
         const shown = new Promise((ok) => tabSyncWaitersRef.current.push(ok)); // asked before the commit: it may render at once
         const r = openNow(res, data, check.newer);
         if (!r.alreadyOpen) await shown;

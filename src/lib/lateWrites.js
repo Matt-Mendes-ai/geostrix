@@ -7,7 +7,8 @@ export const createFieldBox = () => ({ into: null });
 export function useBoxField(box, key, init) {
   const [value, set] = useState(init);
   const stable = useRef(null);
-  if (!stable.current) { stable.current = (u) => (box.into ? box.into.set(key, u) : set(u)); stable.current.field = key; }
+  // box.unrendered: TASKS.csv #5476 — a write React has not rendered yet (store.jsx waits for it before a tab is left)
+  if (!stable.current) { stable.current = (u) => (box.into ? box.into.set(key, u) : ((box.unrendered = true), set(u))); stable.current.field = key; }
   return [value, stable.current];
 }
 

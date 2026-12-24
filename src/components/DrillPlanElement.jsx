@@ -10,6 +10,7 @@ import { CATEGORICAL_SAFE_COLORS } from "../lib/layers.js";
 import { printPx, printPt, colors } from "../lib/theme.js"; // colors.planned: #2259
 import { isPlainUnit, toDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3382 — the element's chosen display unit (#3236)
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #2686 — the shape key's circle row
+import { across } from "../lib/metreUnits.js"; // TASKS.csv #5592
 
 import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #2144
 import { collarSpacing } from "../lib/planDots.js"; // TASKS.csv #3017 — the Maps plan's rule (#2989)
@@ -186,7 +187,7 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
           : <path key={i} d={p.d} fill="none" stroke={p.colour} strokeOpacity={p.opacity} strokeWidth={(p.kind === "point" ? POINT_PX : p.width) * PATH_T} strokeLinecap="round" strokeLinejoin="round" />)}</g>}{/* #5247 — d is in tenths of a px */}
         {grid && <g stroke="#d5dae1" strokeWidth={0.6}>{grid.xs.map((t) => <line key={`gx${t.px}`} x1={t.px} y1={0} x2={t.px} y2={d.h} />)}{grid.ys.map((t) => <line key={`gy${t.px}`} x1={0} y1={t.px} x2={d.w} y2={t.px} />)}</g>}{/* #2301 */}
         {grid && (() => { /* #2738 — a white box behind each label, not a stroked halo (one text per label in the PDF) */
-          const gf = Math.max(6, d.fontPx - 1), cap = gridCaption ? `Grid ${grid.spacing.toLocaleString("en-US")} m, ${gridCaption}` : `Grid ${grid.spacing.toLocaleString("en-US")} m`;
+          const gf = Math.max(6, d.fontPx - 1), gridText = `Grid ${across(grid.spacing.toLocaleString("en-US")) /* #5592: the grid is in the map's unit */}`, cap = gridCaption ? `${gridText}, ${gridCaption}` : gridText;
           const boxed = (key, text, x, y, anchor = "start") => { const b = labelBackdrop(text, x, y, gf, anchor); return <g key={key}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={x} y={y} textAnchor={anchor}>{text}</text></g>; };
           // TASKS.csv #3412 — the eastings the key hides along the top are labelled along the bottom edge, clear of the captions
           const hidden = hiddenEastings(grid.xs, keyBox, d.fontPx), hiddenPx = new Set(hidden.map((t) => t.px));

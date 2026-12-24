@@ -18,7 +18,7 @@ test("Estimation: the default is the closed grade shell; a picked volume wins; '
   assert.match(e, /if \(shellAuto\) params\.restrictedByDefault = /);
   assert.match(e, /\{shellAuto && \(/);
   assert.match(e, /<input type="checkbox" checked onChange=\{\(\) => \{ setShellPick\(""\); setShellDefaultOff\(true\); \}\} \/>\{tr\("Restrict to the grade shell by default"\)\}/);
-  assert.match(e, /onClick=\{\(\) => \{ setShellPick\(""\); setShellDefaultOff\(false\); \}\}[^>]*>\{tr\("Restrict to it"\)\}/, "with the default off, the old proposal turns it back on");
+  // the button "Restrict to it" is pressed in the mounted dialog: test/shellDefaultLimit5597.test.mjs
   assert.equal((e.match(/const gradeShell = useMemo/g) || []).length, 1, "declared once, before its first use");
   assert.ok(e.indexOf("const gradeShell = useMemo") < e.indexOf("const shellBox = useMemo"));
 });

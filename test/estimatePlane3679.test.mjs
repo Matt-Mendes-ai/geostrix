@@ -77,7 +77,7 @@ test("the dialog: the plane is the default without a trend, the radius keeps the
   assert.match(e, /cellAuto: autoCell != null && cellSize === autoCell/);
   assert.match(e, /useState\(\(\) => \(saved && saved\.cellAuto \? saved\.cellSize : null\)\)/);
   assert.match(e, /tr\("Search radius \{r\} m as typed; from these holes' spacing it would be \{p\} m\."/);
-  assert.match(e, /onClick=\{\(\) => \{ setShellPick\(""\); setShellDefaultOff\(false\); \}\}[^>]*>\{tr\("Restrict to it"\)\}/); // #3706: with the default off, the proposal turns it back on
+  assert.match(e, /onClick=\{\(\) => \{ setShellPick\([^)]*\)[^;]*; setShellDefaultOff\(false\); \}\}[^>]*>\{tr\("Restrict to it"\)\}/); // #3706: with the default off, the proposal turns it back on
 });
 
 test("shellComparison: an unrestricted model beside its element's newest grade shell, at the shell's cut-off; a restricted model gets none", async () => {

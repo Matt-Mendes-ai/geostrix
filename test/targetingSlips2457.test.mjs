@@ -21,7 +21,7 @@ test("parallel vertical holes: the separation is the same all the way down", () 
 test("the strings and wiring", () => {
   const ev = fs.readFileSync("src/components/EvidenceOverlayPane.jsx", "utf8");
   assert.match(ev, /tr\(floor > 0 \? "\{p\}% of the scored cells sit at the lowest score/);
-  assert.match(ev, /const nameGrid = `\$\{name\}, \$\{grid\.nx\} × \$\{grid\.ny\} × \$\{Math\.round\(grid\.dx\)\} m`;/);
+  assert.match(ev, /const nameGrid = `\$\{name\}, \$\{grid\.nx\} × \$\{grid\.ny\} × \$\{across\(Math\.round\(grid\.dx\)\)\}`;/);
   const vp = (fs.readFileSync("src/modules/viewer/ViewerParts.jsx", "utf8") + fs.readFileSync("src/modules/viewer/ViewerPartsLate.jsx", "utf8"));
   assert.equal((vp.match(/\{valueUnit\(model\) && <span/g) || []).length, 2);
   assert.ok(vp.includes("a grade shell, or a geophysical high or low.")); // #3899: shorter

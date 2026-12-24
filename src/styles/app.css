@@ -551,6 +551,9 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
   div:has(> .ge-section-body) { height: auto !important; display: block !important; }
   .ge-section-body > :not(svg) { display: none !important; }
   .ge-section-body > svg { display: block; width: 100% !important; height: calc((100vh - 2cm) * 0.98) !important; break-inside: avoid; border-radius: 0 !important; }
+  /* TASKS.csv #5596 — the same allow-list as the Layout's (#1141): the figure and what holds it, nothing else. A PDF made a few seconds after another export
+     had the 'Saved ... to <the user's folder>' notice and its close cross printed on the page; a card or a dialog would have been the next one */
+  body:has(.ge-section-body) *:not(:has(.ge-section-body)):not(.ge-section-body):not(.ge-section-body *):not(style):not(script) { display: none !important; }
 }
 
 /* AttributeTableModal.jsx — editable cell focus ring, so it's clear a cell is being typed into */

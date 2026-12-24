@@ -1,0 +1,22 @@
+// TASKS.csv #5593 — x / y that are degrees in a projected project are never taken as metres without an answer.
+import { xyLookLikeDegrees } from "./stationDegrees.js";
+import { isGeographicCrs } from "./crsDefs.js";
+import { isFootCrs } from "./metreUnits.js";
+
+export const projectedProject = (p) => !!p?.epsg && p.crsSet !== false && !p.localGrid && !isGeographicCrs(p.epsg);
+// -> "ask": nothing says what these degree-like numbers are (a small local grid looks the same); "set": they are read as degrees; null
+export function degreesState({ project, rows, mapping, sourceEpsg, metres = false, perRowEpsgCol }) {
+  if (metres || !projectedProject(project) || !xyLookLikeDegrees(rows, mapping?.x, mapping?.y, { min: 1 })) return null;
+  if (perRowEpsgCol && (rows || []).some((r) => String(r[perRowEpsgCol] ?? "").trim())) return null; // the file's own CRS column says it
+  if (!sourceEpsg) return "ask";
+  return isGeographicCrs(sourceEpsg) ? "set" : null;
+}
+
+// the collars over `maxKm` from the median one -> [{ c, km }]
+export function farCollars(collars, project, maxKm = 1000) {
+  const pts = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y));
+  const mid = (k) => pts.map((c) => c[k]).sort((a, b) => a - b)[pts.length >> 1];
+  const kmPer = project?.epsg && isGeographicCrs(project.epsg) ? 111 : project?.epsg && isFootCrs(project.epsg) ? 0.0003048 : 0.001;
+  const x = mid("x"), y = mid("y");
+  return pts.map((c) => ({ c, km: Math.round(Math.hypot(c.x - x, c.y - y) * kmPer) })).filter((p) => p.km > maxKm);
+}

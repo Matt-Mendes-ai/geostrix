@@ -12,7 +12,7 @@ const LABELS = {
 const SKIP = new Set(["generatedAt", "builtAt", "importedAt", "extentOrigin"]);
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
 const keyLabel = (k) => LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
-const valueText = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(3)) : typeof v === "object" ? JSON.stringify(v) : String(v));
+const valueText = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(3)) : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(", ") /* #5585: hole names */ : typeof v === "object" ? JSON.stringify(v) : String(v));
 
 export function extentText(params) {
   const e = params?.extent, o = params?.extentOrigin;

@@ -1126,7 +1126,7 @@
  "It asks for an attitude: PFH is cut in only two holes.": "يطلب وضعية: PFH مقطوع في ثقبين فقط.",
  "Under Fine-tune…, type a Dip and a Dip dir from your sections (for example 70 and 90).": "ضمن Fine-tune…، اكتب Dip وDip dir من مقاطعك (مثل 70 و90).",
  "Press Build vein and read True thickness and Contact misfit.": "اضغط Build vein واقرأ True thickness وContact misfit.",
- "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid tapers over the search distance.": "في المقطع، تقطع ثلاثة ثقوب عرقًا مائلًا: نهاياته العليا تكوّن الجدار العلوي، ونهاياته السفلى الجدار السفلي، وبينهما مستوى أوسط متقطع؛ وبعد آخر ثقب يتناقص الجسم الصلب على مسافة البحث.",
+ "In section, three holes cut a dipping vein: its upper ends make the hangingwall, its lower ends the footwall, a dashed midplane between; past the last hole the solid runs on, as thick, over the search distance.": "في المقطع، تقطع ثلاثة ثقوب عرقًا مائلًا: نهاياته العليا تكوّن الجدار العلوي، ونهاياته السفلى الجدار السفلي، وبينهما مستوى أوسط متقطع؛ وبعد آخر ثقب يستمر الجسم الصلب بالسماكة نفسها على مسافة البحث.",
  "A closed halo round one alteration code, from the logs.": "هالة مغلقة حول رمز تحوّل واحد، من السجلات.",
  "Between distant holes the halo is the interpolator's shape.": "بين الثقوب المتباعدة تكون الهالة شكل المستكمِل.",
  "Alteration (All tools)": "Alteration (All tools)",
