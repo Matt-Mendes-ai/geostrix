@@ -16476,6 +16476,7 @@
   "Unreadable, left out: {list}.": "تعذّرت قراءته واستُبعد: {list}.",
   "Original kept: {path}": "حُفظ الأصل في: {path}",
   "Autosave failed": "فشل الحفظ التلقائي",
+  "Autosave paused": "الحفظ التلقائي متوقف",
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "هذا من إصدار أحدث من GeoStrix: الحفظ هنا يحذف نهائيًا ما أضافه. هل تريد الحفظ على أي حال؟",
   "Save under another name to keep the original. Wrong form, left out: {list}.": "احفظ باسم آخر للإبقاء على الأصل. صيغة خاطئة، استُبعد: {list}.",
   "{file} is open in another tab: not saved.": "{file} مفتوح في تبويب آخر: لم يُحفظ.",

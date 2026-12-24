@@ -16476,6 +16476,7 @@
   "Unreadable, left out: {list}.": "Illisible, laissé de côté : {list}.",
   "Original kept: {path}": "Original conservé : {path}",
   "Autosave failed": "Échec de l’enregistrement automatique",
+  "Autosave paused": "Enregistrement automatique en pause",
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "Ceci vient d’un GeoStrix plus récent : enregistrer ici efface définitivement ses ajouts. Enregistrer quand même ?",
   "Save under another name to keep the original. Wrong form, left out: {list}.": "Enregistrez sous un autre nom pour garder l’original. Forme incorrecte, laissé de côté : {list}.",
   "{file} is open in another tab: not saved.": "{file} est ouvert dans un autre onglet : non enregistré.",

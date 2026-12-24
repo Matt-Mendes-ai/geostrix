@@ -1499,7 +1499,7 @@ export function StoreProvider({ children }) {
     }
     if (res.ok) { wrote = res.filePath || null; savedInto(tabId, taken, res.filePath, keptTitle); }
     return res;
-    } finally { done(wrote || earlier); }
+    } finally { before.then((path) => done(wrote || path)); } // #5662 — never before the save ahead of this one has ended, also when this one failed early
   });
   // TASKS.csv #4639 / #4640 — what a finished save does: to the tab it was taken from, marked saved only if nothing changed in it since
   const savedInto = (tabId, taken, filePath, keptTitle) => {
@@ -1769,10 +1769,10 @@ export function StoreProvider({ children }) {
       await switchToTab(tabId); await whenProjectLoaded(); await settle();
       if (autosaveTabsRef.current.activeTabId !== tabId) return false;
     }
-    const res = await saveProject();
-    if (!res.ok && (res.error || res.inUse)) (await saveLazy()).saveFailed(res, () => saveProject({ saveAs: true }));
+    const save = async (opts) => { const r = await saveProject(opts); return !r.ok && (r.error || r.inUse) ? (await saveLazy()).saveFailed(r, () => save({ saveAs: true })) : r; };
+    const res = await save(); // #5664 — with the Save As offered after a failure: saveFailed hands back what it gave, and a second failure is said too
     await settle();
-    return !!res.ok && !autosaveTabsRef.current.activeTabDirty;
+    return !!res?.ok && autosaveTabsRef.current.activeTabId === tabId && !autosaveTabsRef.current.activeTabDirty;
   });
   // Save on the app's close question: every tab with unsaved changes, one at a time. -> true: none is left unsaved
   const saveAllForClose = useLatestCallback(async () => {
@@ -1895,6 +1895,7 @@ export function StoreProvider({ children }) {
   // was moved into tabs automatically.
   const heldAutosaveRef = useRef(null);
   const [recoveryStashed, setRecoveryStashed] = useState(null);
+  const [autosaveHeld, setAutosaveHeld] = useState(null); // TASKS.csv #5663 — why autosave is off for the session: kept here, over the remount of <App> a language change makes
   const recoveryRef = useRef(null); // lib/saveLazy.js: there once checkAutosave has a copy to offer (lib/recoveryRestore.js)
   // TASKS.csv #341 — references of what was last written; an unchanged project is not re-serialised
   // every 60 s (the old tick stringified rasters/terrain/surfaces every minute regardless).
@@ -1980,7 +1981,7 @@ export function StoreProvider({ children }) {
     autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
     let found; // lib/recoveryRead.js, loaded on use (#476). A copy that was not read is not written over: the hold stays, and it is said
     try { found = await (recoveryRef.current = await saveLazy()).readRecovery(); } catch (err) { found = { unread: err.message }; }
-    if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); return null; }
+    if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); setAutosaveHeld(found); return null; }
     if (found?.data) heldAutosaveRef.current = found.data; // #465
     else autosaveHoldRef.current = false;
     return found;
@@ -2443,7 +2444,7 @@ export function StoreProvider({ children }) {
     layoutPrintRequest, requestLayoutPrint, // TASKS.csv #908
     newProject, saveProject, openProject,
     workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, saveAllForClose, projectLoading, whenProjectLoaded /* #3931 */,
-    checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
+    checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, autosaveHeld, // #465, #5663
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
     startBatch, // #5436
