@@ -2523,7 +2523,6 @@
   "Added {v} to Block models.": "{v} ajouté aux modèles de blocs.",
   "The cells within the depth of investigation only": "Seulement les cellules dans la profondeur d'investigation",
   "Every cell of the model; below the depth of investigation the values are the inversion's extrapolation, not data": "Chaque cellule du modèle ; sous la profondeur d'investigation, les valeurs sont l'extrapolation de l'inversion, pas des données",
-  "Data fit: not kept with this section (inverted with an earlier GeoStrix). Run the inversion again to see observed, predicted and residual data.": "Ajustement des données : non conservé avec cette coupe (inversée avec un GeoStrix antérieur). Relancez l'inversion pour voir les données observées, prédites et résiduelles.",
   "Data fit": "Ajustement des données",
   "Observed ({v}–{v2} {unit})": "Observé ({v}–{v2} {unit})",
   "Predicted by the model (same colours)": "Prédit par le modèle (mêmes couleurs)",
@@ -17509,5 +17508,13 @@
   "x / y look like degrees, not metres.": "x / y ressemblent à des degrés, pas à des mètres.",
   "Degrees, read as {crs}.": "Degrés, lus comme {crs}.",
   "Collar x / y are degrees: re-import.": "Les x / y des collets sont en degrés : réimportez.",
-  "{km} km from the other collars.": "À {km} km des autres collets."
+  "{km} km from the other collars.": "À {km} km des autres collets.",
+  "No data fit kept with this section: run the inversion again to see it.": "Cette section ne garde pas l'ajustement aux données : relancez l'inversion pour le voir.",
+  "Shown: iteration {k}. Later ones hardly fitted better.": "Affichée : l'itération {k}. Les suivantes n'ajustaient guère mieux.",
+  "Far from the model: {list}. Some may be good.": "Loin du modèle : {list}. Certaines peuvent être bonnes.",
+  "Leave out {n} reading and invert again": "Écarter {n} lecture et inverser de nouveau",
+  "Leave out {n} readings and invert again": "Écarter {n} lectures et inverser de nouveau",
+  "Left out, {n} of {total}: {list}.": "Écartées, {n} sur {total} : {list}.",
+  "Put them back": "Les remettre",
+  "Put them back and invert again": "Les remettre et inverser de nouveau"
 }

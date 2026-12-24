@@ -2523,7 +2523,6 @@
   "Added {v} to Block models.": "أُضيف {v} إلى نماذج الكتل.",
   "The cells within the depth of investigation only": "فقط الخلايا ضمن عمق الاستقصاء",
   "Every cell of the model; below the depth of investigation the values are the inversion's extrapolation, not data": "كل خلية في النموذج؛ تحت عمق الاستقصاء القيم استقراء من النمذجة العكسية لا بيانات",
-  "Data fit: not kept with this section (inverted with an earlier GeoStrix). Run the inversion again to see observed, predicted and residual data.": "مطابقة البيانات: غير محفوظة مع هذا المقطع (نُمذج عكسيًا بإصدار أقدم من GeoStrix). أعد تشغيل النمذجة العكسية لرؤية البيانات الملاحَظة والمتوقعة والمتبقية.",
   "Data fit": "مطابقة البيانات",
   "Observed ({v}–{v2} {unit})": "الملاحَظ ({v}–{v2} {unit})",
   "Predicted by the model (same colours)": "المتوقع من النموذج (الألوان نفسها)",
@@ -17509,5 +17508,13 @@
   "x / y look like degrees, not metres.": "تبدو x / y درجات لا أمتارًا.",
   "Degrees, read as {crs}.": "درجات، تُقرأ على أنها {crs}.",
   "Collar x / y are degrees: re-import.": "قيم x / y للفوهات درجات: أعد الاستيراد.",
-  "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى."
+  "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى.",
+  "No data fit kept with this section: run the inversion again to see it.": "لا يحتفظ هذا المقطع بمطابقة البيانات: أعد النمذجة العكسية لرؤيتها.",
+  "Shown: iteration {k}. Later ones hardly fitted better.": "المعروض: التكرار {k}. ما بعده لم يحسّن المطابقة إلا قليلًا.",
+  "Far from the model: {list}. Some may be good.": "بعيدة عن النموذج: {list}. قد يكون بعضها سليمًا.",
+  "Leave out {n} reading and invert again": "استبعاد {n} قراءة وإعادة النمذجة العكسية",
+  "Leave out {n} readings and invert again": "استبعاد {n} قراءات وإعادة النمذجة العكسية",
+  "Left out, {n} of {total}: {list}.": "المستبعدة، {n} من {total}: {list}.",
+  "Put them back": "إعادتها",
+  "Put them back and invert again": "إعادتها وإعادة النمذجة العكسية"
 }

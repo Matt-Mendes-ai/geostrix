@@ -30,7 +30,7 @@ test("#4816 a line whose readings were replaced keeps its own", () => {
 test("#4816 the panel binds the run to the line's id and readings", () => {
   const panel = readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(panel, /saveDcipLine\(\{ name, section:/);
-  assert.match(panel, /keepLine\(\{ id: lineId \}\)/);
+  assert.match(panel, /keepLine\(\{ id: lineId, leftOut: /);
   assert.match(panel, /attachDcipSection\(lineId, \(l\) => dcipRevision\(l\) === revision,/);
   assert.match(readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8"), /const attachDcipSection = useCallback/);
 });

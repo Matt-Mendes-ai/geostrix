@@ -2523,7 +2523,6 @@
   "Added {v} to Block models.": "Se agregó {v} a Modelos de bloques.",
   "The cells within the depth of investigation only": "Solo las celdas dentro de la profundidad de investigación",
   "Every cell of the model; below the depth of investigation the values are the inversion's extrapolation, not data": "Todas las celdas del modelo; bajo la profundidad de investigación los valores son la extrapolación de la inversión, no datos",
-  "Data fit: not kept with this section (inverted with an earlier GeoStrix). Run the inversion again to see observed, predicted and residual data.": "Ajuste de datos: no se guardó con esta sección (invertida con un GeoStrix anterior). Corra la inversión de nuevo para ver los datos observados, predichos y residuales.",
   "Data fit": "Ajuste de datos",
   "Observed ({v}–{v2} {unit})": "Observado ({v}–{v2} {unit})",
   "Predicted by the model (same colours)": "Predicho por el modelo (mismos colores)",
@@ -17509,5 +17508,13 @@
   "x / y look like degrees, not metres.": "x / y parecen grados, no metros.",
   "Degrees, read as {crs}.": "Grados, leídos como {crs}.",
   "Collar x / y are degrees: re-import.": "Las x / y de los collares son grados: reimporte.",
-  "{km} km from the other collars.": "A {km} km de los demás collares."
+  "{km} km from the other collars.": "A {km} km de los demás collares.",
+  "No data fit kept with this section: run the inversion again to see it.": "Esta sección no guarda el ajuste a los datos: ejecute la inversión de nuevo para verlo.",
+  "Shown: iteration {k}. Later ones hardly fitted better.": "Se muestra la iteración {k}. Las siguientes apenas ajustaron mejor.",
+  "Far from the model: {list}. Some may be good.": "Lejos del modelo: {list}. Algunas pueden ser buenas.",
+  "Leave out {n} reading and invert again": "Omitir {n} lectura e invertir de nuevo",
+  "Leave out {n} readings and invert again": "Omitir {n} lecturas e invertir de nuevo",
+  "Left out, {n} of {total}: {list}.": "Omitidas, {n} de {total}: {list}.",
+  "Put them back": "Volver a incluirlas",
+  "Put them back and invert again": "Volver a incluirlas e invertir de nuevo"
 }
