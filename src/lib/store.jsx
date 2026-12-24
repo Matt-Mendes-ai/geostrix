@@ -1183,6 +1183,8 @@ export function StoreProvider({ children }) {
     assertFreshRun(isSameProject(tok), live, live, {}); // #5416 — another project shown meanwhile is not the one to move
     const fromEpsg = live.project?.epsg;
     const { fields, report } = reprojectProject(live, fromEpsg, toEpsg, opts);
+    const view = fields.viewerUiState || live.viewerUiState; // TASKS.csv #5623 — a camera saved in degrees would be restored over metres: drop it, the view frames the holes
+    if (view?.camera && isGeographicCrs(fromEpsg)) fields.viewerUiState = { ...view, camera: null };
     if (live.rasters?.some((r) => r.dataUrl)) {
       const { reprojectRasterImages } = await import("./rasterImagesReproject.js");
       fields.rasters = await reprojectRasterImages(fields.rasters || live.rasters, fromEpsg, toEpsg, opts.onProgress);

@@ -25,7 +25,7 @@ test("degrees: no path and no spacing; back in metres, both as before", () => {
   assert.equal(siteSpacingM(collars), before.spacing);
 });
 
-test("degrees: the collar framing is not kept, so the move to metres frames the holes", () => {
-  const src = readFileSync(new URL("../src/modules/viewer/drillholeScene.js", import.meta.url), "utf8");
-  assert.match(src, /autoFitInitial\(allTraces, nHoleTraces\); hasAutoFitRef\.current = !planInDegrees\(\); \}/);
+test("degrees: a camera saved there is not restored after the move to metres", () => {
+  const src = readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
+  assert.match(src, /if \(view\?\.camera && isGeographicCrs\(fromEpsg\)\) fields\.viewerUiState = \{ \.\.\.view, camera: null \};/);
 });
