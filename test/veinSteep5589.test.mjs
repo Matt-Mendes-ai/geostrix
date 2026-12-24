@@ -40,3 +40,26 @@ test("one section of holes stays refused: straight, a vertical fan, wandering, n
     refused([40, 100, 160, 220, 280].map((depth, k) => cut(dip, `W${k}`, 0, depth, { wander: 1, pick: 1 })), `wander ${dip}`);
   }
 });
+
+// TASKS.csv #5609 — holes on one section that wander a few metres passed as a spread of holes, 5 to 8 degrees out, with no word
+test("one section whose holes wander 4 m: a steep vein is refused, whatever the draw", () => {
+  for (const dip of [70, 80, 88]) for (let k = 0; k < 25; k++) refused([40, 120, 200, 280].map((depth, i) => cut(dip, `D${i}`, 0, depth, { wander: 4, pick: 1 })), `dip ${dip}, draw ${k}`);
+});
+
+test("two sections 25 m apart, three holes on each, still give a steep vein", () => {
+  for (const dip of [70, 80, 85]) for (let k = 0; k < 25; k++) {
+    const m = buildVeinModel([0, 25].flatMap((y) => [40, 100, 160].map((depth) => cut(dip, `T${y}-${depth}`, y, depth, { wander: 2, pick: 1 }))));
+    assert.ok(errorDeg(m, dip) < 4, `dip ${dip}, draw ${k}: ${errorDeg(m, dip)}`);
+  }
+});
+
+test("a steep vein that bends 25 m off its plane is not taken for one line of holes", () => {
+  const bent = sheet(75).map((c, k) => { const off = 25 * Math.cos(Math.floor(k / 3) * Math.PI / 1.5), n = normal(75, 90), move = (p) => ({ x: p.x + off * n.x, y: p.y + off * n.y, z: p.z + off * n.z }); return { ...c, hw: move(c.hw), fw: move(c.fw) }; });
+  const m = buildVeinModel(bent); assert.ok(m.plane.rmsOffPlane > 8, String(m.plane.rmsOffPlane));
+});
+
+test("a flatter vein on one wandering section is as before", () => {
+  let built = 0;
+  for (let k = 0; k < 25; k++) { try { buildVeinModel([40, 90, 140, 190, 240, 290].map((depth, i) => cut(45, `F${i}`, 0, depth, { wander: 12, pick: 1, dipHole: 70 }))); built++; } catch (e) { assert.ok(e.attitude); } }
+  assert.ok(built > 12, String(built));
+});

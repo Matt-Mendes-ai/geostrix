@@ -185,14 +185,17 @@ const MAX_NODES = 250000;
 // holds it to 1.5 degrees of standard error against the picks' scatter, taken as at least 1 m (random sheets: every one so accepted was within 2 degrees).
 function holesGiveAttitude(plane, cents, dirs) {
   const across = dirs.map((d) => Math.abs(dot(d, plane.normal))).sort((a, b) => a - b);
-  if (!(across[Math.floor(across.length / 2)] >= 0.25)) return false; // about 15 degrees
+  return across[Math.floor(across.length / 2)] >= 0.25 /* about 15 degrees */ && attitudeError(plane, cents, Math.max(1, plane.rmsOffPlane || 0)) <= 1.5;
+}
+// the standard error (degrees) of the fitted plane about its long way, from `scatter` metres off it at each hole and the holes' spread across its narrower way
+function attitudeError(plane, cents, scatter) {
   const { u, v } = planeBasis(plane.normal);
   const n = cents.length, loc = cents.map((p) => { const d = sub(p, plane.centroid); return { a: dot(d, u), b: dot(d, v) }; });
   const ma = loc.reduce((s, p) => s + p.a / n, 0), mb = loc.reduce((s, p) => s + p.b / n, 0);
   let aa = 0, ab = 0, bb = 0;
   for (const p of loc) { aa += (p.a - ma) ** 2 / n; ab += (p.a - ma) * (p.b - mb) / n; bb += (p.b - mb) ** 2 / n; }
   const narrow = (aa + bb) / 2 - Math.sqrt(Math.max(0, (aa - bb) ** 2 / 4 + ab * ab));
-  return Math.max(1, plane.rmsOffPlane || 0) / Math.sqrt(n * Math.max(0, narrow)) <= Math.tan(1.5 / DEG);
+  return Math.atan2(scatter, Math.sqrt(n * Math.max(0, narrow))) * DEG;
 }
 
 /**
@@ -262,7 +265,11 @@ export function buildVeinModel(intercepts, opts = {}) {
       for (const p of cents) { sxx += (p.x - cx) ** 2; sxy += (p.x - cx) * (p.y - cy); syy += (p.y - cy) ** 2; }
       const tr2 = sxx + syy, disc = Math.sqrt(Math.max(0, tr2 * tr2 / 4 - (sxx * syy - sxy * sxy)));
       const planSpread = tr2 / 2 + disc > 1e-12 ? Math.sqrt(Math.max(0, tr2 / 2 - disc) / (tr2 / 2 + disc)) : 0;
-      if (cents.length < 3 || (planSpread < 0.05 && !holesGiveAttitude(plane, cents, dirs))) {
+      // TASKS.csv #5609 — a steep sheet is only metres wide in plan, so one section whose holes wander a few metres passed for a spread of holes: 4 holes, 4 m of
+      // drift, were accepted one time in three and then 5 to 8 degrees out (middle case). For a sheet of 60 degrees or more the holes must also be spread widely
+      // enough to hold it to 3 degrees when each is 1 m off; 1.5, as above, would refuse two sections 25 m apart, which give it to about 1. The sheet's own
+      // scatter is left out: a vein that bends is not a vein drilled on one line. Flatter sheets are as before.
+      if (cents.length < 3 || (planSpread < 0.05 && !holesGiveAttitude(plane, cents, dirs)) || (plane.dip >= 60 && attitudeError(plane, cents, 1) > 3)) {
         if (fb) { plane = planeOf(fb.dip, fb.dipDir); attitudeSource = fb.source || "fallback attitude"; }
         else throw Object.assign(new Error(cents.length < 3 ? tr("Enter the vein's dip and dip direction to model it: with intercepts from only {n} hole(s), the plane through their midpoints follows the holes' own paths, not the vein, and says nothing about its attitude.", { n: cents.length }) : tr("Enter the vein's dip and dip direction to model it: the holes that cut this vein lie along one line (one section of holes), so the plane through the intercept midpoints could turn freely about it and does not measure the vein's attitude.")), { attitude: true });
       } else attitudeSource = "fitted to intercept midpoints";
