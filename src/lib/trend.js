@@ -228,3 +228,9 @@ export function trendFromDirections(rows, directionVector) {
   if (pitch >= 180) pitch -= 180;
   return cleanTrend({ name: "Trend from directions", dip: plane.dip, dipAzimuth: plane.dipAzimuth, pitch, ratios: { max: long.range / short.range, int: rInt / short.range, min: 1 } }); // TASKS.csv #3787 — stored as ratios (2.7 : 1.7 : 1) like every other trend, not as ranges in metres (21.39 : 12.96 : 7.85); only the ratios are read
 }
+
+// TASKS.csv #5544 — the trend a tool is set to use, or null (none chosen, or the one chosen has been removed)
+export function trendInUse(structuralTrends, tool) {
+  const id = structuralTrends?.use?.[tool], t = id && (structuralTrends.trends || []).find((x) => x.id === id);
+  return t ? cleanTrend(t) : null;
+}

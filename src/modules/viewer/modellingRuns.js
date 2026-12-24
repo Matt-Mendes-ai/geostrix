@@ -3110,13 +3110,13 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         // for, within the budget; cells the user chose stay, and the Result step offers those
         const gsSampleSpacing = (await import("../../lib/sampleSpacing.js")).sampleSpacing(points)?.medianM; // #3654 (4), below
         let thinCells = null, thinRan = false;
-        if (!anisotropy.enabled && !envelopeMode) {
-          const czSet = cz, tl = await import("../../lib/viewer/thinBodyCells.js");
-          thinCells = tl.thinBodyCells(points, numericCutoff, { cellM: cs, spacingM: gsSampleSpacing, searchM: numericSearchRadius > 0 ? numericSearchRadius : 200, maxBlocks: Math.min(tl.THIN_MAX_BLOCKS, blockBudget), groups: drilledBoxList.map((g) => g.idx.map((i) => points[i])),
+        if (!envelopeMode) {
+          const czSet = cz, tl = await import("../../lib/viewer/thinBodyCells.js"), byTrend = anisotropy.enabled && !anisotropy.flat; // byTrend: #5544, one cube in the trend's frame
+          thinCells = byTrend ? tl.thinTrendCell(points, numericCutoff, anisotropy.trend, { cellM: cs, maxBlocks: Math.min(tl.THIN_MAX_BLOCKS, blockBudget), blocksOf: (c) => { gridBoxes = boxesAt(c); return blocksOf(c); } }) : tl.thinBodyCells(points, numericCutoff, { cellM: cs, spacingM: gsSampleSpacing, searchM: numericSearchRadius > 0 ? numericSearchRadius : 200, maxBlocks: Math.min(tl.THIN_MAX_BLOCKS, blockBudget), flat: !!anisotropy.flat, groups: drilledBoxList.map((g) => g.idx.map((i) => points[i])),
             blocksOf: (c, h) => { cz = h; gridBoxes = boxesAt(c); return blocksOf(c); } });
           cz = czSet;
-          if (thinCells && thinCells.cell >= cs && thinCells.cellHeight >= (cz ?? cs)) thinCells = null; // already as fine
-          if (thinCells && numericCellSize === NUMERIC_CELL_DEFAULT && cz == null) { cs = thinCells.cell; cz = thinCells.cellHeight; thinRan = true; }
+          if (thinCells && thinCells.cell >= cs && (byTrend || thinCells.cellHeight >= (cz ?? cs))) thinCells = null; // already as fine
+          if (thinCells && numericCellSize === NUMERIC_CELL_DEFAULT && cz == null) { cs = thinCells.cell; cz = thinCells.cellHeight ?? null; thinRan = true; }
           gridBoxes = boxesAt(cs);
         }
         let blocksNeeded = blocksOf(cs);
@@ -3478,7 +3478,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           : "Only {p}% of the grid lies within the search radius of a sample, but the iso-surface needs every node of the box, so the block budget counts the empty part too (Estimation counts only reachable blocks). The default {cs} m cells need {n} blocks here, over the largest budget.",
         { p: sharePct(budgetAdvice.pct), b: budgetAdvice.budget?.toLocaleString(), cost: budgetAdvice.budget ? tr(gradeShellBudgetNote(budgetAdvice.budget)) : "", cs: NUMERIC_CELL_DEFAULT, n: budgetAdvice.needed.toLocaleString() }), level: "info" }]);
         // TASKS.csv #2882 — the advice offered in the pane too, as a button (the over-budget hint's way, #625): that budget and the default cell
-        if (thinRan) { setNotices((p) => [...p, { ...notice("Cells {c} m: the body above the cut-off is about {t} m thick.", { c: `${cs} × ${cs} × ${cz}`, t: thinCells.thickM }), level: "info" }]); } // #5521
+        if (thinRan) { setNotices((p) => [...p, { ...notice("Cells {c} m: the body above the cut-off is about {t} m thick.", { c: cz == null ? trendCellText(trendCellM(anisotropy.trend, cs)) : `${cs} × ${cs} × ${cz}`, t: thinCells.thickM }), level: "info" }]); } // #5521
         if (budgetAdvice?.budget || cellRefit) setNumericBudgetHint?.({ ...(budgetAdvice?.budget ? { advice: true, budget: budgetAdvice.budget, cell: NUMERIC_CELL_DEFAULT } : {}), ...(cellRefit ? { ranAt: cs, ranBudget: blockBudget } : {}) }); // ranAt: #3651
         if (gsBeyond && gsBeyond.inside && gsBeyond.share >= 0.05) setNotices((p) => [...p, (gsBeyond.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one sample spacing ({s} m) from any sample, so its shape there comes from the search and the cells, not assayed rock.", { label, p: Math.round(gsBeyond.share * 100), s: Math.round(gsSpacing) }))]); // #2757
         // #2059 — which holes it was modelled from, when not all of them

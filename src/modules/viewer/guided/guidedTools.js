@@ -393,7 +393,7 @@ export const GRADE = {
   auto(ctx, sym) {
     const scope = gradeRunScope(ctx.collars, ctx.assays, ctx.gradePrep); // #5069 — the checked holes only, when the run reads only them
     const samples = gradeSamples(ctx, sym, true, scope), unit = elementUnit(ctx, sym);
-    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell(), trend: !!ctx.gradeTrend });
+    const gs = autoGradeShell({ collars: scope.collars, samples, unit, tight: tightShell(), trend: ctx.gradeTrend || null });
     if (!gs.ok) return gs;
     const bm = autoBlockModel({ collars: scope.collars, samples, hasDensity: ctx.hasDensity });
     if (!bm.ok) return bm;
