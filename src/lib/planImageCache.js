@@ -5,11 +5,14 @@
 //   - an entry asked for in the current frame is never evicted while the frame lasts; release() hands one back once it is composed;
 //   - pictures not used in the frame are evicted, least recently used first, only while the decoded bytes exceed the budget;
 //   - at most maxPending decodes run at once, and none starts while the frame's pictures already hold more than the budget;
+//   - a picture still decoding counts at the size it will have (#5642): beside another decode, one starts only if all of them fit;
 //   - when the visible pictures alone exceed the budget, planRasterFrame paints them in order into a staging canvas over several
 //     frames, releasing each once painted, so memory stays near the budget and every picture still appears;
 //   - a failed decode is not retried (until clear()); listeners are told once per finished decode and are removed by the function
 //     subscribe() returns; clear() (a project closed) cancels the decodes still running.
 // Pure: the decode is the injected load(url, keyColour, done(img, bytes), fail) -> cancel; loadPlanImage is the browser one.
+
+import { b64ToBytes } from "./base64.js";
 
 export const PLAN_IMAGE_BUDGET = 512 * 1024 * 1024; // decoded bytes (RGBA): 32 pictures of 2048 x 2048, 8 of 4096 x 4096
 export const PLAN_IMAGE_PENDING = 6;
@@ -17,30 +20,51 @@ export const PLAN_IMAGE_PENDING = 6;
 // a raster box [minX, minY, maxX, maxY] meets the view box (same form)
 export const inView = (b, v) => !!b && !!v && b[0] <= v[2] && b[2] >= v[0] && b[1] <= v[3] && b[3] >= v[1];
 
-export function createPlanImageCache({ budget = PLAN_IMAGE_BUDGET, maxPending = PLAN_IMAGE_PENDING, load } = {}) {
+// TASKS.csv #5642 — the decoded bytes (RGBA) of a PNG or WebP data URL, read from its header: null when it cannot be told
+export function dataUrlBytes(url) {
+  const m = typeof url === "string" ? /^data:image\/(png|webp);base64,/.exec(url.slice(0, 40)) : null;
+  if (!m) return null;
+  let b;
+  try { b = b64ToBytes(url.slice(m[0].length, m[0].length + 40)); } catch { return null; }
+  if (b.length < 30) return null;
+  const n = (at, len, big = false) => { let v = 0; for (let i = 0; i < len; i++) v = v * 256 + b[at + (big ? i : len - 1 - i)]; return v; };
+  const kind = String.fromCharCode(...b.subarray(12, 16));
+  let w = 0, h = 0;
+  if (m[1] === "png" && kind === "IHDR") { w = n(16, 4, true); h = n(20, 4, true); }
+  else if (kind === "VP8X") { w = n(24, 3) + 1; h = n(27, 3) + 1; }
+  else if (kind === "VP8L") { const v = n(21, 4); w = (v % 16384) + 1; h = (Math.floor(v / 16384) % 16384) + 1; }
+  else if (kind === "VP8 ") { w = n(26, 2) % 16384; h = n(28, 2) % 16384; }
+  return w > 0 && h > 0 ? w * h * 4 : null;
+}
+
+export function createPlanImageCache({ budget = PLAN_IMAGE_BUDGET, maxPending = PLAN_IMAGE_PENDING, load, sizeOf = dataUrlBytes } = {}) {
   const entries = new Map(); // key -> { state: "loading" | "ready" | "failed", img, bytes, used, cancel }
   const sizes = new Map(); // key -> decoded bytes, remembered after an eviction while the raster is still listed (the staging decision)
   const listeners = new Set();
-  let frame = 0, pending = 0, bytes = 0, inUse = 0, loads = 0, refused = false, frameKeys = null;
+  let frame = 0, pending = 0, pendingBytes = 0, largest = 0, bytes = 0, inUse = 0, loads = 0, refused = false, frameKeys = null;
   const notify = () => { for (const f of [...listeners]) f(); };
-  const settle = (e) => { pending--; e.cancel = null; };
+  const settle = (e) => { pending--; pendingBytes -= e.reserved; e.cancel = null; };
+  // what a picture will take once decoded: as it was, else its header's word, else the largest seen (none yet: an eighth of the budget, 4096 x 4096)
+  const expected = (key, url) => sizes.get(key) || sizeOf(url) || largest || budget / 8;
 
   function begin() { frame++; inUse = 0; refused = false; frameKeys = null; }
-  function canStart() { return pending < maxPending && inUse <= budget; }
+  // alone, a picture starts while what is held is within the budget (so one larger than the room left still comes); beside others, all must fit
+  function canStart(key, url) { return pending < maxPending && inUse <= budget && (pending === 0 || inUse + pendingBytes + expected(key, url) <= budget); }
+  const has = (key) => entries.has(key);
   function get(key, url, keyColour) {
     let e = entries.get(key);
     if (e) {
       if (e.used !== frame) { e.used = frame; if (e.state === "ready") inUse += e.bytes; }
       return e.state === "ready" ? e.img : null;
     }
-    if (!canStart()) { refused = refused || inUse > budget; return null; } // asked again on a later frame
-    e = { state: "loading", img: null, bytes: 0, used: frame, cancel: null };
-    entries.set(key, e); pending++; loads++;
+    if (!canStart(key, url)) { refused = refused || inUse > budget; return null; } // asked again on a later frame
+    e = { state: "loading", img: null, bytes: 0, used: frame, cancel: null, reserved: expected(key, url) };
+    entries.set(key, e); pending++; pendingBytes += e.reserved; loads++;
     const live = () => entries.get(key) === e && e.state === "loading";
     e.cancel = load(url, keyColour, (img, b) => {
       if (!live()) return;
       settle(e);
-      e.state = "ready"; e.img = img; e.bytes = Number.isFinite(b) && b > 0 ? b : 0; bytes += e.bytes; sizes.set(key, e.bytes);
+      e.state = "ready"; e.img = img; e.bytes = Number.isFinite(b) && b > 0 ? b : 0; bytes += e.bytes; sizes.set(key, e.bytes); largest = Math.max(largest, e.bytes);
       notify();
     }, () => {
       if (!live()) return;
@@ -64,9 +88,9 @@ export function createPlanImageCache({ budget = PLAN_IMAGE_BUDGET, maxPending = 
     return s;
   }
   function end() {
-    if (bytes > budget) {
+    if (bytes + pendingBytes > budget) { // #5642 — room is made for what is still decoding too
       const idle = [...entries].filter(([, e]) => e.state === "ready" && e.used !== frame).sort((a, b) => a[1].used - b[1].used);
-      for (const [k, e] of idle) { if (bytes <= budget) break; entries.delete(k); bytes -= e.bytes; }
+      for (const [k, e] of idle) { if (bytes + pendingBytes <= budget) break; entries.delete(k); bytes -= e.bytes; }
     }
     if (frameKeys) for (const k of sizes.keys()) if (!entries.has(k) && !frameKeys.has(k)) sizes.delete(k);
   }
@@ -74,10 +98,10 @@ export function createPlanImageCache({ budget = PLAN_IMAGE_BUDGET, maxPending = 
   function clear() {
     for (const e of entries.values()) if (e.state === "loading") e.cancel?.();
     entries.clear(); sizes.clear();
-    pending = 0; bytes = 0; inUse = 0;
+    pending = 0; pendingBytes = 0; largest = 0; bytes = 0; inUse = 0;
   }
   const stats = () => ({ entries: entries.size, bytes, pending, loads, inUse, refused, listeners: listeners.size });
-  return { budget, begin, canStart, get, failed, release, knownBytes, end, subscribe, clear, stats };
+  return { budget, begin, canStart, has, get, failed, release, knownBytes, end, subscribe, clear, stats };
 }
 
 // One frame of raster pictures. list: the visible rasters in drawing order [{ key, url, keyColour }].
@@ -90,7 +114,9 @@ export function planRasterFrame(cache, list, { sig = "", stage = null, makeStage
   const staged = list.length > 0 && cache.knownBytes(list.map((r) => r.key)) > cache.budget;
   if (!staged) {
     const images = new Map();
-    for (const r of list) { const img = cache.get(r.key, r.url, r.keyColour); if (img) images.set(r.key, img); }
+    const ask = (r) => { const img = cache.get(r.key, r.url, r.keyColour); if (img) images.set(r.key, img); };
+    for (const r of list) if (cache.has(r.key)) ask(r); // #5642 — what is held is counted before anything new starts
+    for (const r of list) if (!images.has(r.key)) ask(r);
     const st = cache.stats();
     cache.end();
     return { staged: false, images, stage: null, again: st.refused && st.pending === 0, complete: list.every((r) => images.has(r.key) || cache.failed(r.key)) };
@@ -102,7 +128,7 @@ export function planRasterFrame(cache, list, { sig = "", stage = null, makeStage
     if (img) { compose(r, img, s.target); cache.release(r.key); s.next++; continue; }
     if (cache.failed(r.key)) { s.next++; continue; }
     // waiting for this one: start the next few too, within the budget
-    for (let j = s.next + 1; j < list.length && cache.canStart(); j++) cache.get(list[j].key, list[j].url, list[j].keyColour);
+    for (let j = s.next + 1; j < list.length && (cache.has(list[j].key) || cache.canStart(list[j].key, list[j].url)); j++) cache.get(list[j].key, list[j].url, list[j].keyColour);
     break;
   }
   cache.end();

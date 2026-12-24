@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { createPlanImageCache, planRasterFrame, inView } from "../src/lib/planImageCache.js";
+import { createPlanImageCache, planRasterFrame, inView, dataUrlBytes } from "../src/lib/planImageCache.js";
 
 const MB = 1024 * 1024;
 function fakeDecoder({ bytes = () => 4 * MB, fails = new Set() } = {}) {
@@ -163,4 +163,53 @@ test("MapsPlanView culls, frames and composes through the cache, and clears it w
   assert.match(src, /inView\(r\.bbox, viewBoxL\)/);
   assert.match(src, /planImages\.subscribe\(/);
   assert.match(src, /planImages\.clear\(\)/);
+});
+
+// TASKS.csv #5642 — the budget counted only decoded pictures: with eight 64 MB ones filling 512 MB, six more decodes started (896 MB)
+const full = 64 * MB; // a 4096 x 4096 picture
+function peakOf(cache, dec, list, frames = 12) {
+  let peak = 0, stage = null;
+  for (let i = 0; i < frames; i++) { const r = planRasterFrame(cache, list, { stage, makeStage: () => [], compose: (x, img, t) => t.push(x.key) }); stage = r.stage; dec.flush(); peak = Math.max(peak, cache.stats().bytes); }
+  return { peak, stage };
+}
+
+test("#5642 pictures still decoding count: the budget is passed by one picture at most, and all are painted", () => {
+  const dec = fakeDecoder({ bytes: () => full }), cache = createPlanImageCache({ load: dec.load });
+  const list = rasters(14);
+  const { peak, stage } = peakOf(cache, dec, list, 20);
+  assert.ok(peak <= 512 * MB + full, `peak ${peak / MB} MB`);
+  assert.deepEqual(stage.target, list.map((r) => r.key));
+});
+
+test("#5642 at exactly the budget the next picture still starts", () => {
+  const dec = fakeDecoder({ bytes: () => full }), cache = createPlanImageCache({ load: dec.load });
+  const eight = rasters(8);
+  peakOf(cache, dec, eight, 4);
+  assert.equal(cache.stats().bytes, 512 * MB);
+  planRasterFrame(cache, [...eight, ...rasters(1, "N")]);
+  assert.equal(cache.stats().pending, 1);
+});
+
+test("#5642 pictures already held are counted before new ones start, whatever their place in the list", () => {
+  const dec = fakeDecoder({ bytes: () => full }), cache = createPlanImageCache({ load: dec.load });
+  const held = rasters(6);
+  peakOf(cache, dec, held, 1);
+  planRasterFrame(cache, [...rasters(6, "N"), ...held]);
+  assert.equal(cache.stats().pending, 2, "384 MB held: room for two more of 64 MB");
+});
+
+test("#5642 a picture's size is read from its own header before it is decoded", () => {
+  const png = (w, h) => { const b = Buffer.alloc(33); Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]).copy(b); b.write("IHDR", 12); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return `data:image/png;base64,${b.toString("base64")}`; };
+  const webp = (kind, set) => { const b = Buffer.alloc(32); b.write("RIFF", 0); b.write("WEBP", 8); b.write(kind, 12); set(b); return `data:image/webp;base64,${b.toString("base64")}`; };
+  assert.equal(dataUrlBytes(png(4096, 3000)), 4096 * 3000 * 4);
+  assert.equal(dataUrlBytes(webp("VP8X", (b) => { b.writeUIntLE(4095, 24, 3); b.writeUIntLE(2047, 27, 3); })), 4096 * 2048 * 4);
+  assert.equal(dataUrlBytes(webp("VP8L", (b) => { b[20] = 0x2f; b.writeUInt32LE((1000 - 1) | ((500 - 1) << 14), 21); })), 1000 * 500 * 4);
+  assert.equal(dataUrlBytes(webp("VP8 ", (b) => { b.writeUInt16LE(640, 26); b.writeUInt16LE(480, 28); })), 640 * 480 * 4);
+  for (const other of ["R1", "data:image/png;base64,AA==", "data:image/jpeg;base64,/9j/4AAQ", "data:image/png;base64,!!!!", null]) assert.equal(dataUrlBytes(other), null);
+  // small pictures are not held back as if they were large: six start beside 500 MB held
+  const dec = fakeDecoder({ bytes: (u) => (u.startsWith("data:") ? MB : 100 * MB) }), cache = createPlanImageCache({ load: dec.load });
+  const big = rasters(5);
+  peakOf(cache, dec, big, 2);
+  planRasterFrame(cache, [...big, ...Array.from({ length: 6 }, (_, i) => ({ key: `S${i}`, url: png(512, 512 + i), keyColour: null }))]);
+  assert.equal(cache.stats().pending, 6);
 });

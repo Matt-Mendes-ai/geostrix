@@ -82,6 +82,7 @@ test("#2648 the terrain, satellite and spectral flows go through the tie", () =>
   const s = read("components/SpectralIndexModal.jsx");
   assert.match(s, /targetEpsg: tie \? Number\(tie\.epsg\) : epsg/);
   assert.match(s, /epsg, tie, defaultElevation/);
-  assert.match(read("components/HyperspectralTab.jsx"), /epsg, tie, defaultElevation, sourceEpsg, samples: win/);
+  assert.match(read("components/HyperspectralTab.jsx"), /\{ parsed, epsg, tie, defaultElevation, sourceEpsg,/); // #5638 — the feature maps, read beforehand
+  assert.match(read("components/HyperspectralTab.jsx"), /epsg, tie, defaultElevation, sourceEpsg, samples: use/);
   assert.match(read("components/BasemapView.jsx"), /localToWorld\(tie, pts\[i\]\.x, pts\[i\]\.y\)/);
 });

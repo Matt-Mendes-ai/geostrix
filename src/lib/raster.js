@@ -119,10 +119,22 @@ function rampColor(t) {
 // give it overviews (gdaladdo) / thin it (gdalwarp -tr), as the message says.
 export const MAX_DECODE_SAMPLES = 64_000_000;
 const MAX_EXPANSION = 200; // TASKS.csv #1351 — decoded bytes (4 per value) per byte of file a streamed read may expand to
+// TASKS.csv #5637 — the limit holds for what a read gives back as well as for what it decodes: w x h, shrunk (both sides alike) until
+// w * h * bands fits. A caller asks for this size and places its picture or grid by it.
+export function fitRead(w, h, bands, max = MAX_DECODE_SAMPLES) {
+  if (w * h * bands <= max) return { width: w, height: h };
+  const s = Math.sqrt(max / (w * h * bands));
+  let width = Math.max(1, Math.floor(w * s)), height = Math.max(1, Math.floor(h * s));
+  if (width === 1) height = Math.min(h, Math.floor(max / bands)); else if (height === 1) width = Math.min(w, Math.floor(max / bands)); // a sliver
+  return { width, height };
+}
 export async function readRastersCapped(tiff, image, opts = {}, label = "This GeoTIFF") {
   const fullW = image.getWidth(), fullH = image.getHeight(), bands = opts.samples?.length || image.getSamplesPerPixel() || 1; // samples: #807
   const [c0, r0, c1, r1] = opts.window || [0, 0, fullW, fullH];
   const need = (c1 - c0) * (r1 - r0) * bands;
+  const out = opts.width > 0 && opts.height > 0 ? opts.width * opts.height * bands : 0; // #5637 — 0: the window's (or overview's) own size
+  const over = () => new Error(tr("Crop {label} to your area, or add overviews (gdaladdo) / thin it (gdalwarp -tr) in QGIS or GDAL first: it is {v} × {v2} px{v3}, over the {v4} million-value limit GeoStrix decodes at once, with no smaller overview inside.", { label, v: (c1 - c0).toLocaleString(), v2: (r1 - r0).toLocaleString(), v3: bands > 1 ? tr(" × {bands} bands", { bands }) : "", v4: (MAX_DECODE_SAMPLES / 1e6).toFixed(0) }));
+  if (out > MAX_DECODE_SAMPLES) throw over();
   if (need <= MAX_DECODE_SAMPLES) return image.readRasters(opts);
   let best = null;
   const count = tiff ? await tiff.getImageCount() : 1;
@@ -145,8 +157,8 @@ export async function readRastersCapped(tiff, image, opts = {}, label = "This Ge
   // bomb (49 KB claiming 20,000 x 20,000 px, every tile pointing at one deflated tile) to ~30,000x; that is refused below, undecoded
   const fileSize = image.source?.fileSize ?? image.source?.arrayBuffer?.byteLength ?? tiff?.source?.fileSize ?? null;
   const plausible = !(fileSize > 0) || need * 4 <= MAX_EXPANSION * fileSize;
-  if (plausible && opts.width > 0 && opts.height > 0 && opts.width * opts.height * bands <= MAX_DECODE_SAMPLES) return readTiledReduced(image, opts, label);
-  throw new Error(tr("Crop {label} to your area, or add overviews (gdaladdo) / thin it (gdalwarp -tr) in QGIS or GDAL first: it is {v} × {v2} px{v3}, over the {v4} million-value limit GeoStrix decodes at once, with no smaller overview inside.", { label, v: (c1 - c0).toLocaleString(), v2: (r1 - r0).toLocaleString(), v3: bands > 1 ? tr(" × {bands} bands", { bands }) : "", v4: (MAX_DECODE_SAMPLES / 1e6).toFixed(0) }));
+  if (plausible && out > 0) return readTiledReduced(image, opts, label);
+  throw over();
 }
 
 // ---------------- TASKS.csv #1351 — big GeoTIFFs: read by byte range, decoded a tile at a time ----------------
@@ -364,8 +376,8 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
 
   const srcW = image.getWidth(), srcH = image.getHeight();
   const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
-  const outW = Math.max(1, Math.round(srcW * scale));
-  const outH = Math.max(1, Math.round(srcH * scale));
+  const nb = samples?.length || image.getSamplesPerPixel() || 1; // #5637 — the bands one read gives back
+  const { width: outW, height: outH } = fitRead(Math.max(1, Math.round(srcW * scale)), Math.max(1, Math.round(srcH * scale)), nb);
 
   let noData0 = null;
   try { const nd = image.getGDALNoData(); if (Number.isFinite(nd)) noData0 = nd; } catch (_) { /* not all files have it */ }
@@ -378,7 +390,7 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   const oneBand = !bandFn && !samples && (image.getSamplesPerPixel() || 1) === 1;
   const streamOnce = oneBand && srcW * srcH > MAX_DECODE_SAMPLES;
   const pre = srcW * srcH <= 16_000_000 ? 1 : Math.max(srcW, srcH) / 4096;
-  const rw = Math.max(1, Math.round(srcW / pre)), rh = Math.max(1, Math.round(srcH / pre));
+  const { width: rw, height: rh } = fitRead(Math.max(1, Math.round(srcW / pre)), Math.max(1, Math.round(srcH / pre)), nb); // #5637
   const gridRead = streamOnce ? await readBands({ width: rw, height: rh, resampleMethod: "bilinear" }) : null;
   // TASKS.csv #4985 / #4986 — a bandFn runs ONCE, on the value grid's read, and the picture is its result shrunk: run on the picture's
   // sample and again on the grid's, each pass guessed its own reflectance encoding (a ratio of 3 on the picture, 2 in the grid) or fitted its
@@ -387,6 +399,9 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   const read0 = fnRead ? null : gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readBands({ width: outW, height: outH, ...sel }); // #561
   const sourceBands = fnRead ? fnRead.length : read0.length;
   const made = bandFn ? bandFn(fnRead || read0, isNoData0) : null;
+  // TASKS.csv #5638 — a band function may make several bands from the one read, { products: [a, b] }: each becomes a raster of its own,
+  // answered as { products }; finish() turns what the function made into one of them
+  const finish = async (made) => {
   // TASKS.csv #4826 — a band function may make a picture, { rgba: [r, g, b, alpha] } (a class map, a composite): thinned to the texture by the
   // nearest pixel (class colours are never averaged), its alpha kept, and no value grid
   const picture = made?.rgba || null;
@@ -452,7 +467,7 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
     const pw = (bbox[2] - bbox[0]) / rw, ph = (bbox[3] - bbox[1]) / rh; // pixel-area file: values sit at pixel centres
     grid = makeValueGrid(band, rw, rh, bbox[0] + pw / 2, bbox[3] - ph / 2, pw, ph, (v) => !Number.isFinite(v) || (noData !== null && v === noData));
     grid.sourceSize = [srcW, srcH];
-    grid.averagedBy = Math.round(grid.averagedBy * pre);
+    grid.averagedBy = Math.round(grid.averagedBy * (Math.max(srcW, srcH) / Math.max(rw, rh))); // pre, or more when the read was shrunk (#5637)
   }
 
   let epsgTag = null;
@@ -479,6 +494,11 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
     grid, // #326
     ...(singleBandStretch ? { stretch: { mode: singleBandStretch.mode, lo: singleBandStretch.lo, hi: singleBandStretch.hi } } : {}), // #708 — what the colours mean
   };
+  };
+  if (!made?.products) return finish(made);
+  const products = [];
+  for (const one of made.products) products.push(await finish(one));
+  return { products };
 }
 
 // TASKS.csv #77 — SRTM/DEM import. Deliberately GeoTIFF-only for now (SRTM is commonly distributed
@@ -1054,10 +1074,10 @@ export function gridShiftOf(grid, bbox, srcEpsg, dstEpsg) {
   const tol = 0.05 * Math.min(Math.abs(grid.dx), Math.abs(grid.dy));
   return d.every(([a, b]) => Math.hypot(a - mx, b - my) <= tol) ? { dx: mx, dy: my } : null;
 }
-export async function buildRasterImport(file, { epsg, defaultElevation, sourceEpsg, chooseProjectEpsg, bandFn = null, samples = null, name = null, keepDetail = false, worldFile = null, tie = null, collarZ = null, mineSource = null, sideCrs = null } = {}) { // samples: #807; keepDetail: #838; worldFile: #1855; tie: #2587; collarZ: #2129; sideCrs: #2830
+export async function buildRasterImport(file, { parsed: ready = null /* #5638 — already read (parseGeoTIFF's result) */, epsg, defaultElevation, sourceEpsg, chooseProjectEpsg, bandFn = null, samples = null, name = null, keepDetail = false, worldFile = null, tie = null, collarZ = null, mineSource = null, sideCrs = null } = {}) { // samples: #807; keepDetail: #838; worldFile: #1855; tie: #2587; collarZ: #2129; sideCrs: #2830
   const isGxf = /\.gxf$/i.test(file.name), isGrd = /\.grd$/i.test(file.name), isErs = /\.ers$/i.test(file.name); // isGrd: #1347; isErs: #4066
   const maxSide = keepDetail ? FULL_DETAIL_SIZE : MAX_TEXTURE_SIZE;
-  const parsed = isGxf || isGrd || isErs ? await parseGridFileOffThread(file, isGxf ? "gxf" : isErs ? "ers" : "grd") : bandFn ? await parseGeoTIFF(file, { bandFn, samples, maxSide, worldFile }) : await parseGeoTiffOffThread(file, { samples, maxSide, worldFile }); // bandFn: #783; samples: #807; off the UI thread: #3142 (.gxf / .grd), #3188 (GeoTIFF)
+  const parsed = ready ? ready : isGxf || isGrd || isErs ? await parseGridFileOffThread(file, isGxf ? "gxf" : isErs ? "ers" : "grd") : bandFn ? await parseGeoTIFF(file, { bandFn, samples, maxSide, worldFile }) : await parseGeoTiffOffThread(file, { samples, maxSide, worldFile }); // bandFn: #783; samples: #807; off the UI thread: #3142 (.gxf / .grd), #3188 (GeoTIFF)
   if (name) parsed.name = name;
   let bbox = parsed.bbox;
   let dataUrl = parsed.dataUrl;

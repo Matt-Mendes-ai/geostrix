@@ -97,7 +97,8 @@ test("shrinkBand averages valid values; the drape and the DEM paths read by rang
   assert.match(r, /tiff = await openTiff\(file\); \/\/ #1351 — by byte range, not the whole file in memory/);
   assert.match(r, /tiff = await openTiff\(file\); \/\/ #1351 — by byte range\n/);
   assert.match(r, /try \{ tiff = await openTiff\(file\); image = await tiff\.getImage\(\); \} catch \(err\) \{ throw notTerrain\(file, err\); \} \/\/ #1351 — the header only/); // #4151 — the file named
-  assert.match(r, /if \(plausible && opts\.width > 0 && opts\.height > 0 && opts\.width \* opts\.height \* bands <= MAX_DECODE_SAMPLES\) return readTiledReduced\(image, opts, label\);/);
+  assert.match(r, /if \(plausible && out > 0\) return readTiledReduced\(image, opts, label\);/);
+  assert.match(r, /if \(out > MAX_DECODE_SAMPLES\) throw over\(\);/); // #5637 — so a streamed read's output is under the limit
 });
 
 test("the Browser panel: a GeoTIFF over 200 MB is handed on by range, only a path fs-read-file has just passed, 64 MB a read", () => {

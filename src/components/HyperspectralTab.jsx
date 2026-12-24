@@ -6,7 +6,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Upload } from "./icons.js";
 import { label, sel } from "../lib/modalStyles.js";
 import { buildRasterImport } from "../lib/raster.js";
-import { FEATURES, parseWavelengths, featureBands, featureMap, noiseDepth, readCubeInfo, cubePicker /* #4987 */ } from "../lib/hyperspectral.js";
+import { FEATURES, parseWavelengths, featureBands, readCubeInfo, cubePicker /* #4987 */ } from "../lib/hyperspectral.js";
+import { featureMapsOffThread } from "../lib/hyperspectralMaps.js"; // TASKS.csv #5638
 import { parseSpectrum, resampleSpectrum, matchMap } from "../lib/spectralMatch.js"; // TASKS.csv #2003
 import { loadUsgsSubset, spectrumText, USGS_CREDIT } from "../lib/usgsSpectra.js"; // TASKS.csv #3514
 import { t as tr } from "../lib/i18n.js";
@@ -89,24 +90,27 @@ export default function HyperspectralTab({ epsg, tie = null, defaultElevation, s
       const wlSel = win.map((i) => wl[i]);
       const md = Math.max(0, Number(minDepth) || 0);
       const made = [];
-      let stats = null, noise = null;
-      const build = async (kind, floor) => {
+      // TASKS.csv #5638 — one read and one pass make both maps, off the UI thread; closing the tab stops it
+      const build = async (kind, floor, parsed) => {
         const what = kind === "depth" ? "depth" : "wavelength of the minimum (nm)";
-        const { raster, msg } = await buildRasterImport(file.file, {
-          epsg, tie, defaultElevation, sourceEpsg, samples: win, name: `${f.label.split(" (")[0]} ${what} — ${file.file.name}`,
-          bandFn: (bands, isNoData) => { const r = featureMap(bands, wlSel, { isNoData, minDepth: floor }); stats = r; if (kind === "wavelength") noise ??= noiseDepth(bands, wlSel, { isNoData }); return kind === "depth" ? r.depth : r.wavelength; },
-        });
+        const { raster, msg } = await buildRasterImport(file.file, { parsed, epsg, tie, defaultElevation, sourceEpsg, name: `${f.label.split(" (")[0]} ${what} — ${file.file.name}` });
         return { raster: { ...raster, spectralIndex: { hyperspectral: true, feature, product: kind, bands: win.length, window: [Math.round(wlSel[0]), Math.round(wlSel[wlSel.length - 1])], minDepth: floor } }, msg };
       };
-      for (const kind of ["depth", "wavelength"].filter((k) => products[k])) made.push(await build(kind, md));
+      const maps = (kinds, floor, signal) => featureMapsOffThread(file.file, { samples: win, wl: wlSel, minDepth: floor, kinds }, { signal });
+      const kinds = ["depth", "wavelength"].filter((k) => products[k]);
+      stop.current = new AbortController();
+      const { parsed, stats, noise } = await maps(kinds, md, stop.current.signal);
+      for (let i = 0; i < kinds.length; i++) made.push(await build(kinds[i], md, parsed[i]));
       const note = tr(" Continuum removed over {lo}-{hi} nm ({n} bands): depth = 1 - the lowest value; no wavelength under {min} ({none} of {valid} pixels). {what} Vegetation, water, shadow and mixed minerals shape it.", { lo: Math.round(wlSel[0]), hi: Math.round(wlSel[wlSel.length - 1]), n: win.length, min: md, none: (stats?.noFeature || 0).toLocaleString(), valid: (stats?.valid || 0).toLocaleString(), what: tr(f.what) });
       if (!(await landed(job))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       // TASKS.csv #5470 — noise above the floor is said, with the wavelength map again at that depth one click away
       const reach = noise ? Math.ceil(noise.depth * 100 - 1e-9) / 100 : 0;
-      onImport(made.map((m) => m.raster), made.map((m) => m.msg).join(" ") + note, reach > md ? { d: reach, at: made.length - 1, make: async () => (await build("wavelength", reach)).raster } : noise && noise.depth == null ? { unknown: true } : null);
+      onImport(made.map((m) => m.raster), made.map((m) => m.msg).join(" ") + note, reach > md ? { d: reach, at: made.length - 1, make: async () => (await build("wavelength", reach, (await maps(["wavelength"], reach)).parsed[0])).raster } : noise && noise.depth == null ? { unknown: true } : null);
     } catch (e) { setError(e.message); } finally { setBusy(false); job.end(); } // job: TASKS.csv #3953
   };
 
+  const stop = useRef(null);
+  useEffect(() => () => stop.current?.abort(), []); // #5638 — closing the tab stops the work
   const runRef = useRef(null); runRef.current = run;
   const primaryLabel = busy ? tr("Computing…") : mode === "match" ? tr("Make the map") : tr("Make the feature maps");
   useEffect(() => { onPrimary?.({ label: primaryLabel, onClick: () => runRef.current(), disabled: !canRun }); }, [primaryLabel, canRun]); // onPrimary: the parent's state setter
