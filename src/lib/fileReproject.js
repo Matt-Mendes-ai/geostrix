@@ -7,7 +7,7 @@ import { pointTransform, crsName, getProj4DefSync } from "./reproject.js";
 import { guessEpsgFromPrjWkt, reprojectGrid } from "./reprojectMore.js"; // TASKS.csv #3590
 import { fromArrayBuffer } from "geotiff";
 import { writeGeoTiff, freeNoData } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
-import { demNodeBbox, epsgFromGeoKeys } from "./raster.js";
+import { demNodeBbox, epsgFromGeoKeys, tiffTurn, turnBands } from "./raster.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { guessGeophysColumns } from "./geophysColumns.js"; // TASKS.csv #2588
 import { gridCoordinateColumns } from "./gridColumns.js"; // TASKS.csv #2588
@@ -206,7 +206,7 @@ export async function reprojectGeoTiff(buf, fromEpsg, toEpsg, { mine = null, toM
   let nodes;
   try { nodes = demNodeBbox(image); } catch (err) { if (err.code === "rotated") throw err; throw new Error(tr("This GeoTIFF has no georeferencing (bounding box).")); } // #560; #786 — matched by code: the message is translated
   const [xmin, ymin, xmax, ymax] = nodes;
-  const src = await image.readRasters(); // one typed array per band
+  const src = turnBands(await image.readRasters(), w, h, tiffTurn(image)); // one typed array per band; north-up, west first (#5513)
   const Ctor = src[0].constructor;
   const isFloat = Ctor === Float32Array || Ctor === Float64Array;
   const nearest = !isFloat;
@@ -262,7 +262,7 @@ async function resampledGeoTiff(info, resample, geoKeys, emptyMessage) {
   let nodes;
   try { nodes = demNodeBbox(image); } catch (err) { if (err.code === "rotated") throw err; throw new Error(tr("This GeoTIFF has no georeferencing (bounding box).")); }
   const [xmin, ymin, xmax, ymax] = nodes;
-  const src = await image.readRasters();
+  const src = turnBands(await image.readRasters(), w, h, tiffTurn(image)); // #5513
   const Ctor = src[0].constructor, isFloat = Ctor === Float32Array || Ctor === Float64Array;
   const outs = src.map((b) => {
     const values = new Float64Array(b.length);

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { writeArrayBuffer } from "geotiff";
 import { headerUnit, readUnitRow, unitPlan, unitLine, coordinateLine, importUnitPlan, assayUnitPlan, FT_US } from "../src/lib/headerUnits.js";
-import { parseDEMFiles, demVerticalUnit } from "../src/lib/raster.js";
+import { parseDEMFiles, demVertical } from "../src/lib/raster.js";
 import { installEpsgRegistry } from "../src/lib/crsDefs.js";
 installEpsgRegistry(JSON.parse(fs.readFileSync(new URL("../src/lib/epsgRegistry.json", import.meta.url), "utf8")));
 import { transformImportRows } from "../src/lib/localGrid.js";
@@ -118,6 +118,7 @@ test("#5400 only the columns the chosen table reads are planned", () => {
 });
 
 test("#5400 a terrain's vertical unit, as its keys state it", () => {
+  const demVerticalUnit = (keys) => demVertical(keys).unit; // #5514
   assert.equal(demVerticalUnit({ VerticalUnitsGeoKey: 9001, VerticalCSTypeGeoKey: 6360 }), "m");
   assert.equal(demVerticalUnit({ VerticalUnitsGeoKey: 9002 }), "ft");
   assert.equal(demVerticalUnit({ VerticalUnitsGeoKey: 9003 }), "usft");

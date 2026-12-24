@@ -79,6 +79,7 @@ const LISTED = [
   ["src/modules/ViewerModule.jsx", "const confirmRemoveSurface = (s) => confirmDestructive(", ["src/modules/viewer/ModellingSidebar.jsx", /if \(await confirmRemoveSurface\(s\)\) removeImplicitSurface/]],
   // wrappers: the caller stops on a falsy answer
   ["src/components/ProbableGradePanel.jsx", "confirmWeak:", ["src/lib/drillPlanner/prepareCache.js", /!\(await confirmWeak\(hit\.value\.model\)\)\) return null/]],
+  ["src/lib/headerUnits.js", "askMergeHeights", ["src/lib/raster.js", /!\(await askMerge\(names\)\)\) return null/]], // #5515
   ["src/lib/headerUnits.js", "askElevationUnit", ["src/modules/GeophysicsModule.jsx", /if \(!parsed\) return; \/\/ #5400/]],
   ["src/lib/projectKmzExport.js", "confirm = (m) => askConfirm(m)", ["src/lib/projectKmzExport.js", /!\(await confirm\(/]],
   ["src/lib/SaveRecoveredText.js", "Permanently delete the recovered work", ["src/App.jsx", /confirmDiscard/]],
