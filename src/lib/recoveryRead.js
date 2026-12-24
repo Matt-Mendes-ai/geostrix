@@ -39,8 +39,8 @@ async function savedAfter(data, at) {
 
 // What of a copy would come back empty, or short of rows (#5630), for the open project and every other tab in it (a tab with no project at all
 // is left out). -> { data, damaged: ["collars", "Other tab: survey", "Other tab: collars (1)", "Broken tab"] }
+// #5633 — each tab is checked as the open project is: one that is no project is named, one from a newer GeoStrix is marked so, as the autosave marks it
 export function recoveryDamage(data) {
-  const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const misshapen = (d) => FIELDS.filter((f) => !fieldShapeOk(d[f.key], f.empty())).map((f) => f.key);
   const open = recordsOnly(data);
   data = open.data;
@@ -48,9 +48,10 @@ export function recoveryDamage(data) {
   if (data.backgroundTabs != null && !Array.isArray(data.backgroundTabs)) damaged.push("backgroundTabs");
   for (const t of Array.isArray(data.backgroundTabs) ? data.backgroundTabs : []) {
     const name = String(t?.name || "?");
-    if (!isObject(t?.payload)) { damaged.push(name); continue; }
+    const chk = checkProjectFile(t?.payload);
+    if (!chk.ok) { damaged.push(name); continue; }
     const own = recordsOnly(t.payload);
-    tabs.push(own.data === t.payload ? t : { ...t, payload: own.data });
+    tabs.push(own.data === t.payload && !chk.newer ? t : { ...t, payload: own.data, ...(chk.newer ? { newerFormat: Math.max(chk.newer, Number(t.newerFormat) || 0) } : {}) });
     damaged.push(...[...misshapen(own.data), ...own.left].map((k) => `${name}: ${k}`));
   }
   return { data: data.backgroundTabs != null ? { ...data, backgroundTabs: tabs } : data, damaged };
