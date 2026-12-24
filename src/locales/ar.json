@@ -3512,10 +3512,6 @@
   "1 block calculated; value {mean}.": "حُسبت كتلة واحدة؛ القيمة {mean}.",
   "{blocks} blocks calculated; mean {mean}, from {min} to {max}.": "حُسبت {blocks} كتلة؛ المتوسط {mean}، من {min} إلى {max}.",
   "No block got a value.": "لم تحصل أي كتلة على قيمة.",
-  "1 block left out: a model the formula reads has no value there.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
-  "{n} blocks left out: a model the formula reads has no value there.": "استُبعدت {n} كتلة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
-  "1 block left out: the formula gives no number there (e.g. a division by zero).": "استُبعدت كتلة واحدة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
-  "{n} blocks left out: the formula gives no number there (e.g. a division by zero).": "استُبعدت {n} كتلة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
   "Added \"{name}\". It is a snapshot: it does not change when its inputs do.": "أُضيف \"{name}\". إنه لقطة: لا يتغير عندما تتغير مدخلاته.",
   "Calculating…": "جارٍ الحساب…",
   "State the unit of the new value first": "حدد وحدة القيمة الجديدة أولًا",
@@ -17472,5 +17468,10 @@
   "Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.": "في معظمها حد الكشف: {list}. بقي نصف الحد رتبة منخفضة، لذا فالمعدن المحتوى لهذه العناصر هو في معظمه حد الكشف لا قياس.",
   ", {n} repeated row(s) counted once": "، {n} صف مكرر احتُسب مرة واحدة",
   "Averaged (same plan position)": "بالمتوسط (الموضع المسقطي نفسه)",
-  "Sharp edges: this shell is likely too large.": "حواف حادة: هذا الغلاف أكبر من اللازم على الأرجح."
+  "Sharp edges: this shell is likely too large.": "حواف حادة: هذا الغلاف أكبر من اللازم على الأرجح.",
+  "{n} block(s) listed twice with different values (first at {p}).": "{n} كتلة مدرجة مرتين بقيم مختلفة (أولها عند {p}).",
+  "{n} blocks left out: no number there (e.g. division by zero).": "استُبعدت {n} كتلة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
+  "1 block left out: no number there (e.g. division by zero).": "استُبعدت كتلة واحدة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
+  "{n} blocks left out: a model has no value there.": "استُبعدت {n} كتلة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
+  "1 block left out: a model has no value there.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك."
 }

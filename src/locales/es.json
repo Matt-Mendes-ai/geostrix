@@ -3512,10 +3512,6 @@
   "1 block calculated; value {mean}.": "1 bloque calculado; valor {mean}.",
   "{blocks} blocks calculated; mean {mean}, from {min} to {max}.": "{blocks} bloques calculados; media {mean}, de {min} a {max}.",
   "No block got a value.": "Ningún bloque recibió un valor.",
-  "1 block left out: a model the formula reads has no value there.": "1 bloque omitido: un modelo que lee la fórmula no tiene valor allí.",
-  "{n} blocks left out: a model the formula reads has no value there.": "{n} bloques omitidos: un modelo que lee la fórmula no tiene valor allí.",
-  "1 block left out: the formula gives no number there (e.g. a division by zero).": "1 bloque omitido: la fórmula no da un número allí (p. ej. una división por cero).",
-  "{n} blocks left out: the formula gives no number there (e.g. a division by zero).": "{n} bloques omitidos: la fórmula no da un número allí (p. ej. una división por cero).",
   "Added \"{name}\". It is a snapshot: it does not change when its inputs do.": "Se agregó \"{name}\". Es una instantánea: no cambia cuando cambian sus entradas.",
   "Calculating…": "Calculando…",
   "State the unit of the new value first": "Indique primero la unidad del nuevo valor",
@@ -17472,5 +17468,10 @@
   "Mostly the detection floor: {list}. The half-limit was kept as a low grade, so their contained metal is largely the detection limit, not a measurement.": "Mayormente el piso de detección: {list}. La mitad del límite se mantuvo como ley baja, así que el metal contenido de estos elementos es en gran parte el límite de detección, no una medición.",
   ", {n} repeated row(s) counted once": ", {n} fila(s) repetida(s) contadas una vez",
   "Averaged (same plan position)": "Promediados (misma posición en planta)",
-  "Sharp edges: this shell is likely too large.": "Bordes netos: es probable que esta envolvente sea demasiado grande."
+  "Sharp edges: this shell is likely too large.": "Bordes netos: es probable que esta envolvente sea demasiado grande.",
+  "{n} block(s) listed twice with different values (first at {p}).": "{n} bloque(s) aparecen dos veces con valores distintos (el primero en {p}).",
+  "{n} blocks left out: no number there (e.g. division by zero).": "{n} bloques omitidos: la fórmula no da un número allí (p. ej. una división por cero).",
+  "1 block left out: no number there (e.g. division by zero).": "1 bloque omitido: la fórmula no da un número allí (p. ej. una división por cero).",
+  "{n} blocks left out: a model has no value there.": "{n} bloques omitidos: un modelo que lee la fórmula no tiene valor allí.",
+  "1 block left out: a model has no value there.": "1 bloque omitido: un modelo que lee la fórmula no tiene valor allí."
 }
