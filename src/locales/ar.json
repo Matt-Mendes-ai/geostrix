@@ -17588,5 +17588,6 @@
   "from {m}": "من {m}",
   "Assumed path": "مسار مفترض",
   "Holes join in the order ticked, drawn unfolded along that line. Tick again to reorder.": "تُوصل الحفر بترتيب التحديد وتُرسم مفرودة على ذلك الخط. أعد التحديد لتغيير الترتيب.",
-  "±{corridor} m from the line": "±{corridor} م من الخط"
+  "±{corridor} m from the line": "±{corridor} م من الخط",
+  "part outside the section": "جزء خارج المقطع"
 }

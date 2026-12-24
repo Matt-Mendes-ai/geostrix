@@ -3,6 +3,7 @@
 // along it and its depth at the end, a marker per pad, one title block with the key. Result boxes: #5669; filled geology: #5670.
 import { groundToFrame } from "../lib/sectionGround.js";
 import React, { useEffect } from "react";
+import { sectionAssayRows } from "../lib/sectionIntercepts.js";
 import { arrMax } from "../lib/arrayStats.js";
 import { t as tr } from "../lib/i18n.js";
 import { crsName } from "../lib/crsDefs.js";
@@ -21,7 +22,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const autoRef = React.useRef(null), dragRef = React.useRef(null);
   const [drag, setDrag] = React.useState(null); // a box or the title block being dragged: { key, off }
   useEffect(() => { if (autoRef.current != null && vExagIn == null) onAutoVE?.(autoRef.current); });
-  const results = React.useMemo(() => reportIntercepts(data.points ? [...data.points, ...(data.assayBelow || [])] : [], data.bestRule), [data.points, data.assayBelow, data.bestRule]);
+  const results = React.useMemo(() => reportIntercepts(data.points ? sectionAssayRows(data) : [], data.bestRule, data.holes), [data.points, data.assayBelow, data.assayWhole, data.holes, data.bestRule]);
   if (!section) return null;
   const textScale = chosen * 1.12, ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
   const W = 900, PAD = Math.round(24 * ts), HEAD = Math.round(44 * ts);
@@ -68,7 +69,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const boxW = Math.round(290 * ts), boxH = logoH + fs(101) + (rows - 1) * fs(15) + fs(8) + noteH + creditH;
 
   const crowded = holes.length > 8 && !!data.points?.length;
-  const rowH = fs(20) + 3 * fs(15) + 8, rowsN = crowded ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / rowH)) : 0;
+  const rowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowsN = crowded ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / rowH)) : 0;
 
   // a lower corner clear of holes, bars and end depths; with none, the drawn line is carried up to 25 % further (real section, never
   // stretched, and only when Length is Auto); failing that the block goes under the figure
@@ -153,14 +154,16 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const stretch = (h, from, to) => [h.at(from), ...h.pts.filter((_, i) => { const md = holes.find((o) => o.hole_id === h.id).trace[i].md; return md > from && md < to; }), h.at(to)];
   const bars = (results?.rows || []).filter((r) => byId.has(r.hole_id)).map((r) => {
     const h = byId.get(r.hole_id);
-    return { ...r, key: `box:${r.hole_id}|${r.from}`, path: stretch(h, r.from, r.to), highs: r.including.map((i) => stretch(h, i.from, i.to)), mid: h.at((r.from + r.to) / 2) };
+    const inside = (c) => (c.pieces || [[c.from, c.to]]).map(([f, t]) => stretch(h, f, t));
+    return { ...r, key: `box:${r.hole_id}|${r.from}`, paths: inside(r), highs: r.including.flatMap(inside), mid: h.at(((r.shownFrom ?? r.from) + (r.shownTo ?? r.to)) / 2) };
   }).filter((r) => inFrame(r.mid));
   const wanted = (crowded ? bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i) /* one a hole: they spread */ : bars).slice(0, labels?.boxes ?? (crowded ? 6 : 8)).map((r) => {
     const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
     const lines = crowded ? [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, 1).map((i) => tr("including {v}", { v: i.text }))]
       : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
+    if (r.outside) lines.push(tr("part outside the section")); // #5691
     const w = Math.round(arrMax([r.hole_id.length + 2, ...lines.map((l) => l.length)]) * fs(6) + 16);
-    return { key: r.key, x: r.mid[0], y: r.mid[1], w, h: Math.round(fs(20) + lines.length * fs(15)), bar: densify(r.path, 6), id: r.hole_id, lines };
+    return { key: r.key, x: r.mid[0], y: r.mid[1], w, h: Math.round(fs(20) + lines.length * fs(15)), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id, lines };
   });
 
   // TASKS.csv #5670 — filled geology: drawn contacts, closed outlines, model solids where cut
@@ -202,7 +205,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const block = room.corner ? [{ ...room.corner, w: boxW, h: boxH }] : [];
   const covered = block.flatMap((b) => insidePoints([[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]));
   const names2 = shapes.map((n) => { const spot = nameSpot(n.rings, String(n.unit).length * fs(9.4) + fs(16), fs(23), [...inked, ...covered, ...depthPts, ...(n.rings.length === 1 && outlines.some((c) => c.id === n.key) ? [] : bodyPts)]); return spot && { key: n.key, unit: n.unit, ...spot }; }).filter((n) => n && inFrame([n.x, n.y]));
-  const taken = [...bars.flatMap((r) => densify(r.path, 6)), ...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts))];
+  const taken = [...bars.flatMap((r) => r.paths.flatMap((p) => densify(p, 6))), ...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts))];
   const corner = room.corner;
   const under = !corner, blockW = under ? frame.w : boxW;
   const blockH = under ? logoH + Math.max(fs(86), fs(20) + (rows - 1) * fs(15) + fs(8) + noteH) + creditH : boxH;
@@ -295,7 +298,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {data.wrongPaths && wrapText(data.wrongPaths, Math.floor(frame.w / (0.56 * fs(12)))).map((line, i) => <text key={i} x={frame.x + frame.w / 2} y={frame.y + fs(36) + i * fs(15)} textAnchor="middle" fontSize={fs(12)} fill="#8a1c12">{line}</text>)}
       {bars.map((r) => (
         <g key={r.key} data-intercept="" clipPath={`url(#${clip})`}>
-          <polyline points={str(r.path)} fill="none" stroke={PAY} strokeWidth="11"><title>{`${r.hole_id}: ${r.text}`}</title></polyline>
+          {r.paths.map((p, i) => <polyline key={`p${i}`} points={str(p)} fill="none" stroke={PAY} strokeWidth="11"><title>{`${r.hole_id}: ${r.text}`}</title></polyline>)}
           {r.highs.map((p, i) => <polyline key={i} points={str(p)} fill="none" stroke={HIGH} strokeWidth="11" />)}
         </g>
       ))}

@@ -17588,5 +17588,6 @@
   "from {m}": "desde {m}",
   "Assumed path": "Trayectoria supuesta",
   "Holes join in the order ticked, drawn unfolded along that line. Tick again to reorder.": "Los sondajes se unen en el orden marcado, desplegados sobre esa línea. Vuelva a marcar para reordenar.",
-  "±{corridor} m from the line": "±{corridor} m de la línea"
+  "±{corridor} m from the line": "±{corridor} m de la línea",
+  "part outside the section": "parte fuera de la sección"
 }
