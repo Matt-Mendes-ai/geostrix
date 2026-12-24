@@ -2823,7 +2823,6 @@
   ", {n} row(s) without numbers skipped": "، تُخطي {n} صف بلا أرقام",
   "Block size inferred from centroid spacing: {v} — check it matches the model.": "حجم الكتلة مستنتج من تباعد المراكز: {v} — تحقق من مطابقته للنموذج.",
   "Imported \"{fileName}\": {msgs}{v}": "استُورد «{fileName}»: {msgs}{v}",
-  "Opened the column picker for \"{name}\". Import it, then drop the other {v} file(s) one at a time — .xyz files need their columns picked individually.": "فُتح منتقي الأعمدة لـ«{name}». استورده، ثم أفلت الملفات الـ{v} الأخرى واحدًا تلو الآخر — ملفات ‎.xyz تحتاج اختيار أعمدتها فرديًا.",
   "Point cloud (CSV)": "سحابة نقاط (CSV)",
   "Import a CSV point cloud (x, y, z, value): mag, IP, gravity, radiometrics or any point-sampled survey. It shows with the drillholes in 3D (the \"Geophysics points\" layer).": "استيراد سحابة نقاط CSV ‏(x، y، z، القيمة): مغناطيسية، استقطاب مستحث، جاذبية، إشعاعية، أو أي مسح بالنقاط. تُعرض مع الثقوب في العرض ثلاثي الأبعاد (طبقة «نقاط جيوفيزيائية»).",
   "Same as project — {crs} (longitude/latitude columns: WGS 84)": "مثل المشروع — {crs} (أعمدة خط الطول/العرض: WGS 84)",
@@ -17552,5 +17551,6 @@
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "تحقق من الأعمدة التي خمّنها GeoStrix؛ تؤخذ الأحجام المتروكة على «استنتاج» من التباعد بين المراكز.",
   "full": "كامل",
   "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "الدمج مناسب للمحتويات والكثافات، ولا معنى له للسمات المرمّزة مثل نوع صخر رقمي.",
+  "Next: {names}": "التالي: {names}",
   "{n} blocks: smallest filled share used.": "{n} كتلة: تُستخدم أصغر حصة مملوءة."
 }

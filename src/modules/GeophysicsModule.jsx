@@ -153,8 +153,8 @@ import { vectorToBoundaryPolylines, boundaryCrsTransform, boundaryTarget /* #541
 import { clampCellBudget, MIN_CELL_BUDGET, MAX_BLOCK_MODEL_BUDGET } from "../lib/estimationMeta.js"; // TASKS.csv #1074
 import { checkGpkgSize } from "../lib/gpkgSize.js"; // TASKS.csv #1716
 import { sniffTable, estimateRows, streamTableRows, streamXyzRows, headText } from "../lib/streamTable.js"; // TASKS.csv #1351
-import { parseDfn, parseGdfText, streamGdfRows, gdfPair } from "../lib/asegGdf.js"; // TASKS.csv #1990 — ASEG-GDF2
-import { readEach } from "../lib/surveyPicks.js"; // TASKS.csv #5665
+import { parseDfn, parseGdfText, streamGdfRows } from "../lib/asegGdf.js"; // TASKS.csv #1990 — ASEG-GDF2
+import { surveyDoors, queuePick, nextPick, waitingNames, readEach } from "../lib/surveyPicks.js"; // TASKS.csv #5665, #5666
 import { useSetTaskProgress } from "../lib/store.jsx"; // TASKS.csv #1351
 // TASKS.csv #1351 — a point-survey CSV over this size is streamed and thinned on the way in instead of read whole
 const STREAM_FROM_BYTES = 150e6;
@@ -629,6 +629,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
 
   const importFile = async (file) => {
     if (!file) return;
+    const pick = pickNow.current; // #5666
     const here = startBatch(); // #5487 — its rows go to the project it started in; its message only if that is still shown
     setError(null);
     { const refusal = await textTableRefusal(file); if (refusal) { setError(refusal); return; } } // #2847 — a .gdb or any binary file
@@ -651,7 +652,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // file. Not sure which is which -> the column picker below (shared with .xyz), never a dead end.
         const cols = hl ? { ...guessGeophysColumns([]), x: t.headers[0], y: t.headers[1], z: t.headers[2], value: t.headers[3] || "" } : guessGeophysColumns(res.meta.fields || []); // #3805 — the first three columns are X, Y, Z and a fourth is the value, as for a headerless .xyz (#3737)
         const openPicker = (why, extra = {}) => {
-          setXyzPending({ headerEpsg: geosoftHeaderEpsg(head) /* #2832 */, ...extra, fileName: file.name, columns: res.meta.fields || [], rows: res.data, source: "csv", xCol: cols.x, yCol: cols.y, zCol: cols.z, valueCol: cols.value, lineCol: cols.line, fidCol: cols.fid, labelCol: cols.label, ...cleaningDefaults(res.meta.fields || []) /* #1583 */ });
+          openPick(pick, { headerEpsg: geosoftHeaderEpsg(head) /* #2832 */, ...extra, fileName: file.name, columns: res.meta.fields || [], rows: res.data, source: "csv", xCol: cols.x, yCol: cols.y, zCol: cols.z, valueCol: cols.value, lineCol: cols.line, fidCol: cols.fid, labelCol: cols.label, ...cleaningDefaults(res.meta.fields || []) /* #1583 */ });
           setError({ info: true, text: tr("{why} Pick the columns below, then Import.", { why }) });
         };
         if (hl) { openPicker(tr("\"{name}\" has no header line (its first row, {first}, is a reading): all {n} rows kept, columns named Column 1, 2, 3 …, taken as X, Y, Z.", { name: file.name, first: Object.values(hl.rows[0]).slice(0, 3).join(", "), n: hl.rows.length.toLocaleString() })); return; } // TASKS.csv #3805
@@ -1716,12 +1717,16 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // TASKS.csv #1351 — a CSV too big to read whole: its header and first rows choose the columns, the reading count is estimated from
   // their mean length, and the picker offers how many readings to keep (the batch import's own rule as the default); Import streams it
   const setTaskProgress = useSetTaskProgress();
+  // TASKS.csv #5666 — the files chosen or dropped together share a `pick`: their column pickers wait in line (lib/surveyPicks.js); a new choice replaces them
+  const pickNow = useRef(null);
+  const openPick = (pick, p) => setXyzPending((q) => queuePick(q, { ...p, pick }));
   const openStreamedCsv = async (file) => {
+    const pick = pickNow.current;
     const sn = sniffTable(await file.slice(0, 512 * 1024).text().catch(() => ""));
     if (!sn || !sn.sample.length) { setError(tr("\"{name}\" is {v} MB and its first lines have no header GeoStrix can read (a delimited line of column names).", { name: file.name, v: (file.size / 1e6).toFixed(0) })); return; }
     const estimate = estimateRows(file.size, sn), keepEvery = suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length);
     const cols = guessGeophysColumns(sn.headers);
-    setXyzPending({ fileName: file.name, columns: sn.headers, rows: sn.sample, source: "csv", xCol: cols.x, yCol: cols.y, zCol: cols.z, valueCol: cols.value, lineCol: cols.line, fidCol: cols.fid, labelCol: cols.label, ...cleaningDefaults(sn.headers),
+    openPick(pick, { fileName: file.name, columns: sn.headers, rows: sn.sample, source: "csv", xCol: cols.x, yCol: cols.y, zCol: cols.z, valueCol: cols.value, lineCol: cols.line, fidCol: cols.fid, labelCol: cols.label, ...cleaningDefaults(sn.headers),
       stream: { file, delimiter: sn.delimiter, headers: sn.headers, skipLines: sn.headerLine + 1, estimate, keepEvery } });
     setError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
   };
@@ -1762,7 +1767,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     return { rows: d.rows, lowQuality: q.dropped, spikes: d.dropped };
   };
   const cleaningNote = (c) => (c.lowQuality || c.spikes ? " " + [c.lowQuality ? tr("Dropped {n} reading(s) with signal quality under {q}.", { n: c.lowQuality.toLocaleString(), q: xyzPending?.minQuality ?? 50 }) : "", c.spikes ? tr("Dropped {n} spike(s) more than 6 MAD from the running median along their line.", { n: c.spikes.toLocaleString() }) : ""].filter(Boolean).join(" ") : "");
-  const importXYZFile = async (file) => {
+  const importXYZFile = async (file, pick) => {
     if (!file) return;
     setXyzError(null);
     { const refusal = await textTableRefusal(file); if (refusal) { setXyzError({ info: false, text: refusal }); return; } } // #2847
@@ -1774,7 +1779,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const g = guessXyzChannels(columns, sample), estimate = Math.round((sample.length / Math.max(1, head.length)) * file.size);
         const { x: gx, y: gy } = xyGuess(columns, sample, headerless); // #4154 — the read-whole guesses (#3737, #3208); #4233
         if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
-        setXyzPending({ fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns), ...xyzChannels(columns, headerless) /* #4241 */,
+        openPick(pick, { fileName: file.name, columns, rows: sample, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), sample), header: gemHeaderInfo(head), headerEpsg: gemHeaderEpsg(head) || geosoftHeaderEpsg(head) /* #2832 */, ...cleaningDefaults(columns), ...xyzChannels(columns, headerless) /* #4241 */,
           stream: { file, kind: "xyz", columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } });
         setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
         return;
@@ -1786,7 +1791,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // TASKS.csv #3737 — a file with no header line: Column 1, 2, 3 are X, Y, Z and a fourth is the value
       const { x: gx, y: gy } = xyGuess(columns, parsedRows, headerless); // #4233
       if (headerless) { g.z = columns[2] || ""; g.value = columns[3] || ""; }
-      setXyzPending({
+      openPick(pick, {
         fileName: file.name,
         columns,
         rows: parsedRows,
@@ -1807,8 +1812,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   };
   // TASKS.csv #1329 — several files: one set of columns for all, read one at a time so nothing holds every raw row at once. GPS files in the selection go with the surveys named like them.
   // TASKS.csv #1990 — an ASEG-GDF2 survey: the .dfn names the columns and their widths, the .dat holds the records (streamed when big)
-  const importGdf = async ({ dfn, dat }) => {
-    setXyzError(null);
+  const importGdf = async ({ dfn, dat }, pick) => { // -> { file, error } when it could not be read (#5666)
     try {
       const layout = parseDfn(await dfn.text());
       if (!layout.columns.length) throw new Error(tr("{name} defines no data fields", { name: dfn.name }));
@@ -1818,18 +1822,17 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (!rows.length) throw new Error(tr("no line of {name} matches the record layout in {dfn}", { name: dat.name, dfn: dfn.name }));
       const columns = layout.columns, g = guessXyzChannels(columns, rows);
       const estimate = big ? Math.round((seen / Math.max(1, text.length)) * dat.size) : seen;
-      setXyzPending({ fileName: dat.name, columns, rows, source: "csv", xCol: xyGuess(columns, rows).x, yCol: xyGuess(columns, rows).y /* #4233 */, zCol: g.z, valueCol: g.value,
+      openPick(pick, { fileName: dat.name, columns, rows, source: "csv", xCol: xyGuess(columns, rows).x, yCol: xyGuess(columns, rows).y /* #4233 */, zCol: g.z, valueCol: g.value,
         lineCol: columns.find((c) => /^(line|line_?no|lineno|flight|flight_?line)$/i.test(c)) || "", ...cleaningDefaults(columns),
         ...(big ? { stream: { file: dat, kind: "gdf", layout, columns, estimate, keepEvery: suggestKeepEvery(estimate, undefined, (layers.geophys_pts || []).length) } } : {}) });
       if (big) setXyzError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: dat.name, v: (dat.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
     } catch (err) {
-      setXyzError({ info: false, ...readFailure([{ file: { name: dat?.name || dfn?.name }, error: err }]) });
+      return { file: { name: dat?.name || dfn?.name }, error: err };
     }
   };
   // TASKS.csv #1992 — a GOCAD VSet (.vs): its points (Z as elevation, ZPOSITIVE Depth turned round) and their PROPERTIES as columns, into
   // the same column picker. Several VSets in one file are one survey with a 'set' column (their names).
-  const importVSet = async (file) => {
-    setXyzError(null);
+  const importVSet = async (file, pick) => { // as importGdf
     try {
       const { parseGocad } = await import("../lib/gocad.js");
       const sets = parseGocad(await file.text()).filter((o) => o.type.toLowerCase() === "vset" && o.points.length);
@@ -1838,18 +1841,25 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const columns = ["X", "Y", "Z", ...props, ...(sets.length > 1 ? ["set"] : [])];
       const rows = sets.flatMap((o) => o.points.map((pt) => { const r = { X: pt.x, Y: pt.y, Z: pt.z }; o.properties.forEach((k, i) => { r[k] = pt.values[i]; }); if (sets.length > 1) r.set = o.name; return r; }));
       const g = guessXyzChannels(columns.filter((c) => c !== "set"), rows);
-      setXyzPending({ fileName: file.name, columns, rows, source: "csv", xCol: "X", yCol: "Y", zCol: "Z", valueCol: props.includes(g.value) ? g.value : props[0] || "Z", lineCol: "", ...cleaningDefaults(columns) });
+      openPick(pick, { fileName: file.name, columns, rows, source: "csv", xCol: "X", yCol: "Y", zCol: "Z", valueCol: props.includes(g.value) ? g.value : props[0] || "Z", lineCol: "", ...cleaningDefaults(columns) });
     } catch (err) {
-      setXyzError({ info: false, ...readFailure([{ file: file, error: err }]) });
+      return { file, error: err };
     }
   };
-  const importXYZFiles = async (fileList) => {
-    const all = Array.from(fileList || []);
-    { const pair = gdfPair(all); if (pair) { importGdf(pair); return; } } // #1990
-    { const vs = all.find((f) => /\.vs$/i.test(f.name)); if (vs) { importVSet(vs); return; } } // #1992
+  const importXYZFiles = async (fileList, pick = {}) => {
+    pickNow.current = pick;
+    // TASKS.csv #5666 — every ASEG-GDF2 pair (#1990) and every GOCAD .vs (#1992) in turn, then the .xyz files: the first one used to be taken alone
+    const { pairs, vsets, rest: all } = surveyDoors(fileList), bad = [];
+    if (pairs.length || vsets.length) setXyzError(null);
+    for (const p of pairs) { const e = await importGdf(p, pick); if (e) bad.push(e); }
+    for (const f of vsets) { const e = await importVSet(f, pick); if (e) bad.push(e); }
+    if (all.length || !(pairs.length || vsets.length)) await importXyzTexts(all, pick);
+    if (bad.length) { const none = !all.length && bad.length === pairs.length + vsets.length; setXyzError((e) => (none ? { info: false, ...readFailure(bad) } : withFailures(e?.text || "", bad, false, e?.more))); }
+  };
+  const importXyzTexts = async (all, pick) => {
     const gpsFiles = all.filter((f) => /\.(txt|gpx|wpt)$/i.test(f.name)), files = all.filter((f) => !gpsFiles.includes(f));
     if (!files.length) { setXyzError({ info: false, text: gpsFiles.length ? tr("{names}: a GPS file needs a survey file beside it.", { names: gpsFiles.map((f) => f.name).join(", ") }) /* #4253 (4) */ : tr("Select a survey file.") }); return; }
-    if (files.length === 1 && !gpsFiles.length) { importXYZFile(files[0]); return; }
+    if (files.length === 1 && !gpsFiles.length) { await importXYZFile(files[0], pick); return; }
     setXyzError(null);
     { const refused = (await Promise.all(all.map(textTableRefusal))).filter(Boolean); if (refused.length) { setXyzError({ info: false, text: refused.join(" ") }); return; } } // #2847
     try {
@@ -1863,7 +1873,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       if (days.failed.length) { setXyzError({ info: false, ...readFailure(days.failed) }); return; }
       const bytes = files.reduce((a, f) => a + f.size, 0), estimate = Math.round((parsedRows.length / Math.max(1, files[0].size)) * bytes);
       const { x: gx, y: gy } = xyGuess(columns, parsedRows, headerless); /* #4233 */ // TASKS.csv #3364; #3737 — headerless: Column 1, 2 — the first file's one column left is the Value, as the single-file picker does since #3208
-      setXyzPending({ fileName: files[0].name, columns, rows: parsedRows, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), parsedRows), header: gemHeaderInfo(text), headerEpsg: gemHeaderEpsg(text), ...cleaningDefaults(columns) /* #1583 */,
+      openPick(pick, { fileName: files[0].name, columns, rows: parsedRows, xCol: gx, yCol: gy, zCol: g.z, valueCol: g.value || onlyValueLeft(columns, [gx, gy, g.z].filter(Boolean), parsedRows), header: gemHeaderInfo(text), headerEpsg: gemHeaderEpsg(text), ...cleaningDefaults(columns) /* #1583 */,
         batch: { files, gpsFiles, estimate, keepEvery: suggestKeepEvery(estimate, 100000, (layers.geophys_pts || []).length), timeCol: columns.find((c) => /^time$/i.test(c)) || columns.find((c) => /time/i.test(c)) || null, bases: [],
           dates: Object.fromEntries(days.values) } }); // #1582 — counts what is already drawn; timeCol / bases: #1585
     } catch (err) {
@@ -1966,7 +1976,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         if (g && !geophysSurveys[src]?.method) updateGeophysSurvey(src, surveyMetaFor(g, points.filter((r) => r._src === src).map((r) => r.value))); // #3323
       }
     }
-    if (here(true)) setXyzError(null); else setXyzError(withFailures([
+    if (here(true)) { setXyzError(null); return; }
+    setXyzPending((q) => q || nextPick(xyzPending)); // #5666 — after the read, whose progress line it would share
+    setXyzError(withFailures([
       tr("Imported {kept} point(s) from {n} of {total} files ({read} readings in them).", { kept: kept.toLocaleString(), n: files.length - failed.length, total: files.length, read: read.toLocaleString() }),
       mineNote, // #2684
       ownColumns.length ? tr("Read on their own value column: {list}.", { list: ownColumns.map((o) => `${o.file} (${o.col})`).join(", ") }) : "", // #3319
@@ -2106,7 +2118,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     if (noFix) reprojectNote += tr(" Left out {noFix} reading(s) at X = 0, Y = 0 (no GPS fix).", { noFix });
     const dcNote = valueCol === xyzPending.dcCol && xyzPending.diurnalNote ? ` ${xyzPending.diurnalNote}` : ""; // #610; the step's own column, not any *_dc: #4936
     setXyzError({ info: true, text: tr("Imported {mapped} point(s) from \"{fileName}\"{v}.{zNote}{doorNote}{reprojectNote}{dcNote}", { mapped: mapped.length.toLocaleString() /* #3815 (2) */, fileName, doorNote, zNote: zCol ? (isGpsAltitudeName(zCol) ? tr(" Elevation: {col} (GPS altitude, possibly above the ellipsoid).", { col: zCol }) : "") : tr(" No elevation: not drawn in 3D."), /* #4239 */ v: skipped ? tr(" (skipped {skipped} row(s) with {v} values in the chosen columns)", { skipped: skipped.toLocaleString() /* #4253 (2) */, v: xyzPending.source === "csv" ? (jobs?.some((j) => j.ratio) ? tr("blank, non-numeric or divide-by-zero") /* #4253 (1) */ : tr("blank or non-numeric")) : tr("no-data \"*\"") }) : "", reprojectNote, dcNote }) + cleaningNote(cleaned) /* #1583 */ });
-    setXyzPending(null);
+    setXyzPending(nextPick); // #5666
     if (xyzPending.source === "csv") setError(null);
   };
 
@@ -2435,8 +2447,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const xyzs = xyzAll.filter((f) => !wbs.includes(f) && !bhems.includes(f));
         if (wbs.length) { setFdemDrop(wbs); setGeoPane("fdem"); }
         if (bhems.length) { setBhemDrop(bhems); setGeoPane("bhem"); }
-        { const pair = gdfPair(files); if (pair) importGdf(pair); } // TASKS.csv #1990 — an ASEG-GDF2 .dfn + .dat dropped together
-        { const vs = files.find((f) => /\.vs$/i.test(f.name)); if (vs) importVSet(vs); } // TASKS.csv #1992 — a GOCAD point set
+        const doors = surveyDoors(files), gdfs = doors.pairs.flatMap((p) => [p.dfn, p.dat]), points = [...gdfs, ...doors.vsets, ...xyzs]; // #1990, #1992; all of them: #5666
         // TASKS.csv #603 — a closed format (Geosoft .gdb / binary .grd, .dwg, Access) says how to get it out; such
         // files used to be ignored here without a word
         const advice = files.map((f) => unreadableFormatAdvice(f.name)).filter(Boolean);
@@ -2448,7 +2459,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         lidarFiles.push(...clouds); // #5298
         if (lidarFiles.length) { if (geoPane === "terrain") openLidar(lidarFiles[0]); else { goToModule("maps"); requestModuleAction("maps-lidar", { file: lidarFiles[0] }); } if (lidarFiles.length > 1) advice.push(tr("Opened \"{name}\". Lidar files are imported one at a time: import it, then drop the next.", { name: lidarFiles[0].name })); }
         const sideUsed = new Set(rasterSides.images.flatMap((i) => [i.world, i.xml, i.prj, i.gi, i.data].filter(Boolean))); // gi: #4277 // #2901 — read with their raster; data: an ER Mapper data file, #4066
-        const other = files.filter((f) => !sideUsed.has(f) && !bhems.includes(f) && !/\.(csv|tiff?|gxf|grd|ers|ply|dxf|xyz|edi|las|laz|vs)$/i.test(f.name) && !(/\.(dfn|dat)$/i.test(f.name) && gdfPair(files)) /* #1990 / #1992: read above */ && !unreadableFormatAdvice(f.name)).map((f) => f.name);
+        const other = files.filter((f) => !sideUsed.has(f) && !bhems.includes(f) && !/\.(csv|tiff?|gxf|grd|ers|ply|dxf|xyz|edi|las|laz|vs)$/i.test(f.name) && !gdfs.includes(f) /* read below */ && !unreadableFormatAdvice(f.name)).map((f) => f.name);
         if (other.length) advice.push(tr("Not imported from this drop: {names}. This tab reads CSV, GeoTIFF, GXF, .grd, XYZ, PLY / DXF, EDI and LAS / LAZ. UBC meshes go to Block models.", { names: other.slice(0, 6).join(", ") + (other.length > 6 ? " …" : "") }));
         // TASKS.csv #1989 — MT / AMT soundings go to their own pane, which reads them
         const edis = files.filter((f) => /\.edi$/i.test(f.name));
@@ -2460,7 +2471,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         // long-standing raster-drape behavior. The terrain section below also has its own explicit
         // drop target/button for when the filename doesn't give it away. .gxf (#26) always goes to the
         // raster drape — GXF grids in practice are geophysical value grids, not elevation.
-        if (csvs.length || xyzs.length) setGeoPane("points"); // #2848 — the column picker is on the Point survey pane
+        if (csvs.length || points.length) setGeoPane("points"); // #2848 — the column picker is on the Point survey pane
+        const pick = pickNow.current = {}; // #5666
         csvs.forEach((csv) => importFile(csv));
         // DEM-looking tifs are batched into ONE importTerrain call so multiple adjacent tiles (e.g. two
         // SRTM tiles dropped together) mosaic into a single terrain surface instead of each replacing
@@ -2472,14 +2484,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         drapeTifs.forEach((tif) => importRaster(tif, sideOf(tif)));
         gxfs.forEach((gxf) => importRaster(gxf, sideOf(gxf)));
         if (plys.length) importBoundaries(plys);
-        // .xyz needs a column-picker (its layout isn't fixed — see importXYZFile) which can only show
-        // one file at a time; a multi-.xyz drop opens the picker for the first and leaves the rest for
-        // a follow-up drop/click rather than silently skipping them with no explanation.
-        if (xyzs.length > 1) importXYZFiles(xyzs); // #1329
-        else if (xyzs.length) {
-          importXYZFile(xyzs[0]);
-          if (xyzs.length > 1) setXyzError({ info: true, text: tr("Opened the column picker for \"{name}\". Import it, then drop the other {v} file(s) one at a time — .xyz files need their columns picked individually.", { name: xyzs[0].name, v: xyzs.length - 1 }) });
-        }
+        if (points.length) importXYZFiles(points, pick); // #1329, #5666: one picker at a time, the others wait behind it
   });
   useModuleAction(["geophysics-drop"], (_a, p) => { if (p?.files?.length) dropFiles(p.files); }); // #2848
   useModuleAction(["geophysics-ubc"], (_a, p) => { if (p?.files?.length) { setGeoPane("voxel"); importUBC(p.files); } }); // TASKS.csv #3756 (2) — a UBC mesh and its model dropped on the 3D View: Block models reads them together
@@ -2535,7 +2540,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           type="file"
           accept=".csv,.dat,.txt" /* #2017 — a contractor's space-aligned .dat table reads too */
           style={{ display: "none" }}
-          onChange={(e) => { const f = e.target.files[0]; importFile(f); e.target.value = ""; }}
+          onChange={(e) => { const f = e.target.files[0]; pickNow.current = {}; importFile(f); e.target.value = ""; }}
         />
         {geoPane === "points" && (<>
         {/* TASKS.csv #3400 — the pane opened by a method button says so, with that method's help page */}
@@ -2672,6 +2677,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         {xyzPending && (
           <div style={{ marginTop: 8, padding: "10px 12px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-base)", overflowWrap: "anywhere" /* #4253 (6): a long file name wraps */ }}>
             <div style={{ color: "var(--color-text)", marginBottom: 8 }}>{xyzPending.stream /* #1351 */ ? tr("\"{fileName}\" — about {rows} readings, {columns} column(s), read in pieces (the first {n} rows are shown). Pick which columns to import as points:", { fileName: xyzPending.fileName, rows: xyzPending.stream.estimate.toLocaleString(), columns: xyzPending.columns.length, n: xyzPending.rows.length.toLocaleString() }) : tr("\"{fileName}\" — {rows} row(s), {columns} column(s). Pick which columns to import as points:", { fileName: xyzPending.fileName, rows: xyzPending.rows.length.toLocaleString(), columns: xyzPending.columns.length })}</div>
+            {xyzPending.waiting && <div style={{ color: "var(--color-text-muted)" }}>{tr("Next: {names}", { names: waitingNames(xyzPending).join(", ") })}</div>}{/* #5666 */}
             {[
               ["X", "xCol"], ["Y", "yCol"], [tr("Value"), "valueCol"], [tr("Z / elevation (optional)"), "zCol"],
             ].map(([label, key]) => (
@@ -2772,7 +2778,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
               <button className="gs-btn" style={{ flex: 1 }} onClick={() => confirmImportXYZ()} disabled={!!xyzPending.streaming}>
                 {xyzPending.streaming ? <Loader2 size={14} className="spin" /> : <Upload size={14} />}{" "}{xyzPending.streaming ? tr("Reading…") : tr("Import")}</button>
-              <button className="gs-btn" style={{ width: 90 }} onClick={() => { setXyzPending(null); setXyzError(null); setError(null); /* TASKS.csv #3442 (3) — a cancelled picker's message goes with it, not under the next file's picker */ }}>{tr("Cancel")}</button>
+              <button className="gs-btn" style={{ width: 90 }} onClick={() => { setXyzPending(nextPick); setXyzError(null); setError(null); /* TASKS.csv #3442 (3) — a cancelled picker's message goes with it, not under the next file's picker */ }}>{tr("Cancel")}</button>
             </div>
           </div>
         )}

@@ -2823,7 +2823,6 @@
   ", {n} row(s) without numbers skipped": ", se omitieron {n} fila(s) sin números",
   "Block size inferred from centroid spacing: {v} — check it matches the model.": "Tamaño de bloque inferido del espaciamiento de centroides: {v} — verifique que coincida con el modelo.",
   "Imported \"{fileName}\": {msgs}{v}": "Se importó \"{fileName}\": {msgs}{v}",
-  "Opened the column picker for \"{name}\". Import it, then drop the other {v} file(s) one at a time — .xyz files need their columns picked individually.": "Se abrió el selector de columnas para \"{name}\". Impórtelo y luego suelte los otros {v} archivo(s) de a uno — los archivos .xyz necesitan elegir sus columnas individualmente.",
   "Point cloud (CSV)": "Nube de puntos (CSV)",
   "Import a CSV point cloud (x, y, z, value): mag, IP, gravity, radiometrics or any point-sampled survey. It shows with the drillholes in 3D (the \"Geophysics points\" layer).": "Importe una nube de puntos CSV (x, y, z, valor): mag, IP, gravedad, radiometría o cualquier levantamiento muestreado por puntos. Se muestra con los sondajes en 3D (la capa \"Puntos de geofísica\").",
   "Same as project — {crs} (longitude/latitude columns: WGS 84)": "Igual que el proyecto — {crs} (columnas de longitud/latitud: WGS 84)",
@@ -17552,5 +17551,6 @@
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "Revise las columnas que GeoStrix adivinó; los tamaños en «inferir» se toman del espaciado entre centroides.",
   "full": "completo",
   "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fusionar sirve para leyes y densidades; no tiene sentido para atributos codificados, como un tipo de roca numérico.",
+  "Next: {names}": "Siguiente: {names}",
   "{n} blocks: smallest filled share used.": "{n} bloques: se usa la menor fracción llena."
 }
