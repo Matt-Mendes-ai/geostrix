@@ -3,6 +3,7 @@
 // startup bundle. pitShell.js re-exports them, so the pit tools and the workers are unchanged.
 import { suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #2962 — the shared rule (#3004)
 import { holeTypeColumn } from "./holeType.js"; // TASKS.csv #3551
+import { planMetres, planInDegrees } from "./planFrame.js"; // TASKS.csv #5569
 
 // TASKS.csv #1353 (review #1352, Silvertip) — with no terrain the pit took ONE flat ground at the top of the highest block,
 // above every collar: 100-140 m of air was costed as waste and a paying Zn pit came out empty. The collars are surveyed points on
@@ -23,13 +24,14 @@ const UG_SEEN = new WeakMap(), NO_SURVEY = {}, NO_CELL = [];
 // The upward and stacked counts are still over every other collar, so an untyped underground mine (#2217) is called one as before.
 export function collarsLookUnderground(collars, survey) {
   const a = collars || NO_SURVEY, b = survey || NO_SURVEY;
-  if (typeof a === "object") { const m = UG_SEEN.get(a); if (m?.has(b)) return { ...m.get(b) }; }
+  const deg = planInDegrees(); // #5569: the same arrays asked as degrees are another question
+  if (typeof a === "object") { const hit = UG_SEEN.get(a)?.get(b); if (hit?.deg === deg) return { ...hit.r }; }
   const typed = Array.isArray(collars) ? collars.filter(typedUnderground) : [];
   const rest = typed.length ? collars.filter((c) => !typedUnderground(c)) : collars;
   const keep = typed.length ? new Set(rest.map((c) => c?.hole_id)) : null, sv = keep ? (survey || []).filter((s) => keep.has(s?.hole_id)) : survey || [];
   const r = typed.length && rest.length < 3 ? { underground: true, upward: 0, stacked: 0 } : lookUnderground(rest, sv);
   r.typed = typed.length;
-  if (typeof a === "object") { let m = UG_SEEN.get(a); if (!m) UG_SEEN.set(a, (m = new Map())); if (m.size > 4) m.clear(); m.set(b, r); }
+  if (typeof a === "object") { let m = UG_SEEN.get(a); if (!m) UG_SEEN.set(a, (m = new Map())); if (m.size > 4) m.clear(); m.set(b, { deg, r }); }
   return { ...r };
 }
 function lookUnderground(collars, survey) {
@@ -40,7 +42,7 @@ function lookUnderground(collars, survey) {
   // 0) is no evidence of collars stacked on mine levels: a 0 m twin 2.5 m from a surveyed collar made a small surface project 'underground'
   // (and the Elev offer, the pit and the solver then refused the ground)
   const suspect = suspectOf(collars);
-  const pts = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z) && !c.zSuspect && !(c.hole_id != null && suspect.has(c.hole_id)) && !(c.zAssumed && c.zAssumed !== "terrain"));
+  const pts = (planMetres(collars)?.rows || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z) && !c.zSuspect && !(c.hole_id != null && suspect.has(c.hole_id)) && !(c.zAssumed && c.zAssumed !== "terrain")); // #5569
   const cells = new Map(), key = (i, j) => i * 67108864 + j;
   let stacked = 0;
   for (const c of pts) {
@@ -94,11 +96,12 @@ export function undergroundCollars(collars, survey) {
   if (!Array.isArray(collars) || !collars.length) return NO_IDS;
   const b = survey || NO_SURVEY;
   let m = UGC_SEEN.get(collars);
-  if (m?.has(b)) return m.get(b);
+  const deg = planInDegrees(), hit = m?.get(b);
+  if (hit?.deg === deg) return hit.r;
   const r = findUnderground(collars, survey || []);
   if (!m) UGC_SEEN.set(collars, (m = new Map()));
   if (m.size > 4) m.clear();
-  m.set(b, r);
+  m.set(b, { deg, r });
   return r;
 }
 function findUnderground(collars, survey) {
@@ -115,9 +118,10 @@ function findUnderground(collars, survey) {
     const d0 = Number.isFinite(c.dip) ? c.dip : first.get(c.hole_id)?.dip;
     if (typedUnderground(c)) { ids.set(c.hole_id, "type"); typed++; } else if (d0 < 0) { ids.set(c.hole_id, "upward"); upward++; }
   }
-  const up = collars.filter((c) => ids.get(c?.hole_id) === "upward" && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z));
+  const plan = planMetres(collars)?.rows || []; // #5569
+  const up = plan.filter((c) => ids.get(c?.hole_id) === "upward" && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z));
   const suspect = suspectOf(collars);
-  const pts = collars.filter((c) => c?.hole_id != null && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z) && !c.zSuspect && !suspect.has(c.hole_id) && !(c.zAssumed && c.zAssumed !== "terrain"));
+  const pts = plan.filter((c) => c?.hole_id != null && Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.z) && !c.zSuspect && !suspect.has(c.hole_id) && !(c.zAssumed && c.zAssumed !== "terrain"));
   const startDip = (c) => (Number.isFinite(c.dip) ? c.dip : first.get(c.hole_id)?.dip);
   const flat = pts.filter((c) => { const d = startDip(c); return Number.isFinite(d) && d < FLAT_DIP; });
   if (flat.length) {

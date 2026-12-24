@@ -51,6 +51,8 @@ import { rasterOverlaps } from "./rasterOverlap.js"; // TASKS.csv #4176
 import { attachTo, newDcipLineId, mergeSavedLine } from "./dcipBind.js"; // TASKS.csv #4816
 import { applyHolePatches } from "./drillPlanner/plannedPatches.js"; // TASKS.csv #5170
 import { setUnitsProject } from "./metreUnits.js"; // TASKS.csv #5334
+import { isGeographicCrs } from "./crsDefs.js"; // TASKS.csv #5569
+import { setPlanInDegrees } from "./planFrame.js"; // TASKS.csv #5569
 import { freeProjectName } from "./freeProjectName.js"; // TASKS.csv #5540
 
 const StoreContext = createContext(null);
@@ -1380,6 +1382,7 @@ export function StoreProvider({ children }) {
   // switches: the counter above moves on every switch too, so a result whose tab was left and shown again was dropped as if its project had gone
   const projectKeyRef = useRef(null);
   if (!projectKeyRef.current) { projectKeyRef.current = newProjectKey(); setColourProject(projectKeyRef.current); } // #5538
+  setPlanInDegrees(!!project.epsg && project.crsSet !== false && !project.localGrid && isGeographicCrs(project.epsg)); // TASKS.csv #5569 — before anything below renders
   const tabKeysRef = useRef(new Map()); // tab id -> its project's key (the shown tab's is set after each render, below)
   const bindRef = useRef(null); // TASKS.csv #5487 — the writers of the shown project (lib/boundWriters.js)
   const restoreKeyRef = useRef(null); // a tab coming forward keeps its key: set just before its payload is loaded
