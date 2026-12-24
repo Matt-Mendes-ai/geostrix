@@ -26,7 +26,7 @@ test("Estimation: the default is the closed grade shell; a picked volume wins; '
 test("Grade-tonnage: the same default, inside the element's grade shell for an unrestricted model; a pick or the switch turns it off", () => {
   const g = rd("components/GradeTonnageModal.jsx");
   assert.match(g, /const \[solidPick, setSolidPick\] = useState\(null\);/);
-  assert.match(g, /const solidId = solidPick \?\? \(shellCmp \? shellCmp\.id : ""\);/);
+  assert.match(g, /const solidId = solidPick \?\? \(shellCmp && !shellCmp\.notByDefault [^?]*\? shellCmp\.id : ""\);/);
   assert.match(g, /const insideByDefault = solidPick == null && !!shellCmp && !!solid;/);
   assert.match(g, /<input type="checkbox" checked onChange=\{\(\) => setSolidPick\(""\)\} \/>\{tr\("Report inside the grade shell by default"\)\}/);
   assert.ok(g.indexOf("const shellCmp = useMemo") < g.indexOf("const solidId ="));
