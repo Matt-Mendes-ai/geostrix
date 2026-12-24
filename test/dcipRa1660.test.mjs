@@ -13,8 +13,10 @@ test("a 2D line with Vp and I in mA (said in the header block) gets the right re
   const r = parseDcipWhitespaceText(t);
   const rho = Number(r.rows[0].RHO);
   assert.ok(Math.abs(rho - apparentResistivity(0, 25, 50, 75, 100, 2)) < 1e-9, String(rho));
-  // no word on units, but 2000 is milliamps by size
-  const r2 = parseDcipWhitespaceText("C1_X C2_X P1_X P2_X Vp I\n0 25 50 75 100 2000\n");
+  // no word on units: not guessed from the size (#5499); the same values once mA is given
+  const bare = "C1_X C2_X P1_X P2_X Vp I\n0 25 50 75 100 2000\n";
+  assert.ok(parseDcipWhitespaceText(bare).needsCurrentUnit);
+  const r2 = parseDcipWhitespaceText(bare, { currentUnit: "mA" });
   assert.ok(Math.abs(Number(r2.rows[0].RHO) - rho) < 1e-9);
 });
 

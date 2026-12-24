@@ -29,7 +29,8 @@ test("#1326 a Geosoft .xyz still reads as it did", () => {
 });
 const ipg = ["GEOSOFT IP SYSTEM - POLE-DIPOLE DATA   06-08-10", "LINE:10050N ARRAY:PLDP DIPOLE:50 UNITS:M", "      T1X      T2X      R1X      R2X       Vp        I       SP       Mx       SD", "   6900.0        *   6800.0   6850.0   4318.8      0.5       14      4.8      0.0", "   6900.0        *   6750.0   6800.0  1303.65      0.5        2      5.3      0.0"].join("\n");
 test("#1326 an IP file with Vp and I and no resistivity: computed, matching the contractor's", () => {
-  const t = parseDcipWhitespaceText(ipg);
+  assert.ok(parseDcipWhitespaceText(ipg).needsCurrentUnit); // #5499 — this file names no current unit: asked
+  const t = parseDcipWhitespaceText(ipg, { currentUnit: "A" });
   const m = guessDcipColumns(t.headers);
   assert.equal(m.rho, "RHO");
   const p = parseDcipRows(t.rows, m);

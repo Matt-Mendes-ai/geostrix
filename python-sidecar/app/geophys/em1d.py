@@ -256,6 +256,18 @@ def invert_batch(sv, d, sd, thick, m_ref=None, alpha=ALPHA, max_iter=15, smooth=
     for k, name in enumerate(keys):
         if name == "h":
             glo[:, k] = np.maximum(glo[:, k], 1.0)  # the system stays above the ground
+    # TASKS.csv #5501 — a height / rz being solved for keeps the receiver (h + rz) out of the ground
+    ih, ir = (keys.index(k) if k in keys else None for k in ("h", "rz"))
+    fixed = {k: np.broadcast_to(np.asarray(getattr(sv, "system", {}).get(k, 0.0), float), (S,)) for k in ("h", "rz")} if K else None
+
+    def above(xx, rows):
+        h = xx[:, N + ih] if ih is not None else fixed["h"][rows]
+        if ir is not None:
+            xx[:, N + ir] = np.maximum(xx[:, N + ir], -h)
+        elif ih is not None:
+            xx[:, N + ih] = np.maximum(h, -fixed["rz"][rows])
+        return xx
+
     ok = np.isfinite(d) & np.isfinite(sd) & (sd > 0) & ((d > 0) if logd else True)
     if logd:
         dd = np.where(ok, np.log(np.where(ok, d, 1.0)), 0.0)
@@ -375,6 +387,8 @@ def invert_batch(sv, d, sd, thick, m_ref=None, alpha=ALPHA, max_iter=15, smooth=
                 break
             idx = np.flatnonzero(todo)
             xt = np.clip(x[idx] + t[idx][:, None] * step[idx], lo[idx], hi[idx])
+            if K:
+                xt = above(xt, idx)
             pt = F(xt[:, :N], rows=idx, gg=xt[:, N:] if K else None)
             phi = (((dd[idx] - pt) * w[idx]) ** 2).sum(1) + _penalty(xt, idx)
             good = phi < phi0[idx]
@@ -430,6 +444,7 @@ def invert_batch(sv, d, sd, thick, m_ref=None, alpha=ALPHA, max_iter=15, smooth=
     bad = ~ok.any(1)
     m[bad] = np.nan
     chi[bad] = np.nan
+    pred[bad] = np.nan  # TASKS.csv #5502 — no model, no predicted curve (it was the starting half-space's)
     if info:
         out_info["sd"][bad] = np.nan
         for name in keys:
