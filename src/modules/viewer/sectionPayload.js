@@ -136,6 +136,7 @@ export function makeSectionPayload(c) {
     });
 
     const { intervals, points, below = [] } = layerPrimitivesFor(holeIds, scope); // #525 — shared with the level plan
+    let assayWhole = [];
 
     const planes = [];
     if (scope.layerKeys != null ? scope.layerKeys.includes("structure") : layerVisible.structure) {
@@ -167,6 +168,10 @@ export function makeSectionPayload(c) {
       const clip = (holeId, from, to) => (runsOf.get(holeId) || []).map(([r0, r1]) => [Math.max(from, r0), Math.min(to, r1)]).filter(([f, t]) => t - f > 1e-6);
       const kept = intervals.flatMap((iv) => clip(iv.hole_id, iv.from, iv.to).map(([f, t]) => ({ ...iv, from: f, to: t })));
       intervals.length = 0; intervals.push(...kept);
+      // TASKS.csv #5691 — the whole log of each hole the buffer cuts an assay of, for the intercepts (the bars below are clipped)
+      const logged = [...points, ...below].filter((pt) => pt.assay);
+      const cutHoles = new Set(logged.filter((pt) => !(runsOf.get(pt.hole_id) || []).some(([r0, r1]) => pt.assay.from >= r0 - 1e-6 && pt.assay.to <= r1 + 1e-6)).map((pt) => pt.hole_id));
+      assayWhole = logged.filter((pt) => cutHoles.has(pt.hole_id));
       const keptPts = points.flatMap((pt) => {
         if (pt.assay) return clipAssayToRuns(pt, runsOf.get(pt.hole_id));
         return mdInRuns(pt.md, runsOf.get(pt.hole_id)) ? [pt] : [];
@@ -190,7 +195,7 @@ export function makeSectionPayload(c) {
         custom: { layers: barLanes(customLayers, customVisible, layerStyles), styles: layerStyles }, // #4008 — shown in 3D, as the 3D view's lanes after the minerals
         assay: { on: !!layerStyles?.assay?.bars && points.some((p) => p.assay), rows: assays, syms: assayDisplayElements, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), hue: (s) => assayHue(s, assayElements), shown: (s) => assayShownUnit(assays, s, assayElements?.find((e) => e.symbol === s)?.unit, project?.displayUnits) /* #5679 */ } });
     })();
-    if (barSets.assayLanes) { const looked = withAssayBarLook(points, barSets.assayLanes); points.length = 0; points.push(...looked); }
+    if (barSets.assayLanes) { assayWhole = assayWhole.filter((pt) => barSets.assayLanes[pt.assay.sym]); const looked = withAssayBarLook(points, barSets.assayLanes); points.length = 0; points.push(...looked); }
 
     // User request (TASKS.csv #112): "Will need an elevation profile on the cross section from SRTM."
     // Samples the loaded terrain surface at regular steps along the section line (same
@@ -320,7 +325,7 @@ export function makeSectionPayload(c) {
     }) : null;
     // TASKS.csv #5356 — the numeric logs that can stand as numbers beside the holes, and the chosen ones' values
     const numbers = numberLogsFor({ keys: scope.numberKeys || [], holeIds, layers, customLayers, assays, assayElements, isRowVisible, assayShown: (r) => !isMarkedQcRow(r) && assayRowShown(r) });
-    return { compare, azimuth, holes, intervals, points, numberChoices: numbers.choices, numberLogs: numbers.logs, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
+    return { compare, azimuth, holes, intervals, points, numberChoices: numbers.choices, numberLogs: numbers.logs, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, assayWhole /* #5691 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
 }

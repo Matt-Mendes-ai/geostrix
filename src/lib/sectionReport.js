@@ -65,13 +65,13 @@ export function densify(pts, step = 12) {
 // TASKS.csv #5669 — the intercepts of the figure: Best intercepts' rule (lib/geochem.js computeBestIntercepts, through sectionIntercepts) with what
 // Best intercepts is set to ({ sym, cutoff, includeCutoff, dilution, minLength, cutoffs } — none: its opening values, the P90 and 2 m), for one
 // element, every intercept, best (grade x length) first, each with the 'including' runs inside it at the second cut-off
-export function reportIntercepts(points, rule = null) {
+export function reportIntercepts(points, rule = null, holes = null) {
   const drawn = [...new Set((points || []).filter((p) => p?.assay && !p.assay.pxrf).map((p) => p.assay.sym))];
   const sym = drawn.includes(rule?.sym) ? rule.sym : drawn[0];
   if (!sym) return null;
   const mine = points.filter((p) => p.assay?.sym === sym);
   const own = rule?.sym === sym ? rule.cutoff : rule?.cutoffs?.[sym];
-  const opts = { dilution: rule?.dilution ?? 2, minLength: rule?.minLength ?? 0, top: Infinity };
+  const opts = { dilution: rule?.dilution ?? 2, minLength: rule?.minLength ?? 0, top: Infinity, holes };
   const rows = sectionIntercepts(mine, { ...opts, cutoffs: { [sym]: own } });
   if (!rows.length) return null;
   const inc = rule?.sym === sym ? Number(rule.includeCutoff) : NaN;
