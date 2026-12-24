@@ -41,7 +41,7 @@ test("the face mesh re-sorted back to front: the quad farthest from the camera f
 
 test("wiring: the bands and the sort in the view; a large model's mesh serves every opacity", () => {
   const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(v, /\{ boundaries: bigModel && model\.colorMode === "discrete", classOf: voxelBands\(model\) \}/);
+  assert.match(v, /\{ boundaries: bigModel && model\.colorMode === "discrete", classOf: voxelBands\(model\), maxBytes: bigTransparent \? Infinity : FACE_BUDGET_BYTES/);
   assert.match(v, /if \(bigFaces\) faceLook\(prev, op\); else prev\.material\.opacity = op;/);
   assert.match(v, /voxelGeometryUnchanged\(prev\.userData\.srcModel, model, bigFaces\)/);
   const sort = fs.readFileSync(new URL("../src/lib/viewer/voxelSort.js", import.meta.url), "utf8"); // the frame loop's sort moved there, #4776

@@ -14,6 +14,7 @@ import { isTargetModel } from "../../lib/targetModel.js"; // TASKS.csv #1832
 import { modelListName } from "../../lib/modelListName.js"; // TASKS.csv #1839
 import { distinctValues } from "../../lib/layers.js";
 import { chipLook } from "../../lib/viewer/modelHelpers.js";
+import { pickColour } from "../../lib/pickColour.js"; // TASKS.csv #5636
 import { lazyModal } from "../../lib/lazyModal.jsx";
 import { t as tr, fmtNum } from "../../lib/i18n.js";
 import { mineralBarColour } from "../../lib/traceBarsData.js"; // TASKS.csv #3943
@@ -31,7 +32,7 @@ const valueUnit = (m) => (m?.params?.unit && m.params.unit !== "index" ? m.param
 // categoryFilter/legendOverride/_src data #63 already introduced for the full LayerInspector modal.
 // Deliberately terser than that modal (chips instead of rows with color pickers/labels/counts) since
 // the point of this view is a quick glance + quick toggle, not the full editing surface.
-export function LayerQuickPanel({ rows, meta, layerKey, categoryFilter, onToggleCategory, onIsolate, onRemoveSource, numericSym, onNumericSymChange, colorOf, labelOf, style, onStyle, customBars = null }) {
+export function LayerQuickPanel({ rows, meta, layerKey, categoryFilter, onToggleCategory, onIsolate, onRemoveSource, numericSym, onNumericSymChange, colorOf, labelOf, style, onStyle, customBars = null, onColor = null }) {
   const categories = meta.numeric ? [] : distinctValues(rows);
   const sources = (() => {
     const counts = new Map();
@@ -63,7 +64,8 @@ export function LayerQuickPanel({ rows, meta, layerKey, categoryFilter, onToggle
                   color: hidden ? "var(--color-text-disabled)" : "var(--color-text)", background: hidden ? "transparent" : "var(--color-divider)",
                 }}
               >
-                <span style={{ width: 7, height: 7, borderRadius: "50%", background: color, flexShrink: 0, opacity: hidden ? 0.35 : 1 }} />
+                {onColor && !style?.color && !style?.colourBy /* #5636 — the dot, with room round it, opens the colour box */ ? <span data-chip-colour="" role="button" tabIndex={0} onKeyDown={activateOnKey} title={tr("Colour")} aria-label={tr("Colour of {name}", { name: lbl })} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); pickColour(color, (c) => onColor(value, c), { x: r.left, y: r.bottom }); }} style={{ padding: 3, margin: -3, display: "inline-flex", flexShrink: 0 }}><span style={{ width: 9, height: 9, borderRadius: "50%", background: color, opacity: hidden ? 0.35 : 1 }} /></span>
+                  : <span style={{ width: 7, height: 7, borderRadius: "50%", background: color, flexShrink: 0, opacity: hidden ? 0.35 : 1 }} />}
                 {lbl} <span style={{ color: "var(--color-text-muted)" }}>{count}</span>
               </span>
             );

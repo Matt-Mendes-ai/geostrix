@@ -187,7 +187,7 @@ import { sceneVertsToWorldFlat, TYPED_MIN_VERTICES } from "../lib/meshFlat.js"; 
 import { useSculpt } from "../lib/useSculpt.js"; // TASKS.csv #145 — manual surface editing
 // TASKS.csv #142 — numeric (grade-shell) implicit model: composites/assays -> dense IDW grid -> marching cubes
 import { NUMERIC_CELL_DEFAULT, GRADE_SHELL_SEARCH_DEFAULT, GRADE_SHELL_BLOCK_BUDGET } from "../lib/estimationConsts.js"; // SUPPORT_*: TASKS.csv #91/#92; budget: #625; estimationConsts: #3961
-import { rectilinearGrid, buildExposedFaces, voxelBands } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
+import { rectilinearGrid, buildExposedFaces, voxelBands, FACE_BUDGET_BYTES } from "../lib/voxelFaces.js"; // TASKS.csv #793; voxelBands: #3354
 // TASKS.csv #693 — the 3D Modelling tool panes, loaded the first time one of them is opened
 const SurfaceMappingPanel = retryLazy(() => import("../components/SurfaceMappingPanel.jsx")); // TASKS.csv #820 — the Surface Geology tab
 const MODELLING_PANES = new Set(["mapmodel", "settings", "gradeEst", "explicit", "mcodes", "groups", "correlation", "geoml", "implicit", "stack", "structural", "alteration", "vein", "shell", "faults" /* #4006 */]);
@@ -4461,7 +4461,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       const bigModel = cells.length > TRANSPARENT_BOX_LIMIT, bigTransparent = opacity < 1 && bigModel; // #904; bigModel: #3354
       if ((opacity >= 1 || bigTransparent) && !sliceOn) {
         const G = voxelGridOf(model);
-        const fm = G ? buildExposedFaces(cells, G, { x: ox, y: oy, z: oz }, makeVoxelColorResolverRGB(model), { boundaries: bigModel && model.colorMode === "discrete", classOf: voxelBands(model) }) : null; // #3354: classOf; opaque too
+        const fm = G ? buildExposedFaces(cells, G, { x: ox, y: oy, z: oz }, makeVoxelColorResolverRGB(model), { boundaries: bigModel && model.colorMode === "discrete", classOf: voxelBands(model), maxBytes: bigTransparent ? Infinity : FACE_BUDGET_BYTES /* #5640; a big transparent one has no box look */ }) : null; // #3354: classOf; opaque too
         if (fm) {
           const g = new THREE.BufferGeometry();
           g.setAttribute("position", new THREE.BufferAttribute(fm.positions, 3));
@@ -5012,7 +5012,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         input={isGeophys ? null : <input ref={setInputRef(key)} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => { const f = groupShapefileParts(Array.from(e.target.files)).files[0]; if (f) openImportModal(f, key); e.target.value = ""; }} />}
       >
         <LayerQuickPanel rows={layers[key] || []} meta={meta} layerKey={key} categoryFilter={categoryFilter[key] || new Set()} colorOf={effectiveColor} labelOf={effectiveLabel}
-          onToggleCategory={(v) => toggleCategory(key, v)} onIsolate={(v) => isolateCategory(key, v)} onRemoveSource={(src) => removeLayerSource(key, src)}
+          onToggleCategory={(v) => toggleCategory(key, v)} onColor={(v, c) => setLegendColor(key, v, c)} onIsolate={(v) => isolateCategory(key, v)} onRemoveSource={(src) => removeLayerSource(key, src)}
           numericSym={numericSymbology[key]} style={layerStyles[key]} onStyle={(p) => setLayerStyle(key, styleKindFor(key) || "point", p)}
           customBars={key === "mnlgy" ? { layers: customLayers, styles: layerStyles, set: (id, bar) => setLayerStyle(`custom:${id}`, "interval", { bar: bar || null }), setFields: (id, barFields, kind) => setLayerStyle(`custom:${id}`, kind || "point", { barFields }) } : null} /* #4008; #4196 */
           onNumericSymChange={(next) => setNumericSymbology((p) => { const n = { ...p }; if (next) n[key] = next; else delete n[key]; return n; })} />
@@ -6429,6 +6429,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             camSignalRef={figureOverlaySignalRef}
             openKey={viewerUiStateSeq} /* #3280 (1) */
             onConfig={setFigureOverlay} /* #3398 — the legend's collapse and folds, saved with the view */
+            recolour={{ layers, styles: layerStyles, labelOf: effectiveLabel, colorOf: effectiveColor, set: setLegendColor }} /* #5636 */
           />
         )}
         {/* TASKS.csv #294 — the fresh-project empty state. This used to be a single grey line

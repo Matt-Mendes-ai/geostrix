@@ -95,7 +95,11 @@ export function voxelBands(model, maxBands = 12) {
   return (v) => { let lo = 0, hi = sv.length - 1, k = 0; while (lo <= hi) { const m = (lo + hi) >> 1; if (v >= sv[m]) { k = m; lo = m + 1; } else hi = m - 1; } return Math.floor(k / per); }; // the discrete rule: the last stop at or below
 }
 
-export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e6, boundaries = false, classOf = null } = {}) {
+// TASKS.csv #5640 — a face of the mesh takes 168 bytes (4 corners of position, normal and colour, 6 indices), an instanced box 76 (matrix and
+// colour): a 48-cubed chequerboard was 55.7 MB as faces, 4.2 MB as boxes. maxBytes: over it, AND where boxes would take less, null (the caller
+// then instances, the same picture for an opaque model). A solid model stays a mesh at any size: its faces are few beside its cells.
+export const FACE_BYTES = 168, BOX_BYTES = 76, FACE_BUDGET_BYTES = 32e6;
+export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e6, boundaries = false, classOf = null, maxBytes = Infinity } = {}) {
   if (!cells.length || !grid) return null;
   const nx = grid.ex.length - 1, ny = grid.ey.length - 1, nz = grid.ez.length - 1;
   if (nx * ny * nz > maxGrid) return null;
@@ -142,6 +146,7 @@ export function buildExposedFaces(cells, grid, origin, colorRGB, { maxGrid = 64e
     for (let f = 0; f < 6; f++) if (!hidden(q + off[f], v, f)) { m |= 1 << f; faces++; }
     M[t] = m;
   }
+  if (faces * FACE_BYTES > maxBytes && n * BOX_BYTES < faces * FACE_BYTES) return null; // #5640 — counted before anything is allocated
   const positions = new Float32Array(faces * 12), normals = new Float32Array(faces * 12), colors = new Float32Array(faces * 12);
   const indices = new Uint32Array(faces * 6);
   const { ex, ey, ez } = grid;

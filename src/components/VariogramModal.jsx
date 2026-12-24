@@ -27,7 +27,8 @@ import { describeError, runFailure } from "../lib/describeError.js"; // TASKS.cs
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { cleanTrend, trendBasis } from "../lib/trend.js"; // TASKS.csv #2424 — the block-estimation trend's plane
-import { surfaceElevation, flattenOnSurface } from "../lib/flattenOnSurface.js"; // TASKS.csv #2710 — pairs below a modelled contact
+import { flattenOnSurface } from "../lib/flattenOnSurface.js"; // TASKS.csv #2710 — pairs below a modelled contact
+import { heightsOfSurface, heightsOfGround } from "../lib/estimationHeights.js"; // #5578 — the same heights as Grade estimation
 import { terrainGroundAt } from "../lib/viewer/geomath.js"; // TASKS.csv #5543
 import { surfaceOptionLabels } from "../lib/viewer/surfaceLabels.js"; // #2710 — repeated surface names told apart
 import { arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
@@ -132,9 +133,9 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
   const [planeKind, setPlaneKind] = useState("auto"); // "auto" (the trend if one is set for block estimation, else horizontal) | "horizontal"
   const [planeHalf, setPlaneHalf] = useState("");
   const planeChoice = (kind) => {
-    if (kind === "ground" && terrain) return { normal: { x: 0, y: 0, z: 1 }, label: tr("below \"{name}\" (flattened)", { name: tr("Ground") }), from: kind, name: tr("Ground"), surface: terrain, zAt: () => (x, y) => terrainGroundAt(terrain, x, y) }; // #5543: a loaded terrain, as Grade estimation's 'Heights from'
+    if (kind === "ground" && terrain) return { normal: { x: 0, y: 0, z: 1 }, label: tr("below \"{name}\" (flattened)", { name: tr("Ground") }), from: kind, name: tr("Ground"), surface: terrain, zAt: () => heightsOfGround((x, y) => terrainGroundAt(terrain, x, y)) }; // #5543: a loaded terrain, as Grade estimation's 'Heights from'
     const sf = String(kind).startsWith("surface:") ? flatSurfaces.find((x) => `surface:${x.id}` === kind) : null;
-    if (sf) return { normal: { x: 0, y: 0, z: 1 }, label: tr("below \"{name}\" (flattened)", { name: flatLabels.get(sf.id) ?? sf.name }), from: kind, name: flatLabels.get(sf.id) ?? sf.name, surface: sf, zAt: () => surfaceElevation(sf.vertices, sf.indices) }; // #2710
+    if (sf) return { normal: { x: 0, y: 0, z: 1 }, label: tr("below \"{name}\" (flattened)", { name: flatLabels.get(sf.id) ?? sf.name }), from: kind, name: flatLabels.get(sf.id) ?? sf.name, surface: sf, zAt: () => heightsOfSurface(sf.vertices, sf.indices) }; // #2710
     return planeOf(kind === "horizontal" ? "horizontal" : "auto", estTrend);
   };
   const [model, setModel] = useState("spherical");
@@ -245,10 +246,10 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
           }
         }
         // TASKS.csv #2710 — below a surface: each composite's elevation becomes its depth below it, then the pairs are level within ± half
-        let vgPoints = tPoints, flatOutside = 0;
+        let vgPoints = tPoints, flatOutside = 0, flatFolded = 0;
         if (usePlane?.surface) {
           const fl = flatCache.current.get([tPoints, usePlane.surface], () => flattenOnSurface(tPoints, usePlane.zAt())).value; // #3061 — kept too
-          vgPoints = fl.points; flatOutside = fl.outside;
+          vgPoints = fl.points; flatOutside = fl.outside; flatFolded = fl.folded;
           if (vgPoints.length < 20) { setError(tr("Only {n} composites lie over \"{name}\": too few to pair below it.", { n: vgPoints.length, name: usePlane.name })); setRunning(false); done(); return; }
         }
         const direction = usePlane ? { plane: { normal: usePlane.normal, halfWidth: half } } : directional
@@ -260,7 +261,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
         if (fit && transform === "none" && fit.range > 0 && vg.maxReliableLag > 0 /* #4707 — no reliable lag: no anisotropy from it */) { const f = { range: fit.range, nugget: fit.nugget, sill: fit.sill, rSquared: fit.rSquared, lag, label: usePlane ? usePlane.label : "" }; const side = holeMode === "downhole" ? "downhole" : holeMode === "between" || usePlane ? "across" : null, at = { symbol, projectKey, population: populationOf() }; if (side) setKept((k) => keepAnisotropyFit(k, at, side, f)); } // #3080; by population: #4850
         setResult({
           projectKey, vg, fit, lag, suggested, capValue, domainLabel, spacing, nLagsUsed, fromSites: !!site, heights: usePlane?.surface ? { from: usePlane.from, print: heightsPrint(usePlane.from, { surfaces: generatedSurfaces, terrain }) } : null /* #5543 */, planeLagFrom, // #2221; planeLagFrom: #3015
-          nLagsTyped: nLags, plane: usePlane ? { label: usePlane.label, half, outside: flatOutside } : null, holeMode, compositeLength, medianSampleM: medianSampleLength(srcAssays, symbol), // #2424
+          nLagsTyped: nLags, plane: usePlane ? { label: usePlane.label, half, outside: flatOutside, folded: flatFolded } : null, holeMode, compositeLength, medianSampleM: medianSampleLength(srcAssays, symbol), // #2424
           nComposites: points.length, dropped, transform, model, tP95, tFloor, drift, // #1746; drift: #4964
           byDepthHoles: byDepth.holes, // #1843
           nIntervals: intervals.length, unsampled: uns.params(filled), // #2417
@@ -471,6 +472,7 @@ export default function VariogramModal({ assays: assaysAll, assayElements, layer
               {result.byDepthHoles > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr(result.byDepthHoles === 1 ? "One hole has no collar or trace: its composites are paired by their depths down the hole, which is all Downhole only needs." : "{n} holes have no collar or trace: their composites are paired by their depths down each hole, which is all Downhole only needs.", { n: result.byDepthHoles })}</div>}{/* #1843 */}
               {result.plane && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("Pairs in the plane {p}, every azimuth, within ± {w} m across it.", { p: result.plane.label, w: result.plane.half })}</div>}{/* #2424 */}
               {result.plane?.outside > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("{n} composites lie outside the surface's footprint and are left out.", { n: result.plane.outside.toLocaleString() })}</div>}{/* #2710 */}
+              {result.plane?.folded > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("{n} composites under a fold are left out.", { n: result.plane.folded.toLocaleString() })}</div>}{/* #5578 */}
               {result.nLagsUsed !== result.nLagsTyped && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{tr("{n} lags drawn, out to {max} m, to reach the farthest drill site ({typed} typed).", { n: result.nLagsUsed, max: Math.round(result.nLagsUsed * result.lag), typed: result.nLagsTyped })}</div>}{/* #2424: the lag count actually used (#2221) */}
               {result.holeMode === "downhole" && result.fit?.nuggetRatio >= 0.95 && result.medianSampleM > 0 && result.medianSampleM < 0.75 * result.compositeLength && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45 }}>{tr("Composites as long as the samples (typically {s} m) may show the short range: on {c} m composites the downhole pairs are pure nugget.", { c: result.compositeLength, s: +result.medianSampleM.toFixed(2) })}</div>}{/* #2424 */}
               {result.unsampled?.unsampledFilledM != null && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{unsampledResultLine(result.unsampled, symbol)}</div>}{/* #2417 */}

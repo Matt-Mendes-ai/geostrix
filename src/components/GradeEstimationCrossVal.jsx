@@ -19,6 +19,8 @@ const sig = (v) => (v == null || !Number.isFinite(v) ? "—" : (Math.abs(v) < 5e
 export default function GradeEstimationCrossVal({ run, params, symbol, unit, method, epsg = null }) {
   const [state, setState] = useState(null); // null | { progress } | { result } | { error }
   const ac = useRef(null);
+  const [refit, setRefit] = useState(false); // TASKS.csv #5554 — off: one fit per hole is slow
+  const canRefit = run?.opts?.method === "ok" && !!run.opts.variogram?.fitted; // only the run's own fit can be done again
   useEffect(() => { setState(null); return () => ac.current?.abort(); }, [run]); // a new run: a new check
   if (!run?.points?.length) return null;
   const go = async () => {
@@ -26,9 +28,9 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
     const c = new AbortController(); ac.current = c;
     setState({ progress: 0 });
     try {
-      const r = await runEstimation("crossval", run.points, run.opts, { onProgress: (f) => setState({ progress: f }), signal: c.signal });
+      const r = await runEstimation("crossval", run.points, canRefit && refit ? { ...run.opts, refitVariogram: true } : run.opts, { onProgress: (f) => setState({ progress: f }), signal: c.signal });
       if (run.back) for (const a of [r.actual, r.estimate]) for (let i = 0; i < a.length; i++) a[i] = run.back(a[i]); // #1741 — a log10 run, back in data units
-      setState({ result: { ...r, ...crossValStats(r.actual, r.estimate), averageRmse: crossValStats(r.actual, r.average).rmse } }); // #5382: the average is in data units already
+      setState({ refitted: canRefit && refit, result: { ...r, ...crossValStats(r.actual, r.estimate), averageRmse: crossValStats(r.actual, r.average).rmse } }); // #5382: the average is in data units already
     } catch (e) {
       if (!e.cancelled) setState({ error: describeError(runFailure(tr("Hole-out check failed."), e)) });
     }
@@ -39,7 +41,7 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
     const stamp = stampLines({ tool: "Grade estimation hole-out check", version: APP_VERSION, epsg, params: [
       `Element: ${symbol} (${gradeUnitLabel(symbol, unit)}) | method ${method} | each hole's composites estimated from the other holes with the run's settings`,
       `${r.n} of ${r.totalPoints} composites, ${r.holesScored} of ${r.totalHoles} holes scored${r.capped ? " (a stable sample)" : ""}${r.skipped ? `; checked but not estimated: composites ${r.skipped}, whole holes ${r.holesNoEstimate}` : ""} | mean error ${sig(r.meanError)} | RMSE ${sig(r.rmse)} (the plain average of the other holes: ${sig(r.averageRmse)}) | correlation ${sig(r.correlation)}`,
-      ...crossValSettings(run, params), // #5481
+      ...crossValSettings(state.refitted ? { ...run, opts: { ...run.opts, refitVariogram: true } } : run, params, r.keptFit), // #5481, #5554
     ] });
     saveFile({ suggestedName: `${symbol}_${method}_hole_out.csv`.replace(/[^a-z0-9_.-]+/gi, "_"), filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(crossValRows(r, { symbol })), stamp) });
   };
@@ -66,8 +68,10 @@ export default function GradeEstimationCrossVal({ run, params, symbol, unit, met
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <button type="button" className="gs-btn gs-btn--sm" disabled={state?.progress != null} onClick={go}
           title={tr("Estimates each hole from the others with this run's settings, to compare variograms, methods and the plain average")}>{tr("Hole-out check")}</button>
+        {canRefit && <label title={tr("Without each tested hole: can take minutes.")} style={{ display: "flex", alignItems: "center", gap: 4 }}><input type="checkbox" checked={refit} disabled={state?.progress != null} onChange={(e) => { setRefit(e.target.checked); setState(null); }} />{tr("Per-hole refit")}</label>}{/* #5554 */}
         {state?.progress != null && <span>{Math.round(100 * state.progress)} %</span>}
-        {r && <span data-hole-out-line="">{line}{r.holesNoEstimate > 0 && <>{" · "}{tr("holes with no estimate: {k}", { k: r.holesNoEstimate })}</>}</span>}{/* #5481 */}
+        {state?.progress != null && <button type="button" className="gs-btn gs-btn--sm" onClick={() => { ac.current?.abort(); setState(null); }}>{tr("Cancel")}</button>}
+        {r && <span data-hole-out-line="" title={r.keptFit > 0 ? tr("full fit kept: {k} holes", { k: r.keptFit }) : undefined}>{line}{r.holesNoEstimate > 0 && <>{" · "}{tr("holes with no estimate: {k}", { k: r.holesNoEstimate })}</>}</span>}{/* #5481 */}
         {r?.n > 0 && <button type="button" className="gs-btn gs-btn--sm" onClick={exportCsv}><Download size={12} />{" "}{tr("CSV")}</button>}
         {state?.error && <span style={{ color: "var(--color-warn-text)" }}><ErrorDetails error={state.error} /></span>}
       </div>
