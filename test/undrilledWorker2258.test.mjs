@@ -43,7 +43,7 @@ test("the worker gives the result the main thread gave, with the collar ground b
 test("the pane runs it through the client, cancels on close, and shows the block count", () => {
   const p = fs.readFileSync("src/components/UndrilledZonesPane.jsx", "utf8");
   assert.ok(!/setTimeout\(\(\) => \{ \/\/ let the busy state paint/.test(p));
-  assert.match(p, /useEffect\(\(\) => \(\) => job\.current\?\.cancel\(\), \[\]\);/);
+  assert.match(p, /useProjectRun\(store, "undrilled\.pane"\)/); // #5486: the hook cancels on close (test/paneRuns5486.test.mjs)
   assert.match(p, /tr\("About \{n\} blocks in the unit's box at this size\."/);
   const c = fs.readFileSync("src/lib/undrilledZonesClient.js", "utf8");
   assert.match(c, /new Worker\(new URL\("\.\/undrilledZones\.worker\.js", import\.meta\.url\), \{ type: "module" \}\)/);

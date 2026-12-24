@@ -2,10 +2,12 @@
 // chosen distance from every drillhole, as a closed solid in the 3D view with the volumes. Maths in lib/undrilledZones.js.
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Crosshair } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
+import { useProjectRun } from "../lib/useProjectRun.js"; // TASKS.csv #5486
+import { noJob } from "../lib/projectJobs.js";
 import { desurveyHole, holeAttitudeAssumed } from "../lib/desurvey.js"; // holeAttitudeAssumed: #2097
 import { assayedSpans, cutTrace } from "../lib/assayedTraces.js"; // TASKS.csv #3345
 import { excludeQAQC } from "../lib/qaqc.js"; // #3345 — standards and blanks are not assays of the rock
@@ -41,14 +43,15 @@ const mm3 = (v) => (v >= 1e5 ? `${(v / 1e6).toFixed(2)} Mm³` : `${Math.round(v)
 // solids: [{ id, name, positions (world E, N, Z), indices }] (ViewerModule closedShellsForEstimation).
 // onAdd({ name, positions, indices, volumeM3, params, tip }) adds the zones as a closed solid.
 // TASKS.csv #1456 — the last result outlives the pane (as PitShellPane's does, #1341): "Plan a hole to here" opens the Planned
-// holes pane, and coming back should not mean measuring again
-let lastResult = null;
+// holes pane, and coming back should not mean measuring again. #5486: per project, with its run and message (useProjectRun)
 let runSeq = 0; // #4070 — numbers each run, for the Result step
 export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlanTo = null }) {
-  const { collars = [], survey = [], plannedHoles = [], desurveyMethod, terrain, assays = [] } = useStore(); // terrain: #1557; assays: #3345
+  const store = useStore();
+  const { collars = [], survey = [], plannedHoles = [], desurveyMethod, terrain, assays = [], startProjectJob /* #5486 */ } = store; // terrain: #1557; assays: #3345
+  const [kept, keep, now] = useProjectRun(store, "undrilled.pane"); // #5486
   // TASKS.csv #1732 (review #1645, Copley) — the restored result brings back the unit and settings it was made with: the unit read 'Modelled
   // unit...' and Find was disabled while the old result showed, so a re-run with planned holes did nothing
-  const was = lastResult?.inputs && solids.some((s) => s.id === lastResult.inputs.unitId) ? lastResult.inputs : null;
+  const was = kept.inputs && solids.some((s) => s.id === kept.inputs.unitId) ? kept.inputs : null;
   const [unitId, setUnitId] = useState(() => was?.unitId ?? "");
   // TASKS.csv #2452 (review #2325, WA uranium) — "Covered within" from the drilling: half the median drill-site spacing (sites 77 m apart ->
   // 40 m), not 25 m whatever the spacing (83 % of the 200 ppm sheet "not covered" on the WA grid, as one zone)
@@ -64,12 +67,10 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
   const spans = useMemo(() => (assayedOnly ? assayedSpans(excludeQAQC(assays)) : null), [assayedOnly, assays]);
   const [withPlanned, setWithPlanned] = useState(() => was?.withPlanned ?? false);
   const [minText, setMinText] = useState(() => was?.minText ?? "");
-  const [busy, setBusy] = useState(false);
-  const job = useRef(null); // #2258 — the worker run; a closed pane stops it
-  useEffect(() => () => job.current?.cancel(), []);
-  const [msg, setMsg] = useState(null);
-  const [result, setResultState] = useState(() => lastResult);
-  const setResult = (r) => { const k = r ? { ...r, runKey: r.runKey ?? ++runSeq } : r; lastResult = k; setResultState(k); }; // runKey: a new run opens the Result step (#4070)
+  const busy = !!kept.job; // #2258 — the worker run; closing the pane stops it
+  const msg = kept.msg ?? null, setMsg = (m) => keep({ msg: m });
+  const result = kept.result ?? null;
+  const setResult = (r) => keep({ result: r ? { ...r, runKey: r.runKey ?? ++runSeq } : r }); // runKey: a new run opens the Result step (#4070)
   const unit = solids.find((s) => s.id === unitId) || null;
   // TASKS.csv #1564 — closed solids first with their volumes (two 'Au > 1 ppm shell' could not be told apart), open meshes apart and
   // not selectable: Lawyers' 12 imported VLF isosurfaces were offered and each refused only after Run
@@ -117,7 +118,6 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
     if (!unit) return;
     const closed = isMeshClosed(unit.positions, unit.indices);
     if (!closed.closed) { setMsg({ ok: false, text: tr("\"{name}\" is not a closed solid ({n} open edges), so its inside is not defined.", { name: unit.name, n: closed.boundaryEdges }) + " " + tr(OPEN_ROUTE, { n: 1 }) }); return; }
-    setBusy(true); setMsg(null); setResult(null);
     // TASKS.csv #2258 — in a worker: the run froze the window 0.7 s on a 1.07 Mm³ shell (seconds near the 2 M block budget)
     const t = traces();
     // #1557 — blocks above the ground are not the unit: the terrain, else the ground between the collars (as the pit shell, #1353)
@@ -126,14 +126,15 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
     const onCollars = !terrain && !ug?.underground && collars.some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z));
     const args = { solid: { positions: unit.positions, indices: unit.indices }, traces: t.traces, coverM: Number(coverM), cellM: Number(cellText) > 0 ? Number(cellText) : own ? own.cellM : 0, cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */, insideOnly, minZoneM3: minText === "" ? null : Number(minText) || 0, minZoneBlocks: MIN_ZONE_BLOCKS /* #2256 — blank: under 8 blocks */ };
     const inputs = { unitId, coverM, cellText, cellZText, insideOnly, withPlanned, minText, assayedOnly /* #3345 */ }, unitName = unit.name;
-    job.current?.cancel();
+    now().job?.cancel();
     const j = runUndrilledZonesAsync(args, terrain ? { terrain } : onCollars ? { collars: collarsForGround(collars, survey) } : null); // #3582
-    job.current = j;
+    const pj = startProjectJob ? startProjectJob({ label: tr("Undrilled zones"), cancel: () => j.cancel() }) : noJob(tr("Undrilled zones")); // #5486 — closing its project stops the worker
+    keep({ job: j, inputs, result: null, msg: null });
     j.promise.then((r) => {
-      if (job.current !== j || r?.cancelled) return;
+      if (now().job !== j || r?.cancelled) return;
       setResult({ ...r, unitName, coverM: Number(coverM), insideOnly, holes: t, groundFrom: terrain ? "terrain" : onCollars ? "collars" : null, underground: ug?.underground ? ug : null, inputs /* #1732 */ });
-    }).catch((e) => { if (job.current === j) setMsg({ ok: false, notice: failedNotice(tr("The undrilled zones run failed."), e) }); })
-      .finally(() => { if (job.current === j) { job.current = null; setBusy(false); } });
+    }).catch((e) => { if (now().job === j) setMsg({ ok: false, notice: failedNotice(tr("The undrilled zones run failed."), e) }); })
+      .finally(() => { pj.end(); if (now().job === j) keep({ job: null }); });
   };
 
   const add = () => {

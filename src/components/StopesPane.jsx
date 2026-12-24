@@ -4,10 +4,11 @@
 // geotechnical, access or sequencing check. Every number is the user's (#264).
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Box, Download, Layers3 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
+import { useProjectRun } from "../lib/useProjectRun.js"; // TASKS.csv #5486
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the outlines land only in the project they were run for
 import { stopeRows, columnGrid, distinctLabels } from "../lib/stopeOutlines.js";
 import { elementOfModel, gradeWithElement, gradeUnitText, cutoffUnits, pitMetalOf, priceUnitsFor, metalAmountText, metalCells, shortModelName } from "../lib/pitShell.js"; // TASKS.csv #2594; units: #2111; cutoffUnits: #2666; metal: #3795
@@ -49,21 +50,21 @@ const big = (v) => new Intl.NumberFormat(undefined, { notation: "compact", maxim
 const LEVEL_COLOURS = ["#e76f51", "#f4a261", "#e9c46a", "#2a9d8f", "#264653", "#8ab17d", "#bc6c25", "#6d597a"];
 const EMPTY = { modelId: "", cutoff: "", levelH: "", zMin: "", zMax: "", minWidth: "", minLength: "", skin: "", density: "", dip: "", dipDir: "", pitId: "", pillar: "", crown: "", cutIn: "", price: "", priceUnit: "", recovery: "", miningCost: "", processingCost: "", otherCost: "" }; // price .. otherCost: #3797 — the optional economics // crown: #2438; cutIn: #2111 ("%" for a ppm model of a metal read in percent) // dip / dipDir: #1953; pitId / pillar: #1964
 let stopeSeq = 0; // numbers each outline run, for the Result step (#4070)
-let kept = null; // #1356 — the last result outlives the pane (this session)
+// #1356 — the last result outlives the pane (this session); #5486: per project, with its run and message (useProjectRun)
 
 // onAdd as the pit pane's (a solid into the generated surfaces); onRemove(id) takes one out again (#1887: a re-run replaces the
 // stopes this pane put in the view)
 // surfaces / meshOf (#1964): the generated surfaces (pit shells and designs to start below) and a surface's mesh in world E, N, Z
 export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onShow = null, onRemoveMany = null, surfaces = [], meshOf = null }) { // stopes / onShow / onRemoveMany: TASKS.csv #1968
-  const { voxelModels = [], layers, project, terrain, collars = [] /* #2438 */, survey = [] /* #3634 */, setDesignStrings, designStrings = [], generatedSurfaces = [], setProjectCurrency, startProjectJob /* #3953 */ } = useStore(); // generatedSurfaces: #1968 — the saved copy a Restore rebuilds from
+  const store = useStore();
+  const { voxelModels = [], layers, project, terrain, collars = [] /* #2438 */, survey = [] /* #3634 */, setDesignStrings, designStrings = [], generatedSurfaces = [], setProjectCurrency, startProjectJob /* #3953 */ } = store; // generatedSurfaces: #1968 — the saved copy a Restore rebuilds from
+  const [mine, keep, now] = useProjectRun(store, "stopes.pane"); // #5486
   const models = useMemo(() => { const cat = new Set(categoricalModels(voxelModels)); return voxelModels.filter((m) => gradeCandidate(m, (x) => cat.has(x))); }, [voxelModels]);
-  const [f, setF] = useState(() => ({ ...EMPTY, ...(kept?.inputs || {}), modelId: kept?.inputs?.modelId && models.some((m) => (m.id ?? m.name) === kept.inputs.modelId) ? kept.inputs.modelId : models[0]?.id ?? models[0]?.name ?? "" }));
-  const [res, setRes] = useState(() => kept);
-  const [msg, setMsg] = useState(null);
+  const [f, setF] = useState(() => { const was = mine.job ? mine.form : mine.res?.inputs; return { ...EMPTY, ...(was || {}), modelId: was?.modelId && models.some((m) => (m.id ?? m.name) === was.modelId) ? was.modelId : models[0]?.id ?? models[0]?.name ?? "" }; });
+  const res = mine.res ?? null;
+  const msg = mine.msg ?? null, setMsg = (m) => keep({ msg: m });
   const [added, setAdded] = useState({ solids: false, strings: false });
-  const [busy, setBusy] = useState(null); // #2279 — null, or { level, levels } while the worker runs
-  const job = useRef(null);
-  useEffect(() => () => job.current?.cancel(), []); // a closed pane stops its run
+  const busy = mine.job ? mine.busy ?? { level: 0, levels: 0 } : null; // #2279 — null, or { level, levels } while the worker runs
   const model = models.find((m) => (m.id ?? m.name) === f.modelId) || null;
   const ran = runModel(models, res); // #5035 — the model of the result shown, not one chosen since or of the same name
   // TASKS.csv #3084 — other grades of the same blocks (SiO2, Al2O3, P beside Fe) over each stope's tonnes, as Pit shell's (#2995)
@@ -120,26 +121,27 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
     const groundIn = ground.at ? groundGrid(model.cells, ground.at, undefined, { skin: v("skin") || 0, dipDeg: dipTyped ? v("dip") : null }) : null; // #4891
     if (groundIn?.tooLarge) { tooMany(groundIn.tooLarge); return; }
     let r;
-    setBusy({ level: 0, levels: 0 }); setMsg(null);
-    const pj = startProjectJob ? startProjectJob({ label: tr("Stopes"), cancel: () => job.current?.cancel() }) : noJob(tr("Stopes")); // TASKS.csv #3953 — closing its project stops the worker
+    let j = null;
+    const pj = startProjectJob ? startProjectJob({ label: tr("Stopes"), cancel: () => j?.cancel() }) : noJob(tr("Stopes")); // TASKS.csv #3953 — closing its project stops the worker
     try {
-      job.current = runStopeOutlinesAsync(model, { cutoff: cutV, levelH: v("levelH"), zMin: v("zMin"), zMax: v("zMax"), minWidth: v("minWidth") || 0, minLength: v("minLength") || 0, skin: v("skin") || 0, density: v("density"), dipDeg: dipTyped ? v("dip") : null, dipDirDeg: dipTyped ? v("dipDir") : null /* #1953 */, pillar: pit ? v("pillar") || 0 : 0 /* #1964 */, crown: v("crown") || 0 /* #2438 */ }, ceilingAt, (level, levels) => setBusy({ level, levels }), groundIn, alsoChosen /* #3084 */);
-      r = await job.current.promise;
-      if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
-    } catch (e) { kept = null; setRes(null); setMsg(failedNotice(tr("The outlines failed."), e)); return; } // #1884 — never a silent stale result
-    finally { job.current = null; setBusy(null); pj.end(); } // pj: TASKS.csv #3953
+      j = runStopeOutlinesAsync(model, { cutoff: cutV, levelH: v("levelH"), zMin: v("zMin"), zMax: v("zMax"), minWidth: v("minWidth") || 0, minLength: v("minLength") || 0, skin: v("skin") || 0, density: v("density"), dipDeg: dipTyped ? v("dip") : null, dipDirDeg: dipTyped ? v("dipDir") : null /* #1953 */, pillar: pit ? v("pillar") || 0 : 0 /* #1964 */, crown: v("crown") || 0 /* #2438 */ }, ceilingAt, (level, levels) => { if (now().job === j) keep({ busy: { level, levels } }); }, groundIn, alsoChosen /* #3084 */);
+      keep({ job: j, busy: null, msg: null, form: f });
+      r = await j.promise;
+      if (!(await landed(pj)) || now().job !== j) return; // TASKS.csv #3953 — into the project it started in; #5486: nothing to say once the pane was closed
+    } catch (e) { if (!j || now().job === j) keep({ res: null, msg: failedNotice(tr("The outlines failed."), e) }); return; } // #1884 — never a silent stale result
+    finally { if (now().job === j) keep({ job: null }); pj.end(); } // pj: TASKS.csv #3953
     if (r?.cancelled) { setMsg(tr("Cancelled: nothing was outlined.")); return; }
     if (!r) { setMsg(tr("Nothing to outline: the model has no blocks with sizes.")); return; }
     if (r.failed === "range") { setMsg(tr("From RL must be below To RL.")); return; }
     if (r.failed) { setMsg(tr("The model has too many columns ({n}) for this tool.", { n: r.columns })); return; }
-    const addedIds = kept?.addedIds || []; // #1887 — the stopes the earlier run put in the view go when a new run replaces them
+    const before = now().res, addedIds = before?.addedIds || []; // #1887 — the stopes the earlier run put in the view go when a new run replaces them
     if (addedIds.length && onRemove) addedIds.forEach((id) => onRemove(id));
-    const oldStrings = kept?.addedStringIds || []; // #1922 — and its outline strings
+    const oldStrings = before?.addedStringIds || []; // #1922 — and its outline strings
     if (oldStrings.length) { const gone = new Set(oldStrings); setDesignStrings((L) => L.filter((s) => !gone.has(s.id))); }
     const replaced = addedIds.length || oldStrings.length ? tr("The earlier run's {n} stope solid(s) and {m} outline string(s) were replaced by this one.", { n: addedIds.length, m: oldStrings.length }) : null; // #3801 (5)
     const ot = r.totals?.oreTonnes || 0, sup = ot > 0 && r.evidence /* #4886 */ && (r.totals.thinT != null) ? { thin: r.totals.thinT / ot, extrap: r.totals.extrapT / ot, beyond: r.totals.beyondT / ot } : null; // #3794 — the shares of the ore above the cut-off
-    kept = { ...r, econ: econ ? { setup: econ, value: stopeValue(r, econ), currency: cur, priceUnitLabel: withCurrency((ePrices.find(([k]) => k === ePriceUnit) || [])[1] || "", cur) } : null /* #3797 */, support: sup, topCut: topCutRecord(model.params), topCutCells: topCutCells(model.params), alsoLabels: distinctLabels(alsoChosen.map((m) => { const el = elementOfModel(m), u = valueUnit(m); return el && u ? `${el} (${gradeUnitText(u, el)})` : m.property || m.name; }), alsoChosen.map((m) => m.name)) /* #3084; the unit: #3801 (3); told apart: #4897 */, inputs: { ...f, ...(pctIn ? { cutoff: String(cutV), cutIn: "" } : {}) /* #2111 */ }, model: model.name, pitName: pit ? String(pit.name) : null /* #1964 */, unit, element /* #2594 */, groundSource: groundIn ? ground.source : null /* #2438 */, seconds: Math.round((performance.now() - t0) / 100) / 10, addedIds: [], runId: `stoperun_${Date.now()}` }; // runId: #1968 — its solids and strings are managed together
-    setRes(kept); setAdded({ solids: false, strings: false }); setMsg(replaced);
+    const next = { ...r, econ: econ ? { setup: econ, value: stopeValue(r, econ), currency: cur, priceUnitLabel: withCurrency((ePrices.find(([k]) => k === ePriceUnit) || [])[1] || "", cur) } : null /* #3797 */, support: sup, topCut: topCutRecord(model.params), topCutCells: topCutCells(model.params), alsoLabels: distinctLabels(alsoChosen.map((m) => { const el = elementOfModel(m), u = valueUnit(m); return el && u ? `${el} (${gradeUnitText(u, el)})` : m.property || m.name; }), alsoChosen.map((m) => m.name)) /* #3084; the unit: #3801 (3); told apart: #4897 */, inputs: { ...f, ...(pctIn ? { cutoff: String(cutV), cutIn: "" } : {}) /* #2111 */ }, model: model.name, pitName: pit ? String(pit.name) : null /* #1964 */, unit, element /* #2594 */, groundSource: groundIn ? ground.source : null /* #2438 */, seconds: Math.round((performance.now() - t0) / 100) / 10, addedIds: [], runId: `stoperun_${Date.now()}` }; // runId: #1968 — its solids and strings are managed together
+    keep({ res: next, msg: replaced }); setAdded({ solids: false, strings: false });
   };
   // #1885 — what the typed width and skin became on this model's columns
   const bothWays = (a) => (a[0] === a[1] ? +a[0].toFixed(2) : `${+a[0].toFixed(2)} × ${+a[1].toFixed(2)}`); // #4895 — unlike column sides: east-west × north-south
@@ -159,14 +161,14 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
           caution: "a stope outline from a block model: no geotechnical, access, sequencing or shape check; not a Mineral Reserve or Resource", generatedAt: new Date().toISOString() } });
       if (id) ids.push(id);
     }));
-    if (kept === res) { kept = { ...res, addedIds: ids }; setRes(kept); } // #1887
+    if (now().res === res) keep({ res: { ...res, addedIds: ids } }); // #1887
     setAdded((a) => ({ ...a, solids: true })); setMsg(tr("{n} stope solid(s) added to the generated surfaces.", { n }));
   };
   const addStrings = () => {
     const strings = [];
     res.levels.forEach((l, li) => l.stopes.forEach((s, si) => [s.outline, ...(s.holes || [])].forEach((ring, ri) => strings.push({ id: `string_stope_${Date.now()}_${li}_${si}${ri ? `_${ri}` : ""}`, stopeRun: res.runId /* #1968 */, name: tr("Stope {rl} m #{n}", { rl: Math.round(l.rl), n: si + 1 }), color: LEVEL_COLOURS[li % LEVEL_COLOURS.length], visible: true, closed: true, vertices: ring.map((p) => p.map((x) => +x.toFixed(3))) })))); // a hole the pit keeps is its own string (#4887)
     setDesignStrings((L) => [...L, ...strings]);
-    if (kept === res) { kept = { ...res, addedStringIds: strings.map((s) => s.id) }; setRes(kept); } // #1922
+    if (now().res === res) keep({ res: { ...res, addedStringIds: strings.map((s) => s.id) } }); // #1922
     setAdded((a) => ({ ...a, strings: true })); setMsg(tr("{n} outline(s) added as design strings (Strings tool).", { n: strings.length }));
   };
   const resMetal = res ? pitMetalOf(res.unit, res.element) : null; // #3795 — troy ounces and kilograms for gold and silver, tonnes and pounds for the rest
@@ -221,7 +223,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
         {rangeBad && <div style={warn}>{tr("From RL must be below To RL.")}</div>}
             </>) },
           ]}
-          action={!busy ? { label: tr("Outline the stopes"), onClick: run, disabled: missing, icon: <Layers3 size={14} />, title: missing && !rangeBad ? tr("Enter the cut-off, the level interval and the density: none has a default.") : undefined } : { label: busy.levels ? tr("Outlining level {k} of {n}: cancel", { k: busy.level, n: busy.levels }) : tr("Outlining: cancel"), onClick: () => job.current?.cancel() }}
+          action={!busy ? { label: tr("Outline the stopes"), onClick: run, disabled: missing, icon: <Layers3 size={14} />, title: missing && !rangeBad ? tr("Enter the cut-off, the level interval and the density: none has a default.") : undefined } : { label: busy.levels ? tr("Outlining level {k} of {n}: cancel", { k: busy.level, n: busy.levels }) : tr("Outlining: cancel"), onClick: () => now().job?.cancel() }}
           result={{ key: stopeKey, body: res && (<>
             <StepNumbers rows={numbers} />
           <TopCutNote model={ran} />{/* #3794 */}
@@ -305,7 +307,7 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
           </MoreFold>} />
       </>)}
       <PaneMsg msg={msg} style={warn} />
-      <StopesInProject stopes={stopes} saved={generatedSurfaces} onAdd={onAdd} strings={designStrings} onShow={onShow} onRemoveMany={onRemoveMany} setDesignStrings={setDesignStrings} onRemoved={(ids) => { if (kept?.addedIds?.some((id) => ids.includes(id))) { kept = { ...kept, addedIds: kept.addedIds.filter((id) => !ids.includes(id)) }; setRes(kept); } }} />
+      <StopesInProject stopes={stopes} saved={generatedSurfaces} onAdd={onAdd} strings={designStrings} onShow={onShow} onRemoveMany={onRemoveMany} setDesignStrings={setDesignStrings} onRemoved={(ids) => { const at = now().res; if (at?.addedIds?.some((id) => ids.includes(id))) keep({ res: { ...at, addedIds: at.addedIds.filter((id) => !ids.includes(id)) } }); }} />
     </div>
   );
 }

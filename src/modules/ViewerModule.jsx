@@ -1,4 +1,5 @@
 import { retryLazy } from "../lib/lazyRetry.js";
+import { scopeOf } from "../lib/keptState.js"; // TASKS.csv #5486
 import { daughtersOrder } from "../lib/plannedNest.js"; // TASKS.csv #5232 phase 2
 import { canvasPngDataUrl } from "../lib/canvasEncode.js";
 import { drawSymbolsOnTop } from "../lib/viewer/drawOrder.js"; // TASKS.csv #3844
@@ -6367,7 +6368,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {sidebarTab === "minedesign" && toolPane === "pitdesign" && <Suspense fallback={null}><PitDesignPane surfaces={implicitSurfaces} worldPositionsOf={worldPositionsOfSurface} onZoomTo={zoomToSurface} onAdd={addUndrilledSolid} onToggle={toggleImplicitSurface} onRemove={removeImplicitSurface} onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1874 */}
         {sidebarTab === "minedesign" && toolPane === "strings" && <Suspense fallback={null}><DesignStringsPane view={{ scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef, worldPointAt: worldPointAtClient, zoomTo: zoomToWorldPoints /* #1892 */ }} onAdd={addUndrilledSolid} surfaces={implicitSurfaces} /* #1942 */ surfaceZAt={surfaceZAt} /* #1955 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1876 */}
         {sidebarTab === "minedesign" && toolPane === "dump" && <Suspense fallback={null}><DumpPane surfaces={implicitSurfaces} onAdd={addUndrilledSolid} onToggle={toggleImplicitSurface} onRemove={removeImplicitSurface} onZoomTo={zoomToSurface} /* #2285 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1880 */}
-        {sidebarTab === "minedesign" && toolPane === "stopes" && <Suspense fallback={null}><StopesPane onAdd={addUndrilledSolid} onRemove={removeImplicitSurface} /* #1887 */ stopes={stopeSurfaces} onShow={showSurfaces} onRemoveMany={removeSurfaces} /* #1968 */ surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} /* #1964 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1879 */}
+        {sidebarTab === "minedesign" && toolPane === "stopes" && <Suspense fallback={null}><StopesPane key={scopeOf(getProjectToken())} onAdd={addUndrilledSolid} onRemove={removeImplicitSurface} /* #1887 */ stopes={stopeSurfaces} onShow={showSurfaces} onRemoveMany={removeSurfaces} /* #1968 */ surfaces={implicitSurfaces} meshOf={worldMeshOfSurface} /* #1964 */ onClose={() => setToolPane(null)} /></Suspense>}{/* TASKS.csv #1879 */}
         {sidebarTab === "minedesign" && toolPane === "lines" && <Suspense fallback={null}><DesignLinesPane view={{ scene: sceneRef, camera: activeCameraRef /* #4262 */, renderer: rendererRef, activity: lastActivityRef, dragHook: viewDragHookRef, origin: originRef, worldPointAt: worldPointAtClient /* #1878 */, zoomTo: zoomToWorldPoints /* #1892 */ }} onAdd={addUndrilledSolid} surfaces={implicitSurfaces} /* #1954 */ onClose={() => setToolPane(null)} /></Suspense>}
         {sidebarTab === "targeting" && (<>
         {toolPane === "ranges" && (<>
@@ -6386,7 +6387,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           <Suspense fallback={null}><EvidenceOverlayPane solids={implicitSurfaces} solidMesh={(id) => sceneVertsToWorldFlat(implicitMeshesRef.current[id]?.geometry, originRef.current)} /* #1567 */ onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ key={viewerUiStateSeq} /* #5311 */ checkedHoleIds={checkedHoleIds} /* #3344 */ /></Suspense>
         )}
         {toolPane === "undrilled" && ( // TASKS.csv #1139
-          <Suspense fallback={null}><UndrilledZonesPane solids={closedShellsForEstimation()} onAdd={addUndrilledSolid} onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ /></Suspense>
+          <Suspense fallback={null}><UndrilledZonesPane key={scopeOf(getProjectToken())} solids={closedShellsForEstimation()} onAdd={addUndrilledSolid} onClose={() => setToolPane(null)} onPlanTo={(c) => { setPlanTarget({ x: c.x, y: c.y, z: c.z }); setToolPane("plan"); }} /* #1456 */ /></Suspense>
         )}
         {toolPane === "plan" && (<>
         {paneHeader("Planned drillholes", Target, "model", true /* #4070 part 3: the form is a StepPane (components/PlannedHoleParts.jsx): Collar, Direction, the holes */)}
