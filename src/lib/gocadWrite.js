@@ -7,7 +7,12 @@
 // coordinates are real-world ones: the caller hands them in the export CRS (through the local-grid tie when there is one). The provenance is
 // '#' comment lines, which GOCAD readers skip. Pure: no React, no three.js.
 
+import { metresPerUnit } from "./metreUnits.js";
+import { unitLine } from "./gocadUnits.js"; // TASKS.csv #5684
+
 export const NO_DATA = -99999;
+// TASKS.csv #5687 — a column that holds -99999 as a value gets the next one it does not hold
+const noDataFor = (points, i) => { let nd = NO_DATA; while ((points || []).some((p) => p?.values?.[i] === nd)) nd = nd * 10 - 9; return nd; };
 const clean = (s) => String(s ?? "").replace(/[\r\n{}]/g, " ").trim();
 const fix = (v) => (Number.isFinite(v) ? v : 0).toFixed(4);
 
@@ -15,7 +20,7 @@ function head(type, name, { epsg = null, comments = [] } = {}) {
   const out = [`# ${clean(name)} — exported from GeoStrix`];
   for (const c of comments) if (c) out.push(`# ${clean(c)}`);
   out.push(`GOCAD ${type} 1`, "HEADER {", `name:${clean(name)}`, "}",
-    "GOCAD_ORIGINAL_COORDINATE_SYSTEM", `NAME ${epsg ? `EPSG:${epsg}` : "Default"}`, 'AXIS_NAME "X" "Y" "Z"', 'AXIS_UNIT "m" "m" "m"', "ZPOSITIVE Elevation", "END_ORIGINAL_COORDINATE_SYSTEM");
+    "GOCAD_ORIGINAL_COORDINATE_SYSTEM", `NAME ${epsg ? `EPSG:${epsg}` : "Default"}`, 'AXIS_NAME "X" "Y" "Z"', unitLine(metresPerUnit(epsg)), "ZPOSITIVE Elevation", "END_ORIGINAL_COORDINATE_SYSTEM");
   return out;
 }
 
@@ -61,13 +66,14 @@ export function gocadPropertyNames(names) {
 export function writeVSet(name, points, props = [], opts = {}) {
   const names = gocadPropertyNames(props);
   const out = head("VSet", name, opts);
-  if (names.length) out.push(`PROPERTIES ${names.join(" ")}`, `NO_DATA_VALUES ${names.map(() => NO_DATA).join(" ")}`);
+  const none = names.map((_, i) => noDataFor(points, i));
+  if (names.length) out.push(`PROPERTIES ${names.join(" ")}`, `NO_DATA_VALUES ${none.join(" ")}`);
   let id = 0, zMissing = 0;
   for (const p of points || []) {
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     id++;
     if (!Number.isFinite(p.z)) zMissing++;
-    const vals = names.map((_, i) => { const v = p.values?.[i]; return Number.isFinite(v) ? String(v) : String(NO_DATA); });
+    const vals = names.map((_, i) => { const v = p.values?.[i]; return Number.isFinite(v) ? String(v) : String(none[i]); });
     out.push(`${names.length ? "PVRTX" : "VRTX"} ${id} ${fix(p.x)} ${fix(p.y)} ${fix(p.z)}${vals.length ? " " + vals.join(" ") : ""}`);
   }
   out.push("END");

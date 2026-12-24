@@ -10,7 +10,7 @@
 // Empty cells are NaN (OMF has no no-data sentinel; Leapfrog shows NaN as blank).
 import { tensorFromCells } from "./modelExport.js";
 import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
-import { blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
+import { blockNumber, blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCellFields, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #529, #1026; numericCellFields: #1050
 import { SUPPORT_CODES } from "./estimation.js";
 import { NOT_A_RESOURCE } from "./provenance.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -125,7 +125,7 @@ export function* volumeElementSteps(model) { // in steps: TASKS.csv #5450
     const iu = t.x.index.get(k(c.x)), iv = t.y.index.get(k(c.y)), iw = t.z.index.get(k(c.z)); // z index 0 = bottom
     if (iu == null || iv == null || iw == null) continue;
     const idx = (iu * t.ny + iv) * t.nz + iw; // C order over (nu, nv, nw): w fastest
-    value[idx] = c.value;
+    value[idx] = blockNumber(c.value); // #5683
     if (Number.isFinite(c.support)) { support[idx] = c.support; hasSupport = true; }
     else if (typeof c.support === "string" && SUPPORT_CODES[c.support] != null) { support[idx] = SUPPORT_CODES[c.support]; hasSupport = true; } // #529 — the class as its code
     if (Number.isFinite(c.supportIndex)) { sIndex[idx] = c.supportIndex; hasIndex = true; }

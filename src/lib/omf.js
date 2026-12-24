@@ -234,7 +234,7 @@ async function convertSurface(fileBytes, project, el) {
   const geom = get(project, geomUuid, "geometry");
   const geomCls = attr(geom, "__class__");
   if (geomCls === "SurfaceGridGeometry") {
-    return { kind: "skipped", reason: tr("grid-based surface (SurfaceGridGeometry): not supported, only triangulated surfaces are (its nodes carry no elevation the way a mesh's vertices do)") };
+    return { kind: "skipped", reason: tr("grid-based surface (SurfaceGridGeometry): not supported, only triangulated surfaces are") };
   }
   if (geomCls !== "SurfaceGeometry") throw new InvalidOMFFile(`Unsupported surface geometry "${geomCls}".`);
   const origin = attr(geom, "origin", false) || [0, 0, 0];
@@ -494,6 +494,7 @@ export async function parseOMF(arrayBuffer) {
   return {
     name: attr(projectObj, "name", false) || "OMF project",
     description: attr(projectObj, "description", false) || "",
+    units: attr(projectObj, "units", false) || "", // #5685
     elements,
   };
 }

@@ -2,17 +2,19 @@
 // conversion makes the point / line / surface objects and the block models (cell budget, crop, colours), so both formats behave alike.
 // Loaded on demand (the Geophysics tab's import), with h5wasm behind it.
 import { parseGeoh5 } from "./geoh5.js";
-import { elementsToProjectObjects } from "./omfImport.js";
+import { elementsToProjectObjects, noteUnit } from "./omfImport.js";
 import { t as tr } from "./i18n.js";
 import { isElementColumn } from "./geochemColumns.js"; // TASKS.csv #3480
+import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
+import { headerUnit } from "./assayCells.js"; // TASKS.csv #5688
 
 export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   const ws = await parseGeoh5(arrayBuffer);
   const res = elementsToProjectObjects(ws.elements, maxCells, opts, "geoh5");
   const grids = ws.elements.filter((e) => e.grid2d && e.attributes?.length).map((e) => e.name);
-  if (grids.length) res.notes.push(tr("2D grids ({names}) are shown as block models one cell thick, coloured by their values.", { names: grids.join(", ") }));
-  if (ws.distanceUnit && !/^m(et(er|re)s?)?$/i.test(ws.distanceUnit.trim())) res.notes.push(tr("The file's distance unit is {u}: its coordinates are used as they are, not converted to metres.", { u: ws.distanceUnit }));
-  res.notes.push(tr("A geoh5 file carries no coordinate system: its coordinates are used as they are, in the project's."));
+  if (grids.length) res.notes.push(tr("2D grids ({names}) are block models one cell thick.", { names: grids.join(", ") }));
+  noteUnit(res.notes, ws.distanceUnit);
+  res.notes.push(tr("A geoh5 file carries no coordinate system: the project's is taken."));
   // TASKS.csv #1993 step 1b — the drillholes as plain tables, for the 3D View's own import (its queue, its mapping dialogs and checks)
   const holes = ws.elements.filter((e) => e.kind === "drillhole");
   return { ...res, version: ws.version, drillholes: holes.length, surveyStations: holes.reduce((n, h) => n + (h.surveys?.length || 0), 0), drillholeTables: holes.length ? drillholeTables(holes, opts.baseName || "geoh5") : [] };
@@ -41,12 +43,16 @@ export function drillholeTables(holes, base = "geoh5") {
   for (const h of holes) for (const s of h.intervalSets || (h.intervals ? [h.intervals] : [])) { let g = sets.find((x) => x.sig === sig(s)); if (!g) sets.push((g = { sig: sig(s), names: Object.keys(s.columns), parts: [] })); g.parts.push({ h, s }); }
   const multi = holes.some((h) => (h.intervalSets || []).length > 1);
   sets.forEach((g, gi) => {
-    const isNum = (k) => g.parts.some(({ s }) => s.columns[k] instanceof Float64Array), num = g.names.filter(isNum), codes = g.names.filter((k) => !isNum(k));
+    const isNum = (k) => g.parts.some(({ s }) => s.columns[k] instanceof Float64Array), num = g.names.filter(isNum);
+    // TASKS.csv #5682 — a sample number stays in the table of its results, whether the file holds it as text or as a number
+    const ids = num.length ? g.names.filter((k) => !isNum(k) && isIdentifierHeader(k)) : [], codes = g.names.filter((k) => !isNum(k) && !ids.includes(k)), cols = [...ids, ...num];
+    // TASKS.csv #5688 — an element whose unit is only in the file's unit field: said in the header, where the assay import reads it
+    const head = (k) => { const u = isElementColumn(k) && !headerUnit(k) && g.parts.map(({ s }) => s.units?.[k]).find(Boolean); return u && headerUnit(`${k}_${u}`) ? `${k}_${u}` : k; };
     // TASKS.csv #3480 — a numeric table whose columns read as elements (Cu_ppm, Au) is named *_assays: the import's own check (a name with "assay" beside from / to) then
     // sends it to Geochem's assay dialog, where a lone element column was guessed as a Lithology layer
     const assays = num.some((k) => isElementColumn(k));
     const tag = assays ? (multi ? `assays_${gi + 1}` : "assays") : multi ? `intervals_${gi + 1}_${safeName(num.slice(0, 2).join("_")).slice(0, 40)}` : "interval_values";
-    if (num.length) out.push({ name: `${b}_${tag}.csv`, text: csv(["hole_id", "from", "to", ...num], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], ...num.map((k) => s.columns[k]?.[i])]))) });
+    if (num.length) out.push({ name: `${b}_${tag}.csv`, text: csv(["hole_id", "from", "to", ...cols.map(head)], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], ...cols.map((k) => s.columns[k]?.[i])]))) });
     for (const k of codes) out.push({ name: multi ? `${b}_intervals_${gi + 1}_${safeName(k)}.csv` : `${b}_${safeName(k)}.csv` /* multi: a code column of two sets would share a name */, text: csv(["hole_id", "from", "to", k], g.parts.flatMap(({ h, s }) => s.from.map((f, i) => [h.name, f, s.to[i], s.columns[k]?.[i]]).filter((r) => r[3] !== "" && r[3] != null))) });
   });
   const ptN = [...kinds("points", true), ...kinds("points", false)];
