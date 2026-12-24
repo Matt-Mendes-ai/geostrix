@@ -3,7 +3,7 @@
 // the body (lib/trueWidth.js: downhole length x |hole . pole|), and its grade diluted with zero-grade rock to the minimum mining width when it is narrower:
 // diluted grade = grade x true width x sampled share / max(true width, minimum width) (#5018: unsampled metres carry no metal). A hole whose geometry cannot be resolved (no survey, no dip typed) is kept with its
 // downhole length as the width and says so (trueWidthM null): never a silent downhole number under a 'true width' heading. Pure.
-import { holeDirectionOverInterval, trueWidthFactor } from "./trueWidth.js";
+import { holeDirectionOverInterval, noTrueWidthText, trueWidthFactor } from "./trueWidth.js";
 import { computeBestIntercepts, interceptSampledM } from "./geochem.js";
 import { excludeQAQC } from "./qaqc.js";
 import { displayFactor, isPlainUnit } from "./displayUnits.js";
@@ -28,11 +28,12 @@ export function diluteIntercepts(composites, traces, { dipDeg = null, dipDirDeg 
     const grade = Number(c.avgGrade), len = Number(c.length ?? c.to - c.from);
     if (!(grade >= 0) || !(len > 0)) continue;
     const tr = traces?.get?.(c.hole_id) || null;
-    const f = Number.isFinite(dipDeg) && Number.isFinite(dipDirDeg) && tr ? trueWidthFactor(holeDirectionOverInterval(tr, c.from, c.to), dipDirDeg, dipDeg) : null;
+    const typed = Number.isFinite(dipDeg) && Number.isFinite(dipDirDeg), noWidth = typed ? noTrueWidthText(tr, c.to) : undefined; // TASKS.csv #5566
+    const f = typed && tr && !noWidth ? trueWidthFactor(holeDirectionOverInterval(tr, c.from, c.to), dipDirDeg, dipDeg) : null;
     const trueW = f == null ? null : len * f, w = trueW ?? len;
     const width = Math.max(w, Number(minWidth) || 0);
     const sampledM = interceptSampledM({ length: len, unsampledM: c.unsampledM }), gramMetres = grade * w * (sampledM / len); // #5018
-    out.push({ hole_id: c.hole_id, from: c.from, to: c.to, downholeM: len, sampledM, trueWidthM: trueW, grade, widthM: width, dilutedGrade: gramMetres / width, diluted: width > w + 1e-9, gramMetres });
+    out.push({ hole_id: c.hole_id, from: c.from, to: c.to, downholeM: len, sampledM, trueWidthM: trueW, grade, widthM: width, dilutedGrade: gramMetres / width, diluted: width > w + 1e-9, gramMetres, noWidth });
   }
   return out.sort((a, b) => b.gramMetres - a.gramMetres);
 }

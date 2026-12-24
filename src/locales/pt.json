@@ -17421,5 +17421,7 @@
   "Somewhat off today's field: some remanence is possible.": "Um pouco desviada do campo atual: alguma remanência é possível.",
   "This Python engine has no SimPEG: update GeoStrix.": "Este motor Python não tem SimPEG: atualize o GeoStrix.",
   "No survey, azimuth or dip": "Sem levantamento, azimute nem inclinação",
-  "Past the end of the hole": "Além do fim do furo"
+  "Past the end of the hole": "Além do fim do furo",
+  "No hole length: the trace ends at {m} m": "Sem comprimento do furo: o traço termina em {m} m",
+  "Diluted over the downhole length": "Diluído sobre o comprimento no furo"
 }
