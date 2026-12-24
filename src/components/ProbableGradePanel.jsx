@@ -186,7 +186,7 @@ export default function ProbableGradePanel({ plannedHoles, collars, survey, voxe
         {tr("Calibration: {k} of {n} drilled holes inside their range.", { k: cal.inside, n: cal.n })}
         {cal.overconfident && " " + tr("Too few: the model is overconfident (check the variogram range).")}
       </div>}
-      {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-text)", lineHeight: 1.4 }}>{error}</div>}
+      {error && <div role="alert" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)", lineHeight: 1.4 }}>{error}</div>}
       {note?.compared != null && <div role="status" style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{note.other > 0 ? tr("Compared {n}; {o} are for another element or length.", { n: note.compared, o: note.other }) : tr("Compared {n}.", { n: note.compared })}</div>}
       {note && note.compared == null && <div role="status" style={{ marginTop: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.4 }}>
         {tr(note.n === 1 ? "Predicted {n} hole at a cut-off of {c} {unit}." : "Predicted {n} holes at a cut-off of {c} {unit}.", { n: note.n, c: fmt(note.cut), unit })}

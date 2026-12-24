@@ -140,7 +140,7 @@ export default function GravityReductionBox({ survey, rows, epsg, terrain, setLa
       {!busy ? <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} type="button" onClick={run} disabled={(twice && !anyway) || (askBelow && !belowSea) || (correction === "topo" && !!metresBlock())}>{tr("Reduce")}</button>
         : <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6 }}><span style={{ ...note, marginTop: 0, flex: 1 }}>{busy}</span><button className="gs-btn" type="button" onClick={() => abort.current?.abort()}>{tr("Cancel")}</button></div>}
       {msg && (msg.ok ? <ShortNote text={msg.text} style={{ ...note, color: "var(--color-text-secondary)" }} /> /* #4089 — a run's long note: its first sentence */
-        : <div role="status" style={{ ...note, color: "var(--color-danger-text)" }}>{msg.text}</div>)}
+        : <div role="status" style={{ ...note, color: "var(--color-danger-fg)" }}>{msg.text}</div>)}
       {msg?.warn && <div role="status" style={{ ...note, color: "var(--color-warn-text)" }}>{msg.warn}</div>}
     </div>
   );

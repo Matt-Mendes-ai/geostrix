@@ -104,7 +104,7 @@ export default function LabCertificateModal({ review, assays, onChange, onCancel
                 <td style={td}>{(() => { // TASKS.csv #1211 — said here, not only in the notice after Import
                   if (r.type === "unclassified") return "—";
                   const p = qcRowPlacement(r, placeIndex);
-                  if (!p) return <span style={{ color: "var(--color-danger-text, #a33)" }}>{tr("Cannot be placed: give its original sample")}</span>;
+                  if (!p) return <span style={{ color: "var(--color-danger-fg)" }}>{tr("Cannot be placed: give its original sample")}</span>;
                   return p.own ? tr("Under its own name: no drill sample with a nearby number") : tr("{hole} at {m} m", { hole: p.hole_id, m: p.to });
                 })()}</td>
               </tr>

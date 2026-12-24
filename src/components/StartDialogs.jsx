@@ -274,7 +274,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
           <ul data-start-checklist="" style={{ listStyle: "none", padding: 0, margin: "12px 0 0" }}>
             {rows.map((r) => (
               <li key={r.key} data-row={r.key} data-done={r.done ? "1" : "0"} style={{ display: "flex", gap: 8, padding: "5px 0", borderBottom: "1px solid var(--color-border-subtle)" }}>
-                <span aria-hidden="true" style={{ width: 16, color: r.done ? "var(--color-success-text)" : "var(--color-text-faint)" }}>{r.done ? "✓" : "○"}</span>
+                <span aria-hidden="true" style={{ width: 16, color: r.done ? "var(--color-success-fg)" : "var(--color-text-faint)" }}>{r.done ? "✓" : "○"}</span>
                 <span style={{ flex: 1 }}><b title={r.what}>{r.label}</b>{r.detail && <div style={small}>{r.detail}</div>}</span>{/* #3939: what each row is, as its tooltip */}
               </li>
             ))}

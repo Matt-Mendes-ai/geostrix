@@ -111,7 +111,7 @@ export default function BlockCalculatorModal({ onClose }) {
                 <tr key={x.key}>
                   <td style={{ padding: "3px 8px 3px 0", width: 130 }}>
                     <input value={x.var} onChange={(e) => { const v = e.target.value; setInputs((cur) => cur.map((y) => (y.key === x.key ? { ...y, var: v } : y))); changed(); }} aria-label={tr("Name in the formula for {model}", { model: x.model.name })} style={{ ...sel, width: 120, fontFamily: "monospace" }} />
-                    {varError(x, i) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-text)" }}>{varError(x, i)}</div>}
+                    {varError(x, i) && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-fg)" }}>{varError(x, i)}</div>}
                   </td>
                   <td style={{ padding: "3px 8px", color: "var(--color-text)" }}>{x.model.name}{x.model.params?.unit ? ` (${gradeUnitLabel(x.model.params.element || x.model.params.symbol || "", x.model.params.unit)})` : ""}{/* #4125: g/t, not ppm, for Au */}{i === 0 && <span style={{ ...small, marginInlineStart: 6 }}>{tr("(sets the blocks)")}</span>}</td>
                   <td style={{ padding: "3px 0", textAlign: "end" }}><button data-btn-own="" type="button" onClick={() => { setInputs((cur) => cur.filter((y) => y.key !== x.key)); changed(); }} aria-label={tr("Remove {model}", { model: x.model.name })} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-text-secondary)" }}><X size={14} /></button></td>
@@ -151,7 +151,7 @@ export default function BlockCalculatorModal({ onClose }) {
             {result.repeated > 0 && <div>{tr("{n} repeated block(s) counted once.", { n: result.repeated.toLocaleString() })}</div>}{/* #5549 */}
             {result.sharesDiffer > 0 && <div>{tr("{n} blocks: smallest filled share used.", { n: result.sharesDiffer.toLocaleString() })}</div>}{/* #5667 */}
             {result.blank > 0 && <div>{tr(result.blank === 1 ? "1 block left out: no number there (e.g. division by zero)." : "{n} blocks left out: no number there (e.g. division by zero).", { n: result.blank.toLocaleString() })}</div>}
-            {added && <div style={{ color: "var(--color-success-text)" }}>{tr("Added \"{name}\". It is a snapshot: it does not change when its inputs do.", { name: added })}</div>}
+            {added && <div style={{ color: "var(--color-success-fg)" }}>{tr("Added \"{name}\". It is a snapshot: it does not change when its inputs do.", { name: added })}</div>}
           </div>
         )}
         <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "6px 12px", marginBottom: 12 }}>

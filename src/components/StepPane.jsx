@@ -130,7 +130,7 @@ export function StepChoices({ value, options, onChange, label, columns = 1 }) {
 
 // a Result step's numbers: rows [{ label, value, level }] (level: "high" red, "some" amber, "muted" grey and light: a figure the pane says not to lean on)
 export function StepNumbers({ rows }) {
-  const colour = { high: "var(--color-danger-text)", some: "var(--color-warn-text-strong)", muted: "var(--color-text-muted)" };
+  const colour = { high: "var(--color-danger-fg)", some: "var(--color-warn-text-strong)", muted: "var(--color-text-muted)" };
   return (
     <div role="table" style={{ display: "grid", gridTemplateColumns: "1fr auto", columnGap: 10, rowGap: 3, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>
       {rows.filter(Boolean).map((r) => (

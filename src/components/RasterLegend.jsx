@@ -36,7 +36,7 @@ export default function RasterLegend({ raster: r, updateRaster, compact = false 
     return (
       <div style={wrap}>
         <button data-btn-own="" type="button" onClick={fetchLegend} disabled={!!busy} style={link}>{busy || tr("Fetch the legend (which colour is which map unit)")}</button>
-        {err && <div role="status" style={{ ...xs, color: "var(--color-danger-text)" }}><PaneMsg msg={err} /></div>}
+        {err && <div role="status" style={{ ...xs, color: "var(--color-danger-fg)" }}><PaneMsg msg={err} /></div>}
       </div>
     );
   }
@@ -59,7 +59,7 @@ export default function RasterLegend({ raster: r, updateRaster, compact = false 
             </div>
           ))}
           {stale && <div style={{ color: "var(--color-warn-text)" }}>{tr("Read before the cut to the drape's area: may list extra units.")}{" "}<button data-btn-own="" type="button" onClick={fetchLegend} disabled={!!busy} style={link}>{busy || tr("Fetch it again for the area only")}</button></div>}
-          {err && <div role="status" style={{ color: "var(--color-danger-text)" }}><PaneMsg msg={err} /></div>}
+          {err && <div role="status" style={{ color: "var(--color-danger-fg)" }}><PaneMsg msg={err} /></div>}
           {legend.lines?.length > 0 && <div style={{ color: "var(--color-text-secondary)" }}>{tr("Also drawn, as lines: {list}.", { list: legend.lines.map((l) => `${l.count} ${l.type}`).join(", ") })}</div>}
           <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>
             {tr(legend.inArea ? "The units inside the drape's area, read from the {n} tiles it was drawn from (zoom {z}). Colours as Macrostrat lists them: the map adds relief shading, so the drape is darker in places." : "The units in the {n} tiles the drape was drawn from (zoom {z}). Colours as Macrostrat lists them: the map adds relief shading, so the drape is darker in places.", { n: legend.tiles, z: legend.zoom })}
