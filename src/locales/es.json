@@ -17598,6 +17598,6 @@
   "Choose metres or feet": "Elija metros o pies",
   "Loaded, {n} of {total} hole matches": "Cargado, coincide {n} de {total} sondaje",
   "Loaded, {n} of {total} holes match": "Cargado, coinciden {n} de {total} sondajes",
-  "{names}: XYZ point files open on the Geophysics tab after this import.": "{names}: los archivos de puntos XYZ se abren en la pestaña Geofísica después de esta importación.",
-  "{names}: XYZ point files are read on the Geophysics tab. Drop them there.": "{names}: los archivos de puntos XYZ se leen en la pestaña Geofísica. Suéltelos allí."
+  "{names}: waiting until this import is done.": "{names}: en espera hasta terminar esta importación.",
+  "{names}: drop again in {where}.": "{names}: suelte de nuevo en {where}."
 }

@@ -17598,6 +17598,6 @@
   "Choose metres or feet": "اختر أمتارًا أو أقدامًا",
   "Loaded, {n} of {total} hole matches": "تم التحميل، يتطابق {n} من {total} ثقب",
   "Loaded, {n} of {total} holes match": "تم التحميل، يتطابق {n} من {total} ثقوب",
-  "{names}: XYZ point files open on the Geophysics tab after this import.": "{names}: تُفتح ملفات نقاط XYZ في تبويب الجيوفيزياء بعد هذا الاستيراد.",
-  "{names}: XYZ point files are read on the Geophysics tab. Drop them there.": "{names}: تُقرأ ملفات نقاط XYZ في تبويب الجيوفيزياء. أفلتها هناك."
+  "{names}: waiting until this import is done.": "{names}: في انتظار انتهاء هذا الاستيراد.",
+  "{names}: drop again in {where}.": "{names}: أعد الإفلات في {where}."
 }

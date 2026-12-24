@@ -1,5 +1,6 @@
-// An .xyz dropped with a collar table switched to Geophysics at once: the collar import window was left on the hidden 3D View, behind New Project,
-// with nothing saying it waited. The .xyz hand-off now waits until the drop's last import window is closed.
+// A file that belongs to another tab (.xyz, lidar, a .inv or UBC mesh and model) dropped with a collar table switched tabs at once: the collar
+// import window was left on the hidden 3D View, behind New Project, with nothing saying it waited. The hand-off now waits until the drop's last
+// import window is closed.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -25,6 +26,7 @@ const sent = [];
 globalThis.window = new EventTarget();
 window.addEventListener("geostrix-module-action", (e) => sent.push(e.detail.action));
 
+const said = (seen, re) => seen.notices.some((n) => re.test(n.text || String(n)));
 const until = async (ok) => { for (let i = 0; i < 300 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(ok(), "timed out"); };
 function viewer() {
   const noop = () => {};
@@ -49,8 +51,8 @@ test("the .xyz waits while the table's window is open, and goes to Geophysics wh
   await until(() => seen.window);
   assert.deepEqual(seen.tabs, [], "the tab stays with the window");
   assert.deepEqual(sent, []);
-  assert.ok(seen.notices.some((n) => /after this import/.test(n.text || String(n))), "said, not silent");
-  assert.ok(!seen.notices.some((n) => /unrecognized/.test(n.text || String(n))), "the .xyz is not counted as skipped");
+  assert.ok(said(seen, /line\.xyz: waiting until this import is done/), "said, not silent");
+  assert.ok(!said(seen, /unrecognized/), "the .xyz is not counted as skipped");
   pipeline.processImportQueue(); // what Import and Cancel do
   assert.deepEqual(seen.tabs, ["geophysics"]);
   assert.deepEqual(sent, ["geophysics-drop"]);
@@ -68,15 +70,59 @@ test("an .xyz alone still goes at once", async () => {
 test("with an assay table, Geochem keeps the screen and the .xyz is asked for again", async () => {
   const { seen, h, pipeline } = viewer();
   sent.length = 0;
-  h.importQueueRef.current = Object.assign([], { xyz: [xyz()] });
+  h.importQueueRef.current = Object.assign([], { later: [{ module: "geophysics", action: "geophysics-drop", payload: {}, files: [xyz()], where: "Geophysics" }] });
   h.assayHandoffRef.current.push(new File(["hole_id,from,to,au\n"], "assays.csv"));
   pipeline.processImportQueue();
   assert.deepEqual(seen.tabs, ["geochem"]);
   assert.deepEqual(sent, ["import-assay-file"]);
-  assert.ok(seen.notices.some((n) => /Drop them there/.test(n.text || String(n))));
+  assert.ok(said(seen, /line\.xyz: drop again in Geophysics/));
 });
 
 test("Cancel on the last file does not go back to the tab the drop came from over the .xyz", () => {
   const u = fs.readFileSync(path.join(here, "..", "src", "modules", "viewer", "useImportPipeline.js"), "utf8");
-  assert.match(u, /if \(importQueueRef\.current\.xyz\) dropOriginRef\.current = null;[^\n]*\n\s*const back = /);
+  assert.match(u, /if \(importQueueRef\.current\.later\) dropOriginRef\.current = null;[^\n]*\n\s*const back = /);
+});
+
+const lidar = (name = "cloud.laz") => new File([new Uint8Array([76, 65, 83, 70, 0, 0])], name);
+const inversion = () => new File(["Block inversion\n2\n3\nUniform grid\n10 10 1\n"], "line.inv");
+const ubc = () => [new File(["2 2 2\n0 0 0\n10 10\n10 10\n10 10\n"], "mesh.msh"), new File(["1\n2\n3\n4\n5\n6\n7\n8\n"], "model.den")];
+
+for (const [what, files, tab, action, named] of [
+  ["a lidar file", () => [lidar()], "maps", "maps-lidar", /cloud\.laz: waiting until this import is done/],
+  ["a Res3DInv .inv", () => [inversion()], "geophysics", "geophysics-ubc", /line\.inv: waiting until this import is done/],
+  ["a UBC mesh and its model", ubc, "geophysics", "geophysics-ubc", /mesh\.msh, model\.den: waiting until this import is done/],
+]) {
+  test(`${what} waits while the table's window is open`, async () => {
+    const { seen, pipeline } = viewer();
+    sent.length = 0;
+    await pipeline.handleDrop(drop([table(), ...files()]));
+    await until(() => seen.window);
+    assert.deepEqual(seen.tabs, [], "the tab stays with the window");
+    assert.deepEqual(sent, []);
+    assert.ok(said(seen, named), seen.notices.map((n) => n.text || n).join(" | "));
+    assert.ok(!said(seen, /opened in|unrecognized/), "nothing says it is open already, or skipped");
+    pipeline.processImportQueue();
+    assert.deepEqual(seen.tabs, [tab]);
+    assert.deepEqual(sent, [action]);
+  });
+  test(`${what} without a table still goes at once`, async () => {
+    const { seen, pipeline } = viewer();
+    sent.length = 0;
+    await pipeline.handleDrop(drop(files()));
+    assert.deepEqual(seen.tabs, [tab]);
+    assert.deepEqual(sent, [action]);
+  });
+}
+
+test("two kinds waiting: one takes the screen, the other is asked for again", async () => {
+  const { seen, pipeline } = viewer();
+  sent.length = 0;
+  await pipeline.handleDrop(drop([table(), lidar(), lidar("second.laz"), xyz()]));
+  await until(() => seen.window);
+  assert.deepEqual(seen.tabs, []);
+  pipeline.processImportQueue();
+  assert.deepEqual(seen.tabs, ["geophysics"]);
+  assert.deepEqual(sent, ["geophysics-drop"]);
+  assert.ok(said(seen, /cloud\.laz: drop again in Maps > Terrain/));
+  assert.ok(said(seen, /second\.laz: drop again in Maps > Terrain/), "only the first cloud is handed over");
 });

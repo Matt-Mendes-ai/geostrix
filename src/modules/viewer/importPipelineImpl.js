@@ -1334,13 +1334,13 @@ export function makeImportPipeline(ctx, h) {
     setNotices((p) => [...p, surface ? notice("{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }) /* #2268 */ : notice("{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }), // the way out: #2185
       ...(files.length > 1 ? [notice("{n} more assay file(s) follow in the Geochem import, one after another: {list}.", { n: files.length - 1, list: files.slice(1).map((f) => fileShown(f)).join(", ") })] : [])]);
   };
-  // TASKS.csv #5694 — the .xyz files of a drop that also had tables, handed to Geophysics once its last window is closed. Geochem's assay
-  // import takes the screen first, so with one they are asked for again
+  // TASKS.csv #5694 / #5699 — the other tabs' files of a drop that also had tables, handed over once its last window is closed. One tab can take
+  // the screen (the last, as when they went at once; Geochem's assay import before any of them): the rest are asked for again
   const fileNames = (list) => list.slice(0, 4).map((f) => f.name).join(", ") + (list.length > 4 ? " …" : "");
-  const handOverXyz = (files, assaysOpen) => {
-    if (!files) return;
-    if (assaysOpen) { setNotices((p) => [...p, notice("{names}: XYZ point files are read on the Geophysics tab. Drop them there.", { names: fileNames(files) })]); return; }
-    goToModule("geophysics"); requestModuleAction("geophysics-drop", { files });
+  const handOverTabs = (list, assaysOpen) => {
+    const takes = assaysOpen ? null : list[list.length - 1];
+    for (const x of list) if (x !== takes) setNotices((p) => [...p, notice("{names}: drop again in {where}.", { names: fileNames(x.files), where: x.where })]);
+    if (takes) { goToModule(takes.module); requestModuleAction(takes.action, takes.payload); }
   };
   // TASKS.csv #4164 — the dialog's "Assays" answer to "What is this?": the file goes to the Geochem assay import (when a drop is running, at the queue's end, as any assay table)
   const importAsAssays = (file) => { assayHandoffRef.current.push(file); if (!importActiveRef.current) handOverAssays(); };
@@ -1380,10 +1380,10 @@ export function makeImportPipeline(ctx, h) {
   };
   const processImportQueue = () => { // #3159 split: a plain function here; the hook keeps the useCallback
     const queue = importQueueRef.current;
-    if (queue.gone?.(!(queue.length || assayHandoffRef.current.length || queue.xyz))) { dropQueue(); return; } // #5436
+    if (queue.gone?.(!(queue.length || assayHandoffRef.current.length || queue.later))) { dropQueue(); return; } // #5436
     const file = queue.shift();
     if (!file) sampleLithOnly.end(); // TASKS.csv #4039 — the sample's own tables are in: the user's imports show their layers as before
-    if (!file && queue.xyz) { handOverXyz(queue.xyz, assayHandoffRef.current.length > 0); queue.xyz = null; } // #5694
+    if (!file && queue.later) { handOverTabs(queue.later, assayHandoffRef.current.length > 0); queue.later = null; } // #5694
     if (!file) { importActiveRef.current = false; batchRowsRef.current = null; buildDefer?.release?.() /* #3544: the held build runs once */; busyUntilQuiet(setTaskProgress, tr("Drawing the imported data…")) /* #3539: until the builds the commits started are done (was cleared at once) */; importQueueTotalRef.current = 0; queueSummary(); /* #3071 */ handOverAssays(); reportDeferredAssumed(); return; } // #1350; #3535
     const total = importQueueTotalRef.current || importQueueRef.current.length + 1;
     // TASKS.csv #3544 — a drop of two or more files: the 3D View builds once, after the last (it was built after each commit: on the Macpass
@@ -1540,11 +1540,11 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #3738 (Scottie Gold) — a UBC model file (.chg / .con / .mod / .den / .sus) dropped beside its .msh was '1 unrecognized file(s) skipped' with no name: the pair is named together
     // TASKS.csv #4078 — .res / .sen models too (SARIG's resistivity model is a .res), and a .mesh mesh (GSV's "3dip.mesh")
     const ubcModels = grouped.files.filter((x) => UBC_MODEL_NAME.test(x.name));
-    const ubcMeshes = [], meshAdvised = new Set();
+    const ubcMeshes = [], meshAdvised = new Set(), opening = new Map(); // opening: #5699, the notices that say "opened", with their files
     let leapfrogN = 0;
     for (const f of grouped.files.filter((x) => UBC_MESH_NAME.test(x.name))) {
       const head = new Uint8Array(await f.slice(0, 400).arrayBuffer());
-      if (looksLikeUbcMesh(head)) { ubcMeshes.push(f); meshAdvised.add(f); mshAdvice.push(ubcModels.length ? notice("{name} with {models}: a UBC-GIF mesh and its model, opened in Geophysics > Block models (Import UBC mesh + model…).", { name: f.name, models: ubcModels.slice(0, 3).map((m) => m.name).join(", ") + (ubcModels.length > 3 ? " …" : "") }) : notice("{name}: a UBC-GIF mesh. Load it with its model file in Geophysics > Block models.", { name: f.name })); }
+      if (looksLikeUbcMesh(head)) { ubcMeshes.push(f); meshAdvised.add(f); mshAdvice.push(ubcModels.length ? notice("{name} with {models}: a UBC-GIF mesh and its model, opened in Geophysics > Block models (Import UBC mesh + model…).", { name: f.name, models: ubcModels.slice(0, 3).map((m) => m.name).join(", ") + (ubcModels.length > 3 ? " …" : "") }) : notice("{name}: a UBC-GIF mesh. Load it with its model file in Geophysics > Block models.", { name: f.name })); if (ubcModels.length) opening.set(mshAdvice[mshAdvice.length - 1], [f, ...ubcModels]); }
       else if (isDcip2dMeshText(new TextDecoder().decode(head))) { meshAdvised.add(f); mshAdvice.push(notice("{name}: a 2D UBC mesh. Open it with its model in DC / IP.", { name: f.name })); } // #4078
       else if (/\.msh$/i.test(f.name)) { importSolidFile(f); leapfrogN++; }
     }
@@ -1552,12 +1552,10 @@ export function makeImportPipeline(ctx, h) {
     // TASKS.csv #4078 — a Res3DInv inversion (.inv, by its first lines) carries its own blocks: Block models reads it
     const invFiles = [];
     for (const f of grouped.files.filter((x) => /\.inv$/i.test(x.name))) { try { if (isRes3dinvText(await f.slice(0, 4096).text())) invFiles.push(f); } catch { /* unreadable: left as skipped */ } }
-    if (invFiles.length) mshAdvice.push(notice("{names}: a Res3DInv inversion, opened in Geophysics › Block models.", { names: invFiles.slice(0, 4).map((f) => f.name).join(", ") + (invFiles.length > 4 ? " …" : "") }));
+    if (invFiles.length) { mshAdvice.push(notice("{names}: a Res3DInv inversion, opened in Geophysics › Block models.", { names: invFiles.slice(0, 4).map((f) => f.name).join(", ") + (invFiles.length > 4 ? " …" : "") })); opening.set(mshAdvice[mshAdvice.length - 1], invFiles); }
     // TASKS.csv #4078 — a model with no mesh beside it, or a Geosoft .con that is no model, is named with what it is
     const loneNamed = new Set();
     if (!ubcPaired.size) for (const f of ubcModels) { try { const a = ubcLoneAdvice(f.name, await f.slice(0, 4096).text()); if (a) { mshAdvice.push(notice(a)); loneNamed.add(f); } } catch { /* unreadable: left as skipped */ } }
-    // TASKS.csv #3756 (2) — the pair is handed to Geophysics > Block models (its importer reads a mesh and its model(s) together), not only named; #4078: and a .inv
-    { const toBlocks = [...(ubcModels.length && ubcMeshes.length === 1 ? [ubcMeshes[0], ...ubcModels] : []), ...invFiles]; if (toBlocks.length) { goToModule("geophysics"); requestModuleAction("geophysics-ubc", { files: toBlocks }); } }
     const ubcPairedN = ubcPaired.size;
     const mshCount = grouped.files.filter((x) => UBC_MESH_NAME.test(x.name)).length;
     let files = grouped.files.filter((f) => DROP_TABLE.test(f.name)); // kml/kmz: #424, xlsx: #605, las: #492
@@ -1575,19 +1573,35 @@ export function makeImportPipeline(ctx, h) {
       if (/\.ply$/i.test(f.name) ? b[0] === 0x70 && b[1] === 0x6c && b[2] === 0x79 /* #5298: a PLY point cloud */ : !b || (b[0] === 0x4c && b[1] === 0x41 && b[2] === 0x53 && b[3] === 0x46)) lidarNames.push(f.name);
     }
     if (gone()) return; // #5436 — nothing below goes to the project now shown
+    if (lidarNames.length) files = files.filter((f) => !lidarNames.includes(f.name));
+    // TASKS.csv #5694 / #5699 — with a table in the drop, its import window is on the 3D View: a file that belongs to another tab waits until
+    // that window is closed (switching at once left it hidden). `later` goes on the queue
+    const waits = files.length > 0, later = [];
+    const waiting = (list) => notice("{names}: waiting until this import is done.", { names: fileNames(list) });
+    // TASKS.csv #3756 (2) — the pair is handed to Geophysics > Block models (its importer reads a mesh and its model(s) together), not only named; #4078: and a .inv
+    const toBlocks = [...(ubcModels.length && ubcMeshes.length === 1 ? [ubcMeshes[0], ...ubcModels] : []), ...invFiles];
+    if (toBlocks.length) {
+      if (waits) {
+        later.push({ module: "geophysics", action: "geophysics-ubc", payload: { files: toBlocks }, files: toBlocks, where: `${tr("Geophysics")} > ${tr("Block models")}` });
+        for (const [said, list] of opening) advised[advised.indexOf(said)] = waiting(list); // not "opened": nothing is yet
+      } else { goToModule("geophysics"); requestModuleAction("geophysics-ubc", { files: toBlocks }); }
+    }
     if (lidarNames.length) {
-      files = files.filter((f) => !lidarNames.includes(f.name));
-      goToModule("maps"); requestModuleAction("maps-lidar", { file: grouped.files.find((f) => f.name === lidarNames[0]) }); // Maps > Terrain reads it
-      advised.push(notice(lidarNames.length > 1 ? "{names}: lidar point clouds, read in Maps > Terrain one at a time. The first is open there; drop the others there after it." : "{names}: a lidar point cloud, opened in Maps > Terrain.", { names: lidarNames.slice(0, 4).join(", ") + (lidarNames.length > 4 ? " …" : "") }));
+      const cloud = grouped.files.find((f) => f.name === lidarNames[0]); // Maps > Terrain reads it
+      if (waits) {
+        later.push({ module: "maps", action: "maps-lidar", payload: { file: cloud }, files: [cloud], where: tr("Maps > Terrain") });
+        const rest = grouped.files.filter((f) => f !== cloud && lidarNames.includes(f.name));
+        if (rest.length) setNotices((p) => [...p, notice("{names}: drop again in {where}.", { names: fileNames(rest), where: tr("Maps > Terrain") })]);
+        advised.push(waiting([cloud]));
+      } else { goToModule("maps"); requestModuleAction("maps-lidar", { file: cloud }); advised.push(notice(lidarNames.length > 1 ? "{names}: lidar point clouds, read in Maps > Terrain one at a time. The first is open there; drop the others there after it." : "{names}: a lidar point cloud, opened in Maps > Terrain.", { names: lidarNames.slice(0, 4).join(", ") + (lidarNames.length > 4 ? " …" : "") })); }
     }
     // TASKS.csv #3212 (#3195, Galore Creek) — an .xyz point file (an IP line, a survey's points) was refused with a list of formats that named
     // neither the file nor where .xyz goes; the Geophysics tab reads it (a column picker). Handed to that tab's drop import, as lidar goes to Maps.
     const xyzFiles = grouped.files.filter((f) => /\.xyz$/i.test(f.name));
-    const xyzWaits = xyzFiles.length > 0 && files.length > 0; // TASKS.csv #5694 — switching now left a table's import window on the hidden 3D View
     if (xyzFiles.length) {
-      if (!xyzWaits) { goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: xyzFiles }); }
-      advised.push(xyzWaits ? notice("{names}: XYZ point files open on the Geophysics tab after this import.", { names: fileNames(xyzFiles) })
-        : notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: fileNames(xyzFiles) }));
+      if (waits) later.push({ module: "geophysics", action: "geophysics-drop", payload: { files: xyzFiles }, files: xyzFiles, where: tr("Geophysics") });
+      else { goToModule("geophysics"); requestModuleAction("geophysics-drop", { files: xyzFiles }); }
+      advised.push(waits ? waiting(xyzFiles) : notice("{names}: XYZ point files are read on the Geophysics tab, which opens them now.", { names: fileNames(xyzFiles) }));
     }
     if (advised.length) setNotices((p) => [...p, ...advised]);
     const skipped = grouped.files.length - files.length - direct.length - advised.length - voFiles.length - omfFiles.length /* #3895 */ - lonLatFiles.length /* #4127 */ - voSide.size /* #2632 */ - leapfrogN /* #1991: the Leapfrog meshes went to the solid import; #4078: counted as sent */ - dtmStrN /* #4620: read with their .dtm */ - Math.max(0, invFiles.length - 1) /* #4078: one notice for the .inv files */ - Math.max(0, vsNames.length - 1) /* #1992 */ - Math.max(0, ediNames.length - 1) /* #1989: one notice for all of them */ - Math.max(0, lidarNames.length - 1) /* #1994 */ - Math.max(0, xyzFiles.length - 1) /* #3212 */ - sideInFiles /* #2901: read with their raster */ - ubcPairedN /* #3738 */ + grouped.unmatched.length;
@@ -1622,10 +1636,10 @@ export function makeImportPipeline(ctx, h) {
         } catch (err) { setNotices((p) => [...p, readFailure([{ file: f, error: err }])]); }
       }
       files = expanded;
-      if (!files.length) { handOverXyz(xyzWaits ? xyzFiles : null); return; }
+      if (!files.length) { handOverTabs(later, false); return; }
     }
     if (gone()) return; // #5436
-    if (files.length === 1 && !window.gsWatched?.delete(files[0].name) && !xyzWaits /* #5694: the queue says when its window closed */) { openImportModal(files[0]); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
+    if (files.length === 1 && !window.gsWatched?.delete(files[0].name) && !later.length /* #5694: the queue says when its window closed */) { openImportModal(files[0]); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
     // TASKS.csv #229 — ignore a second drop-queue start while one is still draining (see
     // importActiveRef's own comment above processImportQueue) instead of stomping the in-flight queue.
     if (importActiveRef.current && importQueueRef.current.gone?.(true)) dropQueue(); // #5436 — a queue left by another project
@@ -1635,7 +1649,7 @@ export function makeImportPipeline(ctx, h) {
     if (files.length > 1) setNotices((p) => [...p, notice("Importing {files} files — auto-detecting each one, will ask when unsure…", { files: files.length })]);
     importQueueTotalRef.current = files.length;
     if (queueLogRef) queueLogRef.current = []; // #3071 — a drop's files are summed up at its end (a sample project says its own)
-    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone, drop: dropQueue, xyz: xyzWaits ? xyzFiles : null }); // #600: collars, then surveys, then the rest; gone, drop: #5436
+    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone, drop: dropQueue, later: later.length ? later : null }); // #600: collars, then surveys, then the rest; gone, drop: #5436
     processImportQueue();
   };
 
