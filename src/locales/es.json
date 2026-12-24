@@ -6489,7 +6489,6 @@
   "IP uncertainty": "Incertidumbre IP",
   "Invert in 3D": "Invertir en 3D",
   "Inverting {n} readings from {k} lines in 3D…": "Invirtiendo {n} lecturas de {k} líneas en 3D…",
-  "Needs at least two saved lines placed in the project (their GPS / station file, or two points each).": "Necesita al menos dos líneas guardadas y ubicadas en el proyecto (su archivo GPS / de estaciones, o dos puntos cada una).",
   "Resistivity uncertainty (%)": "Incertidumbre de resistividad (%)",
   "Resistivity uncertainty floor (ohm·m)": "Mínimo de incertidumbre de resistividad (ohm·m)",
   "Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.": "Celda más pequeña, en los electrodos (la mitad de alta). El costo crece rápido al reducirla.",
@@ -17520,5 +17519,7 @@
   "Reported inside the grade shell \"{name}\" by default: {s} Mm³ at {cutoff} {unit}, against {m} Mm³ in the whole model, mostly blocks the estimate carried outward from the holes.": "Reportado dentro de la envolvente de ley \"{name}\" por defecto: {s} Mm³ a {cutoff} {unit}, frente a {m} Mm³ en todo el modelo, en su mayoría bloques que la estimación llevó hacia afuera de los sondajes.",
   "\"{name}\" is not a closed solid ({boundaryEdges} open edges).": "\"{name}\" no es un sólido cerrado ({boundaryEdges} aristas abiertas).",
   "\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it first.": "\"{name}\" se cruza a sí mismo ({n} pares de triángulos). Corríjalo o reconstrúyalo primero.",
-  "A setting has changed since this run. Run again to refresh.": "Un ajuste cambió desde que se obtuvo este resultado. Ejecute de nuevo para actualizarlo."
+  "A setting has changed since this run. Run again to refresh.": "Un ajuste cambió desde que se obtuvo este resultado. Ejecute de nuevo para actualizarlo.",
+  "{n} left out in 2D": "{n} excluidas en 2D",
+  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "Necesita dos líneas guardadas y ubicadas en el proyecto (archivo GPS / de estaciones, o dos puntos cada una)."
 }

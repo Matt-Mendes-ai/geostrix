@@ -6489,7 +6489,6 @@
   "IP uncertainty": "Incertitude PP",
   "Invert in 3D": "Inverser en 3D",
   "Inverting {n} readings from {k} lines in 3D…": "Inversion de {n} lectures de {k} lignes en 3D…",
-  "Needs at least two saved lines placed in the project (their GPS / station file, or two points each).": "Nécessite au moins deux lignes enregistrées et placées dans le projet (leur fichier GPS / de stations, ou deux points chacune).",
   "Resistivity uncertainty (%)": "Incertitude de résistivité (%)",
   "Resistivity uncertainty floor (ohm·m)": "Plancher d'incertitude de résistivité (ohm·m)",
   "Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.": "La plus petite cellule, aux électrodes (deux fois moins haute). Le coût augmente vite quand elle diminue.",
@@ -17520,5 +17519,7 @@
   "Reported inside the grade shell \"{name}\" by default: {s} Mm³ at {cutoff} {unit}, against {m} Mm³ in the whole model, mostly blocks the estimate carried outward from the holes.": "Rapporté à l'intérieur de l'enveloppe de teneur « {name} » par défaut : {s} Mm³ à {cutoff} {unit}, contre {m} Mm³ dans le modèle entier, surtout des blocs que l'estimation a portés hors des sondages.",
   "\"{name}\" is not a closed solid ({boundaryEdges} open edges).": "« {name} » n'est pas un solide fermé ({boundaryEdges} arêtes ouvertes).",
   "\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it first.": "« {name} » se recoupe ({n} paires de triangles). Corrigez-le ou reconstruisez-le d'abord.",
-  "A setting has changed since this run. Run again to refresh.": "Un réglage a changé depuis ce résultat. Relancez pour l'actualiser."
+  "A setting has changed since this run. Run again to refresh.": "Un réglage a changé depuis ce résultat. Relancez pour l'actualiser.",
+  "{n} left out in 2D": "{n} écartées en 2D",
+  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "Nécessite deux lignes enregistrées et placées dans le projet (fichier GPS / de stations, ou deux points chacune)."
 }

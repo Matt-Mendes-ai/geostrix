@@ -6489,7 +6489,6 @@
   "IP uncertainty": "Incerteza IP",
   "Invert in 3D": "Inverter em 3D",
   "Inverting {n} readings from {k} lines in 3D…": "Invertendo {n} leituras de {k} linhas em 3D…",
-  "Needs at least two saved lines placed in the project (their GPS / station file, or two points each).": "Precisa de pelo menos duas linhas salvas e posicionadas no projeto (seu arquivo GPS / de estações, ou dois pontos cada).",
   "Resistivity uncertainty (%)": "Incerteza da resistividade (%)",
   "Resistivity uncertainty floor (ohm·m)": "Piso de incerteza da resistividade (ohm·m)",
   "Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.": "Menor célula, nos eletrodos (com metade da altura). O custo cresce rápido ao reduzi-la.",
@@ -17520,5 +17519,7 @@
   "Reported inside the grade shell \"{name}\" by default: {s} Mm³ at {cutoff} {unit}, against {m} Mm³ in the whole model, mostly blocks the estimate carried outward from the holes.": "Reportado dentro do envelope de teor \"{name}\" por padrão: {s} Mm³ a {cutoff} {unit}, contra {m} Mm³ no modelo inteiro, a maioria blocos que a estimativa levou para fora dos furos.",
   "\"{name}\" is not a closed solid ({boundaryEdges} open edges).": "\"{name}\" não é um sólido fechado ({boundaryEdges} arestas abertas).",
   "\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it first.": "\"{name}\" cruza a si mesmo ({n} pares de triângulos). Corrija ou reconstrua primeiro.",
-  "A setting has changed since this run. Run again to refresh.": "Uma configuração mudou desde que este resultado foi obtido. Execute novamente para atualizá-lo."
+  "A setting has changed since this run. Run again to refresh.": "Uma configuração mudou desde que este resultado foi obtido. Execute novamente para atualizá-lo.",
+  "{n} left out in 2D": "{n} excluídas em 2D",
+  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "Precisa de duas linhas salvas e posicionadas no projeto (arquivo GPS / de estações, ou dois pontos cada)."
 }

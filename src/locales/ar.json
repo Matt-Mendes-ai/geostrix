@@ -6489,7 +6489,6 @@
   "IP uncertainty": "عدم يقين IP",
   "Invert in 3D": "انقلاب ثلاثي الأبعاد",
   "Inverting {n} readings from {k} lines in 3D…": "جارٍ انقلاب {n} قراءة من {k} خطوط ثلاثيًا…",
-  "Needs at least two saved lines placed in the project (their GPS / station file, or two points each).": "يحتاج إلى خطين محفوظين على الأقل وموضوعين في المشروع (ملف GPS / المحطات، أو نقطتان لكل خط).",
   "Resistivity uncertainty (%)": "عدم يقين المقاومية (%)",
   "Resistivity uncertainty floor (ohm·m)": "الحد الأدنى لعدم يقين المقاومية (أوم·م)",
   "Smallest cell, at the electrodes (half as tall). Cost grows quickly as it shrinks.": "أصغر خلية، عند الأقطاب (بنصف الارتفاع). تزداد التكلفة بسرعة كلما صغرت.",
@@ -17520,5 +17519,7 @@
   "Reported inside the grade shell \"{name}\" by default: {s} Mm³ at {cutoff} {unit}, against {m} Mm³ in the whole model, mostly blocks the estimate carried outward from the holes.": "يُبلَّغ داخل غلاف المحتوى \"{name}\" افتراضيًا: {s} مليون م³ عند {cutoff} {unit}، مقابل {m} مليون م³ في النموذج كله، معظمها كتل حملها التقدير بعيدًا عن الثقوب.",
   "\"{name}\" is not a closed solid ({boundaryEdges} open edges).": "«{name}» ليس مجسمًا مغلقًا ({boundaryEdges} حافة مفتوحة).",
   "\"{name}\" crosses itself ({n} triangle pairs). Fix or rebuild it first.": "\"{name}\" يتقاطع مع نفسه ({n} زوج مثلثات). أصلحه أو أعد بناءه أولًا.",
-  "A setting has changed since this run. Run again to refresh.": "تغيّر إعداد منذ إنتاج هذه النتيجة. شغّل من جديد لتحديثها."
+  "A setting has changed since this run. Run again to refresh.": "تغيّر إعداد منذ إنتاج هذه النتيجة. شغّل من جديد لتحديثها.",
+  "{n} left out in 2D": "{n} مستبعدة في 2D",
+  "Needs two saved lines placed in the project (GPS / station file, or two points each).": "يحتاج إلى خطين محفوظين وموضوعين في المشروع (ملف GPS / المحطات، أو نقطتان لكل خط)."
 }

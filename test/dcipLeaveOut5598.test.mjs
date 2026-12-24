@@ -6,6 +6,7 @@ import fs from "node:fs";
 import React from "react";
 import { buildStore, mount, wait, until } from "./helpers/twoTabStore.mjs";
 import { suspectReadings, leaveOutNoFactor, dataFitRows, slimDcipResult } from "../src/lib/dcip.js";
+import { lineIn3d, build3dRequest } from "../src/lib/dcip3d.js"; // #5625
 import { mergeSavedLine } from "../src/lib/dcipBind.js";
 import { fitVerdict } from "../src/lib/inversion.js";
 
@@ -51,7 +52,7 @@ const fake = { name: "fake-engine", setup(b) {
     export const startInversionJob = async (request, meta, o) => { globalThis.__engine(request, o); return { ok: true, id: "j1" }; };
     export const cancelInversionJob = async () => {}; export const currentInversionJob = () => null;` }));
 } };
-const B = await buildStore([`export { default as Dcip } from "./src/components/DcipPanel.jsx";`, `export { keptIn, scopeOf } from "./src/lib/keptState.js";`].join("\n"), { plugins: [fake] });
+const B = await buildStore([`export { default as Dcip } from "./src/components/DcipPanel.jsx"; export { default as Dcip3d } from "./src/components/Dcip3dPanel.jsx";`, `export { keptIn, scopeOf } from "./src/lib/keptState.js";`].join("\n"), { plugins: [fake] });
 const N = 24, BAD = [4, 17];
 const file = { name: "syn.csv", headers: ["A", "B", "M", "N", "Rho"], rows: Array.from({ length: N }, (_, i) => ({ A: String(i * 25), B: String(i * 25 + 25), M: String(i * 25 + 50), N: String(i * 25 + 75), Rho: BAD.includes(i) ? "900" : String(98 + (i % 5)) })) };
 // what the engine gives back for n readings: a flat 100 ohm·m, so the two bad ones are 160 errors off
@@ -88,4 +89,20 @@ test("in the pane: named and offered, run again only when pressed, kept with the
 test("the exports say it: the section's CSV and the block models", () => {
   const src = fs.readFileSync(new URL("../src/components/DcipPanel.jsx", import.meta.url), "utf8");
   assert.match(src, /`Left out by the user: \$\{[^`]*`/); assert.match(src, /leftOutByUser:/);
+});
+
+test("#5625: a 3D run takes the line without the readings left out in 2D, and says how many", async () => {
+  const readings = Array.from({ length: 6 }, (_, i) => [i * 10, i * 10 + 10, i * 10 + 20, i * 10 + 30]);
+  const line = (name, y0, more) => ({ id: name, name, readings, rho: [1, 2, 3, 4, 5, 6], ip: [1, 2, 3, 4, 5, 6], line: { x0: 500000, y0, x1: 500080, y1: y0, ground: 100 }, opts: { pct: 5, ipPct: 5 }, ...more });
+  const l = lineIn3d(line("L1", 6200000, { leftOut: [1, 4] }), null);
+  assert.deepEqual([l.dropped, l.left, l.rho, l.ip, l.readings.length, l.chain.length], [2, 0, [1, 3, 4, 6], [1, 3, 4, 6], 4, 4]);
+  assert.equal(l.readings[1][0], 500020, "each reading keeps its own place");
+  const all = lineIn3d(line("L2", 6200100), null);
+  assert.deepEqual([all.dropped, all.readings.length], [0, 6]);
+  const req = build3dRequest([l, all], null, { core: 10, depth: 40, pct: 5, floor: 0, ipPct: 5, ipFloor: 0 });
+  assert.equal(req.rho.length, 10);
+  const v = await mount(B); v.s.saveDcipLine(line("L1", 6200000, { leftOut: [1, 4] })); await wait(); v.s.saveDcipLine(line("L2", 6200100)); await wait();
+  v.put(() => React.createElement(B.Dcip3d, { numInput: {} })); await wait(200);
+  const txt = (n) => (typeof n === "string" ? n : (n?.children || []).map(txt).join(""));
+  assert.match(txt(v.root), /L1 — 4 readings \(2 left out in 2D\)/); assert.match(txt(v.root), /L2 — 6 readings(?! \()/);
 });
