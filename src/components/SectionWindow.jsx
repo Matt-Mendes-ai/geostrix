@@ -18,7 +18,7 @@ import { bentPoints } from "../lib/intervalPath.js"; // TASKS.csv #5534
 import { cssRgb } from "../lib/modelSection.js"; // TASKS.csv #5526
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // sectionKeyFurniture: TASKS.csv #2523
-import { sectionPath, atDistance, liftedPieces } from "../lib/sectionPath.js"; // TASKS.csv #3678
+import { sectionPath, atDistance, liftedPieces, visibleEnds } from "../lib/sectionPath.js"; // TASKS.csv #3678; visibleEnds: #5595
 import { sectionHeaderLayout, stackEndLabels, endRows } from "../lib/sectionHeader.js"; // TASKS.csv #3410
 import { signedOffset } from "../lib/sectionCorridor.js"; // TASKS.csv #1231
 import { colors, printPt, printPx, PLACED_W } from "../lib/theme.js"; // TASKS.csv #1121 — colors.planned, the planned-hole colour of every view; print scale: #1090
@@ -1563,10 +1563,10 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
         (ph.pierces || []).forEach((q, k) => {
           const x = sx(along(q.x, q.y)), y = sz(q.z);
           marks.push(<g key={`p${k}`}><circle cx={x} cy={y} r="3.2" fill="#fff" stroke={colors.planned} strokeWidth="1.4" /><title>{tr("{hole} crosses {surface} at {md} m downhole", { hole: ph.name, surface: q.name, md: q.md.toFixed(1) })}</title></g>);
-          if (labelled.has(k)) floatLabels.push({ key: `pp${i}_${k}`, text: tr("{md} m · {surface}", { md: q.md.toFixed(1), surface: shortSurfaceName(q.name) }), size: fs(9), fill: colors.warnText, weight: 600, prio: 3, cands: [{ x: x + 6, y: y - 4, anchor: "start" }, { x: x - 6, y: y - 4, anchor: "end" }, { x: x + 6, y: y + fs(12), anchor: "start" }, { x: x - 6, y: y + fs(12), anchor: "end" }] }); // #1134
+          if (labelled.has(k) && inPlot([x, y])) floatLabels.push({ key: `pp${i}_${k}`, text: tr("{md} m · {surface}", { md: q.md.toFixed(1), surface: shortSurfaceName(q.name) }), size: fs(9), fill: colors.warnText, weight: 600, prio: 3, cands: [{ x: x + 6, y: y - 4, anchor: "start" }, { x: x - 6, y: y - 4, anchor: "end" }, { x: x + 6, y: y + fs(12), anchor: "start" }, { x: x - 6, y: y + fs(12), anchor: "end" }] }); // #1134
         });
         return (
-          <g key={`ph${i}`}>
+          <g key={`ph${i}`} data-planned="" clipPath={`url(#${plotClipId})`}>{/* TASKS.csv #5595 — past the end of the line it was drawn on over the frame */}
             <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={colors.planned} strokeWidth={plannedStroke(1.6, ph.width)} strokeDasharray={plannedDash([6, 4], 1.6, ph.width)} /* #4165 */><title>{tr("Planned hole: {name}", { name: ph.name })}</title></polyline>
             {marks}
             {ph.track && (() => { // TASKS.csv #5232 — the projected trace (dotted) and the target ring, in the status colour
@@ -1586,6 +1586,8 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
       {/* TASKS.csv #823 — hole labels, placed so none overlap (lib/sectionLabels.js), with leader lines; drag one to move it */}
       {labels.mode !== "off" && (() => {
         const items = [];
+        const offEnd = (q) => { const l = along(q.x, q.y); return l < minL ? { side: "left", m: Math.round(inM(minL - l, section)) } : l > maxL ? { side: "right", m: Math.round(inM(l - maxL, section)) } : null; };
+        const beyondText = (name, off) => !off ? name : off.side === "left" ? tr("{hole} (collar {m} m beyond the left end)", { hole: name, m: off.m }) : tr("{hole} (collar {m} m beyond the right end)", { hole: name, m: off.m });
         holes.forEach((h) => {
           const t = h.trace;
           if (!t?.length) return;
@@ -1597,18 +1599,23 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
           const at = (q) => [sx(along(q.x, q.y)), sz(q.z)];
           const firstIn = t.find((q) => inPlot(at(q))), lastIn = firstIn ? [...t].reverse().find((q) => inPlot(at(q))) : null;
           if (!firstIn) return;
-          const offEnd = (q) => { const l = along(q.x, q.y); return l < minL ? { side: "left", m: Math.round(inM(minL - l, section)) } : l > maxL ? { side: "right", m: Math.round(inM(l - maxL, section)) } : null; };
           const collarOff = firstIn !== first ? offEnd(first) : null;
-          const collarText = !collarOff ? h.hole_id : collarOff.side === "left" ? tr("{hole} (collar {m} m beyond the left end)", { hole: h.hole_id, m: collarOff.m }) : tr("{hole} (collar {m} m beyond the right end)", { hole: h.hole_id, m: collarOff.m });
+          const collarText = beyondText(h.hole_id, collarOff);
           if (labels.mode === "collar" || labels.mode === "both") items.push({ key: `${h.hole_id}|collar`, text: collarText, ax: at(firstIn)[0], ay: at(firstIn)[1], dir: -1, color: h.highlighted ? "#c8007a" : "#1a2028" /* #4319 */ });
           if (labels.mode === "end" || labels.mode === "both") items.push({ key: `${h.hole_id}|end`, text: show.eoh ? tr("{hole} · EOH {v} m", { hole: h.hole_id, v: Math.round(last.md ?? 0) }) : h.hole_id /* #3968 */, ax: at(lastIn)[0], ay: at(lastIn)[1], dir: 1, color: h.highlighted ? "#c8007a" : "#1a2028" });
         });
+        const frame = [PAD - 0.5, PAD - 0.5, W - PAD + 0.5, H - PAD + 0.5]; // inPlot's
         plannedHoles.forEach((ph) => {
           const t = ph.trace;
           if (!t?.length) return;
           const atEnd = labels.mode === "end";
-          const p = atEnd ? t[t.length - 1] : t[0];
-          items.push({ key: `plan:${ph.name}|${atEnd ? "end" : "collar"}`, text: tr("{name} (planned)", { name: ph.name }), ax: sx(along(p.x, p.y)), ay: sz(p.z), dir: atEnd ? 1 : -1, color: colors.planned });
+          // TASKS.csv #5595 — on the part that is drawn, as a drilled hole's name is (#3552): a collar beyond the frame says how far
+          const at = (q) => [sx(along(q.x, q.y)), sz(q.z)];
+          const shown = visibleEnds(t.map(at), frame);
+          if (!shown) return;
+          const [px, py] = shown[atEnd ? 1 : 0];
+          const text = beyondText(tr("{name} (planned)", { name: ph.name }), atEnd || inPlot(at(t[0])) ? null : offEnd(t[0]));
+          items.push({ key: `plan:${ph.name}|${atEnd ? "end" : "collar"}`, text, ax: px, ay: py, dir: atEnd ? 1 : -1, color: colors.planned });
         });
         // TASKS.csv #3139 — names wider than the gap between collars stacked six tiers deep and, with no room left above the collars, ran
         // down into the data: crowded, a collar name stays above its collar and is left out where there is no room (counted, #1536)
