@@ -3,7 +3,7 @@
 // Maths: lib/miningWidthIntercepts.js. Computed when the section is opened.
 import React, { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
-import { desurveyHole } from "../lib/desurvey.js";
+import { widthTraces } from "../lib/trueWidth.js";
 import { miningWidthRows, comparableUnits } from "../lib/miningWidthIntercepts.js";
 import { t as tr } from "../lib/i18n.js";
 
@@ -17,8 +17,7 @@ export default function MiningWidthIntercepts({ element, unit, cutoff, minWidth,
   const sameUnit = !!el && comparableUnits(el.unit, unit);
   const rows = useMemo(() => {
     if (!open || !el || !sameUnit || !(cutoff >= 0) || !(minWidth > 0)) return null;
-    const byHole = new Map(); for (const s of survey) { if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []); byHole.get(s.hole_id).push(s); }
-    const traces = new Map(); for (const c of collars) { try { const t = desurveyHole(c, byHole.get(c.hole_id) || [], desurveyMethod); if (t?.length) traces.set(c.hole_id, t); } catch (_) { /* no trace for it */ } }
+    const traces = widthTraces(collars, survey, desurveyMethod);
     return miningWidthRows(assays, traces, { element, unit: el.unit, cutoffUnit: unit, units: Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit])), cutoff, dipDeg, dipDirDeg, minWidth });
   }, [open, assays, assayElements, collars, survey, desurveyMethod, element, el, sameUnit, unit, cutoff, minWidth, dipDeg, dipDirDeg]);
   const f = (v, p = 3) => (v == null ? "—" : Number(v.toPrecision(p)));
@@ -35,7 +34,7 @@ export default function MiningWidthIntercepts({ element, unit, cutoff, minWidth,
         <div style={{ marginTop: 4, maxHeight: 180, overflow: "auto", border: "1px solid var(--color-border)", borderRadius: 4 }}>
           <table style={{ borderCollapse: "collapse", width: "100%", fontSize: "var(--font-size-xs)" }}>
             <thead><tr style={{ position: "sticky", top: 0, background: "var(--color-bg)" }}>{[tr("Hole"), tr("From–to (m)"), tr("True width (m)"), tr("Grade"), tr("Diluted grade")].map((h) => <th key={h} style={{ textAlign: "right", padding: "2px 4px", borderBottom: "1px solid var(--color-border)", fontWeight: 600 }}>{h}</th>)}</tr></thead>
-            <tbody>{rows.slice(0, 40).map((r, i) => <tr key={i}><td style={cell}>{r.hole_id}</td><td style={cell}>{r.sampledM < r.downholeM - 0.05 ? tr("{len} ({s} sampled)", { len: `${f(r.from, 4)}–${f(r.to, 4)}`, s: f(r.sampledM, 3) }) : `${f(r.from, 4)}–${f(r.to, 4)}`}</td><td style={cell}>{r.trueWidthM == null ? `(${f(r.downholeM, 3)} downhole)` : f(r.trueWidthM, 3)}</td><td style={cell}>{f(r.grade)}</td><td style={cell}>{r.diluted ? `${f(r.dilutedGrade)} @ ${f(r.widthM, 3)} m` : f(r.dilutedGrade)}</td></tr>)}</tbody>
+            <tbody>{rows.slice(0, 40).map((r, i) => <tr key={i}><td style={cell}>{r.hole_id}</td><td style={cell}>{r.sampledM < r.downholeM - 0.05 ? tr("{len} ({s} sampled)", { len: `${f(r.from, 4)}–${f(r.to, 4)}`, s: f(r.sampledM, 3) }) : `${f(r.from, 4)}–${f(r.to, 4)}`}</td><td style={cell} title={r.noWidth}>{r.noWidth ? "—" : r.trueWidthM == null ? `(${f(r.downholeM, 3)} downhole)` : f(r.trueWidthM, 3)}</td><td style={cell}>{f(r.grade)}</td><td style={cell} title={r.noWidth ? tr("Diluted over the downhole length") : undefined}>{r.diluted ? `${f(r.dilutedGrade)} @ ${f(r.widthM, 3)} m` : f(r.dilutedGrade)}</td></tr>)}</tbody>
           </table>
         </div>
       )}

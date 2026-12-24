@@ -17424,5 +17424,7 @@
   "Somewhat off today's field: some remanence is possible.": "منحرف قليلًا عن مجال اليوم: قد توجد مغنطة متبقية.",
   "This Python engine has no SimPEG: update GeoStrix.": "محرك Python هذا لا يحوي SimPEG: حدّث GeoStrix.",
   "No survey, azimuth or dip": "لا مسح ولا سمت ولا ميل",
-  "Past the end of the hole": "بعد نهاية الثقب"
+  "Past the end of the hole": "بعد نهاية الثقب",
+  "No hole length: the trace ends at {m} m": "لا طول للثقب: ينتهي المسار عند {m} م",
+  "Diluted over the downhole length": "مخفَّف على طول الثقب"
 }

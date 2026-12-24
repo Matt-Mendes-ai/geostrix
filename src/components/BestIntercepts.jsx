@@ -10,9 +10,8 @@ import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // #1523 — the 
 import { interceptGradeLength, interceptSampledM, interceptOpenEnds } from "../lib/geochem.js"; // TASKS.csv #2475; interceptOpenEnds: #2608
 import { computeBestIntercepts, makeRangeAverager, domainsForInterval, attachIncluding, metalEquivalent, metalEquivalentFormula, PRECIOUS_METALS, TRADED_OXIDE /* #2731 */, withMetalEquivalent, gradeUnitLabel } from "../lib/geochem.js"; // attachIncluding, metal equivalent: #402
 import { excludeQAQC, labAssays } from "../lib/qaqc.js";
-import { desurveyHole } from "../lib/desurvey.js";
 import { interceptLocations } from "../lib/interceptLocation.js"; // TASKS.csv #1047
-import { noTrueWidth, trueWidthForIntercept } from "../lib/trueWidth.js";
+import { noTrueWidthText, trueWidthForIntercept, widthTraces } from "../lib/trueWidth.js";
 import { useVirtualRows } from "../lib/useVirtualRows.js";
 import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
@@ -108,7 +107,6 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const pct = conv; // the name the code below reads (#3221): 'the grades are shown converted'
   const dispUnit = shownUnit || unitL; // a chosen unit, else the stored one's label (g/t for a precious metal in ppm, #1680)
   const dg = (v) => (conv ? toDisplay(v, unit, shownUnit) : v);
-  const noWidthText = (r) => (r.noTw === "direction" ? tr("No survey, azimuth or dip") : r.noTw === "past" ? tr("Past the end of the hole") : undefined); // TASKS.csv #5563
   // TASKS.csv #3221 (review #3195, Galore Creek) — 'Show as %' left the cut-off and 'Including at' boxes in ppm (a 0.2 typed for 0.2 % was a
   // 0.2 ppm cut-off) and the CuEq column in ppm: with it on, the boxes are typed in % and stored in ppm, rounded so the box shows what was typed
   const toStored = (v) => (conv ? fromDisplay(v, unit, shownUnit) : v), shownBox = (v) => (conv ? +toDisplay(v, unit, shownUnit).toPrecision(12) : v); // #3236 — any plain unit
@@ -187,16 +185,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   // intercept, which for a real surveyed (curved) hole differs from its collar orientation.
   const tracesByHole = useMemo(() => {
     if (!twEnabled || !collars?.length) return null;
-    const byHole = new Map();
-    survey?.forEach((s) => { if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []); byHole.get(s.hole_id).push(s); });
-    const out = new Map();
-    out.noDirection = new Set(); // TASKS.csv #5563
-    collars.forEach((c) => {
-      const t = desurveyHole(c, byHole.get(c.hole_id) || [], desurveyMethod); // TASKS.csv #135
-      if (t.length) out.set(c.hole_id, t);
-      if (noTrueWidth(null, 0, c, byHole.get(c.hole_id))) out.noDirection.add(c.hole_id);
-    });
-    return out;
+    return widthTraces(collars, survey, desurveyMethod); // TASKS.csv #135 / #5563
   }, [twEnabled, collars, survey, desurveyMethod]); // #135 — recompute traces when the method changes
   // TASKS.csv #230 — host domain/lithology per intercept. Any interval layer works (the helper takes
   // rows, not a hard-coded `litho`), so the picker offers whichever interval layers actually have
@@ -257,8 +246,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       // null (not a fallback to downhole length) whenever the geometry can't be resolved — see
       // trueWidth.js: showing the UNCORRECTED number under a "True width" heading would be worse
       // than showing nothing.
-      noTw: !tracesByHole ? null : tracesByHole.noDirection.has(r.hole_id) ? "direction" : noTrueWidth(tracesByHole.get(r.hole_id), r.to), // #5563
-      tw: tracesByHole && !tracesByHole.noDirection.has(r.hole_id) ? trueWidthForIntercept(tracesByHole.get(r.hole_id), r.from, r.to, twDipDir, twDip) : null,
+      noTw: tracesByHole ? noTrueWidthText(tracesByHole.get(r.hole_id), r.to) : undefined, // #5563
+      tw: tracesByHole ? trueWidthForIntercept(tracesByHole.get(r.hole_id), r.from, r.to, twDipDir, twDip) : null,
       dom: domainByHole ? domainsForInterval(domainByHole.get(r.hole_id) || [], r.hole_id, r.from, r.to) : null,
     }));
     out.stats = rows.stats; // TASKS.csv #331/#333 — duplicates skipped, overlapping rows, negative codes
@@ -620,8 +609,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                       <td style={td}>{r.from.toFixed(2)}</td>
                       <td style={td}>{r.to.toFixed(2)}</td>
                       <td style={td} title={r.unsampledM > 0.05 ? tr("{u} m of this intercept has no result: the grade and grade × length are over the {s} m sampled.", { u: r.unsampledM.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : undefined}>{r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}</td>{/* #2511 — the unsampled metres shown in the dialog too (#2475 did the sheet) */}
-                      {twEnabled && <td style={td} title={noWidthText(r)}>{r.tw ? r.tw.trueWidth.toFixed(2) : "—"}</td>}
-                      {twEnabled && <td style={{ ...td, color: r.tw && r.tw.factor < 0.5 ? "#b06a1f" : undefined }} title={r.tw && r.tw.factor < 0.5 ? tr("Oblique intersection — the downhole width overstates true thickness by more than 2x.") : noWidthText(r)}>{r.tw ? r.tw.factor.toFixed(3) : "—"}</td>}
+                      {twEnabled && <td style={td} title={r.noTw}>{r.tw ? r.tw.trueWidth.toFixed(2) : "—"}</td>}
+                      {twEnabled && <td style={{ ...td, color: r.tw && r.tw.factor < 0.5 ? "#b06a1f" : undefined }} title={r.tw && r.tw.factor < 0.5 ? tr("Oblique intersection — the downhole width overstates true thickness by more than 2x.") : r.noTw}>{r.tw ? r.tw.factor.toFixed(3) : "—"}</td>}
                       {domainLayer && (() => {
                         const d = r.dom;
                         const partial = d && d.parts.length > 0 && d.covered < 0.99;

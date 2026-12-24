@@ -24,7 +24,8 @@
 // {x = easting, y = northing, z = elevation}, and stereonet.js's trendPlungeToVec uses that identical
 // convention, so the dot product is directly meaningful with no frame conversion.
 import { poleTrendPlunge, trendPlungeToVec } from "./stereonet.js";
-import { pointOnTrace, stationLeftOut } from "./desurvey.js";
+import { desurveyHole, pointOnTrace, stationLeftOut } from "./desurvey.js";
+import { t } from "./i18n.js";
 
 // The hole's advance per drilled metre ACROSS a specific intercept: the straight step from its top to its bottom (not a tangent at one point),
 // divided by the metres drilled between them. TASKS.csv #5023: not the unit chord — on a curved hole the chord is shorter than the drilled
@@ -56,11 +57,39 @@ export function trueWidthFactor(holeDir, structureDipDirDeg, structureDipDeg) {
   return Math.min(1, Math.abs(dot));
 }
 
-// TASKS.csv #5563 — why no true width can be given: "direction" (no survey, and no usable azimuth / dip on the collar: the trace is only drawn
-// vertical), "past" (the intercept runs past the end of the hole, by more than the half metre Data QC allows), else null
-export function noTrueWidth(trace, toMD, collar = null, survey = null) {
-  if (collar && !(survey || []).some((s) => !stationLeftOut(s)) && stationLeftOut({ depth: 0, azimuth: collar.azimuth, dip: collar.dip })) return "direction";
-  return trace?.length && toMD > trace[trace.length - 1].md + 0.5 ? "past" : null;
+// TASKS.csv #5563 / #5566 — the traces as the width tools read them, one rule for Best intercepts and the Mining width table. A trace is marked
+// when its hole has no direction (no survey, and no usable azimuth / dip on the collar: it is only drawn vertical) or no length.
+export function widthTraces(collars, survey, method) {
+  const byHole = new Map();
+  for (const s of survey || []) { if (!byHole.has(s.hole_id)) byHole.set(s.hole_id, []); byHole.get(s.hole_id).push(s); }
+  const out = new Map();
+  for (const c of collars || []) {
+    const stations = byHole.get(c.hole_id) || [];
+    let trace;
+    try { trace = desurveyHole(c, stations, method); } catch (_) { continue; } // no trace for it
+    if (!trace.length) continue;
+    if (!stations.some((s) => !stationLeftOut(s)) && stationLeftOut({ depth: 0, azimuth: c.azimuth, dip: c.dip })) trace.noDirection = true;
+    if (!(Number(c.length) > 0)) trace.noLength = true;
+    out.set(c.hole_id, trace);
+  }
+  return out;
+}
+
+// why no true width can be given down to toMD: "direction", "past" (past the end of the hole, by more than the half metre Data QC allows),
+// "end" (the same for a hole with no length: its trace ends at the last station, or at the length assumed), else null
+export function noTrueWidth(trace, toMD) {
+  if (!trace?.length) return null;
+  if (trace.noDirection) return "direction";
+  if (!(toMD > trace[trace.length - 1].md + 0.5)) return null;
+  return trace.noLength ? "end" : "past";
+}
+
+// the reason as the cell's tooltip, or undefined
+export function noTrueWidthText(trace, toMD) {
+  const why = noTrueWidth(trace, toMD);
+  if (why === "direction") return t("No survey, azimuth or dip");
+  if (why === "past") return t("Past the end of the hole");
+  return why === "end" ? t("No hole length: the trace ends at {m} m", { m: Math.round(trace[trace.length - 1].md * 10) / 10 }) : undefined;
 }
 
 // Convenience for the reporting path: returns { factor, trueWidth } or null when the geometry can't
