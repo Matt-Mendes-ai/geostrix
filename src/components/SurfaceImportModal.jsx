@@ -11,6 +11,8 @@ import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4
 import { inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, surfaceAttrLeftOut, SURFACE_ATTR_MAX_DISTINCT, oxideOfHeader, keepsOxide, LOI } from "../lib/geochem.js"; // left out: #2728; basis: #2627
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #600
+import DegreesLine, { degreesAsked } from "./DegreesLine.jsx"; // TASKS.csv #5593
+import { degreesState } from "../lib/degreeCoords.js";
 import { crsName } from "../lib/reproject.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
@@ -87,8 +89,9 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   // the Elements step (a conversion over 100 %) is said on the others in one line, with the way there. The long explanations are in the Help card
   const unmapped = required.filter(([key]) => !modal.mapping[key]).map(([, lbl]) => lbl);
   const needUnit = unitsNeeded(modal.elements); // #4673
-  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y || needUnit.length > 0 || askSuspects /* TASKS.csv #847 — Z is optional since #606 */ };
-  const mapHint = unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : askSuspects && at === 2 ? codesHint() : "";
+  const degrees = degreesState({ project: svStore.project, rows: modal.allRows, mapping: modal.mapping, sourceEpsg: modal.sourceEpsg, metres: modal.degreesAreMetres }); // TASKS.csv #5593
+  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y || degrees === "ask" || needUnit.length > 0 || askSuspects /* TASKS.csv #847 — Z is optional since #606 */ };
+  const mapHint = degrees === "ask" ? degreesAsked() : unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : askSuspects && at === 2 ? codesHint() : "";
   const looksLine = () => (svOver.length > 0 || pctAsPpm.length > 0 || askSuspects) && ( // #4309
     <div role="status" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 10px" }}>
       <span style={{ flex: 1 }}>{tr("One thing needs a look before you import.")}</span>
@@ -107,6 +110,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
     { key: "columns", label: tr("Columns"), primary: importPrimary, hint: mapHint, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
         {looksLine()}
+        <DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326", sourceEpsgFrom: null })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} />{/* #5593 */}
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 2 }}>{modal.elements.length === 1 ? tr("1 element recognized") /* TASKS.csv #2707 */ : tr("{elements} elements recognized", { elements: modal.elements.length })}</div>
         {/* #2728 — the columns left out are dropped: said where the columns are chosen */}
         {leftOut.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }} title={leftOut.join(", ")}>{tr("Not kept as attributes (over {max} different values): {list}", { max: SURFACE_ATTR_MAX_DISTINCT, list: leftOut.length > 8 ? `${leftOut.slice(0, 8).join(", ")} …` : leftOut.join(", ") })}</div>}
