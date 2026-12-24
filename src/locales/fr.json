@@ -5367,7 +5367,7 @@
   "Strip log — {hole_id}": "Log en bande — {hole_id}",
   "Expand": "Développer",
   "Zoom to the {label} layer": "Zoomer sur la couche {label}",
-  "Filter / legend / sources for the {label} layer (full view)": "Filtre / légende / sources de la couche {label} (vue complète)",
+  "Colours / filter / legend / sources for the {label} layer": "Couleurs / filtre / légende / sources de la couche {label}",
   "Remove all data from the {label} layer": "Retirer toutes les données de la couche {label}",
   "Import CSV": "Importer un CSV",
   "Import CSV into {label} ({count} rows)": "Importer un CSV dans {label} ({count} lignes)",

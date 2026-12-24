@@ -5012,7 +5012,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         input={isGeophys ? null : <input ref={setInputRef(key)} type="file" multiple accept=".csv,.xlsx,.zip,.gpkg,.shp,.dbf,.prj,.cpg,.shx,.kml,.kmz,.las" style={{ display: "none" }} onChange={(e) => { const f = groupShapefileParts(Array.from(e.target.files)).files[0]; if (f) openImportModal(f, key); e.target.value = ""; }} />}
       >
         <LayerQuickPanel rows={layers[key] || []} meta={meta} layerKey={key} categoryFilter={categoryFilter[key] || new Set()} colorOf={effectiveColor} labelOf={effectiveLabel}
-          onToggleCategory={(v) => toggleCategory(key, v)} onIsolate={(v) => isolateCategory(key, v)} onRemoveSource={(src) => removeLayerSource(key, src)}
+          onToggleCategory={(v) => toggleCategory(key, v)} onColor={(v, c) => setLegendColor(key, v, c)} onIsolate={(v) => isolateCategory(key, v)} onRemoveSource={(src) => removeLayerSource(key, src)}
           numericSym={numericSymbology[key]} style={layerStyles[key]} onStyle={(p) => setLayerStyle(key, styleKindFor(key) || "point", p)}
           customBars={key === "mnlgy" ? { layers: customLayers, styles: layerStyles, set: (id, bar) => setLayerStyle(`custom:${id}`, "interval", { bar: bar || null }), setFields: (id, barFields, kind) => setLayerStyle(`custom:${id}`, kind || "point", { barFields }) } : null} /* #4008; #4196 */
           onNumericSymChange={(next) => setNumericSymbology((p) => { const n = { ...p }; if (next) n[key] = next; else delete n[key]; return n; })} />
@@ -6429,6 +6429,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             camSignalRef={figureOverlaySignalRef}
             openKey={viewerUiStateSeq} /* #3280 (1) */
             onConfig={setFigureOverlay} /* #3398 — the legend's collapse and folds, saved with the view */
+            recolour={{ layers, styles: layerStyles, labelOf: effectiveLabel, colorOf: effectiveColor, set: setLegendColor }} /* #5636 */
           />
         )}
         {/* TASKS.csv #294 — the fresh-project empty state. This used to be a single grey line
