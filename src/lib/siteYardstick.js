@@ -9,11 +9,13 @@
 // Not for what is drawn: the dots and symbols of the maps (planDots.collarSpacing, surfaceSymbols.medianSpacing) size themselves from the points on the sheet, and the
 // section window's default buffer keeps drillSpacing.drillSiteSpacing's 2 m pad (its 25 m grid case, #2517, relies on it).
 import { holeSpacingSummary } from "./holeSpacing.js";
+import { pathsInDegrees } from "./desurvey.js";
 
 export const SPARSE_SITES = 5;
 const memo = new WeakMap(); // per collars array (the store's arrays are replaced, never mutated): the panes remount on every open
 
 export function siteYardstick(collars, padM = null) {
+  if (pathsInDegrees()) return null; // TASKS.csv #5623 — before the memo: the same collars array can be relabelled
   const auto = !(padM > 0) && Array.isArray(collars);
   if (auto && memo.has(collars)) return memo.get(collars);
   const s = holeSpacingSummary(collars, padM);

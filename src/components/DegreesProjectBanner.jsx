@@ -32,7 +32,7 @@ export default function DegreesProjectBanner() {
   return (
     <div role="alert" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 14px", background: "var(--color-warn-bg)", borderBottom: "1px solid var(--color-warn-border)", color: "var(--color-warn-text)", fontSize: "var(--font-size-base)" }}>
       <span style={{ flex: 1, minWidth: 240 }}>
-        {feet ? figureWarning(project) : !degrees ? tr("Needs a CRS in metres.") : tr("Use a coordinate system in metres. In latitude and longitude ({name}), with elevations in metres, terrain draws as spikes and distances and volumes come out wrong.", { name: crsName(project.epsg) || `EPSG:${project.epsg}` })}
+        {feet ? figureWarning(project) : !degrees ? tr("Needs a CRS in metres.") : tr("Hole paths need a CRS in metres: {name} is in latitude and longitude.", { name: crsName(project.epsg) || `EPSG:${project.epsg}` })}
         {err && <>{" "}{tr("The move failed: {message}", { message: err })}</>}
       </span>
       {target && <button type="button" disabled={busy} onClick={move} className="gs-btn">{busy ? tr("Moving…") : tr("Move to {name}", { name: target.name })}</button>}

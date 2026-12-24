@@ -351,7 +351,14 @@ export function surveyAzimuthDipAt(collar, survey, depth, method) {
 // the whole point of the feature (reproducing a client's reported coordinates). Intermediate points
 // are generated inside each interval by segmentSamples() and always land on the chosen method's own
 // trajectory, so they can be sampled freely without pulling the result off-method.
+// TASKS.csv #5623 — in latitude / longitude x and y are degrees and depths metres (a 100 m step drew 100 degrees long): there is no path to give,
+// only the collar. store.jsx keeps this to the open project's CRS; the sizes worked out from hole spacing read it too.
+let degrees = false;
+export const setPathsInDegrees = (on) => { degrees = !!on; };
+export const pathsInDegrees = () => degrees;
+
 export function desurveyHole(collar, survey, method) {
+  if (degrees) return [];
   const m = normalizeDesurveyMethod(method);
   const withI = stationsWithInclination(collar, survey, true);
   if (!withI.length) return [];

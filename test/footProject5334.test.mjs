@@ -64,7 +64,7 @@ test("an old grid in yards or links is neither feet nor degrees: its volumes are
   const [x, y] = pointTransform(4326, 27291)(175.5, -39), at = footCentre({ collars: [{ x, y }] }, 27291);
   assert.ok(Math.abs(at.lon - 175.5) < 1e-4 && Math.abs(at.lat + 39) < 1e-4);
   assert.match(crsProblem(27291), /is not in metres\./); assert.match(crsProblem(FT), /is not in metres\./); assert.match(crsProblem(4326), /is geographic \(degrees\)\./);
-  assert.match(read("src/components/DegreesProjectBanner.jsx"), /!degrees \? tr\("Needs a CRS in metres\."\) : tr\("Use a coordinate system in metres\. In latitude and longitude/);
+  assert.match(read("src/components/DegreesProjectBanner.jsx"), /!degrees \? tr\("Needs a CRS in metres\."\) : tr\("Hole paths need a CRS in metres:/);
 });
 
 test("the one check: feet and degrees withhold, metres and an unknown code do not", () => {
