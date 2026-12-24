@@ -525,7 +525,7 @@ export function buildVeinModel(intercepts, opts = {}) {
   const sampled = thick.map((t) => t.t);
   return {
     plane: { centroid: plane.centroid, normal: N, dip: plane.dip, dipDir: plane.dipDir, rmsOffPlane: plane.rmsOffPlane, planarity: plane.planarity, attitudeSource, planar: !!opts.planar },
-    grid: { nu, nv, cellSize, searchRadius, padding, informedNodes: informed, coarsened, uMin, uMax, vMin, vMax },
+    grid: { nu, nv, cellSize, searchRadius, usualSearch: opts.searchRadius > 0 ? null : spacing * 1.5 /* #5616 */, padding, informedNodes: informed, coarsened, uMin, uMax, vMin, vMax },
     // TASKS.csv #5585 — the fields the walls were drawn from, in the plane (u along strike, v down dip, w off it): veinExtent.js measures the solid with them
     field: { nu, nv, uMin, vMin, du: (uMax - uMin) / (nu - 1), dv: (vMax - vMin) / (nv - 1), w: wGrid, t: tGrid, ok, points: local, toLocal },
     hangingwall: { positions: hw, faces },

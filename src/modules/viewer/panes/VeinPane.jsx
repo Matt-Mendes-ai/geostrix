@@ -59,7 +59,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
                 </>) },
               ]}
               needsMetres action={chosen ? { label: tr("Build the vein surface"), onClick: buildLine, disabled: !traced?.ok, icon: <Layers3 size={14} /> /* TASKS.csv #4103 — a line has no logged intervals: its own action */ }
-                : { label: veinBusy ? tr("Building the vein pair…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
+                : { label: veinBusy ? tr("Building…") : tr("Build vein"), onClick: () => runVeinModel(veinTarget), disabled: !veinTarget || veinBusy, icon: <Layers3 size={14} />,
                 title: tr("Hangingwall, footwall and closed solid from the logged vein intervals") }}
               result={{ key: vr?.key ?? null, body: vr && (vr.line ? <StepNumbers rows={[{ /* TASKS.csv #4103 — a surface from a traced line: no intercepts and no thickness */ label: tr("Points used"), value: Number(vr.line.points).toLocaleString(), title: vr.target },
                 { label: tr("Dip / dip direction"), value: `${Math.round(vr.dip)}° / ${Math.round(vr.dipDir)}°`, title: vr.source },
@@ -73,7 +73,7 @@ export default function VeinPane({ implicitSurfaces, miniField, paneHeader, runV
                 { label: tr("Shape"), value: vr.shape === "planar" ? tr("Planar") : tr("Curved") },
                 { label: tr("Contact misfit (RMS)"), value: m(vr.rmsM), level: vr.missM != null ? "some" : undefined },
                 ...veinPartRows(vr.parts, vr.barren),
-              ]} /><VeinGroups parts={vr.parts} /></>) }}
+              ]} /><VeinGroups parts={vr.parts} far={vr.far} /></>) }}
               fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), veinCellSize, 0], [tr("Search"), veinSearchRadius, 0], [tr("Dip"), `${veinDip}|${veinDipDir}`, "|"]])} data-fine-tune="vein">
         {vein_units.length > 0 && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 6, lineHeight: 1.4 }}>{tr("The list holds the Veins log and every lithology code whose role is cross-cutting in Modelling codes. A unit that is missing: set its role there.")}</div> /* TASKS.csv #3779 (8) — how a unit gets into the list */}
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>

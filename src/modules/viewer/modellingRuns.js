@@ -2787,6 +2787,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const { sheetedPlanes, foldTest, normalOf } = await import("../../lib/sheetedPlanes.js");
         const midOf = (i) => ({ x: (i.hw.x + i.fw.x) / 2, y: (i.hw.y + i.fw.y) / 2, z: (i.hw.z + i.fw.z) / 2 });
         const setN = normalOf(model.plane.dip, model.plane.dipDir), fold = foldTest(used.map(midOf), setN);
+        const usualM = model.grid.usualSearch; // TASKS.csv #5616 — of the whole vein: its flat sheets are rebuilt with this Search given, and say no usual one
         let runs = [{ model, label, used }];
         if (fold.folded) jobNotices((q) => [...q, notice("\"{label}\" reads as folded: its walls follow the fold.", { label })]);
         else {
@@ -2820,6 +2821,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           trueThicknessFromCoreAngle: tca ? { column: tca.column, layer: tca.layer, intercepts: tca.n, minM: tca.min, maxM: tca.max, meanM: tca.mean, coveredM: +tca.coveredM.toFixed(2), lengthM: +tca.lengthM.toFixed(2) } : null, // #1739; coveredM: #5565
           cellSizeM: model.grid.cellSize, cellSizeAuto: !(veinCellSize > 0),
           searchRadiusM: model.grid.searchRadius, searchRadiusAuto: !(veinSearchRadius > 0),
+          ...(usualM > 0 && model.grid.searchRadius >= 2 * usualM ? { searchUsualM: Number(usualM.toPrecision(2)) } : {}), // #5616
           gridCoarsened: model.grid.coarsened, informedNodes: model.grid.informedNodes,
           contactResidualRmsM: ck.contactResidualRms, contactResidualMaxM: ck.contactResidualMax,
           midplaneLooRmsM: ck.midplaneLooRms, midplaneLooMaxM: ck.midplaneLooMax, incoherentSheet: ck.incoherentSheet,
