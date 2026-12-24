@@ -384,6 +384,48 @@ export function recordsOnly(data) {
   }
   return { data: out, left };
 }
+// TASKS.csv #5644 — a hole name that is a number in one table and text in another matched nothing (domains, surveys, caps, variogram pairs), and
+// QA/QC by name threw on it. GeoStrix's imports and saves make text, so only a file written elsewhere holds numbers: then every hole name in it is
+// made text as it opens. 1 and "001" stay two holes. A project of text names is left as it is, at the cost of one look at its drill tables
+const HOLE_KEY = /^hole_?ids?$/i; // hole_id, holeId, holeIds
+const isNumber = (v) => typeof v === "number";
+const numberedColumn = (c) => !!c && (!!c.num || c.dict.some(isNumber));
+const numberedRows = (v) => (isTable(v) ? numberedColumn(v.cols.hole_id) : Array.isArray(v) && v.some((r) => isNumber(r?.hole_id)));
+const hasNumberNames = (out) => [out.collars, out.survey, out.assays, out.surfaceSamples, ...Object.values(out.layers || {}), ...(out.customLayers || []).map((l) => l?.rows)].some(numberedRows);
+function tableAsText(t) {
+  const c = t.cols.hole_id;
+  if (!numberedColumn(c)) return t;
+  let col;
+  if (c.num) { // one dictionary entry per name (the column's readers group rows by entry)
+    const at = new Map(), dict = [], codes = new Int32Array(t.length);
+    for (let i = 0; i < t.length; i++) {
+      const v = c.num[i];
+      if (v !== v) { codes[i] = -1; continue; }
+      let k = at.get(v);
+      if (k === undefined) { at.set(v, (k = dict.length)); dict.push(String(v)); }
+      codes[i] = k;
+    }
+    col = { codes, dict, objects: false };
+  } else {
+    const at = new Map(), dict = [], to = c.dict.map((v) => { const s = isNumber(v) ? String(v) : v; let k = at.get(s); if (k === undefined) { at.set(s, (k = dict.length)); dict.push(s); } return k; });
+    col = { ...c, dict, codes: c.codes.map((k) => (k < 0 ? k : to[k])) };
+  }
+  return { ...t, cols: { ...t.cols, hole_id: col } };
+}
+function namesAsText(v, named) { // named: under a key that holds hole names. -> v itself when nothing in it changed
+  if (isNumber(v)) return named ? String(v) : v;
+  if (!v || typeof v !== "object" || ArrayBuffer.isView(v)) return v;
+  if (isTable(v)) return tableAsText(v);
+  if (Array.isArray(v)) {
+    if (!named && isNumber(v[0])) return v; // a run of numbers (a grid, a mesh)
+    let changed = false;
+    const out = v.map((x) => { const y = namesAsText(x, named); if (y !== x) changed = true; return y; });
+    return changed ? out : v;
+  }
+  let out = v;
+  for (const k in v) { const y = namesAsText(v[k], HOLE_KEY.test(k)); if (y !== v[k]) { if (out === v) out = { ...v }; out[k] = y; } }
+  return out;
+}
 const holeIdsOf = (data) => (Array.isArray(data?.collars) ? data.collars.map((c) => c?.hole_id).filter((h) => h != null) : []);
 export function fieldsFromPayload(source, name, dropped = []) {
   const { data, left } = recordsOnly(source);
@@ -395,6 +437,7 @@ export function fieldsFromPayload(source, name, dropped = []) {
     out[f.key] = f.load ? f.load(data, name) : raw || f.empty();
   }
   keepUnknown(data, out); // #5327
+  if (hasNumberNames(out)) for (const k in out) out[k] = namesAsText(out[k], false); // #5644
   // TASKS.csv #3678 — a bent section in another CRS than the project's: settled once the list is shown (lib/bentCrs.js)
   if (out.bentSections?.length) out.bentSections = out.bentSections.map((s) => (s?.epsg && out.project?.epsg && s.epsg !== out.project.epsg ? { ...s, crsCheck: true } : s));
   // TASKS.csv #5343 — a file saved after a Length change holds lines at their old l: repaired on open (the unsaved ones too)
@@ -409,7 +452,7 @@ export function fieldsFromPayload(source, name, dropped = []) {
   out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
   // TASKS.csv #5177 — an intercept id of a hole with a colon made before the hole part was escaped is read against the file's own collars (here, not in FIELDS: the format is unchanged)
   out.collars = migrateCollarFields(out.collars); // TASKS.csv #5219 — a collar field saved on the collar before #5218 moves into attrs (the file format is unchanged)
-  { const known = holeIdsOf(data); out.excludedIntercepts = migrateInterceptIds(out.excludedIntercepts, known); out.softIntercepts = migrateInterceptIds(out.softIntercepts, known); out.interceptSets = migrateInterceptSets(out.interceptSets, known); }
+  { const known = holeIdsOf(out); /* #5644: the names as text */ out.excludedIntercepts = migrateInterceptIds(out.excludedIntercepts, known); out.softIntercepts = migrateInterceptIds(out.softIntercepts, known); out.interceptSets = migrateInterceptSets(out.interceptSets, known); }
   return out;
 }
 
