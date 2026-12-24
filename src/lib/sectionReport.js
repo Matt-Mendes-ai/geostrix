@@ -79,7 +79,8 @@ export function reportIntercepts(points, rule = null, holes = null) {
   const highs = second == null ? [] : sectionIntercepts(mine, { ...opts, minLength: 0, cutoffs: { [sym]: second } }); // #4185: not the parent's Min length
   const E = 1e-6;
   const digits = (t) => (t.match(/@ ≥?[\d,]+\.(\d+)/)?.[1] || "").length, dec = Math.min(2, arrMax([0, ...[...rows, ...highs].map((r) => digits(r.text))]));
-  const even = (r) => (digits(r.text) < dec ? { ...r, text: r.text.replace(/(@ ≥?)([\d,]+(?:\.\d+)?)/, (_, at, v) => `${at}${Number(v.replace(/,/g, "")).toFixed(dec)}`) } : r);
+  // #5702: from the average itself, never zeros after a rounded figure (10.051 was 10.1, then 10.10)
+  const even = (r) => (digits(r.text) < dec ? { ...r, text: r.text.replace(/(@ ≥?)[\d,]+(?:\.\d+)?/, (_, at) => `${at}${r.grade.toFixed(dec)}`) } : r);
   return {
     sym, unit: rows[0].unit, cutoff: rows[0].cutoff, includeCutoff: second, dilution: opts.dilution,
     rows: rows.map((r) => ({ ...even(r), including: highs.map(even).filter((h) => h.hole_id === r.hole_id && h.from >= r.from - E && h.to <= r.to + E && !(Math.abs(h.from - r.from) < E && Math.abs(h.to - r.to) < E)) })),
