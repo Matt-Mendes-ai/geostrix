@@ -38,8 +38,8 @@ export function interceptRows(results, { symbol, unit, loc = () => ({}), trueWid
     hole_id: r.hole_id, from: r.from, to: r.to, length_m: r.length.toFixed(2),
     ...loc(r),
     ...(trueWidth ? {
-      true_width_m: r.tw ? r.tw.trueWidth.toFixed(2) : "",
-      true_width_factor: r.tw ? r.tw.factor.toFixed(3) : "",
+      true_width_m: r.tw ? r.tw.trueWidth.toFixed(2) : "—", // TASKS.csv #5563 — no width is said, not left blank
+      true_width_factor: r.tw ? r.tw.factor.toFixed(3) : "—",
       structure_dipdir: trueWidth.dipDir, structure_dip: trueWidth.dip,
     } : {}),
     ...(domain ? {

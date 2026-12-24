@@ -1,7 +1,7 @@
 // TASKS.csv #5023 (Codex audit 34, GS-369) — true width across a bend is the distance between the two contacts along the plane's normal
 import test from "node:test";
 import assert from "node:assert/strict";
-import { trueWidthForIntercept } from "../src/lib/trueWidth.js";
+import { holeDirectionOverInterval, trueWidthForIntercept } from "../src/lib/trueWidth.js";
 import { diluteIntercepts } from "../src/lib/miningWidthIntercepts.js";
 import { near } from "./helpers/interceptRef.mjs";
 
@@ -20,7 +20,8 @@ test("#5023 a straight stretch is as before", () => {
   assert.ok(near(trueWidthForIntercept(bend, 1, 2, 90, 0).trueWidth, 0));
 });
 
-test("#5023 an interval running past the trace takes the direction of the part on it; one wholly past it has none", () => {
-  assert.ok(near(trueWidthForIntercept(bend, 5, 9, 90, 0).trueWidth, 4));
+test("#5023 the direction over an interval running past the trace is that of the part on it; #5563 it gets no width", () => {
+  assert.ok(near(holeDirectionOverInterval(bend, 5, 9).z, -1));
+  assert.equal(trueWidthForIntercept(bend, 5, 9, 90, 0), null);
   assert.equal(trueWidthForIntercept(bend, 8, 9, 90, 0), null);
 });

@@ -17422,5 +17422,7 @@
   " The fit is WORSE than with no model: its anomaly is in the wrong place or far too strong.": " La réponse du modèle rend l'ajustement PIRE que l'absence de modèle : son anomalie est au mauvais endroit ou bien trop forte.",
   "{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.": "{k} levé(s) chargé(s), aucun de champ magnétique total mesuré ni de gravité de Bouguer, les deux inversés ici.",
   "Somewhat off today's field: some remanence is possible.": "Un peu écartée du champ actuel : une certaine rémanence est possible.",
-  "This Python engine has no SimPEG: update GeoStrix.": "Ce moteur Python n'a pas SimPEG : mettez GeoStrix à jour."
+  "This Python engine has no SimPEG: update GeoStrix.": "Ce moteur Python n'a pas SimPEG : mettez GeoStrix à jour.",
+  "No survey, azimuth or dip": "Ni levé, ni azimut, ni pendage",
+  "Past the end of the hole": "Au-delà du fond du sondage"
 }
