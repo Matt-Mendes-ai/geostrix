@@ -9,12 +9,12 @@ import { LAYER_META } from "./layers.js";
 import { SKIP_REASONS } from "./viewer/importHelpersCore.js";
 import { importLeftOutList } from "./importLeftOut.js";
 import { isMarkedQcRow } from "./qaqcCore.js"; // TASKS.csv #4729
+import { qcList, withAll } from "./qcList.js"; // TASKS.csv #5567 — every hole in the CSV (#5205), 20 on screen
 
 export const SHORT_M = 1;
 const LOG_KEYS = ["litho", "alt", "vein", "breccia", "weath", "formation", "structzone", "mnlgy", "structure", "geotech", "recovery", "litho_gc", "alt_gc", "magsusc"]; // any of these is a log (#3530); density is not: it is a measurement
 const METHOD_FIELD = /^(sg_?)?method$/i, GAP_M = 0.05; // GAP_M: 5 cm: a gap smaller than a sample's rounding is not unsampled core
 const SHORT_LAYERS = ["litho"]; // lithology logs run the whole hole; alteration is often logged only where present, so "short" there is noise
-const list = (ids) => ids.join(", "); // TASKS.csv #5205 — every hole: the CSV writes this message as it is, so a list cut to six and ", …" could never be read in full
 const label = (key) => LAYER_META[key]?.label || key; // the category: English, like validateIntervalLayer's ("Lithology"), so the groups match
 const named = (key) => tr(label(key)); // in a message: the interface language
 
@@ -34,19 +34,19 @@ export function coverageInfos({ collars = [], layers = {}, assays: allAssays = [
     // (1) a layer most holes have: the holes without it
     if (have.length * 2 > ids.length && have.length < ids.length) {
       const missing = ids.filter((id) => !byHole.has(id)), k = missing.filter((id) => assayed.has(id)).length;
-      out.push({ category: label(key), holeId: null, message: tr("{n} of {m} holes with a collar have no {layer} rows, {k} of them assayed (checked because more than half the holes have this layer): {list}.", { n: missing.length.toLocaleString(), m: ids.length.toLocaleString(), layer: named(key), k: k.toLocaleString(), list: list(missing) }) });
+      out.push(withAll({ category: label(key), holeId: null, message: tr("{n} of {m} holes with a collar have no {layer} rows, {k} of them assayed (checked because more than half the holes have this layer): {list}.", { n: missing.length.toLocaleString(), m: ids.length.toLocaleString(), layer: named(key), k: k.toLocaleString(), list: qcList(missing) }) }, missing));
     }
     // (2) a continuous log ending short of the hole
     if (SHORT_LAYERS.includes(key)) {
       const short = [];
       for (const id of have) { const L = lengths.get(id)?.length, end = byHole.get(id); if (Number.isFinite(L) && Number.isFinite(end) && end < L - SHORT_M) short.push(tr("{id} ({end} of {length} m)", { id, end, length: L })); }
-      if (short.length) out.push({ category: label(key), holeId: null, message: tr("{n} hole(s) have their {layer} log ending more than {d} m short of the hole's length: {list}.", { n: short.length.toLocaleString(), layer: named(key), d: SHORT_M, list: list(short) }) });
+      if (short.length) out.push(withAll({ category: label(key), holeId: null, message: tr("{n} hole(s) have their {layer} log ending more than {d} m short of the hole's length: {list}.", { n: short.length.toLocaleString(), layer: named(key), d: SHORT_M, list: qcList(short) }) }, short));
     }
   }
   // TASKS.csv #2897 (review #2876, WA iron) — (1) for the assays too: 341 holes with no sample (243 exploration holes and 98 bores) went unsaid
   if (ids.length && assays.length) {
     const without = ids.filter((id) => !assayed.has(id)), have = ids.length - without.length;
-    if (have * 2 > ids.length && without.length) out.push({ category: "Assays", holeId: null, message: tr("{n} of {m} holes with a collar have no assays (checked because more than half the holes have assays): {list}.", { n: without.length.toLocaleString(), m: ids.length.toLocaleString(), list: list(without) }) });
+    if (have * 2 > ids.length && without.length) out.push(withAll({ category: "Assays", holeId: null, message: tr("{n} of {m} holes with a collar have no assays (checked because more than half the holes have assays): {list}.", { n: without.length.toLocaleString(), m: ids.length.toLocaleString(), list: qcList(without) }) }, without));
   }
   // TASKS.csv #3530 (Fireweed rehearsal, Macpass: no logs at all, 48 assayed intervals with no density, 6,489 regressed densities, 960 gaps between samples; none said)
   // (4) no log of any kind: the drillholes carry assays and densities only, so nothing to model contacts from
@@ -75,7 +75,8 @@ export function coverageInfos({ collars = [], layers = {}, assays: allAssays = [
     }
     // holes with no density at all are the 'no Specific gravity rows' line above; this counts the intervals of holes that do have densities
     const part = [...bare].filter(([id]) => sgBy.has(id)).sort((x, y) => y[1] - x[1]), n = part.reduce((t, [, c]) => t + c, 0);
-    if (n) out.push({ category: label("sg"), holeId: null, message: tr("{n} assayed interval(s) in {h} hole(s) that have densities have no {layer} interval overlapping them ({list}): a tonnage there has no measured density to use.", { n: n.toLocaleString(), h: part.length.toLocaleString(), layer: named("sg"), list: list(part.map(([id, c]) => `${id} ${c}`)) }) });
+    const counted = part.map(([id, c]) => `${id} ${c}`);
+    if (n) out.push(withAll({ category: label("sg"), holeId: null, message: tr("{n} assayed interval(s) in {h} hole(s) that have densities have no {layer} interval overlapping them ({list}): a tonnage there has no measured density to use.", { n: n.toLocaleString(), h: part.length.toLocaleString(), layer: named("sg"), list: qcList(counted) }) }, counted));
   }
   // (6) the values of a 'method' field kept with a layer: how many rows are of each kind (a regressed or calculated value is not a measurement)
   for (const [key, rows] of Object.entries(layers || {})) {
