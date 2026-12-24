@@ -43,8 +43,11 @@ function stream(b64, count, limit) {
 const mesh = (s) => !s?.compactMesh || (stream(s.compactMesh.dv, s.compactMesh.n * 3) && stream(s.compactMesh.di, s.compactMesh.ni, s.compactMesh.n));
 const terrain = (t) => {
   if (!t || !(t.gridW > 0 && t.gridH > 0)) return true;
-  const have = t.elevationsF32 !== undefined ? size(t.elevationsF32) / 4 : Array.isArray(t.elevations) ? t.elevations.length : null;
-  return have === null || have === t.gridW * t.gridH;
+  const n = t.gridW * t.gridH, length = (v) => (Array.isArray(v) || ArrayBuffer.isView(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : -1); // #5320: an old file has {"0":…}
+  const have = t.elevationsF32 !== undefined ? size(t.elevationsF32) / 4 : length(t.elevations);
+  // #5548 — a mask cut short would let filled cells pass as ground (a GeoTIFF export)
+  const mask = t.noDataMask;
+  return have === n && (!mask || (typeof mask === "string" ? size(mask) : length(mask)) >= (n + 7) >> 3);
 };
 
 const CHECKS = {

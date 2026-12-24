@@ -35,7 +35,7 @@ const FEATURES = require("./features.json"); // TASKS.csv #3897 — built featur
 const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
-const { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing, recoveryCopies } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
 const { autoUpdater } = require("electron-updater");
 
 // User-reported bug: connecting the database tool (Tools > Connect to database) to a local Postgres
@@ -1022,16 +1022,20 @@ ipcMain.handle("autosave-write", async (_e, { content }) => {
   try { await autosaveTurn(() => writeReplacing(AUTOSAVE_PATH(), content)); return { ok: true }; } // #341
   catch (err) { return { ok: false, error: err.message }; }
 });
-ipcMain.handle("autosave-read", async () => {
+// TASKS.csv #5545 — n: which of the recovery copies, newest first. `from` names a temp copy (absent for the autosave itself), `more`: there is another to try
+ipcMain.handle("autosave-read", async (_e, { n = 0 } = {}) => {
+  let copies = [];
   try {
-    const p = fs.existsSync(AUTOSAVE_PATH()) ? AUTOSAVE_PATH() : (fs.existsSync(OLD_AUTOSAVE_PATH()) ? OLD_AUTOSAVE_PATH() : null);
+    copies = await recoveryCopies(AUTOSAVE_PATH(), OLD_AUTOSAVE_PATH());
+    const p = copies[n];
     if (!p) return { ok: false };
+    const which = { ...(/\.tmp$/.test(p) ? { from: path.basename(p) } : {}), more: n + 1 < copies.length };
     // TASKS.csv #475 — read without blocking and WITHOUT parsing here: a 200 MB autosave used to be parsed in
     // the main process (freezing every window at launch) and then parsed again by the renderer. The renderer
     // parses once; if that fails it calls autosave-quarantine (below), which moves the file aside (#341).
     const [content, stat] = await Promise.all([fs.promises.readFile(p, "utf8"), fs.promises.stat(p)]);
-    return { ok: true, content, mtime: stat.mtimeMs };
-  } catch (err) { return { ok: false, error: err.message }; }
+    return { ok: true, content, mtime: stat.mtimeMs, ...which };
+  } catch (err) { return { ok: false, error: err.message, more: n + 1 < copies.length }; }
 });
 // TASKS.csv #5404 — when project files were last written, for the recovery offer: times only. A network path is not asked (a share that is away would hold the offer up, and reaching one is asked first),
 // and a slow disk gets 2 s: with no answer the offer reads as before.
@@ -1042,12 +1046,13 @@ ipcMain.handle("project-file-times", (_e, files) => Promise.all((Array.isArray(f
   return Promise.race([fs.promises.stat(p).then((s) => (s.isFile() ? s.mtimeMs : null), () => null), late]);
 })));
 // TASKS.csv #475 / #341 — the renderer found the autosave unreadable: move it aside (never overwrite it), say where.
-ipcMain.handle("autosave-quarantine", async (_e, { keep } = {}) => { // keep: #4645, a copy goes aside and the autosave stays
+ipcMain.handle("autosave-quarantine", async (_e, { keep, from } = {}) => { // keep: #4645, a copy goes aside and the autosave stays; from: the temp copy that was read (#5545)
   try {
-    const p = fs.existsSync(AUTOSAVE_PATH()) ? AUTOSAVE_PATH() : (fs.existsSync(OLD_AUTOSAVE_PATH()) ? OLD_AUTOSAVE_PATH() : null);
+    const p = from ? (await recoveryCopies(AUTOSAVE_PATH(), OLD_AUTOSAVE_PATH())).find((f) => path.basename(f) === from)
+      : fs.existsSync(AUTOSAVE_PATH()) ? AUTOSAVE_PATH() : (fs.existsSync(OLD_AUTOSAVE_PATH()) ? OLD_AUTOSAVE_PATH() : null);
     if (!p) return { ok: false };
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const dest = path.join(path.dirname(p), `${path.basename(p).replace(/\.json$/i, "")}.unreadable-${stamp}.json`);
+    const dest = path.join(path.dirname(p), `${path.basename(p).replace(/\.json(\..*\.tmp)?$/i, "")}.unreadable-${stamp}.json`);
     await autosaveTurn(() => (keep ? fs.promises.copyFile(p, dest) : fs.promises.rename(p, dest)));
     return { ok: true, unreadable: dest };
   } catch (err) { return { ok: false, error: err.message }; }
@@ -2042,7 +2047,6 @@ app.whenReady().then(async () => {
   markRunning(); // TASKS.csv #598 — did the last session end normally?
   setTileUserAgent(); // TASKS.csv #300 — before any window exists, so the first tile request carries it
   if (!isDev) registerAppProtocol(); // #562
-  autosaveTurn(() => sweepTemps(AUTOSAVE_PATH(), 1)); // #4751 — what earlier runs left: the newest stays, the only full copy if the autosave was cut short
   createMainWindow();
   { const m = readPrefs().mcp; if (m?.remember && m?.enabled) mcp().resumeIfRemembered(); } // TASKS.csv #3190 — AI App Access, on again only when it was left on with 'remember'
   // TASKS.csv #440 — the Python sidecar is started on first use (see startPythonSidecar), not here.

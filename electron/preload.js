@@ -85,7 +85,7 @@ contextBridge.exposeInMainWorld("desktop", {
   onSampleDownloadProgress: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on("sample-download-progress", h); return () => ipcRenderer.removeListener("sample-download-progress", h); },
   autosaveWrite: (payload) => ipcRenderer.invoke("autosave-write", payload),
   autosaveWriteParts: (payload) => ipcRenderer.invoke("autosave-write-parts", payload), // TASKS.csv #1975
-  autosaveRead: () => ipcRenderer.invoke("autosave-read"),
+  autosaveRead: (opts) => ipcRenderer.invoke("autosave-read", opts),
   projectFileTimes: (files) => ipcRenderer.invoke("project-file-times", files), // TASKS.csv #5404
   autosaveQuarantine: (opts) => ipcRenderer.invoke("autosave-quarantine", opts), // TASKS.csv #475
   autosaveClear: () => ipcRenderer.invoke("autosave-clear"),

@@ -14,6 +14,8 @@ import { embedFigureFont } from "../lib/svgFontEmbed.js"; // TASKS.csv #2610 —
 import { placeLabels, leaderEnd, resolveLabels, labelWidth, shortSurfaceName, pierceLabelIndices, collarGapPx, gradeBarMax, collarLabelsCrowded, traceMidPx /* #4171 */ } from "../lib/sectionLabels.js"; // TASKS.csv #823; short pierce labels: #2705
 import { groupSectionLegend, sectionAssayLegend, sectionMineralLegend, sectionModelLegend, rampRows, ribbonOrder, ribbonLayers } from "../lib/sectionLegend.js"; // TASKS.csv #1128 — the key goes to Layout, grouped; #1475
 import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization group name
+import { bentPoints } from "../lib/intervalPath.js"; // TASKS.csv #5534
+import { cssRgb } from "../lib/modelSection.js"; // TASKS.csv #5526
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // sectionKeyFurniture: TASKS.csv #2523
 import { sectionPath, atDistance, liftedPieces } from "../lib/sectionPath.js"; // TASKS.csv #3678
@@ -785,7 +787,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
           <button onClick={() => stepTo({ id: data.id, refresh: true })} title={tr("Redraw the surface traces, models and neighbouring sections' strings on this section from the main window (what you are drawing is kept).")} className="gs-btn gs-btn--sm">{tr("Refresh")}</button>
           {data.modelBackdrop && ( // TASKS.csv #759
             <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("{name}: the modelled units on this section, behind the logged holes, {source}. Grey: above the youngest modelled top (younger rock, or air where no terrain clips it).", { name: data.modelBackdrop.name, source: data.modelBackdrop.source })}>
-              <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} />{" "}{tr("Modelled units")}</label>
+              <input type="checkbox" checked={showModel} onChange={(e) => setShowModel(e.target.checked)} />{" "}{tr("Modelled units")}{data.modelBackdrop.cellM ? ` (${tr("{n} m cells", { n: data.modelBackdrop.cellM.toLocaleString() })})` : ""}</label>
           )}
           {data.sectionImages?.length > 0 && ( // TASKS.csv #631
             <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Georeferenced section image(s) on this line, drawn behind the holes and contacts: {v}", { v: data.sectionImages.map((i) => i.name).join(", ") })}>
@@ -1243,8 +1245,10 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
       ))}
       {(() => { // the frame's ends (#2979); #3410 — the right one a line lower when the two would overprint (a narrow re-drawn section)
         const zoomed = win.k > 1; // #4009 — zoomed, the corners are the window's, not the section's ends (no A / B)
+        // TASKS.csv #5536 — a frame grown past the line: the letter stands at the line's own end, not at the corner
+        const lineLen = bentPath ? null : Math.hypot(data.section.bx - data.section.ax, data.section.by - data.section.ay), offA = !zoomed && lineLen != null && Math.abs(win.L0) > 0.5, offB = !zoomed && lineLen != null && Math.abs(win.L1 - lineLen) > 0.5;
         const e0 = endXY(win.L0), e1 = endXY(win.L1); // #3678: along the bends too
-        const left = `${zoomed ? "" : "A  "}${Math.round(e0.x).toLocaleString()} E  ${Math.round(e0.y).toLocaleString()} N`, right = `${Math.round(e1.x).toLocaleString()} E  ${Math.round(e1.y).toLocaleString()} N${zoomed ? "" : "  B"}`; // A / B: #3977, as the overview names the ends
+        const left = `${zoomed || offA ? "" : "A  "}${Math.round(e0.x).toLocaleString()} E  ${Math.round(e0.y).toLocaleString()} N`, right = `${Math.round(e1.x).toLocaleString()} E  ${Math.round(e1.y).toLocaleString()} N${zoomed || offB ? "" : "  B"}`; // A / B: #3977, as the overview names the ends
         const stack = stackEndLabels(left, right, W, PAD, fs(10)), rows = endRows(stack, H, PAD, fs), y = rows.left;
         // TASKS.csv #3574 (3) (Fireweed rehearsal) — no scale on screen (the ratio came only on the Layout sheet): a bar of a round length (1, 2 or 5 x
         // 10^n m, about a seventh of the frame) between the two end labels, on screen only (Layout draws its own bound scale bar), where it fits
@@ -1257,7 +1261,8 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
           return (<g pointerEvents="none"><rect x={x0} y={y - h - 1} width={len / 2} height={h} fill="#1a2028" stroke="#1a2028" strokeWidth="0.6" /><rect x={x0 + len / 2} y={y - h - 1} width={len / 2} height={h} fill="#ffffff" stroke="#1a2028" strokeWidth="0.6" />
             {haloBox(`${m.toLocaleString()} ${unitName(section)}`, x0 + len + fs(4), y, fs(10))}<text x={x0 + len + fs(4)} y={y} fill="#55606e" fontSize={fs(10)}>{`${m.toLocaleString()} ${unitName(section)}`}</text></g>);
         })();
-        return (<><text x={PAD} y={y} fill="#55606e" fontSize={fs(10)} textAnchor="start">{left}</text>
+        const ends = [offA && ["A", sx(0)], offB && ["B", sx(lineLen)]].filter(Boolean); // #5536
+        return (<>{ends.map(([t, x]) => <text key={t} data-line-end={t} x={x} y={PAD + fs(12)} fill="#55606e" fontSize={fs(11)} fontWeight="600" textAnchor="middle">{t}</text>)}<text x={PAD} y={y} fill="#55606e" fontSize={fs(10)} textAnchor="start">{left}</text>
           <text x={W - PAD} y={rows.right} fill="#55606e" fontSize={fs(10)} textAnchor="end">{right}</text>
           <text x={W / 2} y={rows.title} fill="#55606e" fontSize={fs(11)} textAnchor="middle">{tr("Distance along section ({u})", { u: unitName(section) })}</text>{bar}</>);
       })()}
@@ -1347,8 +1352,11 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
         const [nx, ny] = screenNormal(x1, y1, x2, y2);
         const seg = { x1: x1 + nx * off, y1: y1 + ny * off, x2: x2 + nx * off, y2: y2 + ny * off };
         const pat = patterns && row.pat != null && patterns[row.pat] ? patternFill(row.pat, row.color, patId) : null; // #1995 — white lines on a dark colour
-        const line = <line key={i} data-iv={i} {...seg} stroke={row.color} strokeWidth={holeWidth} strokeLinecap="butt" />; /* holeWidth: #1131 */
-        return pat ? [line, <line key={`${i}p`} {...seg} stroke={pat} strokeWidth={holeWidth} strokeLinecap="butt" style={{ pointerEvents: "none" }} />] : line;
+        const mid = bentPoints(trace, row.from, row.to, (p) => [sx(along(p.x, p.y)), sz(p.z)], [x1, y1, x2, y2]); // #5534
+        const Shape = mid.length ? "polyline" : "line";
+        const geom = mid.length ? { points: [[x1, y1], ...mid, [x2, y2]].map(([x, y]) => `${x + nx * off},${y + ny * off}`).join(" "), fill: "none" } : seg;
+        const line = <Shape key={i} data-iv={i} {...geom} stroke={row.color} strokeWidth={holeWidth} strokeLinecap="butt" />; /* holeWidth: #1131 */
+        return pat ? [line, <Shape key={`${i}p`} {...geom} stroke={pat} strokeWidth={holeWidth} strokeLinecap="butt" style={{ pointerEvents: "none" }} />] : line;
       })}
       </g>
 
@@ -1363,7 +1371,7 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
             if (!q1 || !q2) return null;
             const x1 = sx(along(q1.x, q1.y)), y1 = sz(q1.z), x2 = sx(along(q2.x, q2.y)), y2 = sz(q2.z);
             const [nx0, ny0] = screenNormal(x1, y1, x2, y2), sd = sideOf(b.hole_id), nx = nx0 * sd, ny = ny0 * sd, base = laneBase(b.lane), len = Math.max(1, b.f * BAR_MAX);
-            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+            const qm = interpTrace(trace, (b.from + b.to) / 2), mx = sx(along(qm.x, qm.y)), my = sz(qm.z); // on the hole (#5534)
             return <line key={i} data-mb={i} x1={mx + nx * base} y1={my + ny * base} x2={mx + nx * (base + len)} y2={my + ny * (base + len)} stroke={lane.colour} strokeWidth={Math.min(Math.max(1.5, Math.hypot(x2 - x1, y2 - y1)), 6)} strokeLinecap="butt" />;
           })}
         </g>
@@ -1383,7 +1391,7 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
           const [nx0, ny0] = screenNormal(x1, y1, x2, y2), sd = aSide(row.hole_id), nx = nx0 * sd, ny = ny0 * sd;
           const base = laneBase(aShift + a.idx); // #4002 — the 3D view's assay bars: after the mineral bars, on their side
           const len = a.f != null ? Math.max(1, a.f * BAR_MAX) /* #4002 — the 3D view's bar */ : assayMax[a.sym] > 0 ? Math.max(1, gradeBarFrac(a.value, barAxis[a.sym]) * BAR_MAX) : 1; // #3860 — log over two decades
-          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          const qm = interpTrace(trace, (a.from + a.to) / 2), mx = sx(along(qm.x, qm.y)), my = sz(qm.z); // on the hole (#5534)
           const bx0 = mx + nx * base, by0 = my + ny * base, bx1 = mx + nx * (base + len), by1 = my + ny * (base + len);
           const thick = Math.max(1.5, Math.hypot(x2 - x1, y2 - y1));
           return (
@@ -1705,11 +1713,9 @@ function niceTicks(min, max, count) {
 }
 
 // TASKS.csv #1373 — a darker shade of a surface's colour for its label (55 % of each channel), so a yellow or pale line's name reads on white
-function darker(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-  if (!m) return "#1a2028";
-  const v = parseInt(m[1], 16), ch = (s) => Math.round(((v >> s) & 255) * 0.55);
-  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+function darker(color) {
+  const c = cssRgb(color);
+  return c ? `rgb(${c.map((v) => Math.round(v * 0.55)).join(", ")})` : "#1a2028";
 }
 // TASKS.csv #2523 — the section's key under the drawing: the grouped rows a Layout snapshot carries (#1128), switchable
 function SectionKey({ rows, shown, onToggle }) {

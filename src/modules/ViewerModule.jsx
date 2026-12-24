@@ -2303,7 +2303,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       raycasterRef.current.params.Line.threshold = Math.max(0.5, 4 * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 1)); // #2673 — a line within ~4 px is hit (was 1 m)
       const hoverHits = pickHits(raycasterRef.current);
       const worldPt = worldPointFromHits(raycasterRef.current, hoverHits);
-      if (worldPt) setCursor(worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
+      setCursor(!worldPt ? { x: null, y: null, z: null } /* #5535 */ : worldPt.plane ? { ...worldPt, z: null } : worldPt); // #2526 — over open ground Z is '—': no ground was hit
       hoverFirstCorner(interpretGroupRef.current, interpretRef.current, worldPt, originRef.current, CLOSE_PX * (metresPerPixel(camera, camState.current?.radius, mount.clientHeight) || 0)); // #2682; the reach in pixels: #4254 — a click here closes the unit polygon
       // hover tooltip on layer objects — real bug fixed here: intersectObjects() is given the raw
       // mesh children directly, and Raycaster skips only an object whose OWN .visible is false: a hidden layer's intervals were
@@ -3263,7 +3263,8 @@ ${describeTrend(t)}` };
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xd98c3a, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
       const name = tr("{a} – {b} (vein solid)", { a: hw.name, b: fw.name });
-      mesh.userData = { tip: `${name}\n${fig((w.volume / 1e6).toFixed(3))} Mm³, true thickness ${w.thickness.min.toFixed(1)}–${w.thickness.max.toFixed(1)} m` };
+      const { solidCrosses, crossText } = await import("../lib/solidCrossing.js"), crosses = await solidCrosses(w.positions, w.indices); // #5518
+      mesh.userData = { tip: `${name}\n${crosses ? crossText() : `${fig((w.volume / 1e6).toFixed(3))} Mm³`}, true thickness ${w.thickness.min.toFixed(1)}–${w.thickness.max.toFixed(1)} m` };
       implicitGroupRef.current?.add(mesh);
       const id = `impl_${Date.now()}_veinsolid`;
       implicitMeshesRef.current[id] = mesh;
@@ -3272,7 +3273,8 @@ ${describeTrend(t)}` };
         params: { tool: "vein solid stitched from a hangingwall and a footwall surface", hangingwall: hw.name, footwall: fw.name, volumeM3: Math.round(w.volume), trueThicknessM: { min: +w.thickness.min.toFixed(2), mean: +w.thickness.mean.toFixed(2), max: +w.thickness.max.toFixed(2) },
           attitude: `${w.dip.toFixed(0)}° dip towards ${w.dipDir.toFixed(0)}°`, gridCellM: +w.cellM.toFixed(2), nodesWhereWallsMeet: w.pinchedNodes, ends: "where either wall ends or the walls meet; not extended", builtAt: new Date().toISOString() },
       }]);
-      setNotices((p) => [...p, notice("Vein solid from \"{a}\" and \"{b}\": {v} m³, true thickness {t0}–{t1} m (mean {tm} m), {dip}° dip towards {dd}°. It ends where either wall ends and is stepped at {cell} m cells along its edges.{pinch}", {
+      if (crosses) setNotices((p) => [...p, `"${name}": ${crossText()}`]); // #5518
+      else setNotices((p) => [...p, notice("Vein solid from \"{a}\" and \"{b}\": {v} m³, true thickness {t0}–{t1} m (mean {tm} m), {dip}° dip towards {dd}°. It ends where either wall ends and is stepped at {cell} m cells along its edges.{pinch}", {
         a: hw.name, b: fw.name, v: fig(Number(w.volume.toPrecision(3)).toLocaleString()), t0: w.thickness.min.toFixed(1), t1: w.thickness.max.toFixed(1), tm: w.thickness.mean.toFixed(1), dip: w.dip.toFixed(0), dd: w.dipDir.toFixed(0), cell: w.cellM.toFixed(1),
         pinch: w.pinchedNodes ? tr(" The walls meet or cross at {n} grid node(s); the solid stops there.", { n: w.pinchedNodes }) : "" })]);
       { const xn = extrapolationNotice([hw, fw]); if (xn) setNotices((p) => [...p, xn]); } // #1840
@@ -5584,7 +5586,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     }
     import("../lib/sectionDefs.js").then(({ sectionFromCentre }) => { // loaded at the first typed section: off the startup bundle
       const g = sectionFromCentre({ e, n, azimuth: Number(typedSection.azimuth) || 0, length: Number(typedSection.length) || 500 });
-      openDefinedSection(g, `Section ${Math.round(e)}E ${Math.round(n)}N az ${+g.azimuth.toFixed(1)}°`); // #4292 (8) — 267.5 read '268'
+      openDefinedSection(g, `Section ${+g.azimuth.toFixed(1)}° at ${Math.round(e)}E ${Math.round(n)}N` /* #5536: the azimuth first */); // #4292 (8) — 267.5 read '268'
     });
   };
   // TASKS.csv #3681 — a hole's own row menu (right-click a hole): its buttons, Rename and Delete

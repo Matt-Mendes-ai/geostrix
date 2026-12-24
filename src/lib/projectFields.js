@@ -424,7 +424,7 @@ export function payloadFromFields(live) {
 
 // TASKS.csv #5327 — a top-level field of a CURRENT file that this build does not know rides on `project` (so it follows the project through tabs, renames and the autosave) and is written back where
 // it was. Older files are left to their own migrations, and the autosave's own entries are not fields.
-const NOT_FIELDS = new Set(["version", "activeLayoutPageId", "backgroundTabs", "autosavedAt", "activeFilePath", "newerFormat"]);
+const NOT_FIELDS = new Set(["version", "activeLayoutPageId", "backgroundTabs", "autosavedAt", "activeFilePath", "newerFormat", "activeDirty"]);
 function keepUnknown(data, out) {
   if (data.version !== PROJECT_VERSION) return;
   const known = new Set(FIELDS.map((f) => f.key));

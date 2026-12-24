@@ -50,23 +50,46 @@ export function packUnits(units) {
 }
 export const unpackUnits = ({ labels, codes }) => Array.from(codes, (c) => (c < 0 ? null : labels[c]));
 
+// TASKS.csv #5525 — a layer-cake's units at the section's own nodes, from its unit tops (lb.slabs: tops on a grid, node (i, j) at
+// xmin + (i + 0.5) cellX, ymax - (j + 0.5) cellY, read bilinearly), not from the block's cells: thin units were patches or missing.
+// -> a function (x, y, z), the block's frame -> labels[1 + the tops above the point], null above the first top, undefined outside the model
+export function slabUnitAt(s, block) {
+  const [x0, x1, y0, y1, z0, z1] = block.extent, { nx, ny, tops } = s;
+  return (x, y, z) => {
+    if (x < x0 || x > x1 || y < y0 || y > y1 || z < z0 || z > z1) return undefined;
+    const fx = Math.min(nx - 1, Math.max(0, (x - s.xmin) / s.cellX - 0.5)), fy = Math.min(ny - 1, Math.max(0, (s.ymax - y) / s.cellY - 0.5));
+    const i = Math.min(nx - 2, Math.floor(fx)), j = Math.min(ny - 2, Math.floor(fy)), u = fx - i, v = fy - j, q = Math.max(0, j) * nx + Math.max(0, i);
+    const at = (T) => (nx < 2 || ny < 2 ? T[Math.round(fy) * nx + Math.round(fx)] : (T[q] * (1 - u) + T[q + 1] * u) * (1 - v) + (T[q + nx] * (1 - u) + T[q + nx + 1] * u) * v);
+    let k = 0;
+    while (k < tops.length && at(tops[k]) > z) k++;
+    return block.labels[k] ?? null; // labels[0] is null, but for a base run it is the cover itself (#1684)
+  };
+}
+
 // RGBA pixels (nx * ny, row 0 top) for the grid: each node in its unit's colour, transparent where there is no unit
 export function sectionPixels(grid, units, colorOf) {
   const px = new Uint8ClampedArray(grid.nx * grid.ny * 4);
   grid.nodes.forEach((n, k) => {
     const u = units[k];
     if (u == null) return;
-    const [r, g, b] = hexRgb(colorOf(u));
+    const [r, g, b] = cssRgb(colorOf(u)) || [128, 128, 128];
     const o = (n.j * grid.nx + n.i) * 4;
     px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
   });
   return px;
 }
 
-const hexRgb = (c) => {
-  const h = String(c || "").replace("#", "");
-  const v = parseInt(h.length === 3 ? h.split("").map((s) => s + s).join("") : h, 16);
-  return Number.isFinite(v) ? [(v >> 16) & 255, (v >> 8) & 255, v & 255] : [128, 128, 128];
+// TASKS.csv #5526 — a unit's colour as [r, g, b]: "#rgb" / "#rrggbb", or the "hsl(h, s%, l%)" lib/layers.js gives past its palette
+export const cssRgb = (c) => {
+  const m = /^hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/i.exec(String(c || "").trim());
+  if (m) {
+    const h = +m[1], l = +m[3] / 100, a = (+m[2] / 100) * Math.min(l, 1 - l);
+    return [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+  }
+  const x = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c || "").trim());
+  if (!x) return null;
+  const v = parseInt(x[1].length === 3 ? x[1].replace(/./g, "$&$&") : x[1], 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
 };
 
 // The block's horizontal and vertical cell size: finer sampling of the block than this adds nothing

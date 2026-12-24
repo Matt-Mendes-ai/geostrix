@@ -1046,13 +1046,13 @@ export function createModellingRuns(ctx, mcRef) {
           const id = res.evaluated[off + k];
           return id <= 1 ? aboveLabel : res.block.labels[id - 1] ?? null;
         });
-        const colorOfUnit = new Map([...specs.map((sp) => [sp.meshName, sp.color || colorForLithology(sp.meshName)]), [aboveLabel, aboveUnit ? stackOpts.aboveColor || colorForLithology(aboveUnit) : "#d4d4d4"]]); // aboveColor: #3989, the map's
+        const colorOfUnit = new Map([...specs.map((sp) => [sp.meshName, sp.color || colorForLithology(sp.meshName)]), ...(baseRun ? [] : [[aboveLabel, aboveUnit ? stackOpts.aboveColor || colorForLithology(aboveUnit) : "#d4d4d4"]])]); // a base run's cover is above its base and keeps its own colour: it was painted grey // aboveColor: #3989, the map's
         const px = unitRaster(mapGrid, mapUnits, (u) => colorOfUnit.get(u) || colorForLithology(u));
         const cv = document.createElement("canvas");
         cv.width = mapGrid.nx; cv.height = mapGrid.ny;
         cv.getContext("2d").putImageData(new ImageData(px, mapGrid.nx, mapGrid.ny), 0, 0);
-        const covered = mapUnits.filter((u) => u != null && (aboveUnit || u !== aboveLabel)).length;
-        const aboveN = mapUnits.filter((u) => u === aboveLabel).length;
+        const covered = mapUnits.filter((u) => u != null && (aboveUnit || baseRun || u !== aboveLabel)).length;
+        const aboveN = baseRun ? 0 : mapUnits.filter((u) => u === aboveLabel).length;
         const agreements = (mapLayers || []).filter((l) => l.styleField && l.geomType !== "line" && l.geomType !== "polyline" && l.geomType !== "point") // #817: the importer names line layers "polyline"
           .map((l) => mapAgreement(mapGrid, mapUnits, l, [...unitSpecs.map((sp) => sp.meshName), ...(aboveUnit ? [aboveUnit] : [])])).filter((a) => a && a.mappedNodes); // #817: faults are not map units
         const cellM = Math.round((mapGrid.dx + mapGrid.dy) / 2);
@@ -1061,7 +1061,7 @@ export function createModellingRuns(ctx, mcRef) {
         addRaster({
           name: mapName, bbox: mapGrid.bbox, dataUrl: cv.toDataURL("image/png"), drapeMode: "terrain", opacity: 0.8,
           provenance: { tool: PREDICTED_TOOL /* TASKS.csv #758 */, cellM, nodes: mapGrid.nodes.length, nodesWithAUnit: covered, nodesAboveYoungestTop: aboveN, nodesOutsideModel: outsideBox, units: specs.map((sp) => sp.meshName), terrain: mapTerrain.name || "terrain",
-            note: tr("the model's unit at the ground, evaluated at each node in the same solve; grey where the ground is above the youngest modelled top; blank outside the model box"), agreement: agreements.map((a) => ({ layer: a.layer, field: a.field, overall: a.overall, units: a.units.map((u) => ({ unit: u.unit, pct: u.pct, nodes: u.nodes })) })) },
+            note: baseRun ? tr("the model's unit at the ground, evaluated at each node in the same solve; blank below the base and outside the model box") : tr("the model's unit at the ground, evaluated at each node in the same solve; grey where the ground is above the youngest modelled top; blank outside the model box"), agreement: agreements.map((a) => ({ layer: a.layer, field: a.field, overall: a.overall, units: a.units.map((u) => ({ unit: u.unit, pct: u.pct, nodes: u.nodes })) })) },
         });
         // TASKS.csv #3989 — Model from map: the fit against the run's own map layer, for the panel's card, and where the model differs from it
         // (an overlay draped on the terrain, hidden until the card's toggle shows it; a rerun replaces it)
@@ -1081,7 +1081,7 @@ export function createModellingRuns(ctx, mcRef) {
         const agreeTxt = agreements.length
           ? agreements.map((a) => ` Against the mapped geology "${a.layer}" (field ${a.field}): the model agrees on ${pctTxt(a.overall)} of the mapped ground where it has a unit of the same name — ${a.units.filter((u) => u.inModel).slice(0, 6).map((u) => `${u.unit} ${pctTxt(u.pct)}${u.pct != null && u.pct < 0.5 && u.modelledAs[0] ? ` (mostly modelled as ${u.modelledAs[0].unit})` : ""}`).join(", ") || "no mapped unit shares a name with a model unit"}.${a.unmatchedMapUnits.length ? ` Mapped units with no model unit of that name (not scored): ${a.unmatchedMapUnits.slice(0, 6).join(", ")}${a.unmatchedMapUnits.length > 6 ? "…" : ""}.` : ""}`).join("")
           : " No mapped geology polygons with a unit field are loaded, so there is nothing to compare it with.";
-        setNotices((p) => [...p, aboveUnit
+        setNotices((p) => [...p, baseRun ? notice("Predicted geology added to Maps: {unit} on {covered} of {nodes} terrain nodes.", { unit: aboveLabel, covered: covered.toLocaleString(), nodes: mapGrid.nodes.length.toLocaleString() }) : aboveUnit
           ? notice("Predicted geological map added to Maps / rasters (draped on the terrain): the model's unit at the ground surface, every {cellM} m over {nodes} terrain nodes: {covered} in a modelled unit ({aboveN} of them in {unit}, the youngest, above the top of {meshName}){v}.{agreeTxt}", { cellM, nodes: mapGrid.nodes.length.toLocaleString(), covered: covered.toLocaleString(), aboveN: aboveN.toLocaleString(), unit: aboveUnit, meshName: topSpec.meshName, v: outsideBox ? tr(", {outsideBox} outside the model box (blank)", { outsideBox: outsideBox.toLocaleString() }) : "", agreeTxt })
           : notice("Predicted geological map added to Maps / rasters (draped on the terrain): the model's unit at the ground surface, every {cellM} m over {nodes} terrain nodes: {covered} in a modelled unit, {aboveN} above the top of {meshName} (younger rock this model does not include, grey){v}.{agreeTxt} A model can match every hole and still contradict the outcrop — this is the check for that.", { cellM, nodes: mapGrid.nodes.length.toLocaleString(), covered: covered.toLocaleString(), aboveN: aboveN.toLocaleString(), meshName: topSpec.meshName, v: outsideBox ? tr(", {outsideBox} outside the model box (blank)", { outsideBox: outsideBox.toLocaleString() }) : "", agreeTxt })]);
       } else if (!mapTerrain && exact) {

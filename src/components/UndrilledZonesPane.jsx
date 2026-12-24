@@ -14,6 +14,8 @@ import { excludeQAQC } from "../lib/qaqc.js"; // #3345 — standards and blanks 
 import { drilledCollars } from "../lib/collarStatus.js"; // #2097
 import { plannedTrace } from "../lib/holePlanning.js";
 import { isMeshClosed } from "../lib/meshQuery.js";
+import { useCrossing } from "./useCrossing.js";
+import { crossText } from "../lib/solidCrossing.js";
 import { solidChoices } from "../lib/solidChoices.js"; // TASKS.csv #1564
 import { unitShell } from "../lib/unitVolumes.js";
 import { defaultCellSize, defaultCoverM, undrilledBlockCount, shellOwnCells, shellCellsVolume /* #2966 */ } from "../lib/undrilledZones.js"; // defaultCoverM: #2452; the run itself is in a worker (#2258)
@@ -75,6 +77,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
   // TASKS.csv #1564 — closed solids first with their volumes (two 'Au > 1 ppm shell' could not be told apart), open meshes apart and
   // not selectable: Lawyers' 12 imported VLF isosurfaces were offered and each refused only after Run
   const choices = solidChoices(solids);
+  const crossing = useCrossing(choices.closed); // #5518
   // TASKS.csv #2966 (review #2876, WA iron) — a shell of a block model's range is tested on its own cells by default (10 x 10 x 4 m, not a
   // 7.5 m cube re-blocking of a body made of 4 m-thick cells); any other unit, cubes as before. A typed size or height wins.
   const own = useMemo(() => shellOwnCells(unit), [unit]);
@@ -172,7 +175,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
             { key: "unit", label: tr("Unit"), question: tr("Which unit?"), body: (<>
               <select value={unitId} onChange={(e) => { setUnitId(e.target.value); setResult(null); }} style={{ ...smallSel, width: "100%" }} aria-label={tr("Modelled unit")}>
                 <option value="">{tr("Modelled unit…")}</option>
-                {choices.closed.map((s) => <option key={s.id} value={s.id}>{volumeWithheld(s) ? s.name : tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
+                {choices.closed.map((s) => <option key={s.id} value={s.id}>{crossing.has(s.id) ? `${s.name} — ${crossText()}` : volumeWithheld(s) ? s.name : tr("{name} — {v}", { name: s.name, v: mm3(s.volumeM3) })}</option>)}
                 {choices.open.length > 0 && (
                   <optgroup label={tr("Open meshes (no inside to search)")}>
                     {choices.open.map((s) => <option key={s.id} value={s.id} disabled>{tr("{name} (open: {n} edges)", { name: s.name, n: s.openEdges.toLocaleString() })}</option>)}
