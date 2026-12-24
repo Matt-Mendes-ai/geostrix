@@ -1,9 +1,10 @@
 // TASKS.csv #410 — confirm a block-model CSV's columns before import: centroid X/Y/Z, block sizes (or
 // infer them from the centroid spacing) and which attributes to bring in (one block model each). The
 // guesses come from lib/blockModelCsv.js (Micromine / Datamine / Vulcan / generic names).
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap)
 import { backdropProps, sel } from "../lib/modalStyles.js";
+import { partialColumns } from "../lib/blockModelCsv.js"; // TASKS.csv #5643
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 
 const ROLES = [
@@ -11,10 +12,14 @@ const ROLES = [
   ["dx", "Block size X", false], ["dy", "Block size Y", false], ["dz", "Block size Z", false],
 ];
 
-export default function BlockModelMappingModal({ fileName, headers, numeric, rowCount, guess, maxCells, onImport, onClose }) {
+export default function BlockModelMappingModal({ fileName, headers, rows, numeric, rowCount, guess, maxCells, onImport, onClose }) {
   const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
-  const [mapping, setMapping] = useState(guess.mapping);
+  const [picked, setMapping] = useState(guess.mapping);
   const [attrs, setAttrs] = useState(new Set(guess.defaultAttributes));
+  // TASKS.csv #5643 — a column that says how much of each block is filled: taken from our own file, offered for another program's
+  const { dx, dy, dz, own } = picked, parts = useMemo(() => partialColumns(headers, rows, { dx, dy, dz, own }), [headers, rows, dx, dy, dz, own]);
+  const mapping = parts.some((p) => p.name === picked.volume) ? picked : { ...picked, volume: "" };
+  const offered = !mapping.volume && parts.find((p) => p.smaller > 0);
   const options = numeric.length ? numeric : headers;
   const attrChoices = options.filter((h) => ![mapping.x, mapping.y, mapping.z, mapping.dx, mapping.dy, mapping.dz].includes(h));
   const placed = !!(mapping.x && mapping.y && mapping.z);
@@ -27,9 +32,9 @@ export default function BlockModelMappingModal({ fileName, headers, numeric, row
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{tr("Block model columns")}</summary>
-      <div style={small}>{tr("{rowCount} rows. Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.", { rowCount: rowCount.toLocaleString() })}</div>
-      <div style={{ ...small, marginTop: 6 }}>{tr("Rotated block models are not supported: their centroids are in a local frame and would be drawn in the wrong place.")}</div>
-      {rowCount > maxCells && <div style={{ ...small, marginTop: 6 }}>{tr("Over the 3D view's {maxCells}-cell budget, so blocks will be merged (volume-weighted mean): fine for grades and densities, meaningless for coded attributes such as a numeric rock type.", { maxCells: maxCells.toLocaleString() })}</div>}
+      <div style={small}>{tr("Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.")}</div>
+      <div style={{ ...small, marginTop: 6 }}>{tr("Rotated models: their centroids are in a local frame.")}</div>
+      {rowCount > maxCells && <div style={{ ...small, marginTop: 6 }}>{tr("Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.")}</div>}
     </details>
   );
   const steps = [
@@ -46,14 +51,24 @@ export default function BlockModelMappingModal({ fileName, headers, numeric, row
               </select>
             </label>
           ))}
+          {parts.length > 0 && (
+            <label style={{ display: "flex", flexDirection: "column", gap: 3, color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>
+              {tr("Filled volume")}
+              <select value={mapping.volume} onChange={(e) => setMapping((m) => ({ ...m, volume: e.target.value }))} style={sel}>
+                <option value="">{tr("full")}</option>
+                {parts.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+              </select>
+            </label>
+          )}
         </div>
+        {offered && <div role="note" style={{ ...small, color: "var(--color-warn-text)", marginBottom: 8 }}>{tr("{name}: {n} partial blocks?", { name: offered.name, n: offered.smaller.toLocaleString() })}</div>}
         <div style={{ ...small, color: "var(--color-text-muted)" }}>{tr("Rotated block models are not supported: they would be drawn in the wrong place.")}</div>
       </div>
     ) },
     { key: "models", label: tr("Block models"), primary: { label: tr("Import {size} {v}", { size: attrs.size, v: tr(attrs.size === 1 ? "block model" : "block models") }), onClick: () => onImport(mapping, [...attrs]), disabled: !ready },
       hint: attrs.size > 0 ? "" : tr("Tick at least one attribute."), render: () => (
         <div style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)" }}>
-          <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{tr("Attributes to import (one block model each)")}</div>
+          <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 6 }}>{tr("Attributes (one block model each)")}</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
             {attrChoices.length === 0 && <span style={{ color: "var(--color-text-muted)" }}>{tr("No numeric attribute columns found.")}</span>}
             {attrChoices.map((h) => (
