@@ -17516,5 +17516,6 @@
   "Leave out {n} readings and invert again": "استبعاد {n} قراءات وإعادة النمذجة العكسية",
   "Left out, {n} of {total}: {list}.": "المستبعدة، {n} من {total}: {list}.",
   "Put them back": "إعادتها",
-  "Put them back and invert again": "إعادتها وإعادة النمذجة العكسية"
+  "Put them back and invert again": "إعادتها وإعادة النمذجة العكسية",
+  "Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.": "عدم اليقين {u} {unit} بينما تتغير القراءات بمقدار {a} {unit}: نموذج فارغ يطابق البيانات أصلًا. خفّضه."
 }

@@ -17516,5 +17516,6 @@
   "Leave out {n} readings and invert again": "Écarter {n} lectures et inverser de nouveau",
   "Left out, {n} of {total}: {list}.": "Écartées, {n} sur {total} : {list}.",
   "Put them back": "Les remettre",
-  "Put them back and invert again": "Les remettre et inverser de nouveau"
+  "Put them back and invert again": "Les remettre et inverser de nouveau",
+  "Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.": "Incertitude de {u} {unit} ; les lectures varient de {a} {unit} : un modèle vide convient déjà. Réduisez-la."
 }

@@ -17516,5 +17516,6 @@
   "Leave out {n} readings and invert again": "Omitir {n} lecturas e invertir de nuevo",
   "Left out, {n} of {total}: {list}.": "Omitidas, {n} de {total}: {list}.",
   "Put them back": "Volver a incluirlas",
-  "Put them back and invert again": "Volver a incluirlas e invertir de nuevo"
+  "Put them back and invert again": "Volver a incluirlas e invertir de nuevo",
+  "Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.": "Incertidumbre de {u} {unit}; las lecturas varían {a} {unit}: un modelo vacío ya se ajusta. Redúzcala."
 }

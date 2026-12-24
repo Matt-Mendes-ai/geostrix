@@ -193,9 +193,32 @@ export function ipFitStored(result) { const f = ipFitOf(result); delete f.shown;
 // measured about the mean, as the default base-level removal leaves it.
 // TASKS.csv #1583 — the largest anomaly among readings that are not outliers (about the median, within 10 MADs): a 167,300 nT
 // spike or a 2,105 nT dropout in a 56,500 nT survey made the hint 2,198 nT instead of the tens of nT the real data warrant
+// TASKS.csv #5599 — for gravity too: SimPEG's gravity tutorial has the same 2 % (simpeg.xyz/user-tutorials/inv-gravity-anomaly-3d, read 2026-12-24)
 export function simpegMagFloorHint(values) {
   const m = robustAnomalyMax(values);
   return m > 0 ? 0.02 * m : null;
+}
+
+// TASKS.csv #5599 — the readings with their base level off, as the engine takes it off (potential.py): "none" | "mean" | "plane" (least squares in x, y)
+export function afterBaseLevel(values, xy, mode) {
+  const n = values.length;
+  if (!n || (mode !== "mean" && mode !== "plane")) return values;
+  const mean = (f) => { let s = 0; for (let i = 0; i < n; i++) s += f(i); return s / n; };
+  const v0 = mean((i) => values[i]);
+  if (mode === "mean" || n < 4) return values.map((v) => v - v0);
+  const x0 = mean((i) => xy[i][0]), y0 = mean((i) => xy[i][1]), X = (i) => xy[i][0] - x0, Y = (i) => xy[i][1] - y0;
+  const xx = mean((i) => X(i) ** 2), yy = mean((i) => Y(i) ** 2), xy_ = mean((i) => X(i) * Y(i)), xv = mean((i) => X(i) * (values[i] - v0)), yv = mean((i) => Y(i) * (values[i] - v0));
+  const det = xx * yy - xy_ * xy_;
+  if (!(det > 1e-9 * xx * yy)) return values.map((v) => v - v0); // one line of stations: no plane
+  const a = (xv * yy - yv * xy_) / det, b = (yv * xx - xv * xy_) / det;
+  return values.map((v, i) => v - v0 - a * X(i) - b * Y(i));
+}
+// the misfit an EMPTY model has against the target, with these uncertainties (floor + percent of the value): at 1.05 or less the run has reached
+// its target before it starts, and whatever it gives says nothing about the ground
+export function emptyModelFit(data, { floor, percent }) {
+  let s = 0;
+  for (const d of data) s += (d / (floor + (percent / 100) * Math.abs(d))) ** 2;
+  return data.length ? s / data.length : null;
 }
 
 // TASKS.csv #770 — the engine works in grid coordinates (the inducing field's declination was converted with

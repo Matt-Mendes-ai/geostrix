@@ -14,7 +14,7 @@ import { retryLazy } from "../lib/lazyRetry.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmReplaceTerrain, replacedTerrainNote } from "../lib/terrainReplace.js"; // TASKS.csv #2554
 import InResultArea from "./InResultArea.jsx"; // TASKS.csv #1199
-import { useKeptState, useKeptResult, setKept, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; setKept, useKeptResult: #5476
+import { useKeptBy, useKeptState, useKeptResult, setKept, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; setKept, useKeptResult: #5476
 import { ChevronDown, ChevronRight, Activity, Square, Compass, Play, Gauge } from "./icons.js";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 2 — the inversion as steps
 import MoreFold from "./MoreFold.jsx";
@@ -29,7 +29,7 @@ import { toLonLat } from "../lib/reproject.js";
 import { igrfField, decimalYear, igrfYearRange } from "../lib/igrf.js"; // igrfYearRange: TASKS.csv #2563
 import {
   gridDeclination, terrainElevationAt, terrainPoints, thinStationIndices, crsProblem, formatBytes,
-  fitVerdict, resultToVoxelModel, trueDeclination, modelLostShares, simpegMagFloorHint, sequentialStops, spectrumStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
+  fitVerdict, resultToVoxelModel, trueDeclination, modelLostShares, simpegMagFloorHint, afterBaseLevel, emptyModelFit, sequentialStops, spectrumStops, divergingStops, f32ToB64, suggestThinSpacing, MAX_STATIONS,
   forwardMapValues, residualScale, // TASKS.csv #537
   withStationGround, // TASKS.csv #4131
   surveyNameForGround, // TASKS.csv #4138
@@ -62,6 +62,9 @@ const METHODS = {
 };
 
 const num = (v) => (v === "" || v == null ? NaN : Number(v));
+const NO_UNC = { floor: "", percent: "" }, NO_MESH = { coreCell: "", depth: "", type: "tensor", octree: { fine: "4", fine2: "4", maxFactor: "4" } };
+const short = (v) => (v >= 10 ? String(Math.round(v)) : v >= 1 ? v.toFixed(1) : String(Number(v.toPrecision(2)))); // 0.019 mGal, not 0.0
+const rmsOf = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1));
 
 export default function InversionPanel({ numInput, inPane = false, resultSlot = null }) { // inPane: TASKS.csv #458
   const { layers, customLayers /* #2950 */, terrain: projectTerrain /* #2638 — the run may use its own ground, below */, project, surfaceStructures, getProjectToken, startProjectJob /* #3953 */, addVoxelModelToTab, collars, survey: drillSurvey, desurveyMethod, geophysSurveys, voxelModels, addTerrain, goToModule } = useStore(); // goToModule: #1429 // addTerrain: #1589
@@ -106,10 +109,12 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [baseLevel, setBaseLevel] = useKeptState(keptScope, "inversion.baseLevel", "mean"); // TASKS.csv #368 — "none" | "mean" | "plane"
   const [regStyle, setRegStyle] = useKeptState(keptScope, "inversion.regStyle", "smooth"); // TASKS.csv #769 — "smooth" | "compact"
   const [magModel, setMagModel] = useKeptState(keptScope, "inversion.magModel", "scalar"); // TASKS.csv #770 — "scalar" (induced) | "vector" (remanence possible)
-  const [thin, setThin] = useKeptState(keptScope, "inversion.thin", "");
+  // TASKS.csv #5599 — typed for one survey, in its unit and at its spacing: never carried to another survey or method (1.7 nT became 1.7 mGal)
+  const runKey = `${planned.on ? "(planned grid)" : activeSurvey}|${method}`;
+  const [thin, setThin] = useKeptBy(keptScope, "inversion.thin", runKey, "");
   const [field, setField] = useKeptState(keptScope, "inversion.field", { strength: "", inclination: "", declination: "", date: "", source: "" });
-  const [unc, setUnc] = useKeptState(keptScope, "inversion.unc", { floor: "", percent: "" });
-  const [mesh, setMesh] = useKeptState(keptScope, "inversion.mesh", { coreCell: "", depth: "", type: "tensor", octree: { fine: "4", fine2: "4", maxFactor: "4" } }); // type, octree: TASKS.csv #324 (inversions)
+  const [unc, setUnc] = useKeptBy(keptScope, "inversion.unc", runKey, NO_UNC);
+  const [mesh, setMesh] = useKeptBy(keptScope, "inversion.mesh", runKey, NO_MESH); // type, octree: TASKS.csv #324 (inversions)
   const octreeSettings = { fine: Math.round(Number(mesh.octree.fine)), fine2: Math.round(Number(mesh.octree.fine2)), maxFactor: Number(mesh.octree.maxFactor) }; // #324 follow-up
   // TASKS.csv #451 — a survey already labelled magnetics / gravity pre-selects the method (still confirmed below)
   // TASKS.csv #1426 (review #1352) — and follows the label when it changes: a survey relabelled Gravity (mGal) stayed a Magnetics
@@ -158,6 +163,8 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   }, [open]);
 
   const M = METHODS[method];
+  // #775; #5599 — for gravity too, and on what the base level leaves: 2 % of a regional gradient would cover the anomaly
+  const floorHint = useMemo(() => { const at = rows.filter((r) => Number.isFinite(r.value)); return method ? simpegMagFloorHint(afterBaseLevel(at.map((r) => r.value), at.map((r) => [r.x, r.y]), baseLevel === "plane" ? "plane" : "none")) : null; }, [rows, method, baseLevel]);
   const running = job?.status?.state === "running";
   const xs = useMemo(() => rows.map((r) => r.x), [rows]), ys = useMemo(() => rows.map((r) => r.y), [rows]); // #3803 — not two 250,000-long arrays every render
   // TASKS.csv #3803 (Scottie Gold) — the survey's checks (station spacing, core-cell hint, the share below the ground, the thinning suggestion) in a worker and kept
@@ -317,6 +324,9 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       mesh: { coreCell: cell, depth: num(mesh.depth), padCells: 6, padFactor: 1.3, ...(kind === "inversion" ? { type: mesh.type, ...(mesh.type === "octree" ? { octree: octreeSettings } : {}) } : {}) }, // #324 — the forward tool stays tensor
     };
     if (kind === "inversion") {
+      // TASKS.csv #5599 — an empty model already fits within these uncertainties: refused, with the two sizes
+      const left = afterBaseLevel(observed, stations, baseLevel === "igrf" ? "mean" : baseLevel), percent = Number.isFinite(num(unc.percent)) ? num(unc.percent) : 0;
+      if (emptyModelFit(left, { floor: num(unc.floor), percent }) <= 1.05) return { problems: [tr("Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.", { u: short(num(unc.floor) + (percent / 100) * rmsOf(left)), a: short(rmsOf(left)), unit: M.unit })] };
       request.observed = observed;
       request.uncertainty = { floor: num(unc.floor), percent: Number.isFinite(num(unc.percent)) ? num(unc.percent) : 0 };
       request.reg = { maxIter: Number(adv.maxIter) || 15, lengthX: Number(adv.lx) || 1, lengthY: Number(adv.ly) || 1, lengthZ: Number(adv.lz) || 1, style: regStyle };
@@ -657,7 +667,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 { key: "fit", label: tr("Fit"), question: tr("How far do you trust each reading?"), body: (<>
                 <div style={row} title={tr("How far you trust each reading: too small chases noise, too large smooths real bodies away.")}><span style={lbl}>{tr("Uncertainty floor")}</span><NumberInput allowEmpty min={0} value={unc.floor} onChange={(v) => setUnc((p) => ({ ...p, floor: (v == null ? "" : String(v)) }))} style={inp} /> {M?.unit || ""}</div>
                 {/* TASKS.csv #775 — what SimPEG's own tutorials use, as a hint only */}
-                {method === "mag" && (() => { const h = simpegMagFloorHint(rows.map((r) => r.value)); return h ? <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("A floor of 2% of the largest anomaly: about {v} {unit} here.", { v: h < 10 ? h.toFixed(1) : Math.round(h), unit: M.unit })}{!unc.floor && <>{" "}<button className="gs-btn gs-btn--sm" onClick={() => setUnc((p) => ({ ...p, floor: String(h < 10 ? +h.toFixed(1) : Math.round(h)) }))}>{tr("Use it")}</button></> /* #4253 (8): the suggestion fills the box when asked, as the core cell's does */}</div> : null; })()}
+                {(() => { const h = floorHint; return h ? <div style={{ ...small, marginTop: -2, marginBottom: 4 }}>{tr("A floor of 2% of the largest anomaly: about {v} {unit} here.", { v: short(h), unit: M.unit })}{!unc.floor && <>{" "}<button className="gs-btn gs-btn--sm" onClick={() => setUnc((p) => ({ ...p, floor: String(+short(h)) }))}>{tr("Use it")}</button></> /* #4253 (8): the suggestion fills the box when asked, as the core cell's does */}</div> : null; })()}
                 <div style={row}><span style={lbl}>{tr("+ percent of value")}</span><NumberInput allowEmpty min={0} value={unc.percent} onChange={(v) => setUnc((p) => ({ ...p, percent: (v == null ? "" : String(v)) }))} style={inp} /> %</div>
                 <div style={row} title={tr("Cell size in the core of the model. Around half the station spacing is usual; smaller cells cost memory (data x cells).")}>
                   <span style={lbl}>{tr("Core cell")}</span><NumberInput allowEmpty min={1} value={mesh.coreCell} onChange={(v) => setMesh((p) => ({ ...p, coreCell: (v == null ? "" : String(v)) }))} style={inp} /> m
