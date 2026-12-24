@@ -109,6 +109,8 @@ export function tieStarterFurniture(els, view, { bar: wantBar = true, north: wan
   // took the page's north arrow (turned 45 degrees beside a north-up plan): the arrow stays with the map
   const pageHasMap = els.some((el) => el !== view && (el.type === "drillplan" || (el.type === "viewport" && el.planView && el.trueScale)));
   const north = wantNorth && view.cameraAzimuthDeg != null && !(pageHasMap && obliqueCapture(view)) ? els.find((el) => el.type === "north" && el.rotation == null) : null;
+  // #5668 — a Report section has its own bar: the untouched starter bar goes, unless a map on the page needs it
+  if (bar && view.barDrawn && !pageHasMap) return tieStarterFurniture(els.filter((el) => el !== bar), view, { bar: false, north: wantNorth });
   if (!bar && !north) return els;
   return els.map((el) => {
     if (el === bar) return { ...el, boundTo: view.id, pxPerMeter: ppm, meters: niceScaleNumber(SCALE_BAR_PX / ppm) };

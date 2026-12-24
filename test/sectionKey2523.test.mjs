@@ -26,7 +26,7 @@ test("a lone group keeps no heading and still makes a key; notes and empty input
 
 test("the window: one builder for the key and the Layout snapshot, a switchable key, the band in the SVG and PNG exports", () => {
   const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
-  assert.match(s, /legendItems: keyRows\(true\)/);
+  assert.match(s, /legendItems: report \? \[\] : keyRows\(true\)/);
   assert.match(s, /<SectionKey rows=\{keyRows\(false\)\} shown=\{showKey\} onToggle=\{toggleKey\} \/>/);
   assert.match(s, /exportSvgMarkup\(svgRef\.current, exportOpts\(\)\)\.markup/);
   assert.match(s, /const m = exportSvgMarkup\(svg, exportOpts\(\)\)/);

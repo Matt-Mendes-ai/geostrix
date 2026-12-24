@@ -15,7 +15,7 @@ test("the Draw button's tip, per kind: what is missing, then what will be drawn"
   assert.match(f, /tr\("Pick a unit first"\)/, "a contact still asks for a unit");
   assert.match(f, /if \(kind === "outline"\) return tr\("Draw the outline of \{name\}", \{ name \}\);/);
   assert.match(f, /tr\("Draw \{unitPick\}'s upper contact", \{ unitPick: name \}\)/, "only a contact speaks of an upper contact");
-  assert.match(s, /title=\{drawTip\(kindPick, unitPick, pickName, pickExplicit\)\}>/);
+  assert.match(s, /title=\{report \? tr\("Switch to Working to draw\."\) : drawTip\(kindPick, unitPick, pickName, pickExplicit\)\}>/);
   assert.ok(!s.includes('tr("Pick a unit first")}>'), "the old one-for-all tip is gone");
 });
 

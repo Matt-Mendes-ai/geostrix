@@ -161,7 +161,7 @@ test("one way to a window; the window reads it from there, and an open one is se
   assert.match(win, /const noAim = sectionNoAim\(data\);/);
   assert.match(win, /useEffect\(\(\) => \{ setPlanning\(false\); setPlanPts\(\[\]\); \}, \[noAim\]\);/);
   assert.match(win, /const planSolution = !noAim && planPts\.length === 2 \?/);
-  assert.match(win, /<button onClick=\{startPlanning\} disabled=\{!!noAim\}/);
+  assert.match(win, /<button onClick=\{startPlanning\} disabled=\{!!noAim \|\| report\}/);
   assert.match(win, /\{noAim && <div role="note"/);
 });
 

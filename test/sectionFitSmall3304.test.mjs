@@ -17,7 +17,7 @@ test("measured from the drawn width over the viewBox's, again on a resize, only 
 });
 
 test("the note beside the box, under 7 px only", () => {
-  assert.match(src, /\{fitWhole && fitTextPx != null && fitTextPx < 7 && <span role="note"[^>]*>\{tr\("Text under 7 px: lower the VE, or untick to scroll"\)\}<\/span>\}/);
+  assert.match(src, /\{fitWhole && !report && fitTextPx != null && fitTextPx < 7 && <span role="note"[^>]*>\{tr\("Text under 7 px: lower the VE, or untick to scroll"\)\}<\/span>\}/);
   // the review's case: a 1,037 x 3,009 drawing fitted into ~460 px of height is drawn ~159 px wide: 10 x 159 / 1,037 = 1.5 px
   const px = (vbW, drawnW, scale = 1) => (10 * scale * drawnW) / vbW;
   assert.ok(px(1037, 1037 * (460 / 3009)) < 7);
