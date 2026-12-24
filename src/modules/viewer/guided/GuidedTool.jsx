@@ -24,6 +24,7 @@ import { useModuleAction } from "../../../lib/menuRequests.js";
 import GuideBar from "./GuideBar.jsx"; // TASKS.csv #4035
 import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../../../components/MetresOnly.jsx";
+import { trendInUse } from "../../../lib/trend.js"; // TASKS.csv #5544
 // the guide and its facts load when Start here first opens (about 29 KB minified): the single cards do not pay for it
 const GuideSteps = retryLazy(() => import("./GuideSteps.jsx"));
 
@@ -44,7 +45,7 @@ export default function GuidedTool({ tool: toolId, setTool, api }) {
   const ctx = useMemo(() => {
     let cache = null;
     const mcodes = store.modellingCodes?.codes || [];
-    return { shownElements: api?.shownElements || [] /* #4179 */, rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, custom: store.customLayers || [] /* #4210 */, assays: store.assays || [], survey: store.survey || [] /* #3922: the Grade model's sample positions */, gradePrep: api?.gradePrep || null /* #5068 */, assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: !!store.structuralTrends?.use?.gradeShell, collars: store.collars || [], hasTerrain: !!store.terrain, describe: () => "", target: (v) => (mcodes.some((c) => c.name === v) ? `mcode:${v}` : v), roleOf: (v) => mcodes.find((c) => c.name === v)?.role || roleForLithology(v), isCover: (v) => (mcodes.find((c) => c.name === v)?.role || roleForLithology(v)) === "overburden", intercepts: () => (cache ||= (api.computeIntercepts?.() || []).filter((c) => c.layerKey === "litho")) };
+    return { shownElements: api?.shownElements || [] /* #4179 */, rows, veins: store.layers?.vein || [], structures: store.layers?.structure || [], alt: store.layers?.alt || [] /* #3932 batch 3 */, custom: store.customLayers || [] /* #4210 */, assays: store.assays || [], survey: store.survey || [] /* #3922: the Grade model's sample positions */, gradePrep: api?.gradePrep || null /* #5068 */, assayElements: store.assayElements || [], hasDensity: (store.layers?.sg || []).length > 0, gradeTrend: trendInUse(store.structuralTrends, "gradeShell"), collars: store.collars || [], hasTerrain: !!store.terrain, describe: () => "", target: (v) => (mcodes.some((c) => c.name === v) ? `mcode:${v}` : v), roleOf: (v) => mcodes.find((c) => c.name === v)?.role || roleForLithology(v), isCover: (v) => (mcodes.find((c) => c.name === v)?.role || roleForLithology(v)) === "overburden", intercepts: () => (cache ||= (api.computeIntercepts?.() || []).filter((c) => c.layerKey === "litho")) };
   }, [rows, store.layers, store.customLayers, store.collars, store.terrain, store.modellingCodes, store.assays, store.survey, store.assayElements, store.structuralTrends, api?.shownElements, api?.gradePrep]); // api.computeIntercepts follows the same logs; shownElements: #4179
   const tool = toolById(toolId);
   // #4035 — the guide: its bar, the step pressed in it, the step it shows (named by the bar), and the notices from before it opened (a failure

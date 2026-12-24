@@ -10,6 +10,7 @@
 //  - over maxBlocks both grow together until they fit.
 // A body thicker than twice its cells keeps them: null.
 import { shellPlaneSearch } from "./shellPlane.js";
+import { trendBasis, trendScales } from "../trend.js"; // TASKS.csv #5544
 
 export const THIN_MAX_BLOCKS = 200000;
 const GAP_M = 0.05, rad = Math.PI / 180;
@@ -44,10 +45,10 @@ export function runThickness(points, cutoff, normal = null) {
 // opts: cellM (the E x N cell there would be), spacingM (between the holes' samples), searchM, blocksOf(cell, height) -> the grid's blocks, maxBlocks,
 // groups: the points of each drilled area (default: one), each with a plane of its own; runPoints: every sample, when points were thinned (a run of every other sample is no run)
 // -> null (keep the cells) or { cell, cellHeight, thickM, fitted (grown to the budget) }
-export function thinBodyCells(points, cutoff, { cellM, spacingM = null, searchM = 200, blocksOf = null, maxBlocks = THIN_MAX_BLOCKS, runPoints = points, groups = null } = {}) {
+export function thinBodyCells(points, cutoff, { cellM, spacingM = null, searchM = 200, blocksOf = null, maxBlocks = THIN_MAX_BLOCKS, runPoints = points, groups = null, flat = false } = {}) {
   if (!(cellM > 0) || !points?.length) return null;
   // each drilled area by its own plane, as the shell is searched
-  const areas = (groups?.length ? groups : [points]).map((pts) => ({ pts, plane: shellPlaneSearch(pts.filter((p) => p.value >= cutoff), searchM, { allPts: pts }) })), areaOf = new Map();
+  const areas = (groups?.length ? groups : [points]).map((pts) => ({ pts, plane: flat ? { trend: { dip: 0 }, basis: { minor: { x: 0, y: 0, z: 1 } } } /* #5544: a flat search lies flat */ : shellPlaneSearch(pts.filter((p) => p.value >= cutoff), searchM, { allPts: pts }) })), areaOf = new Map();
   areas.forEach((a, i) => { for (const p of a.pts) if (!areaOf.has(p.hole_id)) areaOf.set(p.hole_id, i); });
   const over = (s, half) => (s > 1e-3 ? half / s : Infinity), runs = [];
   areas.forEach(({ plane }, i) => {
@@ -64,4 +65,18 @@ export function thinBodyCells(points, cutoff, { cellM, spacingM = null, searchM 
   let cell = step(w0), cellHeight = step(h0), fitted = false;
   for (let f = 1.05; blocksOf && blocksOf(cell, cellHeight) > maxBlocks && f < 100; f *= 1.05) { cell = Math.min(cellM, Math.ceil(2 * w0 * f) / 2); cellHeight = Math.min(cellM, Math.ceil(2 * h0 * f) / 2); fitted = true; if (cell >= cellM && cellHeight >= cellM) return null; }
   return { cell, cellHeight, thickM: +thickM.toPrecision(2), fitted };
+}
+
+// TASKS.csv #5544 — under a chosen trend the grid is one cube in the trend's volume-keeping frame (lib/trendCell.js), so there is no height to set: the cube whose
+// short side, back in metres, is about half the runs' thickness across the trend's plane. -> null (keep the cell) or { cell, thickM, fitted }
+export function thinTrendCell(points, cutoff, trend, { cellM, runPoints = points, blocksOf = null, maxBlocks = THIN_MAX_BLOCKS } = {}) {
+  if (!trend || !(cellM > 0) || !points?.length) return null;
+  const runs = runThickness(runPoints, cutoff, trendBasis(trend).minor).filter((r) => r.thickM > 0).sort((a, b) => a.thickM - b.thickM), total = runs.reduce((t, r) => t + r.metres, 0);
+  let sum = 0, thickM = null;
+  for (const r of runs) { sum += r.metres; if (sum >= total / 2) { thickM = r.thickM; break; } } // by metres
+  const want = (thickM / 2) * trendScales(trend).minor;
+  let cell = Math.max(0.5, Math.floor(want * 2) / 2), fitted = false;
+  if (!(thickM > 0) || cell >= cellM) return null;
+  for (let f = 1.05; blocksOf && blocksOf(cell) > maxBlocks; f *= 1.05) { cell = Math.ceil(2 * want * f) / 2; fitted = true; if (cell >= cellM) return null; }
+  return { cell, thickM: +thickM.toPrecision(2), fitted };
 }
