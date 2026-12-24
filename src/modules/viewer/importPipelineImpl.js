@@ -45,6 +45,7 @@ const isXlsxName = (name) => /\.xlsx$/i.test(String(name || "")); // TASKS.csv #
 import { buildLayer, sameMapLayer } from "../../lib/mapLayerBuild.js"; // TASKS.csv #609; sameMapLayer: #2019
 import { LONLAT_MAP_FILE, lonLatSourceName, lonLatMapLayers } from "../../lib/lonLatMapFile.js"; // TASKS.csv #4107 — a KML / GPX / GeoJSON as map layers
 import { askAdoptCrs, metricCrsForExtent, placeIn, unsetProjectCrs } from "../../lib/adoptCrs.js"; // TASKS.csv #607; metricCrsForExtent: #4096
+import { DROP_TABLE, DROP_DIRECT, DROP_LONLAT } from "../../lib/dropFormats.js"; // TASKS.csv #5652
 import { rasterFileSet, ersDataOf, setErsData } from "../../lib/rasterSideFiles.js"; // TASKS.csv #2901 — a world file / .prj / Geosoft .xml dropped with its raster; #4066 — an ER Mapper header's data file
 import { ersDataName } from "../../lib/erMapper.js";
 import { sideFileCrs } from "../../lib/geosoftXml.js"; // TASKS.csv #2901; sideFileCrs: #4277 (a Geosoft .gi too)
@@ -1500,12 +1501,12 @@ export function makeImportPipeline(ctx, h) {
     e.preventDefault(); setDragOver(false);
     const gone = startBatch(); // TASKS.csv #5436 — asked before each next file of this drop
     const grouped = groupShapefileParts(Array.from(e.dataTransfer.files || [])); // #600: loose .shp + .dbf/.prj
-    gone.expect?.(grouped.files.filter((f) => /\.(vo|gpx|geojson|omf|tiff?|gxf|grd|ers|dxf|obj|ts|gp|pl|str|dtm|csv|zip|gpkg|shp|kml|kmz|xlsx|las)$/i.test(f.name)).length); // #5436
+    gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || DROP_TABLE.test(f.name) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
     for (const f of voFiles) { if (gone()) return; const used = await importVoxet(f, grouped.files, false, true); if (used) { used.forEach((name) => voSide.add(name)); gone.took?.(); } if (gone()) return; }
     // TASKS.csv #3895 — Open Mining Format: the same reader as Geophysics > OMF (viewer/omfImport.js, loaded on the first .omf)
-    const lonLatFiles = grouped.files.filter((f) => /\.(gpx|geojson)$/i.test(f.name)); // TASKS.csv #4127 — to Map layers, as a KML's dialog button does (#4107); a .json is not taken for GeoJSON
+    const lonLatFiles = grouped.files.filter((f) => DROP_LONLAT.test(f.name)); // TASKS.csv #4127 — to Map layers, as a KML's dialog button does (#4107); a .json is not taken for GeoJSON
     for (const f of lonLatFiles) { if (gone()) return; if (await addLonLatFile(f, true) !== false) gone.took?.(); if (gone()) return; }
     const omfFiles = grouped.files.filter((f) => /\.omf$/i.test(f.name));
     if (omfFiles.length) { const { importOmfFile } = await import("./omfImport.js"); for (const f of omfFiles) { if (gone()) return; await importOmfFile(f, { gone, project, cellBudget: h.voxelCellBudget, addOmfObject: h.addOmfObject, addVoxelModel, setNotices }).then((r) => { if (r?.added || !gone(true)) gone.took?.(); }); if (gone()) return; } }
@@ -1514,7 +1515,7 @@ export function makeImportPipeline(ctx, h) {
     // import them: they go to those same handlers (importBrowserFile / importSolidFile), outside the table queue.
     const dtmDropped = grouped.files.some((f) => /\.dtm$/i.test(f.name)); // TASKS.csv #4620 — a .str dropped with a .dtm is its points, not lines
     const dtmStrN = dtmDropped ? grouped.files.filter((f) => /\.str$/i.test(f.name)).length : 0;
-    const direct = grouped.files.filter((f) => /\.(tiff?|gxf|grd|ers|dxf|obj|ts|gp|pl|str|dtm)$/i.test(f.name) && !(dtmDropped && /\.str$/i.test(f.name))); // grd: #1347; ers: #4066 (its data file is paired by rasterFileSet); ts / gp / pl: GOCAD, #1992; str: Surpac, #4081
+    const direct = grouped.files.filter((f) => DROP_DIRECT.test(f.name) && !(dtmDropped && /\.str$/i.test(f.name))); // grd: #1347; ers: #4066 (its data file is paired by rasterFileSet); ts / gp / pl: GOCAD, #1992; str: Surpac, #4081
     // TASKS.csv #2901 — a world file / .prj / Geosoft .xml with the raster of the same name goes with it (a .prj or .xml with no .shp is among `unmatched`)
     const rasterSides = rasterFileSet([...grouped.files, ...grouped.unmatched]);
     const sideUsed = new Set(rasterSides.images.flatMap((i) => [i.world, i.xml, i.prj, i.data].filter(Boolean))); // data: an ER Mapper data file, #4066
@@ -1549,7 +1550,7 @@ export function makeImportPipeline(ctx, h) {
     { const toBlocks = [...(ubcModels.length && ubcMeshes.length === 1 ? [ubcMeshes[0], ...ubcModels] : []), ...invFiles]; if (toBlocks.length) { goToModule("geophysics"); requestModuleAction("geophysics-ubc", { files: toBlocks }); } }
     const ubcPairedN = ubcPaired.size;
     const mshCount = grouped.files.filter((x) => UBC_MESH_NAME.test(x.name)).length;
-    let files = grouped.files.filter((f) => /\.(csv|zip|gpkg|shp|kml|kmz|xlsx|las)$/i.test(f.name)); // kml/kmz: #424, xlsx: #605, las: #492
+    let files = grouped.files.filter((f) => DROP_TABLE.test(f.name)); // kml/kmz: #424, xlsx: #605, las: #492
     // TASKS.csv #603 — a closed format (Geosoft .gdb / .grd, .dwg, Access) gets the way out, not "unrecognized"
     const advised = grouped.files.map((f) => unreadableFormatAdvice(f.name)).filter(Boolean);
     advised.push(...mshAdvice);

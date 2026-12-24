@@ -14439,7 +14439,6 @@
   "Skip for now": "تخطَّ الآن",
   "Try an example": "جرّب مثالًا",
   "Open a saved project": "افتح مشروعًا محفوظًا",
-  "If a file is unclear, GeoStrix asks about it.": "إن كان ملف غير واضح، يسألك GeoStrix عنه.",
   "Model: the green Model button, one step at a time.": "النموذج: زر «النموذج» الأخضر، خطوة بخطوة.",
   "Sheet: Layout > Sheets, in one click.": "لوحة: التخطيط > اللوحات، بنقرة واحدة.",
   "Click an element to edit it, Ctrl+click for several.": "انقر عنصراً لتحريره، وCtrl+نقر لعدة عناصر.",
@@ -17533,5 +17532,7 @@
   "Sum of lengths (m)": "مجموع الأطوال (م)",
   "Covered once (m)": "المغطى مرة واحدة (م)",
   "1 hole: survey depth used, not collar length.": "ثقب واحد: استُخدم عمق المسح لا طول الفوهة.",
-  "{n} holes: survey depth used, not collar length.": "{n} ثقوب: استُخدم عمق المسح لا طول الفوهة."
+  "{n} holes: survey depth used, not collar length.": "{n} ثقوب: استُخدم عمق المسح لا طول الفوهة.",
+  "{name} needs {other}.": "{name} يحتاج إلى {other}.",
+  "{name} needs its data file {other}, without extension.": "{name} يحتاج إلى ملف بياناته {other} بلا امتداد."
 }

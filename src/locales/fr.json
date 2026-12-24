@@ -14439,7 +14439,6 @@
   "Skip for now": "Passer pour l'instant",
   "Try an example": "Essayer un exemple",
   "Open a saved project": "Ouvrir un projet enregistré",
-  "If a file is unclear, GeoStrix asks about it.": "Si un fichier n'est pas clair, GeoStrix vous pose la question.",
   "Model: the green Model button, one step at a time.": "Modèle : le bouton vert Modèle, étape par étape.",
   "Sheet: Layout > Sheets, in one click.": "Planche : Mise en page > Planches, en un clic.",
   "Click an element to edit it, Ctrl+click for several.": "Cliquez un élément pour le modifier, Ctrl+clic pour plusieurs.",
@@ -17533,5 +17532,7 @@
   "Sum of lengths (m)": "Somme des longueurs (m)",
   "Covered once (m)": "Couverts une fois (m)",
   "1 hole: survey depth used, not collar length.": "1 sondage : profondeur du levé retenue, pas celle du collet.",
-  "{n} holes: survey depth used, not collar length.": "{n} sondages : profondeur du levé retenue, pas celle du collet."
+  "{n} holes: survey depth used, not collar length.": "{n} sondages : profondeur du levé retenue, pas celle du collet.",
+  "{name} needs {other}.": "{name} a besoin de {other}.",
+  "{name} needs its data file {other}, without extension.": "{name} a besoin de son fichier de données {other}, sans extension."
 }
