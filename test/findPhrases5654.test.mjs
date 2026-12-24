@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { allCommands, rank } from "../src/lib/startChecklistFind.js";
+import { helpOwner } from "../src/lib/help.js";
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const ALL = allCommands();
@@ -43,4 +44,22 @@ test("the new entries are wired, and no match offers the Help search", () => {
   assert.match(read("src/components/StartDialogsFind.jsx"), /openHelp\(null, q/);
   assert.match(read("src/lib/help.js"), /export function openHelp\(id = null, query/);
   assert.match(read("src/components/HelpPane.jsx"), /useState\(initialQuery\)/);
+});
+
+// seen in the app: the Find popup is itself role="dialog", and Help closes with the dialog it was opened from, so "Search the help" shut in a quarter second
+test("Help opened from Find does not belong to the Find popup", () => {
+  const dialog = (find) => ({ hasAttribute: (a) => find && a === "data-find" });
+  const inside = (d) => ({ closest: (sel) => (sel === '[role="dialog"]' ? d : null) });
+  const other = dialog(false);
+  assert.equal(helpOwner(inside(dialog(true))), null);
+  assert.equal(helpOwner(inside(other)), other);
+  assert.equal(helpOwner(inside(null)), null);
+  assert.equal(helpOwner(null), null);
+  assert.match(read("src/App.jsx"), /helpOwner\(document\.activeElement\)/);
+});
+
+// seen in the app: with the empty view's card closed, "load a sample" opened a blank view (the list of samples lives in that card)
+test("load a sample reopens the card that lists the samples", () => {
+  assert.match(read("src/App.jsx"), /requestModuleAction\("samples"\)/);
+  assert.match(read("src/modules/ViewerModule.jsx"), /useModuleAction\(\["samples"\], \(\) => setEmptyCardClosed\(false\)\)/);
 });

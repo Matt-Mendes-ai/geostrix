@@ -133,6 +133,11 @@ export function onShortcutsOpen(cb) {
   window.addEventListener(SHORTCUTS_EVENT, h);
   return () => window.removeEventListener(SHORTCUTS_EVENT, h);
 }
+// the dialog Help was opened from, which it closes with (#3759). The Find popup is role="dialog" too but goes as Help opens, so it is not one
+export function helpOwner(el) {
+  const d = el?.closest?.('[role="dialog"]');
+  return d && !d.hasAttribute("data-find") ? d : null;
+}
 export function onHelpOpen(cb) {
   const h = (e) => cb(e.detail?.id ?? null, e.detail?.query || "");
   window.addEventListener(EVENT, h);

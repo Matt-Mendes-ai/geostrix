@@ -10,7 +10,7 @@ import { useUnsavedHeld, unsavedHeld, leaveProjectWindows, mayRemount } from "./
 import { BC_SAMPLE_INFO } from "./lib/bcSamples.js"; // TASKS.csv #3100
 import { markSampleDownloaded } from "./lib/sampleCards.js"; // TASKS.csv #3100
 import { onDataTableOpen } from "./lib/dataTableRequests.js"; // TASKS.csv #3563
-import { openHelp, onHelpOpen, onShortcutsOpen } from "./lib/help.js"; // TASKS.csv #1966; shortcuts from the Help panel: #3534
+import { openHelp, onHelpOpen, helpOwner, onShortcutsOpen } from "./lib/help.js"; // TASKS.csv #1966; shortcuts from the Help panel: #3534
 import { t as tr, LANGUAGES, currentLanguage, setLanguage, fmtNum } from "./lib/i18n.js"; // TASKS.csv #786 — "tr": t is a common local name here
 import { TEXT_SIZES, applyTextSize, setTextSize } from "./lib/textSize.js"; // TASKS.csv #3900 — the text size setting
 import { useTextSize } from "./lib/useTextSize.js";
@@ -235,7 +235,7 @@ export default function App() {
   const [helpAt, setHelpAt] = useState(null); // TASKS.csv #1966 — { id, n } while the Help panel is open (n re-opens it at a new page)
   // TASKS.csv #3759 (4) — a Help page opened from a dialog's "?" stays beside the NEXT dialog (it covered Best intercepts' close button): it closes with the dialog it was opened from
   const helpDialogRef = useRef(null);
-  useEffect(() => onHelpOpen((id, query) => { const d = document.activeElement?.closest?.('[role="dialog"]'); if (d) helpDialogRef.current = d; setHelpAt({ id, query, n: Date.now() }); }), []);
+  useEffect(() => onHelpOpen((id, query) => { const d = helpOwner(document.activeElement); if (d) helpDialogRef.current = d; setHelpAt({ id, query, n: Date.now() }); }), []);
   useEffect(() => {
     if (!helpAt) { helpDialogRef.current = null; return undefined; }
     const iv = setInterval(() => { const d = helpDialogRef.current; if (d && !d.isConnected) { helpDialogRef.current = null; setHelpAt(null); } }, 250);
@@ -559,7 +559,7 @@ export default function App() {
       else if (typeof action === "string" && action.startsWith("text-size:")) setTextSize(action.slice(10)); // TASKS.csv #3900 — View > Text size
       else if (typeof action === "string" && action.startsWith("sample:")) { const which = action.slice(7); openSample(which); } // #1120; a BC sample not on this computer asks to download it first: #3100
       else if (action === "tools-all" || action === "tools-basic") setUiMode(action === "tools-all" ? "advanced" : "simple"); // TASKS.csv #5654 — Find
-      else if (action === "samples") (startLive.current.empty ? Promise.resolve() : newWorkspaceTab()).then((ok) => { if (ok !== false) setActive("viewer"); }); // #5654: the empty 3D View lists them; a project stays in its tab
+      else if (action === "samples") (startLive.current.empty ? Promise.resolve() : newWorkspaceTab()).then((ok) => { if (ok !== false) { setActive("viewer"); requestModuleAction("samples"); } }); // #5654: the empty 3D View's card lists them; a project stays in its tab
       else if (action === "undo") undoSay();
       else if (action === "redo") redoSay();
       // TASKS.csv #3966 — Edit > Background colour...: the 3D view on screen, else StrixViewer's
