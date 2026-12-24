@@ -5,6 +5,7 @@ import AssayImportPercentNote from "./AssayImportPercentNote.jsx"; // TASKS.csv 
 import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { isElementColumn, inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, unitAssumed, repeatColumns, numberedRepeatCandidates, oxideOfHeader, keepsOxide, importStoreUnit, oxidesOver100, LOI } from "../lib/geochem.js"; // LOI: #2887; // importStoreUnit, oxidesOver100: #2490 // numberedRepeatCandidates: #2350 // repeatColumns: #2194; oxide basis: #2487
 import { scanAssayColumns, negativeSummary, zeroCount, blankCount } from "../lib/assayColumnScan.js"; // TASKS.csv #2164
+import { suspectSummary } from "../lib/suspectGrades.js"; // TASKS.csv #5531
 import StepDialog from "./StepDialog.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5285 — the QC columns are the Columns step's Advanced slot (#5214) // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -18,7 +19,7 @@ import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the di
 import { assayTextColumns, assayUsedColumns, chosenExtraColumns, emptyColumn } from "../lib/assayExtraFields.js"; // TASKS.csv #3728
 import { otherNumericColumns, customAssayEntry, nameAndUnit } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
-import { needsUnit, unitsNeeded, repointed } from "../lib/assayCells.js"; // TASKS.csv #4673
+import { needsUnit, unitsNeeded, repointed, ounceOptions } from "../lib/assayCells.js"; // TASKS.csv #4673
 import { unitHint } from "./AssayImportUnitHint.js";
 import QcLabelAsk from "./QcLabelAsk.jsx";
 import { qcFields, unknownSampleTypes } from "../lib/assayQcColumns.js";
@@ -52,10 +53,10 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   useEffect(() => {
     let cancelled = false;
     setScan(null); setScanPct(0);
-    scanAssayColumns(modal.allRows || [], scanHeaders, { onProgress: (f) => { if (!cancelled) setScanPct(f); }, isCancelled: () => cancelled })
+    scanAssayColumns(modal.allRows || [], scanHeaders, { group: modal.format === "long" ? modal.mapping.analyte : null /* #5531 */, onProgress: (f) => { if (!cancelled) setScanPct(f); }, isCancelled: () => cancelled })
       .then((st) => { if (!cancelled && st) setScan(st); });
     return () => { cancelled = true; };
-  }, [modal.allRows, scanKey]); // scanKey stands for scanHeaders
+  }, [modal.allRows, scanKey, modal.mapping.analyte]); // scanKey stands for scanHeaders
   const importedHeaders = modal.format === "long" ? [modal.mapping.value] : modal.elements.filter((e) => e.checked).map((e) => e.header);
   const NONE = { codes: 0, sentinels: 0, over: 0, overCols: [], overAny: 0 };
   // #1648 — over-limit codes are counted apart, and fall back into the other two when the user turns their reading off
@@ -65,6 +66,9 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   const codeHeaders = modal.format === "long" ? importedHeaders : modal.elements.filter((e) => e.checked && e.symbol !== LOI).map((e) => e.header);
   const negatives = scan ? negativeSummary(scan, codeHeaders, modal.overLimitCodes !== false) : NONE;
   const zeros = scan ? zeroCount(scan, codeHeaders) : 0;
+  // TASKS.csv #5531 — codes like 9999 among the grades: asked, and Import waits for the answer
+  const suspects = useMemo(() => (scan ? suspectSummary(scan, codeHeaders, (a) => modal.elements.some((e) => e.checked && e.symbol === isElementColumn(a))) : []), [scan, codeHeaders.join("\u0001"), modal.elements]);
+  const askSuspects = suspects.length > 0 && !modal.suspectMode;
   const blanks = useMemo(() => (scan ? blankCount(scan, importedHeaders, { long: modal.format === "long" }) : 0), [scan, importedHeaders.join("\u0001"), modal.format]);
   // TASKS.csv #334 — elements already in the project under a different unit get converted on import.
   // #2490 — against the unit the import will actually store (an oxide column's own basis), not the box's raw text
@@ -139,11 +143,11 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   const unitsOffered = unitChoices(assayUnitPlan({ ...modal, units: undefined }, inFeet()).mode === "headers");
   const busyOrWaiting = !!modal.busy || !scan || checkedCount === 0 || unmapped.length > 0; // !scan: #2164; 0 elements: #2183; unmapped: #2037
   const importLabel = modal.busy ? tr("Importing…") : !scan && (modal.allRows || []).length > 0 ? tr("Checking the values… {pct}%", { pct: Math.round(scanPct * 100) }) /* TASKS.csv #3072 — why it waits, on the button */ : tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }); // busy: #583
-  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */ || units.mode === "ask", attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
+  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */ || units.mode === "ask" || askSuspects /* #5531 */, attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
   // TASKS.csv #2037 / #2183 — why Import waits, said under the step (seen)
-  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : "") : "";
+  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : askSuspects && at === 2 ? tr("Answer about codes.") : "") : "";
   const elementLooks = modal.elements.filter((e) => e.unitFromValues && !e.unitChosen && e.header === e.mainHeader).length + (pctAsPpm.length > 0) + (ppmAsPpb.length > 0) + (over100.length > 0) + (needUnit.length > 0);
-  const valueLooks = (negatives.overAny > 0) + (negatives.codes > 0) + (zeros > 0) + (blanks > 0) + (clashOver.length > 0);
+  const valueLooks = (negatives.overAny > 0) + (negatives.codes > 0) + (zeros > 0) + (blanks > 0) + (clashOver.length > 0) + askSuspects;
   const looksLine = (here) => {
     const where = [[1, elementLooks, tr("Elements")], [2, valueLooks, tr("Values")]].filter(([i, n]) => i !== here && n > 0);
     const n = where.reduce((a, [, k]) => a + k, 0);
@@ -305,7 +309,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
                   {assumedTag(e)}
                   {e.asSupplied && <span title={tr("Kept as the file gives it: the lab's or the company's number, never recalculated here.")} style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", flexShrink: 0 }}>{tr("as supplied")}</span>}{/* TASKS.csv #3923 */}
                   <select value={needsUnit(e) ? "" : e.unitLabel === "g/t" && e.unit === "ppm" ? "g/t" : e.unit} onChange={(ev) => (e.custom ? setCustomUnit(e.symbol, ev.target.value) : setUnit(e.symbol, ev.target.value))} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
-                    {needsUnit(e) && <option value="" disabled>?</option>}<option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>{e.custom && <option value="g/t">{tr("g/t")}</option>}
+                    {needsUnit(e) && <option value="" disabled>?</option>}<option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>{ounceOptions(e.symbol).map((u) => <option key={u}>{u}</option>)}{e.custom && <option value="g/t">{tr("g/t")}</option>}
                   </select>
                   {oxideOfHeader(e.header) && ( /* TASKS.csv #2487 — the basis this oxide column is stored in */
                     <select value={keepsOxide(e) ? "oxide" : "element"} onChange={(ev) => setKeepOxide(e.symbol, ev.target.value === "oxide")} aria-label={tr("Basis of {symbol}", { symbol: e.symbol })} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px", flexShrink: 0 }}>
@@ -329,7 +333,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
                   <span style={{ fontSize: "var(--font-size-base)", color: e.checked ? "var(--color-text)" : "var(--color-text-muted)", flex: 1 }}>{e.symbol}</span>
                   {assumedTag(e)}
                   <select value={e.unit} onChange={(ev) => setUnit(e.symbol, ev.target.value)} style={{ ...sel, fontSize: "var(--font-size-xs)", padding: "1px 3px" }}>
-                    <option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>
+                    <option value="ppm">{tr("ppm")}</option><option value="%">%</option><option value="ppb">{tr("ppb")}</option>{ounceOptions(e.symbol).map((u) => <option key={u}>{u}</option>)}
                   </select>
                 </div>
               ))}
@@ -393,8 +397,17 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
         {!scan && (modal.allRows || []).length > 0 && ( /* TASKS.csv #2164 — the values are being checked; the questions below depend on them */
           <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", padding: "0 16px 8px" }}>{tr("Checking the values for negatives, zeros and empty cells… {pct}%", { pct: Math.round(scanPct * 100) })}</div>
         )}
-        {(negatives.codes > 0 || negatives.sentinels > 0 || negatives.overAny > 0 || unitClashes.length > 0 || blanks > 0 || zeros > 0) && (
+        {(negatives.codes > 0 || negatives.sentinels > 0 || negatives.overAny > 0 || unitClashes.length > 0 || blanks > 0 || zeros > 0 || suspects.length > 0) && (
           <div style={{ padding: "10px 16px", borderTop: "1px solid var(--color-border)", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", flexDirection: "column", gap: 6 }}>
+            {suspects.length > 0 && ( /* TASKS.csv #5531 */
+              <div role="group">
+                <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("Codes? {list}", { list: suspects.slice(0, 6).map((s) => `${s.name}: ${s.found.slice(0, 3).map(([v, n]) => `${v} ×${n}`).join(", ")}`).join("; ") })}</div>
+                {[["missing", tr("Not assayed")], ["over", tr("Over range")], ["real", tr("Real values")]].map(([value, label]) => (
+                  <label key={value} style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer", marginRight: 14 }}>
+                    <input type="radio" name="suspectmode" checked={modal.suspectMode === value} onChange={() => onChange({ ...modal, suspectMode: value })} />{label}</label>
+                ))}
+              </div>
+            )}
             {negatives.overAny > 0 && ( /* TASKS.csv #1648 */
               <label style={{ display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer", color: "var(--color-text)" }}>
                 <input type="checkbox" checked={modal.overLimitCodes !== false} onChange={(e) => onChange({ ...modal, overLimitCodes: e.target.checked })} style={{ marginTop: 2 }} />
@@ -403,7 +416,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
             )}
             {negatives.codes > 0 && (
               <div>
-                <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("What do these {codes} negative value(s) mean? Assays can't be negative, so they are codes (-0.005; -100 in a column of 100 to 500).", { codes: negatives.codes })}{/* #2336 */}</div>
+                <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("What do these {codes} negative value(s) mean?", { codes: negatives.codes })}{/* #2336 */}</div>
                 <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
                   <input type="radio" name="negmode" checked={(modal.negativeMode || "bdl") === "bdl"} onChange={() => onChange({ ...modal, negativeMode: "bdl" })} />{tr("Below detection (-0.005 means \"<0.005\"; stored at half and flagged \"<\")")}</label>
                 <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
@@ -429,7 +442,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
                   <input type="radio" name="blankmode" checked={modal.blankMode === "bdl"} onChange={() => onChange({ ...modal, blankMode: "bdl" })} />{tr("Below detection — stored as \"<DL\" at half the limit (the lab's most common \"<\" limit in that column, else its lowest value)")}</label>
               </div>
             )}
-            {negatives.sentinels > 0 && <div>{tr("{sentinels} value(s) are read as not assayed ({list}): -99 / -999 / -9999 codes, or far above the rest of their column.", { sentinels: negatives.sentinels, list: (negatives.sentinelCols || []).join("; ") })}</div>}{/* #2336 — the codes found, not an example */}
+            {negatives.sentinels > 0 && <div>{tr("{sentinels} code value(s) read as not assayed ({list}).", { sentinels: negatives.sentinels, list: (negatives.sentinelCols || []).join("; ") })}</div>}{/* #2336 — the codes found, not an example */}
             {unitClashes.length > 0 && <div>{tr("Already in this project in another unit: {v}. These values will be converted, so earlier assays keep their meaning.", { v: unitClashes.map((e) => tr("{symbol} (file {unit}, project {projectUnit})", { symbol: e.symbol, unit: importStoreUnit(e), projectUnit: existingUnits[e.symbol] })).join(", ") })}{clashOver.length > 0 && <div style={{ color: "var(--color-danger-text)", marginTop: 4 }}>{tr("Converting {list} would put readings over 100 %: set their unit to the one the column is in, or Import will refuse them.", { list: clashOver.map((b) => `${b.header} (${b.unit})`).join(", ") })}</div>}{/* #3217 */}{unitClashes.some((e) => oxideOfHeader(e.header)) && " " + tr("To store an element as its oxide (or back), change its basis in Geochem > Imported files & elements; the project's assays convert with it.")}</div>}{/* the way out: #2888 */}
           </div>
         )}

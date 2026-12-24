@@ -47,6 +47,7 @@ import { mixedUnitsList } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { equivalentFromInputs, suggestedBase } from "../lib/equivalentElement.js"; // TASKS.csv #3923 — the metal equivalent from typed prices
 import EquivalentBuilder from "../components/EquivalentBuilder.jsx";
 import { repeatColumns, columnDetectionLimit, isElementColumn, inferUnit, pickElementColumns, assayExportRows, parseAssayValue, valueIn, readAssayCell, columnPositiveMax, convertUnit, mergeAssayRows, holesWithChangedIntervals, dropHoleAssays, blankDetectionLimit, isBlankAssayCell, oxideOfHeader, fromOxideHeader, oxideUnit, importStoreUnit, oxideBasisUnit, oxideColumnUnit, surfaceAttrColumns, surfaceAttrs, surfaceDateReaders, surfaceAttrsDated /* #3200 */, mergeSurfaceSamples, otherMediumTwins } from "../lib/geochem.js"; // otherMediumTwins: #2085
+import { gradeSpread, readSuspect } from "../lib/suspectGrades.js"; // TASKS.csv #5531
 import { DIAGRAMS, SPIDER_DIAGRAMS, GEOCHEM_METHODS, diagramExportRows, protolithForSample, PROVISIONAL_ALTERATION_BOXES, GEOCHEM_LABELS, reeProfile, loggedCodeAt, isSedimentaryCode, noVolcanicCodes /* #2911 */, mergeClassRuns, FITTED_PROTOLITH, fitLeastAlteredBox, nameAiUpTrend , censoredOperand, censoredLeftOut, guessProtolith } from "../lib/geochemDiagrams.js"; // fitted: #2028; nameAiUpTrend: #2145
 import { qcRecordFromFileRow, emptySurfaceQc, looksLikeQcTypeColumn, mergeQcRecords } from "../lib/surfaceQaqc.js"; // TASKS.csv #842; looksLikeQcTypeColumn, mergeQcRecords: #1794
 import { mapInChunks } from "../lib/mapInChunks.js"; // TASKS.csv #583
@@ -55,7 +56,7 @@ import { isSurfaceSampleTable, surfaceXYColumns, rowFilterAlsoText } from "../li
 import { seedFromProject, projectImportChoices, importChoicesOf, conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { assayChanges } from "../lib/assayStamp.js"; // TASKS.csv #3686
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3698 — g/t for a precious metal stored in ppm, in the X-Y axis lists
-import { headerUnit } from "../lib/assayCells.js";
+import { headerUnit, ounceStored, keptElement } from "../lib/assayCells.js";
 import { certificateSkipped, certificateShort, unitNotRead, noSampleMatch, over100, cellsNotRead, dropRefused, missingElements, boxNotFitted } from "../lib/geochemErrors.js"; // TASKS.csv #5217 B4b, #4678
 import { assayFileSummary, removeAssayFile, removeAssayElement, carbonateShare, VOLCANIC_DIAGRAMS, LOI, isLoiHeader, readLoiCell, projectKeepsOxide, unitBasis, oxideAliases } from "../lib/geochem.js"; // oxideAliases: #2914; // LOI: #2734; // TASKS.csv #624; carbonateShare: #1392
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #624
@@ -737,7 +738,7 @@ export default function GeochemModule() {
     // stored value in it, so importing a batch in a different unit used to silently rescale all the
     // EARLIER values (Au in ppm, then a ppb batch: every earlier Au read 1000x too low). Incoming values
     // are now converted into the unit the project already uses for that element, and the notice says so.
-    const existingUnit = Object.fromEntries(assayElements.map((e) => [e.symbol, e.unit]));
+    const existingUnit = Object.fromEntries([...ounceStored(chosen), ...assayElements.map((e) => [e.symbol, e.unit])]); // ounceStored: #5532
     const chosenBySymbol = new Map(chosen.map((e) => [e.symbol, e]));
     const converted = chosen.filter((e) => existingUnit[e.symbol] && existingUnit[e.symbol] !== importStoreUnit(e)); // #2487: the stored unit
     // TASKS.csv #3217 — a conversion that would put readings over 100 % is refused, not applied and then reported: the column is not in the
@@ -762,12 +763,18 @@ export default function GeochemModule() {
     const oxideOf = (header) => { let o = oxideCache.get(header); if (o === undefined) { o = oxideOfHeader(header) || null; oxideCache.set(header, o); } return o; };
     const dlCache = new Map(); // #2158 — each column's detection limit, once
     const dlOf = (header) => { let d = dlCache.get(header); if (d === undefined) { const [col, key] = columnOf(header); d = columnDetectionLimit(col.map((r) => r[key])); dlCache.set(header, d); } return d; };
+    // TASKS.csv #5531 — the answer about codes like 9999, by the same rule the dialog asked with; kept as they are when nothing was asked
+    const judged = new Map(), codes = new Map(); // codes: "header value" -> cells
+    const judgedOf = (header) => { let j = judged.get(header); if (!j) { const s = gradeSpread(), [col, key] = columnOf(header); for (const r of col) s.add(parseAssayValue(r[key])); judged.set(header, (j = s.judge())); } return j; };
+    const answered = (c, header) => { const out = readSuspect(c, judgedOf(header), modal.suspectMode || "real"); if (out !== c) { const k = `${header} ${c.value}`; codes.set(k, (codes.get(k) || 0) + 1); } return out; };
     const read = (raw, sym, header) => {
       const c = sym === LOI ? readLoiCell(raw, posMaxOf(header)) /* #2734 — a negative LOI is a value */ : readAssayCell(raw, negativeMode, colMaxOf(header), dlOf(header), posMaxOf(header)); // posMax: #2336
       if (c.kind === "txt_bdl") textCodes.bdl++; else if (c.kind === "txt_bdl_nodl") { textCodes.nodl++; textCodes.nodlCols.add(sym); } else if (c.kind === "na_text") textCodes.na++; // #2158
       if (c.kind === "neg_bdl") negBdl++;
       else if (c.kind === "neg_missing") negMissing++;
       else if (c.kind === "neg_over") negOver++;
+      const a = sym === LOI ? c : answered(c, header); // #5531 — after the counts above, which are of the file's own codes
+      if (a !== c) Object.assign(c, a); // only a cell with a value is answered, and that is a fresh object
       const e = chosenBySymbol.get(sym);
       // TASKS.csv #403 — an oxide column (SiO2, Fe2O3T...) is stored as element wt%; #2487 — or kept as the oxide ("% Li2O"), as chosen
       const ox = oxideOf(header);
@@ -870,7 +877,7 @@ export default function GeochemModule() {
           // TASKS.csv #2328 — joined method columns: a sample with no value here takes the first other method column that has one, in its own unit
           if (v == null && e.join && e.methodCols?.length && e.header === e.mainHeader) {
             for (const mc of e.methodCols) {
-              const c2 = readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header));
+              const c2 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header)), mc.header);
               if (c2.kind === "bad_text") notRead[e.symbol] ??= r[mc.header]; // #4678
               if (c2.value == null) continue;
               v = convertUnit(c2.value, mc.unit, existingUnit[e.symbol] || e.unit); q = c2.qualifier || null; valueSources[e.symbol] = mc.header;
@@ -884,7 +891,7 @@ export default function GeochemModule() {
           if (e.methodCols?.length && e.header === e.mainHeader) {
             for (const mc of e.methodCols) {
               if (valueSources[e.symbol] === mc.header || repeatHeaders.has(mc.header)) continue;
-              const c3 = readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header));
+              const c3 = answered(readAssayCell(r[mc.header], negativeMode, colMaxOf(mc.header), dlOf(mc.header), posMaxOf(mc.header)), mc.header);
               if (c3.value == null || c3.qualifier) continue;
               (methodValues[e.symbol] || (methodValues[e.symbol] = {}))[mc.header] = convertUnit(c3.value, mc.unit, existingUnit[e.symbol] || e.unit);
               const m = methodKept.get(e.symbol) || new Map(); m.set(mc.header, (m.get(mc.header) || 0) + 1); methodKept.set(e.symbol, m);
@@ -995,10 +1002,13 @@ export default function GeochemModule() {
     if (feet) setNotices((p) => [...p, `${modal.fileName || ""}: ${convertedNote(feetNames(unitPlan))}`]); // #5400
     setAssays((prev) => (prev === assays ? mergeRes.rows : mergeAssayRows(replaceHoles.length ? dropHoleAssays(prev, replaceHoles) : prev, rows, { replaceOwn: true }).rows));
     // Existing elements keep their unit (#334); only new symbols add an entry.
-    setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")
+    setAssayElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); chosen.map(keptElement).forEach((e) => { if (merged.has(e.symbol) && e.methods) { const m = merged.get(e.symbol); merged.set(e.symbol, { ...m, methods: [...new Set([...(m.methods || []), ...e.methods])] }); } /* #1518 */ if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); const last = importChoicesOf(modal); chosen.forEach((e) => { const m = merged.get(e.symbol); if (m) merged.set(e.symbol, { ...m, lastImport: last }); }); /* #3217 — the next import of these opens with them */ return Array.from(merged.values()); }); // #403: oxide-sourced elements are stored in % (#2157: or the ppm / ppb the header says; #2487: or as the oxide, "% Li2O")
     if (!colorElement && chosen.length) setColorElement((chosen.find((e) => e.symbol === "Au") || chosen[0]).symbol);
     const more = (list, k) => list.slice(0, k).map((h) => h.hole_id).join(", ") + (list.length > k ? ", …" : "");
+    const codeList = [...codes].slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(", ");
+    const codeNote = !codes.size ? null : modal.suspectMode === "missing" ? tr("Left blank: {list}.", { list: codeList }) : modal.suspectMode === "over" ? tr("Read as over range: {list}.", { list: codeList }) : tr("Kept as grades: {list}. Check them.", { list: codeList }); // #5531
     const extra = [
+      codeNote,
       chosen.some((e) => e.asSupplied) ? tr("Kept as supplied, not recalculated: {list}.", { list: chosen.filter((e) => e.asSupplied).map((e) => `${e.symbol} (${gradeUnitLabel(e.symbol, e.unitLabel || e.unit)})`).join(", ") }) : null, // #3923
       mixedUnitsList(assayElements, chosen) ? tr("This project's assays are in different units: {list}. A sum or ratio of two needs the same unit.", { list: mixedUnitsList(assayElements, chosen) }) : null, // #3923
       converted.length ? tr("Converted {list} to match the unit already used in this project.", { list: converted.map((e) => `${e.symbol} ${importStoreUnit(e)} → ${existingUnit[e.symbol]}`).join(", ") }) : null, // #2490: the unit actually read
@@ -1192,7 +1202,7 @@ export default function GeochemModule() {
     const fbWords = new WeakMap(); // the sample object -> the cell's word, for a row that took the fallback medium
     // TASKS.csv #333/#334 — same rules as drillhole assays: negative codes are never grades (-0.005 read as
     // below detection, <= -99 as not assayed), and an element already in the project keeps its unit.
-    const existingUnit = Object.fromEntries(surfaceElements.map((e) => [e.symbol, e.unit]));
+    const existingUnit = Object.fromEntries([...ounceStored(chosen), ...surfaceElements.map((e) => [e.symbol, e.unit])]); // ounceStored: #5532
     const converted = chosen.filter((e) => existingUnit[e.symbol] && existingUnit[e.symbol] !== e.unit);
     // TASKS.csv #3217 (surface follow-up) — a conversion that would put readings over 100 % is refused before anything is written; the dialog stays open
     const badConv = conversionsOver100(allRows, converted);
@@ -1310,7 +1320,7 @@ export default function GeochemModule() {
     // current samples (not inside the setter) so the notice can say how many were updated.
     const merged = mergeSurfaceSamples(surfaceSamples, rows);
     setSurfaceSamples(merged.samples);
-    setSurfaceElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); orderElements(chosen, leadFor(rows, chosen)) /* #2032 — the lead first, not the file's column order */.forEach((e) => { if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); return Array.from(merged.values()); }); // #403; oxideUnit: #2157; the chosen basis: #2627
+    setSurfaceElements((prev) => { const merged = new Map(prev.map((e) => [e.symbol, e])); orderElements(chosen, leadFor(rows, chosen)) /* #2032 — the lead first, not the file's column order */.map(keptElement).forEach((e) => { if (!merged.has(e.symbol)) merged.set(e.symbol, oxideOfHeader(e.header) ? { ...e, unit: importStoreUnit(e) } : e); }); return Array.from(merged.values()); }); // #403; oxideUnit: #2157; the chosen basis: #2627
     // TASKS.csv #2565 (review #2486) — the drillhole route says what it did to an oxide column (#2487); this one said nothing: Li2O 1.747 % was
     // stored as Li 0.81 and every '<0.005' soil as a number. Now the oxide conversions and the below-detection cells are named.
     // #2957 — a column kept as its oxide (the project's basis, or as chosen) is named as kept, as the drill notice does (#2487): the notice listed

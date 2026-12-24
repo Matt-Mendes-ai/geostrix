@@ -88,7 +88,12 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     goTo?.(startDestination({ noDrill, collars: collars?.length || 0 }));
     const checking = !noDrill && !!collars?.length;
     setCard({ qc: null, checking });
-    if (!checking) return;
+    if (checking) await check();
+  };
+  const checkedCrs = useRef(null); // TASKS.csv #5537 — the CRS the card's count was made in
+  const check = async () => {
+    checkedCrs.current = project?.epsg;
+    setCard({ qc: null, checking: true });
     try {
       const { runDataQCSliced } = await import("../lib/dataQC.js");
       const r = await runDataQCSliced({ project, collars, survey: store.survey || [], layers: store.layers || {}, boundaries: store.boundaries || [], assays: store.assays || [], assayElements: store.assayElements || [], terrain, customLayers: store.customLayers || [] });
@@ -96,6 +101,8 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
       setCard({ qc: r ? qcLine(r.summary) : null, qcOpen: !!r && (Number(r.summary?.error) || 0) + (Number(r.summary?.warning) || 0) > 0 /* #4178 */, checking: false });
     } catch { setCard({ qc: null, checking: false }); }
   };
+
+  useEffect(() => { if (card && !card.checking && checkedCrs.current != null && checkedCrs.current !== project?.epsg) check(); }, [project?.epsg, card?.checking]); // #5537
 
   // TASKS.csv #3953 / #3963 — the ground the dialog brings in (a file, its CRS, the download) is a job of the project it started in
   const terrainJob = () => { const label = tr("Terrain"); return startProjectJob ? startProjectJob({ label }) : noJob(label); };
