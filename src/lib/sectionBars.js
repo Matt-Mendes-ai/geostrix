@@ -9,7 +9,7 @@ const fmt = (v) => String(+Number(v).toPrecision(3));
 const scaleText = (s) => (s.flag ? "▮ = present" : `▮ = ${fmt(s.full)}${s.unit ? ` ${s.unit}` : ""}`); // a 0 / 1 flag lane: present (#4196)
 
 // mnlgy: { rows, chosen, on, shown(row), codeColour(code) } -> the 3D view's Mineralization bars on the holes in holeIds, clipped by clip(hole, from, to)
-// to the runs inside the buffer; assay: { on, rows, syms, units, hue(sym) } -> each drawn element's lane, colour and full bar.
+// to the runs inside the buffer; assay: { on, rows, syms, units, hue(sym), shown(sym) } -> each drawn element's lane, colour and full bar.
 // -> { mineralBars: { bars: [{ hole_id, from, to, lane, f, v }], lanes: [{ id, label, colour, full, unit }] } | null, assayLanes: { [sym]: { lane, colour, full, unit } } | null, keyRows }
 // custom (#4008): { layers: the numeric custom layers drawn as bars, styles } -> lanes after the minerals, each its own colour and unit (a shared scale where units match)
 export function sectionBarSets({ holeIds, clip = null, mnlgy = null, assay = null, custom = null, mineralTitle = "Mineralization" }) {
@@ -42,7 +42,8 @@ export function sectionBarSets({ holeIds, clip = null, mnlgy = null, assay = nul
     const scale = assayBarScale(assay.rows, assay.syms, assay.units || {});
     if (scale.length) {
       assayLanes = Object.fromEntries(scale.map((s, lane) => [s.id, { lane, colour: assay.hue(s.id), full: s.full, unit: s.unit }]));
-      for (const s of scale) keyRows.push([`Assay bars: ${s.label} ${scaleText(s)}`, assayLanes[s.id].colour]);
+      // the key in the unit the classes are said in (#5679); the lanes keep the stored scale the bars are drawn from
+      for (const s of scale) { const u = assay.shown?.(s.id); keyRows.push([`Assay bars: ${s.label} ${scaleText(u ? { full: u.conv(s.full), unit: u.unit } : s)}`, assayLanes[s.id].colour]); }
     }
   }
   return { mineralBars: mineral, assayLanes, keyRows };

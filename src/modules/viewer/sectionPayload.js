@@ -4,7 +4,7 @@
 // loaded with the first section, with modelSection / sectionScatter / sectionLegend / piercePoints). c: the viewer's state, refs and helpers.
 import { LAYER_META, colorForVoxelValue } from "../../lib/layers.js";
 import { alphaOnlyFan, sectionPriorFor, apparentDipOn } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
-import { assayLegendGroups, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
+import { assayLegendGroups, assayShownUnit, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
 import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // TASKS.csv #4002
 import { barLanes } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars (#4196: and their 0 / 1 columns)
 import { corridorRuns, mdInRuns, clipAssayToRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
@@ -188,7 +188,7 @@ export function makeSectionPayload(c) {
         // tubes hidden, only the wide-form fields drawn as bars) still shows its bars here (TASKS.csv #4008: the section read "0 intervals" and drew none)
         mnlgy: { rows: layers.mnlgy, chosen: layerStyles?.mnlgy?.bars, on: mnOn, codeColour: (v) => effectiveColor("mnlgy", v) },
         custom: { layers: barLanes(customLayers, customVisible, layerStyles), styles: layerStyles }, // #4008 — shown in 3D, as the 3D view's lanes after the minerals
-        assay: { on: !!layerStyles?.assay?.bars && points.some((p) => p.assay), rows: assays, syms: assayDisplayElements, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), hue: (s) => assayHue(s, assayElements) } });
+        assay: { on: !!layerStyles?.assay?.bars && points.some((p) => p.assay), rows: assays, syms: assayDisplayElements, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), hue: (s) => assayHue(s, assayElements), shown: (s) => assayShownUnit(assays, s, assayElements?.find((e) => e.symbol === s)?.unit, project?.displayUnits) /* #5679 */ } });
     })();
     if (barSets.assayLanes) { const looked = withAssayBarLook(points, barSets.assayLanes); points.length = 0; points.push(...looked); }
 
