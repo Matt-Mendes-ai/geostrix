@@ -36,7 +36,7 @@ import { downholeLikeness } from "../lib/downholeLikeness.js"; // TASKS.csv #170
 import AddWebLayerModal from "../components/AddWebLayerModal.jsx";
 const MacrostratModal = retryLazy(() => import("../components/MacrostratModal.jsx")); // TASKS.csv #2005
 import { useStore } from "../lib/store.jsx";
-import { useKeptState, scopeOf, shownScope } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
+import { useKeptState, useKeptPane, keptRef, scopeOf, shownScope } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
 import { classifyBreaks, PALETTES, paletteShortName /* #1859 */, paletteColorsHex , colorForVoxelValue, readableValues /* #1422 */, rangeText /* #2402 */, classCountNote /* #1430 */ } from "../lib/layers.js";
 import StopValueInput from "../components/StopValueInput.jsx"; // TASKS.csv #1422
@@ -413,7 +413,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [hillshadeAltitude, setHillshadeAltitude] = useState(45);
   const [derivKind, setDerivKind] = useState("hillshade"); // TASKS.csv #797
   const [xyzError, setXyzError] = useState(null);
-  const [xyzPending, setXyzPending] = useState(null); // { fileName, columns, rows, xCol, yCol, zCol, valueCol, labelCol } | null
+  const [xyzPending, setXyzPending] = useKeptPane(shownScope(), "geophys.xyzPending", null); // #5483: the columns picked outlive the pane · { fileName, columns, rows, xCol, yCol, zCol, valueCol, labelCol } | null
   // TASKS.csv #4247 — a file with no names (Column 1 … Column 32): each column's range from the rows read, beside its name in the picker
   const xyzRanges = useMemo(() => {
     const cols = xyzPending?.columns || [];
@@ -1722,7 +1722,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setError({ info: true, text: tr("\"{name}\" is {v} MB, about {rows} readings: too big to read whole. Choose the columns and readings to keep below, then Import: it is read in pieces.", { name: file.name, v: (file.size / 1e6).toFixed(0), rows: estimate.toLocaleString() }) });
   };
   // TASKS.csv #5439 — the read under way, stopped when its picker goes (Cancel, or another file): Cancel closed the picker and the survey was imported all the same
-  const streamRead = useRef(null); // { file, stop }
+  const streamRead = keptRef(shownScope(), "geophys.stream"); // { file, stop }; #5483
   useEffect(() => { const s = streamRead.current; if (s && s.file !== xyzPending?.stream?.file) s.stop.abort(); }, [xyzPending]);
   const confirmStreamed = async () => {
     const p = xyzPending, st = p.stream;

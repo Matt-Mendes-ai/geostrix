@@ -5,9 +5,9 @@
 // own uncertainty, and the shift that would move the data by one uncertainty. Vertical moves only.
 // TASKS.csv #2640 Stage 2 — then 'Fit the seen points': the same job in 'fit' mode moves the seen points (each within the distance typed) until the
 // model's response matches the readings to their stated uncertainty, and lists the moves (from, to, metres) for audit.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo } from "react";
 import { useStore } from "../lib/store.jsx";
-import { useKeptState } from "../lib/keptState.js";
+import { useKeptState, useKeptPane, keptRef } from "../lib/keptState.js";
 import { saveFile } from "../lib/desktop.js";
 import { runStructfitJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { requestModuleAction } from "../lib/menuRequests.js"; // #2640 Stage 2 — the fitted model as a new version
@@ -25,11 +25,12 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
   const { lastImplicitRequest: record, setLayers, updateGeophysSurvey, goToModule } = useStore(); // goToModule: #2640 Stage 2
   const { small, inp, row, lbl } = ui;
   const [st, setSt] = useKeptState(keptScope, "inversion.structfit", { props: {}, surface: "", picked: [], maxM: "", resolve: false, bounds: {} });
-  const [busy, setBusy] = useState(null);
-  const [msg, setMsg] = useState(null);
-  const [out, setOut] = useState(null); // { result, rows, units, request }
-  const [fit, setFit] = useState(null); // #2640 Stage 2 — { result, rows }
-  const abort = useRef(null);
+  // #5483 — a run, its progress and its tables stay with the project: this pane is mounted again by a tab switch and a change of language
+  const [busy, setBusy] = useKeptPane(keptScope, "structfit.busy", null);
+  const [msg, setMsg] = useKeptPane(keptScope, "structfit.msg", null);
+  const [out, setOut] = useKeptPane(keptScope, "structfit.out", null); // { result, rows, units, request }
+  const [fit, setFit] = useKeptPane(keptScope, "structfit.fit", null); // #2640 Stage 2 — { result, rows }
+  const abort = keptRef(keptScope, "structfit.abort");
   const surfaces = useMemo(() => movableSurfaces(record), [record]);
   const units = useMemo(() => propertyUnits(record), [record]);
   const problem = modelProblem(record);
@@ -63,7 +64,7 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
     const ctl = new AbortController();
     abort.current = ctl;
     setBusy({ text: tr("Starting the Python engine…") });
-    const res = await runStructfitJob(built.request, { signal: ctl.signal, onProgress: (ev) => setBusy({ text: ev.stage === "points" && ev.iter && ev.maxIter ? tr("Point {k} of {n}.", { k: ev.iter, n: ev.maxIter - 1 }) + (Number.isFinite(ev.etaS) ? " " + tr("About {s} s left.", { s: ev.etaS }) : "") : ev.message || tr("Working…") }) });
+    const res = await runStructfitJob(built.request, { signal: ctl.signal, onProgress: (ev) => setBusy({ text: ev.stage === "points" && ev.iter && ev.maxIter ? tr("Point {k} of {n}.", { k: ev.iter, n: ev.maxIter - 1 }) + (Number.isFinite(ev.etaS) ? " " + tr("About {s} s left.", { s: ev.etaS }) : "") : ev.message || tr("Working…") }) }).catch((e) => ({ ok: false, error: e.message })); // #5483: never left 'busy'
     abort.current = null;
     setBusy(null);
     if (!res.ok) { setMsg({ ok: false, text: res.cancelled ? tr("Cancelled.") : res.error }); return; }
@@ -88,7 +89,7 @@ export default function StructFitPanel({ method, unit, keptScope, prepareForward
     const ctl = new AbortController();
     abort.current = ctl;
     setBusy({ text: tr("Starting the Python engine…") });
-    const res = await runStructfitJob(built.request, { signal: ctl.signal, onProgress: (ev) => setBusy({ text: (ev.message || tr("Working…")) + (Number.isFinite(ev.etaS) ? " " + tr("About {s} s left.", { s: ev.etaS }) : "") }) });
+    const res = await runStructfitJob(built.request, { signal: ctl.signal, onProgress: (ev) => setBusy({ text: (ev.message || tr("Working…")) + (Number.isFinite(ev.etaS) ? " " + tr("About {s} s left.", { s: ev.etaS }) : "") }) }).catch((e) => ({ ok: false, error: e.message })); // #5483: never left 'busy'
     abort.current = null;
     setBusy(null);
     if (!res.ok) { setMsg({ ok: false, text: res.cancelled ? tr("Cancelled.") : res.error }); return; }

@@ -16,7 +16,7 @@ import { setKnownHoleIds, setQcByName, freshOnQcChange } from "./qaqcCore.js"; /
 import { compactLayers } from "./compactRows.js"; // TASKS.csv #374
 import { readDbProfiles, writeDbProfiles, mergeDbProfiles, profilesFromFile } from "./dbProfiles.js"; // TASKS.csv #1081
 import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js loads when a rename / delete begins, not at startup
-import { showScope } from "./keptState.js"; // TASKS.csv #5488
+import { showScope, moveChoices } from "./keptState.js"; // TASKS.csv #5488
 import { createWriterBinding } from "./boundWriters.js"; // TASKS.csv #5487
 import { createFieldBox, createLateLoader, createRevisions, useBoxField } from "./lateWrites.js"; // TASKS.csv #5487
 import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection } from "./projectFields.js"; // TASKS.csv #448
@@ -1189,6 +1189,7 @@ export function StoreProvider({ children }) {
     applyLoadedFields({ ...liveRef.current, ...fields }); // TASKS.csv #3493 — the moved fields as they are (was a write to columns and a read back of the whole project)
     setColourProject(projectKeyRef.current, keyBefore); // #5538 — the same data: the same colours
     moveEstimates(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4659
+    moveChoices(keyBefore, projectKeyRef.current); // #5488
     movePlan(keyBefore, projectKeyRef.current, { newCoordinates: true }); // #4670: without the view; loaded with projectReproject.js, so not raced by the close of the old key
     noteEdit(); setActiveTabDirty(true); // after the load (which marks a loaded project clean): this one has changed
     clearUndoHistory();
@@ -1244,6 +1245,7 @@ export function StoreProvider({ children }) {
     applyLoadedFields({ ...liveRef.current, ...changed }); // TASKS.csv #3493 — as reprojectProjectTo
     setColourProject(projectKeyRef.current, keyBefore); // #5538
     moveEstimates(keyBefore, projectKeyRef.current); // #4659
+    moveChoices(keyBefore, projectKeyRef.current); // #5488
     movePlan(keyBefore, projectKeyRef.current); // #4670
     noteEdit(); setActiveTabDirty(true);
     clearUndoHistory();

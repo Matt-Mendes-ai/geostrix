@@ -201,6 +201,7 @@ export default function LayoutModule() {
     viewportPendingRequest, // TASKS.csv #3965 — a resized frame is not captured again while another capture is out
     undoCheckpoint, // TASKS.csv #3184 — each insert / duplicate / paste its own undo step
     setProjectTitle, // TASKS.csv #3611 / #3612 — the title the sheets print
+    startProjectJob, // #5483
   } = useStore();
   // TASKS.csv #3591 — every page the app makes itself (a snapshot's own page, a split's, an Atlas page, a table's continuation) prints the data credit when the project has one: the {credits}
   // text is added to a page that does not print it (lib/layoutCredits.js). Since #3854 the store's addLayoutPages adds it, for every caller (Best intercepts from the 3D View too);
@@ -246,6 +247,8 @@ export default function LayoutModule() {
   const [printing, setPrinting] = useState(null);
   const [exportNote, setExportNote] = useState(null); // { text, error } shown in the page bar (notices are per module, not in the store)
   const printRootRef = useRef(null);
+  // TASKS.csv #5483 — an export under way is a task of its project, so a change of language asks before it drops it
+  useEffect(() => { if (!printing) return undefined; const job = startProjectJob?.({ label: tr("Layout export") }); return () => job?.end(); }, [printing]);
   useEffect(() => { if (!exportNote || exportNote.error) return undefined; const t = setTimeout(() => setExportNote(null), 12000); return () => clearTimeout(t); }, [exportNote]);
   // TASKS.csv #923 — one export per request: the store keeps the last request, and this module remounts on every visit
   // to the Layout tab, so "if (layoutPrintRequest)" re-ran the last PDF / PNG export (save dialog and all) each time

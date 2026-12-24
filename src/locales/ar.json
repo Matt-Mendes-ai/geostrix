@@ -17474,5 +17474,6 @@
   "{n} blocks left out: no number there (e.g. division by zero).": "استُبعدت {n} كتلة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
   "1 block left out: no number there (e.g. division by zero).": "استُبعدت كتلة واحدة: المعادلة لا تعطي رقمًا هناك (مثل القسمة على صفر).",
   "{n} blocks left out: a model has no value there.": "استُبعدت {n} كتلة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
-  "1 block left out: a model has no value there.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك."
+  "1 block left out: a model has no value there.": "استُبعدت كتلة واحدة: نموذج تقرؤه المعادلة ليس له قيمة هناك.",
+  "Layout export": "تصدير التخطيط"
 }

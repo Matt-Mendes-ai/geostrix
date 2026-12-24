@@ -76,7 +76,7 @@ test("#3989 wiring: per-top orientations, the map's colours, the fit and its ove
   assert.match(m, /r\.provenance\?\.tool === PREDICTED_TOOL\)\.forEach\(\(r\) => removeRaster/); // a rerun's predicted map replaces the last
   const vm = viewerWithSidebar().replace(/\r\n/g, "\n");
   assert.match(vm, /sm\.toReplace\(sm\.sameModelBlocks\(voxelModels, lb\), "blocks"\)/);
-  assert.match(vm, /sm\.toReplace\(sm\.sameModelVolumes\(implicitSurfaces, lb\), "volumes"\)/);
+  assert.match(readFileSync(new URL("../src/modules/viewer/importSolid.js", import.meta.url), "utf8"), /sm\.toReplace\(sm\.sameModelVolumes\(implicitSurfaces, lb\), "volumes"\)/); // addUnitVolumes moved there
   assert.match(vm, /addRaster, rasters, removeRaster, updateRaster,/);
   assert.doesNotMatch(vm, /import \{[^}]*\} from "\.\.\/lib\/viewer\/sameModelBlocks\.js"/, "loaded on use");
   const panel = readFileSync(new URL("../src/components/MapModelPanel.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");

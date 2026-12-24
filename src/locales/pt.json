@@ -17474,5 +17474,6 @@
   "{n} blocks left out: no number there (e.g. division by zero).": "{n} blocos de fora: a fórmula não dá um número ali (ex.: uma divisão por zero).",
   "1 block left out: no number there (e.g. division by zero).": "1 bloco de fora: a fórmula não dá um número ali (ex.: uma divisão por zero).",
   "{n} blocks left out: a model has no value there.": "{n} blocos de fora: um modelo que a fórmula lê não tem valor ali.",
-  "1 block left out: a model has no value there.": "1 bloco de fora: um modelo que a fórmula lê não tem valor ali."
+  "1 block left out: a model has no value there.": "1 bloco de fora: um modelo que a fórmula lê não tem valor ali.",
+  "Layout export": "Exportação da prancha"
 }

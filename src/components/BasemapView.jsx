@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useKeptPane } from "../lib/keptState.js"; // TASKS.csv #5483
 import { X, Plus, Minus, Move, Square, Check, Crosshair, Layers } from "./icons.js";
 import LayerPicker from "./LayerPicker.jsx";
 import CachedTile from "./CachedTile.jsx";
@@ -93,7 +94,7 @@ export default function BasemapView({
   const [baseLayerId, setBaseLayerId] = useState(getSavedLayerId());
   const [tracestrackKey, setTracestrackKey] = useState(getSavedTracestrackKey());
   const [layerPickerOpen, setLayerPickerOpen] = useState(false);
-  const [offlineDownloading, setOfflineDownloading] = useState(false);
+  const [offlineDownloading, setOfflineDownloading] = useKeptPane("app", "basemap.offline", false); // #5483 — the download goes on behind a remount
   const setTaskProgress = useSetTaskProgress();
   const activeLayer = getBaseLayer(baseLayerId);
   // Falls back to Standard whenever the active layer needs a key that isn't set (e.g. Tracestrack
@@ -243,11 +244,12 @@ export default function BasemapView({
         setTaskProgress((cur) => (cur && cur.label === label ? { ...cur, pct: Math.round((done / total) * 100) } : cur));
       }
     };
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
-    const doneLabel = `Cached ${total} map tiles for offline use.`;
-    setTaskProgress({ label: doneLabel, pct: 100 });
-    setTimeout(() => setTaskProgress((cur) => (cur && cur.label === doneLabel ? null : cur)), 2500);
-    setOfflineDownloading(false);
+    try {
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, worker));
+      const doneLabel = `Cached ${total} map tiles for offline use.`;
+      setTaskProgress({ label: doneLabel, pct: 100 });
+      setTimeout(() => setTaskProgress((cur) => (cur && cur.label === doneLabel ? null : cur)), 2500);
+    } finally { setOfflineDownloading(false); }
   };
 
   // TASKS.csv #1977 — Matt: "centre on project location" when fetching SRTM and imagery. The button panned to the project at the

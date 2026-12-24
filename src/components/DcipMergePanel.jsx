@@ -1,7 +1,8 @@
 // TASKS.csv #640 — "interpolate the IP lines and merge them into a 3D voxel" (Matt, 2026-10-17). The inverted
 // lines already in the project (their 3D block models) are merged into one block model between the lines;
 // the method and its limits are in lib/sectionMerge.js's header. Runs in the estimation worker.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5483
 import { Play } from "./icons.js";
 import { useStore } from "../lib/store.jsx";
 import { sectionModelsByMethod, sectionSamples, suggestMergeRadius, mergeRequest, unstretchCells, betweenLines, percentile } from "../lib/sectionMerge.js";
@@ -22,9 +23,10 @@ export default function DcipMergePanel({ numInput }) {
   const kind = kinds.includes(kindPick) ? kindPick : kinds[0];
   const [radius, setRadius] = useState("");
   const [cell, setCell] = useState("");
-  const [busy, setBusy] = useState(null);
-  const [msg, setMsg] = useState(null);
-  const abortRef = useRef(null);
+  const scope = scopeOf(getProjectToken()); // #5483 — the progress, Cancel and the message stay with the project
+  const [busy, setBusy] = useKeptPane(scope, "dcipMerge.busy", null);
+  const [msg, setMsg] = useKeptPane(scope, "dcipMerge.msg", null);
+  const abortRef = keptRef(scope, "dcipMerge.abort");
   const samples = useMemo(() => (kind ? sectionSamples(byMethod[kind]) : null), [kind, byMethod]);
   const suggested = useMemo(() => (samples ? suggestMergeRadius(samples.points) : null), [samples]);
   // the lines' own cell size along the line (a line block is that long, and as thick as the cell across it)
