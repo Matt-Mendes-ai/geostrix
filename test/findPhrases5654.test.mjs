@@ -30,6 +30,13 @@ test("action words in the four other languages", () => {
   for (const [lang, q] of [["es", "configurar epsg"], ["pt", "definir epsg"], ["fr", "définir epsg"], ["ar", "تعيين epsg"]]) assert.equal(names(q, { lang })[0], "Project CRS", q);
 });
 
+// Find ranks the open tab's tools a little higher: the phrase has to hold from every tab (the app look: "set EPSG" led with By coordinates on StrixViewer)
+test("setting the CRS leads to Project CRS from every tab, in every language", () => {
+  for (const current of [null, ...new Set(ALL.map((c) => c.tab).filter(Boolean))]) {
+    for (const [lang, q] of [["en", "set EPSG"], ["en", "set coordinate system"], ["es", "configurar epsg"], ["pt", "definir epsg"], ["fr", "définir epsg"], ["ar", "تعيين epsg"]]) assert.equal(names(q, { lang, current })[0], "Project CRS", `${current}: ${q}`);
+  }
+});
+
 test("the new entries are wired, and no match offers the Help search", () => {
   const app = read("src/App.jsx");
   for (const a of ["samples", "tools-all", "zoom-holes"]) assert.ok((a === "zoom-holes" ? read("src/modules/ViewerModule.jsx") : app).includes(a), a);
