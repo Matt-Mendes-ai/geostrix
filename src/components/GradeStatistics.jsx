@@ -24,7 +24,8 @@ import { metalShareAbove } from "../lib/metalAtRisk.js"; // TASKS.csv #3746
 import { arrMin, arrMax, sortedWeighted, quantileSorted } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread); sortedWeighted: #2910
 import { fontSizes } from "../lib/theme.js"; // TASKS.csv #385 — SVG font-size attributes on the type scale
 import { t as tr, fmtNum } from "../lib/i18n.js";
-import { axisFig, axisTicks } from "../lib/numberFormat.js"; // TASKS.csv #3293 — axis ends in plain digits // TASKS.csv #786
+import { axisFig, axisTicks, tickDigits } from "../lib/numberFormat.js";
+import { distinctBoundFormat } from "../lib/legendScale.js"; // TASKS.csv #3293 — axis ends in plain digits // TASKS.csv #786
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import { gradeStatsRows, gradeStatsSourceLines } from "../lib/analysisExports.js"; // TASKS.csv #1083; source lines: #5155
 import { isCompositeSymbol } from "../lib/compositeSources.js"; // TASKS.csv #4229
@@ -551,6 +552,9 @@ function Histogram({ data, unit, logScale }) {
   const w = 640, h = 176, padL = 52, padB = 34;
   const plotW = w - padL - 10, plotH = h - padB - 10;
   const barW = plotW / data.bins.length;
+  // TASKS.csv #5645 — six grades along the axis, as many digits as keep them apart (a log axis from 1,001 to 1,010 read 1000 six times)
+  const valueAt = (k) => { const v = data.min + (k / 5) * (data.max - data.min); return logScale ? 10 ** v : v; };
+  const gradeAt = distinctBoundFormat([0, 1, 2, 3, 4, 5].map(valueAt), logScale ? (v) => String(+v.toPrecision(3)) /* #1393: 0.00004 read '0.000' */ : (v) => String(+v.toFixed(3)));
   return (
     <svg width={w} height={h} style={{ maxWidth: "100%" }}>
       {data.bins.map((count, i) => {
@@ -561,7 +565,7 @@ function Histogram({ data, unit, logScale }) {
       })}
       <line x1={padL} y1={10 + plotH} x2={padL + plotW} y2={10 + plotH} stroke="#c7ccd3" />
       {/* TASKS.csv #3576 — ticks along the grade axis (six values between the ends), the vertical axis titled and ticked, the unit under the axis */}
-      {[0, 1, 2, 3, 4, 5].map((k) => { const x = padL + (k / 5) * plotW, v = data.min + (k / 5) * (data.max - data.min); return <g key={k}><line x1={x} y1={10 + plotH} x2={x} y2={10 + plotH + 4} stroke="#c7ccd3" /><text x={x} y={10 + plotH + 15} fontSize={fontSizes.xs} fill="#55606e" textAnchor={k === 0 ? "start" : k === 5 ? "end" : "middle"}>{logScale ? +Math.pow(10, v).toPrecision(3) /* #1393: 0.00004 read '0.000' */ : +v.toFixed(3)}</text></g>; })}
+      {[0, 1, 2, 3, 4, 5].map((k) => { const x = padL + (k / 5) * plotW; return <g key={k}><line x1={x} y1={10 + plotH} x2={x} y2={10 + plotH + 4} stroke="#c7ccd3" /><text x={x} y={10 + plotH + 15} fontSize={fontSizes.xs} fill="#55606e" textAnchor={k === 0 ? "start" : k === 5 ? "end" : "middle"}>{gradeAt(valueAt(k))}</text></g>; })}
       <text x={padL + plotW / 2} y={h - 3} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{unit}{logScale ? ` (${tr("log scale")})` : ""}</text>
       {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL - 4} y1={10 + plotH - f * plotH} x2={padL} y2={10 + plotH - f * plotH} stroke="#c7ccd3" /><text x={padL - 6} y={10 + plotH - f * plotH + 4} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{+(data.maxCount * f).toPrecision(3)}</text></g>)}
       <text transform={`translate(10 ${10 + plotH / 2}) rotate(-90)`} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{data.metres ? tr("metres") : tr("samples")}</text>
@@ -596,6 +600,7 @@ function BoxPlots({ groups, domainLabel, logScale, unit, fit = false }) { // fit
   const padL = labelMargin(names, fontSizes.sm, { min: fit ? 110 : 90, width: w });
   const h = groups.length * rowH + 48; // 14 px more for the ticks (#3481)
   const { x, low, high } = boxPlotScale(groups.map((g) => g.stats), logScale, padL, w - padR); // TASKS.csv #1185
+  const ticks = axisTicks(low, high, logScale && low > 0), digits = tickDigits(ticks); // TASKS.csv #5645
   return (
     <svg width={fit ? "100%" : w} height={fit ? undefined : h} viewBox={fit ? `0 0 ${w} ${h}` : undefined} style={{ maxWidth: "100%", display: "block" }}>
       {groups.map((g, i) => {
@@ -612,9 +617,9 @@ function BoxPlots({ groups, domainLabel, logScale, unit, fit = false }) { // fit
           </g>
         );
       })}
-      {axisTicks(low, high, logScale && low > 0).map((v) => <g key={v}>{/* TASKS.csv #3481 — round ticks along the bottom, in plain digits */}<line x1={x(v)} x2={x(v)} y1={h - 30} y2={h - 26} stroke="#9aa5b3" /><text x={x(v)} y={h - 17} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{axisFig(v)}</text></g>)}
-      <text x={padL} y={h - 6} fontSize={fontSizes.xs} fill="#55606e">{axisFig(low)}</text>
-      <text x={w - padR} y={h - 6} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{axisFig(high)} {unit}{logScale ? ` (${tr("log scale")})` : ""}</text>
+      {ticks.map((v) => <g key={v}>{/* TASKS.csv #3481 — round ticks along the bottom, in plain digits */}<line x1={x(v)} x2={x(v)} y1={h - 30} y2={h - 26} stroke="#9aa5b3" /><text x={x(v)} y={h - 17} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{axisFig(v, digits)}</text></g>)}
+      <text x={padL} y={h - 6} fontSize={fontSizes.xs} fill="#55606e">{axisFig(low, digits)}</text>
+      <text x={w - padR} y={h - 6} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{axisFig(high, digits)} {unit}{logScale ? ` (${tr("log scale")})` : ""}</text>
     </svg>
   );
 }

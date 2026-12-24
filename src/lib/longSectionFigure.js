@@ -4,9 +4,13 @@
 // canvas (a PNG, a PDF page, a Layout image), in English like every export. layoutLongSection is pure; drawLongSection needs a 2D context.
 import { contourSegments } from "./accumulation.js";
 import { bandOf, rampColours } from "./longSection.js";
+import { distinctBoundFormat } from "./legendScale.js";
 
 const niceStep = (span, n) => { const raw = Math.abs(span) / n || 1, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
 const fmtLevel = (v) => { const n = Number(v.toPrecision(3)); return Math.abs(n) >= 1000 ? n.toLocaleString("en-US") : String(n); };
+
+// TASKS.csv #5645 — an axis label takes its decimals from the tick step: three digits read 1,500 1,500 1,500 1,510 up a section at 1,500 m
+const fmtTickAt = (v, step) => { const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9)), n = Number(v.toFixed(d)) + 0; return Math.abs(n) >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: d }) : String(n); };
 
 // grid: sectionGrids' result. -> the figure's geometry: width, height, the plot box per panel, metres -> pixels (s along, s * ve up), ve
 export function layoutLongSection(grid, { width = 1600, minPlotH = 150, maxPlotH = 480, count = 3 } = {}) { // count: #3122 — a fourth panel for the standard deviation
@@ -68,20 +72,23 @@ export function drawLongSection(ctx, L, grid, panels, { points = [], azimuth = 0
     ctx.font = "12px sans-serif"; ctx.fillStyle = "#374151";
     const se = niceStep(L.e1 - L.e0, 5);
     ctx.textAlign = "right";
-    for (let e = Math.ceil(L.e0 / se) * se; e <= L.e1; e += se) { const y = Y(e); ctx.beginPath(); ctx.moveTo(box.x - 5, y); ctx.lineTo(box.x, y); ctx.stroke(); ctx.fillText(`${fmtLevel(e)}`, box.x - 8, y); }
+    for (let e = Math.ceil(L.e0 / se) * se; e <= L.e1; e += se) { const y = Y(e); ctx.beginPath(); ctx.moveTo(box.x - 5, y); ctx.lineTo(box.x, y); ctx.stroke(); ctx.fillText(fmtTickAt(e, se), box.x - 8, y); }
     ctx.save(); ctx.translate(box.x - 62, box.y + box.h / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.fillText("Elevation (m)", 0, 0); ctx.restore();
     const sa = niceStep(L.a1 - L.a0, 8);
     ctx.textAlign = "center";
-    for (let a = Math.ceil(L.a0 / sa) * sa; a <= L.a1; a += sa) { const x = X(a); ctx.beginPath(); ctx.moveTo(x, box.y + box.h); ctx.lineTo(x, box.y + box.h + 5); ctx.stroke(); ctx.fillText(`${fmtLevel(a)}`, x, box.y + box.h + 14); }
+    for (let a = Math.ceil(L.a0 / sa) * sa; a <= L.a1; a += sa) { const x = X(a); ctx.beginPath(); ctx.moveTo(x, box.y + box.h); ctx.lineTo(x, box.y + box.h + 5); ctx.stroke(); ctx.fillText(fmtTickAt(a, sa), x, box.y + box.h + 14); }
     ctx.fillText("Along strike (m)", box.x + box.w / 2, box.y + box.h + 30);
     // the legend ramp: a swatch per band, the level at each boundary, the unit under it
     const lx = box.x + box.w + 30, n = pn.levels.length + 1, sh = Math.min(26, (box.h - 30) / n);
     ctx.textAlign = "left";
+    // #5645 — with many levels every nth is labelled, a 12 px font's height apart, the lowest and highest always
+    const every = Math.max(1, Math.ceil(13 / sh)), top = pn.levels.length, levelText = distinctBoundFormat(pn.levels, fmtLevel);
     for (let b = 0; b < n; b++) {
       const y = box.y + (n - 1 - b) * sh;
-      ctx.fillStyle = cols[b]; ctx.fillRect(lx, y, 26, sh); ctx.strokeStyle = "#9ca3af"; ctx.strokeRect(lx, y, 26, sh);
-      if (b > 0) { ctx.fillStyle = "#111827"; ctx.fillText(fmtLevel(pn.levels[b - 1]), lx + 32, y + sh); }
+      ctx.fillStyle = cols[b]; ctx.fillRect(lx, y, 26, sh); ctx.strokeStyle = "#9ca3af"; if (sh >= 6) ctx.strokeRect(lx, y, 26, sh);
+      if (b > 0 && (b === top || ((b - 1) % every === 0 && top - b >= every))) { ctx.fillStyle = "#111827"; ctx.fillText(levelText(pn.levels[b - 1]), lx + 32, y + sh); }
     }
+    if (sh < 6) { ctx.strokeStyle = "#9ca3af"; ctx.strokeRect(lx, box.y, 26, n * sh); } // one frame: a line round each thin swatch hid its colour
     ctx.fillStyle = "#111827"; ctx.fillText(pn.unit, lx, box.y + n * sh + 16);
     // the along-strike azimuth arrow, on the first panel
     if (k === 0) {
