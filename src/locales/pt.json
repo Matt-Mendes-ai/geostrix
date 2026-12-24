@@ -1347,7 +1347,7 @@
   "\"{label}\" closes partly against the search-radius boundary rather than a logged alteration boundary, so its extent there reflects the {v} m search radius, not the data.": "“{label}” fecha em parte contra o limite do raio de busca e não contra um limite de alteração descrito, então a extensão ali reflete o raio de busca de {v} m, não os dados.",
   "Alteration halo cancelled.": "Halo de alteração cancelado.",
   "Load collars/survey data before running the vein model.": "Carregue dados de bocas de furo/survey antes de rodar o modelo de veios.",
-  "Vein \"{veinValue}\": {v} back-to-back row split(s) merged into single intercepts.": "Veio “{veinValue}”: {v} linha(s) partida(s) contíguas unidas em interseções únicas.",
+  "Vein \"{veinValue}\": {v} touching or overlapping row(s) merged into single intercepts.": "Veio “{veinValue}”: {v} linha(s) contíguas ou sobrepostas unidas em interseções únicas.",
   "Domain \"{name}\": excluded {v} of {intercepts} vein intercept(s) outside the domain.": "Domínio “{name}”: excluídas {v} de {intercepts} interseção(ões) de veio fora do domínio.",
   "Added \"{label}\": {intercepts} paired intercept(s){v} → midplane {v2}° / {v3}° ({attitudeSource}), TRUE thickness {v4}–{v5} m (mean {v6} m; mean DOWNHOLE length {v7} m){v8} → {nu}×{nv} grid, {informedNodes} informed nodes, {v9} m cells, {v10} m search{v11}{v12}.": "Adicionado “{label}”: {intercepts} interseção(ões) pareada(s){v} → plano médio {v2}° / {v3}° ({attitudeSource}), espessura VERDADEIRA {v4}–{v5} m (média {v6} m; comprimento médio NO FURO {v7} m){v8} → grade de {nu}×{nv}, {informedNodes} nós informados, células de {v9} m, busca de {v10} m{v11}{v12}.",
   ", {unplaceable} unplaceable": ", {unplaceable} sem posição",

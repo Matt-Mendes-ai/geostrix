@@ -1,5 +1,5 @@
-// TASKS.csv #5649 — overlapping log rows of one unit in a hole (two rows over the same metres) are two intercepts to the vein run: mergeTouchingIntervals joins
-// only back-to-back rows. How many units of the samples have such rows, and the solids as the app builds them today against overlapping rows joined.
+// TASKS.csv #5649 — overlapping log rows of one unit in a hole (two rows over the same metres) are two intercepts to the vein run: mergeTouchingIntervals joined
+// only back-to-back rows then (kept here as the old rule; the app joins overlapping rows since). How many units of the samples have such rows, and the solids as the app builds them today against overlapping rows joined.
 // It changes nothing in the app and prints counts and sizes, no hole ids and no depths.
 //   node scripts/studies/vein-overlaps.mjs [--json file]      (BC samples: GEOSTRIX_BC_SAMPLES, or the app's own folder)
 import fs from "node:fs";
@@ -26,10 +26,10 @@ function load(dir) {
   return { traces, litho: rows("litho.csv", "lithology"), vein: [...rows("vein.csv", "type"), ...rows("veins.csv", "vein_type")] };
 }
 
-// the rule tried: rows that touch OR overlap are one, down to the deeper end (a row inside another never shortens it)
-export function mergeOverlapping(rows) {
+// the rule before #5649: only rows that touch are one
+export function mergeBefore(rows) {
   const out = [];
-  for (const list of Map.groupBy(rows, (r) => r.hole_id).values()) { let cur = null; for (const r of [...list].sort((a, b) => a.from - b.from)) { if (cur && r.from - cur.to < 1e-3) { cur.to = Math.max(cur.to, r.to); continue; } if (cur) out.push(cur); cur = { ...r }; } if (cur) out.push(cur); }
+  for (const list of Map.groupBy(rows, (r) => r.hole_id).values()) { let cur = null; for (const r of [...list].sort((a, b) => a.from - b.from)) { if (cur && Math.abs(r.from - cur.to) < 1e-3) { cur.to = r.to; continue; } if (cur) out.push(cur); cur = { ...r }; } if (cur) out.push(cur); }
   return out;
 }
 const key = (l) => l.map((r) => `${r.hole_id}|${r.from}|${r.to}`).sort().join(";");
@@ -58,7 +58,7 @@ for (const [name, dir] of dirs) {
   const s = load(dir); let k = 0;
   for (const layer of ["vein", "litho"]) for (const rows of Map.groupBy(s[layer], (r) => r.value).values()) {
     units++; k++;
-    const now = mergeTouchingIntervals(rows), then = mergeOverlapping(rows); if (key(now) === key(then)) continue;
+    const now = mergeBefore(rows), then = mergeTouchingIntervals(rows); if (key(now) === key(then)) continue;
     const holes = new Set(then.map((r) => r.hole_id)).size, narrow = layer === "vein" || (holes >= 3 && then.length <= 2.5 * holes && median(then.map((r) => r.to - r.from)) <= 12);
     // what kind: the same row twice, one inside another, or a part shared
     let twice = 0, inside = 0, part = 0; for (const l of Map.groupBy(rows, (r) => r.hole_id).values()) { let end = null, last = null; for (const r of [...l].sort((a, b) => a.from - b.from || a.to - b.to)) { if (end != null && r.from < end - 1e-3) { if (last.from === r.from && last.to === r.to) twice++; else if (r.to <= end || r.from === last.from) inside++; else part++; } end = Math.max(end ?? r.to, r.to); last = r; } }
