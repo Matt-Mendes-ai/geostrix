@@ -17561,5 +17561,7 @@
   "Section looking {look} ({az}°)": "مقطع باتجاه النظر {look} ({az}°)",
   "including {v}": "منها {v}",
   "≤ {d} m dilution · downhole lengths": "≤ {d} م تخفيف · أطوال على امتداد الحفرة",
-  "{n} more not boxed": "{n} أخرى بلا مربع"
+  "{n} more not boxed": "{n} أخرى بلا مربع",
+  "{a} and {b} cross: not filled": "{a} و{b} يتقاطعان: بلا تعبئة",
+  "To the edge": "إلى الحافة"
 }

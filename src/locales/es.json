@@ -17561,5 +17561,7 @@
   "Section looking {look} ({az}°)": "Sección mirando al {look} ({az}°)",
   "including {v}": "incluye {v}",
   "≤ {d} m dilution · downhole lengths": "≤ {d} m de dilución · longitudes en sondaje",
-  "{n} more not boxed": "{n} más sin cuadro"
+  "{n} more not boxed": "{n} más sin cuadro",
+  "{a} and {b} cross: not filled": "{a} y {b} se cruzan: sin relleno",
+  "To the edge": "Hasta el borde"
 }

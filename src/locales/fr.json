@@ -17561,5 +17561,7 @@
   "Section looking {look} ({az}°)": "Coupe vue vers {look} ({az}°)",
   "including {v}": "dont {v}",
   "≤ {d} m dilution · downhole lengths": "≤ {d} m de dilution · longueurs en sondage",
-  "{n} more not boxed": "{n} autres sans encadré"
+  "{n} more not boxed": "{n} autres sans encadré",
+  "{a} and {b} cross: not filled": "{a} et {b} se croisent : pas de remplissage",
+  "To the edge": "Jusqu’au bord"
 }

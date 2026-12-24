@@ -112,3 +112,94 @@ export function placeBoxes(items, { frame, avoid = [], taken = [] }) {
   }
   return out;
 }
+
+// TASKS.csv #5670 — filled geology. Only what was drawn or modelled is filled: an upper contact (it names its unit) down to the next contact
+// below, or to the frame's bottom, across its own drawn length; a closed outline; the closed shape a model solid makes where the section cuts it.
+// All in section coordinates [distance along the line, elevation].
+export const isOverburden = (name) => /^(ob|ovb|ovbd|overburden|casing)\b/i.test(String(name || "").trim());
+
+// the contact left to right, or null where it folds back on itself (nothing is filled from such a line)
+function leftToRight(pts) {
+  if (!pts || pts.length < 2) return null;
+  const p = pts[pts.length - 1][0] < pts[0][0] ? [...pts].reverse() : pts;
+  return p.every((q, i) => i === 0 || q[0] >= p[i - 1][0]) && p[p.length - 1][0] > p[0][0] ? p : null;
+}
+// carried straight on from its end segments to the frame's sides ('Extend to the edge')
+export function extendToEdges(pts, minL, maxL) {
+  const p = leftToRight(pts);
+  if (!p) return null;
+  const on = (a, b, l) => [l, a[0] === b[0] ? b[1] : b[1] + ((l - b[0]) * (b[1] - a[1])) / (b[0] - a[0])];
+  return [...(p[0][0] > minL ? [on(p[1], p[0], minL)] : []), ...p, ...(p[p.length - 1][0] < maxL ? [on(p[p.length - 2], p[p.length - 1], maxL)] : [])];
+}
+const zAt = (p, l) => { let i = 1; while (i < p.length - 1 && p[i][0] < l) i++; const [a, b] = [p[i - 1], p[i]]; return b[0] === a[0] ? b[1] : a[1] + ((l - a[0]) * (b[1] - a[1])) / (b[0] - a[0]); };
+
+/**
+ * contacts [{ id, unit, pts: [[l, z]], toEdge }] -> { areas: [{ id, unit, rings: [[[l, z]]], at: { l, z, w, h } }], crossing: [[unit, unit]] }
+ * Two contacts that cross fill nothing (which one is on top cannot be told). An overburden contact is the base of its band: filled up to
+ * `ground` (a function of l), not down.
+ */
+export function fillAreas(contacts, { minL, maxL, minZ, ground = null }) {
+  const lines = [];
+  for (const c of contacts || []) {
+    const p = c.toEdge ? extendToEdges(c.pts, minL, maxL) : leftToRight(c.pts);
+    if (p) lines.push({ ...c, p });
+  }
+  const crossed = new Set(), crossing = [];
+  const xs = new Set(lines.flatMap((c) => c.p.map((q) => q[0])));
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const a = lines[i], b = lines[j], lo = Math.max(a.p[0][0], b.p[0][0]), hi = Math.min(a.p[a.p.length - 1][0], b.p[b.p.length - 1][0]);
+    if (!(hi > lo)) continue;
+    const d = [lo, hi, ...[...xs].filter((x) => x > lo && x < hi)].sort((m, n) => m - n).map((l) => zAt(a.p, l) - zAt(b.p, l));
+    if (d.some((v) => v > 1e-6) && d.some((v) => v < -1e-6)) { crossed.add(a.id); crossed.add(b.id); crossing.push([a.unit, b.unit]); }
+  }
+  const cuts = [...xs].sort((m, n) => m - n), areas = [];
+  for (const c of lines) {
+    if (crossed.has(c.id)) continue;
+    const up = isOverburden(c.unit) && ground;
+    const rings = [];
+    let top = [], bottom = [], at = null;
+    const close = () => { if (top.length) rings.push([...top, ...bottom.reverse()]); top = []; bottom = []; };
+    for (let i = 1; i < cuts.length; i++) {
+      const l0 = cuts[i - 1], l1 = cuts[i];
+      if (l0 < c.p[0][0] || l1 > c.p[c.p.length - 1][0] || l1 - l0 <= 0) continue;
+      const mid = (l0 + l1) / 2, z = zAt(c.p, mid);
+      // the next contact below in this slice (the base of an overburden band is not a floor for itself)
+      const under = up ? null : lines.filter((o) => o.id !== c.id && !isOverburden(o.unit) && o.p[0][0] <= l0 && o.p[o.p.length - 1][0] >= l1 && zAt(o.p, mid) < z).sort((m, n) => zAt(n.p, mid) - zAt(m.p, mid))[0];
+      const floor = (l) => (under ? zAt(under.p, l) : minZ);
+      const hiAt = up ? (l) => Math.max(ground(l), zAt(c.p, l)) : (l) => zAt(c.p, l), loAt = up ? (l) => zAt(c.p, l) : floor;
+      if (top.length && top[top.length - 1][0] !== l0) close();
+      top.push([l0, hiAt(l0)], [l1, hiAt(l1)]);
+      bottom.push([l0, loAt(l0)], [l1, loAt(l1)]);
+      const h = hiAt(mid) - loAt(mid);
+      if (h > 0 && (!at || h * (l1 - l0) > at.h * at.w)) at = { l: mid, z: loAt(mid) + h / 2, w: l1 - l0, h };
+    }
+    close();
+    if (!rings.length || !at) continue;
+    at.w = rings.reduce((s, r) => Math.max(s, Math.max(...r.map((q) => q[0])) - Math.min(...r.map((q) => q[0]))), 0);
+    areas.push({ id: c.id, unit: c.unit, rings, at });
+  }
+  return { areas, crossing };
+}
+
+// the closed loops among a cut's segments [[d0, z0, d1, z1]] (a solid the section passes through); open chains are left as lines
+export function closedRings(segs, tol = 0.01) {
+  const key = (l, z) => `${Math.round(l / tol)},${Math.round(z / tol)}`, ends = new Map();
+  segs.forEach((s, i) => { for (const k of [key(s[0], s[1]), key(s[2], s[3])]) { if (!ends.has(k)) ends.set(k, []); ends.get(k).push(i); } });
+  const used = new Set(), rings = [];
+  for (let i = 0; i < segs.length; i++) {
+    if (used.has(i)) continue;
+    used.add(i);
+    const start = key(segs[i][0], segs[i][1]), ring = [[segs[i][0], segs[i][1]]];
+    let end = [segs[i][2], segs[i][3]];
+    while (key(...end) !== start) {
+      const j = (ends.get(key(...end)) || []).find((n) => !used.has(n));
+      if (j == null) break;
+      used.add(j);
+      ring.push(end);
+      const s = segs[j];
+      end = key(s[0], s[1]) === key(...end) ? [s[2], s[3]] : [s[0], s[1]];
+    }
+    if (key(...end) === start && ring.length >= 3) rings.push(ring);
+  }
+  return rings;
+}

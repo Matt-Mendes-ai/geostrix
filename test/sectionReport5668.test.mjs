@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes } from "../src/lib/sectionReport.js";
+import { compassName, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, fillAreas, closedRings, extendToEdges } from "../src/lib/sectionReport.js";
 
 test("ends named by direction, round marks", () => {
   assert.deepEqual([compassName(70), compassName(250), compassName(-5)], ["ENE", "WSW", "N"]);
@@ -56,4 +56,24 @@ test("boxes keep off each other and off the intercepts, leaders off other interc
   for (const [i, a] of rects.entries()) for (const b of rects.slice(i + 1)) assert.ok(a.x + 100 <= b.x || b.x + 100 <= a.x || a.y + 40 <= b.y || b.y + 40 <= a.y);
   for (const r of rects) for (const it of items) assert.ok(!it.bar.some(([x, y]) => x >= r.x && x <= r.x + 100 && y >= r.y && y <= r.y + 40));
   assert.equal(placeBoxes(items, { frame: { x: 250, y: 60, w: 90, h: 60 } }).size, 0);
+});
+
+// TASKS.csv #5670 — made-up contacts
+test("only what was drawn is filled: down to the next contact, across the drawn length; crossing lines fill nothing", () => {
+  const got = fillAreas([{ id: "u", unit: "Shale", pts: [[0, 90], [100, 90]] }, { id: "l", unit: "Dolostone", pts: [[20, 50], [60, 50]] }], { minL: 0, maxL: 120, minZ: 0 });
+  const lowest = (a, x) => Math.min(...a.rings.flat().filter((q) => q[0] === x).map((q) => q[1]));
+  assert.deepEqual(got.areas.map((a) => a.unit), ["Shale", "Dolostone"]);
+  assert.equal(lowest(got.areas[0], 0), 0); // nothing under it there: to the frame's bottom
+  assert.equal(lowest(got.areas[0], 100), 0);
+  assert.ok(got.areas[0].rings.flat().some((q) => q[0] === 40 || q[1] === 50));
+  assert.equal(Math.max(...got.areas[1].rings.flat().map((q) => q[0])), 60); // no further than drawn
+  const cross = fillAreas([{ id: "a", unit: "A", pts: [[0, 0], [10, 10]] }, { id: "b", unit: "B", pts: [[0, 10], [10, 0]] }], { minL: 0, maxL: 10, minZ: -5 });
+  assert.deepEqual([cross.areas.length, cross.crossing], [0, [["A", "B"]]]);
+});
+
+test("to the edge, overburden up to the ground, a solid's closed cut", () => {
+  assert.deepEqual(extendToEdges([[10, 10], [20, 20]], 0, 30), [[0, 0], [10, 10], [20, 20], [30, 30]]);
+  const ob = fillAreas([{ id: "o", unit: "Overburden", pts: [[0, 80], [10, 80]] }], { minL: 0, maxL: 10, minZ: 0, ground: () => 100 });
+  assert.deepEqual([Math.min(...ob.areas[0].rings[0].map((q) => q[1])), Math.max(...ob.areas[0].rings[0].map((q) => q[1]))], [80, 100]);
+  assert.equal(closedRings([[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 0], [5, 5, 6, 6]]).length, 1);
 });
