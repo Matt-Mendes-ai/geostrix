@@ -34,6 +34,24 @@ export function thinSheet(runs, spacing, misfitM, holes) {
   return once >= (2 / 3) * byHole.size && runs.filter((r) => r.from <= 1).length < runs.length / 2 && lengths[lengths.length >> 1] <= THIN_SPACINGS * spacing;
 }
 
+// TASKS.csv #5681 — a thin layer logged only at the tops of the holes (weathering, saprolite): an indicator body of it is mostly outvoted by the
+// long runs under it, and a surface at its base is the better tool. runs: the target's runs; rows: the whole log they come from. Three holes or
+// more, at least two in three with the run at the start of the log (under any overburden), runs at most a quarter of the hole spacing, and at
+// least three times that drilled below
+export function topLayer(runs, rows, spacing) {
+  const start = new Map(), end = new Map(), own = new Map(), mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+  for (const r of rows || []) {
+    if (!/^(ob|ovb|ovbd|overburden|casing)\b/i.test(String(r.value ?? ""))) start.set(r.hole_id, Math.min(start.get(r.hole_id) ?? Infinity, Number(r.from)));
+    end.set(r.hole_id, Math.max(end.get(r.hole_id) ?? 0, Number(r.to)));
+  }
+  for (const r of runs) own.set(r.hole_id, [...(own.get(r.hole_id) || []), r]);
+  if (own.size < 3 || !(spacing > 0)) return false;
+  const tops = [...own].filter(([id, mine]) => mine.length === 1 && Number(mine[0].from) <= (start.get(id) ?? 0) + 1);
+  if (tops.length < (2 / 3) * own.size) return false;
+  const thick = mid(tops.map(([, [r]]) => r.to - r.from));
+  return thick <= 0.25 * spacing && mid(tops.map(([id, [r]]) => end.get(id) - r.to)) >= 3 * thick;
+}
+
 // every node with value >= iso: fn(index, is there a sample within dist?)
 function eachInside(values, nx, ny, nz, origin, spacing, iso, samples, dist, toReal, fn) {
   const dx = spacing.x ?? spacing.dx, dy = spacing.y ?? spacing.dy, dz = spacing.z ?? spacing.dz;

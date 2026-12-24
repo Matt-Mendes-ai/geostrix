@@ -17569,6 +17569,7 @@
   "\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.": "\"{label}\" : pas de volume. L'essentiel de ce que la recherche a tracé est à plus de {d} m de tout intervalle décrit.",
   "Reach limit": "Limite de portée",
   "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Arrête le corps aux trois quarts de la maille de forage depuis l'échantillon intérieur décrit le plus proche. Désactivé : aussi loin que va la recherche.",
+  "\"{label}\" is a thin layer at the tops of the holes: model its base as an Explicit surface.": "\"{label}\" est une couche mince en tête des sondages : modélisez sa base comme Surface explicite.",
   "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "« {label} » est mince par rapport à la maille de forage : Veines / dykes peut mieux convenir.",
   "{name}: about {v} m³ (reach {d} m).": "{name} : environ {v} m³ (portée {d} m).",
   "{n} more not boxed": "{n} autres sans encadré",

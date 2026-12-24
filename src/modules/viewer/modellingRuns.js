@@ -2690,6 +2690,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const mids = samplePointsFromIntervals(codeRuns.map((r) => ({ hole_id: r.hole_id, from: (r.from + r.to) / 2, to: (r.from + r.to) / 2 + 0.01, avgGrade: 1 })), collars, survey, desurveyHole, desurveyMethod).points;
           if (haloSupport.thinSheet(codeRuns, auto.spacing, planeMisfitM(mids), loggedHoles.size)) setNotices((p) => [...p, notice("\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.", { label })]);
         }
+        // TASKS.csv #5681 — a thin layer at the hole tops (weathering): the halo is mostly outvoted, and the tool for it is a surface at its base
+        if (!seam && !pointSrc && haloSupport.topLayer(mergedRuns(targetRows), altRows, auto.spacing)) setNotices((p) => [...p, notice("\"{label}\" is a thin layer at the tops of the holes: model its base as an Explicit surface.", { label })]);
         if (closure === "artificial" && !(reach?.cut > 0)) setNotices((p) => [...p, notice(isCode ? "\"{label}\" closes partly against the search-radius boundary rather than a logged interval of another code, so its extent there reflects the {v} m search radius, not the data." : "\"{label}\" closes partly against the search-radius boundary rather than a logged alteration boundary, so its extent there reflects the {v} m search radius, not the data.", { label, v: Math.round(radius) })]);
         fitBox(new THREE.Box3().setFromObject(mesh));
       } catch (e) {

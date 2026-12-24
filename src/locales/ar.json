@@ -17569,6 +17569,7 @@
   "\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.": "\"{label}\": لا حجم. معظم ما رسمه البحث يبعد أكثر من {d} م عن أي فترة مسجلة.",
   "Reach limit": "حد المدى",
   "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "يوقفه عند ثلاثة أرباع تباعد الثقوب من أقرب عينة مسجلة داخله. عند إيقافه: يمتد بقدر ما يصل البحث.",
+  "\"{label}\" is a thin layer at the tops of the holes: model its base as an Explicit surface.": "\"{label}\" طبقة رقيقة في أعالي الثقوب: نمذِج قاعدتها كسطح صريح.",
   "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" رقيق مقارنة بتباعد الثقوب: قد تناسبه أداة العروق / السدود أكثر.",
   "{name}: about {v} m³ (reach {d} m).": "{name}: نحو {v} م³ (المدى {d} م).",
   "{n} more not boxed": "{n} أخرى بلا مربع",

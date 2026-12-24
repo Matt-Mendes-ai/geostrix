@@ -130,6 +130,9 @@ test("the limit never turns a withheld halo volume into a printed one", async ()
   const data = { collars: c, survey: s, tracesRef: { current: paths }, originRef: { current: origin }, layers: { litho: [], vein: [], alt: csv("alt.csv").map((r) => ({ hole_id: r.hole_id, from: +r.from, to: +r.to, value: r.assemblage })) } };
   const on = await build("FRESH", { data, search: 0, cell: 0 }), off = await build("FRESH", { data, search: 0, cell: 0, limit: false });
   assert.deepEqual([off.s.params.volumeWithheld, off.s.params.volumeWithheldWhy], [true, "far"]);
+  // TASKS.csv #5681 — and the run names the tool for such a layer; the thick unit at depth gets no such line
+  for (const run of [on, off]) assert.ok(run.said.some((t) => /is a thin layer at the tops of the holes: model its base as an Explicit surface/.test(t)), run.said.join(" | "));
+  assert.ok(!(await build("SER")).said.some((t) => /tops of the holes: model/.test(t)));
   assert.deepEqual([on.s.params.volumeWithheld, on.s.params.volumeWithheldWhy, on.s.params.volumeM3, on.s.params.reachCut], [true, "far", undefined, true]);
   assert.ok(on.said.some((t) => /no volume. Most of what the search drew is over 50 m/.test(t)), on.said.join(" | "));
   assert.ok(!on.said.some((t) => /\b0% of its volume/.test(t)), on.said.join(" | "));
