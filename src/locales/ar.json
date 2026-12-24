@@ -17517,7 +17517,7 @@
   ", {n} partial": "، {n} جزئية",
   ", {n} counted whole (no usable {column})": "، {n} حُسبت كاملة (دون {column} صالح)",
   ", COVERAGE and VOLUME_M3 differ in {n} ({column} used)": "، يختلف COVERAGE عن VOLUME_M3 في {n} (استُخدم {column})",
-  ". The merged blocks cover {pct}% more volume than the model's own ({src} m³): each keeps its true share (COVERAGE)": ". تغطي الكتل المدمجة حجمًا أكبر بنسبة {pct}% من كتل النموذج نفسه ({src} م³): تحتفظ كل كتلة بحصتها الفعلية (COVERAGE)",
+  ". The merged blocks cover {pct}% more volume than the model ({src} m³): each keeps its share (COVERAGE)": ". تغطي الكتل المدمجة حجمًا أكبر بنسبة {pct}% من كتل النموذج نفسه ({src} م³): تحتفظ كل كتلة بحصتها الفعلية (COVERAGE)",
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "تحقق من الأعمدة التي خمّنها GeoStrix؛ تؤخذ الأحجام المتروكة على «استنتاج» من التباعد بين المراكز.",
   "Rotated models: their centroids are in a local frame.": "النماذج المدوّرة: مراكزها في إطار محلي.",
   "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "الدمج مناسب للمحتويات والكثافات، ولا معنى له للسمات المرمّزة مثل نوع صخر رقمي.",

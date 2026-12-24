@@ -17517,7 +17517,7 @@
   ", {n} partial": ", {n} partiels",
   ", {n} counted whole (no usable {column})": ", {n} comptés entiers (sans {column} utilisable)",
   ", COVERAGE and VOLUME_M3 differ in {n} ({column} used)": ", COVERAGE et VOLUME_M3 diffèrent dans {n} ({column} utilisé)",
-  ". The merged blocks cover {pct}% more volume than the model's own ({src} m³): each keeps its true share (COVERAGE)": ". Les blocs fusionnés couvrent {pct} % de volume de plus que ceux du modèle lui-même ({src} m³) : chacun garde sa part réelle (COVERAGE)",
+  ". The merged blocks cover {pct}% more volume than the model ({src} m³): each keeps its share (COVERAGE)": ". Les blocs fusionnés couvrent {pct} % de volume de plus que ceux du modèle lui-même ({src} m³) : chacun garde sa part réelle (COVERAGE)",
   "Check the columns GeoStrix guessed; sizes left on \"infer\" are taken from the spacing between centroids.": "Vérifiez les colonnes devinées par GeoStrix ; les tailles laissées sur « déduire » viennent de l'espacement des centroïdes.",
   "Rotated models: their centroids are in a local frame.": "Modèles tournés : leurs centroïdes sont dans un repère local.",
   "Merging is fine for grades and densities, meaningless for coded attributes such as a numeric rock type.": "Fusionner convient aux teneurs et aux densités, pas aux attributs codés, comme un type de roche numérique.",
