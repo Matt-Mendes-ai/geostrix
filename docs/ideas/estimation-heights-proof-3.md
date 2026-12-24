@@ -1,0 +1,62 @@
+# Heights from a surface (TASKS.csv #5543): the third proof, on real hole layouts and terrain
+
+Written 2026-12-23 (side 2), BEFORE any body below was made or any version was run. Sections 1 to 5 are not changed afterwards; results go under section 6.
+
+Main asked for it: a vein rule passed made-up tests and then failed on real drilling. Here the holes and the ground are real; only the bodies and the grades are made up, because the
+truth has to be known. The author knows the second proof: "Ground" from the collars gave a closer volume there, but its blocks were less often really ore than today's.
+
+## 1. The layouts
+
+Real collar positions, directions, lengths and surveys from three bundled samples, with made-up hole names.
+
+| | Holes | Terrain |
+|---|---|---|
+| L1 | Rouyn-Noranda: the 700 m window with the most hole sites (about 42 holes, mostly inclined) | its own, 30 m grid |
+| L2 | Black Mountain: all 24 holes, inclined | no terrain in that sample: placed on Perk-Rocky's, 30 m grid |
+| L3 | Macpass: the 700 m window with the most hole sites (about 138 holes on about 79 sites) | no terrain in that sample: placed on Mount Raymond's, 90 m grid |
+
+L2 and L3 are moved, not turned, to the place on the terrain (tried every 100 m) where the range of the ground at the collars is closest to the range of their real collar heights.
+
+The true ground is the terrain plus relief the terrain does not show, about 2 m (one standard deviation) over 70 to 150 m; that figure is an assumption. Collars stand on the true ground.
+The loaded terrain is the sample's file as it is.
+
+## 2. The bodies, two of each on every layout (18 cases)
+
+| | Body | a | b |
+|---|---|---|---|
+| A | Follows the ground: its top is the true ground averaged over 60 m, less 12 to 18 m | 5 m thick | 8 m, grade fading downward |
+| B | Follows a surface that is not the ground: a folded contact under the area's mean slope | 6 m, folds one way, 320 m apart, 24 m high | 8 m, folds two ways, 400 m apart, 30 m high |
+| C | Follows neither: an even dip | 6 m, 30 degrees | 8 m, 20 degrees |
+
+B and C lie at half the holes' median vertical reach. If fewer than 8 holes meet a body, its depth is halved, and that is said. Samples are 2 m long and noisy, as before.
+
+## 3. The versions
+
+- **Today**: the dialog as it opens in v0.2.40, with its own cells, search and default grade shell limit.
+- **Ground, terrain** and **Ground, collars**: "Heights from" the ground, as the dialog builds it with a terrain loaded and without one (no height outside the collars' outline).
+- **Surface**: "Heights from" the top of the body made with the app's surface tool, one pick per hole.
+- The three "Heights from" versions use the flat search of the earlier proofs, with cells a quarter of the hole spacing (at least 5 m) by 2 m.
+
+## 4. The measures
+
+Only the drilled volume counts, for every version and for the truth: blocks under the true ground with a sample within 50 m. Three cut-offs per case, the quarters of the true block
+grades in the body. At each: errors of volume and metal against the truth on the version's own blocks; the share of the reported volume that is really ore; and the **overlap**, twice the
+correct volume over the reported plus the true volume. The overlap is new: a version that reports a sliver of the body can have a good share of real ore and still miss nearly all of it.
+A cut-off is left out if the true volume is under 1 % of the body.
+
+## 5. The rules
+
+A version **holds** against Today on a body type (6 cases, 18 comparisons) if all five are true; otherwise it **loses**.
+
+1. Its volume error is lower in at least two thirds.
+2. Its metal error is lower in at least two thirds.
+3. Its overlap is higher in at least two thirds.
+4. Its middle share of real ore is at most 10 points below Today's.
+5. On no layout is its middle volume error higher than Today's.
+
+What follows, from Main's message:
+
+- Ground from collars on A: if it loses, "Ground" asks for a loaded terrain.
+- Ground from a terrain on A: if it loses as well, Main takes it to Matt.
+- Surface on B: if it loses, the whole option goes back to Main before any more work.
+- C has no pass or fail. If a version is better than Today in fewer than half of the volume, metal and overlap comparisons, Help says plainly that it does harm on such a body.
