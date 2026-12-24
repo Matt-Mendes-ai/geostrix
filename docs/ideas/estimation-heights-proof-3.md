@@ -60,3 +60,9 @@ What follows, from Main's message:
 - Ground from a terrain on A: if it loses as well, Main takes it to Matt.
 - Surface on B: if it loses, the whole option goes back to Main before any more work.
 - C has no pass or fail. If a version is better than Today in fewer than half of the volume, metal and overlap comparisons, Help says plainly that it does harm on such a body.
+
+## Change made before any score was read
+
+2026-12-23. Macpass has holes drilled from underground (hole type UDDH, some of them upward). The first layout L3 put them on the hillside, and the app rightly gave no ground from such
+collars, so its two cases stopped without a result. L3 now takes surface holes only, and its window is chosen again by the same rule: 92 holes, 148 m of relief at the collars. L1 and L2
+have no such holes and are unchanged. The rule on depth was also applied as written, one halving: C1a is met by 7 holes and C2a by 4.
