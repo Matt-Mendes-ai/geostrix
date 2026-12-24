@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { deepestUnitIntercept } from "../lib/holeMapContacts.js"; // TASKS.csv #2568
 import { contactOrientationNear } from "../lib/sheetFromContacts.js"; // TASKS.csv #2642
 import { fitSheetToLogs } from "../lib/sheetLogCheck.js"; // TASKS.csv #2724
+import { overlapNote } from "../lib/mapFit.js"; // TASKS.csv #5583
 import { featureCategoryValue, extractMapContacts } from "../lib/mapLayers.js"; // TASKS.csv #2724; extractMapContacts: #2959
 import { mapGroundCount, contactsInArea } from "../lib/mapGroundCount.js"; // TASKS.csv #2959; contactsInArea: #2973
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #2724 — the collars and survey the logged intercepts are placed on
@@ -480,6 +481,7 @@ function MapFitCard({ fit, shown, onShow }) {
       <div style={{ ...line, fontWeight: 600 }}>{fit.overall == null ? tr("The model has none of the mapped units here, so its fit to the map cannot be scored.") : tr("Matches the map on {pct} of the mapped ground", { pct: pctOf(fit.overall) })}</div>
       {units.map((u) => <div key={u.unit} style={line}>{u.unit}: {pctOf(u.pct)}{u.pct != null && u.pct < 0.5 && u.modelledAs ? <span style={{ color: "var(--color-text-muted)" }}> {tr("(mostly {unit})", { unit: u.modelledAs })}</span> : null}</div>)}
       {fit.unscored.length > 0 && <div style={{ ...line, color: "var(--color-text-muted)" }}>{tr("Not scored, not in the model: {list}", { list: fit.unscored.slice(0, 6).join(", ") + (fit.unscored.length > 6 ? "…" : "") })}</div>}
+      {fit.overlapNodes > 0 && <div style={{ ...line, color: "var(--color-text-muted)" }}>{overlapNote(fit.overlapNodes)}</div>}
       {fit.differ > 0 && <label style={{ ...line, display: "flex", gap: 6, alignItems: "center", marginTop: 4, cursor: "pointer" }}>
         <input type="checkbox" checked={shown} onChange={(e) => onShow(e.target.checked)} />{tr("Show where it differs (red, on the terrain)")}
       </label>}

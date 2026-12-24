@@ -10527,7 +10527,7 @@
   "The binary data does not match the [index]: the triangles do not point at the vertices.": "البيانات الثنائية لا تطابق [index]: المثلثات لا تشير إلى الرؤوس.",
   "{name}: a UBC-GIF mesh. Load it with its model file in Geophysics > Block models.": "{name}: شبكة UBC-GIF. حمّلها مع ملف النموذج في الجيوفيزياء > النماذج الكتلية.",
   "The units inside the drape's area, read from the {n} tiles it was drawn from (zoom {z}). Colours as Macrostrat lists them: the map adds relief shading, so the drape is darker in places.": "الوحدات داخل منطقة الطبقة المكسوّة، مقروءة من {n} بلاطة رُسمت منها (التكبير {z}). الألوان كما يسردها Macrostrat: تضيف الخريطة تظليلًا للتضاريس، لذا تكون الطبقة أغمق في بعض المواضع.",
-  "This legend was read before GeoStrix cut it to the drape's area, so it can list units of the surrounding tiles that are not on the map.": "قُرئت هذه المفتاحية قبل أن يقصّها GeoStrix على منطقة الطبقة، لذا قد تسرد وحدات من البلاطات المجاورة غير موجودة على الخريطة.",
+  "Read before the cut to the drape's area: may list extra units.": "قُرئت قبل القص على منطقة الطبقة: قد تسرد وحدات زائدة.",
   "Fetch it again for the area only": "اجلبها مجددًا للمنطقة فقط",
   "No project area yet: draw an area on the map, or load holes, samples or a map first.": "لا توجد منطقة مشروع بعد: ارسم منطقة على الخريطة، أو حمّل أولًا ثقوب حفر أو عينات أو خريطة.",
   "Map units at the centre of this area": "الوحدات الخرائطية في مركز هذه المنطقة",
@@ -17490,5 +17490,7 @@
   "x / y look like degrees, not metres.": "تبدو x / y درجات لا أمتارًا.",
   "Degrees, read as {crs}.": "درجات، تُقرأ على أنها {crs}.",
   "Collar x / y are degrees: re-import.": "قيم x / y للفوهات درجات: أعد الاستيراد.",
-  "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى."
+  "{km} km from the other collars.": "على بعد {km} كم من الفوهات الأخرى.",
+  "Units overlap at 1 point: top one compared.": "تتداخل الوحدات عند نقطة واحدة: تُقارَن العليا.",
+  "Units overlap at {n} points: top one compared.": "تتداخل الوحدات عند {n} نقطة: تُقارَن العليا."
 }

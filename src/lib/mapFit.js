@@ -3,22 +3,27 @@
 // node beside the model's), drawn as an overlay; (b) each top's orientations taken from the dip measurements NEAR its own contacts (every top
 // used to get the whole map's, 1,492 orientations on Mount Raymond: a solve past 15 minutes, and a dip from across the sheet bending a
 // top where it is mapped); (c) the map layer's own colour for each unit name. Pure.
-import { pointInRings } from "./mapLayers.js";
+import { unitPolygons, polygonOnTop, otherUnitUnder } from "./mapLayers.js"; // TASKS.csv #5583
+import { t as tr } from "./i18n.js";
 
 const norm = (s) => String(s ?? "").trim().toLowerCase();
 
-// (a) the mapped unit at each grid node (null off the map) — the same lookup mapAgreement makes, kept per node
-export function mappedUnitsAt(grid, layer, field = layer?.styleField) {
+// (a) the mapped unit at each grid node (null off the map): the unit the map shows there, as mapAgreement takes it (TASKS.csv #5583), and how many
+// nodes have another unit under it
+function mappedUnits(grid, layer, field) {
   if (!field || !(layer?.features || []).length) return null;
-  const feats = layer.features.map((f) => {
-    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-    (f.parts || []).forEach((p) => p.forEach(([x, y]) => { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }));
-    const v = f.attributes?.[field];
-    return { parts: f.parts || [], box: [a, b, c, d], unit: v == null || v === "" ? null : String(v) };
-  }).filter((f) => f.unit);
-  if (!feats.length) return null; // no polygon carries the field: nothing to compare with
-  return grid.nodes.map((n) => feats.find((q) => n.x >= q.box[0] && n.x <= q.box[2] && n.y >= q.box[1] && n.y <= q.box[3] && pointInRings([n.x, n.y], q.parts))?.unit ?? null);
+  const polys = unitPolygons(layer, field);
+  if (!polys.some((p) => p.unit !== null)) return null; // no polygon carries the field: nothing to compare with
+  let overlapNodes = 0;
+  const units = grid.nodes.map((n) => {
+    const top = polygonOnTop(polys, n.x, n.y);
+    if (otherUnitUnder(polys, n.x, n.y, top)) overlapNodes++;
+    return top?.unit ?? null;
+  });
+  return { units, overlapNodes };
 }
+export const mappedUnitsAt = (grid, layer, field = layer?.styleField) => mappedUnits(grid, layer, field)?.units ?? null;
+export const overlapNote = (n) => (n === 1 ? tr("Units overlap at 1 point: top one compared.") : tr("Units overlap at {n} points: top one compared.", { n: n.toLocaleString() }));
 // the overlay's pixels: where the model's unit at the ground is not the mapped one (a mapped unit the model has, a model unit there), in
 // DIFF_COLOUR; agreeing or unmapped nodes clear -> { px (RGBA, the grid's nx x ny), differ, compared }
 export const DIFF_COLOUR = [214, 39, 40];
@@ -40,10 +45,11 @@ export function differRaster(grid, modelUnits, mapped, modelNames) {
 
 // (a) the fit card's numbers in one pass over the grid: per mapped unit the share of its (modelled, in the model box) ground where the model
 // has that unit, scored as mapAgreement scores it (only units the model has), overall the same over every scored node, plus the overlay
-// -> { overall, units: [{ unit, nodes, pct, modelledAs }] (largest first), unscored: [mapped units the model has not], px, differ, compared }
+// -> { overall, units: [{ unit, nodes, pct, modelledAs }] (largest first), unscored: [mapped units the model has not], px, differ, compared, overlapNodes }
 export function fitToMap(grid, modelUnits, layer, field, modelNames) {
-  const mapped = mappedUnitsAt(grid, layer, field);
-  if (!mapped) return null;
+  const found = mappedUnits(grid, layer, field);
+  if (!found) return null;
+  const { units: mapped, overlapNodes } = found;
   const known = new Set((modelNames || []).map(norm));
   const by = new Map();
   mapped.forEach((m, k) => {
@@ -64,7 +70,7 @@ export function fitToMap(grid, modelUnits, layer, field, modelNames) {
     overall: n ? scored.reduce((s, e) => s + e.agree, 0) / n : null,
     units: scored.map((e) => ({ unit: e.unit, nodes: e.nodes, pct: e.scored ? e.agree / e.scored : null, modelledAs: [...e.as.entries()].sort((p, q) => q[1] - p[1])[0]?.[0] ?? null })),
     unscored: rows.filter((e) => !known.has(norm(e.unit))).map((e) => e.unit),
-    px, differ, compared,
+    px, differ, compared, overlapNodes,
   };
 }
 

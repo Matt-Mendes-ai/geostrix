@@ -214,6 +214,34 @@ export function featureCategoryValue(feature, field) {
   return isNoValue(v) ? null : String(v); // #4246
 }
 
+// ---------- which unit the map shows at a point ----------
+// TASKS.csv #5583 — drawMapLayer fills the polygons in their order, so the LAST one that holds a point covers the others. The comparisons and groupings took
+// the first: two overlapping units in the other order turned 100 % agreement with a model into 0 %. A hidden category is not drawn, so it covers nothing; where
+// only hidden ones lie they still answer (hiding a unit to read the map must not move samples off it).
+export function unitPolygons(layer, field = layer?.styleField) {
+  const cats = layer?.styleField ? new Map((layer.categories || []).map((c) => [c.value, c])) : null;
+  return (layer?.features || []).map((f) => {
+    const parts = f.parts || [], unit = featureCategoryValue(f, field);
+    return { parts, box: ringsBbox(parts), unit, name: unit == null ? null : unit.trim().toLowerCase(), hidden: cats?.get(layerCategoryValue(layer, f))?.visible === false };
+  });
+}
+const holds = (p, x, y) => p.box !== null && x >= p.box[0] && x <= p.box[2] && y >= p.box[1] && y <= p.box[3] && pointInRings([x, y], p.parts);
+export function polygonOnTop(polys, x, y) {
+  let hidden = null;
+  for (let i = polys.length - 1; i >= 0; i--) {
+    if (!holds(polys[i], x, y)) continue;
+    if (!polys[i].hidden) return polys[i];
+    hidden ||= polys[i];
+  }
+  return hidden;
+}
+// whether a shown polygon of another unit lies at the point too, under the one on top
+export function otherUnitUnder(polys, x, y, top) {
+  if (!top?.name || top.hidden) return false;
+  for (let i = polys.indexOf(top) - 1; i >= 0; i--) { const p = polys[i]; if (!p.hidden && p.name !== null && p.name !== top.name && holds(p, x, y)) return true; } // none over the top one holds it
+  return false;
+}
+
 // ---------- rasterize for draping ----------
 
 // Texture size for a layer: ~targetMetresPerPixel, longest side capped at maxSize (GPU texture budget —
@@ -358,12 +386,17 @@ export function extractMapContacts(layer, field, { tolerance = 2, spacing = 5 } 
       if (d <= bestD) { bestD = d; best = feats[gj].unit; }
     }
     if (best !== null || bestD < tolerance) return { unit: best, overlap: false };
-    for (let gj = 0; gj < feats.length; gj++) {
+    // nothing beside it: the polygons that hold the point, by draw order (TASKS.csv #5583 — the first one found made a dyke on an intrusion touch the host
+    // below, and ran a contact through two overlapping polygons of one unit). Its own unit on top: no change there. Else the topmost one under it is what it
+    // lies against; with none under, the one over it, as before.
+    let above = null;
+    for (let gj = feats.length - 1; gj >= 0; gj--) {
       const g = feats[gj];
-      if (gj === fi || g.unit === own || !g.bbox || p[0] < g.bbox[0] || p[0] > g.bbox[2] || p[1] < g.bbox[1] || p[1] > g.bbox[3]) continue;
-      if (pointInRings(p, g.parts)) return { unit: g.unit, overlap: true };
+      if (gj === fi || (gj > fi && above) || !g.bbox || p[0] < g.bbox[0] || p[0] > g.bbox[2] || p[1] < g.bbox[1] || p[1] > g.bbox[3] || !pointInRings(p, g.parts)) continue;
+      if (gj > fi) { above = g; continue; }
+      return above?.unit === own || g.unit === own ? null : { unit: g.unit, overlap: true };
     }
-    return null;
+    return above && above.unit !== own ? { unit: above.unit, overlap: true } : null;
   };
 
   const byPair = new Map();
@@ -415,13 +448,15 @@ function pointSegDist(p, a, b) {
 }
 // Even-odd point-in-polygon over every ring (holes and multipart units handled by parity).
 export function pointInRings(p, parts) {
+  const x = p[0], y = p[1];
   let inside = false;
-  parts.forEach((r) => {
+  for (let k = 0; k < parts.length; k++) { // plain loops: called per grid node and polygon (#5583)
+    const r = parts[k];
     for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-      const [xi, yi] = r[i], [xj, yj] = r[j];
-      if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+      const a = r[i], b = r[j];
+      if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
     }
-  });
+  }
   return inside;
 }
 export function lineLength(l) {

@@ -58,7 +58,7 @@ export default function RasterLegend({ raster: r, updateRaster, compact = false 
               </span>
             </div>
           ))}
-          {stale && <div style={{ color: "var(--color-warn-text)" }}>{tr("This legend was read before GeoStrix cut it to the drape's area, so it can list units of the surrounding tiles that are not on the map.")}{" "}<button data-btn-own="" type="button" onClick={fetchLegend} disabled={!!busy} style={link}>{busy || tr("Fetch it again for the area only")}</button></div>}
+          {stale && <div style={{ color: "var(--color-warn-text)" }}>{tr("Read before the cut to the drape's area: may list extra units.")}{" "}<button data-btn-own="" type="button" onClick={fetchLegend} disabled={!!busy} style={link}>{busy || tr("Fetch it again for the area only")}</button></div>}
           {err && <div role="status" style={{ color: "var(--color-danger-text)" }}><PaneMsg msg={err} /></div>}
           {legend.lines?.length > 0 && <div style={{ color: "var(--color-text-secondary)" }}>{tr("Also drawn, as lines: {list}.", { list: legend.lines.map((l) => `${l.count} ${l.type}`).join(", ") })}</div>}
           <div style={{ color: "var(--color-text-muted)", marginTop: 3 }}>

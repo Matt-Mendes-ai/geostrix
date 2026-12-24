@@ -6,7 +6,7 @@ import { mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5352
 import { gridGeometry, snapSite, subcatchments, siteTree, hawkes, reachUpstream, strahler, streamPolylines } from "./hydrology.js";
 import { valueIn } from "./geochem.js";
 import { quantileSorted, surfaceThresholdIn } from "./thresholds.js"; // surfaceThresholdIn: #5140
-import { pointInRings } from "./mapLayers.js";
+import { unitPolygons, polygonOnTop } from "./mapLayers.js"; // TASKS.csv #5583
 
 export const STREAM_MEDIA = ["stream sediment", "moss mat", "heavy mineral concentrate", "BLEG", "stream water"];
 // TASKS.csv #4192 — the media a project holds that were taken from a stream (the only ones a catchment means anything for); [] when it holds none
@@ -47,14 +47,13 @@ export function analyseCatchments(samples, route, terrain, opts, { units = {}, t
   let mix = null;
   const layer = o.lithoLayer ? mapLayers.find((l) => String(l.id) === String(o.lithoLayer)) : null;
   if (layer && o.lithoField) {
-    const feats = layer.features.map((f) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; f.parts.forEach((r) => r.forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; })); return { f, b: [x0, y0, x1, y1], v: String(f.attributes?.[o.lithoField] ?? "") }; });
+    const polys = unitPolygons(layer, o.lithoField);
     const own = sites.map(() => new Map());
     for (let k = 0; k < label.length; k++) {
       const s = label[k];
       if (s < 0) continue;
       const [x, y] = g.toXY(k);
-      let v = "(outside the map)";
-      for (const { f, b, v: fv } of feats) if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && pointInRings([x, y], f.parts)) { v = fv || "(blank)"; break; }
+      const top = polygonOnTop(polys, x, y), v = top ? top.unit ?? "(blank)" : "(outside the map)"; // TASKS.csv #5583 — the unit the map shows
       own[s].set(v, (own[s].get(v) || 0) + 1);
     }
     mix = own.map((m) => new Map(m));

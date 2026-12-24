@@ -10527,7 +10527,7 @@
   "The binary data does not match the [index]: the triangles do not point at the vertices.": "Les données binaires ne correspondent pas à l'[index] : les triangles ne pointent pas vers les sommets.",
   "{name}: a UBC-GIF mesh. Load it with its model file in Geophysics > Block models.": "{name} : un maillage UBC-GIF. Chargez-le avec son fichier de modèle dans Géophysique > Modèles de blocs.",
   "The units inside the drape's area, read from the {n} tiles it was drawn from (zoom {z}). Colours as Macrostrat lists them: the map adds relief shading, so the drape is darker in places.": "Les unités à l'intérieur de la zone du drapé, lues dans les {n} tuiles qui l'ont dessiné (zoom {z}). Couleurs telles que Macrostrat les donne : la carte ajoute un ombrage du relief, le drapé est donc plus sombre par endroits.",
-  "This legend was read before GeoStrix cut it to the drape's area, so it can list units of the surrounding tiles that are not on the map.": "Cette légende a été lue avant que GeoStrix ne la limite à la zone du drapé : elle peut lister des unités des tuiles voisines absentes de la carte.",
+  "Read before the cut to the drape's area: may list extra units.": "Lue avant le découpage à la zone du drapé : peut lister des unités en trop.",
   "Fetch it again for the area only": "La récupérer à nouveau pour la zone seulement",
   "No project area yet: draw an area on the map, or load holes, samples or a map first.": "Pas encore de zone de projet : dessinez une zone sur la carte, ou chargez d'abord des sondages, des échantillons ou une carte.",
   "Map units at the centre of this area": "Unités cartographiques au centre de cette zone",
@@ -17490,5 +17490,7 @@
   "x / y look like degrees, not metres.": "x / y ressemblent à des degrés, pas à des mètres.",
   "Degrees, read as {crs}.": "Degrés, lus comme {crs}.",
   "Collar x / y are degrees: re-import.": "Les x / y des collets sont en degrés : réimportez.",
-  "{km} km from the other collars.": "À {km} km des autres collets."
+  "{km} km from the other collars.": "À {km} km des autres collets.",
+  "Units overlap at 1 point: top one compared.": "Unités superposées en 1 point : celle du dessus est comparée.",
+  "Units overlap at {n} points: top one compared.": "Unités superposées en {n} points : celle du dessus est comparée."
 }
