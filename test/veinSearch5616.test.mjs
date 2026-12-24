@@ -49,5 +49,13 @@ test("one line: patchy unit, then hole groups, then the Search; the others in it
       assert.equal(m[0][1], q.patchyUnit ? "patchy" : "groups"); assert.equal(m[0][3], line); assert.equal(m[0][2] ?? null, tip);
     }
   }
-  assert.match(readFileSync(path.join(root, "src/modules/viewer/panes/VeinPane.jsx"), "utf8"), /<VeinGroups parts=\{vr\.parts\} patchy=\{vr\.patchy\} far=\{vr\.far\} \/>/);
+  assert.match(readFileSync(path.join(root, "src/modules/viewer/panes/VeinPane.jsx"), "utf8"), /<VeinGroups parts=\{vr\.parts\} patchy=\{vr\.patchy\} far=\{vr\.far\} two=\{vr\.two\} \/>/);
+});
+
+// TASKS.csv #5587 — two crossing planes under one code: asked as a question on the line, the two attitudes in its tooltip
+test("two veins: the question on the line, the attitudes and the way out in the tooltip", () => {
+  const html = renderToStaticMarkup(React.createElement(Parts.VeinGroups, { two: [[62, 110, 5], [48, 200, 4]] }));
+  assert.match(html, /data-vein-two=""/);
+  assert.match(html, />Two veins under one code\?</);
+  assert.match(html, /title="62° \/ 110° \(5 holes\) and 48° \/ 200° \(4 holes\)\. Or scattered veinlets: check the logs\. Give each its own\."/);
 });

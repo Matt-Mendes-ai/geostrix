@@ -13,10 +13,12 @@ export const veinPartRows = (parts, barren, above) => [
 ];
 // one line, the rest in its tooltip, in this order: a patchy unit (#5621), holes in fans or apart (what stands in place of the split), an automatic Search far
 // over the usual (#5616). A patchy unit's groups are apart because holes between miss it
-export function VeinGroups({ parts, patchy, far }) {
-  const lines = [patchy && tr("Patchy unit: many nearby holes miss it."), parts?.groups && tr("{n} hole groups apart: Search {m} m joins them.", { n: parts.groups, m: parts.joinM }),
+export function VeinGroups({ parts, patchy, far, two }) {
+  // TASKS.csv #5587 — a question, not a finding: scattered veinlets fit two planes too. Its tooltip has the two attitudes (dip / direction, holes)
+  const asked = two && tr("Two veins under one code?"), why = two && tr("{a} ({n} holes) and {b} ({m} holes). Or scattered veinlets: check the logs. Give each its own.", { a: `${two[0][0]}° / ${two[0][1]}°`, n: two[0][2], b: `${two[1][0]}° / ${two[1][1]}°`, m: two[1][2] });
+  const lines = [patchy && tr("Patchy unit: many nearby holes miss it."), asked, parts?.groups && tr("{n} hole groups apart: Search {m} m joins them.", { n: parts.groups, m: parts.joinM }),
     far && tr("Search {a} m, usual rule {b} m: check walls between far holes.", { a: far.searchM, b: far.usualM })].filter(Boolean);
-  return lines.length ? <div {...{ [patchy ? "data-vein-patchy" : "data-vein-groups"]: "" }} title={lines.slice(1).join(" ") || undefined} style={{ fontSize: "var(--font-size-xs)", color: patchy ? "var(--color-warn-text)" : "var(--color-text-muted)", marginTop: 4 }}>{lines[0]}</div> : null;
+  return lines.length ? <div {...{ [patchy ? "data-vein-patchy" : "data-vein-groups"]: "" }} data-vein-two={two ? "" : undefined} title={[...lines.slice(1), why].filter(Boolean).join(" ") || undefined} style={{ fontSize: "var(--font-size-xs)", color: patchy || two ? "var(--color-warn-text)" : "var(--color-text-muted)", marginTop: 4 }}>{lines[0]}</div> : null;
 }
 export function VeinMiss({ missM }) {
   return missM == null ? null : <div role="alert" data-vein-miss="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 5, padding: "4px 6px", marginBottom: 6, lineHeight: 1.4 }}>{tr("Walls miss the vein by {m} m: a fault, two veins, a rolling vein?", { m: missM.toFixed(1) })}</div>;
@@ -29,12 +31,12 @@ export function VeinCardResult({ made }) {
       {solids.length > 1 && <div style={{ fontWeight: 600 }}>{s.name}</div>}
       <VeinMiss missM={veinMissM(s.params)} />
       {rows.length > 0 && <StepNumbers rows={rows} />}
-      <VeinGroups parts={veinParts(s.params)} patchy={s.params.patchyUnit} far={veinFarSearch(s.params)} />
+      <VeinGroups parts={veinParts(s.params)} patchy={s.params.patchyUnit} far={veinFarSearch(s.params)} two={s.params.twoVeins} />
     </div>
   ); });
 }
 // the solid's card: volumeM3 the mesh's volume now (an edited or cut solid has no such split any more)
 export default function VeinParts({ params, volumeM3 }) {
   const parts = veinParts(params, volumeM3), rows = veinPartRows(parts, params?.barrenHoles, veinAbove(params, volumeM3)).filter(Boolean);
-  return <>{rows.length > 0 && <StepNumbers rows={rows} />}<VeinGroups parts={parts} patchy={params?.patchyUnit} far={veinFarSearch(params, volumeM3)} /></>;
+  return <>{rows.length > 0 && <StepNumbers rows={rows} />}<VeinGroups parts={parts} patchy={params?.patchyUnit} far={veinFarSearch(params, volumeM3)} two={params?.twoVeins} /></>;
 }
