@@ -17421,5 +17421,6 @@
   "Somewhat off today's field: some remanence is possible.": "منحرف قليلًا عن مجال اليوم: قد توجد مغنطة متبقية.",
   "This Python engine has no SimPEG: update GeoStrix.": "محرك Python هذا لا يحوي SimPEG: حدّث GeoStrix.",
   "{n} negative-voltage reading(s) left out.": "استُبعدت {n} قراءة بجهد سالب.",
-  "{name}: A or mA? Median current {i}.": "{name}: هل التيار بوحدة A أم mA؟ الوسيط {i}."
+  "{name}: A or mA? Median current {i}.": "{name}: هل التيار بوحدة A أم mA؟ الوسيط {i}.",
+  "{k} receiver(s) below ground left out: {names}.": "استُبعدت {k} محطة لأن المستقبِل تحت سطح الأرض: {names}."
 }

@@ -47,7 +47,7 @@ test("#3440 step 3 (engine): one transform for every station, the filter by heig
   assert.match(py, /def __init__\(self, system, gates=None, widths=None, waveform=None, moments=None\):/);
   // each station at its own height, in full batches (1 m bins left a station or two a batch on the real USGS file), the kernel a row of weights a station
   assert.match(py, /invert_batch\(TemSurvey\(\{\*\*system, "h": hs\[idx\], "rz": rzs\[idx\], "tilt": tilts\[idx\], \*\*\(\{"rx": rxs\[idx\]\} if rxs is not None else \{\}\)\}, moments=moments\)/); // #3502: the tilt factor; #4140: a fixed loop's receiver offsets
-  assert.match(py, /batches = \[np\.arange\(c0, min\(c0 \+ BATCH, S\)\) for c0 in range\(0, S, BATCH\)\]/);
+  assert.match(py, /batches = \[good\[c0:c0 \+ BATCH\] for c0 in range\(0, G, BATCH\)\]/); // good: #5501, every station but those below the ground
   assert.match(rd("../python-sidecar/app/geophys/em1d.py"), /gs = np\.int64\(s\) if G\.shape\[0\] > 1 else np\.int64\(0\)/);
   // the time left is timed from the second batch on: the first carries numba's compile
   assert.match(py, /"etaS": eta,/);

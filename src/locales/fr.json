@@ -17421,5 +17421,6 @@
   "Somewhat off today's field: some remanence is possible.": "Un peu écartée du champ actuel : une certaine rémanence est possible.",
   "This Python engine has no SimPEG: update GeoStrix.": "Ce moteur Python n'a pas SimPEG : mettez GeoStrix à jour.",
   "{n} negative-voltage reading(s) left out.": "{n} mesure(s) à tension négative écartée(s).",
-  "{name}: A or mA? Median current {i}.": "{name} : courant en A ou mA ? Médiane {i}."
+  "{name}: A or mA? Median current {i}.": "{name} : courant en A ou mA ? Médiane {i}.",
+  "{k} receiver(s) below ground left out: {names}.": "{k} station(s) écartée(s), récepteur sous le sol : {names}."
 }

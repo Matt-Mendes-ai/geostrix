@@ -655,7 +655,55 @@ def check_start_search_4958():
         tem1d.forward = real
 
 
+def check_receiver_below_ground_5501():
+    """TASKS.csv #5501: a station whose receiver (h + rz) is below the ground is left out and named; one on the surface is inverted; a solved
+    rz never takes the receiver into the ground (it used to be read as if h + rz above the ground: 2 h + rz was all that was checked)"""
+    gates = np.geomspace(2e-5, 3e-3, 12)
+    system = {"geom": "vmd", "r": 13.0, "h": 5.0, "rz": 0.0}
+    d = tem1d.forward([[0.01, 0.05, 0.01]], [20.0, 30.0], system, gates)[0] * tem1d.PV
+    job = {"system": system, "gates": gates.tolist(), "data": [d.tolist()] * 3, "errRel": 0.03, "maxIter": 3, "layers": {"n": 5, "first": 5, "bottom": 80},
+           "heights": [5.0, 5.0, 1.0], "rz": [0.0, -8.0, -1.0]}  # 3 m under the ground; on it
+    out = tem1d.run_job(job, lambda ev: None)
+    assert out.get("belowGround") == [1], out.get("belowGround")
+    assert out["condMs"][0][0] is not None and out["condMs"][2][0] is not None and out["condMs"][1][0] is None
+    assert out["chi"][1] is None and all(v is None for v in out["pred"][1])
+    for rz in (-8.0, -11.0):
+        try:
+            tem1d.run_job({**job, "rz": [rz] * 3, "heights": [5.0] * 3}, lambda ev: None)
+        except ValueError as e:
+            assert "below the ground" in str(e), e
+        else:
+            raise AssertionError(f"every receiver below the ground (rz {rz}) was accepted")
+    free = tem1d.run_job({**job, "heights": [5.0] * 3, "rz": [-4.9] * 3, "free": {"rz": {"sd": 5.0}}}, lambda ev: None)
+    assert all(h + z >= -1e-9 for h, z in zip([5.0] * 3, free["rzM"])), free["rzM"]
+    both = tem1d.run_job({**job, "heights": [2.0] * 3, "rz": [-1.9] * 3, "free": {"rz": {"sd": 5.0}, "height": {"sd": 3.0}}}, lambda ev: None)
+    assert all(h + z >= -1e-9 for h, z in zip(both["heightM"], both["rzM"])), (both["heightM"], both["rzM"])
+    print("  receiver below the ground (#5501): left out and named; on the surface kept; a solved rz stays above it")
+
+
+def check_no_model_no_curve_5502():
+    """TASKS.csv #5502: a station with no usable reading gets no predicted curve; a file's uncertainty of 0 is not one (the typed one is used);
+    what is left out is counted by reason. The same for FDEM."""
+    from app.geophys import em1d
+
+    gates = np.geomspace(2e-5, 3e-3, 12)
+    system = {"geom": "vmd", "r": 13.0, "h": 30.0}
+    d = tem1d.forward([[0.01, 0.05, 0.01]], [20.0, 30.0], system, gates)[0] * tem1d.PV
+    job = {"system": system, "gates": gates.tolist(), "data": [d.tolist(), [-1.0] * 12], "errRel": 0.05, "maxIter": 4, "layers": {"n": 5, "first": 5, "bottom": 80}}
+    zero = tem1d.run_job({**job, "std": [[0.0] * 12] * 2}, lambda ev: None)
+    plain = tem1d.run_job(job, lambda ev: None)
+    assert zero["condMs"][0] == plain["condMs"][0] and zero["chi"][0] is not None, (zero["chi"], plain["chi"])
+    assert all(v is None for v in zero["pred"][1]) and zero["condMs"][1][0] is None and zero["leftOut"] == 12 and "noSd" not in zero, zero["pred"][1]
+    none = tem1d.run_job({**job, "errRel": 0.0, "errAbs": 0.0, "std": [[0.0] * 12] * 2}, lambda ev: None)
+    assert none["noSd"] == 12 and all(v is None for v in none["pred"][0]) and none["condMs"][0][0] is None, (none.get("noSd"), none["pred"][0])
+    fd = em1d.run_job({"coils": [{"geom": "HCP", "sep": 1.0, "freq": 9000}], "height": 0.5, "kind": "eca", "data": [[20.0], [-5.0]], "maxIter": 3}, lambda ev: None)
+    assert fd["pred"][0][0] is not None and fd["pred"][1][0] is None and fd["condMs"][1][0] is None, fd["pred"]
+    print("  no model, no curve (#5502): an uncertainty of 0 is the typed one; readings left out counted by reason")
+
+
 if __name__ == "__main__":
+    check_no_model_no_curve_5502()
+    check_receiver_below_ground_5501()
     check_start_search_4958()
     check_rx_offset_4140()
     check_bfield_4132()

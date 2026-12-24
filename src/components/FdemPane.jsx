@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { Layers, Upload } from "./icons.js";
-import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints, layersOf } from "../lib/fdem.js";
+import { isWorkbenchXyz, parseWorkbenchXyz, fdemFromWorkbenchDat, fdemFromWorkbenchInv, fdemFromCsv, resampleAlongPath, alongLine, em1dRequest, modelPoints, layersOf, valueAxis } from "../lib/fdem.js";
 import { reprojectXY, crsName } from "../lib/reproject.js";
 import { adoptImportCrs } from "../lib/adoptCrs.js"; // TASKS.csv #4966 — the project's CRS only when it is set
 import { SURVEY_METHODS, surveyKey } from "../lib/geophysSurveys.js";
@@ -119,8 +119,7 @@ function SoundingView({ result, reference, j, k, survey, used }) {
     else pairs.push({ label: `${Math.round(u.c.freq / 100) / 10} kHz Q`, o: obs[2 * u.i + 1], p: pred[2 * n + 1] });
   });
   const vals = pairs.flatMap((q) => [q.o, q.p]).filter((v) => v != null && Number.isFinite(v));
-  const vmax = vals.length ? Math.max(...vals.map(Math.abs)) : 1;
-  const bx = (v) => mid + 74 + (Math.max(0, v) / (vmax || 1)) * (w - mid - 82);
+  const axis = valueAxis(vals, mid + 74, w - 8), bx = axis.at; // #5502
   const doi = result.doi?.[j];
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={tr("Conductivity against depth at the sounding, and its readings against the model's")} style={{ display: "block", background: "#fff", border: "1px solid var(--color-border)", borderRadius: 4 }}>
@@ -131,6 +130,7 @@ function SoundingView({ result, reference, j, k, survey, used }) {
       {Number.isFinite(doi) && <g><line x1={pl} x2={mid - 6} y1={sy(doi)} y2={sy(doi)} stroke="#111" strokeDasharray="3 2" /><text x={mid - 6} y={sy(doi) - 2} fontSize={CAP} fill="#111" textAnchor="end">DOI</text></g>}
       {b.length > 0 && <polyline points={steps(b)} fill="none" stroke="#7a8794" strokeWidth="1.2" strokeDasharray="4 2" />}
       <polyline points={steps(a)} fill="none" stroke="#b2182b" strokeWidth="1.6" />
+      {axis.zero != null && <line x1={axis.zero} x2={axis.zero} y1={pt} y2={h - pb} stroke="#94a1b0" strokeDasharray="2 2" />}
       {pairs.map((q, n) => {
         const y = pt + 8 + n * Math.min(18, (h - pt - pb - 8) / Math.max(1, pairs.length));
         return (
