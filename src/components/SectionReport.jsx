@@ -1,7 +1,8 @@
 // TASKS.csv #5668 — the Report look of a cross-section: a figure for a report, from the same payload the working view draws.
 // Frame with elevations on both sides and eastings or northings on top, the ends named by direction, one stroke per hole with its name
-// along it and its depth at the end, a marker per pad, one title block with the key. Result boxes: #5669; filled geology: #5670.
-import { groundToFrame } from "../lib/sectionGround.js";
+// along it and its depth at the end, a marker per pad. Result boxes: #5669; filled geology: #5670.
+// TASKS.csv #5704 — in GeoStrix's own figure style (docs/figure-standard.md): the title above the drawing, the key and scale bar below it.
+import { FIG_VALUES } from "../help/diagrams/figureStyle.js";
 import React, { useEffect } from "react";
 import { sectionAssayRows } from "../lib/sectionIntercepts.js";
 import { arrMax } from "../lib/arrayStats.js";
@@ -12,9 +13,12 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
 
-const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb", PAY = "#d7382f", HIGH = "#6e0b14";
+// the figure's roles as plain values (the picture is exported as a file, always on white); units keep the project's own colours
+const { ink: INK, context: QUIET, include: PAY, activeLine: HIGH, surface: PAPER } = FIG_VALUES.light;
+// a label or a line that crosses geology keeps the paper round it
+const HALO = { paintOrder: "stroke", stroke: PAPER, strokeWidth: 3, strokeLinejoin: "round" };
 
 export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale: chosen = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null }) {
   const { holes = [], section, elevationProfile: ownGround = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
@@ -25,7 +29,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const results = React.useMemo(() => reportIntercepts(data.points ? sectionAssayRows(data) : [], data.bestRule, data.holes), [data.points, data.assayBelow, data.assayWhole, data.holes, data.bestRule]);
   if (!section) return null;
   const textScale = chosen * 1.12, ts = Math.max(1, textScale), fs = (n) => +(n * textScale).toFixed(2);
-  const W = 900, PAD = Math.round(24 * ts), HEAD = Math.round(44 * ts);
+  const logoH = project?.logo ? Math.round(40 * textScale) : 0, TOP = Math.max(Math.round(54 * textScale), logoH + 8);
+  const W = 900, PAD = Math.round(24 * ts), HEAD = TOP + Math.round(44 * ts);
   const { ax, ay, bx, by } = section;
   const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
   const along = (x, y) => (x - ax) * ux + (y - ay) * uy;
@@ -50,7 +55,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   minZ = z.minZ; maxZ = z.maxZ;
 
   const side = fs(48); // the elevation marks' width
-  // the title block: project, the side looked from, scale, projection and VE, key
+  // the key, under the drawing
   const best = (results?.rows || []).filter((r) => holes.some((h) => h.hole_id === r.hole_id));
   const keys = [
     ["hole", tr("Drill hole")],
@@ -58,57 +63,27 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     holes.some((h) => h.assumed?.length) && ["assumed", tr("Assumed path")],
     plannedHoles.length && ["planned", tr("Planned hole")],
     ownGround?.length > 1 && ["ground", tr("Ground surface")],
-    best.length && ["bar", `≥ ${+results.cutoff.toPrecision(3)} ${results.unit} ${results.sym}`, PAY],
-    results?.includeCutoff != null && best.some((r) => r.including.length) && ["bar", `≥ ${+results.includeCutoff.toPrecision(3)} ${results.unit} ${results.sym}`, HIGH],
+    best.length && ["bar", `≥ ${+results.cutoff.toPrecision(3)} ${results.unit} ${results.sym}`],
+    results?.includeCutoff != null && best.some((r) => r.including.length) && ["high", `≥ ${+results.includeCutoff.toPrecision(3)} ${results.unit} ${results.sym}`],
     ...[...new Map(surfaceTraces.map((s) => [s.name, ["line", s.name, s.color]])).values()],
     ...[...new Map(contacts.map((c) => [c.unit, [c.kind === "outline" ? "body" : (c.kind || "contact") === "contact" ? "fill" : "line", c.unit, c.color]])).values()],
   ].filter(Boolean).slice(0, 14);
-  const rows = Math.ceil(keys.length / 2), logoH = project?.logo ? fs(40) : 0;
-  const noteH = (best.length ? fs(12) : 0) + (best.length > (labels?.boxes ?? 8) || holes.length > 8 ? fs(12) : 0);
-  const creditH = project?.dataCredit ? fs(13) : 0;
-  const boxW = Math.round(290 * ts), boxH = logoH + fs(101) + (rows - 1) * fs(15) + fs(8) + noteH + creditH;
+  const rows = Math.ceil(keys.length / 3);
 
   const crowded = holes.length > 8 && !!data.points?.length;
   const rowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowsN = crowded ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / rowH)) : 0;
 
-  // a lower corner clear of holes, bars and end depths; with none, the drawn line is carried up to 25 % further (real section, never
-  // stretched, and only when Length is Auto); failing that the block goes under the figure
-  const lz2 = (p) => [along(p.x, p.y), p.z];
-  const lines2 = [...holes.map((h) => ({ pts: h.trace.map(lz2), end: true })), ...plannedHoles.map((h) => ({ pts: h.trace.map(lz2) }))].filter((l) => l.pts.length > 1);
-  const roomAt = (lo, hi) => {
-    const hs = (W - 2 * PAD) / (hi - lo), vs = hs * vExag;
-    let z0 = minZ, z1 = maxZ;
-    if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) z1 = rawTop + (rowsN ? rowsN * rowH + fs(34) : fs(40)) / vs;
-    if (!Number.isFinite(section.zBottom)) {
-      z0 -= fs(34) / vs; // the depth written past the deepest hole
-      if (holes.length > 3 && (data.points?.length || 0) > 0) z0 = Math.min(z0, z1 - (380 * ts) / vs); // and room for the boxes
-    }
-    const ph = Math.max(Math.round(260 * ts), Math.round((z1 - z0) * vs));
-    const at = ([l, v]) => [PAD + (l - lo) * hs, HEAD + ph - (v - z0) * vs];
-    const marks = lines2.flatMap((l) => {
-      const pts = l.pts.map(at), out = densify(pts);
-      if (!l.end) return out;
-      const e = pts[pts.length - 1], f = pts[pts.length - 2], d = Math.hypot(e[0] - f[0], e[1] - f[1]) || 1;
-      const x = e[0] + ((e[0] - f[0]) / d) * fs(20), y = e[1] + ((e[1] - f[1]) / d) * fs(20);
-      return [...out, ...[-20, 0, 20].flatMap((dx) => [[x + fs(dx), y - fs(6)], [x + fs(dx), y + fs(6)]])];
-    });
-    const corner = titleCorner(marks, { w: boxW, h: boxH }, { x: PAD + side, y: HEAD, w: W - 2 * PAD - 2 * side, h: ph });
-    return { lo, hi, minZ: z0, maxZ: z1, plotH: ph, corner, marks };
-  };
-  let room = roomAt(minL, maxL);
-  if (!room.corner && !(section.lengthM > 0) && !printing) {
-    const leftHeavy = room.marks.filter((p) => p[0] < W / 2).length > room.marks.length / 2, span = maxL - minL;
-    for (const [f, left] of [0.08, 0.16, 0.25].flatMap((g) => [[g, !leftHeavy], [g, leftHeavy]])) {
-      const t = roomAt(left ? minL - f * span : minL, left ? maxL : maxL + f * span);
-      if (t.corner) { room = t; break; }
-    }
+  // room under the deepest hole for its end depth, and above the holes for the boxes
+  const vs = ((W - 2 * PAD) / (maxL - minL)) * vExag;
+  if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) maxZ = rawTop + (rowsN ? rowsN * rowH + fs(34) : fs(40)) / vs;
+  if (!Number.isFinite(section.zBottom)) {
+    minZ -= fs(34) / vs;
+    if (holes.length > 3 && (data.points?.length || 0) > 0) minZ = Math.min(minZ, maxZ - (380 * ts) / vs);
   }
-  const widened = room.lo < minL || room.hi > maxL;
-  ({ lo: minL, hi: maxL, minZ, maxZ } = room);
-  const elevationProfile = (widened && groundToFrame(data.elevationProfileWide, minL, maxL)) || ownGround;
+  const plotH = Math.max(Math.round(260 * ts), Math.round((maxZ - minZ) * vs));
+  const elevationProfile = ownGround;
 
   const hScale = (W - 2 * PAD) / (maxL - minL), vScale = hScale * vExag;
-  const plotH = room.plotH;
   const frame = { x: PAD, y: HEAD, w: W - 2 * PAD, h: plotH };
   const sx = (l) => frame.x + (l - minL) * hScale;
   const sz = (v) => frame.y + frame.h - (v - minZ) * vScale;
@@ -205,16 +180,12 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const corridor = section.corridor ? tr("±{corridor} m from the line", { corridor: Math.round(section.corridor * unitM) }) : null;
   const facts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
   const bodyPts = outlines.flatMap((c) => insidePoints(c.points.map(P)));
-  const block = room.corner ? [{ ...room.corner, w: boxW, h: boxH }] : [];
-  const covered = block.flatMap((b) => insidePoints([[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]]));
-  const names2 = shapes.map((n) => { const spot = nameSpot(n.rings, String(n.unit).length * fs(9.4) + fs(16), fs(23), [...inked, ...covered, ...depthPts, ...(n.rings.length === 1 && outlines.some((c) => c.id === n.key) ? [] : bodyPts)]); return spot && { key: n.key, unit: n.unit, ...spot }; }).filter((n) => n && inFrame([n.x, n.y]));
+  const names2 = shapes.map((n) => { const spot = nameSpot(n.rings, String(n.unit).length * fs(9.4) + fs(16), fs(23), [...inked, ...depthPts, ...(n.rings.length === 1 && outlines.some((c) => c.id === n.key) ? [] : bodyPts)]); return spot && { key: n.key, unit: n.unit, ...spot }; }).filter((n) => n && inFrame([n.x, n.y]));
   const taken = [...bars.flatMap((r) => r.paths.flatMap((p) => densify(p, 6))), ...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts))];
-  const corner = room.corner;
-  const under = !corner, blockW = under ? frame.w : boxW;
-  const blockH = under ? logoH + Math.max(fs(86), fs(20) + (rows - 1) * fs(15) + fs(8) + noteH) + creditH : boxH;
-  const home = corner || { x: frame.x, y: frame.y + frame.h + 10 };
   const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
-  const bpos = { x: home.x + offsetOf("titleblock")[0], y: home.y + offsetOf("titleblock")[1] };
+  // the key and scale bar: under the drawing, and can be dragged
+  const home = { x: frame.x, y: frame.y + frame.h + fs(8) };
+  const bpos = { x: home.x + offsetOf("titleband")[0], y: home.y + offsetOf("titleband")[1] };
   // TASKS.csv #5701 — no box on a collar, a written end depth or an elevation mark
   const keepClear = [
     ...pads.map((p) => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })),
@@ -223,7 +194,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   ];
   const nameLines = placedNames.filter((n) => !n.collar && written.has(`n${n.id}`)).flatMap((n) => { const a = (n.ang * Math.PI) / 180, half = (n.id.length * fs(8)) / 2, mx = n.x + Math.sin(a) * fs(10), my = n.y - Math.cos(a) * fs(10); return densify([[mx - Math.cos(a) * half, my - Math.sin(a) * half], [mx + Math.cos(a) * half, my + Math.sin(a) * half]], 6); }); // #5701: covered as little as the holes
   const spots = crowded ? gridBoxes(wanted, { x: frame.x + side, width: frame.w - 2 * side, top: frame.y + fs(22), rowH, rows: rowsN })
-    : placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...block, ...keepClear, ...placedNames.filter((n) => n.collar && written.has(`n${n.id}`)).map((n) => ({ x: n.x - n.id.length * fs(4.5), y: n.y - fs(16), w: n.id.length * fs(9), h: fs(14) })), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken: [...taken, ...nameLines, ...pads.flatMap((p) => [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].map(([dx, dy]) => [p.x + dx, p.y + dy])), ...densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6)], bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
+    : placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...keepClear, ...placedNames.filter((n) => n.collar && written.has(`n${n.id}`)).map((n) => ({ x: n.x - n.id.length * fs(4.5), y: n.y - fs(16), w: n.id.length * fs(9), h: fs(14) })), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken: [...taken, ...nameLines, ...pads.flatMap((p) => [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].map(([dx, dy]) => [p.x + dx, p.y + dy])), ...densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6)], bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
   const omitted = bars.length - spots.size;
   const dragProps = (key) => (onMoveLabel && !printing ? {
     style: { cursor: "move", touchAction: "none" },
@@ -231,33 +202,40 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     onPointerMove: (e) => { const d = dragRef.current; if (d) setDrag({ key, off: [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k] }); },
     onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
-  const H = frame.y + frame.h + PAD + (corner ? 0 : blockH + 10);
-  const barT = (boxW * 0.6) / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
-  const bcx = bpos.x + (under ? blockW * 0.22 : boxW / 2);
-  const keyX = bpos.x + (under ? blockW * 0.46 : 12), keyY = bpos.y + (under ? fs(20) : fs(101)), colW = under ? blockW * 0.27 : boxW / 2;
+  const barT = (fs(174)) / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
+  const notes = [best.length > 0 && tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }), [omitted > 0 && tr("{n} more not boxed", { n: omitted }), unnamed > 0 && (unnamed === 1 ? tr("1 hole name not written") : tr("{n} hole names not written", { n: unnamed }))].filter(Boolean).join(" · ")].filter(Boolean);
+  const colW = frame.w * 0.22, right = bpos.x + frame.w;
+  const footH = Math.max(rows * fs(15), fs(30) + notes.length * fs(12)) + fs(10) + (project?.dataCredit ? fs(13) : 0);
+  const H = home.y + footH + 8;
   const clip = `sectionReport${uid}`;
 
   const keyMark = (kind, x, y, color) => {
     const line = (stroke, width, dash) => <line x1={x} y1={y - fs(4)} x2={x + fs(24)} y2={y - fs(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
-    return kind === "hole" ? line(HOLE, 2.6) : kind === "projected" ? line(HOLE, 1.2, "5 4") : kind === "assumed" ? line("#c9d3df", 9) : kind === "planned" ? line(colors.planned, 2, "6 4")
+    return kind === "hole" ? line(INK, 2) : kind === "projected" ? line(INK, 1.4, "5 4") : kind === "assumed" ? line("#cfd9df", 9) : kind === "planned" ? line(colors.planned, 2, "6 4")
       : kind === "fill" ? <rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={color || INK} fillOpacity="0.35" stroke={color || INK} />
       : kind === "body" ? <g><rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={color || INK} fillOpacity="0.6" stroke={color || INK} /><rect x={x} y={y - fs(10)} width={fs(24)} height={fs(12)} fill={`url(#${clip}Hatch)`} /></g>
-      : kind === "bar" ? line(color, 9) : kind === "ground" ? line("#8a5a3b", 2) : line(color || INK, 2);
+      : kind === "bar" ? line(PAY, 7) : kind === "high" ? line(HIGH, 12) : kind === "ground" ? line(QUIET, 2.5) : line(color || INK, 2);
   };
 
   return (
-    <svg ref={svgRef} data-section-report="" direction="ltr" fontFamily={textFont} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "#ffffff", userSelect: onMoveLabel ? "none" : undefined }}>
+    <svg ref={svgRef} data-section-report="" direction="ltr" fontFamily={textFont} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: PAPER, userSelect: onMoveLabel ? "none" : undefined }}>
       <defs>
         <clipPath id={clip}><rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} /></clipPath>
         {clipGround && <clipPath id={`${clip}Ground`}><polygon points={clipGround} /></clipPath>}
         <pattern id={`${clip}Hatch`} width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M12 0L0 12" stroke="#5a4a2a" strokeOpacity="0.45" strokeWidth="1" fill="none" /></pattern>
       </defs>
-      <rect x={frame.x} y={4} width={frame.w} height={frame.y + frame.h - 4} fill={SKY} />
-      {clipGround && <polygon data-ground="" points={clipGround} fill="#fdfcfa" />}
+      <g data-title-head="">
+        <rect x={frame.x} y={6} width="4" height={TOP - 14} fill={PAY} />
+        <text x={frame.x + 12} y={6 + fs(14)} fontSize={fs(17)} fontWeight="700" fill={INK}>{(project?.name || title || tr("Cross-section")).slice(0, 60)}</text>
+        <text x={frame.x + 12} y={6 + fs(30)} fontSize={fs(12)} fill={INK}>{tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) })}</text>
+        <text x={frame.x + 12} y={6 + fs(43)} fontSize={fs(11)} fill={QUIET}>{facts.filter(Boolean).join(" · ")}</text>
+        {project?.logo && <image href={project.logo} x={frame.x + frame.w - 220} y={4} width={220} height={logoH} preserveAspectRatio="xMaxYMid meet" />}
+      </g>
+      {clipGround && <polygon data-ground="" points={clipGround} fill={PAPER} />}
       {top.marks.filter((m) => sx(m.l) > frame.x + fs(50) && sx(m.l) < frame.x + frame.w - fs(50)).map((m) => (
         <g key={m.value}>
-          <line x1={sx(m.l)} y1={4} x2={sx(m.l)} y2={4 + fs(12)} stroke={INK} strokeWidth="1.2" />
-          <text x={sx(m.l)} y={4 + fs(28)} textAnchor="middle" fontSize={fs(13)} fill={INK}>{`${num(m.value)} ${unit}${top.axis}`}</text>
+          <line x1={sx(m.l)} y1={TOP + 4} x2={sx(m.l)} y2={TOP + 4 + fs(12)} stroke={INK} strokeWidth="1.2" />
+          <text x={sx(m.l)} y={TOP + 4 + fs(28)} textAnchor="middle" fontSize={fs(13)} fill={INK}>{`${num(m.value)} ${unit}${top.axis}`}</text>
         </g>
       ))}
       <g clipPath={`url(#${clip})`}>
@@ -267,7 +245,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           {solids.map((s) => s.rings.map((r, i) => <polygon key={`${s.id}${i}`} data-fill="" points={ringPts(r)} fill={s.color} fillOpacity="0.45" />))}
           {outlines.map((c) => <g key={c.id}><polygon points={str(c.points.map(P))} fill="#ffffff" /><polygon data-fill={c.unit} points={str(c.points.map(P))} fill={c.color || INK} fillOpacity="0.6" /><polygon points={str(c.points.map(P))} fill={`url(#${clip}Hatch)`} stroke={c.color || INK} strokeWidth="1.6" strokeDasharray={c.inferred ? "7 5" : undefined} /></g>)}
         </g>
-        {names2.map((n) => <text key={n.key} data-unit-name="" transform={n.turn ? `rotate(${n.turn} ${n.x} ${n.y})` : undefined} x={n.x} y={n.y + fs(5)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" letterSpacing="1" fill="#3d4656">{String(n.unit).toUpperCase()}</text>)}
+        {names2.map((n) => <text key={n.key} data-unit-name="" transform={n.turn ? `rotate(${n.turn} ${n.x} ${n.y})` : undefined} x={n.x} y={n.y + fs(5)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" letterSpacing="1" fill={INK}>{String(n.unit).toUpperCase()}</text>)}
         {surfaceTraces.map((s) => <path key={s.id} d={s.segs.map((g) => `M${sx(g[0]).toFixed(1)},${sz(g[1]).toFixed(1)}L${sx(g[2]).toFixed(1)},${sz(g[3]).toFixed(1)}`).join("")} stroke={s.color} strokeWidth="2" fill="none" strokeLinecap="round" />)}
         {contacts.filter((c) => c.kind !== "outline").map((c) => {
           const own = c.points.map(P), ext = c.toEdge ? extendToEdges(lz(c), minL, maxL)?.map(([l, zz]) => [sx(l), sz(zz)]) : null;
@@ -278,24 +256,24 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
             </g>
           );
         })}
-        {elevationProfile?.length > 1 && <polyline points={elevationProfile.map((p) => `${sx(p.d).toFixed(1)},${sz(p.z).toFixed(1)}`).join(" ")} fill="none" stroke="#8a5a3b" strokeWidth="2" />}
+        {elevationProfile?.length > 1 && <polyline points={elevationProfile.map((p) => `${sx(p.d).toFixed(1)},${sz(p.z).toFixed(1)}`).join(" ")} fill="none" stroke={QUIET} strokeWidth="2.5" />}
         {drawn.map((h) => (
           <g key={h.id}>
-            {h.assumed.map((seg, i) => <polyline key={`a${i}`} points={str(seg)} fill="none" stroke="#c9d3df" strokeWidth="9" strokeLinecap="round" />)}
-            {h.projected && <polyline points={str(h.pts)} fill="none" stroke={HOLE} strokeWidth="1.2" strokeDasharray="5 4" />}
-            {h.solid.map((seg, i) => <polyline key={i} points={str(seg)} fill="none" stroke={HOLE} strokeWidth="2.6" />)}
+            {h.assumed.map((seg, i) => <polyline key={`a${i}`} points={str(seg)} fill="none" stroke="#cfd9df" strokeWidth="9" strokeLinecap="round" />)}
+            {h.projected && <polyline points={str(h.pts)} fill="none" stroke={INK} strokeWidth="1.4" strokeDasharray="5 4" />}
+            {h.solid.map((seg, i) => <g key={i} fill="none"><polyline points={str(seg)} stroke={PAPER} strokeWidth="4.5" /><polyline points={str(seg)} stroke={INK} strokeWidth="2" /></g>)}
             {(() => {
-              const { u, e, x, y } = depthAt(h);
+              const { e, x, y } = depthAt(h);
               return <>
-                <line x1={e[0] - u[1] * 8} y1={e[1] + u[0] * 8} x2={e[0] + u[1] * 8} y2={e[1] - u[0] * 8} stroke={HOLE} strokeWidth="2.6" />
-                {written.has(`d${h.id}`) && <text x={x} y={y} textAnchor="middle" fontSize={fs(13)} fill={HOLE}>{`${num(h.eoh)} ${unit}`}</text>}
+                <circle data-eoh="" cx={e[0]} cy={e[1]} r="3.5" fill={PAPER} stroke={INK} strokeWidth="1.6" />
+                {written.has(`d${h.id}`) && <text x={x} y={y} textAnchor="middle" fontSize={fs(13)} fill={INK} {...HALO}>{`${num(h.eoh)} ${unit}`}</text>}
                 <title>{`${h.id} · ${num(h.eoh)} ${unit}`}</title>
               </>;
             })()}
           </g>
         ))}
         {planned.map((h, i) => <g key={`p${i}`}><polyline points={str(h.pts)} fill="none" stroke={colors.planned} strokeWidth="2" strokeDasharray="6 4" /><text x={h.pts[h.pts.length - 1][0]} y={h.pts[h.pts.length - 1][1] + fs(15)} textAnchor="middle" fontSize={fs(12)} fill={colors.planned}>{h.name}</text></g>)}
-        {placedNames.filter((n) => written.has(`n${n.id}`)).map((n) => <text key={n.id} transform={`rotate(${n.ang.toFixed(1)} ${n.x} ${n.y})`} x={n.x} y={n.y - fs(6)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK}>{n.id}</text>)}
+        {placedNames.filter((n) => written.has(`n${n.id}`)).map((n) => <text key={n.id} transform={`rotate(${n.ang.toFixed(1)} ${n.x} ${n.y})`} x={n.x} y={n.y - fs(6)} textAnchor="middle" fontSize={fs(13)} fontWeight="700" fill={INK} {...HALO}>{n.id}</text>)}
       </g>
       {zMarks.map((m) => [frame.x, frame.x + frame.w - fs(26)].map((x, side) => (gz.length && Math.abs(sz(gz[side]) - (m.y - fs(8))) < fs(12) ? null :
         <g key={`${m.v}-${side}`}>
@@ -308,8 +286,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {data.wrongPaths && wrapText(data.wrongPaths, Math.floor(frame.w / (0.56 * fs(12)))).map((line, i) => <text key={i} x={frame.x + frame.w / 2} y={frame.y + fs(36) + i * fs(15)} textAnchor="middle" fontSize={fs(12)} fill="#8a1c12">{line}</text>)}
       {bars.map((r) => (
         <g key={r.key} data-intercept="" clipPath={`url(#${clip})`}>
-          {r.paths.map((p, i) => <polyline key={`p${i}`} points={str(p)} fill="none" stroke={PAY} strokeWidth="11"><title>{`${r.hole_id}: ${r.text}`}</title></polyline>)}
-          {r.highs.map((p, i) => <polyline key={i} points={str(p)} fill="none" stroke={HIGH} strokeWidth="11" />)}
+          {r.paths.map((p, i) => <g key={`p${i}`} fill="none"><polyline points={str(p)} stroke={PAPER} strokeWidth="10" /><polyline points={str(p)} stroke={PAY} strokeWidth="7"><title>{`${r.hole_id}: ${r.text}`}</title></polyline></g>)}
+          {r.highs.map((p, i) => <g key={i} fill="none"><polyline points={str(p)} stroke={PAPER} strokeWidth="15" /><polyline points={str(p)} stroke={HIGH} strokeWidth="12" /></g>)}
         </g>
       ))}
       {wanted.filter((b) => spots.has(b.key)).map((b) => {
@@ -317,40 +295,34 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
         const lx = x + b.w / 2 > b.x ? x : x + b.w, ly = dx || dy ? Math.max(y + 6, Math.min(y + b.h - 6, b.y)) : at.lead[1];
         return (
           <g key={b.key} data-result-box="" {...dragProps(b.key)}>
-            {at.via && !dx && !dy ? <polyline points={str([at.lead, ...at.via, [b.x, b.y]])} fill="none" stroke={INK} strokeWidth="1" />
-              : <line x1={lx} y1={ly} x2={b.x} y2={b.y} stroke={INK} strokeWidth="1" />}
+            {at.via && !dx && !dy ? <polyline points={str([at.lead, ...at.via, [b.x, b.y]])} fill="none" stroke={QUIET} strokeWidth="1" />
+              : <line x1={lx} y1={ly} x2={b.x} y2={b.y} stroke={QUIET} strokeWidth="1" />}
             <circle cx={b.x} cy={b.y} r="2.6" fill={INK} />
-            <rect x={x} y={y} width={b.w} height={b.h} fill="#ffffff" stroke={INK} strokeWidth="1" />
+            <rect x={x} y={y} width={b.w} height={b.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
+            <rect x={x} y={y} width="3.5" height={b.h} fill={PAY} />
             <text x={x + 8} y={y + fs(15)} fontSize={fs(12)} fontWeight="700" fill={INK}>{b.id}</text>
-            {b.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i && !(crowded && i === 1) /* a wrapped line keeps the colour of the one it continues */ ? HIGH : "#1a2028"}>{l}</text>)}
+            {b.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i && !(crowded && i === 1) /* a wrapped line keeps the colour of the one it continues */ ? (b.outside && i === b.lines.length - 1 ? QUIET : HIGH) : INK}>{l}</text>)}
           </g>
         );
       })}
-      {pads.map((p) => <circle key={p.ids[0]} cx={p.x} cy={p.y} r={p.ids.length > 1 ? 7 : 5} fill="#6ea8e8" stroke={INK} strokeWidth="1.8"><title>{p.ids.join(", ")}</title></circle>)}
-      <g data-title-block="" {...dragProps("titleblock")}>
-        <rect x={bpos.x} y={bpos.y} width={blockW} height={blockH} fill="#ffffff" stroke="#9fb4cf" />
-        {project?.logo && <image href={project.logo} x={bcx - boxW / 2 + 12} y={bpos.y + 4} width={boxW - 24} height={logoH - 4} preserveAspectRatio="xMidYMid meet" />}
-        <g transform={`translate(0 ${logoH})`}>
-        <text x={bcx} y={bpos.y + fs(19)} textAnchor="middle" fontSize={fs(15)} fontWeight="700" fill={INK}>{(project?.name || title || tr("Cross-section")).slice(0, 34)}</text>
-        <text x={bcx} y={bpos.y + fs(35)} textAnchor="middle" fontSize={fs(12)} fontWeight="700" fill={INK}>{tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) })}</text>
+      {pads.map((p) => { const k = p.ids.length > 1 ? 9 : 7; return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
+      <g data-title-block="" {...dragProps("titleband")}>
+        <rect x={bpos.x} y={bpos.y} width={frame.w} height={footH} fill={PAPER} />
+        <line x1={bpos.x} y1={bpos.y} x2={right} y2={bpos.y} stroke={QUIET} strokeWidth="1" />
+        {keys.map(([kind, label, color], i) => {
+          const x = bpos.x + (i % 3) * colW, y = bpos.y + fs(17) + Math.floor(i / 3) * fs(15);
+          return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(29)} y={y} fontSize={fs(10.5)} fill={INK}>{String(label).slice(0, 26)}</text></g>;
+        })}
         {(() => {
-          const x0 = bcx - barPx / 2, y = bpos.y + fs(49);
+          const x0 = right - barPx - fs(34), y = bpos.y + fs(10);
           return <g>
-            {[0, 1, 2, 3].map((i) => <rect key={i} x={x0 + (i * barPx) / 4} y={y} width={barPx / 4} height={fs(5)} fill={i % 2 ? "#ffffff" : INK} stroke={INK} />)}
+            {[0, 1, 2, 3].map((i) => <rect key={i} x={x0 + (i * barPx) / 4} y={y} width={barPx / 4} height={fs(5)} fill={i % 2 ? PAPER : INK} stroke={INK} />)}
             <text x={x0 - fs(4)} y={y + fs(6)} textAnchor="end" fontSize={fs(10.5)} fill={INK}>0</text>
             <text x={x0 + barPx + fs(4)} y={y + fs(6)} textAnchor="start" fontSize={fs(10.5)} fill={INK}>{`${barM} ${unit}`}</text>
           </g>;
         })()}
-        <text x={bcx} y={bpos.y + fs(68)} textAnchor="middle" fontSize={fs(10.5)} fill={INK}>{facts[0]}</text>
-        <text x={bcx} y={bpos.y + fs(80)} textAnchor="middle" fontSize={fs(10.5)} fill={INK}>{facts.slice(1).join(" · ")}</text>
-        {!under && <line x1={bpos.x + 10} y1={bpos.y + fs(87)} x2={bpos.x + boxW - 10} y2={bpos.y + fs(87)} stroke="#9fb4cf" />}
-        {keys.map(([kind, label, color], i) => {
-          const x = keyX + (i % 2) * colW, y = keyY + Math.floor(i / 2) * fs(15);
-          return <g key={`${kind}${label}`}>{keyMark(kind, x, y, color)}<text x={x + fs(29)} y={y} fontSize={fs(10.5)} fill={INK}>{String(label).slice(0, 20)}</text></g>;
-        })}
-        {[best.length > 0 && tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }), [omitted > 0 && tr("{n} more not boxed", { n: omitted }), unnamed > 0 && (unnamed === 1 ? tr("1 hole name not written") : tr("{n} hole names not written", { n: unnamed }))].filter(Boolean).join(" · ")].filter(Boolean).map((t, i) => <text key={t} x={under ? keyX + colW : bcx} y={keyY + (rows - 1) * fs(15) + fs(14) + i * fs(12)} textAnchor="middle" fontSize={fs(10)} fill="#566273">{t}</text>)}
-        {project?.dataCredit && <text x={bpos.x + blockW / 2} y={bpos.y + blockH - logoH - fs(5)} textAnchor="middle" fontSize={fs(9.5)} fill="#566273">{String(project.dataCredit).slice(0, 60)}</text>}
-        </g>
+        {notes.map((t, i) => <text key={t} x={right} y={bpos.y + fs(30) + i * fs(12)} textAnchor="end" fontSize={fs(10)} fill={QUIET}>{t}</text>)}
+        {project?.dataCredit && <text x={bpos.x} y={bpos.y + footH - fs(4)} fontSize={fs(9.5)} fill={QUIET}>{String(project.dataCredit).slice(0, 90)}</text>}
       </g>
     </svg>
   );

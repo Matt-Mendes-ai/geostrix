@@ -50,7 +50,7 @@ test("the figure: nearly all boxed; none on a collar, an end depth or an elevati
   const num = (tag, name) => Number(new RegExp(` ${name}="(-?[\\d.]+)"`).exec(tag)[1]);
   const boxes = [...svg.matchAll(/<g data-result-box="".*?(<rect [^>]*>)/g)].map((m) => ({ x: num(m[1], "x"), y: num(m[1], "y"), w: num(m[1], "width"), h: num(m[1], "height") }));
   assert.ok(boxes.length >= 8, `${boxes.length} boxes of 9 intercepts (8 at most)`);
-  const collars = [...svg.matchAll(/<circle [^>]*fill="#6ea8e8"[^>]*>/g)].map((m) => ({ x: num(m[0], "cx") - 5, y: num(m[0], "cy") - 5, w: 10, h: 10 }));
+  const collars = [...svg.matchAll(/<path data-collar="" d="M(-?[\d.]+) (-?[\d.]+)l/g)].map((m) => ({ x: Number(m[1]) - 7, y: Number(m[2]) - 10.5, w: 14, h: 10.5 })); // #5704: a pin, its point on the collar
   assert.equal(collars.length, 4);
   const texts = [...svg.matchAll(/<text ([^>]*)>([\d ]+ m)<\/text>/g)].map((m) => {
     const tag = ` ${m[1]}`, size = num(tag, "font-size"), w = m[2].length * size * 0.55, anchor = /text-anchor="(\w+)"/.exec(tag)?.[1];
