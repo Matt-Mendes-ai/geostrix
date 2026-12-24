@@ -37,7 +37,7 @@ Body grade about 2, host 0.02, 2 m samples, assayed to 30 m beyond the body.
 | 7 | 20 m zone with a 4 m low-grade middle, dip 35 | thin |
 | 8 | 90 m thick, dip 40, even grades | control |
 | 9 | 90 m thick, dip 20, noisy grades (coefficient of variation about 1) | control |
-| 10 | Vertical pipe, 80 by 60 m | control |
+| 10 | Vertical pipe, 160 by 120 m (first run: 80 by 60 m) | control |
 
 Hole patterns: vertical holes on a 50 m grid; holes at -60 degrees on 40 by 60 m, alternate rows shifted. The inclined holes cross the dip. Four grid
 positions each; the figure for a case is the mean of the four.
@@ -60,3 +60,12 @@ in the true body and that get no estimate, and the mean absolute error of the bl
 Situation 3 is judged on 4, 5 and 6 only, over all bodies: it is expected to change little.
 
 If a criterion fails, the result is "not as it stands", and the table says which one and where. The rule is not adjusted and re-scored on these bodies.
+
+## Corrections after the first run, before the second
+
+The first run did not follow the design above in two places. The inclined holes ran down the dip instead of across it (two steep bodies then had no plane
+and estimates several times too large, with either search), and the 80 by 60 m pipe was cut by one hole only, so no block of it was estimated. The holes now
+run the other way and the pipe is 160 by 120 m. The bodies' other shapes, the candidate rule and the criteria are unchanged.
+
+Added after seeing the first run, so for information only and not a criterion: the same figures against the true averages of the 10 m blocks. A 10 m block
+over a 6 m sheet holds waste whatever the search, so part of the "low grade" is the block's own dilution.
