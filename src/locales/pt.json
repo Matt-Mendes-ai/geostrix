@@ -17424,5 +17424,6 @@
   ", {n} repeated row(s) counted once": ", {n} linha(s) repetida(s) contadas uma vez",
   "{n} block(s) listed twice with different values (first at {p}): no tonnage.": "{n} bloco(s) aparecem duas vezes com valores diferentes (o primeiro em {p}): sem tonelagem.",
   "{n} repeated block(s) counted once.": "{n} bloco(s) repetido(s) contados uma vez.",
-  "{n} with two densities count as none.": "{n} com duas densidades contam como nenhuma."
+  "{n} with two densities count as none.": "{n} com duas densidades contam como nenhuma.",
+  "The angle is logged over {c} of the {l} m of those intercepts.": "O ângulo está registrado em {c} dos {l} m desses interceptos."
 }

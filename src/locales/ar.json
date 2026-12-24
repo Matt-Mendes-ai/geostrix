@@ -17424,5 +17424,6 @@
   ", {n} repeated row(s) counted once": "، {n} صف مكرر احتُسب مرة واحدة",
   "{n} block(s) listed twice with different values (first at {p}): no tonnage.": "{n} كتلة مدرجة مرتين بقيم مختلفة (أولها عند {p}): لا أطنان.",
   "{n} repeated block(s) counted once.": "{n} كتلة مكررة احتُسبت مرة واحدة.",
-  "{n} with two densities count as none.": "{n} بكثافتين تُعد بلا كثافة."
+  "{n} with two densities count as none.": "{n} بكثافتين تُعد بلا كثافة.",
+  "The angle is logged over {c} of the {l} m of those intercepts.": "سُجّلت الزاوية على {c} من {l} م من تلك التقاطعات."
 }

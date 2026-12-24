@@ -16,7 +16,8 @@ export function coreAngleColumn(rows) {
 }
 
 // intercepts: [{ holeId, from, to }] (downhole metres); sources: [{ name, rows }] tried in order, the first with an angle column
-// that reaches an intercept is used. Rows with a `value` must match veinValue. -> { column, layer, n, of, min, max, mean } | null
+// that reaches an intercept is used. Rows with a `value` must match veinValue. -> { column, layer, n, of, min, max, mean,
+// coveredM, lengthM } | null. TASKS.csv #5565 — coveredM: the metres of those n intercepts with a logged angle, of their lengthM (one angle stands for the whole intercept)
 export function coreAngleThickness(intercepts, veinValue, sources) {
   for (const src of sources || []) {
     const column = coreAngleColumn(src.rows);
@@ -31,15 +32,21 @@ export function coreAngleThickness(intercepts, veinValue, sources) {
       byHole.get(k).push({ from: Number(r.from), to: Number(r.to), a });
     }
     const t = [];
+    let coveredM = 0, lengthM = 0;
     for (const i of intercepts || []) {
       let w = 0, s = 0;
+      const over = [];
       for (const r of byHole.get(i.holeId) || []) {
         const ov = Math.min(r.to, i.to) - Math.max(r.from, i.from);
-        if (ov > 0) { w += ov; s += ov * r.a; }
+        if (ov > 0) { w += ov; s += ov * r.a; over.push([Math.max(r.from, i.from), Math.min(r.to, i.to)]); }
       }
-      if (w > 0) t.push((i.to - i.from) * Math.sin(((s / w) * Math.PI) / 180));
+      if (!(w > 0)) continue;
+      t.push((i.to - i.from) * Math.sin(((s / w) * Math.PI) / 180));
+      lengthM += i.to - i.from;
+      let end = -Infinity;
+      for (const [a, b] of over.sort((p, q) => p[0] - q[0])) { if (b > end) { coveredM += b - Math.max(a, end); end = b; } } // rows that overlap count once
     }
-    if (t.length) return { column, layer: src.name, n: t.length, of: (intercepts || []).length, min: arrMin(t), max: arrMax(t), mean: t.reduce((a, b) => a + b, 0) / t.length };
+    if (t.length) return { column, layer: src.name, n: t.length, of: (intercepts || []).length, min: arrMin(t), max: arrMax(t), mean: t.reduce((a, b) => a + b, 0) / t.length, coveredM, lengthM };
   }
   return null;
 }
