@@ -248,7 +248,25 @@ export { gridCoordinateColumns } from "./gridColumns.js";
 const HOLE_ID_VETO = /(length|depth|_len$|_m$|azi|dip|elev|type|status|parent|purpose|path|diam)/;
 const NOT_HOLE_LENGTH = /(depth|dep)_(of|to)_|(^|_)(best|peak|top|base|bottom|intercept|basement|bedrock|regolith|oxide|fresh|transition)(_|$)/; // #2659
 const NOT_MEASURED = /(comment|cmnts?|nominal|planned|plan_|design|target|(^|_)ref(_|$)|precollar|pre_collar|boco|tofr|water)/;
-export function guessMapping(target, headers) {
+// TASKS.csv #5617 — columns headed only E and N: coordinates only when both are there and hold nothing but numbers (an east / west flag does not), with no
+// unit but metres ('N (ppm)' is an element), and no longitude / latitude beside them. -> { x, y } or null
+const BARE_E = /^\s*e\s*([([]\s*m\s*[)\]])?\s*$/i, BARE_N = /^\s*n\s*([([]\s*m\s*[)\]])?\s*$/i;
+export function bareEN(headers, rows) {
+  const x = (headers || []).find((h) => BARE_E.test(h)), y = (headers || []).find((h) => BARE_N.test(h));
+  if (!x || !y || !rows?.length || lonLatColumns(headers, rows)) return null;
+  for (const col of [x, y]) {
+    let seen = 0;
+    for (let i = 0; i < rows.length && seen < 500; i++) {
+      const s = String(rows[i]?.[col] ?? "").trim();
+      if (NO_DATA_TEXT.has(s.toLowerCase()) || isNullSentinel(s)) continue;
+      if (!Number.isFinite(num(s))) return null;
+      seen++;
+    }
+    if (!seen) return null;
+  }
+  return { x, y };
+}
+export function guessMapping(target, headers, rows = null) {
   const schema = TARGET_SCHEMAS[target];
   const mapping = {};
   if (!schema) return mapping;
@@ -283,6 +301,8 @@ export function guessMapping(target, headers) {
       mapping.x = g.x; mapping.y = g.y;
       if (!plain("z")) mapping.z = g.z || gridElevation(headers) || mapping.z;
     } else if (!mapping.z) mapping.z = gridElevation(headers);
+    const en = !mapping.x && !mapping.y && bareEN(headers, rows); // #5617
+    if (en) { mapping.x = en.x; mapping.y = en.y; }
   }
   // TASKS.csv #1345 (42807Z) — MAG_INSTRUMENT matched "mag" and the mag-sus log loaded 0 of 6,264 rows: a numeric layer's value is
   // never the instrument, the logger, a date or a comment
@@ -554,7 +574,17 @@ export function pointDensityFile(headers, name, rows) {
   if (!rows?.length || targetFromName(name) !== "sg" || CUSTOM_LOG_NAMES.test(String(name || ""))) return false;
   return zeroLengthRows(headers, rows) === true && schemaSatisfied("sg", guessMapping("sg", headers)) && guessTargetFor(headers, name, rows) === "custom";
 }
-export function guessTargetFor(headers, name, rows = null) {
+// TASKS.csv #5617 — a table with E and N and each hole once is guessed as if they were named easting and northing (a survey repeats its holes)
+function namedEN(headers, rows) {
+  const en = bareEN(headers, rows);
+  if (!en) return headers;
+  const id = holeIdColumn(headers), m = guessMapping("collars", headers);
+  const ids = id ? rows.slice(0, 500).map((r) => String(r?.[id] ?? "").trim()).filter(Boolean) : [];
+  if (m.x || m.y || new Set(ids).size < ids.length) return headers;
+  return headers.map((h) => (h === en.x ? "easting" : h === en.y ? "northing" : h));
+}
+export function guessTargetFor(fileHeaders, name, rows = null) {
+  const headers = namedEN(fileHeaders, rows);
   const t = guessTargetForRaw(headers, name, rows);
   // TASKS.csv #4085 — a table guessed survey (or structure / custom) by a plain Depth with an azimuth, whose rows hold each hole once with its east / north and no elevation, is collars
   if ((t === "survey" || t === "structure" || t === "custom") && collarNoElevation(headers) && onePerHole(headers, rows) && !CUSTOM_LOG_NAMES.test(String(name || ""))) return "collars";

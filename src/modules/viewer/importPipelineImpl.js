@@ -166,7 +166,7 @@ export function makeImportPipeline(ctx, h) {
   // Collars join, not a Custom layer: the guess says so, and the dialog's join note (#2399) follows. Only a Custom guess is changed.
   const perHoleTarget = (target, headers, rows) => {
     if (target !== "custom") return target;
-    const m = guessMapping("collars", headers);
+    const m = guessMapping("collars", headers, rows);
     return m.hole_id && !(m.x && m.y) && perHoleJoinOf(rows, m, importStateRef.current?.collars || [])?.noXY ? "collars" : target;
   };
 
@@ -269,8 +269,8 @@ export function makeImportPipeline(ctx, h) {
       }
       const unitRow = withUnitRow(file, headers, data, meta); data = unitRow.rows; // #5400
       const target = forceTarget || perHoleTarget(guessTargetFor(headers, file.name, data), headers, data); // #605: the file name as a hint; data: #2884; perHoleTarget: #3408
-      const ll = lonLatForCollars(target, guessMapping(target, headers), headers, data); // #1235
-      const mapping0 = azColFor(target, headers, data, ll ? ll.mapping : guessMapping(target, headers)); // #426; #2015
+      const ll = lonLatForCollars(target, guessMapping(target, headers, data), headers, data); // #1235
+      const mapping0 = azColFor(target, headers, data, ll ? ll.mapping : guessMapping(target, headers, data)); // #426; #2015
       const codeGuess = codeColumnGuess(target, headers, data, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889 — no name matched: the file's one code column, said as a guess
       const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
       setImportModal({ ...unitRow.extra, ...(codeGuess ? { valueGuess: codeGuess } : {}), ...((() => { const h = depthUnitOf(target, mapping, data, importStateRef.current?.collars); return h ? { depthUnitHint: h } : {}; })()) /* #3692 */, ...(!forceTarget && target === "custom" && pointDensityFile(headers, file.name, data) ? { pointDensity: true } : {}) /* #3665 */, ...azRefFor(target, headers, data), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [perRowEpsgCol, companionLayer(target, headers, data, mapping)?.column]) /* #3525 */) /* #2187 */, file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...(forceTarget ? {} : guardGuess(target, mapping, headers, data, file.name)), ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, sourceEpsg: ll ? ll.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "" });
@@ -377,14 +377,14 @@ export function makeImportPipeline(ctx, h) {
       setDbModalOpen(false);
       requestModuleAction("import-assay-rows", { headers, rows, sourceName, dbSource });
       goToModule("geochem");
-      setNotices((p) => [...p, isSurfaceSampleTable(headers) // #975 — Geochem opens a surface-sample table in its surface import
+      setNotices((p) => [...p, isSurfaceSampleTable(headers, rows) // #975 — Geochem opens a surface-sample table in its surface import
         ? notice("{name} looks like a table of surface samples (coordinates, no from / to), so it opened in Geochem's surface-sample import, where you choose the elements.", { name: sourceName })
         : notice("{name} looks like an assay table, so it opened in Geochem's assay import, where you choose the elements.", { name: sourceName })]); // #995 — the tab switch is said
       return;
     }
     const target = perHoleTarget(guessTargetFor(headers, sourceName, rows), headers, rows); // #605; rows: #2884; #3408
-    const ll = lonLatForCollars(target, guessMapping(target, headers), headers, rows); // #1235
-    const mapping0 = azColFor(target, headers, rows, ll ? ll.mapping : guessMapping(target, headers)); // #426; #2015
+    const ll = lonLatForCollars(target, guessMapping(target, headers, rows), headers, rows); // #1235
+    const mapping0 = azColFor(target, headers, rows, ll ? ll.mapping : guessMapping(target, headers, rows)); // #426; #2015
     const codeGuess = codeColumnGuess(target, headers, rows, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889
     const perRowEpsgCol = guessColumn(headers, EPSG_COL_ALIASES);
     setImportModal({ dbSource, ...(codeGuess ? { valueGuess: codeGuess } : {}), ...dialogExtraFields(target, headers, rows, mapping, [perRowEpsgCol, companionLayer(target, headers, rows, mapping)?.column]) /* #3525 */, ...azRefFor(target, headers, rows), fileName: sourceName, headers, rowCount: rows.length, sampleRows: rows.slice(0, 5), allRows: rows, target, mapping, ...guardGuess(target, mapping, headers, rows, sourceName), ...dipConventionFields(rows, dipColOf(target, mapping)) /* #2886 */, perRowEpsgCol, ...(ll ? { sourceEpsg: ll.sourceEpsg } : {}) });
@@ -1316,7 +1316,7 @@ export function makeImportPipeline(ctx, h) {
   // binary .shp as text ('0 elements recognized', NUL column names). Its rows are already read here: they go on with their headers and the
   // CRS of its .prj / SRS (a CSV or workbook still goes as the File, which Geochem reads itself).
   const assayHandoffOf = (file, rows, headers, meta) => {
-    if (isSurfaceSampleTable(headers)) surfaceHandoffRef.current.add(file.name); // #2268 — said as surface samples, where Geochem opens them
+    if (isSurfaceSampleTable(headers, rows)) surfaceHandoffRef.current.add(file.name); // #2268 — said as surface samples, where Geochem opens them
     return /\.(shp|zip|gpkg|kml|kmz)$/i.test(file.name) || meta?.vector
       ? { name: file.name, parsedTable: { headers, rows, sourceEpsg: meta?.detectedEpsg || null } }
       : file;
@@ -1399,8 +1399,8 @@ export function makeImportPipeline(ctx, h) {
       const unitRow = withUnitRow(file, headers, data, meta); data = unitRow.rows; // #5400
       const target = perHoleTarget(guessTargetFor(headers, file.name, data), headers, data); // #605; data: #2884; #3408
       const schema = TARGET_SCHEMAS[target];
-      const queueLl = lonLatForCollars(target, guessMapping(target, headers), headers, data); // #1235
-      const mapping0 = azColFor(target, headers, data, queueLl ? queueLl.mapping : guessMapping(target, headers)); // #426; #2015
+      const queueLl = lonLatForCollars(target, guessMapping(target, headers, data), headers, data); // #1235
+      const mapping0 = azColFor(target, headers, data, queueLl ? queueLl.mapping : guessMapping(target, headers, data)); // #426; #2015
       const codeGuess = codeColumnGuess(target, headers, data, mapping0), mapping = codeGuess ? { ...mapping0, value: codeGuess.col } : mapping0; // #2889 — a guess: never 'exact', so the dialog opens
       const missingRequired = schema.fields.filter((f) => f.required && !mapping[f.key]).concat(schemaSatisfied(target, mapping) || !schema.oneOf ? [] : [{ key: "oneOf", label: "From / To or Depth" }]); // #605
       // TASKS.csv #335 — only commit unseen when every REQUIRED column matched a header exactly (not

@@ -15,7 +15,7 @@ import { spectralColumns, guessMapping } from "../layersImport.js"; // TASKS.csv
 import { logReadSpec, LOG_READ_MIN_BYTES } from "../logOnRead.js"; // TASKS.csv #3038
 import { isOverturnedValue } from "../layers.js";
 import { guessColumnExact /* #2268 */ } from "../layersImport.js"; // TASKS.csv #3590 // INTERVAL_*: #2150
-import { num, targetFromName, guessTargetFor, guessColumn, TARGET_SCHEMAS, INTERVAL_FROM_ALIASES, INTERVAL_TO_ALIASES, normHeader } from "../layersImport.js"; // TASKS.csv #3590
+import { num, targetFromName, guessTargetFor, guessColumn, TARGET_SCHEMAS, INTERVAL_FROM_ALIASES, INTERVAL_TO_ALIASES, normHeader, bareEN } from "../layersImport.js"; // TASKS.csv #3590
 import { gridXY } from "../gridColumns.js"; // TASKS.csv #2564
 const tabular = () => import("../tabular.js"); // TASKS.csv #1493 — the CSV engine (papaparse) loads with the first table, not at launch
 import { t as tr } from "../i18n.js"; // TASKS.csv #786 — messages in the interface language
@@ -198,11 +198,13 @@ export function looksLikeAssay(headers, fileName = "", rows = null) {
 // TASKS.csv #600 / #975 — the coordinate names surface-sample exports use (MX-style e_utm / n_utm included), shared by
 // Geochem's surface import and the check below
 // TASKS.csv #2564 — the coordinate columns of a surface table: the aliases below, else a grid-named pair (MGA_E / MGA_N / MGA_Z) as collars
-export function surfaceXYColumns(headers) {
+export function surfaceXYColumns(headers, rows = null) {
   const x = guessColumn(headers, SURFACE_XY_ALIASES.x), y = guessColumn(headers, SURFACE_XY_ALIASES.y);
   if (x && y) return { x, y, z: "" };
   const g = gridXY(headers);
-  return g ? { x: g.x, y: g.y, z: g.z } : { x: x || "", y: y || "", z: "" };
+  if (g) return { x: g.x, y: g.y, z: g.z };
+  const en = !x && !y && bareEN(headers, rows); // #5617
+  return en ? { ...en, z: "" } : { x: x || "", y: y || "", z: "" };
 }
 export const SURFACE_XY_ALIASES = {
   x: ["x", "easting", "east", "e_utm", "utm_e", "utme", "utm_east", "x_utm"],
@@ -211,9 +213,9 @@ export const SURFACE_XY_ALIASES = {
 // TASKS.csv #975 — a table of surface samples (soils, silts, rocks): coordinates and no from / to. A soil table from the
 // same database as the drilling was handed to the drillhole assay dialog, which then refused it ("Map hole ID, from,
 // and to columns").
-export function isSurfaceSampleTable(headers) {
+export function isSurfaceSampleTable(headers, rows = null) {
   const intervalAliases = (key) => TARGET_SCHEMAS.litho.fields.find((f) => f.key === key).aliases;
-  const xy = surfaceXYColumns(headers); // #2564: grid-named pairs too
+  const xy = surfaceXYColumns(headers, rows); // #2564: grid-named pairs too
   return !!xy.x && !!xy.y
     && !guessColumn(headers, intervalAliases("from")) && !guessColumn(headers, intervalAliases("to"));
 }
@@ -222,11 +224,11 @@ export function isSurfaceSampleTable(headers) {
 // surface samples at once. Coordinates, no from / to, no hole ID, no hole length or dip (not a collar table, not outcrop structures),
 // and at least one element column with numbers: surface samples.
 export function looksLikeSurfaceSamples(headers, rows = null) {
-  if (!isSurfaceSampleTable(headers)) return false;
+  if (!isSurfaceSampleTable(headers, rows)) return false;
   const collar = (k) => TARGET_SCHEMAS.collars.fields.find((f) => f.key === k).aliases;
   if (guessColumn(headers, collar("hole_id")) || guessColumnExact(headers, collar("length")) || guessColumnExact(headers, collar("dip"))) return false;
   if (headers.some((h) => /^(dip_?dir(ection)?|dipdir|strike|azimuth)$/i.test(String(h).trim()))) return false;
-  const xy = surfaceXYColumns(headers); // #2564
+  const xy = surfaceXYColumns(headers, rows); // #2564
   const coords = new Set([xy.x, xy.y, xy.z, guessColumn(headers, collar("z"))].filter(Boolean)); // 'y' is no yttrium
   return headers.some((h) => !coords.has(h) && !NOT_GRADE.test(String(h).replace(/_/g, " ")) && isElementColumn(h) && (!rows || (columnHasNumbers(rows, h) && rows.some((r) => String(r?.[h] ?? "").trim() !== "")))); // a blank column is no evidence here
 }
@@ -260,8 +262,10 @@ export async function orderImportFiles(files) {
       try {
         const head = await f.slice(0, 65536).text();
         const firstLine = head.split(/\r?\n/).find((l) => l.trim() && !l.startsWith("#")) || "";
-        const headers = (await tabular()).parseTableText(firstLine + "\n").headers; // #1493
-        target = guessTargetFor(headers, f.name);
+        const { parseTableText } = await tabular(), headers = parseTableText(firstLine + "\n").headers; // #1493
+        // #5617 — E / N collars are told from a survey by their rows
+        const some = parseTableText(head.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#")).slice(0, 21).join("\n") + "\n").rows;
+        target = guessTargetFor(headers, f.name, bareEN(headers, some) ? some : null);
       } catch { /* keep the name guess */ }
     }
     return { f, i, r: rank[target] ?? 2 };
