@@ -7939,7 +7939,7 @@
   "Strip log": "Log en colonne",
   "Under this click ({n})": "Sous ce clic ({n})",
   "this is a table of plot points with no electrode positions. Import the .IPG file of the same line instead.": "ceci est une table de points de tracé sans positions d'électrodes. Importez plutôt le fichier .IPG de la même ligne.",
-  "This file has no apparent resistivity: it was computed from Vp (mV), I ({u}) and the electrode positions.": "Ce fichier n'a pas de résistivité apparente : elle a été calculée à partir de Vp (mV), I ({u}) et des positions des électrodes.",
+  "Resistivity computed from Vp (mV), I ({u}) and electrode positions.": "Résistivité calculée avec Vp (mV), I ({u}) et les positions des électrodes.",
   "these are base-station readings: times and field values with no positions, so there is nothing to place on the map.": "ce sont des lectures de station de base : heures et valeurs de champ sans positions, donc rien à placer sur la carte.",
   "{name} has no stations named by grid position, like \"9000N 4650E\".": "{name} n'a pas de stations nommées par position de grille, comme « 9000N 4650E ».",
   " Placed from {name}.": " Placé à partir de {name}.",
@@ -17419,5 +17419,7 @@
   " The fit is WORSE than with no model: its anomaly is in the wrong place or far too strong.": " La réponse du modèle rend l'ajustement PIRE que l'absence de modèle : son anomalie est au mauvais endroit ou bien trop forte.",
   "{k} survey(s) loaded, none of them measured total magnetic field or Bouguer gravity, the two inverted here.": "{k} levé(s) chargé(s), aucun de champ magnétique total mesuré ni de gravité de Bouguer, les deux inversés ici.",
   "Somewhat off today's field: some remanence is possible.": "Un peu écartée du champ actuel : une certaine rémanence est possible.",
-  "This Python engine has no SimPEG: update GeoStrix.": "Ce moteur Python n'a pas SimPEG : mettez GeoStrix à jour."
+  "This Python engine has no SimPEG: update GeoStrix.": "Ce moteur Python n'a pas SimPEG : mettez GeoStrix à jour.",
+  "{n} negative-voltage reading(s) left out.": "{n} mesure(s) à tension négative écartée(s).",
+  "{name}: A or mA? Median current {i}.": "{name} : courant en A ou mA ? Médiane {i}."
 }

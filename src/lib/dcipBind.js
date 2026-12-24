@@ -21,7 +21,7 @@ export function mergeSavedLine(old, entry) {
   let base = old;
   if (Array.isArray(entry.rho) && ["readings", "rho", "ip", "err"].some(differs)) {
     base = { ...old };
-    for (const k of ["err", "poleSide", "ipKind", "section"]) delete base[k];
+    for (const k of ["err", "poleSide", "ipKind", "section", "currentUnit"]) delete base[k];
   }
   return { ...base, ...entry, id: old.id };
 }

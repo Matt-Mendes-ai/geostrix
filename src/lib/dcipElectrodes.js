@@ -6,7 +6,7 @@
 // The DC / IP line reader works in distances along ONE line: each electrode's map position is projected onto the line's axis (a principal axis of all the
 // electrodes), the distances start at the first electrode, and the line is placed by its two ends. A survey whose electrodes lie on several lines is a 3D
 // survey: said, not read as one line. Repeated readings of one array are stacked. Pure.
-import { guessDcipColumns, apparentResistivity, threeDError } from "./dcip.js";
+import { guessDcipColumns, apparentResistivity, threeDError, signsFollowElectrodes, negativeVoltageNote } from "./dcip.js";
 import { smallGridCoordinates } from "./crsFromColumns.js";
 import { placeLine } from "./maxwellTem.js";
 import { arrMin, arrMax } from "./arrayStats.js";
@@ -139,13 +139,15 @@ export function parseUbc2dObs(text, base = "line") {
   if (!ls.length) return null;
   const tagM = ls[0].match(/\bLINE:(\S+)/i), tag = tagM ? tagM[1] : null;
   const rows = [];
-  for (const l of ls.slice(1)) {
-    const t = l.trim().split(/\s+/).map(Number);
-    if (t.length < 5 || !t.slice(0, 5).every(Number.isFinite)) continue;
+  const data = ls.slice(1).map((l) => l.trim().split(/\s+/).map(Number)).filter((t) => t.length >= 5 && t.slice(0, 5).every(Number.isFinite));
+  const at = ([a, b, m, n, v]) => [a, b === a ? null : b, m, n === m ? null : n, v * 1000]; // a pole: the second electrode is the first again
+  const signed = signsFollowElectrodes(data.map(at)); // #5500
+  let negative = 0;
+  for (const t of data) {
     const [a, b, m, n, v, err] = t;
-    const bb = b === a ? null : b, nn = n === m ? null : n; // a pole: the second current electrode is the first again
-    const rho = apparentResistivity(a, bb, m, nn, v * 1000, 1);
-    if (rho == null || !(rho > 0)) continue;
+    const bb = b === a ? null : b, nn = n === m ? null : n;
+    const rho = apparentResistivity(...at(t), 1, signed);
+    if (rho == null || !(rho > 0)) { if (rho < 0) negative++; continue; }
     rows.push({ A: a, B: bb ?? "", M: m, N: nn ?? "", "Apparent resistivity": +rho.toPrecision(6), ...(Number.isFinite(err) && v ? { "Error (% of reading)": +(Math.abs(err / v) * 100).toPrecision(4) } : {}) });
   }
   if (!rows.length) return null;
@@ -154,7 +156,7 @@ export function parseUbc2dObs(text, base = "line") {
   const placed = tag ? placeLine(tag.replace(/^.*?_(?=\d{5,})/, ""), [lo, hi], null) : null; // 'Line10_7511200N' -> '7511200N'
   const pts = placed ? { s1: lo, x1: placed.points[0].x, y1: placed.points[0].y, s2: hi, x2: placed.points[1].x, y2: placed.points[1].y } : null;
   return { lines: [{ name: base, headers: ["A", "B", "M", "N", "Apparent resistivity", ...(rows.some((r) => "Error (% of reading)" in r) ? ["Error (% of reading)"] : [])], rows, pts, readings: rows.length, stacked: 0,
-    note: tr("UBC-2D file: V/A values turned into apparent resistivity.") + (placed ? " " + tr("Placed from its name ({tag}).", { tag }) : "") }] };
+    note: tr("UBC-2D file: V/A values turned into apparent resistivity.") + negativeVoltageNote(negative) + (placed ? " " + tr("Placed from its name ({tag}).", { tag }) : "") }] };
 }
 
 // the special readers, in one call: -> null | { error } | { lines }
