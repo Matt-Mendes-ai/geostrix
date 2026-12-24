@@ -15181,7 +15181,6 @@
   "Curved": "منحنية",
   "Dip / dip direction": "الميل / اتجاه الميل",
   "Envelope": "الغلاف",
-  "Far from the logs": "بعيد عن السجلات",
   "Fill a block model from the assays?": "ملء نموذج كتل من التحاليل؟",
   "Planar": "مستوية",
   "Samples inside": "عينات بالداخل",
@@ -17559,5 +17558,18 @@
   "Limit to the grade shell \"{name}\"": "التقييد بغلاف المحتوى «{name}»",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el}: {a} مقيَّدًا. دون تقييد: لم يُحسب.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "زوايا الكتل عند {e}، {n}، {z} (E, N, المنسوب)، {dx} × {dy} × {dz} م.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} مقيَّدًا، و{b} دون تقييد."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} مقيَّدًا، و{b} دون تقييد.",
+  "Its volume depends on that {d} m limit.": "يعتمد حجمه على هذا الحد البالغ {d} م.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "يتوقف \"{label}\" عند حد المدى: على بعد {d} م من أقرب عينة مسجلة داخله.",
+  "Over {d} m from logs": "على بُعد أكثر من {d} م من السجلات",
+  "Limit reach": "تقييد المدى",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "\"{label}\": خلايا {c} م أخشن من أن تستوعب حد المدى البالغ {d} م، لذا لم يُطبَّق.",
+  "Reach limit (m)": "حد المدى (م)",
+  "This body stops at the reach limit.": "يتوقف هذا الجسم عند حد المدى.",
+  "At the limit": "عند الحد",
+  "\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.": "\"{label}\": لا حجم. معظم ما رسمه البحث يبعد أكثر من {d} م عن أي فترة مسجلة.",
+  "Reach limit": "حد المدى",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "يوقفه عند ثلاثة أرباع تباعد الثقوب من أقرب عينة مسجلة داخله. عند إيقافه: يمتد بقدر ما يصل البحث.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" رقيق مقارنة بتباعد الثقوب: قد تناسبه أداة العروق / السدود أكثر.",
+  "{name}: about {v} m³ (reach {d} m).": "{name}: نحو {v} م³ (المدى {d} م)."
 }

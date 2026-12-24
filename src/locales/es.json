@@ -15181,7 +15181,6 @@
   "Curved": "Curva",
   "Dip / dip direction": "Buzamiento / dirección de buzamiento",
   "Envelope": "Envolvente",
-  "Far from the logs": "Lejos de los registros",
   "Fill a block model from the assays?": "¿Llenar un modelo de bloques con los ensayes?",
   "Planar": "Plana",
   "Samples inside": "Muestras dentro",
@@ -17559,5 +17558,18 @@
   "Limit to the grade shell \"{name}\"": "Limitar a la envolvente de ley «{name}»",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el}: {a} con límite. Sin él: no calculado.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "Esquinas de bloques en {e}, {n}, {z} (E, N, cota), {dx} × {dy} × {dz} m.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} con límite, {b} sin él."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} con límite, {b} sin él.",
+  "Its volume depends on that {d} m limit.": "Su volumen depende de ese límite de {d} m.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "\"{label}\" se detiene en el límite de alcance: a {d} m de la muestra registrada interior más cercana.",
+  "Over {d} m from logs": "A más de {d} m de los registros",
+  "Limit reach": "Limitar alcance",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "\"{label}\": las celdas de {c} m son demasiado gruesas para el límite de alcance de {d} m, así que no se aplicó.",
+  "Reach limit (m)": "Límite de alcance (m)",
+  "This body stops at the reach limit.": "Este cuerpo se detiene en el límite de alcance.",
+  "At the limit": "En el límite",
+  "\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.": "\"{label}\": sin volumen. La mayor parte de lo que trazó la búsqueda está a más de {d} m de cualquier intervalo registrado.",
+  "Reach limit": "Límite de alcance",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Lo detiene a tres cuartos del espaciamiento de sondajes desde la muestra registrada interior más cercana. Desactivado: hasta donde llegue la búsqueda.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" es delgada frente al espaciamiento de sondajes: Vetas / diques puede ajustarla mejor.",
+  "{name}: about {v} m³ (reach {d} m).": "{name}: unos {v} m³ (alcance {d} m)."
 }

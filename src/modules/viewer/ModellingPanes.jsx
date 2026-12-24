@@ -74,6 +74,7 @@ export default function ModellingPanes(props) {
     alterationBusy,
     alterationCellSize,
     alterationSearchRadius,
+    alterationReachLimit,
     alterationTarget,
     askPrompt,
     assayElements,
@@ -166,6 +167,7 @@ export default function ModellingPanes(props) {
     setActiveInterceptSetId,
     setAlterationCellSize,
     setAlterationSearchRadius,
+    setAlterationReachLimit,
     setAlterationTarget,
     setClipToDomainBoundary,
     setClipToTopo,
@@ -418,7 +420,7 @@ export default function ModellingPanes(props) {
     if (first) return; // the pane's first look: the opening proposals are made by the effect below
     if (numericSymbol && shellCutoffAuto && shellCutoffAuto.symbol === numericSymbol && numericCutoff === shellCutoffAuto.value) proposeShellCutoff(numericSymbol, shellCutoffAuto.onOpen);
   }, [shellAreaAssays, toolPane]);
-  const [unitBody, setUnitBody] = useState({ iso: 0.5, largest: false, search: 0, cell: 0 }); // TASKS.csv #1340 — its own settings: a rock unit is not an alteration halo
+  const [unitBody, setUnitBody] = useState({ iso: 0.5, largest: false, search: 0, cell: 0, reachLimit: true /* #5590 */ }); // TASKS.csv #1340 — its own settings: a rock unit is not an alteration halo
   const tracedHoles = useMemo(() => new Set((tracesRef?.current || []).filter((t) => t?.pts?.length >= 2).map((t) => t.hole_id)).size, [tracesSeq]); // #2053
   // TASKS.csv #1574 (review #1497, Lawyers) — the alteration halo from the Alteration log OR a categorical custom layer, and only
   // the intervals whose numeric field is at or above a value (Silicification intensity >= 2)
@@ -615,7 +617,7 @@ export default function ModellingPanes(props) {
         {toolPane === "stack" && <StackPane {...{ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, mapLayers, storeProject, setNotices /* #5246 */, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, faultHints /* #5262 */, removeImplicitSurface, unitField /* #5301 */ }} />}
         {toolPane === "faults" && <FaultsPane {...{ paneHeader, props, toolPane }} />}
         {toolPane === "structural" && <StructuralPane {...{ implicitSurfaces, emptyPaneHint, gempyTitle, implicitBusy, layers, modelArea, paneHeader, runStructuralModel, setCoreOrientOpen, setStereonetOpen, setStructuralTarget, setTadpoleOpen, structCounts, struct_types, structuralTarget, surfaceStructures, toolPane }} />}
-        {toolPane === "alteration" && <AlterationPane {...{ altCustomLayers, altPointLayers, altPoint, implicitSurfaces, altEmpty, altGroupOf, altGroups, altLoggedM, altNumericFields, altSource, altSourceCodes, altVocab, altVocabFields, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, miniField, paneHeader, runAlterationModel, setAltSource, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, storeLayers, toolPane }} />}
+        {toolPane === "alteration" && <AlterationPane {...{ alterationReachLimit, setAlterationReachLimit, altCustomLayers, altPointLayers, altPoint, implicitSurfaces, altEmpty, altGroupOf, altGroups, altLoggedM, altNumericFields, altSource, altSourceCodes, altVocab, altVocabFields, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, miniField, paneHeader, runAlterationModel, setAltSource, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, storeLayers, toolPane }} />}
         {toolPane === "vein" && <VeinPane {...{ implicitSurfaces, miniField, paneHeader, runVeinModel, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinSearchRadius, setVeinTarget, toolPane, veinBusy, veinCellSize, veinDip, veinDipDir, veinSearchRadius, veinTarget, vein_units, props }} />}
         {toolPane === "shell" && <GradeShellPane {...{ addVoxelModel, assayElements, assays, clipToTopo, collars, customLayersAll, desurveyMethod, geochemThresholds, implicitGroupRef, implicitMeshesRef, implicitSurfaces, layers, miniField, modelArea, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSources, numericSymbol, numericUseComposites, numericVariogram, originRef, paneHeader, proposeShellCutoff, ramGB, runNumericModel, setClipToTopo, setImplicitSurfaces, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setShellEnvIso, setShellMode, setShellPlaneSearch, shellAreaAssays, shellBudgetOk, shellCapAuto, shellBelow, shellCutoffAuto, shellEnvIso, shellMode, shellPlaneSearch, shellSampleSpacing, shellSearchSet, shellSearchTyped, shellStep, shellSymbols, storeProject, survey, terrain, toolPane, trendFor, visibleHoles }} />}
   </>);

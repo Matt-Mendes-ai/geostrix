@@ -169,7 +169,8 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.extent && Array.isArray(q.extentOrigin) && !q.anisotropy) { const o = q.extentOrigin, e = q.extent, r = (v) => Math.round(v); out.push(`Solve-grid extent (project coordinates, #1378): E ${r(e[0] + o[0])}-${r(e[1] + o[0])}, N ${r(e[2] + o[1])}-${r(e[3] + o[1])}, Z ${r(e[4] + o[2])}-${r(e[5] + o[2])}`); }
     else if (q.extent) out.push(`Solve-grid extent (internal frame: relative to the scene origin${q.anisotropy ? ", in the trend's warped frame" : ""}; not the exported coordinates): ${q.extent.join(", ")}`);
     if (q.samplePoints != null) out.push(`Sample points: ${q.samplePoints}${q.alteredSamplePoints != null ? ` (${q.alteredSamplePoints} inside the assemblage)` : ""}${q.cellsEstimated != null ? ` | cells estimated: ${q.cellsEstimated}` : ""}`);
-    if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? " (part of the boundary is the search-radius wall, NOT a logged boundary)" : ""}`);
+    if (q.reachLimitM) out.push(`Reach limit: nothing farther than ${q.reachLimitM} m from a logged sample inside it (three quarters of the hole spacing)`); // #5590
+    if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? ` (part of the boundary is ${q.reachCut ? "the reach limit" : "the search-radius wall"}, NOT a logged boundary)` : ""}`);
     if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
     constructionLines(q).forEach((l) => out.push(l)); // TASKS.csv #862
     // #862 — and every field no line above knows, so a tool added later never leaves with only "Tool: ..."
@@ -214,7 +215,7 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "searchRadiusM", "searchRadiusAuto", "gridCoarsened", "informedNodes", "minSeparationM", "pinchOut", "contactResidualRmsM", "contactResidualMaxM",
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
-  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
+  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
   "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved

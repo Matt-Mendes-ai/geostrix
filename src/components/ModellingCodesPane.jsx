@@ -25,6 +25,7 @@ import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the pane as steps
 import MoreFold from "./MoreFold.jsx";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
+import ReachLimit from "../modules/viewer/ReachLimit.jsx";
 
 const ROLE_HELP = {
   stratigraphic: "a layer in the pile: its top is a contact where it sits below a younger layer",
@@ -515,6 +516,7 @@ export default function ModellingCodesPane({ focus = null, inArea = null, litho,
           </label>
         </div>
         {leftOutList.length > 0 && <div style={{ ...small, marginTop: 3 }}>{tr("Left out of the model: {codes}.", { codes: leftOutList.join(", ") })}</div>}
+        <ReachLimit on={unitBody.reachLimit} set={(on) => setUnitBody((b) => ({ ...b, reachLimit: on }))} />{/* #5590 */}
           </>) }] : []),
         ]}
         needsMetres action={hasBody ? { label: bodyCode ? tr("Build a closed body from {code}", { code: bodyCode }) : tr("Build a closed body"), onClick: () => onBuildBody(bodyCode), disabled: !bodyCode, icon: <Layers3 size={14} /> } : null}

@@ -15181,7 +15181,6 @@
   "Curved": "Curva",
   "Dip / dip direction": "Mergulho / direção de mergulho",
   "Envelope": "Envelope",
-  "Far from the logs": "Longe dos perfis",
   "Fill a block model from the assays?": "Preencher um modelo de blocos com as análises?",
   "Planar": "Plana",
   "Samples inside": "Amostras dentro",
@@ -17559,5 +17558,18 @@
   "Limit to the grade shell \"{name}\"": "Limitar à envoltória de teor «{name}»",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el}: {a} com limite. Sem ele: não calculado.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "Cantos dos blocos em {e}, {n}, {z} (E, N, cota), {dx} × {dy} × {dz} m.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} com limite, {b} sem ele."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el}: {a} com limite, {b} sem ele.",
+  "Its volume depends on that {d} m limit.": "Seu volume depende desse limite de {d} m.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "\"{label}\" para no limite de alcance: a {d} m da amostra interna registrada mais próxima.",
+  "Over {d} m from logs": "A mais de {d} m dos perfis",
+  "Limit reach": "Limitar alcance",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "\"{label}\": as células de {c} m são grosseiras demais para o limite de alcance de {d} m, por isso não foi aplicado.",
+  "Reach limit (m)": "Limite de alcance (m)",
+  "This body stops at the reach limit.": "Este corpo para no limite de alcance.",
+  "At the limit": "No limite",
+  "\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.": "\"{label}\": sem volume. A maior parte do que a busca desenhou está a mais de {d} m de qualquer intervalo descrito.",
+  "Reach limit": "Limite de alcance",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Para a três quartos do espaçamento entre furos a partir da amostra interna registrada mais próxima. Desligado: até onde a busca alcançar.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "\"{label}\" é fina em relação ao espaçamento entre furos: Veios / diques pode ajustá-la melhor.",
+  "{name}: about {v} m³ (reach {d} m).": "{name}: cerca de {v} m³ (alcance {d} m)."
 }

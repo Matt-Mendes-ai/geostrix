@@ -15181,7 +15181,6 @@
   "Curved": "Courbe",
   "Dip / dip direction": "Pendage / direction de pendage",
   "Envelope": "Enveloppe",
-  "Far from the logs": "Loin des levés",
   "Fill a block model from the assays?": "Remplir un modèle de blocs à partir des analyses?",
   "Planar": "Plane",
   "Samples inside": "Échantillons à l'intérieur",
@@ -17559,5 +17558,18 @@
   "Limit to the grade shell \"{name}\"": "Limiter à l'enveloppe de teneur « {name} »",
   "≥ {cutoff} {unit} {el}: {a} limited. Unlimited: not computed.": "≥ {cutoff} {unit} {el} : {a} limité. Sans limite : non calculé.",
   "Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.": "Coins des blocs à {e}, {n}, {z} (E, N, cote), {dx} × {dy} × {dz} m.",
-  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el} : {a} limité, {b} sans limite."
+  "≥ {cutoff} {unit} {el}: {a} limited, {b} unlimited.": "≥ {cutoff} {unit} {el} : {a} limité, {b} sans limite.",
+  "Its volume depends on that {d} m limit.": "Son volume dépend de cette limite de {d} m.",
+  "\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.": "« {label} » s'arrête à la limite de portée : à {d} m de l'échantillon intérieur décrit le plus proche.",
+  "Over {d} m from logs": "À plus de {d} m des levés",
+  "Limit reach": "Limiter la portée",
+  "\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.": "« {label} » : les cellules de {c} m sont trop grossières pour la limite de portée de {d} m, elle n'a donc pas été appliquée.",
+  "Reach limit (m)": "Limite de portée (m)",
+  "This body stops at the reach limit.": "Ce corps s'arrête à la limite de portée.",
+  "At the limit": "À la limite",
+  "\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.": "\"{label}\" : pas de volume. L'essentiel de ce que la recherche a tracé est à plus de {d} m de tout intervalle décrit.",
+  "Reach limit": "Limite de portée",
+  "Stops it three quarters of a hole spacing from the nearest logged sample inside it. Off: as far as the search takes it.": "Arrête le corps aux trois quarts de la maille de forage depuis l'échantillon intérieur décrit le plus proche. Désactivé : aussi loin que va la recherche.",
+  "\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.": "« {label} » est mince par rapport à la maille de forage : Veines / dykes peut mieux convenir.",
+  "{name}: about {v} m³ (reach {d} m).": "{name} : environ {v} m³ (portée {d} m)."
 }

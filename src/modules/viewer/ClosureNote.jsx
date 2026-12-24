@@ -13,7 +13,9 @@ export function flatSearchAxes(params) {
 }
 
 export default function ClosureNote({ type, params = null }) {
-  const [head, body] = type === "unit_body"
+  const [head, body] = params?.reachCut // #5590
+    ? [tr("This body stops at the reach limit."), tr("Its volume depends on that {d} m limit.", { d: Math.round(params.reachLimitM) })]
+    : type === "unit_body"
     ? [tr("This body was closed artificially."), tr("Part of its boundary is not a logged contact with another code but where the search radius ran out of intervals: its volume depends on that radius. Treat it as where the unit might extend, not a measured volume.")]
     : type === "alteration_envelope"
       ? [tr("This envelope was closed artificially."), tr("Part of its boundary is not a logged alteration boundary but where the search radius ran out of intervals: its volume depends on that radius. Treat it as where the alteration might extend, not a measured volume.")]

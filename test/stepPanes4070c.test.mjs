@@ -100,6 +100,6 @@ test("the six panes' new strings are in every language", async () => {
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     for (const k of ["Which structure type?", "Which unit's top?", "Which codes belong together?", "Fill a block model from the assays?", "True thickness, mean", "True thickness, range", "Dip / dip direction",
-      "Contact misfit (RMS)", "Samples inside", "Far from the logs", "Envelope", "Closed by the search wall", "Closed naturally", "Cell / search", "Planar", "Curved"]) assert.ok(d[k], `${lang}: ${k}`);
+      "Contact misfit (RMS)", "Samples inside", "Over {d} m from logs", "Envelope", "Closed by the search wall", "Closed naturally", "Cell / search", "Planar", "Curved"]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });
