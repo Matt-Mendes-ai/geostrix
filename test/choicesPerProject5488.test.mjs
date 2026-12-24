@@ -1,0 +1,99 @@
+// TASKS.csv #5488 — choices made in one project were held in module variables, so the next project started with them: how unsampled metres
+// are read (it drives estimates), the grade × thickness circles on the plan, the Predictive run history, a source CRS, the cut-off of
+// 'holes that stopped in ore' and the design drawing settings. The real store and two project tabs.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import React from "react";
+import { buildStore, mount, wait } from "./helpers/twoTabStore.mjs";
+
+const B = await buildStore([
+  `export * as choices from "./src/lib/unsampledChoices.js";`,
+  `export * as planGt from "./src/lib/planGt.js";`,
+  `export * as runs from "./src/lib/geomlRun.js";`,
+  `export { default as EndInOre } from "./src/components/EndInOreList.jsx";`,
+].join("\n"));
+
+// the harness's window drops events; the plan's GT is told by one
+const events = new EventTarget();
+for (const m of ["addEventListener", "removeEventListener", "dispatchEvent"]) globalThis[m] = events[m].bind(events);
+async function twoProjects() {
+  const v = await mount(B);
+  v.s.setProjectName("Alpha");
+  await wait(150);
+  const A = v.tab(), Bt = await v.newTab();
+  await v.show(A);
+  return { v, A, Bt, show: async (id) => { await v.show(id); await wait(); } };
+}
+
+test("how unsampled metres are read is chosen per project", async () => {
+  const { A, Bt, show } = await twoProjects();
+  B.choices.setUnsampledChoice("gradeShell", "Au", { mode: "barren", value: 0.001 });
+  B.choices.setUnsampledChoice("gradeShell", "Zn", { mode: "unknown" });
+  await show(Bt);
+  assert.equal(B.choices.getUnsampledChoice("gradeShell", "Au"), null);
+  assert.ok(!B.choices.lastUnknown.get("gradeShell"));
+  B.choices.setUnsampledChoice("gradeShell", "Au", { mode: "unknown" });
+  await show(A);
+  assert.deepEqual(B.choices.getUnsampledChoice("gradeShell", "Au"), { mode: "barren", value: 0.001 });
+  assert.equal(B.choices.lastUnknown.get("gradeShell"), true);
+});
+
+test("grade × thickness in plan is drawn on its own project's plan only", async () => {
+  const { v, A, Bt, show } = await twoProjects();
+  let seen;
+  const Plan = () => { seen = B.planGt.usePlanGt(); return null; };
+  v.put(() => React.createElement(Plan));
+  await wait();
+  B.planGt.showGtOnPlan({ symbol: "Au", holes: [{ hole_id: "H1", gt: 1 }] });
+  await wait();
+  assert.equal(seen?.symbol, "Au");
+  await show(Bt);
+  assert.equal(seen, null);
+  await show(A);
+  assert.equal(seen?.symbol, "Au");
+  B.planGt.showGtOnPlan(null);
+  await wait();
+  assert.equal(seen, null);
+});
+
+test("a Predictive run is listed in the project it was started in", async () => {
+  const { A, Bt, show } = await twoProjects();
+  B.runs.beginRun("run", new AbortController());
+  await show(Bt);
+  B.runs.endRun({ id: "r1" });
+  assert.deepEqual(B.runs.getRunHistory(), []);
+  assert.equal(B.runs.getRunHistory(), B.runs.getRunHistory(), "one array until it changes");
+  await show(A);
+  assert.deepEqual(B.runs.getRunHistory().map((r) => r.id), ["r1"]);
+});
+
+test("'holes that stopped in ore' keeps its cut-off per project", async () => {
+  const { v, A, Bt, show } = await twoProjects();
+  const props = { assays: [], elements: [{ symbol: "Au" }, { symbol: "Cu" }], units: {}, traces: new Map(), collars: [], survey: [], sel: {}, pBtn: {}, note: {} };
+  v.put(() => React.createElement(B.EndInOre, props));
+  await wait();
+  const input = () => v.root.find((n) => n.props?.["aria-label"] === "Cut-off of the last sample" && n.props.onChange);
+  const element = () => v.root.find((n) => n.type === "select" && n.props["aria-label"] === "Element");
+  input().props.onChange(2);
+  element().props.onChange({ target: { value: "Cu" } });
+  await wait();
+  await show(Bt);
+  assert.equal(input().props.value, "");
+  assert.equal(element().props.value, "Au");
+  await show(A);
+  assert.equal(String(input().props.value), "2");
+  assert.equal(element().props.value, "Cu");
+});
+
+test("the source CRS and the design settings are kept per project, and the design panes are keyed by it", () => {
+  const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  assert.match(src("modules/GeophysicsModule.jsx"), /useKeptState\(shownScope\(\), "geophys\.sourceEpsg", ""\)/);
+  assert.match(src("modules/RasterModule.jsx"), /useKeptState\(shownScope\(\), "raster\.sourceEpsg", ""\)/);
+  assert.match(src("components/DesignLinesPane.jsx"), /shownObject\("designLines\.next"/);
+  assert.match(src("components/DesignLinesPane.jsx"), /shownObject\("designLines\.toTarget"/);
+  assert.match(src("components/DesignStringsPane.jsx"), /shownObject\("designStrings\.draw"/);
+  const viewer = src("modules/ViewerModule.jsx");
+  assert.match(viewer, /<DesignLinesPane key=\{shownScope\(\)\} /);
+  assert.match(viewer, /<DesignStringsPane key=\{shownScope\(\)\} /);
+});

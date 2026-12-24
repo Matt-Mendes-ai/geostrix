@@ -1,18 +1,20 @@
 // TASKS.csv #1142 — the geoML run in progress, kept outside PredictivePanel. The panel held it in its own state, so
 // switching to another pane closed the panel and took the progress bar and the Cancel button with it while the job went on
 // (the add-on runs one at a time and only says so when you start another). Matt killed the app after more than an hour.
-// One run at a time, like the add-on. Pure: no React, no DOM; the panel reads it with useSyncExternalStore.
+// One run at a time, like the add-on. No DOM; the panel reads it with useSyncExternalStore.
+// TASKS.csv #5488 — the runs listed are those of the project on screen; a run is listed where it was started.
+import { keptIn, shownScope } from "./keptState.js";
+const NONE = [];
 let current = null;
-let history = [];
 const listeners = new Set();
 const notify = () => listeners.forEach((fn) => fn());
 
 export const subscribeRun = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const getRun = () => current;
-export const getRunHistory = () => history;
+export const getRunHistory = () => keptIn(shownScope()).get("predictive.runs") || NONE;
 
 export function beginRun(label, controller, message = "", now = Date.now()) {
-  current = { label, progress: 0, message, elapsed: 0, changedAt: now, controller };
+  current = { label, progress: 0, message, elapsed: 0, changedAt: now, controller, scope: shownScope() };
   notify();
   return current;
 }
@@ -24,8 +26,9 @@ export function updateRun(patch, now = Date.now()) {
   notify();
 }
 export function endRun(record = null) {
+  const runs = keptIn(current?.scope ?? shownScope());
   current = null;
-  if (record) history = [record, ...history];
+  if (record) runs.set("predictive.runs", [record, ...(runs.get("predictive.runs") || [])]);
   notify();
 }
 // Cancel, from wherever it is asked (the panel or the status bar). runJob sees the abort on its next poll.

@@ -10,6 +10,7 @@ import { isCancelledError, saveFile } from "../lib/desktop.js"; // TASKS.csv #19
 import { runPfieldsJob } from "../lib/desktopJobs.js"; // TASKS.csv #4712: out of desktop.js, not in the startup bundle
 import { terrainElevationAt } from "../lib/inversion.js"; // TASKS.csv #1985 — Euler solutions under the terrain
 import React, { useEffect, useMemo, useRef, useState } from "react"; // useEffect: #2865
+import { useKeptState, shownScope } from "../lib/keptState.js"; // TASKS.csv #5488
 import { Image, Eye, EyeOff, Trash2, Loader2, Satellite, MapPinned, ScatterChart, SlidersHorizontal, Rainbow, Download, Crosshair, ChevronUp, ChevronDown, Sigma } from "../components/icons.js"; // Chevron*: #2853 // Crosshair: #2657
 import { requestPlanZoom } from "../lib/planZoom.js"; // TASKS.csv #2657
 import SpectralIndexModal from "../components/SpectralIndexModal.jsx"; // TASKS.csv #783
@@ -554,8 +555,7 @@ export default function RasterModule({ embedded = false } = {}) {
   // wrong/absent. Session state, not project state — it describes the file being imported, not the
   // project (same reasoning as the import modal's own Source CRS field).
   // TASKS.csv #2865 — kept for the session: a tab change put it back to 'From the file's own tag' (wrong for a .grd in another zone)
-  const [sourceEpsg, setSourceEpsg] = useState(() => keptSourceEpsg);
-  useEffect(() => { keptSourceEpsg = sourceEpsg; }, [sourceEpsg]);
+  const [sourceEpsg, setSourceEpsg] = useKeptState(shownScope(), "raster.sourceEpsg", ""); // #5488: per project
   // TASKS.csv #2744 (follow-up of #2648) — the Source CRS line says what a local grid does with a file's tag: a grid tied to a CRS brings the
   // file in through its tie (#2587), an untied one takes its numbers as the grid's (it read 'The project CRS — not chosen yet' for both)
   const rasterTie = tieOf(project);
@@ -1003,7 +1003,6 @@ export default function RasterModule({ embedded = false } = {}) {
 }
 
 // TASKS.csv #2865 — the Source CRS of the session (module scope: kept across tab changes, not saved)
-let keptSourceEpsg = "";
 // TASKS.csv #2865 — a raster of the same name over the same extent is already in the project
 const sameRaster = (r, list) => (list || []).some((x) => x.name === r.name && Array.isArray(x.bbox) && Array.isArray(r.bbox) && x.bbox.length === r.bbox.length && x.bbox.every((v, i) => Math.abs(v - r.bbox[i]) < 1e-6));
 // TASKS.csv #4253 (7) — three significant figures as a plain number with separators: toPrecision wrote 54,900 as "5.49e+4"

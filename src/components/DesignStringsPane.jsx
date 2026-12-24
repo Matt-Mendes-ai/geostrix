@@ -8,6 +8,7 @@ import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { shownObject } from "../lib/keptState.js"; // TASKS.csv #5488
 import * as THREE from "three";
 import { PenTool, Download, Upload, X, Trash2, Plus, Box, Maximize2 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
@@ -41,7 +42,6 @@ const COLOURS = ["#1971c2", "#e8590c", "#2f9e44", "#ae3ec9", "#f08c00", "#0c8599
 const m1 = (v) => (Math.round(v * 10) / 10).toLocaleString();
 const num0 = (s) => (s === "" || s == null || !Number.isFinite(Number(s)) ? null : Number(s));
 const big = (v) => new Intl.NumberFormat(undefined, { notation: "compact", maximumSignificantDigits: 3 }).format(v);
-const draw = { target: null, planeZ: "", snap: true, grid: "" }; // #1360 — the drawing settings outlive the pane (this session); target null: not chosen yet (#1905)
 let nextId = 1;
 
 // a number taken when you leave the cell (#1363)
@@ -62,6 +62,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
   // TASKS.csv #2276 — strings were draped 260 m underground on the surface between the cuddies
   const ug = useMemo(() => (terrain ? null : collarsLookUnderground(collars)), [terrain, collars]);
   const groundAt = useMemo(() => (terrain ? (x, y) => terrainGroundAt(terrain, x, y) : ug?.underground ? null : collarGround(collars)), [terrain, collars, ug]);
+  const draw = shownObject("designStrings.draw", () => ({ target: null, planeZ: "", snap: true, grid: "" })); // #1360 — outlive the pane (this session); target null: not chosen yet; #5488: per project
   const [target, setTargetState] = useState(draw.target || (groundAt ? "ground" : "hit"));
   const [planeZ, setPlaneZState] = useState(draw.planeZ);
   const [snap, setSnapState] = useState(draw.snap);

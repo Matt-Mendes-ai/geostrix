@@ -2,7 +2,8 @@
 // Targeting listed them (6 of the 6,031 assayed holes there end with their last Fe sample at or above 55 %, 5 of them at total depth). The
 // holes whose last sample of an element is at or above a typed cut-off (none is chosen for you), the highest first, each with 'Plan a deeper
 // hole here' (Planned holes opens with the end of that sample as the target; deepen it there).
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
+import { useKeptState, shownScope } from "../lib/keptState.js";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { holesEndingAbove } from "../lib/evidenceSources.js";
 import { checkableHoleLengths } from "../lib/dataQC.js";
@@ -12,14 +13,12 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 
 const SHOWN = 12;
 // TASKS.csv #3435 — the element and cut-off outlive the pane, as the overlay's cards and result do (EvidenceOverlayPane keptResult, #2706): a hand-over
-// to Planned holes closed the pane and the list came back empty
-let kept = { symbol: "", cut: "" };
-
+// to Planned holes closed the pane and the list came back empty. #5488: per project
 export default function EndInOreList({ assays, elements, units, traces, collars, survey, onPlanTo, sel, pBtn, note }) {
-  const [symbol, setSymbolState] = useState(() => ((elements || []).some((e) => e.symbol === kept.symbol) ? kept.symbol : elements?.[0]?.symbol || ""));
-  const [cut, setCutState] = useState(() => kept.cut);
-  const setSymbol = (v) => { kept = { ...kept, symbol: v }; setSymbolState(v); };
-  const setCut = (v) => { kept = { ...kept, cut: v }; setCutState(v); };
+  const [kept, setKept] = useKeptState(shownScope(), "endInOre", { symbol: "", cut: "" }); // #5488 — per project
+  const symbol = (elements || []).some((e) => e.symbol === kept.symbol) ? kept.symbol : elements?.[0]?.symbol || "", cut = kept.cut;
+  const setSymbol = (v) => setKept((k) => ({ ...k, symbol: v }));
+  const setCut = (v) => setKept((k) => ({ ...k, cut: v }));
   const lengths = useMemo(() => checkableHoleLengths(collars, survey), [collars, survey]);
   const c = cut === "" ? NaN : Number(cut);
   const list = useMemo(() => {

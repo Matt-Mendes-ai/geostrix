@@ -35,7 +35,7 @@ import { downholeLikeness } from "../lib/downholeLikeness.js"; // TASKS.csv #170
 import AddWebLayerModal from "../components/AddWebLayerModal.jsx";
 const MacrostratModal = retryLazy(() => import("../components/MacrostratModal.jsx")); // TASKS.csv #2005
 import { useStore } from "../lib/store.jsx";
-import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
+import { useKeptState, scopeOf, shownScope } from "../lib/keptState.js"; // TASKS.csv #1174; #4253 (3): the pane and the method button
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a long job delivers only into the project it started in
 import { classifyBreaks, PALETTES, paletteShortName /* #1859 */, paletteColorsHex , colorForVoxelValue, readableValues /* #1422 */, rangeText /* #2402 */, classCountNote /* #1430 */ } from "../lib/layers.js";
 import StopValueInput from "../components/StopValueInput.jsx"; // TASKS.csv #1422
@@ -426,7 +426,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   // same "reproject at import" approach used for collars (ImportMappingModal) and DEM rasters
   // (parseDEMFiles). Shared by both importers since a geologist bringing in mixed-CRS geophysics
   // files one after another would otherwise need to re-type the code for every file.
-  const [geophysSourceEpsg, setGeophysSourceEpsg] = useState(() => keptGeophysSourceEpsg); // TASKS.csv #2871 — kept across a remount
+  const [geophysSourceEpsg, setGeophysSourceEpsg] = useKeptState(shownScope(), "geophys.sourceEpsg", ""); // TASKS.csv #2871 — kept across a remount; #5488: per project
   const [spatialOpen, setSpatialOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   const fileInput = useRef(null);
@@ -2555,7 +2555,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         {/* TASKS.csv #120 — optional source EPSG, shared by the CSV and .xyz importers below. Left
             blank, x/y is assumed to already be in the project's EPSG (unchanged behavior). */}
         <SourceCrsField
-          value={geophysSourceEpsg} onChange={(c) => { const v = c === "" ? "" : String(c); keptGeophysSourceEpsg = v; setGeophysSourceEpsg(v); } /* #2871 */} mineGrid={mineSourceOf(project) /* #2684 */}
+          value={geophysSourceEpsg} onChange={(c) => { const v = c === "" ? "" : String(c); setGeophysSourceEpsg(v); } /* #2871 */} mineGrid={mineSourceOf(project) /* #2684 */}
           defaultText={project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2242: never the placeholder as the project's */ : tr("Same as project — {crs} (longitude/latitude columns: WGS 84)", { crs: crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}` })}
           title={tr("The CRS these points' x/y are in. They are reprojected into the project CRS on import.")}
         />
@@ -3833,7 +3833,6 @@ const OPEN_LEGEND_EVENT = "geostrix-open-voxel-legend";
 let pendingLegend = null; // { id, at }
 // TASKS.csv #2871 (GSC review B23) — the Point survey Source CRS, for the app session: the tab remounts when it is left (changing the project CRS
 // from another tab, say) and the box was back on 'Same as project', so the next longitude / latitude import went in as degrees again
-let keptGeophysSourceEpsg = "";
 function useOpenLegendRequest(model, open) {
   useEffect(() => {
     const id = String(model.id);
