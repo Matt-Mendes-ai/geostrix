@@ -11492,7 +11492,6 @@
   "at or above ({u} {sym})": "en o sobre ({u} {sym})",
   "\"{name}\" is now the project's terrain.": "«{name}» es ahora el terreno del proyecto.",
   "Make it the project's terrain…": "Convertirlo en el terreno del proyecto…",
-  "The project has no terrain: this ground is used for this inversion only.": "El proyecto no tiene terreno: este terreno se usa solo para esta inversión.",
   "The project's terrain (\"{name}\") is kept for everything else.": "El terreno del proyecto («{name}») se conserva para todo lo demás.",
   "Ground from {n} station elevations (the survey's GPS heights, not a DEM): {w} × {h} nodes at {cell} m, blank beyond {blank} m of a station ({zmin} to {zmax} m).": "Terreno de {n} elevaciones de estaciones (las alturas GPS del levantamiento, no un MDE): {w} × {h} nodos a {cell} m, en blanco más allá de {blank} m de una estación ({zmin} a {zmax} m).",
   "Use the project's terrain instead": "Usar en su lugar el terreno del proyecto",
@@ -17517,5 +17516,7 @@
   "Left out, {n} of {total}: {list}.": "Omitidas, {n} de {total}: {list}.",
   "Put them back": "Volver a incluirlas",
   "Put them back and invert again": "Volver a incluirlas e invertir de nuevo",
-  "Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.": "Incertidumbre de {u} {unit}; las lecturas varían {a} {unit}: un modelo vacío ya se ajusta. Redúzcala."
+  "Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.": "Incertidumbre de {u} {unit}; las lecturas varían {a} {unit}: un modelo vacío ya se ajusta. Redúzcala.",
+  "First enter Height above ground (Data step).": "Primero ingrese la Altura sobre el suelo (paso Datos).",
+  "Used for this inversion only.": "Se usa solo para esta inversión."
 }

@@ -11492,7 +11492,6 @@
   "at or above ({u} {sym})": "عند أو فوق ({u} {sym})",
   "\"{name}\" is now the project's terrain.": "أصبح \"{name}\" تضاريس المشروع.",
   "Make it the project's terrain…": "جعله تضاريس المشروع…",
-  "The project has no terrain: this ground is used for this inversion only.": "لا تضاريس في المشروع: يُستخدم هذا السطح لهذا الانعكاس فقط.",
   "The project's terrain (\"{name}\") is kept for everything else.": "تُحفظ تضاريس المشروع (\"{name}\") لكل ما عدا ذلك.",
   "Ground from {n} station elevations (the survey's GPS heights, not a DEM): {w} × {h} nodes at {cell} m, blank beyond {blank} m of a station ({zmin} to {zmax} m).": "سطح من {n} ارتفاع محطة (ارتفاعات GPS الخاصة بالمسح، لا نموذج ارتفاع رقمي): {w} × {h} عقدة بتباعد {cell} م، فارغ أبعد من {blank} م من أي محطة (من {zmin} إلى {zmax} م).",
   "Use the project's terrain instead": "استخدام تضاريس المشروع بدلًا من ذلك",
@@ -17517,5 +17516,7 @@
   "Left out, {n} of {total}: {list}.": "المستبعدة، {n} من {total}: {list}.",
   "Put them back": "إعادتها",
   "Put them back and invert again": "إعادتها وإعادة النمذجة العكسية",
-  "Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.": "عدم اليقين {u} {unit} بينما تتغير القراءات بمقدار {a} {unit}: نموذج فارغ يطابق البيانات أصلًا. خفّضه."
+  "Uncertainty {u} {unit}, readings vary by {a} {unit}: an empty model already fits. Lower it.": "عدم اليقين {u} {unit} بينما تتغير القراءات بمقدار {a} {unit}: نموذج فارغ يطابق البيانات أصلًا. خفّضه.",
+  "First enter Height above ground (Data step).": "أدخل أولًا الارتفاع فوق الأرض (خطوة البيانات).",
+  "Used for this inversion only.": "يُستخدم لهذا الانعكاس فقط."
 }

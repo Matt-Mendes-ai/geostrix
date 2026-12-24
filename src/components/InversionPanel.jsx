@@ -197,7 +197,13 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const coverage = useMemo(() => (terrain && rows.length ? stationCoverage(rows, (x, y) => terrainElevationAt(terrain, x, y)) : null), [terrain, rows]);
   const covered = coverageCount(coverage, plan);
   const [groundNote, setGroundNote] = useState(null);
+  // TASKS.csv #5603 — z is the sensor and the ground comes from the stations: the ground is the sensor less its height, so the height is asked for (the
+  // ground was built AT the sensor, clearance 0.0 m, and every station refused; a gravity station may sit on its ground). A ground built for another height or meaning of z goes
+  const lowTerrain = !terrain || (coverage && coverage.pct < 90), ownGroundShown = !!runGround && runGround.survey === activeSurvey;
+  const needsHeight = method === "mag" && zMode === "sensor" && !planned.on && (lowTerrain || ownGroundShown);
+  const dropGround = () => { if (runGround) { setRunGround(null); setGroundNote(null); } };
   const groundFromStations = () => {
+    if (needsHeight && !(num(sensorHeight) > 0)) { setGroundNote(tr("First enter Height above ground (Data step).")); return; }
     try {
       const sh = zMode === "ground" ? 0 : num(sensorHeight) > 0 ? num(sensorHeight) : 0;
       const t = terrainFromSurveyElevations(rows, { sensorHeight: sh });
@@ -207,7 +213,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
       setRunGround({ survey: activeSurvey, t: { name, bbox: t.bbox, gridW: t.gridW, gridH: t.gridH, elevations: t.elevations, noDataMask: t.noDataMask, source: { kind: "survey station elevations", survey: activeSurvey, ...t.stats } }, stats: t.stats });
       setGroundNote(tr("Ground from {n} station elevations: {w} × {h} nodes at {cell} m, blank beyond {blank} m ({zmin} to {zmax} m).", { n: t.stats.stations.toLocaleString(), w: t.gridW, h: t.gridH, cell: +t.stats.cellM.toFixed(1), blank: Number.isFinite(t.stats.blankM) ? Math.round(t.stats.blankM) : "—", zmin: Math.round(t.stats.zmin), zmax: Math.round(t.stats.zmax) })
         + (t.stats.outliers ? " " + tr("{n} station(s) over {m} m off their neighbours' elevations (up to {max} m): left out of the ground.", { n: t.stats.outliers.toLocaleString(), m: Math.round(t.stats.outlierThresholdM), max: Math.round(t.stats.outlierMaxM) }) : "") // #4139
-        + " " + (projectTerrain ? tr("The project's terrain (\"{name}\") is kept for everything else.", { name: projectTerrain.name || tr("loaded") }) : tr("The project has no terrain: this ground is used for this inversion only.")));
+        + " " + (projectTerrain ? tr("The project's terrain (\"{name}\") is kept for everything else.", { name: projectTerrain.name || tr("loaded") }) : tr("Used for this inversion only.")));
     } catch (e) { setGroundNote(e.message); }
   };
   // #2638 — the old behaviour, now a choice: the station ground as the project's terrain (asks before replacing one)
@@ -627,10 +633,10 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                 )}
                 <div role="radiogroup" aria-label={tr("What the station z values are")} style={{ marginTop: 6 }}>
                   <div style={small}>{tr("Station heights:")}</div>
-                  <label style={{ ...row, marginTop: 2, cursor: "pointer" }}><input type="radio" name="inv-z" checked={zMode === "sensor"} onChange={() => setZMode("sensor")} />{" "}{tr("z column is the sensor elevation")}</label>
-                  <label style={{ ...row, marginTop: 2, cursor: "pointer" }} title={tr("A ground survey: the z column is the ground at each station (GPS or surveyed), and the sensor sits a set height above it.")}><input type="radio" name="inv-z" checked={zMode === "ground"} onChange={() => setZMode("ground")} />{" "}{tr("z column is the ground; add the sensor height")}</label>{/* #1969 */}
+                  <label style={{ ...row, marginTop: 2, cursor: "pointer" }}><input type="radio" name="inv-z" checked={zMode === "sensor"} onChange={() => { setZMode("sensor"); dropGround(); }} />{" "}{tr("z column is the sensor elevation")}</label>
+                  <label style={{ ...row, marginTop: 2, cursor: "pointer" }} title={tr("A ground survey: the z column is the ground at each station (GPS or surveyed), and the sensor sits a set height above it.")}><input type="radio" name="inv-z" checked={zMode === "ground"} onChange={() => { setZMode("ground"); dropGround(); }} />{" "}{tr("z column is the ground; add the sensor height")}</label>{/* #1969 */}
                   <label style={{ ...row, marginTop: 2, cursor: "pointer" }}><input type="radio" name="inv-z" checked={zMode === "drape"} onChange={() => setZMode("drape")} />{" "}{tr("Sensor is a fixed height above terrain")}</label>
-                  {(zMode === "drape" || zMode === "ground") && <div style={row}><span style={lbl}>{tr("Height above ground")}</span><NumberInput allowEmpty min={0} value={sensorHeight} onChange={(v) => setSensorHeight((v == null ? "" : String(v)))} style={inp} /> m</div>}
+                  {(zMode === "drape" || zMode === "ground" || needsHeight) && <div style={row}><span style={lbl}>{tr("Height above ground")}</span><NumberInput allowEmpty min={0} value={sensorHeight} onChange={(v) => { setSensorHeight((v == null ? "" : String(v))); if (zMode === "sensor") dropGround(); }} style={inp} /> m</div>}
                   {/* TASKS.csv #369 — GPS heights are usually ellipsoidal; SRTM/most DEMs are geoid (EGM96) based. */}
                   {(zMode === "sensor" || zMode === "ground") && (
                     <div style={row} title={tr("SRTM and most DEMs give heights above the geoid (EGM96); raw GPS heights are above the ellipsoid, 15-20 m different in northwest BC.")}>
@@ -680,7 +686,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   {terrain
                     ? (covered && <span style={{ color: covered.outside > 0.1 * covered.total ? "var(--color-warn-text)" : "var(--color-text-secondary)" }}>{covered.outside === 0 ? tr("The terrain covers every station.") : tr("{n} of {total} stations are outside the terrain and would be left out.", { n: covered.outside.toLocaleString(), total: covered.total.toLocaleString() }) /* #2247; #4104: 'every' only when none is outside, and the plan's own count */}</span>)
                     : <span style={{ color: "var(--color-warn-text)" }}>{tr("No terrain yet: an inversion needs one to know which cells are underground.")}</span>}
-                  {(!terrain || (coverage && coverage.pct < 90)) && !(runGround && runGround.survey === activeSurvey) && <div><button className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0 }} onClick={groundFromStations}>{tr("Ground from the stations' own elevations…")}</button></div>}
+                  {lowTerrain && !ownGroundShown && <div><button className="gs-btn gs-btn--block" style={{ marginTop: 4, marginBottom: 0 }} onClick={groundFromStations}>{tr("Ground from the stations' own elevations…")}</button></div>}
                   {runGround && runGround.survey === activeSurvey && ( /* #2638 */
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
                       {projectTerrain && <button className="gs-btn gs-btn--sm" onClick={() => { setRunGround(null); setGroundNote(null); }}>{tr("Use the project's terrain instead")}</button>}
