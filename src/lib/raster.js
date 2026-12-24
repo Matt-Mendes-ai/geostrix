@@ -399,6 +399,9 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
   const read0 = fnRead ? null : gridRead ? [shrinkBand(gridRead[0], rw, rh, outW, outH, (v) => !Number.isFinite(v) || (noData0 !== null && v === noData0))] : await readBands({ width: outW, height: outH, ...sel }); // #561
   const sourceBands = fnRead ? fnRead.length : read0.length;
   const made = bandFn ? bandFn(fnRead || read0, isNoData0) : null;
+  // TASKS.csv #5638 — a band function may make several bands from the one read, { products: [a, b] }: each becomes a raster of its own,
+  // answered as { products }; finish() turns what the function made into one of them
+  const finish = async (made) => {
   // TASKS.csv #4826 — a band function may make a picture, { rgba: [r, g, b, alpha] } (a class map, a composite): thinned to the texture by the
   // nearest pixel (class colours are never averaged), its alpha kept, and no value grid
   const picture = made?.rgba || null;
@@ -491,6 +494,11 @@ export async function parseGeoTIFF(file, { bandFn = null, samples = null, maxSid
     grid, // #326
     ...(singleBandStretch ? { stretch: { mode: singleBandStretch.mode, lo: singleBandStretch.lo, hi: singleBandStretch.hi } } : {}), // #708 — what the colours mean
   };
+  };
+  if (!made?.products) return finish(made);
+  const products = [];
+  for (const one of made.products) products.push(await finish(one));
+  return { products };
 }
 
 // TASKS.csv #77 — SRTM/DEM import. Deliberately GeoTIFF-only for now (SRTM is commonly distributed
@@ -1066,10 +1074,10 @@ export function gridShiftOf(grid, bbox, srcEpsg, dstEpsg) {
   const tol = 0.05 * Math.min(Math.abs(grid.dx), Math.abs(grid.dy));
   return d.every(([a, b]) => Math.hypot(a - mx, b - my) <= tol) ? { dx: mx, dy: my } : null;
 }
-export async function buildRasterImport(file, { epsg, defaultElevation, sourceEpsg, chooseProjectEpsg, bandFn = null, samples = null, name = null, keepDetail = false, worldFile = null, tie = null, collarZ = null, mineSource = null, sideCrs = null } = {}) { // samples: #807; keepDetail: #838; worldFile: #1855; tie: #2587; collarZ: #2129; sideCrs: #2830
+export async function buildRasterImport(file, { parsed: ready = null /* #5638 — already read (parseGeoTIFF's result) */, epsg, defaultElevation, sourceEpsg, chooseProjectEpsg, bandFn = null, samples = null, name = null, keepDetail = false, worldFile = null, tie = null, collarZ = null, mineSource = null, sideCrs = null } = {}) { // samples: #807; keepDetail: #838; worldFile: #1855; tie: #2587; collarZ: #2129; sideCrs: #2830
   const isGxf = /\.gxf$/i.test(file.name), isGrd = /\.grd$/i.test(file.name), isErs = /\.ers$/i.test(file.name); // isGrd: #1347; isErs: #4066
   const maxSide = keepDetail ? FULL_DETAIL_SIZE : MAX_TEXTURE_SIZE;
-  const parsed = isGxf || isGrd || isErs ? await parseGridFileOffThread(file, isGxf ? "gxf" : isErs ? "ers" : "grd") : bandFn ? await parseGeoTIFF(file, { bandFn, samples, maxSide, worldFile }) : await parseGeoTiffOffThread(file, { samples, maxSide, worldFile }); // bandFn: #783; samples: #807; off the UI thread: #3142 (.gxf / .grd), #3188 (GeoTIFF)
+  const parsed = ready ? ready : isGxf || isGrd || isErs ? await parseGridFileOffThread(file, isGxf ? "gxf" : isErs ? "ers" : "grd") : bandFn ? await parseGeoTIFF(file, { bandFn, samples, maxSide, worldFile }) : await parseGeoTiffOffThread(file, { samples, maxSide, worldFile }); // bandFn: #783; samples: #807; off the UI thread: #3142 (.gxf / .grd), #3188 (GeoTIFF)
   if (name) parsed.name = name;
   let bbox = parsed.bbox;
   let dataUrl = parsed.dataUrl;
