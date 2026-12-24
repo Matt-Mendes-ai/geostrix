@@ -61,7 +61,7 @@ export function recoveryDamage(data) {
 // -> null (no copy) | { unread } (there is one, or may be: it could not be read or moved aside, and is left as it is) |
 // { unreadable } (moved aside, at that path) | { data, projectName, otherTabs, ... } (to offer: `data` is set)
 export async function readRecovery() {
-  const unread = (error) => ({ unread: tr("Recovery copy kept, not read: autosave off until restart. {error}", { error }) });
+  const unread = (error) => ({ unread: tr("Recovery copy kept, not read: autosave off until restart. {error}", { error }), said: tr("Autosave paused") }); // said: #5663, what the status shows
   // TASKS.csv #341 / #475 / #4645 — a copy that cannot be used is moved aside and said, never written over
   const aside = async () => { const q = await autosaveQuarantine(); return q.ok ? { unreadable: q.unreadable } : q.error ? unread(q.error) : null; };
   // TASKS.csv #5545 — the copies are tried newest first until one can be offered. The autosave itself, found unusable, is moved aside before another copy's work is written over it

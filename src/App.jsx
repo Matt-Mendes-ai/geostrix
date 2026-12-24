@@ -876,7 +876,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   // TASKS.csv #3190 — while AI App Access is on, the bar says so (and which AI app is connected); a click opens the window with its Stop button
   const [ai, setAi] = useState(null);
   useEffect(() => { let live = true; mcpStatus().then((s) => { if (live) setAi(s); }); const off = onMcpStatus((s) => live && setAi(s)); return () => { live = false; off(); }; }, []);
-  const { project, collars, desurveyMethod, setDesurveyMethod, activeTabId, runningJobs, dropJobs } = useStore();
+  const { project, collars, desurveyMethod, setDesurveyMethod, activeTabId, runningJobs, dropJobs, autosaveHeld /* #5663 */ } = useStore();
   // TASKS.csv #3619 (Fireweed rehearsal) — autosave worked and survived a kill, but nothing on screen said it ran: the time of the last one beside the project name (store.jsx announces it)
   const [autosavedAt, setAutosavedAt] = useState(null);
   const [autosaveError, setAutosaveError] = useState(null); // TASKS.csv #4646 — the last recovery write failed (the OS's words)
@@ -906,7 +906,7 @@ function StatusBar({ onEpsg, pyStatus, updater, onHelp, onPython, onAiAccess, wo
   return (
     <div className="ge-status">
       <span className="ge-status-name" title={project.name || undefined}>{!project.name || project.name === "Untitled project" ? tr("Untitled project") : project.name}</span>{/* #1448; the class: #3661 */}
-      {autosaveError != null && <span role="status" data-autosave-failed="" title={autosaveError} style={{ color: "var(--color-warn-text)" }}>{tr("Autosave failed")}</span>}{/* #4646 */}
+      {(autosaveHeld || autosaveError != null) && <span role="status" data-autosave-failed="" title={autosaveHeld?.unread ?? autosaveError} style={{ color: "var(--color-warn-text)" }}>{autosaveHeld?.said || tr("Autosave failed")}</span>}{/* #4646, #5663 */}
       {autosavedAt && <span title={tr("Save the project to keep it: the work was copied for recovery at {time}, offered back after a crash.", { time: new Date(autosavedAt).toLocaleTimeString() })} style={{ color: "var(--color-text-muted)" }}>{tr("Autosaved {time}", { time: new Date(autosavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })}</span> /* TASKS.csv #3619 */}
       {project.dataCredit && <span className="ge-credit" title={project.dataCredit}>{project.dataCredit}</span> /* TASKS.csv #3527 — the data owner's credit stays on the open project (saved with it), not only in the notice that opens the sample */}
       {/* TASKS.csv #5442 — the readouts share one box, so a narrow window clips them and not the text size and language lists at the end */}

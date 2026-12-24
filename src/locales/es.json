@@ -16498,6 +16498,7 @@
   "Unreadable, left out: {list}.": "Ilegible, se omite: {list}.",
   "Original kept: {path}": "Original conservado: {path}",
   "Autosave failed": "Falló el autoguardado",
+  "Autosave paused": "Autoguardado en pausa",
   "This is from a newer GeoStrix: saving here permanently drops what it added. Save anyway?": "Esto viene de un GeoStrix más nuevo: guardar aquí borra para siempre lo que añadió. ¿Guardar de todos modos?",
   "Save under another name to keep the original. Wrong form, left out: {list}.": "Guarde con otro nombre para conservar el original. Forma incorrecta, se omitió: {list}.",
   "{file} is open in another tab: not saved.": "{file} está abierto en otra pestaña: no se guardó.",

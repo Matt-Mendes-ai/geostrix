@@ -1890,6 +1890,7 @@ export function StoreProvider({ children }) {
   // was moved into tabs automatically.
   const heldAutosaveRef = useRef(null);
   const [recoveryStashed, setRecoveryStashed] = useState(null);
+  const [autosaveHeld, setAutosaveHeld] = useState(null); // TASKS.csv #5663 — why autosave is off for the session: kept here, over the remount of <App> a language change makes
   const recoveryRef = useRef(null); // lib/saveLazy.js: there once checkAutosave has a copy to offer (lib/recoveryRestore.js)
   // TASKS.csv #341 — references of what was last written; an unchanged project is not re-serialised
   // every 60 s (the old tick stringified rasters/terrain/surfaces every minute regardless).
@@ -1975,7 +1976,7 @@ export function StoreProvider({ children }) {
     autosaveHoldRef.current = true; // #340 / #4642 — from the first read until the user answers, nothing writes over or removes the copy
     let found; // lib/recoveryRead.js, loaded on use (#476). A copy that was not read is not written over: the hold stays, and it is said
     try { found = await (recoveryRef.current = await saveLazy()).readRecovery(); } catch (err) { found = { unread: err.message }; }
-    if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); return null; }
+    if (found?.unread) { sayAutosave({ at: null, failed: true, error: found.unread }); setAutosaveHeld(found); return null; }
     if (found?.data) heldAutosaveRef.current = found.data; // #465
     else autosaveHoldRef.current = false;
     return found;
@@ -2438,7 +2439,7 @@ export function StoreProvider({ children }) {
     layoutPrintRequest, requestLayoutPrint, // TASKS.csv #908
     newProject, saveProject, openProject,
     workspaceTabs, activeTabId, activeTabDirty, switchToTab, newWorkspaceTab, closeWorkspaceTab, saveAllForClose, projectLoading, whenProjectLoaded /* #3931 */,
-    checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, // #465
+    checkAutosave, restoreAutosave, discardAutosave, recoveryStashed, autosaveHeld, // #465, #5663
     saveChoice, answerSaveChoice, // #3638 — the 'save over the recovered file?' question App draws
     getProjectToken, isSameProject, addVoxelModelToTab, // #466
     startBatch, // #5436
