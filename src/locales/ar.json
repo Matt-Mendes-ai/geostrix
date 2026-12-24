@@ -1549,6 +1549,7 @@
   "Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.": "سمت المسح {azimuth}° خارج 0–360° @ {depth} م.",
   "Survey dip {dip}° is outside -90–90° @ {depth}m.": "ميل المسح {dip}° خارج -90–90° @ {depth} م.",
   "Two survey stations at the same depth ({depth}m) — only one will be used.": "محطتا مسح بالعمق نفسه ({depth} م) — ستُستخدم واحدة فقط.",
+  "Two survey stations at {depth}m: {used} used, not {other}.": "محطتان عند {depth}م: تُستخدم {used}، لا {other}.",
   ", rated over 10 m": "، مقيّم على 10 م",
   "No survey rows and no collar azimuth/dip — this hole cannot be traced, so it and every interval, assay and pick on it are missing from the 3D view, sections and models.": "لا صفوف مسح ولا سمت/ميل للفوهة — لا يمكن رسم مسار هذا الثقب، فيغيب هو وكل فترة وتحليل وقياس عليه من العرض ثلاثي الأبعاد والمقاطع والنماذج.",
   "No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.": "لا صفوف مسح ولا طول ثقب — رُسم كثقب مستقيم بطول مفترض 300 م. أضف عمق نهاية الثقب إلى ملف الفوهات.",

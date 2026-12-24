@@ -1549,6 +1549,7 @@
   "Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.": "El azimut del survey {azimuth}° está fuera de 0–360° @ {depth} m.",
   "Survey dip {dip}° is outside -90–90° @ {depth}m.": "La inclinación del survey {dip}° está fuera de -90–90° @ {depth} m.",
   "Two survey stations at the same depth ({depth}m) — only one will be used.": "Dos estaciones de survey a la misma profundidad ({depth} m) — solo se usará una.",
+  "Two survey stations at {depth}m: {used} used, not {other}.": "Dos estaciones a {depth}m: se usa {used}, no {other}.",
   ", rated over 10 m": ", calculado sobre 10 m",
   "No survey rows and no collar azimuth/dip — this hole cannot be traced, so it and every interval, assay and pick on it are missing from the 3D view, sections and models.": "Sin filas de survey y sin azimut/inclinación de collar — este sondaje no se puede trazar, así que él y todos sus intervalos, ensayes y picks faltan en la vista 3D, las secciones y los modelos.",
   "No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.": "Sin filas de survey y sin largo de sondaje — se dibuja como un sondaje recto de 300 m SUPUESTOS. Agregue la profundidad final al archivo de collares.",

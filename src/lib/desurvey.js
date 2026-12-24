@@ -195,10 +195,43 @@ export function stationLeftOut(s) {
   // TASKS.csv #5560 — a negative depth too: the trace started there, so depth 0 sat that far down the hole
   return !(Number.isFinite(depth) && depth >= 0) || !Number.isFinite(dip) || (Math.abs(dip) !== 90 && !Number.isFinite(surveyNum(s?.azimuth)));
 }
-function usableStations(survey) {
+// TASKS.csv #5561 (Codex drillholes review DH02) — two stations at one depth: the path followed the order of the rows. Equal attitudes are
+// one station; of different ones, the closest in direction to the station at the nearest other depth that has one attitude (deeper first,
+// else shallower), else to the collar; a tie: the steeper dip, then the smaller azimuth. stations: usable, sorted by depth
+// -> { stations (one per depth), picks: [{ depth, used, others }] for the depths that held different ones }
+export function oneStationPerDepth(stations, collar) {
+  const depth = (s) => surveyNum(s.depth);
+  if (!stations.some((s, i) => i && depth(s) === depth(stations[i - 1]))) return { stations, picks: [] };
+  const az = (s) => { const a = surveyNum(s.azimuth); return Number.isFinite(a) ? ((a % 360) + 360) % 360 : Infinity; };
+  const dir = (s) => dirNET(90 - surveyNum(s.dip), Number.isFinite(az(s)) ? az(s) : 0);
+  const steeper = (p, q) => Math.abs(surveyNum(q.dip)) - Math.abs(surveyNum(p.dip)) || surveyNum(q.dip) - surveyNum(p.dip) || az(p) - az(q) || 0;
+  const groups = [];
+  for (const s of stations) {
+    if (groups.length && depth(groups.at(-1)[0]) === depth(s)) groups.at(-1).push(s);
+    else groups.push([s]);
+  }
+  // each depth's different attitudes, in an order that does not follow the rows'
+  const kinds = groups.map((g) => [...g].sort(steeper).filter((s, i, all) => !all.slice(0, i).some((t) => sameAttitude(t, s))));
+  const collarDir = collar && !stationLeftOut({ depth: 0, dip: collar.dip, azimuth: collar.azimuth }) ? dir(collar) : null;
+  const picks = [];
+  const out = kinds.map((k, i) => {
+    if (k.length === 1) return k[0];
+    let ref = null;
+    for (let j = i + 1; j < kinds.length && !ref; j++) if (kinds[j].length === 1) ref = dir(kinds[j][0]);
+    for (let j = i - 1; j >= 0 && !ref; j--) if (kinds[j].length === 1) ref = dir(kinds[j][0]);
+    ref ||= collarDir;
+    const near = (s) => { const v = dir(s); return v.n * ref.n + v.e * ref.e + v.d * ref.d; };
+    const used = ref ? k.reduce((best, s) => (near(s) > near(best) + 1e-9 ? s : best)) : k[0];
+    picks.push({ depth: depth(used), used, others: k.filter((s) => s !== used) });
+    return used;
+  });
+  return { stations: out, picks };
+}
+function usableStations(survey, collar) {
   const out = [];
   let az = 0;
-  for (const s of [...(survey || [])].filter((r) => !stationLeftOut(r)).sort((p, q) => surveyNum(p.depth) - surveyNum(q.depth))) {
+  const sorted = [...(survey || [])].filter((r) => !stationLeftOut(r)).sort((p, q) => surveyNum(p.depth) - surveyNum(q.depth));
+  for (const s of oneStationPerDepth(sorted, collar).stations) {
     const a = surveyNum(s.azimuth);
     if (Number.isFinite(a)) az = a;
     out.push(Number.isFinite(a) && s.depth === surveyNum(s.depth) && s.dip === surveyNum(s.dip) ? s : { ...s, depth: surveyNum(s.depth), azimuth: az, dip: surveyNum(s.dip) });
@@ -207,7 +240,7 @@ function usableStations(survey) {
 }
 
 function stationsWithInclination(collar, survey, assumeVertical = false) {
-  let stations = usableStations(survey); // #4727 — stations with a usable attitude only
+  let stations = usableStations(survey, collar); // #4727 — stations with a usable attitude only
   if (!stations.length) {
     const assumed = holeAttitudeAssumed(collar, stations);
     if (assumed && !assumeVertical) return [];

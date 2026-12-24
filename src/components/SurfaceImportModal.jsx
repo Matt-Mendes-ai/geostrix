@@ -8,7 +8,7 @@ import { useStore } from "../lib/store.jsx"; // TASKS.csv #615
 import React, { useMemo, useRef, useState } from "react"; // useRef: #1670; useMemo: #2728
 import { X } from "./icons.js";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
-import { inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, surfaceAttrLeftOut, SURFACE_ATTR_MAX_DISTINCT, oxideOfHeader, keepsOxide } from "../lib/geochem.js"; // left out: #2728; basis: #2627
+import { inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, surfaceAttrLeftOut, SURFACE_ATTR_MAX_DISTINCT, oxideOfHeader, keepsOxide, LOI } from "../lib/geochem.js"; // left out: #2728; basis: #2627
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import SourceCrsField from "./SourceCrsField.jsx"; // TASKS.csv #600
 import { crsName } from "../lib/reproject.js";
@@ -22,6 +22,8 @@ import { needsUnit, unitsNeeded, repointed, ounceOptions } from "../lib/assayCel
 import { unitHint } from "./AssayImportUnitHint.js";
 import QcLabelAsk from "./QcLabelAsk.jsx";
 import { unknownSampleTypes } from "../lib/assayQcColumns.js";
+import { judgeColumn } from "../lib/suspectGrades.js"; // TASKS.csv #5568
+import SuspectAsk, { codesHint } from "./SuspectAsk.jsx";
 
 // TASKS.csv #845 — every stream program (Matt: "Do all stream programs"): moss mats, heavy-mineral concentrates, BLEG and
 // stream waters are different measurements from active sediment and are kept as their own media (never ranked together)
@@ -43,6 +45,14 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   // TASKS.csv #2728 — the columns that will not be kept as sample attributes (too many different values), named before the import
   const leftOut = useMemo(() => surfaceAttrLeftOut(modal.headers, modal.allRows, modal.mapping, modal.elements, modal.attrExclude), [modal.headers, modal.allRows, modal.mapping, modal.elements, modal.attrExclude]);
   const unknownLabels = useMemo(() => (modal.mapping.qcType ? unknownSampleTypes((modal.allRows || []).map((r) => r[modal.mapping.qcType])) : []), [modal.allRows, modal.mapping.qcType]);
+  // TASKS.csv #5568 — codes such as 9999: asked as the assay import does (#5531); each column judged once per file
+  const judged = useMemo(() => new Map(), [modal.allRows]);
+  const suspects = modal.elements.filter((e) => e.checked && e.symbol !== LOI).flatMap((e) => {
+    let j = judged.get(e.header);
+    if (!j) judged.set(e.header, (j = judgeColumn(modal.allRows || [], e.header)));
+    return j.found.length ? [{ name: e.header, found: j.found }] : [];
+  });
+  const askSuspects = suspects.length > 0 && !modal.suspectMode;
   const [addSymbol, setAddSymbol] = useState("");
   const [addHeader, setAddHeader] = useState("");
 
@@ -77,9 +87,9 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   // the Elements step (a conversion over 100 %) is said on the others in one line, with the way there. The long explanations are in the Help card
   const unmapped = required.filter(([key]) => !modal.mapping[key]).map(([, lbl]) => lbl);
   const needUnit = unitsNeeded(modal.elements); // #4673
-  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y || needUnit.length > 0 /* TASKS.csv #847 — Z is optional since #606 */ };
-  const mapHint = unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : "";
-  const looksLine = () => (svOver.length > 0 || pctAsPpm.length > 0) && ( // #4309
+  const importPrimary = { label: tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }), onClick: onCommit, disabled: !modal.mapping.x || !modal.mapping.y || needUnit.length > 0 || askSuspects /* TASKS.csv #847 — Z is optional since #606 */ };
+  const mapHint = unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : needUnit.length > 0 ? unitHint(needUnit) : askSuspects && at === 2 ? codesHint() : "";
+  const looksLine = () => (svOver.length > 0 || pctAsPpm.length > 0 || askSuspects) && ( // #4309
     <div role="status" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "0 0 10px" }}>
       <span style={{ flex: 1 }}>{tr("One thing needs a look before you import.")}</span>
       <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(2)}>{tr("Elements")}</button>
@@ -195,6 +205,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
           <div role="alert" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-danger-text)", margin: "0 0 6px", lineHeight: 1.45 }}>{tr("Converting {list} would put readings over 100 %: set their unit to the one the column is in, or Import will refuse them.", { list: svOver.map((b) => `${b.header} (${b.unit})`).join(", ") })}</div>
         )}
         <AssayImportPercentNote list={pctAsPpm} onUse={(syms) => setUnits(syms, "ppm")} />
+        <SuspectAsk suspects={suspects} value={modal.suspectMode} onChange={(v) => onChange({ ...modal, suspectMode: v })} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", margin: "0 0 6px" }} />
         <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 280, overflowY: "auto", padding: 4, border: "1px solid var(--color-border)", borderRadius: 6 }}>
           {modal.elements.map((e) => (
             <div key={e.symbol} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", background: e.checked ? "var(--color-bg-subtle)" : "transparent", borderRadius: 5 }}>

@@ -6,6 +6,7 @@ import { conversionsOver100 } from "../lib/assayReimport.js"; // TASKS.csv #3217
 import { isElementColumn, inferUnit, ELEMENT_SYMBOLS, UNIT_ONLY_SYMBOLS, unitAssumed, repeatColumns, numberedRepeatCandidates, oxideOfHeader, keepsOxide, importStoreUnit, oxidesOver100, LOI } from "../lib/geochem.js"; // LOI: #2887; // importStoreUnit, oxidesOver100: #2490 // numberedRepeatCandidates: #2350 // repeatColumns: #2194; oxide basis: #2487
 import { scanAssayColumns, negativeSummary, zeroCount, blankCount } from "../lib/assayColumnScan.js"; // TASKS.csv #2164
 import { suspectSummary } from "../lib/suspectGrades.js"; // TASKS.csv #5531
+import SuspectAsk, { codesHint } from "./SuspectAsk.jsx";
 import StepDialog from "./StepDialog.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5285 — the QC columns are the Columns step's Advanced slot (#5214) // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -145,7 +146,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   const importLabel = modal.busy ? tr("Importing…") : !scan && (modal.allRows || []).length > 0 ? tr("Checking the values… {pct}%", { pct: Math.round(scanPct * 100) }) /* TASKS.csv #3072 — why it waits, on the button */ : tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }); // busy: #583
   const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */ || units.mode === "ask" || askSuspects /* #5531 */, attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
   // TASKS.csv #2037 / #2183 — why Import waits, said under the step (seen)
-  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : askSuspects && at === 2 ? tr("Answer about codes.") : "") : "";
+  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : askSuspects && at === 2 ? codesHint() : "") : "";
   const elementLooks = modal.elements.filter((e) => e.unitFromValues && !e.unitChosen && e.header === e.mainHeader).length + (pctAsPpm.length > 0) + (ppmAsPpb.length > 0) + (over100.length > 0) + (needUnit.length > 0);
   const valueLooks = (negatives.overAny > 0) + (negatives.codes > 0) + (zeros > 0) + (blanks > 0) + (clashOver.length > 0) + askSuspects;
   const looksLine = (here) => {
@@ -399,15 +400,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
         )}
         {(negatives.codes > 0 || negatives.sentinels > 0 || negatives.overAny > 0 || unitClashes.length > 0 || blanks > 0 || zeros > 0 || suspects.length > 0) && (
           <div style={{ padding: "10px 16px", borderTop: "1px solid var(--color-border)", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", flexDirection: "column", gap: 6 }}>
-            {suspects.length > 0 && ( /* TASKS.csv #5531 */
-              <div role="group">
-                <div style={{ color: "var(--color-text)", marginBottom: 4 }}>{tr("Codes? {list}", { list: suspects.slice(0, 6).map((s) => `${s.name}: ${s.found.slice(0, 3).map(([v, n]) => `${v} ×${n}`).join(", ")}`).join("; ") })}</div>
-                {[["missing", tr("Not assayed")], ["over", tr("Over range")], ["real", tr("Real values")]].map(([value, label]) => (
-                  <label key={value} style={{ display: "inline-flex", gap: 6, alignItems: "center", cursor: "pointer", marginRight: 14 }}>
-                    <input type="radio" name="suspectmode" checked={modal.suspectMode === value} onChange={() => onChange({ ...modal, suspectMode: value })} />{label}</label>
-                ))}
-              </div>
-            )}
+            <SuspectAsk suspects={suspects} value={modal.suspectMode} onChange={(v) => onChange({ ...modal, suspectMode: v })} />{/* TASKS.csv #5531 */}
             {negatives.overAny > 0 && ( /* TASKS.csv #1648 */
               <label style={{ display: "flex", gap: 6, alignItems: "flex-start", cursor: "pointer", color: "var(--color-text)" }}>
                 <input type="checkbox" checked={modal.overLimitCodes !== false} onChange={(e) => onChange({ ...modal, overLimitCodes: e.target.checked })} style={{ marginTop: 2 }} />

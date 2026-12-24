@@ -20,13 +20,14 @@ import { terrainGroundAt } from "./viewer/geomath.js"; // TASKS.csv #558; #927 �
 import { didYouMean } from "./holeIds.js"; // TASKS.csv #541 (own module: dataQC stays out of the startup bundle)
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
-import { surveyAzimuthDipAt, stationLeftOut } from "./desurvey.js"; // TASKS.csv #1109; stationLeftOut: #4727
+import { surveyAzimuthDipAt, stationLeftOut, oneStationPerDepth, sameAttitude as oneAttitude } from "./desurvey.js"; // TASKS.csv #1109; stationLeftOut: #4727
 import { reorientAlphaBetaPicks } from "./coreOrientation.js"; // TASKS.csv #4725
 import { surveyMethodByHole } from "./surveyMethod.js"; // TASKS.csv #2494
 import { surveyGapFinder } from "./surveyGaps.js"; // TASKS.csv #3730
 import { coverageInfos } from "./dataQcCoverage.js"; // TASKS.csv #2493
 import { surveyIdsWithoutCollar, holeRows, noCollarText } from "./surveyCollarCheck.js"; // TASKS.csv #4163
 import { belowDetectionInfos } from "./dataQcBelowDetection.js"; // TASKS.csv #4153
+import { qcList, withAll } from "./qcList.js"; // TASKS.csv #5567
 import { suspectElevationIds } from "./collarElevationTrust.js"; // TASKS.csv #3004 / #2896
 import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TASKS.csv #3882 follow-up
 import { collarsToCompare } from "./collarGround.js"; // TASKS.csv #5457
@@ -68,8 +69,8 @@ const clampSeverityIcon = { error: "🔴", warning: "🟡", info: "🔵" };
 
 // TASKS.csv #2335 — an inclined hole surveyed at the collar only is warned about when longer than this (its unsurveyed path can wander far)
 const COLLAR_ONLY_LONG_M = 150;
-function pushIssue(issues, severity, category, holeId, message) {
-  issues.push({ severity, category, holeId: holeId || null, message });
+function pushIssue(issues, severity, category, holeId, message, ...lists) { // lists: the ones qcList wrote into the message (#5567)
+  issues.push(withAll({ severity, category, holeId: holeId || null, message }, ...lists));
 }
 
 // ---- Collars ----
@@ -87,7 +88,7 @@ function validateCollars(collars, survey = []) { // survey: #2186
     // Azimuth/dip are optional on a collar (only used as a straight-hole fallback when no survey
     // exists for this hole) — checked properly in validateSurveyAndTrajectory below, where the
     // fallback actually gets applied, not here.
-    if (c.azimuth != null && Number.isFinite(c.azimuth) && (c.azimuth < 0 || c.azimuth >= 360)) {
+    if (c.azimuth != null && Number.isFinite(c.azimuth) && (c.azimuth < 0 || c.azimuth > 360 /* #5567: 360 is north */)) {
       pushIssue(issues, "warning", "Collars", id, tr("Collar azimuth {azimuth}° is outside 0–360°.", { azimuth: c.azimuth }));
     }
     if (c.dip != null && Number.isFinite(c.dip) && (c.dip < -90 || c.dip > 90)) {
@@ -134,13 +135,13 @@ function validateCollars(collars, survey = []) { // survey: #2186
       // W / D / A and a number, that parts from the parent down the hole (another length, or another direction at the last station), is a wedge: an info that says so
       same.forEach((g) => {
         const w = wedgeFamily(g, byId, survey);
-        if (w) pushIssue(issues, "info", "Collars", null, tr("{n} holes ({ids}) share a collar and direction: {parent} and its wedge / daughter hole(s) {kids}, normal for wedged holes.", { n: g.length, ids: g.join(", "), parent: w.parent, kids: w.kids.join(", ") }));
-        else pushIssue(issues, "warning", "Collars", null, tr("Check {n} holes ({ids}) with the same collar (within 1 m) and direction (within 3°): a wedge, twin or re-drill, a duplicate import, or a coordinate error.", { n: g.length, ids: g.join(", ") }));
+        if (w) pushIssue(issues, "info", "Collars", null, tr("{n} holes ({ids}) share a collar and direction: {parent} and its wedge / daughter hole(s) {kids}, normal for wedged holes.", { n: g.length, ids: qcList(g), parent: w.parent, kids: qcList(w.kids) }), g, w.kids);
+        else pushIssue(issues, "warning", "Collars", null, tr("Check {n} holes ({ids}) with the same collar (within 1 m) and direction (within 3°): a wedge, twin or re-drill, a duplicate import, or a coordinate error.", { n: g.length, ids: qcList(g) }), g);
       });
-      if (same.flat().length < unique.length) pushIssue(issues, "info", "Collars", null, tr("{n} holes ({ids}) start within 1m of each other with different azimuths or dips: a drill pad (fan), not a duplicate.", { n: unique.length, ids: unique.join(", ") }));
+      if (same.flat().length < unique.length) pushIssue(issues, "info", "Collars", null, tr("{n} holes ({ids}) start within 1m of each other with different azimuths or dips: a drill pad (fan), not a duplicate.", { n: unique.length, ids: qcList(unique) }), unique);
       return;
     }
-    if (unique.length > 1) pushIssue(issues, "warning", "Collars", null, tr("{unique} holes ({unique2}) share essentially the same collar location (within 1m) — check for a duplicate import or a coordinate entry error.", { unique: unique.length, unique2: unique.join(", ") }));
+    if (unique.length > 1) pushIssue(issues, "warning", "Collars", null, tr("{unique} holes ({unique2}) share essentially the same collar location (within 1m) — check for a duplicate import or a coordinate entry error.", { unique: unique.length, unique2: qcList(unique) }), unique);
   });
   return issues;
 }
@@ -185,7 +186,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
     if (++tick % ROW_STEP === 0) yield;
     if (!collarIds.has(s.hole_id)) orphanStations.set(s.hole_id, (orphanStations.get(s.hole_id) || 0) + 1);
     if (!Number.isFinite(s.depth) || s.depth < 0) pushIssue(issues, "error", "Survey", s.hole_id, tr("Survey station depth {depth} invalid: left out.", { depth: s.depth }));
-    if (Number.isFinite(s.azimuth) && (s.azimuth < 0 || s.azimuth >= 360)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.", { azimuth: s.azimuth, depth: s.depth }));
+    if (Number.isFinite(s.azimuth) && (s.azimuth < 0 || s.azimuth > 360)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey azimuth {azimuth}° is outside 0–360° @ {depth}m.", { azimuth: s.azimuth, depth: s.depth }));
     if (Number.isFinite(s.dip) && (s.dip < -90 || s.dip > 90)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("Survey dip {dip}° is outside -90–90° @ {depth}m.", { dip: s.dip, depth: s.depth }));
     // TASKS.csv #4727 — a station with no dip (or no azimuth, the hole not vertical there) was read as horizontal; now left out of the trace
     if (Number.isFinite(s.depth) && s.depth >= 0 && stationLeftOut(s)) pushIssue(issues, "warning", "Survey", s.hole_id, tr("No dip or azimuth @ {depth}m: station skipped.", { depth: s.depth }));
@@ -193,7 +194,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   // TASKS.csv #3202 — many ids with no collar (a file's 91 test pits) are one line naming them, not 91 errors; a few keep their own lines (and their 'did you mean')
   if (orphanStations.size > 3) {
     const ids = [...orphanStations.keys()], total = [...orphanStations.values()].reduce((a, b) => a + b, 0);
-    pushIssue(issues, "error", "Survey", ids[0], tr("{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.", { n: ids.length, ids: ids.join(", ") /* every id: #5205 */, stations: total }));
+    pushIssue(issues, "error", "Survey", ids[0], tr("{n} survey hole ids have no matching collar ({ids}): their {stations} stations are not drawn.", { n: ids.length, ids: qcList(ids), stations: total }), ids);
   } else orphanStations.forEach((n, id) => pushIssue(issues, "error", "Survey", id, tr("{n} survey stations for hole \"{hole_id}\" with no matching collar: not drawn.{v}", { n, hole_id: id, v: didYouMean(collarIds, id) })));
   const lengthOf = new Map(collars.map((c) => [c.hole_id, Number(c.length)]));
   const collarOnly = []; // TASKS.csv #2335 — holes surveyed at the collar only (see below)
@@ -201,7 +202,15 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   const collarAt = new Map(collars.map((c) => [c.hole_id, c])); // #4153
   for (const [holeId, stations] of byHole) {
     if (++tick % HOLE_STEP === 0) yield;
-    const sorted = [...stations].sort((a, b) => a.depth - b.depth);
+    let sorted = [...stations].sort((a, b) => a.depth - b.depth);
+    // TASKS.csv #5561 — different stations at one depth: the one the trace uses is named, and only it is read below
+    const { picks } = oneStationPerDepth(sorted.filter((s) => !stationLeftOut(s)), collarAt.get(holeId));
+    if (picks.length) {
+      const used = new Map(picks.map((p) => [p.depth, p.used]));
+      const att = (s) => `${Number.isFinite(s.azimuth) ? +s.azimuth.toFixed(1) : "—"}°/${+s.dip.toFixed(1)}°`;
+      for (const p of picks) pushIssue(issues, "warning", "Survey", holeId, tr("Two survey stations at {depth}m: {used} used, not {other}.", { depth: p.depth, used: att(p.used), other: p.others.map(att).join(", ") }));
+      sorted = sorted.filter((s) => !used.has(s.depth) || stationLeftOut(s) || oneAttitude(s, used.get(s.depth)));
+    }
     // TASKS.csv #714 — a survey that stops well above the end of the hole: desurvey carries the last attitude on to
     // EOH (#338), and the trace, sections, exports and estimation samples below it all use that guess with no flag
     // (Woodjam WJ23-105: stations at 0 and 50 m for a 111 m hole). Warned when the gap is over 30 m, or over 15 m and 20 %
@@ -278,7 +287,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   }
   { // TASKS.csv #2494 (review #2486) — holes whose survey method column says every station is assumed (planned, nominal, collar set-up)
     const sm = surveyMethodByHole(survey);
-    if (sm?.assumed.length) pushIssue(issues, "info", "Survey", null, tr("{n} of {m} hole(s) have only assumed survey stations ({col}): their path is not measured ({ids}).", { n: sm.assumed.length, m: sm.counted, col: sm.key, ids: sm.assumed.join(", ") /* every hole: #5205 */ }));
+    if (sm?.assumed.length) pushIssue(issues, "info", "Survey", null, tr("{n} of {m} hole(s) have only assumed survey stations ({col}): their path is not measured ({ids}).", { n: sm.assumed.length, m: sm.counted, col: sm.key, ids: qcList(sm.assumed) }), sm.assumed);
   }
   const noSurvey = collars.filter((c) => !byHole.has(c.hole_id));
   // TASKS.csv #339 — the straight-hole fallback has two silent failure modes (desurvey.js
@@ -744,9 +753,14 @@ function validateCollarsVsTerrain(collars, survey, terrain, threshold) {
   const grid = nodeM ? ` The terrain's nodes are ≈ ${Math.round(nodeM)} m apart, so on steep ground a correct collar can differ from it by tens of metres.` : ""; // #726
   pushIssue(issues, "info", "Collar vs terrain", null, tr("{offs} collar(s) compared with the terrain \"{v}\": median difference {med} m, {off} over {threshold} m.{grid}{v2}", { offs: offs.length, v: terrain.name || "DEM", med: med.toFixed(1), off: off.length, threshold, grid, v2: off.length && off.every((o) => Math.sign(o.dz) === Math.sign(off[0].dz)) && off.length >= 3 ? tr(" All {off} are {v} the ground — a datum or unit problem (ellipsoidal vs orthometric height, feet vs metres) rather than GPS scatter?", { off: off.length, v: off[0].dz > 0 ? "above" : "below" }) : "" }) + (() => { const sd = collarTerrainSide(offs); return sd?.side ? " " + tr(sd.side === "below" ? "{k} of the {n} collars are {lo} to {hi} m below this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter." : "{k} of the {n} collars are {lo} to {hi} m above this terrain (median {m} m): the terrain and the collar elevations differ by a steady offset, not by scatter.", { k: sd.side === "below" ? sd.below : sd.above, n: sd.n, lo: sd.lo.toFixed(1), hi: sd.hi.toFixed(1), m: sd.med.toFixed(1) }) : ""; })()); // #3807 — which way
   // TASKS.csv #4177 (Kendal review) — which collars are above and which below the ground (over 1 m), named: the median difference did not say which collars sat inside it
-  { const side = (s) => offs.filter((o) => (s < 0 ? o.dz < -1 : o.dz > 1)).sort((p, q) => Math.abs(q.dz) - Math.abs(p.dz)), list = (os) => os.map((o) => `${o.hole_id} (${Math.abs(o.dz).toFixed(1)} m)`).join(", "); // every collar (#5205)
+  { const side = (s) => offs.filter((o) => (s < 0 ? o.dz < -1 : o.dz > 1)).sort((p, q) => Math.abs(q.dz) - Math.abs(p.dz)), names = (os) => os.map((o) => `${o.hole_id} (${Math.abs(o.dz).toFixed(1)} m)`); // every collar in the CSV (#5205, #5567)
     const below = side(-1), above = side(1), last = issues[issues.length - 1];
-    if (last && (below.length || above.length)) last.message += (below.length ? " " + tr("Below: {list}.", { list: list(below) }) : "") + (above.length ? " " + tr("Above: {list}.", { list: list(above) }) : ""); }
+    if (last && (below.length || above.length)) {
+      const under = names(below), over = names(above), add = (below.length ? " " + tr("Below: {list}.", { list: qcList(under) }) : "") + (above.length ? " " + tr("Above: {list}.", { list: qcList(over) }) : "");
+      if (last.all) last.all += add;
+      last.message += add;
+      withAll(last, under, over);
+    } }
   // TASKS.csv #3882 follow-up — a compact cluster of collars far above the ground (mined since they were drilled), named even when the median is moderate
   const cluster = collarClusterAbove(collars, terrain);
   if (cluster) pushIssue(issues, "warning", "Collar vs terrain", null, collarClusterNote(cluster, terrain));
@@ -810,7 +824,7 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
     for (const l of customLayers || []) {
       if (shown.has(l) || !Array.isArray(l?.rows) || !l.rows.length || l.rows[0]?.modelled || !collarIds.size) continue;
       const nc = surveyIdsWithoutCollar(holeRows(l.rows, "hole_id"), collars, "hole_id");
-      if (nc) parts.push([{ severity: "warning", category: tr("Custom layer: {name}", { name: l.name }), holeId: null, message: noCollarText(nc, Infinity) /* every id: #5205 */ }]);
+      if (nc) parts.push([{ severity: "warning", category: tr("Custom layer: {name}", { name: l.name }), holeId: null, message: noCollarText(nc, Infinity).replace(nc.ids.join(", "), () => qcList(nc.ids)), ...(nc.ids.length > 20 ? { all: noCollarText(nc, Infinity) } : {}) }]); /* every id in the CSV: #5205, #5567 */
     } }
   yield step(3);
   parts.push(yield* validateAssaysSteps(assays || [], collarIds, holeLengths)); yield step(4);
@@ -887,7 +901,7 @@ export function groupByCheck(issues) {
 }
 export function qcIssueRows(issues) {
   return qcSorted(issues)
-    .map((i) => ({ severity: i.severity, category: i.category, hole_id: i.holeId || "", message: i.message }));
+    .map((i) => ({ severity: i.severity, category: i.category, hole_id: i.holeId || "", message: i.all || i.message })); // #5567
 }
 
 // TASKS.csv #1109 (review #1016, structural geologist) — calculator picks (#429: they carry beta_scribed and the hole

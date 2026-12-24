@@ -69,5 +69,5 @@ test("#5531 the dialog asks before Import and the import reads the answer", () =
   const mod = fs.readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.match(dialog, /disabled: [^\n]*askSuspects/);
   assert.match(dialog, /suspectMode: /);
-  assert.match(mod, /readSuspect\(/);
+  assert.match(mod, /suspectReader\(/);
 });

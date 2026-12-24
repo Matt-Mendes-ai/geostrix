@@ -1,6 +1,6 @@
 // TASKS.csv #5205 (a trial user: "the full details are truncated in the app along with the csv export") — a Data QC message that lists holes
 // or values names every one of them: the export writes the message as it is, so a list cut to six ids and ", …" could never be read in full.
-// The app clamps a row to two lines; clicking it shows the whole message under the list. SYNTHETIC ids and numbers only.
+// The app clamps a row to two lines; clicking it shows the whole message under the list (since #5567: 20 names there, all in the CSV). SYNTHETIC ids and numbers only.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,8 +34,10 @@ test("#5205 holes with no layer rows, holes with no assays, and assays with no d
   const noLitho = out.find((i) => /have no Lithology rows/.test(i.message)), noAssay = out.find((i) => /have no assays/.test(i.message)), bare = out.find((i) => /no Specific gravity interval overlapping/.test(i.message));
   for (const m of [noLitho, noAssay]) { assert.ok(m); for (let k = 31; k <= 50; k++) assert.ok(m.message.includes(id(k)), `${id(k)} named`); assert.doesNotMatch(m.message, /…/); }
   assert.ok(bare);
-  for (let k = 1; k <= 30; k++) assert.ok(bare.message.includes(`${id(k)} 2`), `${id(k)} named with its count`);
-  assert.doesNotMatch(bare.message, /…/);
+  // #5567 — past 20 the message counts the rest; the CSV row, which #5205 is about, still names them all
+  const [row] = qcIssueRows([{ severity: "info", ...bare }]);
+  for (let k = 1; k <= 30; k++) assert.ok(row.message.includes(`${id(k)} 2`), `${id(k)} named with its count`);
+  assert.doesNotMatch(row.message, /…/);
 });
 
 test("#5205 every element mostly below detection is named", () => {
