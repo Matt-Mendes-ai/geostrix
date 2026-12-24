@@ -1358,6 +1358,7 @@
   "Between / past the holes": "Entre / más allá de los sondajes",
   "Barren holes inside": "Sondajes estériles dentro",
   "The walls miss the vein by {m} m: a fault, two veins, or a rolling vein?": "Las paredes no pasan por la veta, a {m} m: ¿una falla, dos vetas o una veta ondulada?",
+  "Patchy unit: many nearby holes miss it.": "Unidad discontinua: muchos sondajes cercanos no la cortan.",
   "{n} hole groups apart: Search {m} m joins them.": "{n} grupos de sondajes separados: una búsqueda de {m} m los une.",
   ". Solid {t} m³, on {n} hole groups farther apart than Search: {m} m joins them": ". Sólido {t} m³, en {n} grupos de sondajes más separados de lo que alcanza la búsqueda: {m} m los une",
   "\"{label}\" passes through {n} hole(s) that logged no vein there.": "\"{label}\" pasa por {n} sondaje(s) que no registraron veta allí.",

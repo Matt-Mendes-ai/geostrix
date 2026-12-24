@@ -2804,12 +2804,14 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const { coreAngleThickness } = await import("../../lib/veinCoreAngle.js"); // #1739
         const tca = coreAngleThickness(used, veinValue, [{ name: tr("Vein / dyke"), rows: layers.vein }, ...(customLayers || []).map((c) => ({ name: c.name, rows: c.rows }))]);
         // TASKS.csv #5585 — the solid's volume between the holes and past them, and the holes that go through it and logged no vein there
-        const { veinVolumeParts, holeGroups, barrenHoles } = await import("../../lib/veinExtent.js"), { isNotLogged } = await import("../../lib/notLogged.js");
+        const { veinVolumeParts, holeGroups, barrenHoles, veinPlaneHoles, patchyHoles } = await import("../../lib/veinExtent.js"), { isNotLogged } = await import("../../lib/notLogged.js");
         const parts = veinVolumeParts(model), hg = holeGroups(model), joinM = Math.ceil(hg.joinReach);
-        const { barren } = barrenHoles(model, traces.map((t) => ({ hole_id: t.hole_id, pts: t.pts.map((p, i) => ({ md: p.md, x: t.wx[i], y: t.wy[i], z: t.wz[i] })) })),
-          { veinRows: (layers[veinLayer] || []).filter(ofVein), loggedRows: [...(layers.litho || []), ...(layers.vein || [])].filter((r) => !isNotLogged(r.value)), used: new Set(used.map((i) => i.holeId)) });
+        const worldTraces = traces.map((t) => ({ hole_id: t.hole_id, pts: t.pts.map((p, i) => ({ md: p.md, x: t.wx[i], y: t.wy[i], z: t.wz[i] })) }));
+        const holeRows = { veinRows: (layers[veinLayer] || []).filter(ofVein), loggedRows: [...(layers.litho || []), ...(layers.vein || [])].filter((r) => !isNotLogged(r.value)) };
+        const { barren } = barrenHoles(model, worldTraces, { ...holeRows, used: new Set(used.map((i) => i.holeId)) });
+        const patchy = patchyHoles(veinPlaneHoles(model, worldTraces, { ...holeRows, used })); // TASKS.csv #5621 — each sheet judged on its own (the study pooled a unit's sheets)
         const base = {
-          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}),
+          tool: "vein/dyke (midplane + thickness field)", target: veinValue, ...(barren.length ? { barrenHoles: barren } : {}), ...(patchy ? { patchyUnit: true } : {}),
           construction: "one midplane surface plus an interpolated TRUE-thickness field, offset by ±t/2 along the reference pole — the hangingwall and footwall are the same structure, so they cannot cross",
           attitudeSource: pl.attitudeSource, dip: pl.dip, dipDir: pl.dipDir, shape: pl.planar ? "planar" : "curved", // shape: #4014
           ...(coreWins ? { coreOverride: { measurements: coreWins.n, angleDeg: coreWins.angle, alpha95: coreWins.alpha95, fittedDip: fitted0.dip, fittedDipDir: fitted0.dipDir } } : {}), // #5008 — was stamped user-supplied

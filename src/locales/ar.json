@@ -1358,6 +1358,7 @@
   "Between / past the holes": "بين الثقوب / خارجها",
   "Barren holes inside": "ثقوب عقيمة في الداخل",
   "The walls miss the vein by {m} m: a fault, two veins, or a rolling vein?": "يبتعد الجداران عن العرق {m} م: صدع أم عرقان أم عرق متموج؟",
+  "Patchy unit: many nearby holes miss it.": "وحدة متقطعة: كثير من الثقوب القريبة لا تقطعها.",
   "{n} hole groups apart: Search {m} m joins them.": "{n} مجموعات ثقوب متباعدة: بحث بمدى {m} م يجمعها.",
   ". Solid {t} m³, on {n} hole groups farther apart than Search: {m} m joins them": ". المجسم {t} م³، على {n} مجموعات من الثقوب أبعد مما يصل إليه البحث: {m} م تجمعها",
   "\"{label}\" passes through {n} hole(s) that logged no vein there.": "\"{label}\" يمر عبر {n} ثقب (ثقوب) لم يُسجَّل فيها عرق هناك.",
