@@ -27,7 +27,7 @@ import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
 import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
-import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; import { veinMissM } from "./paneSteps.js" /* #5586 */; // TASKS.csv #5334
+import { figuresOff, metresPerUnit } from "./metreUnits.js"; import { unitLine } from "./gocadUnits.js"; import { withoutFigures, WITHHELD } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; import { veinMissM } from "./paneSteps.js" /* #5586 */; // TASKS.csv #5334
 
 // Reads a mesh's position/index buffers and returns plain arrays of world-space vertices + 0-based
 // triangle indices. `origin` is ViewerModule's originRef.current ({x,y,z} world coords of the scene
@@ -372,7 +372,7 @@ function* tsSteps(name, geometry, origin, provenance, extra) {
   provenanceLines(name, provenance, extra).forEach((l) => head.push(`# ${l}`));
   head.push("GOCAD TSurf 1", "HEADER {", `name:${String(name).replace(/[\r\n}]/g, " ")}`, "}",
     // TASKS.csv #3283 (6) — the coordinate system is named by the project's EPSG code, not 'Default' (the CRS was only a comment line)
-    "GOCAD_ORIGINAL_COORDINATE_SYSTEM", `NAME ${extra?.epsg ? `EPSG:${extra.epsg}` : "Default"}`, 'AXIS_NAME "X" "Y" "Z"', 'AXIS_UNIT "m" "m" "m"', "ZPOSITIVE Elevation", "END_ORIGINAL_COORDINATE_SYSTEM", "TFACE");
+    "GOCAD_ORIGINAL_COORDINATE_SYSTEM", `NAME ${extra?.epsg ? `EPSG:${extra.epsg}` : "Default"}`, 'AXIS_NAME "X" "Y" "Z"', unitLine(metresPerUnit(extra?.epsg)) /* #5684 */, "ZPOSITIVE Elevation", "END_ORIGINAL_COORDINATE_SYSTEM", "TFACE");
   yield head.join("\n");
   let buf = [];
   const flush = () => { const text = buf.join("\n"); buf = []; return text; };

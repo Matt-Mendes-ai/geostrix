@@ -23,7 +23,7 @@
 // A .geoh5 has no coordinate system: the coordinates are written as they are (the caller says which CRS they are in). Pure but for the h5wasm file.
 //
 // elements:
-//   { kind: "points", name, vertices: [x, y, z, ...], data?: [{ name, values, units? }] }                       values per vertex (numbers, or strings: Text)
+//   { kind: "points", name, vertices: [x, y, z, ...], data?: [{ name, values, units?, text? }] }                values per vertex (numbers, or strings: Text); text: true for identifiers and codes
 //   { kind: "curve", name, vertices, cells: [a, b, ...], data? }                                                data per vertex (association "vertex", default) or "cell"
 //   { kind: "surface", name, vertices, cells: [a, b, c, ...], data? }
 //   { kind: "blockmodel", name, origin: [x, y, z], u: [widths], v: [widths], z: [widths], data: [{ name, values, units? }] }
@@ -40,7 +40,7 @@ export const GEOH5_WRITE_TYPES = {
 };
 export const ROOT_GROUP_TYPE = "{dd99b610-be92-48c0-873c-5b5946ea2840}";
 export const DRILLHOLES_GROUP_TYPE = "{61FBB4E8-A480-11E3-8D5A-2776BDF4F982}"; // a plain container: geoh5py (Mira's reference reader) reads the {825424FB-...} Drillholes group as a CONCATENATOR (drillholes stored in its own Attributes / Data / Index tables), which these one-object-per-hole drillholes are not
-export const FLOAT_NO_DATA = 1.175494351e-38;
+export const FLOAT_NO_DATA = 1.175494351e-38, INT_NO_DATA = -2147483648;
 export const GEOH5_VERSION = 2.0;
 
 let h5Ready = null, fileSeq = 0;
@@ -53,11 +53,17 @@ const XYZCompound = (rows) => new Map([["x", Float64Array.from(rows, (r) => r[0]
 const XYZ = (p) => new Map([["x", new Float64Array([p[0]])], ["y", new Float64Array([p[1]])], ["z", new Float64Array([p[2]])]]); // lower-case x, y, z (see XYZCompound); Origin and Collar are written as scalar compounds (shape [])
 const triples = (flat) => { const out = []; for (let i = 0; i + 2 < flat.length; i += 3) out.push([+flat[i], +flat[i + 1], +flat[i + 2]]); return out; };
 
-// a data entry's values -> { prim, data, dtype } (Float: 32-bit, blanks and non-numbers the no-data value; Text: variable-length strings)
-function dataArray(values) {
+// TASKS.csv #5682 — a column that must be written as text: a word, a zero-padded code ('0001' is not 1), or a whole number written as text that a 32-bit float,
+// read back to 7 digits, would change ('16777217'). Identifiers whose every value looks like a plain number are marked by the export (text: true)
+const SEVEN = 9999999;
+export const needsText = (values) => Array.from(values || []).some((v) => typeof v === "string" && v !== "" && (!Number.isFinite(Number(v)) || /^\s*[-+]?0\d+\s*$/.test(v) || (/^\s*[-+]?\d+\s*$/.test(v) && Math.abs(Number(v)) > SEVEN)));
+// a data entry's values -> { prim, data, dtype } (Float: 32-bit, blanks and non-numbers the no-data value; Integer: whole numbers a 32-bit float would round,
+// #5682; Text: variable-length strings)
+function dataArray(values, asText = false) {
   const arr = Array.from(values || []);
-  const text = arr.some((v) => typeof v === "string" && v !== "" && !Number.isFinite(Number(v)));
-  if (text) return { prim: "Text", data: arr.map((v) => (v == null ? "" : String(v))) };
+  if (asText || needsText(arr)) return { prim: "Text", data: arr.map((v) => (v == null || Number.isNaN(v) ? "" : String(v))) };
+  const none = (v) => v === "" || v == null || !Number.isFinite(Number(v));
+  if (arr.some((v) => !none(v) && Math.abs(Number(v)) > SEVEN) && arr.every((v) => none(v) || (Number.isInteger(Number(v)) && Math.abs(Number(v)) < 2147483648))) return { prim: "Integer", data: Int32Array.from(arr, (v) => (none(v) ? INT_NO_DATA : Number(v))), dtype: "<i" };
   const f = new Float32Array(arr.length);
   arr.forEach((v, i) => { const x = v === "" || v == null ? NaN : Number(v); f[i] = Number.isFinite(x) ? x : FLOAT_NO_DATA; });
   return { prim: "Float", data: f, dtype: "<f" };
@@ -171,7 +177,7 @@ export async function writeGeoh5(elements, { distanceUnit = "meter", contributor
           const n = assoc === "Cell" ? nCells : verts.length;
           const vals = Array.from(d.values || []);
           if (vals.length !== n || !n) { skipped.push({ name: `${name} / ${d.name}`, reason: `${vals.length} values for ${n} ${assoc === "Cell" ? "cells" : "vertices"}` }); continue; }
-          const { prim, data, dtype } = dataArray(vals);
+          const { prim, data, dtype } = dataArray(vals, d.text);
           const tId = dataType(d.name, prim, d.units);
           const dId = newId(), g = G.data.create_group(dId);
           g.create_attribute("ID", dId); g.create_attribute("Name", String(d.name)); g.create_attribute("Association", assoc);

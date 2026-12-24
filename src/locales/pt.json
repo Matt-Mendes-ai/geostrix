@@ -12209,9 +12209,9 @@
   "an object of type \"{type}\" (not read)": "um objeto do tipo “{type}” (não lido)",
   "no vertices": "sem vértices",
   "cells missing, or pointing past the vertices": "faltam células, ou apontam além dos vértices",
-  "2D grids ({names}) are shown as block models one cell thick, coloured by their values.": "As grades 2D ({names}) são mostradas como modelos de blocos com uma célula de espessura, coloridos pelos seus valores.",
-  "The file's distance unit is {u}: its coordinates are used as they are, not converted to metres.": "A unidade de distância do arquivo é {u}: as coordenadas são usadas como estão, sem conversão para metros.",
-  "A geoh5 file carries no coordinate system: its coordinates are used as they are, in the project's.": "Um arquivo geoh5 não traz sistema de coordenadas: as coordenadas são usadas como estão, no do projeto.",
+  "2D grids ({names}) are block models one cell thick.": "As grades 2D ({names}) são modelos de blocos de uma célula de espessura.",
+  "Coordinates in {u}: used as they are, not converted.": "Coordenadas em {u}: usadas como estão, sem conversão.",
+  "A geoh5 file carries no coordinate system: the project's is taken.": "Um arquivo geoh5 não traz sistema de coordenadas: usa-se o do projeto.",
   "A Geoscience ANALYST workspace: its points, curves, surfaces, block models and 2D grids are read. Drillholes and other objects are listed as not read.": "Um espaço de trabalho do Geoscience ANALYST: são lidos os pontos, curvas, superfícies, modelos de blocos e grades 2D. Os furos e outros objetos são listados como não lidos.",
   "Import Geoscience ANALYST (.geoh5)…": "Importar Geoscience ANALYST (.geoh5)…",
   "Gridding {n} points by inverse distance…": "Gerando a grade de {n} pontos por inverso da distância…",
@@ -14262,7 +14262,7 @@
   "Add structure picks or contacts in other holes before trusting this dip: {k} of {n} \"{unitName}\" contact points are in {hole}, so it follows that hole, not the unit.": "Adicione seleções estruturais ou contatos em outros furos antes de confiar neste mergulho: {k} de {n} pontos de contato de \"{unitName}\" estão em {hole}, então ele segue esse furo, não a unidade.",
   " Re-export {v} with a decimal point if it should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.": " Reexporte {v} com ponto decimal se deveria ser numérica: valores como \"{sample}\" podem ser vírgula decimal ({v3}) ou separador de milhar ({v4}), então foram deixados como estão.",
   " Re-export {v} with decimal points if they should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.": " Reexporte {v} com ponto decimal se deveriam ser numéricas: valores como \"{sample}\" podem ser vírgula decimal ({v3}) ou separador de milhar ({v4}), então foram deixados como estão.",
-  "grid-based surface (SurfaceGridGeometry): not supported, only triangulated surfaces are (its nodes carry no elevation the way a mesh's vertices do)": "superfície baseada em grade (SurfaceGridGeometry): não suportada, só superfícies trianguladas são (seus nós não carregam elevação como os vértices de uma malha)",
+  "grid-based surface (SurfaceGridGeometry): not supported, only triangulated surfaces are": "superfície baseada em grade (SurfaceGridGeometry): não suportada, só superfícies trianguladas são",
   "Choose the project's coordinate system first: this export places your data on Earth (latitude / longitude, a .prj, a GeoTIFF's coordinate system), and with only a placeholder set it would put your data in the wrong place.": "Escolha primeiro o sistema de coordenadas do projeto: esta exportação posiciona seus dados na Terra (latitude / longitude, um .prj, o sistema de coordenadas de um GeoTIFF), e com só um marcador provisório os colocaria no lugar errado.",
   "NAD83 and WGS 84 treated as one datum (no shift); they differ by 1–2 m in North America.": "NAD83 e WGS 84 são tratados como o mesmo datum nesta mudança (sem deslocamento); hoje diferem cerca de 1–2 m na América do Norte.",
   "Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.": "Modelos de voxels: os centros das células foram movidos, mas os blocos mantêm os eixos da grade anterior, girados {worst}° em relação ao terreno; execute a inversão de novo se a orientação importar.",
@@ -17589,5 +17589,8 @@
   "Assumed path": "Trajetória presumida",
   "Holes join in the order ticked, drawn unfolded along that line. Tick again to reorder.": "Os furos ligam-se na ordem marcada, desdobrados ao longo dessa linha. Marque de novo para reordenar.",
   "±{corridor} m from the line": "±{corridor} m da linha",
-  "part outside the section": "parte fora da seção"
+  "part outside the section": "parte fora da seção",
+  "Heights converted from {unit} to metres.": "Alturas convertidas de {unit} para metros.",
+  "Check the position: the file is in {unit}, the project in {to}.": "Confira a posição: o arquivo está em {unit}, o projeto em {to}.",
+  "{n} point(s) with no elevation left out.": "{n} ponto(s) sem elevação deixado(s) de fora."
 }

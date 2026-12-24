@@ -23,8 +23,12 @@ export function omfToProjectObjectsAsync(arrayBuffer, maxCells, opts = {}) {
 // offer the rest; volumesOnly: a re-import for another attribute leaves the points, lines and surfaces out (already imported).
 export async function omfToProjectObjects(arrayBuffer, maxCells, { attribute = null, volumesOnly = false, volume = null, crop = null } = {}) { // crop: #1596
   const project = await parseOMF(arrayBuffer);
-  return elementsToProjectObjects(project.elements, maxCells, { attribute, volumesOnly, volume, crop });
+  const res = elementsToProjectObjects(project.elements, maxCells, { attribute, volumesOnly, volume, crop });
+  noteUnit(res.notes, project.units); // TASKS.csv #5685 — it was dropped in silence
+  return res;
 }
+// a file whose coordinates are not in metres says so (OMF, .geoh5)
+export const noteUnit = (notes, u) => { if (u && !/^m(et(er|re)s?)?$/i.test(String(u).trim())) notes.push(tr("Coordinates in {u}: used as they are, not converted.", { u })); };
 // TASKS.csv #1993 — the elements (OMF's, or a .geoh5 read into the same shapes by lib/geoh5.js) -> project objects; source: the voxel models' "source"
 export function elementsToProjectObjects(elements, maxCells, { attribute = null, volumesOnly = false, volume = null, crop = null } = {}, source = "omf") {
   const omfObjects = [], voxelModels = [], skipped = [], notes = [], choices = [];

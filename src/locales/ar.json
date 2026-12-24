@@ -12209,9 +12209,9 @@
   "an object of type \"{type}\" (not read)": "كائن من نوع «{type}» (لم يُقرأ)",
   "no vertices": "بلا رؤوس",
   "cells missing, or pointing past the vertices": "خلايا مفقودة، أو تشير إلى ما بعد الرؤوس",
-  "2D grids ({names}) are shown as block models one cell thick, coloured by their values.": "تُعرض الشبكات الثنائية الأبعاد ({names}) كنماذج كتل بسماكة خلية واحدة، ملونة حسب قيمها.",
-  "The file's distance unit is {u}: its coordinates are used as they are, not converted to metres.": "وحدة المسافة في الملف هي {u}: تُستخدم إحداثياته كما هي دون تحويل إلى الأمتار.",
-  "A geoh5 file carries no coordinate system: its coordinates are used as they are, in the project's.": "لا يحمل ملف geoh5 نظام إحداثيات: تُستخدم إحداثياته كما هي في نظام المشروع.",
+  "2D grids ({names}) are block models one cell thick.": "الشبكات ثنائية الأبعاد ({names}) نماذج كتل بسماكة خلية واحدة.",
+  "Coordinates in {u}: used as they are, not converted.": "الإحداثيات بوحدة {u}: تُستخدم كما هي دون تحويل.",
+  "A geoh5 file carries no coordinate system: the project's is taken.": "لا يحمل ملف geoh5 نظام إحداثيات: يُؤخذ نظام المشروع.",
   "A Geoscience ANALYST workspace: its points, curves, surfaces, block models and 2D grids are read. Drillholes and other objects are listed as not read.": "مساحة عمل Geoscience ANALYST: تُقرأ نقاطها ومنحنياتها وأسطحها ونماذج الكتل والشبكات الثنائية الأبعاد. تُدرج ثقوب الحفر والكائنات الأخرى على أنها لم تُقرأ.",
   "Import Geoscience ANALYST (.geoh5)…": "استيراد Geoscience ANALYST (.geoh5)…",
   "Gridding {n} points by inverse distance…": "جارٍ تشبيك {n} نقطة بمقلوب المسافة…",
@@ -14262,7 +14262,7 @@
   "Add structure picks or contacts in other holes before trusting this dip: {k} of {n} \"{unitName}\" contact points are in {hole}, so it follows that hole, not the unit.": "أضف نقاطًا بنيوية أو تماسات في ثقوب أخرى قبل الوثوق بهذا الميل: {k} من {n} نقطة تماس لـ\"{unitName}\" في {hole}، فهو يتبع ذلك الثقب لا الوحدة.",
   " Re-export {v} with a decimal point if it should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.": " أعد تصدير {v} بنقطة عشرية إن كان يجب أن يكون رقميًا: قيم مثل \"{sample}\" قد تكون فاصلة عشرية ({v3}) أو فاصل آلاف ({v4})، لذا تُركت كما هي.",
   " Re-export {v} with decimal points if they should be numeric: values like \"{sample}\" could be a decimal comma ({v3}) or a thousands separator ({v4}), so they were left as they are.": " أعد تصدير {v} بنقاط عشرية إن كان يجب أن تكون رقمية: قيم مثل \"{sample}\" قد تكون فاصلة عشرية ({v3}) أو فاصل آلاف ({v4})، لذا تُركت كما هي.",
-  "grid-based surface (SurfaceGridGeometry): not supported, only triangulated surfaces are (its nodes carry no elevation the way a mesh's vertices do)": "سطح قائم على شبكة (SurfaceGridGeometry): غير مدعوم، المدعوم الأسطح المثلثة فقط (عُقده لا تحمل ارتفاعًا كما تحمله رؤوس الشبكة المثلثة)",
+  "grid-based surface (SurfaceGridGeometry): not supported, only triangulated surfaces are": "سطح قائم على شبكة (SurfaceGridGeometry): غير مدعوم، المدعوم الأسطح المثلثة فقط",
   "Choose the project's coordinate system first: this export places your data on Earth (latitude / longitude, a .prj, a GeoTIFF's coordinate system), and with only a placeholder set it would put your data in the wrong place.": "اختر نظام إحداثيات المشروع أولًا: هذا التصدير يضع بياناتك على الأرض (خط العرض / الطول، ملف ‎.prj، نظام إحداثيات GeoTIFF)، ومع قيمة مؤقتة فقط سيضعها في المكان الخطأ.",
   "NAD83 and WGS 84 treated as one datum (no shift); they differ by 1–2 m in North America.": "يُعامل NAD83 وWGS 84 كمرجع واحد في هذا النقل (بلا إزاحة)؛ ويختلفان اليوم بنحو 1–2 م في أمريكا الشمالية.",
   "Voxel models: cell centres moved, but blocks keep the old grid axes, turned {worst}° against the ground; re-run an inversion if orientation matters.": "نماذج الفوكسل: نُقلت مراكز الخلايا، لكن الكتل تحتفظ بمحاور الشبكة القديمة، مُدارة بمقدار {worst}° عن الأرض؛ أعد تشغيل الانعكاس إذا كان الاتجاه مهمًا.",
@@ -17589,5 +17589,8 @@
   "Assumed path": "مسار مفترض",
   "Holes join in the order ticked, drawn unfolded along that line. Tick again to reorder.": "تُوصل الحفر بترتيب التحديد وتُرسم مفرودة على ذلك الخط. أعد التحديد لتغيير الترتيب.",
   "±{corridor} m from the line": "±{corridor} م من الخط",
-  "part outside the section": "جزء خارج المقطع"
+  "part outside the section": "جزء خارج المقطع",
+  "Heights converted from {unit} to metres.": "حُوِّلت الارتفاعات من {unit} إلى أمتار.",
+  "Check the position: the file is in {unit}, the project in {to}.": "تحقق من الموقع: الملف بوحدة {unit} والمشروع بوحدة {to}.",
+  "{n} point(s) with no elevation left out.": "استُبعدت نقاط بلا ارتفاع: {n}."
 }

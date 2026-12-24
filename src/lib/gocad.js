@@ -11,13 +11,15 @@
 // Vertex ids are any integers (usually 1-based, in order); triangles and segments refer to them. Voxet / SGrid / GSurf are named and
 // skipped. Streaming: createGocadParser().feedLine(line) per line, finish() once.
 
+import { axisUnits, heightFactor } from "./gocadUnits.js"; // TASKS.csv #5684
+
 const num = Number;
 
 export function createGocadParser() {
   const objects = [];
-  let cur = null, inHeader = false, inCrs = false;
+  let cur = null, inHeader = false, inCrs = false, own = false;
   const start = (type) => {
-    cur = { type, name: "", crs: { name: "", zSign: 1, projection: "", datum: "", units: "" }, props: [], noData: [],
+    cur = { type, name: "", crs: { name: "", zSign: 1, projection: "", datum: "", units: "", axisUnits: [], zScale: 1, own }, props: [], noData: [],
       ids: new Map(), xyz: [], vals: [], tri: [], segs: [], lineStarts: [], faces: 0, skippedLines: 0 };
     objects.push(cur);
   };
@@ -29,7 +31,8 @@ export function createGocadParser() {
   };
   const feedLine = (raw) => {
     const line = raw.trim();
-    if (!line || line[0] === "#") return;
+    if (!line) return;
+    if (line[0] === "#") { if (/exported from GeoStrix$/.test(line)) own = true; return; }
     const sp = line.indexOf(" "), kw = (sp < 0 ? line : line.slice(0, sp)).toUpperCase(), rest = sp < 0 ? "" : line.slice(sp + 1).trim();
     if (kw === "GOCAD") { start(rest.split(/\s+/)[0] || "?"); inHeader = false; inCrs = false; return; }
     if (!cur) return;
@@ -45,7 +48,7 @@ export function createGocadParser() {
       else if (kw === "NAME") cur.crs.name = rest.replace(/^"|"$/g, "");
       else if (kw === "PROJECTION") cur.crs.projection = rest.replace(/^"|"$/g, "");
       else if (kw === "DATUM") cur.crs.datum = rest.replace(/^"|"$/g, "");
-      else if (kw === "AXIS_UNIT") cur.crs.units = rest.replace(/"/g, "").split(/\s+/)[0] || "";
+      else if (kw === "AXIS_UNIT") { cur.crs.axisUnits = axisUnits(rest); cur.crs.units = cur.crs.axisUnits[0] || ""; cur.crs.zScale = heightFactor(cur.crs.axisUnits); } // #5684
       return;
     }
     switch (kw) {
@@ -61,7 +64,7 @@ export function createGocadParser() {
       case "VRTX": case "PVRTX": {
         const p = rest.split(/\s+/);
         const vals = kw === "PVRTX" && cur.props.length ? cur.props.map((_, i) => { const v = num(p[4 + i]); return Number.isFinite(v) && v !== cur.noData[i] ? v : null; }) : cur.props.map(() => null);
-        addVertex(num(p[0]), num(p[1]), num(p[2]), num(p[3]) * cur.crs.zSign, vals);
+        addVertex(num(p[0]), num(p[1]), num(p[2]), num(p[3]) * cur.crs.zSign * cur.crs.zScale, vals);
         return;
       }
       case "ATOM": case "PATOM": {

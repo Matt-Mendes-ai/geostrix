@@ -27,6 +27,7 @@ import { createDXFMeshParser, lineFeeder } from "./dxf.js";
 import { dxfHeader } from "./dxfEncode.js"; // TASKS.csv #5369
 import { parseLeapfrogMsh } from "./leapfrogMsh.js"; // TASKS.csv #1991
 import { createGocadParser, gocadCrsText } from "./gocad.js"; // TASKS.csv #1992
+import { gocadUnitNotes } from "./gocadUnits.js"; // TASKS.csv #5684
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 
 // Above this the import asks first: fine on a gaming PC, slow to orbit on the modest laptops GeoStrix is
@@ -110,7 +111,7 @@ export function createGocadMeshParser() {
       const parts = surfs.map((o) => ({ layer: o.name, positions: o.positions, indices: o.indices }));
       const others = objs.filter((o) => !surfs.includes(o));
       return { parts, triangleCount: surfs.reduce((s, o) => s + o.triangleCount, 0), vertexCount: surfs.reduce((s, o) => s + o.vertexCount, 0),
-        gocad: { surfaces: surfs.length, others: others.map((o) => o.type), crs: gocadCrsText(surfs[0].crs), depthDown: surfs.some((o) => o.crs.zSign < 0), skippedLines: objs.reduce((s, o) => s + o.skippedLines, 0) } };
+        gocad: { surfaces: surfs.length, others: others.map((o) => o.type), crs: gocadCrsText(surfs[0].crs), depthDown: surfs.some((o) => o.crs.zSign < 0), units: gocadUnitNotes(surfs.map((o) => o.crs), true), skippedLines: objs.reduce((s, o) => s + o.skippedLines, 0) } };
     },
   };
 }
@@ -126,7 +127,7 @@ function parserFor(fileName) {
 function describe(format, m) {
   if (format === "GOCAD") { // #1992
     const g = m.gocad;
-    return [`TSurf objects: ${g.surfaces}`, g.depthDown ? "Z read as depth (ZPOSITIVE Depth), made elevation" : "", g.crs ? `the file names its coordinate system "${g.crs}"` : "",
+    return [`TSurf objects: ${g.surfaces}`, g.depthDown ? "Z read as depth (ZPOSITIVE Depth), made elevation" : "", ...g.units, g.crs ? `the file names its coordinate system "${g.crs}"` : "",
       g.others.length ? `${g.others.length} other object(s) not read here (${[...new Set(g.others)].join(", ")})` : "", g.skippedLines ? `${g.skippedLines} line(s) skipped` : ""].filter(Boolean).join(", ");
   }
   const layers = m.parts.length > 1 ? `, ${m.parts.length} ${format === "DXF" ? "layers" : "objects"}` : "";

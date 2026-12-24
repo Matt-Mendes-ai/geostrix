@@ -13,6 +13,8 @@ import { figuresOff } from "./metreUnits.js"; import { withoutFigures, WITHHELD 
 // params.value (whatever the model is renamed to); one saved before geoML models kept their parameters is known by the name the run gave it.
 const geomlHolds = (m) => (m?.source !== "geoml" ? "" : String(m.params?.value || m.name || ""));
 export const isGeomlSpread = (m) => /^P90 [-−] P10|P90 − P10/.test(geomlHolds(m));
+// TASKS.csv #5683 — a block's value for a file: NaN where it has none. A typed array turns null (and "") into 0, a measured zero
+export const blockNumber = (v) => (v == null || v === "" ? NaN : Number(v));
 export const isGeomlNotGrade = (m) => isGeomlSpread(m) || (m?.params?.value ? /^(probability|uncertainty) of/ : /^geoML — (P\(|uncertainty \()/).test(geomlHolds(m));
 // TASKS.csv #1026 (review #1016) — the Data Support Index and kriging-variance models copy the estimate's params, so
 // they went out as "Au_ppm ... in ppm" holding 0-1 indices or ppm-squared variances. Their value is named and unitized

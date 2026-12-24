@@ -16,7 +16,7 @@ import { b64ToF32 } from "./inversion.js";
 import { arrMin, arrMax } from "./arrayStats.js";
 import { ubcOctreeFromCells } from "./ubcOctree.js"; // TASKS.csv #324 follow-up
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #529
-import { NOT_A_RESOURCE_SOURCE, coarsenedText } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
+import { NOT_A_RESOURCE_SOURCE, coarsenedText, blockNumber } from "./blockModelExport.js"; // TASKS.csv #1026; coarsenedText: #1095
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; import { rangeNamed } from "./paramRows.js"; // TASKS.csv #5334
 
 export const UBC_NODATA = -99999;
@@ -65,7 +65,7 @@ function* gridValues(cells, t, field) { // in steps, as the writers below: TASKS
     if ((++done & 8191) === 0) yield;
     const ix = t.x.index.get(key(c.x)), iy = t.y.index.get(key(c.y)), iz = t.z.index.get(key(c.z));
     if (ix == null || iy == null || iz == null) continue;
-    g[ix + t.nx * (iy + t.ny * iz)] = c[field];
+    g[ix + t.nx * (iy + t.ny * iz)] = blockNumber(c[field]); // #5683
   }
   return g;
 }

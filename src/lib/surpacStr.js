@@ -15,7 +15,9 @@ export const isSurpacStr = (text, name = "") => {
   return lines.length >= 3 && /^\s*0\s*,(\s*[-+.\deE]+\s*,){2}/.test(lines[1] || "");
 };
 
-// -> { title, specs: [{ name, polylines: [[{ x, y, z }]], closedFlags, useVertexZ, surpacString }], segments, points, strings, spots (single-point strings: left out), skipped (unreadable records) }
+// -> { title, specs: [{ name, polylines: [[{ x, y, z }]], closedFlags, useVertexZ, surpacString }], segments, points, strings, spots (single-point strings: left out), skipped (unreadable records), noZ (points with no elevation left out of a 3D line) }
+// TASKS.csv #5686 — a blank or unreadable elevation is not 0 (a line at 1,200 m plunged to sea level and back): the line is cut there. A segment with no elevation at all goes
+// to a 2D layer of its own; a file with none is a 2D plan, as before; a real 0 stays
 export function parseSurpacStr(text, baseName = "Surpac strings") {
   const lines = String(text || "").split(/\r\n|\r|\n/);
   const title = (lines[0] || "").split(",").map((s) => s.trim()).filter(Boolean).slice(2, 3)[0] || null;
@@ -33,12 +35,20 @@ export function parseSurpacStr(text, baseName = "Surpac strings") {
     if (!Number.isFinite(x) || !Number.isFinite(y) || f[1] === "" || f[2] === "") { skipped++; continue; }
     if (cur && cur.sn !== sn) close();
     if (!cur) cur = { sn, pts: [] };
-    cur.pts.push({ x, y, z: Number.isFinite(z) ? z : 0 });
+    cur.pts.push({ x, y, z: f[3] && Number.isFinite(z) ? z : null });
     points++;
   }
   close();
-  const has3D = segs.some((s) => s.pts.some((p) => p.z !== 0));
-  const closedOf = (pts) => pts.length >= 4 && pts[0].x === pts[pts.length - 1].x && pts[0].y === pts[pts.length - 1].y && pts[0].z === pts[pts.length - 1].z;
+  const has3D = segs.some((s) => s.pts.some((p) => p.z)), flat = [];
+  let noZ = 0;
+  if (has3D) for (const s of segs.splice(0)) {
+    if (s.pts.every((p) => p.z === null)) { flat.push(s); continue; }
+    let run = [];
+    const cut = () => { if (run.length >= 2) segs.push({ sn: s.sn, pts: run }); else noZ += run.length; run = []; };
+    for (const p of s.pts) if (p.z === null) { noZ++; cut(); } else run.push(p);
+    cut();
+  }
+  const closedOf = (pts) => pts.length >= 4 && pts[0].x === pts[pts.length - 1].x && pts[0].y === pts[pts.length - 1].y && (pts[0].z || 0) === (pts[pts.length - 1].z || 0);
   const groups = new Map();
   for (const s of segs) {
     const shut = closedOf(s.pts), pl = (shut ? s.pts.slice(0, -1) : s.pts).map((p) => (has3D ? p : { x: p.x, y: p.y }));
@@ -50,5 +60,6 @@ export function parseSurpacStr(text, baseName = "Surpac strings") {
   const specs = merged
     ? (list.length ? [{ name: baseName, polylines: list.flatMap(([, g]) => g.polylines), closedFlags: list.flatMap(([, g]) => g.closedFlags), useVertexZ: has3D, surpacString: list.length === 1 ? list[0][0] : null }] : [])
     : list.map(([sn, g]) => ({ name: `${baseName} — string ${sn}`, polylines: g.polylines, closedFlags: g.closedFlags, useVertexZ: has3D, surpacString: sn }));
-  return { title, specs, segments: segs.length, points, strings: list.length, spots, skipped };
+  if (flat.length) { const shut = flat.map((s) => closedOf(s.pts)); specs.push({ name: `${baseName} — no elevation`, polylines: flat.map((s, i) => (shut[i] ? s.pts.slice(0, -1) : s.pts).map((p) => ({ x: p.x, y: p.y }))), closedFlags: shut, useVertexZ: false, surpacString: null }); }
+  return { title, specs, segments: segs.length + flat.length, points, strings: list.length, spots, skipped, noZ };
 }

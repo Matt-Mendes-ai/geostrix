@@ -1840,7 +1840,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       const props = [...new Set(sets.flatMap((o) => o.properties))];
       const columns = ["X", "Y", "Z", ...props, ...(sets.length > 1 ? ["set"] : [])];
       const rows = sets.flatMap((o) => o.points.map((pt) => { const r = { X: pt.x, Y: pt.y, Z: pt.z }; o.properties.forEach((k, i) => { r[k] = pt.values[i]; }); if (sets.length > 1) r.set = o.name; return r; }));
-      const g = guessXyzChannels(columns.filter((c) => c !== "set"), rows);
+      const g = guessXyzChannels(columns.filter((c) => c !== "set"), rows), units = (await import("../lib/gocadUnits.js")).gocadUnitNotes(sets.map((o) => o.crs)); // TASKS.csv #5684
+      if (units.length) setXyzError({ info: true, text: units.join(" ") });
       openPick(pick, { fileName: file.name, columns, rows, source: "csv", xCol: "X", yCol: "Y", zCol: "Z", valueCol: props.includes(g.value) ? g.value : props[0] || "Z", lineCol: "", ...cleaningDefaults(columns) });
     } catch (err) {
       return { file, error: err };
@@ -2164,7 +2165,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     setVoxelError(null); setVoxelBusy(true);
     const job = beginJob("GOCAD SGrid"); // TASKS.csv #3963 (a format name: not translated) — each model lands in the project the import started in
     try {
-      const [sgl, vx] = await Promise.all([import("../lib/gocadSgrid.js"), import("../lib/gocadVoxet.js")]);
+      const [sgl, vx, gu] = await Promise.all([import("../lib/gocadSgrid.js"), import("../lib/gocadVoxet.js"), import("../lib/gocadUnits.js")]);
       const h = sgl.parseSgridHeader(await sg.text());
       const pf = vx.findPropFile({ file: h.pointsFile }, files);
       if (!pf) throw new Error(tr("its points file ({file}) was not chosen with it.", { file: h.pointsFile }));
@@ -2191,6 +2192,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       }
       const [nx, ny, nz] = L.header.n, [dx, dy, dz] = L.step.map((s) => +s.toFixed(1));
       const parts = [made.length ? tr("Imported the GOCAD SGrid \"{name}\" as {n} block model(s): {list}, {nx} × {ny} × {nz} blocks of {dx} × {dy} × {dz} m (from {nu} × {nv} × {nw} nodes, {on}; {what} within {reach} m).", { name: h.name || sg.name, n: made.length, list: made.join(", "), nu: h.n[0], nv: h.n[1], nw: h.n[2], on: h.align === "CELLS" ? tr("values on the cells") : tr("values on the nodes"), nx, ny, nz, dx, dy, dz, what: h.align === "CELLS" ? tr("cell centre") : tr("node"), reach: +L.reach.toFixed(1) }) : "",
+        ...(made.length ? gu.gocadUnitNotes([h]) : []), // TASKS.csv #5684
         coarse ? tr("Averaged {fx} × {fy} × {fz} nodes into each block to stay within the block budget.", coarse) : "",
         missing.length ? tr("Not chosen with it, so not read: {list}. Choose the .sg together with the files its PROP_FILE lines name.", { list: missing.join(", ") }) : "",
       ].filter(Boolean).join(" ");
