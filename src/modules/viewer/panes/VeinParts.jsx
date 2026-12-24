@@ -25,6 +25,7 @@ export function VeinCardResult({ made }) {
       {solids.length > 1 && <div style={{ fontWeight: 600 }}>{s.name}</div>}
       <VeinMiss missM={veinMissM(s.params)} />
       {rows.length > 0 && <StepNumbers rows={rows} />}
+      <VeinGroups parts={veinParts(s.params)} />
     </div>
   ); });
 }

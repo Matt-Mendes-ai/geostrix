@@ -22,4 +22,5 @@ test("the run uses it over the pane's boxes and asks when it has none; the card 
   assert.match(card, /<VeinCardResult made=\{out\.made\} \/>/);
   assert.match(parts, /veinPartRows\(veinParts\(s\.params\), s\.params\.barrenHoles\)/);
   assert.match(parts, /VeinMiss missM=\{veinMissM\(s\.params\)\}/);
+  assert.match(parts, /VeinGroups parts=\{veinParts\(s\.params\)\}/); // holes in fans: the groups in place of the split
 });
