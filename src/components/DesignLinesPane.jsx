@@ -3,6 +3,7 @@
 // next segment gets; every segment stays editable, and a change moves everything after it. Geometry in lib/designLines.js.
 import { solidCrosses, crossText } from "../lib/solidCrossing.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { shownObject } from "../lib/keptState.js"; // TASKS.csv #5488
 import * as THREE from "three";
 import { Spline, Download, X, Trash2, Plus, Maximize2 } from "./icons.js";
 import { TaskPaneHeader } from "./Ribbon.jsx";
@@ -36,8 +37,6 @@ const m1 = (v) => (Math.round(v * 10) / 10).toLocaleString();
 const m2 = (v) => (Math.round(v * 100) / 100).toLocaleString();
 const cellStyle = { textAlign: "right", padding: "2px 3px", borderBottom: "1px solid var(--color-border)", whiteSpace: "nowrap" };
 const num0 = (s) => (s === "" || s == null || !Number.isFinite(Number(s)) ? null : Number(s));
-const nextSeg = { grade: "0", radius: "" }; // #1360 — the next segment's grade and radius outlive the pane (this session)
-const toTargetDefaults = { maxGrade: "", minRadius: "", pillar: "", density: "" }; // #1878 — kept this session too
 const fmtEN = (v) => Math.round(v).toLocaleString(); // #1853 — a coordinate readout that is not confused with its own thousands separators
 const nearestZ = (pts, x, y) => pts.reduce((b, k) => (Number.isFinite(k.z) && (!b || Math.hypot(k.x - x, k.y - y) < Math.hypot(b.x - x, b.y - y)) ? k : b), null)?.z;
 
@@ -54,6 +53,8 @@ function Cell({ value, onCommit, width = 54, ariaLabel, placeholder }) {
 export default function DesignLinesPane({ view, onAdd, surfaces = [], onClose }) { // onAdd / surfaces: the opening as a solid (#1954)
   const { designLines = [], setDesignLines, collars = [], survey = [], plannedHoles = [], terrain, project } = useStore();
   const [activeId, setActiveId] = useState(() => designLines[designLines.length - 1]?.id ?? null);
+  const nextSeg = shownObject("designLines.next", () => ({ grade: "0", radius: "" })); // #1360 — outlive the pane (this session); #5488: per project
+  const toTargetDefaults = shownObject("designLines.toTarget", () => ({ maxGrade: "", minRadius: "", pillar: "", density: "" })); // #1878
   const [grade, setGradeState] = useState(nextSeg.grade);
   const [radius, setRadiusState] = useState(nextSeg.radius);
   const setGrade = (v) => { nextSeg.grade = v; setGradeState(v); };

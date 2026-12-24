@@ -48,6 +48,13 @@ export function useKeptResult(scope, key) {
   return keptIn(scope).get(key) ?? null;
 }
 
+// TASKS.csv #5488 — the project on screen, told by the store on every render: for a lib or a pane with no store at hand
+let shown = "";
+export const showScope = (scope) => { shown = scope; };
+export const shownScope = () => shown;
+// a mutable object of this session's choices, one per project
+export function shownObject(key, make) { const s = keptIn(shown); let o = s.get(key); if (!o) s.set(key, (o = make())); return o; }
+
 // TASKS.csv #5477 — a pane's whole state, per project: as useKeptState, but written at once under the project it was rendered for, so a run that ends
 // after the pane has gone (another project tab) is there when that project is shown again, and never on screen with another one. set: as useState's
 export function useKeptPane(scope, key, initial) {

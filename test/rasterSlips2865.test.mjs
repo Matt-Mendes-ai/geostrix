@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 test("the four slips", () => {
   const r = fs.readFileSync(new URL("../src/modules/RasterModule.jsx", import.meta.url), "utf8");
-  assert.ok(r.includes("useState(() => keptSourceEpsg)") && r.includes("keptSourceEpsg = sourceEpsg;"));
+  assert.ok(r.includes('useKeptState(shownScope(), "raster.sourceEpsg", "")'));
   assert.ok(r.includes('minWidth: 0, width: "100%" /* #2865'));
   assert.ok(r.includes("if (sameRaster(raster, rasters) && !await askConfirm("));
   const g = fs.readFileSync(new URL("../src/components/GridContourControls.jsx", import.meta.url), "utf8");

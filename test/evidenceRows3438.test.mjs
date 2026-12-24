@@ -21,7 +21,7 @@ test("no depth band: the elevation band alone decides; an RL band still applies"
 });
 test("source pins: kept end-in-ore state, holes Area spacing, Drilled holes pick", () => {
   const src = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(src("../src/components/EndInOreList.jsx"), /let kept = \{ symbol: "", cut: "" \}/);
+  assert.match(src("../src/components/EndInOreList.jsx"), /useKeptState\(shownScope\(\), "endInOre", \{ symbol: "", cut: "" \}\)/);
   const p = src("../src/components/EvidenceOverlayPane.jsx");
   assert.match(p, /drilledSiteSpacing\(spacingCollars\)/);
   assert.match(p, /hpick/);

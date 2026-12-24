@@ -40,8 +40,8 @@ test("#2870 gravity wording: the spectrum's depths below the observation level, 
 
 test("#2871 small things: the Source CRS kept, Clear clears the notices, no '-0 m', 'no data', no 'undefined', real buttons", () => {
   const g = read("../src/modules/GeophysicsModule.jsx");
-  assert.match(g, /useState\(\(\) => keptGeophysSourceEpsg\)/);
-  assert.match(g, /keptGeophysSourceEpsg = v; setGeophysSourceEpsg\(v\);/);
+  assert.match(g, /useKeptState\(shownScope\(\), "geophys\.sourceEpsg", ""\)/);
+  assert.match(g, /setGeophysSourceEpsg\(v\);/);
   assert.match(g, /replaceLayer\("geophys_pts", \[\]\); setError\(null\); setXyzError\(null\);/);
   assert.match(g, /aria-label=\{tr\("Colour stretch of \\"\{name\}\\"", \{ name: model\.name \?\? tr\("Geophysics points"\) \}\)\}/);
   assert.match(g, /<button className="gs-btn gs-btn--icon gs-btn--sm" type="button" aria-label=\{tr\("Remove survey \\"\{key\}\\"", \{ key: sv\.key \}\)\}/);
