@@ -154,6 +154,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const [plan, setPlan] = useState(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [forwardRun, setForwardRun] = useState(false); // whose words `msg` and the job are: an inversion's go above Fine-tune…, a forward model's above its fold
   const [igrfMsg, setIgrfMsg] = useState(null); // TASKS.csv #2563 — the IGRF answer beside its button, not at the foot of the pane
   const [job, setJob] = useState(null);
   // { result, prepared, verdict } — TASKS.csv #1431: kept per project, so leaving the pane (or the tab) and coming back shows the
@@ -397,6 +398,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   // `extra` is merged into the request BEFORE the sidecar sees it: the forward tool's plates must be part of
   // the planned request (the sidecar validates a forward request as a whole and rejects one with no body).
   const doPlan = async (kind, extra = {}) => {
+    setForwardRun(kind === "forward");
     const p = prepare(kind);
     if (p.problems) { setPlan(null); setMsg({ ok: false, text: p.problems.join(" ") }); return null; }
     Object.assign(p.request, extra);
@@ -493,6 +495,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   };
 
   const runForward = async () => {
+    setForwardRun(true);
     const plates = platesFor();
     if (!plates) { setMsg({ ok: false, text: tr("Fill in every plate field (centre, dip, dip direction, sizes and the contrast).") }); return; }
     const own = claimRun(); // #5487
@@ -516,6 +519,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   }, [geo.open, geoModel, method, dhRows, dh.units, collars, drillSurvey, desurveyMethod]);
 
   const runGeoForward = async () => {
+    setForwardRun(true);
     if (!geoModel) { setMsg({ ok: false, text: tr("Choose a block model whose cells are units (3D Modelling: Add as block model, on a finished model).") }); return; }
     const props = Object.fromEntries(Object.entries(geo.props).map(([k, v]) => [k, num(v)]));
     const body = modelBody(geoModel, props, num(geo.background));
@@ -531,6 +535,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   };
 
   const nearestOrientation = () => {
+    setForwardRun(true);
     const meas = (surfaceStructures || []).flatMap((s) => s.rows || []);
     const cx = num(plate.cx), cy = num(plate.cy);
     if (!meas.length || !Number.isFinite(cx) || !Number.isFinite(cy)) return;
@@ -548,6 +553,20 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
   const status = job?.status;
   const prog = status?.progress || {};
 
+  // the progress, the error and a refusal: they stood under Fine-tune…, off the screen when it was open, and Invert seemed to do nothing
+  const runNotes = (<>
+              {running && (
+                <div style={{ marginTop: 8, padding: "7px 9px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
+                  <div style={{ color: "var(--color-text)" }}>{job.meta.label}: {prog.stage === "iterating" && prog.iter ? tr("iteration {iter} of {maxIter}", { iter: prog.iter, maxIter: prog.maxIter }) : prog.message || prog.stage || "starting"}</div>
+                  {prog.phi_d != null && <div style={small}>{tr("Misfit {v}× the target", { v: (prog.phi_d / prog.target).toFixed(2) })}</div>}
+                  <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => cancelInversionJob()}><Square size={12} />{" "}{tr("Cancel")}</button>
+                </div>
+              )}
+              {job && !running && job.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)", marginTop: 6 }}>{job.error}</div>}
+              {job && !running && job.status?.state === "cancelled" && <div style={{ ...small, marginTop: 6 }}>{tr("Cancelled.")}</div>}
+              {msg && <div role={msg.ok ? "status" : "alert"} style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+  </>);
+  const stepsShown = engine?.available && (rows.length > 0 || surveyRowsAll.length > 0);
   return (
     <>
       {!inPane && (<>
@@ -609,7 +628,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
           {engine?.available && activeSurvey && geophysSurveys?.[activeSurvey]?.method && !methodIsInvertible(geophysSurveys[activeSurvey].method) && (
             <div style={{ ...small, color: "var(--color-warn-text)", marginBottom: 8 }}>{tr("\"{survey}\" is labelled {label}. Only measured total magnetic field and Bouguer gravity are inverted: never a derivative, a filtered product or another method.", { survey: activeSurvey, label: tr(SURVEY_METHODS[geophysSurveys[activeSurvey].method].label) })}</div>
           )}
-          {engine?.available && (rows.length > 0 || surveyRowsAll.length > 0) && (() => {
+          {stepsShown && (() => {
             const fitOf = lastResult && lastResult.result.kind !== "forward" ? fitVerdict(lastResult.result) : null;
             return (
             <StepPane id="inversion" label={tr("Mag / gravity inversion")}
@@ -737,7 +756,7 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                   ]} />}
                 <InResultArea slot={resultSlot}><FitView last={lastResult} method={method} mapSize={resultSlot ? 260 : 78} /></InResultArea>
               </>) } : null}
-              fineTune={<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
+              fineTune={<>{!forwardRun && runNotes}<AdvancedFold summary={tr("Fine-tune…")} data-fine-tune="inversion" changes={changedOf([["Mesh", `${mesh.type}|${mesh.octree?.fine}|${mesh.octree?.fine2}`, "tensor|4|4"], ["Remove base level", baseLevel, usualBase], ...(method === "mag" ? [["Magnetization", magModel, "scalar"]] : []), ["Model style", regStyle, "smooth"], ["Drillholes", !!dh.on, false], ["Max iterations", adv.maxIter, 15], ["Smoothness x/y/z", `${adv.lx}|${adv.ly}|${adv.lz}`, "1|1|1"], ["Bounds (optional)", `${bounds.lower}|${bounds.upper}`, "|"], ["Hide cells below support", Number(adv.supportCutoff), 0.005]])}>
                 {/* TASKS.csv #324 — adaptive (octree) mesh */}
                 <div style={row} title={tr("Uniform: every cell at core size. Octree: fine cells near the surface only, 4-6× less memory; exports as a cell list and OcTree files.")}>
                   <span style={lbl}>{tr("Mesh")}</span>
@@ -836,19 +855,10 @@ export default function InversionPanel({ numInput, inPane = false, resultSlot = 
                     </>}
                   <div style={row} title={tr("Hides cells the data barely see; their values reflect the regularization. Display only.")}><span style={lbl}>{tr("Hide cells below support")}</span><NumberInput allowEmpty min={0} max={1} step={0.01} value={adv.supportCutoff} onChange={(v) => setAdv((p) => ({ ...p, supportCutoff: (v == null ? "" : String(v)) }))} style={inp} aria-label={tr("Hide cells below support")} /></div>
                 </>}
-              </AdvancedFold>} />
+              </AdvancedFold></>} />
             );
           })()}
-              {running && (
-                <div style={{ marginTop: 8, padding: "7px 9px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-                  <div style={{ color: "var(--color-text)" }}>{job.meta.label}: {prog.stage === "iterating" && prog.iter ? tr("iteration {iter} of {maxIter}", { iter: prog.iter, maxIter: prog.maxIter }) : prog.message || prog.stage || "starting"}</div>
-                  {prog.phi_d != null && <div style={small}>{tr("Misfit {v}× the target", { v: (prog.phi_d / prog.target).toFixed(2) })}</div>}
-                  <button className="gs-btn gs-btn--block" style={{ marginTop: 6, marginBottom: 0 }} onClick={() => cancelInversionJob()}><Square size={12} />{" "}{tr("Cancel")}</button>
-                </div>
-              )}
-              {job && !running && job.error && <div role="alert" style={{ ...small, color: "var(--color-danger-fg)", marginTop: 6 }}>{job.error}</div>}
-              {job && !running && job.status?.state === "cancelled" && <div style={{ ...small, marginTop: 6 }}>{tr("Cancelled.")}</div>}
-              {msg && <div role={msg.ok ? "status" : "alert"} style={{ ...small, marginTop: 6, color: msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-fg)" }}>{msg.text}</div>}
+          {(forwardRun || !stepsShown) && runNotes}
           {engine?.available && (
             <MoreFold summary={tr("Forward models…")} data-more-forward="" open={!allRows.length}>{/* a body, a geology model, a planned grid: open in a project with no survey (the planned grid is the way in there) */}
               {/* TASKS.csv #1710 — the planned grid the forward models below can run on instead of a survey */}
