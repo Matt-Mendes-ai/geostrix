@@ -162,9 +162,14 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
     const lines = crowded ? [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, 1).map((i) => tr("including {v}", { v: i.text }))]
       : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
-    if (r.outside) lines.push(tr("part outside the section")); // #5691
-    const w = Math.round(arrMax([r.hole_id.length + 2, ...lines.map((l) => l.length)]) * fs(6) + 16);
-    return { key: r.key, x: r.mid[0], y: r.mid[1], w, h: Math.round(fs(20) + lines.length * fs(15)), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id, lines };
+    // #5701 — the same text with each result over two lines, for placeBoxes to take where the one-line box has no good place
+    const over = (i, first) => [first, tr("from {m}", { m: `${i.from.toFixed(2)} m` })];
+    const two = crowded ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, tr("including {v}", { v: i.text })))];
+    const shape = (ls) => {
+      if (r.outside) ls.push(tr("part outside the section")); // #5691
+      return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l) => l.length)]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls };
+    };
+    return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id };
   });
 
   // TASKS.csv #5670 — filled geology: drawn contacts, closed outlines, model solids where cut
@@ -313,16 +318,16 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
         </g>
       ))}
       {wanted.filter((b) => spots.has(b.key)).map((b) => {
-        const at = spots.get(b.key), [dx, dy] = offsetOf(b.key), x = at.x + dx, y = at.y + dy;
-        const lx = x + b.w / 2 > b.x ? x : x + b.w, ly = dx || dy ? Math.max(y + 6, Math.min(y + b.h - 6, b.y)) : at.lead[1];
+        const at = spots.get(b.key), form = at.two ? b.two : b, [dx, dy] = offsetOf(b.key), x = at.x + dx, y = at.y + dy;
+        const lx = x + form.w / 2 > b.x ? x : x + form.w, ly = dx || dy ? Math.max(y + 6, Math.min(y + form.h - 6, b.y)) : at.lead[1];
         return (
           <g key={b.key} data-result-box="" {...dragProps(b.key)}>
             {at.via && !dx && !dy ? <polyline points={str([at.lead, ...at.via, [b.x, b.y]])} fill="none" stroke={INK} strokeWidth="1" />
               : <line x1={lx} y1={ly} x2={b.x} y2={b.y} stroke={INK} strokeWidth="1" />}
             <circle cx={b.x} cy={b.y} r="2.6" fill={INK} />
-            <rect x={x} y={y} width={b.w} height={b.h} fill="#ffffff" stroke={INK} strokeWidth="1" />
+            <rect x={x} y={y} width={form.w} height={form.h} fill="#ffffff" stroke={INK} strokeWidth="1" />
             <text x={x + 8} y={y + fs(15)} fontSize={fs(12)} fontWeight="700" fill={INK}>{b.id}</text>
-            {b.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i && !(crowded && i === 1) /* a wrapped line keeps the colour of the one it continues */ ? HIGH : "#1a2028"}>{l}</text>)}
+            {form.lines.map((l, i) => <text key={i} x={x + 8} y={y + fs(31) + i * fs(15)} fontSize={fs(12)} fill={i && !((crowded || at.two) && i === 1) /* a wrapped line keeps the colour of the one it continues */ ? HIGH : "#1a2028"}>{l}</text>)}
           </g>
         );
       })}
