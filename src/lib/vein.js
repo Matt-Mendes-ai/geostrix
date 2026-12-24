@@ -180,6 +180,21 @@ function idw2(samples, u, v, radius, power) {
 
 const MAX_NODES = 250000;
 
+// TASKS.csv #5589 — a steep sheet's midpoints make a line in plan however well it is drilled (12 holes over 500 m by 200 m were refused at 85 degrees). It is
+// measured when the holes CROSS the fitted plane (holes on one section run in the section's own plane) and their spread across the narrower way of that plane
+// holds it to 1.5 degrees of standard error against the picks' scatter, taken as at least 1 m (random sheets: every one so accepted was within 2 degrees).
+function holesGiveAttitude(plane, cents, dirs) {
+  const across = dirs.map((d) => Math.abs(dot(d, plane.normal))).sort((a, b) => a - b);
+  if (!(across[Math.floor(across.length / 2)] >= 0.25)) return false; // about 15 degrees
+  const { u, v } = planeBasis(plane.normal);
+  const n = cents.length, loc = cents.map((p) => { const d = sub(p, plane.centroid); return { a: dot(d, u), b: dot(d, v) }; });
+  const ma = loc.reduce((s, p) => s + p.a / n, 0), mb = loc.reduce((s, p) => s + p.b / n, 0);
+  let aa = 0, ab = 0, bb = 0;
+  for (const p of loc) { aa += (p.a - ma) ** 2 / n; ab += (p.a - ma) * (p.b - mb) / n; bb += (p.b - mb) ** 2 / n; }
+  const narrow = (aa + bb) / 2 - Math.sqrt(Math.max(0, (aa - bb) ** 2 / 4 + ab * ab));
+  return Math.max(1, plane.rmsOffPlane || 0) / Math.sqrt(n * Math.max(0, narrow)) <= Math.tan(1.5 / DEG);
+}
+
 /**
  * Build a paired hangingwall/footwall vein model.
  *
@@ -247,7 +262,7 @@ export function buildVeinModel(intercepts, opts = {}) {
       for (const p of cents) { sxx += (p.x - cx) ** 2; sxy += (p.x - cx) * (p.y - cy); syy += (p.y - cy) ** 2; }
       const tr2 = sxx + syy, disc = Math.sqrt(Math.max(0, tr2 * tr2 / 4 - (sxx * syy - sxy * sxy)));
       const planSpread = tr2 / 2 + disc > 1e-12 ? Math.sqrt(Math.max(0, tr2 / 2 - disc) / (tr2 / 2 + disc)) : 0;
-      if (cents.length < 3 || planSpread < 0.05) {
+      if (cents.length < 3 || (planSpread < 0.05 && !holesGiveAttitude(plane, cents, dirs))) {
         if (fb) { plane = planeOf(fb.dip, fb.dipDir); attitudeSource = fb.source || "fallback attitude"; }
         else throw Object.assign(new Error(cents.length < 3 ? tr("Enter the vein's dip and dip direction to model it: with intercepts from only {n} hole(s), the plane through their midpoints follows the holes' own paths, not the vein, and says nothing about its attitude.", { n: cents.length }) : tr("Enter the vein's dip and dip direction to model it: the holes that cut this vein lie along one line (one section of holes), so the plane through the intercept midpoints could turn freely about it and does not measure the vein's attitude.")), { attitude: true });
       } else attitudeSource = "fitted to intercept midpoints";
