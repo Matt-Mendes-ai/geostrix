@@ -19,7 +19,7 @@ import StepPane from "./StepPane.jsx"; // TASKS.csv #4070 — the soundings as s
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 G4 — '0,05' and '0.05' both read
 import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5340
 import { useStore } from "../lib/store.jsx";
-import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
+import { useKeptPane, keptRef, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477, #5476
 import { noJob, landed } from "../lib/projectJobs.js"; // TASKS.csv #5477
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
@@ -152,13 +152,14 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
   const { survey, result, pick } = st;
   const s = st.settings || {};
   const set = (patch) => setSt((o) => ({ ...o, settings: { ...o.settings, ...patch } }));
-  const [msg, setMsg] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(null);
+  const scope = scopeOf(getProjectToken()); // #5476 — a run, its progress and how it ended stay with the project, not with this mounting
+  const [msg, setMsg] = useKeptPane(scope, "fdem.msg", null);
+  const [busy, setBusy] = useKeptPane(scope, "fdem.busy", false);
+  const [progress, setProgress] = useKeptPane(scope, "fdem.progress", null);
   const [lineKey, setLineKey] = useState(null);
   const [sel, setSel] = useState(null);
   const [aboveDoi, setAboveDoi] = useState(true);
-  const abort = useRef(null);
+  const abort = keptRef(scope, "fdem.abort");
   const fileRef = useRef(null);
 
   const defaults = (sv) => {
@@ -191,7 +192,7 @@ export default function FdemPane({ layers, setLayers, geophysSurveys, updateGeop
       const declared = sv?.epsg || inv?.epsg || (raw?.readings.lat ? 4326 : null);
       const r0 = raw?.readings, at = declared === 4326 && r0 ? { lon: r0.lon.find(Number.isFinite), lat: r0.lat.find(Number.isFinite) } : null;
       const crs = await adoptImportCrs({ project, projectIsEmpty, declaredEpsg: declared, fileName: files[0].name, at }); // #4966 — never the placeholder
-      if (!crs) return; // #5436 taken down
+      if (!crs) { setMsg(null); return; } // #5436 taken down; #5476: 'Reading…' is kept, so cleared here
       const { adopted, target } = crs;
       if (adopted) setEpsg(adopted);
       const placeStations = (o) => { if (!o) return o; const p = place(o.stations.x, o.stations.y, o.epsg, target); return { ...o, stations: { ...o.stations, x: p.map((q) => q[0]), y: p.map((q) => q[1]) } }; };

@@ -55,6 +55,17 @@ export const shownScope = () => shown;
 // a mutable object of this session's choices, one per project
 export function shownObject(key, make) { const s = keptIn(shown); let o = s.get(key); if (!o) s.set(key, (o = make())); return o; }
 
+// TASKS.csv #5476 — a ref that stays with the project: a run's abort handle, still there for Cancel in a pane mounted again
+export function keptRef(scope, key) { const s = keptIn(scope); let r = s.get(key); if (!r) s.set(key, (r = { current: null })); return r; }
+
+// TASKS.csv #5476 — a pane's message line whose run outcome is kept per project (its onDone may find the pane that started it gone):
+// [the message, set (this pane only; clears the outcome), say how the run ended]
+export function useKeptOutcome(scope, key) {
+  const [msg, setLocal] = useState(null);
+  const [done, setDone] = useKeptPane(scope, key, null);
+  return [msg || done, (m) => { setDone(null); setLocal(m); }, (m) => { setLocal(null); setDone(m); }];
+}
+
 // TASKS.csv #5477 — a pane's whole state, per project: as useKeptState, but written at once under the project it was rendered for, so a run that ends
 // after the pane has gone (another project tab) is there when that project is shown again, and never on screen with another one. set: as useState's
 export function useKeptPane(scope, key, initial) {
