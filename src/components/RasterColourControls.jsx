@@ -3,6 +3,7 @@ import { RASTER_RAMPS, DEFAULT_RASTER_STYLE, rasterColourFields, rasterRange, de
 import { b64ToF32 } from "../lib/inversion.js";
 import { PALETTES, paletteShortName } from "../lib/layers.js"; // paletteShortName: #1859
 import { t as tr } from "../lib/i18n.js";
+import { clippedEnds } from "../lib/legendScale.js"; // TASKS.csv #5594
 import { idwColourFields } from "../lib/idwColour.js"; // TASKS.csv #2877
 import { rasterUnitOf } from "../lib/rasterMethod.js"; // TASKS.csv #1858
 import { averagedInfo, averagedRangeText } from "../lib/gridMeans.js"; // TASKS.csv #2831
@@ -38,6 +39,7 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
   const floor = useMemo(() => floorShare(values), [values]); // #2851 — a floor value
   const signed = useMemo(() => signedGridHint(values), [values]); // #2555 — a grid with values at or below zero: no log suggestion; a diverging ramp offered
   const unit = rasterUnitOf(r); // #1858
+  const ends = clippedEnds(r, range[0], range[1]); // TASKS.csv #5594
   const [unitText, setUnitText] = useState(null);
   return (
     <div style={{ marginTop: 7 }}>
@@ -120,7 +122,7 @@ export default function RasterColourControls({ raster: r, onUpdate, inputStyle }
       {stops.length > 1 && (
         <div style={{ marginTop: 6 }}>
           <div aria-hidden="true" style={{ height: 8, borderRadius: 2, background: style.stretch === "classes" ? `linear-gradient(to right, ${stops.map((s, i) => `${s.color} ${(Math.floor(i / 2) + (i % 2)) * (200 / stops.length)}%`).join(", ")})` /* #4846 — even steps, one per class */ : `linear-gradient(to right, ${stops.map((s) => s.color).join(", ")})` }} />
-          <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", marginTop: 2 }}><span>{fmt(range[0])}</span>{style.stretch === "equalise" && <span>{tr("equalized: colour does not scale with value")}</span>}{style.stretch === "log" && <span>{tr("log scale")}</span>}{unit && <span>{unit}</span>}{/* #1858 */}<span>{fmt(range[1])}</span></div>
+          <div dir="ltr" style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", marginTop: 2 }}><span>{ends.below ? "≤ " : ""}{fmt(range[0])}</span>{style.stretch === "equalise" && <span>{tr("equalized: colour does not scale with value")}</span>}{style.stretch === "log" && <span>{tr("log scale")}</span>}{unit && <span>{unit}</span>}{/* #1858 */}<span>{ends.above ? "≥ " : ""}{fmt(range[1])}</span></div>
         </div>
       )}
       {avg && <div style={{ marginTop: 4, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.35 }}>{averagedRangeText(avg)}</div>}{/* #2831 */}

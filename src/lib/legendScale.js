@@ -96,3 +96,13 @@ export function rampTickLabels(ticks, minLabel, maxLabel, width, measure, gap = 
   }
   return kept;
 }
+
+// TASKS.csv #5594 — which ends of a grid's colour bar leave values out (those take the end colour): the grid's own lowest and highest against the bar's.
+// A grid that does not keep them (an imported one) is taken as clipped at both ends on the 2-98 % and log stretches (#4280). A picture has no values.
+export function clippedEnds(raster, lo, hi) {
+  if (!raster?.grid) return { below: false, above: false };
+  const { gridMin: min, gridMax: max } = raster;
+  if (Number.isFinite(min) && Number.isFinite(max)) { const eps = 1e-6 * Math.max(Math.abs(lo), Math.abs(hi)); return { below: min < lo - eps, above: max > hi + eps }; }
+  const clips = /^(p\d|log$)/.test(raster.colourStyle?.stretch || "p2-98");
+  return { below: clips, above: clips };
+}
