@@ -21,10 +21,22 @@ test("the blocks left out and the data clean-up are sentences through tr(), in e
   assert.match(p, /if \(r\.air\) out\.push\(tr\("\{n\} blocks above the ground left out\."/);
   assert.match(p, /if \(r\.far\) out\.push\(tr\("\{n\} blocks over \{range\} m from any sample left out\."/);
   assert.ok(!/`; left out \$\{/.test(p), "the old English clip note is gone");
-  assert.match(p, /tr\("\{n\} QA\/QC rows left out\.", /);
+  assert.match(p, /"\{n\} QA\/QC rows left out\."/);
   assert.match(p, /return `\$\{parts\.join\("; "\)\}\. \$\{tr\("Trained on \{p\} points, \{c\} contacts\."/);
   const keys = ["{n} blocks of {c} m from {k} composites: {element} {min}–{max}{unit}.", "geoML reported: {w}.", "{n} blocks above the ground left out.", "{n} blocks over {range} m from any sample left out.",
-    "{n} QA/QC rows left out.", "{n} duplicate rows dropped.", "{n} overlapping intervals averaged.", "{n} negative lab codes read as unassayed.", "Trained on {p} points, {c} contacts.",
+    "{n} QA/QC rows left out.", "Duplicate rows dropped: {n}.", "Overlapping intervals averaged: {n}.", "Negative lab codes read as unassayed: {n}.", "Trained on {p} points, {c} contacts.",
     "{cells} blocks of {cell} m with the probability of {name} (showing ≥ 50%) and its uncertainty (hidden)"];
   for (const l of ["es", "pt", "fr", "ar"]) { const d = loc(l); for (const k of keys) assert.ok(d[k], `${l}: ${k}`); }
+});
+
+// #5580 follow-up — "1 QA/QC rows left out." in a real run: that note has a singular, its three sisters read right for any count
+test("the clean-up notes of a grade run read right for one, in every language", () => {
+  const i = p.indexOf("const cleaned = ["), block = p.slice(i, p.indexOf("].filter(Boolean)", i));
+  const said = (n) => new Function("tr", "left", "stats", "conflicts", `return [${block.slice(block.indexOf("[") + 1)}].filter(Boolean)`)((k, v) => k.replace("{n}", v.n), n, { duplicatesSkipped: n, negativeValues: n }, n);
+  const rest = (n) => [`Duplicate rows dropped: ${n}.`, `Overlapping intervals averaged: ${n}.`, `Negative lab codes read as unassayed: ${n}.`];
+  assert.deepEqual(said(0), []);
+  assert.deepEqual(said(1), ["1 QA/QC row left out.", ...rest(1)]);
+  assert.deepEqual(said(2), ["2 QA/QC rows left out.", ...rest(2)]);
+  const one = "{n} QA/QC row left out.", many = "{n} QA/QC rows left out.";
+  for (const l of ["es", "pt", "fr", "ar"]) { const d = loc(l); assert.ok(d[one]?.includes("{n}"), `${l}: ${one}`); assert.notEqual(d[one], d[many], l); }
 });

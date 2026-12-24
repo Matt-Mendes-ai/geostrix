@@ -18,6 +18,7 @@ test("a block model's extent is its cells' box, on its own lattice", () => {
 test("the dialog uses it when matching, and says so", () => {
   const g = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
   assert.match(g, /const matchedExtent = useMemo\(\(\) => \(matched \? blockModelExtent\(matched\.m\) : null\), \[matched\]\);/);
-  assert.match(g, /const bounds = matchedExtent \|\| \(dataBounds && lattice \? snapBoundsToLattice\(dataBounds, lattice\) : dataBounds\);/);
+  assert.match(g, /const bounds = matchedExtent \|\| onLattice\(dataBounds\)/);
+  assert.match(g, /const onLattice = \(b\) => \(b && lattice \? snapBoundsToLattice\(b, lattice\) : b\);/);
   assert.match(g, /\{matchedExtent && <div[^>]*>\{tr\("The grid takes \{name\}'s blocks and extent\./);
 });

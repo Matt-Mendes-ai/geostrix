@@ -20,7 +20,7 @@ test("#3910 gathered: core picks, outcrop readings, tops, surfaces, the grade, t
     { attributes: { unit: "B" }, parts: [[[100, 0], [200, 0], [200, 1000], [100, 1000], [100, 0]]] },
   ] };
   const d = gatherTrendData({
-    structurePicks: picks, surfaceStructures: [...outcrop, { cls: "bedding", dip: 0, dipDir: 0, horizontal: true }],
+    structurePicks: picks, surfaceStructures: [{ id: "structset_1", name: "mapping", rows: [...outcrop, { cls: "bedding", dip: 0, dipDir: 0, horizontal: true }] }], // #5674: sets, as stored
     surfaces: [{ id: "s1", name: "Shape 1" }], surfacePoints: () => { throw new Error("no mesh"); },
     units: ["UNIT-A"], unitTopPoints: () => [{ x: 0, y: 0, z: 0 }],
     gradeElement: "Au", samplePoints: () => ({ pts: [{ x: 1, y: 2, z: 3 }], cutoff: 0.5, unit: "g/t" }), drillingPoints: () => [{ x: 1, y: 2, z: 3 }],

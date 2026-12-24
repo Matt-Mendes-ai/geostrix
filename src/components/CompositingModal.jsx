@@ -145,7 +145,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     setCustomLayers((p) => [...p, { id: `custom_${Date.now()}`, name: p.some((c) => c.name === name) ? `${name} (${p.filter((c) => String(c.name).startsWith(name)).length + 1})` : name, rows, unit: unit, notes, fieldUnits, valueField: symbol }]);
     // TASKS.csv #3700 (4) — the windows the first element did not keep are in the table and not in the layer: said, with how many
     const left = results.length - rows.length;
-    setKept(tr("Added the layer \"{name}\": {n} composites. Colour it by an element, its coverage or the density in the layer's style; Estimation, Grade shell, Geochem X-Y and Statistics can read it.", { name, n: rows.length.toLocaleString() })
+    setKept(tr("Added the layer \"{name}\": {n} composites. Colour it in the layer's style; Estimation, Grade shell, Geochem X-Y and Statistics can read it.", { name, n: rows.length.toLocaleString() })
       + (left > 0 ? " " + tr("{k} composite(s) have no {symbol} grade (only another element's): they are in the table and the CSV, not in this layer.", { k: left.toLocaleString(), symbol }) : ""));
   };
 

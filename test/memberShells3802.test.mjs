@@ -1,4 +1,4 @@
-// TASKS.csv #3802 — a member of an estimate set (Ag, Pb beside Zn) restricted by default takes its own element's closed grade shell when it has one,
+// TASKS.csv #3802 — a member of an estimate set (Ag, Pb beside Zn) limited to the primary's grade shell takes its own element's closed grade shell when it has one,
 // not the primary's. SYNTHETIC solids.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -24,11 +24,11 @@ test("a member takes its own closed grade shell under the default; not when the 
 
 test("wiring: the member's samples and blocks are tested against its own solid, and its record says so", () => {
   const m = readFileSync(new URL("../src/components/GradeEstimationModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /const own = ownShellFor\(volumeShells, el, \{ auto: shellAuto, primaryId: shellId \}\);/);
+  assert.match(m, /const own = ownShellFor\(volumeShells, el, \{ auto: gradeLimit, primaryId: shellId \}\);/);
   assert.match(m, /const msh = inShell \? await shellOfMember\(el\) : null, mAll = mp\.length; let mBare = 0; \/\/ #3802/);
   assert.match(m, /if \(msh\) mp = mp\.filter\(\(q\) => msh\.inShell\(q\)\);/);
   assert.match(m, /inShell: msh \? msh\.inShell : inShell, inArea, groundAt: cutGround/);
-  assert.match(m, /restrictedToVolumeName: msh\.name, restrictedByDefault: `the element's own closed grade shell/);
+  assert.match(m, /restrictedToVolumeName: msh\.name \} : \{\}\)/);
 });
 
 test("a member that took its own shell is named for it, not the primary's", () => {

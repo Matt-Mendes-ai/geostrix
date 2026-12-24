@@ -44,6 +44,8 @@ import PreviewPlan from "./PreviewPlan.jsx"; // TASKS.csv #5290 — the live pre
 import { usePreviewJob, PREVIEW_SLICE } from "../lib/usePreviewJob.js"; // TASKS.csv #5290
 import { previewLevel, searchOutline, gradeStretch, levelCentre } from "../lib/searchPreview.js"; // TASKS.csv #5290
 import MoreFold from "./MoreFold.jsx";
+import EstimateVolumes from "./GradeEstimationVolumes.jsx";
+import { volumeAbove, farShare } from "../lib/estimateVolumes.js"; // TASKS.csv #5613
 import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
@@ -273,15 +275,11 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const [restrictToDomain, setRestrictToDomain] = useState(() => keep("restrictToDomain", false)); // TASKS.csv #260
   const [noCodeAsDomain, setNoCodeAsDomain] = useState(() => keep("noCodeAsDomain", false)); // TASKS.csv #2541 — the samples with no code as a domain of their own
   const [classifySupport, setClassifySupport] = useState(() => keep("classifySupport", true)); // TASKS.csv #91/#92
-  // TASKS.csv #517 — restrict to a closed modelled volume ("" = none). TASKS.csv #3706 (Matt: yes) — by DEFAULT the element's closed grade shell, when one is in the model: Tom West Zn 2 %
-  // estimated 17.31 Mm³ / 52.5 Mt over the whole grid, 4.22 Mm³ / 12.8 Mt at 5.89 % inside the 2 % shell (4.59 Mm³). A volume picked in the list wins; choosing '— none —' (or the
-  // switch under it) turns the default off, kept with the dialog's other settings.
-  const [shellPick, setShellPick] = useState(() => keep("shellId", "", (id) => !id || (volumeShells || []).some((v) => v.id === id)));
-  const [shellDefaultOff, setShellDefaultOff] = useState(() => keep("shellDefaultOff", false));
+  // TASKS.csv #517 — restrict to a closed modelled volume ("" = none). TASKS.csv #5613 (Matt: yes) — the element's grade shell no longer limits a new estimate
+  // by itself (#3706): on a gradual body the limit held back a third of the grade (docs/ideas/estimate-shell-limit.md). One tick limits it, kept with the dialog's settings.
+  const [shellId, setShellId] = useState(() => keep("shellId", "", (id) => !id || (volumeShells || []).some((v) => v.id === id))); // TASKS.csv #5613 — no limit unless chosen
   const gradeShell = useMemo(() => gradeShellOf(volumeShells, symbol), [volumeShells, symbol]);
-  const shellAuto = !shellPick && !!gradeShell && !gradeShell.notByDefault /* #5521 */ && !shellDefaultOff && !heightsFrom /* #5543: the shell was built level */;
-  const shellId = shellPick || (shellAuto ? gradeShell.id : "");
-  const setShellId = (id) => { setShellPick(id); setShellDefaultOff(!id); }; // a pick turns the default's 'off' back to none; '— none —' is the switch off
+  const gradeLimit = !!gradeShell && shellId === gradeShell.id;
   // TASKS.csv #1570 (review #1497, Lawyers) — the grid spanned the whole district even when the estimate was restricted to one solid
   // (Lawyers: 100 x 116 x 17 blocks of 53.5 m, 99 % empty, the 0.3 g/t shell holding 131 of them). Restricted, the grid is the
   // solid's box where it overlaps the drilling's (the solid's own box when they do not overlap), so a prospect gets small blocks.
@@ -457,14 +455,12 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
   const cellDz = cellHeight > 0 ? cellHeight : cellSize; // #2418
   const lattice = matched ? matched.L : gridMode === "origin" && originOk ? { dx: cellSize, dy: cellSize, dz: cellDz, ox: Number(originE), oy: Number(originN), oz: Number(originZ) } : null;
   const cell3 = lattice ? { dx: lattice.dx, dy: lattice.dy, dz: lattice.dz } : { dx: cellSize, dy: cellSize, dz: cellDz };
-  const dataBounds = gridBox ? { // #521 — the traces' box (collar box only as a fallback)
-    xmin: gridBox.xmin - padding, xmax: gridBox.xmax + padding,
-    ymin: gridBox.ymin - padding, ymax: gridBox.ymax + padding,
-    zmin: gridBox.zmin - padding, zmax: gridBox.zmax + padding,
-  } : null;
+  const padded = (box) => (box ? { xmin: box.xmin - padding, xmax: box.xmax + padding, ymin: box.ymin - padding, ymax: box.ymax + padding, zmin: box.zmin - padding, zmax: box.zmax + padding } : null); // #521 — the traces' box
+  const dataBounds = padded(gridBox);
   // TASKS.csv #2729 — 'Match <model>': its extent too, so a by-product (#2598) lands on the same blocks
   const matchedExtent = useMemo(() => (matched ? blockModelExtent(matched.m) : null), [matched]);
-  const bounds = matchedExtent || (dataBounds && lattice ? snapBoundsToLattice(dataBounds, lattice) : dataBounds); // #724
+  const onLattice = (b) => (b && lattice ? snapBoundsToLattice(b, lattice) : b); // #724
+  const bounds = matchedExtent || onLattice(dataBounds), wholeBounds = matchedExtent || onLattice(padded(unrestrictedBox)); // #5613: wholeBounds, without the restricting solid
   const gridPreview = bounds ? {
     nx: Math.max(1, Math.round((bounds.xmax - bounds.xmin) / cell3.dx)),
     ny: Math.max(1, Math.round((bounds.ymax - bounds.ymin) / cell3.dy)),
@@ -589,7 +585,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
 
   // #1580 — what to restore next time: kept current every render, stored when the dialog closes
   const remember = useRef(null);
-  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { heightsFrom /* #5543 */, vgHeights: vgFromSaved ? vgSent.heights : null, memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, heightAuto: autoHeight != null && cellHeight === autoHeight, heightTyped: heightTyped.current /* #5571 */, method, vgModel, vgNugget, vgSill, vgRange, drift /* #4964 */, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId: shellPick, shellDefaultOff /* #3706 */, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
+  if (estimateSettingsKey(getProjectToken().key) === openedKey) remember.current = { heightsFrom /* #5543 */, vgHeights: vgFromSaved ? vgSent.heights : null, memberMethods /* #3164 */, sourceKey, logValues, symbol, useComposites, compositeLength, minCoverage, domainKey, noCodeAsDomain, capByDomain, padding, cellSize, cellHeight, flatReach, gridMode, originE, originN, originZ, cellAuto: autoCell != null && cellSize === autoCell /* #3684 */, cellTyped: cellTyped.current /* #3706 */, heightAuto: autoHeight != null && cellHeight === autoHeight, heightTyped: heightTyped.current /* #5571 */, method, vgModel, vgNugget, vgSill, vgRange, drift /* #4964 */, searchRadius, searchTyped: searchTouched.current /* #3684 */, minSamples, minHoles, materialHoles, maxSamples, maxPerHole, hgMin, hgFactor, capValue, capAuto, includeQAQC, restrictToDomain, classifySupport, shellId, belowGround, setOthers: setPicked /* #3014 */, vgFrom, handoffSeq: handoffTaken.current /* #4120 */ };
   useEffect(() => () => { storeEstimateSettings(openedKey, remember.current); }, [openedKey]); // #4120: keeps a hand-off this dialog did not take
   // TASKS.csv #520 — the estimate runs in a worker: the window keeps repainting, shows progress and can be cancelled
   const [progress, setProgress] = useState(null); // 0..1 while running
@@ -677,6 +673,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         // TASKS.csv #517 — a hard boundary at a closed modelled volume: only samples inside it inform the estimate,
         // and only blocks whose centre is inside it are kept (a block outside is not estimated, not set to zero)
         let inShell = null, shellInfo = null, carryInside = null; // carryInside: #3784
+        const beforeShell = points; // #5613
         if (shellId) {
           const sh = (volumeShells || []).find((v) => v.id === shellId);
           const closed = sh ? isMeshClosed(sh.positions, sh.indices) : null;
@@ -751,13 +748,13 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         // its nearest-neighbour check in the check's: one search for the set instead of one per element, with the same values. The others run on
         // their own as before; so does every member under kriging (each fits its own variogram) or a log10 run.
         const prep = [];
-        // TASKS.csv #3802 — a member of a run restricted by default takes its own element's closed grade shell when it has one (its samples, its blocks);
+        // TASKS.csv #3802 — a member of a run limited to the element's grade shell takes its own element's closed grade shell when it has one (its samples, its blocks);
         // else the primary's. A shell that crosses itself has no inside: that member follows the primary's.
         const memberShells = new Map();
         const shellOfMember = async (el) => {
           if (memberShells.has(el)) return memberShells.get(el);
           let r = { inShell, name: shellInfo?.name, own: false };
-          const own = ownShellFor(volumeShells, el, { auto: shellAuto, primaryId: shellId });
+          const own = ownShellFor(volumeShells, el, { auto: gradeLimit, primaryId: shellId });
           const sh = own ? (volumeShells || []).find((v) => v.id === own.id) : null;
           if (sh && (await validateSolidAsync(sh.positions, sh.indices)).selfIntersectingPairs === 0) { const q = buildMeshQuery(sh.positions, sh.indices); r = { inShell: (p) => isPointInsideMesh(q, p), name: sh.name, own: true }; }
           memberShells.set(el, r);
@@ -782,7 +779,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const samePoints = (a, b) => a.length === b.length && a.every((q, i) => { const r = b[i]; return q.hole_id === r.hole_id && q.x === r.x && q.y === r.y && q.z === r.z && (q.length ?? null) === (r.length ?? null) && (q.domain ?? null) === (r.domain ?? null); });
         const sharedIdx = prep.map((q, k) => (q.mp.length && sharesPrimarySearch(memberMethodOf(q.el), method, !!logInfo) /* #3164 */ && samePoints(q.mp, estPts) && !highGrade ? k : -1)).filter((k) => k >= 0);
         const sharedValues = sharedIdx.length ? sharedIdx.map((k) => Float64Array.from(prep[k].mp, (q) => q.value)) : null;
-        const share = others.length ? 1 / (1 + others.length - sharedIdx.length) : 1; // #3014 — the primary's part of the progress bar (#3163: shared members take none)
+        const wholePass = !!inShell && !!gradeShell; // #5613 — a limited run also says the volume with no limit
+        const share = 1 / (1 + others.length - sharedIdx.length + (wholePass ? 1 : 0)); // #3014 — the primary's part of the progress bar (#3163: shared members take none)
         setStage(others.length ? symbol : null);
         const est = await runEstimation("block", estPts, {
           ...baseOpts,
@@ -805,6 +803,22 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           ...(trendOpts ? { trend: trendOpts } : {}), ...(onHeights ? { ...onHeights.opts, maxBlocks: baseOpts.maxBlocks } : {}), // #5543
         };
         const nnEst = method === "nn" ? est : await runEstimation("block", estPts, { ...nnOpts, ...(sharedValues ? { members: { values: sharedValues } } : {}) /* #3163 */ }, { onProgress: (f) => setProgress(share * (0.8 + 0.2 * f)), signal: ac.signal, checkOnly: true /* #3060 — only joined against the estimate: kept as columns */ });
+        // TASKS.csv #5613 — the same settings over the whole grid with every sample, values only: what the limit takes away
+        let whole = null;
+        if (wholePass) {
+          try {
+            const placed = heights.on ? heights.place(beforeShell, wholeBounds, cell3) : null, all = placed?.points || beforeShell;
+            const pts = logValues ? logPoints(all).points : all;
+            const { supportRef: _unused, carry: _c, ...plain } = baseOpts;
+            const r = await runEstimation("block", pts, {
+              ...plain, ...(placed?.opts || {}), bounds: wholeBounds, support: false, searchRadius: searchRadius > 0 ? searchRadius : unlimitedReach([pts], wholeBounds, trendOpts),
+              ...(method === "ok" ? { variogram: { model: vgModel, ...(vgNugget !== "" && vgSill !== "" && vgRange !== "" ? { nugget: Number(vgNugget), sill: Number(vgSill), range: Number(vgRange) } : {}) }, ...(drift !== "none" ? { drift } : {}) } : {}),
+              ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}),
+            }, { onProgress: (f) => setProgress(share * (1 + f)), signal: ac.signal, checkOnly: true });
+            whole = r.checkColumns;
+            if (logValues) for (let i = 0; i < whole.n; i++) whole.value[i] = unlogValue(whole.value[i]);
+          } catch (err) { if (err.cancelled) throw err; } // e.g. over the block budget at this cell size: the result says it was not computed
+        }
         if (logInfo) { for (const c of est.cells) c.value = unlogValue(c.value); if (nnEst !== est) { const v = nnEst.checkColumns.value; for (let i = 0; i < v.length; i++) v[i] = unlogValue(v[i]); } } // #1741 — back to data units
         // TASKS.csv #404 — the parameters are captured AT RUN TIME (the form can be edited before
         // "Add to project"), and travel with the block model into the project file.
@@ -851,7 +865,6 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           est.blocksSkipped += before - est.cells.length; est.blocksEstimated = est.cells.length;
           params.restrictedToVolume = `${shellInfo.name}: ${shellInfo.samplesInside} sample(s) inside used, ${shellInfo.samplesOutside} outside left out; ${before - est.cells.length} block(s) outside it dropped`;
           params.restrictedToVolumeName = shellInfo.name; // #2069 — the default name says it
-          if (shellAuto) params.restrictedByDefault = `the element's closed grade shell "${shellInfo.name}" (the default when one is in the model: the switch in the dialog turns it off)`; // #3706
           // TASKS.csv #1410 (review #1352) — the tallies describe the blocks kept, not the whole grid (they read "22 estimated" beside
           // "48 extrapolated, 190,032 unsupported"). Unsupported blocks have no cell, so inside or outside cannot be told: not counted.
           // The recount itself now runs once, after every trim (#2106, below).
@@ -888,6 +901,26 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (onHeights) { // TASKS.csv #5543 — with the run's own limits, so the share is of what this model would hold
           const inside = areaString ? areaString.vertices.map((q) => ({ x: q[0], y: q[1] })) : null;
           params.heightsFrom = await onHeights.record(allPoints, { searchRadius: reachM, trend: trendOpts }, (c) => (!inShell || inShell(c)) && (!inside || pointInPolygon(c.x, c.y, inside)) && !(cutGround && c.z > cutGround(c.x, c.y)));
+        }
+        // TASKS.csv #5613 — the volumes at or above the grade shell's cut-off, and how far from any sample an unlimited one reaches
+        let volumes = null;
+        {
+          const cutoff = gradeShell?.cutoff, spacingM = searchFrom?.medianM;
+          if (gradeShell && inShell) {
+            const poly = areaString ? areaString.vertices.map((q) => ({ x: q[0], y: q[1] })) : null;
+            const keepWhole = (x, y, z) => (!poly || pointInPolygon(x, y, poly)) && !(cutGround && z > cutGround(x, y));
+            volumes = { cutoff, limitedTo: shellInfo.name, insideM3: volumeAbove(est.cells, cutoff), wholeM3: whole ? volumeAbove(whole, cutoff, keepWhole) : null };
+          } else if (gradeShell) {
+            const sh = (volumeShells || []).find((v) => v.id === gradeShell.id);
+            let insideM3 = null;
+            if (sh && (await validateSolidAsync(sh.positions, sh.indices)).selfIntersectingPairs === 0) {
+              const q = buildMeshQuery(sh.positions, sh.indices);
+              insideM3 = volumeAbove(await filterSliced(est.cells.filter((c) => c.value >= cutoff), (c) => isPointInsideMesh(q, c), { signal: ac.signal }), cutoff);
+            }
+            volumes = { cutoff, name: gradeShell.name, insideM3, wholeM3: volumeAbove(est.cells, cutoff) };
+          }
+          const far = inShell ? null : farShare(est.cells, beforeShell, spacingM, gradeShell ? cutoff : -Infinity);
+          if (far != null) volumes = { ...volumes, farShare: far, spacingM };
         }
         // TASKS.csv #2106 — every trim above (volume, area, terrain) drops blocks: recount the one-hole / dominated / support tallies from
         // the blocks kept, or the one-hole share read 102 % on Woodjam after the terrain cut
@@ -959,7 +992,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             ...(me.variogram ? { variogram: { ...me.variogram, frame: params.variogram?.frame || (trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") /* #3164: a kriged member of a non-kriged run */ }, krigingBlocks: me.okCounts } : {}), ...(me.mlsCounts ? { mlsBlocks: me.mlsCounts } : {}),
             ...(dominated ? { effectivelyOneHoleBlocks: dominated } : {}),
             ...(params.heightsFrom ? { heightsFrom: { ...params.heightsFrom, samples: mp.length + mBare, samplesLeftOut: mBare, samplesUnderAFold: 0 } } : {}), // #5543
-            ...(msh?.own ? { restrictedToVolume: `${msh.name}: ${mp.length} sample(s) inside used, ${mOutside} outside left out; ${t.dropped} block(s) dropped by the restricting solid, the area string or the ground`, restrictedToVolumeName: msh.name, restrictedByDefault: `the element's own closed grade shell "${msh.name}" (the default when one is in the model: the switch in the dialog turns it off)` } : {}), // #3802
+            ...(msh?.own ? { restrictedToVolume: `${msh.name}: ${mp.length} sample(s) inside used, ${mOutside} outside left out; ${t.dropped} block(s) dropped by the restricting solid, the area string or the ground`, restrictedToVolumeName: msh.name } : {}), // #3802
             ...(t.dropped ? { trimmedLikeThePrimary: `${t.dropped} block(s) dropped by the primary's limits (the restricting solid, the area string, the ground)` } : {}),
             ...(j >= 0 ? { searchSharedWith: `${symbol}: estimated in the same neighbour search, on the same sample points` } : {}), // #3163
           });
@@ -973,7 +1006,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) { m.params.set = set; if (!m.params.holeIds) m.params.holeIds = params.holeIds; /* #3595 */ } }
         // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
         const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgModel }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */ }, back: logInfo ? unlogValue : null };
-        setResult({ ...est, params, members, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
+        setResult({ ...est, params, members, volumes /* #5613 */, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, outsideShell: shellInfo?.samplesOutside || 0 /* #5680 */, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
         setResultSig(runSig.current);
         setAdded(false); setAddedSupport(false); setAddedKv(false); // a fresh run invalidates every "Added ✓" state
       } catch (e) {
@@ -1380,18 +1413,18 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               <label key={lbl} style={fieldLabel}>{tr("Origin {axis}", { axis: lbl })}<NumberInput allowEmpty value={v === "" || v == null ? null : v} onChange={(n) => set(n == null ? "" : String(n))} style={{ ...inp, width: 110 }} /></label>
             ))}
           </div>
-          {lattice && bounds && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Blocks on a lattice with corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m: the drilling's box is grown outward to whole blocks.", { e: +lattice.ox.toFixed(3), n: +lattice.oy.toFixed(3), z: +lattice.oz.toFixed(3), dx: cell3.dx, dy: cell3.dy, dz: cell3.dz })}</div>}
+          {lattice && bounds && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Block corners at {e}, {n}, {z} (E, N, RL), {dx} × {dy} × {dz} m.", { e: +lattice.ox.toFixed(3), n: +lattice.oy.toFixed(3), z: +lattice.oz.toFixed(3), dx: cell3.dx, dy: cell3.dy, dz: cell3.dz })}</div>}
           {gridMode === "origin" && !originOk && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Type all three origin coordinates; until then the grid fits the drilling.")}</div>}
           {areaString && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Blocks centred outside the string are dropped. Every sample still informs the estimate.")}</div>}{/* #1570 */}
           {gridMode === "checked" && !checkedBounds && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("None of the checked holes carries assays: the grid fits the drilling.")}</div>}
-        {/* TASKS.csv #5618 — whether the estimate is limited, seen with the fold closed */}
-        {shellId ? <div role="note" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Limited to \"{name}\".", { name: volumeShells.find((v) => v.id === shellId)?.name || "" })}</div> : gradeShell && (
-          <div role="note" style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.45 }}>
-            <ShellNotLimiting shell={gradeShell} />
-            <button type="button" onClick={() => { setShellPick(gradeShell.notByDefault || heightsFrom ? gradeShell.id : "") /* where the default would not take it: #5597, #5543 */; setShellDefaultOff(false); }} className="gs-btn gs-btn--sm" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Restrict to it")}</button>
+        {/* TASKS.csv #5618, #5613 — whether the estimate is limited, seen with the fold closed: off for a new estimate, one tick away */}
+        {gradeShell && (!shellId || gradeLimit) ? (
+          <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.45 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="checkbox" checked={gradeLimit} onChange={(e) => setShellId(e.target.checked ? gradeShell.id : "")} />{tr("Limit to the grade shell \"{name}\"", { name: gradeShell.name })}</label>
+            {!gradeLimit && gradeShell.notByDefault && <div role="note"><ShellNotLimiting shell={gradeShell} /></div>}
           </div>
-        )}
-        <AdvancedFold changes={changedOnce([[adv.below, belowGround, true], [adv.shell, shellId, ""], [adv.support, classifySupport, true], [adv.budget, blockBudget, MAX_BLOCKS]])}>
+        ) : shellId && <div role="note" style={{ fontSize: "var(--font-size-sm)" }}>{tr("Limited to \"{name}\".", { name: volumeShells.find((v) => v.id === shellId)?.name || "" })}</div>}
+        <AdvancedFold changes={changedOnce([[adv.below, belowGround, true], [adv.shell, gradeLimit ? "" : shellId, ""], [adv.support, classifySupport, true], [adv.budget, blockBudget, MAX_BLOCKS]])}>
           {/* TASKS.csv #803 */}
           {groundAt && (
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }} title={groundSource === "collars" ? tr("Ticked, a block whose centre is above the ground is left out: the padded grid can reach into the air. With no terrain, the ground is interpolated between collar elevations.") : tr("Ticked, a block whose centre is above the terrain is left out: the padded grid can reach into the air.")}>
@@ -1401,15 +1434,6 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           {underground?.underground && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", margin: "2px 0 6px 22px", lineHeight: 1.4 }}>{tr("Off: the collars look like underground collars ({upward} hole(s) drilled upward, {stacked} pair(s) stacked), not a ground surface, so no block is cut. Load a terrain to cut at the surface.", { upward: underground.upward, stacked: underground.stacked })}</div>}{/* #2217 */}
           {groundAt && groundSource === "collars" && !underground?.underground && <CollarLevelsNote collars={levelCollars} survey={survey} /* #3589: #3551's upward / station check too */ style={{ margin: "2px 0 6px 22px" }} />}{/* #2584; #3082 (5) — the count of the holes this block is built from, not every collar of the project */}
           {/* TASKS.csv #517 — a modelled unit volume (or an imported closed solid) as a hard domain boundary */}
-          {/* TASKS.csv #3679 — the element's closed grade shell is proposed as the volume to report from (Tom West: 16.8 Mm³ at or above 2 % on
-              the whole grid, 3.8 Mm³ of it inside the 2 % shell); never applied by itself */}
-          {/* TASKS.csv #3706 — the default: restricted to the element's closed grade shell, with the volume used against the box around the drilling, and a switch to turn it off */}
-          {shellAuto && (
-            <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.45, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-              {tr("Restricted to the grade shell \"{name}\" ({el} at or above {cutoff} {unit}) by default: only samples inside it inform blocks inside it ({v} Mm³{box}). Unrestricted, grade spreads across the whole grid.", { name: gradeShell.name, el: symbol, cutoff: gradeShell.cutoff, unit, v: fig((gradeShell.volumeM3 / 1e6).toFixed(2)), box: unrestrictedBox ? tr(", of a {b} Mm³ box around the drilling", { b: (((unrestrictedBox.xmax - unrestrictedBox.xmin) + 2 * padding) * ((unrestrictedBox.ymax - unrestrictedBox.ymin) + 2 * padding) * ((unrestrictedBox.zmax - unrestrictedBox.zmin) + 2 * padding) / 1e6).toFixed(0) }) : "" })}{" "}
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}><input type="checkbox" checked onChange={() => { setShellPick(""); setShellDefaultOff(true); }} />{tr("Restrict to the grade shell by default")}</label>
-            </div>
-          )}
           {volumeShells.length > 0 && (
             <label style={fieldLabel} title={tr("Only samples and block centres inside this closed solid are used. Build one from an implicit model (3D Modelling, after a stack run: Add unit volumes).")}>{tr("Restrict to a modelled volume")}<select value={shellId} onChange={(e) => setShellId(e.target.value)} style={inp} aria-label={tr("Restrict to a modelled volume")}>
                 <option value="">{tr("— none (whole grid) —")}</option>
@@ -1514,7 +1538,8 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                   ? <div style={{ fontWeight: 600 }}>{tr("{k} of {n} blocks ({pct}%) lie between holes (interpolated); {e} are extrapolated beyond the data.", { k: sc.interpolated.toLocaleString(), n: n.toLocaleString(), pct, e: sc.extrapolated.toLocaleString() })}{tail}</div>
                   : <div style={{ fontWeight: 600, color: "var(--color-warn-text)" }}>{tr("None of these {n} blocks lies between holes: every one is extrapolated from the nearest holes.", { n: n.toLocaleString() })}{tail}</div>;
               })()}
-              <div>{tr("{samplePointCount} sample point(s) placed ({intervalCount} interval(s), {droppedCount} dropped — no collar/survey to place them{v}{v2}).", { samplePointCount: result.samplePointCount, intervalCount: result.intervalCount, droppedCount: result.droppedCount, v: result.beyondTraceCount ? tr(", {beyondTraceCount} of them deeper than the hole's trace", { beyondTraceCount: result.beyondTraceCount }) : "", v2: result.clampedCount ? tr("; {clampedCount} negative grade(s) clamped to zero", { clampedCount: result.clampedCount }) : "" })}</div>
+              <EstimateVolumes v={result.volumes} element={result.params?.element || symbol} unit={gradeUnitLabel(symbol, unit)} />{/* #5613 */}
+              <div>{tr("{samplePointCount} sample point(s) placed ({intervalCount} interval(s), {droppedCount} dropped — no collar/survey{v}{v2}).", { samplePointCount: result.samplePointCount, intervalCount: result.intervalCount, droppedCount: result.droppedCount, v: result.beyondTraceCount ? tr(", {beyondTraceCount} of them deeper than the hole's trace", { beyondTraceCount: result.beyondTraceCount }) : "", v2: result.clampedCount ? tr("; {clampedCount} negative grade(s) clamped to zero", { clampedCount: result.clampedCount }) : "" })}{result.outsideShell > 0 && ` ${tr("{n} outside \"{name}\" not used.", { n: result.outsideShell.toLocaleString(), name: result.params.restrictedToVolumeName })}`}</div>
               <div>{tr("{blocksEstimated} block(s) estimated, {blocksSkipped} left un-estimated (no sample within search radius / below min-samples / below min distinct holes).", { blocksEstimated: result.blocksEstimated.toLocaleString(), blocksSkipped: result.blocksSkipped.toLocaleString() })}</div>
               <HeightsRecord params={result.params} />{/* #5543 */}
               <CautionFold>

@@ -49,10 +49,9 @@ async function open(...solids) {
     press: async (label) => { await TestRenderer.act(async () => { all((n) => n.type === "button" && txt(n) === label)[0].props.onClick(); }); }, close: () => TestRenderer.act(() => r.unmount()) };
 }
 
-test("the window reports inside a sound shell by default, and only offers the others with the reason", async () => {
-  let d = await open(sound); assert.equal(d.inside(), "sound"); assert.match(d.text(), /Reported inside the grade shell "shell sound" by default/); d.close();
-  for (const [s, why] of [[walled, /Not limited to the grade shell "shell walled"\. 31% of it lies on the search radius, not on a grade boundary\./], [missing, /Not limited to the grade shell "shell missing"\. It holds under half of its composites\./]]) {
-    d = await open(s); assert.equal(d.inside(), ""); assert.match(d.text(), why); assert.doesNotMatch(d.text(), /Reported inside/);
+test("the window reports the whole model, and offers the shell with 'Report inside it' (#5613); a poor shell says why", async () => {
+  for (const [s, why] of [[sound, /Not limited to the grade shell "shell sound"\./], [walled, /Not limited to the grade shell "shell walled"\. 31% of it lies on the search radius, not on a grade boundary\./], [missing, /Not limited to the grade shell "shell missing"/]]) {
+    const d = await open(s); assert.equal(d.inside(), ""); assert.match(d.text(), why); assert.doesNotMatch(d.text(), /Reported inside/);
     await d.press("Report inside it"); assert.equal(d.inside(), s.id); assert.doesNotMatch(d.text(), why); d.close();
   }
 });

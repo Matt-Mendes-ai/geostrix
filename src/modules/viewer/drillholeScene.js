@@ -61,6 +61,7 @@ export const isIntervalRow = (r) => Number.isFinite(r.from) && Number.isFinite(r
 // What the last build made, per viewer (its layer-groups object, so a remounted scene starts with a full build):
 // { ox, oy, oz, rebuildSeq, holes: Map(hole_id -> entry), sigs: Map(group key -> signature), holeSets: Map(group key -> Set of hole ids) }
 const sceneCaches = new WeakMap();
+export const sceneCacheOf = (groups) => sceneCaches.get(groups); // for tests (#5648)
 // TASKS.csv #3648 — the latest sliced build of each scene (its groups object): an older one stops at its next slice
 const buildTokens = new WeakMap(), SLICE_MS = 40;
 const NO_HOLES = new Map();
@@ -69,7 +70,8 @@ export const BUILT_ROW_KEYS = ["litho", "alt", "vein", "breccia", "structzone", 
 // two arrays holding the same objects in the same order (a signature, a hole's survey rows)
 export const sameRefs = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]));
 
-// Which holes must be desurveyed again. An entry is { collar, hs (its survey rows), method, raw, assumedVertical, pts, look, trace }:
+// Which holes must be desurveyed again. An entry is { collar, hs (its survey rows), method, raw, assumedVertical, pts, look, trace }
+// (raw: the desurveyed stations, only until the trace is made from them, which holds the same md, easting, northing and elevation, #5648):
 // kept whole when its collar object, survey rows and method are the same and the origin has not moved; kept without its
 // origin-relative part (pts) when only the origin moved. full: no last build, a new origin, the Refresh button, or a hole id
 // that occurs twice (holeEntries is then null and every hole is desurveyed as before).
@@ -85,6 +87,8 @@ export function maxStationShift(a, b) {
   for (let i = 0; i < a.length; i++) { const d = Math.hypot(a[i].x - b[i].x, a[i].y - b[i].y, a[i].z - b[i].z); if (!(d <= m)) m = d; }
   return m;
 }
+// TASKS.csv #5648 — an entry's desurveyed stations: the ones it still has, or those of its trace (a second copy of 32,000 holes' was 200 MB)
+const stationsOf = (e) => e.raw || (e.trace ? e.trace.pts.map((p, i) => ({ md: p.md, x: e.trace.wx[i], y: e.trace.wy[i], z: e.trace.wz[i] })) : null);
 export function planHoles(prev, collars, surveyByHole, method, { ox, oy, oz, rebuildSeq }, desurvey = null) {
   const originSame = !!prev && prev.ox === ox && prev.oy === oy && prev.oz === oz;
   const holeEntries = new Map(), changedHoles = new Set();
@@ -93,9 +97,10 @@ export function planHoles(prev, collars, surveyByHole, method, { ox, oy, oz, reb
     if (holeEntries.has(c.hole_id)) return { full: true, holeEntries: null, changedHoles: new Set(collars.map((x) => x.hole_id)), shift: null };
     const hs = surveyByHole.get(c.hole_id) || [];
     const old = prev?.holes.get(c.hole_id);
-    if (old && old.collar === c && old.method === method && !!old.flat === planInDegrees() /* #5623 */ && sameRefs(old.hs, hs)) { holeEntries.set(c.hole_id, originSame ? old : { ...old, hs, pts: null, look: null, trace: null }); continue; }
-    if (desurvey && originSame && old?.raw && old.collar === c && !!old.flat === planInDegrees() && sameRefs(old.hs, hs)) { // #2937 — only the method changed
-      const raw = desurvey(c, hs, method), d = maxStationShift(old.raw, raw);
+    if (old && old.collar === c && old.method === method && !!old.flat === planInDegrees() /* #5623 */ && sameRefs(old.hs, hs)) { holeEntries.set(c.hole_id, originSame ? old : { ...old, hs, raw: stationsOf(old), pts: null, look: null, trace: null }); continue; }
+    const was = desurvey && originSame && old && old.collar === c && !!old.flat === planInDegrees() && sameRefs(old.hs, hs) ? stationsOf(old) : null;
+    if (was) { // #2937 — only the method changed
+      const raw = desurvey(c, hs, method), d = maxStationShift(was, raw);
       shift = shift || { max: 0, hole: null, moved: 0, kept: 0 };
       if (d > shift.max) { shift.max = d; shift.hole = c.hole_id; }
       if (d <= QUIET_SHIFT_M) { holeEntries.set(c.hole_id, { ...old, hs, method, raw, pts: null, look: null, trace: null }); shift.kept++; continue; }
@@ -517,24 +522,26 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     // #2176 — the hole's kept desurvey, trace and lookup when its collar, survey rows, method and the origin are the same
     const e = holeEntries?.get(c.hole_id) || { collar: c, hs: surveyByHole.get(c.hole_id) || [], method: desurveyMethod };
     e.flat = planInDegrees(); // #5623
-    if (!e.raw) {
-      const hs = e.hs;
-      e.raw = desurveyHole(c, hs, desurveyMethod); // TASKS.csv #135
-      const assumedVertical = holeAttitudeAssumed(c, hs); // #2014 — no survey rows and no collar azimuth / dip: drawn as a vertical stick, dashed, and the tip says so
-      e.assumedVertical = assumedVertical;
-    }
-    const raw = e.raw;
-    if (!raw.length) {
-      if (e.flat && [c.x, c.y, c.z].every(Number.isFinite)) collarOnly(c); // #5623 — in degrees: the collar, and no path
-      return;
-    }
-    const assumedVertical = e.assumedVertical;
     if (!e.pts) {
+      if (!e.raw) {
+        const hs = e.hs;
+        e.raw = desurveyHole(c, hs, desurveyMethod); // TASKS.csv #135
+        const assumedVertical = holeAttitudeAssumed(c, hs); // #2014 — no survey rows and no collar azimuth / dip: drawn as a vertical stick, dashed, and the tip says so
+        e.assumedVertical = assumedVertical;
+      }
+      const raw = e.raw;
+      if (!raw.length) {
+        if (e.flat && [c.x, c.y, c.z].every(Number.isFinite)) collarOnly(c); // #5623 — in degrees: the collar, and no path
+        return;
+      }
+      const assumedVertical = e.assumedVertical;
       e.pts = raw.map((p) => ({ md: p.md, x: p.x - ox, y: p.z - oz, z: -(p.y - oy) }));
       e.look = traceLookup(e.pts); // look: #1500 — binary search instead of a scan per interval
       e.spans = assumedVertical ? [] : unsurveyedSpans(e.hs, e.pts); // #3761 — the stretches with no survey station (Identify says so there)
       e.trace = { hole_id: c.hole_id, pts: e.pts, wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z), assumed: e.spans };
+      e.raw = null; // #5648 — the trace holds them
     }
+    const assumedVertical = e.assumedVertical;
     const pts = e.pts, look = e.look;
     allTraces.push(pts);
     traceById.delete(c.hole_id);
@@ -589,6 +596,9 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
       const st = resolveLayerStyle(layerStyles[groupKey], "interval", { opacity: meta.opacity }); // TASKS.csv #635
       const radius = meta.radius * st.size, bf = byField(groupKey), rb = rampBy(groupKey); // rb: #3941
       const ws = widthOf(groupKey); setTubeBaseRadius(groupKey, ws ? radius : 0); // #3942 — the tube size choice sizes this radius, the factors stay
+      // TASKS.csv #5648 — the hover text is made on first read, from the row alone, by a function written HERE: written in the row's own function it
+      // kept that row's stand-in and trace points alive after its batch had taken their few numbers (32,000 holes, 155,000 intervals: gigabytes)
+      const tipOf = (row, sliceLabel) => () => `${c.hole_id}\n${meta.label}: ${meta.numeric ? row.value + (meta.unit ? " " + meta.unit : "") /* #3529 */ : effectiveLabel(groupKey, row.value)}${row.extra != null ? ` (${row.extra}${meta.extraSuffix || ""})` : ""}\n${+row.from.toFixed(2)}–${+row.to.toFixed(2)} m${row.intensity ? ` · intensity ${row.intensity}` : ""}${Number.isFinite(row.alpha) ? ` · alpha ${row.alpha}°` : ""}${row.description ? `\n${row.description}` : ""}${sliceLabel ? `\n${sliceLabel}` : ""}`; // sliceLabel: #3990
       (rowsByHole[groupKey]?.get(c.hole_id) || []).filter((r) => isRowVisibleForBuild(groupKey, r) && (!opt.filter || opt.filter(r)) && (!bf || bf.shown(r)) && (!rb || rb.shown(r))).forEach((row) => { // bf: #3553
        try {
         if (!Number.isFinite(row.from) || !Number.isFinite(row.to)) return; // #613 — null (a blank "to" after a JSON round-trip) passed isNaN
@@ -669,7 +679,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
         // TASKS.csv #208 — a mapped Description in the tooltip; #227 — catValue for the category pass; #1500 — the tooltip made on first
         // read (lazyTip), holeId for the visible-holes pass
         for (const mesh of pieces || [mesh_]) {
-        mesh.userData = lazyTip({ row, holeId: c.hole_id, catValue: row.value, ...(groupKey === "litho" ? { lithoRow: row } : {}) }, () => `${c.hole_id}\n${meta.label}: ${meta.numeric ? row.value + (meta.unit ? " " + meta.unit : "") /* #3529 */ : effectiveLabel(groupKey, row.value)}${row.extra != null ? ` (${row.extra}${meta.extraSuffix || ""})` : ""}\n${+row.from.toFixed(2)}–${+row.to.toFixed(2)} m${row.intensity ? ` · intensity ${row.intensity}` : ""}${Number.isFinite(row.alpha) ? ` · alpha ${row.alpha}°` : ""}${row.description ? `\n${row.description}` : ""}${mesh.sliceLabel ? `\n${mesh.sliceLabel}` : ""}`); // lithoRow: TASKS.csv #599 picking; sliceLabel: #3990
+        mesh.userData = lazyTip({ row, holeId: c.hole_id, catValue: row.value, ...(groupKey === "litho" ? { lithoRow: row } : {}) }, tipOf(row, mesh.sliceLabel)); // lithoRow: TASKS.csv #599 picking
         groups[groupKey].add(mesh);
         }
        } catch (err) { buildErrors.push(`${groupKey} ${c.hole_id} ${row.from}-${row.to}: ${err.message}`); }

@@ -11,8 +11,9 @@ import { isNotLogged } from "../../../lib/notLogged.js";
 import { alterationResult } from "../../../lib/paneSteps.js";
 import { smallSel } from "../../../lib/sidebarStyles.js";
 import { fig } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
+import ReachLimit from "../ReachLimit.jsx";
 
-export default function AlterationPane({ altCustomLayers, altPointLayers = [], altPoint = null, implicitSurfaces, altEmpty, altGroupOf, altGroups, altLoggedM, altNumericFields, altSource, altSourceCodes, altVocab, altVocabFields, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, miniField, paneHeader, runAlterationModel, setAltSource, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, storeLayers, toolPane }) {
+export default function AlterationPane({ altCustomLayers, altPointLayers = [], altPoint = null, implicitSurfaces, altEmpty, altGroupOf, altGroups, altLoggedM, altNumericFields, altSource, altSourceCodes, altVocab, altVocabFields, alt_units, alterationBusy, alterationCellSize, alterationReachLimit, setAlterationReachLimit, alterationSearchRadius, alterationTarget, miniField, paneHeader, runAlterationModel, setAltSource, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, storeLayers, toolPane }) {
   return (<>
 {toolPane === "alteration" && (<>
         {paneHeader("Alteration modelling", Droplets, "model", true /* #4070 */)}
@@ -77,6 +78,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
             {altGroups.length > 0 && <optgroup label={tr("Groups")}>{altGroups.map((g) => <option key={g.name} value={`mcode:${g.name}`}>{g.name} [{g.codes.join("+")}]</option>)}</optgroup>}
           </select>
         </div>
+        <ReachLimit on={alterationReachLimit} set={setAlterationReachLimit} />{/* #5590 — in plain view, above the fold that holds Search */}
                 </>) },
               ]}
               needsMetres action={{ label: alterationBusy ? tr("Building the halo envelope…") : tr("Build halo"), onClick: () => runAlterationModel(alterationTarget, { unloggedZero: altSource.layer === "alt" && !!altSource.unloggedZero } /* #2380 */, altPoint ? { layer: altSource.layer, min: altPoint.min } /* #4210 */ : altSource.layer === "alt" && !altSource.field ? null : { layer: altSource.layer, field: altSource.field || null, min: altSource.field ? Number(altSource.min) : null, vocab: !!(altSource.field && altSource.vocab), minLabel: altSource.minLabel || null /* #2230 */ }), disabled: !alterationTarget || alterationBusy, icon: <Layers3 size={14} />,
@@ -86,10 +88,11 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
                 ar.inside != null ? { label: tr("Samples inside"), value: `${Number(ar.inside).toLocaleString()} / ${Number(ar.insideOf).toLocaleString()}`, title: ar.target, level: ar.inside * 2 < ar.insideOf ? "high" : undefined } : null,
                 { label: tr("Altered samples"), value: `${Number(ar.altered).toLocaleString()} / ${Number(ar.samples).toLocaleString()}`, title: ar.target },
                 { label: tr("Cell / search"), value: `${m(ar.cellM)} / ${m(ar.searchM == null ? null : Math.round(ar.searchM))}` },
-                ar.farShare != null ? { label: tr("Far from the logs"), value: pct(ar.farShare), level: ar.farShare >= 0.5 ? "high" : ar.farShare >= 0.05 ? "some" : undefined } : null,
+                ar.farShare != null ? { label: tr("Over {d} m from logs", { d: Math.round(ar.farM) }), value: pct(ar.farShare), level: ar.farShare >= 0.5 ? "high" : ar.farShare >= 0.05 ? "some" : undefined } : null,
                 ar.beyondShare != null ? { label: tr("Beyond the drilling"), value: pct(ar.beyondShare), level: ar.beyondShare >= 0.5 ? "high" : ar.beyondShare >= 0.05 ? "some" : undefined } : null,
-                { label: tr("Envelope"), value: ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
-                ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Far from the logs") : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${fig(Number(ar.volumeM3).toLocaleString())} m³` } : null, /* #4205 */
+                ar.reachM != null ? { label: tr("Reach limit"), value: m(Math.round(ar.reachM)) } : null, // #5590
+                { label: tr("Envelope"), value: ar.reachCut ? tr("At the limit") : ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
+                ar.withheld ? { label: tr("Volume"), value: tr("Withheld"), title: ar.withheld === "far" ? tr("Over {d} m from logs", { d: Math.round(ar.farM) }) : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${fig(Number(ar.volumeM3).toLocaleString())} m³` } : null, /* #4205 */
               ]} /> }}
               fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), alterationCellSize, 0], [tr("Search"), alterationSearchRadius, 0]])} data-fine-tune="alteration">
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
