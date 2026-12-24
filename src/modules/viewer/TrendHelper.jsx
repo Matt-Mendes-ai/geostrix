@@ -28,7 +28,7 @@ const Ball = ({ k, on }) => (
   </svg>
 );
 
-export default function TrendHelper({ structuralTrends, setStructuralTrends, sceneRef, camState, sampleElements = [], btnStyle, inputStyle, small, explicitClickRef, setExplicitPickFor, worldPointFromHits, originRef = null /* #4260 (5) — the clicked points' marks */, ...sources }) { // the click route: #3917
+export default function TrendHelper({ structuralTrends, setStructuralTrends, sceneRef, camState, sampleElements = [], btnStyle, inputStyle, small, explicitClickRef, setExplicitPickFor, worldPointFromHits, originRef = null /* #4260 (5) — the clicked points' marks; #5675: the holes' points */, ...sources }) { // the click route: #3917
   const [follow, setFollow] = useState("everything");
   const [gradeElement, setGradeElement] = useState(sampleElements[0] || "");
   const [result, setResult] = useState(null); // { candidates, suggestedId, none, noneText }
@@ -101,7 +101,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
   const shown = byId(hoverId) || chosen;
 
   const look = () => {
-    const r = trendCandidates(gatherTrendData({ ...sources, gradeElement, symbolByType: project?.structureSymbolByType }));
+    const r = trendCandidates(gatherTrendData({ ...sources, gradeElement, origin: originRef?.current, symbolByType: project?.structureSymbolByType }));
     setResult(r); setSelId(r.suggestedId); setDone(null);
   };
   const use = () => {
