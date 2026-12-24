@@ -6,6 +6,8 @@ import fs from "node:fs";
 import { LAYER_META, setLithologyMeanings, categoryLabel } from "../src/lib/layers.js";
 import { fillFromRows } from "../src/lib/codeDictionary.js";
 import { guessMapping } from "../src/lib/layersImport.js";
+import { roleForLithology } from "../src/lib/layers.js";
+import { lithoPatternMap } from "../src/lib/lithoPatterns.js";
 
 const label = (code) => categoryLabel({}, LAYER_META.litho, code);
 const rows = (file) => {
@@ -38,4 +40,15 @@ test("#5612 a log of free-text notes names no code", () => {
   assert.ok(lines.length > 100);
   setLithologyMeanings(null);
   assert.equal(label("V1"), "V1");
+});
+
+test("#5612 what a unit is recognized by is unchanged: the code, or the project's own name", () => {
+  setLithologyMeanings(null);
+  for (const [code, role] of [["OBN", "overburden"], ["FLT", "fault"], ["I6", "dyke"], ["SILBX", "breccia"], ["S5", "stratigraphic"]]) assert.equal(roleForLithology(code), role, code);
+  const log = ["OBN", "FLT", "SILBX", "S5", "V1"].map((value) => ({ value }));
+  const patterns = () => lithoPatternMap(log, (v) => label(v));
+  assert.deepEqual(patterns(), { OBN: null, FLT: null, SILBX: 605, S5: null, V1: null });
+  setLithologyMeanings({ S5: { code: "S5", desc: "Meta-siltstone" }, V1: { code: "V1", desc: "Meta-rhyolite flow" } });
+  assert.deepEqual(patterns(), { OBN: null, FLT: null, SILBX: 605, S5: 616, V1: 720 });
+  setLithologyMeanings(null);
 });
