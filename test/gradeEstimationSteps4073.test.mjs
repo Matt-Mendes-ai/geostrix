@@ -14,7 +14,7 @@ const stepOf = (t, from = at[0]) => { const i = m.indexOf(t, from); if (i < 0) r
 const WHERE = {
   data: ["setSourceKey(", "switchElement(e.target.value)" /* #4216 */, "setSetPicked(", "setLogValues(", "setUseComposites(", "setCompositeLength(", "setMinCoverage(", "setCapValue(", "setIncludeQAQC(", "<DomainCaps", "<CapAuditHint", 'tr("Values on the floor")', "<UnsampledChoice", "<GeochemCompositingNote"],
   search: ["setMethod(", "setVgModel(", "setVgNugget", "setSearchRadius(", "setFlatReach(", "setMinSamples(", "setMinHoles(", "setMaxSamples(", "setMaxPerHole(", "The reach of a high-grade composite"],
-  blocks: ["setBelowGround(", "setShellPick(", "setPadding(", 'tr("Cell size (m, cubic)")', "setGridMode(", 'tr("Origin {axis}"', "setSamplesFrom(", "setClassifySupport(", "setBlockBudget("],
+  blocks: ["setBelowGround(", "setShellId(e.target.checked", "setPadding(", 'tr("Cell size (m, cubic)")', "setGridMode(", 'tr("Origin {axis}"', "setSamplesFrom(", "setClassifySupport(", "setBlockBudget("],
   run: ["gridPreview &&", "onClick={run}", "cancelRun", "addSupportModel", "addKvModel", "setGtOpen(true)", "<GradeTonnageModal", "<EstimateCheck", "weakFitAsk", 'data-mcp="estimate-result"'],
 };
 

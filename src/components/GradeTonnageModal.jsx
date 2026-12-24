@@ -63,15 +63,11 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   // Design solids carry closure 'closed', so an artificially closed grade shell (1.97 Mm³, watertight) was 'no closed solid in the project'
   const solids = useMemo(() => generatedSurfaces.filter((s) => s.vertices?.length >= 12 && s.indices?.length >= 12 && surfaceClosure(s) !== "open"), [generatedSurfaces]);
   const closureNote = (s) => (s?.closure === "artificial" ? tr(" The solid was closed artificially at the search radius, so its volume is an assumption.") : "");
-  // TASKS.csv #3706 (Matt: yes) — the same default as the Estimation: a model not restricted to a solid is reported INSIDE its element's closed grade shell when one is in the project
-  // (Tom West Zn 2 %: 16.29 Mm³ over the whole model, 4.18 Mm³ at 5.61 % inside the shell). A solid picked in the list wins; '— the whole model —' (or the switch in the note) turns it off.
-  const [solidPick, setSolidPick] = useState(null); // null = not chosen
-  const setSolidId = (id) => setSolidPick(id);
+  // TASKS.csv #5613 — as the Estimation: not inside the grade shell unless chosen (#3706 did by default). The note below says both volumes, with 'Report inside it' one click away.
+  const [solidId, setSolidId] = useState("");
   const [insideMode, setInsideMode] = useState("centre");
   const shellCmp = useMemo(() => shellComparison(model, solids), [model, solids]); // TASKS.csv #3679 — the element's grade shell beside an unrestricted model
-  const solidId = solidPick ?? (shellCmp && !shellCmp.notByDefault /* #5614 */ ? shellCmp.id : "");
   const solid = solids.find((s) => s.id === solidId) || null;
-  const insideByDefault = solidPick == null && !!shellCmp && !!solid;
   // TASKS.csv #5549 — a model imported before the check may list a block twice: once when the rows agree, no table when they do not
   const repeats = useMemo(() => repeatedBlocks(model.cells), [model.cells]);
   const cellsOnce = useMemo(() => (repeats?.differ ? [] : repeats ? repeats.cells : model.cells), [repeats, model.cells]);
@@ -436,12 +432,6 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
           {sgLayer?.methods && fromSg ? " " + sgMethodsText(sgLayer.methods) : ""}
         </div>}
         {hasSupport && !interpOnly && lowSupport && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{tr("Most of this volume is in extrapolated or unsupported blocks: the tonnage rests on grades the drilling does not surround.")}</div>}
-        {insideByDefault && ( /* TASKS.csv #3706 */
-          <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-            {tr("Reported inside the grade shell \"{name}\" by default: {s} Mm³ at {cutoff} {unit}, against {m} Mm³ in the whole model, mostly blocks the estimate carried outward from the holes.", { name: shellCmp.name, s: (shellCmp.shellM3 / 1e6).toFixed(2), cutoff: shellCmp.cutoff, unit, m: (shellCmp.modelM3 / 1e6).toFixed(2) })}{" "}
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}><input type="checkbox" checked onChange={() => setSolidPick("")} />{tr("Report inside the grade shell by default")}</label>
-          </div>
-        )}
         {shellCmp && !solid && ( /* TASKS.csv #3679 */
           <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
             <ShellNotLimiting shell={shellCmp} />
