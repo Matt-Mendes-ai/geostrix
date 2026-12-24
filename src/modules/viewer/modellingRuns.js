@@ -920,6 +920,7 @@ export function createModellingRuns(ctx, mcRef) {
     // that surface's unit, but here the unit lies ABOVE its base and what lies below is not modelled, so the labels are
     // swapped before the model check, the volumes, the sections and "Add as block model" read them
     const baseRun = specs.length === 1 && specs[0].type === "overburden_base";
+    const bodyRun = specs.length === 1 && (specs[0].type === "dyke" || specs[0].type === "breccia_body"); // #5588: all under its top, to the box floor, is not the body: no volume for it
     if (res.block && baseRun) res.block = { ...res.block, labels: [specs[0].meshName, ...res.block.labels.slice(1).map(() => null)] };
     if (res.block) {
       const codeToUnit = new Map();
@@ -1024,7 +1025,7 @@ export function createModellingRuns(ctx, mcRef) {
       const uv = await import("../../lib/unitVolumes.js"), volLb = { block: volBlock, youngest, slabs: runSlabs }, vu = uv.volumeUnits(volLb);
       const cellBand = runSlabs ? null : uv.blockUnitStats({ ...volBlock, labels: volBlock.labels.map((l, i) => l ?? vu.find((u) => u.at === i)?.label ?? null) }).units;
       const counts = runSlabs ? vu.map((u) => ({ name: u.label, volume: uv.slabVolume(volLb, u) })) : unitVolumes({ ...volBlock, labels: volBlock.labels.map((l, i) => l ?? vu.find((u) => u.at === i)?.label ?? null) }).map((v) => ({ ...v, band: (cellBand[v.name]?.bandM3 || 0) / warpDet }));
-      const vols = counts.filter((v) => v.name && !(Math.round(loggedMetres.get(v.name) ?? 1) === 0) && !(baseRun && !clipGround)).map((v) => ({ ...v, volume: v.volume / warpDet })); // #1029 — below the ground
+      const vols = counts.filter((v) => v.name && !(Math.round(loggedMetres.get(v.name) ?? 1) === 0) && !(baseRun && !clipGround) && !(bodyRun && v.name === lowestOpen?.unit)).map((v) => ({ ...v, volume: v.volume / warpDet })); // #1029 — below the ground
       const pct = (a, b) => (b > 0 ? `${Math.round((100 * a) / b)}%` : "—");
       const fmtVol = (v) => fig(v >= 1e9 ? `${(v / 1e9).toFixed(2)} km³` : `${(v / 1e6).toFixed(1)} Mm³`);
       const thickMiss = new Map((res.cake?.report?.thicknessMiss || []).map((m) => [m.unit, m.worst])); // TASKS.csv #5233 — as the grid gives it at the picks

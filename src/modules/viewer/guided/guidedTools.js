@@ -86,8 +86,8 @@ export const BODY_ROLES = new Set(["dyke", "vein", "breccia", "intrusion", "cros
 export const BODIES = {
   id: "bodies",
   title: "Intrusions and bodies",
-  line: "One rock as a solid shape that cuts through the others.",
-  sentence: "Builds one rock as a solid shape from where the holes cut it: an intrusion, a dyke, a breccia body.",
+  line: "The top of a rock that cuts the others.",
+  sentence: "Builds the top surface of an intrusion, dyke or breccia, not a solid. Dykes: Veins and dykes.",
   question: "Which rock?",
   multi: false,
   help: "implicit-surface",
