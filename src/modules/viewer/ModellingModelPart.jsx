@@ -88,18 +88,19 @@ export default function ModellingModelPart(props) {
     setSurfaceSolidsOpen, setSurfaceSupersedes, setSurfaceType, setToolPane, setVeinFw, setVeinHw, setWireframeEnds, setWireframeName, showSurfaces,
     staleSurfaces, stopeSurfaces, surfaceLabels, surfaceLineageInfo, surfaceSolidsOpen, toggleImplicitSurface, toggleSurfaceSupportColors,
     topologyBusy, tracesRef, veinFw, veinHw, wireframeEnds, wireframeName, zoomToImplicitSurface,
+    inTabs = false,
   } = props;
   return <>
         <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Generated surfaces")}</div>
         {/* TASKS.csv #146 — query the generated surfaces rather than only look at them: how far is each
             hole from this surface, where does it pierce it, and how many downhole metres sit inside it.
             Lives here because every one of those questions is about a surface in this list. */}
-        <button
+        {!inTabs && <button
           onClick={() => setSurfaceQueryOpen(true)}
           disabled={!implicitSurfaces.length}
           className="gs-btn gs-btn--block" style={{ marginBottom: 8, opacity: implicitSurfaces.length ? 1 : 0.5, cursor: implicitSurfaces.length ? "pointer" : "default" }}
           title={tr("Distance-to-surface / point-in-domain report — closest approach and pierce depths for every hole, downhole metres inside a closed shell, and a single-point distance/inside query")}
-        ><Ruler size={14} />{" "}{tr("Distance / inside query…")}</button>
+        ><Ruler size={14} />{" "}{tr("Distance / inside query…")}</button>}{/* #5689 — in the tabs, the ribbon's Surface query only */}
         {/* TASKS.csv #148 — overlay an imported solid (pit shell, stope design, someone else's
             wireframe) alongside the generated ones for an as-built vs. as-planned check. Sits in this
             section, not in a separate one, because an imported solid IS an entry in the list below —
@@ -168,7 +169,7 @@ export default function ModellingModelPart(props) {
           const otherSurfaces = implicitSurfaces.filter((o) => o.id !== s.id);
           const stale = staleSurfaces.get(s.id); // TASKS.csv #878
           return (
-            <div key={s.id} onContextMenu={(e) => openRowMenu(e, s.name, [ // TASKS.csv #635
+            <div key={s.id} data-surface-row={s.id} onContextMenu={(e) => openRowMenu(e, s.name, [ // TASKS.csv #635
               { label: s.visible ? "Hide" : "Show", onClick: () => toggleImplicitSurface(s.id) },
               { label: tr("Zoom to"), onClick: () => zoomToImplicitSurface(s.id) },
               { label: tr("Rename…"), onClick: () => askPrompt("Rename surface:", s.name, (n) => { if (n?.trim()) setImplicitSurfaces((p) => p.map((x) => (x.id === s.id ? { ...x, name: n.trim() } : x))); }) }, // #1374
@@ -199,7 +200,7 @@ export default function ModellingModelPart(props) {
                   {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </div>
                 <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToImplicitSurface(s.id), tr("Zoom to surface \"{name}\"", { name: s.name }))} />
-                <X size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmRemoveSurface(s)) removeImplicitSurface(s.id); }, tr("Remove surface \"{name}\"", { name: s.name }))} />
+                {!inTabs && <X size={14} style={{ cursor: "pointer", color: "var(--color-danger-icon)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmRemoveSurface(s)) removeImplicitSurface(s.id); }, tr("Remove surface \"{name}\"", { name: s.name }))} />}{/* #5689 — in the tabs, Remove… is in the row's menu */}
               </div>
               {stale && <div style={{ padding: "0 8px 6px", fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{stale}</div>}
               <DrawnWrongNote of={s} />{/* #5393 */}

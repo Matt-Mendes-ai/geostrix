@@ -14,7 +14,7 @@ export const TAB_NAME = { viewer: "StrixViewer", maps: "Maps", layout: "Layout",
 export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 
 // TASKS.csv #5298 — tools with no ribbon button of their own: [name, tab, the module action that starts it (lib/menuRequests.js)]
-export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"]];
+export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"], ["New side panel (trial)", "modelling", "side-panel-trial"] /* #5689: switches it on, and off again */];
 // TASKS.csv #5422 — File menu commands: [name (already translated), the menu action (App.jsx), rank among equals]
 export const MENU_COMMANDS = [["Save project", "save-project", 8], ["Open project", "open-project", 7], ["Save as a new file…", "save-project-as", 6], ["New project", "new-project", 6], ["Import assays", "import-assays", 0], ["GeoStrix Help", "help", 0], ["Undo", "undo", 0]];
 // TASKS.csv #5217 (usability phase 6, B2) — controls INSIDE a pane: [the ribbon tool, its tab, the control's own label]. Find opens the tool as a click does, then takes the control: a step

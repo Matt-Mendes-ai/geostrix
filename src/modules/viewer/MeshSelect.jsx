@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { viewNdc } from "../../lib/viewer/clickPoint.js";
 import { stashSurface } from "./surfaceUndo.js";
+import { SURFACE_ROW_EVENT } from "../../lib/sidePanelTabs.js"; // TASKS.csv #5689
 import { t as tr } from "../../lib/i18n.js";
 
 // TASKS.csv #3991 (Matt: "I should be able to select meshes individually and delete them"; his 'Top of DLST' was 2 separate pieces, a sheet
@@ -165,7 +166,7 @@ function useMeshSelectCore(r) {
           <button className="gs-btn gs-btn--sm" type="button" onClick={deleteSel}>{tr("Delete")}</button>
           <button className="gs-btn gs-btn--sm" type="button" onClick={hideSel}>{tr("Hide")}</button>
           <button className="gs-btn gs-btn--sm" type="button" onClick={zoomSel}>{tr("Zoom to")}</button>
-          {one && <button className="gs-btn gs-btn--sm" type="button" onClick={() => rr.current.setExpandedSurfaceId(one)}>{tr("Properties")}</button>}
+          {one && <button className="gs-btn gs-btn--sm" type="button" onClick={() => { rr.current.setExpandedSurfaceId(one); window.dispatchEvent(new CustomEvent(SURFACE_ROW_EVENT, { detail: one })); /* #5689 */ }}>{tr("Properties")}</button>}
           {hasPieces && <button data-btn-own="" type="button" style={{ ...b, ...(pieceMode ? { background: "var(--color-selected-bg)" } : {}) }} aria-pressed={pieceMode} onClick={() => setPieceMode((v) => !v)}>{tr("Select a piece")}</button>}
           {hasPieces && pieceMode && <span style={{ color: "var(--color-text-muted)" }}>{tr("Click one of its {n} pieces.", { n: pieces.count })}</span>}
         </>) : (<>
