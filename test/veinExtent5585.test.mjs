@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildVeinModel } from "../src/lib/vein.js";
-import { veinVolumeParts, betweenTriangles, barrenHoles, crossingsOf } from "../src/lib/veinExtent.js";
+import { veinVolumeParts, betweenTriangles, barrenHoles, crossingsOf, holeGroups } from "../src/lib/veinExtent.js";
 
 const near = (a, b, tol, what = "") => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} against ${b}`);
 const T = 2, TOP = 100;
@@ -88,4 +88,22 @@ test("an inclined hole through a dipping vein 0.2 m thick is found, with its len
   assert.equal(c.length, 1);
   near(c[0].to - c[0].from, t / Math.abs(s * Math.sin(Math.PI / 3) + s * Math.cos(Math.PI / 3)), 1e-6);
   assert.deepEqual(barrenHoles(m, [{ hole_id: "INC", pts }], { veinRows: [], loggedRows: [log("INC")], used: built }).barren, ["INC"]);
+});
+
+test("fans from three pads: three groups, and the Search that is named joins them, no shorter one", () => {
+  // each fan: holes 20 m apart in two rows 10 m apart; the pads' nearest holes are 80 m apart
+  const fans = [0, 1, 2].flatMap((k) => [0, 20, 40].flatMap((y) => [0, 10].map((x) => cut(`DH-${k}-${x}-${y}`, k * 90 + x, y)))), m = build(fans), g = holeGroups(m), p = veinVolumeParts(m);
+  assert.ok(m.grid.searchRadius < 40, String(m.grid.searchRadius));
+  assert.equal(g.n, 3); near(g.joinReach, Math.hypot(80, 20) / 2, 1e-9); // 41.2 m covers the ground across; at 40 m the reaches of two pads only touch
+  near(p.between, 3 * 10 * 40 * T, 1e-3); // only the ground inside each fan: why no split is shown
+  assert.equal(holeGroups(build(fans, { searchRadius: 39.9 })).n, 3);
+  const joined = build(fans, { searchRadius: Math.ceil(g.joinReach) }); assert.equal(holeGroups(joined).n, 1);
+  near(veinVolumeParts(joined).between, 190 * 40 * T, 1e-3);
+});
+
+test("an ordinary grid, a missing hole, one line, one hole: one group", () => {
+  for (const l of [grid(4, 50, 0), grid(5, 50, 0, (i, j) => i === 2 && j === 2), [0, 50, 100].map((x) => cut(`L-${x}`, x, 0)), [cut("ONE", 0, 0)]]) assert.equal(holeGroups(build(l, { dip: 0, dipDir: 90 })).n, 1);
+  const two = holeGroups(build([cut("A", 0, 0), cut("B", 300, 0)], { searchRadius: 50 })); assert.equal(two.n, 2); near(two.joinReach, 165, 1e-9);
+  // an obtuse triangle across the gap: its farthest point from a corner is on the long side, 26 m from two of them
+  const ob = holeGroups(build([cut("A", 0, 0), cut("B", 100, 0), cut("C", 50, 10)], { dip: 0, dipDir: 90, searchRadius: 20 })); assert.equal(ob.n, 3); near(ob.joinReach, 26, 1e-9);
 });

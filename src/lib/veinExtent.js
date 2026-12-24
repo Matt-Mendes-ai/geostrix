@@ -7,19 +7,43 @@ import { arrMin, arrMax } from "./arrayStats.js"; // #371
 const dist = (P, a, b) => Math.hypot(P[a].u - P[b].u, P[a].v - P[b].v);
 const areaOf = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a.u * b.v - b.u * a.v; } return s / 2; };
 
+// how far a triangle's farthest point is from its nearest corner: the circumradius, or on the longest side when one angle is over 90 degrees
+function coverOf(p, q, r) {
+  const [a, b, c] = [[p, q], [q, r], [r, p]].map(([x, y]) => Math.hypot(x.u - y.u, x.v - y.v)).sort((x, y) => x - y), cosC = (a * a + b * b - c * c) / (2 * a * b);
+  if (cosC >= 0) return (a * b * c) / (4 * Math.abs(areaOf([p, q, r])));
+  return Math.max((a * a * c) / (a * a + c * c - b * b), (b * b * c) / (b * b + c * c - a * a)); // where the bisectors of the two short sides meet the long one
+}
+// the intercepts joined to their neighbours up to 2 x reach apart -> { P (without repeats), find(i): its group, step: each group's longest step, n: groups,
+// joinReach: the shortest reach that makes them one group AND covers ground from group to group }: at half the gap two reaches only touch, in a point, so each gap
+// takes the reach that covers one whole triangle across it
+function join(points, reach) {
+  const P = [...new Map(points.map((p) => [`${p.u.toFixed(3)}|${p.v.toFixed(3)}`, p])).values()], step = new Map();
+  const root = P.map((_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, links = [];
+  const D = P.length > 1 ? Delaunay.from(P, (p) => p.u, (p) => p.v) : null;
+  if (D) { for (let i = 0; i < P.length; i++) for (const j of D.neighbors(i)) if (j > i) links.push([dist(P, i, j), i, j]); }
+  links.sort((a, b) => a[0] - b[0]);
+  let k = 0;
+  const merge = (d, i, j) => { const a = find(i), b = find(j); if (a === b) return 0; root[a] = b; step.set(b, d); return 1; };
+  for (; k < links.length && links[k][0] <= 2 * reach; k++) merge(...links[k]);
+  const at = P.map((_, i) => find(i)), n = new Set(at).size, steps = new Map(step);
+  let joinReach = reach;
+  for (; k < links.length; k++) if (merge(...links[k])) {
+    const [d, i, j] = links[k], far = new Set(D.neighbors(j)), over = [...D.neighbors(i)].filter((c) => far.has(c) && Math.abs(areaOf([P[i], P[j], P[c]])) > 1e-4 * d * d);
+    joinReach = Math.max(joinReach, over.length ? arrMin(over.map((c) => coverOf(P[i], P[j], P[c]))) : 0.55 * d); // no triangle: holes on one line
+  }
+  return { P, find: (i) => at[i], step: steps, n, joinReach };
+}
+// Holes drilled in fans from pads, or two drilled areas: the usual spacing is taken inside a fan, so the solid does not join the fans and nearly nothing lies
+// 'between' (about 1 % of a vein whose fans are 80 m apart, #5585 step 2). model: buildVeinModel's -> { n, joinReach (m) }
+export const holeGroups = (model) => { const { n, joinReach } = join(model.field.points, model.grid.searchRadius); return { n, joinReach }; };
+
 // The ground between the intercepts, in the vein's plane: triangles whose corners are intercepts. Its outer edge is their outline, drawn in where drilling
 // leaves a hollow (an L of holes): an outer edge longer than twice the longest step from hole to hole is taken away (Duckham's characteristic shape).
 // Intercepts more than 2 x reach apart are separate groups: the solid does not join them. One or two intercepts, or a single line, have no ground between.
 // points: [{ u, v }] -> [[p, p, p]], anticlockwise
 export function betweenTriangles(points, reach) {
-  const P = [...new Map(points.map((p) => [`${p.u.toFixed(3)}|${p.v.toFixed(3)}`, p])).values()];
+  const { P, find, step } = join(points, reach);
   if (P.length < 3) return [];
-  const root = P.map((_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
-  const links = []; // every pair of neighbours, shortest first: joined up to 2 x reach, they give the groups and each one's longest step
-  { const D = Delaunay.from(P, (p) => p.u, (p) => p.v); for (let i = 0; i < P.length; i++) for (const j of D.neighbors(i)) if (j > i) links.push([dist(P, i, j), i, j]); }
-  links.sort((a, b) => a[0] - b[0]);
-  const step = new Map();
-  for (const [d, i, j] of links) { if (d > 2 * reach) break; const a = find(i), b = find(j); if (a !== b) { root[a] = b; step.set(b, d); } }
   const groups = new Map();
   P.forEach((p, i) => { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(p); });
   const out = [];
