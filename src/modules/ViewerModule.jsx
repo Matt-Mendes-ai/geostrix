@@ -250,7 +250,7 @@ import { closedShellsOf } from "./viewer/estimationShells.js"; // TASKS.csv #269
 import { fig, mapUnitMetres, acrossLabel } from "../lib/metreUnits.js"; /* TASKS.csv #5334 */ import { snapMeasurePoint, measureTool } from "../lib/viewer/measureSnap.js"; // TASKS.csv #3643; measureTool: #5298
 import { metresOnly } from "../lib/metresOnlyLazy.js";
 import { viewCentre, wholeX } from "../lib/viewCentreShare.js"; // TASKS.csv #5298
-import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole, pointInDomain } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
+import { findOnTraceWorld, findOnTrace, traceLookup, traceOfHole } from "../lib/viewer/modelHelpers.js"; // TASKS.csv #445 step 2; SOLID_SURFACE_TYPES: #804
 import { syncRasterDrapes, syncBoundaries, syncMapLayers, syncSectionImages, syncSurfaceStructures, syncOmfObjects, syncTerrain, outcropLabelItems, setStructureFloor /* #3844 */ } from "../lib/viewer/sceneBuilders.js"; // TASKS.csv #693; outcropLabelItems: #1443
 import { syncDrawLods } from "../lib/viewer/drawLod.js"; // TASKS.csv #795
 import { useLodTiles } from "./viewer/useLodTiles.js"; // TASKS.csv #3252
@@ -3075,7 +3075,8 @@ ${describeTrend(t)}` };
   // the Modelling tab's domain selector currently holds. Added for the Stereonet's own domain filter,
   // which is a QC choice made inside that modal and must not silently retarget (or be retargeted by)
   // the modelling tools' selection. Every existing caller omits it and behaves exactly as before.
-  const filterRowsByDomain = (rows, traces, getDepth, domainIdOverride) => {
+  // pointInDomain: the caller's (viewer/faultSide.js loads on use, TASKS.csv #5671).
+  const filterRowsByDomain = (rows, traces, getDepth, pointInDomain, domainIdOverride) => {
     const wantId = domainIdOverride === undefined ? modelDomainId : domainIdOverride;
     const domain = domains.find((d) => d.id === wantId);
     if (!domain) return rows;
@@ -3130,7 +3131,7 @@ ${describeTrend(t)}` };
   // and a pick can't be inside "Fault block A" for modelling but outside it for QC.
   const stereonetLocate = () => (stereonetOpen ? makeStereonetLocate(activeCameraRef.current, mountRef.current, originRef.current, boundaries, collars) : null); // TASKS.csv #3843
   const domainStereonetFilter = useCallback(
-    (rows, domainId) => filterRowsByDomain(rows, tracesRef.current, (s) => s.depth, domainId || ""),
+    (rows, domainId, pointInDomain) => filterRowsByDomain(rows, tracesRef.current, (s) => s.depth, pointInDomain, domainId || ""),
     [domains, implicitSurfaces]
   );
 
@@ -3846,7 +3847,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // reasonable per-hole proxy; the actual modelling tools classify each individual control point,
   // finer-grained than one classification per hole, see gatherLithoSurfaceSpec/runStructuralModel/
   // runAlterationModel below).
-  const countCollarsInDomain = useCallback((domain) => {
+  const countCollarsInDomain = useCallback((domain, pointInDomain) => { // pointInDomain: as filterRowsByDomain's
     const traces = tracesRef.current;
     return traces.filter((t) => t.pts.length && pointInDomain(t.pts[0], domain, implicitMeshesRef.current)).length;
   }, []);

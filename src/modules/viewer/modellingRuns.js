@@ -78,7 +78,7 @@ import { smoothClusteredSpec } from "../../lib/contactSmoothing.js"; // TASKS.cs
 import { pickReport } from "../../lib/pickDiagnostics.js"; // TASKS.csv #762
 import { fitToMap, orientationsNear, mapUnitColour, overlapNote } from "../../lib/mapFit.js"; // TASKS.csv #3989
 import { gempyLimitCheck, mapContactStep, MAP_CONTACT_STEP_M, plainEngineError, thinForWork, gempyWork, GEMPY_WORK_BUDGET, gempyRate, recordGempyRate, gempyPeakGB, GEMPY_RAM_SHARE, GEMPY_ASSUMED_RAM_GB } from "../../lib/gempyLimits.js"; // TASKS.csv #3162
-import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType, pointInDomain } from "../../lib/viewer/modelHelpers.js";
+import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType } from "../../lib/viewer/modelHelpers.js"; import { pointInDomain } from "../../lib/viewer/faultSide.js";
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
 import { nextShellColour } from "../../lib/shellColour.js";
 import { capFieldAtGround, sumInsideShell } from "../../lib/groundCap.js"; // TASKS.csv #803; sumInsideShell: #3580 (a)
@@ -1719,7 +1719,7 @@ export function createModellingRuns(ctx, mcRef) {
     const ovbSkipped = isOverburdenUnit ? structRows.length : 0;
     if (ovbSkipped) structRows = [];
     if (!silent && structRows.length) setNotices((p) => [...p, notice("Orientations for \"{unitName}\" from structure type(s) {v} ({structRows} pick(s) before spatial filtering). Change which types count as contacts under Contact orientations.", { unitName, v: [...useTypes].join(", "), structRows: picksAtStart })]);
-    structRows = filterRowsByDomain(structRows, traces, (s) => s.depth);
+    structRows = filterRowsByDomain(structRows, traces, (s) => s.depth, pointInDomain);
     const preSearchCount = structRows.length;
     structRows = filterRowsBySearchEllipsoid(structRows, traces, (s) => s.depth);
     if (searchEllipsoid.enabled && structRows.length < preSearchCount && !silent) {
@@ -2279,7 +2279,7 @@ export function createModellingRuns(ctx, mcRef) {
     let rows = (opts.rows || layers.structure || []).filter((s) => String(s.value).toUpperCase() === String(structType).toUpperCase() && s.dip != null && s.azimuth != null && !isNaN(s.dip) && !isNaN(s.azimuth));
     if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" structure picks with dip/azimuth found — nothing to model.", { structType }))]); return; }
     const domain = domains.find((d) => d.id === modelDomainId);
-    rows = filterRowsByDomain(rows, traces, (s) => s.depth);
+    rows = filterRowsByDomain(rows, traces, (s) => s.depth, pointInDomain);
     if (!rows.length) { setNotices((p) => [...p, asFailure(notice("No \"{structType}\" picks fall inside domain \"{v}\" — nothing to model.", { structType, v: domain?.name }))]); return; }
     const preEllipsoid = rows.length;
     rows = filterRowsBySearchEllipsoid(rows, traces, (s) => s.depth);

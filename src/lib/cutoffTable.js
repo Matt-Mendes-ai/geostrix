@@ -1,6 +1,7 @@
 // TASKS.csv #2912 (review #2876, WA bedded iron) — Grade stats had nothing a bulk commodity is read by: the share of the samples and the
 // metres above a cut-off, their mean grade and the mean of the penalty elements (SiO2, Al2O3, P for iron ore) over the same core.
 // Pure functions, no deposit assumed: the cut-offs are the user's, or the data's own median / Q3 / P90 until they type some.
+import { readCutoffs } from "./readCutoffs.js"; // TASKS.csv #5671 — in its own file: the first screen reads map class limits with it, and loaded this whole one
 
 // The length-weighted mean of another element over each main segment: by hole, the overlap of every `other` segment with it.
 // mainSegs, otherSegs: [{ hole_id, from, to, value }] (geochem.js resolvedSegments). Returns a Float64Array (NaN: nothing overlaps); its
@@ -76,25 +77,7 @@ export function aboveCutoffRows(values, lengths, cutoffs, { weighted = false, al
   });
 }
 
-// "50, 55; 60" -> [50, 55, 60]; anything that is not a number is dropped
-// TASKS.csv #4186 — a comma is also the decimal mark of a pt / es / fr keyboard ('0,5' was two cut-offs, 0 and 5). The list is separated by ';', by spaces and by a comma
-// followed by a space ('320, 480, 680', the box's own placeholder); a token that is two numbers with ONE comma between digits is a decimal ('0,5', '500,5'); a token with two
-// or more commas ('320,480,680') is a list; a token that mixes the marks ('1.234,5', '1,234.5') is not guessed at: it is returned in `rejected`, for the box to say so.
-// -> { values: [number], rejected: [text] }
-export function readCutoffs(text) {
-  const values = [], rejected = [];
-  const plain = (t) => /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t);
-  for (const raw of String(text || "").split(/[\s;]+/)) {
-    const t = raw.replace(/^,+|,+$/g, "");
-    if (t === "") continue;
-    if (!t.includes(",")) { if (plain(t)) values.push(Number(t)); else rejected.push(t); continue; }
-    const parts = t.split(",");
-    if (parts.length === 2 && /^[+-]?\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) { values.push(Number(`${parts[0]}.${parts[1]}`)); continue; } // a decimal comma
-    if (parts.length > 2 && parts.every(plain)) { for (const p of parts) values.push(Number(p)); continue; } // '320,480,680': a list typed without spaces
-    rejected.push(t);
-  }
-  return { values: values.filter((v) => Number.isFinite(v)), rejected };
-}
+export { readCutoffs };
 export const parseCutoffs = (text) => readCutoffs(text).values;
 
 // The data's own median, Q3 and P90, to two significant figures, when no cut-off is typed (never a number that reads as a deposit's)
