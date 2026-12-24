@@ -33,3 +33,12 @@ next seed is drawn; the number passed over is reported per angle. 20 counted see
 If a mark fails again there is no third run.
 
 "Show none of its sheets" is left out: the warning goes on the shown sheets only, and a refused sheet keeps its own message.
+
+## Second run: results
+
+Flagged of 20: crossing 30 degrees 20 (reported only), 45 20, 60 20, 90 20; flat, noisy, rolling, faulted and parallel 0. Passed over
+for too few intercepts on one vein: 60 degrees 8, 90 degrees 4, others 0. Every mark passed.
+
+**Bundled open samples** (16 vein codes with 8 or more intercepts that the vein run can model): one flag, the synthetic root sample's
+QZ-CHL (23 degrees; 6 and 4 intercepts). The logs do not support two veins: they are 0.2 to 0.6 m veinlets scattered through a silicified
+breccia and its wall rocks, no vein orientation is logged, and one hole carries two overlapping rows. No flag on any real sample.
