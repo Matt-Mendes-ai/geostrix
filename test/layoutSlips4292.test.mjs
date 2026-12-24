@@ -30,8 +30,8 @@ test("#4292 (4) (8) (9) (10) (11) the words and the room", () => {
     for (const lg of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lg}.json`))[need], `${lg}: ${need}`);
   }
   assert.match(read("../src/components/LayoutStartCard.jsx"), /\{s\.disabled && s\.need && <span[^>]*>\{tr\(s\.need\)\}<\/span>\}/);
-  assert.match(read("../src/modules/ViewerModule.jsx"), /N az \$\{\+g\.azimuth\.toFixed\(1\)\}°`\);/);
-  assert.match(read("../src/lib/mcpActions.js"), /N az \$\{\+g\.azimuth\.toFixed\(1\)\}°`;/);
+  assert.match(read("../src/modules/ViewerModule.jsx"), /`Section \$\{\+g\.azimuth\.toFixed\(1\)\}° at /);
+  assert.match(read("../src/lib/mcpActions.js"), /`Section \$\{\+g\.azimuth\.toFixed\(1\)\}° at /);
   assert.equal(`${+(267.5).toFixed(1)}°`, "267.5°");
   assert.equal(`${+(268).toFixed(1)}°`, "268°");
 });

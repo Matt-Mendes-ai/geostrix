@@ -68,13 +68,13 @@ test("#3932 make_section: between two points (its azimuth, length and name by ha
   const s = project(), toasts = [];
   const r = await run("make_section", { from: { x: 1000, y: 2000 }, to: { x: 1100, y: 2100 } }, s, toasts);
   // azimuth atan2(dE 100, dN 100) = 45 deg; length sqrt(2) x 100 = 141.4 m; the centre 1050E 2050N; the 3D View's default buffer 100 m
-  assert.deepEqual(r, { ok: true, data: { ok: true, changed: "section", name: "Section 1050E 2050N az 45°", id: r.data.id, azimuth: 45, length_m: 141.4, corridor_m: 100 } });
+  assert.deepEqual(r, { ok: true, data: { ok: true, changed: "section", name: "Section 45° at 1050E 2050N", id: r.data.id, azimuth: 45, length_m: 141.4, corridor_m: 100 } });
   assert.match(r.data.id, /^sect_/);
   const sec = s.sections.at(-1);
   assert.deepEqual([sec.ax, sec.ay, sec.bx, sec.by, sec.corridor, sec.contacts], [1000, 2000, 1100, 2100, 100, []]);
-  assert.deepEqual(s.log.slice(0, 3), [["checkpoint", null], ["upsertSection", "Section 1050E 2050N az 45°"], ["checkpoint", "Claude Desktop: added section 'Section 1050E 2050N az 45°'"]]);
+  assert.deepEqual(s.log.slice(0, 3), [["checkpoint", null], ["upsertSection", "Section 45° at 1050E 2050N"], ["checkpoint", "Claude Desktop: added section 'Section 45° at 1050E 2050N'"]]);
   assert.deepEqual(s.tabs, ["viewer"]);
-  assert.equal(toasts[0].message, "Claude Desktop: added section 'Section 1050E 2050N az 45°'");
+  assert.equal(toasts[0].message, "Claude Desktop: added section 'Section 45° at 1050E 2050N'");
   // a name already used: a suffix, the first section untouched
   const r2 = await run("make_section", { name: "a-a", from: { x: 0, y: 0 }, to: { x: 0, y: 500 }, corridor_m: 25 }, s);
   assert.equal(r2.data.name, "a-a (2)"); assert.equal(r2.data.azimuth, 0); assert.equal(s.sections[0].name, "A-A"); assert.equal(s.sections.length, 3);
