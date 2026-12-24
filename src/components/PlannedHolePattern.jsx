@@ -7,6 +7,7 @@ import { useStore } from "../lib/store.jsx";
 import { holeSeries } from "../lib/holeSeries.js"; // TASKS.csv #3433
 import { holePattern, nextPatternNumber, MAX_PATTERN_HOLES } from "../lib/plannedPattern.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { acrossLabel } from "../lib/metreUnits.js"; // TASKS.csv #5592
 
 const small = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 };
 const inp = { width: "100%", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "4px 5px", fontSize: "var(--font-size-sm)", color: "var(--color-text)" };
@@ -54,12 +55,12 @@ export default function PlannedHolePattern({ start, startSource = "typed (the pa
       <div style={small}>{tr("From the E / N above, every hole with the Az / Dip / Length above. Lines step to the right of the bearing.")}</div>
       <div style={{ display: "flex", gap: 4, margin: "5px 0" }}>
         <Field label={tr("Bearing° (grid)")} value={p.bearing} onChange={set("bearing")} />
-        <Field label={tr("Spacing m")} value={p.spacing} onChange={set("spacing")} />
+        <Field label={acrossLabel(tr("Spacing m"))} value={p.spacing} onChange={set("spacing")} />
         <Field label={tr("Holes")} value={p.count} onChange={set("count")} />
       </div>
       <div style={{ display: "flex", gap: 4, marginBottom: 5 }}>
         <Field label={tr("Lines")} value={p.lines} onChange={set("lines")} placeholder="1" />
-        <Field label={tr("Line spacing m")} value={p.lineSpacing} onChange={set("lineSpacing")} />
+        <Field label={acrossLabel(tr("Line spacing m"))} value={p.lineSpacing} onChange={set("lineSpacing")} />
         <Field label={tr("Name prefix")} value={p.prefix == null ? offered : p.prefix} onChange={set("prefix")} type="text" />
         <Field label={tr("Hole type")} value={p.type} onChange={set("type")} type="text" placeholder={tr("e.g. RC")} />{/* #2978 (3) — every hole of the pattern */}
       </div>
