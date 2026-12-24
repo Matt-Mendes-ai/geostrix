@@ -4,6 +4,7 @@
 // along them and the median collar; and a hook that seeds the fence-series and by-coordinates state with them until the user types.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { median, arrMin, arrMax } from "../../lib/arrayStats.js";
+import { planMetres } from "../../lib/planFrame.js"; // TASKS.csv #5569
 import { t as tr } from "../../lib/i18n.js";
 
 // collars [{ x, y }] -> { azimuth (0-180), spacing (m between fences), alongM (extent along them), centre: { x, y }, lines, lengthM } or null
@@ -14,8 +15,8 @@ import { t as tr } from "../../lib/i18n.js";
 // TASKS.csv #3763 (Scottie Gold review: holes drilled in fans from pads) — opts.holes: the commonest hole azimuth (lib/viewer/holeAzimuth.js): used for
 // the azimuth when the collars are not in lines (a bearing between two pads says nothing about where their holes go); source says which
 export function drillLineGeometry(collars, opts = {}) {
-  const pts = (collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y));
-  if (pts.length < 6) return null;
+  const plan = planMetres((collars || []).filter((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y))), pts = plan?.rows; // #5569: metres
+  if (!pts || pts.length < 6) return null;
   // nearest-neighbour bearings, folded to 0-180 (a fence has no direction); a grid cell index keeps it near O(n)
   // TASKS.csv #2798 follow-up — 0.35 s of a 20,000-collar commit: the extent in one pass (no spreads), a numeric cell key (a collision only
   // adds candidates; the distance test decides), squared distances, no empty array per empty cell, and rings past the first by their edge
@@ -68,7 +69,7 @@ export function drillLineGeometry(collars, opts = {}) {
   const spacing = gaps.length ? median(gaps) : null;
   const alongM = arrMax(along) - arrMin(along);
   const nn = median(nnDist);
-  return { azimuth, source: byHoles ? "holes" : "collars", holes: byHoles, spacing: lines && spacing ? Math.round(spacing) : null, alongM, centre, lines, share, lengthM: centreRun(pts, centre, ux, uy, nn) };
+  return { azimuth, source: byHoles ? "holes" : "collars", holes: byHoles, spacing: lines && spacing ? Math.round(spacing) : null, alongM, centre: { x: centre.x / plan.kx, y: centre.y / plan.ky }, lines, share, lengthM: centreRun(pts, centre, ux, uy, nn) };
 }
 
 // the reach along (ux, uy) of the collars near the line through the centre, as one run from the collar nearest the centre: a gap over

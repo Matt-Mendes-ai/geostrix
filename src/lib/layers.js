@@ -92,14 +92,27 @@ function categoricalSafeColor(namespace, key) {
 // 137 degrees and in lightness), and a sub-divided code (its parent before '_', '-' or a space) whose parent already has a colour takes a
 // lighter or darker shade of that parent's hue. Deterministic in first-seen order, as the palette is.
 const GOLDEN = 137.508, LIGHT_CYCLE = [50, 66, 36];
+// TASKS.csv #5569 — the lightnesses of each parent's sub-codes, each code of a set read once: rescanning them all for every new code took 27 s
+// for 52,000 distinct codes. A set only grows.
+const SHADES = new WeakMap();
+function shadesOf(cache, parent) {
+  let s = SHADES.get(cache);
+  if (!s) SHADES.set(cache, (s = { read: 0, entries: cache.entries(), by: new Map() }));
+  for (; s.read < cache.size; s.read++) { // never asked past the end: a finished iterator would not see later codes
+    const [key, c] = s.entries.next().value, p = key.split(/[_\-\s]+/)[0];
+    if (p === key) continue;
+    const o = hexOrHslToHsl(c);
+    if (o) (s.by.get(p) || s.by.set(p, new Set()).get(p)).add(o.l);
+  }
+  return s.by.get(parent) || [];
+}
 export function beyondPalette(cache, k) {
   const parent = k.split(/[_\-\s]+/)[0];
   if (parent && parent !== k && cache.has(parent)) {
     const hsl = hexOrHslToHsl(cache.get(parent));
     if (hsl) {
       // the lightness of the parent and of the siblings already shaded: the first step that keeps 6 points from all of them (clamped to 18-86)
-      const used = [hsl.l];
-      for (const [key, c] of cache) if (key !== parent && key.split(/[_\-\s]+/)[0] === parent) { const o = hexOrHslToHsl(c); if (o) used.push(o.l); }
+      const used = [hsl.l, ...shadesOf(cache, parent)];
       const clamp = (v) => Math.max(18, Math.min(86, Math.round(v)));
       const steps = [18, -16, 30, -28, 9, -8, 40, -38, 24, -22];
       const l = steps.map((d) => clamp(hsl.l + d)).find((v) => used.every((u) => Math.abs(u - v) >= 6));
