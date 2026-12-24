@@ -2693,7 +2693,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
   // machinery models a scalar field with an assumed polarity and would have to be run twice, once per
   // contact, with nothing tying the two runs together — exactly the failure mode this row exists to
   // avoid.
-  const runVeinModel = (veinPick) => {
+  const runVeinModel = (veinPick, opts) => { // opts, from the guided card (#5589): { attitude: { dip, dipDir }, onNeedAttitude(why) }
     if (!veinPick) return;
     // TASKS.csv #2226 — 'litho:<code>': a vein logged as a lithology code
     // TASKS.csv #2533 — 'mcode:<name>': a single sheet split out in Modelling codes (cross-cutting), its rows by their effective code
@@ -2747,8 +2747,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           if (!used.length) throw new Error(tr("No \"{veinValue}\" intercepts fall inside domain \"{name}\" — nothing to model.", { veinValue, name: domain.name }));
         }
 
-        const dip = veinDip === "" ? null : Number(veinDip);
-        const dipDir = veinDipDir === "" ? null : Number(veinDipDir);
+        const dip = opts?.attitude ? opts.attitude.dip : veinDip === "" ? null : Number(veinDip);
+        const dipDir = opts?.attitude ? opts.attitude.dipDir : veinDipDir === "" ? null : Number(veinDipDir);
         const typed = Number.isFinite(dip) && Number.isFinite(dipDir);
         // TASKS.csv #1415 — the oriented-core vein measurements at the intercepts: the attitude when the midpoints cannot fix
         // one, a check beside the fitted plane when they can
@@ -2905,6 +2905,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const meshes = Object.values(implicitMeshesRef.current);
         if (meshes.length) fitBox(new THREE.Box3().setFromObject(meshes[meshes.length - 1]));
       } catch (e) {
+        if (e?.attitude) opts?.onNeedAttitude?.(e.message); // #5589: the card asks for it
         // #1415 — when the attitude was the problem, say whether the core had any vein measurements to offer
         const none = e?.attitude && logged && !logged.n ? ` ${tr("No oriented-core vein measurements within {tol} m.", { tol: logged.tolM })}`
           : e?.attitude && logged?.n && !loggedUsable ? ` ${tr("The core measurements disagree.")}` : ""; // #5002

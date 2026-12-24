@@ -24,6 +24,8 @@ import { useModuleAction } from "../../../lib/menuRequests.js";
 import GuideBar from "./GuideBar.jsx"; // TASKS.csv #4035
 import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../../../components/MetresOnly.jsx";
+import { VeinCardResult } from "../panes/VeinParts.jsx"; // TASKS.csv #5585
+import NumberInput from "../../../components/NumberInput.jsx";
 import { trendInUse } from "../../../lib/trend.js"; // TASKS.csv #5544
 // the guide and its facts load when Start here first opens (about 29 KB minified): the single cards do not pay for it
 const GuideSteps = retryLazy(() => import("./GuideSteps.jsx"));
@@ -95,6 +97,8 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
   const [phase, setPhase] = useState("ask"); // ask | waiting | running | done | cannot
   const [out, setOut] = useState(null); // { built, reasons, notes } | { verdict, fix }
   const pending = useRef(null), running = useRef(null);
+  const [att, setAtt] = useState(null); // #5589 — once a run could not fix the sheet's attitude: { why, dip, dipDir }
+  useEffect(() => setAtt(null), [picked]);
   const surfacesRef = useRef(api.surfaces); surfacesRef.current = api.surfaces;
   const busyRef = useRef(api.busy); busyRef.current = api.busy;
   const value = tool.multi ? (tool.ordered ? tool.ordered(ctx, picked) : picked) : picked;
@@ -128,7 +132,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
     for (const s of made) builtByCard.set(`${tool.id}|${s.name}`, s.id);
     if (old.length) api.removeSurfaces?.(old);
     setOut(made.length
-      ? { built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value), ...(p.res0 != null && api.modelResolution != null && api.modelResolution !== p.res0 ? [tr("Detail set to {n} (was {m}).", { n: api.modelResolution, m: p.res0 })] : []) /* #4224 (15): it changed without a word */] }
+      ? { made, built: made.map((s) => s.name), weak: !!tool.weak?.(made, api) /* #4204 */, reasons: [keptSuggestion ? sug.reason : null, ...(tool.auto ? p.auto.reasons.map((x) => x.text) : runReasons(p.auto, made) /* #4206 — what the run used */)].filter(Boolean), notes: [...(tool.result ? tool.result(made, ctx, api) : []), ...p.auto.notes, ...tool.notes(ctx, value), ...(p.res0 != null && api.modelResolution != null && api.modelResolution !== p.res0 ? [tr("Detail set to {n} (was {m}).", { n: api.modelResolution, m: p.res0 })] : []) /* #4224 (15): it changed without a word */] }
       : { stopped: true, verdict: [tr("Cancelled, or stopped with a message: see the messages under the sidebar.")] });
     setPhase(made.length ? "done" : "cannot");
   };
@@ -139,6 +143,8 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
     pending.current = null;
     setPhase("running");
     const r = running.current = { p, sawBusy: false };
+    const attitude = att && att.dip != null && att.dipDir != null ? { dip: att.dip, dipDir: att.dipDir } : null;
+    if (tool.asksAttitude) p.auto.values.card = { attitude, onNeedAttitude: (why) => setAtt((a) => ({ dip: null, dipDir: null, ...a, why })) };
     Promise.resolve(tool.run(api, value, ctx, p.auto.values)).finally(() => setTimeout(() => { if (running.current === r && !r.sawBusy && !busyRef.current) finish(); }, 1500));
   });
   useEffect(() => { const r = running.current; if (!r) return; if (api.busy) r.sawBusy = true; else if (r.sawBusy) setTimeout(finish, 0); }, [api.busy]);
@@ -174,6 +180,11 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
           {modes.map((m) => <label key={m.key} style={{ display: "flex", alignItems: "flex-start", gap: 6, marginBottom: 4 }}><input type="radio" name="guided-mode" checked={mode === m.key} onChange={() => setMode(m.key)} disabled={phase === "running" || phase === "waiting"} /><span>{m.label}</span></label>)}
           <div style={{ marginBottom: 10 }} />
         </>)}
+        {att && (
+          <div data-card-attitude="" style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            {[["dip", "Dip (°)", 90], ["dipDir", "Dip dir (°)", 360]].map(([k, label, max]) => <label key={k} style={{ flex: 1 }}>{tr(label)}<NumberInput min={0} max={max} allowEmpty value={att[k]} onChange={(v) => setAtt((a) => ({ ...a, [k]: v === "" ? null : v }))} style={{ width: "100%", padding: "4px 6px" }} /></label>)}
+          </div>
+        )}
         {blocked && <MetresNote />}
         <button type="button" className="gs-btn gs-btn--primary" style={{ width: "100%", opacity: api.busy || phase === "running" || phase === "waiting" ? 0.6 : 1 }} disabled={!!blocked || api.busy || phase === "running" || phase === "waiting"} onClick={build}>
           {phase === "running" || phase === "waiting" ? tr("Building… (progress and Cancel in the status bar)") : tr("Build it for me")}
@@ -185,6 +196,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
           <div style={{ fontWeight: 600, marginBottom: 4 }}>{out.weak ? tr("Not a shell yet: {list}", { list: out.built.join(", ") }) /* #4204 */ : tr("Built: {list}", { list: out.built.join(", ") })}</div>
           <div style={{ fontWeight: 600, marginTop: 6 }}>{tr("What I chose and why")}</div>
           <ul style={{ margin: "4px 0 0", paddingInlineStart: 18 }}>{out.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          {tool.asksAttitude && <VeinCardResult made={out.made} />}
           {out.notes.map((n, i) => <div key={i} style={{ ...muted, marginTop: 6 }}>{n}</div>)}
           <div style={{ ...muted, marginTop: 6 }}>{tr("Fit: see the messages under the sidebar.")}</div>
         </div>
@@ -192,7 +204,7 @@ function Tool({ tool, ctx, api, close, back, preset = null, setCodes = null }) {
       {phase === "cannot" && out?.verdict && (
         <div style={{ marginTop: 12, padding: 10, border: "1px solid var(--color-danger-fg)", borderRadius: 6 }} role="status">
           <div style={{ fontWeight: 600, marginBottom: 4 }}>{out.stopped ? tr("Nothing was built") : out.fix ? tr("One setting first") /* #4211 — a role, not the data */ : tr("Your data cannot support this yet")}</div>
-          {out.verdict.map((v, i) => <div key={i}>{v}</div>)}
+          {(out.stopped && att ? [att.why] : out.verdict).map((v, i) => <div key={i}>{v}</div>)}{/* #5589 */}
           {out.fix && <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 8 }} disabled={api.busy || refix} onClick={() => applyFix(out.fix)}>{out.fix.label}</button>}
         </div>
       )}
