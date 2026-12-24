@@ -17595,5 +17595,6 @@
   "{n} point(s) with no elevation left out.": "{n} point(s) sans altitude écarté(s).",
   "Pick a tool above.": "Choisissez un outil ci-dessus.",
   "{n} new": "{n} nouv.",
-  "New side panel (trial)": "Nouveau panneau latéral (essai)"
+  "New side panel (trial)": "Nouveau panneau latéral (essai)",
+  "Switch off the new side panel": "Désactiver le nouveau panneau latéral"
 }

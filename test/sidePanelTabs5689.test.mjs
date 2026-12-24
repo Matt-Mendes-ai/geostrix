@@ -1,7 +1,7 @@
 // TASKS.csv #5689 — 3D Modelling's side panel as three tabs (Tool, Model, Holes), a trial behind a switch that is off until it is turned on. SYNTHETIC ids.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
@@ -14,10 +14,25 @@ test("#5689 the switch is off at first, kept on this computer, and leaves nothin
   setSidePanelTrial(true); assert.equal(sidePanelTrialOn(), true);
   setSidePanelTrial(false); assert.equal(sidePanelTrialOn(), false); assert.equal(store.size, 0);
 });
-test("#5689 Find has the switch, and it sends the action the sidebar listens to", () => {
-  assert.deepEqual(ACTION_COMMANDS.find((c) => c[2] === TRIAL_ACTION), ["New side panel (trial)", "modelling", TRIAL_ACTION]);
-  assert.equal(rank("side panel", allCommands(), { tr: (s) => s })[0]?.action, TRIAL_ACTION);
+const ON = "New side panel (trial)", OFF = "Switch off the new side panel";
+const found = (q, trialOn, ctx = {}) => rank(q, allCommands(), { tr: (s) => s, trialOn, ...ctx }).filter((c) => c.action === TRIAL_ACTION).map((c) => c.name);
+test("#5689 while the trial is off, Find lists it for its full name only: nobody comes across it", () => {
+  for (const q of ["", "side panel", "side", "panel", "new", "trial", "new side panel", "side panel trial", "new side panel tria", "new side panel trail", "3d modelling", "switch off", "new side panel trial now"]) assert.deepEqual(found(q, false), [], q);
+  for (const q of ["new side panel trial", "New side panel (trial)", "  NEW SIDE PANEL TRIAL "]) assert.deepEqual(found(q, false), [ON], q);
+  const es = JSON.parse(read("locales/es.json")), tr = (s) => es[s] ?? s;
+  assert.deepEqual(found("panel lateral", false, { lang: "es", tr }), []); assert.deepEqual(found("nuevo panel lateral prueba", false, { lang: "es", tr }), [ON]);
+});
+test("#5689 while it is on, Find offers to switch it off: in the empty box and for any part of its name", () => {
+  for (const q of ["", "side panel", "panel", "side", "trial", "new side panel trial", "switch off"]) assert.deepEqual(found(q, true), [OFF], q);
+  assert.equal(rank("side panel", allCommands(), { tr: (s) => s, trialOn: true })[0].name, OFF);
+  assert.ok(rank("", allCommands(), { trialOn: true })[0].kind === "task", "the empty box still starts with the tasks");
+  setSidePanelTrial(true); assert.deepEqual(found("side panel"), [OFF], "read from this computer's setting"); setSidePanelTrial(false); assert.deepEqual(found("side panel"), []);
+});
+test("#5689 both send the action the sidebar listens to; Help and What's new say nothing of the trial", () => {
+  assert.deepEqual(ACTION_COMMANDS.filter((c) => c[2] === TRIAL_ACTION).map((c) => [c[0], c[1]]), [[ON, "modelling"], [OFF, "modelling"]]);
   assert.match(read("modules/viewer/ModellingSidebar.jsx"), /useModuleAction\(\[TRIAL_ACTION\]/);
+  const help = readdirSync(new URL("../src/help/", import.meta.url), { recursive: true }).map(String).filter((f) => /\.(jsx?|json|md)$/.test(f));
+  assert.ok(help.length > 3); for (const f of help) assert.doesNotMatch(read(`help/${f.replaceAll("\\", "/")}`), /new side panel|side panel \(trial\)/i, f);
 });
 test("#5689 the holes count: all, some unchecked, and tens of thousands", () => {
   const c = Array.from({ length: 66 }, (_, i) => ({ hole_id: `DH-23-${i + 1}` })), off = Object.fromEntries(c.slice(3).map((h) => [h.hole_id, false]));

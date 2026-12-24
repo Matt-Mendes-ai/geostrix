@@ -17595,5 +17595,6 @@
   "{n} point(s) with no elevation left out.": "{n} ponto(s) sem elevação deixado(s) de fora.",
   "Pick a tool above.": "Escolha uma ferramenta acima.",
   "{n} new": "{n} novos",
-  "New side panel (trial)": "Novo painel lateral (teste)"
+  "New side panel (trial)": "Novo painel lateral (teste)",
+  "Switch off the new side panel": "Desativar o novo painel lateral"
 }

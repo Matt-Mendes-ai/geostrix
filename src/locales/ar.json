@@ -17595,5 +17595,6 @@
   "{n} point(s) with no elevation left out.": "استُبعدت نقاط بلا ارتفاع: {n}.",
   "Pick a tool above.": "اختر أداة من الأعلى.",
   "{n} new": "{n} جديد",
-  "New side panel (trial)": "لوحة جانبية جديدة (تجربة)"
+  "New side panel (trial)": "لوحة جانبية جديدة (تجربة)",
+  "Switch off the new side panel": "إيقاف اللوحة الجانبية الجديدة"
 }

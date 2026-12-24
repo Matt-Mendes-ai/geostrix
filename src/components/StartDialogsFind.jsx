@@ -7,6 +7,7 @@ import { useUiMode } from "../lib/uiMode.js";
 import { t as tr, currentLanguage } from "../lib/i18n.js";
 import { allCommands, rank, statusOf, runCommand, innerName, TAB_NAME } from "../lib/startChecklistFind.js";
 import { suggestionFor } from "../lib/nextStepsNow.js"; // TASKS.csv #5216
+import { sidePanelTrialOn } from "../lib/sidePanelTabs.js";
 import { objective, setObjective, runAct } from "../lib/startChecklistTasks.js";
 
 const back = () => document.querySelector("[data-find-btn]")?.focus?.();
@@ -24,7 +25,8 @@ export default function FindTool({ seq, tab }) {
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
   }, [open]);
-  const ranked = useMemo(() => rank(q, list, { lang: currentLanguage(), current: tab }), [q, list, tab]);
+  const trialOn = sidePanelTrialOn(); // TASKS.csv #5689 — read as the box draws: it stays mounted while closed
+  const ranked = useMemo(() => rank(q, list, { lang: currentLanguage(), current: tab, trialOn }), [q, list, tab, trialOn]);
   // TASKS.csv #5216 — the project's one suggestion leads an empty box, and a search for "next" or "what now" (the same line as the Tasks list's Next row, not a new command)
   const asks = !q.trim() || /^(next|what now|what's next|suggest)/i.test(q.trim()) || (q.trim().length > 1 && tr("Next step").toLowerCase().startsWith(q.trim().toLowerCase()));
   const lead = useMemo(() => { if (!asks) return null; const s = suggestionFor(store, { objective: objective(), tab: tab === "maps" || tab === "layout" ? tab : null }).step; return s ? { id: `next:${s.id}`, kind: "next", name: tr("Next: {name}", { name: tr(s.label) }), step: s } : null; }, [asks, store, tab]);

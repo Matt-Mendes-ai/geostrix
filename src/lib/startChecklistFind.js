@@ -9,12 +9,13 @@ import { TASKS, taskRows, runSteps, setObjective, SETTLE_MS, ADD, ASSAYS, noAssa
 import { HIDDEN_TABS } from "./features.js";
 import { LEARN_PATHS, startLearn } from "./learn/paths.js"; // TASKS.csv #5215
 import { requestModuleAction } from "./menuRequests.js"; // TASKS.csv #5298
+import { TRIAL_ACTION, sidePanelTrialOn } from "./sidePanelTabs.js"; // TASKS.csv #5689
 
 export const TAB_NAME = { viewer: "StrixViewer", maps: "Maps", layout: "Layout", surface: "Geological Mapping", modelling: "3D Modelling", geochem: "Geochem", geophysics: "Geophysics", targeting: "Targeting", minedesign: "Mine Design" };
 export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 
 // TASKS.csv #5298 — tools with no ribbon button of their own: [name, tab, the module action that starts it (lib/menuRequests.js)]
-export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"], ["New side panel (trial)", "modelling", "side-panel-trial"] /* #5689: switches it on, and off again */];
+export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"], ["New side panel (trial)", "modelling", TRIAL_ACTION, "start"], ["Switch off the new side panel", "modelling", TRIAL_ACTION, "stop"]]; // #5689 — a trial nobody should come across: see rank
 // TASKS.csv #5422 — File menu commands: [name (already translated), the menu action (App.jsx), rank among equals]
 export const MENU_COMMANDS = [["Save project", "save-project", 8], ["Open project", "open-project", 7], ["Save as a new file…", "save-project-as", 6], ["New project", "new-project", 6], ["Import assays", "import-assays", 0], ["GeoStrix Help", "help", 0], ["Undo", "undo", 0]];
 // TASKS.csv #5217 (usability phase 6, B2) — controls INSIDE a pane: [the ribbon tool, its tab, the control's own label]. Find opens the tool as a click does, then takes the control: a step
@@ -39,7 +40,7 @@ export function allCommands() {
   const tasks = TASKS.map((t) => ({ id: `task:${t.id}`, name: t.label, kind: "task", tab: null, taskId: t.id, adv: false }));
   const tools = RIBBON_COMMANDS.filter(([n, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(n)).map(([name, tab, f]) => ({ id: `${tab}:${name}`, name, kind: "tool", tab, adv: f === "a" }));
   const guides = LEARN_PATHS.map((p) => ({ id: `learn:${p.id}`, name: p.title, kind: "guide", tab: null, learnId: p.id, adv: false })); // TASKS.csv #5215 — the guided examples
-  const actions = ACTION_COMMANDS.filter(([, tab]) => !HIDDEN_TABS.includes(tab)).map(([name, tab, action]) => ({ id: `${tab}:${name}`, name, kind: "action", tab, action, adv: false })); // #5298
+  const actions = ACTION_COMMANDS.filter(([, tab]) => !HIDDEN_TABS.includes(tab)).map(([name, tab, action, trial]) => ({ id: `${tab}:${name}`, name, kind: "action", tab, action, adv: false, ...(trial ? { trial } : null) })); // #5298; trial: #5689
   const adv = new Map(RIBBON_COMMANDS.map(([n, t, f]) => [`${t}:${n}`, f === "a"]));
   const inner = INNER_COMMANDS.filter(([tool, tab]) => !HIDDEN_TABS.includes(tab) && !DENY.test(tool)).map(([tool, tab, label]) => ({ id: `${tab}:${tool}:${label}`, name: `${tool} › ${label}`, parts: [tool, label], kind: "inner", tab, tool, label, adv: !!adv.get(`${tab}:${tool}`) })); // #5217 B2
   const menu = MENU_COMMANDS.map(([name, action, boost]) => ({ id: `menu:${action}`, name, kind: "menu", tab: null, action, boost, adv: false })); // #5422
@@ -105,7 +106,7 @@ const fold = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M
 const words = (s) => fold(s).match(/[\p{L}\p{N}]+/gu) || [];
 const groupTerms = (g, lang) => [...new Set([...g[0].split("|"), ...(g[LANGS.indexOf(lang)] || "").split("|")])].map(fold).filter(Boolean);
 // extra words for a few tools, so a plain phrase reaches them
-const KEYWORDS = { "Save project": "ctrl", "Import assays": "lab results csv", "Litho groups": "rock types colour color", "Explicit surface": "wireframe mesh", "Claims": "claim boundaries", "Assays CSV": "export excel", "Surface samples": "soil rock stream samples", "Database": "sample database", "Grade shell": "isosurface", "Veins / dykes": "vein model", "Export PDF": "print map", "Anomaly score": "outliers anomalies", "Plot data": "scatter plot chart graph", "Hole log": "strip log", "Block models": "grade tonnage curve density specific gravity sg", "Make sections": "make section", "Import drilling": "drillholes boreholes load collars survey lithology", "View holes": "drillholes drill holes boreholes 3d view lithology alteration legend colour color", "Measure a plane": "dip strike orientation point cloud outcrop face scan", "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width density specific gravity sg", "Plan survey": "soil sampling survey design", "Add data": "import load files drop density specific gravity sg", "Draw section": "cross-section cross section fence line", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "google earth kmz leapfrog omf save share file", "Data QC": "check validate errors density specific gravity sg", "Compositing": "composite assays density specific gravity sg", "GeoStrix Help": "manual tutorial documentation", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "grade tonnage block model resource grade density specific gravity sg", "Terrain": "dem topography elevation contour contours", "GeoTIFF / GXF": "contour contours", "Add": "north arrow scale bar legend", "Satellite": "imagery photo", "Project CRS": "change projection coordinate system projection epsg utm", "Planned holes": "new drill plan targets" };
+const KEYWORDS = { "Switch off the new side panel": "trial", "Save project": "ctrl", "Import assays": "lab results csv", "Litho groups": "rock types colour color", "Explicit surface": "wireframe mesh", "Claims": "claim boundaries", "Assays CSV": "export excel", "Surface samples": "soil rock stream samples", "Database": "sample database", "Grade shell": "isosurface", "Veins / dykes": "vein model", "Export PDF": "print map", "Anomaly score": "outliers anomalies", "Plot data": "scatter plot chart graph", "Hole log": "strip log", "Block models": "grade tonnage curve density specific gravity sg", "Make sections": "make section", "Import drilling": "drillholes boreholes load collars survey lithology", "View holes": "drillholes drill holes boreholes 3d view lithology alteration legend colour color", "Measure a plane": "dip strike orientation point cloud outcrop face scan", "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width density specific gravity sg", "Plan survey": "soil sampling survey design", "Add data": "import load files drop density specific gravity sg", "Draw section": "cross-section cross section fence line", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "google earth kmz leapfrog omf save share file", "Data QC": "check validate errors density specific gravity sg", "Compositing": "composite assays density specific gravity sg", "GeoStrix Help": "manual tutorial documentation", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "grade tonnage block model resource grade density specific gravity sg", "Terrain": "dem topography elevation contour contours", "GeoTIFF / GXF": "contour contours", "Add": "north arrow scale bar legend", "Satellite": "imagery photo", "Project CRS": "change projection coordinate system projection epsg utm", "Planned holes": "new drill plan targets" };
 
 // #5422 — a bare word that means one tool above all: it goes first (a name that starts with it, "Sondajes planificados", ranked ahead)
 const HOLE_WORDS = "drillhole drillholes borehole boreholes sondaje sondajes furo furos forage forages حفر".split(" ");
@@ -135,11 +136,13 @@ const near = (a, b) => { // one slip: a word of 4+ letters within one edit
   return s.slice(i) === l.slice(i + 1);
 };
 
-// query -> the matching commands, best first. ctx: { lang, current (the active tab), tr (the name translator) }
-export function rank(query, list, ctx = {}) {
-  const lang = ctx.lang || "en", T = ctx.tr || tr, cur = ctx.current || null;
-  const q = fold(query).trim();
-  if (!q) return list.filter((c) => c.kind === "task");
+// query -> the matching commands, best first. ctx: { lang, current (the active tab), tr (the name translator), trialOn }
+// TASKS.csv #5689 — trialOn: the side panel trial. Off, it is listed for its full name and nothing less; on, switching it off is always offered (last in the empty box)
+export function rank(query, given, ctx = {}) {
+  const lang = ctx.lang || "en", T = ctx.tr || tr, cur = ctx.current || null, trialOn = ctx.trialOn ?? sidePanelTrialOn();
+  const q = fold(query).trim(), said = words(q).join(" ");
+  const list = given.filter((c) => !c.trial || (c.trial === "stop" ? trialOn : !trialOn && [c.name, T(c.name)].some((n) => words(n).join(" ") === said)));
+  if (!q) return [...list.filter((c) => c.kind === "task"), ...list.filter((c) => c.trial)];
   const all = words(q), kept = all.filter((t) => !FILLER.has(t)), qt = kept.length ? kept : all, qn = all.join(" "), ex = qt.map((t) => expand(t, lang));
   const scored = [];
   for (const c of list) {
