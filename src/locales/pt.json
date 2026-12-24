@@ -8844,7 +8844,7 @@
   "Range {min} to {max}": "Intervalo {min} a {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "Sem envelope para \"{name}\" de {lo} a {hi}: nenhuma célula nesse intervalo, ou o modelo não está numa grelha retilínea (sub-blocado ou rodado).",
   "Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.": "Adicionado \"{name}\": {cells} célula(s) no intervalo ({cellVol} m³ de blocos) → uma malha de {nx}×{ny}×{nz} nós a {dx} m{v} → {faces} faces a encerrar {vol} m³{v2}. O envelope de uma propriedade é um contorno de alvo, não um contato geológico.",
-  " (coarsened to stay within the node limit)": " (engrossada para ficar dentro do limite de nós)",
+  " (coarser than the blocks: approximate volume)": " (nós maiores que os blocos: volume aproximado)",
   "; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly": "; fechado na borda do modelo em {n} vértice(s), por isso parte do seu limite é a caixa do modelo, não a anomalia",
   "Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.": "Usa a célula mais alta de cada coluna como terreno, tão fino quanto a malha: as amostras sem elevação assentam nele e as seções o seguem.",
   "Terrain from the model's top (offline)": "Terreno a partir do topo do modelo (offline)",

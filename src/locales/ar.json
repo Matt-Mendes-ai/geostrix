@@ -8844,7 +8844,7 @@
   "Range {min} to {max}": "النطاق من {min} إلى {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "لا غلاف لـ \"{name}\" من {lo} إلى {hi}: لا خلية في ذلك النطاق، أو النموذج ليس على شبكة مستقيمة (مجزأ أو مُدار).",
   "Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.": "أُضيف \"{name}\": {cells} خلية في النطاق ({cellVol} م³ من الكتل) ← شبكة من {nx}×{ny}×{nz} عقدة عند {dx} م{v} ← {faces} وجهًا تحيط بـ {vol} م³{v2}. غلاف خاصية هو مخطط هدف، لا تماس جيولوجي.",
-  " (coarsened to stay within the node limit)": " (خُشّنت للبقاء ضمن حد العقد)",
+  " (coarser than the blocks: approximate volume)": " (عقد أكبر من الكتل: الحجم تقريبي)",
   "; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly": "؛ أُغلق عند حافة النموذج على {n} رأسًا، فجزء من حدوده هو صندوق النموذج، لا الشذوذ",
   "Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.": "يستخدم أعلى خلية في كل عمود كتضاريس، بدقة الشبكة: تجلس عليها العينات بلا منسوب وتتبعها المقاطع.",
   "Terrain from the model's top (offline)": "تضاريس من سطح النموذج (دون اتصال)",
