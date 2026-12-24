@@ -5,7 +5,7 @@
     "help.seenFirstWithoutMineDesign": 4509,
     "tooltips": 12929,
     "infoPopups": 577,
-    "notices": 15688,
+    "notices": 15690,
     "interface.other": 80532,
     "interface.all": 109717,
     "help.page.data": 309,
@@ -27,6 +27,6 @@
     "interface.area.Modelling": 11834,
     "interface.area.Targeting, Maps, Geological Mapping": 13113,
     "interface.area.Geochem": 4772,
-    "interface.area.Everything else (shared dialogs and library messages)": 18109
+    "interface.area.Everything else (shared dialogs and library messages)": 18119
   }
 }
