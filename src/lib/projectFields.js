@@ -360,8 +360,34 @@ export function fieldShapeOk(value, empty) {
   if (empty == null) return true; // an optional field (terrain, a number range...): its own load() guards it
   return typeof empty === typeof value;
 }
+// TASKS.csv #5630 — a row that is not a record (a null in a damaged or foreign file) crashed whatever read its hole id on Restore: such rows are
+// left out and counted, "collars (1)". -> { data (the same object when all rows are records), left }
+const isRecord = (r) => !!r && typeof r === "object" && !Array.isArray(r);
+export function recordsOnly(data) {
+  const left = [];
+  const rows = (v, name) => {
+    if (!Array.isArray(v) || v.every(isRecord)) return v;
+    const out = v.filter(isRecord);
+    left.push(`${name} (${v.length - out.length})`);
+    return out;
+  };
+  let out = data;
+  const put = (k, v) => { if (v !== data[k]) out = { ...out, [k]: v }; };
+  for (const k of ["collars", "survey", "assays", "surfaceSamples"]) put(k, rows(data[k], k));
+  if (isRecord(data.layers)) {
+    const layers = Object.entries(data.layers).map(([k, v]) => [k, rows(v, k)]);
+    if (layers.some(([k, v]) => v !== data.layers[k])) put("layers", Object.fromEntries(layers));
+  }
+  if (Array.isArray(data.customLayers)) {
+    const own = rows(data.customLayers, "customLayers").map((l) => { const r = rows(l.rows, l.name || l.id); return r === l.rows ? l : { ...l, rows: r }; });
+    if (own.length !== data.customLayers.length || own.some((l, i) => l !== data.customLayers[i])) put("customLayers", own);
+  }
+  return { data: out, left };
+}
 const holeIdsOf = (data) => (Array.isArray(data?.collars) ? data.collars.map((c) => c?.hole_id).filter((h) => h != null) : []);
-export function fieldsFromPayload(data, name, dropped = []) {
+export function fieldsFromPayload(source, name, dropped = []) {
+  const { data, left } = recordsOnly(source);
+  dropped.push(...left); // #5630
   const out = {};
   for (const f of FIELDS) {
     const raw = data[f.key];

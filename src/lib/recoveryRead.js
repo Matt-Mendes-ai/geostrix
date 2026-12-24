@@ -1,7 +1,7 @@
 // TASKS.csv #4642 / #4645 — reading the crash-recovery copy, loaded when it is first read so it is not startup JavaScript (#476).
 // The store holds the copy (nothing writes over or removes it) from before this is called until the user answers.
 import { AUTOSAVE_KEY } from "./desktop.js";
-import { FIELDS, PROJECT_VERSION, fieldShapeOk, fieldsFromPayload, expandPayloadSliced } from "./projectFields.js";
+import { FIELDS, PROJECT_VERSION, fieldShapeOk, fieldsFromPayload, expandPayloadSliced, recordsOnly } from "./projectFields.js";
 import { recoveryNote } from "./SaveRecoveredText.js";
 import { t as tr } from "./i18n.js";
 import { checkProjectFile } from "./projectFileCheck.js";
@@ -36,17 +36,21 @@ async function savedAfter(data, at) {
   try { const times = await window.desktop.projectFileTimes(files); return files.filter((_, i) => times[i] > at); } catch { return []; }
 }
 
-// What of a copy would come back empty, for the open project and every other tab in it (a tab with no project at all is left out).
-// -> { data, damaged: ["collars", "Other tab: survey", "Broken tab"] }
+// What of a copy would come back empty, or short of rows (#5630), for the open project and every other tab in it (a tab with no project at all
+// is left out). -> { data, damaged: ["collars", "Other tab: survey", "Other tab: collars (1)", "Broken tab"] }
 export function recoveryDamage(data) {
   const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const misshapen = (d) => FIELDS.filter((f) => !fieldShapeOk(d[f.key], f.empty())).map((f) => f.key);
-  const damaged = misshapen(data), tabs = [];
+  const open = recordsOnly(data);
+  data = open.data;
+  const damaged = [...misshapen(data), ...open.left], tabs = [];
   if (data.backgroundTabs != null && !Array.isArray(data.backgroundTabs)) damaged.push("backgroundTabs");
   for (const t of Array.isArray(data.backgroundTabs) ? data.backgroundTabs : []) {
     const name = String(t?.name || "?");
     if (!isObject(t?.payload)) { damaged.push(name); continue; }
-    tabs.push(t); damaged.push(...misshapen(t.payload).map((k) => `${name}: ${k}`));
+    const own = recordsOnly(t.payload);
+    tabs.push(own.data === t.payload ? t : { ...t, payload: own.data });
+    damaged.push(...[...misshapen(own.data), ...own.left].map((k) => `${name}: ${k}`));
   }
   return { data: data.backgroundTabs != null ? { ...data, backgroundTabs: tabs } : data, damaged };
 }

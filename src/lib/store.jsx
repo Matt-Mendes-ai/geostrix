@@ -1702,7 +1702,7 @@ export function StoreProvider({ children }) {
     switchSeqRef.current++; endProjectLoad(); // a tab switch still expanding is dropped
     setWorkspaceTabs([
       ...(replaceEmpty ? [] : workspaceTabs.map((t) => (t.id === activeTabId ? { ...t, name: project?.name || t.name, payload: current, dirty: activeTabDirty } : t))),
-      { id, name: displayName, payload: null, dirty: false, filePath: res.filePath || null }, // #553
+      { id, name: displayName, payload: null, dirty: false, filePath: (!lastDroppedFieldsRef.current.length && res.filePath) || null }, // #553; #5630
     ]);
     setActiveTabId(id);
     if (newer) newerFormatTabsRef.current.set(id, newer);
