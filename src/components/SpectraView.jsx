@@ -35,7 +35,7 @@ export function useHoleSpectra(spectra, holeId, customLayers) {
 const W = 440, H = 250, L = 38, R = 8, T = 16, B = 26;
 const COLOURS = ["#c2541f", "#3a6ea5", "#3d8b5a"];
 
-function Plot({ x, y, curves, labels, zoomed }) {
+function Plot({ x, y, curves, labels }) {
   let lo = Infinity, hi = -Infinity;
   for (const a of [y, ...curves.map((c) => c.y)]) for (const v of a) if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
   if (!(hi > lo)) { lo -= 0.05; hi += 0.05; }
@@ -46,7 +46,7 @@ function Plot({ x, y, curves, labels, zoomed }) {
   const step = x1 - x0 > 1500 ? 500 : 200, ticks = [];
   for (let w = Math.ceil(x0 / step) * step; w <= x1; w += step) ticks.push(w);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "#ffffff" }} role="img" aria-label={zoomed ? tr("Continuum-removed reflectance") : tr("Reflectance")}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "#ffffff" }} role="img" aria-label={tr("Reflectance")}>
       {[0, 0.5, 1].map((f) => { const v = lo + f * (hi - lo); return <g key={f}><line x1={L} x2={W - R} y1={py(v)} y2={py(v)} stroke="#eef0f3" /><text x={L - 4} y={py(v) + 3} fontSize="10" textAnchor="end" fill="#55606e">{v.toFixed(2)}</text></g>; })}
       {ticks.map((w) => <g key={w}><line x1={px(w)} x2={px(w)} y1={H - B} y2={H - B + 3} stroke="#94a1b0" /><text x={px(w)} y={H - B + 13} fontSize="10" textAnchor="middle" fill="#55606e">{w}</text></g>)}
       <text x={W - R} y={H - 2} fontSize="10" textAnchor="end" fill="#65717e">nm</text>
@@ -94,11 +94,11 @@ export function SpectrumPanel({ reading, onStep, onClose, note = null }) {
       {m && (
         <div style={{ fontSize: "var(--font-size-base)" }} role="status">
           <span title={m.angle != null ? tr("Angle {a}°", { a: m.angle }) : undefined}>{likelyText(m)}</span>
-          {m.aloh != null && <span> · {tr("Al-OH {nm} nm", { nm: m.aloh })}</span>}
+          {m.aloh != null && <span> · {`Al-OH ${m.aloh} nm`}</span>}
           {m.also.length > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", gap: 8, flexWrap: "wrap" }}>{tr("Also close:")}{m.also.map((name) => <label key={name}><input type="checkbox" checked={others.includes(name)} onChange={(e) => setOthers((o) => (e.target.checked ? [...o, name] : o.filter((x) => x !== name)))} /> {name}</label>)}</div>}
         </div>
       )}
-      <Plot x={plot.x} y={plot.y} curves={plot.curves} labels={plot.labels} zoomed={removed} />
+      <Plot x={plot.x} y={plot.y} curves={plot.curves} labels={plot.labels} />
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
         <label><input type="checkbox" checked={removed} onChange={(e) => setRemoved(e.target.checked)} /> {tr("Continuum removed")}</label>
         {plot.curves.map((c) => <span key={c.name} style={{ color: c.color }}>- - {c.name} (USGS)</span>)}

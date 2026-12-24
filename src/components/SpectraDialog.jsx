@@ -66,7 +66,7 @@ export default function SpectraDialog({ onClose }) {
     <label key={key} style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={S.label}>{label}</span>
       <select value={cols[key]} onChange={(e) => setCols({ ...cols, [key]: Number(e.target.value) })} style={inputStyle}>
         <option value={-1}>{tr("(none)")}</option>
-        {table.headers.map((h, i) => (table.wl.some((w) => w.i === i) ? null : <option key={i} value={i}>{h || `${tr("Column")} ${i + 1}`}</option>))}
+        {table.headers.map((h, i) => (table.wl.some((w) => w.i === i) ? null : <option key={i} value={i}>{h || `#${i + 1}`}</option>))}
       </select></label>
   );
 
@@ -74,13 +74,13 @@ export default function SpectraDialog({ onClose }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 10, flex: 1, minWidth: 340 }} data-spectra="">
       <input type="file" accept=".csv,.tsv,.txt" aria-label={tr("Spectra file")} disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) load(f); }} />
       {!holeIds.length && <div style={S.warn}>{tr("Import collars first")}</div>}
-      {file && <div style={{ fontSize: "var(--font-size-base)" }}>{file.name} · {perRow ? tr("one reading per row") : tr("one reading per column")}</div>}
+      {file && <div style={{ fontSize: "var(--font-size-base)" }}>{file.name}</div>}
       {perRow && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", gap: 8 }}>{[column("hole", tr("Hole")), column("depth", tr("Depth")), column("from", tr("From")), column("to", tr("To"))]}</div>}
       {table && !perRow && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={S.label}>{tr("Sample list: name, hole, depth")}</span>
-            <input type="file" accept=".csv,.tsv,.txt" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const m = readSampleList(await textOf(f)); setList(m.size ? m : null); setError(m.size ? null : tr("No name, hole and depth columns")); }} /></label>
-          {!list && <label><input type="checkbox" checked={fromNames} onChange={(e) => setFromNames(e.target.checked)} /> {tr("Depth = last number in each name")} <span style={S.note}>{table.names.slice(0, 3).join(", ")}</span></label>}
+          <label style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={S.label} title={tr("Columns: name, hole, depth")}>{tr("Sample list")}</span>
+            <input type="file" accept=".csv,.tsv,.txt" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const m = readSampleList(await textOf(f)); setList(m.size ? m : null); setError(m.size ? null : tr("Columns not found")); }} /></label>
+          {!list && <label><input type="checkbox" checked={fromNames} onChange={(e) => setFromNames(e.target.checked)} /> <span title={tr("The last number in each name")}>{tr("Depth from names")}</span> <span style={S.note}>{table.names.slice(0, 3).join(", ")}</span></label>}
           {!list && fromNames && <label style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={S.label}>{tr("Hole")}</span>
             <select value={holeId} onChange={(e) => setHoleId(e.target.value)} style={inputStyle}><option value="">{tr("(none)")}</option>{holeIds.map((h) => <option key={h} value={h}>{h}</option>)}</select></label>}
         </div>
@@ -90,9 +90,14 @@ export default function SpectraDialog({ onClose }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-base)" }} role="status" data-spectra-summary="">
           <span>{tr("{n} readings, {h} holes", { n: n.toLocaleString(), h: new Set(read.readings.map((r) => r.hole)).size })}</span>
           <span style={S.note}>{tr("Reflectance read as {kind}", { kind: scaleName })}{n > 0 && <> · {tr("{mb} MB", { mb: megabytes < 0.1 ? "<0.1" : megabytes.toFixed(1) })}</>}</span>
-          {read.left.noHole > 0 && <span style={S.warn} title={read.unknown.slice(0, 8).join(", ")}>{tr("Left out, no such hole: {n}", { n: read.left.noHole })}</span>}
-          {read.left.noDepth > 0 && <span style={S.warn}>{tr("Left out, no depth: {n}", { n: read.left.noDepth })}</span>}
-          {read.left.empty > 0 && <span style={S.warn}>{tr("Left out, no values: {n}", { n: read.left.empty })}</span>}
+          {read.left.noHole + read.left.noDepth + read.left.empty > 0 && (
+            <details>
+              <summary style={S.warn}>{tr("Left out: {n}", { n: (read.left.noHole + read.left.noDepth + read.left.empty).toLocaleString() })}</summary>
+              {read.left.noHole > 0 && <div style={S.warn} title={read.unknown.slice(0, 8).join(", ")}>{tr("Left out, no such hole: {n}", { n: read.left.noHole })}</div>}
+              {read.left.noDepth > 0 && <div style={S.warn}>{tr("Left out, no depth: {n}", { n: read.left.noDepth })}</div>}
+              {read.left.empty > 0 && <div style={S.warn}>{tr("Left out, no values: {n}", { n: read.left.empty })}</div>}
+            </details>
+          )}
         </div>
       )}
       {done && <div style={{ fontSize: "var(--font-size-base)" }} role="status" data-spectra-done="">{tr("Added. Likely: {list}", { list: done.map(([name, k]) => `${name === NO_MATCH ? tr("No clear match") : name} ${k}`).join(" · ") })}</div>}
@@ -112,6 +117,6 @@ export default function SpectraDialog({ onClose }) {
   );
 
   const primary = done && !file ? { label: tr("Close"), onClick: onClose } // added: one button that closes
-    : { label: !n ? tr("Add") : tr(n === 1 ? "Add 1 reading" : "Add {n} readings", { n: n.toLocaleString() }), disabled: busy || !n, onClick: add, attrs: { "data-spectra-add": "" } };
+    : { label: tr("Add"), disabled: busy || !n, onClick: add, attrs: { "data-spectra-add": "" } };
   return <StepDialog asks title={tr("Spectra")} onClose={onClose} steps={[{ key: "spectra", label: tr("Spectra"), render, primary }]} at={0} onAt={() => {}} error={error} zIndex={80} width="min(640px, 96vw)" />;
 }
