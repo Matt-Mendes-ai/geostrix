@@ -2645,6 +2645,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           interceptSet: activeInterceptSetRef.current ? { name: activeInterceptSetRef.current.name, intercepts: (activeInterceptSetRef.current.ids || []).length } : null, // TASKS.csv #52 (c)
           samplePoints: pts.length, alteredSamplePoints: insideCount, cellsEstimated: grid.estimated,
           ...(reach ? { reachLimitM: Math.round(reachM * 10) / 10, reachCut: reach.cut > 0 } : {}), // #5590
+          ...(farWithheld && farLogs.share < 0.5 ? { shareFarBeforeLimit: +drawn.share.toFixed(3) } : {}), // #5695 — the share that withheld it, where the row below shows less
           ...(reach && reachM <= farLogs.dist ? {} : { farFromLogs: { share: +farLogs.share.toFixed(3), beyondM: farLogs.dist } }), // #1740; #5590: not when the limit makes it 0 by itself
           ...(beyondSp && !reach /* #5590: the reach limit leaves nothing that far, so no 0 % is recorded */ ? { beyondDrilling: { share: +beyondSp.share.toFixed(3), holeSpacingM: Math.round(auto.spacing) } } : {}), // #2757
           ...(contain ? { samplesInside: { inside: contain.inside, of: contain.above }, volumeWithheld: withheld } : {}), // #1683

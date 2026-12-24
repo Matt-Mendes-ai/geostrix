@@ -15822,6 +15822,7 @@
   "Box {bx} × {by} × {bz} m, cells {dx} × {dy} × {dz} m.": "الصندوق {bx} × {by} × {bz} م، الخلايا {dx} × {dy} × {dz} م.",
   "From a few points, a fault is a guess.": "من نقاط قليلة، يكون الصدع تخميناً.",
   "Then Fault › Draw fault in the Section window.": "ثم صدع › رسم صدع في نافذة المقطع.",
+  "Withheld ({p}% before the limit)": "محجوب ({p}% قبل الحد)",
   "Withheld": "محجوب",
   "Misses its samples": "لا يحوي عيّناته",
   "Fault blocks: the Domains list, below the panes.": "كتل الصدع: قائمة النطاقات، أسفل اللوحات.",

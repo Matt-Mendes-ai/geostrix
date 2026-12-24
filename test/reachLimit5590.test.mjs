@@ -133,6 +133,12 @@ test("the limit never turns a withheld halo volume into a printed one", async ()
   assert.deepEqual([on.s.params.volumeWithheld, on.s.params.volumeWithheldWhy, on.s.params.volumeM3, on.s.params.reachCut], [true, "far", undefined, true]);
   assert.ok(on.said.some((t) => /no volume. Most of what the search drew is over 50 m/.test(t)), on.said.join(" | "));
   assert.ok(!on.said.some((t) => /\b0% of its volume/.test(t)), on.said.join(" | "));
+  // TASKS.csv #5695 — with the limit on, the row of the body left says little is far while the volume is withheld: the share the rule judged goes with it
+  assert.ok(on.s.params.shareFarBeforeLimit >= 0.5, `${on.s.params.shareFarBeforeLimit}`);
+  assert.equal(alterationResult([on.s]).farBeforeLimit, on.s.params.shareFarBeforeLimit);
+  assert.ok(!("shareFarBeforeLimit" in off.s.params) && alterationResult([off.s]).farBeforeLimit == null, "without the limit the far row is the rule's own share");
+  const pane = fs.readFileSync(path.join(root, "src/modules/viewer/panes/AlterationPane.jsx"), "utf8");
+  assert.ok(pane.includes('tr("Withheld ({p}% before the limit)", { p: Math.round(ar.farBeforeLimit * 100) })'));
 });
 
 test("both panes show the switch, and it starts on", () => {

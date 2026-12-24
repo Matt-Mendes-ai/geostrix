@@ -15822,6 +15822,7 @@
   "Box {bx} × {by} × {bz} m, cells {dx} × {dy} × {dz} m.": "Caja {bx} × {by} × {bz} m, celdas {dx} × {dy} × {dz} m.",
   "From a few points, a fault is a guess.": "Con pocos puntos, una falla es una suposición.",
   "Then Fault › Draw fault in the Section window.": "Luego Falla › Dibujar falla en la Ventana de sección.",
+  "Withheld ({p}% before the limit)": "Retenido ({p}% antes del límite)",
   "Withheld": "Retenido",
   "Misses its samples": "No contiene sus muestras",
   "Fault blocks: the Domains list, below the panes.": "Bloques de falla: la lista de Dominios, bajo los paneles.",
