@@ -1437,14 +1437,17 @@ export function makeImportPipeline(ctx, h) {
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM
       // zone's numbers inside a project in another zone (~400 km from the same drop's reprojected map layers).
       // TASKS.csv #2899 — a queued survey gets the same pre-added instrument / method field as one dropped alone (#2187)
+      const depthHint = depthUnitOf(target, mapping, data, importStateRef.current?.collars); // #5749
       const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES)]) /* #3525 */), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, ...unitRow.extra,
-        sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
+        ...(depthHint ? { depthUnitHint: depthHint } : {}), sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
       const ask = () => {
         const remaining = importQueueRef.current.length;
         logQueue(fileShown(file), "asked"); // #3071 — the dialog's Import or Cancel says which
         setImportModal({ ...modalData, fileName: remaining ? `${file.name} (${remaining} more queued)` : file.name, ...(file.shownName ? { shownName: remaining ? `${file.shownName} (${remaining} more queued)` : file.shownName } : {}) }); // shownName: #4162
       };
-      if (confident && unitPlanOf(modalData).mode !== "ask") { // #5400 — a feet CRS and no unit in the header: the dialog asks
+      // #5400 — a feet CRS and no unit in the header: the dialog asks. #5749 — and when depths going in as metres look like feet
+      const unitMode = unitPlanOf(modalData).mode;
+      if (confident && unitMode !== "ask" && !(unitMode === "m" && depthHint?.kind === "feet")) {
         // TASKS.csv #1501 — a log's other columns as extra fields, and a Geotech table's Recovery % as that layer too (collars keep
         // theirs as attrs, #1504; a survey has no others worth keeping)
         const comp = companionLayer(target, headers, data, mapping);
