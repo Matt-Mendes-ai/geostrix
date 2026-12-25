@@ -9020,7 +9020,6 @@
   "Could not reach the section window.": "تعذّر الوصول إلى نافذة المقطع.",
   "Re-snapshot with the text at print size": "لقطة جديدة بنص بحجم الطباعة",
   "Open the section again and snapshot it from there to get the text at print size.": "افتح المقطع مجدداً وخذ اللقطة من هناك لتحصل على النص بحجم الطباعة.",
-  "Snapshot taken again; adjusting its text once more for the plot scale…": "أُخذت اللقطة مجدداً؛ يُعاد ضبط نصها مرة أخرى لمقياس الرسم…",
   "Snapshot taken again with its text at print size, at the same plot scale.": "أُخذت اللقطة مجدداً بنص بحجم الطباعة، وبمقياس الرسم نفسه.",
   "The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".": "كانت اللقطة ستغطي إطاراً في هذه الصفحة، لذا وُضعت في صفحة جديدة، \"{name}\".",
   "Snapshot {n}": "لقطة {n}",

@@ -17,6 +17,7 @@ import { LAYER_META } from "../lib/layers.js"; // #1475 — the mineralization g
 import { bentPoints } from "../lib/intervalPath.js"; // TASKS.csv #5534
 import { cssRgb } from "../lib/modelSection.js"; // TASKS.csv #5526
 import { exportSvgMarkup, FIGURE_FONT } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
+import { sectionFigureBox, SECTION_TEXT_MAX } from "../lib/sectionTextSize.js"; // #5710
 import { wrapText, sectionKeyFurniture } from "../lib/figureFurniture.js"; // sectionKeyFurniture: TASKS.csv #2523
 import { sectionPath, atDistance, liftedPieces, visibleEnds } from "../lib/sectionPath.js"; // TASKS.csv #3678; visibleEnds: #5595
 import { sectionHeaderLayout, stackEndLabels, endRows } from "../lib/sectionHeader.js"; // TASKS.csv #3410
@@ -312,7 +313,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   // TASKS.csv #1485 — textFactor: Layout placed the snapshot narrower (a plot scale), so the labels are drawn that much larger
   const atPrintSize = (fn, textFactor = 1) => {
     const need = Math.max(Number(textScale) || 1, ((printPx(printPt.caption) * (SECTION_W / PLACED_W)) / 9) * (Number(textFactor) > 0 ? Number(textFactor) : 1));
-    flushSync(() => setPrintScale(+need.toFixed(3)));
+    flushSync(() => setPrintScale(+Math.min(SECTION_TEXT_MAX, need).toFixed(3))); // #5710
     try { return fn(); } finally { setPrintScale(null); }
   };
   const snapshotToLayout = ({ textFactor = 1, replaceElementId = null, round = 0, worldWidthM = null } = {}) => atPrintSize(() => {
@@ -336,6 +337,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
     send({
       label: `${data?.title || "Cross-section"}${data?.section ? ` · ${sectionLookText(Number(data.section.azimuth ?? ((Math.atan2(data.section.bx - data.section.ax, data.section.by - data.section.ay) * 180) / Math.PI + 360) % 360))}` : ""}`, // #2308 — page text, English
       naturalW: figW, naturalH: dims.h, // figW: #3977, widened by the overview beside it
+      plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null, // #5710: the plot's width in the figure; Layout sizes the text from it
       barDrawn: report || undefined, // #5668 — the Report figure has its own scale bar: Layout adds none
       sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null, resnapRound: round, // #1485 — so Layout can ask for the text at its print size
       // TASKS.csv — Layout scale-bar assignment for cross-sections: the real-world horizontal span
@@ -984,7 +986,7 @@ function SectionSVG({ wrongPaths = null /* #5393 */, numberKeep = null, numberSc
   // TASKS.csv #1090 — the margin and the title / axis text positions follow the text size: at 2x (or the print size the
   // exports use) the title and subtitle, and the tick labels and coordinates under the frame, overlapped
   const ts = Math.max(1, textScale);
-  const W = SECTION_W, PAD = Math.round(60 * ts);
+  const { width: W, pad: PAD } = sectionFigureBox(ts); // #5710: large text widens the figure; it no longer narrows the plot
   if (!section) return null;
 
   const { ax, ay, bx, by } = section;

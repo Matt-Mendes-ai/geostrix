@@ -44,7 +44,7 @@ import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx";
 import DrillPlanElement, { drillPlanDrawing } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
-import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
+import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
 import { useSidebarWidth } from "../lib/useSidebarWidth.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
@@ -467,7 +467,7 @@ export default function LayoutModule() {
     if (replacing.length) {
       // Larger text grows the figure's margins, so the new picture spans more metres across: its width is set again for the plot
       // scale the element had, and if the text then prints off 7 pt the section is asked once more (at most 3 rounds; it converges).
-      let again = 0, depthNote = "";
+      let depthNote = "";
       const next = new Map();
       for (const img of replacing) {
         const el = elements.find((e) => e.id === img.replaceElementId);
@@ -484,17 +484,15 @@ export default function LayoutModule() {
         // picked 1 : 5,000 into '1 : 5,002 along the section'
         const w = denom && world ? sectionWidthForScale({ worldWidthAtCaptureM: world }, denom) : el.w;
         const again5228 = refitDrawnAgain(el, world, aspect); // TASKS.csv #5228
-        const upd = { ...el, src: img.src, naturalW: img.naturalW, naturalH: img.naturalH, aspect, w, h: w / aspect, textFactor: img.textFactor || 1, barDrawn: img.barDrawn, legendItems: img.legendItems || el.legendItems, worldWidthAtCaptureM: world, stripWorldWidthM: img.stripWorldWidthM ?? el.stripWorldWidthM /* #4612 */, ...again5228 };
-        next.set(el.id, upd);
-        const pt = sectionTextPt(upd), round = Number(img.resnapRound) || 0;
-        if (pt != null && Math.abs(pt - 7) > 0.7 && round < 3 && upd.sectionTabId) { sendSectionResnap({ tabId: upd.sectionTabId, elementId: upd.id, textFactor: +((upd.textFactor * 7) / pt).toFixed(3), round: round + 1, stripWorldWidthM: upd.stripWorldWidthM /* #4612 — the sheet's strip stays */ }); again++; }
+        const upd = { ...el, src: img.src, naturalW: img.naturalW, naturalH: img.naturalH, aspect, w, h: w / aspect, textFactor: img.textFactor || 1, barDrawn: img.barDrawn, legendItems: img.legendItems || el.legendItems, worldWidthAtCaptureM: world, plotW: img.plotW, stripWorldWidthM: img.stripWorldWidthM ?? el.stripWorldWidthM /* #4612 */, ...again5228 };
+        next.set(el.id, upd); // TASKS.csv #5710: asked once (lib/sectionTextSize.js); the picture that comes back is never asked for again
       }
       // TASKS.csv #3373 (review #3195) — the re-drawn picture grew from 60.8 x 167.6 to 77.7 x 184.4 mm in place, under its bound legend and with
       // its bound scale bar over the section's own distance axis: its furniture below / right of it moves with its new edge, as when a scale is
       // picked (#2483 followResize)
       setElements((els) => [...next.values()].reduce((acc, upd) => followResize(acc, upd.id, upd, A4 /* #4279 */), els));
       replacing.forEach((img) => consumeLayoutImage(img.id));
-      setSyncNotice(depthNote && !again ? depthNote : again ? tr("Snapshot taken again; adjusting its text once more for the plot scale…") : tr("Redrawn at print size, same scale."));
+      setSyncNotice(depthNote || tr("Redrawn at print size, same scale."));
     }
     const fits = new Map(); // TASKS.csv #5228 — the room each section picture was fitted to
     const noRoom = new Set(); // #3608 — the ids of the pictures that found no free space on this page
@@ -528,7 +526,7 @@ export default function LayoutModule() {
       // ViewerModule's buildSectionPayload): the exact {label,color} pairs actually drawn in this
       // section, so a legend bound to this image (see syncLegendFromView below) can match it
       // without needing a live theme, which a flattened snapshot doesn't have.
-      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */ };
+      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM, plotW: img.plotW ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */ };
     });
     for (const a of additions) { const f = fits.get(a.id); if (f && Math.abs(a.w - f.w) < 0.5) a.autoFit = f; } // TASKS.csv #5228
     // TASKS.csv #1128 — a cross-section snapshot comes with its legend as a Layout element (movable, editable, bound to
@@ -1048,7 +1046,7 @@ export default function LayoutModule() {
     // TASKS.csv #4612 — a tall section left the frame's width half empty: its window draws the wider strip that fills it at the same round scale (and
     // the text for that width); with the window closed the sheet stays as it was laid out
     if (pic?.sectionTabId && res.widen) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor({ w: res.widen.w }), stripWorldWidthM: res.widen.worldWidthM });
-    else if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor(pic) });
+    else if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextRequest(pic) });
     const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
@@ -2654,7 +2652,7 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
       ]} />
       {showPt && !sel.barDrawn /* #5668: a Report picture is drawn for print already */ && (off || sel.sectionTabId) && ( // TASKS.csv #1485 / #2603 — take the snapshot again for this width (offered on every section snapshot, not only when the text size is off)
         sel.sectionTabId
-          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block">{tr("Re-snapshot with the text at print size")}</button>
+          ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextRequest(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block">{tr("Re-snapshot with the text at print size")}</button>
           : <div style={note}>{tr("Open the section again and snapshot it from there to get the text at print size.")}</div>
       )}
       {resnapNote && <div style={note}>{resnapNote}</div>}

@@ -48,10 +48,10 @@ test("#4612 a section that already fills the frame's width at a round scale asks
   assert.ok(SHEET_WIDEN_MIN > 0 && SHEET_WIDEN_MIN <= 0.1);
 });
 
-test("#4612 the page module asks the section window for the strip, and every retake keeps it", () => {
+test("#4612 the page module asks the section window for the strip, and a retake keeps it", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.match(m, /if \(pic\?\.sectionTabId && res\.widen\) sendSectionResnap\(\{ tabId: pic\.sectionTabId, elementId: pic\.id, textFactor: sectionTextFactor\(\{ w: res\.widen\.w \}\), stripWorldWidthM: res\.widen\.worldWidthM \}\);/);
-  assert.match(m, /round: round \+ 1, stripWorldWidthM: upd\.stripWorldWidthM/);
+  assert.match(m, /textFactor: sectionTextRequest\(sel\), stripWorldWidthM: sel\.stripWorldWidthM/); // #5710: asked once; the pane's button keeps the strip
   assert.match(m, /stripWorldWidthM: img\.stripWorldWidthM \?\? el\.stripWorldWidthM/);
   const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
   assert.match(s, /worldWidthM: m\.stripWorldWidthM \|\| null/);
