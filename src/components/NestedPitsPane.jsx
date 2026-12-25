@@ -32,8 +32,8 @@ import TopCutNote from "./TopCutNote.jsx"; // TASKS.csv #3794
 import { topCutCells } from "../lib/topCutCells.js";
 import { t as tr, t as trRaw } from "../lib/i18n.js"; // tr: the Chart below the pane; the pane itself prints the project currency
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js"; // TASKS.csv #3797 (b) - the project currency
-import { modelWithCodeDensity } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
-import { densityUsedText } from "./densityUsedText.js"; // TASKS.csv #2647
+import { modelWithCodeDensity, densitySource } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
+import { PitDensity } from "./PitShellDensity.js"; // TASKS.csv #2647, #5768
 import NotOfferedGrades from "./NotOfferedGrades.jsx"; // TASKS.csv #2646
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import { weatheredBasePoints } from "../lib/weatheredZone.js"; // TASKS.csv #2597
@@ -123,7 +123,7 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
       if (r.failed || r.empty) { setMsg(r.empty ? tr("At these inputs no block pays for the rock over it at the largest factor, so there is no pit.") : tr("The series failed: {v}", { v: r.failed === "slope" ? `${r.slopeDeg}°, ${+r.cell[0].toFixed(1)} × ${+r.cell[1].toFixed(1)} m` : r.failed })); return; }
       const seconds = Math.round((performance.now() - t0) / 100) / 10;
       if (kept?.seriesId && onRemove) surfaces.filter((s) => s.params?.seriesId === kept.seriesId).forEach((s) => onRemove(s.id)); // #1931 — the earlier series' shells go
-      kept = { ...r, alsoLabels: alsoPairs.map(({ g }) => { const l = g.label || g.blockModel, u = g.unit ? gradeUnitText(g.unit, g.element || l) : ""; return u ? `${l} (${u})` : l; }) /* #3084; the unit: #3326 */, densityUsed: coded.used ? { layer: inputs.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, seconds, pitId: lastPit.id, factorsText: f.factors, rateText: f.rate, discountText: f.discount, unit, priceLabel, price: inputs.price, seriesId: `series_${Date.now()}`, shown: {} };
+      kept = { ...r, alsoLabels: alsoPairs.map(({ g }) => { const l = g.label || g.blockModel, u = g.unit ? gradeUnitText(g.unit, g.element || l) : ""; return u ? `${l} (${u})` : l; }) /* #3084; the unit: #3326 */, densityUsed: coded.used ? { layer: inputs.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, densityFrom: densitySource(coded, inputs.density) /* #5768 */, seconds, pitId: lastPit.id, factorsText: f.factors, rateText: f.rate, discountText: f.discount, unit, priceLabel, price: inputs.price, seriesId: `series_${Date.now()}`, shown: {} };
       setRes(kept);
     } catch (e) { setMsg(failedNotice(tr("The series failed."), e)); }
     finally { setBusy(null); job.current = null; pj.end(); } // pj: TASKS.csv #3953
@@ -238,11 +238,12 @@ export default function NestedPitsPane({ surfaces = [], onAdd, onToggle, onRemov
           {res.runs.some((r) => r.touchesBase) && <div style={warn}>{tr("A shell reaches the bottom of the block model: it may go deeper if the body does.")}</div>}
           <button onClick={exportCsv} className="gs-btn gs-btn--block" style={{ marginTop: 6 }}><Download size={13} /> {tr("Shells and years CSV")}</button>
           <div style={{ ...note, marginTop: 4 }}>{tr("Conceptual, from your inputs and this block model: the schedule has no stockpiles, ramps, dilution, capital or closure, and each shell is mined whole before the next. Not a Mineral Reserve, a Resource or a value of the project.")}</div>
+          <PitDensity res={res} style={note} />{/* #5768 */}
             <MoreFold summary={tr("Details")} data-fine-tune="nested-details">
           <div style={{ ...note, marginTop: 4 }}>{tr("Grade in {unit}; margin and NPV at the entered price, {price} {pu}. The eye puts a shell in the view (its colour follows the row).", { unit: element ? `${gradeUnitText(res.unit, element)} ${element}` : res.unit /* #2594; #3801 (1) — g/t, not ppm, for gold */, price: res.price, pu: res.priceLabel })}</div>
           {line(tr("Grid cell"), `${res.cell.map((v) => Math.round(v * 10) / 10).join(" × ")} m`)}
           {line(tr("Solved in"), `${res.seconds} s`)}
-          {res.densityUsed && <div style={note}>{densityUsedText(res.densityUsed)}</div>}{/* #2647 */}
+          <PitDensity res={res} style={note} inDetails />{/* #2647, #5768 */}
           {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
           {res.groundSource === "model top" && <div style={note}>{tr("The ground is the top of the block model's columns, interpolated between them, not a terrain.")}</div>}{/* #1850 */}
             </MoreFold>
