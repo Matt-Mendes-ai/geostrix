@@ -12238,7 +12238,6 @@
   "{v} ha on the ground ({g} ha on the map grid)": "{v} هكتار على الأرض ({g} هكتار على شبكة الخريطة)",
   "{n} drillhole(s), handed to StrixViewer's import": "{n} ثقب حفر، سُلّمت إلى استيراد StrixViewer",
   "{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.": "{name}: {n} ثقب حفر مع {s} محطة مسح، قُرئت على هيئة {tables}. الميول سالبة نحو الأسفل، كما يكتبها geoh5.",
-  "Shape by": "الشكل حسب",
   "Shape collars by": "شكل الفوهات حسب",
   "One shape": "شكل واحد",
   "Size by the value's class": "الحجم حسب فئة القيمة",
@@ -17662,5 +17661,6 @@
   "Delete one with the × on its row.": "احذف نسخة بعلامة × في صفها.",
   "Needs a surface": "يلزم سطح",
   "Clip to a boundary": "القص إلى حدود",
-  "Needs a fault surface": "يلزم سطح صدع"
+  "Needs a fault surface": "يلزم سطح صدع",
+  "Boundary": "حد"
 }

@@ -38,9 +38,9 @@ test("the name never spills out of its box, and reads in its own direction", asy
 });
 
 test("both raster rows put their buttons on a second line when the name gets too narrow", () => {
-  for (const f of ["modules/viewer/RastersTerrainSection.jsx", "modules/RasterModule.jsx"]) {
-    const s = src(f);
-    assert.match(s, /data-raster-head=""/, f);
-    assert.match(s, /data-raster-tools=""[^>]*marginInlineStart: "auto"/, f);
-  }
+  for (const f of ["modules/viewer/RastersTerrainSection.jsx", "modules/RasterModule.jsx"]) assert.match(src(f), /data-raster-head=""/, f);
+  assert.match(src("modules/viewer/RastersTerrainSection.jsx"), /data-raster-tools=""[^>]*marginInlineStart: "auto"/);
+  // #5706 — the Maps card's buttons are always their own row under the name, and it wraps
+  assert.match(src("modules/RasterModule.jsx"), /data-raster-tools="" className="gs-card-tools"/);
+  assert.match(src("styles/app.css"), /\.gs-card-tools \{ display: flex; flex-wrap: wrap;/);
 });

@@ -12238,7 +12238,6 @@
   "{v} ha on the ground ({g} ha on the map grid)": "{v} ha no terreno ({g} ha na grade do mapa)",
   "{n} drillhole(s), handed to StrixViewer's import": "{n} furo(s), entregues à importação do StrixViewer",
   "{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.": "{name}: {n} furo(s) com {s} estação(ões) de levantamento, lidos como {tables}. Os mergulhos são negativos para baixo, como o geoh5 os escreve.",
-  "Shape by": "Forma por",
   "Shape collars by": "Forma dos colares por",
   "One shape": "Uma só forma",
   "Size by the value's class": "Tamanho pela classe do valor",
@@ -17662,5 +17661,6 @@
   "Delete one with the × on its row.": "Apague uma com o × da sua linha.",
   "Needs a surface": "Requer uma superfície",
   "Clip to a boundary": "Recortar a um limite",
-  "Needs a fault surface": "Requer uma superfície de falha"
+  "Needs a fault surface": "Requer uma superfície de falha",
+  "Boundary": "Limite"
 }

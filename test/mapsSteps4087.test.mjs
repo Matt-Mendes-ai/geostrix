@@ -35,7 +35,7 @@ test("#4087 the raster panel: Import, Rasters, Filter and the Result a run opens
   assert.ok(!src.includes("<InfoButton"), "the panel's info pop-up went to its Help page");
   assert.deepEqual(missingFrom(src, [
     "<SourceCrsField", "Keep full detail (up to 4096 px)", "Import a grid…", // Import
-    "<Eye size", "<SlidersHorizontal", "<Download", "<ScatterChart", "<Crosshair", "<ChevronUp", "<ChevronDown", "<Trash2", "showSceneColour(r)", // a card's actions
+    "icon={r.visible !== false ? Eye : EyeOff}", "<SlidersHorizontal", "icon={Download}", "<ScatterChart", "icon={Crosshair}", "<ChevronUp", "<ChevronDown", "icon={Trash2}", "showSceneColour(r)", // a card's actions (#5706: four are square buttons)
     "Drape on terrain{v}", 'tr("Elev.")', 'tr("Opacity")', 'summary={tr("Fine-tune…")}', "On the ground between the collars", "<RasterColourControls", "<GridContourControls",
     "Transparent colour", "<RasterScene", "<RasterLegend", "<RasterPictureLegend", "<ZonalStatsBox", "<LodCacheLine", // a card's settings
     'value="rtp"', 'value="rtpa"', 'value="rte"', 'value="vd1"', 'value="tilt"', 'value="as"', 'value="upward"', 'value="tiltdepth"', 'value="worms"', 'value="euler"', 'value="spectrum"',
