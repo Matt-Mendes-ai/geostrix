@@ -40,7 +40,9 @@ const announce = (detail) => { try { if (typeof window !== "undefined") window.d
 // are; base64 cost a binary string, a 1.33x string and an IPC copy of it, and over ~400 MB passed V8's string limit)
 // TASKS.csv #1114 — a suggested file name from user text (a line, survey or model name): letters, digits, ".", "_" and
 // "-" only, at most 60 characters. Several names went to the save dialog unsanitized (a DC/IP line, a GPR file).
-export const safeFileName = (s, fallback = "grid") => String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || fallback;
+// TASKS.csv #5726 — a long name keeps both ends: three models that differed only past the 60th letter were offered one file name
+export const shortName = (s, max = 60) => (s.length > max ? `${s.slice(0, max - 25)}_${s.slice(-24)}` : s);
+export const safeFileName = (s, fallback = "grid") => shortName(String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "")) || fallback;
 
 // TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
 export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false }) {

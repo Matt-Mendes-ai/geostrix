@@ -411,6 +411,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
             <text x={W - R - 6} y={T + 10} fontSize="10" textAnchor="end" fill="#c0392b">{tr("mean grade")}</text>
           </svg>
         )}
+        {shellCmp && !solid && <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5 }}><ShellNotLimiting shell={shellCmp} /></div>}{/* TASKS.csv #5726 — seen with the figures, not in the fold */}
         <CautionFold>
         {model.params?.closedAtSearch && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{tr("Partly closed at the search radius: the volume depends on it.")}</div>}{/* #5540 */}
         {modelUse && <div style={{ fontSize: "var(--font-size-sm)", color: modelUse.f && !rho ? "var(--color-warn-text)" : "var(--color-text-secondary)", marginBottom: 6, lineHeight: 1.5 }}>{/* #3012 */}{tr("Density from the block model \"{name}\": {k} block(s) take its value (mean {m} t/m³), {f} take {d} (none there, or outside {lo}-{hi} t/m³).", { name: densityModel.name, k: fmtNum(modelUse.k), m: modelUse.mean == null ? "—" : modelUse.mean.toFixed(2), f: fmtNum(modelUse.f), d: rho ? tr("the Density field ({rho} t/m³)", { rho }) : tr("no density and are counted apart, in the No density column") /* #3270 */, lo: densityRange.min, hi: densityRange.max })}{byModel.stats().twice > 0 ? " " + tr("{n} with two densities count as none.", { n: fmtNum(byModel.stats().twice) }) : "" /* #5549 */}</div>}
@@ -434,13 +435,12 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
         {hasSupport && !interpOnly && lowSupport && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{tr("Most of this volume is in extrapolated or unsupported blocks: the tonnage rests on grades the drilling does not surround.")}</div>}
         {shellCmp && !solid && ( /* TASKS.csv #3679 */
           <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
-            <ShellNotLimiting shell={shellCmp} />
             {tr("At {cutoff} {unit} the model holds {m}, the shell {s}.", { cutoff: shellCmp.cutoff, unit: unitL || unit /* #3792 (1) — g/t */, m: shellCmp.modelM3 < 1e4 ? `${Math.round(shellCmp.modelM3).toLocaleString()} m³` : `${(shellCmp.modelM3 / 1e6).toFixed(2)} Mm³`, s: shellCmp.shellM3 < 1e4 ? `${Math.round(shellCmp.shellM3).toLocaleString()} m³` : `${(shellCmp.shellM3 / 1e6).toFixed(2)} Mm³` })}{" "}
             <button type="button" onClick={() => setSolidId(shellCmp.id)} className="gs-btn gs-btn--sm">{tr("Report inside it")}</button>
           </div>
         )}
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 6 }}>
-          {tonnesOn && <>{tr("Tonnes and metal are shown to three significant figures: they are conceptual. Hover one for the exact sum.")}{" "}</>}{/* #3284 */}
+          {tonnesOn && <>{tr("Tonnes and metal are shown to three significant figures: they are conceptual. Hover for the exact sum.")}{" "}</>}{/* #3284 */}
           {perBlock && rows.some((r) => r.tonnes > 0) ? tr("Mean grade is tonnage-weighted; blocks with no density are left out.") : tr("Mean grade is volume-weighted over the blocks at or above each cut-off.")}{anyVolumeOnly ? ` ${tr("A row with no density at all is weighted by volume and has no tonnes.")}` : ""}{/* #3270; #4629 */}{means && means.some((r) => r.means.some((x) => x.covered != null && x.covered < 0.9995)) ? ` ${tr("* the element's estimate did not reach every block of that volume; the mean is over the blocks it has.")}` : ""}{merged ? ` ${tr("Partial blocks count only the share the model fills (COVERAGE).")}` : ""}{!rho && !perBlock ? ` ${tr("Enter a density to get tonnes: no default is assumed.")}` : !rho && (noDensCol || noDensBench) ? ` ${tr("Enter a Density to give the blocks with none a value: no default is assumed.")}` : ""}{/* #3270 */}
         </div>
         </CautionFold>

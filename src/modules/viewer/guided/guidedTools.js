@@ -227,7 +227,7 @@ export function haloResult(s) {
   if (p.volumeWithheld) return [tr("{name}: no volume.", { name: s.name })]; // why: the Result step's Volume row (its tooltip)
   if (!Number.isFinite(p.volumeM3)) return [];
   const v = fig(fmtNum(p.volumeM3));
-  return [p.reachLimitM ? tr("{name}: about {v} m³ (reach {d} m).", { name: s.name, v, d: Math.round(p.reachLimitM) }) /* #5590 */ : tr("{name}: about {v} m³.", { name: s.name, v })];
+  return [p.reachLimitM ? tr("{name}: about {v} m³ (reach {d} m).", { name: s.name, v, d: +p.reachLimitM.toFixed(1) /* #5726 */ }) /* #5590 */ : tr("{name}: about {v} m³.", { name: s.name, v })];
 }
 export const ALTERATION = {
   id: "alteration",
