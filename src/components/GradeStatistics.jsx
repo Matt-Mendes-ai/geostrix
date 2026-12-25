@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Figures, Range } from "./toolParts.jsx"; // TASKS.csv #5779
 import { isBelowDetection } from "../lib/assayFlags.js"; // TASKS.csv #2505
 import StepDialog from "./StepDialog.jsx";
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5286
@@ -429,9 +430,9 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
               </div>
               {(() => { const s = overallStats, low = groups.reduce((n, g) => n + (g.ltN || 0), 0), num = (v) => (Number.isFinite(v) ? fmtNum(+v.toPrecision(3)) : "—");
                 const pc = (v) => (dispLabel === "ppm" && v >= 10000 ? `${fmtNum(+(v / 10000).toPrecision(3))} %` : null); // #5706: % beside ppm from 10,000 ppm
-                const tiles = [[tr("Median"), num(s.median), pc(s.median)], [tr("Mean"), num(s.mean), pc(s.mean)], ["P90", num(s.p90), pc(s.p90)], [tr("Max"), num(s.max), pc(s.max)], [tr("CV%"), s.cv == null ? "—" : s.cv.toFixed(0), s.cv > 150 ? tr("skewed: cap?") : null], ["Q1–Q3", <bdi dir="ltr" key="q">{num(s.q1)}–{num(s.q3)}</bdi>, null], ...(low ? [[tr("Below detection"), fmtNum(low), null]] : [])];
+                const tiles = [[tr("Median"), num(s.median), pc(s.median)], [tr("Mean"), num(s.mean), pc(s.mean)], ["P90", num(s.p90), pc(s.p90)], [tr("Max"), num(s.max), pc(s.max)], [tr("CV%"), s.cv == null ? "—" : s.cv.toFixed(0), s.cv > 150 ? tr("skewed: cap?") : null], ["Q1–Q3", <Range key="q" from={num(s.q1)} to={num(s.q3)} />, null], ...(low ? [[tr("Below detection"), fmtNum(low), null]] : [])];
                 return (
-                  <div data-grade-tiles="" style={{ flex: "0 1 240px", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>{tiles.map(([name, value, note]) => <div key={name} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: "7px 10px", overflowWrap: "anywhere" }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700 }}>{value}</div>{note && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{note}</div>}</div>)}</div>); })()}
+                  <Figures data-grade-tiles="" tiles={tiles} />); })()}
               </div>
 
               {groups.length > 1 && byDomain}

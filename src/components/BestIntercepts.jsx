@@ -49,6 +49,7 @@ import { eligibleRows, gradeMax, gradeQuantile, sourceRowsOf } from "../lib/inte
 import { toFixedHalfUp } from "../lib/numberFormat.js"; // TASKS.csv #3754 (9)
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
 
 const RESULT_ROW_H = 26; // TASKS.csv #222 — matches AttributeTableModal's row-windowing pattern
 
@@ -694,14 +695,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
 
         <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid var(--color-border)", alignItems: "center", flexWrap: "wrap" }}>{/* TASKS.csv #4086 — the gold Export sits in the bar beside Close: in view at 1366x768 without scrolling the table */}
           <button className="gs-btn" style={{ flex: 1 }} onClick={onClose}>{tr("Close")}</button>
-          <details data-csv-options="" style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
-            <summary className="gs-btn" style={{ listStyle: "none", cursor: "pointer" }} aria-label={tr("Options")} title={tr("Options")}>⋯</summary>
-            <div style={{ position: "absolute", bottom: "100%", insetInlineStart: 0, marginBottom: 4, zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
+          <MoreMenu data-csv-options="">
           <label style={{ display: "flex", alignItems: "center", gap: 5, alignSelf: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }} title={tr("Intercepts that do not fit go on new Layout pages instead of a closing count row")}>
             <input type="checkbox" checked={continuePages} onChange={(e) => setContinuePages(e.target.checked)} />{tr("Continue on new pages")}</label>{/* TASKS.csv #2708 */}
           <CsvStampToggle />{/* TASKS.csv #3614 */}
-            </div>
-          </details>
+          </MoreMenu>
           <button className="gs-btn" onClick={toLayout} disabled={results.length === 0} title={tr("Put the best intercepts on the Layout page as a table (the CSV has them all)")}>
             <Sheet size={14} />{" "}{tr("To Layout")}</button>{/* TASKS.csv #911 */}
           <button className="gs-btn gs-btn--primary" style={{ flex: 2, justifyContent: "center" }} onClick={exportCSV} disabled={results.length === 0}>

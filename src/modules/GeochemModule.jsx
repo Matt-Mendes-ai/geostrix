@@ -82,6 +82,7 @@ const surfaceMediumOf = (m) => (SURFACE_MEDIA.includes(m) ? m : /rock|grab|chip|
 import IsoconTool from "../components/IsoconTool.jsx";
 import CorrelationMatrix from "../components/CorrelationMatrix.jsx";
 import BestIntercepts from "../components/BestIntercepts.jsx";
+import { Field, useFillSize } from "../components/toolParts.jsx"; // TASKS.csv #5779
 import CompositingModal from "../components/CompositingModal.jsx";
 import GradeStatistics from "../components/GradeStatistics.jsx";
 const ThresholdToolkit = retryLazy(() => import("../components/ThresholdToolkit.jsx")); // TASKS.csv #841
@@ -221,14 +222,7 @@ export default function GeochemModule() {
   const xyRock = diagramId === "xy" && (diagSurface ? !!rockField : (layers?.litho || []).length > 0); // #5706: the X-Y scatter opens coloured by logged rock, when there is a log
   const colorModeNow = colorModeKept ?? (xyRock ? "lithology" : "hole");
   const colorMode = diagSurface && colorModeNow === "hole" ? "uniform" : colorModeNow; // #4203 — a sample is not a hole
-  const mainRef = useRef(null), plotRef = useRef(null), [plotBox, setPlotBox] = useState({ w: 620, h: 480 }); // #5706: the X-Y scatter is drawn at the size the pane has
-  useEffect(() => {
-    const main = mainRef.current, plot = plotRef.current;
-    if (!main || !plot || typeof ResizeObserver === "undefined") return undefined;
-    const measure = () => { const w = Math.max(360, Math.min(1400, Math.floor(plot.clientWidth))), h = Math.max(320, Math.min(Math.round(w * 0.95), Math.floor(main.getBoundingClientRect().bottom - plot.getBoundingClientRect().top - main.scrollTop - 42))); setPlotBox((b) => (b.w === w && b.h === h ? b : { w, h })); };
-    const ro = new ResizeObserver(measure); ro.observe(main); ro.observe(plot); if (plot.previousElementSibling) ro.observe(plot.previousElementSibling); measure();
-    return () => ro.disconnect();
-  });
+  const mainRef = useRef(null), plotRef = useRef(null), plotBox = useFillSize(mainRef, plotRef); // #5706: the X-Y scatter is drawn at the size the pane has
   // TASKS.csv #619 — plot only samples from chosen logged lithologies (null = every sample)
   const [lithFilter, setLithFilter] = useKeptState(keptScope, "geochem.lithFilter", null); // null | Set of codes (NOT_LOGGED = samples with no log)
   // TASKS.csv #1673 (review #1645, Copley) — the diagrams and the lithology filter plotted lab assays and pXRF readings together without
@@ -483,7 +477,7 @@ export default function GeochemModule() {
   const unitsKey = useMemo(() => JSON.stringify(elementUnits), [elementUnits]); // #3120 — the units as part of a kept result's key
   const censoredCount = useMemo(() => (diagram.ratio ? 0 : keptMemo([plotted, diagram], `cens|${diagramId}|${xyKeyX}|${xyKeyY}`, () => censoredSamples(plotted, diagram.spider ? diagram.order : diagramId === "xy" ? [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) : diagramId === "ternary" ? ternKeysNow.filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) /* #3051 */ : diagram.requires))), [plotted, diagram, diagramId, xyKeyX, xyKeyY]); // ratio: #2501, none plotted; xy (requires []): #2505
   const belowXY = useMemo(() => { const syms = [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)); return syms.length && !diagram.ratio ? (r) => syms.some((e) => r?.qualifiers?.[e] === "<" || r?.bdl?.includes?.(e)) : null; }, [xyKeyX, xyKeyY, diagram.ratio]); // #5706
-  const headed = (title, control) => (diagramId !== "xy" ? control : <label style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", minWidth: 0 }}>{title}{control}</label>); // #5706: a small heading over each choice of the scatter
+  const headed = (title, control) => (diagramId !== "xy" ? control : <Field label={title}>{control}</Field>); // #5706: a small heading over each choice of the scatter
   const xyWide = (w) => (diagramId === "xy" ? { ...selectStyle, width: w, padding: "5px 6px" } : null);
   const ratioLeftOut = useMemo(() => censoredLeftOut(diagram, plotted, elementUnits), [diagram, plotted, elementUnits]); // #2501
   const plottedCount = useMemo(() => keptMemo([plotted, diagram], `count|${unitsKey}`, () => (diagram.spider ? plotted.filter((a) => reeProfile(a, elementUnits, diagram.order, diagram.norm).some((p) => p.value != null)).length : plotted.filter((a) => { const p = diagram.project(a, elementUnits); return p && onAxes(diagram, p); }).length)), [diagram, plotted, elementUnits, unitsKey]); // kept: #3120; onAxes: #3231 — drawn, not only projected
