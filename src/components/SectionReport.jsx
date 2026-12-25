@@ -23,6 +23,20 @@ const HIGH = INK;
 // a label or a line that crosses geology keeps the paper round it
 const HALO = { paintOrder: "stroke", stroke: PAPER, strokeWidth: 3, strokeLinejoin: "round" };
 
+// the place for a block of this size in the area with no mark in it, the lowest first and then the nearest to a side; null when there is none
+function freeSpot(marks, { w, h }, area) {
+  const xs = [], last = area.x + area.w - w - 8;
+  for (let x = area.x + 8; x < last; x += 16) xs.push(x);
+  if (last >= area.x + 8) xs.push(last);
+  xs.sort((a, b) => Math.min(a - area.x, last - a) - Math.min(b - area.x, last - b));
+  for (let y = area.y + area.h - h - 8; y >= area.y; y -= 16) {
+    const band = marks.filter((p) => p[1] > y - 4 && p[1] < y + h + 4);
+    const x = xs.find((v) => !band.some((p) => p[0] > v - 4 && p[0] < v + w + 4));
+    if (x != null) return { x, y };
+  }
+  return null;
+}
+
 export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = null, onAutoVE = null, textScale: chosen = 1, textFont, printing = false, printSpanM = null, contacts = [], labels = null, onMoveLabel = null }) {
   const { holes = [], section, elevationProfile: ownGround = null, surfaceTraces = [], plannedHoles = [], title = "", rlOffset = 0, project = null } = data;
   const uid = React.useId().replace(/\W/g, "");
@@ -79,11 +93,11 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
     const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : kind === "column" ? 176 * textScale : 290 * ts);
-    const headW = strip ? fs(196) : w - 20, sideW = strip ? fs(184) : w - 20;
-    // a strip with no room for two key columns between the name and the scale bar (large print text) carries the key on a second row
-    const between = Math.floor((w - headW - sideW - 28) / fs(132)), stacked = strip && between < 2;
-    const cols = strip ? Math.max(1, Math.min(4, stacked ? Math.floor((w - 28) / fs(132)) : between)) : kind === "column" ? 1 : 2;
-    const colW = strip ? (stacked ? w - 28 : w - headW - sideW - 28) / cols : (w - 20) / cols, rows = Math.ceil(keys.length / cols);
+    const headW = strip ? fs(196) : w - 20, sideW = headW;
+    // a strip with no room for two key columns beside the name (large print text) carries the key on a second row
+    const beside = Math.floor((w - headW - 28) / fs(112)), stacked = strip && beside < 2;
+    const cols = strip ? Math.max(1, stacked ? Math.min(4, Math.floor((w - 28) / fs(132))) : Math.max(2, Math.min(beside, Math.ceil(keys.length / 5)))) /* about as tall as the name and scale bar beside it */ : kind === "column" ? 1 : 2;
+    const colW = strip ? (stacked ? w - 28 : w - headW - 28) / cols : (w - 20) / cols, rows = Math.ceil(keys.length / cols);
     const head = [];
     let y = logoH + fs(19);
     const say = (text, size, char, width, step, more_) => { if (!text) return; for (const line of wrapText(text, Math.max(8, Math.floor(width / fs(char))))) { head.push({ text: line, y, size, ...more_ }); y += fs(step); } };
@@ -93,11 +107,11 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / fs(5))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0);
     const keyH = rows * fs(15);
     if (strip) {
-      const sideH = fs(24) + noteLines(sideW) * fs(12), bar = { x: w - sideW + fs(12), y: fs(10), len: fs(100) }, notes = { x: w - sideW + fs(8), y: fs(30), width: sideW };
-      const top = Math.max(y - fs(6), sideH + fs(4));
-      const key = stacked ? { x: 14, y: top + fs(14) } : { x: 14 + headW, y: logoH + fs(19) };
-      const h = (stacked ? top + fs(8) + keyH : Math.max(top, logoH + fs(10) + keyH)) + creditH + fs(4);
-      return { kind, w, h, cols, colW, head, key, bar, notes, rules: [stacked ? [14, top + fs(1), w - 10, top + fs(1)] : [headW + 4, fs(8), headW + 4, h - fs(8)]] };
+      const bar = { x: 14 + fs(9), y: y - fs(5), len: fs(100) }, notes = { x: 14, y: bar.y + fs(19), width: headW };
+      const left = bar.y + fs(14) + noteLines(headW) * fs(12);
+      const key = stacked ? { x: 14, y: left + fs(14) } : { x: 14 + headW, y: logoH + fs(19) };
+      const h = (stacked ? left + fs(8) + keyH : Math.max(left, logoH + fs(10) + keyH)) + creditH + fs(4);
+      return { kind, w, h, cols, colW, head, key, bar, notes, rules: [stacked ? [14, left + fs(1), w - 10, left + fs(1)] : [headW + 4, fs(8), headW + 4, h - fs(8)]] };
     }
     const ruleY = y - fs(7), keyY = y + fs(9), barY = keyY + keyH - fs(5);
     return { kind, w, cols, colW, head, key: { x: 14, y: keyY }, bar: { x: 14 + fs(9), y: barY, len: kind === "column" ? fs(96) : fs(174) }, notes: { x: 14, y: barY + fs(19), width: sideW }, rules: [[14, ruleY, w - 10, ruleY]], h: barY + fs(14) + noteLines(sideW) * fs(12) + creditH + fs(6) };
@@ -130,7 +144,13 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       const x = e[0] + ((e[0] - f[0]) / d) * fs(20), y = e[1] + ((e[1] - f[1]) / d) * fs(20);
       return [...out, ...[-20, 0, 20].flatMap((dx) => [[x + fs(dx), y - fs(6)], [x + fs(dx), y + fs(6)]])];
     });
-    const corner = titleCorner(marks, { w: boxW, h: boxH }, { x: PAD + side, y: HEAD, w: W - 2 * PAD - 2 * side, h: ph });
+    const area = { x: PAD + side, y: HEAD, w: W - 2 * PAD - 2 * side, h: ph };
+    let corner = titleCorner(marks, { w: boxW, h: boxH }, area);
+    // TASKS.csv #5704 — no clear lower corner: anywhere clear of the holes, the ground line and the drawn bodies (above the ground, between holes)
+    if (!corner && onSection) {
+      const solid = [...marks, ...densify((ownGround || []).map((p) => at([p.d, p.z]))), ...contacts.filter((c) => c.kind === "outline").flatMap((c) => insidePoints(c.points.map((p) => at(lz2(p)))))];
+      corner = freeSpot(solid, { w: boxW, h: boxH }, { ...area, y: area.y + fs(22), h: area.h - fs(22) });
+    }
     return { lo, hi, minZ: z0, maxZ: z1, plotH: ph, corner, marks };
   };
   let room = roomAt(minL, maxL);
@@ -142,7 +162,10 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     }
   }
   // still no clear corner: the section goes deeper, so the block is on it (a typed Bottom is kept; then the block goes under)
-  if (onSection && !room.corner && !Number.isFinite(section.zBottom)) room = roomAt(minL, maxL, boxH + 16);
+  for (let under = fs(24); onSection && !room.corner && !Number.isFinite(section.zBottom) && under < boxH + fs(48); under += fs(24)) {
+    const deeper = roomAt(minL, maxL, under);
+    if (deeper.corner) room = deeper;
+  }
   const widened = room.lo < minL || room.hi > maxL;
   ({ lo: minL, hi: maxL, minZ, maxZ } = room);
   const elevationProfile = (widened && groundToFrame(data.elevationProfileWide, minL, maxL)) || ownGround;
