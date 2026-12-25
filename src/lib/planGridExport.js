@@ -35,3 +35,12 @@ export function planGridBands(grid) {
   if (grid.sdTh) bands.push({ name: "thickness kriging standard deviation", values: flip(grid.sdTh) });
   return { nx, ny, x0, yTop: y0 + (ny - 1) * cell, dx: cell, dy: cell, bands };
 }
+
+// TASKS.csv #5738 — the plan grid as a GeoTIFF, through exportCrs as the other grids go: with no CRS it asks (null: nothing written, never the
+// placeholder), and a tied local grid is moved onto the tie's CRS
+export async function planGridTiff(grid, project) {
+  const [tx, { gridToGeoTIFF }] = await Promise.all([import("./tiedExport.js"), import("./gridExport.js")]);
+  const ex = await tx.exportCrs(project); if (!ex) return null;
+  const g = tx.gridBandsToWorld(planGridBands(grid), ex.tie);
+  return { buf: gridToGeoTIFF({ ...g, epsg: ex.epsg }), g, tie: ex.tie };
+}

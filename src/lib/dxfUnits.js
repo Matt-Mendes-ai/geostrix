@@ -15,6 +15,6 @@ export function dxfUnitNote(text, en = false, { to, k } = projectUnit()) {
   if (!unit) return "";
   const notes = [];
   if (to && (to === "°" || Math.abs(unit[1] / k - 1) > 1e-3)) notes.push(en ? `check the position (the file is in ${unit[0]}, the project in ${to})` : tr("Check the position: the file is in {unit}, the project in {to}.", { unit: unit[0], to }));
-  if (unit[1] !== 1 && !metresUp) notes.push(en ? "elevations taken as metres" : tr("Elevations taken as metres."));
+  if (unit[1] !== 1 && !metresUp) notes.push(en ? `elevations in ${unit[0]} taken as metres` : tr("Elevations in {unit} taken as metres.", { unit: unit[0] })); // #5752: the file's unit is said
   return notes.join(en ? ", " : " ");
 }

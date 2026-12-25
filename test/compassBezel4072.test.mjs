@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 const s = readFileSync(new URL("../src/components/CompassRose.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("#4072 the bezel's look: colours, 8 ticks, the gold north marker, no background square", () => {
-  assert.match(s, /const BEZEL = \{ disc: 0xffffff, ring: 0x3a4454, tick: 0x9aa5b3, north: 0xe2a63c \};/);
+  assert.match(s, /const BEZEL = \{ disc: 0xffffff, ring: 0xc3cad4, tick: 0xb4bcc8, north: 0xe2a63c \};/);
   assert.doesNotMatch(s, /navScene\.background\s*=/, "no #f4f5f7 square");
   assert.match(s, /renderer\.clearDepth\(\);\n    const prevAutoClear = renderer\.autoClear;\n    renderer\.autoClear = false;\n    renderer\.render\(navScene, navCamera\);\n    renderer\.autoClear = prevAutoClear;/);
   assert.match(s, /\[0, 45, 90, 135, 180, 225, 270, 315\]\.forEach/, "8 ticks");

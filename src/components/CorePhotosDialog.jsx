@@ -9,7 +9,9 @@ import { useStore } from "../lib/store.jsx";
 import { photoPickFolder, photoScan, photoOpenRoot, canUsePhotos } from "../lib/corePhotos/bridge.js";
 import { markRoot } from "../lib/corePhotos/rootAccess.js";
 import { guessTemplate, templateCheck, templateFromParts, applyTemplates } from "../lib/corePhotos/names.js";
-import { classifyFiles, buildFromTemplates, guessTableMapping, tableObjects, rowsFromTable, joinBoxTable, analyseIntervals, itemsOf, mergeItems } from "../lib/corePhotos/records.js";
+import DepthUnit from "./DepthUnit.jsx"; // TASKS.csv #5746
+import { tableFeet, namesFeet } from "../lib/depthUnit.js";
+import { classifyFiles, buildFromTemplates, guessTableMapping, tableObjects, rowsFromTable, joinBoxTable, analyseIntervals, itemsOf, mergeItems, inMetres, metresOf, pastEnd } from "../lib/corePhotos/records.js";
 import { readPhotoTable } from "../lib/corePhotos/tableFile.js";
 
 const ROLES = ["hole", "from", "to", "box", "label", "skip", "literal"];
@@ -43,6 +45,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
   const [table, setTable] = useState(null); // { name, headers, rows }
   const [mapping, setMapping] = useState(null);
   const [aliases, setAliases] = useState({});
+  const [unit, setUnit] = useState(null); // #5746 — true: feet; null: what the names or the table say
   const [onlyProblems, setOnlyProblems] = useState(true);
   const cls = useMemo(() => classifyFiles(scan?.files || []), [scan]);
   const fieldName = FIELD(), nextWord = tr("Next"), patternWord = tr("Pattern"), addWord = tr("Add photos");
@@ -58,7 +61,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
       if (same) { const g = await photoOpenRoot({ id: same.id, abs: r.abs, confirm: true }); if (g?.ok && g.found) useId = same.id; }
       const s = await photoScan({ id: useId });
       if (!s?.ok) { setError(s?.error || tr("Folder not read")); return; }
-      setFolder({ id: useId, abs: r.abs, rel: r.rel, name: r.name }); setScan(s); markRoot(useId, "ok"); setParts(null); setGuessed(null); setAliases({});
+      setFolder({ id: useId, abs: r.abs, rel: r.rel, name: r.name }); setScan(s); markRoot(useId, "ok"); setParts(null); setGuessed(null); setAliases({}); setUnit(null);
     } finally { setBusy(false); }
   };
 
@@ -74,7 +77,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
 
   const loadTable = async (file) => {
     setError(null);
-    try { const t = await readPhotoTable(file); setTable({ name: file.name, headers: t.headers, rows: t.rows }); setMapping(guessTableMapping(t.headers)); }
+    try { const t = await readPhotoTable(file); setTable({ name: file.name, headers: t.headers, rows: t.rows }); setMapping(guessTableMapping(t.headers)); setUnit(null); }
     catch (err) { setError(err.message); }
   };
 
@@ -85,6 +88,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
   const tableReady = !!table && mapping && mapping.from >= 0 && mapping.to >= 0 && (mapping.hole >= 0 || fixedHole.trim()) && (mapping.file >= 0 || (mapping.box >= 0 && used.length > 0 && checks[0].ok));
   const ready = route === "names" ? namesReady : tableReady;
 
+  const feet = unit ?? (route === "names" ? used.some((t) => t.includes("{from}")) && namesFeet(cls.photos.map((f) => f.rel)) : !!table && !!mapping && tableFeet(table.headers, table.rows[0], [mapping.from, mapping.to]));
   // the check: every file with a status
   const result = useMemo(() => {
     if (!scan || !ready) return null;
@@ -93,8 +97,9 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
     if (route === "names") out = buildFromTemplates(cls, used, opts);
     else if (mapping.file >= 0) out = rowsFromTable(tableObjs, cls, { holeIds, aliases, fixedHole: fixedHole.trim() });
     else { const b = buildFromTemplates(cls, used.slice(0, 1), opts); out = joinBoxTable(b.rows, tableObjs, { holeIds, aliases }); out.report = { ...b.report, ...out.report, files: b.report.files, supported: b.report.supported, convert: b.report.convert, other: b.report.other, notPictures: b.report.notPictures }; }
-    return { ...out, ...analyseIntervals(out.rows) };
-  }, [scan, ready, route, templates, holeFromFolder, fixedHole, mapping, tableObjs, aliases, holeIds]);  
+    out = inMetres(out, feet);
+    return { ...out, ...analyseIntervals(out.rows), past: pastEnd(out.rows, collars) };
+  }, [scan, feet, collars, ready, route, templates, holeFromFolder, fixedHole, mapping, tableObjs, aliases, holeIds]);  
 
   const suggestions = useMemo(() => {
     const m = new Map();
@@ -142,7 +147,6 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
             <select value={kind} onChange={(e) => setKind(e.target.value)} style={inputStyle}><option value="core">{tr("Core")}</option><option value="chips">{tr("RC chips")}</option></select></label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}><span style={S.label}>{tr("Label (optional)")}</span>
             <input value={setLabel} onChange={(e) => setSetLabel(e.target.value)} placeholder={tr("dry, wet, UV…")} style={inputStyle} /></label>
-          <div style={S.note}>{tr("Depths in metres")}</div>
         </div>
       ),
       primary: { label: nextWord, disabled: !cls.photos.length, onClick: goNames }, hint: folder && !cls.photos.length ? tr("No photos found") : undefined },
@@ -186,7 +190,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }} data-photo-examples="">
               <span style={S.label}>{tr("Examples")}</span>
               {exampleNames(cls.photos, used, { holeFromFolder, fixedHole }).map((e) => (
-                <div key={e.rel} style={{ fontSize: "var(--font-size-sm)", fontFamily: "monospace" }}>{e.rel} → {e.parsed ? [e.parsed.hole || "?", e.parsed.from != null ? `${num(e.parsed.from)}–${num(e.parsed.to)} m` : "", e.parsed.box ? `${fieldName.box} ${e.parsed.box}` : "", e.parsed.label].filter(Boolean).join(" · ") : stat.noMatch}</div>
+                <div key={e.rel} style={{ fontSize: "var(--font-size-sm)", fontFamily: "monospace" }}>{e.rel} → {e.parsed ? [e.parsed.hole || "?", e.parsed.from != null ? `${num(metresOf(e.parsed.from, feet))}–${num(metresOf(e.parsed.to, feet))} m` : "", e.parsed.box ? `${fieldName.box} ${e.parsed.box}` : "", e.parsed.label].filter(Boolean).join(" · ") : stat.noMatch}</div>
               ))}
             </div>
           )}
@@ -203,6 +207,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
               )}
             </div>
           )}
+          {(route === "table" ? table : guessed) && <DepthUnit feet={feet} onChange={setUnit} style={{ alignSelf: "flex-start" }} />}
           {(route === "table" ? !(mapping?.hole >= 0) : !!guessed) && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {route === "names" && known && <label><input type="checkbox" checked={holeFromFolder} onChange={(e) => setHoleFromFolder(e.target.checked)} /> {tr("Hole from folder name")}</label>}
@@ -220,6 +225,7 @@ export default function CorePhotosDialog({ onClose, onAdded }) {
           <div style={{ fontSize: "var(--font-size-base)" }} role="status">{tr("{ok} of {files} ready", { ok: rep.ok, files: rep.files })}</div>
           <div style={S.note} title={unknownNames.slice(0, 8).join(", ")}>{Object.keys(stat).filter((k) => k !== "ok" && rep[k] > 0).map((k) => `${stat[k]} ${rep[k]}`).join(" · ")}</div>
           {rep.unchecked > 0 && <div style={S.warn}>{tr("No collars: {n} unchecked", { n: rep.unchecked })}</div>}
+          {result.past > 0 && <div style={S.warn}>{tr("Past hole end: {n}", { n: result.past })}</div>}
           {result.overlaps.length > 0 && <div style={S.warn} title={tr("{hole} {from}–{to} m", { hole: result.overlaps[0].hole_id, from: num(result.overlaps[0].from), to: num(result.overlaps[0].to) })}>{tr("{n} overlaps", { n: result.overlaps.length })}</div>}
           {result.gaps.length > 0 && <div style={S.note} title={tr("{hole} {from}–{to} m", { hole: result.gaps[0].hole_id, from: num(result.gaps[0].from), to: num(result.gaps[0].to) })}>{tr("{n} gaps over 0.5 m", { n: result.gaps.length })}</div>}
           {suggestions.length > 0 && (

@@ -17,6 +17,7 @@ import { autoBlockModel } from "../../../lib/auto/autoBlockModel.js";
 import { gradeRunScope, gradeRunIntervals } from "../../../lib/auto/gradeRunSamples.js"; // TASKS.csv #5068, #5069, #5071
 import { mergeTouchingIntervals } from "../../../lib/viewer/intervals.js"; // TASKS.csv #5075
 import { computeMeshVolume } from "../../../lib/volumetrics.js";
+import { limitCutText } from "../../../lib/shellWithheld.js"; // TASKS.csv #5721
 import { volumeWithheld, shellMisses } from "../../../lib/paneSteps.js"; // TASKS.csv #4257
 const WEAK_FACES = 50; // TASKS.csv #4204 — an open sheet of fewer faces is not a shell to report
 import { faultPlan, minutesOf } from "../../../lib/auto/autoFault.js";
@@ -227,7 +228,7 @@ export function haloResult(s) {
   if (p.volumeWithheld) return [tr("{name}: no volume.", { name: s.name })]; // why: the Result step's Volume row (its tooltip)
   if (!Number.isFinite(p.volumeM3)) return [];
   const v = fig(fmtNum(p.volumeM3));
-  return [p.reachLimitM ? tr("{name}: about {v} m³ (reach {d} m).", { name: s.name, v, d: Math.round(p.reachLimitM) }) /* #5590 */ : tr("{name}: about {v} m³.", { name: s.name, v })];
+  return [p.reachLimitM ? tr("{name}: about {v} m³ (reach {d} m).", { name: s.name, v, d: +p.reachLimitM.toFixed(1) /* #5726 */ }) /* #5590 */ : tr("{name}: about {v} m³.", { name: s.name, v }), limitCutText(p) /* #5721 */].filter(Boolean);
 }
 export const ALTERATION = {
   id: "alteration",

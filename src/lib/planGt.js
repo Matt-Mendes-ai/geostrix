@@ -3,7 +3,7 @@
 // graduated collars, circle AREA proportional to GT as the modal draws them, and the GT contour added as a map layer (a vector layer:
 // drawn on the plan and in the 3D View, exported like any other). The plan's GT is session state, as the plan's other display choices are;
 // the contour layer is project data. A window event, as lib/planZoom.js does; the last one is kept for a plan that mounts later.
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { shownObject } from "./keptState.js";
 
 const EVENT = "geostrix-plan-gt";
@@ -14,15 +14,9 @@ export function showGtOnPlan(payload) {
   kept().last = payload && Array.isArray(payload.holes) && payload.holes.length ? payload : null;
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(EVENT));
 }
-export function usePlanGt() {
-  const [, again] = useState(0);
-  useEffect(() => {
-    const on = () => again((n) => n + 1);
-    window.addEventListener(EVENT, on);
-    return () => window.removeEventListener(EVENT, on);
-  }, []);
-  return kept().last;
-}
+const listen = (fn) => { window.addEventListener(EVENT, fn); return () => window.removeEventListener(EVENT, fn); };
+// #5708 — React looks at the value again once it listens, so what is sent while the plan is just opening is not lost
+export const usePlanGt = () => useSyncExternalStore(listen, () => kept().last);
 
 // a circle's radius in px with its area proportional to GT (the largest GT at maxPx); 0 or no GT -> null (drawn as a hollow ring)
 export function gtRadius(gt, maxGt, maxPx = 11) {

@@ -44,6 +44,6 @@ test("wiring: a flat raster (not draped) at the raster order; boundary lines and
   assert.match(sb, /new THREE\.LineBasicMaterial\(\{ color: b\.color \|\| "#e2a63c", transparent: true \}\)/);
   assert.match(sb, /line\.renderOrder = DRAW_ORDER\.lines;/);
   const ds = read("../src/modules/viewer/drillholeScene.js");
-  assert.match(ds, /new THREE\.MeshBasicMaterial\(\{ color: collarColorFor\(bgColorRef\.current\), transparent: true \}\)/);
+  assert.match(ds, /new THREE\.MeshBasicMaterial\(\{ color: collarColorFor\(bgColorRef\.current\), transparent: true, userData: \{ ringed: true \} \}\)/);
   assert.match(ds, /marker\.renderOrder = DRAW_ORDER\.collars;/);
 });

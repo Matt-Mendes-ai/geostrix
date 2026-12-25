@@ -67,7 +67,7 @@ export function imageToGeoTIFF({ width, height, data, bbox, epsg }) {
 }
 export function pictureExportNote(r, width, height, epsg) {
   const [xmin, , xmax] = r.bbox;
-  return tr("GeoTIFF of \"{name}\": a picture of {w} × {h} pixels (red, green, blue and transparency, 8-bit), {px} m per pixel, in EPSG:{epsg}. It holds colours only, no values.", { name: r.name, w: width, h: height, px: +((xmax - xmin) / width).toFixed(2), epsg });
+  return acrossFilled(tr("GeoTIFF of \"{name}\": a picture of {w} × {h} pixels (red, green, blue and transparency, 8-bit), {px} m per pixel, in EPSG:{epsg}. It holds colours only, no values."), { name: r.name, w: width, h: height, px: +((xmax - xmin) / width).toFixed(2), epsg }); // #5751 — the pixel is in the project's unit
 }
 
 // A node-based terrain-shaped grid ({ bbox, gridW, gridH }: nodes ON the bbox edges) -> the cell geometry above

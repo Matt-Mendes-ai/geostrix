@@ -23,6 +23,8 @@ globalThis.window = { desktop: { dbLiveQuery: async (id, sql) => {
 export const asks = { said: [], answer: false }; // the in-app question, answered by the test
 globalThis.__asks5406 = asks;
 const stubs = { name: "assets", setup(b) {
+  // the test reads which layers the pipeline asked to start hidden: one copy of the module, shared with the test
+  b.onResolve({ filter: /sampleLithOnly\.js$/ }, () => ({ path: pathToFileURL(path.join(here, "..", "..", "src", "lib", "sampleLithOnly.js")).href, external: true }));
   b.onResolve({ filter: /confirmDialog\.js$/ }, () => ({ path: "confirm", namespace: "ask" }));
   b.onLoad({ filter: /.*/, namespace: "ask" }, () => ({ loader: "js", contents: 'export const askConfirm = async (m) => { globalThis.__asks5406.said.push(m); return globalThis.__asks5406.answer; }; export const askChoice = async () => null; export const takeDownQuestions = () => {}; export const onTakeDown = () => () => {}; export const hostMayAppear = () => {}; export const askText = async () => null; export const askAlert = async () => {};' }));
   b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
@@ -38,14 +40,14 @@ export const cleanUp = () => fs.rmSync(dir, { recursive: true, force: true });
 // a project held the way the store holds it, and the pipeline over it. state.moved: another project is shown (#5436); state.said: what a batch said
 export async function app(start = {}) {
   const { makeImportPipeline } = await launch();
-  const state = { collars: [], survey: [], layers: {}, customLayers: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, dbImports: [], notices: [], mapLayers: [], voxelModels: [], said: [], ...start };
+  const state = { collars: [], survey: [], layers: {}, customLayers: [], customVisible: {}, project: { name: "Synthetic", epsg: 26909, crsSet: true }, dbImports: [], notices: [], mapLayers: [], voxelModels: [], said: [], ...start };
   const noop = () => {};
   const any = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
   const set = (key) => (f) => { state[key] = typeof f === "function" ? f(state[key]) : f; };
-  const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, customLayers: state.customLayers, project: state.project, mapLayers: state.mapLayers, addMapLayer: (l) => state.mapLayers.push(l) }; }, set current(v) { state.project = v.project; } };
+  const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, customLayers: state.viewLayers ?? state.customLayers /* #5729: what the view shows may not be the list written */, project: state.project, mapLayers: state.mapLayers, addMapLayer: (l) => state.mapLayers.push(l) }; }, set current(v) { state.project = v.project; } };
   const run = (importModal) => {
     const ctx = any({ startBatch: () => { const at = state.moved || 0; return importBatch(() => (state.moved || 0) === at, (t) => state.said.push(t)); }, addMapLayer: (l) => state.mapLayers.push(l), importModal, project: state.project, collars: state.collars, dbImports: state.dbImports, importStateRef, layerGroupsRef: { current: {} },
-      sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCollars: set("collars"), setSurvey: set("survey"), setDbImports: set("dbImports"), setCustomLayers: set("customLayers"), setNotices: set("notices"),
+      sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCollars: set("collars"), setSurvey: set("survey"), setDbImports: set("dbImports"), setCustomLayers: set("customLayers"), setCustomVisible: set("customVisible"), setNotices: set("notices"),
       connectDb: async () => ({ ok: true, id: "live" }), dbConnections: [{ name: "syn", engine: "postgres" }] });
     const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: [] }, importQueueTotalRef: { current: 0 }, importActiveRef: { current: false },
       assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {}, addVoxelModel: (m) => state.voxelModels.push(m) });

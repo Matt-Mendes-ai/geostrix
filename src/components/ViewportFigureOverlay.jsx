@@ -253,14 +253,16 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
   const showLegend = config.legend && (shown.length > 0 || ramps.length > 0 || images.length > 0);
   const fmtR = (v) => (Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 0.1 ? v.toFixed(2) : v.toPrecision(2));
   const showTitle = config.title && !!title;
+  const joined = showTitle && showLegend && !collapsed; // TASKS.csv #5706 — the name heads the legend's own card
+  const titleLine = { fontSize: "var(--font-size-lg)", fontWeight: 600, color: "var(--color-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
   return (
     // pointerEvents: none on every layer of this overlay. #304's hover picking and every orbit drag
     // go to the canvas underneath; an overlay that swallowed pointer events would break hovering
     // silently, which is exactly the failure this project's picking harness exists to catch.
     <div ref={rootRef} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      {showTitle && (
-        <div aria-hidden="true" style={{ ...card, position: "absolute", top: 12, left: 12, maxWidth: 340, padding: "6px 11px", fontSize: "var(--font-size-lg)", fontWeight: 600, color: "var(--color-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      {showTitle && !joined && (
+        <div aria-hidden="true" style={{ ...card, ...titleLine, position: "absolute", top: 12, left: 12, maxWidth: 340, padding: "6px 11px" }}>
           {title}
         </div>
       )}
@@ -270,7 +272,8 @@ export default function ViewportFigureOverlay({ config, title, legendGroups: all
         </button>
       )}
       {showLegend && !collapsed && (
-        <div ref={legendRef} style={{ ...card, position: "absolute", top: showTitle ? 48 : 12, left: 12, padding: "7px 11px 8px", maxWidth: twoCols ? 480 : 250 }}>
+        <div ref={legendRef} style={{ ...card, position: "absolute", top: showTitle && !joined ? 48 : 12, left: 12, padding: "7px 11px 8px", maxWidth: twoCols ? 480 : 250 }}>
+          {joined && <div aria-hidden="true" style={{ ...titleLine, borderBottom: "1px solid var(--color-border)", paddingBottom: 5, marginBottom: 6 }}>{title}</div>}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: "var(--font-size-xs)", fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "var(--color-text-caption)", marginBottom: 5 }}><span aria-hidden="true">{tr("Legend")}</span>
             <button data-btn-own="" type="button" onClick={() => toggleLegend(true)} aria-expanded={true} aria-label={tr("Collapse the legend")} title={tr("Collapse the legend")} style={{ pointerEvents: "auto", cursor: "pointer", background: "none", border: "none", padding: "0 2px", color: "var(--color-text-caption)", fontSize: "var(--font-size-sm)", lineHeight: 1 }}>▾</button>{/* #3280 (1) */}
           </div>

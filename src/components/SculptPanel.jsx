@@ -11,17 +11,18 @@ import MoreFold from "./MoreFold.jsx"; // TASKS.csv #4090
 import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "./MetresOnly.jsx";
+import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
 
 const num = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d }));
 
-export default function SculptPanel({ surface, sculpt, pBtn, smallSel }) {
+export default function SculptPanel({ surface, sculpt, pBtn, smallSel, bare = false }) {
   const active = sculpt.targetId === surface.id;
   const info = active ? sculpt.anchorInfo : null;
-  const edits = surface.edits || [];
+  const edits = surface.edits || [], noVolume = volumeWithheld(surface);
 
   return (
     <div style={{ marginTop: 10, borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 4 }}>{tr("Manual editing (sculpt)")}</div>
+      {!bare && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 4 }}>{tr("Manual editing (sculpt)")}</div>}
 
       {/* Provenance, stated where the geologist works, not only in the export file. */}
       {surface.editCount > 0 && (
@@ -32,12 +33,12 @@ export default function SculptPanel({ surface, sculpt, pBtn, smallSel }) {
             <span>
               {" "}{tr("({v} m {v2}, {radiusM} m brush, {verticesMoved} vertices).", { v: num(edits[edits.length - 1].offsetM, 2), v2: edits[edits.length - 1].axis === "vertical" ? tr("vertical") : tr("along the normal"), radiusM: edits[edits.length - 1].radiusM, verticesMoved: edits[edits.length - 1].verticesMoved.toLocaleString() })}</span>
           )}
-          {" "}{tr("Cumulative volume change across all edits:")}{" "}
+          {!noVolume && <>{" "}{tr("Cumulative volume change across all edits:")}{" "}
           <strong>
             {edits.length && edits[edits.length - 1].volumeAfterM3 != null && edits[0].volumeBeforeM3 != null // #3991: a piece edit on an open mesh has no volumes
               ? `${fig(`${edits[edits.length - 1].volumeAfterM3 - edits[0].volumeBeforeM3 >= 0 ? "+" : ""}${num(edits[edits.length - 1].volumeAfterM3 - edits[0].volumeBeforeM3, 0)}`)} m³`
               : "—"}
-          </strong>{" "}{tr("from {v} m³ as generated. The volume and tonnage are the edited mesh's.", { v: fig(num(edits.length ? edits[0].volumeBeforeM3 : null, 0)) })}</div>
+          </strong>{" "}{tr("from {v} m³ as generated. The volume and tonnage are the edited mesh's.", { v: fig(num(edits.length ? edits[0].volumeBeforeM3 : null, 0)) })}</>}</div>
       )}
 
       {!active && metresBlock() && <MetresNote />}
@@ -83,9 +84,9 @@ export default function SculptPanel({ surface, sculpt, pBtn, smallSel }) {
           {info && (
             <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.5, marginBottom: 6 }}>{/* TASKS.csv #4090 — the numbers in view, how they are made in the tooltips */}
               <span>{tr("{vertices} vertices under the brush.", { vertices: info.vertices.toLocaleString() })}</span>
-              <div style={{ marginTop: 3 }}>{tr("Live volume change:")}{" "}<strong style={{ color: info.dV === 0 ? "var(--color-text-secondary)" : "var(--color-text)" }}>
+              {!noVolume && <div style={{ marginTop: 3 }}>{tr("Live volume change:")}{" "}<strong style={{ color: info.dV === 0 ? "var(--color-text-secondary)" : "var(--color-text)" }}>
                   {fig(`${info.dV >= 0 ? "+" : ""}${num(info.dV, 0)}`)} m³
-                </strong></div>
+                </strong></div>}
               <MoreFold>{tr("{vertices} of {totalVertices} vertices under the brush ({triangles} triangles). Falloff is smooth to zero at the rim, so the patch bends rather than spiking. Brush built in {buildMs} ms.", { vertices: info.vertices.toLocaleString(), totalVertices: info.totalVertices.toLocaleString(), triangles: info.triangles.toLocaleString(), buildMs: info.buildMs })}{" "}{tr("(exact, not an estimate — computed over the affected triangles only)")}</MoreFold>
             </div>
           )}

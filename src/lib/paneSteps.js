@@ -48,7 +48,18 @@ export function shapeSettings(shape) {
 // volume is mostly the search radius's, not the grades', so no figure is printed (the guided card and the pane's Result). Below that share it is printed.
 export const WALL_WITHHOLD = 0.2; // Main: a fifth, so a shell near a quarter is clearly withheld
 export const wallShareOf = (surface) => Math.max(Number(surface?.params?.wallShare) || 0, Number(surface?.params?.wallAreaShare) || 0);
-export const volumeWithheld = (surface) => surface?.closure === "artificial" && wallShareOf(surface) > WALL_WITHHOLD;
+// TASKS.csv #5720 — why a surface's volume is withheld: "far" (mostly far from the logs) | "samples" (misses its own) | "one" (one logged hole, no spacing) | "wall"
+// (closed at the search radius) | null. A run writes the first three on its record; one rule here for every place that shows, lists or exports a volume.
+export const withheldWhy = (surface) => (surface?.params?.volumeWithheld ? surface.params.volumeWithheldWhy || "samples"
+  : surface?.closure === "artificial" && wallShareOf(surface) > WALL_WITHHOLD ? "wall" : null);
+export const volumeWithheld = (surface) => withheldWhy(surface) !== null;
+// for the record of a solid made from these surfaces: a volume withheld for one of them is withheld for it too
+export function inheritWithheld(...surfaces) {
+  const s = surfaces.find((x) => withheldWhy(x));
+  if (!s) return {};
+  const why = withheldWhy(s), d = s.params.farFromLogs?.beyondM ?? s.params.volumeWithheldBeyondM;
+  return { volumeWithheld: true, volumeWithheldWhy: why, volumeWithheldFrom: s.params.volumeWithheldFrom || s.name, ...(why === "far" && d > 0 ? { volumeWithheldBeyondM: d } : {}) };
+}
 
 // TASKS.csv #5521 — a shell that holds under half of its own composites: its volume is no measure of the grade (131,000 m3 of a 1.57 Mm3 lens was printed)
 export const shellMisses = (surface) => { const c = surface?.params?.compositesInShell; return !!(c && c.above && c.inside * 2 < c.above); };
@@ -136,7 +147,7 @@ export function alterationResult(surfaces) {
     farShare: Number.isFinite(p.farFromLogs?.share) ? p.farFromLogs.share : null, beyondShare: Number.isFinite(p.beyondDrilling?.share) ? p.beyondDrilling.share : null,
     farM: p.farFromLogs?.beyondM ?? 50, // #5590: not recorded only with the reach limit on, where it is 50 m
     farBeforeLimit: p.shareFarBeforeLimit ?? null, // #5695
-    closure: p.closure || null, cellM: p.cellSizeM ?? null, searchM: p.searchRadiusM ?? null, reachM: p.reachLimitM ?? null, reachCut: !!p.reachCut, // #5590
+    closure: p.closure || null, cellM: p.cellSizeM ?? null, searchM: p.searchRadiusM ?? null, reachM: p.reachLimitM ?? null, reachCut: !!p.reachCut, reachCutBetween: p.reachCutBetween ?? null, // #5590; #5721
     volumeM3: Number.isFinite(p.volumeM3) && !p.volumeWithheld ? p.volumeM3 : null, withheld: p.volumeWithheld ? p.volumeWithheldWhy || "samples" : null }; // #4205 — the volume, or why there is none
 }
 

@@ -39,7 +39,7 @@ test("the setting: Large when nothing is stored, kept on this computer, an unkno
 test("heights that hold text (plan_fable 2.2): tab 2.5 em, top row tab + 14, ribbon button, project tab, tab bar and status bar + bump; hole rows 26 / 28 / 30", async () => {
   assert.match(css, /height: 2\.5em; padding: 0 12px;/);
   assert.match(css, /height: calc\(44px \+ 2\.5 \* var\(--text-bump\)\);/);
-  assert.match(css, /min-width: calc\(50px \+ 6 \* var\(--text-bump\)\); max-width: calc\(78px \+ 6 \* var\(--text-bump\)\); height: calc\(54px \+ 3 \* var\(--text-bump\)\);/);
+  assert.match(css, /min-width: calc\(50px \+ 6 \* var\(--text-bump\)\); height: calc\(54px \+ 3 \* var\(--text-bump\)\);/); // #5717: no widest size, a name is never cut
   for (const r of [/height: calc\(30px \+ var\(--text-bump\)\); flex-shrink: 0; overflow-x: auto;/, /height: calc\(22px \+ var\(--text-bump\)\); padding: 0 8px 0 9px;/, /height: calc\(26px \+ var\(--text-bump\)\); flex-shrink: 0;/]) assert.match(css, r);
   const parts = rd("modules/viewer/ViewerParts.jsx");
   assert.match(parts, /export const holeRowH = \(size\) => HOLE_ROW_H \+ \(TEXT_BUMP\[size\] \?\? 0\);/);

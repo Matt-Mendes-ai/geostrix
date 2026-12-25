@@ -1,3 +1,4 @@
+import { metres6 } from "./depthKey.js"; // TASKS.csv #5745
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 // TASKS.csv #412 — legacy data on a LOCAL MINE GRID, and depths in FEET.
 //
@@ -88,7 +89,7 @@ export function transformImportRows(rows, mapping, { units = "m", grid = null, z
   const rot = grid ? (Number.isFinite(grid.rotationDeg) ? grid.rotationDeg : (Math.atan2(grid.b, grid.a) * 180) / Math.PI) : 0;
   const out = rows.map((r) => {
     const o = { ...r };
-    for (const k of scaled) { const c = mapping[k]; if (c && Number.isFinite(num(o[c]))) o[c] = num(o[c]) * factor(k); }
+    for (const k of scaled) { const c = mapping[k]; if (c && Number.isFinite(num(o[c]))) o[c] = metres6(num(o[c]) * factor(k)); } // metres6: #5745
     const zc = mapping.z;
     if (zc && Number.isFinite(num(o[zc]))) o[zc] = num(o[zc]) * fz + (Number(zShift) || 0);
     if (grid && mapping.x && mapping.y && Number.isFinite(num(o[mapping.x])) && Number.isFinite(num(o[mapping.y]))) {

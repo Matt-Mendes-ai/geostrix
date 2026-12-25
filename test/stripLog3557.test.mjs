@@ -15,7 +15,7 @@ test("#3557 the Litho track is drawn when the project (or the hole) has litholog
 
 test("#3557 a hole with nothing to draw: one plain line at the top, in place of the empty tracks", () => {
   assert.match(src, /const noData = allTracks\.every\(\(t\) => t\.rows\.length === 0\);/);
-  assert.match(src, /\{noData && <div [^\n]*tr\("\{holeId\} has no samples and no logs \(\{length\} m\)\.", \{ holeId, length: \+maxDepth\.toFixed\(1\) \}\)/);
+  assert.match(src, /\{noData && <div [^\n]*tr\("\{holeId\} has no samples or logs \(\{length\} m\)\.", \{ holeId, length: \+maxDepth\.toFixed\(1\) \}\)/);
   assert.match(src, /\{!noData && <svg ref=\{svgRef\}/);
   assert.doesNotMatch(src, /import litho\/alt\/vein\/geotech\/assay data with matching hole_id/);
 });
@@ -63,5 +63,5 @@ test("#3559 wired: Fit, Sampled and Whole hole buttons, the log opens fitted onc
 });
 
 test("the new words are in every language", () => {
-  for (const lang of ["es", "pt", "fr", "ar"]) { const d = loc(lang); for (const k of ["{holeId} has no samples and no logs ({length} m).", ": calculated, not measured", "Fit", "Sampled", "Whole hole", "Draw the whole hole, fitted"]) assert.ok(d[k], `${lang}: ${k}`); }
+  for (const lang of ["es", "pt", "fr", "ar"]) { const d = loc(lang); for (const k of ["{holeId} has no samples or logs ({length} m).", ": calculated, not measured", "Fit", "Sampled", "Whole hole", "Draw the whole hole, fitted"]) assert.ok(d[k], `${lang}: ${k}`); }
 });

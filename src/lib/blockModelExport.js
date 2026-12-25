@@ -1,6 +1,7 @@
 // TASKS.csv #411 — block model as CSV for estimation / mine-planning software (Datamine, Vulcan, Surpac
 // and Leapfrog all import "centroid + block size + attributes" CSV): XC, YC, ZC, XINC, YINC, ZINC and the
 // value, plus the estimation's per-block support fields when present. Coordinates are the project CRS.
+import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
 import { SUPPORT_CODES, perHoleCap } from "./estimation.js"; // perHoleCap: #1049
 import { capAuditText } from "./geochem.js"; // TASKS.csv #674
 import { FORMULA_LEAD } from "./tabular.js"; // TASKS.csv #1041
@@ -242,6 +243,7 @@ export function blockModelParamLines(model, names = "datamine") { // names: the 
   const p = rangeNamed(figuresOff() ? withoutFigures(model.params || {}) : model.params || {}); // #5334, #5346
   const vname = blockFieldMap(model, names, { fields: false }).value;
   const lines = [`Block model: ${model.name} (${(model.cells || []).length} blocks, source ${model.source || "import"})`];
+  if (!oneUnit()) lines.push(`Units: ${axesText()} (block widths across the map are in the easting / northing unit, block heights in metres)`); // #5742
   if (model.section) lines.push(sectionHeaderLine(model)); // #1093
   if (p.coarsenedFrom) lines.push(coarsenedText(p.coarsenedFrom)); // #1095
   if (model.exportExtraNote) lines.push(model.exportExtraNote); // #3014 part c — the set's columns

@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import React from "react";
-import { buildStore, mount, wait } from "./helpers/twoTabStore.mjs";
+import { buildStore, mount, until, wait } from "./helpers/twoTabStore.mjs";
 
 const B = await buildStore([
   `export * as choices from "./src/lib/unsampledChoices.js";`,
@@ -44,17 +44,26 @@ test("grade × thickness in plan is drawn on its own project's plan only", async
   let seen;
   const Plan = () => { seen = B.planGt.usePlanGt(); return null; };
   v.put(() => React.createElement(Plan));
-  await wait();
+  await until(() => seen === null, "the plan"); // #5708: until it is drawn, not a fixed time (60 ms was too short in a full run)
   B.planGt.showGtOnPlan({ symbol: "Au", holes: [{ hole_id: "H1", gt: 1 }] });
-  await wait();
-  assert.equal(seen?.symbol, "Au");
+  await until(() => seen?.symbol === "Au", "the circles");
   await show(Bt);
-  assert.equal(seen, null);
+  await until(() => seen === null, "the other project's plan, without them");
   await show(A);
-  assert.equal(seen?.symbol, "Au");
+  await until(() => seen?.symbol === "Au", "the circles again");
   B.planGt.showGtOnPlan(null);
-  await wait();
-  assert.equal(seen, null);
+  await until(() => seen === null, "the plan without circles");
+});
+
+test("#5708 grade × thickness sent while the plan is just opening is drawn too", async () => { // between the first draw and the start of listening the message was lost, and the plan stayed without circles
+  const { v } = await twoProjects();
+  let seen, sent = false;
+  const Plan = () => { seen = B.planGt.usePlanGt(); return null; };
+  const Early = () => { React.useLayoutEffect(() => { sent = true; B.planGt.showGtOnPlan({ symbol: "Zn", holes: [{ hole_id: "H1", gt: 1 }] }); }, []); return null; };
+  v.put(() => React.createElement(React.Fragment, null, React.createElement(Plan), React.createElement(Early)));
+  await until(() => sent, "the message");
+  await until(() => seen?.symbol === "Zn", "the circles");
+  B.planGt.showGtOnPlan(null);
 });
 
 test("a Predictive run is listed in the project it was started in", async () => {

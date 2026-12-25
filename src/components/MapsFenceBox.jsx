@@ -2,6 +2,8 @@
 // (viewerUiState.fenceArea, a box or the box round a boundary / claim), turned to the series azimuth (lib/fenceShare.js), its corners dragged or a
 // new one drawn. Each change is sent to the 3D View (module action "fence-area"), which keeps and saves it, so both views show one box.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Box } from "./icons.js";
+import StripButton from "./MapStrip.jsx";
 import { useStore } from "../lib/store.jsx";
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { useFenceAzimuth } from "../lib/fenceShare.js";
@@ -12,7 +14,7 @@ import { t as tr } from "../lib/i18n.js";
 const fmtM = (m) => Math.round(m).toLocaleString();
 
 // v: the plan's view { cx, cy, mPerPx }; size { w, h }. -> { button, overlay, status }
-export function useFenceBoxOnPlan(v, size, buttonStyle, chipStyle) {
+export function useFenceBoxOnPlan(v, size, chipStyle) {
   const { viewerUiState, boundaries = [] } = useStore();
   const azimuth = useFenceAzimuth();
   const [on, setOn] = useState(false), [drawing, setDrawing] = useState(false), [draft, setDraft] = useState(null);
@@ -46,7 +48,7 @@ export function useFenceBoxOnPlan(v, size, buttonStyle, chipStyle) {
   };
   const toggle = () => { setOn((o) => !o); setDrawing(!on && !saved); setDraft(null); };
   const button = (
-    <button data-btn-own="" onClick={toggle} aria-pressed={on} title={tr("The fence series' box (StrixViewer › Slice series)")} style={{ ...buttonStyle, border: `1px solid ${on ? "var(--color-selected-border)" : "var(--color-border)"}`, background: on ? "var(--color-selected-bg)" : "var(--color-bg)" }}>{tr("Fence box")}</button>
+    <StripButton icon={Box} label={tr("Fence")} name={tr("Fence box")} pressed={on} onClick={toggle} title={tr("The fence series' box (StrixViewer › Slice series)")} />
   );
   if (!on || !v) return { button, overlay: null, status: null };
   const X = (x) => size.w / 2 + (x - v.cx) / v.mPerPx, Y = (y) => size.h / 2 - (y - v.cy) / v.mPerPx;

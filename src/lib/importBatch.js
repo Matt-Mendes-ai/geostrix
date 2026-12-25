@@ -16,6 +16,6 @@ export function importBatch(shown, say) {
   };
   gone.expect = (n) => { total += n; };
   gone.took = () => { done++; };
-  gone.leave = () => { if (total > 1) tell(); }; // said before the switch: the question drops the waiting files itself
+  gone.leave = (one) => { if (one || total > 1) tell(); }; // said before the switch: the question drops the waiting files itself (one: #5731, a single file's window)
   return gone;
 }

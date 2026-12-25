@@ -31,7 +31,7 @@ const Ball = ({ k, on }) => (
 export default function TrendHelper({ structuralTrends, setStructuralTrends, sceneRef, camState, sampleElements = [], btnStyle, inputStyle, small, explicitClickRef, setExplicitPickFor, worldPointFromHits, originRef = null /* #4260 (5) — the clicked points' marks; #5675: the holes' points */, ...sources }) { // the click route: #3917
   const [follow, setFollow] = useState("everything");
   const [gradeElement, setGradeElement] = useState(sampleElements[0] || "");
-  const [result, setResult] = useState(null); // { candidates, suggestedId, none, noneText }
+  const [result, setResult] = useState(null); // { candidates, suggestedId, none, noneText, noPlaneText }
   const [selId, setSelId] = useState(null);
   const [hoverId, setHoverId] = useState(null);
   const [strength, setStrength] = useState("medium");
@@ -162,7 +162,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
   return (
     <div data-trend-helper="" style={{ border: "1px solid var(--color-border)", borderRadius: 4, padding: 8, margin: "6px 0 10px" }}>
       <div style={{ fontWeight: 600, marginBottom: 2 }}>{tr("Trend helper")}</div>
-      <div style={small}>{tr("A trend tells GeoStrix which way the rocks or the grade run, so it joins things along that direction and not into round blobs.")}</div>
+      <div style={small}>{tr("A trend is the way the rocks or the grade run: models join along it, not into round blobs.")}</div>
 
       <div style={{ marginTop: 8 }}>{tr("What should follow the trend?")}</div>
       <div role="radiogroup" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -174,8 +174,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
       <button className="gs-btn" style={{ marginTop: 6 }} type="button" onClick={look}>{result ? tr("Look again") : tr("Look at my data")}</button>
 
       {result && (<>
-        <div style={{ marginTop: 8 }}>{tr("Here is what your data says.")}</div>
-        {result.none && <div style={{ ...small, margin: "4px 0" }}>{result.noneText}</div>}
+        {(result.noneText || result.noPlaneText) && <div style={{ ...small, margin: "8px 0 4px" }}>{result.noneText || result.noPlaneText}</div>}{/* #5734 */}
         {cands.map(card)}
         {!regional?.cards?.length && (
           <div data-trend-regional="" style={{ margin: "6px 0" }}>
@@ -186,7 +185,7 @@ export default function TrendHelper({ structuralTrends, setStructuralTrends, sce
         )}
         {regional?.cards?.length > 0 && regional.note && <div role="status" style={small}>{regional.note}</div>/* #3934 — the contacts gave no direction, the faults or folds did */}
         {metresBlock() && <MetresNote />}{/* TASKS.csv #5367: no suggestion from hole paths in feet */}
-        {cands.length > 0 && <div style={small}>{tr("Point at a card to see it as a disc in the 3D view. These are suggestions from your data, not facts: check them against what you know.")}</div>}
+        {cands.length > 0 && <div style={small}>{tr("Point at a card to see it in the 3D view. These are suggestions, not facts: check them against what you know.")}</div>}
       </>)}
 
       <details open={typed.open} onToggle={(e) => { const open = e.currentTarget.open; setTyped((p) => ({ ...p, open })); if (open) setSelId("typed"); else stopPicking(); }} style={{ marginTop: 6 }}>

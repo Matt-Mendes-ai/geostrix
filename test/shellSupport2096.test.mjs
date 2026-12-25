@@ -38,7 +38,7 @@ test("the cells in the range are counted by holes and by support class; a model 
 });
 
 test("the shell's params carry it, the notice says so for a thin estimate, and the pane names a shell with no record", () => {
-  const v = read("src/modules/ViewerModule.jsx");
+  const v = read("src/lib/voxelShell.js") + read("src/modules/viewer/voxelShellRun.js"); // moved for #5725
   assert.match(v, /\.\.\.\(r\.support \? \{ \.\.\.r\.support, supportOf: "the cells in the range" \} : \{\}\)/);
   assert.match(v, /const sup = unitSupport\(r\.support\);\n\s+if \(sup\?\.weak\) setNotices/);
   const u = read("src/components/UndrilledZonesPane.jsx");

@@ -15,8 +15,8 @@ import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { degreesState } from "../../lib/degreeCoords.js"; // TASKS.csv #5593
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
 import { notice, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
+import { tableZipFiles, expandTableZips } from "../../lib/tableZip.js"; // TASKS.csv #5755
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
-import * as THREE from "three";
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
 import { guessEpsgFromPrjWkt } from "../../lib/reprojectMore.js"; // TASKS.csv #3590
 import { surveyAzimuthDipAt, holeAttitudeAssumed } from "../../lib/desurvey.js"; // holeAttitudeAssumed: #2014
@@ -30,9 +30,9 @@ import { importUnitPlan, readUnitRow, hasFeet, feetNames, convertedNote, askLine
 import { tieOf, fileToLocal, fileBearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288; fileBearingToLocal: #4691
 import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.csv #2491
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
-import { depthUnitHint } from "../../lib/depthUnitHint.js"; // TASKS.csv #3692
+import { depthUnitOf } from "../../lib/depthUnitHint.js"; // TASKS.csv #3692
 import { mineGridOf, isMineSource, mineSourceOf, collarsOnMineGrid, partsBox, mineBearingToProject, projectToMine } from "../../lib/mineGrid.js"; // mineBearingToProject, projectToMine: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2811
-import { dipConventionFields, upwardHoles } from "../../lib/dipSign.js"; // TASKS.csv #2886
+import { dipConventionFields, upwardHoles, statesNegativeDown, isDipMark } from "../../lib/dipSign.js"; // TASKS.csv #2886, #5739
 import { codeColumnGuess } from "../../lib/valueGuess.js"; // TASKS.csv #2889
 import { codeOverlap, otherCodeSystem } from "../../lib/codeOverlap.js"; // TASKS.csv #2893
 import { recoveryColumns, recoveryPct } from "../../lib/recoveryCalc.js"; // TASKS.csv #2891
@@ -65,6 +65,7 @@ import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.
 import { isNullSentinel, TARGET_SCHEMAS, guessColumn, guessColumnExact, guessMapping, guessTargetFor, pointDensityFile, schemaSatisfied, num, replaceRowsByHole, keepDerivedPicks, isDerivedPick, replaceNote, EPSG_COL_ALIASES, diffCollarImport, mergeCollar, pickRankedCollarRows } from "../../lib/layersImport.js"; // TASKS.csv #3590
 import { alterationStyleFromName, styledAltValue, isBlankCode, NO_CODE, blankCodeText, skipBlankValue, mineralListValue } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #1511; isBlankCode: #2182; skipBlankValue: #2021
 import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCustomFields, applyCollarCustomFields, normNumericInterval, normStructure, skippedRowsText, strikeStats, loadRaster, looksLikeAssay, isSurfaceSampleTable, looksLikeSurfaceSamples /* #2268 */, parseVectorFile, groupShapefileParts, orderImportFiles } from "../../lib/viewer/importHelpers.js"; // groupShapefileParts / orderImportFiles: #600
+import { looksLikeMineralLog } from "../../lib/mineralLog/table.js"; // TASKS.csv #5677
 import { unreadableFormatAdvice } from "../../lib/unreadableFormats.js"; // TASKS.csv #603
 import { looksLikeTextTable } from "../../lib/textTableSniff.js"; // TASKS.csv #3737
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
@@ -101,13 +102,6 @@ const STATED_DIPS = new WeakSet();
 const STATED_AZ = new WeakSet(); // TASKS.csv #4094 — a sample survey whose azimuth_grid is the stated north: the other north columns beside it are kept, not asked about
 const SAMPLE_FILES = new WeakSet(); // TASKS.csv #4153 — a bundled sample's files: a queued one is not stopped to ask its north (the user did not make the file)
 
-// TASKS.csv #3692 — a survey or an interval log whose deepest depth per hole is about 3.28 times the collar length: probably feet (the dialog says so above Units)
-const depthUnitOf = (target, mapping, rows, collars) => {
-  const col = target === "survey" || target === "structure" ? mapping?.depth : mapping?.to;
-  if (!col || !rows?.length || !collars?.length || !mapping?.hole_id) return null;
-  const len = new Map(collars.filter((c) => Number(c.length) > 0).map((c) => [c.hole_id, Number(c.length)]));
-  return depthUnitHint(rows.map((r) => ({ hole_id: String(r[mapping.hole_id] ?? "").trim(), depth: Number(String(r[col] ?? "").replace(/,/g, "")) })), len);
-};
 const AZ_TARGETS = new Set(["collars", "survey", "structure"]); // TASKS.csv #1647 — tables with an azimuth
 // TASKS.csv #2886 — the dip column whose signs decide the pre-selected convention (collars and surveys)
 const dipColOf = (target, mapping) => (target === "collars" || target === "survey" ? mapping?.dip || null : null);
@@ -143,9 +137,7 @@ export function makeImportPipeline(ctx, h) {
     importModal,
     importSolidFile,
     importStateRef,
-    layerGroupsRef,
     project,
-    sceneRef,
     setCollars,
     setCustomLayers,
     setCustomVisible,
@@ -251,6 +243,12 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
 
   const openImportModal = (file, forceTarget, chosenLayer = null) => {
+    if (chosenLayer || !/\.zip$/i.test(file?.name || "")) { openOneFile(file, forceTarget, chosenLayer); return; }
+    const here = startBatch(); // #5755 — a .zip of CSV tables holds several: they go the way files dropped together do
+    tableZipFiles(file).then((tables) => { if (here()) return; if (tables) handleDrop({ preventDefault() {}, dataTransfer: { files: tables } }); else openOneFile(file, forceTarget, chosenLayer); },
+      (err) => { if (!here()) setNotices((p) => [...p, unreadNotice(file, err)]); });
+  };
+  const openOneFile = (file, forceTarget, chosenLayer) => {
     const gone = startBatch(); // #5436
     // TASKS.csv #5465 — on the status line while it is read: a language change meanwhile took its mapping dialog with it without a word
     const reading = tr("Reading {name}…", { name: fileShown(file) });
@@ -264,6 +262,7 @@ export function makeImportPipeline(ctx, h) {
       if (err || !data || !data.length) { setNotices((p) => [...p, unreadNotice(file, err)]); return; }
       if (isMapGeometry(meta) && forceTarget !== "custom") { sendToMapLayers(file, meta.vector); return; } // #609
       const headers = meta?.headers || Object.keys(data[0]);
+      if (!forceTarget && looksLikeMineralLog(headers, data)) { requestModuleAction("mineral-log-open", { file }); return; } // #5677 — a core scanner's mineral table: its own dialog
       if (!forceTarget && (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data))) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); handOverAssays(); // #1350; #2016
         return;
@@ -625,20 +624,27 @@ export function makeImportPipeline(ctx, h) {
     const dbSlot = !dbSource ? "" : reload ? data.dbSlot || "" : target === "custom" ? `s${Date.now().toString(36)}` : "";
     // one custom layer into the scene and the list; on a reload its rows go into the layer the last import made: the same id, so its
     // colour, visibility, group and place in the list stay (rows: the plain rows, for the stamp)
+    let feetLooked = false; // #5750 — once an import, on its first layer
     const putCustomLayer = (layer, rows, part, visible) => {
       const fresh = isTable(layer.rows) ? publishedLayers([layer])[0] : layer;
       const tag = dbSource?.profile ? { from: dbImportFrom(target, dbSource), slot: dbSlot, part, stamp: dbStamp(rows) } : null;
-      const old = reload && tag ? findDbLayer(importStateRef.current.customLayers, tag, layer.name) : null;
-      if (old) {
+      const added = tag ? layerWith(fresh, { fromDb: tag }) : fresh;
+      if (reload && tag) {
         const patched = (l) => Object.defineProperty(layerWith(l, { notes: layer.notes, binM: layer.binM, fromDb: tag }), "rows", { ...Object.getOwnPropertyDescriptor(fresh, "rows"), enumerable: true, configurable: true });
-        setCustomLayers((p) => p.map((l) => (l.id === old.id ? patched(l) : l)));
+        // #5729 — the old layer is looked for in the list being written, never in the view's copy of whatever is shown
+        setCustomLayers((p) => { const old = findDbLayer(p, tag, layer.name); return old ? p.map((l) => (l.id === old.id ? patched(l) : l)) : [...p, added]; });
+        if (!visible) sampleLithOnly.hideCustom(layer.id); // the view's sync hides it only if it was added: a key written here stayed in the project for a layer that wasn't
         return;
       }
-      const group = new THREE.Group(); group.name = layer.id;
-      layerGroupsRef.current[layer.id] = group;
-      sceneRef.current.getObjectByName("root").add(group);
-      setCustomLayers((p) => [...p, layerWith(fresh, { group, ...(tag ? { fromDb: tag } : {}) })]);
+      setCustomLayers((p) => [...p, added]); // its 3D group is made by the view's sync (#5718)
       setCustomVisible((p) => ({ ...p, [layer.id]: visible }));
+      if (feetLooked) return;
+      feetLooked = true;
+      const { collars: holes, survey: stations } = importStateRef.current;
+      import("../../lib/dataQC.js").then(({ importCheckSummary }) => {
+        const msg = importCheckSummary(rows.map((r) => ({ hole_id: r.hole_id, to: r.to ?? r.depth })), holes, stations, `rows from ${fileName}`, null, { feetOnly: true });
+        if (msg) setNotices((p) => [...p, msg]);
+      }).catch(() => {});
     };
     // #3205 / #3307 — the per-mineral (or per-component) numeric layers of a plan in "layers" mode
     const makeMineralLayers = () => {
@@ -691,7 +697,7 @@ export function makeImportPipeline(ctx, h) {
       const ranked = pickRankedCollarRows(allRows, mapping.hole_id, allRows.length ? Object.keys(allRows[0]) : []); // #600
       // TASKS.csv #1504 (review #1497, Lawyers) — the collar file's other columns (year, drill type, prospect, status, dates, comments)
       // were dropped without a word: kept as attrs (the surface-sample rule, #841: a column with up to 100 distinct values, or free text)
-      const collarHdrs = allRows.length ? Object.keys(allRows[0]) : [], attrMapping = { ...mapping, _epsg: perRowEpsgCol || null, ...Object.fromEntries((customFields || []).map((f, k) => [`_c${k}`, f.column])) };
+      const collarHdrs = Object.keys(allRows[0] || {}).filter((h) => !isDipMark(h)) /* #5739 */, attrMapping = { ...mapping, _epsg: perRowEpsgCol || null, ...Object.fromEntries((customFields || []).map((f, k) => [`_c${k}`, f.column])) };
       const attrCols = surfaceAttrColumns(collarHdrs, ranked.rows, attrMapping);
       // TASKS.csv #2492 — a second set of coordinate columns (GBMG_East / GBMG_North / GBMG_RL beside the MGA ones used) is kept with each
       // hole whatever its number of distinct values; the columns still left out are named in the notice (#2190: STARTDATE, ENDDATE)
@@ -1258,17 +1264,20 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #548 (found testing) — a second click on Import while the first was still awaiting (the CRS prompt,
   // the IGRF chunk) committed the SAME file again and advanced the queue once per click: four clicks imported the
   // collars four times and silently skipped the next three queued files (headers, survey). One commit at a time.
-  const commitImport = async () => {
-    if (!importModal || commitBusyRef.current) return;
+  const commitImport = async (at) => { // at: the window's content and the project as they were when Import was pressed (useImportPipeline, #5731)
+    const file = at?.modal || importModal; // a tab switch takes the window down before it changes the project
+    if (at?.gone?.(at.several)) return; // said here for one file; several: the queue said it as the switch was made
+    if (!file || commitBusyRef.current) return;
     commitBusyRef.current = true;
-    try { await commitImportOnce(); } finally { commitBusyRef.current = false; }
+    try { await commitImportOnce(file); } finally { commitBusyRef.current = false; }
   };
-  const commitImportOnce = async () => {
+  const commitImportOnce = async (importModal) => {
     undoCheckpoint?.(); // TASKS.csv #3616 — the edit before this import is its own undo step, and each file of a drop is one (survey + density went in one Undo)
     const gone = startBatch(), queued = importActiveRef.current; // #5436 — the CRS picker, among others, is taken down when another project is shown
+    const several = queued && importQueueTotalRef.current > 1; // #5731 — the queue says it for several files (with its counts), never for one: that one is said here
     await askCrsForCollars(importModal); // #615
     await loadPerMineral(importModal.target); // #3205
-    if (gone(queued)) return; // a queue says it itself, with its counts
+    if (gone(several)) return;
     if (!tableBuild && (importModal.logTable || (importModal.allRows?.length || 0) >= LOG_TABLE_MIN)) tableBuild = (await import("../../lib/rowTableBuild.js")).tableFromRows; // #3140 step 2
     // TASKS.csv #412 — feet and local mine grid are applied to the raw rows before the normal import.
     let modalData = importModal;
@@ -1286,9 +1295,9 @@ export function makeImportPipeline(ctx, h) {
       }
     }
     modalData = await prepared(modalData);
-    if (!modalData || gone(queued)) return;
+    if (!modalData || gone(several)) return;
     const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
-    if (done === null) { importQueueRef.current.gone?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
+    if (done === null) { (several ? importQueueRef.current.gone : gone)?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
     const comp = done === false || modalData.noCompanion ? null : companionLayer(modalData.target, modalData.headers, modalData.allRows, modalData.mapping);
     if (comp) { await commitImportData({ ...modalData, target: comp.target, mapping: { ...modalData.mapping, value: comp.column }, customFields: [], unseen: true, companion: true }); setNotices((p) => [...p, `${modalData.fileName}: ${tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) })}.`]); }
@@ -1403,6 +1412,7 @@ export function makeImportPipeline(ctx, h) {
       if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then((ok) => { if (ok !== false) queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
       const headers = meta?.headers || Object.keys(data[0]);
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
+      if (looksLikeMineralLog(headers, data)) { logQueue(fileShown(file), "asked"); requestModuleAction("mineral-log-open", { file }); processImportQueue(); return; } // #5677
       if (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data)) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); // #1350 — to the Geochem import when the queue is done; #2016
         logQueue(fileShown(file), "geochem"); // #3071
@@ -1424,7 +1434,7 @@ export function makeImportPipeline(ctx, h) {
       const azColPicked = target === "survey" || target === "collars" ? detectAzimuthRef(headers, data)?.azimuthCol : null; // collars: #2154
       const exactRequired = schema.fields.filter((f) => f.required).every((f) => mapping[f.key] && (guessColumnExact(headers, f.aliases) === mapping[f.key] || (f.key === "azimuth" && azColPicked && mapping.azimuth === azColPicked)));
       const dipCol = schema.dipConvention || target === "survey" ? mapping.dip : null;
-      const dipsAgree = !dipCol || STATED_DIPS.has(file) /* #3496 */ || data.every((r) => { const d = Number(r[dipCol]); return r[dipCol] == null || r[dipCol] === "" || !Number.isFinite(d) || d <= 0; });
+      const dipsAgree = !dipCol || STATED_DIPS.has(file) /* #3496 */ || statesNegativeDown(data, dipCol) /* #5739 */ || data.every((r) => { const d = Number(r[dipCol]); return r[dipCol] == null || r[dipCol] === "" || !Number.isFinite(d) || d <= 0; });
       // #1647 — a stated north: true is converted unseen; magnetic (needs a date) or a mix of norths opens the dialog
       const azSeen = importHasAzimuths(target, mapping) ? detectAzimuthRef(headers, data) : null; // #5650
       const azDetected = azSeen?.also && STATED_AZ.has(file) && azSeen.ref === "grid" ? { ...azSeen, also: undefined } : azSeen; // #4094 — a sample's stated grid north: the other north columns are kept, not asked about
@@ -1439,14 +1449,17 @@ export function makeImportPipeline(ctx, h) {
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM
       // zone's numbers inside a project in another zone (~400 km from the same drop's reprojected map layers).
       // TASKS.csv #2899 — a queued survey gets the same pre-added instrument / method field as one dropped alone (#2187)
+      const depthHint = depthUnitOf(target, mapping, data, importStateRef.current?.collars); // #5749
       const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES)]) /* #3525 */), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, ...unitRow.extra,
-        sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
+        ...(depthHint ? { depthUnitHint: depthHint } : {}), sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
       const ask = () => {
         const remaining = importQueueRef.current.length;
         logQueue(fileShown(file), "asked"); // #3071 — the dialog's Import or Cancel says which
         setImportModal({ ...modalData, fileName: remaining ? `${file.name} (${remaining} more queued)` : file.name, ...(file.shownName ? { shownName: remaining ? `${file.shownName} (${remaining} more queued)` : file.shownName } : {}) }); // shownName: #4162
       };
-      if (confident && unitPlanOf(modalData).mode !== "ask") { // #5400 — a feet CRS and no unit in the header: the dialog asks
+      // #5400 — a feet CRS and no unit in the header: the dialog asks. #5749 — and when depths going in as metres look like feet
+      const unitMode = unitPlanOf(modalData).mode;
+      if (confident && unitMode !== "ask" && !(unitMode === "m" && depthHint?.kind === "feet")) {
         // TASKS.csv #1501 — a log's other columns as extra fields, and a Geotech table's Recovery % as that layer too (collars keep
         // theirs as attrs, #1504; a survey has no others worth keeping)
         const comp = companionLayer(target, headers, data, mapping);
@@ -1511,7 +1524,9 @@ export function makeImportPipeline(ctx, h) {
   const handleDrop = async (e) => {
     e.preventDefault(); setDragOver(false);
     const gone = startBatch(); // TASKS.csv #5436 — asked before each next file of this drop
-    const grouped = groupShapefileParts(Array.from(e.dataTransfer.files || [])); // #600: loose .shp + .dbf/.prj
+    const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
+    if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);
+    const grouped = groupShapefileParts(zips ? zips.files : dropped); // #600: loose .shp + .dbf/.prj
     gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || DROP_TABLE.test(f.name) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();

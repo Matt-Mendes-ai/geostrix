@@ -1,10 +1,11 @@
 // TASKS.csv #5409 — "Reload from database" put a second copy of a custom layer beside the first every time. It replaces the rows of the layer
 // the table made: same layer (so its colour, visibility and place stay), two imports from one table stay two, and an edited layer is asked about.
 import test from "node:test";
+import { sampleLithOnly } from "../src/lib/sampleLithOnly.js";
 import assert from "node:assert/strict";
 import { app, asked, asks, tables, cleanUp } from "./helpers/dbReloadHarness.mjs";
 import { dbStamp } from "../src/lib/dbImports.js";
-import { mirrorCustomLayers } from "../src/lib/viewerDirty.js";
+import { viewLayerWrite } from "../src/modules/viewer/customLayerSync.js";
 import { compactCustomLayers, expandCustomLayers } from "../src/lib/compactTable.js";
 
 test.after(cleanUp);
@@ -99,7 +100,50 @@ test("#5409 the tag reaches the saved project: the view's write updates it, and 
   const rows = Array.from({ length: 3000 }, (_, i) => ({ hole_id: `SYN-${i % 3}`, depth: i * 0.1, value: i % 7 ? 40 + i / 3 : "A" }));
   const fromDb = { from: "custom|syn|public|t", slot: "s1", part: "", stamp: dbStamp(rows) };
   const stored = [{ id: "c1", name: "n", rows: [], fromDb: { ...fromDb, stamp: "old" } }];
-  assert.deepEqual(mirrorCustomLayers(stored, [{ id: "c1", name: "n", rows, fromDb, group: {} }])[0].fromDb, fromDb);
+  assert.deepEqual(viewLayerWrite((p) => p.map((l) => ({ ...l, rows, fromDb, group: {} })))(stored)[0].fromDb, fromDb);
   const opened = expandCustomLayers(JSON.parse(JSON.stringify(compactCustomLayers([{ id: "c1", name: "n", rows, fromDb }]))))[0];
   assert.equal(dbStamp(opened.rows), opened.fromDb.stamp);
 });
+
+test("#5729 a reload finds its layer in the list it writes, not in what the view shows", async () => {
+  tables.pick_tbl = rock();
+  const a = await app(start());
+  await a.dialogImport(asked("pick_tbl", "custom", map("value"), {}));
+  const [id] = a.state.customLayers.map((l) => l.id);
+  a.state.viewLayers = [elsewhere]; // another project's list: made-up
+  tables.pick_tbl = [...rock(), { hole_id: "SYN-1", depth: 20, value: "C", note: "z" }];
+  await a.reload();
+  assert.deepEqual(a.state.customLayers.map((l) => l.id), [id], "not added a second time");
+  assert.equal(a.state.customLayers[0].rows.length, 3);
+});
+
+// a log with two channels makes two layers, the second one hidden
+const twoChannels = () => Array.from({ length: 20 }, (_, i) => ({ hole_id: i % 2 ? "SYN-1" : "SYN-2", depth: i, gamma_api: 40 + i, resistivity_ohmm: 900 + i }));
+const logImport = async () => {
+  tables.log_tbl = twoChannels();
+  const a = await app(start());
+  await a.dialogImport(asked("log_tbl", "custom", { hole_id: "hole_id", depth: "depth" }, { logBinM: 0 }));
+  assert.equal(a.state.customLayers.length, 2);
+  return a;
+};
+
+test("#5729 a reload writes no visibility key for a layer it did not add", async () => {
+  const a = await logImport();
+  const ids = a.state.customLayers.map((l) => l.id);
+  await a.reload();
+  assert.deepEqual(a.state.customLayers.map((l) => l.id), ids);
+  assert.deepEqual(Object.keys(a.state.customVisible).filter((k) => !ids.includes(k)), []);
+});
+
+test("#5729 a hidden layer the reload does add still starts hidden", async () => {
+  const a = await logImport();
+  const [first, second] = a.state.customLayers;
+  a.state.customLayers = [first]; // the hidden one deleted
+  await a.reload();
+  assert.equal(a.state.customLayers.length, 2);
+  const added = a.state.customLayers[1];
+  assert.notEqual(added.id, second.id);
+  assert.ok(sampleLithOnly.takeHiddenCustom(added.id) || a.state.customVisible[added.id] === false);
+  assert.ok(!sampleLithOnly.takeHiddenCustom(first.id), "the shown one is not marked");
+});
+

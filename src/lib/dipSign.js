@@ -4,6 +4,14 @@
 // the import notice counts the holes left pointing up. Pure: no UI.
 
 const STEEP = 45;
+// TASKS.csv #5739 — holes all going up and steep read as 'Positive = down', so our own tables and GeoH5 exports state their convention in a
+// column; a file without it keeps the guess
+export const DIP_MARK_COL = "dip_convention", DIP_MARK = "negative_down";
+export const isDipMark = (h) => String(h).trim().toLowerCase() === DIP_MARK_COL;
+export function statesNegativeDown(rows, dipCol) {
+  const col = Object.keys(rows?.[0] || {}).find(isDipMark);
+  return !!col && rows.every((r) => String(r[dipCol] ?? "") === "" || String(r[col] ?? "").trim().toLowerCase() === DIP_MARK);
+}
 const toNum = (v) => (typeof v === "number" ? v : v == null || v === "" ? NaN : Number(String(v).replace(",", ".")));
 
 // rows: the file's rows; dipCol: the mapped Dip column (null: the table has no dip). -> { convention, n, positive, negative, steep }
@@ -16,7 +24,7 @@ export function guessDipConvention(rows, dipCol) {
     n++;
     if (d < 0) negative++; else { positive++; if (d >= STEEP) steep++; }
   }
-  const convention = !negative && positive > 0 && steep >= 0.9 * positive ? "pos_down" : "neg_down";
+  const convention = !negative && positive > 0 && steep >= 0.9 * positive && !statesNegativeDown(rows, dipCol) ? "pos_down" : "neg_down";
   return { convention, n, positive, negative, steep };
 }
 // the modal fields for a table with a dip: the convention and, when the file decided it, the counts the dialog states

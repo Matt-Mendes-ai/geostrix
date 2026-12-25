@@ -2,8 +2,6 @@
 // VSet (.vs) with every numeric attribute as a property column, lines and polygon rings a PLine (.pl). Its own file, loaded on demand, as vectorDxf.js.
 import { writePLine, writeVSet } from "../gocadWrite.js";
 
-const MAX_PROPS = 24;
-
 // numeric attribute columns: every non-empty value a finite number (a text column, or a mixed one, is left out)
 export function numericColumns(features) {
   const cols = new Map();
@@ -15,7 +13,7 @@ export function numericColumns(features) {
       cols.set(k, c);
     }
   }
-  return [...cols].filter(([, c]) => c.ok && c.seen > 0).map(([k]) => k).slice(0, MAX_PROPS);
+  return [...cols].filter(([, c]) => c.ok && c.seen > 0).map(([k]) => k); // all of them (#5741: the first 24 only, without a word)
 }
 
 // -> { text, ext: "vs" | "pl", count, zMissing, properties }

@@ -1,6 +1,9 @@
 // TASKS.csv #5634 — reflectance spectra from a plain table, in one of two layouts (docs/ideas/spectra-by-depth.md): one reading per row (hole, depth
 // or from / to, a column per wavelength) or one reading per column (the first column is the wavelength). No instrument's own file is read: we hold no
 // example of one. Pure.
+import { FEET } from "../localGrid.js";
+import { metres6 } from "../depthKey.js";
+import { tableFeet } from "../depthUnit.js"; // TASKS.csv #5747
 import Papa from "papaparse";
 
 export const WL_MIN = 350, WL_MAX = 2500, STEP = 2;
@@ -26,7 +29,8 @@ const GUESS = {
   from: ["from", "fromm", "depthfrom", "mfrom", "desde", "de"],
   to: ["to", "tom", "depthto", "mto", "hasta", "ate"],
 };
-const guess = (headers, key) => { for (const name of GUESS[key]) { const i = headers.findIndex((h) => plain(h) === name); if (i >= 0) return i; } return -1; };
+const noFeet = (h) => plain(h).replace(/^(?:ft|feet)|(?:us)?(?:ft|feet)$/, ""); // "Depth_ft", "ft_depth": #5747
+const guess = (headers, key) => { for (const read of [plain, noFeet]) for (const name of GUESS[key]) { const i = headers.findIndex((h) => read(h) === name); if (i >= 0) return i; } return -1; };
 
 // a first column named as a depth, a sample or a hole is no wavelength axis, whatever its numbers (a header that names a wavelength always may be one)
 const WAVE = /wave|wvl|^wl|lambda|nanomet|micromet|longitudde|longonda|longueur|comprimento/;
@@ -96,7 +100,7 @@ export function depthInName(name) {
 // whether the names can give depths: their last numbers differ. One that is the same in every name (an instrument's code) is no depth.
 export const namesGiveDepths = (names) => new Set((names || []).map(depthInName).filter((d) => d != null)).size > 1;
 
-// a second table for the columns layout: column name, hole, depth (or from, to) -> Map(name, { hole, at, to })
+// a second table for the columns layout: column name, hole, depth (or from, to) -> Map(name, { hole, at, to }), its .feet true when the depths say so
 export function readSampleList(text) {
   const all = Papa.parse(String(text || "").replace(/^\ufeff/, ""), { skipEmptyLines: "greedy" }).data;
   const out = new Map();
@@ -105,6 +109,7 @@ export function readSampleList(text) {
   const name = Math.max(0, h.findIndex((x) => ["name", "sample", "sampleid", "column", "spectrum", "file", "filename"].includes(plain(x))));
   const hole = guess(h, "hole"), depth = guess(h, "depth"), from = guess(h, "from"), to = guess(h, "to");
   if (hole < 0 || (depth < 0 && from < 0)) return out;
+  out.feet = tableFeet(h, all[1], [from >= 0 ? from : depth]);
   for (const r of all.slice(1)) {
     const at = numberIn(r[from >= 0 ? from : depth]), end = from >= 0 && to >= 0 ? numberIn(r[to]) : NaN;
     out.set(String(r[name]).trim().toLowerCase(), { hole: String(r[hole] ?? "").trim(), at, to: end > at ? end : null });
@@ -142,9 +147,9 @@ export function onGrid(wl, value, grid) {
 }
 
 // The readings of a table. opts: rows layout { hole, depth, from, to } column indices (-1 = none); columns layout { list: readSampleList() } or
-// { holeId, fromNames: true }. holes: the project's collars (or their ids). every: 2 keeps every second reading.
+// { holeId, fromNames: true }. holes: the project's collars (or their ids). every: 2 keeps every second reading. feet: the depths are in feet.
 // -> { grid, scale, readings: [{ hole, at, to, v }], left: { noHole, noDepth, pastEnd, empty }, unknown: [ids without a collar] }
-export function readReadings(table, opts, holes, { every = 1 } = {}) {
+export function readReadings(table, opts, holes, { every = 1, feet = false } = {}) {
   const known = new Map((holes || []).map((h) => (typeof h === "object" ? [h.hole_id, Number(h.length)] : [h, NaN])).map(([id, length]) => [String(id).trim().toUpperCase(), { id, length }]));
   const order = table.layout === "rows" ? [...table.wl].sort((a, b) => a.nm - b.nm) : table.wl.map((nm, i) => ({ i, nm })).sort((a, b) => a.nm - b.nm);
   const nm = order.map((w) => w.nm), grid = gridFor(nm);
@@ -166,6 +171,7 @@ export function readReadings(table, opts, holes, { every = 1 } = {}) {
       const m = opts.list?.get(String(table.names[r]).trim().toLowerCase());
       if (m) ({ hole: id, at, to } = m);
     }
+    if (feet) { at = metres6(at * FEET); if (to != null) to = metres6(to * FEET); }
     const found = known.get(id.toUpperCase()), hole = found?.id;
     if (!found) { left.noHole++; if (id) unknown.add(id); continue; }
     if (!(at >= 0)) { left.noDepth++; continue; }

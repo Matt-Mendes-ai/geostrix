@@ -1,7 +1,7 @@
 // TASKS.csv #5357 — a cross-section as DXF, one layer per kind. Two files from one drawing: "section" is the flat profile (X along the line from A,
 // Y elevation or grid RL, metres, 1:1); "3d" is the same drawing stood on the section line in project coordinates (all three axes in the project's
 // own units). Both are projections onto the section plane. Input: the section window's data (hidden ribbons already out), its drawn contacts, its
-// label switches, grade-label mode and hole numbers (#5356). Export file text is English. No $INSUNITS (it came with R2000): NOTES says the units.
+// label switches, grade-label mode and hole numbers (#5356). Export file text is English. $INSUNITS (#5752): all three axes share one unit here, so it is true and the file says it; NOTES says it too.
 import { buildDXF, dxfCrs, sanitizeLayerName } from "./dxf.js";
 import { resultText } from "./detectionLimit.js";
 import { gradeText } from "./gradeText.js";
@@ -17,6 +17,8 @@ const D2R = Math.PI / 180;
 // a row with no code or value draws nothing (its label reads "Lithology: undefined")
 const blank = (v) => v == null || ["", "null", "undefined"].includes(String(v).trim());
 
+// TASKS.csv #5752 — DXF's code for the file's one unit: metres, US survey foot (21) or international foot (2); none for any other
+const insUnitsOf = (u) => (u === 1 ? 6 : Math.abs(u - US_FT) < 1e-10 ? 21 : Math.abs(u - INT_FT) < 1e-10 ? 2 : null);
 const unitsName = (u) => (u === 1 ? "metres" : Math.abs(u - US_FT) < 1e-10 ? "US survey feet" : Math.abs(u - INT_FT) < 1e-10 ? "international feet" : `map units of ${u} m`);
 const niceStep = (span, n) => { const raw = span / n || 1, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= raw); };
 
@@ -374,7 +376,7 @@ export function sectionDxf(input, { mode = "section", contacts = [], labels = nu
   const dxf = buildDXF({
     features, geomType: "line", layerOf: (f) => f.attributes.layer, colorOf: (f) => f.attributes.color,
     comment: [`GeoStrix cross-section | units: ${fileUnits} | CRS: ${crs}`, ...credit],
-    insUnits: null,
+    insUnits: flat ? 6 : insUnitsOf(u), // #5752
   });
   return { dxf, leftOut };
 }

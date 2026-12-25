@@ -14,7 +14,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, leadTo, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, leadTo, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes } from "../lib/sectionReport.js";
 
 // the figure's roles as plain values (the picture is exported as a file, always on white); units keep the project's own colours
 const { ink: INK, context: QUIET, include: PAY, surface: PAPER } = FIG_VALUES.light;
@@ -23,15 +23,21 @@ const HIGH = INK;
 // a label or a line that crosses geology keeps the paper round it
 const HALO = { paintOrder: "stroke", stroke: PAPER, strokeWidth: 3, strokeLinejoin: "round" };
 
+const LISTED = 6; // #5714: results listed in the title block; the rest are counted
+
 // the place for a block of this size in the area with no mark in it, the lowest first and then the nearest to a side; null when there is none
 function freeSpot(marks, { w, h }, area) {
   const xs = [], last = area.x + area.w - w - 8;
   for (let x = area.x + 8; x < last; x += 16) xs.push(x);
   if (last >= area.x + 8) xs.push(last);
   xs.sort((a, b) => Math.min(a - area.x, last - a) - Math.min(b - area.x, last - b));
+  // #5714: the marks sorted by height once, and each band's by x, so a tall section with many marks is not read again at every height
+  const byY = [...marks].sort((a, b) => a[1] - b[1]);
+  const from = (n, at, over) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (over(at(m))) hi = m; else lo = m + 1; } return lo; };
   for (let y = area.y + area.h - h - 8; y >= area.y; y -= 16) {
-    const band = marks.filter((p) => p[1] > y - 4 && p[1] < y + h + 4);
-    const x = xs.find((v) => !band.some((p) => p[0] > v - 4 && p[0] < v + w + 4));
+    const a = from(byY.length, (i) => byY[i][1], (v) => v > y - 4), b = from(byY.length, (i) => byY[i][1], (v) => v >= y + h + 4);
+    const band = Float64Array.from({ length: b - a }, (_, i) => byY[a + i][0]).sort();
+    const x = xs.find((v) => { const i = from(band.length, (k) => band[k], (at) => at > v - 4); return !(band[i] < v + w + 4); });
     if (x != null) return { x, y };
   }
   return null;
@@ -90,6 +96,10 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const facts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
   const heading = (project?.name || title || tr("Cross-section")).slice(0, 60), looking = tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) });
   const dilutionText = best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }) : "";
+  // TASKS.csv #5714 — results with no box are listed in the block: about how many, for its height (the boxes are placed after it)
+  const cap = labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
+  const unboxed = cap > 0 ? Math.max(0, best.length - Math.min(cap, holes.length > 8 && data.points?.length ? new Set(best.map((r) => r.hole_id)).size : best.length)) : 0;
+  const listLine = (r) => `${r.hole_id}: ${tr("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
     const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : kind === "column" ? 176 * textScale : 290 * ts);
@@ -104,7 +114,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     say(heading, 15, 8.4, headW, 16, { bold: true });
     say(looking, 12, 6, headW, 14);
     for (const fact of kind !== "column" ? [facts[0], facts.slice(1).join(" · ")] : facts) say(fact, 10.5, 5.2, headW, 12, { quiet: true });
-    const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / fs(5))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0);
+    const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / fs(5))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0)
+      + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / fs(5))).length : 0);
     const keyH = rows * fs(15);
     if (strip) {
       const bar = { x: 14 + fs(9), y: y - fs(5), len: fs(100) }, notes = { x: 14, y: bar.y + fs(19), width: headW };
@@ -221,19 +232,21 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     return { ...r, key: `box:${r.hole_id}|${r.from}`, paths: inside(r), highs: r.including.flatMap(inside), mid: h.at(((r.shownFrom ?? r.from) + (r.shownTo ?? r.to)) / 2) };
   }).filter((r) => inFrame(r.mid));
   const picked = crowded ? spreadTies(bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i) /* one a hole */, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
-  const wanted = picked.map((r) => {
+  // #5714: at print size (brief) a box is its shortest form: metres @ grade, from, each richer part on one line
+  const wantedOf = (r, brief) => {
     const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
-    const lines = crowded ? [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, 1).map((i) => tr("including {v}", { v: i.text }))]
-      : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
+    const short = (n) => [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, n).map((i) => (brief ? tr("incl. {v}", { v: i.text }) : tr("including {v}", { v: i.text })))];
+    const lines = brief ? short(crowded ? 1 : 2) : crowded ? short(1) : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
     // #5701 — the same text with each result over two lines, for placeBoxes to take where the one-line box has no good place
     const over = (i, first) => [first, tr("from {m}", { m: `${i.from.toFixed(2)} m` })];
-    const two = crowded ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, tr("including {v}", { v: i.text })))];
+    const two = crowded || brief ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, tr("including {v}", { v: i.text })))];
     const shape = (ls) => {
       if (r.outside) ls.push(tr("part outside the section")); // #5691
       return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l) => l.length)]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls };
     };
     return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id };
-  });
+  };
+  const wanted = picked.map((r) => wantedOf(r, printing));
 
   // TASKS.csv #5670 — filled geology: drawn contacts, closed outlines, model solids where cut
   const lz = (c) => c.points.map((p) => [along(p.x, p.y), p.z]);
@@ -266,7 +279,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     ...placedNames.map((n) => { const w = n.id.length * fs(8) + 2, a = (n.ang * Math.PI) / 180, bw = Math.abs(w * Math.cos(a)) + Math.abs(fs(13) * Math.sin(a)), bh = Math.abs(w * Math.sin(a)) + Math.abs(fs(13) * Math.cos(a)); return { key: `n${n.id}`, x: n.x - bw / 2, y: n.y - fs(6) - bh / 2, w: bw * snug, h: bh * snug }; }),
     ...drawn.filter(depthClear).map((h) => { const p = depthAt(h), w = fs(40); return { key: `d${h.id}`, x: p.x - w / 2, y: p.y - fs(10), w, h: fs(13) }; }),
   ]).map((r) => r.key));
-  const unnamed = placedNames.filter((n) => !written.has(`n${n.id}`)).length;
+  // #5714: what is not written for lack of room is counted: hole names, and end depths
+  const unwritten = placedNames.filter((n) => !written.has(`n${n.id}`)).length + drawn.filter((h) => inFrame(h.pts[h.pts.length - 1]) && !written.has(`d${h.id}`)).length;
   const depthPts = drawn.filter((h) => written.has(`d${h.id}`)).flatMap((h) => { const p = depthAt(h); return [-18, -9, 0, 9, 18].flatMap((dx) => [[p.x + fs(dx), p.y - fs(9)], [p.x + fs(dx), p.y]]); });
 
   const bodyPts = outlines.flatMap((c) => insidePoints(c.points.map(P)));
@@ -275,13 +289,6 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const names2 = shapes.map((n) => { const spot = nameSpot(n.rings, String(n.unit).length * fs(9.4) + fs(16), fs(23), [...inked, ...covered, ...depthPts, ...(n.rings.length === 1 && outlines.some((c) => c.id === n.key) ? [] : bodyPts)]); return spot && { key: n.key, unit: n.unit, ...spot }; }).filter((n) => n && inFrame([n.x, n.y]));
   const taken = [...bars.flatMap((r) => r.paths.flatMap((p) => densify(p, 6))), ...drawn.flatMap((h) => densify(h.pts)), ...planned.flatMap((h) => densify(h.pts))];
   const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
-  // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
-  const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
-  let form = place === "section" ? onBlock : blockForm(aside ? "column" : "strip");
-  const dx = place === "left" ? form.w + 10 : 0; let dy = place === "above" ? form.h + 10 : 0;
-  const home = corner || { below: { x: frame.x, y: frame.y + frame.h + 10 }, above: { x: frame.x, y: 8 }, left: { x: PAD, y: frame.y }, right: { x: W - PAD + 10, y: frame.y } }[place];
-  const blockKey = onSection ? "titleblock" : `titleblock-${where}`; // #5704: a drag belongs to the place it was made in
-  const bpos = { x: home.x + offsetOf(blockKey)[0], y: home.y + offsetOf(blockKey)[1] };
   // TASKS.csv #5701 — no box on a collar, a written end depth or an elevation mark
   const keepClear = [
     ...pads.map((p) => ({ x: p.x - 9, y: p.y - 9, w: 18, h: 18 })),
@@ -289,26 +296,76 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     ...zMarks.flatMap((m) => [frame.x, frame.x + frame.w - fs(46)].map((x) => ({ x, y: m.y - fs(17), w: fs(46), h: fs(19) }))),
   ];
   const nameLines = placedNames.filter((n) => !n.collar && written.has(`n${n.id}`)).flatMap((n) => { const a = (n.ang * Math.PI) / 180, half = (n.id.length * fs(8)) / 2, mx = n.x + Math.sin(a) * fs(10), my = n.y - Math.cos(a) * fs(10); return densify([[mx - Math.cos(a) * half, my - Math.sin(a) * half], [mx + Math.cos(a) * half, my + Math.sin(a) * half]], 6); }); // #5701: covered as little as the holes
-  const spots = crowded ? gridBoxes(wanted, { x: frame.x + side, width: frame.w - 2 * side, top: frame.y + fs(22), rowH, rows: rowsN })
-    : placeBoxes(wanted, { frame: { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) }, avoid: [...block, ...keepClear, ...placedNames.filter((n) => n.collar && written.has(`n${n.id}`)).map((n) => ({ x: n.x - n.id.length * fs(4.5), y: n.y - fs(16), w: n.id.length * fs(9), h: fs(14) })), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))], taken: [...taken, ...nameLines, ...pads.flatMap((p) => [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].map(([dx, dy]) => [p.x + dx, p.y + dy])), ...densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6)], bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))] });
-  const omitted = bars.length - spots.size;
-  const dragProps = (key) => (onMoveLabel && !printing ? {
+  const room1 = { x: frame.x + side, y: frame.y + fs(22), w: frame.w - 2 * side, h: frame.h - fs(22) };
+  const around = {
+    avoid: [...block, ...keepClear, ...placedNames.filter((n) => n.collar && written.has(`n${n.id}`)).map((n) => ({ x: n.x - n.id.length * fs(4.5), y: n.y - fs(16), w: n.id.length * fs(9), h: fs(14) })), ...names2.map((n) => ({ x: n.x - n.tw / 2, y: n.y - n.th / 2, w: n.tw, h: n.th }))],
+    taken: [...taken, ...nameLines, ...pads.flatMap((p) => [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].map(([dx, dy]) => [p.x + dx, p.y + dy])), ...densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6)],
+    bodies: [...outlines.map((c) => c.points.map(P)), ...solids.flatMap((s) => s.rings.map((r) => r.map(([l, zz]) => [sx(l), sz(zz)])))],
+  };
+  // TASKS.csv #5714 — never covered: a hole's name (its whole letters), an intercept; the end depths are in keepClear
+  const marks = [
+    ...placedNames.filter((n) => written.has(`n${n.id}`)).flatMap((n) => {
+      const a = (n.ang * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a), half = (n.id.length * fs(8)) / 2, out = [];
+      for (let u = -half; u <= half; u += 4) for (let v = -fs(16); v <= -fs(3); v += 4) out.push([n.x + u * c - v * sn, n.y + u * sn + v * c]);
+      return out;
+    }),
+    ...bars.flatMap((r) => r.paths.flatMap((p) => densify(p, 3))),
+  ];
+  // the grid of a crowded section: as many rows as take them all; those past the sky (none where Top is typed) go above the section
+  const grid = (items, rows, up = 0) => gridBoxes(items, { x: room1.x, width: room1.w, top: room1.y - up, rowH, rows });
+  const rowsFor = () => {
+    const bw = arrMax(wanted.map((b) => b.w));
+    let rows = Math.max(1, rowsN);
+    while (rows < wanted.length && Math.max(1, Math.floor((room1.w + Math.max(8, (rows - 1) * 9 + 5)) / (bw + Math.max(8, (rows - 1) * 9 + 5)))) * rows < wanted.length) rows++;
+    return rows;
+  };
+  const sky = Number.isFinite(section.zTop) ? 0 : rowsN;
+  const spots = !wanted.length ? new Map() : crowded
+    ? grid(wanted, rowsFor(), rowsFor() > sky ? (rowsFor() - sky) * rowH + (sky ? 0 : fs(22)) : 0)
+    : roomBoxes(wanted, { frame: room1, ...around, avoid: [...around.avoid, ...[frame.x, frame.x + frame.w - fs(40)].map((x) => ({ x, y: frame.y, w: fs(40), h: fs(20) }))], lines: [...drawn.map((h) => [h.id, h.pts]), ...planned.map((h) => [h.name, h.pts])], marks, lift: fs(22), tall: frame.h > frame.w });
+  // TASKS.csv #5714 — a box placed by hand stays where it was: its offset is from the place placeBoxes gave it on the section
+  let classicSpots = null, classicItems = null;
+  const classic = () => {
+    if (!classicSpots) {
+      const then = (r) => ({ ...r, text: r.was });
+      classicItems = picked.map((r) => wantedOf({ ...then(r), including: r.including.map(then) }, false));
+      classicSpots = crowded ? gridBoxes(classicItems, { x: room1.x, width: room1.w, top: room1.y, rowH, rows: rowsN }) : placeBoxes(classicItems, { frame: room1, ...around });
+    }
+    return classicSpots;
+  };
+  const byHand = (key) => !!(drag?.key === key || labels?.offsets?.[key]);
+  const spotOf = (key) => (byHand(key) && classic().get(key)) || spots.get(key);
+  const shown = wanted.filter((b) => spotOf(b.key));
+  // the boxes may reach past the section: the figure grows by that much, the section itself unmoved and at the same scale
+  const reach = shown.map((b) => { const at = spotOf(b.key), f = (at.two && b.two) || b, [ox, oy] = labels?.offsets?.[b.key] || [0, 0]; return { x: at.x + ox, y: at.y + oy, w: f.w, h: f.h }; }); // a drag under way does not resize the figure
+  const past = (by) => Math.ceil(arrMax(reach.map((r) => (by(r) > 0 ? by(r) + 6 : 0)).concat(0)));
+  const bandT = past((r) => frame.y - r.y), bandL = past((r) => frame.x - r.x), bandR = past((r) => r.x + r.w - frame.x - frame.w);
+  const boxed = new Set(shown.map((b) => b.key));
+  const left = bars.filter((r) => !boxed.has(r.key)), listed = cap > 0 ? left.slice(0, LISTED) : [], omitted = left.length - listed.length;
+  // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
+  const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
+  let form = place === "section" ? onBlock : blockForm(aside ? "column" : "strip");
+  const dx = (place === "left" ? form.w + 10 : 0) + bandL; let dy = (place === "above" ? form.h + 10 : 0) + bandT;
+  const home = corner ? { x: corner.x + bandL, y: corner.y + bandT } : { below: { x: frame.x + bandL, y: frame.y + frame.h + 10 + bandT }, above: { x: frame.x + bandL, y: 8 }, left: { x: PAD, y: frame.y + bandT }, right: { x: W - PAD + 10 + bandL + bandR, y: frame.y + bandT } }[place];
+  const blockKey = onSection ? "titleblock" : `titleblock-${where}`; // #5704: a drag belongs to the place it was made in
+  const bpos = { x: home.x + offsetOf(blockKey)[0], y: home.y + offsetOf(blockKey)[1] };
+  const dragProps = (key, start = () => offsetOf(key)) => (onMoveLabel && !printing ? {
     style: { cursor: "move", touchAction: "none" },
-    onPointerDown: (e) => { e.preventDefault(); /* #5701 — or the drag selects the text of the boxes it passes */ const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: offsetOf(key) }; },
+    onPointerDown: (e) => { e.preventDefault(); /* #5701 — or the drag selects the text of the boxes it passes */ const m = e.currentTarget.ownerSVGElement.getScreenCTM(); if (!m) return; e.currentTarget.setPointerCapture(e.pointerId); dragRef.current = { x: e.clientX, y: e.clientY, k: m.a || 1, from: start() }; },
     onPointerMove: (e) => { const d = dragRef.current; if (d) setDrag({ key, off: [d.from[0] + (e.clientX - d.x) / d.k, d.from[1] + (e.clientY - d.y) / d.k] }); },
     onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
   const barT = form.bar.len / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
-  const notes = [dilutionText, [omitted > 0 && tr("{n} more not boxed", { n: omitted }), unnamed > 0 && (unnamed === 1 ? tr("1 hole name not written") : tr("{n} hole names not written", { n: unnamed }))].filter(Boolean).join(" · ")].filter(Boolean)
+  const notes = [dilutionText, ...listed.map(listLine), [omitted > 0 && tr("+{n} more", { n: omitted }), unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
     .flatMap((t) => wrapText(t, Math.floor(form.notes.width / fs(5))));
   if (form.kind === "strip") {
     const left = form.notes.y + Math.max(0, notes.length - 1) * fs(12) + fs(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * fs(15) + fs(8);
     const h = Math.round(Math.max(left, keyEnd) + creditH);
-    if (place === "above") dy = h + 10;
+    if (place === "above") dy = h + 10 + bandT;
     form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
-  }
-  const width = W + (aside ? form.w + 10 : 0);
-  const H = dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0);
+  } else if (listed.length) form = { ...form, h: Math.max(form.h, Math.round(form.notes.y + (notes.length - 1) * fs(12) + fs(13) + creditH)) }; // #5714: a longer list than reckoned
+  const width = W + (aside ? form.w + 10 : 0) + bandL + bandR;
+  const H = Math.max(dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0), home.y + form.h + 8);
   const clip = `sectionReport${uid}`;
 
   const keyMark = (kind, x, y, color) => {
@@ -330,8 +387,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       {clipGround && <polygon data-ground="" points={clipGround} fill={PAPER} />}
       {top.marks.filter((m) => sx(m.l) > frame.x + fs(50) && sx(m.l) < frame.x + frame.w - fs(50)).map((m) => (
         <g key={m.value}>
-          <line x1={sx(m.l)} y1={4} x2={sx(m.l)} y2={4 + fs(12)} stroke={INK} strokeWidth="1.2" />
-          <text x={sx(m.l)} y={4 + fs(28)} textAnchor="middle" fontSize={fs(13)} fill={INK}>{`${num(m.value)} ${unit}${top.axis}`}</text>
+          <line x1={sx(m.l)} y1={4 - bandT} x2={sx(m.l)} y2={4 + fs(12) - bandT} stroke={INK} strokeWidth="1.2" />
+          <text x={sx(m.l)} y={4 + fs(28) - bandT} textAnchor="middle" fontSize={fs(13)} fill={INK}>{`${num(m.value)} ${unit}${top.axis}`}</text>
         </g>
       ))}
       <g clipPath={`url(#${clip})`}>
@@ -386,11 +443,13 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           {r.highs.map((p, i) => <g key={i} fill="none"><polyline points={str(p)} stroke={PAPER} strokeWidth="15" /><polyline points={str(p)} stroke={HIGH} strokeWidth="12" /></g>)}
         </g>
       ))}
-      {wanted.filter((b) => spots.has(b.key)).map((b) => {
-        const at = spots.get(b.key), form = at.two ? b.two : b, [dx, dy] = offsetOf(b.key), x = at.x + dx, y = at.y + dy;
+      {shown.map((b) => {
+        const at = spotOf(b.key), form = (at.two && b.two) || b, [dx, dy] = offsetOf(b.key), x = at.x + dx, y = at.y + dy;
+        // #5714: a first drag is kept as an offset from the place a hand-placed box is measured from, so it does not jump
+        const from = () => { const c = !byHand(b.key) && classic().get(b.key); return c ? [at.x - c.x, at.y - c.y] : offsetOf(b.key); };
         const [lx, ly] = at.via ? [x + form.w / 2 > b.x ? x : x + form.w, dx || dy ? Math.max(y + 6, Math.min(y + form.h - 6, b.y)) : at.lead[1]] : leadTo({ x, y, w: form.w, h: form.h }, b.x, b.y);
         return (
-          <g key={b.key} data-result-box="" {...dragProps(b.key)}>
+          <g key={b.key} data-result-box="" {...dragProps(b.key, from)}>
             {at.via && !dx && !dy ? <polyline points={str([at.lead, ...at.via, [b.x, b.y]])} fill="none" stroke={QUIET} strokeWidth="1" />
               : <line x1={lx} y1={ly} x2={b.x} y2={b.y} stroke={QUIET} strokeWidth="1" />}
             <circle cx={b.x} cy={b.y} r="2.6" fill={INK} />

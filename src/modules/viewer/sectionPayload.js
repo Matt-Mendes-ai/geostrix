@@ -22,7 +22,6 @@ import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
 import { distToSegment } from "../../lib/sectionCorridor.js";
 import { selectSectionTraces } from "../../lib/sectionHoles.js"; // TASKS.csv #5210
-import * as THREE from "three";
 import { findOnTrace } from "../../lib/viewer/modelHelpers.js";
 import { ABOVE_TOPS, notModelledText, notModelledShort } from "../../lib/aboveTops.js";
 import { notice, asFailure } from "../../lib/notices.js";
@@ -193,7 +192,7 @@ export function makeSectionPayload(c) {
         // tubes hidden, only the wide-form fields drawn as bars) still shows its bars here (TASKS.csv #4008: the section read "0 intervals" and drew none)
         mnlgy: { rows: layers.mnlgy, chosen: layerStyles?.mnlgy?.bars, on: mnOn, codeColour: (v) => effectiveColor("mnlgy", v) },
         custom: { layers: barLanes(customLayers, customVisible, layerStyles), styles: layerStyles }, // #4008 — shown in 3D, as the 3D view's lanes after the minerals
-        assay: { on: !!layerStyles?.assay?.bars && points.some((p) => p.assay), rows: assays, syms: assayDisplayElements, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), hue: (s) => assayHue(s, assayElements), shown: (s) => assayShownUnit(assays, s, assayElements?.find((e) => e.symbol === s)?.unit, project?.displayUnits) /* #5679 */ } });
+        assay: { on: !!layerStyles?.assay?.bars && points.some((p) => p.assay), rows: assays, syms: assayDisplayElements, units: Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit])), hue: (s) => assayHue(s, assayElements), classed: (s) => !!assayStyle?.[s]?.breaks?.length /* #5719 */, shown: (s) => assayShownUnit(assays, s, assayElements?.find((e) => e.symbol === s)?.unit, project?.displayUnits) /* #5679 */ } });
     })();
     if (barSets.assayLanes) { assayWhole = assayWhole.filter((pt) => barSets.assayLanes[pt.assay.sym]); const looked = withAssayBarLook(points, barSets.assayLanes); points.length = 0; points.push(...looked); }
 
@@ -311,7 +310,7 @@ export function makeSectionPayload(c) {
 
     const modelBackdrop = modelBackdropFor(a, b, secId, showTerrain, corridor); // #759
     if (modelBackdrop) modelBackdrop.legend.forEach((it) => legendItems.push(it));
-    const assayLegend = barSets.assayLanes ? [] /* #4002 — bars in the elements' hues: their scale is keyed instead */ : assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements, assayStyle, displayUnits: project?.displayUnits }); // #3236 // #1475 — the section window keys the grades it draws
+    const assayLegend = /* #5719: bars take the class colours, so the classes are keyed beside their scale */ assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements: barSets.assayLanes ? assayDisplayElements.filter((s) => assayStyle?.[s]?.breaks?.length) : assayDisplayElements, assayStyle, displayUnits: project?.displayUnits }); // #3236 // #1475 — the section window keys the grades it draws
     const scatter = corridorScatter({ geophysPts: layerVisible.geophys_pts ? layers.geophys_pts : null, geophysStyle: { stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax, surveys: geophysSurveys /* #1587 */ }, samples: layerVisible.surface_samples ? placedSurfaceSamples : null }, a, b, corridor); // #1807
     // TASKS.csv #5302 — with Compare open, the section twice (SectionWindow draws A above B): each side's modelled units from its solved block,
     // its own surfaces and block models; what the two share is on both
@@ -333,7 +332,7 @@ export function makeSectionPayload(c) {
 // TASKS.csv #756 / #2906 — the last model's unit at each logged litho interval, as a custom layer (the Result block's Modelled layer). TASKS.csv #5301 —
 // moved here from ViewerModule.jsx as it was, for the startup size; c: the viewer's state, refs and helpers.
 export async function addModelledLayerWith(c) {
-  const { lastLithBlock, unitLayers, tracesRef, sceneToApi, lithUnitColor, setNotices, collars, layers, assays, layerGroupsRef, sceneRef, setCustomLayers } = c;
+  const { lastLithBlock, unitLayers, tracesRef, sceneToApi, lithUnitColor, setNotices, collars, layers, assays, setCustomLayers } = c;
   const lb = lastLithBlock; if (!lb) return;
   const none = notModelledShort(lb); // #5498
   // TASKS.csv #756 — the units GemPy evaluated exactly at each interval's midpoint, when the run asked for them
@@ -355,9 +354,6 @@ export async function addModelledLayerWith(c) {
   });
   if (!rows.length) { setNotices((p) => [...p, collars.length ? asFailure(notice("No logged litho intervals fall inside the last model's box.")) : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
   const id = `custom_${Date.now()}`;
-  const group = new THREE.Group(); group.name = id;
-  layerGroupsRef.current[id] = group;
-  sceneRef.current.getObjectByName("root").add(group);
-  setCustomLayers((p) => [...p, { id, name: `Modelled: ${lb.title} (${lb.when})`, rows, group }]);
+  setCustomLayers((p) => [...p, { id, name: `Modelled: ${lb.title} (${lb.when})`, rows }]); // its 3D group is made by the view's sync (#5718)
   setNotices((p) => [...p, notice("Added \"Modelled: {title}\" — the model's unit at {rows} logged litho intervals (their midpoints). Open a hole's strip log to see it beside the logged litho.", { title: lb.title, rows: rows.length.toLocaleString() })]);
 }

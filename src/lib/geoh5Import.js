@@ -7,6 +7,7 @@ import { t as tr } from "./i18n.js";
 import { isElementColumn } from "./geochemColumns.js"; // TASKS.csv #3480
 import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { headerUnit } from "./assayCells.js"; // TASKS.csv #5688
+import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
 
 export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   const ws = await parseGeoh5(arrayBuffer);
@@ -17,7 +18,7 @@ export async function geoh5ToProjectObjects(arrayBuffer, maxCells, opts = {}) {
   res.notes.push(tr("A geoh5 file carries no coordinate system: the project's is taken."));
   // TASKS.csv #1993 step 1b — the drillholes as plain tables, for the 3D View's own import (its queue, its mapping dialogs and checks)
   const holes = ws.elements.filter((e) => e.kind === "drillhole");
-  return { ...res, version: ws.version, drillholes: holes.length, surveyStations: holes.reduce((n, h) => n + (h.surveys?.length || 0), 0), drillholeTables: holes.length ? drillholeTables(holes, opts.baseName || "geoh5") : [] };
+  return { ...res, version: ws.version, drillholes: holes.length, surveyStations: holes.reduce((n, h) => n + (h.surveys?.length || 0), 0), drillholeTables: holes.length ? drillholeTables(holes, opts.baseName || "geoh5", ws.fromGeoStrix) : [] };
 }
 
 // CSV text (a comma, a quote or a line break in a cell is quoted; a blank / NaN is empty)
@@ -27,15 +28,17 @@ const safeName = (s) => String(s).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|
 // TASKS.csv #1993 step 1b — the holes -> [{ name, text }]: <base>_collars.csv (hole_id, x, y, z, azimuth, dip, depth), <base>_surveys.csv, one table of the
 // numeric interval values (an assay or numeric-log table), one per text / code interval entry (a lithology, alteration ... log, named after it so the
 // import guesses its layer), one of the point values. Dips are written as the file has them (negative down): the import's sign check reads the convention.
-export function drillholeTables(holes, base = "geoh5") {
+export function drillholeTables(holes, base = "geoh5", own = false) {
   const b = safeName(base), out = [];
+  // #5739 — a file GeoStrix wrote states its dip convention, as our tables do
+  const markHead = own ? [DIP_MARK_COL] : [], mark = own ? [DIP_MARK] : [];
   const depthOf = (h) => [h.endOfHole, ...(h.surveys || []).map((s) => s[0]), ...(h.intervals?.to || []), ...(h.points?.depth || [])].filter(Number.isFinite).reduce((m, v) => (v > m ? v : m), -Infinity); // End of hole, else the deepest station, interval or reading
-  out.push({ name: `${b}_collars.csv`, text: csv(["hole_id", "x", "y", "z", "azimuth", "dip", "depth"], holes.map((h) => {
+  out.push({ name: `${b}_collars.csv`, text: csv(["hole_id", "x", "y", "z", "azimuth", "dip", "depth", ...markHead], holes.map((h) => {
     const s0 = h.surveys?.[0];
-    return [h.name, h.collar[0], h.collar[1], h.collar[2], Number.isFinite(h.azimuth) ? h.azimuth : s0?.[1], Number.isFinite(h.dip) ? h.dip : s0?.[2], Number.isFinite(depthOf(h)) ? depthOf(h) : ""];
+    return [h.name, h.collar[0], h.collar[1], h.collar[2], Number.isFinite(h.azimuth) ? h.azimuth : s0?.[1], Number.isFinite(h.dip) ? h.dip : s0?.[2], Number.isFinite(depthOf(h)) ? depthOf(h) : "", ...mark];
   })) });
-  const st = holes.flatMap((h) => (h.surveys || []).map((s) => [h.name, s[0], s[1], s[2]]));
-  if (st.length) out.push({ name: `${b}_surveys.csv`, text: csv(["hole_id", "depth", "azimuth", "dip"], st) });
+  const st = holes.flatMap((h) => (h.surveys || []).map((s) => [h.name, s[0], s[1], s[2], ...mark]));
+  if (st.length) out.push({ name: `${b}_surveys.csv`, text: csv(["hole_id", "depth", "azimuth", "dip", ...markHead], st) });
   const kinds = (sec, numeric) => { const names = new Set(); for (const h of holes) for (const [k, v] of Object.entries(h[sec]?.columns || {})) if ((v instanceof Float64Array) === numeric) names.add(k); return [...names]; };
   // TASKS.csv #1993 step 1b — interval sets: one table per FROM / TO set when a hole has more than one (named by its first data names), the code columns
   // apart so the import guesses their layer; one set: <base>_interval_values.csv and a table per code column, as before

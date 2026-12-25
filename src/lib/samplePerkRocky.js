@@ -11,6 +11,7 @@ import { parseDEMFiles } from "./raster.js";
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
 import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
+import { SAMPLE_CREDITS } from "./sampleCreditLines.js"; // TASKS.csv #5706 — one source
 
 export const PERK_EPSG = 26910; // NAD83 / UTM zone 10N, the mapping's own grid
 // base name, the attribute to colour by, shown at start
@@ -26,7 +27,7 @@ export const PERK_TERRAIN = "terrain_copernicus_glo30.tif";
 export const PERK_FILES = [...[...PERK_LAYERS.map((l) => l.base), PERK_POINTS].flatMap((b) => ["TAB", "MAP", "ID", "DAT"].map((e) => `${b}.${e}`)), PERK_TERRAIN];
 
 // readFile(name) -> File; store: { addMapLayer, addSurfaceStructureSet, addTerrain }. Returns notices.
-export const PERK_CREDIT = "Mapping: BC Geological Survey, ARIS assessment report 42317. Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."; // #5712
+export const PERK_CREDIT = SAMPLE_CREDITS.perk; // #5712
 
 // store also: setProjectDataCredit
 export async function loadPerkRocky(readFile, { addMapLayer, addSurfaceStructureSet, addTerrain, setProjectDataCredit }, { projectEpsg = PERK_EPSG } = {}) {

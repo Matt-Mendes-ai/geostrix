@@ -3,6 +3,7 @@
 // at the project's 98th percentile). Same choices, colours and scale as the 3D view, so a bar reads the same in both; nothing when the 3D view
 // draws no bars. Pure: sectionPayload.js calls it, SectionWindow's SectionSVG draws the result and its key lists keyRows.
 import { MAX_BARS, mineralBars, assayBarScale, mineralBarColour } from "./traceBarsData.js";
+import { holeIvKey } from "./depthKey.js"; // TASKS.csv #5745
 import { customBars, customBarColour } from "./customBars.js"; // TASKS.csv #4008
 
 const fmt = (v) => String(+Number(v).toPrecision(3));
@@ -41,9 +42,9 @@ export function sectionBarSets({ holeIds, clip = null, mnlgy = null, assay = nul
   if (assay?.on && assay.syms?.length) {
     const scale = assayBarScale(assay.rows, assay.syms, assay.units || {});
     if (scale.length) {
-      assayLanes = Object.fromEntries(scale.map((s, lane) => [s.id, { lane, colour: assay.hue(s.id), full: s.full, unit: s.unit }]));
+      assayLanes = Object.fromEntries(scale.map((s, lane) => [s.id, { lane, colour: assay.classed?.(s.id) ? null /* #5719: the point's class colour */ : assay.hue(s.id), full: s.full, unit: s.unit }]));
       // the key in the unit the classes are said in (#5679); the lanes keep the stored scale the bars are drawn from
-      for (const s of scale) { const u = assay.shown?.(s.id); keyRows.push([`Assay bars: ${s.label} ${scaleText(u ? { full: u.conv(s.full), unit: u.unit } : s)}`, assayLanes[s.id].colour]); }
+      for (const s of scale) { const u = assay.shown?.(s.id); keyRows.push([`Assay bars: ${s.label} ${scaleText(u ? { full: u.conv(s.full), unit: u.unit } : s)}`, assayLanes[s.id].colour || "#6b7280"]); }
     }
   }
   return { mineralBars: mineral, assayLanes, keyRows };
@@ -52,20 +53,20 @@ export function sectionBarSets({ holeIds, clip = null, mnlgy = null, assay = nul
 // TASKS.csv #4008 — the intervals a section draws: the tubes plus the intervals that carry bars and no tube (a Mineralization layer with every
 // code off draws bars only). Distinct (hole, from, to), so a tube and its bars count once. -> number
 export function drawnIntervalCount(intervals, mineralBars) {
-  const key = (r) => `${r.hole_id}|${r.from}|${r.to}`, seen = new Set((intervals || []).map(key));
+  const seen = new Set((intervals || []).map(holeIvKey));
   let n = (intervals || []).length;
-  for (const b of mineralBars?.bars || []) { const k = key(b); if (!seen.has(k)) { seen.add(k); n++; } }
+  for (const b of mineralBars?.bars || []) { const k = holeIvKey(b); if (!seen.has(k)) { seen.add(k); n++; } }
   return n;
 }
 
 // the section's assay points (buildSectionPayload's { assay: { sym, value, idx } }) drawn as the 3D view's bars: only the elements with a lane,
-// in that lane, in the element's hue, f = value / full (capped at 1). Other points pass unchanged.
+// in that lane, in its class colour (the element's hue when it has no classes), f = value / full (capped at 1). Other points pass unchanged.
 export function withAssayBarLook(points, assayLanes) {
   if (!assayLanes) return points;
   return points.flatMap((p) => {
     if (!p.assay) return [p];
     const L = assayLanes[p.assay.sym];
     if (!L) return [];
-    return [{ ...p, color: L.colour, assay: { ...p.assay, idx: L.lane, f: Math.min(1, Math.max(0, p.assay.value / L.full)) } }];
+    return [{ ...p, color: L.colour || p.color, assay: { ...p.assay, idx: L.lane, f: Math.min(1, Math.max(0, p.assay.value / L.full)) } }];
   });
 }

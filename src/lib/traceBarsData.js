@@ -55,7 +55,7 @@ export function assayBars(assays, syms, { shown = null, units = {}, max = MAX_BA
     if (shown && !shown(a)) continue;
     const from = Number(a?.from), to = Number(a?.to);
     if (!Number.isFinite(from) || !Number.isFinite(to) || !(to > from)) continue;
-    ids.forEach((s, lane) => { const v = a?.values?.[s]; if (Number.isFinite(v) && v > 0 && full[s] > 0) bars.push({ hole_id: a.hole_id, from, to, lane, f: Math.min(1, v / full[s]) }); });
+    ids.forEach((s, lane) => { const v = a?.values?.[s]; if (Number.isFinite(v) && v > 0 && full[s] > 0) bars.push({ hole_id: a.hole_id, from, to, lane, f: Math.min(1, v / full[s]), v }); }); // v: its class colour (#5719)
   }
   return { bars, scale };
 }

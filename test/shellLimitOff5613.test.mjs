@@ -67,7 +67,7 @@ test("a new estimate is not limited: the tick box is there and unticked, and the
   assert.doesNotMatch(d.resultText(), /outside "Zn shell"/);
   const t = d.resultText(), v = /≥ 1 [^:]*Zn: ([\d.,]+) Mm³ total, ([\d.,]+) Mm³ in shell\./.exec(t);
   assert.ok(v, t); assert.ok(Number(v[1]) > Number(v[2]) && Number(v[2]) > 0, `${v[1]} whole, ${v[2]} inside`);
-  assert.match(t, /\d+% over a hole spacing \([\d.]+ m\) from samples\./); d.close();
+  assert.match(t, /\d+% of the total over a hole spacing \([\d.]+ m\) from samples\./ /* #5726: of what */); d.close();
 });
 
 test("ticked, the estimate is limited, and the result still gives the whole grid's volume with no limit", async () => {
@@ -85,5 +85,14 @@ test("an estimate kept with the limit keeps it on the rerun; one kept without it
 
 test("with no grade shell of the element there is no tick box and no cut-off line, only the share far from the samples", async () => {
   const d = await open(shell({ element: "Cu" })); assert.equal(d.ticked(), null);
-  await d.model(); const t = d.resultText(); assert.doesNotMatch(t, /≥ 1 |grade shell/); assert.match(t, /\d+% over a hole spacing/); d.close();
+  await d.model(); const t = d.resultText(); assert.doesNotMatch(t, /≥ 1 |grade shell/); assert.match(t, /\d+% of blocks over a hole spacing/ /* #5726 */); d.close();
+});
+
+// TASKS.csv #5720
+test("limited to a solid whose own volume is withheld: its blocks are counted, one line says the solid has no volume and why, and the model's record says it", async () => {
+  const d = await open(shell({ volumeWithheld: true, samplesInside: { inside: 3, of: 40 } })); await d.tick();
+  const m = await d.model(); assert.ok(m.cells.length > 0 && m.cells.every(inBox));
+  assert.match(d.resultText(), /Zn shell: no volume\. Misses its samples\./);
+  assert.match(m.params.restrictedToVolume, /block\(s\) outside it dropped; the solid's own volume is withheld: it holds only 3 of the 40 sample points it was built from$/); d.close();
+  const s = await open(shell({})); await s.tick(); const n = await s.model(); assert.doesNotMatch(s.resultText(), /no volume/); assert.doesNotMatch(n.params.restrictedToVolume, /withheld/); s.close();
 });

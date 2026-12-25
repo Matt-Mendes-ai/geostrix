@@ -13,7 +13,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #748 — Simple / Advanced
 import { createPortal } from "react-dom";
 import { X, Ellipsis } from "./icons.js";
-import { clearOverflow, fitByOverflow, hideLastTool, ribbonFitKey, ribbonNeedsFit, shownCount } from "../lib/overflowFit.js"; // TASKS.csv #4074 — the last tools of a group go into its More menu
+import { clearOverflow, fitByOverflow, hideLastTool, labelLines, ribbonFitKey, ribbonNeedsFit, shownCount } from "../lib/overflowFit.js"; // TASKS.csv #4074 — the last tools of a group go into its More menu
 import { t } from "../lib/i18n.js"; // TASKS.csv #786 — every tab's ribbon labels, captions and tooltips translated here
 import { helpIdForPane, openHelp } from "../lib/help.js"; // TASKS.csv #1966 — the "?" of a tool pane
 import { noticeText, noticeLevel } from "../lib/notices.js"; // TASKS.csv #1602
@@ -23,6 +23,13 @@ import { twoTone } from "./ribbonIcons.jsx"; // TASKS.csv #3958 — the ribbon's
 import RibbonMenu from "./RibbonMenu.jsx"; // TASKS.csv #5657 — the More menu's keyboard
 
 export const RibbonSlotContext = createContext(null);
+
+// TASKS.csv #5717 — a name's words for .ge-ribbon-label, broken where it takes two lines. The space stays before the break, so the text reads the
+// same to Find, a screen reader and the More menu (which shows it on one line).
+export const ribbonWords = (text) => {
+  const [a, b] = labelLines(text);
+  return b === undefined ? a : [`${a} `, <br key="br" />, b];
+};
 
 export function Ribbon({ children, show = true, label = "Tools" }) {
   const slot = useContext(RibbonSlotContext);
@@ -50,20 +57,24 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
     const el = innerRef.current;
     if (!el) return;
     const groups = [...el.querySelectorAll(":scope > .ge-ribbon-group")];
-    groups.forEach((g) => { g.removeAttribute("data-compact"); clearOverflow(g.querySelector(":scope > .ge-ribbon-items")); });
+    groups.forEach((g) => { g.removeAttribute("data-compact"); g.removeAttribute("data-two"); g.querySelector(":scope > .ge-ribbon-caption")?.style.removeProperty("min-width"); clearOverflow(g.querySelector(":scope > .ge-ribbon-items")); });
     el.removeAttribute("data-snug"); el.removeAttribute("data-tight"); el.removeAttribute("data-wrap");
     // TASKS.csv #1187, #1293 — narrower labelled buttons before any label is given up: 16 of Geochem's 27 tools were bare icons at 1,424 px
     if (el.scrollWidth > el.clientWidth + 1) el.setAttribute("data-snug", "");
-    // TASKS.csv #4201 (the Kendal review's #4187: at Text size Larger 18 of Geochem's 29 tools were bare icons on a 1,920 px window) — for the people who chose the largest text, the names are not given up: the
-    // tools that do not fit go into their group's More menu first (every tool stays reachable), and a group is only reduced to icons when that was not enough
+    // TASKS.csv #5661 (Matt: "yes to all four"; #4201 did this at Text size Larger only) — the names are not given up: the tools that do not fit go into
+    // their group's More menu first (every tool stays reachable), and a group is only reduced to icons when that was not enough
     const compactGroups = () => {
       for (let i = groups.length - 1; i >= 0 && el.scrollWidth > el.clientWidth + 1; i--) {
         if (getComputedStyle(groups[i]).display === "none") continue; // hidden in Simple mode
         groups[i].setAttribute("data-compact", "");
       }
+      // #5717 — compacting from the end can free more than was needed (three nameless groups beside 45 px of room): names back, first group first
+      for (const g of groups) {
+        if (!g.hasAttribute("data-compact")) continue;
+        g.removeAttribute("data-compact");
+        if (el.scrollWidth > el.clientWidth + 1) g.setAttribute("data-compact", "");
+      }
     };
-    const keepLabels = textSizeNow === "larger";
-    if (!keepLabels) compactGroups();
     // TASKS.csv #1292 — Geochem has 27 tools: icon-only was still 114 px too wide at 1,024 px and ran under the mode toggle.
     // Tighter buttons, then (TASKS.csv #4074) a group's last tools into its More menu, never dropped. The second row this used to try
     // (data-wrap) sat under a band of fixed height, so its tools were cut off at 1,366 px: Jensen on the Geochem ribbon.
@@ -76,7 +87,21 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
         hideLast: (i) => hideLastTool(holders[i]),
       });
     }
-    if (keepLabels && el.scrollWidth > el.clientWidth + 1) compactGroups(); // the last resort at Larger: a group with no More menu
+    if (el.scrollWidth > el.clientWidth + 1) compactGroups(); // the last resort: a group with no More menu, or one tool a group is still too wide
+    // TASKS.csv #5717 — a heading an icon-only group would cut ("Falhas e estrutura") takes a second line, from the height its icons leave free
+    for (const g of groups) {
+      const c = g.hasAttribute("data-compact") && g.querySelector(":scope > .ge-ribbon-caption");
+      if (c && c.scrollHeight > c.clientHeight + 1) g.setAttribute("data-two", "");
+    }
+    // #5717 — a heading still cut (a word wider than its one icon: "Volúmenes") takes the width it needs, only where the band has it
+    const over = () => el.scrollWidth > el.clientWidth + 1;
+    for (const g of groups) {
+      const c = g.hasAttribute("data-compact") && g.querySelector(":scope > .ge-ribbon-caption");
+      if (!c) continue;
+      const cut = () => c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1;
+      for (let w = c.clientWidth + 4; cut() && !over() && w <= 120; w += 4) c.style.minWidth = `${w}px`;
+      if (cut() || over()) c.style.minWidth = "";
+    }
   };
   useLayoutEffect(() => {
     const el = innerRef.current;
@@ -103,7 +128,7 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
           <div className="ge-ribbon-items">
             <button data-btn-own="" type="button" className="ge-ribbon-btn" onClick={() => setMode("advanced")} title={t("Show every tool on this tab (switches to All tools).")}>
               <span className="ge-ribbon-more-count">+{hidden}</span>
-              <span className="ge-ribbon-label">{t("Show all")}</span>{/* #1221 — it switches the mode; "more tools" read as a menu */}
+              <span className="ge-ribbon-label">{ribbonWords(t("Show all"))}</span>{/* #1221 — it switches the mode; "more tools" read as a menu */}
             </button>
           </div>
           <div className="ge-ribbon-caption">{t("Advanced")}</div>
@@ -210,7 +235,7 @@ export function RibbonButton({ icon: Icon, label: label0, title: title0, onClick
         {...info.handlers}
       >
         {Icon && <Icon size={22} strokeWidth={1.7} color={disabled ? undefined : RIBBON_TONES[tone] || tone} aria-hidden="true" {...twoTone(Icon)} />}{/* twoTone: #3958 */}
-        <span className="ge-ribbon-label">{label}</span>
+        <span className="ge-ribbon-label">{ribbonWords(label)}</span>
       </button>
       {body && <span id={info.descId} style={SR_ONLY}>{body}</span>}
       {info.card}

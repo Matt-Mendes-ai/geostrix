@@ -1,6 +1,7 @@
 // TASKS.csv #1083 / #1017 — the rows of the composite and best-intercept CSV reports, moved out of their dialogs
 // (CompositingModal.jsx, BestIntercepts.jsx) so a Node test can check the columns and number formats. Pure: results
 // and settings in, one plain object per CSV row out (toExportCsv in tabular.js writes them).
+import { mm } from "./depthKey.js"; // TASKS.csv #5745
 import { intervalXYZ, outsideTraceNote } from "./desurvey.js";
 import { interceptGradeLength, interceptSampledM } from "./geochem.js"; // TASKS.csv #2475
 
@@ -35,7 +36,7 @@ export function compositeRows(results, { symbol, unit, traces, domainColumn = nu
 // and the number of samples cut beside the uncut grade. concentration: the share of each intercept's metal in its two richest samples (from four samples up).
 export function interceptRows(results, { symbol, unit, loc = () => ({}), trueWidth = null, domain = false, extraSymbols = [], elementUnits = {}, including = null, meq = null, weighted = false, topCut = undefined, concentration = false }) {
   return results.map((r) => ({
-    hole_id: r.hole_id, from: r.from, to: r.to, length_m: r.length.toFixed(2),
+    hole_id: r.hole_id, from: mm(r.from), to: mm(r.to) /* #5745 */, length_m: r.length.toFixed(2),
     ...loc(r),
     ...(trueWidth ? {
       true_width_m: r.tw ? r.tw.trueWidth.toFixed(2) : "—", // TASKS.csv #5563 — no width is said, not left blank

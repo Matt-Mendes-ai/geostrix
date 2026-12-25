@@ -87,7 +87,7 @@ test("a closed isosurface cut: the segments join into one closed line", () => {
 
 test("wiring: the plan's layer chip lists the models and surfaces, and the component adds the boundary or the raster", () => {
   const m = readFileSync(new URL("../src/components/MapsPlanView.jsx", import.meta.url), "utf8");
-  assert.match(m, /<PlanModelsList \/>/); assert.match(m, /voxelModels\.length > 0 \|\| generatedSurfaces\.length > 0\) && \( \/\* TASKS\.csv #3463/);
+  assert.match(m, /<PlanModelsList \/>/); assert.match(m, /voxelModels\.length > 0 \|\| generatedSurfaces\.length > 0 \|\| surveys\.length > 0;[\s\S]*\{hasLayers && \( \/\* TASKS\.csv #3463/);
   const c = readFileSync(new URL("../src/components/PlanModelsList.jsx", import.meta.url), "utf8");
   assert.match(c, /addBoundary\(b\)/); assert.match(c, /addRaster\(\{/); assert.match(c, /Level slice to Maps/);
 });

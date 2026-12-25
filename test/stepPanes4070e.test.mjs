@@ -57,9 +57,10 @@ test("the layer menu: the six exports are one closed Export group, Inspect / edi
   assert.match(g, /useState\(false\)/, "closed until asked for");
 });
 
-test("the empty card: the first sample and the shared empty-state button are the gold primary, the other samples the white secondary; no own blue", () => {
+test("the start screen and the empty cards: the gold primary is the role class (#5706: New project; the sample's button is plain); no own blue", () => {
   const s = read("src/modules/viewer/SampleList.jsx"), e = read("src/components/EmptyState.jsx"); // #4094: the table's one gold button opens the selected sample
-  assert.match(s, /className="gs-btn gs-btn--primary" data-sample-open=""/);
+  assert.match(s, /className="gs-btn" data-sample-open=""/);
+  assert.match(read("src/modules/viewer/EmptyViewerBody.jsx"), /className="gs-btn gs-btn--primary gs-start-new" data-start-open=""/);
   assert.doesNotMatch(s + e, /2f6f9f|2a6291/);
   assert.match(e, /<button className="gs-btn gs-btn--primary" onClick=\{onAction\}/);
 });

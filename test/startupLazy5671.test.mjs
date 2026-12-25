@@ -37,7 +37,7 @@ test("#5671 every caller of the viewer's domain helpers hands them pointInDomain
   assert.match(v, /const filterRowsByDomain = \(rows, traces, getDepth, pointInDomain, domainIdOverride\) => \{/);
   const calls = [...runs.matchAll(/= filterRowsByDomain\(([^\n]*)\);/g)].map((m) => m[1]);
   assert.equal(calls.length, 2); for (const c of calls) assert.match(c, /, pointInDomain$/);
-  assert.match(read("../src/modules/viewer/ModellingModelPart.jsx"), /countCollarsInDomain\(d, pointInDomain\)/);
+  assert.match(read("../src/modules/viewer/ModelCardParts.jsx"), /countCollarsInDomain\(d, pointInDomain\)/);
   assert.match(read("../src/components/StereonetModal.jsx"), /return domainFilter\([^\n]*, domainId, pointInDomain\);/);
-  for (const f of ["modules/viewer/modellingRuns.js", "modules/viewer/ModellingModelPart.jsx", "components/StereonetModal.jsx"]) assert.match(read(`../src/${f}`), /import \{ pointInDomain \} from "[^"]*viewer\/faultSide\.js";/, f);
+  for (const f of ["modules/viewer/modellingRuns.js", "modules/viewer/ModelCardParts.jsx", "components/StereonetModal.jsx"]) assert.match(read(`../src/${f}`), /import \{ pointInDomain \} from "[^"]*viewer\/faultSide\.js";/, f);
 });

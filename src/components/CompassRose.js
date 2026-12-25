@@ -17,7 +17,7 @@ function drawWhenFontReady(px, draw, weight) {
 // TASKS.csv #4072 — Matt's option B, "bezel ring": a white disc with a dark ring, 8 grey ticks at the cardinal and intercardinal points,
 // a gold north marker outside the ring, N inside the ring and E / S / W smaller in grey; no grey square behind it (navScene has no
 // background, and renderEachFrame draws over the 3D view as the axis gizmo does). The whole bezel turns with the camera, as before.
-const BEZEL = { disc: 0xffffff, ring: 0x3a4454, tick: 0x9aa5b3, north: 0xe2a63c };
+const BEZEL = { disc: 0xffffff, ring: 0xc3cad4, tick: 0xb4bcc8, north: 0xe2a63c };
 export function createCompassRose({ camStateRef, updateCamera, dragRef }) {
   const navScene = new THREE.Scene(); // #4072: no background (it was a #f4f5f7 square)
   const navCamera = new THREE.OrthographicCamera(-2.3, 2.3, 2.3, -2.3, 0.1, 20);

@@ -117,7 +117,8 @@ export default function HoverToolInfo({ title, text, width = 240, align = "left"
 
   // TASKS.csv #5444 — a button that shows words is named by them (voice control presses it by what it shows, in any language); the heading,
   // when it says something else, leads the description instead
-  const words = React.isValidElement(children) ? React.Children.toArray(children.props.children).find((c) => c?.props?.className === "ge-ribbon-label")?.props.children : null;
+  const shown = React.isValidElement(children) ? React.Children.toArray(children.props.children).find((c) => c?.props?.className === "ge-ribbon-label")?.props.children : null;
+  const words = Array.isArray(shown) ? shown.filter((c) => typeof c === "string").join("") : shown; // #5717: a name in two lines
   const more = words && title && title !== words ? `${trText(title)}. ` : "";
   const child = React.isValidElement(children)
     ? React.cloneElement(children, {

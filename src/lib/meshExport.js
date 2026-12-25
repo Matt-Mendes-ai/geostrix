@@ -24,6 +24,7 @@
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import * as THREE from "three";
 import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
+import { axesText } from "./axesUnits.js"; // TASKS.csv #5751
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
 import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
@@ -113,8 +114,10 @@ export function provenanceLines(name, provenance, extra = {}) {
   // #1053 — the mesh's own box, in the coordinates written to the file (the params extent below is not)
   if (extra.worldBox) out.push(`Mesh extent (exported coordinates): E ${extra.worldBox[0].toFixed(1)} to ${extra.worldBox[3].toFixed(1)}, N ${extra.worldBox[1].toFixed(1)} to ${extra.worldBox[4].toFixed(1)}, elevation ${extra.worldBox[2].toFixed(1)} to ${extra.worldBox[5].toFixed(1)} m`);
   if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
-  if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
+  if (extra.volumeM3 != null && extra.surfaceM3 != null) out.push(`Volume: ${extra.volumeM3.toFixed(1)} m3, the blocks in range (in-situ, dry, undiluted, no recovery applied); the surface drawn round them encloses ${extra.surfaceM3.toFixed(1)} m3`); // TASKS.csv #5725
+  else if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
   if (off) out.push(WITHHELD);
+  if (extra.withheld) out.push(extra.withheld); // #5720 — why this surface has no volume (withoutFigures.withheldLine)
   if (extra.crossing) out.push("The surfaces of this mesh cross: its volume is not sure, so no volume or tonnage is given"); // #5504
   if (extra.unchecked) out.push("Too many triangles to check for crossing surfaces: if they cross, the volume above is wrong");
   if (extra.openSurface) out.push("Open surface: it encloses no volume (no tonnage can be taken from it)"); // TASKS.csv #1028
@@ -170,6 +173,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     else if (q.extent) out.push(`Solve-grid extent (internal frame: relative to the scene origin${q.anisotropy ? ", in the trend's warped frame" : ""}; not the exported coordinates): ${q.extent.join(", ")}`);
     if (q.samplePoints != null) out.push(`Sample points: ${q.samplePoints}${q.alteredSamplePoints != null ? ` (${q.alteredSamplePoints} inside the assemblage)` : ""}${q.cellsEstimated != null ? ` | cells estimated: ${q.cellsEstimated}` : ""}`);
     if (q.reachLimitM) out.push(`Reach limit: nothing farther than ${q.reachLimitM} m from a logged sample inside it (three quarters of the hole spacing)`); // #5590
+    if (q.reachCutBetween > 0) out.push(`The reach limit cut away ${Math.round(100 * q.reachCutBetween)} % of the body between holes that all hit it: compare a run without the limit`); // #5721
     if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? ` (part of the boundary is ${q.reachCut ? "the reach limit" : "the search-radius wall"}, NOT a logged boundary)` : ""}`);
     if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
     constructionLines(q).forEach((l) => out.push(l)); // TASKS.csv #862
@@ -215,8 +219,8 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "searchRadiusM", "searchRadiusAuto", "gridCoarsened", "informedNodes", "minSeparationM", "pinchOut", "contactResidualRmsM", "contactResidualMaxM",
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
-  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
-  "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
+  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "reachCutBetween", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
+  "blockVolumeM3", "surfaceVolumeM3", "savedEarlier", "modelId" /* #5725: in the volume's line */, "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "volumeWithheld" /* #5720: false says nothing; true, the reason has its own line */, "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved
 // before says nothing. Each part only when it is there.
@@ -252,6 +256,7 @@ function constructionKind(q) {
   if (q.picks != null && q.sectionLines != null) return "explicit";
   if (q.pointsPerOutline != null) return "wireframe";
   if (q.hangingwall != null && q.footwall != null) return "veinSolid";
+  if (q.cellsInRange != null) return null; // a range shell: its cellVolumeM3 is all its blocks' (#5725; it read as a unit volume, "? cells x ...")
   if (q.cellVolumeM3 != null || (q.slab && q.shellVolumeM3 != null)) return "unitVolume"; // slab: #5231
   return null;
 }
@@ -449,7 +454,7 @@ export function exportSurfaceGLTF(name, geometry, origin, provenance = null, ext
   mesh.name = sanitizeName(name);
   // TASKS.csv #269 — glTF has no comment syntax, but GLTFExporter copies a node's userData into that
   // node's `extras` object, which is exactly what extras is for and what every glTF inspector shows.
-  mesh.userData = { GeoStrix: provenanceLines(name, provenance, extra), localOrigin: offset, axes: "glTF Y-up: x = easting, y = elevation, z = -northing (metres)" }; // #413 / #1031
+  mesh.userData = { GeoStrix: provenanceLines(name, provenance, extra), localOrigin: offset, axes: `glTF Y-up: x = easting, y = elevation, z = -northing (${axesText()})` }; // #413 / #1031; #5751: a project in feet is not in metres across
   mesh.position.set(offset[0], offset[2], -offset[1]); // written as node.translation (JSON doubles); #1031 Y-up
   const exporter = new GLTFExporter();
   return new Promise((resolve, reject) => {

@@ -1,7 +1,7 @@
 // TASKS.csv #5294 (a user, on the 3D View's "Your data" card: the drill holes in the little block were "all f'd up") — the block figure drew each hole on the block's
 // front face from its top edge, with a second set of collars (and pins standing up from them) on the top at the other end, one of them past the top's back edge. The
 // holes are now one geometry (src/help/diagrams/figureBlock.js): a collar ON the top surface, a trace that goes down from it INSIDE the box, every hole leaning the same way,
-// nothing outside the block's outline. SYNTHETIC geometry only. #5293 — the "Your data" fold on the same card opens with the card.
+// nothing outside the block's outline. SYNTHETIC geometry only. #5293 — "Your data" is in view with the samples (#5706).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -67,11 +67,10 @@ test("#5294 the pictures draw from that geometry (no second set of collars, no p
   assert.match(p, /drillHolesOn\(SUPPORT_HOLES\)/); assert.match(p, /drillHolesOn\(LANDS_HOLES\)/);
 });
 
-test("#5293 'Your data' on the 3D View's sample card starts open, below the samples; the Escape and Open handlers are untouched", () => {
-  const e = read("../src/components/EmptyState.jsx");
-  assert.match(e, /\{wide && children && <MoreFold summary=\{tr\("Your data"\)\} open /);
-  assert.ok(e.indexOf("{wide && children && <MoreFold") > e.indexOf('className="ge-empty-actions"'), "it stays under the samples and their button");
-  assert.ok(!/const wideActions = [^\n]*minHeight: 0/.test(e), "the table's block keeps a floor (filters, three rows, the button), so an open fold scrolls the card instead of overlapping them");
+test("#5293 'Your data' is in view with the samples: its own card beside them (#5706), nothing folded away under the table", () => {
+  const e = read("../src/modules/viewer/StartScreen.jsx");
+  assert.ok(e.indexOf("{children}") > 0 && e.indexOf("{children}") < e.indexOf("{samples}"), "your data first, then the samples");
+  assert.doesNotMatch(e, /MoreFold|<details/);
   const s = read("../src/modules/viewer/SampleList.jsx");
   assert.match(s, /data-sample-open=""/);
 });

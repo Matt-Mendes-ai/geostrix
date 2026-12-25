@@ -54,6 +54,8 @@ import { elevationTrust } from "../lib/collarElevationTrust.js";
 import { headerLines, sigText } from "../lib/stripHeader.js"; // TASKS.csv #2481
 import { rowAt, someWhere, rowsWhere } from "../lib/layerColumns.js"; // TASKS.csv #3140 — a log layer may be held as columns
 import { rowsRefOf } from "../lib/tableFields.js"; // TASKS.csv #3140 step 2
+import { stackFields, stackParts, stackText } from "../lib/mineralLog/stack.js"; // TASKS.csv #5677 — a mineral log as one stacked bar a length
+import { isMineralLog, UNIT as READINGS, LAYER as MINERAL_LOG } from "../lib/mineralLog/average.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 // TASKS.csv #2481 — a value at n significant figures without exponent notation ('7460', not '7.46e+3'), for the printed axes
 const DEPTH_COL_W = 50;
@@ -139,7 +141,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     const depthOf = (r) => (Number.isFinite(Number(r.depth)) ? Number(r.depth) : Number(r.from));
     const holeRows = rowsWhere(rowsRefOf(c.layer), "hole_id", (h) => h === holeId); // #3140: this hole's rows only (a Table builds just these)
     const rows = (c.numeric && c.field === "value" ? filterLogRows(holeRows, { range: c.layer.validRange, despikeM: c.layer.despikeM }).rows /* #3288 */ : holeRows).map((r) => (Number(r.to) > Number(r.from) ? { ...r, from: Number(r.from), to: Number(r.to) } : { ...r, from: depthOf(r) - 0.25, to: depthOf(r) + 0.25 })).filter((r) => Number.isFinite(r.from) && Number.isFinite(r.to)).sort((a, b) => a.from - b.from);
-    const name = c.field === "value" ? String(c.layer.name) : c.field, short = name.length > 14 ? "…" + name.slice(-13) : name; // the tail: "Copley_2023_DH_SWIR_Halo" -> "...2023_DH_SWIR_Halo"
+    const name = c.field === "value" ? String(c.layer.name).replace(MINERAL_LOG, "") : c.field, short = name.length > 14 ? "…" + name.slice(-13) : name; // the tail: "Copley_2023_DH_SWIR_Halo" -> "...2023_DH_SWIR_Halo"
     if (c.numeric) {
       const rs = rows.filter((r) => Number.isFinite(Number(r[c.field]))).map((r) => ({ ...r, value: Number(r[c.field]) }));
       const vals = rs.map((r) => r.value), pos = vals.filter((v) => v > 0);
@@ -147,6 +149,11 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
       // a narrow band (a white-mica wavelength, 2,195-2,215 nm) is drawn over its own min-max; a decade or more can take the log scale
       const lo = minPos > 0 && max / minPos < 2 && max > minPos ? minPos : null;
       return { key: `custom_${c.key}`, label: short, title: c.label, rows: rs, kind: "bar", max, minPos, lo, logOk: lo == null && pos.length > 0 && max / minPos >= 10, scaleLabel: true, colorOf: () => "#6b8e23" };
+    }
+    if (c.field === "value" && isMineralLog(rowAt(rowsRefOf(c.layer), 0))) { // #5677
+      const fields = stackFields(c.layer), rs = rows.map((r) => ({ ...r, parts: stackParts(r, fields, READINGS) }));
+      const codes = fields.filter((f) => rs.some((r) => r.parts.some((p) => p.name === f.name))), colour = new Map(fields.map((f) => [f.name, f.color]));
+      return { key: `custom_${c.key}`, label: short, title: `${c.label}, % of readings`, rows: rs, kind: "stack", codes: codes.map((f) => f.name), colorFn: (v) => colour.get(v), nameFn: null };
     }
     const sty = { [`custom:${c.layer.id}`]: { colourBy: "value" } };
     return { key: `custom_${c.key}`, label: short, title: c.label, rows: rows.filter((r) => r.value != null && r.value !== ""), kind: "fill", colorFn: (v) => customColour(c.layer, sty, { value: v }), nameFn: null };
@@ -268,8 +275,8 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const [pngNote, setPngNote] = useState("");
   const [photoOpen, setPhotoOpen] = useState(null), [photoPending, setPhotoPending] = useState(false); // #5296 — the viewer, and photos still loading (the exports wait for them)
   const furniture = () => stripLogFurniture({ holeId, collar, fromDepth: d0, maxDepth: d1, rlNote /* #3131 */, pxPerMeter, date: localDate() /* the local day, not UTC's (#2703's rule) */,
-    tracks: tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "spectra" /* #5634 */).map((t) => { // struct: #1400
-      const seen = [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
+    tracks: tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "stack" || t.kind === "spectra" /* #5634 */).map((t) => { // struct: #1400
+      const seen = t.codes || [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
       const named = (v) => (t.nameFn ? `${v} ${t.nameFn(v) !== v ? `(${t.nameFn(v)})` : ""}`.trim() : String(v));
       const withMeaning = (v) => { const n = named(v), m = meaningOf(t, v, n); return m ? `${n} — ${m}` : n; }; // #2821
       return { title: t.title || t.label, items: seen.map((v) => ({ label: withMeaning(v), color: t.colorFn(v), ...(t.key === "litho" && patternOf(v) ? { pattern: patternFill(patternOf(v), t.colorFn(v)) } : {}) })) }; // pattern: #1995
@@ -282,8 +289,8 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     const svg = svgRef.current;
     if (!svg || !onAddToLayout) return;
     const { markup, width: fw, height: fh } = exportSvgMarkup(svg, { furniture: furniture() });
-    const legendItems = tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "spectra").flatMap((t) => {
-      const seen = [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
+    const legendItems = tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "stack" || t.kind === "spectra").flatMap((t) => {
+      const seen = t.codes || [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
       const group = String(t.title || t.label).split(": ")[0]; // the legend splits a heading at its first ": " (the structure track's title has one)
       return seen.map((v) => (t.key === "litho" && patternOf(v) ? [`${group}: ${t.nameFn ? t.nameFn(v) : v}`, t.colorFn(v), null, patternOf(v)] : [`${group}: ${t.nameFn ? t.nameFn(v) : v}`, t.colorFn(v)])); // the pattern (4th): #1995
     });
@@ -346,7 +353,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
             {attrLine.text && <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginTop: 1, maxWidth: 520, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={attrLine.all}>{attrLine.text}</div>}{/* TASKS.csv #3408 — the per-hole values joined onto this hole */}
           </div>
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button type="button" onClick={() => setSideBySide(true)} title={tr("Draw this log beside other holes' on one depth scale (from 0 m or from collar elevations).")} className="gs-btn gs-btn--sm">{tr("Side by side…")}</button>{/* TASKS.csv #3560 A1 */}
+            <button type="button" onClick={() => setSideBySide(true)} title={tr("This log beside other holes' on one depth scale")} className="gs-btn gs-btn--sm">{tr("Side by side…")}</button>{/* TASKS.csv #3560 A1 */}
             {onOpenFence && <button type="button" onClick={onOpenFence} title={tr("Several holes side by side: the Fence diagram, with correlation bands.")} className="gs-btn gs-btn--sm">{tr("Several holes: Fence diagram")}</button>}{/* TASKS.csv #3560 A0 */}
             <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "#55606e" }} onClick={onClose} />
           </span>
@@ -364,16 +371,16 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
               {symbols.filter((s) => s !== assaySymbol).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           ))}
-          {customChoices.length > 0 && <select value="" onChange={(e) => { const k = e.target.value; if (k) setCustomTracks((p) => (p.includes(k) ? p : [...p, k])); }} style={selStyle} aria-label={tr("Add a custom-layer track")} title={tr("A custom layer as a track: its codes as a colour column, a numeric field as a bar")}>{/* #1698 */}
+          {customChoices.length > 0 && <select value="" onChange={(e) => { const k = e.target.value; if (k) setCustomTracks((p) => (p.includes(k) ? p : [...p, k])); }} style={selStyle} aria-label={tr("Add a custom-layer track")} title={tr("Custom layers: codes as colours, numbers as bars")}>{/* #1698 */}
             <option value="">{tr("+ track")}</option>
             {customChoices.filter((c) => !customTracks.includes(c.key)).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>}
           {lostTracks.length > 0 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }}>{tr("Not restored: {names}", { names: lostTracks.join(", ") })}</span>}{/* #4282 */}
           {customTracks.map((k) => { const c = customChoices.find((x) => x.key === k); return c ? <span key={k} style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "inline-flex", alignItems: "center", gap: 3, border: "1px solid #d9dce1", borderRadius: 4, padding: "2px 6px" }}>{c.label}<X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove track {v}", { v: c.label })} size={11} style={{ cursor: "pointer" }} onClick={() => setCustomTracks((p) => p.filter((x) => x !== k))} /></span> : null; })}
-          <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("Log scale spreads trace-element grades and mag susc. Linear is proportional to the value.")}>
+          <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("Log scale spreads trace-element grades and mag susc; linear is proportional.")}>
             <input type="checkbox" checked={logScale ?? shownSymbols.some((s) => !axisOf(s).linear)} onChange={(e) => setLogScale(e.target.checked)} />{" "}{tr("Log scale")}</label>
           {logScale == null && (() => { const lin = shownSymbols.filter((s) => axisOf(s).linear), lg = shownSymbols.filter((s) => !axisOf(s).linear); return lin.length && lg.length ? <span role="note" style={{ fontSize: "var(--font-size-xs)", color: "#8a6a1f" }}>{tr("Automatic: {lin} on a linear axis (their values span under two decades), {log} on a log axis.", { lin: lin.join(", "), log: lg.join(", ") })}</span> : null; })() /* TASKS.csv #3775 (7) */}
-          <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 4 }} title={tr("Draw only these depths (blank: the whole hole); the exports and Add to Layout follow")}>{tr("Depth (m)")}<NumberInput allowEmpty min={0} value={rangeFrom === "" ? null : rangeFrom} placeholder="0" onChange={(v) => setRangeFrom(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range from (m)")} />–<NumberInput allowEmpty min={0} value={rangeTo === "" ? null : rangeTo} placeholder={String(+maxDepth.toFixed(1))} onChange={(v) => setRangeTo(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range to (m)")} /></label>
+          <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 4 }} title={tr("Depths to draw and export (blank: the whole hole)")}>{tr("Depth (m)")}<NumberInput allowEmpty min={0} value={rangeFrom === "" ? null : rangeFrom} placeholder="0" onChange={(v) => setRangeFrom(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range from (m)")} />–<NumberInput allowEmpty min={0} value={rangeTo === "" ? null : rangeTo} placeholder={String(+maxDepth.toFixed(1))} onChange={(v) => setRangeTo(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range to (m)")} /></label>
           {litho.length > 0 && <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("FGDC lithology patterns over the lithology colours, as on printed logs")}>
             <input type="checkbox" checked={patternsOn} onChange={(e) => setPatterns(e.target.checked)} />{" "}{tr("Patterns")}</label>}{/* TASKS.csv #1995 */}
           <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 6 }}>{tr("Vertical scale (px/m)")}<NumberInput min={FIT_MIN_PX} max={FIT_MAX_PX} value={pxPerMeter} onChange={(v) => setPxPerMeter(v)} style={{ ...selStyle, width: 60 }} />
@@ -384,7 +391,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           <div style={{ flex: 1 }} />
           <button onClick={exportSVG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("SVG")}</button>
           <button onClick={exportPNG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("PNG")}</button>
-          {onAddToLayout && <button onClick={addToLayout} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("The log as drawn here, on the Layout page, with its colour tracks as a legend")}>{tr("Add to Layout")}</button>}
+          {onAddToLayout && <button onClick={addToLayout} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("This log on the Layout page, with its legend")}>{tr("Add to Layout")}</button>}
         </div>
         {patternsOn && litho.length > 0 && ( /* TASKS.csv #1995 — each code's pattern, and a way to change it (saved with the project's legend) */
             <StripLogPatterns style={{ padding: "4px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-sm)", color: "#55606e" }} allCodes={lithoCodes} override={patternOverride} onChange={(v, p) => onPatternChange?.(v, p)} rows={[...new Set(litho.map((r) => r.value))].map((v) => ({ /* TASKS.csv #4320 — the whole chart, searchable, and the user's own patterns */
@@ -394,9 +401,14 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
         {pngNote && <div role="status" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "#7a4a1f", background: "#fdf4e6", borderBottom: "1px solid #edd9b7" }}>{pngNote}</div>}
 
         {photoRows.length > 0 && <div style={{ padding: "6px 16px 0" }}><PhotoAccessBar roots={(stripProject?.corePhotos?.roots || []).filter((r) => photoRows.some((p) => p.root === r.id))} /></div>}{/* #5296 */}
+        {tracks.filter((t) => t.kind === "stack").map((t) => ( // #5677 — the stacked track's key, in view while the log scrolls
+          <div key={t.key} data-stack-key="" style={{ display: "flex", flexWrap: "wrap", columnGap: 12, rowGap: 2, padding: "6px 16px 0", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
+            {t.codes.map((c) => <span key={c} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span style={{ width: 10, height: 10, background: t.colorFn(c), border: "1px solid #c7ccd3" }} />{tr(c)}</span>)}
+          </div>
+        ))}
         <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16 }}>
-          {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples and no logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
+          {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples or logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
           {!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
             {patternsOn && Object.keys(tiles).length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternDefs(tiles) }} />}{/* #1995 — shapes only (lithoPatterns.sanitizeTile) */}
             <defs><pattern id="sl-calc-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#4a9be0" strokeWidth="1" /></pattern></defs>{/* TASKS.csv #3558 follow-up — the hatch of a calculated density bar: a colour-blind and black-and-white print reads it, not only the paler fill */}
@@ -438,6 +450,12 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
                       </g>
                     ));
                   })()}
+                  {t.kind === "stack" && t.rows.map((r, i) => ( // #5677 — a length with few readings is paler
+                    <g key={i} opacity={r.few_readings ? 0.45 : undefined}>
+                      {r.parts.map((p) => <rect key={p.name} x={x0 + p.x * (TRACK_W - 6)} y={sy(r.from)} width={p.w * (TRACK_W - 6)} height={Math.max(0.5, sy(r.to) - sy(r.from))} fill={p.color} />)}
+                      <rect x={x0} y={sy(r.from)} width={TRACK_W - 6} height={Math.max(0.5, sy(r.to) - sy(r.from))} fill="transparent"><title>{`${stackText(r, r.parts, tr)}\n${tr("{n} readings", { n: r.readings })}`}</title></rect>
+                    </g>
+                  ))}
                   {t.kind === "spectra" && t.rows.map((r, i) => { // #5634 — one tick a reading (its interval when it has one); a click opens its graph
                     const h = Math.max(4, sy(r.to) - sy(r.from)), y = (sy(r.from) + sy(r.to)) / 2 - h / 2;
                     return <rect key={i} x={x0} y={y} width={TRACK_W - 6} height={h} fill={t.colorFn(r.value)} stroke="#55606e" strokeWidth={specAt >= 0 && spec.rows[specAt].reading === r.reading ? 1.5 : 0.3} role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => openSpec(r)} style={{ cursor: "pointer" }}><title>{`${depthText(r.reading)}: ${r.match ? likelyText(r.match) : ""}`}</title></rect>;

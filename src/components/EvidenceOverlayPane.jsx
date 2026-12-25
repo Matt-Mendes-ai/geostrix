@@ -2,6 +2,7 @@
 // features, surface geochemistry) on one grid, fuzzy memberships and an operator, optional known occurrences for
 // weights of evidence and a prediction-area plot; the score goes on the map as a raster drape (with its values, so
 // the Raster module exports it as GeoTIFF, #854). Maths and the caveats in lib/evidence.js.
+import { createRecipeWriter } from "../lib/evidenceRecipe.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3749 — g/t for a precious metal stored in ppm, in the labels
 import { collarAttrChoices } from "../lib/holeFilter.js"; import { collarsWithPick } from "../lib/holePick.js"; // TASKS.csv #2577; collarsWithPick: #2960
@@ -414,10 +415,13 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
   // TASKS.csv #1003 — the recipe is saved with the project (evidenceOverlay, format v18): which sources, their memberships
   // and filters, the operator and the training points; not the values, which are recomputed from the sources. Restored
   // once when the pane opens on a project that has one (a source no longer in the project is left out, and said).
-  const restored = useRef(false);
+  // The pane writes to the project only what the person changes, never on opening; a saved source that cannot be read stays in the saved setup.
+  const restored = useRef(false), [ready, setReady] = useState(false);
+  const [writer] = useState(createRecipeWriter), kept = useRef([]); // kept: the saved layers that could not be read
   useEffect(() => {
     if (restored.current || !grid) return;
     restored.current = true;
+    setReady(true); // in the same render as the restored cards
     const R = evidenceOverlay;
     if (!R) return;
     if (R.operator) setOperator(R.operator);
@@ -431,10 +435,11 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     const missing = [];
     const back = (R.layers || []).flatMap((l) => {
       const src = sources.find((x) => x.key === l.key) || perHoleFromKey(l.key); // perHoleFromKey: #2961
-      if (!src) { missing.push(l.label || l.key); return []; }
+      const gone = () => { missing.push(l.label || l.key); kept.current.push(l); return []; };
+      if (!src) return gone();
       const band = { zMin: Number.isFinite(l.zMin) ? l.zMin : null, zMax: Number.isFinite(l.zMax) ? l.zMax : null }; // #1831
       const values = computeValues(src, { field: l.field, value: l.value, reach: l.reach, lowest: !!l.lowest /* #2578 */, hpick: l.hpick, ...band }, lvSaved);
-      return values ? [{ id: nextId++, ...src, shape: l.shape, low: l.low, high: l.high, log: !!l.log, lowText: numText(l.low), highText: numText(l.high), endsEdited: true /* #1565 — a saved card's ends were chosen */, field: l.field || "", value: l.value || "", reach: l.reach || reachOf(src), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, ...band, values }] : [];
+      return values ? [{ id: nextId++, ...src, shape: l.shape, low: l.low, high: l.high, log: !!l.log, lowText: numText(l.low), highText: numText(l.high), endsEdited: true /* #1565 — a saved card's ends were chosen */, field: l.field || "", value: l.value || "", reach: l.reach || reachOf(src), ...(l.lowest ? { lowest: true } : {}) /* #2578 */, ...band, values }] : gone();
     });
     setLayers(back);
     if (missing.length) setMsg(tr("Restored the saved overlay without {list}: not in this project any more.", { list: missing.join(", ") }));
@@ -457,10 +462,10 @@ export default function EvidenceOverlayPane({ onClose, onPlanTo = null, solids =
     ...(level ? { level } : {}), // #2326
   }), [layers, operator, gamma, floor, training, gridArea, cellTyped, gridBox, level]);
   useEffect(() => {
-    if (!restored.current) return; // never write an empty recipe over the saved one before it has been read
-    const next = recipe.layers.length ? recipe : null;
-    if (JSON.stringify(next) !== JSON.stringify(evidenceOverlay ?? null)) setEvidenceOverlay(next);
-  }, [recipe]); // evidenceOverlay is compared, not a trigger
+    if (!ready) return;
+    const next = writer(recipe, kept.current, evidenceOverlay);
+    if (next !== undefined) setEvidenceOverlay(next);
+  }, [recipe, ready]); // evidenceOverlay is compared, not a trigger
   const updateLayer = (id, patch, recompute = false) => setLayers((L) => L.map((l) => {
     if (l.id !== id) return l;
     const next = { ...l, ...patch };

@@ -1,11 +1,12 @@
-// TASKS.csv #3888 (platform redesign P5, design.md section 4, screens 1 and 2) — "Let's begin a project!": two steps, loaded only when they show.
+// TASKS.csv #3888 (platform redesign P5, design.md section 4, screens 1 and 2) — "New project": two steps, loaded only when they show. TASKS.csv #5706:
+// every choice is a square button; samples and a saved project are on the start screen behind it.
 //  1. The ground: drop a terrain (a GeoTIFF DEM, read by the terrain importer's own parser, lib/raster.js parseDEMFiles, as Maps > Terrain reads
-//     it), or "I don't have one: make one for me" (the Copernicus GLO-30 download, offered in step 2 once the collars say where the project is,
-//     on a click), or skip. A table dropped here is handed on to step 2.
-//  2. Your drilling: ONE drop area for every file; each drop goes to the same entry a drop on the 3D view uses ("import-dropped-files", the
+//     it), or "Make terrain" (the Copernicus GLO-30 download, offered in step 2 once the collars say where the project is,
+//     on a click), or "Skip terrain". A table dropped here is handed on to step 2.
+//  2. Data: ONE drop area for every file; each drop goes to the same entry a drop on the 3D view uses ("import-dropped-files", the
 //     view's import pipeline), so the column matching and the coordinate-system questions open over this dialog (they sit above it). A checklist
-//     (lib/startChecklist.js) fills itself in from what the project holds.
-// "I'm not using drill hole data" keeps only 'Anything else' and opens the project on Maps. "Do not show this when GeoStrix starts" is a personal
+//     of buttons (lib/startChecklist.js) fills itself in from what the project holds; each opens the same file picker.
+// "No drilling" keeps only 'Other' and opens the project on Maps. "Don't show at start" is a personal
 // setting (lib/startFlow.js). Offline, or the download declined, the project keeps the collar heights and says so. Nothing is fetched without a click.
 import React, { useEffect, useRef, useState } from "react";
 import { requestProjectCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #4156
@@ -19,13 +20,12 @@ import { projectEpsgChooser } from "../lib/adoptCrs.js";
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
 import { fetchAreaBox } from "../lib/dataExtent.js";
 import { tieOf } from "../lib/localGridTie.js";
-import { panel, rowBtn } from "../lib/modalStyles.js";
+import { panel } from "../lib/modalStyles.js";
 import { t as tr } from "../lib/i18n.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell
 import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the dialog's ? card
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3887 — the First steps guide
-import { DropPicture } from "./DropDiagram.jsx"; // TASKS.csv #3939 — pictures first
-import { Rotate3d, ListChecks, Scissors } from "lucide-react"; // TASKS.csv #3939 — the card's three lines
+import { Rotate3d, ListChecks, Scissors, Upload, Wand2, SkipForward, Tally3, Ban, Spline, Layers, FlaskConical, DraftingCompass, Ellipsis, Check, TriangleAlert } from "lucide-react"; // TASKS.csv #3939 — the card's three lines; #5706: the buttons
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { askElevationUnit, askMergeHeights, terrainHeightNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
@@ -34,23 +34,35 @@ const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)
 const cardLine = { display: "flex", gap: 8, alignItems: "flex-start" }, cardIcon = { flex: "0 0 auto", marginTop: 1, color: "var(--color-tier-basic)" }; // TASKS.csv #3939
 const link = { background: "none", border: "none", padding: 0, color: "var(--color-primary)", cursor: "pointer", font: "inherit", textDecoration: "underline" };
 
-function DropArea({ onFiles, multiple, accept, label, busy, picture }) {
-  const input = useRef(null);
+// TASKS.csv #5706 — a square choice button; `pressed` only for the two that are a setting
+function Tile({ icon: Icon, label, detail, tone, pressed, ...props }) {
+  return (
+    <button type="button" className="gs-btn gs-tile" aria-pressed={pressed} {...props}>
+      <Icon size={20} strokeWidth={1.7} aria-hidden="true" style={tone ? { color: tone } : undefined} />
+      <span>{label}</span>
+      {detail && <span style={small}>{detail}</span>}
+    </button>
+  );
+}
+const ROW_ICON = { collars: Tally3, survey: Spline, litho: Layers, assays: FlaskConical, structure: DraftingCompass, other: Ellipsis };
+
+function DropArea({ onFiles, multiple, accept, label, busy, inputRef }) {
+  const own = useRef(null), input = inputRef || own; // inputRef: step 2's buttons open this picker (#5706)
   const [over, setOver] = useState(false);
   const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
   return (
     <div data-start-drop="" onDragOver={(e) => { stop(e); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { stop(e); setOver(false); const f = Array.from(e.dataTransfer?.files || []); if (f.length) onFiles(f); }}
       style={{ border: `1.5px dashed ${over ? "var(--color-primary)" : "var(--color-tier-basic)"}`, borderRadius: 14, padding: "18px 16px", textAlign: "center", background: over ? "var(--color-selected-bg)" : "linear-gradient(160deg, var(--color-bg) 0%, var(--color-tier-basic-bg) 75%)", boxShadow: "var(--shadow-lift)" }}>{/* #3956: style A */}
-      {picture && <div style={{ maxWidth: 240, margin: "0 auto 8px" }}><DropPicture picture={picture} /></div>}{/* TASKS.csv #3939 */}
-      <div style={{ marginBottom: 10 }}>{label}</div>
-      <button type="button" className="gs-btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? tr("Reading…") : tr("Browse…")}</button>
+      <Upload size={24} strokeWidth={1.7} aria-hidden="true" style={{ color: "var(--color-tier-basic)" }} />
+      <div style={{ margin: "4px 0 8px", fontWeight: 600, color: "var(--color-tier-basic)" }}>{label}</div>
+      <button type="button" data-autofocus="" className="gs-btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? tr("Reading…") : tr("Browse…")}</button>{/* #5706: the window opens here, not on the ? (Enter opened Help) */}
       <input ref={input} type="file" hidden multiple={multiple} accept={accept} onChange={(e) => { const f = Array.from(e.target.files || []); e.target.value = ""; if (f.length) onFiles(f); }} />
     </div>
   );
 }
 
-export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenProject }) {
+export default function StartDialogs({ reason = "launch", onClose, goTo }) {
   const store = useStore();
   const { project, terrain, addTerrain, setEpsg, projectIsEmpty, collars, startProjectJob } = store; // startProjectJob: TASKS.csv #3953
   const [step, setStep] = useState(1);
@@ -129,7 +141,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
       setNote({ text: [sum?.text, where, terrainHeightNote(parsed), rest.length ? tr("The other files go in the next step.") : ""].filter(Boolean).join(" ") });
     } catch (e) {
       if (job.gone) return; // #3963 — its project is gone and the banner said so
-      setNote({ text: tr("{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make one for me.", { name: tifs[0].name, error: String(e?.message || e) }), warn: true });
+      setNote({ text: tr("{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make terrain.", { name: tifs[0].name, error: String(e?.message || e) }), warn: true });
     } finally { setBusy(false); job.end(); } // job: #3963
   };
 
@@ -197,6 +209,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   };
 
   const rows = step === 2 ? startChecklist(store, { noDrill }) : [];
+  const picker2 = useRef(null); // step 2's file input, shared by its buttons
   const noteLine = (n) => n && <div role="status" style={{ ...small, marginTop: 8, color: n.warn ? "var(--color-warn-text)" : "var(--color-text)" }}>{n.text}</div>;
 
   if (card) return ( // #3918 — screen 3: a small card, not a dialog; the project is usable behind it
@@ -219,12 +232,18 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
 
   // TASKS.csv #4073 — the wizard on the shared step shell (StepDialog, #4071): the step bar, Back, the one gold primary; Escape and the focus trap are
   // the shell's. Its Z (above the app), its drop guard (a file dropped beside the drop area is not imported underneath) and data-start-* stay
-  const heading = tr("Let's begin a project!");
+  const heading = tr("New project");
+  const optOutBox = reason !== "button" && (
+    <label style={{ ...small, display: "block", marginTop: 14 }}>
+      <input type="checkbox" checked={optOut} onChange={(e) => { setOptOut(e.target.checked); setStartOptOut(e.target.checked); }} /> {tr("Don't show at start")}
+    </label>
+  );
+  const pair = { display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginTop: 12 };
   const flow = [
-    { key: "ground", label: tr("Ground"), skipped: ground === "skip" /* #4158 (10): Skip for now is not a tick */, primary: { label: noDrill ? tr("Next: your data") : tr("Next: your drilling"), onClick: next, attrs: { "data-start-next": "" } }, render: () => (
+    { key: "ground", label: tr("Ground"), skipped: ground === "skip" /* #4158 (10): Skip terrain is not a tick */, primary: { label: tr("Next"), onClick: next, attrs: { "data-start-next": "" } }, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
-          <DropArea busy={busy} accept=".tif,.tiff,.grd,.gxf,.ers,.tfw,.tifw,.tiffw,.wld,.prj,.csv,.txt,.xlsx,.xls,.zip,.gpkg,.shp" onFiles={onGroundFiles} picture="terrain"
-            label={tr("Drop your terrain (DEM) here.")} />
+          <DropArea busy={busy} accept=".tif,.tiff,.grd,.gxf,.ers,.tfw,.tifw,.tiffw,.wld,.prj,.csv,.txt,.xlsx,.xls,.zip,.gpkg,.shp" onFiles={onGroundFiles}
+            label={tr("Drop a terrain file")} />
           {noteLine(note)}
           {picker && (
             <div data-start-crs="" style={{ marginTop: 8, padding: 10, border: "1px solid var(--color-border)", borderRadius: 6 }}>
@@ -237,28 +256,21 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
               {picker.error && <div style={{ ...small, color: "var(--color-warn-text)", marginTop: 4 }}>{picker.error}</div>}
             </div>
           )}
-          <div style={{ marginTop: 12 }}>
-            <button data-btn-own="" type="button" style={rowBtn(ground === "make")} aria-pressed={ground === "make"} onClick={() => { setGround("make"); setNote({ text: tr("OK. Made in the next step, once the place is known.") }); }}>
-              {tr("Make one for me")}
-            </button>
+          <div style={pair}>
+            <Tile icon={Wand2} label={tr("Make terrain")} pressed={ground === "make"} data-start-make="" onClick={() => { setGround("make"); setNote({ text: tr("OK. Made in the next step, once the place is known.") }); }} />
+            <Tile icon={SkipForward} label={tr("Skip terrain")} data-start-skip="" onClick={() => { setGround("skip"); next(); }} />
           </div>
-          <div style={{ ...small, marginTop: 10, display: "flex", gap: 14, flexWrap: "wrap" }}>
-            <button data-btn-own="" type="button" style={link} onClick={() => { setGround("skip"); next(); }}>{tr("Skip for now")}</button>
-            <button data-btn-own="" type="button" style={link} onClick={() => { onClose?.(); goTo?.("viewer"); }}>{tr("Try an example")}</button>
-            {onOpenProject && <button data-btn-own="" type="button" style={link} onClick={() => { onClose?.(); onOpenProject(); }}>{tr("Open a saved project")}</button>}
+          <div style={{ ...pair, borderTop: "1px solid var(--color-border-subtle)", paddingTop: 12 }}>
+            <Tile icon={Tally3} label={tr("Drilling")} pressed={!noDrill} onClick={() => setNoDrill(false)} />
+            <Tile icon={Ban} label={tr("No drilling")} pressed={noDrill} data-start-nodrill="" onClick={() => setNoDrill(true)} />
           </div>
-          <label style={{ display: "block", marginTop: 12 }}><input type="checkbox" checked={noDrill} onChange={(e) => setNoDrill(e.target.checked)} /> {tr("I'm not using drill hole data.")}</label>
-        {reason !== "button" && (
-          <label style={{ ...small, display: "block", marginTop: 14 }}>
-            <input type="checkbox" checked={optOut} onChange={(e) => { setOptOut(e.target.checked); setStartOptOut(e.target.checked); }} /> {tr("Do not show this when GeoStrix starts")}
-          </label>
-        )}
+          {optOutBox}
       </div>
     ) },
-    { key: "data", label: noDrill ? tr("Your data") : tr("Your drilling"), primary: { label: tr("Done: show my project"), onClick: finish, attrs: { "data-start-done": "" } }, render: () => (
+    { key: "data", label: tr("Data"), primary: { label: tr("Show project"), onClick: finish, attrs: { "data-start-done": "" } }, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
-          <DropArea busy={false} multiple onFiles={importFiles} picture={noDrill ? "map" : "holes"}
-            label={noDrill ? tr("Drop maps, samples, pictures or geophysics here.") : tr("Drop all your files here at once.")} />
+          <DropArea busy={false} multiple onFiles={importFiles} inputRef={picker2}
+            label={noDrill ? tr("Drop maps, samples, pictures or geophysics") : tr("Drop all your files")} />
           {unplaced.map((u) => (
             <div key={u.files[0].name + u.files[0].size} data-start-unplaced="" style={{ marginTop: 8, padding: 8, border: "1px solid var(--color-warn-border)", borderRadius: 6 }}>
               {u.needs ? <b>{u.text}</b> : <><b>{tr("What is this?")}</b> <span style={small}>{u.text}</span></>}
@@ -269,15 +281,13 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
               </div>
             </div>
           ))}
-          <ul data-start-checklist="" style={{ listStyle: "none", padding: 0, margin: "12px 0 0" }}>
+          <div data-start-checklist="" className="gs-tile-grid">
             {rows.map((r) => (
-              <li key={r.key} data-row={r.key} data-done={r.done ? "1" : "0"} style={{ display: "flex", gap: 8, padding: "5px 0", borderBottom: "1px solid var(--color-border-subtle)" }}>
-                <span aria-hidden="true" style={{ width: 16, color: r.done ? "var(--color-success-fg)" : r.bad ? "var(--color-warn-text)" : "var(--color-text-faint)" }}>{r.done ? "✓" : r.bad ? "!" : "○"}</span>
-                <span style={{ flex: 1 }}><b title={r.what}>{r.label}</b>{r.detail && <div style={r.bad ? { ...small, color: "var(--color-warn-text)" } : small}>{r.detail}</div>}</span>
-                {r.bad && <button data-btn-own="" type="button" style={link} onClick={() => { onClose?.(); goTo?.("viewer"); requestModuleAction("open-data-qc"); }}>{tr("Data QC")}</button>}{/* #5655 */}{/* #3939: what each row is, as its tooltip */}
-              </li>
+              <Tile key={r.key} icon={r.done ? Check : r.bad ? TriangleAlert : ROW_ICON[r.key]} tone={r.done ? "var(--color-success-fg)" : r.bad ? "var(--color-warn-text)" : null}
+                label={r.label} detail={r.detail} title={r.what} data-row={r.key} data-done={r.done ? "1" : "0"} onClick={() => picker2.current?.click()} />
             ))}
-          </ul>
+          </div>
+          {rows.some((r) => r.bad) && <button data-btn-own="" type="button" style={{ ...link, marginTop: 6 }} onClick={() => { onClose?.(); goTo?.("viewer"); requestModuleAction("open-data-qc"); }}>{tr("Data QC")}</button>}{/* #5655 */}
           {strip && strip.state !== "ready" && !stripDone && <div style={{ ...small, marginTop: 10 }}>{strip.text}</div>}
           {zoneAsk && (
             <div data-start-zone="" style={{ marginTop: 12, padding: 10, border: "1px solid var(--color-warn-border)", borderRadius: 6 }}>
@@ -299,11 +309,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
             </div>
           )}
           {noteLine(stripDone)}
-        {reason !== "button" && (
-          <label style={{ ...small, display: "block", marginTop: 14 }}>
-            <input type="checkbox" checked={optOut} onChange={(e) => { setOptOut(e.target.checked); setStartOptOut(e.target.checked); }} /> {tr("Do not show this when GeoStrix starts")}
-          </label>
-        )}
+          {optOutBox}
       </div>
     ) },
   ];
