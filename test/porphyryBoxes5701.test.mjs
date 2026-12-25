@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { placeBoxes, densify } from "../src/lib/sectionReport.js";
 import { porphyry } from "./helpers/porphyry5701.mjs";
+import { FIG_VALUES } from "../src/help/diagrams/figureStyle.js";
 
 const item = (key, x, y) => ({ key, x, y, w: 100, h: 40, bar: densify([[x, y - 8], [x, y + 8]], 4) });
 const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
@@ -42,7 +43,7 @@ test("five steep holes: no leaders cross, each box on its hole's side, none over
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(!cross(a.lead, b.lead), `leaders of ${a.id} and ${b.id} cross`);
   const middle = boxes.find((b) => b.id === "PX-103").lead[1][0]; // the upright hole in the middle
   for (const b of boxes.filter((o) => o.id !== "PX-103")) assert.equal(b.x + b.w / 2 < middle, b.lead[1][0] < middle, `${b.id} on its own side`);
-  const holes = [...svg.matchAll(/<polyline points="([^"]+)"(?: fill="none")? stroke="#[0-9a-f]{6}" stroke-width="2(?:\.6)?"/g)].map((m) => densify(m[1].split(" ").map((p) => p.split(",").map(Number)), 3));
+  const holes = [...svg.matchAll(new RegExp(`<polyline points="([^"]+)"(?: fill="none")? stroke="(?:#2b4a85" stroke-width="2\\.6"|${FIG_VALUES.light.ink}" stroke-width="2")`, "g"))].map((m) => densify(m[1].split(" ").map((p) => p.split(",").map(Number)), 3));
   assert.equal(holes.length, 5, "the five hole traces");
   for (const b of boxes) assert.ok(!holes.some((h) => h.some(([x, y]) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h)), `${b.id} covers a hole`);
 });
