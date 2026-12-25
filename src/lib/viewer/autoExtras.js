@@ -3,6 +3,7 @@
 // Average Width were dropped, and the notice said nothing. The columns the layer does not take now travel as extra fields (the
 // dialog's custom fields, which Identify lists), and a Geotech table with a Recovery % column fills the Recovery % layer too.
 
+import { isDipMark } from "../dipSign.js"; // TASKS.csv #5739
 import { isNullText } from "../nullText.js"; // TASKS.csv #4163
 import { formationCompanion } from "../layersImport.js"; // TASKS.csv #5278
 const RESERVED = new Set(["hole_id", "from", "to", "depth", "value", "extra", "values", "id", "tip", "color", "dip", "azimuth", "alpha", "beta", "type", "x", "y", "z"]);
@@ -75,7 +76,7 @@ export function companionLayer(target, headers, rows = null, mapping = {}) {
 // (Lith1_Strat, Lith1_Oxidation, AMG_Grid_ID): the ones that carry values, named in the notice. used: the column names the import read
 export function columnsLeftOut(headers, rows, used) {
   const u = new Set((used || []).filter(Boolean));
-  return (headers || []).filter((h) => h && !u.has(h) && !String(h).startsWith("_") && (rows || []).some((r) => String(r?.[h] ?? "").trim() !== ""));
+  return (headers || []).filter((h) => h && !u.has(h) && !String(h).startsWith("_") && !isDipMark(h) /* #5739 */ && (rows || []).some((r) => String(r?.[h] ?? "").trim() !== ""));
 }
 
 // TASKS.csv #2668 (follow-up of #1713) — a mag-susc log's instrument column (MagSus_Instrument = KT-10 on every row) or unit column was dropped
