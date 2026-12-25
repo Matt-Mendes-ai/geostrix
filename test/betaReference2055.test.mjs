@@ -23,5 +23,5 @@ test("the Stereonet and the Structures pane say it", () => {
   assert.match(s, /\(betaRefs\.top \+ betaRefs\.bottom\) > 0 && <div role="note"/);
   const p = modellingPanesSource();
   assert.match(p, /const b = betaReferenceCounts\(layers\.structure \|\| \[\]\); return b\.top \+ b\.bottom > 0/);
-  assert.match(p, /with beta measured from the \{ref\}-of-hole line, as chosen when they were imported/);
+  assert.match(p, /beta from the \{ref\}-of-hole line, as chosen on import/);
 });
