@@ -67,7 +67,7 @@ test("the panes: Pit shell's table and the saved inputs; Nested pits and Pit des
   for (const f of ["NestedPitsPane", "PitDesignPane"]) {
     const s = fs.readFileSync(`src/components/${f}.jsx`, "utf8");
     assert.match(s, /const coded = modelWithCodeDensity\(/, f);
-    assert.match(s, /densityUsedText\(res\.densityUsed\)/, f);
+    assert.match(s, /<PitDensity res=\{res\} style=\{note\} inDetails \/>/, f); // #5768
   }
   for (const f of ["pitShellClient", "pitSeriesClient", "pitDesignClient"]) assert.match(fs.readFileSync(`src/lib/${f}.js`, "utf8"), /if \(c\.density > 0\) columns\.density\[i\] = c\.density;/, f);
   for (const f of ["pitShell.worker", "pitSeries.worker", "pitDesign.worker"]) assert.match(fs.readFileSync(`src/lib/${f}.js`, "utf8"), /\.\.\.\(c\.density\?\.\[i\] > 0 \? \{ density: c\.density\[i\] \} : \{\}\)/, f);

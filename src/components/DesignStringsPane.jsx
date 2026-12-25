@@ -27,6 +27,7 @@ import { pBtn, smallSel } from "../lib/sidebarStyles.js";
 import { collarGround, collarsLookUnderground, pitMetalOf, elementOfModel, metalAmountText, gradeWithElement /* #2111 */, joinAlso /* #3084 */ } from "../lib/pitShell.js"; // #1905; metal: #2441
 import { terrainGroundAt } from "../lib/viewer/geomath.js";
 import { t as tr } from "../lib/i18n.js";
+import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
 import { topCutText } from "../lib/topCutText.js"; // TASKS.csv #3794
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import StringManager from "./StringManager.jsx"; // TASKS.csv #1968 — many strings at once
@@ -314,6 +315,8 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
     return (cut ? " " + cut.text : "") + (share < 0.95 ? " " + tr("The blocks fill {p} % of the solid ({bt} t of {t} t): the grade is theirs, the rest has no estimate.", { p: Math.round(share * 100), bt: big(tonnage.tonnes), t: big(tonnes) }) : "") + metal + others;
   };
   const finishSolid = (name0, r, how, prefix = "") => {
+    const twice = rowsDiffer(model, ...alsoChosen);
+    if (twice) { setMsg(twice); return; }
     const taken = new Set((surfaces || []).map((s) => s.name)); let name = name0; for (let k = 2; taken.has(name); k++) name = `${name0} (${k})`; // #1942
     // #1904 — the tonnes are the solid's own volume at the density; the blocks (counted whole by their centre) give the grade only
     const tonnage = model && density > 0 ? solidTonnage(r.positions, r.indices, cellsWithAlso() /* #3084 */, density) : null;

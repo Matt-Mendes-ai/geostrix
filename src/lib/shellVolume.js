@@ -47,10 +47,13 @@ export const shellAsMade = (s, models) => !rangeShell(s?.params) || counted(s.pa
 // a project's shells saved before this, on opening: the figure becomes the blocks', counted in the model while that is as it was, else as the record has it
 export function settleShells(list, models) {
   const todo = (p) => rangeShell(p) && p.cellVolumeM3 > 0 && p.blockVolumeM3 == null && !p.largestBodyOnly && !changedSince(p);
-  if (!list?.some((s) => todo(s?.params))) return list;
+  if (!list?.some((s) => rangeShell(s?.params) && s.params.blockVolumeM3 == null)) return list;
   return list.map((s) => {
     const p = s?.params;
-    if (!todo(p)) return s;
+    if (!todo(p)) { // #5766: the count of its blocks alone, or it would no longer be known as its model's once the repeats are out
+      const b = rangeShell(p) && p.blockVolumeM3 == null ? counted(p, models) : null;
+      return b && b.n !== p.cellsInRange ? { ...s, params: { ...p, cellsInRange: b.n, cellVolumeM3: Math.round(b.filled) } } : s;
+    }
     const b = counted(p, models), m3 = b?.filled ?? p.cellVolumeM3, again = b && b.n !== p.cellsInRange; // #5761
     return { ...s, params: { ...p, ...(again ? { cellsInRange: b.n, cellVolumeM3: Math.round(m3) } : {}), volumeM3: Math.round(m3), ...(p.volumeM3 != null ? { surfaceVolumeM3: p.volumeM3 } : {}), blockVolumeM3: m3, savedEarlier: true } };
   });
