@@ -201,9 +201,9 @@ export function trendCandidates({ structures = [], surfaces = [], units = [], gr
   for (const c of all) (candidates.length < cap && candidates.filter((o) => o.source === c.source).length < PER_SOURCE ? candidates : left).push(c);
   for (const c of left) if (candidates.length < cap) candidates.push(c);
   candidates.sort((a, b) => all.indexOf(a) - all.indexOf(b));
-  // TASKS.csv #4209 — a plane through fewer than 8 contacts (or a model built from them) is shown, never pre-selected
+  // TASKS.csv #4209 — a plane through fewer than 8 contacts (or a model built from them) is shown, never pre-selected; nor, #5735, the mean of fewer than 8 readings
   const fewUnits = new Set((units || []).filter((u) => (u?.pts || []).filter(finite).length < 8).map((u) => u.code));
-  const tooFew = (c) => (c.source === "contacts" && c.n < 8) || (c.source === "model" && c.from != null && fewUnits.has(c.from));
+  const tooFew = (c) => ((c.source === "contacts" || c.source === "structures") && c.n < 8) || (c.source === "model" && c.from != null && fewUnits.has(c.from));
   const best = candidates.find((c) => !c.drilling && !tooFew(c) && LEVEL[c.strength] >= LEVEL.fair) || null;
   for (const c of candidates) {
     c.suggested = c === best;
