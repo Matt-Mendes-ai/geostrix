@@ -194,6 +194,16 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
   return refitted ? { elements: out, refitted } : { elements, refitted: 0 };
 }
 
+// TASKS.csv #5711 — the body rows of a text table that fit in h page px at width w, by the sizes the page draws it with (LayoutModule): its text at
+// fitPt (else fontPt, 8), cells padded a quarter of it, a title, one heading line (three when headings wrap) and the note under it
+const ptPx = (pt) => (pt * 96) / 72;
+export function tableRoomRows(table, h, w = Number(table?.w) || 520) {
+  const base = Number(table?.fontPt) || 8, fs = ptPx(Number(table?.fitPt) > 0 ? Number(table.fitPt) : base), rowH = 1.2 * fs + 2 * Math.round(fs * 0.25) + 1;
+  const noteFs = ptPx(Math.max(5, base - 1)), noteH = table?.note ? Math.ceil((String(table.note).length * 0.5 * noteFs) / Math.max(100, w - 14)) * 1.35 * noteFs + 4 : 0;
+  const titleH = table?.title ? ptPx(base + 2) * 1.35 + 4 : 0, headH = rowH * (table?.wrapHead ? 3 : 1);
+  return Math.max(1, Math.floor((h - 14 /* padding and border */ - titleH - headH - noteH) / rowH));
+}
+
 // Intercepts table: the newest Best intercepts table at the top of the page, as wide as it was; no map, so no north arrow or scale bar. -> { elements } | null
 // #4268 — a short title (the table's own heading carries the cut-off); a first piece whose last row said 'Continued on the next page' says instead
 // how many rows the sheet leaves out (`more`, worded by `moreText(n)`: the page module's language), as a table that did not fit does
@@ -207,5 +217,11 @@ export function interceptsSheet({ format = null, credit = "", source, stamp = 0,
   }
   const table = { ...source, id: `table_${stamp}`, x: frame.x, y: frame.y, w: Math.min(Number(source.w) || frame.w, frame.w), boundTo: undefined, sheetCopy: true, ...(rows !== source.rows ? { rows } : {}) };
   delete table.continues;
+  // #5711 — a table longer than the room above the data credit keeps its best rows and counts the rest
+  const room = tableRoomRows(table, frame.s.credits.y - 8 - frame.y);
+  if (Array.isArray(table.rows) && table.rows.length > room) {
+    const data = table.rows.filter((r) => !isTailRow(r)), kept = data.slice(0, Math.max(1, room - 1));
+    table.rows = [...kept, [moreText(data.length - kept.length + more), ...(source.columns || data[0] || []).slice(1).map(() => "")]];
+  }
   return { elements: [titleEl(title, frame), table] };
 }
