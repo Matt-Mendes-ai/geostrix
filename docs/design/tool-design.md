@@ -9,7 +9,7 @@ The standard for every tool window and panel (#5779). Models: the X–Y scatter,
 3. **Fine-tune fold** (`AdvancedFold` + `changedOf`): everything else. Closed, it says "n changed: A, B". Every control that changes the result is listed in `changedOf`.
 4. **Key numbers**: chips (`ge-stat`) above a plot, or `Figures` tiles beside it.
 5. **The result**: the plot or table takes the height left (`useFillSize`, or `flex: 1 1 auto` on the table). One scroll bar, not two.
-6. **Footer**: Back or Close, `MoreMenu` ("⋯": choices about the file, not the result), then one gold button, the main action.
+6. **Footer**: Back or Close, `MoreMenu` ("⋯", pass `title`: choices about the file, not the result), then one gold button, the main action.
 
 ## Sizes
 
