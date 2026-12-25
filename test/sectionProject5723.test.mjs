@@ -23,15 +23,15 @@ test("#5723 what a section window sends carries the key of the project it was op
 
 // the two listeners of App.jsx, run as they are written
 function mainWindow(shownKey) {
-  const did = [], said = [];
-  const guard = app.match(/const foreignSection = useCallback\((\(key, say\) => \{[\s\S]*?\n  \}), \[\]\);/)[1].replace(/import\("\.\/lib\/sectionRefused\.js"\)/, "loaded");
+  const did = [], said = [], answers = [];
+  const guard = app.match(/const foreignSection = useCallback\((\(key, say, ask\) => \{[\s\S]*?\n  \}), \[\]\);/)[1].replace(/import\("\.\/lib\/sectionRefused\.js"\)/, "loaded");
   const snap = app.match(/onSectionSnapshot\((\(\{[\s\S]*?\n    \})\);/)[1], msg = app.match(/onSectionContacts\((\(\{[\s\S]*?\n    \})\);/)[1];
   const put = (name) => (...a) => did.push([name, ...a]);
-  const make = new Function("storeRef", "loaded", "addLayoutImage", "setActive", "window", "CustomEvent", "addPlannedHole", "setSectionLabels", "setSectionDraft", "setSectionContacts",
+  const make = new Function("storeRef", "loaded", "addLayoutImage", "setActive", "window", "CustomEvent", "addPlannedHole", "setSectionLabels", "setSectionDraft", "setSectionContacts", "answerSection",
     `const foreignSection = ${guard}; return { snapshot: ${snap}, message: ${msg} };`);
-  const on = make({ current: { isSameProject: (t) => t.key === shownKey } }, Promise.resolve({ sayRefused: (_s, key) => said.push(key) }), put("image"), put("tab"),
-    { dispatchEvent: (e) => did.push([e.type, e.detail.id]) }, class { constructor(type, o) { this.type = type; this.detail = o.detail; } }, put("hole"), put("labels"), put("draft"), put("contacts"));
-  return { ...on, did, said };
+  const on = make({ current: { isSameProject: (t) => t.key === shownKey } }, Promise.resolve({ sayRefused: (_s, key, ask) => { said.push(key); if (ask) answers.push([ask, "refused"]); } }), put("image"), put("tab"),
+    { dispatchEvent: (e) => did.push([e.type, e.detail.id]) }, class { constructor(type, o) { this.type = type; this.detail = o.detail; } }, put("hole"), put("labels"), put("draft"), put("contacts"), (ask) => { if (ask) answers.push([ask, "in"]); });
+  return { ...on, did, said, answers };
 }
 
 test("#5723 the project shown takes its own section's messages", () => {
@@ -66,4 +66,31 @@ test("#5723 the key is taken before the section is built, and a section whose pr
   assert.ok(at > line.lastIndexOf("await ") && at < line.indexOf("return openSectionWindow("));
   assert.ok(bent.indexOf("const projectKey = store.getProjectToken().key;") < bent.indexOf("await Promise.all"));
   assert.match(bent, /if \(!store\.isSameProject\(\{ key: projectKey \}\)\) return null;\n\s*return openSectionWindow\(/);
+});
+
+// the section window said "Added 2 planned holes" and drew the second, which the main window had refused; "Saved" the same, and the unsaved lines were then given up
+test("#5723 the main window answers what the section window waits for: in, or refused", async () => {
+  const m = mainWindow("pA");
+  m.message({ id: "s1", plannedHole: { hole_id: "P-1" }, projectKey: "pA", ask: 1 }); m.message({ id: "s1", contacts: [], projectKey: "pA", ask: 2 });
+  m.message({ id: "s1", plannedHole: { hole_id: "P-2" }, projectKey: "pB", ask: 3 }); m.message({ id: "s1", contacts: [], projectKey: "pB", ask: 4 });
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(m.answers, [[1, "in"], [2, "in"], [3, "refused"], [4, "refused"]]);
+  assert.equal(m.did.length, 2);
+});
+
+test("#5723 each question gets its own answer, whichever comes first; the section window goes on only then", async () => {
+  const sent = [];
+  globalThis.window = { desktop: { sendSectionContacts: async (p) => sent.push(p) } };
+  try {
+    const d = await import("../src/lib/desktop.js?5723b"), got = [];
+    const a = d.askSectionContacts({ id: "s1", plannedHole: {} }).then((x) => got.push(["a", x.refused])), b = d.askSectionContacts({ id: "s1", contacts: [] }).then((x) => got.push(["b", x.refused]));
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(got, []);
+    d.answerSection(sent[1].ask, "Not done"); await b;
+    d.answerSection(sent[0].ask); await a;
+    assert.deepEqual(got, [["b", "Not done"], ["a", null]]);
+  } finally { delete globalThis.window; }
+  const win = read("../src/components/SectionWindow.jsx");
+  assert.ok(win.indexOf("if (!await accepted({ plannedHole: hole })) return;") < win.indexOf("setPlanAdded((p) =>"));
+  assert.match(win, /if \(!data\?\.id \|\| !await accepted\(\{ contacts \}\)\) return;\n\s*setSavedKey\(contactsKey\(contacts\)\);/);
 });

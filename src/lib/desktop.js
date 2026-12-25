@@ -175,6 +175,17 @@ export function onSectionContacts(cb) {
     return () => { bc.removeEventListener("message", h); bc.close(); };
   } catch (_) { return () => {}; }
 }
+// TASKS.csv #5723 — a planned hole or saved lines: the section window says "added" once the main window has answered; refused: its sentence. A
+// BroadcastChannel reaches both windows (see #1485). The section window keeps the clicks until then.
+const ANSWER_CHANNEL = "geox-section-answer";
+export function answerSection(ask, refused = null) { if (ask) { const bc = new BroadcastChannel(ANSWER_CHANNEL); bc.postMessage({ ask, refused }); bc.close(); } }
+export function askSectionContacts(payload) {
+  return new Promise((done) => {
+    const ask = `${Date.now()}_${Math.random()}`, bc = new BroadcastChannel(ANSWER_CHANNEL);
+    bc.onmessage = (e) => { if (e.data?.ask === ask) { bc.close(); done(e.data); } };
+    sendSectionContacts({ ...payload, ask });
+  });
+}
 
 // TASKS.csv #33 — autosave / crash recovery. In Electron this writes a fixed userData-dir file with
 // no save-dialog (electron/main.js "autosave-*"); the plain-browser dev fallback uses localStorage
