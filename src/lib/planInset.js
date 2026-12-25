@@ -1,5 +1,6 @@
 // TASKS.csv #5705 — a plan map's inset: drilling too crowded to name is drawn again at a round larger scale in room the map has free (never over
 // a hole), with an outline on the map round what it shows. No free room, or too few names to gain: no inset. All from the holes' positions. Pure.
+import { insetSectionLines, letterBox } from "./planSections.js";
 import { placeLabels } from "./drillPlan.js";
 
 export const INSET_SCALES = [50000, 25000, 20000, 10000, 5000, 2500, 2000, 1000, 500]; // round scales, coarsest first
@@ -93,17 +94,19 @@ function cropped(trial, rect, z, mapW, mapH, holes, redo) {
 
 // one trial inset: the window drawn z times larger in rect, its holes named (the ones still without a name first). Collars only: the holes'
 // lines are worked out for the one that is kept (localHoles)
-function trialInset(rect, win, z, scale, holes, toLabel, missed, fontPx, r) {
+function trialInset(rect, win, z, scale, holes, toLabel, missed, fontPx, r, lines) {
   const at = new Map();
   for (const hole of holes) {
     const x = (hole.ax - win.x) * z, y = (hole.ay - win.y) * z + INSET_HEAD;
     if (x >= 0 && x <= rect.w && y >= INSET_HEAD && y <= rect.h) at.set(hole.id, { x, y });
   }
   const points = toLabel.filter((p) => at.has(p.hole)).map((p) => ({ id: p.id, hole: p.hole, ...at.get(p.hole) })).sort((a, b) => missed.has(b.id) - missed.has(a.id));
-  const avoid = [{ x0: 0, y0: 0, x1: 96, y1: INSET_HEAD }, ...[...at.values()].map(({ x, y }) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }))];
+  const collars = [...at.values()].map(({ x, y }) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }));
+  const sections = insetSectionLines(lines, ([x, y]) => [(x - win.x) * z, (y - win.y) * z + INSET_HEAD], [0, INSET_HEAD, rect.w, rect.h], collars); // #5705
+  const avoid = [{ x0: 0, y0: 0, x1: 96, y1: INSET_HEAD }, ...collars, ...sections.flatMap((s) => s.letters.map(letterBox))];
   const holeOf = new Map(points.map((p) => [p.id, p.hole]));
   const labels = placeLabels(points, { fontPx, w: rect.w, h: rect.h, avoid, leaders: true }).placed.map((l) => ({ ...l, hole: holeOf.get(l.id) }));
-  return { rect, win, z, scale, fontPx, labels, named: labels.filter((l) => missed.has(l.id)).length };
+  return { rect, win, z, scale, fontPx, labels, sections, named: labels.filter((l) => missed.has(l.id)).length };
 }
 // the holes a trial inset shows, in its own px
 function localHoles({ rect, win, z }, holes) {
@@ -122,7 +125,7 @@ const markBox = (win, fontPx) => ({ x0: win.x, y0: win.y - fontPx - 6, x1: win.x
 // Up to two insets, each the one that names the most of the holes still without a name. holes: drillPlanGeometry's (planned ones too); toLabel:
 // [{ id: the label's words, hole, x, y }]; labels: placeLabels' result on the map; place(boxes, points): the map's labels placed again clear of the
 // boxes; keepOut: what an inset must not cover besides holes. -> { insets, labels } (labels.missed: the names on neither the map nor an inset)
-export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, place, keepOut = [] }) {
+export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, place, keepOut = [], lines = [] }) {
   const insets = [];
   let current = labels;
   while (insets.length < 2 && current.missed.length >= FEW) {
@@ -136,13 +139,13 @@ export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, pla
       if (s > scale / 2) continue;
       const z = scale / s, win = bestWindow(want, rect.w / z, (rect.h - INSET_HEAD) / z, 8 / z);
       if (!win || win.n < WORTH || (best && win.n < best.named)) continue;
-      const trial = trialInset(rect, win, z, s, holes, toLabel.filter((p) => !named.has(p.id)), missed, fontPx, r);
+      const trial = trialInset(rect, win, z, s, holes, toLabel.filter((p) => !named.has(p.id)), missed, fontPx, r, lines);
       if (!best || trial.named >= best.named) best = trial; // of equals the coarser: more round it
       else if (trial.named < best.named * 0.85) break;
     }
     if (!best || best.named < WORTH) break;
     const free = toLabel.filter((p) => !named.has(p.id)), of = best;
-    best = cropped(best, rect, scale / best.scale, w, h, holes, (r2, win) => trialInset(r2, win, scale / of.scale, of.scale, holes, free, missed, fontPx, r));
+    best = cropped(best, rect, scale / best.scale, w, h, holes, (r2, win) => trialInset(r2, win, scale / of.scale, of.scale, holes, free, missed, fontPx, r, lines));
     rect = best.rect;
     const box = { x0: rect.x, y0: rect.y, x1: rect.x + rect.w, y1: rect.y + rect.h }, all = [...insets, { ...best, box }];
     const out = new Set(all.flatMap((i) => i.labels.map((l) => l.id)));

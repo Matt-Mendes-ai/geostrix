@@ -77,7 +77,7 @@ test("#5705 (2) the results lie along the traces in the 3D View's classes, and t
   assert.equal((d.results[0].d.match(/M/g) || []).length, 2, "two low intervals that touch are one mark, per hole");
   const drawn = svg(el, { collars: two, assays: rows, assayElements });
   for (const colour of ["#112233", "#445566", "#aa0000"]) assert.ok(drawn.includes(`stroke="${colour}"`), `no mark in ${colour}`);
-  const items = M.planResultItems(el, d, rows, assayElements);
+  const items = M.planSheetItems(el, d, rows, assayElements);
   assert.equal(items[0][0], "Au (g/t)");
   assert.deepEqual(items.slice(1).map((i) => i[1]), ["#112233", "#445566", "#aa0000"]);
 });
@@ -87,7 +87,7 @@ test("#5705 (2) no element chosen, none shown, no classes or no assays: plain tr
   const el = planSheet({ format: A4, collars: two, presets, stamp: 7, framed: 2, results: M.planResultsChoice(ui) }).elements.find((e) => e.type === "drillplan");
   const d = M.planDrawingOf(el, two);
   assert.deepEqual(d.results, []);
-  assert.deepEqual(M.planResultItems(el, d, null, assayElements), []);
+  assert.deepEqual(M.planSheetItems(el, d, null, assayElements), []);
   // a cut-off under which the 3D View hides values hides them here too
   const cut = { ...el, results: { ...el.results, minCutoff: 0.5 } };
   assert.deepEqual(M.planDrawingOf(cut, two, rows, assayElements).results.map((r) => r.colour), ["#445566", "#aa0000"]);
@@ -128,4 +128,43 @@ test("#5705 the traces worked out for the button serve the page: no method and a
   const { planTraces } = await import("../src/lib/drillPlan.js");
   const survey = two.flatMap((c) => [0, 50, 100].map((depth) => ({ hole_id: c.hole_id, depth, azimuth: 90, dip: -45 })));
   assert.equal(planTraces(two, survey, undefined), planTraces(two, survey, null));
+});
+
+const { planSectionSource, letterBox } = await import("../src/lib/planSections.js");
+const overlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+const nameBox = (l, fontPx) => { const w = l.id.length * fontPx * 0.56, x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2; return { x0, y0: l.y - fontPx * 0.8, x1: x0 + w, y1: l.y }; };
+const lines = () => planSectionSource(
+  [{ id: "s1", name: "Section 90°", ax: 499950, ay: 6000115, bx: 500950, by: 6000115 }, { id: "s2", name: "C-C'", ax: 500500, ay: 5999900, bx: 500500, by: 6001000 }],
+  [{ id: "b1", name: "Bent 1", vertices: [{ x: 500000, y: 6000800 }, { x: 500400, y: 6000700 }, { x: 500900, y: 6000750 }], ax: 500000, ay: 6000800, bx: 500900, by: 6000750 }]);
+
+test("#5705 (4) the project's sections are drawn with their letters, inside the frame and clear of the names", () => {
+  const el = sheet().find((e) => e.type === "drillplan"), sections = lines();
+  const d = M.planDrawingOf(el, collars, null, null, null, null, null, null, sections);
+  assert.deepEqual(d.sectionLines.map((s) => s.letter), ["A", "C", "B"], "a section already called C-C' keeps its letter");
+  const boxes = [];
+  for (const s of d.sectionLines) {
+    assert.deepEqual(s.letters.map((l) => l.text), [s.letter, `${s.letter}′`]);
+    for (const l of s.letters) { const b = letterBox(l); assert.ok(b.x0 >= 0 && b.y0 >= 0 && b.x1 <= d.w && b.y1 <= d.h, `${l.text} outside the frame`); boxes.push(b); }
+  }
+  for (const name of d.labels.placed) assert.ok(!boxes.some((b) => overlap(nameBox(name, d.fontPx), b)), `${name.id} runs into a section letter`);
+  for (const ins of d.insets) {
+    for (const b of boxes) assert.ok(!overlap(b, { x0: ins.rect.x, y0: ins.rect.y, x1: ins.rect.x + ins.rect.w, y1: ins.rect.y + ins.rect.h }), "an inset covers a letter");
+    for (const s of ins.sections) for (const l of s.letters) assert.ok(l.x >= 0 && l.x <= ins.rect.w && l.y >= 0 && l.y <= ins.rect.h, `${l.text} outside its inset`);
+  }
+  const drawn = svg(el, { sectionSource: sections });
+  assert.ok((drawn.match(/data-plan-section="/g) || []).length >= 3);
+  for (const letter of ["A", "A′", "B", "B′", "C", "C′"]) assert.ok(drawn.includes(`>${letter}</text>`), `no ${letter}`);
+  assert.deepEqual(M.planSheetItems(el, d).map((i) => i[0]), ["Section line"]);
+  // none without sections, and none on a plan saved before
+  assert.deepEqual(M.planDrawingOf(el, collars).sectionLines, []);
+  const { framed, ...old } = el;
+  assert.ok(!svg(old, { sectionSource: sections }).includes("data-plan-section"));
+});
+
+test("#5705 (4) a fence of many sections shows eight of them at most, those drawn by hand first", () => {
+  const fence = Array.from({ length: 300 }, (_, i) => ({ id: `f${i}`, groupId: "g", name: `Fence ${i + 1}`, ax: 500000, ay: 6000000 + i * 3, bx: 500900, by: 6000000 + i * 3 }));
+  const el = sheet().find((e) => e.type === "drillplan");
+  const d = M.planDrawingOf(el, collars, null, null, null, null, null, null, planSectionSource([...fence, { id: "h", name: "Mine", ax: 500500, ay: 5999900, bx: 500500, by: 6001000 }], []));
+  assert.equal(d.sectionLines.length, 8);
+  assert.equal(d.sectionLines[0].pts[0][0], d.sectionLines[0].pts[1][0], "the one drawn by hand (north-south) comes first");
 });

@@ -30,6 +30,7 @@ import { minMax, LAYER_META } from "../lib/layers.js";
 import { categoryLegendGroups, assayLegendGroups, voxelLegendGroups, rasterLegendGroups, legendGroupsToItems, LEGEND_CATEGORY_KEYS, mapLayerLegendGroups, boundaryLegendGroups, swatchShape, capLegendGroups, outcropLegendGroup } from "../lib/legendGroups.js"; // TASKS.csv #725; #948; #1633; outcropLegendGroup: #1437
 import { niceScaleNumber } from "../lib/figureScale.js"; // TASKS.csv #311 — shared with the 3D viewport's scale bar
 import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
+import { planSectionSource } from "../lib/planSections.js"; // #5705
 import { planLayerLegend, planWorldRect, visibleMapLayers, visibleBoundaries } from "../lib/planLayers.js"; // TASKS.csv #5247 — the Plan map sheet draws the visible map layers and boundaries
 import { PLAIN_PLAN_KEY, planSheet, sheetSources, sectionSheet, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
@@ -41,7 +42,7 @@ import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, contin
 import { fitDrillPlan, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx"; // TASKS.csv #2473
-import DrillPlanElement, { drillPlanDrawing, planNotesFor, planResultsChoice, planResultItems /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
+import DrillPlanElement, { drillPlanDrawing, planNotesFor, planResultsChoice, planSheetItems /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
 import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
@@ -180,7 +181,7 @@ export default function LayoutModule() {
     // Legend "load lithologies from the bound view" (below) needs the actual litho rows — a theme
     // only records which units were filtered/hidden at capture time, not the vocabulary itself.
     // TASKS.csv #130 — collars/sections needed for the Atlas batch-page-generation feature below.
-    layers, collars, sections, project, survey, // survey: #1476
+    layers, collars, sections, bentSections /* #5705 */, project, survey, // survey: #1476
     plannedHoles = [], // TASKS.csv #2259 — on the drill plan
     surfaceSamples, boundaries, // TASKS.csv #907 — what "Fit the holes" fits when there are no holes
     surfaceElements = [], // TASKS.csv #1869 — the samples table's element list
@@ -1018,10 +1019,10 @@ export default function LayoutModule() {
       const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */, results: planResultsChoice(viewerUiState) };
       const first = planSheet(args), plan = first?.elements.find((e) => e.type === "drillplan");
       // #5705 — the key needs no names placed: without them the plan is drawn once, on the page
-      const drawing = plan ? drillPlanDrawing({ ...plan, labels: "none" }, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits) : null;
+      const drawing = plan ? drillPlanDrawing({ ...plan, labels: "none" }, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits, sectionSource) : null;
       const key = drawing ? planKeyItems(drawing) : [];
       // #5705 — the holes' own key, then the classes of the results the plan marks
-      const holeKey = [...(key.length ? key : PLAIN_PLAN_KEY), ...(drawing ? planResultItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
+      const holeKey = [...(key.length ? key : PLAIN_PLAN_KEY), ...(drawing ? planSheetItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
       res = (plan && planSheet({ ...args, legendItems: holeKey })) || first;
       // TASKS.csv #5247 — the visible map layers and boundaries under the holes, each with its legend entries ahead of the holes' key; the legend's width sets the frame, so the layers the frame holds are listed again
       // for the frame it ends up with (twice at most: a key that narrows or widens it moves the edge a little)
@@ -1351,7 +1352,8 @@ export default function LayoutModule() {
   // TASKS.csv #1483 — a collar with no azimuth / dip of its own (Silvertip's) takes its shallowest survey station's, marked so
   useHoleVisibility(); // TASKS.csv #3605 — a plan that follows the checked holes redraws when they change
   const tableCollars = useMemo(() => collarsWithSurveyAttitude(collars, survey), [collars, survey]); // #1483 / #1771 / #2133 (lib/collarTable.js)
-  const textCtx = useMemo(() => withPlanNotes({ ...textContextFor(elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */ }), [elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey, mapLayers, boundaries]);
+  const sectionSource = useMemo(() => planSectionSource(sections, bentSections), [sections, bentSections]); // #5705 — the section lines a framed plan shows
+  const textCtx = useMemo(() => withPlanNotes({ ...textContextFor(elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, sectionSource /* #5705 */ }), [sectionSource, elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey, mapLayers, boundaries]);
 
   // "Each viewport and cross section need an option to assign a scale bar to it" — previously there
   // was only ever ONE scale-bar element on a page (onSyncScaleBar found-or-created the single
@@ -1542,7 +1544,7 @@ export default function LayoutModule() {
 
   return (
     <div className="ge-body" style={{ width: "100%" }}>
-      {printing && <LayoutPrintRoot ref={printRootRef} plannedHoles={plannedHoles} /* #2259 */ survey={survey} /* #3367 */ mapLayers={mapLayers} boundaries={boundaries} /* #5247 */ pages={pagesWithPrintSrcs(printing.kind === "png" ? layoutPages.filter((pg) => pg.id === activeLayoutPageId) : layoutPages, printSrcs) /* #2303 — the 300 dpi images */} pageOffset={printing.kind === "png" ? Math.max(0, layoutPages.findIndex((pg) => pg.id === activeLayoutPageId)) : 0} pageTotal={layoutPages.length} /* #2614 — a PNG prints its one page, not the whole document */ project={project} collars={tableCollars} credits={credits} assays={assays} assayElements={assayElements} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} layers={layers} /* #1869 */ />}{/* TASKS.csv #908 */}
+      {printing && <LayoutPrintRoot ref={printRootRef} plannedHoles={plannedHoles} /* #2259 */ survey={survey} /* #3367 */ mapLayers={mapLayers} boundaries={boundaries} /* #5247 */ sectionSource={sectionSource} pages={pagesWithPrintSrcs(printing.kind === "png" ? layoutPages.filter((pg) => pg.id === activeLayoutPageId) : layoutPages, printSrcs) /* #2303 — the 300 dpi images */} pageOffset={printing.kind === "png" ? Math.max(0, layoutPages.findIndex((pg) => pg.id === activeLayoutPageId)) : 0} pageTotal={layoutPages.length} /* #2614 — a PNG prints its one page, not the whole document */ project={project} collars={tableCollars} credits={credits} assays={assays} assayElements={assayElements} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} layers={layers} /* #1869 */ />}{/* TASKS.csv #908 */}
       <div className="ge-panel" style={{ padding: "16px 14px", width: sidebarWidth }}>
         {/* TASKS.csv #458 — Layout ribbon (replaces the #65 icon palette and the Templates / Output buttons). */}
         <Ribbon label="Layout tools">
@@ -2032,7 +2034,7 @@ export default function LayoutModule() {
             {/* TASKS.csv #19 — shape/annotation property editors */}
             {sel.type === "drillplan" && (() => { // TASKS.csv #1639 — the drill plan's scale, extent, labels and colours; #4070 part 4 — as steps (Frame, Holes, Colour), the rest in Fine-tune
               const traces = planTraces(tableCollars || [], survey, project?.desurveyMethod); // #3367 — kept per collars / survey / method
-              const dd = drillPlanDrawing(sel, tableCollars || [], assays, assayElements, plannedHoles, traces, project?.desurveyMethod, project?.displayUnits /* #3382 */); // assays: #2473; plannedHoles: #2259
+              const dd = drillPlanDrawing(sel, tableCollars || [], assays, assayElements, plannedHoles, traces, project?.desurveyMethod, project?.displayUnits /* #3382 */, sectionSource /* #5705 */); // assays: #2473; plannedHoles: #2259
               const lab = { fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", display: "block", marginBottom: 6 };
               const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 8, lineHeight: 1.4 };
               const frameStep = (<>
@@ -2874,7 +2876,7 @@ function frameBorder(el, fallback = "none") {
 
 // TASKS.csv #908 — every page at its paper size, in mm, for printToPDF; shown only under @media print (app.css), its
 // siblings hidden. A named @page per distinct format lets one PDF hold A4 landscape and A3 portrait pages.
-const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, project, collars, credits = "", assays = null, assayElements = null, pageOffset = 0, pageTotal = null, surfaceSamples = null, surfaceElements = null, layers = null, plannedHoles = null /* #2259 */, survey = null /* #3367 */, mapLayers = null, boundaries = null /* #5247 */ }, ref) { // surfaceSamples / surfaceElements / layers: #1869 // assays: #2473; pageOffset / pageTotal: #2614 (one page printed, its {page} / {pages} as in the document)
+const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, project, collars, credits = "", assays = null, assayElements = null, pageOffset = 0, pageTotal = null, surfaceSamples = null, surfaceElements = null, layers = null, plannedHoles = null /* #2259 */, survey = null /* #3367 */, mapLayers = null, boundaries = null /* #5247 */, sectionSource = null /* #5705 */ }, ref) { // surfaceSamples / surfaceElements / layers: #1869 // assays: #2473; pageOffset / pageTotal: #2614 (one page printed, its {page} / {pages} as in the document)
   const formats = [...new Map(pages.map((pg) => { const f = pageFormatOf(pg); return [pageCssName(f), f]; })).values()];
   const css = formats.map((f) => { const [w, h] = pageMm(f), n = pageCssName(f); return `@page ${n} { size: ${w}mm ${h}mm; margin: 0; }\n.ge-print-${n} { page: ${n}; }`; }).join("\n");
   return (
@@ -2887,7 +2889,7 @@ const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, proje
             {/* TASKS.csv #3656 — an element far past the sheet made the print engine shrink EVERY page to fit its width (74.4 % when one reached x 1509 px): the page's elements sit in a box of its own size that clips, which the engine honours, where overflow:hidden on the page itself it does not (measured in Electron's printToPDF) */}
             {/* TASKS.csv #3703 — the clip alone held only on the LAST page: an element past the right edge of any page with another page after it still shrank every page (by sheet width / its left edge + 1 px). contain: strict on the box stops it on every page (measured); an element wholly outside the sheet, which could not print anyway, is not laid out at all */}
             <div className="ge-print-clip" style={{ position: "absolute", inset: 0, overflow: "hidden", contain: "strict" }}>
-            {withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, pagePx(f))).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={withPlanNotes({ ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, mapLayers, boundaries /* #5247 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ })} />)}
+            {withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, pagePx(f))).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={withPlanNotes({ ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, mapLayers, boundaries /* #5247 */, sectionSource, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ })} />)}
             </div>
           </div>
         );
@@ -3326,7 +3328,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   if (el.type === "drillplan") return ( /* TASKS.csv #1639 */
     <div style={{ ...wrap, width: el.w, height: el.h, border: frameBorder(el), boxSizing: "content-box" }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
       {warnLine}
-      <DrillPlanElement el={el} collars={ctx?.collars || []} gridCaption={ctx?.gridCaption || ""} assays={ctx?.assays || null} assayElements={ctx?.assayElements || null} plannedHoles={ctx?.plannedHoles || null} survey={ctx?.survey || null} desurveyMethod={ctx?.desurveyMethod || null} displayUnits={ctx?.displayUnits || null} mapLayers={ctx?.mapLayers || null} boundaries={ctx?.boundaries || null} />{/* #5247 */}{/* gridCaption: #2301; assays: #2473; displayUnits: #3382 */}
+      <DrillPlanElement el={el} collars={ctx?.collars || []} gridCaption={ctx?.gridCaption || ""} assays={ctx?.assays || null} assayElements={ctx?.assayElements || null} plannedHoles={ctx?.plannedHoles || null} survey={ctx?.survey || null} desurveyMethod={ctx?.desurveyMethod || null} displayUnits={ctx?.displayUnits || null} mapLayers={ctx?.mapLayers || null} boundaries={ctx?.boundaries || null} sectionSource={ctx?.sectionSource || null} />{/* #5247 */}{/* gridCaption: #2301; assays: #2473; displayUnits: #3382 */}
       {handles}
     </div>
   );
