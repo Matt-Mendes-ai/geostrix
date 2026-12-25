@@ -17595,5 +17595,8 @@
   "part outside the section": "جزء خارج المقطع",
   "Heights converted from {unit} to metres.": "حُوِّلت الارتفاعات من {unit} إلى أمتار.",
   "Check the position: the file is in {unit}, the project in {to}.": "تحقق من الموقع: الملف بوحدة {unit} والمشروع بوحدة {to}.",
-  "{n} point(s) with no elevation left out.": "استُبعدت نقاط بلا ارتفاع: {n}."
+  "{n} point(s) with no elevation left out.": "استُبعدت نقاط بلا ارتفاع: {n}.",
+  "On the section": "على المقطع",
+  "Left": "يسار",
+  "Right": "يمين"
 }

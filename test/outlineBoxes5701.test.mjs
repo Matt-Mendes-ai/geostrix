@@ -61,7 +61,7 @@ test("the figure: nearly all boxed; none on a collar, an end depth or an elevati
   const num = (tag, name) => Number(new RegExp(` ${name}="(-?[\\d.]+)"`).exec(tag)[1]);
   const boxes = [...svg.matchAll(/<g data-result-box="".*?(<rect [^>]*>)/g)].map((m) => ({ x: num(m[1], "x"), y: num(m[1], "y"), w: num(m[1], "width"), h: num(m[1], "height") }));
   assert.ok(boxes.length >= 8, `${boxes.length} boxes of 9 intercepts (8 at most)`);
-  const collars = [...svg.matchAll(/<circle [^>]*fill="#6ea8e8"[^>]*>/g)].map((m) => ({ x: num(m[0], "cx") - 5, y: num(m[0], "cy") - 5, w: 10, h: 10 }));
+  const collars = [...svg.matchAll(/<path data-collar="" d="M(-?[\d.]+) (-?[\d.]+)l/g)].map((m) => ({ x: Number(m[1]) - 7, y: Number(m[2]) - 10.5, w: 14, h: 10.5 })); // #5704: a pin, its point on the collar
   assert.equal(collars.length, 4);
   const texts = [...svg.matchAll(/<text ([^>]*)>([\d ]+ m)<\/text>/g)].map((m) => {
     const tag = ` ${m[1]}`, size = num(tag, "font-size"), w = m[2].length * size * 0.55, anchor = /text-anchor="(\w+)"/.exec(tag)?.[1];
@@ -80,7 +80,7 @@ test("the figure: nearly all boxed; none on a collar, an end depth or an elevati
   const leads = figure.map((m) => [[+m[1], +m[2]], [+m[3], +m[4]]]);
   const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
   for (const [i, [a, b]] of leads.entries()) for (const [c, d] of leads.slice(i + 1)) assert.ok(!(side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0), "leaders cross");
-  const paths = [...svg.matchAll(/<polyline points="([^"]+)" fill="none" stroke="#2b4a85" stroke-width="2\.6"/g)].map((m) => m[1].split(" ").map((p) => p.split(",").map(Number)));
+  const paths = [...svg.matchAll(/<polyline points="([^"]+)" fill="none" stroke="#163747" stroke-width="2"/g)].map((m) => m[1].split(" ").map((p) => p.split(",").map(Number)));
   const onHole = boxes.filter((b) => paths.some((l) => densify(l, 3).some(([x, y]) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h))).length;
   assert.ok(onHole <= 2, `${onHole} boxes over a hole (7 before)`);
   assert.match(svg, /<svg [^>]*user-select:none/);
