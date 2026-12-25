@@ -22,18 +22,18 @@ test("Macpass is the 3D View's first pick, on every tab but Surface Geology, whi
   assert.deepEqual(ids(sampleCardsFor("viewer")), SAMPLE_RANK.filter((id) => ids(sampleCardsFor("viewer")).includes(id)));
 });
 
-test("the card (#4094): the samples are one table with one gold button, every row opens through loadSample (a BC sample asks first, #3133)", () => {
+test("the card (#4094): the samples are one table with one button under it (#5706: not gold, New project is), every row opens through loadSample (a BC sample asks first, #3133)", () => {
   const b = read("../src/modules/viewer/SampleList.jsx");
   assert.match(b, /export default function SampleList\(\{ rows = \[\], first = null, onLoad, loading = false \}\)/);
-  assert.match(b, /className="gs-btn gs-btn--primary" data-sample-open=""/);
-  assert.equal((b.match(/gs-btn--primary/g) || []).length, 1, "one gold button");
+  assert.match(b, /className="gs-btn" data-sample-open=""/);
+  assert.equal((b.match(/gs-btn--primary/g) || []).length, 0);
+  assert.equal((read("../src/modules/viewer/EmptyViewerBody.jsx").match(/gs-btn--primary/g) || []).length, 1, "one gold button on the start screen");
   assert.match(b, /onDoubleClick=\{\(\) => open\(r\)\}/); assert.match(b, /e\.key === "Enter"/);
   assert.match(b, /const open = \(r\) => \{ if \(r && !loading\) onLoad\(r\.id\); \};/);
   const v = viewerWithSidebar();
-  const card = v.slice(v.indexOf("<EmptyState\n            onClose={() => setEmptyCardClosed(true)}"), v.indexOf("</EmptyState>", v.indexOf("onClose={() => setEmptyCardClosed(true)}")));
+  const card = v.slice(v.indexOf("<StartScreen\n            onClose={() => setEmptyCardClosed(true)}"), v.indexOf("</StartScreen>", v.indexOf("onClose={() => setEmptyCardClosed(true)}")));
   assert.ok(card.length > 100);
-  assert.doesNotMatch(card, /actionLabel=|onAction=/, "no separate filled button: the table's own is the one");
-  assert.match(card, /secondary=\{<SampleList key=\{mode\} rows=\{sampleList\.rows\} first=\{sampleList\.first\} onLoad=\{loadSample\} loading=\{sampleLoading\} \/>\}/);
+  assert.match(card, /samples=\{<SampleList key=\{mode\} rows=\{sampleList\.rows\} first=\{sampleList\.first\} onLoad=\{loadSample\} loading=\{sampleLoading\} \/>\}/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const loc = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
     assert.equal(loc["Loading sample project…"], undefined, `${lang}: the old button text is gone`);

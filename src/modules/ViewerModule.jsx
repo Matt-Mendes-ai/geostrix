@@ -98,7 +98,7 @@ import { createCompassRose } from "../components/CompassRose.js";
 import { createAxisGizmo } from "../components/AxisGizmo.js";
 import { legendLayout } from "../lib/legendLayout.js"; // TASKS.csv #2044; apart from the overlay component (startup size)
 const ViewportFigureOverlay = lazyPart(() => import("../components/ViewportFigureOverlay.jsx")); // TASKS.csv #311 — loaded with the first figure, not at startup
-import EmptyState from "../components/EmptyState.jsx"; // TASKS.csv #309 — the shared empty-state card, extracted from this file's own #294 card
+import StartScreen from "./viewer/StartScreen.jsx"; // TASKS.csv #5706
 import { fixedScaleHalfHeight, captureLongPx, scaleForHalfHeight } from "../lib/captureScale.js"; // scaleForHalfHeight: #1486; captureScale: #3961
 import { worldHeightAtTargetM, fovForWorldHeight } from "../lib/figureScale.js"; // #311: one metres-per-px derivation (Layout's scale bar too); #3965
 import SidebarResizeHandle from "../components/SidebarResizeHandle.jsx";
@@ -6456,30 +6456,22 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             TASKS.csv #293 — a one-click way to see the app working with real data before you've
             got any of your own. The wrapper stays pointerEvents:none so it never eats an orbit
             drag on the canvas behind it; only the card itself re-enables pointer events. */}
-        {/* TASKS.csv #309 — the card chrome now lives in components/EmptyState.jsx and is shared with
-            Geochem, Raster and Geophysics, whose empty states were each a different visual language.
-            The COPY here is unchanged from #294: this screen was singled out by the design review as
-            the best in the app and the model the others should follow, so it was extracted, not
-            rewritten. EmptyState's `children` slot exists precisely so this tab keeps its three
-            paragraphs while the shorter tabs get a one-sentence card. */}
         {/* TASKS.csv #316 — a mapping-stage project (terrain, a geology map, outcrop structures, rasters,
             no drillholes yet) is not "nothing loaded"; the card sat on top of exactly what was imported. */}
         {/* TASKS.csv #848 — nor is a soil / stream-sediment program with no drilling (the card covered the samples) */}
         {/* TASKS.csv #1327 — nor is a survey or block model with no drilling; and it can always be closed */}
         {/* TASKS.csv #5368 — nor is anything else the view draws without holes: a solid, a surface, planned holes, design lines, a section */}
         {!emptyCardClosed && nothingToShow({ collars, terrain, layers, rasters, mapLayers, surfaceStructures, surfaceSamples, voxelModels, implicitSurfaces, generatedSurfaces, explicitSurfaces, omfObjects, boundaries, plannedHoles, designLines, designStrings, sections }) && ( // #5368
-          <EmptyState
+          <StartScreen
             onClose={() => setEmptyCardClosed(true)}
-            headline={mode === "surface" ? tr("Geology maps in 3D") : mode === "modelling" ? tr("Load drill holes or a geology map to model") : mode === "targeting" ? tr("Load drill holes first to plan targets") : tr("Drill holes in 3D")} /* #567 */
-            // TASKS.csv #3948 — Macpass (filled) and Mount Raymond in view, each with its description (#3541); the rest under a closed "More samples"
-            wide
-            secondary={<SampleList key={mode} rows={sampleList.rows} first={sampleList.first} onLoad={loadSample} loading={sampleLoading} />}
+            headline={mode === "surface" ? tr("Geology maps in 3D") : mode === "modelling" ? tr("Load drill holes or a geology map to model") : mode === "targeting" ? tr("Load drill holes first to plan targets") : tr("Your data")} /* #567 */
+            samples={<SampleList key={mode} rows={sampleList.rows} first={sampleList.first} onLoad={loadSample} loading={sampleLoading} />}
             footnote={<ManualLink />}
           >
             <EmptyViewerBody mode={mode} />{/* #1448 */}
-          </EmptyState>
+          </StartScreen>
         )}
-        <div style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 6 }}>
+        <div className="gs-view-tools" style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 6 }}>
           <button data-btn-own="" onClick={() => setShowLocator((v) => !v)} title={tr("Toggle locator map (shows your project's real-world location)")} style={{ ...iconBtn, ...(showLocator ? { background: "var(--color-divider)", borderColor: "var(--color-selected-border)" } : {}) }}><MapIcon size={14} /></button>
           <button data-btn-own="" onClick={() => { setRebuildSeq((n) => n + 1); setNotices((p) => [...p, notice("View refreshed — geometry rebuilt from current data")]); }} title={tr("Refresh view (force full geometry rebuild)")} style={iconBtn}><RefreshCw size={14} /></button>
           <button data-btn-own="" onClick={resetView} title={tr("Reset orientation")} style={iconBtn}><RotateCcw size={14} /></button>
@@ -6506,7 +6498,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {meshSelect.bar}{/* TASKS.csv #3991 */}
         {identify.on && <Suspense fallback={null}><IdentifyPanel result={identify.result} onShow={identify.show} onClose={identify.stop} onZoom={(pt) => zoomToPoint(pt)} onStripLog={setStripLogHoleId} onHighlight={(h) => hl.highlight(h, true) /* #4319 */} /></Suspense>}
         {guided && (mode === "view" || mode === "modelling") && <Suspense fallback={null}><GuidedTool tool={guided} setTool={setGuided} api={guidedApi} /></Suspense>}{/* TASKS.csv #3908; #4035: 3D Modelling too */}
-        <div style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 6 }}>{/* #1300 — 8 px below the compass card */}
+        <div className="gs-view-tools" style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 6 }}>{/* #1300 — 8 px below the compass card */}
           {drawTool && !flatMapOn && <button data-btn-own="" onClick={goFlatMap} style={miniBtn} title={tr("Clicks land on the ground under the cursor.")}>{tr("Flat map")}</button>}{/* TASKS.csv #4262 */}
           <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "t"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Top view, north up (T). B: bottom; N, S, E, W: level")}>{tr("Top")}</button>{/* #1200 — north up, as a map */}
           <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "b"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Bottom view (B)")}>{tr("Bottom")}</button>

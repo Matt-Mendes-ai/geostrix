@@ -578,3 +578,33 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 /* TASKS.csv #5288 — a failed notice in a narrow tool pane: the text on its own line, the More fold under it (NoticeLine puts them side by side) */
 .pane-msg > div { flex-wrap: wrap; }
 .pane-msg > div > details { flex-basis: 100%; }
+
+/* TASKS.csv #5706 — the start screen (modules/viewer/StartScreen.jsx): two cards, laid out by the width of the view they sit on */
+.gs-start { position: absolute; inset: 0; padding: 14px; box-sizing: border-box; pointer-events: none; container-type: size; }
+.gs-start-row { display: flex; gap: 14px; justify-content: center; align-items: flex-start; height: 100%; }
+.gs-start-card { pointer-events: auto; box-sizing: border-box; max-height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px; font-size: var(--font-size-base); color: var(--color-text-secondary); }
+.gs-start-yours { flex: 0 0 clamp(172px, 28cqw, calc(var(--font-size-base) * 22)); overflow-y: auto; }
+.gs-start-samples { position: relative; flex: 1 1 0; min-width: 0; max-width: 920px; overflow-y: auto; }
+.gs-start-title { margin: 0; flex: none; font-size: var(--font-size-lg); font-weight: 600; color: var(--color-text); }
+.gs-start-samples .gs-start-title { padding-inline-end: 24px; }
+.gs-start-close { position: absolute; top: 8px; inset-inline-end: 8px; border: none; background: transparent; cursor: pointer; color: var(--color-text-secondary); font-size: var(--font-size-xl); line-height: 1; padding: 2px; }
+.gs-start-new, .gs-start-square { justify-content: center; flex: none; }
+.gs-start-new { padding: 10px 12px; }
+.gs-start-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: none; }
+.gs-start-square { flex-direction: column; gap: 3px; padding: 8px 4px; white-space: normal; }
+.gs-start-drop { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; border: 1.5px dashed var(--color-tier-basic); border-radius: 10px; background: var(--color-tier-basic-bg); color: var(--color-tier-basic); font: inherit; font-weight: 600; text-align: center; cursor: pointer; }
+.gs-start-note { text-align: center; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.gs-sample-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: calc(var(--font-size-base) * 5); }
+.gs-facts-line { display: none; }
+/* no 3D view buttons over the start screen: there is nothing to turn, and they covered its corner (#5716) */
+*:has(> .gs-start) > .gs-view-tools { display: none !important; }
+@container (max-width: 1150px) { .gs-col-facts { display: none; } .gs-facts-line { display: inline; } }
+@container (max-width: 860px) {
+  .gs-col-style { display: none; }
+  .gs-sample-chip { flex: 1 1 0; min-width: min-content; max-width: calc(var(--font-size-base) * 9); white-space: normal; text-align: center; } /* never narrower than its longest word */
+  .gs-start-samples input[type="search"] { flex: 1 1 100%; }
+}
+@container (max-width: 560px) {
+  .gs-start-row { flex-direction: column; align-items: stretch; overflow-y: auto; pointer-events: auto; }
+  .gs-start-yours, .gs-start-samples { flex: none; max-height: none; overflow: visible; max-width: none; }
+}
