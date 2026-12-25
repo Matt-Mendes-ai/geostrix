@@ -27,3 +27,8 @@ test("the buttons are styled as buttons, and the chosen one of a pair is marked"
   assert.match(css, /^\.gs-tile \{ flex-direction: column;/m);
   assert.match(css, /^\.gs-tile\[aria-pressed="true"\] \{ background: var\(--color-selected-bg\)/m);
 });
+
+test("#5706 the window's focus starts on Browse, not on the Help button (Enter opened Help)", () => {
+  assert.match(win, /<button type="button" data-autofocus="" className="gs-btn" disabled=\{busy\} onClick=\{\(\) => input\.current\?\.click\(\)\}>/);
+  assert.match(read("src/lib/useFocusTrap.js"), /dialog\.querySelector\("\[data-autofocus\]:not\(\[disabled\]\)"\)/);
+});

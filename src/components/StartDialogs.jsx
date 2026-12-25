@@ -56,7 +56,7 @@ function DropArea({ onFiles, multiple, accept, label, busy, inputRef }) {
       style={{ border: `1.5px dashed ${over ? "var(--color-primary)" : "var(--color-tier-basic)"}`, borderRadius: 14, padding: "18px 16px", textAlign: "center", background: over ? "var(--color-selected-bg)" : "linear-gradient(160deg, var(--color-bg) 0%, var(--color-tier-basic-bg) 75%)", boxShadow: "var(--shadow-lift)" }}>{/* #3956: style A */}
       <Upload size={24} strokeWidth={1.7} aria-hidden="true" style={{ color: "var(--color-tier-basic)" }} />
       <div style={{ margin: "4px 0 8px", fontWeight: 600, color: "var(--color-tier-basic)" }}>{label}</div>
-      <button type="button" className="gs-btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? tr("Reading…") : tr("Browse…")}</button>
+      <button type="button" data-autofocus="" className="gs-btn" disabled={busy} onClick={() => input.current?.click()}>{busy ? tr("Reading…") : tr("Browse…")}</button>{/* #5706: the window opens here, not on the ? (Enter opened Help) */}
       <input ref={input} type="file" hidden multiple={multiple} accept={accept} onChange={(e) => { const f = Array.from(e.target.files || []); e.target.value = ""; if (f.length) onFiles(f); }} />
     </div>
   );

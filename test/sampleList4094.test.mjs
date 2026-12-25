@@ -56,7 +56,7 @@ test("the component: a static table, every icon named, rows selectable and opena
 test("the layout (#5706): the table scrolls inside its card and gives up height first, the button follows it and does not shrink, the width of the view decides the columns", () => {
   const e = read("../src/modules/viewer/StartScreen.jsx"), c = read("../src/modules/viewer/SampleList.jsx"), css = read("../src/styles/app.css");
   assert.match(e, /className="ge-card gs-start-card gs-start-yours"/); assert.match(e, /className="ge-card gs-start-card gs-start-samples"/);
-  assert.match(c, /overflow: "auto", minHeight: "calc\(var\(--font-size-base\) \* 9\)", flex: "1 100 auto"/); // the table's own scroller
+  assert.match(c, /overflow: "auto", minHeight: "calc\(var\(--font-size-base\) \* 9\)", flex: "1 10000 auto"/); // the table's own scroller
   assert.match(c, /flex: "0 1 auto"/); // #5716: the credit text gives way after it, and never under the button
   const tableAt = c.indexOf("<table"), btnAt = c.indexOf('className="gs-btn" data-sample-open=""');
   assert.ok(btnAt > tableAt && c.slice(btnAt).includes('flex: "none"'), "the button follows the table and does not shrink");
@@ -67,4 +67,10 @@ test("the layout (#5706): the table scrolls inside its card and gives up height 
 
 test("every sample card the app offers has its contents (a new one fails here until it is added)", () => {
   for (const mode of ["view", "surface"]) for (const r of sampleListFor(mode).rows) assert.ok(SAMPLE_CONTENTS[r.id], r.id);
+});
+
+test("#5706 under the table: one line of facts and the credit, the sample's whole account under More; the filters are one height", () => {
+  const c = read("../src/modules/viewer/SampleList.jsx"), css = read("../src/styles/app.css");
+  assert.match(c, /<div data-sample-credit=""><bdi dir="ltr">\{credits\[cur\.id\]\}<\/bdi><\/div>\}\{credits\?\.\[cur\.id\] && cur\.id !== "geomet" \? <MoreFold key=\{cur\.id\}/); // GeoMet's account stays in view: it says the holes are reconstructed
+  assert.match(css, /\.gs-sample-chips \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); grid-auto-rows: 1fr;/);
 });

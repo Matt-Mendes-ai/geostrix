@@ -3,10 +3,15 @@
 // (#1120) is selected, and one button below (not gold since #5706: New project is) opens the selected sample ("Download and open ..." for a BC sample not on this computer, #3100 / #3133: the flow is
 // unchanged, onLoad is loadSample). A plain table, no list library: every sample is a real row (a row is selectable by click or arrow keys, double-click / Enter opens).
 // The data is lib/sampleCards.js's SAMPLE_CONTENTS, pinned against the sample folders by test/sampleContents4094.test.mjs.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { SAMPLE_ICONS, sampleSource, filterSampleRows } from "../../lib/sampleCards.js";
+import { MACPASS_CREDIT } from "../../lib/sampleCredits.js";
+import MoreFold from "../../components/MoreFold.jsx";
 
+// TASKS.csv #5706 — under the table: one line of facts and the credit as its licence asks; the sample's whole account is behind "More". The credit
+// is the string the sample keeps with the project (lib/sampleCreditLines.js, fetched when the list shows). GeoMet's account stays in view too: its
+// holes are reconstructed
 const PATHS = {
   holes: <path d="M3 1.5v11M7 1.5v11M11 1.5v11" />,
   assays: <path d="M5 1.5h4M6 1.5v4L2.6 11.6a1 1 0 0 0 .9 1.4h7a1 1 0 0 0 .9-1.4L8 5.5v-4" />,
@@ -37,6 +42,8 @@ export default function SampleList({ rows = [], first = null, onLoad, loading = 
   const [on, setOn] = useState(() => new Set());
   const [q, setQ] = useState("");
   const rowRefs = useRef({});
+  const [credits, setCredits] = useState(null);
+  useEffect(() => { let live = true; import("../../lib/sampleCreditLines.js").then((m) => { if (live) setCredits(m.SAMPLE_CREDITS); }).catch(() => {}); return () => { live = false; }; }, []); // not loaded: the whole account shows, which names the source
   const shown = useMemo(() => filterSampleRows(rows, on, q), [rows, on, q]);
   const cur = shown.find((r) => r.id === sel) || shown[0] || null; // a filter that hides the selected row moves the selection to the first row left
   const toggle = (k) => setOn((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -52,14 +59,14 @@ export default function SampleList({ rows = [], first = null, onLoad, loading = 
   return (
     <div data-sample-list="" style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 100%", minHeight: 0, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-        {SAMPLE_ICONS.map((k) => (
+        <div className="gs-sample-chips">{SAMPLE_ICONS.map((k) => (
           <button key={k} type="button" data-btn-own="" aria-pressed={on.has(k)} onClick={() => toggle(k)} className="gs-sample-chip" style={{ padding: on.has(k) ? "4px 5px" : "5px 6px", borderRadius: 8, cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit", background: on.has(k) ? "var(--color-bg-subtle)" : "var(--color-bg)", color: on.has(k) ? "var(--color-text)" : "var(--color-text-secondary)", fontWeight: on.has(k) ? 600 : 400, border: on.has(k) ? "2px solid var(--btn-primary-border)" : "1px solid var(--color-border)" }}>
             <Icon k={k} label={L[k]} decorative size={16} />{L[k]}
           </button>
-        ))}
+        ))}</div>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search…")} aria-label={tr("Search")} style={{ marginInlineStart: "auto", width: 150, padding: "4px 8px", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)", fontFamily: "inherit", background: "var(--color-bg)", color: "var(--color-text)" }} />
       </div>
-      <div style={{ overflow: "auto", minHeight: "calc(var(--font-size-base) * 9)", flex: "1 100 auto" /* it gives up its height first */, border: "1px solid var(--color-border-light)", borderRadius: 6 }}>
+      <div style={{ overflow: "auto", minHeight: "calc(var(--font-size-base) * 9)", flex: "1 10000 auto" /* it gives up its height first: at 100 the text below still lost a pixel and showed a scrollbar */, border: "1px solid var(--color-border-light)", borderRadius: 6 }}>
         <table role="grid" aria-label={tr("Samples")} style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
@@ -87,7 +94,7 @@ export default function SampleList({ rows = [], first = null, onLoad, loading = 
         </table>
         {!shown.length && <div role="status" style={{ padding: 10, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No sample has all of those.")}</div>}
       </div>
-      {cur && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, maxHeight: "9em", minHeight: "2.8em", overflow: "auto", flex: "0 1 auto" /* #5716: it gives way before the table and the button do */ }}>{/* where a column is left out for width, the selected sample says it here */}<span className="gs-facts-line"><bdi>{cur.style}</bdi> · <bdi>{cur.facts}</bdi>. </span>{sampleSource(cur.id)}</div>}{/* where its data is from and its licence / credit stay with the selected sample */}
+      {cur && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, maxHeight: "12em" /* a long credit (Rouyn-Noranda) stands whole where there is room */, minHeight: "2.8em", overflow: "auto", flex: "0 1 auto" /* #5716: it gives way before the table and the button do */ }}>{/* where a column is left out for width, the selected sample says it here */}<span className="gs-facts-line"><bdi>{cur.style}</bdi> · <bdi>{cur.facts}</bdi>. </span>{credits?.[cur.id] && <div data-sample-credit=""><bdi dir="ltr">{credits[cur.id]}</bdi></div>}{credits?.[cur.id] && cur.id !== "geomet" ? <MoreFold key={cur.id} style={{ marginBottom: 0 }}>{sampleSource(cur.id).replace(` ${MACPASS_CREDIT}`, "")}</MoreFold> : sampleSource(cur.id)}</div>}{/* its licence / credit stays with the selected sample; #5706: the rest under More */}
       <button type="button" className="gs-btn" data-sample-open="" disabled={!cur || loading} onClick={() => open(cur)} style={{ justifyContent: "center", padding: "8px 14px", flex: "none" }}>{cta}</button>
     </div>
   );
