@@ -83,7 +83,7 @@ async function build(target, { limit = true, opts = {}, source = null, search = 
   const p = got.meshes[0].geometry.attributes.position.array;
   let low = Infinity;
   for (let i = 1; i < p.length; i += 3) low = Math.min(low, p[i]); // scene y is up
-  return { s: got.surfaces[0], said: got.notices.map(text), low };
+  return { s: got.surfaces[0], said: got.notices.map(text), low, tip: got.meshes[0].userData.tip };
 }
 
 test("a halo stops at three quarters of the hole spacing under the holes; switched off it reaches as far as the search", async () => {
@@ -111,6 +111,13 @@ test("a closed body takes the same limit, from its own setting", async () => {
   const on = await build("mcode:SKN", { opts: { search: 250, cell: 15, reachLimit: true }, limit: false }), off = await build("mcode:SKN", { opts: { search: 250, cell: 15, reachLimit: false } });
   assert.equal(on.s.params.reachLimitM, 75);
   assert.ok(on.low > 290 && !("reachLimitM" in off.s.params) && off.low < on.low, `${on.low} / ${off.low}`);
+});
+
+test("the hand check beside a closed body: four holes of a 100 m grid, 80 m of it in each, is 4 x 80 x 10,000 = 3,200,000 m3 (#5724)", async () => {
+  const r = await build("mcode:SKN", { opts: { search: 250, cell: 15, reachLimit: false } }), said = r.said.filter((t) => /hand check/.test(t));
+  assert.equal(said.length, 1, r.said.join(" | "));
+  assert.match(said[0], /320 vertical m of it logged in 4 hole\(s\), times the 10,000 m² each hole stands for/);
+  assert.match(said[0], /about 3,200,000 m³/);
 });
 
 test("a thin flat sheet in few holes is pointed to Veins / dykes; the thick unit is not", async () => {
@@ -142,6 +149,21 @@ test("the limit never turns a withheld halo volume into a printed one", async ()
   assert.ok(!("shareFarBeforeLimit" in off.s.params) && alterationResult([off.s]).farBeforeLimit == null, "without the limit the far row is the rule's own share");
   const pane = fs.readFileSync(path.join(root, "src/modules/viewer/panes/AlterationPane.jsx"), "utf8");
   assert.ok(pane.includes('tr("Withheld ({p}% before the limit)", { p: Math.round(ar.farBeforeLimit * 100) })'));
+});
+
+// TASKS.csv #5720 — one logged hole: no spacing, so no limit; the body is drawn, and every place says so and gives no volume
+test("one logged hole: drawn, with no reach limit and no volume, and it says so", async () => {
+  const one = (rows) => rows.filter((r) => r.hole_id === "SYN-11"), here = { alt: one(alt), litho: one(litho), vein: [] };
+  const others = collars.filter((c) => c.hole_id !== "SYN-11").map((c) => ({ hole_id: c.hole_id, from: 0, to: 120, value: "AND" })); // logged for rock, not for alteration
+  for (const [target, layers, opts] of [["SER", { ...here, litho: [...here.litho, ...others] }, {}], ["mcode:SKN", here, { search: 60, cell: 10 }]]) {
+    const r = await build(target, { data: { layers }, opts, search: 60, cell: 10 }), p = r.s.params;
+    assert.ok(r.s.faceCount > 0 && !("reachLimitM" in p), target);
+    assert.deepEqual([p.volumeWithheld, p.volumeWithheldWhy, p.volumeM3], [true, "one", undefined], target);
+    assert.equal(alterationResult([r.s]).withheld, "one");
+    assert.equal(r.said.filter((t) => t === "One hole gives no spacing: no reach limit, no volume.").length, 1, r.said.join(" | "));
+    assert.ok(![...r.said, r.tip].some((t) => /m³/.test(t)), [...r.said, r.tip].join(" | "));
+  }
+  assert.ok(!("volumeWithheldWhy" in (await build("mcode:SKN", { opts: { search: 60, cell: 10 } })).s.params), "four holes: a volume as before");
 });
 
 test("both panes show the switch, and it starts on", () => {

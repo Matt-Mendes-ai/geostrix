@@ -15,6 +15,8 @@ import { smallSel } from "../lib/sidebarStyles.js";
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
 import { fig, mapUnit } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { volumeWithheld, inheritWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
+import { withoutVolume } from "../lib/solidCrossing.js";
 import { typicalSpacing } from "../lib/trimByDistance.js"; // TASKS.csv #5359
 import { runSolidToolAsync } from "../lib/solidToolsClient.js"; // TASKS.csv #5358, #5359 — in a worker
 import NumberInput from "./NumberInput.jsx";
@@ -48,9 +50,9 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const [within, setWithin] = useState(true);
   const [distance, setDistance] = useState(() => typicalSpacing(traces.filter((t) => shownHoles[t.hole_id] !== false && t.wx?.length).map((t) => [t.wx[0], t.wy[0]])) || 50);
   const others = useMemo(() => surfaces.filter((s) => s.id !== solid.id), [surfaces, solid.id]);
-  const [cutterId, setCutterId] = useState(hasTerrain ? "terrain" : others[0]?.id || "");
+  const [cutterId, setCutterId] = useState(solid.withId || (hasTerrain ? "terrain" : others[0]?.id || "")); // withId (#5689): the second of two surfaces picked together
   const [keep, setKeep] = useState("positive");
-  const [otherId, setOtherId] = useState(() => others.find((s) => surfaceClosure(s, meshOf) !== "open")?.id || "");
+  const [otherId, setOtherId] = useState(() => solid.withId || others.find((s) => surfaceClosure(s, meshOf) !== "open")?.id || "");
   const [op, setOp] = useState("intersection");
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null); // why nothing was added (said under the Setup step)
@@ -76,7 +78,13 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const sideOf = (side) => (faces === 0 ? (side === "positive" ? tr("in front of") : tr("behind")) : (side === "positive") === (faces > 0) ? tr("above") : tr("below"));
   const taken = new Set(surfaces.map((s) => s.name));
   const unique = (base) => { let name = base; for (let k = 2; taken.has(name); k++) name = `${base} (${k})`; return name; };
-  const finish = (r, name, notes) => { setDone({ name, volumeM3: r.volumeM3, closed: r.closed, boundaryEdges: r.boundaryEdges, components: r.components, notes: notes.filter(Boolean) }); setStep(2); };
+  // TASKS.csv #5720 — a solid made from one whose volume is withheld gets none either: not on its record, not in Result. from: the solids it is made of
+  const add = (from, spec) => {
+    const no = inheritWithheld(...from);
+    onAdd(no.volumeWithheld ? { ...spec, volumeM3: null, params: { ...withoutVolume(spec.params), ...no } } : spec);
+    return no.volumeWithheld ? { withheld: true } : {};
+  };
+  const finish = (r, name, notes, no) => { setDone({ name, volumeM3: r.volumeM3, ...no, closed: r.closed, boundaryEdges: r.boundaryEdges, components: r.components, notes: notes.filter(Boolean) }); setStep(2); };
   const runClip = () => {
     if (!me || !cutterMesh) return;
     setBusy("clip"); setMsg(null); setError(null);
@@ -87,11 +95,11 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         if (r.empty) { setMsg(tr("Nothing of \"{s}\" lies {side} \"{c}\".", { s: solid.name, side: sideOf(keep), c: cutterName })); return; }
         if (r.unchanged) { setMsg(tr("\"{s}\" is all {side} \"{c}\": nothing to cut.", { s: solid.name, side: sideOf(keep), c: cutterName })); return; }
         const name = unique(tr("{s} {side} {c}", { s: solid.name, side: sideOf(keep), c: cutterName }));
-        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "clipped_solid", closure: resultClosure(r.closed, solid), color: "#7c4dff", tag: "clipped",
+        const no = add([solid], { name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "clipped_solid", closure: resultClosure(r.closed, solid), color: "#7c4dff", tag: "clipped",
           tip: tr("{s} clipped {side} {c}", { s: solid.name, side: sideOf(keep), c: cutterName }),
           params: { tool: "solid clipped by a surface (exact cut at the crossings; the surface inside the solid is the cap)", source: solid.name, sourceId: solid.id, cutter: cutterName, cutterId, keep: sideLabel(keep), volumeM3: Math.round(r.volumeM3), closed: r.closed, seamOpenEdges: r.boundaryEdges, components: r.components, capTriangles: r.capTriangles, unresolvedEdges: r.unresolvedEdges, generatedAt: new Date().toISOString() } });
         finish(r, name, [r.unresolvedEdges && tr("Approximate cut at {n} edge(s) beyond the surface.", { n: r.unresolvedEdges }),
-          cutterId === "terrain" && cutterMesh.missing && tr("No terrain at {n} of {m} points: not cut there.", { n: cutterMesh.missing, m: cutterMesh.sampled })]);
+          cutterId === "terrain" && cutterMesh.missing && tr("No terrain at {n} of {m} points: not cut there.", { n: cutterMesh.missing, m: cutterMesh.sampled })], no);
       } catch (e) { setError(tr("The clip failed: {v}", { v: e.message || e })); }
       finally { setBusy(null); }
     }, 30);
@@ -108,10 +116,10 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         if (r.empty) { setMsg(tr("\"{a}\" and \"{b}\" share no volume.", { a: solid.name, b: other.name })); return; }
         const opText = { intersection: tr("∩"), union: tr("∪"), difference: tr("−") }[op];
         const name = unique(`${solid.name} ${opText} ${other.name}`);
-        onAdd({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "boolean_solid", closure: resultClosure(r.closed, solid, others.find((s) => s.id === otherId)), color: "#00897b", tag: "boolean",
+        const no = add([solid, other], { name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "boolean_solid", closure: resultClosure(r.closed, solid, others.find((s) => s.id === otherId)), color: "#00897b", tag: "boolean",
           tip: tr("{op} of {a} and {b}", { op: { intersection: tr("Intersection"), union: tr("Union"), difference: tr("Difference") }[op], a: solid.name, b: other.name }),
           params: { tool: "boolean of two solids (each cut exactly at its crossings with the other)", operation: op, a: solid.name, aId: solid.id, b: other.name, bId: other.id, volumeM3: Math.round(r.volumeM3), closed: r.closed, seamOpenEdges: r.boundaryEdges, components: r.components, reason: r.reason || null, generatedAt: new Date().toISOString() } });
-        finish(r, name, [r.reason === "apart" && tr("The two solids do not touch.")]);
+        finish(r, name, [r.reason === "apart" && tr("The two solids do not touch.")], no);
       } catch (e) { setError(tr("The operation failed: {v}", { v: e.message || e })); }
       finally { setBusy(null); }
     }, 30);
@@ -146,10 +154,10 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
         if (u.failed) return { label: unit.name, value: tr("failed"), level: "some" };
         if (!u.empty) {
           const cutName = unique(tr("{s} below {c}", { s: unit.name, c: name }));
-          onAdd({ name: cutName, positions: u.positions, indices: u.indices, volumeM3: u.volumeM3, type: "clipped_solid", closure: resultClosure(u.closed, unit), color: "#7c4dff", tag: "clipped", tip: cutName,
+          add([unit], { name: cutName, positions: u.positions, indices: u.indices, volumeM3: u.volumeM3, type: "clipped_solid", closure: resultClosure(u.closed, unit), color: "#7c4dff", tag: "clipped", tip: cutName,
             params: { tool: "cut by ground merge", source: unit.name, sourceId: unit.id, cutter: name, removedM3: Math.round(u.removedM3), volumeM3: Math.round(u.volumeM3), closed: u.closed } });
         }
-        return { label: unit.name, value: `−${fig(big(u.removedM3))} m³` };
+        return { label: unit.name, value: volumeWithheld(unit) ? tr("Withheld") : `−${fig(big(u.removedM3))} m³` };
       });
       // one short line: the gap at the rim, the share off the terrain, the ground kept near the pit only
       const line = [r.gapM >= 1 && tr("Gap {v}", { v: `${Math.round(r.gapM).toLocaleString()} ${mapUnit()}`.trim() + ` (${Math.round((100 * r.gapM) / r.rimM)}%)` }),
@@ -167,9 +175,9 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
       const d = `${distance} ${mapUnit()}`.trim(), c = near.id === "holes" ? tr("holes") : near.name;
       const name = unique(`${solid.name} ${within ? words.within : words.beyond} ${d} · ${c}`);
       const volumeM3 = r.solid ? r.volumeM3 : null;
-      onAdd({ name, positions: r.positions, indices: r.indices, volumeM3, type: "trimmed_surface", closure: r.solid ? resultClosure(r.closed, solid) : "open", color: "#7c4dff", tag: "trimmed", tip: name,
+      const no = add([solid], { name, positions: r.positions, indices: r.indices, volumeM3, type: "trimmed_surface", closure: r.solid ? resultClosure(r.closed, solid) : "open", color: "#7c4dff", tag: "trimmed", tip: name,
         params: { tool: "distance trim", source: solid.name, sourceId: solid.id, sourceType: solid.type /* #5498 */, near: near.id === "holes" ? `${near.holes} holes` : near.name, distance, keep: within ? "within" : "beyond", volumeM3: r.solid ? Math.round(r.volumeM3) : undefined, closed: r.solid ? r.closed : false } });
-      setDone({ name, volumeM3, closed: r.solid ? r.closed : null, notes: [[near.holes && tr("{n} holes", { n: near.holes.toLocaleString() }), r.approximate && tr("Approximate edge")].filter(Boolean).join(" · ")].filter(Boolean) });
+      setDone({ name, volumeM3, ...no, closed: r.solid ? r.closed : null, notes: [[near.holes && tr("{n} holes", { n: near.holes.toLocaleString() }), r.approximate && tr("Approximate edge")].filter(Boolean).join(" · ")].filter(Boolean) });
       setStep(2);
     });
   };
@@ -255,7 +263,7 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
     { key: "result", label: tr("Result"), render: () => (done ? (
       <div style={{ flex: 1, minWidth: 280, display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ fontWeight: 600 }}>{tr("Added \"{name}\".", { name: done.name })}</div>
-        <div style={{ maxWidth: 380 }}><StepNumbers rows={[done.cutM3 != null && { label: tr("Cut volume"), value: `${fig(big(done.cutM3))} m³` }, done.fillM3 != null && { label: tr("Fill volume"), value: `${fig(big(done.fillM3))} m³` }, done.volumeM3 != null && { label: tr("Volume"), value: `${fig(big(done.volumeM3))} m³` }, done.volumeM3 != null && { label: tr("Closed"), value: done.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: done.boundaryEdges }), level: done.closed ? undefined : "some" }, done.components > 1 && { label: tr("Bodies"), value: String(done.components) }, ...(done.removed || [])]} /></div>
+        <div style={{ maxWidth: 380 }}><StepNumbers rows={[done.cutM3 != null && { label: tr("Cut volume"), value: `${fig(big(done.cutM3))} m³` }, done.fillM3 != null && { label: tr("Fill volume"), value: `${fig(big(done.fillM3))} m³` }, done.volumeM3 != null && { label: tr("Volume"), value: done.withheld ? tr("Withheld") : `${fig(big(done.volumeM3))} m³` }, done.volumeM3 != null && { label: tr("Closed"), value: done.closed ? tr("yes") : tr("no ({openEdgeCount} open edges)", { openEdgeCount: done.boundaryEdges }), level: done.closed ? undefined : "some" }, done.components > 1 && { label: tr("Bodies"), value: String(done.components) }, ...(done.removed || [])]} /></div>
         {done.notes.map((n) => <div key={n} style={warn}>{n}</div>)}
       </div>
     ) : <div style={note}>{tr("Nothing added yet.")}</div>), primary: { label: tr("Done"), onClick: onClose } },

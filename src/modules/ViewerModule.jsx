@@ -47,9 +47,8 @@ const LocatorMap = lazyPart(() => import("../components/LocatorMap.jsx")); // st
 const BasemapView = lazyModal(() => import("../components/BasemapView.jsx"));  // TASKS.csv #301
 const PromptModal = lazyPart(() => import("../components/PromptModal.jsx")); // TASKS.csv #3961: lazy (drawn only while a question is open)
 import { toLonLat } from "../lib/reprojectLazy.js"; // (loaded on first use: the same toLonLat)
-import { mirrorCustomLayers } from "../lib/viewerDirty.js"; // #1656
-import { customLayerSync, detachCustomGroups, arrangeLikeStore } from "./viewer/customLayerSync.js"; // #2361; #4018
-import { layerWith, layerRowCount } from "../lib/tableFields.js"; // #3424
+import { syncViewLayers, viewLayerWrite, sameList } from "./viewer/customLayerSync.js"; // #2361; #5718
+import { layerRowCount } from "../lib/tableFields.js"; // #3424
 import { toastBoxStyle } from "../lib/viewer/toastBox.js"; // #3537 — a copy that keeps a log's rows unbuilt
 import { rlOffsetOf } from "../lib/localGridDatum.js"; // TASKS.csv #2809 — the grid RL in Identify and the section
 import { relinkDraft } from "../lib/projectFields.js"; // TASKS.csv #5343
@@ -647,7 +646,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [holeFilter, setHoleFilter] = useState(""); // TASKS.csv #222 — sidebar Holes list filter, UI-only (not persisted)
   const [holeColourBy, setHoleColourBy] = useState(""); // TASKS.csv #1504 — a collar field the holes are coloured by ("" = none), UI-only
   const holeScheme = useMemo(() => holeColourScheme(collars, holeColourBy), [collars, holeColourBy]);
-  const [customLayers, setCustomLayers] = useState([]);
+  const [customLayers, setViewLayers] = useState([]); // TASKS.csv #5718 — the project's list with its 3D groups (made below, one way only)
+  const setCustomLayers = useCallback((u) => setStoreCustomLayers(viewLayerWrite(u)), [setStoreCustomLayers]); // an edit in the view writes the project's list
   const customPicks = useCustomLayerPicks({ customLayers, setCustomLayers, layerGroupsRef }); // TASKS.csv #4007
   const [customVisible, setCustomVisible] = useState({});
   const [groupOpen, setGroupOpen] = useState(false); // #4012 — true, or the ids to start ticked
@@ -1583,15 +1583,6 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const buildDefer = useBuildDefer(); // #1500
   const deferRound = buildDefer.round; // #1980 — the effects that place objects by the scene origin run again after a deferred build
   useGeomlResultScope(viewerUiStateSeq); // TASKS.csv #4028 — a geoML result is dropped when its project goes
-  const customKnownRef = useRef(null); // TASKS.csv #4018 — the ids the store's custom layers had at the last sync
-  const customRestoredRef = useRef(false), customSeqRef = useRef(null); // customSeqRef: #2361
-  useEffect(() => {
-    if (!customRestoredRef.current) return;
-    // #478 — skip an empty-over-empty write: at startup it replaced [] with a new [] and the undo watcher
-    // read that as an edit, marking an untouched project unsaved.
-    setStoreCustomLayers((prev) => mirrorCustomLayers(prev, customLayers)); // #1656 — unchanged: the same list
-  }, [customLayers, setStoreCustomLayers]);
-
   // ---------- viewer UI state persistence (TASKS.csv #10) ----------
   // Hydrate local UI state from the store whenever a fresh load happens (New/Open project).
   // viewerUiStateSeq is bumped by store.newProject/openProject specifically for this — it's the
@@ -1810,29 +1801,18 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // title normally comes from.
   const overlayTitle = (figureOverlay.titleText || "").trim() || (project?.name && project.name !== "Untitled project" ? project.name : "");
 
+  const customSeqRef = useRef(null), customHeldRef = useRef({ ids: new Set(), views: new WeakMap() }); // #2361; #5718
   useEffect(() => {
     if (!sceneRef.current) return;
-    customRestoredRef.current = true; // #1527 — from here the mirror above may write
-    const fresh = customSeqRef.current !== viewerUiStateSeq; customSeqRef.current = viewerUiStateSeq; // #2361 — a project change: rebuilt from the store alone
-    const { drop, missing } = customLayerSync(customLayers, storeCustomLayers, fresh, customKnownRef.current); // #4018 — known: what the store held last time
-    customKnownRef.current = new Set((storeCustomLayers || []).map((l) => l.id));
-    detachCustomGroups(drop, layerGroupsRef.current);
-    if (!missing.length) {
-      if (fresh && drop.length) setCustomLayers([]);
-      else if (drop.length) { const gone = new Set(drop.map((l) => l.id)); setCustomLayers((p) => arrangeLikeStore(p.filter((l) => !gone.has(l.id)), storeCustomLayers)); } // #4018 — removed in the store (Redo): out of the list too
-      return;
+    const fresh = customSeqRef.current !== viewerUiStateSeq; customSeqRef.current = viewerUiStateSeq; // #2361 — a project change: new groups
+    const makeGroup = (id) => { const g = new THREE.Group(); g.name = id; return g; };
+    const { list, made } = syncViewLayers(storeCustomLayers, { groups: layerGroupsRef.current, root: sceneRef.current.getObjectByName("root"), held: customHeldRef.current, makeGroup, fresh });
+    if (made.length) {
+      buildDefer.mark();
+      const hidden = new Set(made.filter((id) => sampleLithOnly.takeHiddenCustom(id))); // #4039 — a lithology-led sample's own custom layer starts hidden
+      setCustomVisible((p) => ({ ...p, ...Object.fromEntries(made.filter((id) => fresh || hidden.has(id) || p[id] === undefined).map((id) => [id, !hidden.has(id)])) }));
     }
-    buildDefer.mark();
-    const root = sceneRef.current.getObjectByName("root");
-    const rebuilt = missing.map((l) => {
-      const group = new THREE.Group(); group.name = l.id;
-      layerGroupsRef.current[l.id] = group;
-      root.add(group);
-      return layerWith(l, { group }); // #3424 (was { ...l, group }: it built a Table layer's rows)
-    });
-    const gone = new Set(drop.map((l) => l.id));
-    setCustomLayers((p) => (fresh ? rebuilt : arrangeLikeStore([...p.filter((l) => !gone.has(l.id)), ...rebuilt], storeCustomLayers))); // #4018 — the store's order: an Undo puts a layer back where it was
-    setCustomVisible((p) => ({ ...p, ...Object.fromEntries(missing.map((l) => [l.id, !sampleLithOnly.takeHiddenCustom(l.id) /* #4039 — a lithology-led sample's own custom layer starts hidden */])) }));
+    setViewLayers((p) => (sameList(p, list) ? p : list));
   }, [storeCustomLayers, sceneReady, viewerUiStateSeq]);
 
   // User report: "Z value is stuck at 1619.9. let's make it capture the Z of the feature the mouse is
@@ -3675,6 +3655,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   }, [implicitSurfaces]);
   // TASKS.csv #885 — an explicit surface is rebuilt from its picks, which go with it and come back with Ctrl+Z
   // TASKS.csv #5453 — every removed surface comes back with Ctrl+Z (#3494), so no question says it cannot be undone
+  const removeVoxel = async (v) => { if (await confirmDestructive(tr("Remove block/voxel model \"{name}\"?", { name: v.name }), { recover: tr("it would have to be re-imported or re-run.") })) removeVoxelModel(v.id); };
+  const voxelLegend = Object.assign((v) => { goToModule("geophysics"); requestModuleAction("edit-block-model", { id: v.id }); }, { title: () => tr("Legend, classes and palette — Geophysics tab") }); // also the side panel's (#5689)
   const confirmRemoveSurface = (s) => confirmDestructive(s.type === "explicit_surface"
     ? tr("Remove the explicit surface \"{name}\" with its picks and lines?", { name: s.name }) : tr("Remove surface \"{name}\"?", { name: s.name }), { undoable: true });
   const removeImplicitSurface = useCallback((id) => {
@@ -5167,7 +5149,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const name = `${model.name} ${rangeText}${model.property ? ` ${model.property}` : ""} shell${kept ? " (largest body)" : ""}`;
     const closure = r.closingVertices > 0 ? "artificial" : "natural";
     addUndrilledSolid({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "geophysical_shell", closure, color: "#7b3fa0", tag: "voxelshell",
-      params: { tool: "shell of a block model at a value range (marching cubes)", model: model.name, property: model.property || null, rangeLow: Number.isFinite(lo) ? lo : null, rangeHigh: Number.isFinite(hi) ? hi : null, cellsInRange: r.cellsInside, cellVolumeM3: Math.round(r.cellVolumeM3), latticeNodes: r.nodes, latticeSpacingM: r.spacing.map((v) => +v.toFixed(2)), coarsened: r.coarsened, closedAtModelEdge: r.closingVertices, bodiesInRange: r.bodies, largestBodyOnly: kept, keptShareOfRange: kept ? +r.keptShare.toFixed(3) : 1, ...(r.support ? { ...r.support, supportOf: "the cells in the range" } : {}), generatedAt: new Date().toISOString() }, // support (cellsEstimated / singleHoleCells / supportCounts of the in-range cells): #2096, read by unitSupport()
+      params: { tool: "shell of a block model at a value range (marching cubes)", model: model.name, property: model.property || null, rangeLow: Number.isFinite(lo) ? lo : null, rangeHigh: Number.isFinite(hi) ? hi : null, cellsInRange: r.cellsInside, cellVolumeM3: Math.round(r.cellVolumeM3), latticeNodes: r.nodes, latticeSpacingM: r.spacing.map((v) => +v.toFixed(4)), latticeOriginM: r.origin.map((v) => +v.toFixed(3)) /* #5727 */, coarsened: r.coarsened, closedAtModelEdge: r.closingVertices, bodiesInRange: r.bodies, largestBodyOnly: kept, keptShareOfRange: kept ? +r.keptShare.toFixed(3) : 1, ...(r.support ? { ...r.support, supportOf: "the cells in the range" } : {}), generatedAt: new Date().toISOString() }, // support (cellsEstimated / singleHoleCells / supportCounts of the in-range cells): #2096, read by unitSupport()
       tip: `${name}\n${r.cellsInside.toLocaleString()} cells in the range\n${fig(Math.round(r.volumeM3).toLocaleString())} m³ enclosed` });
     setNotices((p) => [...p, notice("Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.", { name, cells: r.cellsInside.toLocaleString(), cellVol: fig(Math.round(r.cellVolumeM3).toLocaleString()), nx: r.nodes[0], ny: r.nodes[1], nz: r.nodes[2], dx: +r.spacing[0].toFixed(1), v: r.coarsened ? tr(" (coarser than the blocks: approximate volume)") : "", faces: (r.indices.length / 3).toLocaleString(), vol: fig(Math.round(r.volumeM3).toLocaleString()), v2: r.closingVertices ? tr("; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly", { n: r.closingVertices.toLocaleString() }) : "" })]);
     // #2096 (review #2013, Woodjam) — a shell cut from a one-hole / extrapolated estimate says so here too, not only in Undrilled zones
@@ -5567,21 +5549,21 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     { label: tr("Highlight ids…"), onClick: pasteHighlight },
     "-",
     { label: tr("Rename hole…"), onClick: () => { loadHoleEdit(); askPrompt(tr("New id for {hole}:", { hole: holeId }), holeId, async (name) => {
-      const { renameProblem, renameConflicts, mapCustomLayers, renameInRows } = await loadHoleEdit();
+      const { renameProblem, renameConflicts } = await loadHoleEdit();
       const next = String(name ?? "").trim(), bad = renameProblem(collars, holeId, next);
       if (bad === "same" || (!next && name == null)) return;
       if (bad) { setNotices((p) => [...p, renameRefused(bad, holeId, next)]); return; }
       const hit = renameConflicts({ collars, survey, layers, assays, customLayers }, next); // TASKS.csv #5176 — rows kept without a collar would merge into this hole
       if (hit.total && !await confirmDestructive(tr("{next} has {total} rows but no collar. Merge {hole} into it?", { next, total: hit.total, hole: holeId }), { undoable: true })) return;
-      renameHole(holeId, next); setCustomLayers((p) => mapCustomLayers(p, (rows) => renameInRows(rows, holeId, next))); // the viewer's own copy of the custom layers too (it mirrors them to the store)
+      renameHole(holeId, next); // the custom layers with it (the view has no copy of its own, #5718)
       setVisibleHoles((p) => { if (!(holeId in p)) return p; const { [holeId]: v, ...rest } = p; return { ...rest, [next]: v }; });
       setNotices((p) => [...p, notice("Renamed {hole} to {next} in the collars, survey, layers and assays.", { hole: holeId, next })]);
     }); } },
     { label: tr("Delete hole…"), onClick: async () => {
-      const { holeRowCounts, mapCustomLayers, deleteInRows } = await loadHoleEdit();
+      const { holeRowCounts } = await loadHoleEdit();
       const n = holeRowCounts({ collars, survey, layers, assays, customLayers }, holeId);
       if (!await confirmDestructive(tr("Delete {hole} with its survey, intervals, assays and custom-layer rows (rows in all: {total})?", { hole: holeId, total: n.collars + n.survey + n.intervals + n.assays + n.custom }), { undoable: true })) return;
-      deleteHole(holeId); setCustomLayers((p) => mapCustomLayers(p, (rows) => deleteInRows(rows, holeId)));
+      deleteHole(holeId);
       setNotices((p) => [...p, notice("Deleted {hole} and its rows (Ctrl+Z restores it).", { hole: holeId })]);
     } },
   ]);
@@ -5674,12 +5656,12 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       <>
         {collars.length > 0 && (
           <>
-            <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: collars.length })}</div>
+            {!ownHoles && <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: collars.length })}</div>}
             {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
                 finding; finding one hole by ID in a 200+ hole project by eye alone was the real
                 usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
             {collars.length > 1 && <HoleFilterBar holeSets={holeSets} collars={collars} filter={holeFilter} setFilter={setHoleFilter} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} colourBy={holeColourBy} setColourBy={setHoleColourBy} /* #1504 */ onApplied={(m) => { if (m === "only" || m === "hide") framePendingRef.current = true; } /* #3695 */} onHighlight={(ids) => hl.highlight(ids, true) /* #4319 */} />}
-            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} lit={hl.lit} onHighlight={hl.highlight} />{/* #2173; lit: #4319 */}
+            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} lit={hl.lit} onHighlight={hl.highlight} fill={ownHoles ? panelScrollRef : null} />{/* #2173; lit: #4319 */}
           </>
         )}
 
@@ -5749,7 +5731,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>{tr("Length (m)")}<NumberInput allowEmpty min={10} step={50} value={typedSection.length === "" ? null : typedSection.length} onChange={(v) => setTypedSection((s) => ({ ...s, length: v == null ? "" : String(v) }))} style={typedSectionInput} aria-label={tr("Section length")} /></label>
         </div>
           ) }]}
-          action={{ label: tr("Open section"), onClick: openTypedSection, icon: <Scissors size={14} />, title: acrossLabel(tr("Open a vertical section along the azimuth, centred on the point, with the section Buffer ({sectionCorridor} m). The scissors in the Holes list cut one through a hole.", { sectionCorridor })) }}
+          action={{ label: tr("Open section"), onClick: openTypedSection, icon: <Scissors size={14} />, title: acrossLabel(tr("Open a vertical section along the azimuth, centred on the point, with the section Buffer ({sectionCorridor} m).", { sectionCorridor })) }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="sectionCoords">
         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 12 }}>{acrossLabel(tr("Buffer {sectionCorridor} m (set on the section tool). Scissors in the Holes list: a section through that hole.", { sectionCorridor }))}</div>
           </MoreFold>} />
@@ -5948,8 +5930,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
               <React.Fragment key={v.id}><div onContextMenu={(e) => openRowMenu(e, v.name, [
                   { label: v.visible === false ? "Show" : "Hide", onClick: () => updateVoxelModel(v.id, { visible: v.visible === false }) },
                   { label: tr("Zoom to"), onClick: () => zoomToObject(voxelMeshesRef.current[v.id]) },
-                  "-", { label: tr("Legend, classes and palette — Geophysics tab"), onClick: () => { goToModule("geophysics"); requestModuleAction("edit-block-model", { id: v.id }); } }, // #1417 — its own card
-                  { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove block/voxel model \"{name}\"?", { name: v.name }), { recover: tr("it would have to be re-imported or re-run.") })) removeVoxelModel(v.id); } }])} style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
+                  "-", { label: voxelLegend.title(), onClick: () => voxelLegend(v) }, // #1417 — its own card
+                  { label: tr("Remove…"), onClick: () => removeVoxel(v) }])} style={{ display: "flex", alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
                 <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateVoxelModel(v.id, { visible: v.visible === false })} style={{ cursor: "pointer", color: v.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
                   {v.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
                 </div>
@@ -5962,7 +5944,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                 />
                 <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToObject(voxelMeshesRef.current[v.id]), tr("Zoom to \"{name}\"", { name: v.name }))} />{/* #2080 */}
                 <ArrowUpRight size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => { goToModule("geophysics"); requestModuleAction("edit-block-model", { id: v.id }); }, tr("Edit legend / classify / palette for this model in the Geophysics tab"))} />
-                <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(async () => { if (await confirmDestructive(tr("Remove block/voxel model \"{name}\"?", { name: v.name }), { recover: tr("it would have to be re-imported or re-run.") })) removeVoxelModel(v.id); }, tr("Remove block/voxel model \"{name}\"", { name: v.name }))} />
+                <Trash2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => removeVoxel(v), tr("Remove block/voxel model \"{name}\"", { name: v.name }))} />
               </div>
               <DrawnWrongNote of={v} />{/* #5393 */}</React.Fragment>
             ))}
@@ -6312,7 +6294,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         })()}
         </>)}
 
-        {sidebarTab === "modelling" && (<ModellingSidebar {...{ paneGateRef, setOwnHoles, panelScrollRef, holesPart, messagesPart, notices, generatedSurfaces, /* #5689 */ alterationReachLimit, setAlterationReachLimit, MODELLING_PANES, RELATION_TYPES, acceptSurfaceVersion, activeInterceptSet, activeInterceptSetId, addDomain, addDomainConstraint, addLithBlockModel, addLithoGroup, addModelledLayer, addStackUnit, addSurfaceRelationship, addUnitVolumes, addVoxelModel, addWorldMeshSurface, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, askPrompt, assayElements, assays, basicTools, boundaries, buildVeinSolid, camState, cameraRef, clipIn, clipToDomainBoundary, clipToTopo, collars, confirmRemoveSurface, contactReachM, countCollarsInDomain, crossCutBusy, cutterDraft, deleteDomain, desurveyMethod, domainConstraintDraft, domains, emptyPaneHint, expandedDomainId, expandedLithoGroupId, expandedSurfaceId, expandedSurfaceVolume, explicitClickRef, explicitOverlayRef, explicitPickFor, explicitSnap, explicitSurfaces, explicitTrend, exportImplicitSurface, faultCandidates, flipDomainConstraint, goToModule, implicitBusy, implicitGroupRef, implicitMeshesRef, implicitSurfaces, implicitTarget, importSolidFile, importSolidRef, includeSectionContacts, interceptSets, isLithoGroupKey, isMcodeKey, lastActivityRef, lastLithBlock, layerGroupsRef, layers, limitToContacts, linkWireframe, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, lithoNow, litho_units, lodSeq, makeClippedSurface, makeOffsetSurface, mapConstraint, mapLayers, mcConnectFrom, mcGroupOf, mcPickMode, mcSelected, mcodeDefaultRole, modelArea, modelDomainId, modelResolution, modellingCodeList, modellingCodes, moveStackUnit, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSymbol, numericUseComposites, numericVariogram, offsetIn, openRowMenu, orientTypes, orientTypesSel, orientationReachM, originRef, outlineNames, paneHeader, project, projectMapContact, rangeMultiplier, relationDraft, removeDomainConstraint, removeImplicitSurface, removeLithoGroup, removeStackUnit, removeSurfaceRelationship, removeVoxelModel, rendererRef, resolveLithoTarget, runAlterationModel, runCrossCut, runImplicitModel, runMapModel, runNumericModel, runStackModel, runStructuralModel, runTopologyCheck, runVeinModel, sceneRef, sculpt, searchEllipsoid, sectionImages, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setActiveInterceptSetId, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, setClipIn, setClipToDomainBoundary, setClipToTopo, setCompareVersionsFor, setContactReachM, setCoreOrientOpen, setCutterDraft, setDigitizeImageId, setDomainConstraintDraft, setExpandedDomainId, setExpandedLithoGroupId, setExpandedSurfaceId, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, setFenceOpen, setGradeEstOpen, setHoleFilter, setImplicitSurfaces, setImplicitTarget, setIncludeSectionContacts, setLimitToContacts, setMapConstraint, setMcConnectFrom, setMcPickMode, setMcSelected, setModelArea, setModelDomainId, setModelResolution, setModellingCodes, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setOffsetIn, setOrientTypesSel, setOrientationReachM, setRangeMultiplier, setRelationDraft, setSearchEllipsoid, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, setSmoothClusters, setSolidToolsFor, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackRelation, setStackUnits, setStereonetOpen, setStructuralTarget, setStructuralTrends, setStyleTarget, setSurfaceDensity, setSurfaceDetail, setSurfaceQueryOpen, setSurfaceSolidsOpen, setSurfaceSupersedes, setSurfaceType, setTadpoleOpen, setThinPicks, setThinWindowM, setToolPane, setTrendPreviewId, setUnitField, setVariogramOpen, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinFw, setVeinHw, setVeinSearchRadius, setVeinTarget, setVisibleHoles, setWireframeEnds, setWireframeName, showSurfaces, smoothClusters, stackAdd, stackBreaks, stackFaultOffsets, stackFaults, stackRelation, stackUnits, staleSurfaces, stopeSurfaces, struct_types, structuralTarget, structuralTrends, structurePicksWithHoleAttitude, structureTypes, surfaceDetail, surfaceLabels, surfaceLineageInfo, surfaceSolidsBuilt, surfaceSolidsOpen, surfaceStructures, surfaceWorldMesh, survey, terrain, thinPicks, thinWindowM, toggleImplicitSurface, toggleSurfaceSupportColors, toolPane, topologyBusy, tracesRef, tracesSeq, trendFor, trendPreviewId, unitField, unitFields, unitLayersP, updateLithoGroup, veinBusy, veinCellSize, veinDip, veinDipDir, veinFw, veinHw, veinSearchRadius, veinTarget, vein_units, viewDragHookRef, visibleHoles, wireframeEnds, wireframeName, worldPointFromHits, zoomToImplicitSurface }} />)}
+        {sidebarTab === "modelling" && (<ModellingSidebar {...{ paneGateRef, setOwnHoles, panelScrollRef, holesPart, messagesPart, notices, generatedSurfaces, voxelMeshesRef, zoomToObject, removeVoxel, voxelLegend, /* #5689 */ alterationReachLimit, setAlterationReachLimit, MODELLING_PANES, RELATION_TYPES, acceptSurfaceVersion, activeInterceptSet, activeInterceptSetId, addDomain, addDomainConstraint, addLithBlockModel, addLithoGroup, addModelledLayer, addStackUnit, addSurfaceRelationship, addUnitVolumes, addVoxelModel, addWorldMeshSurface, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, askPrompt, assayElements, assays, basicTools, boundaries, buildVeinSolid, camState, cameraRef, clipIn, clipToDomainBoundary, clipToTopo, collars, confirmRemoveSurface, contactReachM, countCollarsInDomain, crossCutBusy, cutterDraft, deleteDomain, desurveyMethod, domainConstraintDraft, domains, emptyPaneHint, expandedDomainId, expandedLithoGroupId, expandedSurfaceId, expandedSurfaceVolume, explicitClickRef, explicitOverlayRef, explicitPickFor, explicitSnap, explicitSurfaces, explicitTrend, exportImplicitSurface, faultCandidates, flipDomainConstraint, goToModule, implicitBusy, implicitGroupRef, implicitMeshesRef, implicitSurfaces, implicitTarget, importSolidFile, importSolidRef, includeSectionContacts, interceptSets, isLithoGroupKey, isMcodeKey, lastActivityRef, lastLithBlock, layerGroupsRef, layers, limitToContacts, linkWireframe, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, lithoNow, litho_units, lodSeq, makeClippedSurface, makeOffsetSurface, mapConstraint, mapLayers, mcConnectFrom, mcGroupOf, mcPickMode, mcSelected, mcodeDefaultRole, modelArea, modelDomainId, modelResolution, modellingCodeList, modellingCodes, moveStackUnit, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSymbol, numericUseComposites, numericVariogram, offsetIn, openRowMenu, orientTypes, orientTypesSel, orientationReachM, originRef, outlineNames, paneHeader, project, projectMapContact, rangeMultiplier, relationDraft, removeDomainConstraint, removeImplicitSurface, removeLithoGroup, removeStackUnit, removeSurfaceRelationship, removeVoxelModel, rendererRef, resolveLithoTarget, runAlterationModel, runCrossCut, runImplicitModel, runMapModel, runNumericModel, runStackModel, runStructuralModel, runTopologyCheck, runVeinModel, sceneRef, sculpt, searchEllipsoid, sectionImages, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setActiveInterceptSetId, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, setClipIn, setClipToDomainBoundary, setClipToTopo, setCompareVersionsFor, setContactReachM, setCoreOrientOpen, setCutterDraft, setDigitizeImageId, setDomainConstraintDraft, setExpandedDomainId, setExpandedLithoGroupId, setExpandedSurfaceId, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, setFenceOpen, setGradeEstOpen, setHoleFilter, setImplicitSurfaces, setImplicitTarget, setIncludeSectionContacts, setLimitToContacts, setMapConstraint, setMcConnectFrom, setMcPickMode, setMcSelected, setModelArea, setModelDomainId, setModelResolution, setModellingCodes, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setOffsetIn, setOrientTypesSel, setOrientationReachM, setRangeMultiplier, setRelationDraft, setSearchEllipsoid, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, setSmoothClusters, setSolidToolsFor, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackRelation, setStackUnits, setStereonetOpen, setStructuralTarget, setStructuralTrends, setStyleTarget, setSurfaceDensity, setSurfaceDetail, setSurfaceQueryOpen, setSurfaceSolidsOpen, setSurfaceSupersedes, setSurfaceType, setTadpoleOpen, setThinPicks, setThinWindowM, setToolPane, setTrendPreviewId, setUnitField, setVariogramOpen, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinFw, setVeinHw, setVeinSearchRadius, setVeinTarget, setVisibleHoles, setWireframeEnds, setWireframeName, showSurfaces, smoothClusters, stackAdd, stackBreaks, stackFaultOffsets, stackFaults, stackRelation, stackUnits, staleSurfaces, stopeSurfaces, struct_types, structuralTarget, structuralTrends, structurePicksWithHoleAttitude, structureTypes, surfaceDetail, surfaceLabels, surfaceLineageInfo, surfaceSolidsBuilt, surfaceSolidsOpen, surfaceStructures, surfaceWorldMesh, survey, terrain, thinPicks, thinWindowM, toggleImplicitSurface, toggleSurfaceSupportColors, toolPane, topologyBusy, tracesRef, tracesSeq, trendFor, trendPreviewId, unitField, unitFields, unitLayersP, updateLithoGroup, veinBusy, veinCellSize, veinDip, veinDipDir, veinFw, veinHw, veinSearchRadius, veinTarget, vein_units, viewDragHookRef, visibleHoles, wireframeEnds, wireframeName, worldPointFromHits, zoomToImplicitSurface }} />)}
 
         {sidebarTab === "surface" && (<>
         {interpretPane}{/* #1439 */}
@@ -6526,6 +6508,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                possible combination for this audience — the messages themselves are specific and
                actionable, they were just silent. */}
         <div
+          data-view-toast=""
           aria-live={toast?.level === "error" ? "assertive" : "polite"}
           aria-atomic="true"
           style={toastBoxStyle(identify.on, !!guided && (mode === "view" || mode === "modelling")) /* #3537, #5610: clear of the Identify panel and the guided card while they are open */}

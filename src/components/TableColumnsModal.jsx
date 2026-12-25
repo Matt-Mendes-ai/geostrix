@@ -88,7 +88,7 @@ export default function TableColumnsModal({ name, preview, budget, onDone }) {
               </label>}
               {rowsBy !== "all" && holeCol && share && <span style={note}>{share.kept
                 ? tr("In the first {s} rows, {pct}% are for these holes: the estimate below assumes the same share through the file (rough).", { s: share.seen.toLocaleString(), pct: Math.max(1, Math.round(share.share * 100)) })
-                : tr("None of the first {s} rows are for these holes (a file sorted by hole may have them further down), so the estimate below is for every row.", { s: share.seen.toLocaleString() })}</span>}
+                : tr("None of the first {s} rows are for these holes, so the estimate below is for every row.", { s: share.seen.toLocaleString() })}</span>}
             </div>
           )}
           {/* TASKS.csv #2345 — composite as read: off by default, the length typed */}

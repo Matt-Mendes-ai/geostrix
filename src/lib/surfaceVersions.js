@@ -1,4 +1,5 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { volumeWithheld } from "./paneSteps.js"; // TASKS.csv #5720
 // TASKS.csv #93 — ITERATIVE MODELLING WORKFLOW: versioned runs, compare, accept.
 //
 // Pure logic behind "this surface is a re-run of that one": lineage bookkeeping, a parameter diff
@@ -262,7 +263,7 @@ export function editDisclosure(surfA, surfB) {
     // whole log unless the user sculpted more times than that. Same figure meshExport's provenance
     // stamp reports ("as generated -> after manual editing").
     let delta = null;
-    if (count > 0 && edits.length) {
+    if (count > 0 && edits.length && !volumeWithheld(s)) {
       const first = edits[0], last = edits[edits.length - 1];
       if (Number.isFinite(first?.volumeBeforeM3) && Number.isFinite(last?.volumeAfterM3)) {
         delta = last.volumeAfterM3 - first.volumeBeforeM3;

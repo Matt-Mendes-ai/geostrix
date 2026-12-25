@@ -46,6 +46,8 @@ import { previewLevel, searchOutline, gradeStretch, levelCentre } from "../lib/s
 import MoreFold from "./MoreFold.jsx";
 import EstimateVolumes from "./GradeEstimationVolumes.jsx";
 import { volumeAbove, farShare } from "../lib/estimateVolumes.js"; // TASKS.csv #5613
+import { withheldText } from "../lib/shellWithheld.js"; // TASKS.csv #5720
+import { withheldSolid } from "../lib/withoutFigures.js";
 import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
 import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5287 — the Fine-tune folds, with their changed count
 import ErrorDetails from "./ErrorDetails.jsx"; // TASKS.csv #5287
@@ -685,7 +687,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           inShell = (p) => isPointInsideMesh(q, p);
           const before = points.length;
           points = points.filter((p) => inShell(p));
-          shellInfo = { name: sh.name, samplesInside: points.length, samplesOutside: before - points.length };
+          shellInfo = { name: sh.name, samplesInside: points.length, samplesOutside: before - points.length, withheld: withheldSolid(sh), withheldText: withheldText(sh) /* #5720 */ };
           carryInside = { positions: sh.positions, indices: sh.indices }; // #3784 — only the blocks kept credit their samples
         }
         // #3269 — no composite kept (every window under the minimum coverage) is not a placing problem: say what left the readings out
@@ -863,7 +865,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const before = est.cells.length;
           est.cells = await filterSliced(est.cells, (c) => inShell(c), { signal: ac.signal }); // #3791 — in slices: one pass of the solid's inside test froze the window ~0.8 s
           est.blocksSkipped += before - est.cells.length; est.blocksEstimated = est.cells.length;
-          params.restrictedToVolume = `${shellInfo.name}: ${shellInfo.samplesInside} sample(s) inside used, ${shellInfo.samplesOutside} outside left out; ${before - est.cells.length} block(s) outside it dropped`;
+          params.restrictedToVolume = `${shellInfo.name}: ${shellInfo.samplesInside} sample(s) inside used, ${shellInfo.samplesOutside} outside left out; ${before - est.cells.length} block(s) outside it dropped${shellInfo.withheld ? `; ${shellInfo.withheld}` : ""}`;
           params.restrictedToVolumeName = shellInfo.name; // #2069 — the default name says it
           // TASKS.csv #1410 (review #1352) — the tallies describe the blocks kept, not the whole grid (they read "22 estimated" beside
           // "48 extrapolated, 190,032 unsupported"). Unsupported blocks have no cell, so inside or outside cannot be told: not counted.
@@ -992,7 +994,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
             ...(me.variogram ? { variogram: { ...me.variogram, frame: params.variogram?.frame || (trend ? `in the trend "${trend.name}" frame: the range is along its major axis` : "isotropic") /* #3164: a kriged member of a non-kriged run */ }, krigingBlocks: me.okCounts } : {}), ...(me.mlsCounts ? { mlsBlocks: me.mlsCounts } : {}),
             ...(dominated ? { effectivelyOneHoleBlocks: dominated } : {}),
             ...(params.heightsFrom ? { heightsFrom: { ...params.heightsFrom, samples: mp.length + mBare, samplesLeftOut: mBare, samplesUnderAFold: 0 } } : {}), // #5543
-            ...(msh?.own ? { restrictedToVolume: `${msh.name}: ${mp.length} sample(s) inside used, ${mOutside} outside left out; ${t.dropped} block(s) dropped by the restricting solid, the area string or the ground`, restrictedToVolumeName: msh.name } : {}), // #3802
+            ...(msh?.own ? { restrictedToVolume: `${msh.name}: ${mp.length} sample(s) inside used, ${mOutside} outside left out; ${t.dropped} block(s) dropped by the restricting solid, the area string or the ground${withheldSolid(msh) ? `; ${withheldSolid(msh)}` : ""}`, restrictedToVolumeName: msh.name } : {}), // #3802
             ...(t.dropped ? { trimmedLikeThePrimary: `${t.dropped} block(s) dropped by the primary's limits (the restricting solid, the area string, the ground)` } : {}),
             ...(j >= 0 ? { searchSharedWith: `${symbol}: estimated in the same neighbour search, on the same sample points` } : {}), // #3163
           });
@@ -1006,7 +1008,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (withBlocks.length) { const set = setRecord(newSetId(), symbol, withBlocks.map((m) => m.element)); params.set = set; for (const m of withBlocks) { m.params.set = set; if (!m.params.holeIds) m.params.holeIds = params.holeIds; /* #3595 */ } }
         // TASKS.csv #4963 — the hole-out check runs on this run's composites and settings (its fitted variogram, not a refit)
         const cvRun = { points: estPts, opts: { ...baseOpts, ...(method === "ok" ? { variogram: est.variogram || { model: vgModel }, ...(est.drift ? { drift } : {}) /* #4964 */ } : {}), ...(highGrade ? { highGrade: { ...highGrade, radiusM: highGradeRadiusM } } : {}), ...(logInfo ? { log10: true } : {}) /* #5382 */ }, back: logInfo ? unlogValue : null };
-        setResult({ ...est, params, members, volumes /* #5613 */, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, outsideShell: shellInfo?.samplesOutside || 0 /* #5680 */, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
+        setResult({ ...est, params, members, volumes /* #5613 */, solidWithheld: shellInfo?.withheldText || null /* #5720 */, nnCells: nnCheck /* #3060 */, checkPoints: points, cvRun, compositingSkipped, coverageLeftOut: coverageStats.leftOut > 0 ? { leftOut: coverageStats.leftOut, readings: coverageStats.readings, minCoverage } : null /* #3269 */, samplePointCount: points.length, outsideShell: shellInfo?.samplesOutside || 0 /* #5680 */, noCodeComposites: domainKey ? points.filter((p) => p.domain == null).length : 0 /* #2541 */, droppedCount: dropped, clampedCount: clamped, beyondTraceCount: beyondTrace, rawStats, intervalCount: intervals.length });
         setResultSig(runSig.current);
         setAdded(false); setAddedSupport(false); setAddedKv(false); // a fresh run invalidates every "Added ✓" state
       } catch (e) {
@@ -1539,6 +1541,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
                   : <div style={{ fontWeight: 600, color: "var(--color-warn-text)" }}>{tr("None of these {n} blocks lies between holes: every one is extrapolated from the nearest holes.", { n: n.toLocaleString() })}{tail}</div>;
               })()}
               <EstimateVolumes v={result.volumes} element={result.params?.element || symbol} unit={gradeUnitLabel(symbol, unit)} />{/* #5613 */}
+              {result.solidWithheld && <div role="note" style={{ color: "var(--color-warn-text)" }}>{result.solidWithheld}</div>}{/* #5720 */}
               <div>{tr("{samplePointCount} sample point(s) placed ({intervalCount} interval(s), {droppedCount} dropped — no collar/survey{v}{v2}).", { samplePointCount: result.samplePointCount, intervalCount: result.intervalCount, droppedCount: result.droppedCount, v: result.beyondTraceCount ? tr(", {beyondTraceCount} of them deeper than the hole's trace", { beyondTraceCount: result.beyondTraceCount }) : "", v2: result.clampedCount ? tr("; {clampedCount} negative grade(s) clamped to zero", { clampedCount: result.clampedCount }) : "" })}{result.outsideShell > 0 && ` ${tr("{n} outside \"{name}\" not used.", { n: result.outsideShell.toLocaleString(), name: result.params.restrictedToVolumeName })}`}</div>
               <div>{tr("{blocksEstimated} block(s) estimated, {blocksSkipped} left un-estimated (no sample within search radius / below min-samples / below min distinct holes).", { blocksEstimated: result.blocksEstimated.toLocaleString(), blocksSkipped: result.blocksSkipped.toLocaleString() })}</div>
               <HeightsRecord params={result.params} />{/* #5543 */}

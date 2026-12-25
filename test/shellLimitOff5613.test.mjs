@@ -87,3 +87,12 @@ test("with no grade shell of the element there is no tick box and no cut-off lin
   const d = await open(shell({ element: "Cu" })); assert.equal(d.ticked(), null);
   await d.model(); const t = d.resultText(); assert.doesNotMatch(t, /≥ 1 |grade shell/); assert.match(t, /\d+% over a hole spacing/); d.close();
 });
+
+// TASKS.csv #5720
+test("limited to a solid whose own volume is withheld: its blocks are counted, one line says the solid has no volume and why, and the model's record says it", async () => {
+  const d = await open(shell({ volumeWithheld: true, samplesInside: { inside: 3, of: 40 } })); await d.tick();
+  const m = await d.model(); assert.ok(m.cells.length > 0 && m.cells.every(inBox));
+  assert.match(d.resultText(), /Zn shell: no volume\. Misses its samples\./);
+  assert.match(m.params.restrictedToVolume, /block\(s\) outside it dropped; the solid's own volume is withheld: it holds only 3 of the 40 sample points it was built from$/); d.close();
+  const s = await open(shell({})); await s.tick(); const n = await s.model(); assert.doesNotMatch(s.resultText(), /no volume/); assert.doesNotMatch(n.params.restrictedToVolume, /withheld/); s.close();
+});

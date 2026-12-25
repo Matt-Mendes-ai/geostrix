@@ -16,7 +16,6 @@ import { degreesState } from "../../lib/degreeCoords.js"; // TASKS.csv #5593
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
 import { notice, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
-import * as THREE from "three";
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
 import { guessEpsgFromPrjWkt } from "../../lib/reprojectMore.js"; // TASKS.csv #3590
 import { surveyAzimuthDipAt, holeAttitudeAssumed } from "../../lib/desurvey.js"; // holeAttitudeAssumed: #2014
@@ -144,9 +143,7 @@ export function makeImportPipeline(ctx, h) {
     importModal,
     importSolidFile,
     importStateRef,
-    layerGroupsRef,
     project,
-    sceneRef,
     setCollars,
     setCustomLayers,
     setCustomVisible,
@@ -636,10 +633,7 @@ export function makeImportPipeline(ctx, h) {
         setCustomLayers((p) => p.map((l) => (l.id === old.id ? patched(l) : l)));
         return;
       }
-      const group = new THREE.Group(); group.name = layer.id;
-      layerGroupsRef.current[layer.id] = group;
-      sceneRef.current.getObjectByName("root").add(group);
-      setCustomLayers((p) => [...p, layerWith(fresh, { group, ...(tag ? { fromDb: tag } : {}) })]);
+      setCustomLayers((p) => [...p, tag ? layerWith(fresh, { fromDb: tag }) : fresh]); // its 3D group is made by the view's sync (#5718)
       setCustomVisible((p) => ({ ...p, [layer.id]: visible }));
     };
     // #3205 / #3307 — the per-mineral (or per-component) numeric layers of a plan in "layers" mode

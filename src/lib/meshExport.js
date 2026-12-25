@@ -115,6 +115,7 @@ export function provenanceLines(name, provenance, extra = {}) {
   if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
   if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
   if (off) out.push(WITHHELD);
+  if (extra.withheld) out.push(extra.withheld); // #5720 — why this surface has no volume (withoutFigures.withheldLine)
   if (extra.crossing) out.push("The surfaces of this mesh cross: its volume is not sure, so no volume or tonnage is given"); // #5504
   if (extra.unchecked) out.push("Too many triangles to check for crossing surfaces: if they cross, the volume above is wrong");
   if (extra.openSurface) out.push("Open surface: it encloses no volume (no tonnage can be taken from it)"); // TASKS.csv #1028
@@ -216,7 +217,7 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
   "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
-  "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
+  "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "volumeWithheld" /* #5720: false says nothing; true, the reason has its own line */, "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved
 // before says nothing. Each part only when it is there.

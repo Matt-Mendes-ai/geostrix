@@ -208,6 +208,7 @@ export default [
     warnings: [
       { says: "6 hole(s) have QV in more than one run: a closed body treats them as one unit, an implicit surface uses the top of every run.", do: "Separate units: number them. One body: keep it for a closed body." },
       { says: "240 of these intervals already have a code you set. Auto-numbering replaces them. Continue?", do: "Cancel to keep them, or continue and fix the numbers afterwards." },
+      { says: "A hand check on \"SKN\": 320 vertical m of it logged in 4 hole(s), times the 10,000 m² each hole stands for …, is about 3,200,000 m³. …", means: "A rough check on the body's volume. The holes are joined in triangles where they cut the unit, and twice the middle triangle is the ground one hole stands for. There is no such line for a single row, for fewer than four holes or for very uneven drilling, where no one area is right.", do: "If the two volumes are far apart, look at the body between and past the holes before you use its volume." }, // TASKS.csv #5724
       { says: "\"QV body 1\" holds only 812 of the 1,040 QV sample points it was built from, so it is NOT that unit; …", means: "The body grew away from its intervals; its volume and tonnage are withheld.", do: "Use a smaller cell and a shorter search." },
       { says: "The 20 m cells are larger than the thickest logged run of QV (6 m), and a body cannot be thinner than a cell: …", do: "Use a smaller cell over fewer holes (a domain or an intercept set)." },
     ],
@@ -758,6 +759,7 @@ export default [
     ],
     warnings: [
       { says: "Volume: Withheld (over 50 m from logs).", means: "Half or more of what the search drew is far from any logged interval, with Limit reach on or off: its size is the search's.", do: "Shorten Search (Advanced), or model fewer, closer holes." }, // TASKS.csv #4205
+      { says: "One hole gives no spacing: no reach limit, no volume.", means: "Only one hole is logged, so there is no hole spacing to limit the body by, and its size is the search's. Any volume GeoStrix withholds is left out of exported files too: the file gives the reason instead. A solid cut or combined from such a body has no volume either.", do: "Log more holes, or use the body for its position only." }, // TASKS.csv #5720
       { says: "No alteration intervals found for \"Sericite\" — nothing to model.", do: "Check the code and the intercept set in Model settings." },
       { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it on 0." },
       { says: "The interpolated \"Sericite\" indicator never crosses 0.5 — no envelope to extract …", do: "Use a smaller cell or a larger search." },

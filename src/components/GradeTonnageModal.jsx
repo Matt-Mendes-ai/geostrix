@@ -7,6 +7,9 @@ import { unsampledWord } from "../lib/holeType.js"; // TASKS.csv #3513
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Download } from "./icons.js";
 import ShellNotLimiting from "./ShellNotLimiting.jsx"; // TASKS.csv #5618, #5614
+import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
+import { withheldText } from "../lib/shellWithheld.js";
+import { withheldSolid } from "../lib/withoutFigures.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
 import MoreFold from "./MoreFold.jsx";
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
@@ -62,7 +65,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   // TASKS.csv #2061 (review #2013, Woodjam) — any watertight solid, as the Estimation dialog's 'Restrict to a modelled volume' takes: only Mine
   // Design solids carry closure 'closed', so an artificially closed grade shell (1.97 Mm³, watertight) was 'no closed solid in the project'
   const solids = useMemo(() => generatedSurfaces.filter((s) => s.vertices?.length >= 12 && s.indices?.length >= 12 && surfaceClosure(s) !== "open"), [generatedSurfaces]);
-  const closureNote = (s) => (s?.closure === "artificial" ? tr(" The solid was closed artificially at the search radius, so its volume is an assumption.") : "");
+  const closureNote = (s) => (s?.closure === "artificial" ? tr(" Closed at the search radius: its volume is an assumption.") : "");
   // TASKS.csv #5613 — as the Estimation: not inside the grade shell unless chosen (#3706 did by default). The note below says both volumes, with 'Report inside it' one click away.
   const [solidId, setSolidId] = useState("");
   const [insideMode, setInsideMode] = useState("centre");
@@ -229,7 +232,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
       ...(floorKept.length ? [`Detection floor: ${floorKept.map((f) => (f.kind === "flagged" ? `${f.symbol} ${f.sharePct}% of results below detection, stored at about ${f.floor}` : `${f.symbol} ${f.sharePct}% of results at ${f.floor}`)).join("; ")} (the half-limit, kept as a low grade): the contained metal of these elements is largely the detection limit, not a measurement`] : []), // #3788
       `Block model: ${model.name} (${model.cells.length} blocks, source ${model.source || "import"}) | value ${vname}${unit ? ` in ${unit}` : " (no unit stated)"}`,
       ...(repeats ? [`Repeated blocks: ${repeats.same} row(s) with the same centre, size and value as another, counted once`] : []), // #5549
-      ...(solid ? [`Inside the solid: ${solid.name}${solid.closure === "artificial" ? " (closed artificially at the search radius: its volume is an assumption)" : ""} | ${insideMode === "share" ? `each block counted by the share of it inside (2 x 2 x 2 sample points): ${inside.inside} wholly inside, ${inside.partial} partly, ${inside.outside} outside` : `blocks counted whole by their centre: ${inside.inside} inside, ${inside.outside} outside`}`] : []), // #1949
+      ...(solid ? [`Inside the solid: ${solid.name}${solid.closure === "artificial" ? " (closed artificially at the search radius: its volume is an assumption)" : ""} | ${insideMode === "share" ? `each block counted by the share of it inside (2 x 2 x 2 sample points): ${inside.inside} wholly inside, ${inside.partial} partly, ${inside.outside} outside` : `blocks counted whole by their centre: ${inside.inside} inside, ${inside.outside} outside`}${withheldSolid(solid) ? ` | ${withheldSolid(solid)}` : ""}`] : []), // #1949; #5720
       ...(byBench && benchRows.length ? [`By bench: ${benchH} m benches from a datum of ${Number(benchDatum) || 0} m, at the ${benchCut} ${unit || ""} cutoff; a block spanning two benches is split by its vertical overlap`] : []), // #1957
       ...(members.length ? [`Set: ${model.params.set.elements.join(", ")} (one estimate, the same blocks) | ${limitText ? `limits: ${limitText}; a block counts only when it meets every limit (${limited.failed} block(s) failed${limited.active.map((m) => (limited.missing[m] ? `, ${limited.missing[m]} with no ${members[m].element} value left out` : "")).join("")})` : "no limits"} | mean_<element>: the member's ${tonnesOn ? "tonnage" : "volume"}-weighted mean over the blocks counted at each cutoff${memberMetalOn ? " | <element>_<t, mlb, kg or oz>: the member's contained metal, its mean x the tonnes of the counted blocks that have a value of it (no price, recovery or equivalent grade)" : ""}`] : []), // #3014 part b
       // TASKS.csv #3109 — the per-code densities in the header (they were not written anywhere in the file)
@@ -432,10 +435,11 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
           {sgLayer?.methods && fromSg ? " " + sgMethodsText(sgLayer.methods) : ""}
         </div>}
         {hasSupport && !interpOnly && lowSupport && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.5 }}>{tr("Most of this volume is in extrapolated or unsupported blocks: the tonnage rests on grades the drilling does not surround.")}</div>}
+        {volumeWithheld(solid) && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{withheldText(solid)}</div>}{/* #5720 — its blocks are counted as asked; the solid itself has no volume */}
         {shellCmp && !solid && ( /* TASKS.csv #3679 */
           <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5, padding: "6px 8px", border: "1px solid var(--color-border)", borderRadius: 6 }}>
             <ShellNotLimiting shell={shellCmp} />
-            {tr("At {cutoff} {unit} the model holds {m}, the shell {s}.", { cutoff: shellCmp.cutoff, unit: unitL || unit /* #3792 (1) — g/t */, m: shellCmp.modelM3 < 1e4 ? `${Math.round(shellCmp.modelM3).toLocaleString()} m³` : `${(shellCmp.modelM3 / 1e6).toFixed(2)} Mm³`, s: shellCmp.shellM3 < 1e4 ? `${Math.round(shellCmp.shellM3).toLocaleString()} m³` : `${(shellCmp.shellM3 / 1e6).toFixed(2)} Mm³` })}{" "}
+            {!volumeWithheld(solids.find((s) => s.id === shellCmp.id)) /* #5720 */ && tr("At {cutoff} {unit} the model holds {m}, the shell {s}.", { cutoff: shellCmp.cutoff, unit: unitL || unit /* #3792 (1) — g/t */, m: shellCmp.modelM3 < 1e4 ? `${Math.round(shellCmp.modelM3).toLocaleString()} m³` : `${(shellCmp.modelM3 / 1e6).toFixed(2)} Mm³`, s: shellCmp.shellM3 < 1e4 ? `${Math.round(shellCmp.shellM3).toLocaleString()} m³` : `${(shellCmp.shellM3 / 1e6).toFixed(2)} Mm³` })}{" "}
             <button type="button" onClick={() => setSolidId(shellCmp.id)} className="gs-btn gs-btn--sm">{tr("Report inside it")}</button>
           </div>
         )}

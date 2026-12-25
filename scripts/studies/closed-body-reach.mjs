@@ -1,10 +1,14 @@
 // TASKS.csv #5590 — how far a closed body should reach: made-up bodies on the real hole layouts of the bundled samples, built with
 // the app's own steps. The method and the pass marks are in docs/ideas/closed-body-reach.md, written before the first run.
 //   node scripts/studies/closed-body-reach.mjs [--count | --smoke] [--json file]      (--count: only how many bodies each layout holds)
+//   node scripts/studies/closed-body-reach.mjs --between real | patterns | review [--only name] [--part i/n] [--json file]      (TASKS.csv #5721; --report files...: the tables from the parts' files)
+//   node scripts/studies/closed-body-reach.mjs --told real | patterns | review [--json file]      (#5721: how often "the limit cuts ground between holes inside the unit" would show; --told-report files...)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import Papa from "papaparse";
+import { Delaunay } from "d3-delaunay";
+import { meshBodies } from "../../src/lib/meshBodies.js";
 import { desurveyHole } from "../../src/lib/desurvey.js";
 import { samplePointsFromIntervals, estimateDenseGrid } from "../../src/lib/estimation.js";
 import { MAX_BLOCKS } from "../../src/lib/estimationMeta.js";
@@ -102,12 +106,12 @@ export function build(pts, cell, radius, ground) {
   return { ...g, values, cell: c, radius: r };
 }
 
-export const clip = (g, inside, dist) => { const near = hashed(inside, dist), values = Float64Array.from(g.values); eachNode(g, (x, y, z, n) => { if (values[n] >= 0.5 && !near(x, y, z)) values[n] = 0; }); return { ...g, values }; };
+export const clip = (g, inside, dist, keep = null) => { const near = hashed(inside, dist), values = Float64Array.from(g.values); eachNode(g, (x, y, z, n) => { if (values[n] >= 0.5 && !keep?.[n] && !near(x, y, z)) values[n] = 0; }); return { ...g, values }; };
 function eachNode(g, fn) { for (let k = 0; k < g.nz; k++) for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) fn(g.origin.x + i * g.cell, g.origin.y + j * g.cell, g.origin.z + k * g.cell, i + g.nx * (j + g.ny * k)); }
 const valueAt = (g, p) => { const i = Math.round((p.x - g.origin.x) / g.cell), j = Math.round((p.y - g.origin.y) / g.cell), k = Math.round((p.z - g.origin.z) / g.cell); return i < 0 || j < 0 || k < 0 || i >= g.nx || j >= g.ny || k >= g.nz ? 0 : g.values[i + g.nx * (j + g.ny * k)]; };
 
-export function volumeOf(g) {
-  const mc = marchingCubes(g.values, g.nx, g.ny, g.nz, 0.5, { origin: g.origin, spacing: g.cellSize, noData: "outside" });
+const meshOf = (g) => marchingCubes(g.values, g.nx, g.ny, g.nz, 0.5, { origin: g.origin, spacing: g.cellSize, noData: "outside" });
+export function volumeOf(g, mc = meshOf(g)) {
   let v = 0;
   for (const [a, b, c] of mc.faces) { const p = mc.vertices[a], q = mc.vertices[b], r = mc.vertices[c]; v += p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0]) + p[2] * (q[0] * r[1] - q[1] * r[0]); }
   return Math.abs(v) / 6;
@@ -180,6 +184,197 @@ function study(b) {
   return results;
 }
 
+// ---- between the holes (#5721) ----
+// 1 for every node in a triangle of the hole crossings of its level where the rule says so, from the weights of the corners logged inside
+const BETWEEN = { B: (w) => Math.max(...w) >= 0.25, B50: (w) => w[0] + w[1] + w[2] >= 0.5, B3: (w, corners) => corners === 3 };
+export function betweenHoles(g, holes, logs, rule = BETWEEN.B) {
+  const keep = new Uint8Array(g.values.length);
+  for (let k = 0; k < g.nz; k++) {
+    const z = g.origin.z + k * g.cell, P = [];
+    for (const t of holes) for (let i = 0; i < t.pts.length - 1; i++) {
+      const a = t.pts[i], b = t.pts[i + 1];
+      if ((a.z - z) * (b.z - z) > 0 || a.z === b.z) continue;
+      const f = (z - a.z) / (b.z - a.z), md = a.md + (b.md - a.md) * f;
+      P.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, in: (logs.get(t.hole_id) || []).some((r) => md >= r.from && md <= r.to) });
+      break; // a hole's first crossing
+    }
+    if (P.length < 3 || !P.some((p) => p.in)) continue;
+    const T = Delaunay.from(P, (p) => p.x, (p) => p.y).triangles;
+    for (let n = 0; n < T.length; n += 3) {
+      const [a, b, c] = [P[T[n]], P[T[n + 1]], P[T[n + 2]]], D = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+      if (!(a.in || b.in || c.in) || Math.abs(D) < 1e-6) continue;
+      const span = (u, v, w, o, m) => [Math.max(0, Math.ceil((Math.min(u, v, w) - o) / g.cell)), Math.min(m - 1, Math.floor((Math.max(u, v, w) - o) / g.cell))];
+      const [i0, i1] = span(a.x, b.x, c.x, g.origin.x, g.nx), [j0, j1] = span(a.y, b.y, c.y, g.origin.y, g.ny);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = g.origin.x + i * g.cell, y = g.origin.y + j * g.cell, u = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / D, v = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / D, w = 1 - u - v;
+        if (Math.min(u, v, w) < -1e-9) continue;
+        if (rule([a.in ? u : 0, b.in ? v : 0, c.in ? w : 0], a.in + b.in + c.in)) keep[i + g.nx * (j + g.ny * k)] = 1;
+      }
+    }
+  }
+  return keep;
+}
+
+// made-up drilling on flat ground: -> what load() gives, with W the wider spacing and `lines` the direction its bodies are sized to
+const PATTERNS = {
+  "lines 100 x 50": { W: 100, xy: (n) => grid2(n, 100, 50) }, "lines 160 x 40": { W: 160, xy: (n) => grid2(n, 160, 40) }, "fences 200 x 25": { W: 200, xy: (n) => grid2(n, 200, 25) },
+  cluster: { W: 100, xy: (n) => [...grid2(n, 100, 100), ...grid2(30, 10, 10)] }, "single row 50": { W: 50, least: 3, xy: () => Array.from({ length: 21 }, (_, i) => [i * 50 - 500, 0]) },
+  "dipping slab, lines 100 x 50": { W: 100, slab: true, xy: (n) => grid2(n, 100, 50) }, "dipping slab, square 100": { W: 100, slab: true, xy: (n) => grid2(n, 100, 100) },
+  // added after the first run: in "cluster" the 100 m holes are the larger half, so S stays 100 m; here 81 holes 10 m apart outnumber 49, and S is 10 m
+  "cluster, most of the holes": { W: 100, xy: () => [...grid2(300, 100, 100), ...grid2(40, 10, 10)] },
+  // added after the second run: the same lines with bodies sized to the short spacing, as on the samples' layouts, so mostly narrower than the gap between two lines
+  "small bodies, lines 100 x 50": { W: 100, size: 50, least: 3, xy: (n) => grid2(n, 100, 50) }, "small bodies, lines 160 x 40": { W: 160, size: 40, least: 3, xy: (n) => grid2(n, 160, 40) }, "small bodies, fences 200 x 25": { W: 200, size: 25, least: 3, xy: (n) => grid2(n, 200, 25) },
+};
+function grid2(half, dx, dy) { const o = []; for (let x = -Math.floor(half / dx) * dx; x <= half; x += dx) for (let y = -Math.floor(half / dy) * dy; y <= half; y += dy) o.push([x, y]); return o; }
+function pattern(name) {
+  const { W, xy, slab, least = 5, size = W } = PATTERNS[name], depth = 5 * W, seen = new Set();
+  const collars = xy(5 * W).filter((q) => !seen.has(`${q}`) && seen.add(`${q}`)).map(([x, y], i) => ({ hole_id: `P${i}`, x: x + 0.013 * (i % 7), y: y + 0.011 * (i % 5), z: 0, length: depth, azimuth: 0, dip: 90 }));
+  const traces = collars.map((c) => ({ hole_id: c.hole_id, collar: c, survey: [], pts: desurveyHole(c, []) }));
+  const auto = autoHaloParams(collars, traces.map((t) => ({ hole_id: t.hole_id, pts: t.pts, wx: t.pts.map((p) => p.x), wy: t.pts.map((p) => p.y), wz: t.pts.map((p) => p.z) })));
+  return { traces, collars, auto, W, slab, least, size };
+}
+// a slab half a W thick, 3 W along strike and down dip
+function makeSlab(W, centre, dip, dipDir) {
+  const d = [Math.sin(dipDir) * Math.cos(dip), Math.cos(dipDir) * Math.cos(dip), -Math.sin(dip)], s = [Math.cos(dipDir), -Math.sin(dipDir), 0], n = [s[1] * d[2] - s[2] * d[1], s[2] * d[0] - s[0] * d[2], s[0] * d[1] - s[1] * d[0]], h = [1.5 * W, 1.5 * W, 0.25 * W];
+  const inside = (x, y, z) => { const q = [x - centre.x, y - centre.y, z - centre.z]; return [s, d, n].every((e, i) => Math.abs(e[0] * q[0] + e[1] * q[1] + e[2] * q[2]) <= h[i]); };
+  const R = rng(99), points = (m) => ({ volume: 8 * h[0] * h[1] * h[2], out: Array.from({ length: m }, () => { const u = h.map((v) => (2 * R() - 1) * v); return { x: centre.x + s[0] * u[0] + d[0] * u[1] + n[0] * u[2], y: centre.y + s[1] * u[0] + d[1] * u[1] + n[1] * u[2], z: centre.z + s[2] * u[0] + d[2] * u[1] + n[2] * u[2] }; }) });
+  return { inside, points, bound: Math.hypot(...h) };
+}
+function patternBodies(name, seed) {
+  const L = pattern(name), R = rng(seed), out = [], S = L.auto.spacing, W = L.W, ground = () => 0, row = name.startsWith("single");
+  const put = (shape, body, centre) => {
+    const reach2 = (body.bound + 3 * Math.max(W, L.auto.radius)) ** 2, holes = L.traces.filter((t) => (t.collar.x - centre.x) ** 2 + (t.collar.y - centre.y) ** 2 <= reach2), logs = new Map();
+    for (const t of holes) { const r = runsOf(t, body, Math.max(0.1, W / 200)); if (r.length) logs.set(t.hole_id, r); }
+    if (logs.size < L.least) return false;
+    out.push({ layout: name, shape, body, holes, logs, S, auto: L.auto, ground });
+    return true;
+  };
+  const place = () => ({ x: (R() - 0.5) * W, y: row ? 0 : (R() - 0.5) * W, z: -2.5 * W + (R() - 0.5) * W });
+  if (L.slab) for (const dip of [30, 45, 60]) for (const dir of [90, 0]) { const c = place(); put(`slab ${dip}, ${dir ? "across" : "along"}`, makeSlab(W, c, (dip * Math.PI) / 180, (dir * Math.PI) / 180), c); }
+  else for (const shape of SHAPES) for (let k = 0, got = 0; k < TRIES && got < PER_SHAPE; k++) { const c = place(), body = makeBody(shape, L.size, c, R); if (put(shape, body, c)) got++; }
+  return out;
+}
+// the review's made-up projects (#5721, last part): vertical holes 120 m deep on flat ground, a box logged in some of them, and a vertical dyke 10 m thick
+// drilled at 60 degrees on 50 m sections. app: what the reviewer read in the app, limit on and limit off, in m3
+const box = (x0, x1, y0, y1, top, foot) => ({
+  inside: (x, y, z) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && -z >= top && -z <= foot, bound: Math.hypot(x1 - x0, y1 - y0, foot - top) / 2,
+  points: (m) => { const R = rng(99); return { volume: (x1 - x0) * (y1 - y0) * (foot - top), out: Array.from({ length: m }, () => ({ x: x0 + R() * (x1 - x0), y: y0 + R() * (y1 - y0), z: -top - R() * (foot - top) })) }; },
+});
+const rows = (nx, ny, dx, dy, x0 = 0, y0 = 0) => Array.from({ length: nx * ny }, (_, i) => ({ x: x0 + Math.floor(i / ny) * dx, y: y0 + (i % ny) * dy, dip: 90, length: 120 }));
+const REVIEW = {
+  "even grid 50 x 50": { app: [1959601, null], holes: () => rows(9, 9, 50, 50), body: box(125, 275, 125, 275, 60, 140) },
+  "lines 60 x 50": { app: [1000509, 1000509], holes: () => rows(7, 5, 50, 60), body: box(75, 225, 30, 210, 40, 80) },
+  "lines 100 x 50": { app: [1130564, 1677303], holes: () => rows(7, 5, 50, 100), body: box(75, 225, 50, 350, 40, 80) },
+  "lines 160 x 40": { app: [745008, 1288828], holes: () => rows(7, 5, 40, 160), body: box(60, 180, 80, 560, 40, 80) },
+  "16 holes 10 m apart beside 100 m drilling": { app: [40648, 167539], holes: () => [...rows(3, 3, 100, 100), ...rows(4, 4, 10, 10, 300, 0)], body: box(-50, 150, -50, 150, 40, 100) },
+  "steep dyke, 50 m sections": { app: [null, null], holes: () => [0, 50, 100, 150, 200].flatMap((y) => [{ x: -23.094, y, dip: 60, length: 80 }, { x: -51.962, y, dip: 60, length: 140 }]), body: box(-5, 5, -25, 225, 15, 115) },
+};
+function reviewBodies() {
+  return Object.entries(REVIEW).map(([layout, c]) => {
+    const collars = c.holes().map((h, i) => ({ hole_id: `R${i}`, x: h.x, y: h.y, z: 0, length: h.length, azimuth: 90, dip: h.dip })), traces = collars.map((q) => ({ hole_id: q.hole_id, collar: q, survey: [], pts: desurveyHole(q, []) }));
+    const auto = autoHaloParams(collars, traces.map((t) => ({ hole_id: t.hole_id, pts: t.pts, wx: t.pts.map((p) => p.x), wy: t.pts.map((p) => p.y), wz: t.pts.map((p) => p.z) }))), logs = new Map();
+    for (const t of traces) { const r = runsOf(t, c.body, 0.1); if (r.length) logs.set(t.hole_id, r); }
+    return { layout, shape: "review", body: c.body, holes: traces, logs, S: auto.spacing, auto, ground: () => 0 };
+  });
+}
+// the longer search (#5721): the spacing between the holes round the unit, from the triangles at its level that have a corner logged inside. A regular
+// pattern's two triangles make one hole's cell, so the spacing is the root of twice a triangle; the middle one by area, so many small ones do not decide
+function wideSpacing(holes, logs) {
+  const mids = [];
+  for (const t of holes) for (const r of logs.get(t.hole_id) || []) walk(t.pts, 5, (x, y, z, from, to) => { if (to > r.from && from < r.to) mids.push(z); });
+  const z = median(mids), P = [];
+  for (const t of holes) for (let i = 0; i < t.pts.length - 1; i++) {
+    const a = t.pts[i], b = t.pts[i + 1];
+    if ((a.z - z) * (b.z - z) > 0 || a.z === b.z) continue;
+    const f = (z - a.z) / (b.z - a.z); P.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, in: logs.has(t.hole_id) }); break;
+  }
+  if (P.length < 3) return NaN;
+  const T = Delaunay.from(P, (p) => p.x, (p) => p.y).triangles, two = [];
+  for (let n = 0; n < T.length; n += 3) { const [a, b, c] = [P[T[n]], P[T[n + 1]], P[T[n + 2]]], d = Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)); if ((a.in || b.in || c.in) && d > 0.05 * Math.max((a.x - b.x) ** 2 + (a.y - b.y) ** 2, (b.x - c.x) ** 2 + (b.y - c.y) ** 2, (c.x - a.x) ** 2 + (c.y - a.y) ** 2)) two.push(d); }
+  two.sort((a, b) => a - b);
+  let left = two.reduce((s, v) => s + v, 0) / 2;
+  for (const v of two) { left -= v; if (left <= 0) return Math.sqrt(v); }
+  return NaN;
+}
+function between(b) {
+  const wide = wideSpacing(b.holes, b.logs);
+  const below = (p) => p.z < b.ground(p.x, p.y), big = b.body.points(40000), truth = { out: b.body.points(4000).out.filter(below), volume: (big.volume * big.out.filter(below).length) / big.out.length };
+  const runs = [...b.logs.values()].flat().map((r) => r.to - r.from);
+  return [["halo", b.auto], ["unit", autoBodyParams(runs, b.auto)]].map(([route, P]) => {
+    const pts = points(b.holes, b.logs, P.cell), inside = pts.filter((p) => p.value >= 0.5), g = build(pts, P.cell, P.radius, b.ground), rules = {};
+    const seen = (q) => { // measure() without the shares, which part 1 needed
+      let n = 0, wrong = 0;
+      eachNode(q, (x, y, z, k) => { if (q.values[k] >= 0.5) { n++; if (!b.body.inside(x, y, z)) wrong++; } });
+      const mc = meshOf(q);
+      return { ratio: volumeOf(q, mc) / truth.volume, F: n ? wrong / n : 0, pieces: mc.faces.length ? meshBodies(mc.faces).count : 0,
+        covered: truth.out.filter((p) => valueAt(q, p) >= 0.5).length / truth.out.length, honoured: inside.filter((p) => valueAt(q, p) >= 0.5).length / inside.length };
+    };
+    rules.search = seen(g);
+    rules.R0 = g.cell < 0.75 * b.S ? seen(clip(g, inside, 0.75 * b.S)) : rules.search; // today: no limit on cells as wide as it
+    for (const [k, rule] of Object.entries(BETWEEN)) rules[k] = g.cell < 0.75 * b.S ? seen(clip(g, inside, 0.75 * b.S, betweenHoles(g, b.holes, b.logs, rule))) : rules.search;
+    // the same with the search over the triangles: never shorter than today's
+    const far = Math.max(b.auto.radius, 1.2 * (wide || 0)), F = route === "halo" ? far : Math.max(P.radius, autoBodyParams(runs, { ...b.auto, radius: far }).radius), h = F > P.radius ? build(pts, P.cell, F, b.ground) : g, limited = h.cell < 0.75 * b.S;
+    rules["search+"] = h === g ? rules.search : seen(h);
+    rules["R0+"] = h === g ? rules.R0 : limited ? seen(clip(h, inside, 0.75 * b.S)) : rules["search+"];
+    for (const [k, rule] of Object.entries(BETWEEN)) rules[`${k}+`] = h === g ? rules[k] : limited ? seen(clip(h, inside, 0.75 * b.S, betweenHoles(h, b.holes, b.logs, rule))) : rules["search+"];
+    return { layout: b.layout, shape: b.shape, route, holesCut: b.logs.size, S: b.S, wide, truth: truth.volume, cell: g.cell, radius: g.radius, far: h.radius, rules };
+  });
+}
+const most = (rows, f) => rows.reduce((m, x) => Math.max(m, f(x)), -Infinity), least = (rows, f) => -most(rows, (x) => -f(x));
+function betweenReport(all, set, strict) {
+  const line = (rows, r) => { const s = stats(rows, r); return `${f2(s.ratio)} (${f2(least(rows, (x) => x.rules[r].ratio))} to ${f2(most(rows, (x) => x.rules[r].ratio))}), ${Math.round(100 * s.good)} %, ${f2(s.covered)}, ${f2(s.F)}, ${median(rows.map((x) => x.rules[r].pieces))} (${most(rows, (x) => x.rules[r].pieces)})`; };
+  for (const route of ["halo", "unit"]) {
+    const rows = all.filter((x) => x.route === route);
+    console.log(`\n${set}, ${route} route (${rows.length} bodies). Each cell: volume / truth, median (smallest to largest); within 0.7 to 1.3; share of the truth inside; share of the body outside; pieces, median (most)`);
+    const tried = [...Object.keys(BETWEEN), ...(rows[0].rules["R0+"] ? ["R0+", ...Object.keys(BETWEEN).map((k) => `${k}+`)] : [])], names = ["search", "R0", ...tried], t = stats(rows, "R0"); // + : with the longer search
+    console.log(`| Drilling | bodies | search alone | today | ${tried.join(" | ")} |\n|---|---|${names.map(() => "---|").join("")}`);
+    for (const [k, v] of [...Map.groupBy(rows, (x) => x.layout), ["all", rows]]) console.log(`| ${k} | ${v.length} | ${names.map((n) => line(v, n)).join(" | ")} |`);
+    for (const k of tried) {
+      const fail = judge(rows, k).filter((m) => m !== "c" && !(strict && m === "a")), a = stats(rows, k), worse = layoutFails(rows, k);
+      if (!(strict ? a.good > t.good : a.good >= t.good)) fail.push("c");
+      if (worse.length) fail.push(`f (${worse.join(", ")})`);
+      if (!(most(rows, (x) => x.rules[k].ratio) <= 1.25 * most(rows, (x) => x.rules.R0.ratio))) fail.push("largest");
+      if (!(median(rows.map((x) => x.rules[k].pieces)) <= median(rows.map((x) => x.rules.R0.pieces)))) fail.push("pieces");
+      console.log(`${k}: ${fail.length ? `FAILS ${fail.join("; ")}` : "PASSES"} (median |ln ratio| ${f2(lnErr(rows, "R0"))} today, ${f2(lnErr(rows, k))}; under 0.7: ${f2(t.under)} today, ${f2(a.under)}; honoured ${f2(t.honoured)}, ${f2(a.honoured)})`);
+    }
+  }
+}
+
+// ---- a message instead of a rule (#5721, option 3) ----
+// the ground today's limit cuts though all three holes round it are inside the unit: its share of the body kept, and the volume with the limit off
+function told(b) {
+  const below = (p) => p.z < b.ground(p.x, p.y), big = b.body.points(40000), truth = (big.volume * big.out.filter(below).length) / big.out.length, runs = [...b.logs.values()].flat().map((r) => r.to - r.from);
+  return [["halo", b.auto], ["unit", autoBodyParams(runs, b.auto)]].map(([route, P]) => {
+    const pts = points(b.holes, b.logs, P.cell), g = build(pts, P.cell, P.radius, b.ground), limited = g.cell < 0.75 * b.S, on = limited ? clip(g, pts.filter((p) => p.value >= 0.5), 0.75 * b.S) : g, all3 = limited ? betweenHoles(g, b.holes, b.logs, BETWEEN.B3) : null;
+    let kept = 0, cut = 0, right = 0;
+    eachNode(g, (x, y, z, n) => { if (on.values[n] >= 0.5) kept++; else if (all3?.[n] && g.values[n] >= 0.5) { cut++; if (b.body.inside(x, y, z)) right++; } });
+    const v = volumeOf(on), off = limited ? volumeOf(g) : v;
+    return { layout: b.layout, shape: b.shape, route, holesCut: b.logs.size, limited, share: cut / Math.max(1, kept), right: cut ? right / cut : NaN, on: v / truth, off: off / truth };
+  });
+}
+function toldReport(all) {
+  const good = (v) => v >= 0.7 && v <= 1.3, pct = (a, f) => `${Math.round(100 * share(a, f))} %`;
+  for (const [set, names] of [["The samples' layouts", [...FIT, ...HELD]], ["Made-up patterns", Object.keys(PATTERNS)], ["The review's cases", Object.keys(REVIEW)]]) for (const route of ["halo", "unit"]) {
+    const rows = all.filter((x) => x.route === route && names.includes(x.layout) && (set === "The review's cases") === (x.shape === "review")); if (!rows.length) continue;
+    console.log(`\n${set}, ${route} route, ${rows.length} bodies\n| The cut ground is at least | shows on | volume, limit off / on: median (most) | of the truth, on, off | right on, off | nearer the truth with it off | cut ground truly in the body |\n|---|---|---|---|---|---|---|`);
+    for (const [name, least] of [["one node", 1e-12], ["1 % of the body", 0.01], ["5 %", 0.05], ["10 %", 0.1], ["20 %", 0.2]]) {
+      const q = rows.filter((x) => x.share >= least), up = q.map((x) => x.off / x.on);
+      console.log(`| ${name} | ${q.length} (${Math.round((100 * q.length) / rows.length)} %) | ${f2(median(up))} (${f2(most(up, (v) => v))}) | ${f2(median(q.map((x) => x.on)))}, ${f2(median(q.map((x) => x.off)))} | ${pct(q, (x) => good(x.on))}, ${pct(q, (x) => good(x.off))} | ${pct(q, (x) => Math.abs(Math.log(x.off)) < Math.abs(Math.log(x.on)))} | ${f2(median(q.map((x) => x.right)))} |`);
+    }
+    const rest = rows.filter((x) => !(x.share >= 0.05)); console.log(`not told at 5 %: ${rest.length}; limit off / on ${f2(median(rest.map((x) => x.off / x.on)))}; right on, off ${pct(rest, (x) => good(x.on))}, ${pct(rest, (x) => good(x.off))}`);
+    console.log("by drilling, shows at 1 % / 5 % / 10 % of bodies; limit off / on where it shows at 5 %");
+    for (const [k, v] of Map.groupBy(rows, (x) => x.layout)) console.log(`| ${k} | ${[0.01, 0.05, 0.1].map((t) => v.filter((x) => x.share >= t).length).join(" / ")} of ${v.length} | ${f2(median(v.filter((x) => x.share >= 0.05).map((x) => x.off / x.on)))} |`);
+  }
+}
+
+function reviewReport(all) {
+  const n = (v) => (v == null ? "-" : Math.round(v).toLocaleString("en-CA")), names = ["R0", "search", "B", "B50", "B3", "R0+", "B+", "B50+", "B3+", "search+"];
+  for (const route of ["halo", "unit"]) {
+    console.log(`\nThe review's cases, ${route} route, m3 (share of the truth, pieces)\n| Case | S, wide, search, longer | true | app, limit on / off | ${names.join(" | ")} |\n|---|---|---|---|${names.map(() => "---|").join("")}`);
+    for (const x of all.filter((q) => q.route === route)) console.log(`| ${x.layout} | ${[x.S, x.wide, x.radius, x.far].map((v) => Math.round(v)).join(", ")} | ${n(x.truth)} | ${REVIEW[x.layout].app.map(n).join(" / ")} | ${names.map((k) => `${n(x.rules[k].ratio * x.truth)} (${f2(x.rules[k].ratio)}, ${x.rules[k].pieces})`).join(" | ")} |`);
+  }
+}
+
 // ---- the marks ----
 const share = (a, f) => (a.length ? a.filter(f).length / a.length : NaN);
 const lnErr = (rows, r) => median(rows.map((x) => Math.abs(Math.log(Math.max(1e-6, x.rules[r].ratio)))));
@@ -225,6 +420,30 @@ function report(all) {
 // run as a script only: a check of the app's own runs imports the steps above
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2), counting = args.includes("--count"), all = [];
+  if (args.includes("--report")) {
+    const rows = args.slice(args.indexOf("--report") + 1).flatMap((f) => JSON.parse(fs.readFileSync(f, "utf8")));
+    const made = rows.filter((x) => PATTERNS[x.layout] && x.shape !== "review"), fit = rows.filter((x) => FIT.includes(x.layout)), held = rows.filter((x) => HELD.includes(x.layout));
+    const review = rows.filter((x) => x.shape === "review"); if (review.length) reviewReport(review);
+    if (made.length) betweenReport(made, "Made-up patterns", true);
+    if (fit.length) betweenReport(fit, "The samples' layouts, fit half", false);
+    if (held.length) betweenReport(held, "The samples' layouts, held-out half", false);
+    process.exit(0);
+  }
+  if (args.includes("--told-report")) { toldReport(args.slice(args.indexOf("--told-report") + 1).flatMap((f) => JSON.parse(fs.readFileSync(f, "utf8")))); process.exit(0); }
+  if (args.includes("--told")) {
+    const set = args[args.indexOf("--told") + 1], t0 = Date.now(), sets = set === "review" ? [reviewBodies] : set === "real" ? [...FIT, ...HELD].map((n, i) => () => bodiesOf(n, 5590 + i)) : Object.keys(PATTERNS).map((n, i) => () => patternBodies(n, 5721 + i));
+    for (const f of sets) for (const b of f()) all.push(...told(b));
+    fs.writeFileSync(args[args.indexOf("--json") + 1], JSON.stringify(all)); console.log(`${all.length} results, ${Math.round((Date.now() - t0) / 1000)} s`); process.exit(0);
+  }
+  if (args.includes("--between")) {
+    const set = args[args.indexOf("--between") + 1], real = set === "real", [part, of] = (args[args.indexOf("--part") + 1 || args.length] || "1/1").split("/").map(Number), t0 = Date.now();
+    const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null; // one pattern, by name
+    const names = real ? [...FIT, ...HELD] : Object.keys(PATTERNS), bodies = (set === "review" ? [reviewBodies().filter((b) => !only || b.layout === only)] : names).flatMap((n, i) => (Array.isArray(n) ? n : only && n !== only ? [] : real ? bodiesOf(n, 5590 + i) : patternBodies(n, 5721 + i))).filter((_, i) => i % of === part - 1);
+    for (const b of bodies) all.push(...between(b));
+    fs.writeFileSync(args[args.indexOf("--json") + 1], JSON.stringify(all));
+    console.log(`${all.length} results, ${Math.round((Date.now() - t0) / 1000)} s`);
+    process.exit(0);
+  }
   if (args.includes("--smoke")) { // one body of a fit and of a held-out layout, every step run, nothing printed but the time: a crash shows before the marks are judged
     const t0 = Date.now(), results = ["gsq_black_mountain", "wa_gold"].flatMap((n) => study(bodiesOf(n, 1)[0])), log = console.log;
     console.log = () => {};

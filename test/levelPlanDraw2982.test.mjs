@@ -45,7 +45,7 @@ test("the review's size: 75,000 interval lines merge into one path per colour fa
   find(0, 0); // builds the grid
   t = performance.now();
   for (let i = 0; i < 200; i++) find(Math.random() * 760, Math.random() * 560);
-  assert.ok(performance.now() - t < 200, "200 hover queries");
+  assert.ok(performance.now() - t < lg.limit(200), "200 hover queries"); // #5708: scaled too
 });
 
 test("wiring: the plan draws the merged paths, and its tooltips are made on hover", () => {

@@ -13,18 +13,32 @@ import { sgInsideSolid } from "../../lib/sgInSolid.js";
 import { sgMethodsText } from "../../lib/sgMethodsText.js"; // TASKS.csv #3595
 import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "../../components/MoreFold.jsx"; // TASKS.csv #4090
+import { bigFigure } from "../../lib/viewer/surfaceCard.js"; // TASKS.csv #5689
 
 // TASKS.csv #2068 (review #2013, Woodjam) — sgSummary's min / max are the raw logged values (1.766666666666667): two decimals here
 const r2 = (v) => String(+Number(v).toFixed(2));
 const range = (s) => `${r2(s.min)}–${r2(s.max)}`;
 
-export default function SurfaceTonnage({ s, volumeM3, sgRows, traces, geometry, onDensity, smallSel }) {
+export default function SurfaceTonnage({ s, volumeM3, sgRows, traces, geometry, onDensity, smallSel, card = false /* #5689 — the few lines of a surface's card */ }) {
   const { project } = useStore(), dRange = densityRangeOf(project); // TASKS.csv #3587 — the project's density range
   const whole = useMemo(() => sgSummary(sgRows, dRange), [sgRows, dRange.min, dRange.max]);
   const inside = useMemo(() => (whole ? sgInsideSolid(sgRows, traces, geometry?.attributes?.position?.array, geometry?.index?.array, dRange) : null), [whole, sgRows, traces, geometry, dRange.min, dRange.max]);
   const tonnage = computeTonnage(volumeM3, Number(s.density));
   const from = s.densityFrom && Number(s.density) === s.densityFrom.mean ? s.densityFrom : null;
   const muted = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
+  const useSg = whole && <>
+    {inside && <button type="button" className="gs-btn gs-btn--sm" onClick={() => onDensity(inside.mean, { kind: "inside", ...inside })}
+      title={tr("The length-weighted mean of the {n} Specific gravity intervals whose midpoints fall inside this solid ({range}).", { n: inside.n, range: range(inside) })}>{tr("Use the SG inside this solid ({v}, {n} intervals)", { v: inside.mean, n: inside.n })}</button>}
+    <button type="button" className="gs-btn gs-btn--sm" onClick={() => onDensity(whole.mean, { kind: "layer", ...whole })}
+      title={tr("The length-weighted mean of the Specific gravity layer: {n} rows, {min} to {max}. One value for every block.", { n: whole.n, min: r2(whole.min), max: r2(whole.max) })}>{tr("Use the SG layer's mean ({v})", { v: whole.mean })}</button>
+  </>;
+  if (card) return <>
+    <label className="sp-kv"><span>{tr("Density")}</span><span><NumberInput allowEmpty min={0} step={0.01} value={s.density ?? ""} onChange={(v) => onDensity(v == null ? "" : v, null)} style={{ ...smallSel, width: 62 }} /> t/m³</span></label>
+    {tonnage != null ? <>
+      <div className="sp-kv"><span>{tr("Tonnes")}</span><b dir="ltr" title={`${Math.round(tonnage).toLocaleString()} t`}>{bigFigure(tonnage, "t")}</b></div>
+      <div className="sp-warn">{tr("Exploration target volume only — not a Mineral Resource.")}</div>{/* #269: permanent, beside the figure */}
+    </> : useSg && <div className="sp-sg">{useSg}</div>}
+  </>;
   return (
     <>
       <label style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
@@ -33,10 +47,7 @@ export default function SurfaceTonnage({ s, volumeM3, sgRows, traces, geometry, 
       </label>
       {whole && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6 }}>
-          {inside && <button type="button" className="gs-btn gs-btn--sm" onClick={() => onDensity(inside.mean, { kind: "inside", ...inside })}
-            title={tr("The length-weighted mean of the {n} Specific gravity intervals whose midpoints fall inside this solid ({range}).", { n: inside.n, range: range(inside) })}>{tr("Use the SG inside this solid ({v}, {n} intervals)", { v: inside.mean, n: inside.n })}</button>}
-          <button type="button" className="gs-btn gs-btn--sm" onClick={() => onDensity(whole.mean, { kind: "layer", ...whole })}
-            title={tr("The length-weighted mean of the Specific gravity layer: {n} rows, {min} to {max}. One value for every block.", { n: whole.n, min: r2(whole.min), max: r2(whole.max) })}>{tr("Use the SG layer's mean ({v})", { v: whole.mean })}</button>
+          {useSg}
           {!inside && <span style={muted}>{tr("No Specific gravity interval has its midpoint inside this solid.")}</span>}
         </div>
       )}

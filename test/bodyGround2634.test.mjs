@@ -56,7 +56,7 @@ test("#2634: the runs pass the ground in each grid's frame, and say when it was 
   assert.match(s, /const gsGroundAt = gsLift \? gsLift\.at : groundAtInFrame\(gsGround\);/); assert.match(s, /groundCappedGrid\(g, numericCutoff, gsGroundAt, gsRealOf\)/); // grade shell: world (#3580 (b): the same ground for the worker's columns)
   assert.match(s, /groundNotBelowSamples\(groundAtInFrame\(gsGround\), points, /);
   assert.doesNotMatch(s, /groundCappedGrid\([^)]*terrainForClipRef\.current/);
-  assert.equal((s.match(/was cut at the collar surface: the ground interpolated between the \{n\} collars/g) || []).length, 2);
+  assert.equal((s.match(/is cut at the ground interpolated between \{n\} collars/g) || []).length, 2);
 });
 
 test("#2634: where the log is blank, an assay cut-off decides inside / outside; the unassayed blank metres are left to the #2531 rule", async () => {

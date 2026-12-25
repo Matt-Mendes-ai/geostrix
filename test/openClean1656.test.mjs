@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { stylingTracker, mirrorCustomLayers } from "../src/lib/viewerDirty.js";
+import { stylingTracker } from "../src/lib/viewerDirty.js";
 
 test("the view's own reading of an opened project is the baseline, not a change", () => {
   const t = stylingTracker();
@@ -15,22 +15,10 @@ test("the view's own reading of an opened project is the baseline, not a change"
   assert.equal(t({ ...read, bgColor: "#000" }, 1), false);
 });
 
-test("the custom-layer mirror keeps the same list when nothing changed", () => {
-  const rows = [{ hole_id: "A", depth: 1, value: "x" }];
-  const prev = [{ id: "c1", name: "SWIR", rows }];
-  assert.equal(mirrorCustomLayers(prev, [{ id: "c1", name: "SWIR", rows, group: {} }]), prev);
-  const renamed = mirrorCustomLayers(prev, [{ id: "c1", name: "SWIR 2", rows }]);
-  assert.notEqual(renamed, prev);
-  assert.deepEqual(renamed, [{ id: "c1", name: "SWIR 2", rows }]);
-  assert.deepEqual(mirrorCustomLayers(prev, []), []);
-  const empty = [];
-  assert.equal(mirrorCustomLayers(empty, []), empty);
-});
 
-test("the 3D View waits for its hydration before writing, and marks the baseline", () => {
+test("the 3D View waits for its hydration before marking the baseline", () => {
   const s = fs.readFileSync("src/modules/ViewerModule.jsx", "utf8");
   assert.match(s, /if \(hydratedFor !== viewerUiStateSeq\) return;/);
   assert.match(s, /markViewerUiBaseline\?\.\(ui, hydratedFor\)/);
-  assert.match(s, /setStoreCustomLayers\(\(prev\) => mirrorCustomLayers\(prev, customLayers\)\)/);
   assert.match(fs.readFileSync("src/lib/store.jsx", "utf8"), /const markViewerUiBaseline = useCallback\(\(s, seq\) => stylingChanged\.current\.rebase\(s, seq\), \[\]\);/);
 });

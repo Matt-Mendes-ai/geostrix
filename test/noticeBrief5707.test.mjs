@@ -28,3 +28,9 @@ test("#5707 the box shows the short line with Details; the full text is untouche
   assert.match(r.slice(at, at + 1600), /brief: .*of the shell lies between holes\./);
   assert.match(r.slice(at, at + 700), /This is a geometric data-support measure, NOT a statistical confidence or a kriging variance\."/, "the full text as it was");
 });
+
+test("#5707 the message box moves under the bar of a surface picked in 3D, which stood on top of it", () => {
+  const v = read("modules/ViewerModule.jsx"), css = read("styles/app.css"), bar = v.indexOf("{meshSelect.bar}"), box = v.indexOf('data-view-toast=""');
+  assert.ok(bar > 0 && box > bar, "the bar comes first, in the same box: the rule below needs that");
+  assert.match(v, /data-view-toast=""\n\s+aria-live=/); assert.match(css, /\[data-mesh-select\] ~ \[data-view-toast\] \{ top: 56px !important; \}/);
+});
