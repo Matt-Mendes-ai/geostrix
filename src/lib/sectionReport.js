@@ -358,7 +358,7 @@ const fromSegment = ([x, y], [ax, ay, bx, by]) => {
  * the holes), only where that one has a leader across two holes or two that cross, and the column's worst is better.
  * -> Map key -> { x, y, lead, two }, or null: they do not all stand so within the frame's height.
  */
-export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cuts = [], than = null, lines = [] }) {
+export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cuts = [], than = null, lines = [], squeeze = false, seen = null /* places already tried, shared between the runs of fillColumn */ }) {
   if (!items.length || !ink.length) return null;
   const edge = side * arrMax(ink.map(([x]) => side * x)) + side * 16;
   if (side * (edge - (side > 0 ? frame.x + frame.w : frame.x)) > 0) return null;
@@ -366,9 +366,14 @@ export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cu
   const layout = (narrow) => {
     const sized = list.map((it) => (narrow && it.two) || it);
     const box = (i, y) => ({ x: side > 0 ? edge : edge - sized[i].w, y, w: sized[i].w, h: sized[i].h });
-    const free = (i, y) => {
+    const clear = (i, y) => {
       const b = box(i, y), it = list[i], line = [it.x, it.y, ...leadTo(b, it.x, it.y)];
       return !avoid.some((u) => overlaps(b, u)) && !keep.some((u) => through(line, u)) && !cuts.some(([key, pts]) => key !== it.key && pts.some((p) => fromSegment(p, line) < 4));
+    };
+    const free = !seen ? clear : (i, y) => {
+      const at = `${list[i].key} ${y} ${sized[i].w} ${sized[i].h}`;
+      if (!seen.has(at)) seen.set(at, clear(i, y));
+      return seen.get(at);
     };
     // down from the top, each beside its interval; where that runs out of room, up from the bottom
     const pass = (dir) => {
@@ -384,7 +389,25 @@ export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cu
       }
       return ys;
     };
-    const ys = pass(1) || pass(-1);
+    // squeeze (when more are added to a column): beside its interval, then only those that run past the bottom, and what they push, moved up
+    const both = () => {
+      const ys = [];
+      for (let i = 0, limit = frame.y; i < list.length; i++) {
+        const { h } = sized[i];
+        let y = Math.max(list[i].y - h / 2, limit);
+        while (y < bottom && !free(i, y)) y += 4;
+        ys[i] = y; limit = y + h + 8;
+      }
+      for (let i = list.length - 1, limit = bottom; i >= 0; i--) {
+        const { h } = sized[i];
+        let y = Math.min(ys[i], limit - h);
+        while (y >= frame.y && !free(i, y)) y -= 4;
+        if (y < frame.y) return null;
+        ys[i] = y; limit = y - 8;
+      }
+      return ys;
+    };
+    const ys = pass(1) || pass(-1) || (squeeze && both());
     if (!ys) return null;
     const spots = list.map((it, i) => { const { x, y } = box(i, ys[i]); return { x, y, lead: leadTo(box(i, ys[i]), it.x, it.y), ...(narrow && it.two ? { two: true } : {}) }; });
     const leads = spots.map((s, i) => [list[i].x, list[i].y, ...s.lead]);
@@ -393,7 +416,8 @@ export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cu
   };
   // one line a result where the figure then grows by little or nothing
   const width = arrMax(items.map((it) => it.w)), over = side > 0 ? edge + width - frame.x - frame.w : frame.x - edge + width;
-  const got = over <= 60 ? layout(false) || layout(true) : layout(true) || layout(false);
+  const tall = items.some((it) => it.two); // without a two-line form the two are one layout
+  const got = !tall ? layout(false) : over <= 60 ? layout(false) || layout(true) : layout(true) || layout(false);
   if (!got || !than) return got;
   const paths = chords(lines), faults = (spots) => {
     const leads = items.map((it) => [it.x, it.y, ...spots.get(it.key).lead]);
@@ -402,6 +426,27 @@ export function columnBoxes(items, { side, frame, ink, avoid = [], keep = [], cu
   if (items.some((it) => !than.has(it.key))) return got;
   const now = faults(than);
   return now.crossed || (now.worst > 1 && faults(got).worst < now.worst) ? got : null;
+}
+
+// #5789 — a column filled: after `first`, every item of `more` that still has a place in it, in the order given. Returns the places (what has no
+// entry has no box); the entry "" says the title block has to leave the figure. opts as columnBoxes, with `block`, the title block's place, apart
+export function fillColumn(first, more, { block = [], avoid = [], ...opts }) {
+  return kept(`column${JSON.stringify([first, more, block, avoid, opts])}`, () => {
+    const run = (keep) => {
+      const column = { ...opts, keep, avoid: [...avoid, ...keep], squeeze: true, seen: new Map() };
+      let spots = columnBoxes(first, column), items = first, tall = first.reduce((t, b) => t + b.h + 8, -8);
+      for (const b of spots ? more : []) {
+        if (tall + b.h + 8 > opts.frame.h) continue;
+        const next = columnBoxes([...items, b], column);
+        if (next) { items = [...items, b]; spots = next; tall += b.h + 8; }
+      }
+      return spots;
+    };
+    const beside = run(block);
+    if (!block.length || beside?.size === first.length + more.length) return beside || new Map();
+    const below = run([]);
+    return below && below.size > (beside?.size || 0) ? below.set("", true) : beside || new Map();
+  });
 }
 
 // TASKS.csv #5714 — room for every box instead of results left out. On the section where each can stand with no hole, name or intercept under it;

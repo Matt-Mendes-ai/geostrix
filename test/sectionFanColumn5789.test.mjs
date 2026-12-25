@@ -25,7 +25,7 @@ async function bundle(t) {
 const fan = (dips, flip = false) => {
   const holes = [], points = [], X = (x) => (flip ? 420 - x : x);
   dips.forEach((dip, i) => {
-    const a = (dip * Math.PI) / 180, id = `FN-0${i + 1}`, vein = (m) => 40 + m * Math.cos(a) - (190 + m * Math.sin(a) * 0.12);
+    const a = (dip * Math.PI) / 180, id = `FN-${String(i + 1).padStart(2, "0")}`, vein = (m) => 40 + m * Math.cos(a) - (190 + m * Math.sin(a) * 0.12);
     let hit = 0; while (vein(hit) < 0 && hit < 420) hit += 1;
     const len = Math.min(440, hit + 60), at = (m) => ({ x: X(40 + m * Math.cos(a)), y: 0, z: 400 - m * Math.sin(a), md: m });
     holes.push({ hole_id: id, minOffset: -3, maxOffset: 3, trace: Array.from({ length: Math.ceil(len / 10) + 1 }, (_, k) => at(Math.min(len, k * 10))) });
@@ -34,6 +34,9 @@ const fan = (dips, flip = false) => {
   return { holes, points, section: { id: "f", ax: 0, ay: 0, bx: 420, by: 0, azimuth: 90, lengthM: 420, corridor: 25 }, title: "Fan", bestRule: { sym: "Au", cutoff: 0.5, includeCutoff: "5", dilution: 2, minLength: 0 }, elevationProfile: Array.from({ length: 22 }, (_, i) => ({ d: i * 20, z: 400 })), project: { epsg: 32719, name: "MADE-UP FAN" }, contacts: [], labels: {} };
 };
 const SIX = [35, 45, 54, 62, 69, 75], TEN = [28, 35, 41, 47, 53, 58, 63, 68, 72, 76];
+const SIXTEEN = Array.from({ length: 16 }, (_, i) => 30 + (i * 40) / 15);
+// a result with no box is listed in the title block, "FN-03: … from … m"
+const listedIds = (svg) => [...svg.matchAll(/>(FN-\d+): [^<]* from /g)].map((m) => m[1]);
 
 const num = (tag, name) => Number(tag.match(new RegExp(`\\b${name}="([-\\d.]+)"`))[1]);
 // each result box: its rectangle, its leader [ax, ay, bx, by] (b: the interval) and hole id
@@ -62,16 +65,29 @@ test("six holes from one pad: one column, no leaders crossing (#5789)", async (t
 
 test("a fan dipping the other way has its column on the left (#5789)", async (t) => {
   const draw = await bundle(t), got = boxes(draw(fan(TEN, true)));
-  assert.equal(got.length, 6);
+  assert.ok(got.length > 6, `${got.length} boxes`);
   column(got, -1);
 });
 
 test("ten holes: the column, and no sky kept above the ground for a grid (#5789)", async (t) => {
   const draw = await bundle(t), svg = draw(fan(TEN)), got = boxes(svg);
-  assert.equal(got.length, 6, "the same boxes as before");
+  assert.equal(got.length, 10, "every result, not six: they all fit");
+  assert.deepEqual(listedIds(svg), []);
   column(got, 1);
   const ground = Number(svg.match(/data-ground="" points="[\d.]+,[\d.]+ [\d.]+,([\d.]+)/)[1]);
   assert.ok(ground < 120, `no band of sky: the ground at ${ground}`); // 283 with the grid
+});
+
+test("sixteen holes: as many boxes as the column takes, the rest listed (#5789)", async (t) => {
+  const draw = await bundle(t), svg = draw(fan(SIXTEEN)), got = boxes(svg), listed = listedIds(svg);
+  assert.ok(got.length >= 12 && got.length < 16, `${got.length} boxes`);
+  column(got, 1);
+  assert.ok(listed.length > 0, "what has no box is listed");
+  const nr = (id) => Number(id.slice(3)); // the made-up grade rises with the hole's number
+  assert.ok(Math.max(...listed.map(nr)) < Math.min(...got.map((b) => nr(b.id))), `the least are the ones listed: ${listed}`);
+  for (const id of listed) assert.ok(!got.some((b) => b.id === id), `${id} is boxed or listed, not both`);
+  const more = Number(svg.match(/>\+(\d+) more/)?.[1] || 0);
+  assert.equal(got.length + listed.length + more, 16, "none lost");
 });
 
 test("columnBoxes: none where the boxes cannot all stand in the frame (#5789)", () => {

@@ -14,7 +14,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes } from "../lib/sectionReport.js";
 import SectionResultTable from "./SectionResultTable.jsx"; // #5790
 import { tableForm } from "../lib/sectionResultTable.js";
 import { SHEET_TEXT, SHEET_PAD, gridAligned } from "../lib/sectionSheetData.js"; // #5705
@@ -146,7 +146,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // TASKS.csv #5714 — results with no box are listed in the block: about how many, for its height (the boxes are placed after it)
   const asTable = sheet ? !!sheet.table : labels?.results === "table"; // #5790: no boxes, so no list of what has none
   const cap = asTable ? 0 : labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
-  const unboxed = cap > 0 ? Math.max(0, best.length - Math.min(cap, holes.length > 8 && data.points?.length ? new Set(best.map((r) => r.hole_id)).size : best.length)) : 0;
+  let unboxed = cap > 0 ? Math.max(0, best.length - Math.min(cap, holes.length > 8 && data.points?.length ? new Set(best.map((r) => r.hole_id)).size : best.length)) : 0;
   const listLine = (r) => `${r.hole_id}: ${tr("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
@@ -286,7 +286,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const inside = (c) => (c.pieces || [[c.from, c.to]]).map(([f, t]) => stretch(h, f, t));
     return { ...r, key: `box:${r.hole_id}|${r.from}`, paths: inside(r), highs: r.including.flatMap(inside), mid: h.at(((r.shownFrom ?? r.from) + (r.shownTo ?? r.to)) / 2) };
   }).filter((r) => inFrame(r.mid));
-  const picked = asTable ? [] : crowded ? spreadTies(bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i) /* one a hole */, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
+  const best1 = bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i); // one a hole
+  const picked = asTable ? [] : crowded ? spreadTies(best1, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
   // #5714: at print size (brief) a box is its shortest form: metres @ grade, from, each richer part on one line
   const wantedOf = (r, brief) => {
     const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
@@ -301,7 +302,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     };
     return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id };
   };
-  const wanted = picked.map((r) => wantedOf(r, printing));
+  let wanted = picked.map((r) => wantedOf(r, printing));
 
   // TASKS.csv #5670 — filled geology: drawn contacts, closed outlines, model solids where cut
   const lz = (c) => c.points.map((p) => [along(p.x, p.y), p.z]);
@@ -405,15 +406,25 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const lines = [...drawn.map((h) => [h.id, h.pts]), ...planned.map((h) => [h.name, h.pts])];
   if (fanSide) {
     const ground = densify((elevationProfile || []).map((p) => [sx(p.d), sz(p.z)]), 6).map(([x, y]) => ({ x, y, w: 0, h: 0 }));
-    const column = (keep) => columnBoxes(wanted, {
-      side: fanSide, frame: { x: frame.x, y: room1.y, w: frame.w, h: room1.h }, lines, than: crowded ? null : spots, keep,
+    const shared = { // what the column is laid among
+      side: fanSide, frame: { x: frame.x, y: room1.y, w: frame.w, h: room1.h }, lines,
       ink: [...marks, ...lines.flatMap(([, pts]) => densify(pts, 3)), ...depthRects.flatMap((r) => [[r.x, r.y], [r.x + r.w, r.y]])],
-      cuts: bars.map((r) => [r.key, r.paths.flatMap((p) => densify(p, 3))]), avoid: [...around.avoid.filter((u) => !block.includes(u)), ...keep, ...ground],
-    });
+      cuts: bars.map((r) => [r.key, r.paths.flatMap((p) => densify(p, 3))]),
+    }, clear = [...around.avoid.filter((u) => !block.includes(u)), ...ground];
+    const column = (keep) => columnBoxes(wanted, { ...shared, than: crowded ? null : spots, keep, avoid: [...clear, ...keep] });
     let got = column(block);
     if (!got && block.length && (got = column([]))) room = { ...room, corner: null }; // the title block goes under the figure and leaves it the room
     columned = !!got;
     spots = got || spots;
+    // #5789: no count of six here. Every further result on this side of the pad that still has a place is boxed, in the order of importance
+    if (got && !labels?.boxes) {
+      const more = (crowded ? [...spreadTies(best1, best1.length, (r) => r.mid[0]), ...bars.filter((r) => !best1.includes(r))] : bars)
+        .filter((r) => !picked.includes(r) && pad.ids.includes(r.hole_id) && fanSide * (r.mid[0] - pad.x) > 0).map((r) => wantedOf(r, printing));
+      spots = fillColumn(wanted, more, { ...shared, block: room.corner ? block : [], avoid: clear });
+      if (spots.get("")) room = { ...room, corner: null };
+      wanted = [...wanted, ...more.filter((b) => spots.has(b.key))];
+      unboxed = best.length - wanted.length;
+    }
   }
   // TASKS.csv #5714 — a box placed by hand stays where it was: its offset is from the place placeBoxes gave it on the section
   let classicSpots = null, classicItems = null;
@@ -438,7 +449,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const left = asTable ? [] : bars.filter((r) => !boxed.has(r.key)); // in the order of the results: the best grade × length first
   // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
   const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
-  let form = place === "section" ? onBlock : blockForm(aside ? "column" : "strip");
+  let form = place === "section" ? (columned ? blockForm("block") : onBlock) : blockForm(aside ? "column" : "strip");
   const dx = sheet ? 0 : (place === "left" ? form.w + 10 : 0) + bandL; let dy = sheet ? 0 : (place === "above" ? form.h + 10 : 0) + bandT;
   const home = corner ? { x: corner.x + bandL, y: corner.y + bandT } : { below: { x: frame.x + bandL, y: frame.y + frame.h + 10 + bandT }, above: { x: frame.x + bandL, y: 8 }, left: { x: PAD, y: frame.y + bandT }, right: { x: W - PAD + 10 + bandL + bandR, y: frame.y + bandT } }[place];
   const blockKey = onSection ? "titleblock" : `titleblock-${where}`; // #5704: a drag belongs to the place it was made in
