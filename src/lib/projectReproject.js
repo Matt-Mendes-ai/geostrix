@@ -29,7 +29,7 @@ import { stampLengths } from "./feetGrids.js"; // TASKS.csv #5352
 import { markDrawnWrong } from "./drawnWrong.js"; // TASKS.csv #5393
 import { computeMeshVolume } from "./volumetrics.js";
 import { roundVolume } from "./volumeCheck.js";
-import { blocksNow, shellAsMade } from "./shellVolume.js";
+import { blocksNow, changedSince, shellAsMade } from "./shellVolume.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
 import { arrMin, arrMax } from "./arrayStats.js";
 import { roundXY } from "./mapLayers.js";
@@ -51,7 +51,7 @@ const meshVolume = (v, indices) => {
   return r.watertight && r.volumeM3 > 0 ? r.volumeM3 : null;
 };
 function movedFigures(s, moved, dropped) {
-  const { volumeM3: shown, surfaceVolumeM3, ...rest } = s.params, volumeM3 = surfaceVolumeM3 ?? shown /* a range shell's mesh, #5725 */, kept = withoutFigures(rest);
+  const { volumeM3: shown, surfaceVolumeM3, ...rest } = s.params, volumeM3 = (changedSince(s.params) ? null : surfaceVolumeM3) ?? shown /* a range shell's mesh, #5725 */, kept = withoutFigures(rest);
   let own = null;
   if (volumeM3 > 0) {
     const was = meshVolume(s.vertices, s.indices), is = was && meshVolume(moved, s.indices);
@@ -338,7 +338,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       const p = live.generatedSurfaces[i].params;
       if (!(p?.cellsInRange > 0) || !shellAsMade({ params: p }, live.voxelModels)) return s;
       const k = blocksNow(p, f.voxelModels).filled / blocksNow(p, live.voxelModels).filled, all = p.cellVolumeM3 * k;
-      const own = p.blockVolumeM3 != null ? { blockVolumeM3: p.blockVolumeM3 * k, volumeM3: Math.round(p.blockVolumeM3 * k), ...(s.params.volumeM3 != null ? { surfaceVolumeM3: s.params.volumeM3 } : {}) } : {};
+      const own = p.blockVolumeM3 != null && !changedSince(p) ? { blockVolumeM3: p.blockVolumeM3 * k, volumeM3: Math.round(p.blockVolumeM3 * k), ...(s.params.volumeM3 != null ? { surfaceVolumeM3: s.params.volumeM3 } : {}) } : {};
       return { ...s, params: { ...s.params, cellVolumeM3: Math.round(all), ...own } };
     });
     count("voxel models", f.voxelModels.length);

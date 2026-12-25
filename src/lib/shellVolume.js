@@ -5,13 +5,14 @@
 import { blockVolume } from "./blockVolume.js";
 
 const rangeShell = (p) => p?.cellsInRange > 0;
+export const changedSince = (p) => !!(p?.manuallyEdited || p?.truncatedBy?.length); // sculpted, a piece taken out, or cut: its mesh's volume, in its record too
 
 // -> null (not a range shell), or { m3: its blocks' volume | null (the drawn surface's is all there is), earlier }. A shell sculpted or cut since holds what its mesh
 // holds. One saved earlier with "Largest body only" recorded the blocks of every body, not of the one kept: no share of them is guessed
 export function shellFigure(s) {
   const p = s?.params;
   if (!rangeShell(p)) return null;
-  const m3 = p.manuallyEdited || p.truncatedBy?.length ? null : p.blockVolumeM3 ?? (p.largestBodyOnly ? null : p.cellVolumeM3 ?? null);
+  const m3 = changedSince(p) ? null : p.blockVolumeM3 ?? (p.largestBodyOnly ? null : p.cellVolumeM3 ?? null);
   return { m3, earlier: !!p.savedEarlier || p.blockVolumeM3 == null };
 }
 // a mesh's own volume (lib/volumetrics.js) as this surface shows it; surfaceM3: what the mesh encloses, where that is another figure
@@ -39,7 +40,7 @@ export const shellAsMade = (s, models) => !rangeShell(s?.params) || counted(s.pa
 
 // a project's shells saved before this, on opening: the figure becomes the blocks', counted in the model while that is as it was, else as the record has it
 export function settleShells(list, models) {
-  const todo = (p) => rangeShell(p) && p.cellVolumeM3 > 0 && p.blockVolumeM3 == null && !p.largestBodyOnly;
+  const todo = (p) => rangeShell(p) && p.cellVolumeM3 > 0 && p.blockVolumeM3 == null && !p.largestBodyOnly && !changedSince(p);
   if (!list?.some((s) => todo(s?.params))) return list;
   return list.map((s) => {
     const p = s?.params;
