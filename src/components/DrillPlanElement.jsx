@@ -206,9 +206,9 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
   const styleFor = (hh) => styles.get(hh.id) || d.colouring.styleOf(hh.id, hh.series);
   // #5705 — a framed plan writes its lines to a tenth of a px: fifteen figures a number were a quarter of the time of a 559-hole sheet
   const pointsOf = (path) => path.map(el.framed === 2 ? ([x, y]) => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}` : ([x, y]) => `${x},${y}`).join(" ");
-  const traceOf = (hh) => { const s = styleFor(hh); return (hh.path /* #3367 — along the survey */
-    ? <polyline key={`t${hh.id}`} points={pointsOf(hh.path)} fill="none" stroke={traceInk(s)} strokeWidth={line} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={s.cross ? `${3 * line} ${2 * line}` : undefined} />
-    : <line key={`t${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={traceInk(s)} strokeWidth={line} strokeLinecap="round" strokeDasharray={s.cross ? `${3 * line} ${2 * line}` : undefined} />); };
+  const traceOf = (hh) => (hh.path /* #3367 — along the survey */
+    ? <polyline key={`t${hh.id}`} points={pointsOf(hh.path)} fill="none" stroke={traceInk(styles.get(hh.id))} strokeWidth={line} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={styles.get(hh.id).cross ? `${3 * line} ${2 * line}` : undefined} />
+    : <line key={`t${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={traceInk(styles.get(hh.id))} strokeWidth={line} strokeLinecap="round" strokeDasharray={styles.get(hh.id).cross ? `${3 * line} ${2 * line}` : undefined} />);
   const collarOf = (hh, den = dense) => {
     const s = styleFor(hh), r = rOf(s, den), path = symbolPath(d.shapes.shapeOf(hh.id), hh.ax, hh.ay, r); /* #2686; r: #3017 */
     const hollowFill = den.halo ? "#ffffff" : "none";

@@ -40,9 +40,9 @@ test("wired: the drill plan takes the project's display units on both render pat
   const d = readFileSync(new URL("../src/components/DrillPlanElement.jsx", import.meta.url), "utf8");
   assert.match(d, /export function drillPlanGradeInput\(el, assays, assayElements, displayUnits = null\)/);
   assert.match(d, /const chosen = displayUnits\?\.\[key\], shown = isPlainUnit\(unit\) && isPlainUnit\(chosen\) && chosen !== unit \? chosen : null;/);
-  assert.match(d, /drillPlanDrawing\(el, collars, assays, assayElements, plannedHoles, traces, desurveyMethod, displayUnits\)/);
+  assert.match(d, /drillPlanDrawing\(el, collars, assays, assayElements, plannedHoles, planTraces\(collars, survey, desurveyMethod\), desurveyMethod, displayUnits, sections\)/);
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.equal((m.match(/displayUnits: project\?\.displayUnits \/\* #3382 \*\//g) || []).length, 2, "the page and the print root");
   assert.match(m, /displayUnits=\{ctx\?\.displayUnits \|\| null\}/);
-  assert.match(m, /project\?\.desurveyMethod, project\?\.displayUnits \/\* #3382 \*\/\);/);
+  assert.match(m, /project\?\.desurveyMethod, project\?\.displayUnits \/\* #3382 \*\/, sectionSource \/\* #5705 \*\/\);/);
 });
