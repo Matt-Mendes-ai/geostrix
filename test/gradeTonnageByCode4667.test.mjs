@@ -28,7 +28,7 @@ test("#4667 no density at all is volumes only; a default density is tonnes", () 
 
 test("#4667 the dialog's table, CSV header and note follow the same answer", () => {
   const m = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /const tonnesOn = !!byModel \|\| tonnesShown\(cellsUsed, \{ density: rho, densityOf: byCode\?\.of \}\);/);
+  assert.match(m, /const tonnesOn = !!byModel \|\| tonnesShown\(cellsUsed, \{ density: rho, densityOf: blockOf \}\);/);
   assert.match(m, /\.\.\.\(tonnesOn && anyVolumeOnly \? \["volume_only_no_density = yes/);
   assert.match(m, /\{untypedCodes\.length > 0 && tonnesOn && /);
 });

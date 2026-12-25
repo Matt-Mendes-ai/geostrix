@@ -22,7 +22,7 @@ export function blockDensities(cells) {
 // -> { typed, over (instead of the blocks' own) } | { mean, min, max, none } | null (no density at all); can be saved with a result
 export function densityFrom(typed, kept) {
   const t = typedDensity(typed);
-  if (t) return { typed: t, ...(kept ? { over: true } : {}) };
+  if (t) return { typed: t, ...(kept && !(kept.min === t && kept.max === t) ? { over: true } : {}) };
   return kept ? { mean: kept.mean, min: kept.min, max: kept.max, none: kept.none } : null;
 }
 
@@ -33,6 +33,13 @@ export function densityRule(cells, typed, { fill = false } = {}) {
   if (from.typed) return { of: () => from.typed, from };
   const rest = fill ? from.mean : null;
   return { of: (c) => (own(c) ? c.density : rest), from: fill ? { ...from, fill: true } : from };
+}
+
+// the density typed for a model in Grade-tonnage last time (null: none). Until #5762 it was remembered even when it had only filled the gaps of the densities being kept: such a one is
+// already in the blocks (params.densityDefault), so it is not taken for typed again. tonnageTyped: written since, the person's own whatever was kept
+export function modelTypedDensity(model) {
+  const t = typedDensity(model?.tonnageDensity), p = model?.params;
+  return t && !model.tonnageTyped && p?.densityKept && Number(p.densityDefault) === t && model.cells?.some(own) ? null : t;
 }
 
 const without = ({ density: _density, ...c }) => c;

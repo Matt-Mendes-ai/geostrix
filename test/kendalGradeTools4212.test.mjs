@@ -54,8 +54,8 @@ test("#4213 / #4216 the Estimation dialog: one-sided blocks are not 'surrounded'
 
 test("#4214 / #4225 Grade-tonnage: the typed density stays with the model and is named; the cut-offs are read as side 4's table reads them", () => {
   const g = src("components/GradeTonnageModal.jsx");
-  assert.match(g, /useState\(\(\) => \(Number\(model\?\.tonnageDensity\) > 0 \? String\(model\.tonnageDensity\) : ""\)\)/);
-  assert.match(g, /updateVoxelModel\?\.\(model\.id, \{ tonnageDensity: rho \}\)/);
+  assert.match(g, /useState\(\(\) => String\(modelTypedDensity\(model\) \?\? ""\)\)/);
+  assert.match(g, /updateVoxelModel\?\.\(model\.id, \{ tonnageDensity: rho, tonnageTyped: true \}\)/);
   assert.match(g, /data-density-used=""/);
   assert.match(g, /import \{ readCutoffs \} from "\.\.\/lib\/cutoffTable\.js";/);
   assert.match(g, /data-cutoffs-read=""/);

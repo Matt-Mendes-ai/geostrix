@@ -113,7 +113,7 @@ export function provenanceLines(name, provenance, extra = {}) {
   else if (extra.crsUnset) out.push("Project CRS: not set (local grid, coordinates as imported)"); // TASKS.csv #2225
   // #1053 — the mesh's own box, in the coordinates written to the file (the params extent below is not)
   if (extra.worldBox) out.push(`Mesh extent (exported coordinates): E ${extra.worldBox[0].toFixed(1)} to ${extra.worldBox[3].toFixed(1)}, N ${extra.worldBox[1].toFixed(1)} to ${extra.worldBox[4].toFixed(1)}, elevation ${extra.worldBox[2].toFixed(1)} to ${extra.worldBox[5].toFixed(1)} m`);
-  if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
+  if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (${extra.densityOver ? "entered by the user, not the blocks' own densities; " : ""}assumed, not measured)`);
   else if (extra.blockTonnes && !off) { // TASKS.csv #5756
     const { tonnes, mean, min, max, none } = extra.blockTonnes;
     out.push(`Tonnage: ${Math.round(tonnes)} t, each block at its own density in the block model (${+min.toFixed(3)} to ${+max.toFixed(3)}, mean ${+mean.toFixed(3)} t/m3)${none ? `; ${none} block(s) with no density left out` : ""}`);

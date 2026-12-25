@@ -3,6 +3,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { blockDensities, densityRule, weighedModel, densityFileText } from "../src/lib/blockDensity.js";
+import { shellTonnes } from "../src/lib/shellTonnes.js";
+import { voxelShell, shellRecord } from "../src/lib/voxelShell.js";
+import { computeTonnage } from "../src/lib/volumetrics.js";
+import { provenanceLines } from "../src/lib/meshExport.js";
+import { densityFrom } from "../src/lib/blockDensity.js";
 import { blockDensityText } from "../src/components/BlockModelDensity.js";
 
 const X = 500000, Y = 5000000;
@@ -73,4 +78,24 @@ test("the source is said on the screen and in a file", () => {
   assert.equal(densityFileText(densityRule(two.cells, 2.5).from), "2.5 t/m3, entered by the user, not the blocks' own");
   assert.equal(densityFileText(densityRule(bare.cells, 2.5).from), "2.5 t/m3, entered by the user");
   assert.equal(densityFileText(weighedModel(three, "", { waste: 2.2 }).from), "block densities 3, mean 3 t/m3, kept in the block model; waste 2.2 t/m3, entered by the user");
+});
+
+test("a shell of a value range: 96,000 t, 80,000 t with 2.5 typed for it, and its file says which", () => {
+  // a layer of waste round the made-up body, so the shell closes
+  const cells = [];
+  for (let k = -1; k < 3; k++) for (let j = -1; j < 5; j++) for (let i = -1; i < 5; i++) {
+    const body = i >= 0 && i < 4 && j >= 0 && j < 4 && k >= 0 && k < 2;
+    cells.push({ x: X + 5 + 10 * i, y: Y + 5 + 10 * j, z: 985 + 10 * k, dx: 10, dy: 10, dz: 10, value: body ? 2 : 0, density: body ? 3 : 2.2 });
+  }
+  const model = { id: "m2", name: "Made-up", cells }, r = voxelShell(model, { lo: 1, hi: Infinity }), { volumeM3, params } = shellRecord(model, { lo: 1, hi: Infinity }, r, false);
+  const shell = { id: "s1", type: "geophysical_shell", params: { ...params, volumeM3: Math.round(volumeM3) } }, own = shellTonnes(shell, [model]);
+  near(own.tonnes, 96000);
+  assert.equal(blockDensityText(densityFrom("", own)), "Block densities 3, mean 3.");
+  const typed = densityFrom(2.5, own);
+  near(computeTonnage(volumeM3, typed.typed), 80000);
+  assert.equal(blockDensityText(typed), "Your density, not the blocks'.");
+  const lines = (over) => provenanceLines("shell", {}, { volumeM3, densityTPerM3: 2.5, densityOver: over }).join("\n");
+  assert.match(lines(true), /Bulk density used for tonnage: 2\.5 t\/m3 \(entered by the user, not the blocks' own densities; assumed, not measured\)/);
+  assert.match(lines(false), /2\.5 t\/m3 \(assumed, not measured\)/);
+  assert.equal(densityFrom(3, own).over, undefined); // typed the same as the blocks' one density: nothing set aside
 });

@@ -61,7 +61,7 @@ test("the members' means per bench: same benches and order as the bench rows; sp
 
 test("wiring: the bench table and its CSV carry the members", () => {
   const g = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
-  assert.match(g, /const benchMeans = useMemo\(\(\) => \(join && benchRows\.length \? memberMeansByBench\(cellsUsed, join, \{ cutoff: benchCut, benchH: Number\(benchH\), datum: Number\(benchDatum\) \|\| 0, interpolatedOnly: interpOnly, densityOf: byModel\?\.of \|\| byCode\?\.of \|\| null \}\)/);
+  assert.match(g, /const benchMeans = useMemo\(\(\) => \(join && benchRows\.length \? memberMeansByBench\(cellsUsed, join, \{ cutoff: benchCut, benchH: Number\(benchH\), datum: Number\(benchDatum\) \|\| 0, interpolatedOnly: interpOnly, densityOf: blockOf \}\)/);
   assert.match(g, /\{benchMeans && members\.map\(\(m\) => <th key=\{m\.element\}/);
   assert.match(g, /\{benchMeans && benchMeans\.find\(\(x\) => x\.floorRL === r\.floorRL\)\?\.means\.map\(/);
   assert.match(g, /\{benchMeans && memberMetalOn && members\.map\(\(mb, i\) =>/);
