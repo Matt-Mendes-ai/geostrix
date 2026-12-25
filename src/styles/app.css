@@ -612,3 +612,9 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
   .gs-start-row { flex-direction: column; align-items: stretch; overflow-y: auto; pointer-events: auto; }
   .gs-start-yours, .gs-start-samples { flex: none; max-height: none; overflow: visible; max-width: none; }
 }
+
+/* TASKS.csv #5706 — the New project window's square choices: a symbol over a short name; the chosen one of a pair is marked as a ribbon tool is. */
+.gs-tile { flex-direction: column; justify-content: flex-start; gap: 4px; min-width: 120px; min-height: 64px; padding: 9px 6px 7px; }
+.gs-tile[aria-pressed="true"] { background: var(--color-selected-bg); border-color: var(--color-selected-border); box-shadow: inset 0 -2px 0 var(--color-accent-dark); }
+.gs-tile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.gs-tile-grid .gs-tile { min-width: 0; overflow-wrap: anywhere; }

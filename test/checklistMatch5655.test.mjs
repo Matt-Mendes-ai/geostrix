@@ -30,6 +30,6 @@ test("kept until the table or the collars change; the window says it in the warn
   assert.equal(reads, once);
   assert.equal(by({ collars: [{ hole_id: "Z" }], survey }).survey.done, true);
   const d = fs.readFileSync(new URL("../src/components/StartDialogs.jsx", import.meta.url), "utf8");
-  assert.match(d, /r\.bad \? "!"/);
-  assert.match(d, /r\.bad && [\s\S]{0,300}requestModuleAction\("open-data-qc"\)/);
+  assert.match(d, /r\.bad \? TriangleAlert[\s\S]{0,120}r\.bad \? "var\(--color-warn-text\)"/); // #5706: the row is a button with a warning symbol
+  assert.match(d, /rows\.some\(\(r\) => r\.bad\) && [\s\S]{0,300}requestModuleAction\("open-data-qc"\)/);
 });
