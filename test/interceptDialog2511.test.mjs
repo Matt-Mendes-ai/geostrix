@@ -15,6 +15,6 @@ test("wired in the dialog", () => {
   const b = readFileSync(new URL("../src/components/BestIntercepts.jsx", import.meta.url), "utf8");
   assert.match(b, /\{r\.unsampledM > 0\.05 \? tr\("\{len\} \(\{s\} sampled\)", \{ len: r\.length\.toFixed\(2\), s: interceptSampledM\(r\)\.toFixed\(2\) \}\) : r\.length\.toFixed\(2\)\}<\/td>/);
   assert.match(b, /tr\("Grade × length \(\{unit\} × m\)", \{ unit: dispUnit \}\) \/\* #2511/);
-  assert.match(b, /\{gradeCol\(dg\(r\.avgGrade\)\)\}/);
+  assert.match(b, /\{grouped\(gradeCol\(dg\(r\.avgGrade\)\)\)\}/);
   assert.match(b, /Math\.max\(0, Math\.min\(4, 3 - Math\.floor\(Math\.log10\(hi\)\)\)\)/);
 });
