@@ -64,6 +64,7 @@ import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
 import { depthHintText } from "./AssayImportUnitHint.js"; // TASKS.csv #5750
+import { depthUnitOf } from "../lib/depthUnitHint.js"; // TASKS.csv #5771
 import { importUnitPlan, unitLine, coordinateLine, unitChoices } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 
@@ -153,6 +154,8 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   // hole-relative and inherits its position from the already-reprojected collar) can meaningfully
   // have a different source CRS than the project.
   const hasAbsoluteXY = schema.fields.some((f) => f.key === "x") && schema.fields.some((f) => f.key === "y");
+  // TASKS.csv #5771 — Import waits on the hint, so it is worked out again for the columns now chosen
+  const withHint = (m) => ({ ...m, depthUnitHint: depthUnitOf(m.target, m.mapping, m.allRows, storeCollars) || undefined });
   const setTarget = (target) => {
     // TASKS.csv #426 — re-guess the columns for the newly chosen type instead of clearing them all.
     let mapping = guessMapping(target, modal.headers || [], modal.allRows || modal.sampleRows || []);
@@ -162,9 +165,9 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
     // TASKS.csv #5593 — switched to Collars: longitude / latitude columns as on a first open (#1235); switched away, that CRS goes too
     const ll = lonLatForCollars(target, mapping, modal.headers || [], modal.allRows || modal.sampleRows || []);
     const preset = !!ll && !modal.sourceEpsg;
-    onChange({ ...modal, target, mapping: ll ? ll.mapping : mapping, sourceEpsg: preset ? ll.sourceEpsg : modal.degreesPreset ? "" : modal.sourceEpsg, degreesPreset: preset, degreesAreMetres: false });
+    onChange(withHint({ ...modal, target, mapping: ll ? ll.mapping : mapping, sourceEpsg: preset ? ll.sourceEpsg : modal.degreesPreset ? "" : modal.sourceEpsg, degreesPreset: preset, degreesAreMetres: false }));
   };
-  const setMapping = (key, col) => onChange({ ...modal, mapping: { ...modal.mapping, [key]: col }, ...(key === "x" || key === "y" ? { degreesAreMetres: false } : {}) });
+  const setMapping = (key, col) => onChange(withHint({ ...modal, mapping: { ...modal.mapping, [key]: col }, ...(key === "x" || key === "y" ? { degreesAreMetres: false } : {}) }));
   const degrees = modal.target === "collars" ? degreesState({ project: storeProject, rows: modal.allRows || modal.sampleRows || [], mapping: modal.mapping, sourceEpsg: modal.sourceEpsg, metres: modal.degreesAreMetres, perRowEpsgCol: modal.perRowEpsgCol }) : null; // #5593
 
   // TASKS.csv #4073 (Matt: "similar for all pop up windows") — two steps: 1 Columns (what it is, the column matching, the preview) whose gold Import
@@ -192,11 +195,11 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
   const unitsText = unitsShown ? [unitsSaid.line, xyFeet].filter(Boolean).join(" ") : "", unitsTip = [unitsSaid.tip, xyFeet].filter(Boolean).join(" ");
   const unitsAsked = unitsShown && unitsFor.mode === "ask";
   const headerChoice = importUnitPlan({ ...modal, units: undefined }, crsFeet).mode === "headers";
-  const hintShows = !!modal.depthUnitHint && (modal.depthUnitHint.kind === "feet" ? unitsFor.mode === "m" : unitsFor.mode === "ft");
+  const hintShows = !!modal.depthUnitHint && (modal.depthUnitHint.kind === "feet" ? unitsFor.mode === "m" || unitsAsked : unitsFor.mode === "ft");
   const blocked = missingRequired.length > 0 || needsDate || needsNorth || importCount(modal) === 0;
-  const optionLooks = [densityDoubt, uncollared, layerNoCollar, unitsShown && hintShows, needsDate, needsNorth,
+  const optionLooks = [densityDoubt, uncollared, layerNoCollar, unitsShown && hintShows && !unitsAsked, needsDate, needsNorth,
     northShown && modal.azimuthToolsCol && !modal.azimuthRefFrom, northShown && crsUnset && (modal.azimuthRef === "true" || modal.azimuthRef === "magnetic"), unitsAsked].filter(Boolean).length;
-  const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
+  const importPrimary = { label: tr("Import {rowCount} rows", { rowCount: importCount(modal) }), onClick: onCommit, disabled: blocked || unitsAsked /* #5400, #5771 */, attrs: { "data-autofocus": "" } /* TASKS.csv #3533 — Enter accepts the guesses */ };
   if (degrees === "ask") importPrimary.disabled = true; // TASKS.csv #5593 — never imported as metres unasked
   const zeroRows = importCount(modal) === 0 ? tr("The row filter keeps no row: tick at least one value under Rows.") : ""; // TASKS.csv #2431 — the row filter keeps none
   // TASKS.csv #5653 — the first thing Import waits for, said beside it on either step; clicking it goes to the control (data-need)

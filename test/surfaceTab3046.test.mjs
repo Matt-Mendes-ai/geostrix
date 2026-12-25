@@ -21,8 +21,8 @@ test("#2641 an oxide element's label carries its unit; an element's stays a bare
 test("#3046 (1) a surface-sample drop on Surface Geology goes back there after the Geochem dialog", () => {
   const v = rd("../src/modules/ViewerModule.jsx"), impl = rd("../src/modules/viewer/importPipelineImpl.js"), g = rd("../src/modules/GeochemModule.jsx");
   assert.match(v, /goToModule, \/\/ TASKS\.csv #917\n\s*mode, \/\/ TASKS\.csv #3046 \(1\)/);
-  assert.match(impl, /requestModuleAction\("import-assay-file", \{ files, returnTo: mode === "surface" && surfaceOnly \? "surface" : null \}\)/);
-  assert.match(g, /returnToRef\.current = p\?\.returnTo \|\| null; enqueueAssayFiles\(fs\);/);
+  assert.match(impl, /requestModuleAction\("import-assay-file", \{ files, returnTo: mode === "surface" && surfaceOnly \? "surface" : null, depthUnits \}\)/ /* depthUnits: #5771 */);
+  assert.match(g, /returnToRef\.current = p\?\.returnTo \|\| null; dropUnitsRef\.current = p\?\.depthUnits \|\| null; enqueueAssayFiles\(fs\);/);
   assert.match(g, /onCancel=\{\(\) => \{ setSurfaceModal\(null\); goBackAfterSurface\(\);/);
   assert.match(g, /const back = goBackAfterSurface\(\);/);
 });

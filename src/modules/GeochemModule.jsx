@@ -18,6 +18,7 @@ import { colorForLithology, CATEGORICAL_SAFE_COLORS, hashColor, colorForVoxelVal
 import { num, guessColumn, TARGET_SCHEMAS } from "../lib/layersImport.js"; // TASKS.csv #3590
 import { metres6 } from "../lib/depthKey.js"; // TASKS.csv #5745
 import { assayUnitPlan, readUnitRow, hasFeet, feetNames, unitFactor, convertedNote, unitRowNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
+import { depthUnitOf } from "../lib/depthUnitHint.js"; // TASKS.csv #5771
 import { inFeet } from "../lib/metreUnits.js";
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #1091 — the grade ramp block models use (#702) // TASKS.csv #508; guessColumn #600 — blank / "NA" -> NaN, never 0
 import { didYouMean } from "../lib/holeIds.js"; // TASKS.csv #541
@@ -300,7 +301,7 @@ export default function GeochemModule() {
   // file got '1 more assay file(s) to import from the Geochem tab' and had to be found and dropped again), each routed by its name as
   // this tab's own drop does (pxrf / xrf -> the pXRF import)
   const returnToRef = useRef(null); // TASKS.csv #3046 (1) — the tab a surface-sample drop came from (Surface Geology): back there after its dialog
-  useModuleAction(["import-assay-file"], (_a, p) => { const fs = p?.files || (p?.file ? [p.file] : []); returnToRef.current = p?.returnTo || null; enqueueAssayFiles(fs); });
+  useModuleAction(["import-assay-file"], (_a, p) => { const fs = p?.files || (p?.file ? [p.file] : []); returnToRef.current = p?.returnTo || null; dropUnitsRef.current = p?.depthUnits || null; enqueueAssayFiles(fs); });
   useModuleAction(["import-surface-file"], (_a, p) => { if (p?.file) handleSurfaceFile(p.file); }); // TASKS.csv #4261 — the mapping dialog's "Add to surface samples"
   const goBackAfterSurface = () => { const back = returnToRef.current; if (!back) return false; returnToRef.current = null; store.goToModule?.(back); return true; };
   // TASKS.csv #917 — assays straight from a database: this tab's Database button, or a table the 3D View's database
@@ -505,12 +506,13 @@ export default function GeochemModule() {
   // #1652 — a queue of dropped / handed-over files: the next opens when the assay dialog closes (committed or cancelled), or at once
   // when a file opens no dialog (an empty file, a surface-sample table goes to its own import)
   const fileQueueRef = useRef([]);
+  const dropUnitsRef = useRef(null); // TASKS.csv #5771 — Metres / Feet as answered for an earlier file of the drop that looked like feet
   const queueBusyRef = useRef(false);
   const assayOpenRef = useRef(false);
   const nextQueuedFile = () => {
     if (queueBusyRef.current || assayOpenRef.current) return;
     const f = fileQueueRef.current.shift();
-    if (!f) return;
+    if (!f) { dropUnitsRef.current = null; return; } // #5771: with the drop's last file
     queueBusyRef.current = true;
     handleFile(f, /pxrf|xrf/i.test(f.name)).finally(() => { queueBusyRef.current = false; setTimeout(() => { if (!assayOpenRef.current) nextQueuedFile(); }, 0); });
   };
@@ -569,7 +571,7 @@ export default function GeochemModule() {
   };
 
   const openAssayModal = (file, headers, data, isPxrf, preset = null) => {
-    const units = file.rowUnits ? { rowUnits: file.rowUnits } : {}; // #5400
+    const units = { ...(file.rowUnits ? { rowUnits: file.rowUnits } : {}) /* #5400 */, ...(dropUnitsRef.current ? { dropUnits: dropUnitsRef.current } : {}) /* #5771 */ };
     assayOpenRef.current = true; // #1652 — at once: the queue checks it before React has run the effect that would
     // TASKS.csv #600 (40958Z) — the shared column matcher: "To (m)" / "Hole ID" style headers, and no bare
     // substring match on a short alias ("to" inside any header that contains those two letters)
@@ -739,7 +741,9 @@ export default function GeochemModule() {
     if (!mapping.hole_id || !mapping.from || !mapping.to) { setNotices((p) => [...p, errorNotice(tr("Map hole ID, from, and to columns."))]); return; }
     if (!chosen.length) { setNotices((p) => [...p, errorNotice(tr("Tick or add at least one element to import."))]); return; } // TASKS.csv #2183
     // TASKS.csv #5400 — From / To in metres, each by its own unit (the dialog asks first where it must; a database reload keeps metres there)
-    const unitPlan = assayUnitPlan(modal, inFeet(project)), feet = hasFeet(unitPlan);
+    const feetHint = depthUnitOf("assay", mapping, allRows, collars); // #5771
+    if (feetHint?.kind === "feet" && modal.units) dropUnitsRef.current = modal.units === "headers" ? null : modal.units;
+    const unitPlan = assayUnitPlan(modal, inFeet(project), feetHint), feet = hasFeet(unitPlan);
     const depthOf = (col, f) => (f === 1 ? (r) => num(r[col]) : (r) => metres6(num(r[col]) * f)); // metres6: #5745
     const fromOf = depthOf(mapping.from, unitFactor("from", unitPlan.units.from)), toOf = depthOf(mapping.to, unitFactor("to", unitPlan.units.to));
     // TASKS.csv #1963 — a table pulled from a database: its record (profile, schema, table, these element and option choices)

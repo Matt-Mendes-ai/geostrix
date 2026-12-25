@@ -29,13 +29,13 @@ test("each block its own density; out of range or missing: the typed default; th
 test("the modal offers the models on the same blocks and says what was used", () => {
   const g = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
   assert.match(g, /densityModels\.map\(\(m\) => <option key=\{m\.id\} value=\{`model:\$\{m\.id\}`\}>/);
-  assert.match(g, /densityOf: byModel\?\.of \|\| byCode\?\.of \|\| null/);
+  assert.match(g, /blockOf = byModel\?\.of \|\| byCode\?\.of \|\| ownOf/);
   assert.match(g, /tr\("Density from the block model \\"\{name\}\\": \{k\} block/);
 });
 
 test("with a density model and no single density typed: the tonnage columns and the CSV's tonnes", () => {
   const g = readFileSync(new URL("../src/components/GradeTonnageModal.jsx", import.meta.url), "utf8");
-  assert.match(g, /const tonnesOn = !!byModel \|\| tonnesShown\(cellsUsed, \{ density: rho, densityOf: byCode\?\.of \}\);/); // #4667: or any block by code
+  assert.match(g, /const tonnesOn = !!byModel \|\| tonnesShown\(cellsUsed, \{ density: rho, densityOf: blockOf \}\);/); // #4667: or any block by code
   assert.match(g, /\{tonnesOn && <th style=\{th\}>\{tr\("Tonnes"\)\}<\/th>\}/);
-  assert.match(g, /gradeTonnageRows\(rows, \{ vname, density: tonnesOn \? \(rho \|\| \(byModel \? "from the density model" : "by code"\)\) : null/);
+  assert.match(g, /gradeTonnageRows\(rows, \{ vname, density: tonnesOn \? \(rho \|\| \(byModel \? "from the density model" : byCode \? "by code" : "kept with the blocks"\)\) : null/);
 });

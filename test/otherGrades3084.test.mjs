@@ -50,6 +50,6 @@ test("#3084 a solid's contents: the other grades of the blocks inside it; the pa
   const cells = joinAlso(blocks, [{ cells: [{ x: 5, y: 5, z: 5, value: 3 }, { x: 15, y: 15, z: 15, value: 5 }] }]).cells;
   const t = solidTonnage(Float64Array.from(P), Uint32Array.from(I), cells, 2.9);
   assert.equal(t.blocks, 8); assert.equal(t.alsoGrades[0], 4, "over the two blocks that have a value");
-  for (const [f, k] of [["components/PitDesignPane.jsx", "alsoPairs.map(({ m }) => m) /* #3084 */"], ["components/NestedPitsPane.jsx", "alsoModels: alsoPairs.map(({ m }) => clipToRing(m, ring)) /* #3084 */"], ["components/StopesPane.jsx", "groundIn, alsoChosen /* #3084 */"], ["components/DesignStringsPane.jsx", "solidTonnage(r.positions, r.indices, cellsWithAlso() /* #3084 */"]])
+  for (const [f, k] of [["components/PitDesignPane.jsx", "alsoPairs.map(({ m }) => m) /* #3084 */"], ["components/NestedPitsPane.jsx", "alsoModels: alsoPairs.map(({ m }) => clipToRing(m, ring)) /* #3084 */"], ["components/StopesPane.jsx", "groundIn, alsoChosen /* #3084 */"], ["components/DesignStringsPane.jsx", "solidTonnage(r.positions, r.indices, cellsWithAlso(w.model) /* #3084 */"]])
     assert.ok(fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").includes(k), f);
 });

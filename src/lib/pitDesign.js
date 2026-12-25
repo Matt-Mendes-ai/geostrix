@@ -23,6 +23,7 @@
 // waste and bench table carry the road's rock. One spiral only: where a bench's wall is shorter than the run (the arc would pass
 // 350 degrees) the ramp stops there and says a switchback is needed; none is drawn.
 import { contourLevel } from "./contours.js";
+import { ownDensity } from "./blockDensity.js"; // TASKS.csv #5762
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 
 const RAD = Math.PI / 180;
@@ -372,7 +373,8 @@ export function benchedPit(shell, { groundAt = null, cells = [], cutoff = Infini
   // each block's overlap with every design cell's square (cells are centred on the lattice nodes), as buildPitGrid does
   const span = (lo, hi, o, N1) => [Math.max(0, Math.ceil((lo - o) / cell - 0.5)), Math.min(N1 - 1, Math.floor((hi - o) / cell + 0.5))];
   for (const bl of cells) {
-    if (!(bl.ore != null ? bl.ore : bl.value >= cutoff) || !(bl.dx > 0 && bl.dy > 0 && bl.dz > 0)) continue; // bl.ore: decided on both metals (#1917)
+    const isOre = bl.ore != null ? bl.ore : bl.value >= cutoff, rho = ownDensity(bl, isOre) ?? density; // bl.ore: decided on both metals (#1917); rho: the block's own or its code's (#2647)
+    if ((!isOre && !(bl.density > 0)) || !(bl.dx > 0 && bl.dy > 0 && bl.dz > 0)) continue; // TASKS.csv #5762 — a waste block with a density of its own is weighed by it, as in the shell
     const xlo = bl.x - bl.dx / 2, xhi = bl.x + bl.dx / 2, ylo = bl.y - bl.dy / 2, yhi = bl.y + bl.dy / 2;
     const [i0, i1] = span(xlo, xhi, bx0, nx), [j0, j1] = span(ylo, yhi, by0, ny);
     const cover = Number.isFinite(bl.coverage) ? bl.coverage : 1, zlo = bl.z - bl.dz / 2, zhi = bl.z + bl.dz / 2;
@@ -385,8 +387,8 @@ export function benchedPit(shell, { groundAt = null, cells = [], cutoff = Infini
         const oz = Math.min(zhi, g[c], b.rl + benchH) - Math.max(zlo, z[c], b.rl);
         if (oz <= 0) continue;
         const v = ox * oy * oz * cover;
-        const rho = bl.density > 0 ? bl.density : density; // TASKS.csv #2647 — the block's code density
         const vw = wBase ? ox * oy * wPart(c, Math.max(zlo, z[c], b.rl), Math.max(zlo, z[c], b.rl) + oz) * cover : 0; // #2671 — the part above the weathered base
+        if (!isOre) { b.ownWV = (b.ownWV || 0) + v - vw; b.ownWT = (b.ownWT || 0) + (v - vw) * (rho - wd); continue; }
         b.oreV += v; b.oreM = (b.oreM || 0) + (v - vw) * rho + vw * dW; b.metalU += ((v - vw) * rho + vw * dW) * bl.value;
         if (bl.also) for (let k = 0; k < bl.also.length; k++) { const g = bl.also[k]; if (Number.isFinite(g)) { const m = (v - vw) * rho + vw * dW; b.alsoM[k] = (b.alsoM[k] || 0) + m * g; b.alsoT[k] = (b.alsoT[k] || 0) + m; } } // #3084 — the shell's other grades (#2995), over the ore that has one
         if (vw > 0) b.oreWV = (b.oreWV || 0) + vw;
@@ -402,7 +404,8 @@ export function benchedPit(shell, { groundAt = null, cells = [], cutoff = Infini
     nearUnsT += (b.nearUnsV || 0) * scale * density; delete b.nearUnsV; // #2735
     b.oreT = (b.oreM != null ? b.oreM : b.oreV * density) * scale /* #2647: the ore at its blocks' densities */; b.metalU *= scale; delete b.oreM;
     const wasteW = Math.max(0, (b.rockWV || 0) - (b.oreWV || 0) * scale); // #2671 — the waste above the weathered base
-    b.wasteT = (b.rockV - oreV - wasteW) * wd + wasteW * (dW || 0); b.rockT = b.oreT + b.wasteT;
+    const room = b.rockV - oreV - wasteW; // the waste below that base
+    b.wasteT = room * wd + (b.ownWV > 0 ? b.ownWT * Math.min(1, Math.max(0, room) / b.ownWV) : 0) + wasteW * (dW || 0); delete b.ownWV; delete b.ownWT; b.rockT = b.oreT + b.wasteT;
     b.weatheredT = dW ? ((b.oreWV || 0) * scale + wasteW) * dW : 0; delete b.rockWV; delete b.oreWV;
     b.meanGrade = b.oreT > 0 ? b.metalU / b.oreT : null; delete b.rockV; delete b.oreV;
     b.alsoM = b.alsoM.map((m) => (m || 0) * scale); b.alsoT = b.alsoT.map((t) => (t || 0) * scale); // #3084

@@ -22,6 +22,7 @@
 // module and volumetrics.js verified their own math independently (see this repo's test scripts /
 // TASKS.csv entries) rather than one silently trusting the other's assumption.
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { densityFileText } from "./blockDensity.js"; // TASKS.csv #5762
 import * as THREE from "three";
 import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { axesText } from "./axesUnits.js"; // TASKS.csv #5751
@@ -113,7 +114,7 @@ export function provenanceLines(name, provenance, extra = {}) {
   else if (extra.crsUnset) out.push("Project CRS: not set (local grid, coordinates as imported)"); // TASKS.csv #2225
   // #1053 — the mesh's own box, in the coordinates written to the file (the params extent below is not)
   if (extra.worldBox) out.push(`Mesh extent (exported coordinates): E ${extra.worldBox[0].toFixed(1)} to ${extra.worldBox[3].toFixed(1)}, N ${extra.worldBox[1].toFixed(1)} to ${extra.worldBox[4].toFixed(1)}, elevation ${extra.worldBox[2].toFixed(1)} to ${extra.worldBox[5].toFixed(1)} m`);
-  if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
+  if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (${extra.densityOver ? "entered by the user, not the blocks' own densities; " : ""}assumed, not measured)`);
   else if (extra.blockTonnes && !off) { // TASKS.csv #5756
     const { tonnes, mean, min, max, none } = extra.blockTonnes;
     out.push(`Tonnage: ${Math.round(tonnes)} t, each block at its own density in the block model (${+min.toFixed(3)} to ${+max.toFixed(3)}, mean ${+mean.toFixed(3)} t/m3)${none ? `; ${none} block(s) with no density left out` : ""}`);
@@ -242,6 +243,7 @@ const bar2 = (...pieces) => pieces.filter(Boolean).join(", ");
 // #5448 — a stored value without what it does not hold: a null or NaN inside an object goes, in a list (where its place counts) it reads n/a
 function stated(v) {
   if (Array.isArray(v)) return v.map((x) => (has(x) ? stated(x) : "n/a"));
+  if (v && typeof v === "object" && (v.typed > 0 || (v.mean > 0 && "none" in v))) return densityFileText(v); // TASKS.csv #5762 — which density a pit, stope or solid took
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => has(x)).map(([k, x]) => [k, stated(x)]));
   return v;
 }

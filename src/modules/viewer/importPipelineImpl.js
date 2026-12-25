@@ -1332,6 +1332,7 @@ export function makeImportPipeline(ctx, h) {
     if (comp) { await commitImportData({ ...modalData, target: comp.target, mapping: { ...modalData.mapping, value: comp.column }, customFields: [], unseen: true, companion: true }); setNotices((p) => [...p, `${modalData.fileName}: ${tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) })}.`]); }
     const asked = (queueLogRef?.current || []).filter((e) => e.outcome === "asked").pop(); if (asked) asked.outcome = "imported"; if (asked && over === false) asked.outcome = "cancelled"; /* #5765 */ // #3071
     if (queued && done !== false) importQueueRef.current.gone?.took?.();
+    if (importActiveRef.current && importModal.depthUnitHint?.kind === "feet" && /^(m|ft)$/.test(importModal.units)) importQueueRef.current.depthUnits = importModal.units; // #5771 — the answer holds for the drop's other files with the same hint
     setImportModal(null);
     processImportQueue();
   };
@@ -1362,12 +1363,12 @@ export function makeImportPipeline(ctx, h) {
       ? { name: file.name, parsedTable: { headers, rows, sourceEpsg: meta?.detectedEpsg || null } }
       : file;
   };
-  const handOverAssays = () => {
+  const handOverAssays = (depthUnits = null) => { // depthUnits: this drop's answer (#5771)
     const files = assayHandoffRef.current.splice(0);
     if (!files.length) return;
     goToModule("geochem");
     const surfaceOnly = files.every((f) => surfaceHandoffRef.current.has(f.name)); // #3046 (1) — surface samples dropped on Surface Geology: back there after the dialog
-    requestModuleAction("import-assay-file", { files, returnTo: mode === "surface" && surfaceOnly ? "surface" : null }); // #1652 — all of them, in turn
+    requestModuleAction("import-assay-file", { files, returnTo: mode === "surface" && surfaceOnly ? "surface" : null, depthUnits }); // #1652 — all of them, in turn
     const surface = surfaceHandoffRef.current.has(files[0].name); surfaceHandoffRef.current.clear();
     setNotices((p) => [...p, surface ? notice("{name} looks like a table of surface samples (coordinates, no from / to, no hole ID), so it opened in Geochem's surface-sample import, where you choose the elements. Not samples? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }) /* #2268 */ : notice("{name} is assay data: it is open in the Geochem assay import, which asks which columns are elements. Not assays? Cancel there and use + Add CSV layer in StrixViewer's sidebar (All tools) to import it as a layer.", { name: files[0].name }), // the way out: #2185
       ...(files.length > 1 ? [notice("{n} more assay file(s) follow in the Geochem import, one after another: {list}.", { n: files.length - 1, list: files.slice(1).map((f) => fileShown(f)).join(", ") })] : [])]);
@@ -1423,7 +1424,7 @@ export function makeImportPipeline(ctx, h) {
     const file = queue.shift();
     if (!file) sampleLithOnly.end(); // TASKS.csv #4039 — the sample's own tables are in: the user's imports show their layers as before
     if (!file && queue.later) { handOverTabs(queue.later, assayHandoffRef.current.length > 0); queue.later = null; } // #5694
-    if (!file) { importActiveRef.current = false; batchRowsRef.current = null; buildDefer?.release?.() /* #3544: the held build runs once */; busyUntilQuiet(setTaskProgress, tr("Drawing the imported data…")) /* #3539: until the builds the commits started are done (was cleared at once) */; importQueueTotalRef.current = 0; queueSummary(); /* #3071 */ handOverAssays(); reportDeferredAssumed(); return; } // #1350; #3535
+    if (!file) { importActiveRef.current = false; batchRowsRef.current = null; buildDefer?.release?.() /* #3544: the held build runs once */; busyUntilQuiet(setTaskProgress, tr("Drawing the imported data…")) /* #3539: until the builds the commits started are done (was cleared at once) */; importQueueTotalRef.current = 0; queueSummary(); /* #3071 */ handOverAssays(queue.depthUnits); reportDeferredAssumed(); return; } // #1350; #3535
     const total = importQueueTotalRef.current || importQueueRef.current.length + 1;
     // TASKS.csv #3544 — a drop of two or more files: the 3D View builds once, after the last (it was built after each commit: on the Macpass
     // sample five builds, every hole desurveyed twice). A single file builds at once, as before. Each file restarts the hold's 30 s guard.
@@ -1482,7 +1483,7 @@ export function makeImportPipeline(ctx, h) {
       // TASKS.csv #2899 — a queued survey gets the same pre-added instrument / method field as one dropped alone (#2187)
       const depthHint = depthUnitOf(target, mapping, data, importStateRef.current?.collars); // #5749
       const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES)]) /* #3525 */), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, ...unitRow.extra,
-        ...(depthHint ? { depthUnitHint: depthHint } : {}), sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
+        ...(depthHint ? { depthUnitHint: depthHint, ...(queue.depthUnits ? { dropUnits: queue.depthUnits } : {}) /* #5771 */ } : {}), sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
       Object.assign(modalData, ownWindow(own)); // #5765
       const ask = () => {
         const remaining = importQueueRef.current.length;
@@ -1491,7 +1492,7 @@ export function makeImportPipeline(ctx, h) {
       };
       // #5400 — a feet CRS and no unit in the header: the dialog asks. #5749 — and when depths going in as metres look like feet
       const unitMode = unitPlanOf(modalData).mode;
-      if (confident && unitMode !== "ask" && !(unitMode === "m" && depthHint?.kind === "feet")) {
+      if (confident && unitMode !== "ask" && !(unitMode === "m" && depthHint?.kind === "feet" && queue.depthUnits !== "m")) {
         // TASKS.csv #1501 — a log's other columns as extra fields, and a Geotech table's Recovery % as that layer too (collars keep
         // theirs as attrs, #1504; a survey has no others worth keeping)
         const comp = companionLayer(target, headers, data, mapping);

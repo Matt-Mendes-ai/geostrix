@@ -3,6 +3,7 @@
 // interval midpoints, desurveyed, within maxDistM) and that code's density; a block with no code within reach, or a code with no density
 // typed, takes the default. Pure.
 import { desurveyHole } from "./desurvey.js"; // TASKS.csv #2647 — layerCodeLookup places the intervals
+import { weighedModel } from "./blockDensity.js"; // TASKS.csv #5762
 
 // points [{ x, y, z, code }] -> (cell) => code | null, the nearest point within maxDistM (a 3D grid of maxDistM bins)
 export function nearestCodeLookup(points, maxDistM) {
@@ -101,29 +102,21 @@ export function typedCodeDensities(table) {
   return Object.keys(out).length ? out : null;
 }
 // a model for a pit run: its blocks with their code's density when the inputs name a layer and densities (saved with the pit, so Nested pits
-// and Pit design weigh the blocks as the shell did). -> { model, used } (used null: no per-code density)
-export function modelWithCodeDensity(model, inputs, layers, collars, survey, desurveyMethod) {
+// and Pit design weigh the blocks as the shell did). TASKS.csv #5762: the other blocks by the one density rule (lib/blockDensity.js): the density typed in the pit, else their own.
+// whole: the model these blocks were cut from. -> { model, density (of the rock with none of its own), from (the source), used (null: no per-code density), untyped, reachM }
+export function modelWithCodeDensity(model, inputs, layers, collars, survey, desurveyMethod, whole = null) {
+  const c = codedModel(model, inputs, layers, collars, survey, desurveyMethod);
+  const w = weighedModel(model, inputs?.density, { waste: inputs?.wasteDensity, coded: c?.cells, whole }), saved = w.from ? null : inputs?.densityFrom; // saved: the pit's own source, its model gone since
+  return { model: w.model, density: w.density ?? saved?.mean ?? null, from: w.from || saved || null, used: null, ...c?.says };
+}
+function codedModel(model, inputs, layers, collars, survey, desurveyMethod) {
   const table = typedCodeDensities(inputs?.densityByCode);
-  if (!model || !inputs?.densityLayer || !table) return { model, used: null, before: model?.cells };
+  if (!model || !inputs?.densityLayer || !table) return null;
   const cellMax = (model.cells || []).reduce((m, c) => Math.max(m, c.dx || 0, c.dy || 0, c.dz || 0), 0);
   const look = layerCodeLookup(layers?.[inputs.densityLayer], collars, survey, desurveyMethod, cellMax);
-  if (!look) return { model, used: null, before: model.cells };
+  if (!look) return null;
   const j = cellsWithCodeDensity(model.cells, look.codeOf, table);
-  return { model: { ...model, cells: j.cells }, before: model.cells /* #5768 */, used: j.used, untyped: j.untyped /* #2993 */, reachM: look.reachM };
-}
-
-// TASKS.csv #5768 — which density a pit took: the one kept with a block wins over the typed one, and nothing said so. before: the model's blocks; after: the same once their
-// codes gave a density (those are said by code); as modelWithCodeDensity gives them -> { kept: blocks of these with their own, of: these blocks, lo, hi (t/m³), typed }
-export function densitySource({ before, model }, typed) {
-  if (!before) return null;
-  const after = model.cells;
-  let kept = 0, of = 0, lo = Infinity, hi = -Infinity;
-  before.forEach((c, i) => {
-    if (after[i] !== c) return;
-    of++;
-    if (c.density > 0) { kept++; lo = Math.min(lo, c.density); hi = Math.max(hi, c.density); }
-  });
-  return { kept, of, lo, hi, typed: Number(typed) };
+  return { cells: j.cells, says: { used: j.used, untyped: j.untyped /* #2993 */, reachM: look.reachM } };
 }
 
 // TASKS.csv #4871 (audit 24, GS-224) — the densities typed per code, kept per layer ({ [layer]: { code: t/m³ } }): one object for every layer

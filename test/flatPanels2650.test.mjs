@@ -52,9 +52,9 @@ test("#2419's plan grid from the drillholes cuts into the same panels; unestimat
 
 test("the panes: Stope outlines' flat-body panels from the block model, Grade × thickness in plan's Panel side", () => {
   const p = fs.readFileSync("src/components/StopesPane.jsx", "utf8");
-  assert.match(p, /\{flat\?\.flat && <FlatPanels model=\{ran\} cutoff=\{Number\(res\.inputs\?\.cutoff\)\} density=\{Number\(res\.inputs\?\.density\)\}/);
+  assert.match(p, /\{flat\?\.flat && <FlatPanels model=\{ranWeighed\} cutoff=\{Number\(res\.inputs\?\.cutoff\)\} density=\{res\.density\}/);
   const c = fs.readFileSync("src/components/FlatPanels.jsx", "utf8");
-  assert.match(c, /blockModelGrid\(model\.cells, cutoff\)/); assert.match(c, /gridPanels\(grid, \{ panelM, gtCut, density \}\)/);
+  assert.match(c, /blockModelGrid\(model\.cells, cutoff, \{ density \}\)/); assert.match(c, /gridPanels\(grid, \{ panelM, gtCut, density \}\)/);
   assert.match(c, /useState\(""\), \[gtText, setGtText\] = useState\(""\)/); // no default panel or GT cut-off
   const g = fs.readFileSync("src/components/GradeThicknessModal.jsx", "utf8");
   assert.match(g, /gridPanels\(grid, \{ panelM: Number\(panelText\), gtCut: gtc, density: Number\(density\) \}\)/);

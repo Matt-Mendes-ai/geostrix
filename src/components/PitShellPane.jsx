@@ -35,9 +35,10 @@ import { excludeQAQC } from "../lib/qaqc.js";
 import { valueIn } from "../lib/geochem.js";
 import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js"; // TASKS.csv #3797 (b) - the project currency
-import { DENSITY_CODE_LAYERS, modelWithCodeDensity, densitySource, typedCodeDensities, codesByMetres /* #2993 */ } from "../lib/densityByCode.js"; // TASKS.csv #2647
+import { DENSITY_CODE_LAYERS, modelWithCodeDensity, typedCodeDensities, codesByMetres /* #2993 */ } from "../lib/densityByCode.js"; // TASKS.csv #2647
 import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
 import { PitDensity } from "./PitShellDensity.js"; // TASKS.csv #2647, #5768
+import { blockDensities } from "../lib/blockDensity.js"; // TASKS.csv #5762
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
@@ -205,6 +206,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   const layerCodes = allCodesShown ? allLayerCodes : allLayerCodes.slice(0, CODES_SHOWN);
   const codeDensityBad = Object.values(f.densityByCode || {}).some((v) => v !== "" && v != null && !(Number(v) > 0));
   // TASKS.csv #2437 (review #2325, WA uranium) — an optional waste density: blank, every rock takes the one density
+  const keptMean = useMemo(() => blockDensities(model?.cells)?.mean ?? null, [model]), needed = keptMean && f.density === "" ? FIELDS.filter((k) => k !== "density") : FIELDS; // TASKS.csv #5762 — the blocks' own densities: none has to be typed
   const wasteBad = f.wasteDensity !== "" && f.wasteDensity != null && !(Number(f.wasteDensity) > 0);
   // TASKS.csv #2439 — an optional flatter (or steeper) slope above an RL: both numbers, or neither
   const limitBad = f.limitM !== "" && f.limitM != null && !(Number(f.limitM) >= 0); // #2665
@@ -220,12 +222,12 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   // TASKS.csv #3318 — the typed cut-off in % Cu (or the oxide) for a ppm Cu model, as Stope outlines takes it (#2111 / #2666): converted to the model's unit
   const cutUnits = isProduct ? [] : cutoffUnits(unit, element), cutUnit = cutUnits.find((u) => u.key === f.cutIn) || cutUnits[0];
   const typedCut = Number(f.typedCutoff) > 0 ? (cutUnit && !isProduct ? cutUnit.toModel(Number(f.typedCutoff)) : Number(f.typedCutoff)) : null;
-  const missing = limitBad /* #2665 */ || codeDensityBad /* #2647 */ || cutTypedBad /* #2986 */ || productBad || penBad /* #2986 part 2 */ || wasteBad || weathBad || upperBad || !model || !metal || FIELDS.some((k) => !(value(k) > 0)) || value("slopeDeg") >= 90 || value("recovery") > 100 || !(Number(f.revenueFactor) > 0) || sectorBad || byBad || alsoBad /* #4877 */; // revenue factor: #1363; sectorBad: #1881; byBad: #1917
+  const missing = limitBad /* #2665 */ || codeDensityBad /* #2647 */ || cutTypedBad /* #2986 */ || productBad || penBad /* #2986 part 2 */ || wasteBad || weathBad || upperBad || !model || !metal || needed.some((k) => !(value(k) > 0)) || value("slopeDeg") >= 90 || value("recovery") > 100 || !(Number(f.revenueFactor) > 0) || sectorBad || byBad || alsoBad /* #4877 */; // revenue factor: #1363; sectorBad: #1881; byBad: #1917
   const byRecoveryMessage = (el) => tr("The {el} recovery is above 0, at most 100 %.", { el }); // #4877
   // #1753 — when every number is typed but one is out of its range, say which
   const outOfRange = (() => {
     if (!model || !metal) return null;
-    if (FIELDS.some((k) => f[k] === "") || f.revenueFactor === "") return null;
+    if (needed.some((k) => f[k] === "") || f.revenueFactor === "") return null;
     if (value("slopeDeg") >= 90) return tr("The overall slope must be below 90°.");
     if (wasteBad) return tr("The waste density must be above 0, or blank."); // #2437
     if (cutTypedBad) return tr("The typed cut-off must be above 0, or blank."); // #2986
@@ -241,7 +243,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     if (byModel && !(Number(f.byPrice) > 0)) return tr("The by-product price must be above 0.");
     if (byModel && !(Number(f.byRecovery) > 0 && Number(f.byRecovery) <= 100)) return byRecoveryMessage(byLabel);
     if (alsoBad) return byRecoveryMessage(alsoLabel(alsoBad));
-    const zero = FIELDS.find((k) => !(value(k) > 0));
+    const zero = needed.find((k) => !(value(k) > 0));
     return zero ? tr("Every price, cost, recovery, density and slope must be above 0.") : null;
   })();
   const eco = !missing ? pitEconomics({ unit, element, price: value("price"), priceUnit, recovery: value("recovery"), processingCost: value("processingCost"), revenueFactor: Number(f.revenueFactor) || 1, by: byInputs, alsoPrices /* #3311 */, typedCutoff: typedCut /* #2986 */, ...(isProduct ? { priceBasis: "product", refGrade: Number(f.refGrade), adjPerUnit: f.adjPerUnit === "" ? 0 : Number(f.adjPerUnit), penalties: penInputs } : {}) /* #2986 part 2 */ }) : null; // by: #1917
@@ -255,20 +257,21 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
     const rf = Number(f.revenueFactor) > 0 ? Number(f.revenueFactor) : 1, size = Number(f.size) > 0 ? Number(f.size) : null;
     // #1881 — the sector slopes that are set, as numbers; none set: no key at all, so an older project's inputs read the same
     const sectors = Object.fromEntries(SECTORS.filter((k) => Number(f.sectorSlopes?.[k]) > 0 && Number(f.sectorSlopes?.[k]) < 90).map((k) => [k, Number(f.sectorSlopes[k])]));
-    const inputs = { unit, element, ...(typedCut ? { typedCutoff: typedCut } : {}) /* #2986 */, ...(isProduct ? { priceBasis: "product", refGrade: Number(f.refGrade), adjPerUnit: f.adjPerUnit === "" ? 0 : Number(f.adjPerUnit), penalties: penInputs } : {}) /* #2986 part 2: saved with the pit */, price: value("price"), priceUnit, recovery: value("recovery"), miningCost: value("miningCost"), processingCost: value("processingCost"), density: value("density"), ...(Number(f.wasteDensity) > 0 ? { wasteDensity: Number(f.wasteDensity) } : {}) /* #2437 */, ...(f.densityLayer && typedCodeDensities(f.densityByCode) ? { densityLayer: f.densityLayer, densityByCode: typedCodeDensities(f.densityByCode) } : {}) /* #2647 */, slopeDeg: value("slopeDeg"), revenueFactor: rf, size, ...(Object.keys(sectors).length ? { sectorSlopes: sectors } : {}), ...(byInputs ? { by: byInputs } : {}), ...(weathInputs ? { weathered: weathInputs } : {}) /* #2597 */, ...(area ? { areaId: area.id, areaRing: ringOf(area) } : {}) /* #4874: Nested pits runs in the same outline */, ...(alsoChosen.length ? { alsoIds: alsoChosen.map((m) => m.id ?? m.name) } : {}) /* #4880 */, ...(upperTyped && !upperBad ? { upperSlope: { slopeDeg: Number(f.upperDeg), rl: Number(f.upperRL) } } : {}) /* #2439 */, ...(f.limitM !== "" && f.limitM != null && Number(f.limitM) >= 0 ? { limitM: Number(f.limitM) } : {}) /* #2665 */ }; // by: #1917
+    const inputs = { unit, element, ...(typedCut ? { typedCutoff: typedCut } : {}) /* #2986 */, ...(isProduct ? { priceBasis: "product", refGrade: Number(f.refGrade), adjPerUnit: f.adjPerUnit === "" ? 0 : Number(f.adjPerUnit), penalties: penInputs } : {}) /* #2986 part 2: saved with the pit */, price: value("price"), priceUnit, recovery: value("recovery"), miningCost: value("miningCost"), processingCost: value("processingCost"), density: f.density === "" ? null : value("density"), ...(Number(f.wasteDensity) > 0 ? { wasteDensity: Number(f.wasteDensity) } : {}) /* #2437 */, ...(f.densityLayer && typedCodeDensities(f.densityByCode) ? { densityLayer: f.densityLayer, densityByCode: typedCodeDensities(f.densityByCode) } : {}) /* #2647 */, slopeDeg: value("slopeDeg"), revenueFactor: rf, size, ...(Object.keys(sectors).length ? { sectorSlopes: sectors } : {}), ...(byInputs ? { by: byInputs } : {}), ...(weathInputs ? { weathered: weathInputs } : {}) /* #2597 */, ...(area ? { areaId: area.id, areaRing: ringOf(area) } : {}) /* #4874: Nested pits runs in the same outline */, ...(alsoChosen.length ? { alsoIds: alsoChosen.map((m) => m.id ?? m.name) } : {}) /* #4880 */, ...(upperTyped && !upperBad ? { upperSlope: { slopeDeg: Number(f.upperDeg), rl: Number(f.upperRL) } } : {}) /* #2439 */, ...(f.limitM !== "" && f.limitM != null && Number(f.limitM) >= 0 ? { limitM: Number(f.limitM) } : {}) /* #2665 */ }; // by: #1917
     setBusy(0); setMsg(null); // the previous result stays until a new one arrives (#1366)
     const t0 = performance.now();
     const pj = startProjectJob ? startProjectJob({ label: trRaw("Pit shell"), cancel: () => job.current?.cancel() }) : noJob(trRaw("Pit shell")); // TASKS.csv #3953 — closing its project stops the worker
     try {
       const runInputs = weathInputs?.freshCode ? { ...inputs, weathered: { ...weathInputs, points: weathBase.points } } : inputs; // #2597 — the points go to the solve, not into the saved pit
-      const byIn = clip(byModel), coded = modelWithCodeDensity(areaWithWaste(model), inputs, layers, collars, survey, desurveyMethod), mIn = coded.model; // #2120; per-code density: #2647; areaWithWaste: #3314
+      const byIn = clip(byModel), coded = modelWithCodeDensity(areaWithWaste(model), inputs, layers, collars, survey, desurveyMethod, model), mIn = coded.model; // #2120; per-code density: #2647; areaWithWaste: #3314
       if (area && !clip(model).cells.length) { setMsg(tr("No block of \"{model}\" lies inside \"{area}\".", { model: model.name, area: area.name })); return; }
       const alsoIn = alsoChosen.map((m) => ({ model: clip(m), label: alsoLabel(m), unit: valueUnit(m) || "", element: valueUnit(m) ? elementOfModel(m) : null, modelName: m.name })); // #2995
       const penModels = isProduct ? penRows.map((r) => clip(penModelOf(r))) : []; // #2986 part 2 — in the order of inputs.penalties
       if (alsoPrices.some(Boolean)) { inputs.alsoPrices = alsoPrices; runInputs.alsoPrices = alsoPrices; } // #3311 — aligned with alsoIn (its first entries)
       const used = [...alsoChosen]; // #4879: the models of alsoIn, in order, for their names and ids
       for (const r of isProduct ? penRows : []) { const m = penModelOf(r); if (m && !alsoChosen.includes(m)) used.push(m), alsoIn.push({ model: clip(m), label: alsoLabel(m), unit: valueUnit(m) || "", element: valueUnit(m) ? elementOfModel(m) : null, modelName: m.name }); } // a penalty's grade is reported too
-      job.current = runPitShellAsync(mIn, runInputs, terrain, (phases) => setBusy(phases), collarsForGround(collars, survey), byIn, alsoIn, penModels); // collars: the ground when there is no terrain (#1353); byModel: #1917; clipped to the pit area: #2120
+      inputs.densityFrom = coded.from; // TASKS.csv #5762 — saved with the pit: which density it took
+      job.current = runPitShellAsync(mIn, { ...runInputs, density: coded.density }, terrain, (phases) => setBusy(phases), collarsForGround(collars, survey), byIn, alsoIn, penModels); // collars: the ground when there is no terrain (#1353); byModel: #1917; clipped to the pit area: #2120
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
@@ -299,7 +302,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
       const nearUnsFlagged = !!model.params?.nearUnsampledFlagged || model.cells.some((c) => c.nearUnsampled); // #2596 — and blocks whose nearest drilling was never sampled
       const nearUnsStale = nearUnsFlagged && nearUnsampledMayBeStale(model.params); // #3065 — flags from an estimate made before #3006
       const logFilled = Number(model.params?.unsampledLogFilledM) > 0 ? { log: model.params.unsampledLog, factor: model.params.unsampledLogFactor } : null; // #2748 — as Grade-tonnage's logKnown (#2721)
-      kept = { ...r, areaOutBlocks: area ? model.cells.length - clip(model).cells.length : 0 /* #3314 */, densityUsed: coded.used ? { layer: inputs.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, densityFrom: densitySource(coded, inputs.density) /* #5768 */, unit, seconds, hasTerrain: !!terrain, model: model.name, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes || null, upperSlope: inputs.upperSlope || null /* #2985 */, productInputs: isProduct ? { price: inputs.price, refGrade: inputs.refGrade, spec: inputs.typedCutoff, adjPerUnit: inputs.adjPerUnit, yieldPct: inputs.recovery, penalties: penInputs } : null /* #2986 part 2 */, support, beyondFlagged, nearUnsFlagged /* #2596 */, nearUnsStale /* #3065 */, logFilled /* #2748 */, byUnit, byLabel, byElement, element /* #2594 */, outside /* #2593 */, weathered: inputs.weathered || null /* #2597 */ }; // byUnit / byLabel: #1917; beyondFlagged: #2435
+      kept = { ...r, areaOutBlocks: area ? model.cells.length - clip(model).cells.length : 0 /* #3314 */, densityUsed: coded.used ? { layer: inputs.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, densityFrom: coded.from /* #5768 */, unit, seconds, hasTerrain: !!terrain, model: model.name, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes || null, upperSlope: inputs.upperSlope || null /* #2985 */, productInputs: isProduct ? { price: inputs.price, refGrade: inputs.refGrade, spec: inputs.typedCutoff, adjPerUnit: inputs.adjPerUnit, yieldPct: inputs.recovery, penalties: penInputs } : null /* #2986 part 2 */, support, beyondFlagged, nearUnsFlagged /* #2596 */, nearUnsStale /* #3065 */, logFilled /* #2748 */, byUnit, byLabel, byElement, element /* #2594 */, outside /* #2593 */, weathered: inputs.weathered || null /* #2597 */ }; // byUnit / byLabel: #1917; beyondFlagged: #2435
       setRes(kept);
       const contained = r.metalU * r.metalFactor;
       if (hideEarlier) surfaces.filter((s) => s.type === "pit_shell" && s.visible && s.id !== editingId).forEach((s) => onToggle?.(s.id)); // #1356 — one pit on view at a time
@@ -386,7 +389,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
         {field("miningCost", tr("Mining cost ($/t rock)"))}
         {field("processingCost", tr("Processing cost ($/t ore)"))}
         {isProduct ? field("typedCutoff", tr("Specification grade ({unit})", { unit: `${unitWithElement(unit, element)}`.trim() || "?" }), { title: tr("The grade the product must meet: a block at or above it is ore, one below it is waste.") }) : (cutUnits.length > 1 ? <label style={row} title={tr("Optional: a cut-off grade of your own, such as the grade a saleable ore must meet. A block at or above it is ore and one below it is waste, whatever it would pay. Blank: the break-even grade at these prices and costs.")}>{tr("Cut-off ({unit}, optional)", { unit: element || unit })}<span style={{ display: "flex", gap: 4 }}><NumberInput allowEmpty min={0} value={f.typedCutoff} onChange={asEvent(set("typedCutoff"))} style={num} placeholder={tr("break-even")} aria-label={tr("Cut-off")} /><select value={cutUnit.key} onChange={set("cutIn")} style={{ ...smallSel, width: 92 }} aria-label={tr("Unit of the cut-off")}>{cutUnits.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}</select></span></label> /* #3318 — % Cu beside ppm, as Stope outlines */ : field("typedCutoff", tr("Cut-off ({unit}, optional)", { unit: `${unitWithElement(unit, element) /* #2995 */}`.trim() || "?" }), { placeholder: tr("break-even"), title: tr("Optional: a cut-off grade of your own, such as the grade a saleable ore must meet. A block at or above it is ore and one below it is waste, whatever it would pay. Blank: the break-even grade at these prices and costs.") }))}{/* #2986; the specification with the product basis: part 2 */}
-        {field("density", tr("Density (t/m³)"), { title: tr("The density of the ore blocks; of all the rock when no waste density is entered.") })}
+        {field("density", tr("Density (t/m³)"), { ...(keptMean ? { placeholder: String(+keptMean.toFixed(2)) } : {}), title: tr("The density of the ore blocks; of all the rock when no waste density is entered.") })}
         {field("wasteDensity", tr("Waste density (t/m³)"), { placeholder: tr("optional"), title: tr("Optional: the density of the blocks below cut-off and of the rock outside the block model (cover, host rock). Blank: the density above for all rock.") })}{/* #2437 */}
         {field("slopeDeg", tr("Overall slope (°)"))}
         {cutoff != null && <div style={{ ...note, marginTop: 4 }}>{eco?.product

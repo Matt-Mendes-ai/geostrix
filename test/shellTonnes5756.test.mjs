@@ -65,7 +65,7 @@ test("none given: the shell sculpted or cut, its model changed or gone, or anoth
 test("the card shows them while no density is typed, and names the source either way; the file too", () => {
   const card = src("../src/modules/viewer/SurfaceTonnage.jsx");
   assert.match(card, /own = useMemo\(\(\) => shellTonnes\(s, voxelModels\)/);
-  assert.match(card, /typed > 0 \? computeTonnage\(volumeM3, typed\) : own\?\.tonnes/);
+  assert.match(card, /used\?\.typed \? computeTonnage\(volumeM3, used\.typed\) : own\?\.tonnes/);
   assert.match(src("../src/modules/viewer/exportSurface.js"), /shellTonnes\(surf, voxelModels\)/);
   const lines = (x) => provenanceLines("shell", { tool: "shell of a block model at a value range (marching cubes)" }, x).join("\n");
   assert.match(lines({ volumeM3: 198000, blockTonnes: { tonnes: 663300, mean: 3.35, min: 2.6, max: 4.1, none: 0 } }), /Tonnage: 663300 t, each block at its own density in the block model \(2\.6 to 4\.1, mean 3\.35 t\/m3\)/);

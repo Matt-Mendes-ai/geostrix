@@ -4,6 +4,7 @@
 // It is an early screen ("does this sit shallow enough for a pit at these prices?"), not a mine plan: no discounting, no
 // ramps or berms, one density, one slope, rock outside the block model taken as barren. Pure: runs in a worker.
 import { ONE_HOLE_SHARE, oneHoleBlock, elementOfModel, PRECIOUS, gradeUnitText } from "./modelSupport.js"; // TASKS.csv #3821 — moved so the planned-hole checks need not load this file
+import { densityFileText, ownDensity } from "./blockDensity.js"; // TASKS.csv #5762
 export { ONE_HOLE_SHARE, oneHoleBlock, elementOfModel, gradeUnitText };
 import { metalOf } from "./gradeTonnage.js";
 import { collarsLookUnderground, collarGround, idwGround } from "./collarGround.js"; // TASKS.csv #3159 — moved there, re-exported below
@@ -70,7 +71,8 @@ export function pitSettingsCells(inputs, currency = null) { // currency: TASKS.c
   // #4883: a product price is per dry tonne of product whatever the metal picker held, and its recovery field is the mass yield
   const product = i.priceBasis === "product";
   if (product) out.price_basis = "product";
-  put("density_t_m3", i.density); put("waste_density_t_m3", i.wasteDensity); put(product ? "mass_yield_pct" : "recovery_pct", i.recovery); put("price", i.price); if (product) out.price_unit = "$/dmt"; else if (i.priceUnit) out.price_unit = i.priceUnit;
+  const from = i.densityFrom; // #5762 — which density; a pit saved before says none
+  put("density_t_m3", i.density ?? (from?.mean > 0 ? +from.mean.toFixed(3) : null)); if (from) out.density_source = densityFileText(from); put("waste_density_t_m3", i.wasteDensity); put(product ? "mass_yield_pct" : "recovery_pct", i.recovery); put("price", i.price); if (product) out.price_unit = "$/dmt"; else if (i.priceUnit) out.price_unit = i.priceUnit;
   if (product) { put("reference_grade", i.refGrade); put("premium_per_unit", i.adjPerUnit); }
   put("mining_cost_per_t_rock", i.miningCost); put("processing_cost_per_t_ore", i.processingCost); put("slope_deg", i.slopeDeg); put("typed_cutoff", i.typedCutoff);
   return out;
@@ -506,7 +508,7 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
   const gAt = (x, y) => { const i = Math.min(nx - 1, Math.max(0, Math.floor((x - x0) / dx))), j = Math.min(ny - 1, Math.max(0, Math.floor((y - y0) / dy))); return ground[j * nx + i]; };
   // each block replaces the barren rock it overlaps, per overlapped cell
   good.forEach((c) => {
-    if (cellIsOre(c, economics, processingCost) && c.z - c.dz / 2 >= gAt(c.x, c.y) - 1e-6) { oreAboveGroundT += c.dx * c.dy * c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1) * (c.density > 0 ? c.density : density); oreAboveGroundBlocks++; } // #4885: its code's density, as in the pit
+    if (cellIsOre(c, economics, processingCost) && c.z - c.dz / 2 >= gAt(c.x, c.y) - 1e-6) { oreAboveGroundT += c.dx * c.dy * c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1) * (ownDensity(c, true) ?? density); oreAboveGroundBlocks++; } // #4885: its code's density, as in the pit
     const span = (lo, hi, o, d, N) => [Math.max(0, Math.floor((lo - o) / d)), Math.min(N - 1, Math.ceil((hi - o) / d) - 1)];
     const [i0, i1] = span(c.x - c.dx / 2, c.x + c.dx / 2, x0, dx, nx), [j0, j1] = span(c.y - c.dy / 2, c.y + c.dy / 2, y0, dy, ny), [k0, k1] = span(c.z - c.dz / 2, c.z + c.dz / 2, z0, dz, nz);
     const cover = Number.isFinite(c.coverage) ? c.coverage : 1, margin = cellMargin(c, economics, miningCost, processingCost), ore = cellIsOre(c, economics, processingCost); // #4878: a typed cut-off's ore may lose money (margin below -miningCost): still ore
@@ -519,7 +521,7 @@ export function buildPitGrid(cells, { size = null, slopeDeg, sectorSlopes = null
       const v = Math.min(rockV[q] - modelV[q], ox * oy * oz * cover);
       if (v <= 0) continue;
       const lo = Math.max(c.z - c.dz / 2, zb), fw = dW ? wPart(j * nx + i, lo, lo + oz) : 0; // #2597 — the block's part in the weathered zone
-      const own = c.density > 0 ? c.density : null; // TASKS.csv #2647 — the block's code's density (lib/densityByCode.js), ore or waste
+      const own = ownDensity(c, ore); // TASKS.csv #2647 — the block's code's density (lib/densityByCode.js), ore or waste
       const barren = v * (fw * (dW || 0) + (1 - fw) * wd), t = v * (fw * (dW || 0) + (1 - fw) * (own ?? (ore ? density : wd))); // #2437
       modelV[q] += v; modelT[q] += t; rockT[q] += t - barren;
       value[q] += barren * miningCost + t * margin; // it was counted as barren: take that back

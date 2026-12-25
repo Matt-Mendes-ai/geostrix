@@ -49,7 +49,7 @@ test("a saved run keeps its metal, element and density, so the line after a reop
   const p = read("../src/components/StopesPane.jsx");
   assert.match(p, /metalU: Math\.round\(s\.metalU \* 1e3\) \/ 1e3/);
   assert.match(p, /label: tr\("Contained metal \(diluted\)"\), value: metalText\(res\.totals\.metalU\)/); // #4070 part 3: a row of the Result step's numbers
-  assert.match(p, /tr\("\{d\} t\/m³ \(typed\)", \{ d: Number\(res\.inputs\.density\) \}\)/);
+  assert.match(p, /tr\("\{d\} t\/m³ \(typed\)", \{ d: res\.densityFrom\.typed \}\)/);
   assert.match(p, /\.\.\.settingsCells\(\) \/\* #3799 \*\//);
   assert.match(p, /gradeUnitText\(res\.unit, res\.element\) === "g\/t" \? "gpt"/, "grade_gpt, not grade_ppm, for gold");
 });
@@ -58,8 +58,8 @@ test("#3799 the bench and nested-pit CSVs carry the settings the tonnes were mad
   const c = pitSettingsCells({ density: 2.8, wasteDensity: 2.6, recovery: 90, price: 2000, priceUnit: "oz", miningCost: 3, processingCost: 30, slopeDeg: 45, typedCutoff: 3 });
   assert.deepEqual(c, { density_t_m3: 2.8, waste_density_t_m3: 2.6, recovery_pct: 90, price: 2000, price_unit: "oz", mining_cost_per_t_rock: 3, processing_cost_per_t_ore: 30, slope_deg: 45, typed_cutoff: 3 });
   assert.deepEqual(pitSettingsCells({ density: "" }), {}); assert.deepEqual(pitSettingsCells(null), {});
-  assert.match(read("../src/components/PitDesignPane.jsx"), /\.\.\.pitSettingsCells\(pit\?\.params\?\.inputs(, cur)?\) \/\* #3799 \*\//);
-  assert.match(read("../src/components/NestedPitsPane.jsx"), /\.\.\.pitSettingsCells\(inputs(, cur)?\) \/\* #3799/);
+  assert.match(read("../src/components/PitDesignPane.jsx"), /\.\.\.pitSettingsCells\(\{ \.\.\.pit\?\.params\?\.inputs, densityFrom: res\.densityFrom \}, cur\) \/\* #3799 \*\//);
+  assert.match(read("../src/components/NestedPitsPane.jsx"), /\.\.\.pitSettingsCells\(\{ \.\.\.inputs, densityFrom: res\.densityFrom \}, cur\) \/\* #3799/);
 });
 
 test("#3798 a strip ratio in the tens is remarked on, named a threshold; the pane says where to look", () => {

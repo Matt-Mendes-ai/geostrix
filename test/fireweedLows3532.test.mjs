@@ -26,7 +26,7 @@ test("#3533 the import dialogs focus their primary button (Enter accepts the gue
   assert.match(t, /dialog\.querySelector\("\[data-autofocus\]:not\(\[disabled\]\)"\)/);
   assert.match(t, /focusables\.find\(\(el\) => el\.tagName\.toLowerCase\(\) !== "svg" && !el\.classList\?\.contains\("ge-pane-help"\)\)/);
   assert.match(t, /\(first \|\| focusables\[0\] \|\| dialog\)\.focus\?\.\(\)/);
-  assert.match(read("../src/components/ImportMappingModal.jsx"), /onClick: onCommit, disabled: blocked \|\| unitsAsked \/\* #5400 \*\/, attrs: \{ "data-autofocus": "" \}/); // #4073 — StepDialog spreads attrs on its gold button
+  assert.match(read("../src/components/ImportMappingModal.jsx"), /onClick: onCommit, disabled: blocked \|\| unitsAsked \/\* #5400, #5771 \*\/, attrs: \{ "data-autofocus": "" \}/); // #4073 — StepDialog spreads attrs on its gold button
   assert.match(read("../src/components/AssayImportModal.jsx"), /onClick: onCommit, disabled: busyOrWaiting[^{]*attrs: \{ "data-autofocus": "",/); // #4073 — StepDialog spreads attrs on its gold button; #4673 also waits for a unit
 });
 
@@ -59,7 +59,7 @@ test("#3535 a collar file of a multi-file drop does not claim 'no survey' while 
   assert.match(p, /if \(moreToCome\) assumedVertical\.forEach\(\(c\) => deferredAssumed\.add\(c\.hole_id\)\);/);
   assert.match(p, /if \(assumedVertical\.length && !moreToCome\) parts\.push\(tr\("\{n\} hole\(s\) have no azimuth, dip or survey/); // #3899
   assert.match(p, /if \(!surveyedHoles\.size && assumedVertical\.length < applied\.length && !moreToCome\) parts\.push/);
-  assert.match(p, /queueSummary\(\); \/\* #3071 \*\/ handOverAssays\(\); reportDeferredAssumed\(\); return; \}/);
+  assert.match(p, /queueSummary\(\); \/\* #3071 \*\/ handOverAssays\(queue\.depthUnits\); reportDeferredAssumed\(\); return; \}/);
   assert.match(p, /const still = ids\.filter\(\(id\) => byId\.has\(id\) && !surveyed\.has\(id\) && holeAttitudeAssumed\(byId\.get\(id\), \[\]\)\);/);
   // the reprojection sentence says what happened to coordinates already in the project CRS
   assert.match(p, /if \(fromEpsg && Number\(fromEpsg\) === Number\(toEpsg\)\) \{ alreadyCount \+= groupRows\.length; continue; \}/);

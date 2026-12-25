@@ -121,7 +121,7 @@ export function stopeOutlines(model, { cutoff, levelH, zMin = null, zMax = null,
       const c = cells[n], h = Math.min(c.z + c.dz / 2, top) - Math.max(c.z - c.dz / 2, rl);
       if (h <= 0) continue;
       for (let e = start[n]; e < start[n + 1]; e++) { // #4888
-        const q = atQ[e], share = atF[e] * (fin(c.coverage) ? c.coverage : 1), tt = h * area * share * density; // the uncovered part of a block is rock with no block: #4889
+        const q = atQ[e], share = atF[e] * (fin(c.coverage) ? c.coverage : 1), tt = h * area * share * (c.density > 0 ? c.density : density) /* #5762 — the block's own, where lib/blockDensity.js left it */; // the uncovered part of a block is rock with no block: #4889
         t[q] += tt; if (fin(c.value)) m[q] += tt * c.value; cover[q] += h * share;
         if (fin(c.value) && c.value >= cutoff) { tA[q] += tt; mA[q] += tt * c.value; if (oneHoleBlock(c)) tH[q] += tt; if (c.support === "extrapolated" || c.support === "unsupported") tX[q] += tt; if (c.beyond === "above" || c.beyond === "below") tB[q] += tt; } // #2107; #3794
         for (let k = 0; k < nAlso; k++) { const g = c.also?.[k]; if (fin(g)) { aM[k][q] += tt * g; aT[k][q] += tt; } } // #3084
