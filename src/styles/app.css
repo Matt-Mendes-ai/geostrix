@@ -191,7 +191,8 @@ body { position: relative; } /* its overflow: clip is in the body rule below */
 #root { overflow: clip; }
 /* TASKS.csv #788 — charts, stereonets and logs are drawn in left-to-right coordinates: in Arabic (dir="rtl") an SVG
    inheriting rtl would flip every text-anchor (a label anchored "start" at a box edge would hang outside it). */
-[dir="rtl"] svg { direction: ltr; }
+/* TASKS.csv #5773 — a canvas on the page too: text drawn at its left edge ran off it (the Maps northing labels). */
+[dir="rtl"] svg, [dir="rtl"] canvas { direction: ltr; }
 body {
   font-family: 'Exo 2', system-ui, sans-serif;
   background: var(--color-bg);
