@@ -37,7 +37,7 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key =
   if (north) { out.push({ id: "north", type: "north", x: Math.round(mid + column / 2 - 27), y: Math.round(y) }); y += 82; }
   if (key?.length) {
     const kx = strip ? x + 2 * (column + PAD) : x - 6, ky = strip ? box.y + PAD : y, room = (strip ? box.y + box.h - PAD : factsY - 8) - ky;
-    out.push({ id: `legend_${stamp}`, type: "legend", items: key, x: Math.round(kx), y: Math.round(ky), w: strip ? column : column + 12, h: Math.round(Math.max(40, Math.min(keyHeight || room, room))) });
+    out.push({ id: `legend_${stamp}`, type: "legend", items: key, frameWidth: 1, frameColor: "#ffffff" /* the box is its frame */, x: Math.round(kx), y: Math.round(ky), w: strip ? column : column + 12, h: Math.round(Math.max(40, Math.min(keyHeight || room, room))) });
   }
   return out;
 }
