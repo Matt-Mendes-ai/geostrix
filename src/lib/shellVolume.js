@@ -21,8 +21,9 @@ export function withShell(s, vol) {
 }
 
 // the blocks in the shell's range in its model as it is now -> { n, filled, whole: their volume, a partial block whole } | null (the model is gone)
+export const shellModel = (p, models) => (models || []).find((x) => (p.modelId ? x.id === p.modelId : x.name === p.model && (x.property || null) === (p.property ?? null)));
 export function blocksNow(p, models) {
-  const m = (models || []).find((x) => (p.modelId ? x.id === p.modelId : x.name === p.model && (x.property || null) === (p.property ?? null)));
+  const m = shellModel(p, models);
   if (!m?.cells) return null;
   const lo = p.rangeLow ?? -Infinity, hi = p.rangeHigh ?? Infinity;
   let n = 0, filled = 0, whole = 0;
