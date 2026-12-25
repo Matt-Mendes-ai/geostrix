@@ -26,6 +26,7 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
     shape: style?.shape || "auto", // #649; #2932 — none stored = automatic
     opacity: style?.opacity ?? 1, // #649
     minCutoff: style?.minCutoff ?? "",
+    wide: !!style?.wide,
     breaks: style?.breaks ? style.breaks.map((b) => ({ ...b })) : [],
   }));
 
@@ -38,6 +39,7 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
       opacity: next.opacity >= 1 ? null : next.opacity,
       minCutoff: next.minCutoff === "" ? null : Number(next.minCutoff),
       breaks: next.breaks.length ? next.breaks.slice().sort((a, b) => a.max - b.max) : null,
+      ...(next.wide ? { wide: true } : {}), // #5715 — stored only when on
     });
   };
 
@@ -88,8 +90,8 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{heading}</summary>
-      <div style={note}><b>{tr("Size")}</b>{" "}{tr("Multiplies the value-scaled marker size (1 = default). Every marker for this element scales by this factor, keeping the same 'bigger = higher grade' relationship.")}</div>
-      <div style={{ ...note, marginTop: 6 }}><b>{tr("Grade classes (recategorize)")}</b>{" "}{tr("Recategorize: instead of one flat colour, split this element into grade classes, each with its own colour — like a graduated/categorized legend.")}</div>
+      <div style={note}><b>{tr("Size")}</b>{" "}{tr("Multiplies the value-scaled marker size (1 = default). Every marker scales by this factor, keeping the same 'bigger = higher grade' relationship.")}</div>
+      <div style={{ ...note, marginTop: 6 }}><b>{tr("Grade classes")}</b>{" "}{tr("Recategorize: instead of one flat colour, split this element into grade classes, each with its own colour — like a graduated/categorized legend.")}</div>
       <div style={{ ...note, marginTop: 6 }}>{tr("A sample takes the colour of the first class whose value is ≤ its threshold; a value above every threshold takes the top class's colour, so none disappears.")}</div>
       {(major || logLims || basisText) && !local.breaks.some((b) => b.seeded === false) /* #2941 — not once a class was edited (rounded, a limit added) */ && <div style={{ ...note, marginTop: 6 }}>{major ? tr("Default classes: round steps of the data, as for a major component (a median of {p50} {unit}): {limits}.", { p50: +range.p50.toFixed(2), unit: unitLbl, limits: major.join(" / ") }) : logLims ? tr("Default classes: round limits on a log scale between the median ({p50}) and the 97.5th percentile ({p975}): {limits} {unit}.", { p50: +Number(range.p50).toPrecision(3), p975: +Number(range.p975).toPrecision(3), limits: logLims.join(" / "), unit: unitLbl }) /* #3260 */ : basisText}</div>}{/* #2519; #2935 */}
     </details>
@@ -122,6 +124,10 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
           <input type="range" min="0.3" max="3" step="0.1" value={local.sizeMult} onChange={(e) => commit({ ...local, sizeMult: Number(e.target.value) })} style={{ flex: 1 }} />
           <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", width: 34, textAlign: "right" }}>{local.sizeMult.toFixed(1)}×</span>
         </label>
+        <label style={row} title={tr("With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.")}>
+          <input type="checkbox" checked={!!local.wide} onChange={(e) => commit({ ...local, wide: e.target.checked })} />
+          <span style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" }}>{tr("Wider high grades")}</span>
+        </label>
       </div>
     ) },
     { key: "classes", label: tr("Classes"), primary: { label: tr("Done"), onClick: onClose }, render: () => (
@@ -149,7 +155,7 @@ export default function AssayStyleModal({ symbol, unit, defaultColor, range, sty
           {local.breaks.length > 0 && (
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, flexWrap: "wrap" }}>{/* #2519 */}
               <button type="button" onClick={roundAll} className="gs-btn gs-btn--sm" title={tr("Round every class limit to two significant figures")}>{tr("Round the limits")}</button>
-              <NumberInput allowEmpty value={cutoff} onChange={(v) => setCutoff(v == null ? "" : String(v))} placeholder={tr("Cut-off ({unit})", { unit: unitLbl })} aria-label={tr("Cut-off to add as a class limit")} style={{ width: 110, fontSize: "var(--font-size-sm)", padding: "3px 6px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", color: "var(--color-text)" }} />
+              <NumberInput allowEmpty value={cutoff} onChange={(v) => setCutoff(v == null ? "" : String(v))} placeholder={tr("Cut-off ({unit})", { unit: unitLbl })} aria-label={tr("Cut-off to add")} style={{ width: 110, fontSize: "var(--font-size-sm)", padding: "3px 6px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", color: "var(--color-text)" }} />
               <button type="button" onClick={addCutoff} disabled={cutoff === ""} className="gs-btn gs-btn--sm" title={tr("Split the class holding this grade there, so the economic cut-off is a class limit")}>{tr("Add as a class limit")}</button>
             </div>
           )}

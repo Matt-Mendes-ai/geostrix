@@ -9,7 +9,6 @@ import { tubePixelScale, TUBE_PICK_PX } from "./tubePick.js";
 import { assaySizeFor } from "./assaySize.js";
 import { isLight } from "./lightDrawing.js";
 
-export const WIDEN_MARKERS = true; // false: grade markers keep their true size everywhere (the one line to switch #5715 off)
 const START = 1.15, SPAN = 0.9; // of the tube's drawn radius: where the second class starts, and how much the sizes spread above it
 
 // the drawn tube the markers must clear: its radius in metres and the pixel floor / cap of its layer; uOverR 0: none, nothing changes
@@ -18,6 +17,7 @@ export const OVER_UNIFORMS = { uOverR: { value: 0 }, uOverMinPx: { value: 0 }, u
 // the marker radii (m) that bound the rule, for an element's style and its size range: up to r0 a marker keeps its size; rTop is the largest.
 // r0 is the top of the lowest class of the colour scale in use; with no classes, the element's median (any element, any unit)
 export function overSpec(style, range) {
+  if (!style?.wide) return null; // Matt, 2026-12-25: markers keep their true size unless this element's "Wider high grades" is ticked
   const tops = (style?.breaks || []).map((b) => b?.max).filter(Number.isFinite);
   const low = tops.length ? tops.reduce((a, b) => Math.min(a, b)) : range?.p50;
   const rTop = assaySizeFor(range?.max, range, style);
@@ -75,7 +75,8 @@ export function refreshOverTube(assayGroup) {
 
 // puts the rule on an assay group's marker batches (spec from overSpec), or takes it off (null: several elements, which stand beside the hole)
 export function markOverTube(group, spec) {
-  if (!WIDEN_MARKERS || isLight()) spec = null; // wider markers are more pixels to fill: not in light drawing
+  if (isLight()) spec = null; // wider markers are more pixels to fill: not in light drawing
+  if (!spec) OVER_UNIFORMS.uOverR.value = 0; // off: picking and its boxes are as without this file
   group.userData.overSpec = spec;
   group.traverse((c) => {
     if (!c.isInstancedMesh || !c.userData.compact) return;
@@ -104,8 +105,8 @@ export function overFactorAt(batch, matrixWorld, camera) {
 }
 // picking: how far the pick tree's boxes must be widened for enlarged markers, in tubePixelScale's terms (metres = c + k * depth, per TUBE_PICK_PX)
 export function overPickScale(camera) {
-  const s = tubePixelScale(camera), R = OVER_UNIFORMS.uOverR.value;
-  if (!s || !(R > 0)) return null;
+  const R = OVER_UNIFORMS.uOverR.value, s = R > 0 ? tubePixelScale(camera) : null;
+  if (!s) return null;
   const grow = (START + SPAN) / TUBE_PICK_PX, min = Math.max(OVER_UNIFORMS.uOverMinPx.value, TUBE_PICK_PX);
   return { c: grow * (R + min * s.c), k: grow * min * s.k };
 }

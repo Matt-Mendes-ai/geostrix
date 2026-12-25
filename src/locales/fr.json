@@ -1888,12 +1888,12 @@
   "Automatic: spheres, or along the hole above {n} samples": "Automatique : sphères, ou le long du sondage au-delà de {n} échantillons",
   "Along the hole": "Le long du sondage",
   "Marker opacity": "Opacité du marqueur",
-  "Multiplies the value-scaled marker size (1 = default). Every marker for this element scales by this factor, keeping the same 'bigger = higher grade' relationship.": "Multiplie la taille du marqueur proportionnelle à la valeur (1 = par défaut). Chaque marqueur de cet élément est mis à l'échelle par ce facteur, en gardant la même relation « plus gros = plus haute teneur ».",
+  "Multiplies the value-scaled marker size (1 = default). Every marker scales by this factor, keeping the same 'bigger = higher grade' relationship.": "Multiplie la taille du marqueur proportionnelle à la valeur (1 = par défaut). Chaque marqueur de cet élément est mis à l'échelle par ce facteur, en gardant la même relation « plus gros = plus haute teneur ».",
   "Size": "Taille",
   "Samples below this grade aren't drawn at all — declutters low/background values.": "Les échantillons sous cette teneur ne sont pas du tout dessinés — désencombre les valeurs basses/de fond.",
   "Ignore below": "Ignorer en dessous de",
   "Recategorize: instead of one flat colour, split this element into grade classes, each with its own colour — like a graduated/categorized legend.": "Recatégoriser : au lieu d'une couleur unie, diviser cet élément en classes de teneur, chacune avec sa couleur — comme une légende graduée/catégorisée.",
-  "Grade classes (recategorize)": "Classes de teneur (recatégoriser)",
+  "Grade classes": "Classes de teneur",
   "Add classes": "Ajouter des classes",
   "Class {v} colour": "Couleur de la classe {v}",
   "Label": "Étiquette",
@@ -11058,7 +11058,7 @@
   "Default classes: the 50th, 90th and 97.5th percentiles of all {n} values.": "Classes par défaut : les 50e, 90e et 97,5e centiles des {n} valeurs.",
   "Round every class limit to two significant figures": "Arrondir chaque limite de classe à deux chiffres significatifs",
   "Round the limits": "Arrondir les limites",
-  "Cut-off to add as a class limit": "Teneur de coupure à ajouter comme limite de classe",
+  "Cut-off to add": "Teneur de coupure à ajouter",
   "Split the class holding this grade there, so the economic cut-off is a class limit": "Scinde là la classe qui contient cette teneur, pour que la teneur de coupure économique soit une limite de classe",
   "Add as a class limit": "Ajouter comme limite de classe",
   "The RL the lines of this layer are drawn at while there is no terrain to drape them on": "La cote à laquelle les lignes de cette couche sont tracées tant qu'il n'y a pas de terrain pour les draper",
@@ -17664,5 +17664,8 @@
   "Needs a surface": "Il faut une surface",
   "Clip to a boundary": "Découper à une limite",
   "Needs a fault surface": "Il faut une surface de faille",
-  "Boundary": "Limite"
+  "Boundary": "Limite",
+  "Wider high grades": "Fortes teneurs plus larges",
+  "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Avec un seul élément affiché, les fortes teneurs sont dessinées plus larges que les tubes de lithologie. Pas en dessin léger.",
+  "width = grade": "la largeur indique la teneur"
 }

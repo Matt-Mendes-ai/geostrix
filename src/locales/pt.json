@@ -1888,12 +1888,12 @@
   "Automatic: spheres, or along the hole above {n} samples": "Automática: esferas, ou ao longo do furo acima de {n} amostras",
   "Along the hole": "Ao longo do furo",
   "Marker opacity": "Opacidade do marcador",
-  "Multiplies the value-scaled marker size (1 = default). Every marker for this element scales by this factor, keeping the same 'bigger = higher grade' relationship.": "Multiplica o tamanho do marcador escalado pelo valor (1 = padrão). Todos os marcadores deste elemento escalam por este fator, mantendo a relação “maior = teor mais alto”.",
+  "Multiplies the value-scaled marker size (1 = default). Every marker scales by this factor, keeping the same 'bigger = higher grade' relationship.": "Multiplica o tamanho do marcador escalado pelo valor (1 = padrão). Todos os marcadores deste elemento escalam por este fator, mantendo a relação “maior = teor mais alto”.",
   "Size": "Tamanho",
   "Samples below this grade aren't drawn at all — declutters low/background values.": "Amostras abaixo deste teor não são desenhadas — limpa os valores baixos/de fundo.",
   "Ignore below": "Ignorar abaixo de",
   "Recategorize: instead of one flat colour, split this element into grade classes, each with its own colour — like a graduated/categorized legend.": "Recategorizar: em vez de uma cor única, divide este elemento em classes de teor, cada uma com sua cor — como uma legenda graduada/categorizada.",
-  "Grade classes (recategorize)": "Classes de teor (recategorizar)",
+  "Grade classes": "Classes de teor",
   "Add classes": "Adicionar classes",
   "Class {v} colour": "Cor da classe {v}",
   "Label": "Rótulo",
@@ -11058,7 +11058,7 @@
   "Default classes: the 50th, 90th and 97.5th percentiles of all {n} values.": "Classes padrão: os percentis 50, 90 e 97,5 de todos os {n} valores.",
   "Round every class limit to two significant figures": "Arredondar cada limite de classe para dois algarismos significativos",
   "Round the limits": "Arredondar os limites",
-  "Cut-off to add as a class limit": "Teor de corte a adicionar como limite de classe",
+  "Cut-off to add": "Teor de corte a adicionar",
   "Split the class holding this grade there, so the economic cut-off is a class limit": "Divide ali a classe que contém este teor, para que o teor de corte econômico seja um limite de classe",
   "Add as a class limit": "Adicionar como limite de classe",
   "The RL the lines of this layer are drawn at while there is no terrain to drape them on": "A cota em que as linhas desta camada são desenhadas enquanto não há terreno para projetá-las",
@@ -17664,5 +17664,8 @@
   "Needs a surface": "Requer uma superfície",
   "Clip to a boundary": "Recortar a um limite",
   "Needs a fault surface": "Requer uma superfície de falha",
-  "Boundary": "Limite"
+  "Boundary": "Limite",
+  "Wider high grades": "Teores altos mais largos",
+  "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Com um só elemento visível, os teores altos são desenhados mais largos que os tubos de tipo de rocha. Não no desenho leve.",
+  "width = grade": "a largura indica o teor"
 }
