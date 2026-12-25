@@ -1015,7 +1015,7 @@ export default function LayoutModule() {
     let res = null, name = "";
     if (kind === "plan") {
       const vis = holeVisibilityNow(), onlyChecked = hiddenIn(collars, vis) > 0, traces = planTraces(collars, survey, project?.desurveyMethod);
-      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked };
+      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */ };
       const first = planSheet(args), plan = first?.elements.find((e) => e.type === "drillplan");
       const key = plan ? planKeyItems(drillPlanDrawing(plan, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits)) : [];
       res = (key.length && planSheet({ ...args, legendItems: key })) || first;
@@ -1047,7 +1047,7 @@ export default function LayoutModule() {
     // the text for that width); with the window closed the sheet stays as it was laid out
     if (pic?.sectionTabId && res.widen) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor({ w: res.widen.w }), stripWorldWidthM: res.widen.worldWidthM });
     else if (pic?.sectionTabId && pt != null && pt < 6.5) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextRequest(pic) });
-    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt); // a hole log: portrait
+    const ids = addPagesOnPaper(addLayoutPages, setLayoutPageFormat, [{ name, elements: res.elements, sheet: { kind, stamp, ...(kind === "plan" ? { frame: 2 } : {}), ...(kind === "log" && sheetSrc.logEnd != null ? { end: sheetSrc.logEnd } : {}) } /* #4305 — for a refit to new paper */ }], res.format || fmt); // a hole log: portrait
     return { ok: true, name, ids }; // #3932 — for an AI app's make_sheet
   };
   // TASKS.csv #3932 — an AI app's make_sheet (lib/mcpActions.js, only while 'Allow AI apps to make changes' is on): the same sheet as the button, its result handed back

@@ -11,6 +11,7 @@ import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture } from "./layoutLinks.js";
 import { M_PER_PAGE_PX } from "./captureScale.js"; // TASKS.csv #4612
+import { sheetFrameRects, sheetBoxElements } from "./sheetFrame.js"; // TASKS.csv #5705
 import { isTailRow } from "./collarTable.js"; // 'Continued on the next page' / '… and n more' (moved there by #4302)
 
 export const SHEET_KINDS = ["plan", "section", "log", "intercepts"];
@@ -89,14 +90,25 @@ const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, 
 
 // Plan map: every hole (collars, planned holes as collars) on a drill plan at the largest round scale that holds them, its key as the legend,
 // the north arrow and a scale bar tied to it. -> { elements } | null (no hole to show)
-export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
+export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null, framed = 0 }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
   const legendItems = key.length ? key : PLAIN_PLAN_KEY; // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
+  if (framed === 2) return framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers }); // #5705
   const title = "{project}: drill plan", legendW = legendItems.length ? planKeyW(legendItems, pagePx(format).w) : 0, frame = frameOf(format, legendW, credit, title); // #5300 — the key at most its share
   const fit = fitDrillPlan(collars, frame.w, frame.h, presets, traces);
   if (!fit) return null;
   const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: frame.x, y: frame.y, w: Math.round(frame.w), h: Math.round(frame.h), labels: "all", fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) };
   const els = [titleEl(title, frame), plan, ...furniture(frame), legendEl(legendItems, frame, stamp, legendW || Infinity)].filter(Boolean);
   return { elements: tieStarterFurniture(els, plan) };
+}
+
+// TASKS.csv #5705 — the plan map in the shared frame (lib/sheetFrame.js): the plan fills the drawing's room, its key and furniture stand in the box
+const planSettings = (onlyChecked, layers) => ({ ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) });
+function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers }) {
+  const { drawing } = sheetFrameRects(format), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
+  if (!fit) return null;
+  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...planSettings(onlyChecked, layers) };
+  const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
+  return { elements: tieStarterFurniture([box, plan, ...items], plan) };
 }
 
 // Cross-section: the newest section picture at the largest round scale that fits the frame, its own legend, its 'looking' label (in the north
@@ -168,7 +180,7 @@ export function sheetLayout(sheet, { format, credit = "", elements = [], collars
   const stamp = sheet?.stamp, by = (id) => (elements || []).find((e) => e?.id === id);
   if (sheet?.kind === "plan") {
     const plan = by(`drillplan_${stamp}`);
-    return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked })?.elements || null : null;
+    return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame })?.elements || null : null;
   }
   if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp })?.elements || null : null; }
   if (sheet?.kind === "log") { const src = by(`image_${stamp}`); return src ? logSheet({ format, credit, source: src, stamp, end: sheet.end ?? null })?.elements || null : null; }
@@ -184,7 +196,8 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
   let refitted = 0;
   const out = (elements || []).map((el) => {
     const w = wasBy.get(el?.id), n = nowBy.get(el?.id);
-    if (SHEET_FURNITURE.has(el?.id) || !w || !n || !sameBox(el, w)) return el;
+    // #5705: a framed page's arrow, bar and credit stand in its box, not where the starter page puts them: the sheet moves them itself
+    if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !sameBox(el, w)) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
     if (el.type === "drillplan" && n.scale != null && sameFit(el, w)) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
     if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo))) return el; // already there: no change, no new object

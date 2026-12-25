@@ -1,0 +1,43 @@
+// TASKS.csv #5705 — the one frame of a new one-click sheet: the drawing fills the page, and one ruled box holds everything about it (the project,
+// the figure's name and scale, north arrow, scale bar, key, coordinate system, date and the data credit in full). The box stands at the right of a
+// landscape page and along the foot of a portrait one. Every piece is an ordinary page item the user can move. Pages saved before keep their own
+// layout: only a page that says `frame: 2` is laid out here.
+import { pagePx } from "./pageFormats.js";
+import { creditLines } from "./creditLine.js";
+
+export const FRAME_M = 28, FRAME_GAP = 14, FRAME_SIDE = 250, FRAME_STRIP = 210; // page px
+const PAD = 14, LINE = 15, INK = "#1a2028";
+
+// -> { page, drawing: { x, y, w, h }, box: { x, y, w, h }, strip }
+export function sheetFrameRects(format) {
+  const page = pagePx(format), strip = page.h > page.w;
+  const inner = { x: FRAME_M, y: FRAME_M, w: page.w - 2 * FRAME_M, h: page.h - 2 * FRAME_M };
+  const drawing = strip ? { ...inner, h: inner.h - FRAME_GAP - FRAME_STRIP } : { ...inner, w: inner.w - FRAME_GAP - FRAME_SIDE };
+  const box = strip ? { x: inner.x, y: drawing.y + drawing.h + FRAME_GAP, w: inner.w, h: FRAME_STRIP } : { x: drawing.x + drawing.w + FRAME_GAP, y: inner.y, w: FRAME_SIDE, h: inner.h };
+  return { page, drawing, box, strip };
+}
+
+// The box's items. figure: the sheet's name ("Drill plan {scale}"); key: the legend's rows; keyHeight: their height unwrapped; north, scale: whether
+// the drawing has them. -> [element]
+export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key = null, keyHeight = 0, north = true, scale = true }) {
+  const { box, strip } = sheetFrameRects(format);
+  const column = strip ? Math.floor((box.w - 4 * PAD) / 3) : box.w - 2 * PAD; // a strip holds three columns: words, bar and arrow, key
+  const x = box.x + PAD, text = (id, y, words, fontSize, more = {}) => ({ id, type: "text", x, y: Math.round(y), w: column, fontSize, text: words, ...more });
+  const creditH = creditLines(credit, column) * LINE, creditY = box.y + box.h - PAD - creditH, factsY = creditY - 3 * LINE - 4;
+  const out = [
+    { id: `sheetbox_${stamp}`, type: "rect", x: box.x, y: box.y, w: box.w, h: box.h, stroke: INK, strokeWidth: 1.2, fill: "#ffffff", fillOpacity: 0 },
+    { id: "title", type: "title", x, y: box.y + PAD, w: column, fontSize: 18, text: "{project}" },
+    text(`sheetname_${stamp}`, box.y + PAD + 50 /* two title lines */, figure, 13),
+    text(`sheetfacts_${stamp}`, factsY, "{crs}\n{date}", 11),
+    text("credits", creditY, "{credits}", 11),
+  ];
+  const mid = strip ? x + column + PAD : x; // the bar and arrow: under the figure's name in a column, the second column of a strip
+  let y = strip ? box.y + PAD + 22 : box.y + PAD + 92;
+  if (scale) { out.push({ id: "scale", type: "scale", x: Math.round(mid), y: Math.round(y), meters: 100 }); y += 58; }
+  if (north) { out.push({ id: "north", type: "north", x: Math.round(mid + column / 2 - 27), y: Math.round(y) }); y += 82; }
+  if (key?.length) {
+    const kx = strip ? x + 2 * (column + PAD) : x - 6, ky = strip ? box.y + PAD : y, room = (strip ? box.y + box.h - PAD : factsY - 8) - ky;
+    out.push({ id: `legend_${stamp}`, type: "legend", items: key, x: Math.round(kx), y: Math.round(ky), w: strip ? column : column + 12, h: Math.round(Math.max(40, Math.min(keyHeight || room, room))) });
+  }
+  return out;
+}
