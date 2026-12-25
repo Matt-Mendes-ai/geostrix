@@ -17600,5 +17600,11 @@
   "Loaded, {n} of {total} hole matches": "Chargé, {n} sondage sur {total} correspond",
   "Loaded, {n} of {total} holes match": "Chargé, {n} sondages sur {total} correspondent",
   "{names}: waiting until this import is done.": "{names} : en attente de la fin de cette importation.",
-  "{names}: drop again in {where}.": "{names} : à redéposer dans {where}."
+  "{names}: drop again in {where}.": "{names} : à redéposer dans {where}.",
+  "On the section": "Sur la coupe",
+  "Left": "Gauche",
+  "\"{label}\" is a thin layer at the tops of the holes: model its base as an Explicit surface.": "\"{label}\" est une couche mince en tête des sondages : modélisez sa base comme Surface explicite.",
+  "Withheld ({p}% before the limit)": "Retenu ({p} % avant la limite)",
+  "1 hole name not written": "1 nom de sondage non écrit",
+  "Right": "Droite"
 }

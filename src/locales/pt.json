@@ -17600,5 +17600,11 @@
   "Loaded, {n} of {total} hole matches": "Carregado, {n} de {total} furo corresponde",
   "Loaded, {n} of {total} holes match": "Carregado, {n} de {total} furos correspondem",
   "{names}: waiting until this import is done.": "{names}: aguardando o fim desta importação.",
-  "{names}: drop again in {where}.": "{names}: solte de novo em {where}."
+  "{names}: drop again in {where}.": "{names}: solte de novo em {where}.",
+  "On the section": "Sobre a seção",
+  "Left": "Esquerda",
+  "\"{label}\" is a thin layer at the tops of the holes: model its base as an Explicit surface.": "\"{label}\" é uma camada fina no topo dos furos: modele sua base como Superfície explícita.",
+  "Withheld ({p}% before the limit)": "Retido ({p}% antes do limite)",
+  "1 hole name not written": "1 nome de furo não escrito",
+  "Right": "Direita"
 }

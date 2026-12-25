@@ -2645,6 +2645,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           interceptSet: activeInterceptSetRef.current ? { name: activeInterceptSetRef.current.name, intercepts: (activeInterceptSetRef.current.ids || []).length } : null, // TASKS.csv #52 (c)
           samplePoints: pts.length, alteredSamplePoints: insideCount, cellsEstimated: grid.estimated,
           ...(reach ? { reachLimitM: Math.round(reachM * 10) / 10, reachCut: reach.cut > 0 } : {}), // #5590
+          ...(farWithheld && farLogs.share < 0.5 ? { shareFarBeforeLimit: +drawn.share.toFixed(3) } : {}), // #5695 — the share that withheld it, where the row below shows less
           ...(reach && reachM <= farLogs.dist ? {} : { farFromLogs: { share: +farLogs.share.toFixed(3), beyondM: farLogs.dist } }), // #1740; #5590: not when the limit makes it 0 by itself
           ...(beyondSp && !reach /* #5590: the reach limit leaves nothing that far, so no 0 % is recorded */ ? { beyondDrilling: { share: +beyondSp.share.toFixed(3), holeSpacingM: Math.round(auto.spacing) } } : {}), // #2757
           ...(contain ? { samplesInside: { inside: contain.inside, of: contain.above }, volumeWithheld: withheld } : {}), // #1683
@@ -2689,6 +2690,8 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const mids = samplePointsFromIntervals(codeRuns.map((r) => ({ hole_id: r.hole_id, from: (r.from + r.to) / 2, to: (r.from + r.to) / 2 + 0.01, avgGrade: 1 })), collars, survey, desurveyHole, desurveyMethod).points;
           if (haloSupport.thinSheet(codeRuns, auto.spacing, planeMisfitM(mids), loggedHoles.size)) setNotices((p) => [...p, notice("\"{label}\" is thin against the hole spacing: Veins / dykes may fit it better.", { label })]);
         }
+        // TASKS.csv #5681 — a thin layer at the hole tops (weathering): the halo is mostly outvoted, and the tool for it is a surface at its base
+        if (!seam && !pointSrc && haloSupport.topLayer(mergedRuns(targetRows), altRows, auto.spacing)) setNotices((p) => [...p, notice("\"{label}\" is a thin layer at the tops of the holes: model its base as an Explicit surface.", { label })]);
         if (closure === "artificial" && !(reach?.cut > 0)) setNotices((p) => [...p, notice(isCode ? "\"{label}\" closes partly against the search-radius boundary rather than a logged interval of another code, so its extent there reflects the {v} m search radius, not the data." : "\"{label}\" closes partly against the search-radius boundary rather than a logged alteration boundary, so its extent there reflects the {v} m search radius, not the data.", { label, v: Math.round(radius) })]);
         fitBox(new THREE.Box3().setFromObject(mesh));
       } catch (e) {

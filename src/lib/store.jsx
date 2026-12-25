@@ -1323,6 +1323,7 @@ export function StoreProvider({ children }) {
     setExcludedIntercepts((p) => H.renameInInterceptIds(p, from, to)); setSoftIntercepts((p) => H.renameInInterceptIds(p, from, to));
     setInterceptSets((p) => H.renameInInterceptSets(p, from, to));
     setSections((p) => H.renameInSections(p, from, to, text)); setPlannedHoles((p) => H.renameInPlanned(p, from, to, text)); setLayoutPages((p) => H.renameInLayoutPages(p, from, to, text)); // #3705; text: #5182
+    setBentSections((p) => H.renameInSections(p, from, to, text)); // #5693 — a bent line's dragged boxes too
   };
   const deleteHole = useCallback((id) => { const H = holeEditNow(); if (H) deleteWith(H, id); else afterLoad(loadHoleEdit, "deleteHole", (m) => deleteWith(m, id)); }, []);
   const deleteWith = (H, id) => {

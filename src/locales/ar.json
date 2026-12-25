@@ -17600,5 +17600,11 @@
   "Loaded, {n} of {total} hole matches": "تم التحميل، يتطابق {n} من {total} ثقب",
   "Loaded, {n} of {total} holes match": "تم التحميل، يتطابق {n} من {total} ثقوب",
   "{names}: waiting until this import is done.": "{names}: في انتظار انتهاء هذا الاستيراد.",
-  "{names}: drop again in {where}.": "{names}: أعد الإفلات في {where}."
+  "{names}: drop again in {where}.": "{names}: أعد الإفلات في {where}.",
+  "On the section": "على المقطع",
+  "Left": "يسار",
+  "\"{label}\" is a thin layer at the tops of the holes: model its base as an Explicit surface.": "\"{label}\" طبقة رقيقة في أعالي الثقوب: نمذِج قاعدتها كسطح صريح.",
+  "Withheld ({p}% before the limit)": "محجوب ({p}% قبل الحد)",
+  "1 hole name not written": "لم يُكتب اسم ثقب واحد",
+  "Right": "يمين"
 }

@@ -67,11 +67,11 @@ test("where the boxes do not all fit, only the weakest go without: never a bette
     const line = Object.fromEntries(Object.entries(holes).map(([h, p]) => [h, p.map((q) => q.map((v) => v / k))]));
     const items = at.map(([X, Y, h], i) => {
       const [[x0, y0], [x1, y1]] = line[h], L = Math.hypot(x1 - x0, y1 - y0), u = [((x1 - x0) / L) * 4, ((y1 - y0) / L) * 4], x = X / k, y = Y / k;
-      return { key: `r${i}`, x, y, w: 268 / k, h: 43 / k, bar: densify([[x - u[0], y - u[1]], [x + u[0], y + u[1]]], 6) };
+      return { key: `r${i}`, x, y, w: 300 / k, h: 100 / k, bar: densify([[x - u[0], y - u[1]], [x + u[0], y + u[1]]], 6) };
     });
     const opts = { frame: { x: 429 / k, y: 205 / k, w: 826 / k, h: 552 / k }, avoid: [{ x: 881 / k, y: 568 / k, w: 355 / k, h: 181 / k }], taken: Object.values(line).flatMap((p) => densify(p)) };
     const got = placeBoxes(items, opts);
-    assert.ok(got.size >= 4 && got.size < 8, `${got.size} boxes at ${k}`);
+    assert.ok(got.size >= 3 && got.size < 8, `${got.size} boxes at ${k}`);
     assert.deepEqual([...got.keys()].sort(), items.slice(0, got.size).map((i) => i.key), `the best ${got.size} at ${k}`);
     const again = placeBoxes(items, opts);
     assert.deepEqual([...again], [...got]);

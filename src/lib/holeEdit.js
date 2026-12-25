@@ -114,10 +114,22 @@ const mapObjStrings = (o, keys, from, to, opts) => {
   for (const k of keys) { if (typeof o?.[k] !== "string") continue; const v = renameInText(o[k], from, to, opts); if (v !== o[k]) out = out === o ? { ...o, [k]: v } : { ...out, [k]: v }; }
   return out;
 };
+// TASKS.csv #5693 — what was dragged on a section is kept in labels.offsets under keys naming the hole ('box:<hole>|<from>' a Report result box,
+// '<hole>|collar' and '|end' its name): they follow a rename, or the dragged thing went back to its automatic place
+function renameInOffsets(s, from, to) {
+  const offsets = s?.labels?.offsets, next = {};
+  let hit = false;
+  for (const [k, v] of Object.entries(offsets || {})) {
+    const m = k.startsWith("plan:") ? null : /^(box:)?(.*)(\|[^|]*)$/.exec(k);
+    if (m && m[2] === String(from)) hit = true;
+    next[m && m[2] === String(from) ? `${m[1] || ""}${to}${m[3]}` : k] = v;
+  }
+  return hit ? { ...s, labels: { ...s.labels, offsets: next } } : s;
+}
 export function renameInSections(sections, from, to, opts) {
   let changed = false;
   const out = (sections || []).map((s) => {
-    let n = mapObjStrings(s, ["name"], from, to, opts);
+    let n = renameInOffsets(mapObjStrings(s, ["name"], from, to, opts), from, to);
     if (n.holeAsked === from) n = { ...n, holeAsked: to };
     if (n !== s) changed = true;
     return n;
