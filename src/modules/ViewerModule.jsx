@@ -4023,8 +4023,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       buildLayerBatches(into); // the families under 24 markers, this element's only
     });
     setAssayLod(g, assayKeptRef.current, g.userData.lodOn); // #3144 — new elements too
-    markOverTube(g, n === 1 ? overSpec(assayStyle[assayDisplayElements[0]], ranges[assayDisplayElements[0]]) : null); // #5715 — clear of the interval tubes
     applyHoleVisibilityRef.current?.(); // #3253 — an element switched on: its markers in the checked holes only
+    markOverTube(g, n === 1 ? overSpec(assayStyle[assayDisplayElements[0]], ranges[assayDisplayElements[0]]) : null); // #5715 — clear of the interval tubes
     if (errors.length) setNotices((pv) => [...pv, assayMarkersFailed(errors)]);
   };
   const buildAssaySpheresRef = useRef(buildAssaySpheres);
