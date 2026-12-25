@@ -44,9 +44,12 @@ async function app() {
   asked.length = 0;
   m.run = async (fn, ms = 150) => { const v = fn(); await wait(ms); return v; };
   await m.run(() => m.s.setCollars(collar("A")));
-  m.table = () => m.run(() => m.setOpen(true));
-  m.type = (text) => m.run(() => r.root.findAll((n) => n.type === "input" && n.props.className === "ge-attr-cell")[1].props.onChange({ target: { value: text } }));
-  m.answer = (value) => m.run(() => asked.shift().resolve(value), 400);
+  // #5708: until the table and the question are there, up to 10 s: fixed waits failed on a busy computer
+  const cells = () => r.root.findAll((n) => n.type === "input" && n.props.className === "ge-attr-cell");
+  const until = async (ok) => { for (let i = 0; i < 400 && !ok(); i++) await wait(25); };
+  m.table = async () => { await m.run(() => m.setOpen(true)); await until(() => cells().length > 1); };
+  m.type = (text) => m.run(() => cells()[1].props.onChange({ target: { value: text } }));
+  m.answer = async (value) => { await until(() => asked.length > 0); return m.run(() => asked.shift().resolve(value), 400); };
   // hole id, x, unsaved — the shown tab from the live state, the others from their stored payload
   m.tabs = () => m.s.workspaceTabs.map((t) => { const c = t.id === m.s.activeTabId ? m.s.collars[0] : t.payload?.collars?.[0]; return [c?.hole_id, c?.x, t.id === m.s.activeTabId ? m.s.activeTabDirty : !!t.dirty]; });
   m.end = async () => { r.unmount(); await wait(20); };
@@ -97,7 +100,7 @@ test("an unchanged table is closed without a word", { timeout: 30000 }, async ()
   const m = await app();
   try {
     await m.table();
-    await m.run(() => { m.s.openProject(file("B")); }, 400);
+    await m.run(() => { m.s.openProject(file("B")); }, 400); for (let i = 0; i < 400 && (m.open || m.tabs().length < 2); i++) await wait(25);
     assert.equal(asked.length, 0); assert.equal(m.open, false);
     assert.deepEqual(m.tabs(), [["A", 1, true], ["B", 1, false]]);
   } finally { await m.end(); }
