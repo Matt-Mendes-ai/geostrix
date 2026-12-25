@@ -22,7 +22,6 @@ import { unitAt } from "../../lib/modelCheck.js"; // TASKS.csv #356
 import { plannedTrace } from "../../lib/plannedTrace.js"; // TASKS.csv #524
 import { distToSegment } from "../../lib/sectionCorridor.js";
 import { selectSectionTraces } from "../../lib/sectionHoles.js"; // TASKS.csv #5210
-import * as THREE from "three";
 import { findOnTrace } from "../../lib/viewer/modelHelpers.js";
 import { ABOVE_TOPS, notModelledText, notModelledShort } from "../../lib/aboveTops.js";
 import { notice, asFailure } from "../../lib/notices.js";
@@ -333,7 +332,7 @@ export function makeSectionPayload(c) {
 // TASKS.csv #756 / #2906 — the last model's unit at each logged litho interval, as a custom layer (the Result block's Modelled layer). TASKS.csv #5301 —
 // moved here from ViewerModule.jsx as it was, for the startup size; c: the viewer's state, refs and helpers.
 export async function addModelledLayerWith(c) {
-  const { lastLithBlock, unitLayers, tracesRef, sceneToApi, lithUnitColor, setNotices, collars, layers, assays, layerGroupsRef, sceneRef, setCustomLayers } = c;
+  const { lastLithBlock, unitLayers, tracesRef, sceneToApi, lithUnitColor, setNotices, collars, layers, assays, setCustomLayers } = c;
   const lb = lastLithBlock; if (!lb) return;
   const none = notModelledShort(lb); // #5498
   // TASKS.csv #756 — the units GemPy evaluated exactly at each interval's midpoint, when the run asked for them
@@ -355,9 +354,6 @@ export async function addModelledLayerWith(c) {
   });
   if (!rows.length) { setNotices((p) => [...p, collars.length ? asFailure(notice("No logged litho intervals fall inside the last model's box.")) : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
   const id = `custom_${Date.now()}`;
-  const group = new THREE.Group(); group.name = id;
-  layerGroupsRef.current[id] = group;
-  sceneRef.current.getObjectByName("root").add(group);
-  setCustomLayers((p) => [...p, { id, name: `Modelled: ${lb.title} (${lb.when})`, rows, group }]);
+  setCustomLayers((p) => [...p, { id, name: `Modelled: ${lb.title} (${lb.when})`, rows }]); // its 3D group is made by the view's sync (#5718)
   setNotices((p) => [...p, notice("Added \"Modelled: {title}\" — the model's unit at {rows} logged litho intervals (their midpoints). Open a hole's strip log to see it beside the logged litho.", { title: lb.title, rows: rows.length.toLocaleString() })]);
 }

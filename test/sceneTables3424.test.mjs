@@ -8,7 +8,8 @@ import { readFileSync } from "node:fs";
 import { rowsBuilt, rowsOf, tableOps } from "../src/lib/rowTable.js"; import { tableFromRows } from "../src/lib/rowTableBuild.js";
 import { publishedLayers, internalLayers, layerWith, rowsRefOf, layerRowCount } from "../src/lib/tableFields.js"; import { indicesByHole } from "../src/lib/tableReaders.js"; import { layerTableOf } from "../src/lib/rowTableBuild.js";
 import { rowTip, lazyTip } from "../src/lib/viewer/lazyTip.js";
-import { mirrorCustomLayers } from "../src/lib/viewerDirty.js";
+import { viewLayerWrite } from "../src/modules/viewer/customLayerSync.js";
+import { customView } from "./helpers/customView.mjs";
 import { unitSourceLayers } from "../src/lib/unitSource.js";
 import { customAlphaPicks } from "../src/lib/alphaPicks.js";
 
@@ -58,19 +59,18 @@ test("rowTip: the row by index on read (not kept), the tooltip from it once, bot
   assert.equal(lazyTip({ row: { a: 1 }, holeId: "H" }, () => "t").tip, "t");
 });
 
-test("mirrorCustomLayers with a Table layer: no rows built, the same list when nothing changed, a view's edit carried, a new layer kept lazy", () => {
+test("the view's list and its edits with a Table layer: no rows built, the same list when nothing changed, a new layer kept lazy", () => {
   const t = fresh(logRows(3000));
   const storeList = publishedLayers([{ id: "g1", name: "gamma", unit: "cps", rows: t }]);
-  const local = [layerWith(storeList[0], { group: "G" })];
-  assert.equal(mirrorCustomLayers(storeList, local), storeList, "unchanged: the previous list");
+  const local = customView().sync(storeList, true).list;
+  assert.equal(local[0].unit, "cps");
+  assert.equal(viewLayerWrite((p) => p)(storeList), storeList, "unchanged: the previous list");
   assert.equal(rowsBuilt(t), false);
-  const renamed = [layerWith(local[0], { name: "gamma 2" })];
-  const next = mirrorCustomLayers(storeList, renamed);
-  assert.notEqual(next, storeList); assert.equal(next[0].name, "gamma 2"); assert.equal(rowsRefOf(next[0]), t); assert.equal(next[0].unit, "cps");
-  assert.equal(next[0].group, undefined, "the view's group never goes to the store");
+  const next = viewLayerWrite((p) => p.map((l) => layerWith(l, { name: "gamma 2" })))(storeList);
+  assert.equal(next[0].name, "gamma 2"); assert.equal(rowsRefOf(next[0]), t);
   const t2 = fresh(logRows(2500));
-  const added = mirrorCustomLayers(storeList, [...local, layerWith(viewOfTable(t2), { id: "g2", group: "G2" })]);
-  assert.equal(added.length, 2); assert.equal(rowsRefOf(added[1]), t2); assert.equal(added[1].group, undefined);
+  const added = viewLayerWrite((p) => [...p, layerWith(viewOfTable(t2), { id: "g2", group: "G2" })])(storeList);
+  assert.equal(added.length, 2); assert.equal(rowsRefOf(added[1]), t2); assert.equal(added[1].group, undefined, "the view's group never goes to the project");
   assert.equal(rowsBuilt(t) || rowsBuilt(t2), false, "nothing built");
   assert.equal(internalLayers(added)[1].rows, t2, "into the store as its Table");
 });
@@ -98,17 +98,16 @@ test("customAlphaPicks: a Table layer with no angle column is skipped without it
   assert.ok(customAlphaPicks([{ id: "v", name: "Veins", rows: veins }]).length > 2000);
 });
 
-test("wiring: the scene groups a Table layer by index and its tooltips keep the index; ViewerModule's two call swaps; the mirror", () => {
+test("wiring: the scene groups a Table layer by index and its tooltips keep the index; the view's list", () => {
   const scene = readFileSync(new URL("../src/modules/viewer/drillholeScene.js", import.meta.url), "utf8");
   assert.match(scene, /const tableOfLayer = \(l\) => \{ const r = rowsRefOf\(l\); return isTable\(r\) \? r : null; \};/);
   assert.match(scene, /!t \? byHoleIf\(l\.id, l\.rows\) : !rebuild\.has\(l\.id\) \? NO_HOLES : tableOps\.indicesByHole\(t, patched\.has\(l\.id\) \? patchHoles\(l\.id\) : null\)/);
   assert.match(scene, /const row = lt \? rowOf\(lt, entry\) : entry;/);
   const vm = viewerWithSidebar();
-  assert.match(vm, /return layerWith\(l, \{ group \}\); \/\/ #3424/);
+  const view = readFileSync(new URL("../src/modules/viewer/customLayerSync.js", import.meta.url), "utf8");
+  assert.match(view, /layerWith\(l, \{ group: g \}\)/);
   assert.match(vm, /\(\{layerRowCount\(l\) \/\* #3424 \*\/\}\)<\/span>/);
-  assert.doesNotMatch(vm, /return \{ \.\.\.l, group \};/);
-  const dirty = readFileSync(new URL("../src/lib/viewerDirty.js", import.meta.url), "utf8");
-  assert.match(dirty, /const o = layerWith\(old, \{ id: l\.id \}\);/);
+  assert.doesNotMatch(view, /\{ \.\.\.l, group/);
 });
 
 test("startup size: the table readers register with the build half; layerTableOf on a copy, a view, a plain Table layer and rows", () => {

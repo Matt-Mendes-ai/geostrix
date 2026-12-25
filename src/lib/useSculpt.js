@@ -56,7 +56,7 @@ export function useSculpt({ surfaces, meshesRef, groupRef, mountRef, cameraRef, 
   const notify = useCallback((msg) => setNotices?.((p) => [...p, msg]), [setNotices]);
   const live = useRef(null); // what the actions read: this render's state, the setters and the refs
   live.current = { targetId, radius, offset, axis, setTargetId, setRadiusState, setOffsetState, setAxisState, setAnchorInfo, setHistoryDepth, anchorRef, historyRef, markerRef, raycasterRef,
-    meshesRef, groupRef, mountRef, cameraRef, originRef, setImplicitSurfaces, onGeometryEdited, notify };
+    surfaces, meshesRef, groupRef, mountRef, cameraRef, originRef, setImplicitSurfaces, onGeometryEdited, notify };
   // an action by name: at once when loaded, else when it is; a failure to load shows as an error (#739)
   const [run] = useState(() => Object.fromEntries(["begin", "end", "handleViewClick", "setRadius", "setOffset", "setAxis", "apply", "cancelAnchor", "undo"].map((name) => [name, (...args) => {
     if (actions) actions[name](live.current, ...args); else load().then((m) => m[name](live.current, ...args), (err) => live.current.notify(err));

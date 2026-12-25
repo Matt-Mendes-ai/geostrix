@@ -51,10 +51,10 @@ export default [
       sample: "your own files",
       steps: [
         "File > New Project.",
-        "No terrain file? Press Skip for now.",
-        "Under Your drilling, drop all your files at once: collars, survey, logs and assays.",
+        "No terrain file? Press Skip terrain.",
+        "Under Data, drop all your files at once: collars, survey, logs and assays.",
         "For each file, check the columns and, under Options, the coordinate system. Press Import.",
-        "Press Done: show my project.",
+        "Press Show project.",
         "Switch to All tools, then press StrixViewer > Measure & check > Data QC.",
         "File > Save Project.",
       ],

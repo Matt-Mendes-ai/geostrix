@@ -27,7 +27,8 @@ test("singular forms; the no-terrain outcrop line says what is drawn", () => {
 
 test("the Surface Geology empty card has its own body; the tab name is translated while it is the default", () => {
   const b = read("../src/modules/viewer/EmptyViewerBody.jsx");
-  assert.match(b, /if \(mode === "surface"\) return \(/);
+  assert.match(b, /const surface = mode === "surface";/);
+  assert.match(b, /surface \? tr\("Drop your geology map here"\) : tr\("Drop files here"\)/);
   assert.ok(read("../src/modules/ViewerModule.jsx").includes("<EmptyViewerBody mode={mode} />"));
   assert.ok(read("../src/modules/ViewerModule.jsx").includes("({featureCountText(l.features.length, l.geomType)})"));
   assert.match(read("../src/App.jsx"), /const label = !rawLabel \|\| rawLabel === "Untitled project" \? tr\("Untitled project"\) : rawLabel;/);

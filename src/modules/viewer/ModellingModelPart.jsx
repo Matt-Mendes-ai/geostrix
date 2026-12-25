@@ -22,7 +22,7 @@ import { paramRows } from "../../lib/paramRows.js";
 import NumberInput from "../../components/NumberInput.jsx";
 import { candidatePredecessors } from "../../lib/surfaceLineage.js";
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
-import { volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540
+import { withheldWhy, volumeWithheld } from "../../lib/paneSteps.js"; // TASKS.csv #5540, #5720
 
 const StopeRunRows = lazyPart(() => import("./StopeRunRows.jsx")); // TASKS.csv #1968; #3961: lazy (mine design only)
 const SURFACE_TYPES = [
@@ -311,10 +311,12 @@ export default function ModellingModelPart(props) {
                           {tr("{v} Set a projected, metre-based CRS (Project settings) to report m³ or tonnes: volume and tonnage assume metres. The mesh is unaffected.", { v: project?.epsg
                             ? tr("This project's CRS (EPSG:{epsg}) isn't a projected, metre-based system — or isn't one GeoStrix can confirm as one.", { epsg: project.epsg })
                             : tr("No CRS is set for this project.") })}</div>
-                      ) : s.params?.volumeWithheld ? ( /* TASKS.csv #1683 — a unit body that does not contain the intervals it was built from */
+                      ) : s.params?.volumeWithheld && withheldWhy(s) !== "wall" ? ( /* TASKS.csv #1683 — a unit body that does not contain the intervals it was built from */
                         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>
                           {s.params.volumeWithheldWhy === "far" /* #4205 */ ? tr("No volume (far from the logs)") /* the shares: the Alteration pane's Result step */
-                            : tr("Rebuild this body with a smaller cell and a search near the logged intervals: it holds only {n} of the {m} {code} sample points it was built from, so no volume or tonnage.", { n: s.params.samplesInside?.inside ?? 0, m: s.params.samplesInside?.of ?? 0, code: s.params.target })}</div>
+                            : withheldWhy(s) === "one" ? tr("One hole gives no spacing: no reach limit, no volume.") /* #5720 */
+                            : !s.params.samplesInside ? tr("{name}: no volume.", { name: s.params.volumeWithheldFrom || s.name }) // a solid made from such a body
+                            : tr("Holds only {n} of its {m} {code} samples: no volume. Rebuild with a smaller cell and search.", { n: s.params.samplesInside?.inside ?? 0, m: s.params.samplesInside?.of ?? 0, code: s.params.target })}</div>
                       ) : volumeWithheld(s) ? ( /* TASKS.csv #5540 — the pane's rule (#4257): the row printed 11.2 Mm³ and 17.9 Mt where the pane said Withheld */
                         <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>{tr("Closed at the search radius: no volume.")}</div>
                       ) : (
@@ -373,7 +375,7 @@ export default function ModellingModelPart(props) {
                               cells: s.params.cellsEstimated.toLocaleString(), single: s.params.singleHoleCells ? tr(" ({n} from a single hole)", { n: s.params.singleHoleCells.toLocaleString() }) : "" })}{s.params.anisotropy && trendRatioText(s.params.anisotropy) ? tr(" · trend \"{name}\" {ratios}{ell}", { name: s.params.anisotropy.trend || "", ratios: trendRatioText(s.params.anisotropy), ell: s.params.searchEllipsoidM ? tr(", ellipsoid {e} m", { e: s.params.searchEllipsoidM.join(" × ") }) : "" }) : ""}{/* #2423 */}{s.params.domain ? tr(" · inside \"{solid}\"", { solid: s.params.domain }) : ""}{s.params.modelArea ? tr(" · model area: {area}", { area: s.params.modelArea }) : ""}{/* #2783 — the restricting solid and the Model area the params record */}</>
                           ) : (
                             <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: "1px 8px" }}>{/* #3993: minmax(0, ...) so a long unbroken value can't widen the panel */}
-                              {paramRows(expandedSurfaceVolume?.crossing ? withoutVolume(s.params) : s.params).map(({ key: k, label, text }) => ( /* #1378 */
+                              {paramRows(expandedSurfaceVolume?.crossing || volumeWithheld(s) ? withoutVolume(s.params) : s.params).map(({ key: k, label, text }) => ( /* #1378 */
                                 <React.Fragment key={k}>
                                   <div style={{ color: "var(--color-text-muted)", whiteSpace: "nowrap" }}>{tr(label)}</div>
                                   {/* Objects (the #52 (c) intercept-set stamp, the #52 (d) truncation log) are

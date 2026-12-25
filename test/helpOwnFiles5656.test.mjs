@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8")
 test("the steps are the window's own, by its own words", () => {
   const p = pageById("your-own-files"), steps = p.howto.steps.join("\n"), win = read("src/components/StartDialogs.jsx");
   assert.match(p.howto.steps[0], /File > New Project/);
-  for (const word of ["Skip for now", "Your drilling", "Done: show my project"]) {
+  for (const word of ["Skip terrain", "Data", "Show project"]) {
     assert.ok(steps.includes(word), word);
     assert.ok(win.includes(`tr("${word}")`), `the window says ${word}`);
   }

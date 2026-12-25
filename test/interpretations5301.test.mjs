@@ -176,7 +176,7 @@ test("#5301 the Modelled layer, moved out of ViewerModule.jsx for the startup si
   assert.equal(customs.length, 1);
   assert.equal(customs[0].name, "Modelled: stack TUF over AND (10:00)");
   assert.deepEqual(customs[0].rows.map((r) => [r.hole_id, r.from, r.value, r.modelColor]), [["DH-23-001", 0, "Tuff", "#aa0000"], ["DH-23-001", 5, "Andesite", "#00aa00"], ["DH-23-002", 0, "above tops", "#d9dce1"]]);
-  assert.equal(root.children.length, 1, "its group is in the scene");
+  assert.equal(root.children.length, 0, "the view's sync makes its 3D group, not this (#5718)");
   assert.equal(notes.length, 1);
   await addModelledLayerWith({ ...ctx, lastLithBlock: null });
   assert.equal(customs.length, 1, "no last model: nothing");

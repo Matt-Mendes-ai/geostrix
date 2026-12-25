@@ -29,8 +29,8 @@ test("the loader loads once, hands the module out synchronously afterwards, and 
   assert.equal(await loadHoleEdit(), a);
   const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.match(v, /onClick: \(\) => \{ loadHoleEdit\(\); askPrompt\(tr\("New id for \{hole\}:"/, "the Rename prompt starts the load as it opens");
-  assert.match(v, /const \{ renameProblem, renameConflicts, mapCustomLayers, renameInRows \} = await loadHoleEdit\(\);/);
-  assert.match(v, /const \{ holeRowCounts, mapCustomLayers, deleteInRows \} = await loadHoleEdit\(\);/);
+  assert.match(v, /const \{ renameProblem, renameConflicts \} = await loadHoleEdit\(\);/);
+  assert.match(v, /const \{ holeRowCounts \} = await loadHoleEdit\(\);/);
   const st = fs.readFileSync(new URL("../src/lib/store.jsx", import.meta.url), "utf8");
   assert.match(st, /const renameHole = useCallback\(\(from, to\) => \{ const H = holeEditNow\(\); if \(H\) renameWith\(H, from, to\); else afterLoad\(loadHoleEdit, "renameHole"/);
   assert.match(st, /const deleteHole = useCallback\(\(id\) => \{ const H = holeEditNow\(\); if \(H\) deleteWith\(H, id\); else afterLoad\(loadHoleEdit, "deleteHole"/);

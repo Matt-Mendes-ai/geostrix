@@ -61,7 +61,7 @@ test("the pipeline asks the rule at commit time, not inside a state updater (whi
 
 test("the viewer starts a lithology-led sample's own custom layers hidden, and ends the rule when the loader is done", () => {
   const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /!sampleLithOnly\.takeHiddenCustom\(l\.id\)/);
+  assert.match(v, /made\.filter\(\(id\) => sampleLithOnly\.takeHiddenCustom\(id\)\)/); // #5718: taken as the view makes the layer's group
   assert.equal((read("../src/modules/viewer/sampleExtras.js").match(/if \(sampleLithOnly\.led\(\)\) sampleLithOnly\.hideCustom\(l\.id\);/g) || []).length, 3, "the WA extras, WA uranium's gamma log and the GSQ samples' borehole EM layers (#4105)");
   assert.match(v, /loadSample\(req\.which\)\.finally\(\(\) => sampleLithOnly\.finish\(\)\);/);
 });

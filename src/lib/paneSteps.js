@@ -48,7 +48,16 @@ export function shapeSettings(shape) {
 // volume is mostly the search radius's, not the grades', so no figure is printed (the guided card and the pane's Result). Below that share it is printed.
 export const WALL_WITHHOLD = 0.2; // Main: a fifth, so a shell near a quarter is clearly withheld
 export const wallShareOf = (surface) => Math.max(Number(surface?.params?.wallShare) || 0, Number(surface?.params?.wallAreaShare) || 0);
-export const volumeWithheld = (surface) => surface?.closure === "artificial" && wallShareOf(surface) > WALL_WITHHOLD;
+// TASKS.csv #5720 — why a surface's volume is withheld: "far" (mostly far from the logs) | "samples" (misses its own) | "one" (one logged hole, no spacing) | "wall"
+// (closed at the search radius) | null. A run writes the first three on its record; one rule here for every place that shows, lists or exports a volume.
+export const withheldWhy = (surface) => (surface?.params?.volumeWithheld ? surface.params.volumeWithheldWhy || "samples"
+  : surface?.closure === "artificial" && wallShareOf(surface) > WALL_WITHHOLD ? "wall" : null);
+export const volumeWithheld = (surface) => withheldWhy(surface) !== null;
+// for the record of a solid made from these surfaces: a volume withheld for one of them is withheld for it too
+export function inheritWithheld(...surfaces) {
+  const s = surfaces.find((x) => withheldWhy(x));
+  return s ? { volumeWithheld: true, volumeWithheldWhy: withheldWhy(s), volumeWithheldFrom: s.params.volumeWithheldFrom || s.name } : {};
+}
 
 // TASKS.csv #5521 — a shell that holds under half of its own composites: its volume is no measure of the grade (131,000 m3 of a 1.57 Mm3 lens was printed)
 export const shellMisses = (surface) => { const c = surface?.params?.compositesInShell; return !!(c && c.above && c.inside * 2 < c.above); };

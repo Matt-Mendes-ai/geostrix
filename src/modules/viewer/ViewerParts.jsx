@@ -6,7 +6,7 @@ import { openDataTable } from "../../lib/dataTableRequests.js"; // TASKS.csv #35
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { windowRange } from "../../lib/listWindow.js"; // TASKS.csv #3893
 import { Bookmark, BookmarkPlus, Camera, ChevronDown, ChevronUp, Database, Download, RefreshCw, Eye, EyeOff, FileBarChart2, ListFilter, Maximize2, Milestone, PenTool, Pencil, Scissors, ShieldAlert, TerminalSquare, Trash2, Upload, X, Rows3, Crosshair, Compass, Target, Mountain, Shapes, Palette, Highlighter } from "../../components/icons.js";
-import { Ribbon, RibbonGroup, RibbonButton, RIBBON_TONES } from "../../components/Ribbon.jsx";
+import { Ribbon, RibbonGroup, RibbonButton, RIBBON_TONES, ribbonWords } from "../../components/Ribbon.jsx";
 import { AddDataIcon, ModelIcon, GridIcon, FigureIcon, ThemesIcon, Slice3dIcon, DrawSectionIcon, FenceIcon, SectionImageIcon, LevelPlanIcon, IdentifyIcon, MeasureIcon, BestInterceptsIcon, GeologyIcon, SnapshotIcon } from "../../components/ribbonIcons.jsx"; // TASKS.csv #3958
 import HoverToolInfo from "../../components/HoverToolInfo.jsx";
 const BufferReadout = lazyPart(() => import("./ViewerPartsBufferReadout.jsx")); // TASKS.csv #5210 — startup size: drawn only while a section is armed
@@ -76,7 +76,7 @@ export function ViewToolbar({
       <RibbonGroup label="Model">
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Model")} text={tr("Build a model from your logs, step by step.")} suppress={openPopover === "model" /* #3928: the card never covers its own menu */}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "model" ? "active" : ""}`} aria-expanded={openPopover === "model"} aria-haspopup="menu" onClick={() => toggle("model")}><ModelIcon size={22} color={RIBBON_TONES.model} /><span className="ge-ribbon-label">{tr("Model")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "model" ? "active" : ""}`} aria-expanded={openPopover === "model"} aria-haspopup="menu" onClick={() => toggle("model")}><ModelIcon size={22} color={RIBBON_TONES.model} /><span className="ge-ribbon-label">{ribbonWords(tr("Model"))}</span></button>
           </HoverToolInfo>
           {openPopover === "model" && (
             <RibbonMenu label={tr("Model")} onClose={() => setOpenPopover(null)} data-ribbon-popover="" style={{ ...popoverStyle, width: 220, padding: 6 }}>{/* #3928: focus in, arrows, Escape */}
@@ -89,7 +89,7 @@ export function ViewToolbar({
       <RibbonGroup label="View" advanced={!noHoles}>{/* #1707 — all Advanced (3D slice not with no holes, #2778): no empty caption in Simple */}
         <div className="ge-ribbon-cell ge-adv">
           <HoverToolInfo title={tr("Grid")} text={tr("The ground grid: size, spacing, colour, wall grids.")} suppress={openPopover === "grid"}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "grid" ? "active" : ""}`} aria-expanded={openPopover === "grid"} aria-haspopup="dialog" onClick={() => toggle("grid")}><GridIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{tr("Grid")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "grid" ? "active" : ""}`} aria-expanded={openPopover === "grid"} aria-haspopup="dialog" onClick={() => toggle("grid")}><GridIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{ribbonWords(tr("Grid"))}</span></button>
           </HoverToolInfo>
           {openPopover === "grid" && (
             <div data-ribbon-popover="" style={popoverStyle}>
@@ -118,7 +118,7 @@ export function ViewToolbar({
         </div>
         <div className="ge-ribbon-cell ge-adv">
           <HoverToolInfo title={tr("Figure overlay")} text={tr("A title, legend and scale bar over the view, for a report-ready screenshot.")} suppress={openPopover === "figure"}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "figure" ? "active" : ""}`} aria-expanded={openPopover === "figure"} aria-haspopup="dialog" onClick={() => toggle("figure")}><FigureIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{tr("Figure")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "figure" ? "active" : ""}`} aria-expanded={openPopover === "figure"} aria-haspopup="dialog" onClick={() => toggle("figure")}><FigureIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{ribbonWords(tr("Figure"))}</span></button>
           </HoverToolInfo>
           {openPopover === "figure" && (
             <div data-ribbon-popover="" style={{ ...popoverStyle, width: 268 }}>
@@ -166,7 +166,7 @@ export function ViewToolbar({
         </div>
         <div className="ge-ribbon-cell ge-adv">
           <HoverToolInfo title={tr("Themes")} text={tr("Save this view as a named theme.")} suppress={openPopover === "themes"}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "themes" ? "active" : ""}`} aria-expanded={openPopover === "themes"} aria-haspopup="dialog" onClick={() => toggle("themes")}><ThemesIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{tr("Themes")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${openPopover === "themes" ? "active" : ""}`} aria-expanded={openPopover === "themes"} aria-haspopup="dialog" onClick={() => toggle("themes")}><ThemesIcon size={22} color={RIBBON_TONES.view} /><span className="ge-ribbon-label">{ribbonWords(tr("Themes"))}</span></button>
           </HoverToolInfo>
           {openPopover === "themes" && (
             <div data-ribbon-popover="" style={{ ...popoverStyle, width: 260 }}>
@@ -217,7 +217,7 @@ export function ViewToolbar({
       <RibbonGroup label="Sections">
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Draw cross-section")} text={sectionMode ? tr("Esc cancels.") : tr("Click two points on the plan. The section opens in a new window.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${sectionMode ? "active" : ""}`} aria-pressed={!!(sectionMode)} onClick={onToggleSection}><DrawSectionIcon size={22} color={RIBBON_TONES.section} /><span className="ge-ribbon-label">{tr("Draw section")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${sectionMode ? "active" : ""}`} aria-pressed={!!(sectionMode)} onClick={onToggleSection}><DrawSectionIcon size={22} color={RIBBON_TONES.section} /><span className="ge-ribbon-label">{ribbonWords(tr("Draw section"))}</span></button>
           </HoverToolInfo>
         </div>
         {sectionMode && (
@@ -236,33 +236,33 @@ export function ViewToolbar({
       <RibbonGroup label="Measure & check">
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Identify")} text={tr("Click anything for its layer and details. Esc stops.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${identifyOn ? "active" : ""}`} aria-pressed={identifyOn} onClick={onToggleIdentify}><IdentifyIcon size={22} color={RIBBON_TONES.analyse} /><span className="ge-ribbon-label">{tr("Identify")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${identifyOn ? "active" : ""}`} aria-pressed={identifyOn} onClick={onToggleIdentify}><IdentifyIcon size={22} color={RIBBON_TONES.analyse} /><span className="ge-ribbon-label">{ribbonWords(tr("Identify"))}</span></button>
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Measure")} text={measureMode ? tr("Click points to measure. Click again to stop.") : tr("Click points to measure. Distance chains a line; Area closes a polygon.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${measureMode ? "active" : ""}`} aria-pressed={!!(measureMode)} onClick={onToggleMeasure}><MeasureIcon size={22} color={RIBBON_TONES.analyse} /><span className="ge-ribbon-label">{tr("Measure")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${measureMode ? "active" : ""}`} aria-pressed={!!(measureMode)} onClick={onToggleMeasure}><MeasureIcon size={22} color={RIBBON_TONES.analyse} /><span className="ge-ribbon-label">{ribbonWords(tr("Measure"))}</span></button>
           </HoverToolInfo>
         </div>
         {measureMode && <MeasureResults mode={measureMode} pts={measurePts} onClear={clearMeasure} onSwitchMode={onSwitchMeasureMode} onPts={setMeasurePts} />}
         <div className="ge-ribbon-cell ge-adv">{/* TASKS.csv #1152; Advanced since #3914 (a mapping job; the Faults tool opens it when it needs it) */}
           <HoverToolInfo title={tr("Interpretation lines")} text={tr("Draw faults, contacts and lineaments over a survey, as a map layer.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn ${interpretOpen ? "active" : ""}`} aria-pressed={!!interpretOpen} onClick={onInterpret}><PenTool size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Interpret")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn ${interpretOpen ? "active" : ""}`} aria-pressed={!!interpretOpen} onClick={onInterpret}><PenTool size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("Interpret"))}</span></button>
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Data table")} text={tr("Assays and logs as a sortable table. Read only: edit the source file.")}>
-            <button data-btn-own="" className="ge-ribbon-btn" onClick={() => openDataTable({})}><Rows3 size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Data table")}</span></button>{/* TASKS.csv #3563 */}
+            <button data-btn-own="" className="ge-ribbon-btn" onClick={() => openDataTable({})}><Rows3 size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("Data table"))}</span></button>{/* TASKS.csv #3563 */}
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell ge-adv">{/* TASKS.csv #3908 — Advanced, so Model keeps the Basic list at nine (ribbonTiers3903) */}
           <HoverToolInfo title={tr("Run data QC")} text={qcDisabled ? tr("Load drillhole data first. Data QC then lists mistakes to fix before modelling.") : tr("List drilling-data mistakes to fix before modelling.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn${qcDisabled ? " is-disabled" : ""}`} onClick={qcDisabled ? undefined : onQc} aria-disabled={qcDisabled || undefined}><ShieldAlert size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Data QC")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn${qcDisabled ? " is-disabled" : ""}`} onClick={qcDisabled ? undefined : onQc} aria-disabled={qcDisabled || undefined}><ShieldAlert size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("Data QC"))}</span></button>
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell ge-adv">{/* TASKS.csv #3914 — a specialist report: Advanced */}
           <HoverToolInfo title={tr("Contact picks")} text={boundaryDisabled ? `${boundaryWhy || tr("Load some lithology/alteration interval data first.")} ` + tr("Exclude or soften unit boundary points before a surface.") : tr("Exclude or soften unit boundary points before a surface.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn${boundaryDisabled ? " is-disabled" : ""}`} onClick={boundaryDisabled ? undefined : onBoundaryIntercepts} aria-disabled={boundaryDisabled || undefined}><Milestone size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Contact picks")}</span></button>{/* #1702 — was "Intercepts" */}
+            <button data-btn-own="" className={`ge-ribbon-btn${boundaryDisabled ? " is-disabled" : ""}`} onClick={boundaryDisabled ? undefined : onBoundaryIntercepts} aria-disabled={boundaryDisabled || undefined}><Milestone size={22} strokeWidth={1.7} color={RIBBON_TONES.analyse} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("Contact picks"))}</span></button>{/* #1702 — was "Intercepts" */}
           </HoverToolInfo>
         </div>
         <RibbonButton advanced={noHoles} icon={BestInterceptsIcon} label="Best intercepts" tone="analyse" disabled={!gAssays.length} disabledReason="Load assays first (Geochem tab)" title="Best intercepts: length-weighted runs of the assays above a cut-off, as reported (e.g. 24 m @ 0.44 % Cu)" onClick={() => setGradeIntOpen(true)} />{/* #1702 */}
@@ -271,30 +271,30 @@ export function ViewToolbar({
       <RibbonGroup advanced label="Database">
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Connect database")} text={tr("Pull tables straight from a PostgreSQL database, with no CSV.")}>
-            <button data-btn-own="" className="ge-ribbon-btn" onClick={onDbConnect}><Database size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Database")}</span></button>
+            <button data-btn-own="" className="ge-ribbon-btn" onClick={onDbConnect}><Database size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("Database"))}</span></button>
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell">{/* TASKS.csv #1963 — Matt: "a reload data button. That way I don't have to search for the schema in the database and load it again" */}
           <HoverToolInfo title={tr("Reload from database")} text={reloadDbCount ? tr("Pull this project's database tables again, replacing their rows. {n} table(s): {list}", { n: reloadDbCount, list: reloadDbTitle.split("\n").join("; ") }) : tr("Nothing to reload yet: import a table from the Browser panel or Database first.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn${reloadDbCount ? "" : " is-disabled"}`} onClick={reloadDbCount ? onReloadDb : undefined} aria-disabled={!reloadDbCount || undefined} aria-description={reloadDbCount ? undefined : tr("Nothing to reload yet")} title={reloadDbTitle || undefined}><RefreshCw size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Reload data")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn${reloadDbCount ? "" : " is-disabled"}`} onClick={reloadDbCount ? onReloadDb : undefined} aria-disabled={!reloadDbCount || undefined} aria-description={reloadDbCount ? undefined : tr("Nothing to reload yet")} title={reloadDbTitle || undefined}><RefreshCw size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("Reload data"))}</span></button>
           </HoverToolInfo>
         </div>
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("SQL workspace")} text={sqlDisabled ? tr("Load data first. Then run SQL queries on it, with no Postgres connection.") : tr("SQL queries on what is loaded, with no Postgres connection.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn${sqlDisabled ? " is-disabled" : ""}`} onClick={sqlDisabled ? undefined : onSqlWorkspace} aria-disabled={sqlDisabled || undefined}><TerminalSquare size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("SQL")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn${sqlDisabled ? " is-disabled" : ""}`} onClick={sqlDisabled ? undefined : onSqlWorkspace} aria-disabled={sqlDisabled || undefined}><TerminalSquare size={22} strokeWidth={1.7} color={RIBBON_TONES.data} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("SQL"))}</span></button>
           </HoverToolInfo>
         </div>
       </RibbonGroup>
       <RibbonGroup label="Output">
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Snapshot to Layout")} text={snapshotDisabled ? tr("Load data first. Then the framed view goes to Layout as an image.") : tr("Put this view, as framed, on the Layout page as an image.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn${snapshotDisabled ? " is-disabled" : ""}`} onClick={snapshotDisabled ? undefined : onSnapshot} aria-disabled={snapshotDisabled || undefined}><SnapshotIcon size={22} color={RIBBON_TONES.output} /><span className="ge-ribbon-label">{tr("Snapshot")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn${snapshotDisabled ? " is-disabled" : ""}`} onClick={snapshotDisabled ? undefined : onSnapshot} aria-disabled={snapshotDisabled || undefined}><SnapshotIcon size={22} color={RIBBON_TONES.output} /><span className="ge-ribbon-label">{ribbonWords(tr("Snapshot"))}</span></button>
           </HoverToolInfo>
         </div>
         {/* TASKS.csv #1085 — the drillhole exports, which lived only on right-click of the import buttons */}
         <div className="ge-ribbon-cell">
           <HoverToolInfo title={tr("Export drillholes")} text={exportDisabled ? tr("No drillholes to export: load collars first.") : tr("Collars as points and traces as 3D lines (Shapefile, GeoPackage, DXF), or the tables as CSV.")}>
-            <button data-btn-own="" className={`ge-ribbon-btn${exportDisabled ? " is-disabled" : ""}`} onClick={exportDisabled ? undefined : onExportHoles} aria-disabled={exportDisabled || undefined} aria-haspopup="menu"><Download size={22} strokeWidth={1.7} color={RIBBON_TONES.output} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{tr("Export")}</span></button>
+            <button data-btn-own="" className={`ge-ribbon-btn${exportDisabled ? " is-disabled" : ""}`} onClick={exportDisabled ? undefined : onExportHoles} aria-disabled={exportDisabled || undefined} aria-haspopup="menu"><Download size={22} strokeWidth={1.7} color={RIBBON_TONES.output} fill="currentColor" fillOpacity={0.16} aria-hidden="true" /><span className="ge-ribbon-label">{ribbonWords(tr("Export"))}</span></button>
           </HoverToolInfo>
         </div>
       </RibbonGroup>

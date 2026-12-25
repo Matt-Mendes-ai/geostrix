@@ -1,5 +1,5 @@
 // TASKS.csv #4094 — the sample table's behaviour and its pinned set: filtering (several icons narrow), search, every sample reachable, the accessible and keyboard
-// wiring (static table; every icon named; a row is selectable by arrow keys, Enter / double-click opens), one gold button, and the 1366x768 layout rule (the table scrolls
+// wiring (static table; every icon named; a row is selectable by arrow keys, Enter / double-click opens), one button under the table, and the 1366x768 layout rule (the table scrolls
 // inside the card, the gold button stays below it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -38,29 +38,31 @@ test("Rouyn-Noranda is a Holes row with logs (#5456), and a sample with no assay
   assert.ok(filterSampleRows(rows, new Set(["holes"]), "").some((r) => r.id === "qc_rouyn_noranda"));
 });
 
-test("the component: a static table, every icon named, rows selectable and openable by keyboard, one gold button", () => {
+test("the component: a static table, every icon named, rows selectable and openable by keyboard, one button under the table", () => {
   const c = read("../src/modules/viewer/SampleList.jsx");
   assert.doesNotMatch(c, /react-window|useVirtualRows|react-virtual|<DataGrid/, "no heavy component");
   assert.match(c, /<table role="grid" aria-label=\{tr\("Samples"\)\}/);
   assert.match(c, /<svg role=\{decorative \? undefined : "img"\} aria-label=\{decorative \? undefined : label\}/); assert.match(c, /\{!decorative && <title>\{label\}<\/title>\}/); // every table icon: a tooltip and an accessible name
-  assert.match(c, /<Icon k=\{k\} label=\{L\[k\]\} decorative \/>\{L\[k\]\}/); // a chip says its name in text: its icon is not read twice
+  assert.match(c, /<Icon k=\{k\} label=\{L\[k\]\} decorative size=\{16\} \/>\{L\[k\]\}/); // a chip says its name in text: its icon is not read twice
   assert.match(c, /aria-pressed=\{on\.has\(k\)\}/); // a filter chip is a toggle
   assert.match(c, /role="row" aria-selected=\{isSel\} tabIndex=\{isSel \? 0 : -1\}/); // roving tabindex: one row in the tab order
   for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Enter"]) assert.ok(c.includes(`"${key}"`), key);
   assert.match(c, /onClick=\{\(\) => setSel\(r\.id\)\} onDoubleClick=\{\(\) => open\(r\)\}/);
-  assert.equal((c.match(/gs-btn--primary/g) || []).length, 1);
+  assert.equal((c.match(/gs-btn--primary/g) || []).length, 0); // #5706: the gold one is New project
   assert.match(c, /Download and open \{name\} \(\{n\} MB\)/);
   assert.match(c, /<bdi>\{r\.name\}<\/bdi>/); assert.match(c, /<bdi>\{r\.facts\}<\/bdi>/); // Arabic: Latin names and numbers keep their order inside a right-to-left row
 });
 
-test("the layout: the card never scrolls, the table scrolls inside it, the gold button is the last item below it (in view at 1366x768)", () => {
-  const e = read("../src/components/EmptyState.jsx"), c = read("../src/modules/viewer/SampleList.jsx");
-  assert.match(e, /const wideCard = \{ maxWidth: 900, width: "100%", display: "flex", flexDirection: "column" \};/); // the card scrolls only when the own-data fold is opened
-  assert.match(e, /\{wide && children && <MoreFold summary=\{tr\("Your data"\)\}/); // the drop area and its steps: folded under the table, one click away
-  assert.match(e, /const wideActions = \{ display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: "calc\(var\(--font-size-base\) \* 15\)" \};/); // #5293: not 0, or the open Your data fold overlapped the table
-  assert.match(c, /overflow: "auto", minHeight: 96, flex: "1 1 auto"/); // the table's own scroller
-  const tableAt = c.indexOf("<table"), btnAt = c.indexOf('className="gs-btn gs-btn--primary"');
+test("the layout (#5706): the table scrolls inside its card and gives up height first, the button follows it and does not shrink, the width of the view decides the columns", () => {
+  const e = read("../src/modules/viewer/StartScreen.jsx"), c = read("../src/modules/viewer/SampleList.jsx"), css = read("../src/styles/app.css");
+  assert.match(e, /className="ge-card gs-start-card gs-start-yours"/); assert.match(e, /className="ge-card gs-start-card gs-start-samples"/);
+  assert.match(c, /overflow: "auto", minHeight: "calc\(var\(--font-size-base\) \* 9\)", flex: "1 100 auto"/); // the table's own scroller
+  assert.match(c, /flex: "0 1 auto"/); // #5716: the credit text gives way after it, and never under the button
+  const tableAt = c.indexOf("<table"), btnAt = c.indexOf('className="gs-btn" data-sample-open=""');
   assert.ok(btnAt > tableAt && c.slice(btnAt).includes('flex: "none"'), "the button follows the table and does not shrink");
+  assert.match(css, /\.gs-start \{[^}]*container-type: size;/);
+  assert.match(css, /@container \(max-width: 1150px\) \{ \.gs-col-facts \{ display: none; \} \.gs-facts-line \{ display: inline; \} \}/); // Contents on wide views; said under the table otherwise
+  assert.match(css, /\*:has\(> \.gs-start\) > \.gs-view-tools \{ display: none !important; \}/); // #5716: no view buttons over the close button
 });
 
 test("every sample card the app offers has its contents (a new one fails here until it is added)", () => {

@@ -7,7 +7,7 @@ import { looksLikeMineralLog, readMineralTable, mineralOf, isNone, byCount, star
 import { averageReadings, intervalsOf, withMineralLog, mineralFields, isMineralLog, fieldFor, UNIT, OTHER, NO_MINERAL } from "../src/lib/mineralLog/average.js";
 import { stackFields, stackParts } from "../src/lib/mineralLog/stack.js";
 import { buildStripLogSvgMarkup } from "../src/lib/striplogSvg.js";
-import { customLayerSync } from "../src/modules/viewer/customLayerSync.js";
+import { customView } from "./helpers/customView.mjs";
 import { customCodeColour } from "../src/lib/customColour.js";
 
 const M = ["Kaolinite", "Muscovite", "Chlorite", "Epidote", "Calcite"], HEAD = ["Depth (m)", "to depth", ...M.map((m) => `${m} (SWIR test Mineral)`), "Aspectral (SWIR test Mineral)"];
@@ -95,9 +95,9 @@ test("#5677 the layer: an ordinary one; another hole joins it, the same hole's r
   const two = withMineralLog(one, { rows: rows("DH-23-002"), name: "ignored", into: "m1" });
   assert.deepEqual([two[1].id, two[1].name, two[1].rows.map((r) => r.hole_id)], ["m1", "Mineral log: SWIR", ["DH-23-001", "DH-23-002"]]);
   const again = withMineralLog(two, { rows: rows("DH-23-001", 9), into: "m1" });
-  const known = new Set(["a", "m1"]), took = (local, store) => { const s = customLayerSync(local, store, false, known); return [s.drop.map((l) => l.id), s.missing.map((l) => l.id)]; };
-  assert.deepEqual(took(one, two), [["m1"], ["m1"]], "new rows: built again"); assert.deepEqual(took(two, one), [["m1"], ["m1"]], "Undo: the old ones");
-  assert.deepEqual(took(two, two), [[], []]); assert.deepEqual(took([...two, { id: "new" }], two), [[], []], "an import still on its way stays");
+  const view = customView(), v1 = view.sync(one).list, v2 = view.sync(two).list, holes = (l) => l[1].rows.map((r) => r.hole_id); // #5718: the view shows the project's own list
+  assert.deepEqual(holes(v2), ["DH-23-001", "DH-23-002"]); assert.notEqual(v2[1], v1[1], "new rows: built again"); assert.equal(v2[0], v1[0], "the other layer is not");
+  assert.equal(view.sync(two).list[1], v2[1], "no change: not built again"); assert.deepEqual(holes(view.sync(one).list), ["DH-23-001"], "Undo: the old ones");
   assert.deepEqual(again[1].rows.map((r) => [r.hole_id, r[f("Kaolinite")]]), [["DH-23-002", 1], ["DH-23-001", 9]]);
 });
 
