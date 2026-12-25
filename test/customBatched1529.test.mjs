@@ -16,6 +16,7 @@ test("a custom interval is the shared cylinder scaled between its ends, not a Tu
 });
 
 test("custom groups are in layerGroupsRef, which the rebuild batches", () => {
-  assert.ok(src.includes("layerGroupsRef.current[id] = group;"));
+  assert.ok(src.includes("syncViewLayers(storeCustomLayers, { groups: layerGroupsRef.current,")); // #5718: the view's sync makes them, in that map
+  assert.ok(readFileSync(new URL("../src/modules/viewer/customLayerSync.js", import.meta.url), "utf8").includes("groups[l.id] = g; root.add(g);"));
   assert.ok(src.includes("Object.values(layerGroupsRef.current).forEach((g) => { if (g) buildLayerBatches(g); });"));
 });

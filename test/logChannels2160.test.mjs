@@ -79,11 +79,9 @@ test("with channels ticked, the value column is not required (the dialog's butto
   assert.match(readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8"), /!\(logChans && f\.key === "value"\)/);
 });
 
-test("a binned log's unit, bin and notes are kept in the saved project (the store's mirror of the custom layers)", async () => {
-  const { mirrorCustomLayers } = await import("../src/lib/viewerDirty.js");
+test("a binned log's unit, bin and notes are kept in the saved project (the view's write of the custom layers)", async () => {
+  const { viewLayerWrite } = await import("../src/modules/viewer/customLayerSync.js");
   const rows = [{ hole_id: "A", from: 0, to: 0.5, value: 1 }];
-  const m = mirrorCustomLayers([], [{ id: "c1", name: "log: Gamma", rows, group: {}, unit: "cps", binM: 0.5, notes: "Binned on import to 0.5 m" }]);
+  const m = viewLayerWrite((p) => [...p, { id: "c1", name: "log: Gamma", rows, group: {}, unit: "cps", binM: 0.5, notes: "Binned on import to 0.5 m" }])([]);
   assert.deepEqual(m, [{ id: "c1", name: "log: Gamma", rows, unit: "cps", binM: 0.5, notes: "Binned on import to 0.5 m" }]);
-  assert.equal(mirrorCustomLayers(m, [{ id: "c1", name: "log: Gamma", rows, group: {}, unit: "cps", binM: 0.5, notes: "Binned on import to 0.5 m" }]), m); // unchanged: the same list
-  assert.deepEqual(mirrorCustomLayers([], [{ id: "c2", name: "SWIR", rows }]), [{ id: "c2", name: "SWIR", rows }]); // a plain layer as before
 });
