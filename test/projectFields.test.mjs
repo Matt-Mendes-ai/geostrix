@@ -207,7 +207,10 @@ test("#742 the saved and re-loaded bytes of a golden project are pinned to PROJE
   // TASKS.csv #3678 — a `carried` field is not part of the format number (written only when used, kept unread by 0.2.36): left out of the pin, both ways
   const carried = new Set(FIELDS.filter((f) => f.carried).map((f) => f.key)), golden = goldenLive();
   for (const k of carried) golden[k] = [];
-  const saved = JSON.stringify(payloadFromFields(golden));
+  // TASKS.csv #5763 — savedBy is no field and no format change (an older version keeps it unread): set aside, as a carried field is
+  const { savedBy, ...file } = payloadFromFields(golden);
+  assert.deepEqual(savedBy.layers, golden.customLayers.map((l) => l.id));
+  const saved = JSON.stringify(file);
   const loaded = JSON.stringify(fieldsFromPayload(JSON.parse(saved), "golden.geostrix.json"), (k, v) => (carried.has(k) ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : v)); // #5277 — a big surface loads as typed arrays: the same numbers, so the same pinned hash
   const PINNED = {
     13: { saved: "1d09b3a8fd93ceac", loaded: "07a3d6420fc738e5" },

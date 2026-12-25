@@ -17683,5 +17683,9 @@
   "Cut-off to add": "Teor de corte a adicionar",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Com um só elemento visível, os teores altos são desenhados mais largos que os tubos de tipo de rocha. Não no desenho leve.",
   "Wider high grades": "Teores altos mais largos",
-  "width = grade": "a largura indica o teor"
+  "width = grade": "a largura indica o teor",
+  "Saved twice, kept once: {list}.": "Salvas duas vezes; mantida uma: {list}.",
+  "Layers with no holes in this project: {list}.": "Camadas sem furos deste projeto: {list}.",
+  "The .bak beside {file} holds a custom layer that is not in it. If you did not remove it, copy the .bak before you save.": "O .bak ao lado de {file} tem uma camada personalizada que não está no arquivo. Se você não a removeu, copie o .bak antes de salvar.",
+  "The .bak beside {file} holds {n} custom layers that are not in it. If you did not remove them, copy the .bak before you save.": "O .bak ao lado de {file} tem {n} camadas personalizadas que não estão no arquivo. Se você não as removeu, copie o .bak antes de salvar."
 }

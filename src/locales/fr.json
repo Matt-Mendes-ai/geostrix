@@ -17683,5 +17683,9 @@
   "Cut-off to add": "Teneur de coupure à ajouter",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Avec un seul élément affiché, les fortes teneurs sont dessinées plus larges que les tubes de lithologie. Pas en dessin léger.",
   "Wider high grades": "Fortes teneurs plus larges",
-  "width = grade": "la largeur indique la teneur"
+  "width = grade": "la largeur indique la teneur",
+  "Saved twice, kept once: {list}.": "Enregistrées deux fois, une conservée : {list}.",
+  "Layers with no holes in this project: {list}.": "Couches sans aucun sondage de ce projet : {list}.",
+  "The .bak beside {file} holds a custom layer that is not in it. If you did not remove it, copy the .bak before you save.": "Le .bak à côté de {file} contient une couche personnalisée absente du fichier. Si vous ne l'avez pas supprimée, copiez le .bak avant d'enregistrer.",
+  "The .bak beside {file} holds {n} custom layers that are not in it. If you did not remove them, copy the .bak before you save.": "Le .bak à côté de {file} contient {n} couches personnalisées absentes du fichier. Si vous ne les avez pas supprimées, copiez le .bak avant d'enregistrer."
 }

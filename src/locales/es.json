@@ -17683,5 +17683,9 @@
   "Cut-off to add": "Ley de corte que añadir",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Con un solo elemento visible, las leyes altas se dibujan más anchas que los tubos de tipo de roca. No en el dibujo ligero.",
   "Wider high grades": "Leyes altas más anchas",
-  "width = grade": "el ancho indica la ley"
+  "width = grade": "el ancho indica la ley",
+  "Saved twice, kept once: {list}.": "Guardadas dos veces; se conserva una: {list}.",
+  "Layers with no holes in this project: {list}.": "Capas sin sondajes de este proyecto: {list}.",
+  "The .bak beside {file} holds a custom layer that is not in it. If you did not remove it, copy the .bak before you save.": "El .bak junto a {file} tiene una capa personalizada que no está en el archivo. Si no la quitó, copie el .bak antes de guardar.",
+  "The .bak beside {file} holds {n} custom layers that are not in it. If you did not remove them, copy the .bak before you save.": "El .bak junto a {file} tiene {n} capas personalizadas que no están en el archivo. Si no las quitó, copie el .bak antes de guardar."
 }

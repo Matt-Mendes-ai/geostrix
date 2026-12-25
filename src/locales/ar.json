@@ -17683,5 +17683,9 @@
   "Cut-off to add": "حد القطع المراد إضافته",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "عند إظهار عنصر واحد، تُرسم العيارات العالية أعرض من أنابيب أنواع الصخور. ليس في الرسم الخفيف.",
   "Wider high grades": "تعريض العيارات العالية",
-  "width = grade": "العرض يدل على العيار"
+  "width = grade": "العرض يدل على العيار",
+  "Saved twice, kept once: {list}.": "محفوظة مرتين، واحتُفظ بواحدة: {list}.",
+  "Layers with no holes in this project: {list}.": "طبقات لا تضم أي ثقب من هذا المشروع: {list}.",
+  "The .bak beside {file} holds a custom layer that is not in it. If you did not remove it, copy the .bak before you save.": "ملف .bak المجاور لـ {file} يحتوي على طبقة مخصصة غير موجودة في الملف. إذا لم تكن قد أزلتها، فانسخ ملف .bak قبل الحفظ.",
+  "The .bak beside {file} holds {n} custom layers that are not in it. If you did not remove them, copy the .bak before you save.": "ملف .bak المجاور لـ {file} يحتوي على طبقات مخصصة غير موجودة في الملف، وعددها {n}. إذا لم تكن قد أزلتها، فانسخ ملف .bak قبل الحفظ."
 }
