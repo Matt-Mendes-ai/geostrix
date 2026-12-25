@@ -97,7 +97,7 @@ export default function SidePanelTabs(props) {
     {panel("model", <ModellingModelPart {...props} inTabs />, modelRef)}
     {panel("holes", holesPart)}
     {createPortal(last != null && (
-      <details style={{ borderTop: "1px solid var(--color-border)", background: "var(--color-bg)", fontSize: "var(--font-size-xs)" }}>
+      <details onToggle={(e) => { const list = e.currentTarget.querySelector("[role=region]"); if (list) list.scrollTop = list.scrollHeight; } /* the message pressed is the list's last */} style={{ borderTop: "1px solid var(--color-border)", background: "var(--color-bg)", fontSize: "var(--font-size-xs)" }}>
         <summary style={{ padding: "6px 14px", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: failed ? "var(--color-danger-fg)" : "var(--color-text-secondary)" }}>{noticeText(last)}</summary>
         <div style={{ maxHeight: "40vh", overflowY: "auto", padding: "0 14px 10px" }}>{messagesPart}</div>
       </details>), bars.foot)}

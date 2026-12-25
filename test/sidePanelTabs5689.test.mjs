@@ -62,3 +62,6 @@ test("#5689 nothing of the trial is in the startup bundle, and Properties names 
   for (const f of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/ViewerModule.jsx", "modules/viewer/useMeshSelect.jsx"]) assert.doesNotMatch(read(f), /from "[^"]*(sidePanelTabs|SidePanelTabs)/, f);
   assert.match(read("modules/viewer/MeshSelect.jsx"), /new CustomEvent\(SURFACE_ROW_EVENT, \{ detail: one \}\)/); assert.equal(SURFACE_ROW_EVENT, "geostrix-surface-row");
 });
+test("#5689 the messages line opens its list at the latest message, the one pressed", () => {
+  assert.match(read("modules/viewer/SidePanelTabs.jsx"), /<details onToggle=\{[^\n]*list\.scrollTop = list\.scrollHeight/);
+});
