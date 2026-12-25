@@ -14,6 +14,18 @@ export function backdropStops(bg) {
   return [hexOf(new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l + 0.1, THREE.SRGBColorSpace)), hexOf(c)];
 }
 
+// TASKS.csv #5706 — on a very dark view a see-through surface loses half its light to what is behind it and reads muddy: it gives a little of its
+// own colour back. Drawing only: the colour and opacity that are kept and saved are untouched.
+export function liftSurfacesOnDark(meshes, bg) {
+  const c = new THREE.Color(bg), dark = c.getHSL({}, THREE.SRGBColorSpace).l <= 0.2;
+  for (const m of meshes) {
+    const mat = m?.material;
+    if (!mat?.emissive || mat.vertexColors) continue;
+    if (dark) mat.emissive.copy(mat.color).multiplyScalar(0.35);
+    else mat.emissive.setHex(0);
+  }
+}
+
 export function viewBackground(bg, flat = false) {
   const stops = flat ? null : backdropStops(bg);
   if (!stops || typeof document === "undefined") return new THREE.Color(bg);

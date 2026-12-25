@@ -121,7 +121,7 @@ const LayerStyleModal = retryLazy(() => import("../components/LayerStyleModal.js
 const SolidToolsModal = retryLazy(() => import("../components/SolidToolsModal.jsx")); // TASKS.csv #1950 / #1951 — clip a solid by a surface, combine two solids
 import { stackPartSetter } from "../lib/stratStack.js"; // TASKS.csv #4025
 import { cleanTrend, trendBasis, trendScales, describeTrend } from "../lib/trend.js"; // TASKS.csv #650; trendRatioText: #2423
-import { setViewBackground, withFlatBackground } from "../lib/viewer/viewBackdrop.js"; // TASKS.csv #5706
+import { setViewBackground, withFlatBackground, liftSurfacesOnDark } from "../lib/viewer/viewBackdrop.js"; // TASKS.csv #5706
 import { colors, viewBgOf } from "../lib/theme.js"; // TASKS.csv #700 — the trend preview's UI colours; viewBgOf: #3966
 import { mergeSurfaceStyle, applySurfaceStyle, surfaceBaseLook } from "../lib/surfaceStyle.js"; // TASKS.csv #636
 const BoundaryInterceptsModal = lazyModal(() => import("../components/BoundaryInterceptsModal.jsx"));  // TASKS.csv #301
@@ -1697,6 +1697,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     for (const c of layerGroupsRef.current?.holes?.children || []) if (c.userData.batchMembers) syncBatchedInstances(c); // #5706: batched collars keep their own copy of the colour
     lastActivityRef.current = Date.now(); // #441 wake the render loop
   }, [bgColor]);
+  useEffect(() => { liftSurfacesOnDark(Object.values(implicitMeshesRef.current), bgColor); lastActivityRef.current = Date.now(); }, [bgColor, implicitSurfaces]); // #5706
   // TASKS.csv #1504 — holes coloured by a collar field (lib/viewer/holeColours.js): a pass over the built litho group, after each rebuild
   useEffect(() => {
     const g = layerGroupsRef.current?.holes; // #2319
