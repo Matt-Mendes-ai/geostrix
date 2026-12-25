@@ -3377,7 +3377,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           }
           geo.setAttribute("color", new THREE.BufferAttribute(supColors, 3));
         }
-        const mat = new THREE.MeshLambertMaterial({ color: nextShellColour(Object.values(implicitMeshesRef.current).map((m) => m?.material?.color?.getHex?.())) /* #5536 */, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+        const mat = new THREE.MeshLambertMaterial({ color: nextShellColour(Object.values(implicitMeshesRef.current).map((m) => m?.material?.color?.getHex?.())) /* #5536 */, side: THREE.DoubleSide, transparent: true, opacity: 0.45 /* #5706: the holes inside it show */ });
         const mesh = new THREE.Mesh(geo, mat);
         const vol = computeMeshVolume(geo);
         // TASKS.csv #257 - record HOW this shell closed. "artificial" means part of its boundary is the
