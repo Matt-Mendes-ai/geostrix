@@ -1480,7 +1480,6 @@
   "Truncated \"{name}\" against \"{name2}\": {v} triangle(s) removed and {v2} cut at the contact, leaving {v3}. {v4} Its open edge went from {v5} m to {v6} m.": "Se truncó «{name}» contra «{name2}»: {v} triángulo(s) eliminados y {v2} cortados en el contacto, quedan {v3}. {v4} Su borde abierto pasó de {v5} m a {v6} m.",
   "The body cuts right through it — the surface is now {componentsAfter} separate pieces (was {componentsBefore}).": "El cuerpo la atraviesa por completo — la superficie ahora son {componentsAfter} piezas separadas (eran {componentsBefore}).",
   "The surface is still {componentsAfter} connected piece(s), so the cut is a notch rather than a full severance.": "La superficie sigue siendo {componentsAfter} pieza(s) conectada(s), así que el corte es una muesca y no una separación completa.",
-  "The truncation is not re-run automatically: regenerating either surface produces a fresh, untruncated mesh, and the cut has to be applied again. What was cut is recorded in \"{name}\"'s Parameters used.": "El truncamiento no se vuelve a aplicar solo: regenerar cualquiera de las superficies produce una malla nueva sin truncar, y hay que aplicar el corte otra vez. Lo que se cortó queda registrado en los Parámetros usados de «{name}».",
   "Cross-cut failed: {message}": "Falló el corte: {message}",
   "The Woodjam sample's assays, IP and ZTEM didn't load.": "No se pudieron cargar los ensayes, el IP y el ZTEM del ejemplo Woodjam.",
   "Showing only the {size} of {collars} collar(s) inside \"{name}\" — every other hole is now hidden.": "Mostrando solo los {size} de {collars} collar(es) dentro de «{name}» — todos los demás sondajes quedan ocultos.",
@@ -4424,7 +4423,6 @@
   "vertical": "vertical",
   "along the normal": "según la normal",
   "Cumulative volume change across all edits:": "Cambio de volumen acumulado de todas las ediciones:",
-  "from {v} m³ as generated. The volume and tonnage above are recomputed from the edited mesh, not carried over.": "desde {v} m³ como se generó. El volumen y tonelaje de arriba se recalculan desde la malla editada, no se arrastran.",
   "Locally correct this surface: click a point on it in the 3D view and nudge that patch, with a smooth falloff so the neighbours follow.": "Corrija localmente esta superficie: haga clic en un punto de ella en la vista 3D y empuje ese parche, con una caída suave para que los vecinos lo sigan.",
   "Sculpt this surface": "Esculpir esta superficie",
   "Brush placed at": "Pincel ubicado en",
@@ -13776,7 +13774,6 @@
   "Roles are suggested from code names and, when imported, the intervals' notes (dyke, lost core, monzonite ...). An unrecognized code is assumed stratigraphic: check the roles before modelling.": "Los roles se sugieren por el nombre del código y, si se importaron, por las notas de los intervalos (dique, testigo perdido, monzonita ...). Un código no reconocido se asume estratigráfico: revise los roles antes de modelar.",
   "Numbers each repeated unit top-down in every hole (DAC → DAC1, DAC2…) as a start. Numbers are per hole: fix a flow that pinches out by connecting intervals.": "Numera cada unidad repetida de arriba hacia abajo en cada sondaje (DAC → DAC1, DAC2…) como punto de partida. Los números son por sondaje: corrija un flujo que se acuña conectando intervalos.",
   "For parallel sheets (pegmatites, dykes, stacked reefs): runs of the codes ticked above are matched between holes along an attitude and numbered from the top (P → P1, P2…) for the Vein tool. Connect sheets that split or cross by hand.": "Para láminas paralelas (pegmatitas, diques, arrecifes apilados): los tramos de los códigos marcados arriba se emparejan entre sondajes a lo largo de una actitud y se numeran desde arriba (P → P1, P2…) para la herramienta de vetas. Conecte a mano las láminas que se dividen o se cruzan.",
-  "{editCount} {v} applied after generation, so it is no longer only the output of the parameters above; every mesh export says so. Last edit {v2}": "{editCount} {v} aplicada(s) después de generarse, así que ya no es solo el resultado de los parámetros de arriba; toda exportación de malla lo indica. Última edición {v2}",
   "Reduce the offset or widen the radius: the patch went through the surface, so the volume and any tonnage are meaningless, though the mesh still reports watertight.": "Reduzca el desplazamiento o amplíe el radio: el parche atravesó la superficie, así que el volumen y cualquier tonelaje no tienen sentido, aunque la malla siga figurando como estanca.",
   "Moving vertices keeps a watertight shell watertight and an open surface as open as it was. Undo lasts this session only: once saved, an edit is permanent (coordinates round to 1 cm). Deleting and pinning vertices or triangles is not available yet.": "Mover vértices mantiene estanca una envolvente estanca y tan abierta como estaba una superficie abierta. Deshacer dura solo esta sesión: una vez guardado, una edición es permanente (las coordenadas se redondean a 1 cm). Borrar y fijar vértices o triángulos aún no está disponible.",
   "not closed ({n} open edges: the cut's seam is two loops on one curve), so a closure check says open; the volume is exact to the cut tolerance": "no cerrado ({n} aristas abiertas: la costura del corte son dos lazos sobre una misma curva), así que una verificación de cierre dice abierto; el volumen es exacto a la tolerancia del corte",
@@ -17642,5 +17639,13 @@
   "Elevations taken as metres.": "Elevaciones tomadas en metros.",
   "The file names no coordinate system; it is {crs}.": "El archivo no indica sistema de coordenadas; es {crs}.",
   "Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.": "Nada que escribir: un OMF contiene sondajes, puntos, líneas, superficies y modelos de bloques.",
-  "Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}": "Se importó «{name}»: {specs} capa(s) de límite ({v} línea(s)){v2}, en Geofísica → Límites. Coordenadas tomadas como las del proyecto.{v3}{v4}"
+  "Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}": "Se importó «{name}»: {specs} capa(s) de límite ({v} línea(s)){v2}, en Geofísica → Límites. Coordenadas tomadas como las del proyecto.{v3}{v4}",
+  "Pick a tool above.": "Elija una herramienta arriba.",
+  "Switch off the new side panel": "Desactivar el nuevo panel lateral",
+  "{editCount} {v} after generation, so its parameters no longer describe it alone; every mesh export says so. Last edit {v2}": "{editCount} {v} después de generarse, así que sus parámetros ya no bastan para describirla; toda exportación de malla lo indica. Última edición {v2}",
+  "{n} new": "{n} nuevos",
+  "Regenerating either surface undoes the cut: apply it again. What was cut is recorded in \"{name}\"'s Parameters used.": "Regenerar cualquiera de las dos superficies deshace el corte: aplíquelo otra vez. Lo que se cortó queda registrado en los Parámetros usados de «{name}».",
+  "{p} % of the shell lies between holes.": "El {p} % de la envolvente está entre sondajes.",
+  "from {v} m³ as generated. The volume and tonnage are the edited mesh's.": "desde {v} m³ como se generó. El volumen y el tonelaje son los de la malla editada.",
+  "New side panel (trial)": "Nuevo panel lateral (prueba)"
 }

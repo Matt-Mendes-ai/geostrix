@@ -1480,7 +1480,6 @@
   "Truncated \"{name}\" against \"{name2}\": {v} triangle(s) removed and {v2} cut at the contact, leaving {v3}. {v4} Its open edge went from {v5} m to {v6} m.": "“{name}” truncada contra “{name2}”: {v} triângulo(s) removidos e {v2} cortados no contato, restam {v3}. {v4} A borda aberta passou de {v5} m para {v6} m.",
   "The body cuts right through it — the surface is now {componentsAfter} separate pieces (was {componentsBefore}).": "O corpo a atravessa por inteiro — a superfície agora tem {componentsAfter} peças separadas (eram {componentsBefore}).",
   "The surface is still {componentsAfter} connected piece(s), so the cut is a notch rather than a full severance.": "A superfície continua com {componentsAfter} peça(s) conectada(s), então o corte é um entalhe, não uma separação completa.",
-  "The truncation is not re-run automatically: regenerating either surface produces a fresh, untruncated mesh, and the cut has to be applied again. What was cut is recorded in \"{name}\"'s Parameters used.": "O truncamento não é refeito automaticamente: gerar de novo qualquer uma das superfícies produz uma malha nova, sem truncamento, e o corte tem de ser aplicado de novo. O que foi cortado fica registrado nos Parâmetros usados de “{name}”.",
   "Cross-cut failed: {message}": "O corte falhou: {message}",
   "The Woodjam sample's assays, IP and ZTEM didn't load.": "Não foi possível carregar as análises, o IP e o ZTEM do exemplo Woodjam.",
   "Showing only the {size} of {collars} collar(s) inside \"{name}\" — every other hole is now hidden.": "Mostrando só as {size} de {collars} boca(s) de furo dentro de “{name}” — todos os outros furos ficam ocultos.",
@@ -4424,7 +4423,6 @@
   "vertical": "vertical",
   "along the normal": "ao longo da normal",
   "Cumulative volume change across all edits:": "Mudança de volume acumulada de todas as edições:",
-  "from {v} m³ as generated. The volume and tonnage above are recomputed from the edited mesh, not carried over.": "a partir de {v} m³ como foi gerada. O volume e a tonelagem acima são recalculados a partir da malha editada, não herdados.",
   "Locally correct this surface: click a point on it in the 3D view and nudge that patch, with a smooth falloff so the neighbours follow.": "Corrija localmente esta superfície: clique num ponto dela na visão 3D e empurre aquele trecho, com um decaimento suave para os vizinhos acompanharem.",
   "Sculpt this surface": "Esculpir esta superfície",
   "Brush placed at": "Pincel posicionado em",
@@ -13776,7 +13774,6 @@
   "Roles are suggested from code names and, when imported, the intervals' notes (dyke, lost core, monzonite ...). An unrecognized code is assumed stratigraphic: check the roles before modelling.": "Os papéis são sugeridos pelo nome do código e, se importadas, pelas notas dos intervalos (dique, testemunho perdido, monzonito ...). Um código não reconhecido é tratado como estratigráfico: confira os papéis antes de modelar.",
   "Numbers each repeated unit top-down in every hole (DAC → DAC1, DAC2…) as a start. Numbers are per hole: fix a flow that pinches out by connecting intervals.": "Numera cada unidade repetida de cima para baixo em cada furo (DAC → DAC1, DAC2…) como ponto de partida. Os números são por furo: corrija um derrame que se acunha conectando intervalos.",
   "For parallel sheets (pegmatites, dykes, stacked reefs): runs of the codes ticked above are matched between holes along an attitude and numbered from the top (P → P1, P2…) for the Vein tool. Connect sheets that split or cross by hand.": "Para lâminas paralelas (pegmatitos, diques, recifes empilhados): os trechos dos códigos marcados acima são pareados entre furos ao longo de uma atitude e numerados de cima (P → P1, P2…) para a ferramenta de veios. Ligue à mão as lâminas que se dividem ou se cruzam.",
-  "{editCount} {v} applied after generation, so it is no longer only the output of the parameters above; every mesh export says so. Last edit {v2}": "{editCount} {v} aplicada(s) depois de gerada, então não é mais só o resultado dos parâmetros acima; toda exportação de malha o indica. Última edição {v2}",
   "Reduce the offset or widen the radius: the patch went through the surface, so the volume and any tonnage are meaningless, though the mesh still reports watertight.": "Reduza o deslocamento ou aumente o raio: o trecho atravessou a superfície, então o volume e qualquer tonelagem não têm sentido, embora a malha ainda apareça como estanque.",
   "Moving vertices keeps a watertight shell watertight and an open surface as open as it was. Undo lasts this session only: once saved, an edit is permanent (coordinates round to 1 cm). Deleting and pinning vertices or triangles is not available yet.": "Mover vértices mantém estanque um envelope estanque e tão aberta quanto estava uma superfície aberta. Desfazer vale só nesta sessão: depois de salvo, uma edição é permanente (as coordenadas são arredondadas para 1 cm). Excluir e fixar vértices ou triângulos ainda não está disponível.",
   "not closed ({n} open edges: the cut's seam is two loops on one curve), so a closure check says open; the volume is exact to the cut tolerance": "não fechado ({n} arestas abertas: a costura do corte são dois laços na mesma curva), por isso uma verificação de fechamento diz aberto; o volume é exato à tolerância do corte",
@@ -17642,5 +17639,13 @@
   "Elevations taken as metres.": "Elevações tomadas em metros.",
   "The file names no coordinate system; it is {crs}.": "O arquivo não indica sistema de coordenadas; é {crs}.",
   "Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.": "Nada a gravar: um OMF contém furos, pontos, linhas, superfícies e modelos de blocos.",
-  "Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}": "“{name}” importado: {specs} camada(s) de limite ({v} linha(s)){v2}, em Geofísica → Limites. Coordenadas tomadas como as do projeto.{v3}{v4}"
+  "Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}": "“{name}” importado: {specs} camada(s) de limite ({v} linha(s)){v2}, em Geofísica → Limites. Coordenadas tomadas como as do projeto.{v3}{v4}",
+  "Pick a tool above.": "Escolha uma ferramenta acima.",
+  "Switch off the new side panel": "Desativar o novo painel lateral",
+  "{editCount} {v} after generation, so its parameters no longer describe it alone; every mesh export says so. Last edit {v2}": "{editCount} {v} depois de gerada, então seus parâmetros já não bastam para descrevê-la; toda exportação de malha o indica. Última edição {v2}",
+  "{n} new": "{n} novos",
+  "Regenerating either surface undoes the cut: apply it again. What was cut is recorded in \"{name}\"'s Parameters used.": "Gerar de novo qualquer uma das superfícies desfaz o corte: aplique-o de novo. O que foi cortado fica registrado nos Parâmetros usados de “{name}”.",
+  "{p} % of the shell lies between holes.": "{p} % da envoltória está entre furos.",
+  "from {v} m³ as generated. The volume and tonnage are the edited mesh's.": "a partir de {v} m³ como foi gerada. O volume e a tonelagem são os da malha editada.",
+  "New side panel (trial)": "Novo painel lateral (teste)"
 }

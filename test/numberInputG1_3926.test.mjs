@@ -28,7 +28,7 @@ test("#3926 G1: converted files have no <input type=\"number\"> left and import 
 
 test("#3926 G1: all 31 files of the group are done (the plan's list), and none of the files held back for another side was touched", () => {
   assert.equal(DONE.length, 31 - 0, "AssayStyleModal ... SurfaceTonnage");
-  for (const held of ["src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx", "src/modules/LayoutModule.jsx", "src/modules/GeophysicsModule.jsx", "src/modules/viewer/ModellingPanes.jsx"]) assert.ok(!DONE.includes(held), held);
+  for (const held of ["src/modules/viewer/ModellingSidebar.jsx", "src/modules/viewer/ModellingToolPart.jsx", "src/modules/viewer/ModellingModelPart.jsx", "src/modules/ViewerModule.jsx", "src/modules/LayoutModule.jsx", "src/modules/GeophysicsModule.jsx", "src/modules/viewer/ModellingPanes.jsx"]) assert.ok(!DONE.includes(held), held);
 });
 
 test("#3926 G1: no step=\"any\" is passed on (the arrow keys use a numeric step), and an emptiable box says allowEmpty", () => {
