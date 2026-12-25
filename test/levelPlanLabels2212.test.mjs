@@ -33,5 +33,5 @@ test("the level plan uses the groups, optional labels, a tooltip with the ids, a
   assert.match(s, /clusterLabelPoints\(data\.holes\.flatMap/);
   assert.match(s, /prio: 2, optional: true/);
   assert.match(s, /<title>\{l\.ids\.join\(", "\)\}<\/title>/);
-  assert.match(s, /\{hidden\} label\(s\) had no free spot and are left out/);
+  assert.match(s, /\{hidden\} label\(s\) did not fit/);
 });

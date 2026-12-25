@@ -23,7 +23,7 @@ const HIGH = INK;
 // a label or a line that crosses geology keeps the paper round it
 const HALO = { paintOrder: "stroke", stroke: PAPER, strokeWidth: 3, strokeLinejoin: "round" };
 
-const LISTED = 6; // #5714: results listed in the title block; the rest are counted
+const LISTED = 6; // #5714: results listed in the title block, twice as many when there is room under it; the rest are counted
 
 // the place for a block of this size in the area with no mark in it, the lowest first and then the nearest to a side; null when there is none
 function freeSpot(marks, { w, h }, area) {
@@ -95,7 +95,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const corridor = section.corridor ? tr("±{corridor} m from the line", { corridor: Math.round(section.corridor * unitM) }) : null;
   const facts = [project?.crsSet === false ? "" : crsName(project?.epsg), vExag * unitM !== 1 ? `VE ${+(vExag * unitM).toPrecision(2)}×` : tr("no vertical exaggeration"), ...(corridor ? [corridor] : [])];
   const heading = (project?.name || title || tr("Cross-section")).slice(0, 60), looking = tr("Section looking {look} ({az}°)", { look: bearingText(look), az: Math.round(((look % 360) + 360) % 360) });
-  const dilutionText = best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }) : "";
+  // #5714: with no element ticked there is no result to show, and the block says why
+  const dilutionText = best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }) : data.noElement ? tr("No assay element ticked.") : "";
   // TASKS.csv #5714 — results with no box are listed in the block: about how many, for its height (the boxes are placed after it)
   const cap = labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
   const unboxed = cap > 0 ? Math.max(0, best.length - Math.min(cap, holes.length > 8 && data.points?.length ? new Set(best.map((r) => r.hole_id)).size : best.length)) : 0;
@@ -341,7 +342,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const past = (by) => Math.ceil(arrMax(reach.map((r) => (by(r) > 0 ? by(r) + 6 : 0)).concat(0)));
   const bandT = past((r) => frame.y - r.y), bandL = past((r) => frame.x - r.x), bandR = past((r) => r.x + r.w - frame.x - frame.w);
   const boxed = new Set(shown.map((b) => b.key));
-  const left = bars.filter((r) => !boxed.has(r.key)), listed = cap > 0 ? left.slice(0, LISTED) : [], omitted = left.length - listed.length;
+  const left = bars.filter((r) => !boxed.has(r.key)); // in the order of the results: the best grade × length first
   // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
   const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
   let form = place === "section" ? onBlock : blockForm(aside ? "column" : "strip");
@@ -356,14 +357,28 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     onPointerUp: () => { if (dragRef.current && drag) onMoveLabel(key, drag.off.map(Math.round)); dragRef.current = null; setDrag(null); },
   } : {});
   const barT = form.bar.len / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
-  const notes = [dilutionText, ...listed.map(listLine), [omitted > 0 && tr("+{n} more", { n: omitted }), unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
-    .flatMap((t) => wrapText(t, Math.floor(form.notes.width / fs(5))));
+  const notesOf = (count) => {
+    const listed = left.slice(0, count), omitted = left.length - listed.length;
+    const rest = omitted > 0 && (count ? tr("+{n} more, lower grade × length", { n: omitted }) : tr("+{n} more", { n: omitted }));
+    return [dilutionText, ...listed.map(listLine), [rest, unwritten > 0 && (unwritten === 1 ? tr("1 label not written") : tr("{n} labels not written", { n: unwritten }))].filter(Boolean).join(" · ")].filter(Boolean)
+      .flatMap((t) => wrapText(t, Math.floor(form.notes.width / fs(5))));
+  };
+  const heightWith = (lines) => Math.round(form.notes.y + (lines.length - 1) * fs(12) + fs(13) + creditH);
+  // #5714: below or beside the section there is only margin under the block; on it, a longer block must cover no hole and no box
+  const freeUnder = (h) => {
+    if (place !== "section" || h <= boxH) return true;
+    const u = { x: corner.x, y: corner.y + boxH, w: boxW, h: h - boxH };
+    return !room.marks.some(([x, y]) => x > u.x && x < u.x + u.w && y > u.y && y < u.y + u.h) && !reach.some((b) => b.x < u.x + u.w && u.x < b.x + b.w && b.y < u.y + u.h && u.y < b.y + b.h);
+  };
+  let count = cap > 0 ? LISTED : 0;
+  if (count && left.length > count && freeUnder(heightWith(notesOf(2 * LISTED)))) count = 2 * LISTED;
+  const listed = left.slice(0, count), notes = notesOf(count);
   if (form.kind === "strip") {
     const left = form.notes.y + Math.max(0, notes.length - 1) * fs(12) + fs(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * fs(15) + fs(8);
     const h = Math.round(Math.max(left, keyEnd) + creditH);
     if (place === "above") dy = h + 10 + bandT;
     form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
-  } else if (listed.length) form = { ...form, h: Math.max(form.h, Math.round(form.notes.y + (notes.length - 1) * fs(12) + fs(13) + creditH)) }; // #5714: a longer list than reckoned
+  } else if (listed.length) form = { ...form, h: Math.max(form.h, heightWith(notes)) }; // #5714: a longer list than reckoned
   const width = W + (aside ? form.w + 10 : 0) + bandL + bandR;
   const H = Math.max(dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0), home.y + form.h + 8);
   const clip = `sectionReport${uid}`;
