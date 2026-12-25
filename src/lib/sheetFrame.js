@@ -7,6 +7,7 @@ import { creditLines } from "./creditLine.js";
 
 export const FRAME_M = 28, FRAME_GAP = 14, FRAME_SIDE = 250, FRAME_STRIP = 210; // page px
 const PAD = 14, LINE = 15, INK = "#1a2028";
+const NOTE_ROOM = 8 * 14; // eight lines of the drawing's notes: what a column keeps free under the key
 
 // -> { page, drawing: { x, y, w, h }, box: { x, y, w, h }, strip }
 export function sheetFrameRects(format) {
@@ -19,7 +20,7 @@ export function sheetFrameRects(format) {
 
 // The box's items. figure: the sheet's name ("Drill plan {scale}"); key: the legend's rows; keyHeight: their height unwrapped; north, scale: whether
 // the drawing has them. -> [element]
-export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key = null, keyHeight = 0, north = true, scale = true }) {
+export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key = null, keyHeight = 0, notes = false, north = true, scale = true }) {
   const { box, strip } = sheetFrameRects(format);
   const column = strip ? Math.floor((box.w - 4 * PAD) / 3) : box.w - 2 * PAD; // a strip holds three columns: words, bar and arrow, key
   const x = box.x + PAD, text = (id, y, words, fontSize, more = {}) => ({ id, type: "text", x, y: Math.round(y), w: column, fontSize, text: words, ...more });
@@ -34,10 +35,15 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key =
   const mid = strip ? x + column + PAD : x; // the bar and arrow: under the figure's name in a column, the second column of a strip
   let y = strip ? box.y + PAD + 22 : box.y + PAD + 92;
   if (scale) { out.push({ id: "scale", type: "scale", x: Math.round(mid), y: Math.round(y), meters: 100 }); y += 58; }
-  if (north) { out.push({ id: "north", type: "north", x: Math.round(mid + column / 2 - 27), y: Math.round(y) }); y += 82; }
+  if (north) { out.push({ id: "north", type: "north", x: Math.round(strip && notes ? mid : mid + column / 2 - 27), y: Math.round(y) }); y += 82; }
   if (key?.length) {
-    const kx = strip ? x + 2 * (column + PAD) : x - 6, ky = strip ? box.y + PAD : y, room = (strip ? box.y + box.h - PAD : factsY - 8) - ky;
+    const kx = strip ? x + 2 * (column + PAD) : x - 6, ky = strip ? box.y + PAD : y, room = (strip ? box.y + box.h - PAD : factsY - 8 - (notes ? NOTE_ROOM : 0)) - ky;
     out.push({ id: `legend_${stamp}`, type: "legend", items: key, frameWidth: 1, frameColor: "#ffffff" /* the box is its frame */, x: Math.round(kx), y: Math.round(ky), w: strip ? column : column + 12, h: Math.round(Math.max(40, Math.min(keyHeight || room, room))) });
+  }
+  // the drawing's notes, in small print: under the key in a column; in a strip beside the arrow, under the bar
+  if (notes) {
+    const legend = out.find((e) => e.type === "legend");
+    out.push({ id: `sheetnotes_${stamp}`, type: "text", x: Math.round(strip ? mid + 62 : x), y: Math.round(strip ? box.y + PAD + 80 : legend ? legend.y + legend.h + 8 : y), w: strip ? column - 62 : column, fontSize: 10, text: "{plannotes}" });
   }
   return out;
 }

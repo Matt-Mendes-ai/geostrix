@@ -11,6 +11,7 @@ import { printPx, printPt, colors } from "../lib/theme.js"; // colors.planned: #
 import { isPlainUnit, toDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3382 — the element's chosen display unit (#3236)
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #2686 — the shape key's circle row
 import { across } from "../lib/metreUnits.js"; // TASKS.csv #5592
+import { holeVisibilityNow } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 
 import { layoutFontStack } from "../lib/layoutFonts.js"; // TASKS.csv #2144
 import { collarSpacing } from "../lib/planDots.js"; // TASKS.csv #3017 — the Maps plan's rule (#2989)
@@ -102,6 +103,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   const f = String(el.labelFilter || "").trim().toLowerCase();
   const toLabel = el.labels === "none" ? [] : [...g.holes, ...planned].filter((hh) => hh.inside && (!f || hh.id.toLowerCase().includes(f))).map((hh) => ({ id: hh.planned ? tr("{name} (planned)", { name: hh.id }) : labelText(hh.id), hole: hh.id, x: hh.ax, y: hh.ay })); // planned: #2259
   // the key's box (top left), which no hole label may run under (#2473)
+  const framed = el.framed === 2; // #5705 — the sheet's box holds the key and the notes: nothing of either over the map
   const keyRows = colouring.key.length + shapeKey.length + plannedKey.length; // #2686 — the shapes listed under the colours; #2259 — then the planned hole
   // TASKS.csv #3376 (review #3195) — the title and note wrap to min(45 % of the frame, 70 mm) (the note set a 503 px key in a 480 px frame,
   // over a hole and every easting label); the corner is chosen by the holes' traces as well as their collars, and when every corner still
@@ -115,7 +117,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
       h: (lines.length + keyRows) * row + 6 };
   };
   let keyBox = null;
-  if (keyRows) {
+  if (keyRows && !framed) {
     const pts = planPoints([...g.holes, ...planned]);
     // TASKS.csv #3864 — the key's bottom-right corner stops above the plan's own captions: the traces line and the room for the unlabelled-holes note (#3858), at the captions' size
     const capFont = Math.max(6, fontPx - 1), capLines = (traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length, method }) ? 1 : 0) + 1;
@@ -137,7 +139,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   // and the trace caption sit at the bottom right (DrillPlanElement), so the labels are placed again clear of them
   const noteOf = (lb) => { const ids = lb.missed.map((t) => toLabel.find((q) => q.id === t)?.hole || t); return ids.length ? `${ids.length} hole(s) without a label: ${ids.slice(0, 6).join(", ")}${ids.length > 6 ? `, +${ids.length - 6} more` : ""}` : ""; };
   let unlabelledNote = noteOf(labels);
-  if (unlabelledNote) {
+  if (unlabelledNote && !framed) {
     const gf = Math.max(6, fontPx - 1), row = (k) => g.h - GRID_INSET - k * (gf + 4), box = (text, k) => { const b = labelBackdrop(text, g.w - GRID_INSET, row(k), gf, "end"); return { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h }; };
     labels = placeLabels(toLabel, { ...placeOpts, avoid: [...labelAvoid, box(unlabelledNote, 1 + (caption ? 1 : 0)), ...(caption ? [box(caption, 1)] : [])] });
     unlabelledNote = noteOf(labels);
@@ -155,11 +157,31 @@ export function gridLabelPlace(t, axis, fontPx, w, h) {
   return t.px + 2 + width > w - GRID_INSET ? { x: t.px - 2, y: fontPx + GRID_INSET - 2, anchor: "end" } : { x: t.px + 2, y: fontPx + GRID_INSET - 2, anchor: "start" };
 }
 
+// TASKS.csv #5705 — the drawing of a plan element, kept per element: the page draws it and its box's notes read it
+const drawn = new WeakMap();
+export function planDrawingOf(el, collars, assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null) {
+  const deps = [collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, el.onlyChecked ? holeVisibilityNow() : null, tr("Planned hole")];
+  const kept = drawn.get(el);
+  if (kept && deps.every((v, i) => v === kept.deps[i])) return kept.d;
+  const d = drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, planTraces(collars, survey, desurveyMethod), desurveyMethod, displayUnits);
+  drawn.set(el, { deps, d });
+  return d;
+}
+// the notes a framed plan prints in its box (a plan saved before draws them on its map): the grid's spacing, how the traces were drawn, the holes left without a name
+export function planNotes(el, d) {
+  const grid = drillPlanGrid(el);
+  return [grid ? `Grid ${across(grid.spacing.toLocaleString("en-US"))}` : "", d.caption, d.unlabelledNote].filter(Boolean).join("\n");
+}
+// {plannotes}: the notes of the page's framed plan. ctx: the page's text context
+export function planNotesFor(ctx) {
+  const el = ctx?.els?.find((e) => e.type === "drillplan" && e.framed === 2);
+  return el ? planNotes(el, planDrawingOf(el, ctx.collars || [], ctx.assays || null, ctx.assayElements || null, ctx.plannedHoles || null, ctx.survey || null, ctx.desurveyMethod || null, ctx.displayUnits || null)) : "";
+}
+
 // gridCaption (#2301): what the grid's numbers are ('local mine grid', the CRS name), from the page
 export default function DrillPlanElement({ el, collars, gridCaption = "", assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null, mapLayers = null, boundaries = null /* #5247 */ }) { // plannedHoles: #2259; survey / desurveyMethod: #3367; displayUnits: #3382
   const FONT = layoutFontStack(el?.fontFamily); // TASKS.csv #2144 — the element's typeface (none: Exo 2)
-  const traces = useMemo(() => planTraces(collars, survey, desurveyMethod), [collars, survey, desurveyMethod]); // #3367 — kept per collars / survey / method
-  const d = useMemo(() => drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, traces, desurveyMethod, displayUnits), [el, collars, assays, assayElements, plannedHoles, traces, desurveyMethod, displayUnits]);
+  const d = useMemo(() => planDrawingOf(el, collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits), [el, collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits]); // traces: #3367
   const grid = useMemo(() => drillPlanGrid(el), [el]);
   // TASKS.csv #5247 — only a sheet that listed layers in its legend (el.layers, set by the Plan map sheet) draws them, and only those still visible: vector paths, one per class, under the grid and the holes
   const layerDrawing = useMemo(() => (el.layers && (mapLayers?.length || boundaries?.length) ? planLayerDrawing({ mapLayers, boundaries, ids: el.layers, el }) : []), [el.layers, el.w, el.h, el.scale, el.centre?.x, el.centre?.y, mapLayers, boundaries]);
@@ -191,19 +213,19 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
           const boxed = (key, text, x, y, anchor = "start") => { const b = labelBackdrop(text, x, y, gf, anchor); return <g key={key}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={x} y={y} textAnchor={anchor}>{text}</text></g>; };
           // TASKS.csv #3412 — the eastings the key hides along the top are labelled along the bottom edge, clear of the captions
           const hidden = hiddenEastings(grid.xs, keyBox, d.fontPx), hiddenPx = new Set(hidden.map((t) => t.px));
-          const capBoxes = [labelBackdrop(cap, d.w - GRID_INSET, d.h - GRID_INSET, gf, "end"), ...(d.caption ? [labelBackdrop(d.caption, d.w - GRID_INSET, d.h - GRID_INSET - (gf + 4), gf, "end")] : [])];
+          const capBoxes = el.framed === 2 ? [] : [labelBackdrop(cap, d.w - GRID_INSET, d.h - GRID_INSET, gf, "end"), ...(d.caption ? [labelBackdrop(d.caption, d.w - GRID_INSET, d.h - GRID_INSET - (gf + 4), gf, "end")] : [])];
           return <g fontSize={gf} fill="#55606e" fontFamily={FONT}>
             {grid.xs.filter((t) => !hiddenPx.has(t.px)).map((t) => { const p = gridLabelPlace(t, "x", gf, d.w, d.h); return boxed(`lx${t.px}`, t.label, p.x, p.y, p.anchor); })}
             {bottomEastings(hidden, { gf, w: d.w, h: d.h, inset: GRID_INSET, boxes: capBoxes }).map((p) => boxed(`lb${p.label}`, p.label, p.x, p.y, p.anchor))}
             {grid.ys.filter((t) => !(keyBox && keyBox.x < 2 + t.label.length * d.fontPx * 0.5 && t.px - d.fontPx < keyBox.y + keyBox.h && t.px > keyBox.y)).map((t) => { const p = gridLabelPlace(t, "y", gf, d.w, d.h); return boxed(`ly${t.px}`, t.label, p.x, p.y, p.anchor); })}{/* #2611 — not under the key; #3182 — inside the frame */}
-            {boxed("cap", cap, d.w - GRID_INSET, d.h - GRID_INSET, "end")}
+            {el.framed !== 2 && boxed("cap", cap, d.w - GRID_INSET, d.h - GRID_INSET, "end")}
           </g>;
         })()}
-        {d.unlabelledNote && (() => { /* TASKS.csv #3858 — the holes with no label, named on the sheet, above the captions */
+        {el.framed !== 2 && d.unlabelledNote && (() => { /* TASKS.csv #3858 — the holes with no label, named on the sheet, above the captions */
           const gf = Math.max(6, d.fontPx - 1), y = d.h - GRID_INSET - (grid ? gf + 4 : 0) - (d.caption ? gf + 4 : 0), b = labelBackdrop(d.unlabelledNote, d.w - GRID_INSET, y, gf, "end");
           return <g fontSize={gf} fill="#55606e" fontFamily={FONT}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={d.w - GRID_INSET} y={y} textAnchor="end">{d.unlabelledNote}</text></g>;
         })()}
-        {d.caption && (() => { /* TASKS.csv #3367 — how the traces were drawn, on the sheet: above the grid caption, or in its place */
+        {el.framed !== 2 && d.caption && (() => { /* TASKS.csv #3367 — how the traces were drawn, on the sheet: above the grid caption, or in its place */
           const gf = Math.max(6, d.fontPx - 1), y = d.h - GRID_INSET - (grid ? gf + 4 : 0), b = labelBackdrop(d.caption, d.w - GRID_INSET, y, gf, "end");
           return <g fontSize={gf} fill="#55606e" fontFamily={FONT}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={d.w - GRID_INSET} y={y} textAnchor="end">{d.caption}</text></g>;
         })()}

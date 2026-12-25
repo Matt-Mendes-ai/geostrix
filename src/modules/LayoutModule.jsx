@@ -41,7 +41,7 @@ import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, contin
 import { fitDrillPlan, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx"; // TASKS.csv #2473
-import DrillPlanElement, { drillPlanDrawing } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
+import DrillPlanElement, { drillPlanDrawing, planNotesFor /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
 import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
@@ -1017,8 +1017,9 @@ export default function LayoutModule() {
       const vis = holeVisibilityNow(), onlyChecked = hiddenIn(collars, vis) > 0, traces = planTraces(collars, survey, project?.desurveyMethod);
       const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */ };
       const first = planSheet(args), plan = first?.elements.find((e) => e.type === "drillplan");
-      const key = plan ? planKeyItems(drillPlanDrawing(plan, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits)) : [];
-      res = (key.length && planSheet({ ...args, legendItems: key })) || first;
+      const drawing = plan ? drillPlanDrawing(plan, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits) : null;
+      const key = drawing ? planKeyItems(drawing) : [];
+      res = (plan && planSheet({ ...args, ...(key.length ? { legendItems: key } : {}) })) || first;
       // TASKS.csv #5247 — the visible map layers and boundaries under the holes, each with its legend entries ahead of the holes' key; the legend's width sets the frame, so the layers the frame holds are listed again
       // for the frame it ends up with (twice at most: a key that narrows or widens it moves the edge a little)
       if (res && (visibleMapLayers(mapLayers).length || visibleBoundaries(boundaries).length)) {
@@ -1347,7 +1348,7 @@ export default function LayoutModule() {
   // TASKS.csv #1483 — a collar with no azimuth / dip of its own (Silvertip's) takes its shallowest survey station's, marked so
   useHoleVisibility(); // TASKS.csv #3605 — a plan that follows the checked holes redraws when they change
   const tableCollars = useMemo(() => collarsWithSurveyAttitude(collars, survey), [collars, survey]); // #1483 / #1771 / #2133 (lib/collarTable.js)
-  const textCtx = useMemo(() => ({ ...textContextFor(elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */ }), [elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey, mapLayers, boundaries]);
+  const textCtx = useMemo(() => withPlanNotes({ ...textContextFor(elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits), mapLayers, boundaries /* #5247 */, assays, assayElements /* #2473 — a drill plan coloured by grade */, surfaceSamples, surfaceElements, layers /* #1869 — the samples table; the holes without a collar */, plannedHoles /* #2259 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */ }), [elements, project, activePage, activePageIndex, layoutPages.length, tableCollars, credits, assays, assayElements, surfaceSamples, surfaceElements, layers, plannedHoles, survey, mapLayers, boundaries]);
 
   // "Each viewport and cross section need an option to assign a scale bar to it" — previously there
   // was only ever ONE scale-bar element on a page (onSyncScaleBar found-or-created the single
@@ -2883,7 +2884,7 @@ const LayoutPrintRoot = React.forwardRef(function LayoutPrintRoot({ pages, proje
             {/* TASKS.csv #3656 — an element far past the sheet made the print engine shrink EVERY page to fit its width (74.4 % when one reached x 1509 px): the page's elements sit in a box of its own size that clips, which the engine honours, where overflow:hidden on the page itself it does not (measured in Electron's printToPDF) */}
             {/* TASKS.csv #3703 — the clip alone held only on the LAST page: an element past the right edge of any page with another page after it still shrank every page (by sheet width / its left edge + 1 px). contain: strict on the box stops it on every page (measured); an element wholly outside the sheet, which could not print anyway, is not laid out at all */}
             <div className="ge-print-clip" style={{ position: "absolute", inset: 0, overflow: "hidden", contain: "strict" }}>
-            {withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, pagePx(f))).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={{ ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, mapLayers, boundaries /* #5247 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ }} />)}
+            {withLiveScaleBars(pg.elements).filter((el) => !whollyOffSheet(el, pagePx(f))).map((el) => <LayoutElement key={el.id} el={el} selected={false} multiSelected={false} print onDown={() => {}} ctx={withPlanNotes({ ...textContextFor(pg.elements || [], project, pg, i + pageOffset, pageTotal ?? pages.length, collars, credits), assays, assayElements, surfaceSamples, surfaceElements, layers /* #1869 */, plannedHoles /* #2259 */, mapLayers, boundaries /* #5247 */, survey, desurveyMethod: project?.desurveyMethod /* #3367 */, displayUnits: project?.displayUnits /* #3382 */, azimuthNorth: project?.azimuthNorth /* #4299 */, continuedOn: (t, r) => { const j = continuationPageIndex(pages, i, t, r); return j == null ? null : j + pageOffset + 1; } /* #2718 */ })} />)}
             </div>
           </div>
         );
@@ -2917,7 +2918,7 @@ function Handles({ which, onStart, at = {} }) {
 
 
 // TASKS.csv #909 — the dynamic-text context of a page, and the fill
-const PLACEHOLDER = /\{(project|date|page|pages|pagename|scale|crs|credits|north|convergence)\}/g; // credits: TASKS.csv #949; north / convergence: #2712
+const PLACEHOLDER = /\{(project|date|page|pages|pagename|scale|crs|credits|north|convergence|plannotes)\}/g; // plannotes: #5705, a framed plan's notes // credits: TASKS.csv #949; north / convergence: #2712
 // TASKS.csv #947 — a map frame with a UTM grid never said which datum and zone: {crs} and the grid's caption print it
 // TASKS.csv #2300 (review #2174) — with the CRS not set, project.epsg is a placeholder (BC UTM 9N): the title block and grid caption named it on a
 // WA mine grid. Only a chosen CRS is named.
@@ -2928,6 +2929,8 @@ function crsText(epsg, crsSet = true, gridName = null) {
   const name = crsName(epsg);
   return name ? `${name} (EPSG:${epsg})` : `EPSG:${epsg}`;
 }
+// TASKS.csv #5705 — {plannotes} is worked out only where a text asks for it
+const withPlanNotes = (ctx) => Object.defineProperty(ctx, "plannotes", { enumerable: true, get: () => planNotesFor(ctx) });
 function textContextFor(els, project, page, index, count, collars = null, credits = "") {
   const today = new Date(), p2 = (v) => String(v).padStart(2, "0"); // #1489 — ISO: '11/2/2026' read as 11 February to many readers
   // gridCaption (#2301): what a drill plan's grid numbers are

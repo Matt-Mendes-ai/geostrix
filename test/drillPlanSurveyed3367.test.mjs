@@ -54,9 +54,9 @@ test("the sheet's caption says how the traces were drawn", () => {
 
 test("wiring: the element draws a path as a polyline and prints the caption; Layout passes the survey on both render paths and fits along it", () => {
   const e = readFileSync(new URL("../src/components/DrillPlanElement.jsx", import.meta.url), "utf8");
-  assert.match(e, /const traces = useMemo\(\(\) => planTraces\(collars, survey, desurveyMethod\)/);
+  assert.match(e, /drillPlanDrawing\(el, collars, assays, assayElements, plannedHoles, planTraces\(collars, survey, desurveyMethod\), desurveyMethod, displayUnits\)/);
   assert.match(e, /hh\.path \/\* #3367 — along the survey \*\/\r?\n\s*\? <polyline/);
-  assert.match(e, /\{d\.caption && \(\(\) => \{/);
+  assert.match(e, /\{el\.framed !== 2 && d\.caption && \(\(\) => \{/);
   const l = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.match(l, /survey=\{ctx\?\.survey \|\| null\} desurveyMethod=\{ctx\?\.desurveyMethod \|\| null\}/);
   assert.match(l, /<LayoutPrintRoot ref=\{printRootRef\} plannedHoles=\{plannedHoles\} \/\* #2259 \*\/ survey=\{survey\}/);

@@ -106,8 +106,8 @@ const planSettings = (onlyChecked, layers) => ({ ...(onlyChecked ? { onlyChecked
 function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers }) {
   const { drawing } = sheetFrameRects(format), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
   if (!fit) return null;
-  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...planSettings(onlyChecked, layers) };
-  const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
+  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...planSettings(onlyChecked, layers) };
+  const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", notes: true, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
   return { elements: tieStarterFurniture([box, plan, ...items], plan) };
 }
 
