@@ -468,7 +468,7 @@ export function StoreProvider({ children }) {
     // TASKS.csv #1761 (review #1645, Copley) — with a terrain loaded a new raster drapes on it unless the caller says otherwise (a
     // depth slice or a grid at its own elevation passes drapeMode: "flat"); it came in flat at the collar elevation, the ground through it
     // TASKS.csv #4176 — flat only because no terrain is loaded yet (the caller chose nothing): drapeAuto, so a terrain added later drapes it (addTerrain)
-    setRasters((p) => [...p, { opacity: 0.85, visible: true, drapeMode: terrainRef.current ? "terrain" : "flat", ...(!terrainRef.current && raster?.drapeMode == null ? { drapeAuto: true } : {}), ...raster, id }]);
+    setRasters((p) => [...p, { opacity: raster?.scene || /^(Sentinel-2|NAIP)\b/.test(String(raster?.name || "")) ? 0.6 /* #5706: a satellite picture (fetchAreas.isSatelliteRaster) leaves the drilling under it visible */ : 0.85, visible: true, drapeMode: terrainRef.current ? "terrain" : "flat", ...(!terrainRef.current && raster?.drapeMode == null ? { drapeAuto: true } : {}), ...raster, id }]);
     return id;
   }, []);
   const updateRaster = useCallback((id, patch, { derived = false } = {}) => setRasters((p) => { const next = p.map((r) => { if (r.id !== id) return r; const n = { ...r, ...patch }; if ("drapeMode" in patch || "elevation" in patch) delete n.drapeAuto; return n; }); if (derived) derivedFrom.current.set(next, p); return next; }), []); // #4176 — a user's own drape / elevation is kept

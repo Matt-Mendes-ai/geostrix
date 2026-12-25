@@ -120,6 +120,7 @@ const LayerStyleModal = retryLazy(() => import("../components/LayerStyleModal.js
 const SolidToolsModal = retryLazy(() => import("../components/SolidToolsModal.jsx")); // TASKS.csv #1950 / #1951 — clip a solid by a surface, combine two solids
 import { stackPartSetter } from "../lib/stratStack.js"; // TASKS.csv #4025
 import { cleanTrend, trendBasis, trendScales, describeTrend } from "../lib/trend.js"; // TASKS.csv #650; trendRatioText: #2423
+import { setViewBackground, withFlatBackground, liftSurfacesOnDark } from "../lib/viewer/viewBackdrop.js"; // TASKS.csv #5706
 import { colors, viewBgOf } from "../lib/theme.js"; // TASKS.csv #700 — the trend preview's UI colours; viewBgOf: #3966
 import { mergeSurfaceStyle, applySurfaceStyle, surfaceBaseLook } from "../lib/surfaceStyle.js"; // TASKS.csv #636
 const BoundaryInterceptsModal = lazyModal(() => import("../components/BoundaryInterceptsModal.jsx"));  // TASKS.csv #301
@@ -236,6 +237,8 @@ import { PROTO_SPHERE_8, POINT_PROTO } from "../lib/viewer/protos.js"; // TASKS.
 import { assayShapeFor, assayProto, placeAssayMarker } from "../lib/viewer/assayShape.js"; // TASKS.csv #2932
 import { assayRange } from "../lib/viewer/assayRanges.js"; // TASKS.csv #3055
 import { makeAssayBatcher } from "../lib/viewer/assayBatcher.js"; // TASKS.csv #3055
+import { markOverTube, overSpec } from "../lib/viewer/overTube.js"; // TASKS.csv #5715
+import { rampWhileSingle, ownStyle, noteShown } from "../lib/gradeRamp.js"; // TASKS.csv #5706
 import { syncAssayElements, setAssayLod, assayLodTick } from "../lib/viewer/assayKeep.js"; // TASKS.csv #3117; LOD: #3144
 import { logLodTick } from "./viewer/logLod.js"; // TASKS.csv #2802
 import { sampleRuns, runSize, typicalSampleM } from "../lib/viewer/assayLod.js"; // TASKS.csv #3144
@@ -692,7 +695,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // comes from the first break whose max it's <= rather than the element's flat single color; null/empty
   // means "not recategorized", the plain single-color behavior). Same save/restore/theme-capture
   // treatment as legendOverride/numericRange right above — view-display state, not raw project data.
-  const [assayStyle, setAssayStyle] = useState({});
+  const [assayStyleOwn, setAssayStyle] = useState({}); // as stored; assayStyle below is what the view shows
+  const assayStyle = useMemo(() => { noteShown(assayDisplayElements.length); return rampWhileSingle(assayStyleOwn, assayDisplayElements); }, [assayStyleOwn, assayDisplayElements]); // #5706
   // TASKS.csv #1695 — which assay rows feed the ASSAYS markers: "lab" (default), "pxrf" or "both"; saved with the view / a theme.
   const [assaySource, setAssaySource] = useState("lab");
   const hasPxrf = useMemo(() => assays.some(isPxrfRow), [assays]);
@@ -716,7 +720,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     return (c.by[symbol] = r && { ...r, unit: assayElements.find((e) => e.symbol === symbol)?.unit }); // unit: a major component's round classes, #2935
   }, [assays, assayElements, assaySource]);
   // TASKS.csv #3879 — old pick-order hues are re-seeded from the element's hue (lib/assayHueRepair.js)
-  useEffect(() => { setAssayStyle((p) => repairSeededHues(p, assayElements, assayRangeFor)); }, [assayStyle, assayElements, assayRangeFor]);
+  useEffect(() => { setAssayStyle((p) => repairSeededHues(p, assayElements, assayRangeFor)); }, [assayStyleOwn, assayElements, assayRangeFor]);
   // TASKS.csv #437 — the hover tooltip is written straight to its DOM node instead of React state:
   // setTooltip({x, y, text}) ran on every pointermove over an interval and re-rendered this whole
   // 10k-line component (133 useState) each time. Same signature as before, so every caller is unchanged.
@@ -1662,7 +1666,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       customVisible,
       assayVisible,
       assayDisplayElements,
-      assayStyle, assaySource, // assaySource: #1695
+      assayStyle: assayStyleOwn, assaySource, // assaySource: #1695
       gridConfig,
       bgColor,
       holeLabelMode,
@@ -1675,7 +1679,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     };
     setViewerUiState(ui);
     if (baselineFor.current !== hydratedFor) { baselineFor.current = hydratedFor; markViewerUiBaseline?.(ui, hydratedFor); } // #1656 — this project's own styling
-  }, [hydratedFor, viewerUiStateSeq, hl.highlighted, hl.dimOthers /* #4319 */, layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, setViewerUiState, markViewerUiBaseline, modelArea, holeFilter, savedCamera, fenceArea]);
+  }, [hydratedFor, viewerUiStateSeq, hl.highlighted, hl.dimOthers /* #4319 */, layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyleOwn, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, setViewerUiState, markViewerUiBaseline, modelArea, holeFilter, savedCamera, fenceArea]);
 
   // Applies bgColor to the live three.js scene whenever it changes — separate from the push-to-store
   // effect above since this one needs sceneRef.current (set up in the big scene-setup effect further
@@ -1684,10 +1688,12 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const bgColorRef = useRef(bgColor);
   bgColorRef.current = bgColor;
   useEffect(() => {
-    if (sceneRef.current) sceneRef.current.background = new THREE.Color(bgColor);
+    if (sceneRef.current) setViewBackground(sceneRef.current, bgColor, decideLight()); // #5706
     if (collarMaterialRef.current) collarMaterialRef.current.color.setHex(collarColorFor(bgColor));
+    for (const c of layerGroupsRef.current?.holes?.children || []) if (c.userData.batchMembers) syncBatchedInstances(c); // #5706: batched collars keep their own copy of the colour
     lastActivityRef.current = Date.now(); // #441 wake the render loop
   }, [bgColor]);
+  useEffect(() => { liftSurfacesOnDark(Object.values(implicitMeshesRef.current), bgColor); lastActivityRef.current = Date.now(); }, [bgColor, implicitSurfaces]); // #5706
   // TASKS.csv #1504 — holes coloured by a collar field (lib/viewer/holeColours.js): a pass over the built litho group, after each rebuild
   useEffect(() => {
     const g = layerGroupsRef.current?.holes; // #2319
@@ -1718,7 +1724,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     const groups = [
       // TASKS.csv #3296 — the codes in one order with the inspector: the project's set order (#3130) first, then by count (the cut keeps the commonest)
       ...viewCodeOrder(categoryLegendGroups({ keys: CATEGORY_LAYER_KEYS, layers, layerVisible, styles: layerStyles, hidden: categoryFilter, visibleHoles, singleColor, labelFor: effectiveLabel, colorFor: effectiveColor, placed: new Set(collars.map((c) => String(c.hole_id))) }), projectCodeOrders(layoutPages, null, null, null)), // #1813
-      ...assayLegendGroups({ withNote: true /* #3588 (2) */, bars: !!layerStyles.assay?.bars /* #3943 */, assays, assayElements, assayVisible: assayVisible && collars.length > 0 /* #1813 */, assayDisplayElements, assayStyle, displayUnits: project?.displayUnits /* #3236 */ }),
+      ...assayLegendGroups({ withNote: true /* #3588 (2) */, widthNote: true, bars: !!layerStyles.assay?.bars /* #3943 */, assays, assayElements, assayVisible: assayVisible && collars.length > 0 /* #1813 */, assayDisplayElements, assayStyle, displayUnits: project?.displayUnits /* #3236 */ }),
       ...voxelLegendGroups(voxelModels), ...rasterLegendGroups(rasters), ...scoreRasterLegendGroups(rasters) /* #2670 — score maps */, // #1236
       ...importedSurfaceLegendGroups(implicitSurfaces, (id) => surfaceHex(implicitMeshesRef.current[id])), // #3762
       ...numericLayerLegendGroups({ layers, layerVisible, isRowVisible, colorOf: numericLayerColor, symbology: numericSymbology, clips: numericClip }), // #1398 — the RQD / recovery / SG / mag susc ramps
@@ -1972,7 +1978,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // ---------- three.js init ----------
   useEffect(() => {
     const mount = mountRef.current;
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(DEFAULT_BG_COLOR); sceneRef.current = scene;
+    const scene = new THREE.Scene(); setViewBackground(scene, DEFAULT_BG_COLOR, decideLight()); sceneRef.current = scene;
     // Far plane bumped alongside the zoom max below — a camera can't see past its far plane, so
     // raising how far out the wheel can zoom is pointless without raising this too.
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000000); cameraRef.current = camera;
@@ -2081,8 +2087,9 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // updateCamera(): one Vector3 copy per camera move). No shadow maps or AO: a per-frame cost on the target hardware.
     // TASKS.csv #376 — x PI: three r160's physical light units with Lambert's 1/PI lit a surface at most 0.41 of its colour (grade
     // classes far darker than designed). 0.35 + 0.65 (x PI) keeps #308's range and tops out at exactly 1.0: nothing clips.
-    scene.add(new THREE.AmbientLight(0xffffff, 0.35 * Math.PI));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.65 * Math.PI); dl.position.set(200, 400, 200); scene.add(dl);
+    // TASKS.csv #5706 — light from above and a warmer, darker one from below (light drawing keeps the flat ambient): the two still top out at 1.0
+    scene.add(light ? new THREE.AmbientLight(0xffffff, 0.35 * Math.PI) : new THREE.HemisphereLight(0xffffff, 0x9a948a, 0.45 * Math.PI));
+    const dl = new THREE.DirectionalLight(0xffffff, (light ? 0.65 : 0.55) * Math.PI); dl.position.set(200, 400, 200); scene.add(dl);
     headlightRef.current = dl;
     // The grid is built by its own effect below (gridGroupRef), from gridConfig.
     // TASKS.csv #311 — kept in a ref, shown by gridConfig.axes (default off; see axisLinesRef).
@@ -2626,14 +2633,14 @@ ${describeTrend(t)}` };
     const cs = camState.current;
     return {
       ...objectVisibilityBundle(themeObjRef.current), // #1535
-      layerVisible, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource /* #1695 */,
+      layerVisible, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle: assayStyleOwn, assaySource /* #1695 */,
       categoryFilter: Object.fromEntries(Object.entries(categoryFilter).map(([k, v]) => [k, Array.from(v)])),
       gridConfig,
       bgColor, holeLabelMode, figureOverlay, layerStyles, // TASKS.csv #1288 — these used to stay whatever was live
       ...surfaceVisibilityBundle(),
       camState: { theta: cs.theta, phi: cs.phi, radius: cs.radius, target: { x: cs.target.x, y: cs.target.y, z: cs.target.z } },
     };
-  }, [layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, surfaceVisibilityBundle]);
+  }, [layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyleOwn, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, surfaceVisibilityBundle]);
 
   // TASKS.csv #202 — root-cause fix. currentViewBundle() above reads local component state
   // (layerVisible, etc), which is fine for a NORMAL user action (Save theme) but turned out to be
@@ -2837,7 +2844,7 @@ ${describeTrend(t)}` };
         for (const lg of [gs.sample_labels, gs.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]) if (lg?.visible && lg.children.length) { fitScreenLabels(lg, renderCamera, outH, LABEL_PX); declutterHoleLabels(lg, renderCamera, outW, outH, LABEL_PX, undefined, { force: true /* #4227: it waited for a still camera, so it never ran here */, against: lg === sectionLinesGroupRef.current?.userData.labels ? hl : null }); } // #4267 — thinned for the capture, not the live zoom
         fitContourLabels(boundaryGroupRef.current, renderCamera, outW, outH, false, LABEL_PX); // #1466 — sized for the capture; the live declutter kept
         // TASKS.csv #1770 — a drill plan labels every hole: the live view's declutter (#1294) must not hide one in the capture
-        labelsOverlapping = withEveryLabel(hl, renderCamera, outW, outH, () => renderWithLabelsUnclipped(renderer, renderCamera, sliceLabelGroups(), slicePlanesRef.current /* #453: the figure shows the slice you see; #4262: its labels whole */, () => withMarkerViewport(outH, () => renderer.render(scene, renderCamera)) /* #3855 */), LABEL_PX); // outW x outH: the frame fitScreenLabels sized the labels against
+        labelsOverlapping = withEveryLabel(hl, renderCamera, outW, outH, () => renderWithLabelsUnclipped(renderer, renderCamera, sliceLabelGroups(), slicePlanesRef.current /* #453: the figure shows the slice you see; #4262: its labels whole */, () => withMarkerViewport(outH, () => withFlatBackground(scene, bgColorRef.current, () => renderer.render(scene, renderCamera))) /* #3855; #5706 */), LABEL_PX); // outW x outH: the frame fitScreenLabels sized the labels against
       }, outW, outH, captureLongPx(req.elementW, req.elementH, CAPTURE_LONG_PX, req.dpi || undefined)); // #906 — at the frame's aspect; #1479: 300 dpi of the frame; #2303: the request's dpi
       encoded = shot.encoded; shotW = shot.width; shotH = shot.height;
     } catch (err) { symbolsBack?.(); applyTheme(liveViewBeforeRender); resolveViewportRender({ requestId: req.requestId, error: err.message }); return; }
@@ -3937,7 +3944,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   const sameInputs = (a, b) => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
   const clearGroup = (g) => { if (!g) return; while (g.children.length) { const c = g.children.pop(); if (!c.geometry?.userData?.sharedProto) c.geometry?.dispose?.(); c.material?.map?.dispose?.(); c.material?.dispose?.(); c.dispose?.(); } };
   const assayInputs = [assays, assayDisplayElements, assayStyle, assayElements, assayVisible, collars, assaySource, layerStyles.assay]; // assaySource: #1695; layerStyles.assay: #3943 bars
-  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, custom: { layers: customLayers, visible: customVisible, styles: layerStyles }, onLegend: setCustomBarLegend, holdRef: traceBarsRef }); // TASKS.csv #3943 / #4008 / #4196
+  useTraceBars({ groupsRef: layerGroupsRef, tracesRef, tracesSeq, mnlgy: layers.mnlgy, mnlgyStyle: layerStyles.mnlgy, mnlgyOn: layerVisible.mnlgy, mnlgyColour: (id, i) => mineralBarColour(id, i, (v) => effectiveColor("mnlgy", v)), assays, assaySyms: assayDisplayElements, assayStyle: layerStyles.assay, assayClasses: assayStyle /* #5719 */, assayOn: assayVisible, assayShown: (a) => !isMarkedQcRow(a) && assayRowShown(a), assayElements, custom: { layers: customLayers, visible: customVisible, styles: layerStyles }, onLegend: setCustomBarLegend, holdRef: traceBarsRef }); // TASKS.csv #3943 / #4008 / #4196
   const assayBuiltRef = useRef(null);
   const assayKeptRef = useRef(new Map()); // #3117 — each element's markers, kept while its inputs are the same
   const buildAssaySpheres = () => {
@@ -3977,7 +3984,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     }
     assayKeptRef.current.lodSampleM = typicalSampleM(assays); // #3144
     syncAssayElements(g, assayKeptRef.current, specs, (sym, into) => {
-      const { hue: idx, offX, offZ } = specs.find((x) => x.sym === sym), style = assayStyle[sym], batcher = makeAssayBatcher(); // #3055; hue: #3879 — the colour's index (the element's own), idx stays the offset's
+      const { hue: idx, offX, offZ } = specs.find((x) => x.sym === sym), style = assayStyle[sym], batcher = makeAssayBatcher({ minBatch: 1 }); // #5715: every marker in a batch; #3055; hue: #3879 — the colour's index (the element's own), idx stays the offset's
       collars.forEach((c) => {
         const rows = holesOf().get(c.hole_id), pts = rows && traceOf.get(c.hole_id);
         if (!pts?.length) return; // a hole without a trace: before the lookup (#1981)
@@ -4000,6 +4007,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     });
     setAssayLod(g, assayKeptRef.current, g.userData.lodOn); // #3144 — new elements too
     applyHoleVisibilityRef.current?.(); // #3253 — an element switched on: its markers in the checked holes only
+    markOverTube(g, n === 1 ? overSpec(assayStyle[assayDisplayElements[0]], ranges[assayDisplayElements[0]]) : null); // #5715 — clear of the interval tubes
     if (errors.length) setNotices((pv) => [...pv, assayMarkersFailed(errors)]);
   };
   const buildAssaySpheresRef = useRef(buildAssaySpheres);
@@ -6432,7 +6440,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             <EmptyViewerBody mode={mode} />{/* #1448 */}
           </StartScreen>
         )}
-        <div className="gs-view-tools" style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 6 }}>
+        <div className="ge-view-strip gs-view-tools" style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 2 }}>{/* #5706 — one strip, not loose boxes */}
           <button data-btn-own="" onClick={() => setShowLocator((v) => !v)} title={tr("Toggle locator map (shows your project's real-world location)")} style={{ ...iconBtn, ...(showLocator ? { background: "var(--color-divider)", borderColor: "var(--color-selected-border)" } : {}) }}><MapIcon size={14} /></button>
           <button data-btn-own="" onClick={() => { setRebuildSeq((n) => n + 1); setNotices((p) => [...p, notice("View refreshed — geometry rebuilt from current data")]); }} title={tr("Refresh view (force full geometry rebuild)")} style={iconBtn}><RefreshCw size={14} /></button>
           <button data-btn-own="" onClick={resetView} title={tr("Reset orientation")} style={iconBtn}><RotateCcw size={14} /></button>
@@ -6459,7 +6467,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {meshSelect.bar}{/* TASKS.csv #3991 */}
         {identify.on && <Suspense fallback={null}><IdentifyPanel result={identify.result} onShow={identify.show} onClose={identify.stop} onZoom={(pt) => zoomToPoint(pt)} onStripLog={setStripLogHoleId} onHighlight={(h) => hl.highlight(h, true) /* #4319 */} /></Suspense>}
         {guided && (mode === "view" || mode === "modelling") && <Suspense fallback={null}><GuidedTool tool={guided} setTool={setGuided} api={guidedApi} /></Suspense>}{/* TASKS.csv #3908; #4035: 3D Modelling too */}
-        <div className="gs-view-tools" style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 6 }}>{/* #1300 — 8 px below the compass card */}
+        <div className="ge-view-strip gs-view-tools" style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 2 }}>{/* #1300 — 8 px below the compass card */}
           {drawTool && !flatMapOn && <button data-btn-own="" onClick={goFlatMap} style={miniBtn} title={tr("Clicks land on the ground under the cursor.")}>{tr("Flat map")}</button>}{/* TASKS.csv #4262 */}
           <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "t"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Top view, north up (T). B: bottom; N, S, E, W: level")}>{tr("Top")}</button>{/* #1200 — north up, as a map */}
           <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "b"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Bottom view (B)")}>{tr("Bottom")}</button>
@@ -6790,7 +6798,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           defaultColor={ASSAY_ELEMENT_COLORS[assayHueIndex(assayStyleModalSymbol, assayElements) % ASSAY_ELEMENT_COLORS.length]}
           range={assayRangeFor(assayStyleModalSymbol) || { min: 0, max: 0 }}
           style={assayStyle[assayStyleModalSymbol] || null}
-          onChange={(next) => setAssayStyle((p) => ({ ...p, [assayStyleModalSymbol]: next }))}
+          onChange={(next) => setAssayStyle((p) => ({ ...p, [assayStyleModalSymbol]: ownStyle(next) }))}
           onClose={() => setAssayStyleModalSymbol(null)}
         />
       )}

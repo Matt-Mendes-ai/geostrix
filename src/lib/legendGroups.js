@@ -3,6 +3,7 @@
 // categorical layers (minus hidden categories / holes, with the user's label and colour overrides), assay grade
 // classes, and block models (classes as swatches, continuous models as a ramp from lib/legendScale.js).
 // Pure: callers pass their state (live viewer state, or a saved theme).
+import { isLight } from "./viewer/lightDrawing.js";
 import { SYMBOLS, FAMILIES, familyFor, projectSymbolChoices, symbolSvg, typeKey } from "./structureSymbols.js"; // TASKS.csv #3066
 import { lineScaleOf } from "./structureSymbols.js"; // TASKS.csv #3091
 import { fieldRamp, fieldRampLegend } from "./customColour.js"; // TASKS.csv #3941
@@ -128,12 +129,17 @@ export function assayShownUnit(assays, sym, stored, displayUnits = null) {
 
 // Assay grade classes are discrete swatches (one per class, with its range); an element with no classes gets one swatch
 // saying size shows grade.
-export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false }) { // withNote: #3588 (2) // displayUnits: TASKS.csv #3236 - project.displayUnits
+export const BAR_SCALE_GREY = "#6b7280"; // a bar scale row whose bars take their class colours
+export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false, widthNote = false }) // widthNote: a view that draws the wider markers (#5715)
+ { // withNote: #3588 (2) // displayUnits: TASKS.csv #3236 - project.displayUnits
   if (!assayVisible || !assayDisplayElements.length || !(assays || []).length) return [];
   const unitOf = Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]));
   if (bars) { // TASKS.csv #3943 — the bars' scale, in the classes' unit (#5679)
     const s = assayBarScale(assays, assayDisplayElements, unitOf).map((x) => { const u = assayShownUnit(assays, x.id, unitOf[x.id], displayUnits); return { ...x, full: u.conv(x.full), unit: u.unit }; });
-    return s.length ? [barLegendGroup("assay_bars", "Assay bars", s, (id) => assayHue(id, assayElements))] : [];
+    // TASKS.csv #5719 — bars of an element with classes are in the classes' colours, as the holes: its classes are keyed, and the bar scale in grey
+    const classed = assayDisplayElements.filter((x) => assayStyle[x]?.breaks?.length);
+    const keyed = classed.length ? assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements: classed, assayStyle, displayUnits }) : [];
+    return s.length ? [...keyed, barLegendGroup("assay_bars", "Assay bars", s, (id) => (classed.includes(id) ? BAR_SCALE_GREY : assayHue(id, assayElements)))] : [];
   }
   const groups = assayDisplayElements.map((sym, idx) => {
     const style = assayStyle[sym];
@@ -148,7 +154,8 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
       })
       : [[`${sym} (size = grade)`, assayColorFor(0, assayHueIndex(sym, assayElements), style)]]; // #3056; #3879 — the element's own hue, not its place among those shown — not "sphere": assays can be drawn along the hole (#2932)
     if (style?.minCutoff != null && Number.isFinite(style.minCutoff)) items.push([`below ${fmt(style.minCutoff)} ${unit} hidden`, "transparent"]);
-    return { key: `assay_${sym}`, label: `${sym} (${unit})`, items, grade: !!style?.breaks?.length, alwaysHead: true }; // grade: #1534 — classes low to high; alwaysHead: #2370, a one-element key named
+    const wide = widthNote && style?.wide && assayDisplayElements.length === 1 && !isLight();
+    return { key: `assay_${sym}`, label: `${sym} (${unit})${wide ? ` · ${tr("width = grade")}` : ""}`, items, grade: !!style?.breaks?.length, alwaysHead: true }; // grade: #1534 — classes low to high; alwaysHead: #2370, a one-element key named
   });
   // TASKS.csv #3588 (2) (Fireweed rehearsal) — a blank interval and an unsampled hole are a bare grey trace and nothing said so. Its own group (one swatch), after the
   // elements' and never one of their classes, so the class logic (#1534 / #3306: grade groups read low to high and are cut to their ends) is untouched.

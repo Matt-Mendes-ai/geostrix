@@ -15,7 +15,7 @@ export function repairSeededHues(assayStyle, assayElements, rangeFor) {
     if (breaks.every((b) => b.seedBase === base)) continue; // already from this element's colour
     const range = rangeFor ? rangeFor(sym) : null;
     if (!range) continue;
-    const fresh = seedBreaks(range, base);
+    const fresh = seedBreaks(range, base).map(({ ramp, ...b }) => b); // #5706: a saved project keeps one hue per element
     if (!fresh.length) continue;
     (next || (next = { ...assayStyle }))[sym] = { ...st, breaks: fresh };
   }

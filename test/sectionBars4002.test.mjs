@@ -53,7 +53,7 @@ test("#4002 wiring: the payload sends the bars, SectionSVG draws the mineral lan
   assert.match(pay, /chosen: layerStyles\?\.mnlgy\?\.bars/);
   assert.match(pay, /on: !!layerStyles\?\.assay\?\.bars/);
   assert.match(pay, /mineralBars: barSets\.mineralBars, barKeyRows: barSets\.keyRows/);
-  assert.match(pay, /barSets\.assayLanes \? \[\]/); // the grade classes are not keyed for bars in the elements' hues
+  assert.match(pay, /barSets\.assayLanes \? assayDisplayElements\.filter/); // bars take the class colours (#5719): the classed elements are keyed
   // a new section and a reopened one both pass them on (each picks the payload's fields by name), and a reopen reads the bars chosen now
   const vm = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
   assert.equal(vm.match(/scatterCounts, mineralBars, barKeyRows \/\* #4002 \*\/ \} = await buildSectionPayload\(/g)?.length, 2);

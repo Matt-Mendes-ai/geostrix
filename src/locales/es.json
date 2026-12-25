@@ -1888,12 +1888,10 @@
   "Automatic: spheres, or along the hole above {n} samples": "Automática: esferas, o a lo largo del sondaje con más de {n} muestras",
   "Along the hole": "A lo largo del sondaje",
   "Marker opacity": "Opacidad del marcador",
-  "Multiplies the value-scaled marker size (1 = default). Every marker for this element scales by this factor, keeping the same 'bigger = higher grade' relationship.": "Multiplica el tamaño del marcador escalado por el valor (1 = por defecto). Todos los marcadores de este elemento se escalan por este factor, manteniendo la relación «más grande = mayor ley».",
   "Size": "Tamaño",
   "Samples below this grade aren't drawn at all — declutters low/background values.": "Las muestras con menos de esta ley no se dibujan — despeja los valores bajos/de fondo.",
   "Ignore below": "Ignorar bajo",
   "Recategorize: instead of one flat colour, split this element into grade classes, each with its own colour — like a graduated/categorized legend.": "Recategorizar: en vez de un color plano, divide este elemento en clases de ley, cada una con su color — como una leyenda graduada/categorizada.",
-  "Grade classes (recategorize)": "Clases de ley (recategorizar)",
   "Add classes": "Agregar clases",
   "Class {v} colour": "Color de la clase {v}",
   "Label": "Etiqueta",
@@ -11059,7 +11057,6 @@
   "Default classes: the 50th, 90th and 97.5th percentiles of all {n} values.": "Clases por defecto: los percentiles 50, 90 y 97,5 de los {n} valores.",
   "Round every class limit to two significant figures": "Redondear cada límite de clase a dos cifras significativas",
   "Round the limits": "Redondear los límites",
-  "Cut-off to add as a class limit": "Ley de corte a añadir como límite de clase",
   "Split the class holding this grade there, so the economic cut-off is a class limit": "Divide allí la clase que contiene esta ley, para que la ley de corte económica sea un límite de clase",
   "Add as a class limit": "Añadir como límite de clase",
   "The RL the lines of this layer are drawn at while there is no terrain to drape them on": "La cota a la que se dibujan las líneas de esta capa mientras no haya terreno sobre el que proyectarlas",
@@ -17675,5 +17672,11 @@
   "Boundary": "Límite",
   "From the drawn surface, not the blocks.": "De la superficie dibujada, no de los bloques.",
   "From the blocks in range; it was the drawn surface's before.": "De los bloques en el rango; antes era el de la superficie dibujada.",
-  "As counted when made: the block model has changed or is gone.": "Tal como se contó al crearla: el modelo de bloques cambió o ya no está."
+  "As counted when made: the block model has changed or is gone.": "Tal como se contó al crearla: el modelo de bloques cambió o ya no está.",
+  "Multiplies the value-scaled marker size (1 = default). Every marker scales by this factor, keeping the same 'bigger = higher grade' relationship.": "Multiplica el tamaño del marcador escalado por el valor (1 = por defecto). Todos los marcadores de este elemento se escalan por este factor, manteniendo la relación «más grande = mayor ley».",
+  "Grade classes": "Clases de ley",
+  "Cut-off to add": "Ley de corte que añadir",
+  "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Con un solo elemento visible, las leyes altas se dibujan más anchas que los tubos de tipo de roca. No en el dibujo ligero.",
+  "Wider high grades": "Leyes altas más anchas",
+  "width = grade": "el ancho indica la ley"
 }

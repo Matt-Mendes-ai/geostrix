@@ -508,7 +508,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     allTraces.push([{ md: 0, x, y, z }]);
     labelAnchors.push({ id: c.hole_id, x, y, z, zWorld: c.z, depth: 0, tx: x, ty: y, tz: z });
     if (!rebuildHoles) return;
-    if (!collarMaterialRef.current) collarMaterialRef.current = collarMarkerMaterial(new THREE.MeshBasicMaterial({ color: collarColorFor(bgColorRef.current), transparent: true }));
+    if (!collarMaterialRef.current) collarMaterialRef.current = collarMarkerMaterial(new THREE.MeshBasicMaterial({ color: collarColorFor(bgColorRef.current), transparent: true, userData: { ringed: true } }));
     const marker = new THREE.Mesh(lightSolid(PROTO_SPHERE_12), collarMaterialRef.current);
     marker.scale.setScalar(3.2);
     marker.renderOrder = DRAW_ORDER.collars;
@@ -553,7 +553,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     // where its planned direction says, not where it was measured: drawn dashed like #2014's assumed vertical sticks, and the tip says so
     const methodAssumed = c.attrs?.["survey method"] === "assumed";
     if (rebuildHoles) { // #2176 — the holes group is kept when no hole was desurveyed again
-    if (!collarMaterialRef.current) collarMaterialRef.current = collarMarkerMaterial(new THREE.MeshBasicMaterial({ color: collarColorFor(bgColorRef.current), transparent: true })); // #378; #2623; transparent (opacity 1): #2776
+    if (!collarMaterialRef.current) collarMaterialRef.current = collarMarkerMaterial(new THREE.MeshBasicMaterial({ color: collarColorFor(bgColorRef.current), transparent: true, userData: { ringed: true } })); // #378; #2623; transparent (opacity 1): #2776
     const marker = new THREE.Mesh(lightSolid(PROTO_SPHERE_12), collarMaterialRef.current); // #3620: a 20-triangle solid in light drawing // TASKS.csv #312 — shared prototype + scale (was SphereGeometry(3.2, 12, 12))
     marker.scale.setScalar(3.2);
     marker.renderOrder = DRAW_ORDER.collars; // TASKS.csv #2776 — over a flat raster (its batch takes it)

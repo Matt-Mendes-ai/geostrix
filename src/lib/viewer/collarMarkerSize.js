@@ -9,6 +9,8 @@ import { median } from "../arrayStats.js"; // #1114 — NaN when empty
 
 export const DEFAULT_COLLAR_RADIUS = 3.2; // m — what every project had before
 const MIN_RADIUS = 0.05, DUPLICATE_M = 0.01;
+// #5706 — close up a marker is drawn no larger than this radius (1.2 x the lithology tube's 2.2 m); a size the user set above the default stays
+export const CLOSE_MAX_RADIUS = 2.65;
 const DEFAULT_FLOOR_PX = 2.5; // #2623
 
 
@@ -63,7 +65,7 @@ export const floorPxFor = (r) => (r >= DEFAULT_COLLAR_RADIUS ? DEFAULT_FLOOR_PX 
 
 // Every collar marker of the holes group (flagged userData.collarMarker by drillholeScene) at radius r (0: scale 0, nothing drawn or
 // picked), mirrored into the batches; the shader floor follows. Returns how many markers were set.
-export function applyCollarMarkerSize(holesGroup, r) {
+export function applyCollarMarkerSize(holesGroup, r, spacingM = 0) {
   if (!holesGroup) return 0;
   let n = 0;
   eachLayerMember(holesGroup, (m) => {
@@ -74,5 +76,7 @@ export function applyCollarMarkerSize(holesGroup, r) {
   });
   for (const c of holesGroup.children) if (c.isInstancedMesh && c.userData.batchMembers) syncBatchedInstances(c);
   COLLAR_MARKER_UNIFORMS.uMinPx.value = floorPxFor(r);
+  COLLAR_MARKER_UNIFORMS.uMaxM.value = r <= DEFAULT_COLLAR_RADIUS ? CLOSE_MAX_RADIUS : 0;
+  COLLAR_MARKER_UNIFORMS.uSpacingM.value = spacingM > 0 ? spacingM : 0; // #5706
   return n;
 }

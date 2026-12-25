@@ -1888,12 +1888,10 @@
   "Automatic: spheres, or along the hole above {n} samples": "تلقائي: كرات، أو على امتداد ثقب الحفر فوق {n} عينة",
   "Along the hole": "على امتداد ثقب الحفر",
   "Marker opacity": "عتامة العلامة",
-  "Multiplies the value-scaled marker size (1 = default). Every marker for this element scales by this factor, keeping the same 'bigger = higher grade' relationship.": "يضرب حجم العلامة المتناسب مع القيمة (1 = الافتراضي). تُقاس كل علامات هذا العنصر بهذا المعامل مع الحفاظ على علاقة «الأكبر = المحتوى الأعلى».",
   "Size": "الحجم",
   "Samples below this grade aren't drawn at all — declutters low/background values.": "لا تُرسم العينات تحت هذا المحتوى إطلاقًا — يزيل ازدحام القيم المنخفضة والخلفية.",
   "Ignore below": "تجاهل ما تحت",
   "Recategorize: instead of one flat colour, split this element into grade classes, each with its own colour — like a graduated/categorized legend.": "إعادة التصنيف: بدلًا من لون واحد، تقسيم هذا العنصر إلى فئات محتوى لكل منها لونها — كمفتاح رموز متدرج/مصنف.",
-  "Grade classes (recategorize)": "فئات المحتوى (إعادة التصنيف)",
   "Add classes": "إضافة فئات",
   "Class {v} colour": "لون الفئة {v}",
   "Label": "التسمية",
@@ -11059,7 +11057,6 @@
   "Default classes: the 50th, 90th and 97.5th percentiles of all {n} values.": "الفئات الافتراضية: المئين 50 و90 و97.5 لكل القيم البالغ عددها {n}.",
   "Round every class limit to two significant figures": "قرّب كل حد فئة إلى رقمين معنويين",
   "Round the limits": "قرّب الحدود",
-  "Cut-off to add as a class limit": "حد القطع لإضافته حدًّا للفئة",
   "Split the class holding this grade there, so the economic cut-off is a class limit": "قسّم الفئة التي تحوي هذا المحتوى عنده، ليصبح حد القطع الاقتصادي حدًّا للفئة",
   "Add as a class limit": "أضف حدًّا للفئة",
   "The RL the lines of this layer are drawn at while there is no terrain to drape them on": "المنسوب الذي تُرسم عنده خطوط هذه الطبقة ما دام لا توجد تضاريس تُسقط عليها",
@@ -17675,5 +17672,11 @@
   "Boundary": "حد",
   "From the drawn surface, not the blocks.": "من السطح المرسوم، لا من الكتل.",
   "From the blocks in range; it was the drawn surface's before.": "من الكتل في النطاق؛ وكان من قبل حجم السطح المرسوم.",
-  "As counted when made: the block model has changed or is gone.": "كما حُسب عند إنشائه: نموذج الكتل تغيّر أو لم يعد موجودًا."
+  "As counted when made: the block model has changed or is gone.": "كما حُسب عند إنشائه: نموذج الكتل تغيّر أو لم يعد موجودًا.",
+  "Multiplies the value-scaled marker size (1 = default). Every marker scales by this factor, keeping the same 'bigger = higher grade' relationship.": "يضرب حجم العلامة المتناسب مع القيمة (1 = الافتراضي). تُقاس كل علامات هذا العنصر بهذا المعامل مع الحفاظ على علاقة «الأكبر = المحتوى الأعلى».",
+  "Grade classes": "فئات المحتوى",
+  "Cut-off to add": "حد القطع المراد إضافته",
+  "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "عند إظهار عنصر واحد، تُرسم العيارات العالية أعرض من أنابيب أنواع الصخور. ليس في الرسم الخفيف.",
+  "Wider high grades": "تعريض العيارات العالية",
+  "width = grade": "العرض يدل على العيار"
 }

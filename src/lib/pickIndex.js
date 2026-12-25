@@ -50,6 +50,7 @@
 import * as THREE from "three";
 import { sphereHitDistance, instanceSphere } from "./viewer/layerBatches.js";
 import { tubePixelScale, TUBE_PICK_PX } from "./viewer/tubePick.js"; // TASKS.csv #3667
+import { overPickScale } from "./viewer/overTube.js"; // TASKS.csv #5715
 
 const LEAF_SIZE = 8; // objects per leaf; below this a linear scan is cheaper than more traversal
 
@@ -373,12 +374,13 @@ export function queryPickIndex(idx, raycaster) {
   const picked = [];
   if (idx.root >= 0) {
     const px = idx.tubes ? tubePixelScale(raycaster.camera) : null; // #3667 — only with a pixel-floor tube batch in the index
+    const wide = overPickScale(raycaster.camera); // #5715 — grade markers drawn wider than their boxes
     walk(idx, _stack, ox, oy, oz, dx, dy, dz, (oi) => {
       const obj = idx.objects[oi], sub = idx.subs[oi], slot = idx.slots[oi];
       if (!sub) { picked.push({ obj, slot }); return; }
       const cp = obj.userData.compact, n = cp.rows.length;
-      walk(sub, _subStack, ox, oy, oz, dx, dy, dz, (k) => picked.push({ obj: cp.view(k), slot: slot + (k + 1) / (n + 2) }), obj.userData.tubeFloor ? px : null); // #1643: an instance's view; its slot its batch's plus a fraction, so list order still breaks ties
-    }, px);
+      walk(sub, _subStack, ox, oy, oz, dx, dy, dz, (k) => picked.push({ obj: cp.view(k), slot: slot + (k + 1) / (n + 2) }), obj.userData.over ? wide : obj.userData.tubeFloor ? px : null); // #1643: an instance's view; its slot its batch's plus a fraction, so list order still breaks ties
+    }, wide && (!px || wide.k + wide.c > px.k + px.c) ? wide : px);
   }
   for (const { obj, slot } of idx.surveys || []) { // #3360
     if (obj.visible === false) continue;

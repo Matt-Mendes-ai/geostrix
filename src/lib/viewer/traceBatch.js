@@ -11,7 +11,7 @@ import * as THREE from "three";
 import { DRAW_ORDER } from "./drawOrder.js"; // TASKS.csv #2776
 
 export const TRACE_GREY = 0x445064;
-export const TRACE_OPACITY = 0.5; // a grey trace, as LineBasicMaterial({ opacity: 0.5 }) drew it
+export const TRACE_OPACITY = 0.75; // a grey trace (#5706: was 0.5, hard to see against the background)
 export const TRACE_OPACITY_COLOURED = 0.95; // a hole coloured by a collar field (#1504)
 export const CHUNK_HOLES = 256;
 
