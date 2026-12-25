@@ -210,7 +210,7 @@ import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - share
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { noticeText, noticeLevel, notice, replaceNotices, asFailure, pickToast } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { noticeText, noticeLevel, notice, replaceNotices, asFailure, noticeBrief, pickToast } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
 import { userActions } from "../lib/userActions.js"; // TASKS.csv #5351
 import { assayMarkersFailed, surfaceSamplesFailed, surveyPointsNotLoaded, surveyPointsNotDrawn, renameRefused } from "../lib/viewerErrors.js"; // TASKS.csv #5217 B4b
 let geophysPtsLib = null; // TASKS.csv #3309 — lib/viewer/geophysPts.js (survey points; makeSurveyColorer #451), loaded on the first survey drawn
@@ -3032,20 +3032,21 @@ ${describeTrend(t)}` };
     if (!last) return;
     const key = notices.length;
     const level = noticeLevel(last);
-    setToast({ text: noticeText(last), level, key, action: last?.action, at: Date.now(), actions: userActions() }); // action: #5253
+    const brief = noticeBrief(last); // #5707
+    setToast({ text: noticeText(last), brief, level, key, action: last?.action, at: Date.now(), actions: userActions() }); // action: #5253
     // TASKS.csv #390 — an error stays until dismissed (a failed save/export that vanished after 5 s was
     // easy to miss); everything else still fades after 5 s.
     if (level === "error") return;
     // TASKS.csv #690 — long, honest result notices (up to ~550 characters, 10-24 s to read) were gone after 5 s: now
     // 60 ms per character, between 5 and 25 s, and the timer stops while the pointer rests on the toast.
-    const ms = Math.min(25000, Math.max(5000, 60 * String(noticeText(last) || "").length));
+    const ms = Math.min(25000, Math.max(brief ? 8000 : 5000, 60 * String(brief ?? noticeText(last) ?? "").length));
     toastTimerRef.current = { key, ms, started: Date.now(), t: setTimeout(() => setToast((cur) => (cur && cur.key === key ? null : cur)), ms) };
     return () => clearTimeout(toastTimerRef.current?.t);
   }, [notices]);
   const holdToast = useCallback(() => { const tt = toastTimerRef.current; if (tt) clearTimeout(tt.t); }, []);
   const releaseToast = useCallback(() => {
     const tt = toastTimerRef.current;
-    if (!tt) return;
+    if (!tt || toastRef.current?.open) return; // #5707: opened, it stays until dismissed
     clearTimeout(tt.t);
     tt.t = setTimeout(() => setToast((cur) => (cur && cur.key === tt.key ? null : cur)), 3000);
   }, []);
@@ -6546,7 +6547,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           {toast && toast.level !== "error" && (
             // #690 — hovering keeps it up; a Dismiss button as errors have
             <div key={toast.key} onMouseEnter={holdToast} onMouseLeave={releaseToast} onFocus={holdToast} onBlur={releaseToast} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "var(--font-size-base)", color: "var(--color-text)", background: "var(--color-bg)", padding: "8px 10px 8px 14px", borderRadius: 7, border: "1px solid var(--color-border-light)", boxShadow: "0 4px 14px rgba(0,0,0,0.4)", pointerEvents: "auto" }}>
-              <span style={{ flex: 1 }}>{toast.text}</span>
+              <span style={{ flex: 1 }}>{toast.brief && !toast.open ? toast.brief : toast.text}</span>
+              {toast.brief && <button type="button" className="gs-btn gs-btn--sm" aria-expanded={!!toast.open} onClick={() => { holdToast(); setToast((cur) => cur && { ...cur, open: !cur.open }); }} style={{ flexShrink: 0 }}>{tr("Details")}</button>}{/* #5707 */}
               {toast.action && <button type="button" className="gs-btn gs-btn--sm" onClick={() => { toast.action.run(); setToast(null); }} style={{ flexShrink: 0 }}>{toast.action.label}</button>}{/* #5253 — a notice's one action (Undo); it times out as the others */}
               <button data-btn-own="" type="button" aria-label={tr("Dismiss message")} title={tr("Dismiss")} onClick={() => setToast(null)} style={{ flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--color-text-secondary)", display: "flex" }}><X size={14} /></button>
             </div>

@@ -1485,7 +1485,7 @@
   "Truncated \"{name}\" against \"{name2}\": {v} triangle(s) removed and {v2} cut at the contact, leaving {v3}. {v4} Its open edge went from {v5} m to {v6} m.": "بُتر «{name}» عند «{name2}»: أُزيل {v} مثلث وقُطع {v2} عند التماس، وبقي {v3}. {v4} تغيرت حافته المفتوحة من {v5} م إلى {v6} م.",
   "The body cuts right through it — the surface is now {componentsAfter} separate pieces (was {componentsBefore}).": "يخترقه الجسم كليًا — أصبح السطح {componentsAfter} قطعة منفصلة (كان {componentsBefore}).",
   "The surface is still {componentsAfter} connected piece(s), so the cut is a notch rather than a full severance.": "ما زال السطح {componentsAfter} قطعة متصلة، فالقطع ثلم لا فصل كامل.",
-  "The truncation is not re-run automatically: regenerating either surface produces a fresh, untruncated mesh, and the cut has to be applied again. What was cut is recorded in \"{name}\"'s Parameters used.": "لا يُعاد البتر تلقائيًا: إعادة إنشاء أي من السطحين تنتج شبكة جديدة غير مبتورة، ويجب تطبيق القطع مجددًا. يُسجَّل ما قُطع في «المعاملات المستخدمة» لـ«{name}».",
+  "Regenerating either surface undoes the cut: apply it again. What was cut is recorded in \"{name}\"'s Parameters used.": "إعادة إنشاء أي من السطحين تلغي القطع: طبّقه مجددًا. يُسجَّل ما قُطع في «المعاملات المستخدمة» لـ«{name}».",
   "Cross-cut failed: {message}": "فشل القطع: {message}",
   "The Woodjam sample's assays, IP and ZTEM didn't load.": "تعذّر تحميل تحاليل مثال Woodjam والاستقطاب المستحث وZTEM.",
   "Showing only the {size} of {collars} collar(s) inside \"{name}\" — every other hole is now hidden.": "يُعرض فقط {size} من {collars} فوهة داخل «{name}» — كل الثقوب الأخرى مخفية الآن.",
@@ -4428,7 +4428,7 @@
   "vertical": "رأسي",
   "along the normal": "على طول العمودي",
   "Cumulative volume change across all edits:": "تغير الحجم التراكمي عبر كل التحريرات:",
-  "from {v} m³ as generated. The volume and tonnage above are recomputed from the edited mesh, not carried over.": "من {v} م³ كما وُلد. الحجم والحمولة أعلاه يُعاد حسابهما من الشبكة المحررة، لا يُنقلان.",
+  "from {v} m³ as generated. The volume and tonnage are the edited mesh's.": "من {v} م³ كما وُلد. الحجم والحمولة هما للشبكة المحررة.",
   "Locally correct this surface: click a point on it in the 3D view and nudge that patch, with a smooth falloff so the neighbours follow.": "تصحيح هذا السطح محليًا: انقر نقطة عليه في العرض ثلاثي الأبعاد وادفع تلك الرقعة، بتلاشٍ ناعم كي تتبعها الجوار.",
   "Sculpt this surface": "نحت هذا السطح",
   "Brush placed at": "الفرشاة موضوعة عند",
@@ -13784,7 +13784,7 @@
   "Roles are suggested from code names and, when imported, the intervals' notes (dyke, lost core, monzonite ...). An unrecognized code is assumed stratigraphic: check the roles before modelling.": "تُقترح الأدوار من اسم الرمز، ومن ملاحظات الفترات إن استُوردت (سد ناري، لب مفقود، مونزونيت ...). الرمز غير المعروف يُفترض طبقياً: راجع الأدوار قبل النمذجة.",
   "Numbers each repeated unit top-down in every hole (DAC → DAC1, DAC2…) as a start. Numbers are per hole: fix a flow that pinches out by connecting intervals.": "يرقّم كل وحدة متكررة من الأعلى للأسفل في كل ثقب (DAC ← DAC1، DAC2…) كنقطة بداية. الأرقام لكل ثقب: أصلح التدفق الذي يتلاشى بربط الفترات.",
   "For parallel sheets (pegmatites, dykes, stacked reefs): runs of the codes ticked above are matched between holes along an attitude and numbered from the top (P → P1, P2…) for the Vein tool. Connect sheets that split or cross by hand.": "للصفائح المتوازية (بغماتيت، سدود، شعاب مكدسة): تُقرن مقاطع الرموز المحددة أعلاه بين الثقوب على طول اتجاه وتُرقّم من الأعلى (P ← P1، P2…) لأداة العروق. صِل يدويًا الصفائح التي تنقسم أو تتقاطع.",
-  "{editCount} {v} applied after generation, so it is no longer only the output of the parameters above; every mesh export says so. Last edit {v2}": "طُبق {editCount} {v} بعد التوليد، لذا لم يعد ناتجًا خالصًا للمعاملات أعلاه؛ ويذكر ذلك كل تصدير شبكة له. آخر تحرير {v2}",
+  "{editCount} {v} after generation, so its parameters no longer describe it alone; every mesh export says so. Last edit {v2}": "{editCount} {v} بعد التوليد، فلم تعد معاملاته وحدها كافية لوصفه؛ ويذكر ذلك كل تصدير شبكة له. آخر تحرير {v2}",
   "Reduce the offset or widen the radius: the patch went through the surface, so the volume and any tonnage are meaningless, though the mesh still reports watertight.": "قلل الإزاحة أو وسّع نصف القطر: عبرت الرقعة السطح، فلم يعد للحجم ولا لأي حمولة معنى، وإن ظلت الشبكة تُبلغ بأنها محكمة.",
   "Moving vertices keeps a watertight shell watertight and an open surface as open as it was. Undo lasts this session only: once saved, an edit is permanent (coordinates round to 1 cm). Deleting and pinning vertices or triangles is not available yet.": "تحريك الرؤوس يُبقي الغلاف المحكم محكمًا والسطح المفتوح مفتوحًا كما كان. التراجع لهذه الجلسة فقط: بعد الحفظ يصبح التحرير دائمًا (تُقرّب الإحداثيات إلى 1 سم). حذف الرؤوس أو المثلثات وتثبيتها غير متاح بعد.",
   "not closed ({n} open edges: the cut's seam is two loops on one curve), so a closure check says open; the volume is exact to the cut tolerance": "غير مغلق ({n} حافة مفتوحة: درز القطع حلقتان على منحنى واحد)، لذا يقول فحص الإغلاق مفتوح؛ والحجم دقيق ضمن تفاوت القطع",
@@ -17596,5 +17596,6 @@
   "Pick a tool above.": "اختر أداة من الأعلى.",
   "{n} new": "{n} جديد",
   "New side panel (trial)": "لوحة جانبية جديدة (تجربة)",
-  "Switch off the new side panel": "إيقاف اللوحة الجانبية الجديدة"
+  "Switch off the new side panel": "إيقاف اللوحة الجانبية الجديدة",
+  "{p} % of the shell lies between holes.": "يقع {p} % من الغلاف بين الثقوب."
 }

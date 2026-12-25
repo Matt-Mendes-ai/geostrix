@@ -1485,7 +1485,7 @@
   "Truncated \"{name}\" against \"{name2}\": {v} triangle(s) removed and {v2} cut at the contact, leaving {v3}. {v4} Its open edge went from {v5} m to {v6} m.": "« {name} » tronquée contre « {name2} » : {v} triangle(s) supprimé(s) et {v2} coupé(s) au contact, il en reste {v3}. {v4} Son arête ouverte est passée de {v5} m à {v6} m.",
   "The body cuts right through it — the surface is now {componentsAfter} separate pieces (was {componentsBefore}).": "Le corps la traverse entièrement — la surface est maintenant en {componentsAfter} morceaux séparés (au lieu de {componentsBefore}).",
   "The surface is still {componentsAfter} connected piece(s), so the cut is a notch rather than a full severance.": "La surface est toujours en {componentsAfter} morceau(x) connecté(s), donc la coupe est une entaille plutôt qu'une séparation complète.",
-  "The truncation is not re-run automatically: regenerating either surface produces a fresh, untruncated mesh, and the cut has to be applied again. What was cut is recorded in \"{name}\"'s Parameters used.": "La troncature n'est pas relancée automatiquement : régénérer l'une ou l'autre surface produit un maillage neuf non tronqué, et la coupe doit être réappliquée. Ce qui a été coupé est consigné dans les Paramètres utilisés de « {name} ».",
+  "Regenerating either surface undoes the cut: apply it again. What was cut is recorded in \"{name}\"'s Parameters used.": "Régénérer l'une ou l'autre surface annule la coupe : appliquez-la de nouveau. Ce qui a été coupé est consigné dans les Paramètres utilisés de « {name} ».",
   "Cross-cut failed: {message}": "Échec du recoupement : {message}",
   "The Woodjam sample's assays, IP and ZTEM didn't load.": "Les analyses, la PP et le ZTEM de l'exemple Woodjam n'ont pas pu être chargés.",
   "Showing only the {size} of {collars} collar(s) inside \"{name}\" — every other hole is now hidden.": "Affichage des seuls {size} collets sur {collars} à l'intérieur de « {name} » — tous les autres sondages sont masqués.",
@@ -4428,7 +4428,7 @@
   "vertical": "vertical",
   "along the normal": "selon la normale",
   "Cumulative volume change across all edits:": "Variation de volume cumulée sur toutes les modifications :",
-  "from {v} m³ as generated. The volume and tonnage above are recomputed from the edited mesh, not carried over.": "à partir de {v} m³ tel que généré. Le volume et le tonnage ci-dessus sont recalculés à partir du maillage modifié, pas reportés.",
+  "from {v} m³ as generated. The volume and tonnage are the edited mesh's.": "à partir de {v} m³ tel que généré. Le volume et le tonnage sont ceux du maillage modifié.",
   "Locally correct this surface: click a point on it in the 3D view and nudge that patch, with a smooth falloff so the neighbours follow.": "Corriger localement cette surface : cliquez un point dessus dans la vue 3D et poussez cette zone, avec une atténuation douce pour que les voisins suivent.",
   "Sculpt this surface": "Sculpter cette surface",
   "Brush placed at": "Pinceau placé à",
@@ -13784,7 +13784,7 @@
   "Roles are suggested from code names and, when imported, the intervals' notes (dyke, lost core, monzonite ...). An unrecognized code is assumed stratigraphic: check the roles before modelling.": "Les rôles sont suggérés d'après le nom du code et, si elles ont été importées, les notes des intervalles (dyke, carotte perdue, monzonite ...). Un code non reconnu est supposé stratigraphique : vérifiez les rôles avant de modéliser.",
   "Numbers each repeated unit top-down in every hole (DAC → DAC1, DAC2…) as a start. Numbers are per hole: fix a flow that pinches out by connecting intervals.": "Numérote chaque unité répétée de haut en bas dans chaque sondage (DAC → DAC1, DAC2…) comme point de départ. Les numéros sont par sondage : corrigez une coulée qui se biseaute en reliant les intervalles.",
   "For parallel sheets (pegmatites, dykes, stacked reefs): runs of the codes ticked above are matched between holes along an attitude and numbered from the top (P → P1, P2…) for the Vein tool. Connect sheets that split or cross by hand.": "Pour des feuillets parallèles (pegmatites, dykes, récifs empilés) : les passes des codes cochés ci-dessus sont appariées entre sondages selon une attitude et numérotées depuis le haut (P → P1, P2…) pour l'outil Filons. Reliez à la main les feuillets qui se divisent ou se croisent.",
-  "{editCount} {v} applied after generation, so it is no longer only the output of the parameters above; every mesh export says so. Last edit {v2}": "{editCount} {v} appliquée(s) après génération : elle n'est plus seulement le résultat des paramètres ci-dessus ; chaque export de maillage le mentionne. Dernière modification {v2}",
+  "{editCount} {v} after generation, so its parameters no longer describe it alone; every mesh export says so. Last edit {v2}": "{editCount} {v} après génération : ses paramètres ne suffisent plus à la décrire ; chaque export de maillage le mentionne. Dernière modification {v2}",
   "Reduce the offset or widen the radius: the patch went through the surface, so the volume and any tonnage are meaningless, though the mesh still reports watertight.": "Réduisez le décalage ou élargissez le rayon : la zone a traversé la surface, donc le volume et tout tonnage n'ont plus de sens, même si le maillage reste signalé comme étanche.",
   "Moving vertices keeps a watertight shell watertight and an open surface as open as it was. Undo lasts this session only: once saved, an edit is permanent (coordinates round to 1 cm). Deleting and pinning vertices or triangles is not available yet.": "Déplacer des sommets garde étanche une enveloppe étanche et aussi ouverte qu'avant une surface ouverte. L'annulation ne vaut que pour cette session : une fois enregistrée, une modification est permanente (les coordonnées sont arrondies au cm). Supprimer et épingler des sommets ou triangles n'est pas encore disponible.",
   "not closed ({n} open edges: the cut's seam is two loops on one curve), so a closure check says open; the volume is exact to the cut tolerance": "non fermé ({n} arêtes ouvertes : la couture de la coupe est deux boucles sur une même courbe), une vérification de fermeture dit donc ouvert ; le volume est exact à la tolérance de coupe",
@@ -17596,5 +17596,6 @@
   "Pick a tool above.": "Choisissez un outil ci-dessus.",
   "{n} new": "{n} nouv.",
   "New side panel (trial)": "Nouveau panneau latéral (essai)",
-  "Switch off the new side panel": "Désactiver le nouveau panneau latéral"
+  "Switch off the new side panel": "Désactiver le nouveau panneau latéral",
+  "{p} % of the shell lies between holes.": "{p} % de l'enveloppe se trouve entre des sondages."
 }
