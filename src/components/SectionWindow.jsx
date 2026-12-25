@@ -3,7 +3,7 @@ import { bearingText, sectionLookText } from "../lib/layoutLinks.js"; // TASKS.c
 import { Camera, Pencil, Check, Undo2, X, Save, Download, FileText, Crosshair } from "./icons.js";
 import { drawnIntervalCount } from "../lib/sectionBars.js"; // TASKS.csv #4008 — the count includes the bars
 import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343 — a pushed payload's packed bulk
-import { onSectionData, sendSectionSnapshot, sendSectionContacts, saveFile, savePDF, canvasPngBytes, onSectionResnap } from "../lib/desktop.js"; // onSectionResnap: TASKS.csv #1485
+import { onSectionData, sendSectionSnapshot, sendSectionContacts, setSectionProject, saveFile, savePDF, canvasPngBytes, onSectionResnap } from "../lib/desktop.js"; // onSectionResnap: TASKS.csv #1485
 import { solveOrientationToTarget } from "../lib/holePlanning.js"; // TASKS.csv #395
 import { snapTargets, snapClick, moveVertex, deleteVertex, insertVertex, nearestSegment, setTieVertex, copyGhostString, onSectionPlane, contactsKey, sectionHasUnsaved } from "../lib/sectionDigitise.js"; // TASKS.csv #519; copyGhostString: #1059
 import { relinkContacts, relinkPoints } from "../lib/projectFields.js"; // TASKS.csv #5343
@@ -267,7 +267,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
     const id = params.get("id");
     if (id) {
       const raw = sessionStorage.getItem(id);
-      if (raw) { const d = JSON.parse(raw); setData(d); setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); takeLabels(d); }
+      if (raw) { const d = JSON.parse(raw); setSectionProject(d.projectKey); /* #5723 */ setData(d); setContacts(d.contacts || []); setSavedKey(contactsKey(d.contacts)); takeDraft(d); takeLabels(d); }
     }
     return off;
   }, []);

@@ -136,7 +136,12 @@ export async function openSectionWindow(payload) {
 // BroadcastChannel does the same job without needing window.opener (which "noopener"-style tabs may
 // not have, and which wouldn't survive a page reload anyway).
 const SNAPSHOT_CHANNEL = "geox-section-snapshot";
+// TASKS.csv #5723 — in a section window: the project its sections belong to (every one it holds: all close with the project). Each message carries its key, and
+// App.jsx refuses one from a project no longer shown.
+let sectionProject;
+export const setSectionProject = (key) => { sectionProject = key; };
 export async function sendSectionSnapshot(payload) {
+  payload = { ...payload, projectKey: sectionProject };
   if (d) return d.sendSectionSnapshot(payload);
   try { new BroadcastChannel(SNAPSHOT_CHANNEL).postMessage(payload); } catch (_) {}
   return { ok: true, fallback: true };
@@ -156,6 +161,7 @@ export function onSectionSnapshot(cb) {
 // way back into the main window's store.sections (see App.jsx's onSectionContacts listener).
 const CONTACTS_CHANNEL = "geox-section-contacts";
 export async function sendSectionContacts(payload) {
+  payload = { ...payload, projectKey: sectionProject }; // #5723
   if (d) return d.sendSectionContacts(payload);
   try { new BroadcastChannel(CONTACTS_CHANNEL).postMessage(payload); } catch (_) {}
   return { ok: true, fallback: true };

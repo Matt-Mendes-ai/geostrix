@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import ExportToast from "./ExportToast.jsx";
 import SectionWindow from "./SectionWindow.jsx";
 import { unpackSectionPayload } from "../lib/sectionPack.js"; // TASKS.csv #2343
-import { getSectionData, onSectionData, onSectionShow, closeSectionTab, popOutSectionTab, setSectionTabUnsaved, sendSectionContacts } from "../lib/desktop.js";
+import { getSectionData, onSectionData, onSectionShow, closeSectionTab, popOutSectionTab, setSectionTabUnsaved, sendSectionContacts, setSectionProject } from "../lib/desktop.js";
 import { t as tr } from "../lib/i18n.js";
 import { askConfirm, askAlert } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 
@@ -18,6 +18,7 @@ export default function SectionTabs() {
     const take = (d0) => {
       const d = unpackSectionPayload(d0); // #2343 — as drawn from (lib/sectionPack.js)
       if (!d?.id) return;
+      setSectionProject(d.projectKey); // #5723
       setTabs((T) => (T.some((t) => t.id === d.id) ? T.map((t) => (t.id === d.id ? { ...t, title: d.title || t.title } : t)) : [...T, { id: d.id, title: d.title, initial: d }]));
       if (!d.refreshOnly) setActive(d.id);
     };
