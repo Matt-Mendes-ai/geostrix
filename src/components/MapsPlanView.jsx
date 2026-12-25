@@ -344,12 +344,13 @@ export default function MapsPlanView() {
       ys.forEach((y) => { const py = Math.round(Y(y)) + 0.5; ctx.moveTo(0, py); ctx.lineTo(size.w, py); });
       ctx.stroke();
       ctx.font = `${labelPx("xs")}px sans-serif`; ctx.fillStyle = "rgba(30,40,52,0.7)"; ctx.textBaseline = "top";
-      // TASKS.csv #4294 (7) — an edge label under a panel (the Collars chip, the tool row) moves to the panel's edge, not under it
+      // TASKS.csv #4294 (7) — an edge label under a panel (the Collars chip, the tool row) moves to the panel's edge, not under it; #5784: one that
+      // cannot be written whole is left out
       const panels = [...(wrapRef.current?.children || [])].filter((el) => el.tagName !== "CANVAS" && el.offsetWidth > 0 && el.offsetHeight > 0).map((el) => ({ x0: el.offsetLeft, y0: el.offsetTop, x1: el.offsetLeft + el.offsetWidth, y1: el.offsetTop + el.offsetHeight }));
       const fh = labelPx("xs") + 2;
-      xs.forEach((x) => { const t = gridLabel(x, "E"), w = ctx.measureText(t).width, px = X(x) + 3; let py = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py < r.y1 && py + fh > r.y0) py = r.y1 + 2; ctx.fillText(t, px, py); });
+      xs.forEach((x) => { const t = gridLabel(x, "E"), w = ctx.measureText(t).width, px = X(x) + 3; let py = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py < r.y1 && py + fh > r.y0) py = r.y1 + 2; if (px + w <= size.w) ctx.fillText(t, px, py); });
       ctx.textBaseline = "bottom";
-      ys.forEach((y) => { const t = gridLabel(y, "N"), w = ctx.measureText(t).width, py = Y(y) - 2; let px = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py - fh < r.y1 && py > r.y0) px = r.x1 + 3; ctx.fillText(t, px, py); });
+      ys.forEach((y) => { const t = gridLabel(y, "N"), w = ctx.measureText(t).width, py = Y(y) - 2; let px = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py - fh < r.y1 && py > r.y0) px = r.x1 + 3; if (py >= fh) ctx.fillText(t, px, py); });
     }
     ctx.lineJoin = "round";
     if (showLonLat && project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg)) { // #3466
