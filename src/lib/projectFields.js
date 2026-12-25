@@ -54,6 +54,7 @@ import { DEFAULT_DESURVEY_METHOD, normalizeDesurveyMethod } from "./desurvey.js"
 import { surveysFromFile } from "./geophysSurveys.js"; // TASKS.csv #4134
 import { poolLayoutImages, expandLayoutImages } from "./layoutImagePool.js"; // TASKS.csv #1631
 import { migrateInterceptIds, migrateInterceptSets } from "./interceptKey.js"; // TASKS.csv #5177
+import { settleShells } from "./shellVolume.js"; // TASKS.csv #5725
 import { emptyStack, stackFromFile, stackIsEmpty } from "./stratStack.js";
 import { emptyGuide, guideFromFile, guideIsEmpty } from "./modelGuide.js"; // TASKS.csv #4032 // TASKS.csv #4025
 
@@ -424,6 +425,7 @@ export function fieldsFromPayload(source, name, dropped = []) {
   out.activeLayoutPageId = resolveActivePage(out.layoutPages, data.activeLayoutPageId);
   out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
   // TASKS.csv #5177 — an intercept id of a hole with a colon made before the hole part was escaped is read against the file's own collars (here, not in FIELDS: the format is unchanged)
+  out.generatedSurfaces = settleShells(out.generatedSurfaces, out.voxelModels); // TASKS.csv #5725 — a range shell saved before it takes its blocks' volume
   out.collars = migrateCollarFields(out.collars); // TASKS.csv #5219 — a collar field saved on the collar before #5218 moves into attrs (the file format is unchanged)
   { const known = holeIdsOf(data); out.excludedIntercepts = migrateInterceptIds(out.excludedIntercepts, known); out.softIntercepts = migrateInterceptIds(out.softIntercepts, known); out.interceptSets = migrateInterceptSets(out.interceptSets, known); }
   return out;

@@ -32,18 +32,19 @@ test("#2966 a shell of a block model's range: its own cells, and the cells' volu
   assert.equal(shellOwnCells({ ...solid, params: {} }), null, "not a range shell: cubes as before");
   const v = shellCellsVolume(shell);
   assert.equal(v.volumeM3, 4649 * 400, "the review's 1.86 Mm³ of cells");
-  const kept = shellCellsVolume({ ...shell, params: { ...shell.params, largestBodyOnly: true, keptShareOfRange: 0.9 } });
-  assert.ok(Math.abs(kept.volumeM3 - 4649 * 400 * 0.9) < 1e-6 && kept.cells === Math.round(4649 * 0.9), "the largest body only");
+  const largest = { ...shell.params, largestBodyOnly: true, keptShareOfRange: 0.9 };
+  assert.equal(shellCellsVolume({ ...shell, params: largest }), null, "the largest body only, saved before its own blocks were: no share of all is guessed (#5725)");
+  assert.deepEqual(shellCellsVolume({ ...shell, params: { ...largest, blockVolumeM3: 4000 * 400, cellsKept: 4000 } }), { cells: 4000, volumeM3: 1600000, model: "Fe IDW2" });
   const vs = fs.readFileSync(new URL("../src/lib/voxelShell.js", import.meta.url), "utf8");
   assert.match(vs, /cellsInside\+\+; cellVolumeM3 \+= blockVolume\(c\);/, "the shell saves the cells' total volume");
 });
 
-test("#2966 the pane: the height field, the shell's own cells by default, the three volumes said", () => {
+test("#2966 the pane: the height field, the shell's own cells by default, their volume said", () => {
   const p = fs.readFileSync(new URL("../src/components/UndrilledZonesPane.jsx", import.meta.url), "utf8");
   assert.ok(p.includes('aria-label={tr("Block height (m)")}'));
   assert.ok(p.includes("const own = useMemo(() => shellOwnCells(unit), [unit]);"));
   assert.ok(p.includes("cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */"));
-  assert.ok(p.includes("Three volumes of one body:"));
+  assert.ok(p.includes("Its {n} cells in the range hold {c};"));
   const s = fs.readFileSync(new URL("../src/lib/surfaceSolids.js", import.meta.url), "utf8");
   assert.ok(s.includes("nz = Math.max(1, Math.round((zmax - zmin) / cz))"));
 });

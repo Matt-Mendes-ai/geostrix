@@ -8841,8 +8841,8 @@
   "Shell at this range → generated surfaces": "Enveloppe de cette plage → surfaces générées",
   "Range {min} to {max}": "Plage {min} à {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "Pas d'enveloppe pour « {name} » de {lo} à {hi} : aucune cellule dans cette plage, ou le modèle n'est pas sur une grille rectiligne (sous-bloqué ou tourné).",
-  "Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.": "Ajouté « {name} » : {cells} cellule(s) dans la plage ({cellVol} m³ de blocs) → un réseau de {nx}×{ny}×{nz} nœuds à {dx} m{v} → {faces} faces enfermant {vol} m³{v2}. L'enveloppe d'une propriété est un contour de cible, pas un contact géologique.",
-  " (coarser than the blocks: approximate volume)": " (nœuds plus grands que les blocs : volume approximatif)",
+  "Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.": "Ajouté « {name} » : {cells} cellule(s) dans la plage, {vol} m³ → un réseau de {nx}×{ny}×{nz} nœuds à {dx} m{v} → {faces} faces{v2}. L'enveloppe d'une propriété est un contour de cible, pas un contact géologique.",
+  " (coarser than the blocks: approximate shape)": " (nœuds plus grands que les blocs : forme approximative)",
   "; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly": " ; fermée au bord du modèle sur {n} sommet(s), une partie de sa limite est donc la boîte du modèle, pas l'anomalie",
   "Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.": "Utilise la cellule la plus haute de chaque colonne comme terrain, aussi fin que le maillage : les échantillons sans altitude s'y posent et les sections le suivent.",
   "Terrain from the model's top (offline)": "Terrain depuis le toit du modèle (hors ligne)",
@@ -8919,7 +8919,7 @@
   "Unzip it and import the .gpkg itself: GeoStrix then reads only the features around the project's holes and samples.": "Décompressez-le et importez le .gpkg lui-même : GeoStrix ne lira alors que les entités autour des sondages et échantillons du projet.",
   "{name}: {kept} of its {total} features lie near the project, read from the file in place; the rest, far from the holes and samples, were left out.": "{name} : {kept} de ses {total} entités sont proches du projet, lues directement dans le fichier ; le reste, loin des sondages et échantillons, a été laissé de côté.",
   "Largest body only": "Plus grand corps seulement",
-  "The range holds {n} separate bodies; only the largest ({pct} % of the range's lattice nodes) was kept.": "La plage contient {n} corps séparés ; seul le plus grand ({pct} % des nœuds du réseau dans la plage) a été gardé.",
+  "The range holds {n} separate bodies; only the largest ({pct} % of the volume) was kept.": "La plage contient {n} corps séparés ; seul le plus grand ({pct} % du volume) a été gardé.",
   "The range holds {n} separate bodies, all in this shell: tick Largest body only for the main one.": "La plage contient {n} corps séparés, tous dans cette enveloppe : cochez Plus grand corps seulement pour le principal.",
   "Plan map": "Carte en plan",
   "Surface samples in plan, classed by the saved threshold, over a block-model level slice: to Layout or PNG": "Échantillons de surface en plan, classés selon le seuil enregistré, sur une coupe de niveau d'un modèle de blocs : vers la mise en page ou en PNG",
@@ -14028,7 +14028,7 @@
   "\"{name}\" was cut from a block model with no drillhole support per cell (imported or geophysical), so nothing here says how well drilled it is.": "« {name} » est découpé dans un modèle de blocs sans support de sondage par cellule (importé ou géophysique) ; rien ici ne dit donc à quel point il est foré.",
   "Drill sites are typically {s} m apart and holes {h} m apart (nearest other hole, in 3D); covered within starts at half the smaller.": "Les sites de forage sont typiquement à {s} m et les sondages à {h} m (le sondage voisin le plus proche, en 3D) ; « couvert à moins de » part de la moitié du plus petit.",
   "Optional: a block height of its own, for a flat body. Blank: the block size, or the shell's own cell height for a block-model shell.": "Facultatif : une hauteur de bloc propre, pour un corps plat. Vide : la taille de bloc, ou la hauteur de cellule de l'enveloppe elle-même pour une enveloppe de modèle de blocs.",
-  "Three volumes of one body: its {n} cells in the range hold {c}; the shell between the cell centres holds {s}; the run counts blocks, so its volume depends on block size.": "Trois volumes d'un corps : ses {n} cellules dans la plage contiennent {c} ; l'enveloppe entre les centres des cellules contient {s} ; la passe compte des blocs, donc son volume dépend de la taille de bloc.",
+  "Its {n} cells in the range hold {c}; the run counts its own blocks, so its volume depends on block size.": "Ses {n} cellules dans la plage contiennent {c} ; la passe compte ses propres blocs, donc son volume dépend de la taille de bloc.",
   "{unit} was closed artificially where its estimate ended. Beyond that edge the ground is untested, not covered, and these zones leave it out: look there too.": "{unit} a été fermé artificiellement là où son estimation s'arrêtait. Au-delà de ce bord le terrain n'est pas testé, pas couvert, et ces zones l'omettent : regardez aussi là.",
   "Each assay counts by its length, so close sampling in the ore does not outweigh the background. Group by the lithology, alteration or weathering code each interval overlaps most. The histogram counts intervals.": "Chaque analyse compte selon sa longueur, ainsi l'échantillonnage serré dans le minerai ne l'emporte pas sur le fond. Groupez par le code de lithologie, d'altération ou d'altération météorique que chaque intervalle recouvre le plus. L'histogramme compte des intervalles.",
   "Public survey samples and your own are judged apart by default, as labs, methods and decades differ. GeoStrix does not level one survey to another.": "Par défaut, les échantillons des levés publics et les vôtres sont jugés séparément, car les laboratoires, méthodes et décennies diffèrent. GeoStrix ne nivelle pas un levé sur un autre.",
@@ -17672,5 +17672,8 @@
   "Needs a surface": "Il faut une surface",
   "Clip to a boundary": "Découper à une limite",
   "Needs a fault surface": "Il faut une surface de faille",
-  "Boundary": "Limite"
+  "Boundary": "Limite",
+  "From the drawn surface, not the blocks.": "De la surface dessinée, pas des blocs.",
+  "From the blocks in range; it was the drawn surface's before.": "Des blocs dans la plage ; c'était avant celui de la surface dessinée.",
+  "As counted when made: the block model has changed or is gone.": "Compté à la création : le modèle de blocs a changé ou n'existe plus."
 }

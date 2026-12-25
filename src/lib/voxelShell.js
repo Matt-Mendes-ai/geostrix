@@ -8,7 +8,7 @@
 import { rectilinearGrid } from "./voxelFaces.js";
 import { marchingCubes } from "./marchingCubes.js";
 import { median } from "./arrayStats.js"; // TASKS.csv #1114
-import { blockVolume } from "./gradeTonnage.js";
+import { blockVolume } from "./blockVolume.js";
 import { oneHoleBlock } from "./modelSupport.js"; // TASKS.csv #4297 (10) — one hole by the rule the planned-hole check uses
 
 // #5676 — one axis of the lattice: each interval of `edges` (sorted boundaries) in as many equal parts as the typical size d goes into it, at least one
@@ -68,10 +68,31 @@ export function latticeBodies(field, nx, ny, nz) {
   return { label, sizes, largest };
 }
 
+// TASKS.csv #5725 — which blocks in the range (their places in `cells`) are of the largest body: those with its nodes. On a coarse lattice, those with more of
+// its nodes than of another body's; a block at the edge, in no node drawn, goes with the block beside it (none beside it: too small to be drawn, of no body)
+function keptBlocks(cells, G, parts, from, [nx, ny], coarsened, B, inside) {
+  const nodes = parts.map((p) => { if (coarsened) return p.share; const l = []; p.own.forEach((i, q) => { l[i] ||= [[q, 1]]; }); return l; });
+  const nI = G.ex.length, nJ = G.ey.length, key = (i, j, k) => i + nI * (j + nJ * k), of = new Map(), queue = [], at = [];
+  cells.forEach((c, t) => {
+    if (!inside(c.value)) return;
+    const by = new Map(), [X, Y, Z] = [G.I, G.J, G.K].map((g, a) => nodes[a][g[t] - from[a]] || []);
+    for (const [k, wk] of Z) for (const [j, wj] of Y) for (const [i, wi] of X) { const l = B.label[i + nx * (j + ny * k)]; if (l >= 0) by.set(l, (by.get(l) || 0) + wi * wj * wk); }
+    let body = -1; for (const [l, w] of by) if (body < 0 || w > by.get(body)) body = l;
+    const at3 = key(G.I[t], G.J[t], G.K[t]);
+    of.set(at3, body); at.push([t, at3]); if (body >= 0) queue.push([G.I[t], G.J[t], G.K[t], body]);
+  });
+  if (queue.length < at.length) for (let q = 0; q < queue.length; q++) {
+    const [i, j, k, body] = queue[q];
+    for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = key(i + a, j + b, k + c); if (of.get(x) === -1 && i + a >= 0 && j + b >= 0) { of.set(x, body); queue.push([i + a, j + b, k + c, body]); } }
+  }
+  return at.filter(([, x]) => of.get(x) === B.largest).map(([t]) => t);
+}
+
 // lo / hi: the range (either may be -Infinity / Infinity / NaN for open); largestOnly (#1840): keep only the biggest body of the
 // range (by lattice nodes), the others turned outside before marching cubes. -> { positions (Float64Array, world E N Z: a northing as a 32-bit number is only good to 0.5 m),
 // indices (Uint32Array), volumeM3, cellsInside, cellVolumeM3, closingVertices, nodes: [nx, ny, nz] (the lattice round the range), spacing: [dx, dy, dz],
-// origin: the lattice's lower corner (a block face on each axis; #5727), coarsened, bodies (how many separate bodies the range has), keptShare (the kept body's share of the inside nodes), support
+// origin: the lattice's lower corner (a block face on each axis; #5727), coarsened, bodies (how many separate bodies the range has), keptShare (the kept body's share of the inside nodes), keptCells and
+// keptVolumeM3 (that body's own blocks and their volume, #5725), support
 // ({ cellsEstimated, singleHoleCells?, supportCounts? } of the cells in the range when the model's cells record them, else null; #2096) } | null
 // (not a rectilinear model, or nothing in the range)
 export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly = false } = {}, { maxNodes = 1.5e6 } = {}) {
@@ -137,10 +158,13 @@ export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly =
   }
   const B = latticeBodies(field, nx, ny, nz);
   const insideNodes = B.sizes.reduce((a, v) => a + v, 0);
-  let keptShare = 1;
+  let keptShare = 1, keptCells = cellsInside, keptVolumeM3 = cellVolumeM3;
   if (largestOnly && B.sizes.length > 1) {
     for (let p = 0; p < field.length; p++) if (B.label[p] >= 0 && B.label[p] !== B.largest) field[p] = -Math.max(Math.abs(field[p]), 1e-9);
     keptShare = B.sizes[B.largest] / insideNodes;
+    // TASKS.csv #5725 — its own blocks, not that share of them all
+    const mine = keptBlocks(cells, G, parts, from, n, coarsened, B, inside);
+    keptCells = mine.length; keptVolumeM3 = mine.reduce((v, t) => v + blockVolume(cells[t]), 0);
   }
   const mc = marchingCubes(field, nx, ny, nz, 0, { noData: "outside" }); // in nodes: placed below
   if (!mc.faces.length) return null;
@@ -157,5 +181,16 @@ export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly =
     const ax = positions[a] - X, ay = positions[a + 1] - Y, az = positions[a + 2] - Z, bx = positions[b] - X, by = positions[b + 1] - Y, bz = positions[b + 2] - Z, cx = positions[c] - X, cy = positions[c + 1] - Y, cz = positions[c + 2] - Z;
     vol6 += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
   }
-  return { positions, indices, volumeM3: Math.abs(vol6) / 6, cellsInside, cellVolumeM3, closingVertices: mc.closingVertices || 0, nodes: [nx, ny, nz], spacing: [dx, dy, dz], origin: parts.map((p) => p.edges[0]) /* #5727 */, coarsened, bodies: B.sizes.length, keptShare, support }; // support: #2096
+  return { positions, indices, volumeM3: Math.abs(vol6) / 6, cellsInside, cellVolumeM3, closingVertices: mc.closingVertices || 0, nodes: [nx, ny, nz], spacing: [dx, dy, dz], origin: parts.map((p) => p.edges[0]) /* #5727 */, coarsened, bodies: B.sizes.length, keptShare, keptCells, keptVolumeM3, support }; // support: #2096
+}
+
+// what a new shell records (its volume: lib/shellVolume.js, #5725). r: voxelShell()'s result; kept: only its largest body was
+export function shellRecord(model, { lo, hi }, r, kept) {
+  const volumeM3 = kept ? r.keptVolumeM3 : r.cellVolumeM3;
+  return { volumeM3, params: {
+    tool: "shell of a block model at a value range (marching cubes)", model: model.name, modelId: model.id, property: model.property || null, rangeLow: Number.isFinite(lo) ? lo : null, rangeHigh: Number.isFinite(hi) ? hi : null,
+    cellsInRange: r.cellsInside, cellVolumeM3: Math.round(r.cellVolumeM3), ...(kept ? { cellsKept: r.keptCells } : {}), blockVolumeM3: volumeM3, surfaceVolumeM3: Math.round(r.volumeM3),
+    latticeNodes: r.nodes, latticeSpacingM: r.spacing.map((v) => +v.toFixed(4)), latticeOriginM: r.origin.map((v) => +v.toFixed(3)) /* #5727 */, coarsened: r.coarsened, closedAtModelEdge: r.closingVertices,
+    bodiesInRange: r.bodies, largestBodyOnly: kept, keptShareOfRange: kept ? +r.keptShare.toFixed(3) : 1,
+    ...(r.support ? { ...r.support, supportOf: "the cells in the range" } : {}), generatedAt: new Date().toISOString() } }; // support (cellsEstimated / singleHoleCells / supportCounts of the in-range cells): #2096, read by unitSupport()
 }

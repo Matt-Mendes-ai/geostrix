@@ -90,7 +90,7 @@ export default function SurfaceCompareModal({
         const ma = getMesh?.(surfA.id), mb = getMesh?.(surfB.id);
         if (!ma?.positions || !mb?.positions) throw new Error(tr("one of these versions has no mesh in the scene"));
         const t0 = performance.now();
-        const r = compareSurfaceGeometry(ma, mb, { buildMeshQuery, closestPointOnMesh, computeMeshVolume });
+        const r = compareSurfaceGeometry(ma, mb, { buildMeshQuery, closestPointOnMesh, computeMeshVolume }, { surfaces: [surfA, surfB] });
         // #5504 — no volume for a version whose surfaces cross
         const crossing = r?.bothClosed && (await Promise.all([ma, mb].map((m) => validateSolidAsync(m.positions, m.indices)))).some((v) => v.selfIntersectingPairs > 0);
         setResult(r ? { ...r, ...(crossing ? { bothClosed: false, crossing } : {}), ms: Math.round(performance.now() - t0) } : null);
