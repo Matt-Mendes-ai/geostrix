@@ -3,11 +3,11 @@
   "surfaces": {
     "help.seenFirst": 12773,
     "help.seenFirstWithoutMineDesign": 4509,
-    "tooltips": 12929,
+    "tooltips": 12937,
     "infoPopups": 577,
     "notices": 15690,
-    "interface.other": 80585,
-    "interface.all": 109770,
+    "interface.other": 80665,
+    "interface.all": 109862,
     "help.page.data": 309,
     "help.page.everyday": 333,
     "help.page.geophysics": 872,
@@ -27,6 +27,6 @@
     "interface.area.Modelling": 11834,
     "interface.area.Targeting, Maps, Geological Mapping": 13113,
     "interface.area.Geochem": 4772,
-    "interface.area.Everything else (shared dialogs and library messages)": 18137
+    "interface.area.Everything else (shared dialogs and library messages)": 18213
   }
 }
