@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderDcipSectionPng } from "../src/lib/dcipSectionImage.js";
+import { sectionHeaderLine } from "../src/lib/blockModelExport.js";
 
 function draw(args) {
   const texts = [], frames = [];
@@ -44,3 +45,13 @@ for (const field of ["resistivity", "chargeability"]) {
     assert.ok(frames[0].y + frames[0].h < img.height);
   });
 }
+
+// TASKS.csv #5772 — the title said "line" before the line's name: a line from line.csv read "DC/IP line line"
+test("#5772 the title leaves 'line' out when the name begins with it", () => {
+  for (const [name, said] of [["line", "DC/IP line"], ["Line 100N", "DC/IP Line 100N"], ["LINE_5", "DC/IP LINE_5"], ["L1", "DC/IP line L1"], ["Lineament", "DC/IP line Lineament"]]) {
+    const { texts } = draw({ result, name, field: "resistivity", cutoff: 0.02, azimuth: 90, outline: [[0, 0], [500, 0]] });
+    assert.ok(texts.some((t) => t.s === `Resistivity — ${said}`), `${name}: ${texts.find((t) => / DC\/IP /.test(t.s))?.s}`);
+    const head = sectionHeaderLine({ section: { line: name, widthM: 50, azimuthDeg: 90 } });
+    assert.ok(head.startsWith(`2D section of ${said}: `), head);
+  }
+});
