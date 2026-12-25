@@ -6528,6 +6528,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
                possible combination for this audience — the messages themselves are specific and
                actionable, they were just silent. */}
         <div
+          data-view-toast=""
           aria-live={toast?.level === "error" ? "assertive" : "polite"}
           aria-atomic="true"
           style={toastBoxStyle(identify.on, !!guided && (mode === "view" || mode === "modelling")) /* #3537, #5610: clear of the Identify panel and the guided card while they are open */}

@@ -579,6 +579,8 @@ button.sp-group { cursor: pointer; }
   .sp-holes [role="listitem"]:is(:hover, :focus-within) span[role="button"] { display: flex !important; }
 }
 .sp-holes [role="button"]:focus-visible { outline-offset: -2px; }
+/* TASKS.csv #5707 — the message box under the bar of a surface picked in 3D (viewer/MeshSelect.jsx), both centred at the view's top */
+[data-mesh-select] ~ [data-view-toast] { top: 56px !important; }
 /* TASKS.csv #5440 — the DC / IP panels in a narrow sidebar: a row of number boxes wraps instead of squeezing them to a few pixels */
 .ge-dcip { container-type: inline-size; }
 @container (max-width: 240px) { .ge-dcip div:has(> span > input[inputmode="decimal"]) { flex-wrap: wrap; } }
