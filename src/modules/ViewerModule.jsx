@@ -238,6 +238,7 @@ import { PROTO_SPHERE_8, POINT_PROTO } from "../lib/viewer/protos.js"; // TASKS.
 import { assayShapeFor, assayProto, placeAssayMarker } from "../lib/viewer/assayShape.js"; // TASKS.csv #2932
 import { assayRange } from "../lib/viewer/assayRanges.js"; // TASKS.csv #3055
 import { makeAssayBatcher } from "../lib/viewer/assayBatcher.js"; // TASKS.csv #3055
+import { markOverTube, overSpec } from "../lib/viewer/overTube.js"; // TASKS.csv #5715
 import { syncAssayElements, setAssayLod, assayLodTick } from "../lib/viewer/assayKeep.js"; // TASKS.csv #3117; LOD: #3144
 import { logLodTick } from "./viewer/logLod.js"; // TASKS.csv #2802
 import { sampleRuns, runSize, typicalSampleM } from "../lib/viewer/assayLod.js"; // TASKS.csv #3144
@@ -3998,7 +3999,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     }
     assayKeptRef.current.lodSampleM = typicalSampleM(assays); // #3144
     syncAssayElements(g, assayKeptRef.current, specs, (sym, into) => {
-      const { hue: idx, offX, offZ } = specs.find((x) => x.sym === sym), style = assayStyle[sym], batcher = makeAssayBatcher(); // #3055; hue: #3879 — the colour's index (the element's own), idx stays the offset's
+      const { hue: idx, offX, offZ } = specs.find((x) => x.sym === sym), style = assayStyle[sym], batcher = makeAssayBatcher({ minBatch: 1 }); // #5715: every marker in a batch; #3055; hue: #3879 — the colour's index (the element's own), idx stays the offset's
       collars.forEach((c) => {
         const rows = holesOf().get(c.hole_id), pts = rows && traceOf.get(c.hole_id);
         if (!pts?.length) return; // a hole without a trace: before the lookup (#1981)
@@ -4020,6 +4021,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       buildLayerBatches(into); // the families under 24 markers, this element's only
     });
     setAssayLod(g, assayKeptRef.current, g.userData.lodOn); // #3144 — new elements too
+    markOverTube(g, n === 1 ? overSpec(assayStyle[assayDisplayElements[0]], ranges[assayDisplayElements[0]]) : null); // #5715 — clear of the interval tubes
     applyHoleVisibilityRef.current?.(); // #3253 — an element switched on: its markers in the checked holes only
     if (errors.length) setNotices((pv) => [...pv, assayMarkersFailed(errors)]);
   };

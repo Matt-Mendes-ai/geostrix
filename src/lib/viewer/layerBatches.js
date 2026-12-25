@@ -1,3 +1,4 @@
+import { overFactorAt } from "./overTube.js"; // TASKS.csv #5715
 // The layer batching of the 3D view (TASKS.csv #312 / #436 / #695 / #1500 / #1540), moved out of ViewerModule.jsx unchanged to keep
 // it under its size cap (#1084): every drillhole interval, assay marker and point is a pick target, drawn through one InstancedMesh
 // per family of identical members. See the comments below and ViewerModule's #695 / #1500 notes for why each step is there.
@@ -78,10 +79,19 @@ export function sphereHitDistance(batch, i, ray, at = _sh) {
   at.set(p.x + d.x * t, p.y + d.y * t, p.z + d.z * t);
   return t;
 }
+const _grow = new THREE.Vector3();
 InstanceView.prototype.raycast = function (raycaster, hits) {
   if (this.batch.userData.geophysSurvey == null) {
     const before = hits.length;
-    THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
+    // TASKS.csv #5715 — a grade marker drawn wider than its true size (overTube.js) is hit as drawn
+    const grow = this.batch.userData.over ? overFactorAt(this.batch, this.matrixWorld, raycaster.camera) : 1;
+    if (grow === 1) THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
+    else {
+      const along = this.batch.material.userData.overU.uOverAlong.value > 0;
+      const wide = Object.create(this, { matrixWorld: { value: this.matrixWorld.clone().scale(_grow.set(grow, along ? 1 : grow, grow)) } });
+      THREE.Mesh.prototype.raycast.call(wide, raycaster, hits);
+      for (let i = before; i < hits.length; i++) hits[i].object = this;
+    }
     // TASKS.csv #3667 — a tube drawn at the pixel floor is also hit within a few pixels of its axis when its real (sub-pixel) geometry is missed
     if (hits.length === before && this.batch.userData.tubeFloor) {
       const h = tubeAxisHit(this.batch.userData.compact.base, this.i, this.batch.matrixWorld.elements, raycaster.ray, tubePixelScale(raycaster.camera));

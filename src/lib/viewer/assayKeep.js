@@ -1,3 +1,4 @@
+import { markOverTube } from "./overTube.js";
 // TASKS.csv #3117 (the rest of #3055, WA iron) — switching an assay element on rebuilt every shown element's markers (148,000 Fe
 // samples rebuilt to add Si), because each element sits on a ring around the trace whose offsets depend on how many are shown. Each
 // element's markers are now its own batches, kept while that element's inputs are the same; a kept element whose ring offset changed
@@ -111,6 +112,7 @@ export function setAssayLod(group, kept, on) {
     for (const c of k.coarse || []) c.visible = coarse;
   }
   group.userData.lodOn = !!on;
+  if (group.userData.overSpec) markOverTube(group, group.userData.overSpec); // #5715 — a coarse set built just now
 }
 // called every frame: switches when the camera crosses the threshold (lodWanted, with its margin), not otherwise
 export function assayLodTick(group, kept, metresPerPx) {
