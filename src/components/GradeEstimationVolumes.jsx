@@ -17,7 +17,7 @@ export default function EstimateVolumes({ v, element, unit }) {
         : v.insideM3 != null
           ? tr("≥ {cutoff} {unit} {el}: {b} total, {a} in shell.", { ...head, a: m3(v.insideM3), b: m3(v.wholeM3) })
           : tr("≥ {cutoff} {unit} {el}: {b}.", { ...head, b: m3(v.wholeM3) })}</div>}
-      {far && <div style={far.pct > 0 ? { color: "var(--color-warn-text)" } : undefined}>{tr("{pct}% over a hole spacing ({d} {u}) from samples.", far)}</div>}
+      {far && <div style={far.pct > 0 ? { color: "var(--color-warn-text)" } : undefined}>{v.cutoff != null ? tr("{pct}% of the total over a hole spacing ({d} {u}) from samples.", far) : tr("{pct}% of blocks over a hole spacing ({d} {u}) from samples.", far) /* #5726 — of what: the volume in the line above, else every block */}</div>}
     </div>
   );
 }
