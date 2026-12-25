@@ -211,7 +211,7 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
   const merged = model.cells.some((c) => Number.isFinite(c.coverage));
 
   // the curve: tonnes (or volume without a density) and mean grade against the cutoff
-  const W = 460, H = 200, L = 52, R = 52, T = 12, B = 30;
+  const W = 460, H = 214, L = 52, R = 52, T = 26, B = 30; // #5764 — T: a band over the plot for the lines' names, where no line goes
   const xs = rows.map((r) => r.cutoff), qty = rows.map((r) => (tonnesOn ? r.tonnes : r.volumeM3) ?? null), gr = rows.map((r) => r.meanGrade); // #4629 — unknown is null: a gap
   const x0 = Math.min(...xs, 0), xm = Math.max(...xs), x1 = xm > x0 ? xm : x0 + 1, q1 = Math.max(...qty.filter(Number.isFinite), 1), g1 = Math.max(...gr.filter(Number.isFinite), 1e-9);
   const sx = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R), sq = (v) => T + (1 - v / q1) * (H - T - B), sg = (v) => T + (1 - v / g1) * (H - T - B);
@@ -410,8 +410,8 @@ export default function GradeTonnageModal({ model, epsg, onClose, setModels = nu
             <text x={L} y={H - 10} fontSize="10" fill="#55606e">{sig(x0)}</text>
             <text x={W - R} y={H - 10} fontSize="10" textAnchor="end" fill="#55606e">{sig(x1)}</text>
             <text x={(L + W - R) / 2} y={H - 4} fontSize="10" textAnchor="middle" fill="#55606e">{tr("cut-off ({unit})", { unit: unitL || "?" })}</text>
-            <text x={L + 6} y={T + 10} fontSize="10" fill="#2f6fe0">{tonnesOn ? tr("tonnes") : tr("volume (m³)")}</text>
-            <text x={W - R - 6} y={T + 10} fontSize="10" textAnchor="end" fill="#c0392b">{tr("mean grade")}</text>
+            <text x={L} y={T - 12} fontSize="10" fill="#2f6fe0">{tonnesOn ? tr("tonnes") : tr("volume (m³)")}</text>
+            <text x={W - R} y={T - 12} fontSize="10" textAnchor="end" fill="#c0392b">{tr("mean grade")}</text>
           </svg>
         )}
         {shellCmp && !solid && <div role="note" style={{ fontSize: "var(--font-size-sm)", marginBottom: 6, lineHeight: 1.5 }}><ShellNotLimiting shell={shellCmp} /></div>}{/* TASKS.csv #5726 — seen with the figures, not in the fold */}
