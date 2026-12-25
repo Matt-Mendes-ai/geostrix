@@ -88,7 +88,7 @@ function computeStats(values, weights = null) {
   const sorted = sortedWeighted(values, w, { keepZero: true }).v;
   const quantile = weights ? (p) => lengthQuantile(values, w, p) : (p) => quantileSorted(sorted, p);
   const median = quantile(0.5);
-  return { n, mean, median, stdev, variance, cv, min: sorted[0], max: sorted[sorted.length - 1], q1: quantile(0.25), q3: quantile(0.75), sorted, totalLength: weights ? V1 : null };
+  return { n, mean, median, stdev, variance, cv, min: sorted[0], max: sorted[sorted.length - 1], q1: quantile(0.25), q3: quantile(0.75), p90: quantile(0.9), sorted, totalLength: weights ? V1 : null };
 }
 
 // TASKS.csv #1515 — the domain lookup is indexed by hole; since #2510 it is lib/sampleLithology.js codeIndex / codeAt (the code the sample overlaps most)
@@ -400,6 +400,13 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
           </div>
     </div>
   );
+  const byDomain = !overallStats ? null : (
+              <div>
+                <div style={label}>{tr("By domain — {groups} {v}", { groups: groups.length, v: tr(groups.length === 1 ? "group" : "groups") })}</div>
+                <BoxPlots groups={shownGroups} domainLabel={domainLabel} logScale={logScale} unit={dispLabel} />
+                {groups.length > shownMax && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("{shown} of {n} groups shown; the CSV has all.", { shown: shownMax, n: fmtNum(groups.length) })}{!drawAll && groups.length > SHOWN_FIRST && <> <button type="button" onClick={() => setDrawAll(true)} data-btn-own="">{tr("Draw {m} groups", { m: fmtNum(Math.min(groups.length, SHOWN_MAX)) })}</button></>}</div>}{/* #2508 */}
+              </div>
+  );
   const distStep = () => (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {/* TASKS.csv #267 — the panel now always states which mean it is showing. Capping decisions
@@ -413,18 +420,24 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
           </div>
       {!overallStats ? noValues : (
         <>
+              {/* #5706: the figures read first; the unit is said once. Every figure is in the table under "All figures" */}
+              {(() => { const s = overallStats, low = groups.reduce((n, g) => n + (g.ltN || 0), 0), num = (v) => (Number.isFinite(v) ? fmtNum(+v.toPrecision(3)) : "—");
+                const tiles = [[tr("Median"), num(s.median)], [tr("Mean"), num(s.mean)], ["P90", num(s.p90)], [tr("Max"), num(s.max)], [tr("CV%"), s.cv == null ? "—" : s.cv.toFixed(0)], ["Q1–Q3", <bdi dir="ltr" key="q">{num(s.q1)}–{num(s.q3)}</bdi>], ...(low ? [[tr("Below detection"), fmtNum(low)]] : [])];
+                return (
+                  <div data-grade-tiles="">
+                    <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 4 }}>{symLabel} ({dispLabel})</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{tiles.map(([name, value]) => <div key={name} style={{ border: "1px solid var(--color-border)", borderRadius: 8, padding: "5px 12px", minWidth: 92 }}><div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{name}</div><div style={{ fontSize: "var(--font-size-lg)", fontWeight: 700 }}>{value}</div></div>)}</div>
+                  </div>); })()}
               <div>
                 <div style={label}>{tr("Distribution — {symbol} ({v}){v2}", { symbol: symLabel, v: dispLabel, v2: logScale ? tr(", log₁₀ scale") : "" })}</div>
-                <Histogram data={histogram} unit={dispLabel} logScale={logScale} />{/* #3576 — titled and ticked */}
+                <Histogram data={histogram} unit={dispLabel} logScale={logScale} marks={[[tr("Median"), overallStats.median, "var(--color-text)"], [tr("Mean"), overallStats.mean, "#2f6fe0"], ["P90", overallStats.p90, "#a86a0a"]]} />{/* #3576 — titled and ticked */}
                 {logScale && histogram?.leftOut > 0 && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("{n} zero or negative values are not on the log scale.", { n: fmtNum(histogram.leftOut) })}</div>}
               </div>
 
-              <div>
-                <div style={label}>{tr("By domain — {groups} {v}", { groups: groups.length, v: tr(groups.length === 1 ? "group" : "groups") })}</div>
-                <BoxPlots groups={shownGroups} domainLabel={domainLabel} logScale={logScale} unit={dispLabel} />
-                {groups.length > shownMax && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginTop: 4 }}>{tr("{shown} of {n} groups shown; the CSV has all.", { shown: shownMax, n: fmtNum(groups.length) })}{!drawAll && groups.length > SHOWN_FIRST && <> <button type="button" onClick={() => setDrawAll(true)} data-btn-own="">{tr("Draw {m} groups", { m: fmtNum(Math.min(groups.length, SHOWN_MAX)) })}</button></>}</div>}{/* #2508 */}
-              </div>
-
+              {groups.length > 1 && byDomain}
+              <details data-all-figures="" style={{ flexShrink: 0 }}>
+                <summary style={{ cursor: "pointer", color: "var(--color-link)", fontSize: "var(--font-size-sm)" }}>{tr("All figures")}</summary>
+              {groups.length <= 1 && byDomain}
               <div style={{ overflowX: "auto", flexShrink: 0 }}>{/* #1384: in the column body an overflow box shrank to a 25 px header strip */}
                 <table style={{ borderCollapse: "collapse", fontSize: "var(--font-size-sm)", width: "100%" }}>
                   <thead>
@@ -453,6 +466,7 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
                   </tbody>
                 </table>
               </div>
+              </details>
               {(() => { const over = groups.filter((g) => g.stats.n && g.ltN / g.stats.n > 0.5); if (!over.length) return null; const g = over[0]; return <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>{tr("{pct}% of {symbol} in \"{pop}\" is below detection: percentiles sit on the limit.", { pct: Math.round((100 * g.ltN) / g.stats.n), symbol, pop: domainLabel(g.key) })}{over.length > 1 ? " " + tr("{n} more group(s) are over half below detection.", { n: over.length - 1 }) : ""}</div>; })()}{/* #2505 */}
               {ceil && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.4, display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>{/* #3729 */}
                 <span>{tr("{n} results of {symbol} sit on a round maximum, {max} {unit}: a lost '>' limit? Means and caps are too low.", { n: fmtNum(ceil.n), symbol: symLabel, max: fmtNum(toShown(ceil.ceiling)), unit: dispLabel })}</span>
@@ -542,33 +556,39 @@ export default function GradeStatistics({ assays: assaysIn, assayElements, layer
     { key: "cutoffs", label: tr("Cut-offs"), render: cutStep, primary: { label: tr("Export statistics (CSV)"), onClick: exportCSV, disabled: !overallStats } },
   ];
   return (
-    <StepDialog title={tr("Grade statistics")} onClose={onClose} steps={steps} at={at} onAt={setAt} width="min(820px, 95vw)"
+    <StepDialog title={tr("Grade statistics")} onClose={onClose} steps={steps} at={at} onAt={setAt} width="min(960px, 95vw)"
       help={<DialogHelpCard page="grade-statistics" lines={[tr("One element's distribution, by domain.")]} />} />
   );
 }
 
-function Histogram({ data, unit, logScale }) {
+function Histogram({ data, unit, logScale, marks = [] }) {
   if (!data) return <div style={{ fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", padding: 8 }}>{tr("No values to plot.")}</div>;
-  const w = 640, h = 176, padL = 52, padB = 34;
-  const plotW = w - padL - 10, plotH = h - padB - 10;
+  const w = 640, h = 230, padL = 52, padB = 34, top = 40; // #5706: taller, with room above for the median, mean and P90 names
+  const plotW = w - padL - 10, plotH = h - padB - top;
   const barW = plotW / data.bins.length;
   // TASKS.csv #5645 — six grades along the axis, as many digits as keep them apart (a log axis from 1,001 to 1,010 read 1000 six times)
   const valueAt = (k) => { const v = data.min + (k / 5) * (data.max - data.min); return logScale ? 10 ** v : v; };
   const gradeAt = distinctBoundFormat([0, 1, 2, 3, 4, 5].map(valueAt), logScale ? (v) => String(+v.toPrecision(3)) /* #1393: 0.00004 read '0.000' */ : (v) => String(+v.toFixed(3)));
   return (
-    <svg width={w} height={h} style={{ maxWidth: "100%" }}>
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" style={{ maxWidth: 900, display: "block" }}>
       {data.bins.map((count, i) => {
         const barH = data.maxCount ? (count / data.maxCount) * plotH : 0;
         return (
-          <rect key={i} x={padL + i * barW} y={10 + plotH - barH} width={Math.max(0, barW - 1)} height={barH} fill="#4a9be0" />
+          <rect key={i} x={padL + i * barW} y={top + plotH - barH} width={Math.max(0, barW - 1)} height={barH} fill="#4a9be0" />
         );
       })}
-      <line x1={padL} y1={10 + plotH} x2={padL + plotW} y2={10 + plotH} stroke="#c7ccd3" />
+      <line x1={padL} y1={top + plotH} x2={padL + plotW} y2={top + plotH} stroke="#c7ccd3" />
       {/* TASKS.csv #3576 — ticks along the grade axis (six values between the ends), the vertical axis titled and ticked, the unit under the axis */}
-      {[0, 1, 2, 3, 4, 5].map((k) => { const x = padL + (k / 5) * plotW; return <g key={k}><line x1={x} y1={10 + plotH} x2={x} y2={10 + plotH + 4} stroke="#c7ccd3" /><text x={x} y={10 + plotH + 15} fontSize={fontSizes.xs} fill="#55606e" textAnchor={k === 0 ? "start" : k === 5 ? "end" : "middle"}>{gradeAt(valueAt(k))}</text></g>; })}
+      {[0, 1, 2, 3, 4, 5].map((k) => { const x = padL + (k / 5) * plotW; return <g key={k}><line x1={x} y1={top + plotH} x2={x} y2={top + plotH + 4} stroke="#c7ccd3" /><text x={x} y={top + plotH + 15} fontSize={fontSizes.xs} fill="#55606e" textAnchor={k === 0 ? "start" : k === 5 ? "end" : "middle"}>{gradeAt(valueAt(k))}</text></g>; })}
       <text x={padL + plotW / 2} y={h - 3} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{unit}{logScale ? ` (${tr("log scale")})` : ""}</text>
-      {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL - 4} y1={10 + plotH - f * plotH} x2={padL} y2={10 + plotH - f * plotH} stroke="#c7ccd3" /><text x={padL - 6} y={10 + plotH - f * plotH + 4} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{+(data.maxCount * f).toPrecision(3)}</text></g>)}
-      <text transform={`translate(10 ${10 + plotH / 2}) rotate(-90)`} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{data.metres ? tr("metres") : tr("samples")}</text>
+      {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL - 4} y1={top + plotH - f * plotH} x2={padL} y2={top + plotH - f * plotH} stroke="#c7ccd3" /><text x={padL - 6} y={top + plotH - f * plotH + 4} fontSize={fontSizes.xs} fill="#55606e" textAnchor="end">{+(data.maxCount * f).toPrecision(3)}</text></g>)}
+      <text transform={`translate(10 ${top + plotH / 2}) rotate(-90)`} fontSize={fontSizes.xs} fill="#55606e" textAnchor="middle">{data.metres ? tr("metres") : tr("samples")}</text>
+      {marks.map(([name, v, color], i) => {
+        const at = logScale ? (v > 0 ? Math.log10(v) : NaN) : v, f = (at - data.min) / (data.max - data.min);
+        if (!(f >= 0 && f <= 1)) return null;
+        const x = padL + f * plotW, y = 11 + i * 12, end = f > 0.8;
+        return <g key={name} style={{ direction: "ltr" }} /* or Arabic flips the anchor */><line x1={x} y1={y - 8} x2={x} y2={top + plotH} stroke={color} strokeWidth="1.5" strokeDasharray="5 3" /><text x={end ? x - 4 : x + 4} y={y} fontSize={fontSizes.xs} fill={color} textAnchor={end ? "end" : "start"}>{name} {String(+v.toPrecision(3))}</text></g>;
+      })}
     </svg>
   );
 }
