@@ -4,6 +4,7 @@
 // holes in the 3D View, offered by the Downhole Logs pane and the numeric sources of the modelling tools (lib/numericSources.js). The
 // collar, survey, lithology, alteration and weathering CSVs go through the normal import queue like the other samples'. Each part is
 // independent.
+import { waCredit } from "./sampleCredits.js"; // TASKS.csv #5712
 import Papa from "papaparse";
 import { mergeAssayRows } from "./geochem.js";
 import { silvertipAssays } from "./sampleSilvertip.js"; // the same hole_id / from / to / sample_id / <El>_ppm | <El>_pct layout
@@ -31,6 +32,7 @@ export function waUraniumGamma(text, channel = "eU3O8_ppm") {
 // readFile(relPath) -> File; store: { setAssays, setAssayElements, addCustomLayer({ id, name, rows }) }. Returns notices.
 export async function loadWaUraniumExtras(readFile, store, { existingElements = [] } = {}) {
   const notes = [tr("WA uranium survey: every hole is vertical (one station per hole, dip -90); collars are MGA94 zone 51 with the company's RL. The gamma eU3O8 is the probe's equivalent uranium, not an assay.")];
+  if (typeof store.setProjectDataCredit === "function") store.setProjectDataCredit(waCredit("A87304")); // #5712
   try {
     const raw = silvertipAssays(await (await readFile("assays.csv")).text());
     const { rows, elements, converted } = alignAssayUnits(raw.rows, raw.elements, existingElements);
