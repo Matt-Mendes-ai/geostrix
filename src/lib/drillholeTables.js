@@ -8,6 +8,7 @@
 //   "azimuth" with the stamp saying grid; structure dip directions are grid too.
 // - every custom field (#208) is kept; internal "_" fields are not written.
 // - each file starts with a "#" stamp (skipped by the importer, #720) naming the CRS and the conventions.
+import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
 import { toExportCsv } from "./tabular.js";
 import { collarAttrPairs, collarAttrNames, collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3613; #3623 — the attitude from the first survey station
 import { LAYER_META } from "./layers.js";
@@ -30,6 +31,8 @@ const cell = (v) => (typeof v === "number" && !Number.isFinite(v) ? "" : v ?? ""
 const mm = (v, places = 3) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v * 10 ** places) / 10 ** places : cell(v));
 const coord = (v) => mm(v, Math.abs(v) <= 360 ? 8 : 3);
 const negDown = (d) => (Number.isFinite(d) ? -d : "");
+// TASKS.csv #5739 — stated only in a table with a hole pointing up: with any down-hole the written dips already read right
+const dipMark = (rows) => ((rows || []).some((r) => r?.dip < 0) ? { [DIP_MARK_COL]: DIP_MARK } : {});
 // the row's other fields, beside the table's own columns. TASKS.csv #5562 — one named like a column is written as <name>_file (as the
 // collars' fields are, #3613): it replaced the real value
 const rest = (r, skip, row = {}) => {
@@ -48,13 +51,14 @@ const withRest = (row, r, skip) => ({ ...row, ...rest(r, skip, row) });
 // opens with no question
 export function collarTableRows(collars, { epsg = null, dataCredit = "" } = {}) { // dataCredit: #3659 — the data owner's credit as a column, so a project rebuilt from these tables gets it back
   const skip = new Set(["hole_id", "x", "y", "z", "azimuth", "dip", "length", "attrs"]);
-  const reserved = ["hole_id", "x", "y", "z", "azim_grid", "dip", "length", "epsg", "data_credit"];
-  const names = collarAttrNames(collars, reserved), attFrom = (collars || []).some((c) => c?._attFrom);
-  return (collars || []).map((c, ci) => { const pairs = Object.fromEntries(collarAttrPairs(c, reserved)); return { hole_id: c.hole_id, x: coord(c.x), y: coord(c.y), z: mm(c.z), azim_grid: cell(c.azimuth), dip: negDown(c.dip), length: mm(c.length), ...(epsg ? { epsg } : {}), ...(dataCredit && ci === 0 ? { data_credit: dataCredit } : dataCredit ? { data_credit: "" } : {}), /* #3719 (f) — the credit once, on the first row (the importer takes the first one): it was 150 characters on 559 rows, 84 KB of 159 KB */ ...(attFrom ? { attitude_from: attFromText(c) } : {}), ...rest(c, skip), ...Object.fromEntries(names.map((n) => [n, cell(pairs[n])])) }; });
+  const reserved = ["hole_id", "x", "y", "z", "azim_grid", "dip", "length", "epsg", "data_credit", DIP_MARK_COL];
+  const names = collarAttrNames(collars, reserved), attFrom = (collars || []).some((c) => c?._attFrom), mark = dipMark(collars);
+  return (collars || []).map((c, ci) => { const pairs = Object.fromEntries(collarAttrPairs(c, reserved)); return { hole_id: c.hole_id, x: coord(c.x), y: coord(c.y), z: mm(c.z), azim_grid: cell(c.azimuth), dip: negDown(c.dip), length: mm(c.length), ...(epsg ? { epsg } : {}), ...(dataCredit && ci === 0 ? { data_credit: dataCredit } : dataCredit ? { data_credit: "" } : {}), /* #3719 (f) — the credit once, on the first row (the importer takes the first one): it was 150 characters on 559 rows, 84 KB of 159 KB */ ...(attFrom ? { attitude_from: attFromText(c) } : {}), ...rest(c, skip), ...Object.fromEntries(names.map((n) => [n, cell(pairs[n])])), ...mark }; });
 }
 export function surveyTableRows(survey) {
-  const skip = new Set(["hole_id", "depth", "azimuth", "dip"]);
-  return (survey || []).map((s) => withRest({ hole_id: s.hole_id, depth: mm(s.depth), azimuth: cell(s.azimuth), dip: negDown(s.dip) }, s, skip));
+  const skip = new Set(["hole_id", "depth", "azimuth", "dip", DIP_MARK_COL]);
+  const mark = dipMark(survey);
+  return (survey || []).map((s) => ({ ...withRest({ hole_id: s.hole_id, depth: mm(s.depth), azimuth: cell(s.azimuth), dip: negDown(s.dip) }, s, skip), ...mark }));
 }
 export function layerTableRows(key, rows) {
   const valueCol = LAYER_COLUMNS[key]?.[0] || "value";
@@ -106,12 +110,12 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
   if (collars.length) add("collars.csv", toExportCsv(collarTableRows(collars, { epsg: epsgNum, dataCredit })), "one row per hole" + (epsgNum ? `; the epsg column is the project CRS (EPSG:${epsgNum}), which the import reads` : "") + "; one column for each of the collar's own fields");
   if (collars.length) { // TASKS.csv #3635 — a data dictionary of the collar columns beside collars.csv: what each field is, how many holes have it
     const rows = collarTableRows(collars, { epsg: epsgNum, dataCredit }), cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
-    const core = { hole_id: "the hole's id", x: "easting (project coordinates)", y: "northing (project coordinates)", z: "collar elevation (m)", azim_grid: "azimuth of the hole, a grid bearing", dip: "dip, negative = down", length: "hole length (m)", epsg: "the project's coordinate system (EPSG code)", attitude_from: "where an azimuth / dip the collar did not carry came from", data_credit: "the data owner's credit (the project's data credit; a re-import restores it)" };
+    const core = { hole_id: "the hole's id", x: "easting (project coordinates)", y: "northing (project coordinates)", z: "collar elevation (m)", azim_grid: "azimuth of the hole, a grid bearing", dip: "dip, negative = down", length: "hole length (m)", epsg: "the project's coordinate system (EPSG code)", attitude_from: "where an azimuth / dip the collar did not carry came from", data_credit: "the data owner's credit (the project's data credit; a re-import restores it)", dip_convention: "how the dip column is signed; the import reads it" };
     const dict = cols.map((c0) => { const c = c0;
       const vals = rows.map((r) => r[c]).filter((v) => v !== "" && v != null);
       // the type the Shapefile / GeoPackage give the field: a number only where the value IS a number (a year kept as the text '2023' is text there too, so the dictionary says so)
-      const raw = (collars || []).map((c) => (collarAttrPairs(c, ["hole_id", "x", "y", "z", "azim_grid", "dip", "length", "epsg", "data_credit"]).find(([k]) => k === c0)?.[1])).filter((v) => v !== undefined && v !== "" && v != null);
-      const isCore = ["x", "y", "z", "azim_grid", "dip", "length", "epsg"].includes(c), kind = !vals.length ? "empty" : isCore ? "number" : ["hole_id", "attitude_from", "data_credit"].includes(c) ? "text" : raw.length && raw.every((v) => typeof v === "number") ? "number" : "text";
+      const raw = (collars || []).map((c) => (collarAttrPairs(c, ["hole_id", "x", "y", "z", "azim_grid", "dip", "length", "epsg", "data_credit", DIP_MARK_COL]).find(([k]) => k === c0)?.[1])).filter((v) => v !== undefined && v !== "" && v != null);
+      const isCore = ["x", "y", "z", "azim_grid", "dip", "length", "epsg"].includes(c), kind = !vals.length ? "empty" : isCore ? "number" : ["hole_id", "attitude_from", "data_credit", DIP_MARK_COL].includes(c) ? "text" : raw.length && raw.every((v) => typeof v === "number") ? "number" : "text";
       return { field: c0, meaning: core[c] || "the hole's own field from the file", type: kind, holes_with_a_value: vals.length, holes: rows.length, distinct_values: new Set(vals.map(String)).size, example: vals.length ? String(vals[0]) : "" };
     });
     add("collars_fields.csv", toExportCsv(dict), "one row per column of collars.csv: its meaning, type, how many holes have a value and an example");
