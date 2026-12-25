@@ -87,6 +87,15 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
     if (was.current === name) return; const from = was.current; was.current = name;
     if (list.current?.contains(document.activeElement) || document.activeElement === document.body) list.current?.querySelector(name ? "[data-card-back]" : `[data-square="${from === "export" ? "export" : "more"}"]`)?.focus();
   }, [name]);
+  const opened = useRef({}); // which cards were open: the one just opened comes fully into view, and stays there while its volume and buttons come in
+  useEffect(() => {
+    const w = opened.current, ids = { surface: expandedSurfaceId, model: openModel, domain: expandedDomainId }, kind = Object.keys(ids).find((k) => ids[k] !== (w[k] ?? null)) || (name !== w.name && "surface");
+    opened.current = { ...ids, name };
+    const row = kind && ids[kind] != null && list.current?.querySelector(`[data-card="${kind}"]`)?.parentElement; if (!row) return undefined;
+    const into = () => row.scrollIntoView({ block: "nearest" }), ro = new ResizeObserver(into), stop = () => ro.disconnect(), own = ["wheel", "pointerdown", "keydown"];
+    into(); ro.observe(row); const t = setTimeout(stop, 3000); own.forEach((k) => window.addEventListener(k, stop, { once: true, capture: true }));
+    return () => { stop(); clearTimeout(t); own.forEach((k) => window.removeEventListener(k, stop, { capture: true })); };
+  }, [expandedSurfaceId, openModel, expandedDomainId, name]);
 
   const mine = implicitSurfaces.filter((s) => s.type !== "stope"), ids = new Set(implicitSurfaces.map((s) => s.id)), chosen = picked.filter((id) => ids.has(id));
   const q = filter.trim().toLowerCase(), many = mine.length + voxelModels.length >= FILTER_FROM, hit = (n) => !many || !q || String(n).toLowerCase().includes(q);
@@ -122,13 +131,14 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
     {lines(s).map((k) => <button key={k} type="button" data-btn-own="" className="sp-line" onClick={() => go(s, k)}>{PAGES[k][0]}<ChevronRight size={14} className="sp-flip" /></button>)}
     <button type="button" data-btn-own="" className="sp-line sp-line--remove" onClick={() => remove(s)}>{words.removeIt}</button>
   </>;
-  const card = (s) => (
-    <div className="sp-card">
+  const card = (s, versions) => (
+    <div className="sp-card" data-card="surface">
       {name ? <>
         <button type="button" data-btn-own="" data-card-back="" className="sp-back" aria-label={tr("Back")} onClick={() => go(s, name === "more" || name === "export" ? null : "more")}><ChevronRight size={15} className="sp-flip-back" /><span>{name === "more" ? own().more : PAGES[name][0]}</span></button>
         {name === "more" ? more(s) : PAGES[name][1](s)}
       </> : <>
         <Figures s={s} p={p} onWhy={() => go(s, "volume")} />
+        {versions && <div className="sp-kv">{versions}</div>}
         <Squares items={[
           { id: "zoom", Icon: ZoomIn, label: own().zoom, title: said().zoomTo, onClick: () => zoomToImplicitSurface(s.id) },
           { id: "style", Icon: Palette, label: tr("Style"), title: words.style, onClick: () => style(s) },
@@ -138,7 +148,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
       </>}
     </div>
   );
-  const surfaceRow = (s) => {
+  const surfaceRow = (s, versions) => {
     const on = expandedSurfaceId === s.id, info = surfaceLineageInfo.byId.get(s.id), stale = staleSurfaces.get(s.id);
     const v = info && info.lineage.length > 1 ? `v${info.index + 1}/${info.lineage.length}${s.accepted ? " ✓" : ""}` : null;
     return (
@@ -149,8 +159,9 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
             {isStaleStamp(s.params?.lithoStamp, lithoNow) && <LithoStale />}
             <AssayStaleBadge params={s.params} /></>}
           eye={<EyeButton on={!!s.visible} name={label(s)} onClick={() => toggleImplicitSurface(s.id)} />} />
+        {!on && versions && <div className="sp-under">{versions}</div>}
         {stale && <div className="sp-warn">{stale}</div>}<DrawnWrongNote of={s} />
-        {on && card(s)}
+        {on && card(s, versions)}
       </div>
     );
   };
@@ -163,11 +174,8 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
       <section key={key} aria-label={text}>{head(key, text, rows.length, holds)}
         {stopes && <StopeRunRows stopes={stopeSurfaces} onShow={showSurfaces} onOpen={() => { goToModule("minedesign"); setToolPane("stopes"); }} />}
         {isOpen(key, rows.length, holds) && rows.map((r) => (
-          <React.Fragment key={r.s.id}>{surfaceRow(r.s)}
-            {r.others.length > 0 && <div className="sp-older">
-              <button type="button" data-btn-own="" className="sp-link" aria-expanded={!!unfolded(r)} onClick={() => setOlder((o) => ({ ...o, [r.s.id]: !unfolded(r) }))}>{own().versions} ({r.others.length + 1})</button>
-              {unfolded(r) && r.others.map(surfaceRow)}
-            </div>}
+          <React.Fragment key={r.s.id}>{surfaceRow(r.s, r.others.length > 0 && <button type="button" data-btn-own="" className="sp-link" aria-expanded={!!unfolded(r)} onClick={() => setOlder((o) => ({ ...o, [r.s.id]: !unfolded(r) }))}>{own().versions} ({r.others.length + 1})</button>)}
+            {r.others.length > 0 && unfolded(r) && <div className="sp-older">{r.others.map((x) => surfaceRow(x))}</div>}
           </React.Fragment>))}
       </section>
     );
@@ -183,7 +191,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
             { label: voxelLegend.title(), onClick: () => voxelLegend(m) }, { label: words.removeIt, onClick: () => removeVoxel(m) }])}
           extra={<AssayStaleBadge params={m.params} />} />
         <DrawnWrongNote of={m} />
-        {on && <div className="sp-card">
+        {on && <div className="sp-card" data-card="model">
           <div className="sp-kv"><span>{tr("Blocks")}</span><b>{(m.cells?.length || 0).toLocaleString()}</b></div>
           <label className="sp-kv"><span>{tr("Opacity")}</span><input type="range" min={0.1} max={1} step={0.05} value={m.opacity ?? 1} onChange={(e) => updateVoxelModel(m.id, { opacity: Number(e.target.value) })} style={{ width: 110 }} /></label>
           <Squares items={[
@@ -197,7 +205,7 @@ export default function SidePanelModel({ p, active, foot, onForm }) {
   const domainRow = (d) => (
     <div key={d.id}>
       <Row mark={<GitFork size={14} className="sp-mark" />} name={d.name} title={d.name} open={expandedDomainId === d.id} onOpen={() => setExpandedDomainId(expandedDomainId === d.id ? null : d.id)} />
-      {expandedDomainId === d.id && <div className="sp-card" style={{ paddingTop: 8 }}>
+      {expandedDomainId === d.id && <div className="sp-card" data-card="domain" style={{ paddingTop: 8 }}>
         {!d.constraints.length && <DomainIntro className="sp-note" />}
         <DomainBody d={d} p={p} />
         <button type="button" data-btn-own="" className="sp-line sp-line--remove" aria-label={said().deleteDomain(d.name)} onClick={() => deleteDomain(d.id)}>{own().remove}</button>

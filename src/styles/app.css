@@ -536,7 +536,7 @@ button.sp-group { cursor: pointer; }
 .sp-sg { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .sp-squares { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin-top: 10px; }
 .sp-squares--wrap { display: flex; flex-wrap: wrap; }
-.sp-squares--wrap > button { flex: 1 0 auto; min-width: 44px; padding-inline: 3px; }
+.sp-squares--wrap > button { flex: 1 0 28%; /* three and two, never one alone */ min-width: min-content; padding-inline: 3px; }
 .sp-squares > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; padding: 4px 0; border: 1px solid var(--color-border-light); border-radius: 7px; background: var(--color-bg); font: inherit; font-size: var(--font-size-sm); font-weight: 500; color: var(--color-text); cursor: pointer; }
 .sp-squares > button:hover { background: var(--btn-secondary-bg-hover); }
 .sp-squares svg, .sp-foot .gs-btn svg { color: #2f6b55; }
@@ -549,6 +549,7 @@ button.sp-group { cursor: pointer; }
 .sp-flip-back { transform: rotate(180deg); }
 [dir="rtl"] .sp-flip { transform: rotate(180deg); }
 [dir="rtl"] .sp-flip-back { transform: none; }
+.sp-under { margin: -4px 0 5px; padding-inline-start: 31px; }
 .sp-older { margin-inline-start: 14px; padding: 0 0 4px 8px; }
 .sp-filter { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 0 8px; border: 1px solid var(--color-border-light); border-radius: 6px; color: var(--color-text-muted); }
 .sp-filter > input { flex: 1; min-width: 0; padding: 6px 4px; border: none; border-radius: 5px; background: none; font: inherit; font-size: var(--font-size-base); color: var(--color-text); }
@@ -565,7 +566,7 @@ button.sp-group { cursor: pointer; }
 .sp-addmenu small { font-size: var(--font-size-xs); color: var(--color-text-muted); }
 .sp-card label, .sp-card div:has(> .gs-btn), .sp-holes-tab div:has(> .gs-btn--sm) { flex-wrap: wrap; }
 .sp-card .gs-btn, .sp-holes-tab .gs-btn--sm { min-width: min-content !important; }
-.sp-holes-tab .gs-btn--sm { padding-inline: 3px; }
+.sp-holes-tab .gs-btn--sm { padding-inline: 3px; white-space: nowrap; }
 /* the Holes tab's rows: the same symbols, 14 px in even 22 px buttons */
 .sp-holes [role="listitem"] > div { gap: 0 !important; }
 .sp-holes [role="listitem"] > div > svg { flex-shrink: 0; }

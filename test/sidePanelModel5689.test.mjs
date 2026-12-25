@@ -22,7 +22,7 @@ test("#5689 the card says why there is no volume, by the rules of the full block
   assert.equal(volumeState(s, open, true), "open"); assert.equal(volumeState(s, { ...open, openEdgeCount: 0 }, true), "inside");
   assert.equal(volumeState({ ...s, params: { volumeWithheld: true } }, closed, true), "samples"); assert.equal(volumeState({ ...s, params: { volumeWithheld: true, volumeWithheldWhy: "far" } }, closed, true), "far");
   for (const [why, is] of [["one", "one"], ["wall", "radius"]]) assert.equal(volumeState({ ...s, params: { volumeWithheld: true, volumeWithheldWhy: why } }, closed, true), is, "#5720: one logged hole, and a solid cut from a shell closed at the search radius");
-  const block = parts.slice(parts.indexOf("export function SurfaceVolume")), at = ["isMetricProjectedEpsg(project?.epsg) !== true", "s.params?.volumeWithheld ?", "volumeWithheld(s) ?", "expandedSurfaceVolume.watertight &&"].map((x) => block.indexOf(x));
+  const block = parts.slice(parts.indexOf("export function SurfaceVolume")), at = ["isMetricProjectedEpsg(project?.epsg) !== true", "s.params?.volumeWithheld && withheldWhy(s) !== \"wall\" ?", "volumeWithheld(s) ?", "expandedSurfaceVolume.watertight &&"].map((x) => block.indexOf(x));
   assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), "the full block's order");
 });
 test("#5689 versions of one surface are one row: the accepted one, or the newest, with the others under it", () => {
@@ -36,7 +36,7 @@ test("#5689 Shift + click takes the rows between, either way", () => {
   assert.deepEqual(rangeOf(["a", "b", "c", "d"], "b", "d"), ["b", "c", "d"]); assert.deepEqual(rangeOf(["a", "b", "c", "d"], "d", "b"), ["b", "c", "d"]); assert.deepEqual(rangeOf(["a", "b"], null, "b"), ["b"]);
 });
 test("#5689 the card has five square buttons, each with a symbol, one word and its full name", () => {
-  const card = model.slice(model.indexOf("const card = (s)"), model.indexOf("const surfaceRow ="));
+  const card = model.slice(model.indexOf("const card = (s,"), model.indexOf("const surfaceRow ="));
   const own = Object.fromEntries([...model.slice(model.indexOf("const own = "), model.indexOf("const FILTER_FROM")).matchAll(/(\w+): tr\("([^"]+)"\)/g)].map((m) => [m[1], m[2]]));
   assert.deepEqual([...card.matchAll(/\{ id: "(\w+)", Icon: \w+, label: (?:tr\("(\w+)"\)|own\(\)\.(\w+)), title: /g)].map((m) => [m[1], m[2] ?? own[m[3]]]), [["zoom", "Zoom"], ["style", "Style"], ["export", "Export"], ["clip", "Clip"], ["more", "More"]]);
   assert.match(card, /id: "clip"[^\n]*title: words\.solid,/); assert.match(parts, /solid: tr\("Solid tools: clip, combine, trim…"\)/); assert.match(model, /aria-label=\{title\}/);
@@ -63,3 +63,12 @@ test("#5689 while a solid's volume is still being worked out the card says so wi
   const model = read("modules/viewer/SidePanelModel.jsx");
   assert.match(model, /volumeState\(s, vol, [^\n]*, !!implicitMeshesRef\.current\[s\.id\]\?\.geometry\)/); assert.match(model, /<span>\{tr\("Volume"\)\}<\/span>\{state === "wait" \? <b>…<\/b> : /);
 });
+
+test("#5689 'Versions' stands in the opened card, or under the name of a closed row, and an opened card comes fully into view", () => {
+  const model = read("modules/viewer/SidePanelModel.jsx"), css = read("styles/app.css");
+  assert.match(model, /\{!on && versions && <div className="sp-under">\{versions\}<\/div>\}/); assert.match(model, /\{on && card\(s, versions\)\}/);
+  assert.match(model, /const card = \(s, versions\) => \([\s\S]{0,1200}<Figures [^\n]*\n\s+\{versions && <div className="sp-kv">\{versions\}<\/div>\}/);
+  assert.match(css, /\.sp-under \{ margin: -\d+px 0 \d+px; padding-inline-start: 31px; \}/, "in line with the name");
+  assert.match(model, /scrollIntoView\(\{ block: "nearest" \}\)/); assert.match(model, /new ResizeObserver\(into\)/, "the card grows after it opens: its volume and buttons come later");
+});
+test("#5689 the buttons over the holes never break their words", () => assert.match(read("styles/app.css"), /\.sp-holes-tab \.gs-btn--sm \{ padding-inline: 3px; white-space: nowrap; \}/));
