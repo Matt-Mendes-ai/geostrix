@@ -119,9 +119,9 @@ export const HELP_AREAS = ["Getting started", "Geophysics", "Maps", "Mine Design
 export const helpIdForPane = (title) => PANE_HELP[title] || null;
 
 const EVENT = "geostrix:help";
-// open the Help panel at a page (or at the contents with no id)
-export function openHelp(id = null) {
-  try { window.dispatchEvent(new CustomEvent(EVENT, { detail: { id } })); } catch (_) { /* no window (tests) */ }
+// open the Help panel at a page (or at the contents with no id); query: what is already typed in its search (#5654)
+export function openHelp(id = null, query = "") {
+  try { window.dispatchEvent(new CustomEvent(EVENT, { detail: { id, query } })); } catch (_) { /* no window (tests) */ }
 }
 // TASKS.csv #3534 — the shortcuts / About dialog, opened from inside the Help panel (the status bar's "?" opens Help itself now)
 const SHORTCUTS_EVENT = "geostrix:shortcuts";
@@ -133,8 +133,13 @@ export function onShortcutsOpen(cb) {
   window.addEventListener(SHORTCUTS_EVENT, h);
   return () => window.removeEventListener(SHORTCUTS_EVENT, h);
 }
+// the dialog Help was opened from, which it closes with (#3759). The Find popup is role="dialog" too but goes as Help opens, so it is not one
+export function helpOwner(el) {
+  const d = el?.closest?.('[role="dialog"]');
+  return d && !d.hasAttribute("data-find") ? d : null;
+}
 export function onHelpOpen(cb) {
-  const h = (e) => cb(e.detail?.id ?? null);
+  const h = (e) => cb(e.detail?.id ?? null, e.detail?.query || "");
   window.addEventListener(EVENT, h);
   return () => window.removeEventListener(EVENT, h);
 }

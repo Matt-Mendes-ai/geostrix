@@ -1282,6 +1282,7 @@ export function StoreProvider({ children }) {
   // TASKS.csv #4165 (store grant: Main's row) — the planned holes' drawn width in px (lib/plannedHoleWidth.js), kept with the project; the default (1) removes it
   const setProjectPlannedHoleWidth = useCallback((w) => setProject((p) => { const { plannedHoleWidth: _old, ...rest } = p; const n = clampPlannedWidth(w); return n === PLANNED_WIDTH_DEFAULT ? rest : { ...rest, plannedHoleWidth: n }; }), []);
   const setProjectCorePhotos = useCallback((fn) => setProject((p) => ({ ...p, corePhotos: fn(p.corePhotos) })), []); // TASKS.csv #5296 — { roots, items } of the core photos; only the photo screens call it
+  const setProjectSpectra = useCallback((spectra) => setProject((p) => ({ ...p, spectra })), []); // TASKS.csv #5634 — by hole and depth (lib/spectra/sets.js); Undo carries it, as it does the CRS
   const setProjectDataCredit = useCallback((dataCredit) => setProject((p) => { const { dataCredit: _old, ...rest } = p; return dataCredit && String(dataCredit).trim() ? { ...rest, dataCredit: String(dataCredit) } : rest; /* #4155: a blank field removes it */ }), []);
   const setDrillRates = useCallback((rates) => setProject((p) => ({ ...p, drillRates: (typeof rates === "function" ? rates(p.drillRates || {}) : rates) || null })), []); // TASKS.csv #2581 — $/m per hole type, kept with the project (a function: from the latest rates)
   // TASKS.csv #3962 (P3) — the drill programs (inputs and versions), kept with the project like the drill rates: project.drillPrograms = [...] (an older project has none: read as [])
@@ -1322,7 +1323,9 @@ export function StoreProvider({ children }) {
     setCustomLayers((p) => internalLayers(H.mapCustomLayers(publishedLayers(p), (rows) => H.renameInRows(rows, from, to))));
     setExcludedIntercepts((p) => H.renameInInterceptIds(p, from, to)); setSoftIntercepts((p) => H.renameInInterceptIds(p, from, to));
     setInterceptSets((p) => H.renameInInterceptSets(p, from, to));
+    setProject((p) => (p.spectra ? { ...p, spectra: H.renameInSpectra(p.spectra, from, to) } : p)); // #5634
     setSections((p) => H.renameInSections(p, from, to, text)); setPlannedHoles((p) => H.renameInPlanned(p, from, to, text)); setLayoutPages((p) => H.renameInLayoutPages(p, from, to, text)); // #3705; text: #5182
+    setBentSections((p) => H.renameInSections(p, from, to, text)); // #5693 — a bent line's dragged boxes too
   };
   const deleteHole = useCallback((id) => { const H = holeEditNow(); if (H) deleteWith(H, id); else afterLoad(loadHoleEdit, "deleteHole", (m) => deleteWith(m, id)); }, []);
   const deleteWith = (H, id) => {
@@ -1333,6 +1336,7 @@ export function StoreProvider({ children }) {
     setExcludedIntercepts((p) => H.deleteInInterceptIds(p, id)); setSoftIntercepts((p) => H.deleteInInterceptIds(p, id));
     setInterceptSets((p) => H.deleteInInterceptSets(p, id));
     setSections((p) => H.deleteInSections(p, id)); // #3705
+    setProject((p) => (p.spectra ? { ...p, spectra: H.deleteInSpectra(p.spectra, id) } : p)); // #5634
     setPlannedHoles((p) => H.deleteInPlanned(p, id)); // #5175 — a plan linked to this hole is open again
   };
 
@@ -2035,7 +2039,7 @@ export function StoreProvider({ children }) {
   // the first render's setLayoutElements bound to "page_initial", so undo did nothing on other pages or wrote
   // one page's elements over another's; and a page SWITCH changed layoutElements' identity and recorded a
   // spurious undo step. The pages list is unchanged by switching and restores exactly.
-  const undoSnapshot = () => { const snap = {}; for (const k of UNDO_KEYS) snap[k] = live[k]; snap.surfaceIds = surfaceIds; /* TASKS.csv #3494 — not a project field: the ids of the model surfaces, so Undo can take one away or bring it back */ return snap; }; // #448: fields with track "undo"
+  const undoSnapshot = () => { const snap = {}; for (const k of UNDO_KEYS) snap[k] = live[k]; snap.spectra = live.project.spectra; /* #5634 */ snap.surfaceIds = surfaceIds; /* TASKS.csv #3494 — not a project field: the ids of the model surfaces, so Undo can take one away or bring it back */ return snap; }; // #448: fields with track "undo"
   // Bug fix (found while adding plannedHoles to undo-tracking for #188 and testing redo end-to-end —
   // NOT a new bug, this affected every undo-tracked field, not just plannedHoles): `undo`/`redo` below
   // were `useCallback(fn, [applySnapshot])` (useLatestCallback since #2769's heap check, which runs the latest render's body), and `applySnapshot` never changes identity, so `undo`/
@@ -2178,7 +2182,7 @@ export function StoreProvider({ children }) {
     if (undoIntent.current && current.assays === undoIntent.current.next) { undoBeforeBurst.current = { ...undoBeforeBurst.current, assays: undoIntent.current.token }; undoIntent.current = null; commitUndoBurst(); return; }
     if (undoDebounceTimer.current) clearTimeout(undoDebounceTimer.current);
     undoDebounceTimer.current = setTimeout(commitUndoBurst, UNDO_DEBOUNCE_MS);
-  }, [...UNDO_KEYS.map((k) => live[k]), surfaceIds]); // #448 (always the same length); #463: layoutPages; surfaceIds: #3494
+  }, [...UNDO_KEYS.map((k) => live[k]), surfaceIds, live.project.spectra]); // #448 (always the same length); #463: layoutPages; surfaceIds: #3494
   // TASKS.csv #5487 — a project shown again with late writes in it: one undo step for each job's, after the load above has been taken as the start
   useLayoutEffect(() => {
     const snaps = lateRef.current.late.writer?.taken(activeTabId, undoSnapshot);
@@ -2199,6 +2203,7 @@ export function StoreProvider({ children }) {
     if (snap.layoutPages) replay.layoutPages = snap.layoutPages;
     if (snap.surfaceIds) replay.surfaceIds = snap.surfaceIds;
     if (snap.crs) setProject((p) => ({ ...p, ...snap.crs })); // #5461 — the CRS goes back (or forward) with the maps converted into it
+    if (snap.spectra !== replay.spectra) setProjectSpectra((replay.spectra = snap.spectra)); // #5634
     undoApplying.current = replay;
     if (snap.surfaceIds) setSurfaceIds(snap.surfaceIds); // TASKS.csv #3494 — ViewerModule takes the surfaces away / back to match
     // #463 — whole pages list; keep the active page if it still exists, else the first one.
@@ -2367,7 +2372,7 @@ export function StoreProvider({ children }) {
   });
 
   const value = {
-    project, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectCorePhotos /* #5296 */, setProjectPlannedHoleWidth /* #4165 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
+    project, setProjectTitle /* #3611 / #3612 */, setEpsg, setLocalGrid /* #2180 */, setLocalGridTie /* #2288 */, setLocalGridDatum /* #2691 / #2661 */, setMineGrid /* #2586 */, setProjectName, setProjectDataCredit /* #3496 */, setProjectCurrency /* #3797 */, setProjectAzimuthNorth /* #3588 (6) */, setProjectQcLinks /* #3409 */, setProjectCorePhotos /* #5296 */, setProjectSpectra /* #5634 */, setProjectPlannedHoleWidth /* #4165 */, setProjectQcByName /* #4115 */, setProjectDensityRange /* #3587 */, setProjectQcChecked /* #3569 */, setDrillRates /* #2581 */, setLogValidRange /* #3116 */, setDrillPrograms /* #3962 */, setDisplayUnit /* #3236 */, reprojectProjectTo, reprojectObjectTo, // #485 / #486
     sampleRequest, requestSampleProject, clearSampleRequest, // TASKS.csv #1120
     projectIsEmpty: !hasData, // TASKS.csv #607 — nothing loaded yet (same test as autosave): an import may adopt its CRS
     desurveyMethod, setDesurveyMethod, // TASKS.csv #135

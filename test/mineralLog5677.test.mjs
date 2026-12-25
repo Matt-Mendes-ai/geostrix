@@ -127,5 +127,7 @@ test("#5677 wired: the import hands the table to its dialog before the assay che
   assert.equal((imp.match(/requestModuleAction\("mineral-log-open", \{ file \}\)/g) || []).length, 2);
   assert.ok(imp.indexOf("looksLikeMineralLog(headers, data)") < imp.indexOf("(looksLikeAssay(headers, file.name, data)"));
   assert.match(src("components/CorePhotosHost.jsx"), /"mineral-log-open"/);
+  assert.match(src("components/CorePhotosHost.jsx"), /<SpectraDialog [^\n]*onMinerals=\{\(file\) => \{ setSpectra\(false\); setMineralFiles\(/); // refused there as mineral results: opened here
+  assert.match(src("components/SpectraDialog.jsx"), /if \(table\.refused === "minerals"\) setMinerals\(f\);/);
   assert.equal((src("components/StripLog.jsx").match(/t\.kind === "stack"/g) || []).length, 4); // the export key, the sheet's legend, the key in the window, the bars
 });

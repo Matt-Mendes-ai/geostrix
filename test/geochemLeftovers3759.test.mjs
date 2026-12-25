@@ -18,7 +18,7 @@ test("#3759 (3) one heading, 'On the floor %', in Grade statistics and Threshold
 
 test("#3759 (4) a Help page opened from a dialog closes with the dialog; one opened elsewhere stays", () => {
   const a = read("../src/App.jsx");
-  assert.match(a, /const d = document\.activeElement\?\.closest\?\.\('\[role="dialog"\]'\); if \(d\) helpDialogRef\.current = d;/);
+  assert.match(a, /const d = helpOwner\(document\.activeElement\); if \(d\) helpDialogRef\.current = d;/); // the Find popup is not one: findPhrases5654
   assert.match(a, /if \(d && !d\.isConnected\) \{ helpDialogRef\.current = null; setHelpAt\(null\); \}/);
 });
 

@@ -13,7 +13,7 @@ import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskPr
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the download lands only in the project it started in
 import { requestModuleAction } from "../lib/menuRequests.js";
 import { startOptedOut, setStartOptOut, shouldCloseStart } from "../lib/startFlow.js"; // shouldCloseStart: #3930
-import { groundSplit, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, whatIsThis } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
+import { groundSplit, terrainSummary, crsWords, groundStrip, startChecklist, startDestination, qcLine, parseEpsgInput, startDropSplit } from "../lib/startChecklist.js"; // qcLine, parseEpsgInput, whatIsThis: #3918
 import { crsName } from "../lib/reproject.js";
 import { projectEpsgChooser } from "../lib/adoptCrs.js";
 import { projectTargetEpsg } from "../lib/projectTarget.js"; // TASKS.csv #4160 — the placeholder CRS is not the project's
@@ -68,7 +68,7 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   // TASKS.csv #3918 — the follow-ups: the place picker for a terrain with no coordinate system, the files GeoStrix can't place ("What is
   // this?"), the UTM-zone question after "make one for me" (Maps > Terrain's own check, lib/srtmFetch.js), and screen 3's next-steps card
   const [picker, setPicker] = useState(null); // { files, typed, error } while a terrain with no CRS waits for one
-  const [unplaced, setUnplaced] = useState([]); // [{ file, text, where }]
+  const [unplaced, setUnplaced] = useState([]); // [{ files, text, where, needs }]
   const [zoneAsk, setZoneAsk] = useState(null); // { better, misfit, parsed }
   const [card, setCard] = useState(null); // { qc } once Done: the small next-steps card, not a dialog
 
@@ -77,11 +77,10 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
   const engaged = useRef(false);
   useEffect(() => { if (shouldCloseStart({ empty: projectIsEmpty, engaged: engaged.current, sampleRequested: !!store.sampleRequest })) onClose?.(); }, [projectIsEmpty, store.sampleRequest]);
   const sendFiles = (files) => { engaged.current = true; goTo?.("viewer"); requestModuleAction("import-dropped-files", { files }); }; // the 3D view's own entry (#2019)
-  const importFiles = (files) => { // #3918 — a file the import can't place is asked about here, the rest go in
-    const odd = files.map((file) => ({ file, ...(whatIsThis(file.name) || {}) })).filter((x) => x.text);
-    if (odd.length) setUnplaced((u) => [...u, ...odd]);
-    const ok = files.filter((f) => !odd.some((x) => x.file === f));
-    if (ok.length) sendFiles(ok);
+  const importFiles = (files) => { // #3918 — a file the import can't place is asked about here, the rest go in; #5651 — by file set
+    const { send, ask } = startDropSplit([...unplaced.filter((u) => u.needs).flatMap((u) => u.files), ...files]); // a waiting file joins its companion
+    setUnplaced((u) => [...u.filter((x) => !x.needs), ...ask]);
+    if (send.length) sendFiles(send);
   };
   const next = () => { setStep(2); setNote(null); if (carried.length) { importFiles(carried); setCarried([]); } };
   const finish = async () => { // screen 3: the dialog gives way to a small card with the next steps and the data check's one line
@@ -259,14 +258,13 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     { key: "data", label: noDrill ? tr("Your data") : tr("Your drilling"), primary: { label: tr("Done: show my project"), onClick: finish, attrs: { "data-start-done": "" } }, render: () => (
       <div style={{ flex: 1, minWidth: 0 }}>
           <DropArea busy={false} multiple onFiles={importFiles} picture={noDrill ? "map" : "holes"}
-            label={noDrill ? tr("Drop maps, samples, pictures or geophysics here. GeoStrix sorts them.") : tr("Drop all your files here at once. GeoStrix works out which is which.")} />
-          <div style={{ ...small, marginTop: 6 }}>{tr("If a file is unclear, GeoStrix asks about it.")}</div>
+            label={noDrill ? tr("Drop maps, samples, pictures or geophysics here.") : tr("Drop all your files here at once.")} />
           {unplaced.map((u) => (
-            <div key={u.file.name + u.file.size} data-start-unplaced="" style={{ marginTop: 8, padding: 8, border: "1px solid var(--color-warn-border)", borderRadius: 6 }}>
-              <b>{tr("What is this?")}</b> <span style={small}>{u.text}</span>
+            <div key={u.files[0].name + u.files[0].size} data-start-unplaced="" style={{ marginTop: 8, padding: 8, border: "1px solid var(--color-warn-border)", borderRadius: 6 }}>
+              {u.needs ? <b>{u.text}</b> : <><b>{tr("What is this?")}</b> <span style={small}>{u.text}</span></>}
               {u.where && <div style={small}>{u.where}</div>}
               <div style={{ display: "flex", gap: 12, marginTop: 4 }}>
-                <button data-btn-own="" type="button" style={link} onClick={() => { sendFiles([u.file]); setUnplaced((x) => x.filter((y) => y !== u)); }}>{tr("Try it anyway")}</button>
+                <button data-btn-own="" type="button" style={link} onClick={() => { sendFiles(u.files); setUnplaced((x) => x.filter((y) => y !== u)); }}>{tr("Try it anyway")}</button>
                 <button data-btn-own="" type="button" style={link} onClick={() => setUnplaced((x) => x.filter((y) => y !== u))}>{tr("Leave it out")}</button>
               </div>
             </div>
@@ -274,8 +272,9 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
           <ul data-start-checklist="" style={{ listStyle: "none", padding: 0, margin: "12px 0 0" }}>
             {rows.map((r) => (
               <li key={r.key} data-row={r.key} data-done={r.done ? "1" : "0"} style={{ display: "flex", gap: 8, padding: "5px 0", borderBottom: "1px solid var(--color-border-subtle)" }}>
-                <span aria-hidden="true" style={{ width: 16, color: r.done ? "var(--color-success-fg)" : "var(--color-text-faint)" }}>{r.done ? "✓" : "○"}</span>
-                <span style={{ flex: 1 }}><b title={r.what}>{r.label}</b>{r.detail && <div style={small}>{r.detail}</div>}</span>{/* #3939: what each row is, as its tooltip */}
+                <span aria-hidden="true" style={{ width: 16, color: r.done ? "var(--color-success-fg)" : r.bad ? "var(--color-warn-text)" : "var(--color-text-faint)" }}>{r.done ? "✓" : r.bad ? "!" : "○"}</span>
+                <span style={{ flex: 1 }}><b title={r.what}>{r.label}</b>{r.detail && <div style={r.bad ? { ...small, color: "var(--color-warn-text)" } : small}>{r.detail}</div>}</span>
+                {r.bad && <button data-btn-own="" type="button" style={link} onClick={() => { onClose?.(); goTo?.("viewer"); requestModuleAction("open-data-qc"); }}>{tr("Data QC")}</button>}{/* #5655 */}{/* #3939: what each row is, as its tooltip */}
               </li>
             ))}
           </ul>
@@ -309,6 +308,6 @@ export default function StartDialogs({ reason = "launch", onClose, goTo, onOpenP
     ) },
   ];
   return <StepDialog title={heading} onClose={onClose} steps={flow} at={step - 1} onAt={(i) => (i === 1 ? next() : setStep(1))} width="min(560px, calc(100vw - 32px))" zIndex={Z} cancelLabel={tr("Close")}
-    help={<DialogHelpCard page="first-project" lines={[tr("No terrain? GeoStrix can make one.")]} />}
+    help={<DialogHelpCard page="your-own-files" lines={[tr("No terrain? GeoStrix can make one.")]} />}
     overlayProps={{ "data-start-dialog": step, onDragOver: (e) => { e.preventDefault(); e.stopPropagation(); }, onDrop: (e) => { e.preventDefault(); e.stopPropagation(); } }} />;
 }

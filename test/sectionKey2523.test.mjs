@@ -30,7 +30,7 @@ test("the window: one builder for the key and the Layout snapshot, a switchable 
   assert.match(s, /<SectionKey rows=\{keyRows\(false\)\} shown=\{showKey\} onToggle=\{toggleKey\} \/>/);
   assert.match(s, /exportSvgMarkup\(svgRef\.current, exportOpts\(\)\)\.markup/);
   assert.match(s, /const m = exportSvgMarkup\(svg, exportOpts\(\)\)/);
-  assert.match(s, /showKey \? \{ furniture: sectionKeyFurniture\(keyRows\(true\)\) \} : \{\}/);
+  assert.match(s, /showKey && !report .*? \{ furniture: sectionKeyFurniture\(keyRows\(true\)\) \} : \{\}/);
   assert.match(s, /localStorage\.getItem\("geostrix\.sectionKey"\) !== "0"/);
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"))["Hide the key"], l);
 });

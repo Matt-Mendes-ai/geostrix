@@ -7,6 +7,7 @@ import { useUiMode } from "../lib/uiMode.js";
 import { t as tr, currentLanguage } from "../lib/i18n.js";
 import { allCommands, rank, statusOf, runCommand, innerName, TAB_NAME } from "../lib/startChecklistFind.js";
 import { suggestionFor } from "../lib/nextStepsNow.js"; // TASKS.csv #5216
+import { openHelp } from "../lib/help.js";
 import { objective, setObjective, runAct } from "../lib/startChecklistTasks.js";
 
 const back = () => document.querySelector("[data-find-btn]")?.focus?.();
@@ -42,7 +43,7 @@ export default function FindTool({ seq, tab }) {
     if (e.key === "Escape") { e.stopPropagation(); setOpen(false); back(); }
     else if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => (found.length ? ((i + start + 1) % found.length) - start : 0)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => (found.length ? ((i + start + found.length - 1) % found.length) - start : 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); go(found[sel]); }
+    else if (e.key === "Enter") { e.preventDefault(); if (found.length) go(found[sel]); else if (q.trim()) { openHelp(null, q.trim()); setOpen(false); } }
   };
   return (
     <div ref={box} role="dialog" aria-label={title} data-find="" onKeyDown={key} className="ge-card"
@@ -64,7 +65,8 @@ export default function FindTool({ seq, tab }) {
           );
         })}
       </ul>
-      {q && !found.length && <div role="status" style={{ padding: "4px 8px", color: "var(--color-text-muted)" }}>{tr("No match")}</div>}
+      {q && !found.length && <div role="status" style={{ display: "flex", gap: 8, alignItems: "center", padding: "4px 8px", color: "var(--color-text-muted)" }}>{tr("No match")}
+        <button type="button" className="gs-btn gs-btn--sm" data-find-help="" onClick={() => { openHelp(null, q.trim()); setOpen(false); }}>{tr("Search the help")}</button></div>}{/* #5654 */}
       {say && <div role="status" style={{ padding: "4px 8px", color: "var(--color-warn-text)" }}>{say}</div>}
     </div>
   );

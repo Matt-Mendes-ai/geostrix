@@ -308,7 +308,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const keyRows = (withModels) => (data ? [...groupSectionLegend([...sectionAssayLegend(data.points, data.assayLegend), ...shownLegendItems, ...(data.barKeyRows || []) /* #4002 — the bars' scale */, ...mapKeyRows(data.maps, chosenMapIds(labels, data.maps)) /* #4041 */, ...sectionMineralLegend(data.intervals, data.points, LAYER_META.mnlgy.label), ...sectionModelLegend(data.surfaceTraces, withModels ? [...(data.voxelSlices || []), ...surveyKeys] : [], tr("Model surfaces"))], ribbonOrder(data.intervals)), ...cutoffRows] : []);
   const [showKey, setShowKey] = useState(() => { try { return localStorage.getItem("geostrix.sectionKey") !== "0"; } catch { return true; } });
   const toggleKey = () => setShowKey((v) => { try { localStorage.setItem("geostrix.sectionKey", v ? "0" : "1"); } catch { /* private mode */ } return !v; });
-  const exportOpts = () => (showKey ? { furniture: sectionKeyFurniture(keyRows(true)) } : {});
+  const exportOpts = () => (showKey && !report /* #5704: the Report figure holds its own key */ ? { furniture: sectionKeyFurniture(keyRows(true)) } : {});
   // TASKS.csv #1485 — textFactor: Layout placed the snapshot narrower (a plot scale), so the labels are drawn that much larger
   const atPrintSize = (fn, textFactor = 1) => {
     const need = Math.max(Number(textScale) || 1, ((printPx(printPt.caption) * (SECTION_W / PLACED_W)) / 9) * (Number(textFactor) > 0 ? Number(textFactor) : 1));
@@ -867,6 +867,11 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             <select value={labels.leaders} onChange={(e) => changeLabels({ leaders: e.target.value })} disabled={labels.mode === "off"} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Leader lines")}>
               <option value="auto">{tr("automatic")}</option><option value="always">{tr("always")}</option><option value="off">{tr("off")}</option>
             </select></label>
+          {report && <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Title block")}
+            {/* TASKS.csv #5704 — where the Report look puts it; each place keeps where the block was dragged to in it */}
+            <select value={labels.block || "section"} onChange={(e) => changeLabels({ block: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Title block")}>
+              <option value="section">{tr("On the section")}</option><option value="below">{tr("Below")}</option><option value="above">{tr("Above")}</option><option value="left">{tr("Left")}</option><option value="right">{tr("Right")}</option>
+            </select></label>}
           <button onClick={() => changeLabels({ offsets: {} })} disabled={!Object.keys(labels.offsets).length} className="gs-btn gs-btn--sm" style={{ opacity: Object.keys(labels.offsets).length ? 1 : 0.5 }}
             title={tr("Put dragged labels back. Drag a label to move it.")}><Undo2 size={14} />{" "}{tr("Reset labels")}</button>
         </span>

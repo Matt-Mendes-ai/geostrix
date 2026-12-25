@@ -135,6 +135,7 @@ export function alterationResult(surfaces) {
     inside: p.samplesInside?.inside ?? null, insideOf: p.samplesInside?.of ?? null, // #4220 — the code's points the body holds (the row read altered / all)
     farShare: Number.isFinite(p.farFromLogs?.share) ? p.farFromLogs.share : null, beyondShare: Number.isFinite(p.beyondDrilling?.share) ? p.beyondDrilling.share : null,
     farM: p.farFromLogs?.beyondM ?? 50, // #5590: not recorded only with the reach limit on, where it is 50 m
+    farBeforeLimit: p.shareFarBeforeLimit ?? null, // #5695
     closure: p.closure || null, cellM: p.cellSizeM ?? null, searchM: p.searchRadiusM ?? null, reachM: p.reachLimitM ?? null, reachCut: !!p.reachCut, // #5590
     volumeM3: Number.isFinite(p.volumeM3) && !p.volumeWithheld ? p.volumeM3 : null, withheld: p.volumeWithheld ? p.volumeWithheldWhy || "samples" : null }; // #4205 — the volume, or why there is none
 }

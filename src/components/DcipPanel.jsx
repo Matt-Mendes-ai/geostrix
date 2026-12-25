@@ -14,7 +14,7 @@ import { parseTableFile, decodeTableBytes, toExportCsv } from "../lib/tabular.js
 import { dcipRevision, newDcipLineId, placementChanged } from "../lib/dcipBind.js"; // TASKS.csv #4816
 import { lineNameFor } from "../lib/dcipLineName.js"; // TASKS.csv #5323
 import { electrodeFile } from "../lib/dcipElectrodes.js"; // TASKS.csv #4065 — electrodes given as map coordinates (MIMDAS, SMARTem TIP), a UBC-2D observation file
-import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
+import { joinCurrentNeeds, groupCurrentNeeds, computedRhoNote, observedResult, readingsOutline, guessDcipColumns, parseDcipRows, parseDcipWhitespaceText, lineTagOf, lineGeometry, lineFromTwoPoints, terrainProfile, slopeToHorizontalFromProfile, slopeToHorizontalFromStations, readingsToHorizontal, pseudoPositions, dataFitRows, worstReadings, suspectReadings, sectionCells, slimDcipResult, savedLineToFile, sectionTableRows, suggestModelDepth, deepestPseudoDepth, columnReach, dataReachM, smoothReachLine, ipRequest, ipKindOfColumn, leaveOutNoFactor, spreadResult, placeBlockModels } from "../lib/dcip.js"; // ipKindOfColumn: TASKS.csv #4059 — an IP phase column is not a chargeability // ipRequest: TASKS.csv #2704
 import { askChoice } from "../lib/confirmDialog.js";
 import { sameReadings } from "../lib/dcipBind.js"; // TASKS.csv #4973
 import { renderDcipSectionPng, sig3, rampRange } from "../lib/dcipSectionImage.js"; // sig3: #322; rampRange: #2073
@@ -520,7 +520,7 @@ export default function DcipPanel({ numInput, resultSlot = null }) {
   // readings are trusted) -> Invert, the one gold primary; 4 Result in numbers, the section in the result area. Every other setting is in Fine-tune.
   // Before a line is read the pane is one step: the three ways in (a line file, a UBC DCIP2D inversion, the 3D tools below).
   const dcResult = last && !last.imported ? fitVerdict(last.result) : null, ipResult = last?.result?.ip && !last.imported ? ipFitOf(last.result) : null;
-  const reachM = last?.result?.cells ? dataReachM(last.result.cells, Number(opts.supportCutoff) || 0) : null; // the Result step's "Data reach (median)"
+  const reachM = last?.result?.cells ? dataReachM(observedResult(last.result).cells, Number(opts.supportCutoff) || 0) : null; // the Result step's "Data reach (median)"
   const fitLevel = (v) => (v.level === "ok" ? undefined : v.level === "under" || v.level === "dc-unfitted" ? "high" : "some");
   const lineStep = (<>
       <button className="gs-btn gs-btn--block" style={{ marginTop: 8 }} onClick={() => fileRef.current?.click()} title={tr("A CSV, or a contractor TDIP line file (.dat / .ipg: T1X T2X R1X R2X ... RHO ... MX, '*' = electrode at infinity)")}><Upload size={14} />{" "}{tr("Import line (CSV / .dat)…")}</button>
@@ -762,7 +762,8 @@ function SectionResult({ last, cutoff, epsg, large = false, onRunWithout = null 
   const { result } = last;
   const { addLayoutImage, goToModule, addVoxelModel, voxelModels, updateVoxelModel } = useStore();
   const [note, setNote] = useState(null);
-  const c = result.cells;
+  const c = useMemo(() => observedResult(result).cells, [result]); // #5696 — between the end electrodes
+  const outline = useMemo(() => readingsOutline(result, last.obs), [result, last.obs]); // #5697
   const ipPhase = result.ipKind === "phase"; // TASKS.csv #4059 — the IP model is of a frequency-domain phase (mrad)
   const [field, setField] = useState("resistivity");
   const hatchId = `dcipHatch${useId().replace(/:/g, "")}`; // #535 — one pattern per section on the page
@@ -809,6 +810,10 @@ function SectionResult({ last, cutoff, epsg, large = false, onRunWithout = null 
           return <rect key={i} x={5 + (c.s[i] - c.ds[i] / 2 - s0) * sx} y={5 + (z1 - c.z[i] - c.dz[i] / 2) * sz} width={c.ds[i] * sx + 0.5} height={c.dz[i] * sz + 0.5} fill={weak ? `url(#${hatchId})` : colorForVoxelValue(model, v)} />;
         })}
         {reach && <polyline points={smoothReachLine(reach.doi.cols).map((o) => `${(5 + (o.s - s0) * sx).toFixed(1)},${(5 + (z1 - o.z) * sz).toFixed(1)}`).join(" ")} fill="none" stroke="#1a2028" strokeWidth="1.3" strokeDasharray="4 3" />}
+        {outline && (() => { const pts = outline.map(([s, z]) => `${(5 + (s - s0) * sx).toFixed(1)},${(5 + (z1 - z) * sz).toFixed(1)}`).join(" "); return (
+          <g data-outline=""><title>{tr("Pseudo-depth is a plotting depth, not a true depth.")}</title>{/* #5697; the wide clear line is to point at */}
+            <polyline points={pts} fill="none" stroke="#1a2028" strokeWidth="0.8" /><path d={`M${pts.replace(/ /g, "L")}`} fill="none" stroke="transparent" strokeWidth="7" pointerEvents="stroke" />
+          </g>); })()}
         {result.electrodes.map((e, i) => <circle key={i} cx={5 + (e[0] - s0) * sx} cy={5 + (z1 - e[1]) * sz} r={1.6} fill="#1a2028" />)}
       </svg>
       {reach && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{tr("Dashed line = DOI index {doiT} (Oldenburg & Li): below it the resistivity follows the reference, not the data. Median reach {median} m by DOI, {median2} m by support ({cutoff}).{v}", { doiT, median: reach.doi.median.toFixed(0), median2: reach.sup.median.toFixed(0), cutoff, v: doiFits ? tr(" The two reference runs fit {v} the target{v2}.", { v: doiFits.map((v) => `${v.toFixed(2)}×`).join(" and "), v2: doiFits.some((v) => v < 0.5) ? tr(" — unequal fits inflate the index, so read the line as approximate") : "" }) : "" })}</div>}
@@ -817,7 +822,7 @@ function SectionResult({ last, cutoff, epsg, large = false, onRunWithout = null 
         {tr("{v} · {v2} m × {v3} m, vertical exaggeration {v4}× ·", { v: field === "resistivity" ? tr("colours over {v}–{v2} ohm·m (log: red conductive → blue resistive; the 2nd–98th percentile of the cells the data see, the model runs {a}–{b})", { v: sig3(ramp.lo), v2: sig3(ramp.hi), a: sig3(arrMin(vals)), b: sig3(arrMax(vals)) }) : (ipPhase ? tr("colours over 0–{v} mrad (98th percentile; the model runs to {b})", { v: sig3(ramp.hi), b: sig3(arrMax(vals)) }) : tr("colours over 0–{v} mV/V (the 98th percentile of the cells the data see; the model runs to {b})", { v: sig3(ramp.hi), b: sig3(arrMax(vals)) })), v2: (s1 - s0).toFixed(0), v3: (z1 - z0).toFixed(0), v4: (sz / sx).toFixed(1) })}{" "}<svg width="14" height="9" style={{ verticalAlign: "middle" }} aria-hidden="true"><rect width="14" height="9" fill={`url(#${hatchId})`} stroke={HATCH.line} strokeWidth="0.5" /></svg>{" "}{tr("hatched = barely seen by the data. {v}", { v: imported ? tr("Imported from the contractor's files (kept in the project).") : last.restored ? tr("Inverted {v} (kept in the project).", { v: last.restored.slice(0, 10) }) : tr("Added to Block models (3D, along the line).") })}
       </div>
       <div style={{ display: "flex", gap: 4, marginTop: 6, flexWrap: "wrap" }}>
-        <button className="gs-btn" style={{ flex: 1 }} onClick={() => exportCsv(last, epsg, cutoff)} title={tr("Every section cell: distance, x / y (project CRS), elevation, size, values, support")}><Download size={14} />{" "}{tr("CSV")}</button>
+        <button className="gs-btn" style={{ flex: 1 }} onClick={() => exportCsv(last, epsg, cutoff)} title={tr("Section cells: distance, x / y (project CRS), elevation, size, values, support")}><Download size={14} />{" "}{tr("CSV")}</button>
         <button className="gs-btn" style={{ flex: 1 }} onClick={async () => { const img = await sectionImage(last, field, cutoff); saveFile({ suggestedName: `dcip_${safeFileName(last.name, "line")}_${field}.png`, filters: [{ name: "PNG", extensions: ["png"] }], content: img.dataUrl.split(",")[1], encoding: "base64" }); }}><Download size={14} />{" "}{tr("PNG")}</button>
         <button className="gs-btn" style={{ flex: 1 }} onClick={async () => { const img = await sectionImage(last, field, cutoff); addLayoutImage({ label: `DC/IP ${last.name} — ${field}`, src: img.dataUrl, naturalW: img.width, naturalH: img.height }); goToModule("layout"); setNote(tr("Section added to the Layout page.")); }}>{tr("Add to Layout")}</button>
       </div>
@@ -906,17 +911,17 @@ function DataFit({ obs, result, onRunWithout }) {
 // (the support envelope, #641), as before; "extrapolated": every cell to the model depth, shown in full, its colour range
 // from the 2nd-98th percentile so the deep cells pinned at the inversion's bounds do not wash the line out (#641).
 function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRho = null }) {
-  const out = [];
-  const seen = cut > 0 ? supportEnvelope(result.cells.s, result.cells.z, result.cells.support).map((v) => v >= cut) : null;
+  const out = [], shown = observedResult(result); // #5696 — the observed voxel's cells; the extrapolated one keeps the whole model
+  const seen = cut > 0 ? supportEnvelope(shown.cells.s, shown.cells.z, shown.cells.support).map((v) => v >= cut) : null;
   // TASKS.csv #2072 — the observed voxel's colour range from the cells the data see THEMSELVES (own support >= the cutoff), not the cells
   // the column envelope keeps below them: Woodjam 3050E's range ran 0.017-1,385 ohm·m from cells at support 0.002-0.003
-  const own = cut > 0 && result.cells.support ? result.cells.support.map((v) => v >= cut) : null;
-  const rangeCheck = outsideDataRange(result.cells.resistivity, dataRho, seen);
+  const own = cut > 0 && shown.cells.support ? shown.cells.support.map((v) => v >= cut) : null;
+  const rangeCheck = outsideDataRange(shown.cells.resistivity, dataRho, seen);
   const props = [["resistivity", "dc", "Resistivity (ohm·m)", `DC line ${name}`]];
   if (result.cells.chargeability) props.push(["chargeability", "ip", result.ipKind === "phase" ? "IP phase (mrad)" : "Chargeability (mV/V)", `IP line ${name}`]);
   for (const [field, method, property, lineLabel] of props) {
-    const cells = sectionCells(result, geom, field, thick);
     for (const kind of kinds) {
+      const cells = sectionCells(kind === "observed" ? shown : result, geom, field, thick);
       const all = cells.map((x) => x.value);
       let vals = kind === "observed" && seen ? cells.filter((_, i) => (own || seen)[i]).map((x) => x.value) : all; // own: #2072
       if (!vals.length && kind === "observed" && seen) vals = cells.filter((_, i) => seen[i]).map((x) => x.value);
@@ -935,7 +940,7 @@ function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRh
         supportCutoff: kind === "observed" ? cut : 0,
         ...(kind === "extrapolated" ? { opacity: 0.6 } : {}), // see-through: less reliable, and the observed voxel stays readable inside it
         name: kind === "observed" ? `${property} — ${lineLabel}` : `${property} — ${lineLabel}, extrapolated to the model depth`,
-        params: { ...params, voxel: kind === "observed" ? `cells within the depth of investigation (support cutoff ${cut})` : "every cell of the model: below the depth of investigation the values are the inversion's extrapolation, not data", ...(kind === "observed" && own ? { colourRange: "from the cells whose own support passes the cut-off" } : {}), ...(method === "dc" && rangeCheck && (rangeCheck.below || rangeCheck.above) ? { outsideDataRange: `${rangeCheck.below + rangeCheck.above} of ${rangeCheck.n} cells within the depth of investigation are below 1/${rangeCheck.factor} or above ${rangeCheck.factor}x the apparent-resistivity range ${+rangeCheck.dataMin.toPrecision(3)}-${+rangeCheck.dataMax.toPrecision(3)} ohm·m (model ${+rangeCheck.lo.toPrecision(3)}-${+rangeCheck.hi.toPrecision(3)}): smoothing or noise artefacts, not resolved bodies` } : {}), /* #2072 */ ...(params.fit ? { fit: { ...params.fit, ...ipFit } } : {}) },
+        params: { ...params, voxel: kind === "observed" ? `cells within the depth of investigation (support cutoff ${cut}), between the end electrodes` : "every cell of the model: below the depth of investigation the values are the inversion's extrapolation, not data", ...(kind === "observed" && own ? { colourRange: "from the cells whose own support passes the cut-off" } : {}), ...(method === "dc" && rangeCheck && (rangeCheck.below || rangeCheck.above) ? { outsideDataRange: `${rangeCheck.below + rangeCheck.above} of ${rangeCheck.n} cells within the depth of investigation are below 1/${rangeCheck.factor} or above ${rangeCheck.factor}x the apparent-resistivity range ${+rangeCheck.dataMin.toPrecision(3)}-${+rangeCheck.dataMax.toPrecision(3)} ohm·m (model ${+rangeCheck.lo.toPrecision(3)}-${+rangeCheck.hi.toPrecision(3)}): smoothing or noise artefacts, not resolved bodies` } : {}), /* #2072 */ ...(params.fit ? { fit: { ...params.fit, ...ipFit } } : {}) },
       });
     }
   }
@@ -944,7 +949,7 @@ function lineVoxelModels(result, geom, { name, thick, cut, params, kinds, dataRh
 
 async function sectionImage(last, field, cutoff) {
   try { await document.fonts?.load("15px 'Exo 2'"); } catch { /* the fallback font is fine */ }
-  return renderDcipSectionPng({ result: last.result, name: last.name, field, cutoff, azimuth: last.geom?.azimuth }); // azimuth: #1096
+  return renderDcipSectionPng({ result: last.result, name: last.name, field, cutoff, azimuth: last.geom?.azimuth, outline: readingsOutline(last.result, last.obs) }); // azimuth: #1096, outline: #5697
 }
 
 function exportCsv(last, epsg, cutoff) {
@@ -952,6 +957,7 @@ function exportCsv(last, epsg, cutoff) {
   const stamp = stampLines({ tool: "2D DC resistivity / IP inversion (SimPEG) — section cells", version: APP_VERSION, epsg, params: [
     `Line: ${last.name}; azimuth ${last.geom.azimuth.toFixed(2)} deg (grid); distance 0 at the line start`,
     `Fit: resistivity misfit ${(r.phi_d / r.target).toFixed(2)}x the target${r.ip ? `, ${r.ipKind === "phase" ? "IP phase" : "chargeability"} ${(r.ip.phi_d / (r.ip.target ?? r.target)).toFixed(2)}x` : ""}`,
+    ...(r.electrodes.length ? ["Cells between the first and last electrode used; the mesh beyond them is left off"] : []), // #5696
     ...(last.obs?.leftOut?.length ? [`Left out by the user: ${last.obs.leftOut.length} of ${last.obs.readings.length} readings (${readingNumbers(last.obs.leftOut)})`] : []), // #5598
     "support = normalized sensitivity (how much the data see the cell); low-support cells are poorly constrained",
     `envelope_support = the largest support at or below the cell in its column; shown = envelope_support >= the cutoff (${cutoff}): cells below the deepest well-seen cell of their column are hidden`,

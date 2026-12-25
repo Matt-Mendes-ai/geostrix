@@ -75,7 +75,7 @@ export default function MineralLogDialog({ file, onClose }) {
       {out && (
         <div role="status" data-ml-summary="" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: "var(--font-size-base)" }}>
           <span>{tr("{n} lengths, about {m} readings each", { n: out.rows.length.toLocaleString(), m: out.median })}</span>
-          {out.below > 0 && <span style={S.warn}>{tr("Below the hole's end, left out: {n}", { n: out.below.toLocaleString() })}{ask && <label style={{ display: "block" }}><input type="checkbox" data-ml-anyway="" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} /> {tr("Hole and unit are right")}</label>}</span>}
+          {out.below > 0 && <span style={S.warn}>{tr("Left out, past the end of hole: {n}", { n: out.below.toLocaleString() })}{ask && <label style={{ display: "block" }}><input type="checkbox" data-ml-anyway="" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} /> {tr("Hole and unit are right")}</label>}</span>}
           {(out.noHole + t.noDepth + out.between > 0 || out.unchecked.length > 0) && (
             <details data-ml-left="">
               <summary style={out.noHole > 0 ? S.warn : S.note}>{tr("Left out: {n}", { n: (out.noHole + t.noDepth + out.between).toLocaleString() })}</summary>

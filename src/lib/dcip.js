@@ -7,7 +7,7 @@
 // Apparent resistivity in ohm.m; chargeability (optional) in mV/V. The line itself is placed by its start
 // and end coordinates in the project CRS (distance 0 = start).
 import { terrainElevationAt } from "./inversion.js";
-import { median } from "./arrayStats.js"; // TASKS.csv #1114
+import { arrMax, arrMin, median } from "./arrayStats.js"; // TASKS.csv #1114
 import { supportEnvelope } from "./supportEnvelope.js"; // TASKS.csv #681 — the shown / hidden rule in the CSV
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { isTqipdbPlot, parseTqipdbPlot, tqipdbLineName, isZongeGdd, parseZongeGdd } from "./tqipdbPlot.js"; // TASKS.csv #4077 — Zonge TQIPdb plot-point tables
@@ -281,6 +281,55 @@ export function pseudoPositions(readings) {
   });
 }
 
+// TASKS.csv #5696 — the engine's mesh runs two cells past each end of the line, so the shown model was a block where the data are a trapezoid:
+// what is shown as observed (section, PNG, CSV, voxel) is the columns between the first and last electrode the run used. The run's own result
+// keeps every cell (the extrapolated voxel). An imported inversion keeps no electrodes and is left as it is.
+export function observedResult(result) {
+  const x = (result?.electrodes || []).map((e) => e[0]);
+  if (x.length < 2) return result;
+  const lo = arrMin(x), hi = arrMax(x), c = result.cells;
+  const keep = [];
+  c.s.forEach((s, i) => { if (s >= lo && s <= hi) keep.push(i); });
+  if (keep.length === c.s.length) return result;
+  return { ...result, cells: Object.fromEntries(Object.entries(c).map(([k, v]) => [k, Array.isArray(v) ? keep.map((i) => v[i]) : v])) };
+}
+
+// TASKS.csv #5697 — the outline of the readings on the section, [[s, elevation]] from the first electrode to the last: below the ground by the
+// deepest pseudo-depth at each place (a notch narrower than 1.5 electrode spacings, the saw teeth of alternate levels, filled), cut at the
+// model's bottom. `obs`: the line as read (file positions); they are put where the run put the electrodes (#539, slope chaining). null when
+// there is nothing to draw from.
+export function readingsOutline(result, obs) {
+  const elec = [...(result?.electrodes || [])].sort((a, b) => a[0] - b[0]);
+  const used = obs?.readings?.length ? leaveOutNoFactor(obs, obs.leftOut).readings : [];
+  if (elec.length < 2 || !used.length) return null;
+  const c = result.cells, bottom = c.z.reduce((m, z, i) => Math.min(m, z - c.dz[i] / 2), Infinity);
+  const inFile = [...new Set(used.flat().filter((v) => v != null))].sort((a, b) => a - b);
+  const same = inFile.every((v) => elec.some((e) => Math.abs(e[0] - v) < 0.01));
+  const moved = !same && inFile.length === elec.length ? new Map(inFile.map((v, i) => [v, elec[i][0]])) : null;
+  const deep = new Map(); // station -> the deepest pseudo-depth there
+  for (const p of pseudoPositions(moved ? used.map((r) => r.map((v) => (v == null ? v : moved.get(v)))) : used)) {
+    const s = Math.round(p.s * 1000) / 1000;
+    deep.set(s, Math.max(deep.get(s) || 0, p.depth));
+  }
+  const gaps = elec.slice(1).map((e, i) => e[0] - elec[i][0]).sort((a, b) => a - b), near = 1.5 * gaps[gaps.length >> 1];
+  const at = [...deep.keys()].sort((a, b) => a - b);
+  const most = (s, side) => at.reduce((m, t) => ((t - s) * side >= 0 && Math.abs(t - s) <= near ? Math.max(m, deep.get(t)) : m), 0);
+  const ground = (s) => {
+    const k = elec.findIndex((e) => e[0] >= s);
+    if (k <= 0) return elec[k < 0 ? elec.length - 1 : 0][1];
+    const [a, b] = [elec[k - 1], elec[k]];
+    return a[1] + ((b[1] - a[1]) * (s - a[0])) / (b[0] - a[0]);
+  };
+  const raw = [[elec[0][0], ground(elec[0][0])], ...at.map((s) => [s, ground(s) - Math.max(deep.get(s), Math.min(most(s, -1), most(s, 1)))]), [elec.at(-1)[0], ground(elec.at(-1)[0])]];
+  const out = [];
+  raw.forEach(([s, z], i) => {
+    const [s0, z0] = raw[i - 1] || [s, z];
+    if ((z0 - bottom) * (z - bottom) < 0) out.push([s0 + ((s - s0) * (z0 - bottom)) / (z0 - z), bottom]); // where the segment meets the bottom
+    out.push([s, Math.max(z, bottom)]);
+  });
+  return out;
+}
+
 // The inverted 2D section as 3D block-model cells: each 2D cell becomes a box centred on the line at its
 // distance, `thickness` m wide across the line. Cells are axis-aligned boxes (the block-model renderer's
 // shape), so on an oblique line each box is the axis-aligned box around the rotated one — positions are
@@ -399,7 +448,7 @@ export function savedLineToFile(entry) {
 // The inverted section as table rows: distance along the line, its x / y in the project CRS, elevation,
 // cell size, values and support (normalised sensitivity).
 export function sectionTableRows(result, geom, cutoff = null, ipKind = "chargeability") {
-  const c = result.cells;
+  const c = observedResult(result).cells; // #5696
   const out = [];
   // #681 — the CSV says which rule decided each cell, so the figure can be reproduced from the export
   const env = supportEnvelope(c.s, c.z, c.support);

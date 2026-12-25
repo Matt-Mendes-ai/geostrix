@@ -14,9 +14,9 @@ export const TAB_NAME = { viewer: "StrixViewer", maps: "Maps", layout: "Layout",
 export const DENY = /delete|remove|clear|reset|discard|erase|wipe/i;
 
 // TASKS.csv #5298 — tools with no ribbon button of their own: [name, tab, the module action that starts it (lib/menuRequests.js)]
-export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"]];
+export const ACTION_COMMANDS = [["Measure a plane", "viewer", "measure-plane"], ["Zoom to the holes", "viewer", "zoom-holes"]]; // zoom: #5654
 // TASKS.csv #5422 — File menu commands: [name (already translated), the menu action (App.jsx), rank among equals]
-export const MENU_COMMANDS = [["Save project", "save-project", 8], ["Open project", "open-project", 7], ["Save as a new file…", "save-project-as", 6], ["New project", "new-project", 6], ["Import assays", "import-assays", 0], ["GeoStrix Help", "help", 0], ["Undo", "undo", 0]];
+export const MENU_COMMANDS = [["Save project", "save-project", 8], ["Open project", "open-project", 7], ["Save as a new file…", "save-project-as", 6], ["New project", "new-project", 6], ["Import assays", "import-assays", 0], ["GeoStrix Help", "help", 0], ["Undo", "undo", 0], ["Redo", "redo", 0], ["Try an example", "samples", 0], ["All tools", "tools-all", 0], ["Basic tools", "tools-basic", 0]]; // the last four: #5654
 // TASKS.csv #5217 (usability phase 6, B2) — controls INSIDE a pane: [the ribbon tool, its tab, the control's own label]. Find opens the tool as a click does, then takes the control: a step
 // tab is pressed (it only picks what the pane shows), a fold opened; a button or a choice is focused, never pressed (a choice is a setting: the stack's
 // method and contact rule, the shell's shape, the planner's saved mode). Names are the tool's and the control's own translated labels, so no new words.
@@ -47,7 +47,7 @@ export function allCommands() {
 }
 
 // ---- what a tool needs (only what it is known to enforce: nothing else is ever blocked)
-const NEEDS_HOLES = new Set(["Draw section", "3D slice", "By coordinates", "Fence series", "Section image", "Level plan", "Contact picks", "Implicit surface", "Explicit surface", "Litho groups", "Modelling codes", "Correlation", "Strat. stack", "Fence diagram", "Surface query", "Downhole plot"]);
+const NEEDS_HOLES = new Set(["Zoom to the holes", "Draw section", "3D slice", "By coordinates", "Fence series", "Section image", "Level plan", "Contact picks", "Implicit surface", "Explicit surface", "Litho groups", "Modelling codes", "Correlation", "Strat. stack", "Fence diagram", "Surface query", "Downhole plot"]);
 const NEEDS_ASSAYS = new Set(["Grade stats", "Thresholds", "Best intercepts", "Compositing", "QAQC", "Anomaly score", "Estimation", "Variogram", "Grade shell", "Assays CSV"]);
 // -> null (fine) | { reason, fix } : the same words and recoveries as the Tasks list
 export function statusOf(cmd, store = {}) {
@@ -62,6 +62,7 @@ export function statusOf(cmd, store = {}) {
 // ---- words: the same tool under the names people use. A group's terms ("|" apart) are one idea; index 0 English, then es, pt, fr, ar.
 const LANGS = ["en", "es", "pt", "fr", "ar"];
 const SYNONYMS = [
+  ["grade|grades|gold|silver|copper|zinc|lead|nickel|cobalt|lithium|uranium", "ley|leyes|oro|plata|cobre|zinc|plomo|niquel", "teor|teores|ouro|prata|cobre|zinco|chumbo|niquel", "teneur|teneurs|or|argent|cuivre|zinc|plomb|nickel", "عيار|ذهب|فضة|نحاس|زنك|رصاص|نيكل"], // #5654: any metal asks for grades
   ["colour|colours|color|colors", "color|colores", "cor|cores", "couleur|couleurs", "لون|ألوان|الألوان"],
   ["assay|assays|lab results|laboratory|geochemistry|analyses", "ensayo|ensayos|resultados de laboratorio|laboratorio|geoquimica|analisis", "ensaio|ensaios|resultados de laboratorio|laboratorio|geoquimica|analises", "dosage|dosages|analyse|analyses|resultats de laboratoire|laboratoire|geochimie", "تحليل|تحاليل|نتائج المختبر|مختبر|جيوكيمياء"],
   ["collar|collars|hole start|drillhole|drillholes|drill holes|borehole|boreholes|drilling", "collar|sondaje|sondajes|barreno|perforacion|perforaciones", "colar|furo|furos|sondagem|perfuracao", "collet|forage|forages|sondage|sondages|puits", "فوهة|حفرة|حفر|ثقب|ثقوب"],
@@ -105,14 +106,14 @@ const fold = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M
 const words = (s) => fold(s).match(/[\p{L}\p{N}]+/gu) || [];
 const groupTerms = (g, lang) => [...new Set([...g[0].split("|"), ...(g[LANGS.indexOf(lang)] || "").split("|")])].map(fold).filter(Boolean);
 // extra words for a few tools, so a plain phrase reaches them
-const KEYWORDS = { "Save project": "ctrl", "Import assays": "lab results csv", "Litho groups": "rock types colour color", "Explicit surface": "wireframe mesh", "Claims": "claim boundaries", "Assays CSV": "export excel", "Surface samples": "soil rock stream samples", "Database": "sample database", "Grade shell": "isosurface", "Veins / dykes": "vein model", "Export PDF": "print map", "Anomaly score": "outliers anomalies", "Plot data": "scatter plot chart graph", "Hole log": "strip log", "Block models": "grade tonnage curve density specific gravity sg", "Make sections": "make section", "Import drilling": "drillholes boreholes load collars survey lithology", "View holes": "drillholes drill holes boreholes 3d view lithology alteration legend colour color", "Measure a plane": "dip strike orientation point cloud outcrop face scan", "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width density specific gravity sg", "Plan survey": "soil sampling survey design", "Add data": "import load files drop density specific gravity sg", "Draw section": "cross-section cross section fence line", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "google earth kmz leapfrog omf save share file", "Data QC": "check validate errors density specific gravity sg", "Compositing": "composite assays density specific gravity sg", "GeoStrix Help": "manual tutorial documentation", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "grade tonnage block model resource grade density specific gravity sg", "Terrain": "dem topography elevation contour contours", "GeoTIFF / GXF": "contour contours", "Add": "north arrow scale bar legend", "Satellite": "imagery photo", "Project CRS": "change projection coordinate system projection epsg utm", "Planned holes": "new drill plan targets" };
+const KEYWORDS = { "Save project": "ctrl", "Import assays": "lab results csv excel file", "Try an example": "load sample samples demo project", "Zoom to the holes": "fit screen view centre center drillholes", "Litho groups": "rock types colour color", "Explicit surface": "wireframe mesh", "Claims": "claim boundaries", "Assays CSV": "export excel", "Surface samples": "soil rock stream samples", "Database": "sample database", "Grade shell": "isosurface", "Veins / dykes": "vein model", "Export PDF": "print map", "Anomaly score": "outliers anomalies", "Plot data": "scatter plot chart graph", "Hole log": "strip log", "Block models": "grade tonnage curve density specific gravity sg", "Make sections": "make section export cross", "Import drilling": "drillholes boreholes load collars survey lithology csv excel file", "View holes": "drillholes drill holes boreholes 3d view lithology alteration legend colour color", "Measure a plane": "dip strike orientation point cloud outcrop face scan", "Grade stats": "assay statistics distribution histogram", "Best intercepts": "composites intervals grade width density specific gravity sg", "Plan survey": "soil sampling survey design", "Add data": "import load files drop use own csv excel density specific gravity sg", "Draw section": "cross-section cross section fence line export", "Model": "build guide", "Snapshot": "picture screenshot image figure", "Export": "google earth kmz leapfrog omf save share file", "Data QC": "check validate errors find missing holes density specific gravity sg", "Compositing": "composite assays density specific gravity sg", "GeoStrix Help": "manual tutorial documentation", "Data table": "spreadsheet rows", "Identify": "inspect click info", "Measure": "distance angle ruler", "Estimation": "grade tonnage block model resource grade density specific gravity sg", "Terrain": "dem topography elevation contour contours", "GeoTIFF / GXF": "contour contours", "Add": "north arrow scale bar legend", "Satellite": "imagery photo", "Project CRS": "change projection coordinate system projection epsg utm set epsg configurar epsg definir epsg تعيين epsg", "Planned holes": "new drill plan targets" };
 
 // #5422 — a bare word that means one tool above all: it goes first (a name that starts with it, "Sondajes planificados", ranked ahead)
 const HOLE_WORDS = "drillhole drillholes borehole boreholes sondaje sondajes furo furos forage forages حفر".split(" ");
-const FIRST = { ...Object.fromEntries(HOLE_WORDS.map((w) => [w, "Import drilling"])), outlier: "Anomaly score", outliers: "Anomaly score", anomalies: "Anomaly score" };
+const FIRST = { ...Object.fromEntries(HOLE_WORDS.map((w) => [w, "Import drilling"])), outlier: "Anomaly score", outliers: "Anomaly score", anomalies: "Anomaly score", "import csv": "Add data", "import excel": "Add data" };
 
 // #5422 — filler words are dropped from a phrase (never all of them), and a plural also matches as its singular
-const FILLER = new Set("a an the to my of in on for show me make do create crear criar creer d l um uma une un una el la le les de des mi انشاء".split(" "));
+const FILLER = new Set("a an the to my of in on for show me make do create crear criar creer d l um uma une un una el la le les de des mi انشاء why are".split(" "));
 const stems = (t) => (t.length > 4 && t.endsWith("s") ? [t, t.slice(0, -1)] : [t]);
 
 // the terms (each a list of words) of every idea group that has a term starting with what was typed
@@ -125,8 +126,8 @@ function expand(token, lang) {
   }
   return out;
 }
-// a term's word is in a tool's words: the same word, or one the start of the other (plural, ending) when both have 4+ letters
-const hit = (w, x) => x === w || (Math.min(w.length, x.length) >= 4 && (x.startsWith(w) || w.startsWith(x)));
+// a term's word is in a tool's words: the same word, or one the start of the other (plural, ending) when both have 4+ letters; a term longer by 3+ is another word ("projection" is not "project", #5654)
+const hit = (w, x) => x === w || (Math.min(w.length, x.length) >= 4 && (x.startsWith(w) || (w.startsWith(x) && w.length - x.length <= 2)));
 const near = (a, b) => { // one slip: a word of 4+ letters within one edit
   if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false;
   let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
@@ -135,8 +136,17 @@ const near = (a, b) => { // one slip: a word of 4+ letters within one edit
   return s.slice(i) === l.slice(i + 1);
 };
 
+// TASKS.csv #5654 — what a person wants done with the thing: left out when the phrase finds nothing with it
+const ACTIONS = new Set("set open load use view abrir cargar mostrar usar ver configurar definir establecer poner fijar carregar ouvrir charger afficher montrer utiliser regler choisir فتح تحميل عرض إظهار استخدام تعيين ضبط".split(" ").map((w) => w.normalize("NFD").replace(/\p{M}/gu, "")));
+
 // query -> the matching commands, best first. ctx: { lang, current (the active tab), tr (the name translator) }
 export function rank(query, list, ctx = {}) {
+  const found = match(query, list, ctx);
+  if (found.length) return found;
+  const rest = words(fold(query)).filter((w) => !ACTIONS.has(w));
+  return rest.length && rest.length < words(fold(query)).length ? match(rest.join(" "), list, ctx) : found;
+}
+function match(query, list, ctx) {
   const lang = ctx.lang || "en", T = ctx.tr || tr, cur = ctx.current || null;
   const q = fold(query).trim();
   if (!q) return list.filter((c) => c.kind === "task");

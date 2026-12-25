@@ -14,6 +14,8 @@ import { loadThumb, peekThumb } from "../lib/corePhotos/thumbs.js";
 import { useRootAccess, grantFolder, locateFolder } from "../lib/corePhotos/rootAccess.js";
 import { photosOfHole } from "../lib/corePhotos/records.js";
 import AlphaBetaPanel from "./CorePhotoAlphaBeta.jsx"; // #5297
+import { PhotoSpectrum } from "./SpectraView.jsx"; // TASKS.csv #5634
+import { nearestReading } from "../lib/spectra/sets.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #5398
 import { depthAt, rowAt, rowsOf } from "../lib/corePhotos/alphaBetaPick.js";
 import { useMarksPref, setMarksOn } from "../lib/corePhotos/marksPref.js";
@@ -67,6 +69,7 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
   const root = cur ? cp.roots.find((r) => r.id === cur.root) : null;
   const rotate = root?.rotate || 0, rows = rowsOf(root?.rows), rowsSet = Number.isFinite(root?.rows); // #5297 — rows of core in the photo (a setting of the folder, beside Rotate)
   const open = !!cur && !!root && state(root.id) === "ok";
+  const hasSpectra = !!cur && !!nearestReading(project?.spectra, hole, cur.from, cur.from, cur.to); // #5634 — a reading inside this photo
   useEscapeKey(onClose);
   useFocusTrap();
   useEffect(() => { // start at the photo asked for, or the first
@@ -142,8 +145,9 @@ export default function CorePhotoViewer({ holeId, initial = null, onClose, onAdd
                     <img ref={imgRef} src={pic.url} alt={`${hole} ${num(cur.from)}–${num(cur.to)} m`} style={zoom ? { display: "block", maxWidth: "none" } : { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /></div>}
               </div>
             </div>
-            <aside data-photo-panel="" aria-label={tr("Alpha / beta")} style={{ width: 210, overflow: "auto", borderInlineStart: "1px solid var(--color-border)" }}>{/* #5297 — the right-hand slot: tools of the photo plug in here */}
+            <aside data-photo-panel="" aria-label={tr("Alpha / beta")} style={{ width: hasSpectra ? 370 : 210, overflow: "auto", borderInlineStart: "1px solid var(--color-border)" }}>{/* #5297 — the right-hand slot: tools of the photo plug in here */}
               <AlphaBetaPanel photo={cur} depth={depth} setDepth={setDepth} />
+              {hasSpectra && <PhotoSpectrum spectra={project.spectra} holeId={hole} photo={cur} depth={depth} />}
             </aside>
           </div>
         )}

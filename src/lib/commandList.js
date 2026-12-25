@@ -109,6 +109,7 @@ export const RIBBON_COMMANDS = [
   ["GPX", "targeting", "a"],
   ["Add data", "viewer"],
   ["Core photos", "viewer", "a"],
+  ["Spectra", "viewer", "a"],
   ["Model", "viewer"],
   ["Grid", "viewer", "a"],
   ["Figure", "viewer", "a"],
