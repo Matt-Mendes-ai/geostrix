@@ -59,8 +59,9 @@ export const strengthWord = (s) => ({ strong: tr("strong"), fair: tr("fair"), we
 export const candidateNumbers = (c) => (c.flatOnly ? tr("Dip {dip}°", { dip: +Number(c.dip).toFixed(1) }).replace(/^./, (x) => x.toLowerCase()) : c.directionOnly ? tr("strike {s}°", { s: String(r0(n360(c.dipAzimuth - 90) % 180)).padStart(3, "0") }) : tr("dip {dip}° → {az}°", { dip: c.dip < 10 ? +Number(c.dip).toFixed(1) /* #4260 (3) — 0.5 read 1 */ : r0(c.dip), az: String(r0(c.dipAzimuth)).padStart(3, "0") }));
 
 // ---------- the candidates, one source at a time ----------
-// structures: [{ kind, dip, dipDir, x?, y? }] (a pick's azimuth is its dip direction) -> one candidate per kind with enough readings
-function fromStructures(structures, zone) {
+// structures: [{ kind, dip, dipDir, x?, y? }] (a pick's azimuth is its dip direction) -> one candidate per kind with enough readings; a kind that
+// lies on no one plane (a fold, or sets that disagree) goes to noPlane as 'n kind' (TASKS.csv #5734)
+function fromStructures(structures, zone, noPlane) {
   const byKind = new Map();
   for (const s of structures || []) {
     const flat = s?.dip === 0; // #5733: any direction is the same plane
@@ -76,8 +77,9 @@ function fromStructures(structures, zone) {
     if (!plane) continue;
     const st = fisherStats(rows.map((p) => ({ dip: p.dip, azimuth: p.dipDir, dipDir: p.dipDir })));
     const fab = st ? fabricShape(st.s1, st.s2, st.s3, rows.length) : null;
-    if (fab?.shape === "girdle") continue; // a fold: no one mean plane (TrendsPanel refuses it too)
-    const n = rows.length, s1 = st ? st.s1 : plane.s1;
+    const n = rows.length;
+    if (fab?.shape === "girdle") { noPlane.push(`${n} ${kind}`); continue; } // a fold: no one mean plane (TrendsPanel refuses it too)
+    const s1 = st ? st.s1 : plane.s1;
     let strength = st?.noPreferred ? "weak" : s1 >= 0.75 && n >= FEW_READINGS ? "strong" : s1 >= 0.55 ? "fair" : "weak";
     const warnings = [];
     if (n < FEW_READINGS) { warnings.push(tr("From only {n} readings.", { n })); if (strength === "strong") strength = "fair"; }
@@ -98,6 +100,7 @@ const planarStrength = (rough) => (rough == null ? "weak" : rough < 0.1 ? "stron
 // surfaces: [{ id, name, pts }] -> the best-fit plane of each modelled shape; never strong (a model, not a measurement)
 // TASKS.csv #4209 (Kendal review) — two builds of one surface were two cards, each 'agreeing' with the contacts it was built from: one card per name (the
 // newest build), the unit it was built from kept (from) so it is never a second witness of that unit's contacts, and a closed shell said as one
+const drillPattern = () => tr("This is also the direction of your drilling: it may be the drill pattern, not the rock.");
 const closedCaution = () => tr("a closed shell: this is its flattening plane, not a contact").replace(/^./, (x) => x.toUpperCase()) + ".";
 function fromModels(surfaces) {
   const out = [], byName = new Map();
@@ -135,7 +138,7 @@ function fromContacts(units, drillingPts) {
     const warnings = [tr("From logged contacts, not a measurement.")];
     if (pts.length < 8) warnings.push(tr("From only {n} contacts.", { n: pts.length }));
     const dv = drillingPts?.length ? planeVsDrilling({ ...plane, ratios: samplesTrend(pts)?.ratios }, drillingPts, pts.length, { usedPts: pts }) : null;
-    if (dv?.drilling) { warnings.push(tr("This is also the direction of your drilling: it may be the drill pattern, not the rock.")); strength = "weak"; }
+    if (dv?.drilling) { warnings.push(drillPattern()); strength = "weak"; }
     out.push({ id: `contacts:${u.code}`, source: "contacts", kind: u.code, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n: pts.length, strength, score: rough == null ? 0 : 1 - rough, drilling: !!dv?.drilling,
       reason: u.base ? tr("The best-fit plane of {n} logged bases of {code}.", { n: pts.length, code: u.code }) /* #4209 — a cover unit's contacts are its base */ : tr("The best-fit plane of {n} logged tops of {code}.", { n: pts.length, code: u.code }), warnings });
   }
@@ -151,7 +154,7 @@ function fromGrade(grade, drillingPts) {
   let strength = flat >= 4 && st.n >= 30 ? "strong" : flat >= 2 ? "fair" : "weak";
   const warnings = [];
   const dv = drillingPts?.length ? planeVsDrilling(st, drillingPts, st.n, { usedPts: pts }) : null;
-  if (dv?.drilling) { warnings.push(tr("This is also the direction of your drilling: it may be the drill pattern, not the rock.")); strength = "weak"; }
+  if (dv?.drilling) { warnings.push(drillPattern()); strength = "weak"; }
   if (area.leftOut) warnings.push(tr("{n} samples in other areas more than 500 m away were left out.", { n: area.leftOut.toLocaleString() }));
   return [{ id: `grade:${grade.element}`, source: "grade", kind: grade.element, dip: st.dip, dipAzimuth: st.dipAzimuth, pitch: st.pitch, n: st.n, strength, score: flat, drilling: !!dv?.drilling,
     reason: tr("The plane the {n} {el} samples at or above {cut} {unit} lie on.", { n: st.n.toLocaleString(), el: grade.element, cut: grade.cutoff, unit: grade.unit || "" }).replace(/\s+\./, "."), warnings }];
@@ -177,19 +180,19 @@ function fromMap(mapContacts) {
 
 // ---------- the ranked list ----------
 // -> { candidates: [...] (at most MAX_CANDIDATES, best first; each { id, source, kind, dip, dipAzimuth, pitch?, directionOnly?, n, strength,
-//    reason, warnings, words, numbers, drilling?, agreesWith: [ids], suggested }), suggestedId, none: bool, noneText }
+//    reason, warnings, words, numbers, drilling?, agreesWith: [ids], suggested }), suggestedId, none: bool, noneText, noPlaneText }
 export function trendCandidates({ structures = [], surfaces = [], units = [], grade = null, drillingPts = null, mapContacts = [], max = MAX_CANDIDATES } = {}) {
   const drill = (drillingPts || []).filter(finite);
   const zone = drill.length ? drill.reduce((b, p) => ({ x0: Math.min(b.x0, p.x), x1: Math.max(b.x1, p.x), y0: Math.min(b.y0, p.y), y1: Math.max(b.y1, p.y) }), { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }) : null;
-  const all = [...fromStructures(structures, zone), ...fromModels(surfaces), ...(figuresOff() ? [] /* #5367: tops and grades sit on hole paths, wrong in feet */ : [...fromContacts(units, drill), ...fromGrade(grade, drill)]), ...fromMap(mapContacts)];
+  const noPlane = [], all = [...fromStructures(structures, zone, noPlane), ...fromModels(surfaces), ...(figuresOff() ? [] /* #5367: tops and grades sit on hole paths, wrong in feet */ : [...fromContacts(units, drill), ...fromGrade(grade, drill)]), ...fromMap(mapContacts)];
   // two independent candidates (different sources) within AGREE_DEG of each other agree: the strongest support a beginner can be shown
   for (const c of all) c.agreesWith = [];
+  const apart = (a, b) => (!a.directionOnly && !b.directionOnly ? poleAngle(a, b) : a.flatOnly || b.flatOnly ? NaN /* #5733: no direction to compare */ : strikeAngle(a.dipAzimuth - 90, b.dipAzimuth - 90));
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
     if (a.source === b.source || a.drilling || b.drilling) continue;
     if ((a.source === "model" && b.source === "contacts" && a.from != null && a.from === b.kind) || (b.source === "model" && a.source === "contacts" && b.from != null && b.from === a.kind)) continue; // #4209 — not a second witness
-    const ang = a.directionOnly || b.directionOnly ? strikeAngle(a.dipAzimuth - 90, b.dipAzimuth - 90) : poleAngle(a, b);
-    if (ang <= AGREE_DEG) { a.agreesWith.push(b.id); b.agreesWith.push(a.id); }
+    if (apart(a, b) <= AGREE_DEG) { a.agreesWith.push(b.id); b.agreesWith.push(a.id); }
   }
   const support = (c) => LEVEL[c.strength] + (c.agreesWith.length ? 0.5 : 0) - (c.drilling ? 2 : 0);
   all.sort((a, b) => support(b) - support(a) || RANK[a.source] - RANK[b.source] || b.score - a.score || b.n - a.n);
@@ -206,14 +209,16 @@ export function trendCandidates({ structures = [], surfaces = [], units = [], gr
     c.suggested = c === best;
     c.words = describeCandidate(c);
     c.numbers = candidateNumbers(c);
+    const off = best && c !== best && !c.drilling && LEVEL[c.strength] >= LEVEL.fair ? apart(c, best) : 0;
+    if (off > AGREE_DEG) c.warnings.push(tr("Differs from the suggested one by {n}°.", { n: r0(off) })); // #5734
     if (c.agreesWith.length) {
       const other = candidates.find((o) => c.agreesWith.includes(o.id));
       if (other) c.agreeText = tr("These two agree: {a} and {b}.", { a: c.reason.replace(/\.$/, ""), b: other.reason.replace(/\.$/, "").replace(/^./, (x) => x.toLowerCase()) });
     }
   }
-  const none = !best;
-  return { candidates, suggestedId: best?.id || null, none,
-    noneText: none ? tr("Your data does not show a clear direction. That is common with few holes. Carry on without a trend; you can add one later.") : null };
+  const none = !best, noPlaneText = noPlane.length ? tr("These readings do not lie on one plane: {list}.", { list: noPlane.join(", ") }) : null;
+  return { candidates, suggestedId: best?.id || null, none, noPlaneText,
+    noneText: none ? `${noPlaneText || tr("Your data does not show a clear direction. That is common with few holes.")} ${tr("Carry on without a trend; you can add one later.")}` : null };
 }
 
 // ---------- into Model settings' trend store ----------
@@ -255,7 +260,7 @@ export function planeFromThreePoints(pts) {
   // the smallest angle of the triangle: nearly 0 when the three points lie almost in a line
   const angAt = (p, q, r) => { const s = { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z }, t = { x: r.x - p.x, y: r.y - p.y, z: r.z - p.z }; return Math.acos(Math.max(-1, Math.min(1, (s.x * t.x + s.y * t.y + s.z * t.z) / (Math.hypot(s.x, s.y, s.z) * Math.hypot(t.x, t.y, t.z))))) * deg; };
   const minAng = Math.min(angAt(a, b, c), angAt(b, a, c), angAt(c, a, b));
-  if (!(ln > 0) || minAng < LINE_DEG) return { error: tr("The three points lie nearly in a line, so they don't fix a plane: click a point well off the line of the other two.") };
+  if (!(ln > 0) || minAng < LINE_DEG) return { error: tr("The three points lie nearly in a line: click one well off the line of the other two.") };
   const nz = n.z < 0 ? -1 : 1, nx = n.x * nz / ln, ny = n.y * nz / ln, nzz = n.z * nz / ln; // the upward normal leans towards the dip direction
   const dip = Math.acos(Math.min(1, nzz)) * deg, dipAzimuth = dip < 1e-6 ? 0 : n360(Math.atan2(nx, ny) * deg);
   return knownCandidate({ source: "points", dip, dipAzimuth });
@@ -281,6 +286,6 @@ function knownCandidate({ source, dip, dipAzimuth, strength = null }) {
   const c = { id: "typed", source, dip, dipAzimuth, strength, agreesWith: [], warnings: [] };
   c.words = describeCandidate(c);
   c.numbers = candidateNumbers(c);
-  if (dip < FLAT_DIP) c.note = tr("It lies flat (a tilt under {d}°): it gives no direction along the ground, only a flat plane.", { d: FLAT_DIP });
+  if (dip < FLAT_DIP) c.note = tr("It lies flat (a tilt under {d}°) and gives no direction along the ground.", { d: FLAT_DIP });
   return c;
 }

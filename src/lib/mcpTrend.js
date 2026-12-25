@@ -49,7 +49,7 @@ export function suggestTrend(snap, sym = null) {
     not_read: ["modelled surfaces", "outcrop readings", "mapped contacts", "the regional geology (the Modelling tab's trend helper also reads these)"],
     ...(gradeNote ? { grade_note: gradeNote } : {}),
     candidates: r.candidates.map(view), suggested: r.candidates.filter((c) => c.suggested).map(view)[0] || null,
-    ...(r.none ? { none: r.noneText } : {}),
+    ...(r.none ? { none: r.noneText } : r.noPlaneText ? { not_one_plane: r.noPlaneText } /* #5734 */ : {}),
     note: "These are suggestions from your data, not facts: check them against what you know.",
   };
 }
