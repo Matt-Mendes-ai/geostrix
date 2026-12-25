@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { app, asked, asks, tables, cleanUp } from "./helpers/dbReloadHarness.mjs";
 import { dbStamp } from "../src/lib/dbImports.js";
-import { mirrorCustomLayers } from "../src/lib/viewerDirty.js";
+import { viewLayerWrite } from "../src/modules/viewer/customLayerSync.js";
 import { compactCustomLayers, expandCustomLayers } from "../src/lib/compactTable.js";
 
 test.after(cleanUp);
@@ -99,7 +99,7 @@ test("#5409 the tag reaches the saved project: the view's write updates it, and 
   const rows = Array.from({ length: 3000 }, (_, i) => ({ hole_id: `SYN-${i % 3}`, depth: i * 0.1, value: i % 7 ? 40 + i / 3 : "A" }));
   const fromDb = { from: "custom|syn|public|t", slot: "s1", part: "", stamp: dbStamp(rows) };
   const stored = [{ id: "c1", name: "n", rows: [], fromDb: { ...fromDb, stamp: "old" } }];
-  assert.deepEqual(mirrorCustomLayers(stored, [{ id: "c1", name: "n", rows, fromDb, group: {} }])[0].fromDb, fromDb);
+  assert.deepEqual(viewLayerWrite((p) => p.map((l) => ({ ...l, rows, fromDb, group: {} })))(stored)[0].fromDb, fromDb);
   const opened = expandCustomLayers(JSON.parse(JSON.stringify(compactCustomLayers([{ id: "c1", name: "n", rows, fromDb }]))))[0];
   assert.equal(dbStamp(opened.rows), opened.fromDb.stamp);
 });

@@ -35,6 +35,7 @@ export function expandTerrain(t) {
 import { compactLayers, expandLayers } from "./compactRows.js"; // TASKS.csv #374
 import { compactTable, compactTableSliced /* #3104 */, expandTable, expandTableSliced, budgetPause /* #3423 */, compactIntervalLayers, expandIntervalLayers, compactCustomLayers, expandCustomLayers } from "./compactTable.js"; // TASKS.csv #555; custom layers: #2334
 import { compactSurfaces, expandSurfaces } from "./compactSurfaces.js"; // TASKS.csv #483
+import { layerWith, layerRowCount } from "./tableFields.js"; // TASKS.csv #5718
 import { isTable, tableOps } from "./rowTable.js"; // TASKS.csv #3424 — the light half: a Table's save and decode go through tableOps (filled
 // by ./rowTableBuild.js when it loads; a Table exists only once it has), and the sliced decode imports it on demand (startup size)
 // TASKS.csv #3424 ((A) step 1, the store adapter) — the fields the store may hold as a Table (lib/rowTable.js): "assays", "survey",
@@ -385,6 +386,20 @@ export function recordsOnly(data) {
   return { data: out, left };
 }
 const holeIdsOf = (data) => (Array.isArray(data?.collars) ? data.collars.map((c) => c?.hole_id).filter((h) => h != null) : []);
+// TASKS.csv #5718 — custom layers saved twice under one id (the 3D View of v0.2.40 to v0.2.42 could write them so after an Undo): of two with
+// the same name the fuller one is kept and the other is said as left out; another name under a used id is kept, under an id of its own
+function oneOfEachId(list, dropped) {
+  const out = [], at = new Map();
+  for (const l of list) {
+    const i = at.get(l.id);
+    if (i === undefined) { at.set(l.id, out.push(l) - 1); continue; }
+    if (out[i].name !== l.name) { let n = 2; while (at.has(`${l.id}_${n}`) || list.some((x) => x.id === `${l.id}_${n}`)) n++; at.set(`${l.id}_${n}`, out.push(layerWith(l, { id: `${l.id}_${n}` })) - 1); continue; }
+    const [kept, left] = layerRowCount(l) > layerRowCount(out[i]) ? [l, out[i]] : [out[i], l];
+    out[i] = kept;
+    dropped.push(`${left.name || left.id} (${layerRowCount(left)})`);
+  }
+  return out;
+}
 export function fieldsFromPayload(source, name, dropped = []) {
   const { data, left } = recordsOnly(source);
   dropped.push(...left); // #5630
@@ -394,6 +409,7 @@ export function fieldsFromPayload(source, name, dropped = []) {
     if (!fieldShapeOk(raw, f.empty())) { dropped.push(f.key); out[f.key] = f.empty(); continue; }
     out[f.key] = f.load ? f.load(data, name) : raw || f.empty();
   }
+  if (out.customLayers?.length) out.customLayers = oneOfEachId(out.customLayers, dropped); // #5718
   keepUnknown(data, out); // #5327
   // TASKS.csv #3678 — a bent section in another CRS than the project's: settled once the list is shown (lib/bentCrs.js)
   if (out.bentSections?.length) out.bentSections = out.bentSections.map((s) => (s?.epsg && out.project?.epsg && s.epsg !== out.project.epsg ? { ...s, crsCheck: true } : s));

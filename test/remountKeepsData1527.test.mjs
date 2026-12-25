@@ -7,9 +7,10 @@ import { readFileSync } from "node:fs";
 
 const vm = viewerWithSidebar();
 
-test("the custom-layer mirror waits until the restore has run", () => {
-  assert.match(vm, /const customRestoredRef = useRef\(false\), customSeqRef = useRef\(null\);[^\n]*\s*useEffect\(\(\) => \{\s*if \(!customRestoredRef\.current\) return;/);
-  assert.match(vm, /if \(!sceneRef\.current\) return;\s*customRestoredRef\.current = true;/);
+test("a remounted view's empty list cannot reach the project's custom layers (no write-back since #5718)", () => {
+  assert.equal((vm.match(/setStoreCustomLayers\(/g) || []).length, 1);
+  assert.match(vm, /setStoreCustomLayers\(viewLayerWrite\(u\)\)/);
+  assert.match(vm, /if \(!sceneRef\.current\) return;\s*const fresh = customSeqRef\.current/);
 });
 
 test("the surface mirror writes nothing while a hydration's restored list has not reached it", () => {

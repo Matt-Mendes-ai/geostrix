@@ -47,9 +47,8 @@ const LocatorMap = lazyPart(() => import("../components/LocatorMap.jsx")); // st
 const BasemapView = lazyModal(() => import("../components/BasemapView.jsx"));  // TASKS.csv #301
 const PromptModal = lazyPart(() => import("../components/PromptModal.jsx")); // TASKS.csv #3961: lazy (drawn only while a question is open)
 import { toLonLat } from "../lib/reprojectLazy.js"; // (loaded on first use: the same toLonLat)
-import { mirrorCustomLayers } from "../lib/viewerDirty.js"; // #1656
-import { customLayerSync, detachCustomGroups, arrangeLikeStore } from "./viewer/customLayerSync.js"; // #2361; #4018
-import { layerWith, layerRowCount } from "../lib/tableFields.js"; // #3424
+import { syncViewLayers, viewLayerWrite, sameList } from "./viewer/customLayerSync.js"; // #2361; #5718
+import { layerRowCount } from "../lib/tableFields.js"; // #3424
 import { toastBoxStyle } from "../lib/viewer/toastBox.js"; // #3537 — a copy that keeps a log's rows unbuilt
 import { rlOffsetOf } from "../lib/localGridDatum.js"; // TASKS.csv #2809 — the grid RL in Identify and the section
 import { relinkDraft } from "../lib/projectFields.js"; // TASKS.csv #5343
@@ -647,7 +646,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const [holeFilter, setHoleFilter] = useState(""); // TASKS.csv #222 — sidebar Holes list filter, UI-only (not persisted)
   const [holeColourBy, setHoleColourBy] = useState(""); // TASKS.csv #1504 — a collar field the holes are coloured by ("" = none), UI-only
   const holeScheme = useMemo(() => holeColourScheme(collars, holeColourBy), [collars, holeColourBy]);
-  const [customLayers, setCustomLayers] = useState([]);
+  const [customLayers, setViewLayers] = useState([]); // TASKS.csv #5718 — the project's list with its 3D groups (made below, one way only)
+  const setCustomLayers = useCallback((u) => setStoreCustomLayers(viewLayerWrite(u)), [setStoreCustomLayers]); // an edit in the view writes the project's list
   const customPicks = useCustomLayerPicks({ customLayers, setCustomLayers, layerGroupsRef }); // TASKS.csv #4007
   const [customVisible, setCustomVisible] = useState({});
   const [groupOpen, setGroupOpen] = useState(false); // #4012 — true, or the ids to start ticked
@@ -1582,15 +1582,6 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const buildDefer = useBuildDefer(); // #1500
   const deferRound = buildDefer.round; // #1980 — the effects that place objects by the scene origin run again after a deferred build
   useGeomlResultScope(viewerUiStateSeq); // TASKS.csv #4028 — a geoML result is dropped when its project goes
-  const customKnownRef = useRef(null); // TASKS.csv #4018 — the ids the store's custom layers had at the last sync
-  const customRestoredRef = useRef(false), customSeqRef = useRef(null); // customSeqRef: #2361
-  useEffect(() => {
-    if (!customRestoredRef.current) return;
-    // #478 — skip an empty-over-empty write: at startup it replaced [] with a new [] and the undo watcher
-    // read that as an edit, marking an untouched project unsaved.
-    setStoreCustomLayers((prev) => mirrorCustomLayers(prev, customLayers)); // #1656 — unchanged: the same list
-  }, [customLayers, setStoreCustomLayers]);
-
   // ---------- viewer UI state persistence (TASKS.csv #10) ----------
   // Hydrate local UI state from the store whenever a fresh load happens (New/Open project).
   // viewerUiStateSeq is bumped by store.newProject/openProject specifically for this — it's the
@@ -1809,29 +1800,18 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // title normally comes from.
   const overlayTitle = (figureOverlay.titleText || "").trim() || (project?.name && project.name !== "Untitled project" ? project.name : "");
 
+  const customSeqRef = useRef(null), customHeldRef = useRef({ ids: new Set(), views: new WeakMap() }); // #2361; #5718
   useEffect(() => {
     if (!sceneRef.current) return;
-    customRestoredRef.current = true; // #1527 — from here the mirror above may write
-    const fresh = customSeqRef.current !== viewerUiStateSeq; customSeqRef.current = viewerUiStateSeq; // #2361 — a project change: rebuilt from the store alone
-    const { drop, missing } = customLayerSync(customLayers, storeCustomLayers, fresh, customKnownRef.current); // #4018 — known: what the store held last time
-    customKnownRef.current = new Set((storeCustomLayers || []).map((l) => l.id));
-    detachCustomGroups(drop, layerGroupsRef.current);
-    if (!missing.length) {
-      if (fresh && drop.length) setCustomLayers([]);
-      else if (drop.length) { const gone = new Set(drop.map((l) => l.id)); setCustomLayers((p) => arrangeLikeStore(p.filter((l) => !gone.has(l.id)), storeCustomLayers)); } // #4018 — removed in the store (Redo): out of the list too
-      return;
+    const fresh = customSeqRef.current !== viewerUiStateSeq; customSeqRef.current = viewerUiStateSeq; // #2361 — a project change: new groups
+    const makeGroup = (id) => { const g = new THREE.Group(); g.name = id; return g; };
+    const { list, made } = syncViewLayers(storeCustomLayers, { groups: layerGroupsRef.current, root: sceneRef.current.getObjectByName("root"), held: customHeldRef.current, makeGroup, fresh });
+    if (made.length) {
+      buildDefer.mark();
+      const hidden = new Set(made.filter((id) => sampleLithOnly.takeHiddenCustom(id))); // #4039 — a lithology-led sample's own custom layer starts hidden
+      setCustomVisible((p) => ({ ...p, ...Object.fromEntries(made.filter((id) => fresh || hidden.has(id) || p[id] === undefined).map((id) => [id, !hidden.has(id)])) }));
     }
-    buildDefer.mark();
-    const root = sceneRef.current.getObjectByName("root");
-    const rebuilt = missing.map((l) => {
-      const group = new THREE.Group(); group.name = l.id;
-      layerGroupsRef.current[l.id] = group;
-      root.add(group);
-      return layerWith(l, { group }); // #3424 (was { ...l, group }: it built a Table layer's rows)
-    });
-    const gone = new Set(drop.map((l) => l.id));
-    setCustomLayers((p) => (fresh ? rebuilt : arrangeLikeStore([...p.filter((l) => !gone.has(l.id)), ...rebuilt], storeCustomLayers))); // #4018 — the store's order: an Undo puts a layer back where it was
-    setCustomVisible((p) => ({ ...p, ...Object.fromEntries(missing.map((l) => [l.id, !sampleLithOnly.takeHiddenCustom(l.id) /* #4039 — a lithology-led sample's own custom layer starts hidden */])) }));
+    setViewLayers((p) => (sameList(p, list) ? p : list));
   }, [storeCustomLayers, sceneReady, viewerUiStateSeq]);
 
   // User report: "Z value is stuck at 1619.9. let's make it capture the Z of the feature the mouse is
@@ -5563,21 +5543,21 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     { label: tr("Highlight ids…"), onClick: pasteHighlight },
     "-",
     { label: tr("Rename hole…"), onClick: () => { loadHoleEdit(); askPrompt(tr("New id for {hole}:", { hole: holeId }), holeId, async (name) => {
-      const { renameProblem, renameConflicts, mapCustomLayers, renameInRows } = await loadHoleEdit();
+      const { renameProblem, renameConflicts } = await loadHoleEdit();
       const next = String(name ?? "").trim(), bad = renameProblem(collars, holeId, next);
       if (bad === "same" || (!next && name == null)) return;
       if (bad) { setNotices((p) => [...p, renameRefused(bad, holeId, next)]); return; }
       const hit = renameConflicts({ collars, survey, layers, assays, customLayers }, next); // TASKS.csv #5176 — rows kept without a collar would merge into this hole
       if (hit.total && !await confirmDestructive(tr("{next} has {total} rows but no collar. Merge {hole} into it?", { next, total: hit.total, hole: holeId }), { undoable: true })) return;
-      renameHole(holeId, next); setCustomLayers((p) => mapCustomLayers(p, (rows) => renameInRows(rows, holeId, next))); // the viewer's own copy of the custom layers too (it mirrors them to the store)
+      renameHole(holeId, next); // the custom layers with it (the view has no copy of its own, #5718)
       setVisibleHoles((p) => { if (!(holeId in p)) return p; const { [holeId]: v, ...rest } = p; return { ...rest, [next]: v }; });
       setNotices((p) => [...p, notice("Renamed {hole} to {next} in the collars, survey, layers and assays.", { hole: holeId, next })]);
     }); } },
     { label: tr("Delete hole…"), onClick: async () => {
-      const { holeRowCounts, mapCustomLayers, deleteInRows } = await loadHoleEdit();
+      const { holeRowCounts } = await loadHoleEdit();
       const n = holeRowCounts({ collars, survey, layers, assays, customLayers }, holeId);
       if (!await confirmDestructive(tr("Delete {hole} with its survey, intervals, assays and custom-layer rows (rows in all: {total})?", { hole: holeId, total: n.collars + n.survey + n.intervals + n.assays + n.custom }), { undoable: true })) return;
-      deleteHole(holeId); setCustomLayers((p) => mapCustomLayers(p, (rows) => deleteInRows(rows, holeId)));
+      deleteHole(holeId);
       setNotices((p) => [...p, notice("Deleted {hole} and its rows (Ctrl+Z restores it).", { hole: holeId })]);
     } },
   ]);
