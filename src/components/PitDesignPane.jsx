@@ -32,7 +32,7 @@ import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency } from "../lib/currency.js"; // TASKS.csv #3797 (b) - the project currency
 import { weatheredBasePoints } from "../lib/weatheredZone.js"; // TASKS.csv #2671 — the shell's weathered zone, rebuilt from the log
 import { holeTraces } from "../lib/evidenceSources.js"; // TASKS.csv #2671
-import { modelWithCodeDensity, densitySource } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
+import { modelWithCodeDensity } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
 import { PitDensity } from "./PitShellDensity.js"; // TASKS.csv #2647, #5768
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -129,13 +129,13 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
     const positions = worldPositionsOf?.(pit.id);
     if (!positions) { setMsg(tr("The pit's mesh is not in the view: show it and try again.")); return; }
     const inputs = { benchH: v("benchH"), berm: v("berm"), batterDeg: v("batterDeg"), datum: f.datum === "" ? 0 : Number(f.datum) || 0, ...(sectorsIn ? { sectors: sectorsIn } : {}), ...(rampIn ? { ramp: rampIn } : {}), ...(upperIn ? { upper: upperIn } : {}) /* #2730 */ }; // sectors: #1952; ramp: #1948
-    const opts = { ...inputs, cutoff: Number(pit.params?.cutoffGrade) || Infinity, density: Number(pit.params?.inputs?.density) || 1, wasteDensity: Number(pit.params?.inputs?.wasteDensity) || null /* #2437 */, weathered: (() => { const w = pit.params?.inputs?.weathered; return !w ? null : w.freshCode ? { ...w, points: weatheredBasePoints(layers?.weath || [], holeTraces(collars, survey, desurveyMethod), w.freshCode).points } : w; })() /* #2671 — as the shell */, largestOnly: pitCount > 1 && largestOnly && !area, areaPoly: area ? area.vertices.map((q) => [q[0], q[1]]) : null, economics: (byIn && byModel) || alsoPrices.some(Boolean) ? { ...pit.params.inputs, unit: unit || pit.params.inputs.unit, ...(byIn && byModel ? {} : { by: null }), alsoPrices } : null /* #1917; #3311 — the priced other grades too, aligned with alsoPairs (a model gone is left out of both) */ }; // areaPoly: #1916
+    const opts = { ...inputs, cutoff: Number(pit.params?.cutoffGrade) || Infinity, wasteDensity: Number(pit.params?.inputs?.wasteDensity) || null /* #2437 */, weathered: (() => { const w = pit.params?.inputs?.weathered; return !w ? null : w.freshCode ? { ...w, points: weatheredBasePoints(layers?.weath || [], holeTraces(collars, survey, desurveyMethod), w.freshCode).points } : w; })() /* #2671 — as the shell */, largestOnly: pitCount > 1 && largestOnly && !area, areaPoly: area ? area.vertices.map((q) => [q[0], q[1]]) : null, economics: (byIn && byModel) || alsoPrices.some(Boolean) ? { ...pit.params.inputs, unit: unit || pit.params.inputs.unit, ...(byIn && byModel ? {} : { by: null }), alsoPrices } : null /* #1917; #3311 — the priced other grades too, aligned with alsoPairs (a model gone is left out of both) */ }; // areaPoly: #1916
     setBusy(true); setMsg(null);
     const t0 = performance.now();
     const pj = startProjectJob ? startProjectJob({ label: trRaw("Pit design"), cancel: () => job.current?.cancel() }) : noJob(trRaw("Pit design")); // TASKS.csv #3953 — closing its project stops the worker
     try {
       const coded = modelWithCodeDensity(model, pit.params?.inputs, layers, collars, survey, desurveyMethod); // #2647 — weighed as the shell was
-      job.current = runPitDesignAsync(positions, coded.model, opts, terrain, collarsForGround(collars, survey), (p) => setBusy(p && (p.k || p.stage) ? p : true) /* #2286; stage: #3002 */, byIn ? byModel : null, alsoPairs.map(({ m }) => m) /* #3084 */); // byModel: #1917
+      job.current = runPitDesignAsync(positions, coded.model, { ...opts, density: coded.density || 1 }, terrain, collarsForGround(collars, survey), (p) => setBusy(p && (p.k || p.stage) ? p : true) /* #2286; stage: #3002 */, byIn ? byModel : null, alsoPairs.map(({ m }) => m) /* #3084 */); // byModel: #1917
       const r = await job.current.promise;
       if (!(await landed(pj))) return; // TASKS.csv #3953 — into the project it started in (the finally clears the busy state)
       if (r.cancelled) { setMsg(tr("Cancelled: nothing was added.")); return; }
@@ -150,13 +150,13 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
       const designId = onAdd({
         name, positions: r.positions, indices: r.indices, type: "pit_design", closure: null, color: "#d9a441", tag: "pitdesign",
         tip: tr("Benched pit design: benches, berms and faces on a conceptual shell; not a mine plan, a Reserve or a Resource"),
-        params: { tool: "benched pit design (bottom-up dilation on a grid)", currency: cur /* TASKS.csv #3877 - the project currency the prices and costs were typed in (blank: $) */, pit: pit.name, pitId: pit.id, blockModel: model?.name || null, gradeUnit: unit, inputs, interRampDeg: +r.interRampDeg.toFixed(1), ...(inputs.upper ? { upperInterRampDeg: +upperInterRamp(inputs).toFixed(1) } : {}) /* #3002 */, shellSlopeDeg: Number.isFinite(shellSlope) ? shellSlope : null,
+        params: { tool: "benched pit design (bottom-up dilation on a grid)", currency: cur /* TASKS.csv #3877 - the project currency the prices and costs were typed in (blank: $) */, pit: pit.name, pitId: pit.id, blockModel: model?.name || null, gradeUnit: unit, inputs, densityFrom: coded.from /* #5762 */, interRampDeg: +r.interRampDeg.toFixed(1), ...(inputs.upper ? { upperInterRampDeg: +upperInterRamp(inputs).toFixed(1) } : {}) /* #3002 */, shellSlopeDeg: Number.isFinite(shellSlope) ? shellSlope : null,
           benches: benchTableRows(r.benches, unit, alsoLabels /* #3084 */), ...(alsoLabels.length ? { otherGrades: alsoLabels.map((l, k) => ({ label: l, meanGrade: r.totals.alsoGrades?.[k]?.meanGrade == null ? null : +r.totals.alsoGrades[k].meanGrade.toPrecision(4), oreShareWithValue: +(r.totals.alsoGrades?.[k]?.oreShare ?? 0).toFixed(3) })) } : {}) /* #3084 */, floorRL: r.floorRL, crestRL: r.crestRL, oreTonnes: Math.round(r.totals.oreT), wasteTonnes: Math.round(r.totals.wasteT), stripRatio: r.totals.stripRatio == null ? null : +r.totals.stripRatio.toFixed(2),
           meanGrade: r.totals.meanGrade == null ? null : +r.totals.meanGrade.toPrecision(4), designCellM: +r.cell.toFixed(2), coarsened: r.coarsened, groundFrom: r.groundSource, strings: r.strings.length,
           sectorsUsed: r.sectorsUsed || null /* #1952 */, ramp: r.ramp ? { ...r.ramp, rockT: Math.round(r.ramp.rockT) } : null /* #1948 */,
           caution: "geometric design on a conceptual shell (with the ramp and the sector slopes as entered): no dilution or scheduling; not a Mineral Reserve or Resource", generatedAt: new Date().toISOString() }, // TASKS.csv #1971: the ramp and sectors exist; the always-null metalFactor removed
       });
-      kept = { ...r, alsoLabels /* #3084 */, densityUsed: coded.used ? { layer: pit.params?.inputs?.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, densityFrom: densitySource(coded, pit.params?.inputs?.density) /* #5768 */, inputs, seconds, designId, pitName: pit.name, unit, shell: pit.params || {}, modelMissing: !model, areaName: area?.name || null };
+      kept = { ...r, alsoLabels /* #3084 */, densityUsed: coded.used ? { layer: pit.params?.inputs?.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, densityFrom: coded.from /* #5768 */, inputs, seconds, designId, pitName: pit.name, unit, shell: pit.params || {}, modelMissing: !model, areaName: area?.name || null };
       setRes(kept);
     } catch (e) {
       setMsg(e.message === "no-floors" ? tr("No mined column was found under the ground: the shell may sit above the terrain loaded now.")
@@ -172,7 +172,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
   };
   const exportStringsDxf = () => saveFile({ suggestedName: "pit_design_strings.dxf", threeD: true, filters: [{ name: "DXF", extensions: ["dxf"] }], content: buildDXF({ comment: dxfNotes(project, "Pit design strings"), insUnits: dxfInsUnits(project), features: benchStringFeatures(res.strings), geomType: "line", layerOf: (ft) => ft.attributes.name, colorOf: (ft) => (ft.attributes.kind === "crest" ? "#b22222" : "#1f6fb2") }) });
   const exportStringsCsv = () => saveFile({ suggestedName: "pit_design_strings.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(benchStringRows(res.strings).map((r) => ({ ...r, crs: crsCell(project) }))) });
-  const exportBenchesCsv = () => saveFile({ suggestedName: "pit_design_benches.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(benchTableRows(res.benches, res.unit, res.alsoLabels || []).map((r) => ({ ...r, pit: res.pitName, ...pitSettingsCells(pit?.params?.inputs, cur) /* #3799 */, ...topCutCells(model?.params) /* #3794 */, crs: crsCell(project) }))) });
+  const exportBenchesCsv = () => saveFile({ suggestedName: "pit_design_benches.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(benchTableRows(res.benches, res.unit, res.alsoLabels || []).map((r) => ({ ...r, pit: res.pitName, ...pitSettingsCells({ ...pit?.params?.inputs, densityFrom: res.densityFrom }, cur) /* #3799 */, ...topCutCells(model?.params) /* #3794 */, crs: crsCell(project) }))) });
   // #1929 — the figures in brackets: the whole shell's, or the largest separate pit's when that alone was designed
   const cmp = res?.partsDropped > 0 && res.shell?.largestPit ? res.shell.largestPit : (res?.shell || {});
   const cmpLabel = (whole, part) => (res?.partsDropped > 0 && res.shell?.largestPit ? part : whole);

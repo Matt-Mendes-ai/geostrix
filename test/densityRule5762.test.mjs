@@ -8,6 +8,9 @@ import { voxelShell, shellRecord } from "../src/lib/voxelShell.js";
 import { computeTonnage } from "../src/lib/volumetrics.js";
 import { provenanceLines } from "../src/lib/meshExport.js";
 import { densityFrom } from "../src/lib/blockDensity.js";
+import { runPitShell, runPitSeries, pitSettingsCells } from "../src/lib/pitShell.js";
+import { benchedPit, shellFloors } from "../src/lib/pitDesign.js";
+import { modelWithCodeDensity } from "../src/lib/densityByCode.js";
 import { blockDensityText } from "../src/components/BlockModelDensity.js";
 
 const X = 500000, Y = 5000000;
@@ -98,4 +101,51 @@ test("a shell of a value range: 96,000 t, 80,000 t with 2.5 typed for it, and it
   assert.match(lines(true), /Bulk density used for tonnage: 2\.5 t\/m3 \(entered by the user, not the blocks' own densities; assumed, not measured\)/);
   assert.match(lines(false), /2\.5 t\/m3 \(assumed, not measured\)/);
   assert.equal(densityFrom(3, own).over, undefined); // typed the same as the blocks' one density: nothing set aside
+});
+
+// ---- the pits: the whole body is ore (or its lower half, where said), under flat ground at 1,000 m
+const G = () => 1000, base = { unit: "g/t", element: "Au", price: 2000, priceUnit: "oz", recovery: 90, miningCost: 3, processingCost: 15, slopeDeg: 45, revenueFactor: 1 };
+const floor = []; for (let y = -60; y <= 100; y += 10) for (let x = -60; x <= 100; x += 10) floor.push(X + x, Y + y, x >= -5 && x <= 45 && y >= -5 && y <= 45 ? 980 : 1000);
+const pits = (model, inputs) => {
+  const w = modelWithCodeDensity(model, inputs, {}, [], []), run = { ...base, ...inputs, density: w.density, cells: w.model.cells };
+  const d = benchedPit(shellFloors(Float64Array.from(floor), G), { groundAt: G, cells: w.model.cells, cutoff: 1, density: w.density, wasteDensity: inputs.wasteDensity || null, benchH: 10, berm: 3, batterDeg: 70 });
+  const s = runPitSeries(run, [1], { groundAt: G });
+  return { shell: runPitShell(run, { groundAt: G }), series: (s.runs || s.shells || s)[0], design: d.totals, from: w.from };
+};
+
+test("pit shell, nested pits and pit design: 96,000 t kept, 80,000 t typed, and a block with none at the mean", () => {
+  for (const [model, typed, t] of [[three, "", 96000], [three, 2.5, 80000], [bare, 2.5, 80000], [two, "", 107200], [two, null, 107200], [gap, "", 103100 + 103100 / 31]]) {
+    const r = pits(model, { density: typed });
+    near(r.shell.oreT, t, "shell"); near(r.series.oreT, t, "nested"); near(r.design.oreT, t, "design");
+  }
+});
+
+test("waste blocks with a density of their own weigh by it in the design as in the shell; a typed waste density wins for the waste", () => {
+  const half = made((i, j, k) => (k ? 2 : 3), (i, j, k) => (k ? 0 : 2)); // ore below at 3.0, waste above at 2.0: mean 2.5
+  const volume = (d) => pits(half, { density: 1 }).design.rockT - 32000 + d; // m³ of the design's rock outside the blocks (every rock at 1)
+  const r = pits(half, { density: "" }), out = volume(0);
+  near(r.design.oreT, 48000); near(r.shell.oreT, 48000);
+  near(r.design.wasteT, 32000 + 2.5 * out);
+  const w = pits(half, { density: "", wasteDensity: 2.2 });
+  near(w.design.oreT, 48000); near(w.shell.oreT, 48000);
+  near(w.design.wasteT, 2.2 * (16000 + out));
+  near(w.shell.wasteT / r.shell.wasteT, 2.2 * (16000 + (r.shell.wasteT - 32000) / 2.5) / r.shell.wasteT, "shell waste");
+  const typed = pits(half, { density: 2.5, wasteDensity: 2.2 });
+  near(typed.design.oreT, 40000); near(typed.design.wasteT, 2.2 * (16000 + out));
+});
+
+test("a pit's files carry the density and its source; one saved before does not say", () => {
+  assert.deepEqual(pitSettingsCells({ density: null, densityFrom: pits(two, { density: "" }).from }), { density_t_m3: 3.35, density_source: "block densities 2.6 to 4.1, mean 3.35 t/m3, kept in the block model" });
+  assert.deepEqual(pitSettingsCells({ density: 2.5, densityFrom: pits(two, { density: 2.5 }).from }), { density_t_m3: 2.5, density_source: "2.5 t/m3, entered by the user, not the blocks' own" });
+  assert.deepEqual(pitSettingsCells({ density: 2.5 }), { density_t_m3: 2.5 });
+});
+
+test("a pit whose model lost its densities, or is gone: the mean it was run with", () => {
+  const { from } = pits(two, { density: "" });
+  for (const m of [bare, null]) { const w = modelWithCodeDensity(m, { density: null, densityFrom: from }, {}, [], []); near(w.density, 3.35); assert.deepEqual(w.from, from); }
+});
+
+test("a pit area: the mean of the whole model, as the box shows it", () => {
+  const cut = { ...two, cells: two.cells.slice(0, 20) };
+  near(modelWithCodeDensity(cut, { density: "" }, {}, [], [], undefined, two).density, 3.35);
 });

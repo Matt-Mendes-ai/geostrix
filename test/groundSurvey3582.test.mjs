@@ -43,7 +43,7 @@ test("a hole that starts upward only in the survey is left out when the survey i
 test("the pit, nested-pit, design and undrilled-zones panes send the ground collars; the pit tools pass the survey (source pins)", () => {
   for (const [f, re] of [
     ["../src/components/PitShellPane.jsx", /\(phases\) => setBusy\(phases\), collarsForGround\(collars, survey\), byIn,/],
-    ["../src/components/PitDesignPane.jsx", /opts, terrain, collarsForGround\(collars, survey\),/],
+    ["../src/components/PitDesignPane.jsx", /\{ \.\.\.opts, density: coded\.density \|\| 1 \}, terrain, collarsForGround\(collars, survey\),/],
     ["../src/components/NestedPitsPane.jsx", /terrain, collars: collarsForGround\(collars, survey\), byModel/],
     ["../src/components/UndrilledZonesPane.jsx", /\{ collars: collarsForGround\(collars, survey\) \}/],
     ["../src/lib/pitShell.js", /collarGround\(collars, survey\) : null\); \/\/ survey: #3551/],

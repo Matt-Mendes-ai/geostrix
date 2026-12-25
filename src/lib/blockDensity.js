@@ -42,15 +42,18 @@ export function modelTypedDensity(model) {
   return t && !model.tonnageTyped && p?.densityKept && Number(p.densityDefault) === t && model.cells?.some(own) ? null : t;
 }
 
+// a block's density in a pit: its own (or its code's); oreDensity: the one it has only as ore, a waste density being typed. null: the pit's
+export const ownDensity = (c, ore) => (own(c) ? c.density : ore && c.oreDensity > 0 ? c.oreDensity : null);
+
 const without = ({ density: _density, ...c }) => c;
 // the same rule for the pits, stopes, panels and solids, which take a model and one density for the rest of the rock. waste: a waste density typed in the pit (it wins for the waste, so
-// the blocks' own are kept for ore alone: oreDensity); coded: the same blocks once their logged codes gave some a density (lib/densityByCode.js): typed per code, so it stands.
+// the blocks' own are kept for ore alone: oreDensity); whole: the model these blocks were cut from (a pit area), whose mean it is; coded: the same blocks once their logged codes gave some a density (lib/densityByCode.js): typed per code, so it stands.
 // -> { model, density (t/m³ of the rock that has no density of its own; null: none known), from }
-export function weighedModel(model, typed, { waste = null, coded = null } = {}) {
-  const cells = model?.cells || [], byCode = (i) => !!coded && coded[i] !== cells[i], w = typedDensity(waste), rule = densityRule(cells, typed, { fill: true });
+export function weighedModel(model, typed, { waste = null, coded = null, whole = null } = {}) {
+  const cells = model?.cells || [], byCode = (i) => !!coded && coded[i] !== cells[i], w = typedDensity(waste), rule = densityRule(whole?.cells || cells, typed, { fill: true });
   const has = cells.some(own), from = rule && { ...rule.from, ...(w ? { waste: w } : {}) };
   if (!model || (!coded && !has)) return { model, density: from?.typed ?? null, from };
-  if (coded && from && !from.typed) from.none = cells.reduce((n, c, i) => n + (own(c) || byCode(i) ? 0 : 1), 0);
+  if (from && !from.typed) from.none = cells.reduce((n, c, i) => n + (own(c) || byCode(i) ? 0 : 1), 0);
   const weigh = !has ? (c) => c : from.typed ? (c) => (own(c) ? without(c) : c) : w ? (c) => ({ ...without(c), oreDensity: rule.of(c) }) : (c) => (own(c) ? c : { ...c, density: from.mean });
   return { model: { ...model, cells: cells.map((c, i) => (byCode(i) ? coded[i] : weigh(c))) }, density: from ? from.typed ?? from.mean : null, from };
 }
