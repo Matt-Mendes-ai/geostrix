@@ -121,6 +121,7 @@ const LayerStyleModal = retryLazy(() => import("../components/LayerStyleModal.js
 const SolidToolsModal = retryLazy(() => import("../components/SolidToolsModal.jsx")); // TASKS.csv #1950 / #1951 — clip a solid by a surface, combine two solids
 import { stackPartSetter } from "../lib/stratStack.js"; // TASKS.csv #4025
 import { cleanTrend, trendBasis, trendScales, describeTrend } from "../lib/trend.js"; // TASKS.csv #650; trendRatioText: #2423
+import { setViewBackground, withFlatBackground } from "../lib/viewer/viewBackdrop.js"; // TASKS.csv #5706
 import { colors, viewBgOf } from "../lib/theme.js"; // TASKS.csv #700 — the trend preview's UI colours; viewBgOf: #3966
 import { mergeSurfaceStyle, applySurfaceStyle, surfaceBaseLook } from "../lib/surfaceStyle.js"; // TASKS.csv #636
 const BoundaryInterceptsModal = lazyModal(() => import("../components/BoundaryInterceptsModal.jsx"));  // TASKS.csv #301
@@ -1691,7 +1692,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   const bgColorRef = useRef(bgColor);
   bgColorRef.current = bgColor;
   useEffect(() => {
-    if (sceneRef.current) sceneRef.current.background = new THREE.Color(bgColor);
+    if (sceneRef.current) setViewBackground(sceneRef.current, bgColor, decideLight()); // #5706
     if (collarMaterialRef.current) collarMaterialRef.current.color.setHex(collarColorFor(bgColor));
     lastActivityRef.current = Date.now(); // #441 wake the render loop
   }, [bgColor]);
@@ -1990,7 +1991,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // ---------- three.js init ----------
   useEffect(() => {
     const mount = mountRef.current;
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(DEFAULT_BG_COLOR); sceneRef.current = scene;
+    const scene = new THREE.Scene(); setViewBackground(scene, DEFAULT_BG_COLOR, decideLight()); sceneRef.current = scene;
     // Far plane bumped alongside the zoom max below — a camera can't see past its far plane, so
     // raising how far out the wheel can zoom is pointless without raising this too.
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000000); cameraRef.current = camera;
@@ -2855,7 +2856,7 @@ ${describeTrend(t)}` };
         for (const lg of [gs.sample_labels, gs.outcrop_labels, sectionLinesGroupRef.current?.userData.labels]) if (lg?.visible && lg.children.length) { fitScreenLabels(lg, renderCamera, outH, LABEL_PX); declutterHoleLabels(lg, renderCamera, outW, outH, LABEL_PX, undefined, { force: true /* #4227: it waited for a still camera, so it never ran here */, against: lg === sectionLinesGroupRef.current?.userData.labels ? hl : null }); } // #4267 — thinned for the capture, not the live zoom
         fitContourLabels(boundaryGroupRef.current, renderCamera, outW, outH, false, LABEL_PX); // #1466 — sized for the capture; the live declutter kept
         // TASKS.csv #1770 — a drill plan labels every hole: the live view's declutter (#1294) must not hide one in the capture
-        labelsOverlapping = withEveryLabel(hl, renderCamera, outW, outH, () => renderWithLabelsUnclipped(renderer, renderCamera, sliceLabelGroups(), slicePlanesRef.current /* #453: the figure shows the slice you see; #4262: its labels whole */, () => withMarkerViewport(outH, () => renderer.render(scene, renderCamera)) /* #3855 */), LABEL_PX); // outW x outH: the frame fitScreenLabels sized the labels against
+        labelsOverlapping = withEveryLabel(hl, renderCamera, outW, outH, () => renderWithLabelsUnclipped(renderer, renderCamera, sliceLabelGroups(), slicePlanesRef.current /* #453: the figure shows the slice you see; #4262: its labels whole */, () => withMarkerViewport(outH, () => withFlatBackground(scene, bgColorRef.current, () => renderer.render(scene, renderCamera))) /* #3855; #5706 */), LABEL_PX); // outW x outH: the frame fitScreenLabels sized the labels against
       }, outW, outH, captureLongPx(req.elementW, req.elementH, CAPTURE_LONG_PX, req.dpi || undefined)); // #906 — at the frame's aspect; #1479: 300 dpi of the frame; #2303: the request's dpi
       encoded = shot.encoded; shotW = shot.width; shotH = shot.height;
     } catch (err) { symbolsBack?.(); applyTheme(liveViewBeforeRender); resolveViewportRender({ requestId: req.requestId, error: err.message }); return; }
