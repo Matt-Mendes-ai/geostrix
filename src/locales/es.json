@@ -17710,5 +17710,9 @@
   "Hidden in the rock: the strips beside the hole are full.": "Oculta en la roca: las bandas junto al sondaje están llenas.",
   "Style: {label}": "Estilo: {label}",
   "{n} below detection": "{n} bajo el límite de detección",
-  "Add limit": "Añadir límite"
+  "Add limit": "Añadir límite",
+  "1 code": "1 código",
+  "{n} codes": "{n} códigos",
+  "1 row": "1 fila",
+  "Open table": "Abrir tabla"
 }

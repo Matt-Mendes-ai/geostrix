@@ -17710,5 +17710,9 @@
   "Hidden in the rock: the strips beside the hole are full.": "مخفية داخل الصخر: الأشرطة بجانب الحفرة ممتلئة.",
   "Style: {label}": "النمط: {label}",
   "{n} below detection": "{n} دون حد الكشف",
-  "Add limit": "إضافة حد"
+  "Add limit": "إضافة حد",
+  "1 code": "رمز واحد",
+  "{n} codes": "{n} من الرموز",
+  "1 row": "صف واحد",
+  "Open table": "فتح الجدول"
 }
