@@ -55,12 +55,14 @@ export const MIN_PAIRS = 10;
 // samples (Pearson on log10 values, |r|, over the samples with both above zero and at least MIN_PAIRS of them), not the next of a fixed
 // suite. With no such element: the one with the most values. symbols: the candidates (assayed elements, the lead excluded by the caller
 // or here; calculated ones should be left out, a CuEq follows its Cu by construction). -> a symbol, or null
+// #5786: only among those with at least half as many samples with the lead as the best covered one: Cd, in a fifth of Century's samples, was shown
 export function bestPartner(rows, lead, symbols) {
   const cands = (symbols || []).filter((s) => s && s !== lead);
   if (!cands.length) return null;
   const pos = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.log10(n) : null; };
   const leadLogs = lead ? (rows || []).map((r) => pos(r?.values?.[lead])) : null;
-  let best = null, bestR = -1, most = null, mostN = -1;
+  const found = [];
+  let most = null, mostN = -1, top = 0;
   for (const s of cands) {
     let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, have = 0;
     (rows || []).forEach((r, i) => {
@@ -76,8 +78,11 @@ export function bestPartner(rows, lead, symbols) {
     const vx = sxx - (sx * sx) / n, vy = syy - (sy * sy) / n;
     if (!(vx > 0 && vy > 0)) continue;
     const r = Math.abs((sxy - (sx * sy) / n) / Math.sqrt(vx * vy));
-    if (r > bestR) { bestR = r; best = s; }
+    found.push({ s, r, n });
+    if (n > top) top = n;
   }
+  let best = null, bestR = -1;
+  for (const { s, r, n } of found) if (2 * n >= top && r > bestR) { bestR = r; best = s; }
   return best || (mostN > 0 ? most : null);
 }
 // #2908 — medians ({ symbol: median grade in ppm }, given for a bulk commodity's project): ties in the count are broken by the higher median
