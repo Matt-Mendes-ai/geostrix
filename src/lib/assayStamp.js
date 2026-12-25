@@ -1,6 +1,7 @@
 // TASKS.csv #3686 (rehearsal round 3) — re-importing corrected assays replaced the values and nothing told the shells and block models made from the old ones. Like layerStamp (the lithology log of a surface), a short stamp of
 // the assay table: the row count and a 32-bit FNV-1a hash of every row's hole, from, to and each element's value and qualifier. A grade shell or an estimate keeps the stamp of the assays it read (params.assayStamp); when the
 // assays are replaced or edited the stamps differ and the result is marked 'assays changed since'. A change detector, not cryptographic. A result made before stamps existed has none: unknown, never stale. Pure.
+import { holeIvKey } from "./depthKey.js"; // TASKS.csv #5745
 const OFFSET = 0x811c9dc5, PRIME = 0x01000193;
 const mix = (h, s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, PRIME); } h ^= 0x1f; return Math.imul(h, PRIME); };
 const cache = new WeakMap(); // the app replaces the array when the assays change: the array is the key
@@ -22,7 +23,7 @@ function stampOf(rows) {
 // what an import changed in the assays already loaded: rows by hole|from|to and source, a shared interval's samples by their ID (#5370; one on each side is
 // the same sample) -> { updated: intervals present before and after, valuesChanged: element values that differ or are gone (#5378), holes: [hole ids with a changed value] }
 export function assayChanges(before, after) {
-  const by = (rows) => { const m = new Map(); for (const r of rows || []) { if (!r) continue; const k = `${r.hole_id}|${r.from}|${r.to}|${r.source || ""}`; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
+  const by = (rows) => { const m = new Map(); for (const r of rows || []) { if (!r) continue; const k = `${holeIvKey(r)}|${r.source || ""}`; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
   const id = (r) => String(r.sample_id ?? "").trim();
   const old = by(before);
   let updated = 0, valuesChanged = 0; const holes = new Set();

@@ -26,7 +26,7 @@ test("#3910 gathered: core picks, outcrop readings, tops, surfaces, the grade, t
     gradeElement: "Au", samplePoints: () => ({ pts: [{ x: 1, y: 2, z: 3 }], cutoff: 0.5, unit: "g/t" }), drillingPoints: () => [{ x: 1, y: 2, z: 3 }],
     mapLayers: [layer, { geomType: "point", styleField: "unit", features: [] }],
   });
-  assert.equal(d.structures.length, 18, "12 picks and 6 tilted outcrop readings (a horizontal one has no dip direction)");
+  assert.equal(d.structures.length, 19, "12 picks, 6 tilted outcrop readings and the flat one (#5733: its pole is upright)");
   assert.deepEqual(d.structures[0], { kind: "V", dip: 58, dipDir: 133 });
   assert.equal(d.structures[12].kind, "bedding (outcrop)");
   assert.deepEqual(d.surfaces, [], "the mesh failed: no surfaces, the rest still gathered");

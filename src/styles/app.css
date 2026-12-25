@@ -681,13 +681,16 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .gs-start-drop { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; border: 1.5px dashed var(--color-tier-basic); border-radius: 10px; background: var(--color-tier-basic-bg); color: var(--color-tier-basic); font: inherit; font-weight: 600; text-align: center; cursor: pointer; }
 .gs-start-note { text-align: center; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .gs-sample-chip { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: calc(var(--font-size-base) * 5); }
+.gs-sample-chips { display: contents; }
 .gs-facts-line { display: none; }
 /* no 3D view buttons over the start screen: there is nothing to turn, and they covered its corner (#5716) */
 *:has(> .gs-start) > .gs-view-tools { display: none !important; }
 @container (max-width: 1150px) { .gs-col-facts { display: none; } .gs-facts-line { display: inline; } }
 @container (max-width: 860px) {
   .gs-col-style { display: none; }
-  .gs-sample-chip { flex: 1 1 0; min-width: min-content; max-width: calc(var(--font-size-base) * 9); white-space: normal; text-align: center; } /* never narrower than its longest word */
+  /* #5706: three to a row, all as tall as the tallest, so a long name takes its second line in a button the size of its neighbours */
+  .gs-sample-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 6px; flex: 1 1 100%; }
+  .gs-sample-chip { justify-content: center; white-space: normal; text-align: center; line-height: 1.2; }
   .gs-start-samples input[type="search"] { flex: 1 1 100%; }
 }
 @container (max-width: 560px) {
@@ -716,6 +719,8 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .gs-mapcard-n { margin-inline-start: auto; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 .gs-mapcard-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin: 0 4px; }
 .gs-mapcard-swatch { width: 16px; height: 9px; flex: none; border: 1px solid rgba(0,0,0,0.25); }
+.gs-mapcard-swatch--line { height: 3px; border: 0; }
+.gs-mapcard-swatch--survey { width: 8px; height: 8px; margin: 0 4px; border: 0; }
 .gs-mapcard-field { display: flex; align-items: center; gap: 6px; }
 .gs-mapcard-field > span { min-width: 48px; }
 .gs-mapbox { position: absolute; top: 10px; right: var(--gs-strip-room, 96px); width: 260px; max-width: calc(100% - 110px); max-height: calc(100% - 64px); overflow-y: auto; }

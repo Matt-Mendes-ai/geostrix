@@ -22,7 +22,7 @@ import { drawMapLayer, drawMapLineLayer, mapStyleSignature, mapTextureSize } fro
 import { lineWidthPx } from "../lib/lineWidth.js"; // TASKS.csv #5230
 import { keyedCanvas } from "../lib/rasterKey.js";
 import { createPlanImageCache, planRasterFrame, loadPlanImage, inView } from "../lib/planImageCache.js"; // TASKS.csv #4660
-import { planDataExtent, planFarLayers } from "../lib/mapsPlan.js"; // planFarLayers: TASKS.csv #2125
+import { planDataExtent, planFarLayers, planVectorRows } from "../lib/mapsPlan.js"; // planFarLayers: TASKS.csv #2125; planVectorRows: #5706
 import { figureSamples, colourFromStops } from "../lib/sampleGrid.js"; // TASKS.csv #1622
 import { breakLabels } from "../lib/classBreaks.js"; // TASKS.csv #4846
 import { collarColourFields, collarFieldsLeftOut, perHoleAssay, collarColouring, readBreaks, collarShapeFields, collarShapes, declutterLabels } from "../lib/collarMapStyle.js"; // TASKS.csv #2459; left out: #3340; declutterLabels: #3883 (#3830)
@@ -143,6 +143,7 @@ export default function MapsPlanView() {
   const surveysDrawn = useRef([]); // TASKS.csv #4276 — [{ s, idx }]: the readings the last draw put on the plan (the hover looks among them)
   const [surveySteps, setSurveySteps] = useState({}); // TASKS.csv #4276 — key -> 1 in n drawn in this view
   const [surveyHover, setSurveyHover] = useState(null);
+  const vectorRows = useMemo(() => planVectorRows({ mapLayers, boundaries, surveys, surveysHidden, surveyColours: SURVEY_COLOURS }), [mapLayers, boundaries, surveys, surveysHidden]); // #5706 — the card's rows
   const [samplesOn, setSamplesOn] = useState(true); // TASKS.csv #3830 — the plan's surface samples, on or off
   // TASKS.csv #3883 (#3830) — the samples coloured or sized by an element or a field (a Zone), their ids, a legend: the Collars panel's treatment for samples
   const [sampleBy, setSampleBy] = useKept(scope, "sampleBy", "");
@@ -604,7 +605,7 @@ export default function MapsPlanView() {
         onWheel={onWheel} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={() => { onUp(); setCursor(null); setStatusCursor({ x: null, y: null, z: null }); }} onDoubleClick={measuring || drawB ? undefined : fit /* #2128 — a double-click while measuring sets points; #4288 — or drawing */} />
       {fenceBox.overlay}{/* #4004 — over the plan, under its panels */}
       {figure && <FigureLegend f={figure} chip={chip} />}
-      {(collars.length > 0 || hiddenN > 0 || rasters.length > 0 || surfaceSamples.length > 0 || terrain) && ( /* TASKS.csv #5706 — one card: what is on the map, and the collars' colour and labels (#2459 / #2591) with their legend */
+      {(collars.length > 0 || hiddenN > 0 || rasters.length > 0 || surfaceSamples.length > 0 || terrain || vectorRows.length > 0) && ( /* TASKS.csv #5706 — one card: what is on the map, and the collars' colour and labels (#2459 / #2591) with their legend */
         <div ref={chipRef} className="gs-mapcard" style={{ ...chip, left: 10, top: 10 }} onMouseDown={(e) => e.stopPropagation()}>
           <div className="gs-mapcard-head">
             <span>{tr("On the map")}</span>
@@ -619,6 +620,9 @@ export default function MapsPlanView() {
           {terrain && terrain.visible !== false && <div className="gs-mapcard-row"><span className="gs-mapcard-swatch" style={{ background: "linear-gradient(to right, #6b7280, #e5e7eb)" }} /><span>{tr("Terrain")}</span></div>}
           {rasters.filter((r) => r.visible !== false).map((r) => (
             <div key={r.id} className="gs-mapcard-row"><span className="gs-mapcard-swatch" style={{ background: r.colourStops?.length > 1 ? `linear-gradient(to right, ${r.colourStops.map((c) => c.color).join(", ")})` : "#9ca3af" }} /><span dir="auto" title={r.name}>{r.name}</span></div>
+          ))}
+          {vectorRows.map((r) => ( /* #5706 — a swatch for a map layer's classes, a line for a boundary, a square for a survey */
+            <div key={r.key} className="gs-mapcard-row"><span className={`gs-mapcard-swatch gs-mapcard-swatch--${r.kind}`} style={{ background: r.colours.length > 1 ? `linear-gradient(to right, ${r.colours.join(", ")})` : r.colours[0] }} /><span dir="auto" title={r.name}>{r.name}</span></div>
           ))}
           {collars.length > 0 && <label className="gs-mapcard-field">
             <span>{tr("Colour")}</span>

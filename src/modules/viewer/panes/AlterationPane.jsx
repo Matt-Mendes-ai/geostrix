@@ -9,6 +9,7 @@ import NumberInput from "../../../components/NumberInput.jsx"; // TASKS.csv #392
 import { t as tr } from "../../../lib/i18n.js";
 import { isNotLogged } from "../../../lib/notLogged.js";
 import { alterationResult } from "../../../lib/paneSteps.js";
+import { limitCutText } from "../../../lib/shellWithheld.js"; // TASKS.csv #5721
 import { smallSel } from "../../../lib/sidebarStyles.js";
 import { fig } from "../../../lib/metreUnits.js"; // TASKS.csv #5334
 import ReachLimit from "../ReachLimit.jsx";
@@ -83,7 +84,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
               ]}
               needsMetres action={{ label: alterationBusy ? tr("Building the halo envelope…") : tr("Build halo"), onClick: () => runAlterationModel(alterationTarget, { unloggedZero: altSource.layer === "alt" && !!altSource.unloggedZero } /* #2380 */, altPoint ? { layer: altSource.layer, min: altPoint.min } /* #4210 */ : altSource.layer === "alt" && !altSource.field ? null : { layer: altSource.layer, field: altSource.field || null, min: altSource.field ? Number(altSource.min) : null, vocab: !!(altSource.field && altSource.vocab), minLabel: altSource.minLabel || null /* #2230 */ }), disabled: !alterationTarget || alterationBusy, icon: <Layers3 size={14} />,
                 title: tr("Build a closed alteration-halo envelope from the logged intervals (runs in-app)") }}
-              result={{ key: ar?.key ?? null, body: ar && <StepNumbers rows={[
+              result={{ key: ar?.key ?? null, body: ar && <><StepNumbers rows={[
                 /* TASKS.csv #4220 (Kendal review) — 'Samples inside 123 / 225' was altered / all points: the halo held 101 of the 123. The points inside of the code's own, as the run's message says */
                 ar.inside != null ? { label: tr("Samples inside"), value: `${Number(ar.inside).toLocaleString()} / ${Number(ar.insideOf).toLocaleString()}`, title: ar.target, level: ar.inside * 2 < ar.insideOf ? "high" : undefined } : null,
                 { label: tr("Altered samples"), value: `${Number(ar.altered).toLocaleString()} / ${Number(ar.samples).toLocaleString()}`, title: ar.target },
@@ -93,7 +94,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
                 ar.reachM != null ? { label: tr("Reach limit"), value: m(Math.round(ar.reachM)) } : null, // #5590
                 { label: tr("Envelope"), value: ar.reachCut ? tr("At the limit") : ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
                 ar.withheld ? { label: tr("Volume"), value: ar.farBeforeLimit == null ? tr("Withheld") : tr("Withheld ({p}% before the limit)", { p: Math.round(ar.farBeforeLimit * 100) }) /* #5695 */, title: ar.withheld === "far" ? tr("Over {d} m from logs", { d: Math.round(ar.farM) }) : ar.withheld === "one" ? tr("One hole gives no spacing: no reach limit, no volume.") /* #5720 */ : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${fig(Number(ar.volumeM3).toLocaleString())} m³` } : null, /* #4205 */
-              ]} /> }}
+              ]} />{limitCutText(ar) && <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", lineHeight: 1.45 }}>{limitCutText(ar)}</div>}</> }}
               fineTune={<AdvancedFold changes={changedOf([[tr("Cell size"), alterationCellSize, 0], [tr("Search"), alterationSearchRadius, 0]])} data-fine-tune="alteration">
         <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <label style={{ ...miniField }} title={tr("Grid cell size for the indicator interpolation. 0 = auto (about 1/8 of the search radius).")}>{tr("Cell size (m)")}<NumberInput min={0} value={alterationCellSize} onChange={(v) => setAlterationCellSize(v)} style={{ ...smallSel, width: "100%" }} />

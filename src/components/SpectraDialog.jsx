@@ -6,6 +6,8 @@ import { t as tr } from "../lib/i18n.js";
 import { useStore } from "../lib/store.jsx";
 import { decodeTableBytes } from "../lib/tabular.js";
 import { readTable, readReadings, readSampleList, namesGiveDepths } from "../lib/spectra/table.js";
+import DepthUnit from "./DepthUnit.jsx"; // TASKS.csv #5747
+import { tableFeet, namesFeet } from "../lib/depthUnit.js";
 import { packSet, countOf, NO_MATCH } from "../lib/spectra/sets.js";
 import { matchRows, withMatchLog } from "../lib/spectra/client.js";
 
@@ -23,6 +25,7 @@ export default function SpectraDialog({ onClose, onMinerals }) {
   const [fromNames, setFromNames] = useState(false);
   const [holeId, setHoleId] = useState("");
   const [half, setHalf] = useState(false);
+  const [unit, setUnit] = useState(null); // #5747 — true: feet; null: what the file says
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [minerals, setMinerals] = useState(null); // #5677 — a table of mineral results: another dialog reads it
@@ -33,13 +36,14 @@ export default function SpectraDialog({ onClose, onMinerals }) {
     try {
       const table = readTable(await textOf(f));
       if (table.refused) { setFile(null); if (table.refused === "minerals") setMinerals(f); setError(table.refused === "minerals" ? tr("Mineral results, not spectra") : tr("Not a spectra table: no wavelength axis")); return; }
-      setFile({ name: f.name, table }); setCols(table.guess || null); setList(null); setFromNames(false); setHalf(false);
+      setFile({ name: f.name, table }); setCols(table.guess || null); setList(null); setFromNames(false); setHalf(false); setUnit(null);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
 
   const table = file?.table, perRow = table?.layout === "rows";
   const ready = !!table && (perRow ? cols.hole >= 0 && (cols.depth >= 0 || cols.from >= 0) : !!list || (fromNames && !!holeId));
-  const read = useMemo(() => (ready ? readReadings(table, perRow ? cols : list ? { list } : { fromNames, holeId }, collars, { every: half ? 2 : 1 }) : null), [ready, table, cols, list, fromNames, holeId, half, collars]);
+  const feet = unit ?? (!table ? false : perRow ? tableFeet(table.headers, table.rows[0], [cols.from >= 0 ? cols.from : cols.depth]) : list ? !!list.feet : fromNames && namesFeet(table.names));
+  const read = useMemo(() => (ready ? readReadings(table, perRow ? cols : list ? { list } : { fromNames, holeId }, collars, { every: half ? 2 : 1, feet }) : null), [ready, table, cols, list, fromNames, holeId, half, collars, feet]);
   const n = read?.readings.length || 0;
   const holes = read ? new Set(read.readings.map((r) => r.hole)).size : 0;
   const leftOut = read ? read.left.noHole + read.left.noDepth + read.left.pastEnd + read.left.empty : 0;
@@ -89,6 +93,7 @@ export default function SpectraDialog({ onClose, onMinerals }) {
             <select value={holeId} onChange={(e) => setHoleId(e.target.value)} style={inputStyle}><option value="">{tr("(none)")}</option>{holeIds.map((h) => <option key={h} value={h}>{h}</option>)}</select></label>}
         </div>
       )}
+      {table && <DepthUnit feet={feet} onChange={setUnit} style={{ alignSelf: "flex-start" }} />}
       {many && <label><input type="checkbox" checked={half} onChange={(e) => setHalf(e.target.checked)} /> {tr("Every second reading")}</label>}
       {read && (
         <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-base)" }} role="status" data-spectra-summary="">

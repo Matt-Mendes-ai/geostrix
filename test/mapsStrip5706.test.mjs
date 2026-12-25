@@ -37,6 +37,6 @@ test("#5706 ids and traces, and the layer switches, are one press away", () => {
 });
 
 test("#5706 the card stays up with no holes, and the mouse hint is Fit's tooltip", () => {
-  assert.match(plan, /\(collars\.length > 0 \|\| hiddenN > 0 \|\| rasters\.length > 0 \|\| surfaceSamples\.length > 0 \|\| terrain\) && \(/);
+  assert.match(plan, /\(collars\.length > 0 \|\| hiddenN > 0 \|\| rasters\.length > 0 \|\| surfaceSamples\.length > 0 \|\| terrain \|\| vectorRows\.length > 0\) && \(/);
   assert.match(plan, /onClick=\{fit\} title=\{tr\("Wheel: zoom · drag: pan · double-click: fit"\)\}/);
 });

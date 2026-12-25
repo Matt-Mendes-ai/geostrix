@@ -226,7 +226,7 @@ export async function parseGeoh5(arrayBuffer) {
         }
       } catch (e) { elements.push({ name, kind: "skipped", reason: e?.message || String(e) }); }
     }
-    return { version: num(attrOf(root, "Version"), null), distanceUnit: str(attrOf(root, "Distance unit")), elements };
+    return { version: num(attrOf(root, "Version"), null), distanceUnit: str(attrOf(root, "Distance unit")), fromGeoStrix, elements };
   } finally {
     try { f?.close(); } catch { /* already closed */ }
     try { FS.unlink(path); } catch { /* gone */ }

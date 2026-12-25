@@ -5,6 +5,7 @@
 // Each reading goes to every sample it shares some length with (#5094; pXRF, excluded totals and QC inserts left out, as the log-vs-assay pairing does); a sample's
 // value is the mean of its readings weighted by their length inside it, with their min, max and count. A sample whose readings cover less than `minCover` of
 // its length is left out (counted in `thin`): one 0.5 m bin is not a 2 m sample's density. Loaded on use (the pane's button).
+import { holeIvKey } from "./depthKey.js"; // TASKS.csv #5745
 import { intervalSpans, logSamples } from "./downholeLogs.js";
 
 // data: sourceAssays(choice, ...) -> { assays: [{ hole_id, from, to, values: { [symbol]: v } }], symbol }; assays: the project's samples.
@@ -22,7 +23,7 @@ export function compositeLogToAssays(data, assays, { minCover = 0.5 } = {}) {
     if (!found.length) { unsampled++; continue; }
     let taken = null;
     for (let j = 0; j < found.length; j += 2) {
-      const s = found[j], id = `${s.hole_id}|${s.from}|${s.to}`, w = len ? found[j + 1] : 1;
+      const s = found[j], id = holeIvKey(s), w = len ? found[j + 1] : 1;
       if ((taken ||= new Set()).has(id)) continue; // one sample per interval
       taken.add(id);
       let e = by.get(id);

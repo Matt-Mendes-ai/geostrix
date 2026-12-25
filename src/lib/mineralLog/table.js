@@ -9,7 +9,10 @@ const NAMES = {
   to: ["to", "tom", "depthto", "todepth", "todepthm", "enddepth", "depthend", "mto", "hasta", "ate"],
   depth: ["depth", "depthm", "depthmetres", "depthmeters", "md", "profundidad", "profundidade", "profondeur"],
 };
-export const columnsOf = (headers) => Object.fromEntries(Object.entries(NAMES).map(([k, list]) => [k, headers.findIndex((h) => list.includes(plain(h)))]));
+const noFeet = (h) => plain(h).replace(/^(?:ft|feet)|(?:us)?(?:ft|feet)$/, ""); // "Depth (ft)", "ft_depth": #5748
+// a column in feet is read where the file gives none in metres
+export const columnsOf = (headers) => { const at = (list, read) => headers.findIndex((h) => list.includes(read(h))), c = Object.fromEntries(Object.entries(NAMES).map(([k, list]) => [k, at(list, plain)])); if (c.depth < 0 && c.from < 0) for (const k of ["from", "to", "depth"]) if (c[k] < 0) c[k] = at(NAMES[k], noFeet); return c; };
+const inFeet = (h) => noFeet(h) !== plain(h) && [...NAMES.from, ...NAMES.to, ...NAMES.depth].includes(noFeet(h));
 
 // "Kaolinite (SWIR method Mineral)" -> the mineral, and what the brackets say of the scanner's sensor and method
 export const mineralOf = (header) => { const m = /^\s*([^([{]+?)\s*(?:[([{]\s*(.*?)\s*[)\]}]\s*)?$/.exec(String(header ?? "")); return m ? { name: m[1], method: m[2] || "" } : { name: String(header ?? "").trim(), method: "" }; };
@@ -25,7 +28,7 @@ const numberIn = (cell) => {
 };
 
 // the columns that can be minerals: number columns, not the hole or a depth
-const others = (headers) => { const c = Object.values(columnsOf(headers)); return headers.map((h, i) => i).filter((i) => !c.includes(i) && headers[i] !== ""); };
+const others = (headers) => { const c = Object.values(columnsOf(headers)); return headers.map((h, i) => i).filter((i) => !c.includes(i) && headers[i] !== "" && !inFeet(headers[i])); };
 const UNIT = /^(%|pct|percent|per cent|vol\.? ?%?|wt\.? ?%?|ppm|ppb|g\/t)$/i, FAR = 0.25;
 const wholeOf = (sum) => (Math.abs(sum - 1) <= 0.03 ? 1 : Math.abs(sum - 100) <= 3 ? 100 : 0);
 
@@ -51,18 +54,20 @@ export function looksLikeMineralLog(headers, rows) {
   return named > 0 && wrong <= 0.05 * seen;
 }
 
-// text -> { names, methods, none: [bool], count: readings that name each, holes: [ids] or null, hole, mid, start, col, share, rows, noDepth }, or
+// text -> { names, methods, none: [bool], count: readings that name each, holes: [ids] or null, hole, mid, start, col, share, rows, noDepth, depthName and
+// depthUnit: the depth column's header and first cell, for its unit }, or
 // { refused: "depth" | "minerals" }. Reading r's minerals are col / share from start[r] to start[r + 1], their shares adding up to 1; none = nothing named.
 export function readMineralTable(text) {
   let headers = null, cols = null, at = [];
   const mid = [], hole = [], holes = new Map(), start = [0], col = [], share = [];
-  let noDepth = 0, wrong = 0, rows = 0;
+  let noDepth = 0, wrong = 0, rows = 0, depthUnit = "";
   Papa.parse(String(text || "").replace(/^\ufeff/, ""), {
     skipEmptyLines: "greedy",
     step: ({ data }) => {
       if (!headers) { headers = data.map((h) => String(h).trim()); cols = columnsOf(headers); at = others(headers); return; }
-      rows++;
-      const from = numberIn(data[cols.from >= 0 ? cols.from : cols.depth]), to = cols.to >= 0 ? numberIn(data[cols.to]) : NaN;
+      const top = data[cols.from >= 0 ? cols.from : cols.depth];
+      if (!rows++) depthUnit = String(top ?? "");
+      const from = numberIn(top), to = cols.to >= 0 ? numberIn(data[cols.to]) : NaN;
       if (!(from >= 0)) { noDepth++; return; }
       const first = col.length;
       let sum = 0;
@@ -83,7 +88,7 @@ export function readMineralTable(text) {
   for (const i of at) { const p = mineralOf(headers[i]); if (!byName.has(p.name)) { byName.set(p.name, names.length); names.push(p.name); methods.push(p.method); } place.set(i, byName.get(p.name)); }
   const count = new Float64Array(names.length), c = new Uint16Array(col.length);
   for (let k = 0; k < col.length; k++) { c[k] = place.get(col[k]); count[c[k]]++; }
-  return { names, methods, none: names.map(isNone), count, holes: cols.hole >= 0 ? [...holes.keys()] : null, hole: Uint32Array.from(hole), mid: Float64Array.from(mid), start: Uint32Array.from(start), col: c, share: Float32Array.from(share), rows, noDepth };
+  return { names, methods, none: names.map(isNone), count, holes: cols.hole >= 0 ? [...holes.keys()] : null, hole: Uint32Array.from(hole), mid: Float64Array.from(mid), start: Uint32Array.from(start), col: c, share: Float32Array.from(share), rows, noDepth, depthName: headers[cols.from >= 0 ? cols.from : cols.depth], depthUnit };
 }
 
 // the minerals, the one most readings name first; and the commonest `most`, which start ticked

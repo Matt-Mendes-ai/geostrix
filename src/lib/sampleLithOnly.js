@@ -6,7 +6,8 @@
 //
 // The import pipeline turns a layer ON as each file lands (importPipelineImpl: setLayerVisible / setCustomVisible); while a lithology-led sample is
 // loading it asks shows(target) first. begin() is called when the sample's files are read, end() when its queue is empty (and on an error). The custom layers
-// a sample's extras add later (WA uranium's gamma log) are named in hideCustom() and read back, once, by the viewer when it first draws them.
+// a sample's extras add later (WA uranium's gamma log) are named in hideCustom() and read back, once, by the viewer when it first draws them. A database
+// reload names the hidden layers it may add the same way (#5729).
 let active = false, ledSample = false;
 const hiddenCustom = new Set();
 

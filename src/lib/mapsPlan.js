@@ -38,6 +38,17 @@ export function planFarLayers({ rasters = [], terrain, mapLayers = [], boundarie
   { const fs = farSampleCount(surfaceSamples, collars); if (fs.far) out.push({ kind: "surface samples", name: tr("{far} of {n} surface samples", { far: fs.far, n: surfaceSamples.length }), far: { distM: fs.distM } }); } // #3830
   return out;
 }
+// TASKS.csv #5706 — the plan card's rows for the drawn vector data: map layers, boundaries, point surveys, each in the colour it is drawn in
+export function planVectorRows({ mapLayers = [], boundaries = [], surveys = [], surveysHidden = new Set(), surveyColours = [] }) {
+  const maps = mapLayers.filter((l) => l.visible !== false && l.bbox && l.features?.length).map((l) => {
+    const classes = l.styleField ? (l.categories || []).filter((c) => c.visible !== false).map((c) => c.color) : [];
+    return { key: `map:${l.id}`, kind: "map", name: l.name, colours: classes.length ? classes.slice(0, 6) : [l.color || "#e2a63c"] };
+  });
+  const lines = boundaries.filter((b) => b.visible !== false && b.polylines?.some((p) => p.length > 1)).map((b) => ({ key: `line:${b.id}`, kind: "line", name: b.name, colours: [b.color || "#e2a63c"] }));
+  const points = surveys.map((s, i) => ({ key: `survey:${s.key}`, kind: "survey", name: s.name, colours: [surveyColours[i % surveyColours.length]], off: surveysHidden.has(s.key) })).filter((r) => !r.off);
+  return [...maps, ...lines, ...points];
+}
+
 export function planDataExtent({ rasters = [], terrain, mapLayers = [], boundaries = [], collars = [], surfaceSamples = [], surveys = [] }) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const box = (b) => { if (!b) return; if (b[0] < x0) x0 = b[0]; if (b[1] < y0) y0 = b[1]; if (b[2] > x1) x1 = b[2]; if (b[3] > y1) y1 = b[3]; };

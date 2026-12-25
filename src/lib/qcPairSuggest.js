@@ -3,9 +3,9 @@
 // parent (the earlier row's sample id; an id is made for a row that has none, '<hole>_<from>-<to>'), so the existing QC tools (duplicate pairs, the exclusion of QC inserts) read it as a check sample.
 // Never guessed silently: an interval met three or more times is not suggested (which row is the original?), a pair with identical values is flagged (a double import, not a duplicate). Pure.
 import { classifyQAQCRow } from "./qaqc.js";
+import { holeIvKey } from "./depthKey.js"; // TASKS.csv #5745
 
 const sid = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-const keyOf = (r) => `${r.hole_id}|${r.from}|${r.to}`;
 const idOf = (r) => (r.sample_id != null && String(r.sample_id).trim() !== "" ? String(r.sample_id).trim() : "");
 const sameValues = (a, b) => JSON.stringify(a.values ?? null) === JSON.stringify(b.values ?? null);
 
@@ -16,7 +16,7 @@ export function suggestPairs(assays) {
   (assays || []).forEach((r, i) => {
     if (!r || r.hole_id == null || !Number.isFinite(Number(r.from)) || !Number.isFinite(Number(r.to))) return;
     if (classifyQAQCRow(r) !== "regular") return; // a standard, a blank or a marked duplicate is already a QC row
-    const k = keyOf(r);
+    const k = holeIvKey(r);
     (groups.get(k) || groups.set(k, []).get(k)).push(i);
   });
   const pairs = []; let ambiguous = 0;

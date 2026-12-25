@@ -5,6 +5,7 @@
 //  * block models: on a regular lattice (estimationMeta.blockModelLattice) STRUCTURED_POINTS (image data) with the
 //    value as CELL_DATA and NaN where the lattice has no block; otherwise (merged / octree models) UNSTRUCTURED_GRID of
 //    VOXEL cells. BINARY (big-endian, as the format requires), so NaN is exact and the file stays compact.
+import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
 import { runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { blockModelLattice } from "./estimationMeta.js";
 import { blockNumber /* #5683 */, blockFieldMap, numericCellFields, sectionTrueSize, domainLegendText } from "./blockModelExport.js"; // TASKS.csv #1050; sectionTrueSize: #1093
@@ -13,7 +14,7 @@ const title = (s) => String(s).replace(/[\r\n]+/g, " ").slice(0, 250); // the fo
 // TASKS.csv #1053 (review #1016) — the title is all the provenance a legacy VTK file can carry, and it said only
 // "<name> - GeoStrix - EPSG:x": it now leads with the not-a-resource statement and the note (the caller's version, CRS,
 // edits), with the name last, so the 256-character limit cuts the name and never the statement
-const stampTitle = (name, note) => title(`GeoStrix | not a Mineral Resource estimate${note ? ` | ${note}` : ""} | ${name}`);
+const stampTitle = (name, note) => title(`GeoStrix | not a Mineral Resource estimate${oneUnit() ? "" : ` | ${axesText()}` /* #5742 */}${note ? ` | ${note}` : ""} | ${name}`);
 
 // supported (#1103): per-triangle 1 / 0, written as CELL_DATA "supported" (0 = extrapolated beyond the inputs)
 export const surfaceToVtk = (...a) => runSteps(surfaceVtkSteps(...a));
