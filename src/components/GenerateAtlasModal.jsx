@@ -139,7 +139,7 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{tr("Generate atlas")}</summary>
-      <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4 }}>{tr("Make one Layout page per item below from the CURRENT page; each {v} in a text or title is filled in per item. Tokens here: {v2}.", { v: "{token}", v2: tokens.map((t) => `{${t}}`).join(", ") })}{" "}{tr("The page's own placeholders ({project}, {date}, {scale}, {crs}...) are filled on every generated page as well; the older double-brace form still works.")}</div>{/* #1777 — one syntax: single braces */}
+      <div style={{ fontSize: "var(--font-size-sm)", lineHeight: 1.4 }}>{tr("Make one Layout page per item below from the CURRENT page; each {v} in a text or title is filled in per item. Tokens here: {v2}.", { v: "{token}", v2: tokens.map((t) => `{${t}}`).join(", ") })}{" "}{tr("{project}, {date}, {scale}, {crs}... are filled on every page too; double braces still work.")}</div>{/* #1777 — one syntax: single braces */}
     </details>
   );
   const generateStep = { label: busy ? (progress ? tr("Generating {done}/{total}…", { done: progress.done, total: progress.total }) : tr("Generating…")) : tr(selectedCount === 1 ? "Generate {selectedCount} page" : "Generate {selectedCount} pages", { selectedCount }), onClick: generate, disabled: busy || !selectedCount || ranOn === selectedIds /* #3180 — the same selection was just generated */ };
@@ -200,7 +200,7 @@ export default function GenerateAtlasModal({ onClose, templateElements, collars,
     ...(mode === "hole" ? [{ key: "content", label: tr("Content"), primary: generateStep, render: () => (
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }} title={ranOn === selectedIds ? tr("These pages were just generated. Change the selection to make others.") : undefined}>
           {mode === "hole" && hasPlanMap && ( /* TASKS.csv #1644 */
-            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" }} title={tr("Redraw each page's map centred on its hole at the template's scale (about a second a page). Off: every page shows the template's map, its hole marked.")}>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)" }} title={tr("Centre each page's map on its hole, at the template's scale (about a second a page). Off: the template's map, its hole marked.")}>
               <input type="checkbox" checked={centreMaps} onChange={(e) => setCentreMaps(e.target.checked)} />{tr("Centre each page's map on its hole")}</label>
           )}
           {mode === "hole" && !hasPlaceholders && (

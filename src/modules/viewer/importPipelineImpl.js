@@ -65,6 +65,7 @@ import { categoryColor /* #3043 */, LAYER_META, minMax } from "../../lib/layers.
 import { isNullSentinel, TARGET_SCHEMAS, guessColumn, guessColumnExact, guessMapping, guessTargetFor, pointDensityFile, schemaSatisfied, num, replaceRowsByHole, keepDerivedPicks, isDerivedPick, replaceNote, EPSG_COL_ALIASES, diffCollarImport, mergeCollar, pickRankedCollarRows } from "../../lib/layersImport.js"; // TASKS.csv #3590
 import { alterationStyleFromName, styledAltValue, isBlankCode, NO_CODE, blankCodeText, skipBlankValue, mineralListValue } from "../../lib/viewer/importHelpers.js"; // TASKS.csv #1511; isBlankCode: #2182; skipBlankValue: #2021
 import { fillDownHoleIds, numberedSiblings, allCodesOf, normInterval, applyCustomFields, applyCollarCustomFields, normNumericInterval, normStructure, skippedRowsText, strikeStats, loadRaster, looksLikeAssay, isSurfaceSampleTable, looksLikeSurfaceSamples /* #2268 */, parseVectorFile, groupShapefileParts, orderImportFiles } from "../../lib/viewer/importHelpers.js"; // groupShapefileParts / orderImportFiles: #600
+import { looksLikeMineralLog } from "../../lib/mineralLog/table.js"; // TASKS.csv #5677
 import { unreadableFormatAdvice } from "../../lib/unreadableFormats.js"; // TASKS.csv #603
 import { looksLikeTextTable } from "../../lib/textTableSniff.js"; // TASKS.csv #3737
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
@@ -264,6 +265,7 @@ export function makeImportPipeline(ctx, h) {
       if (err || !data || !data.length) { setNotices((p) => [...p, unreadNotice(file, err)]); return; }
       if (isMapGeometry(meta) && forceTarget !== "custom") { sendToMapLayers(file, meta.vector); return; } // #609
       const headers = meta?.headers || Object.keys(data[0]);
+      if (!forceTarget && looksLikeMineralLog(headers, data)) { requestModuleAction("mineral-log-open", { file }); return; } // #5677 — a core scanner's mineral table: its own dialog
       if (!forceTarget && (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data))) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); handOverAssays(); // #1350; #2016
         return;
@@ -1403,6 +1405,7 @@ export function makeImportPipeline(ctx, h) {
       if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then((ok) => { if (ok !== false) queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
       const headers = meta?.headers || Object.keys(data[0]);
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
+      if (looksLikeMineralLog(headers, data)) { logQueue(fileShown(file), "asked"); requestModuleAction("mineral-log-open", { file }); processImportQueue(); return; } // #5677
       if (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data)) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); // #1350 — to the Geochem import when the queue is done; #2016
         logQueue(fileShown(file), "geochem"); // #3071

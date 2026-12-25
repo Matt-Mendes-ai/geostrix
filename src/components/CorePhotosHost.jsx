@@ -15,6 +15,7 @@ import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
 
 const CorePhotoViewer = lazyPart(() => import("./CorePhotoViewer.jsx"));
 const CorePhotosDialog = lazyPart(() => import("./CorePhotosDialog.jsx"));
+const MineralLogDialog = lazyPart(() => import("./MineralLogDialog.jsx")); // TASKS.csv #5677 — the same door: data kept by hole and depth
 const SpectraDialog = lazyPart(() => import("./SpectraDialog.jsx")); // TASKS.csv #5634 — the same door: data kept by hole and depth
 
 export default function CorePhotosHost() {
@@ -22,11 +23,13 @@ export default function CorePhotosHost() {
   const items = project?.corePhotos?.items, roots = project?.corePhotos?.roots;
   const [shown, setShown] = useState(null); // { holeId, initial, n }: n makes each request a new viewer
   const [add, setAdd] = useState(false);
+  const [mineralFiles, setMineralFiles] = useState([]); // scanner tables, asked about one after the other
   const [tip, setTip] = useState(null);
   const [spectra, setSpectra] = useState(false);
   useModuleAction(["spectra-open"], () => setSpectra(true));
   const marksOn = useMarksPref();
   useModuleAction(["core-photos-open"], (_a, p) => { setShown({ holeId: p?.holeId || null, n: Date.now() }); setAdd(!items?.length); });
+  useModuleAction(["mineral-log-open"], (_a, p) => { if (p?.file) setMineralFiles((list) => [...list, { file: p.file, n: Date.now() + list.length }]); });
   useEffect(() => onPhotoShow((p) => setShown({ holeId: p.hole_id, initial: (items || []).find((i) => i.hole_id === p.hole_id && i.root === p.root && i.rel === p.rel) || null, n: Date.now() })), [items]);
   useEffect(() => { photoIndexSet({ roots: roots || [], items: items || [] }); }, [items, roots]);
   useEffect(() => {
@@ -38,12 +41,13 @@ export default function CorePhotosHost() {
     return () => { dead = true; undo?.(); setTip(null); };
   }, [marksOn, items]);
   const close = () => { setShown(null); setAdd(false); setSpectra(false); };
-  useProjectDraft(null, close); // TASKS.csv #5436 — photos of the project that is leaving
+  useProjectDraft(null, () => { close(); setMineralFiles([]); }); // TASKS.csv #5436 — photos of the project that is leaving
   return createPortal(
     <>
       {shown && <CorePhotoViewer key={shown.n} holeId={shown.holeId} initial={shown.initial || null} onClose={close} onAdd={() => setAdd(true)} />}
       {shown && add && <CorePhotosDialog onClose={() => { setAdd(false); if (!items?.length) close(); }} onAdded={(r) => { setAdd(false); if (!shown.holeId && r.holes?.[0]) setShown({ ...shown, holeId: r.holes[0], n: Date.now() }); }} />}
-      {spectra && <SpectraDialog onClose={() => setSpectra(false)} />}
+      {mineralFiles.length > 0 && <MineralLogDialog key={mineralFiles[0].n} file={mineralFiles[0].file} onClose={() => setMineralFiles((list) => list.slice(1))} />}
+      {spectra && <SpectraDialog onClose={() => setSpectra(false)} onMinerals={(file) => { setSpectra(false); setMineralFiles((list) => [...list, { file, n: Date.now() }]); }} />}
       {tip && !shown && <PhotoTip mark={tip.mk} x={tip.x} y={tip.y} roots={roots} />}
     </>,
     document.body,
