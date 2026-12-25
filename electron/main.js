@@ -36,6 +36,7 @@ const { zoneOverride, applyToWebContents } = require("./timeZoneFix.js");
 const FORCED_TIME_ZONE = zoneOverride();
 if (FORCED_TIME_ZONE) process.env.TZ = FORCED_TIME_ZONE;
 const { holdSessionEnd, createSeenFiles, writeFileAtomic, withFileTurn, backupBeforeOverwrite, sweepTemps, writeReplacing, recoveryCopies } = require("./fileSafety.js"); // TASKS.csv #341 (quarantine now in autosave-quarantine, #475)
+const { createRecoveryIndex } = require("./recoveryIndex.js"); // TASKS.csv #5730
 const { autoUpdater } = require("electron-updater");
 
 // User-reported bug: connecting the database tool (Tools > Connect to database) to a local Postgres
@@ -859,6 +860,8 @@ const userChosenPaths = new Set();
 const pathKey = (p) => path.normalize(String(p || "")).toLowerCase();
 const seenFiles = createSeenFiles(); // #5319 — per window: each compares a save with what it opened or wrote itself
 const seenKey = (ev, filePath) => `${ev.sender.id}|${pathKey(filePath)}`;
+// TASKS.csv #5730 — the chosen project files, noted beside the recovery copy and taken back when it is read: "Save over it" after a restart
+const recoveryIndex = createRecoveryIndex({ file: () => path.join(app.getPath("userData"), "recovery-paths.json"), chosen: userChosenPaths, seen: seenFiles, pathKey, write: (f, text) => writeReplacing(f, text) });
 async function writeChosenFile(filePath, content, encoding, project, seenAs, check) {
   // TASKS.csv #4812 — a project neither Open would read back is not written over the one on disk (bytes, not characters)
   const bytes = project && typeof content === "string" ? Buffer.byteLength(content, "utf8") : 0;
@@ -1005,7 +1008,7 @@ const OLD_AUTOSAVE_PATH = () => path.join(app.getPath("userData"), "autosave.geo
 // `order` is every key of the file in order; a key this process does not hold yet comes back as `missing` (the renderer then sends all).
 const autosaveParts = new Map();
 const autosaveTurn = (fn) => withFileTurn(AUTOSAVE_PATH(), fn); // TASKS.csv #4641 — so a clear cannot be overtaken by a write asked before it
-ipcMain.handle("autosave-write-parts", async (_e, { order, changed, reset } = {}) => {
+ipcMain.handle("autosave-write-parts", async (ev, { order, changed, reset } = {}) => {
   try {
     if (!Array.isArray(order) || !order.every((k) => typeof k === "string") || (changed && typeof changed !== "object")) return { ok: false, error: "bad autosave parts" };
     if (reset) autosaveParts.clear();
@@ -1016,15 +1019,16 @@ ipcMain.handle("autosave-write-parts", async (_e, { order, changed, reset } = {}
     for (const k of [...autosaveParts.keys()]) if (!keep.has(k)) autosaveParts.delete(k);
     const text = `{${order.map((k) => `${JSON.stringify(k)}:${autosaveParts.get(k)}`).join(",")}}`; // built now: a later call may change the parts
     await autosaveTurn(() => writeReplacing(AUTOSAVE_PATH(), text)); // #4751
+    await recoveryIndex.record(ev.sender.id).catch(() => {}); // #5730 — never fails the autosave
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
 });
-ipcMain.handle("autosave-write", async (_e, { content }) => {
-  try { await autosaveTurn(() => writeReplacing(AUTOSAVE_PATH(), content)); return { ok: true }; } // #341
+ipcMain.handle("autosave-write", async (ev, { content }) => {
+  try { await autosaveTurn(() => writeReplacing(AUTOSAVE_PATH(), content)); await recoveryIndex.record(ev.sender.id).catch(() => {}); return { ok: true }; } // #341; #5730
   catch (err) { return { ok: false, error: err.message }; }
 });
 // TASKS.csv #5545 — n: which of the recovery copies, newest first. `from` names a temp copy (absent for the autosave itself), `more`: there is another to try
-ipcMain.handle("autosave-read", async (_e, { n = 0 } = {}) => {
+ipcMain.handle("autosave-read", async (ev, { n = 0 } = {}) => {
   let copies = [];
   try {
     copies = await recoveryCopies(AUTOSAVE_PATH(), OLD_AUTOSAVE_PATH());
@@ -1035,6 +1039,7 @@ ipcMain.handle("autosave-read", async (_e, { n = 0 } = {}) => {
     // the main process (freezing every window at launch) and then parsed again by the renderer. The renderer
     // parses once; if that fails it calls autosave-quarantine (below), which moves the file aside (#341).
     const [content, stat] = await Promise.all([fs.promises.readFile(p, "utf8"), fs.promises.stat(p)]);
+    await recoveryIndex.restore(ev.sender.id, content).catch(() => {}); // #5730
     return { ok: true, content, mtime: stat.mtimeMs, ...which };
   } catch (err) { return { ok: false, error: err.message, more: n + 1 < copies.length }; }
 });
@@ -1065,6 +1070,7 @@ ipcMain.handle("autosave-clear", async () => {
       if (fs.existsSync(AUTOSAVE_PATH())) fs.unlinkSync(AUTOSAVE_PATH());
       if (fs.existsSync(OLD_AUTOSAVE_PATH())) fs.unlinkSync(OLD_AUTOSAVE_PATH());
       await sweepTemps(AUTOSAVE_PATH()); // #4751 — a failed write's copy goes with the autosave
+      await recoveryIndex.clear(); // #5730
     });
     return { ok: true };
   } catch (err) { return { ok: false, error: err.message }; }
