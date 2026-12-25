@@ -6,6 +6,23 @@
 import React, { useMemo, useRef, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { SAMPLE_ICONS, sampleSource, filterSampleRows } from "../../lib/sampleCards.js";
+import { waCredit, MACPASS_CREDIT } from "../../lib/sampleCredits.js";
+import MoreFold from "../../components/MoreFold.jsx";
+
+// TASKS.csv #5706 — under the table: one line of facts and the credit as its licence asks; the sample's whole account is behind "More". A credit is a
+// statement, so it is not translated (as MACPASS_CREDIT). GeoMet has none here: its whole line stays in view (its holes are reconstructed)
+const OGL = "Contains information licensed under the Open Government Licence – Canada.";
+const GA = "© Commonwealth of Australia (Geoscience Australia) 2019, CC BY 4.0";
+const gsq = (reports) => `© State of Queensland, Geological Survey of Queensland ${reports}, CC BY 4.0`;
+const bc = (report) => `BC assessment report #${report}`;
+export const SAMPLE_CREDITS = {
+  wa_gold: waCredit("A122506"), wa_wallaby: waCredit("A124711"), wa_zinc_copper: waCredit("A77713"), wa_lead_zinc: waCredit("A91581"), wa_uranium: waCredit("A87304"),
+  wa_iron: `${waCredit("A119232")}; ${GA}`, yk_macpass: MACPASS_CREDIT, qld_century: `© State of Queensland; ${GA}`,
+  gsq_carbo_creek: gsq("cr107430, cr078224"), gsq_edinburgh_park: gsq("cr058516"), gsq_cloncurry: gsq("cr103990"), gsq_altia_south: gsq("cr105798"), gsq_black_mountain: gsq("cr046541"),
+  qc_rouyn_noranda: `SIGEOM, Gouvernement du Québec, CC BY 4.0. ${OGL}`, mount_raymond: `Geological Survey of Canada, Canadian Geoscience Map 71. ${OGL}`, blake: `Geological Survey of Canada. ${OGL}`,
+  fi_lapland: "© Geological Survey of Finland (GTK), CC BY 4.0", osborne: `${GA}; Fatiando a Terra Data (L. Uieda, M. Gomez), CC BY 4.0`,
+  silvertip: bc(42807), harry: bc(37584), perk: bc(42317), woodjam: bc(41597),
+};
 
 const PATHS = {
   holes: <path d="M3 1.5v11M7 1.5v11M11 1.5v11" />,
@@ -52,14 +69,14 @@ export default function SampleList({ rows = [], first = null, onLoad, loading = 
   return (
     <div data-sample-list="" style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 100%", minHeight: 0, minWidth: 0 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-        {SAMPLE_ICONS.map((k) => (
+        <div className="gs-sample-chips">{SAMPLE_ICONS.map((k) => (
           <button key={k} type="button" data-btn-own="" aria-pressed={on.has(k)} onClick={() => toggle(k)} className="gs-sample-chip" style={{ padding: on.has(k) ? "4px 5px" : "5px 6px", borderRadius: 8, cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit", background: on.has(k) ? "var(--color-bg-subtle)" : "var(--color-bg)", color: on.has(k) ? "var(--color-text)" : "var(--color-text-secondary)", fontWeight: on.has(k) ? 600 : 400, border: on.has(k) ? "2px solid var(--btn-primary-border)" : "1px solid var(--color-border)" }}>
             <Icon k={k} label={L[k]} decorative size={16} />{L[k]}
           </button>
-        ))}
+        ))}</div>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search…")} aria-label={tr("Search")} style={{ marginInlineStart: "auto", width: 150, padding: "4px 8px", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)", fontFamily: "inherit", background: "var(--color-bg)", color: "var(--color-text)" }} />
       </div>
-      <div style={{ overflow: "auto", minHeight: "calc(var(--font-size-base) * 9)", flex: "1 100 auto" /* it gives up its height first */, border: "1px solid var(--color-border-light)", borderRadius: 6 }}>
+      <div style={{ overflow: "auto", minHeight: "calc(var(--font-size-base) * 9)", flex: "1 10000 auto" /* it gives up its height first: at 100 the text below still lost a pixel and showed a scrollbar */, border: "1px solid var(--color-border-light)", borderRadius: 6 }}>
         <table role="grid" aria-label={tr("Samples")} style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
@@ -87,7 +104,7 @@ export default function SampleList({ rows = [], first = null, onLoad, loading = 
         </table>
         {!shown.length && <div role="status" style={{ padding: 10, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No sample has all of those.")}</div>}
       </div>
-      {cur && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, maxHeight: "9em", minHeight: "2.8em", overflow: "auto", flex: "0 1 auto" /* #5716: it gives way before the table and the button do */ }}>{/* where a column is left out for width, the selected sample says it here */}<span className="gs-facts-line"><bdi>{cur.style}</bdi> · <bdi>{cur.facts}</bdi>. </span>{sampleSource(cur.id)}</div>}{/* where its data is from and its licence / credit stay with the selected sample */}
+      {cur && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, maxHeight: "9em", minHeight: "2.8em", overflow: "auto", flex: "0 1 auto" /* #5716: it gives way before the table and the button do */ }}>{/* where a column is left out for width, the selected sample says it here */}<span className="gs-facts-line"><bdi>{cur.style}</bdi> · <bdi>{cur.facts}</bdi>. </span>{SAMPLE_CREDITS[cur.id] ? <><div data-sample-credit=""><bdi dir="ltr">{SAMPLE_CREDITS[cur.id]}</bdi></div><MoreFold key={cur.id} style={{ marginBottom: 0 }}>{sampleSource(cur.id).replace(` ${MACPASS_CREDIT}`, "")}</MoreFold></> : sampleSource(cur.id)}</div>}{/* its licence / credit stays with the selected sample; #5706: the rest under More */}
       <button type="button" className="gs-btn" data-sample-open="" disabled={!cur || loading} onClick={() => open(cur)} style={{ justifyContent: "center", padding: "8px 14px", flex: "none" }}>{cta}</button>
     </div>
   );
