@@ -67,7 +67,7 @@ const LISTED = [
   ["src/modules/viewer/modellingRuns.js", "const cake = await askConfirm(", /cake === null\) return/],
   ["src/modules/viewer/importSolid.js", "const withOpen =", /withOpen === null\) return/],
   ["src/modules/viewer/importPipelineImpl.js", "overwriteExisting = await askConfirm(", /overwriteExisting === null\) return/],
-  ["src/modules/viewer/importPipelineImpl.js", "A custom layer named {name}", /ok === null\) return false/],
+  ["src/modules/viewer/importPipelineImpl.js", "A custom layer named {name}", /ok === null\) return null/],
   ["src/modules/viewer/importPipelineImpl.js", "const replace = !edited.length", /if \(gone\(\)\) return/],
   ["src/modules/viewer/importSolid.js", "viaTie = await askConfirm(", /viaTie === null\) return/],
   ["src/modules/MapsModule.jsx", "!await askConfirm(", /if \(gone\(\)\) return/],
