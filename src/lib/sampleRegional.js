@@ -20,6 +20,7 @@ import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
 export const REGIONAL_SAMPLES = {
   fi_lapland: {
     dir: "fi_lapland", epsg: 25835, crs: "ETRS89 / UTM zone 35N", label: "Central Lapland",
+    credit: "Contains material from Rock geochemical data of Finland and Bedrock of Finland 1:1 000 000 © Geological Survey of Finland, CC BY 4.0", // #5712
     layers: [
       { zip: "bedrock_units.zip", field: "ROCK_NAME", visible: true, name: "Bedrock units (GTK, 1:1 000 000)" },
       { zip: "faults.zip", field: "FAULT_TYPE", visible: true, name: "Faults (GTK, 1:1 000 000)" },

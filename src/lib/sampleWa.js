@@ -19,9 +19,12 @@ import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
 const nextTask = () => new Promise((r) => setTimeout(r, 0));
 
 // which -> what its folder holds beside the drillhole tables. label: the sample's short name in notices (project data, English).
+// #5712 — every source a sample's sheets must name, in its README's words (project text, English)
+const GA_TMI = "magnetics © Commonwealth of Australia (Geoscience Australia), TMI Grid of Australia 2019, CC BY 4.0";
+const gsqCredit = (reports) => `© State of Queensland, Geological Survey of Queensland open-file report ${reports}, CC BY 4.0`;
 export const WA_SAMPLES = {
   wa_iron: {
-    dir: "wa_iron", epsg: 28350, label: "WA bedded iron", credit: waCredit("A119232"), // #5712
+    dir: "wa_iron", epsg: 28350, label: "WA bedded iron", credit: `${waCredit("A119232")}; ${GA_TMI}`, // #5712
     assays: "assays.csv",
     logs: { file: "logs.csv", channels: [["density", "Density (g/cm3)", "g/cm3"], ["gamma", "Natural gamma", ""], ["susceptibility", "Magnetic susceptibility", ""]] },
     grid: { file: "tmi_80m.tif", name: "Total magnetic intensity (Geoscience Australia, 80 m)", method: "mag", units: "nT", source: "Geoscience Australia, Total Magnetic Intensity Grid of Australia 2019, seventh edition, 80 m" },
@@ -32,18 +35,18 @@ export const WA_SAMPLES = {
   // TASKS.csv #5457 — the underground sample: gold only
   wa_wallaby: { dir: "wa_wallaby", epsg: 28351, label: "Wallaby", assays: "assays.csv", credit: WA_UG_CREDIT },
   // TASKS.csv #2006 — GeoMet (CC BY 4.0): a local grid, no CRS; only its assays are loaded here (the collars and the reconstructed survey go through the import queue)
-  geomet: { dir: "geomet", epsg: null, label: "GeoMet", assays: "assays.csv" },
+  geomet: { dir: "geomet", epsg: null, label: "GeoMet", assays: "assays.csv", credit: "GeoMet dataset, Hoffimann and others (IMPA, UFMG and Vale S.A.), doi.org/10.5281/zenodo.7051975, CC BY 4.0" },
   // TASKS.csv #3496 — Fireweed Metals' Macpass drilling, used with their permission: Ag in ppm, Pb and Zn in %; the credit is kept with the project (Layout prints it)
   yk_macpass: { dir: "yk_macpass", epsg: 26909, label: "Macpass", assays: "assays.csv", credit: MACPASS_CREDIT, showFirst: "Zn" /* #3588 (1) */ },
   // Century (Geological Survey of Queensland, CC BY 4.0): the same parts as a WA sample, from Queensland's database
   // TASKS.csv #4056 / #4094 — the Geoscience Queensland samples (CC BY 4.0): their geophysics and mapping files stay in the folder for the user to open. Black Mountain writes below detection as 0 (README): read as "<" at half the column's smallest reading
-  gsq_cloncurry: { dir: "gsq_cloncurry", epsg: 28354, label: "Cloncurry", assays: "assays.csv", surface: [["soils.csv", "soil"], ["rocks.csv", "rock chip"]] },
-  gsq_carbo_creek: { dir: "gsq_carbo_creek", epsg: 28354, label: "Carbo Creek", assays: "assays.csv" },
-  gsq_altia_south: { dir: "gsq_altia_south", epsg: 28354, label: "Altia South", assays: "assays.csv", surface: [["rocks.csv", "rock chip"]] },
-  gsq_black_mountain: { dir: "gsq_black_mountain", epsg: 20255, label: "Black Mountain", assays: "assays.csv", zeroBdl: true },
-  gsq_edinburgh_park: { dir: "gsq_edinburgh_park", epsg: 28355, label: "Edinburgh Park", assays: "assays.csv", surface: [["soils.csv", "soil"], ["rocks.csv", "rock chip"], ["streams.csv", "stream sediment"]] },
+  gsq_cloncurry: { dir: "gsq_cloncurry", epsg: 28354, label: "Cloncurry", credit: gsqCredit("cr103990"), assays: "assays.csv", surface: [["soils.csv", "soil"], ["rocks.csv", "rock chip"]] },
+  gsq_carbo_creek: { dir: "gsq_carbo_creek", epsg: 28354, label: "Carbo Creek", credit: gsqCredit("cr107430 and cr078224"), assays: "assays.csv" },
+  gsq_altia_south: { dir: "gsq_altia_south", epsg: 28354, label: "Altia South", credit: gsqCredit("cr105798"), assays: "assays.csv", surface: [["rocks.csv", "rock chip"]] },
+  gsq_black_mountain: { dir: "gsq_black_mountain", epsg: 20255, label: "Black Mountain", credit: gsqCredit("cr046541"), assays: "assays.csv", zeroBdl: true },
+  gsq_edinburgh_park: { dir: "gsq_edinburgh_park", epsg: 28355, label: "Edinburgh Park", credit: gsqCredit("cr058516"), assays: "assays.csv", surface: [["soils.csv", "soil"], ["rocks.csv", "rock chip"], ["streams.csv", "stream sediment"]] },
   qld_century: {
-    dir: "qld_century", epsg: 7854, label: "Century", assays: "assays.csv", surface: [["soils.csv", "soil"]],
+    dir: "qld_century", epsg: 7854, label: "Century", credit: `© State of Queensland (Geological Survey of Queensland), CC BY 4.0; ${GA_TMI}`, assays: "assays.csv", surface: [["soils.csv", "soil"]],
     grid: { file: "tmi_80m.tif", name: "Total magnetic intensity (Geoscience Australia, 80 m)", method: "mag", units: "nT", source: "Geoscience Australia, Total Magnetic Intensity Grid of Australia 2019, seventh edition, 80 m" },
   },
 };
