@@ -36,8 +36,11 @@ export function memberName(primaryName, primary, element, set, typed = false, me
 
 // the blocks kept after the primary's trims, for a member: inside the restricting solid, inside the design-string area, not above the ground
 // (the same tests, so a member's blocks are a subset of the same lattice cut the same way). -> { cells, dropped }
+// TASKS.csv #5728 — a block whose centre is above the ground. A micrometre over is not: between collars all at one level the ground is that level to its last digits
+// only, and a layer of blocks centred on it was kept for 297 of its 625
+export const isAir = (z, ground) => Number.isFinite(ground) && z - ground > 1e-6;
 export function trimLike(cells, { inShell = null, inArea = null, groundAt = null } = {}) {
-  const kept = cells.filter((c) => (!inShell || inShell(c)) && (!inArea || inArea(c.x, c.y)) && !(groundAt && ((g) => Number.isFinite(g) && c.z > g)(groundAt(c.x, c.y))));
+  const kept = cells.filter((c) => (!inShell || inShell(c)) && (!inArea || inArea(c.x, c.y)) && !(groundAt && isAir(c.z, groundAt(c.x, c.y))));
   return { cells: kept, dropped: cells.length - kept.length };
 }
 
@@ -54,7 +57,7 @@ export async function filterSliced(items, keep, { ms = 12, pause = null, signal 
 }
 // trimLike in slices (the member's trims after the primary's)
 export async function trimLikeSliced(cells, { inShell = null, inArea = null, groundAt = null } = {}, opts = {}) {
-  const kept = await filterSliced(cells, (c) => (!inShell || inShell(c)) && (!inArea || inArea(c.x, c.y)) && !(groundAt && ((g) => Number.isFinite(g) && c.z > g)(groundAt(c.x, c.y))), opts);
+  const kept = await filterSliced(cells, (c) => (!inShell || inShell(c)) && (!inArea || inArea(c.x, c.y)) && !(groundAt && isAir(c.z, groundAt(c.x, c.y))), opts);
   return { cells: kept, dropped: cells.length - kept.length };
 }
 
