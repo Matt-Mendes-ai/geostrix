@@ -1,11 +1,7 @@
 // TASKS.csv #5677 — a mineral table's readings averaged over lengths of core. The number is the share of the READINGS, those that name no mineral
 // counted, so the minerals, Other minerals and No mineral of a length add up to 100. It is not the per cent of a mineral in the rock. Pure.
-export const UNIT = " (% of readings)", OTHER = "Other minerals", NO_MINERAL = "No mineral", LAYER = "Mineral log: "; // LAYER: how a layer's name starts (project data: English)
-export const fieldFor = (name) => name + UNIT;
-export const nameOfField = (f) => String(f).slice(0, -UNIT.length);
-// the averaged fields of a layer's rows, as the file listed them (Other minerals and No mineral last); [] when the layer is no mineral log
-export const mineralFields = (row) => Object.keys(row || {}).filter((k) => k.endsWith(UNIT));
-export const isMineralLog = (row) => mineralFields(row).includes(fieldFor(NO_MINERAL));
+import { fieldFor, OTHER, NO_MINERAL } from "./names.js";
+export { UNIT, OTHER, NO_MINERAL, LAYER, fieldFor, nameOfField, mineralFields, isMineralLog } from "./names.js"; // #5775
 const MIN_DOMINANT = 0.05;
 const FT = 0.3048;
 

@@ -153,6 +153,7 @@ import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #1616 — th
 import { useSurfacePlacement } from "./viewer/useSurfacePlacement.js"; import SurfacePlacementNotices from "./viewer/SurfacePlacementNotices.jsx"; // TASKS.csv #2485
 let solidSeq = 0; // TASKS.csv #1887 — distinct ids for solids added within one millisecond
 import { customColour, customLegendGroups, customFields } from "../lib/customColour.js"; // TASKS.csv #1697
+import { isMineralLayer, notDrawn, NO_MINERAL } from "../lib/mineralLog/names.js"; // TASKS.csv #5775
 import { terrainShortName } from "../lib/terrainSource.js"; // TASKS.csv #3949 — the section's ground label
 import { fieldColourer } from "../lib/fieldColours.js"; // TASKS.csv #3704
 const DumpPane = retryLazy(() => import("../components/DumpPane.jsx"), metresOnly); // TASKS.csv #1880
@@ -165,7 +166,7 @@ import { isRepeatClick } from "../lib/repeatClick.js"; // TASKS.csv #1152; #3159
 import { syncInterpretPreview, hoverFirstCorner, CLOSE_PX } from "../lib/viewer/interpretDraw.js"; // TASKS.csv #1152; hover: #2682
 import { rayAtLevel, addLevelPlane } from "../lib/viewer/interpretLevel.js"; // TASKS.csv #3972
 import { mineralAsTubes, MNLGY_RADIUS } from "../lib/viewer/mineralDraw.js"; // TASKS.csv #3987
-import { tipWithMeaning } from "../lib/viewer/codeMeaning.js"; // TASKS.csv #2816
+import { tipWithMeaning, withLogGaps } from "../lib/viewer/codeMeaning.js"; // TASKS.csv #2816
 import { localDate } from "../lib/localDate.js"; // TASKS.csv #2703
 import { rightDragTracker } from "./viewer/rightDrag.js"; // TASKS.csv #2213
 import { holeZoomPhi } from "./viewer/zoomHole.js"; // TASKS.csv #2375
@@ -2303,7 +2304,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       // TASKS.csv #4298 — a custom layer's bar lane: its layer, field and depth (a bar is placed in the shader; no ray meets it)
       if (traceBarsRef.current?.children.length) { const bp = barPickRef.current; if (!bp) import("../lib/viewer/barPick.js").then((m) => { barPickRef.current = m; }); else { const bi = bp.barItemAt(traceBarsRef.current, orthoTop.camera(), rect, e.clientX, e.clientY, originRef.current); if (bi) { setTooltip({ x: e.clientX, y: e.clientY, text: bp.barTip(bi) }); return; } } }
       const layerHit = firstVisibleLayerHit(hoverHits);
-      if (layerHit && layerHit.object.userData?.tip) setTooltip({ x: e.clientX, y: e.clientY, text: tipWithMeaning(layerHit.object, layerGroupsRef.current, codeDictRef.current) }); // + the code's meaning: #2816
+      if (layerHit && layerHit.object.userData?.tip) setTooltip({ x: e.clientX, y: e.clientY, text: withLogGaps(tipWithMeaning(layerHit.object, layerGroupsRef.current, codeDictRef.current), layerHit, layerGroupsRef.current, tracesRef.current) /* #5775 */ }); // + the code's meaning: #2816
       else if (hoverHits[0]?.object.userData?.boundaryTip && hoverHits[0].object.visible !== false && hoverHits[0].object.parent?.visible !== false) setTooltip({ x: e.clientX, y: e.clientY, text: hoverHits[0].object.userData.boundaryTip }); // #2673 — a boundary part's name
       else setTooltip(null);
     };
@@ -5360,6 +5361,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
       const st = layerStyles[`custom:${layer.id}`], stI = resolveLayerStyle(st, "interval"), stP = resolveLayerStyle(st, "point"); // #1539 — the 3D view's colours
       const nm = String(layer.name).replace(/: /g, " – "); // #2979 — 'Gamma: Raw_cps' was cut to 'Gamma' at the label's first ': ' (ribbons, keys, the level plan)
       layer.rows.filter((r) => holeIds.has(r.hole_id)).forEach((row) => {
+        if (row.value === NO_MINERAL && notDrawn(st, row) && isMineralLayer(layer)) return; // #5775 — as the 3D view
         const iv = row.to != null && !isNaN(row.to), color = (iv ? stI.color || row.modelColor : stP.color) || customColour(layer, layerStyles, row);
         if (iv) intervals.push({ hole_id: row.hole_id, from: row.from, to: row.to, color, label: `${nm}: ${row.value}`, layer: `custom:${layer.id}` });
         else if (row.depth != null && !isNaN(row.depth)) points.push({ hole_id: row.hole_id, md: row.depth, color, label: `${nm}: ${row.value}`, layer: `custom:${layer.id}`, value: row.value }); // value: #3362

@@ -1,18 +1,14 @@
 // TASKS.csv #5677 — a mineral log's length as one bar, 100 % wide: each mineral's share in its colour, Other minerals grey, No mineral white. Pure.
-import { CATEGORICAL_SAFE_COLORS } from "../layers.js";
 import { customCodeColour } from "../customColour.js";
-import { mineralFields, nameOfField, fieldFor, OTHER, NO_MINERAL } from "./average.js";
+import { rowsRefOf } from "../tableFields.js";
+import { someWhere } from "../layerColumns.js";
+import { mineralNames, fieldFor, OTHER, NO_MINERAL } from "./names.js";
 
-// the layer's minerals with their colours: a mineral that leads some length has the colour the 3D View gives it, the others what is left of the palette
+// the layer's minerals with their colours, those of every other view (customCodeColour, #5775); Other minerals and No mineral last, where some length has them
 export function stackFields(layer) {
-  const rows = layer?.rows || [], fields = new Set(), lead = new Set();
-  for (const r of rows) { for (const f of mineralFields(r)) fields.add(f); lead.add(r.value); }
-  const names = [...fields].map(nameOfField).filter((n) => n !== OTHER && n !== NO_MINERAL);
-  const own = new Map(names.filter((n) => lead.has(n)).map((n) => [n, customCodeColour(layer, "value", n)]));
-  const free = CATEGORICAL_SAFE_COLORS.filter((c) => ![...own.values()].includes(c));
-  names.filter((n) => !lead.has(n)).sort().forEach((n, i) => own.set(n, free.length ? free[i % free.length] : "#8a8f98"));
-  const some = ({ name }) => rows.some((r) => Number(r[fieldFor(name)]) > 0); // the key names only what some length has
-  return [...names.map((name) => ({ name, color: own.get(name) })), ...[{ name: OTHER, color: "#c4c9d1" }, { name: NO_MINERAL, color: "#ffffff" }].filter(some)];
+  const rows = rowsRefOf(layer) || [];
+  const last = [OTHER, NO_MINERAL].filter((n) => someWhere(rows, fieldFor(n), (v) => Number(v) > 0)); // the key names only what some length has
+  return [...mineralNames(rows), ...last].map((name) => ({ name, color: customCodeColour(layer, "value", name) }));
 }
 // a row as pieces of the bar, left to right: [{ name, color, pct, x, w }], x and w as fractions of it. A hole added later may have fewer minerals.
 export function stackParts(row, fields, unit) {

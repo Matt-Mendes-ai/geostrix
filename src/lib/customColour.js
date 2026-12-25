@@ -7,6 +7,8 @@ import { hashColor, magColor, CATEGORICAL_SAFE_COLORS } from "./layers.js";
 import { isTable, rowCount, rowAt, fieldOf as columnOf } from "./layerColumns.js"; // TASKS.csv #3140 — a log layer may be held as columns
 import { rowsRefOf, layerRowCount } from "./tableFields.js"; // TASKS.csv #3140 step 2 — a layer's rows or its Table, without building the rows
 
+import { isMineralLayer, mineralNames, notDrawn, OTHER, NO_MINERAL } from "./mineralLog/names.js"; // TASKS.csv #5775
+
 export const NO_VALUE_COLOUR = "#b8bec7";
 export const FLAG_PRESENT = "#d1495b", FLAG_ABSENT = "#dde1e6"; // TASKS.csv #4188 — a 0 / 1 column's two classes
 const empty = (v) => v == null || v === "" || (typeof v === "number" && !Number.isFinite(v));
@@ -98,9 +100,12 @@ export function customCodeColour(layer, field, v) {
   if (!byField) { byField = new Map(); codeColourCache.set(rows, byField); }
   let m = byField.get(field);
   if (!m) {
+    // TASKS.csv #5775 — a mineral log: one colour a mineral wherever it is drawn, from all its minerals and not only those that lead a length
+    const log = field === "value" && isMineralLayer({ rows });
     const get = columnOf(rows, field); // #3140: rows or a Table
-    const codes = [...new Set(Array.from({ length: rowCount(rows) }, (_, i) => get(i)).filter((x) => !empty(x)).map(String))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+    const codes = log ? mineralNames(rows) : [...new Set(Array.from({ length: rowCount(rows) }, (_, i) => get(i)).filter((x) => !empty(x)).map(String))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
     m = new Map(codes.map((c, i) => [c, i < CATEGORICAL_SAFE_COLORS.length ? CATEGORICAL_SAFE_COLORS[i] : hashColor(c)]));
+    if (log) m.set(OTHER, "#c4c9d1").set(NO_MINERAL, "#ffffff");
     byField.set(field, m);
   }
   return m.get(String(v)) || hashColor(v);
@@ -141,9 +146,9 @@ export function customLegendGroups(customLayers, customVisible = {}, layerStyles
       out.push({ key: `custom_${L.id}`, label /* #3813 — a ramp's legend says "· log scale" itself (ViewportFigureOverlay, Layout): only the classed legend carries it in its label */, items: [], ramp: { kind: "ramp", log: s.log, min: s.min, max: s.max, minLabel: `${s.clipLo ? "≤ " : ""}${fmt(s.min)}`, maxLabel: `${s.clipHi ? "≥ " : ""}${fmt(s.max)}`, colors, ticks: [] } }); // #1539
       continue;
     }
-    const counts = new Map(); let none = 0;
+    const counts = new Map(), log = isMineralLayer(L); let none = 0;
     const rowsRef = rowsRefOf(L), get = columnOf(rowsRef, field), N = rowCount(rowsRef); // by index: a Table's rows are not built
-    for (let i = 0; i < N; i++) { const v = get(i); if (empty(v)) { none++; continue; } const k = String(v); counts.set(k, (counts.get(k) || 0) + 1); }
+    for (let i = 0; i < N; i++) { const v = get(i); if (empty(v)) { none++; continue; } const k = String(v); if (log && notDrawn(st, { value: k })) continue; /* #5775 — no such tube is drawn */ counts.set(k, (counts.get(k) || 0) + 1); }
     const items = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24).map(([k]) => [k, customCodeColour(L, field, k)]); // #2476
     if (none) items.push(["no value", NO_VALUE_COLOUR]);
     if (items.length) out.push({ key: `custom_${L.id}`, label, items });

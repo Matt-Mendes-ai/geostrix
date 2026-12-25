@@ -5,7 +5,8 @@
 import { fieldStyler } from "../../lib/mineralFields.js"; // TASKS.csv #3941
 import { mineralAsTubes, tubeSpan, hasDepths, MIN_TUBE_M, MNLGY_RADIUS } from "../../lib/viewer/mineralDraw.js"; // TASKS.csv #3987
 import { widthScale } from "../../lib/widthBy.js"; // TASKS.csv #3942
-import { setTubeBaseRadius } from "../../lib/viewer/tubeShader.js"; // TASKS.csv #3942
+import { setTubeBaseRadius, setTubeOver } from "../../lib/viewer/tubeShader.js"; // TASKS.csv #3942
+import { isMineralLayer, notDrawn, drawsAll, LOG_RADIUS, LOG_OVER } from "../../lib/mineralLog/names.js"; // TASKS.csv #5775
 import { slicesModule, loadSlices } from "../../lib/viewer/slicesRegistry.js"; // TASKS.csv #3990 — the slices' drawing, loaded on use
 import { isLight } from "../../lib/viewer/lightDrawing.js"; // TASKS.csv #3990 — fewer arc segments per wedge, never fewer wedges
 import { unsurveyedSpans } from "../../lib/viewer/unsurveyedTail.js"; // TASKS.csv #3588 (5); #3761: every stretch with no survey station, not only the tail
@@ -31,7 +32,7 @@ import { rowsRefOf } from "../../lib/tableFields.js"; // TASKS.csv #3424 step 2
 import { traceLookup } from "../../lib/viewer/modelHelpers.js";
 import { dropLogCoarse, primeLogLod } from "./logLod.js"; // TASKS.csv #2802
 import { fieldColourer } from "../../lib/fieldColours.js"; // TASKS.csv #3553
-import { PROTO_CYLINDER, PROTO_SPHERE_8, PROTO_SPHERE_12, PROTO_CIRCLE_24, PROTO_PRISM_4, PROTO_SQUARE, PIN_AXIS, dipPinDir, intervalProto, lightSolid, PROTO_CROSS, UP_Y, DIR_TMP, POINT_PROTO } from "../../lib/viewer/protos.js";
+import { PROTO_CYLINDER, PROTO_SPHERE_8, PROTO_SPHERE_12, PROTO_CIRCLE_24, PROTO_PRISM_4, PROTO_SQUARE, PIN_AXIS, dipPinDir, intervalProto, overProto, lightSolid, PROTO_CROSS, UP_Y, DIR_TMP, POINT_PROTO } from "../../lib/viewer/protos.js";
 
 const toRad = (d) => (d * Math.PI) / 180;
 const ROLL_TMP = new THREE.Quaternion(); // TASKS.csv #3990 — a wedge's turn about the trace
@@ -423,6 +424,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     const old = prev.sigs.get(l.id), sig = sigs.get(l.id), holes = prev.holeSets.get(l.id);
     if (!old || old[0] !== l || old[1] !== l.group || old[2] === sig[2] || !holes || !onlyPaintChanged(old[2], sig[2])) continue;
     if ([...changedHoles].some((id) => holes.has(id))) continue;
+    if (isMineralLayer(l) && drawsAll(JSON.parse(old[2])) !== drawsAll(JSON.parse(sig[2]))) continue; // #5775 — other lengths are drawn
     prev.sigs.set(l.id, sig); repaint.push(l);
   }
   const rebuild = planGroups(prev, sigs, changedHoles, full);
@@ -456,6 +458,8 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     recovery: byHoleIf("recovery", layers.recovery), sg: byHoleIf("sg", layers.sg), breccia: byHoleIf("breccia", layers.breccia), weath: byHoleIf("weath", layers.weath), formation: byHoleIf("formation", layers.formation), structzone: byHoleIf("structzone", layers.structzone), // #608, #2162, #604
   };
   // TASKS.csv #3424 step 2 — a layer held as a Table is grouped by row INDEX (tableReaders.js indicesByHole, via tableOps), never by building its rows
+  const mineralLogs = new Set(customLayers.filter(isMineralLayer).map((l) => l.id)); // TASKS.csv #5775 — drawn over the lithology, and told of where nothing is drawn (mineralLog/hover.js)
+  for (const l of customLayers) if (l.group) { if (mineralLogs.has(l.id)) { l.group.userData.mineralLog = l; setTubeOver(l.group.name || l.id, LOG_OVER); } else delete l.group.userData.mineralLog; }
   const tableOfLayer = (l) => { const r = rowsRefOf(l); return isTable(r) ? r : null; };
   const customRowsByHoleByLayer = new Map(customLayers.map((l) => { const t = tableOfLayer(l); return [l.id, !t ? byHoleIf(l.id, l.rows) : !rebuild.has(l.id) ? NO_HOLES : tableOps.indicesByHole(t, patched.has(l.id) ? patchHoles(l.id) : null)]; }));
   // the holes each group has rows in, for the next build's planGroups (a kept group keeps its set)
@@ -777,6 +781,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
     });
 
     customLayers.forEach((layer) => {
+      const log = mineralLogs.has(layer.id), logStyle = log ? layerStyles[`custom:${layer.id}`] : null; // #5775
       const stI = resolveLayerStyle(layerStyles[`custom:${layer.id}`], "interval"), stP = resolveLayerStyle(layerStyles[`custom:${layer.id}`], "point"); // TASKS.csv #635
       // TASKS.csv #227 — geometry is now built regardless of customVisible (visibility is toggled
       // cheaply afterward via the layer's own group.visible, see the small effect near layerVisible's
@@ -791,6 +796,7 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
       const pointText = (r) => `${c.hole_id}\n${layer.name}: ${r.value ?? "—"}\n@ ${r.depth.toFixed(0)} m`;
       (customRowsByHoleByLayer.get(layer.id)?.get(c.hole_id) || []).forEach((entry) => {
         const row = lt ? rowOf(lt, entry) : entry;
+        if (log && notDrawn(logStyle, row)) return; // #5775 — no mineral: the rock shows
         if (row.to != null && !isNaN(row.to)) {
           const p1 = look.at(row.from), p2 = look.at(row.to);
           // TASKS.csv #1529 (review #1497, Lawyers) — a custom interval runs straight between its two ends, so it is the shared
@@ -798,9 +804,9 @@ export async function buildDrillholeScene(ctx) { // async: #3648 (slices only wh
           // It was a TubeGeometry + material per row: Lawyers' 5 custom layers were 16,860 meshes, ~14,700 draw calls, 9 fps orbit.
           const dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
           if (!(len > 1e-6)) return;
-          const iproto = intervalProto(stI.shape, (lt ? lt.length : layer.rows?.length) || 0) || PROTO_CYLINDER; // #3620
+          const ip = intervalProto(stI.shape, (lt ? lt.length : layer.rows?.length) || 0) || PROTO_CYLINDER, iproto = log ? overProto(ip) : ip; // #3620
           const mesh = new PickStandIn(iproto, { color: stI.color || row.modelColor || customColour(layer, layerStyles, row), transparent: stI.opacity < 1, opacity: stI.opacity, side: iproto === PROTO_CROSS ? THREE.DoubleSide : THREE.FrontSide }); // #1500; #1697
-          mesh.scale.set(1.6 * stI.size, len, 1.6 * stI.size);
+          const R = (log ? LOG_RADIUS : 1.6) * stI.size; mesh.scale.set(R, len, R);
           mesh.position.set(p1.x, p1.y, p1.z);
           mesh.quaternion.setFromUnitVectors(PIN_AXIS, dipPinDir.set(dx / len, dy / len, dz / len));
           mesh.userData = lt ? rowTip(lt, entry, { holeId: c.hole_id }, intervalText) : lazyTip({ row, holeId: c.hole_id }, () => intervalText(row)); // #1500; a Table's row by index: #3424
