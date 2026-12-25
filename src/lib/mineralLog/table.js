@@ -17,7 +17,7 @@ const inFeet = (h) => noFeet(h) !== plain(h) && [...NAMES.from, ...NAMES.to, ...
 // "Kaolinite (SWIR method Mineral)" -> the mineral, and what the brackets say of the scanner's sensor and method
 export const mineralOf = (header) => { const m = /^\s*([^([{]+?)\s*(?:[([{]\s*(.*?)\s*[)\]}]\s*)?$/.exec(String(header ?? "")); return m ? { name: m[1], method: m[2] || "" } : { name: String(header ?? "").trim(), method: "" }; };
 // a class of the scanner that is no mineral: it names nothing, or not rock
-const NONE = /aspectral|not in lib|noisy|high error|masked|\bdark\b|\bmarker|\btrays?\b|teflon|\bwood\b|\bisa\b|vegetation|galvani|zincalume|unknown|no feature|\bnull\b|\bnil\b|invalid/i;
+const NONE = /aspectral|not in lib|noisy|high error|masked|\bdark\b|marker|trays?\b|teflon|wood\b|\bisa(?:\b|white|yellow|red|blue|green|black)|vegetation|galvani|zincalume|unknown|no feature|\bnull\b|\bnil\b|invalid/i;
 export const isNone = (name) => NONE.test(name);
 
 const numberIn = (cell) => {

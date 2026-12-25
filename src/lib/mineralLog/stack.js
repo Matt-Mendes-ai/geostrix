@@ -1,7 +1,7 @@
 // TASKS.csv #5677 — a mineral log's length as one bar, 100 % wide: each mineral's share in its colour, Other minerals grey, No mineral white. Pure.
 import { CATEGORICAL_SAFE_COLORS } from "../layers.js";
 import { customCodeColour } from "../customColour.js";
-import { mineralFields, nameOfField, OTHER, NO_MINERAL } from "./average.js";
+import { mineralFields, nameOfField, fieldFor, OTHER, NO_MINERAL } from "./average.js";
 
 // the layer's minerals with their colours: a mineral that leads some length has the colour the 3D View gives it, the others what is left of the palette
 export function stackFields(layer) {
@@ -11,7 +11,8 @@ export function stackFields(layer) {
   const own = new Map(names.filter((n) => lead.has(n)).map((n) => [n, customCodeColour(layer, "value", n)]));
   const free = CATEGORICAL_SAFE_COLORS.filter((c) => ![...own.values()].includes(c));
   names.filter((n) => !lead.has(n)).sort().forEach((n, i) => own.set(n, free.length ? free[i % free.length] : "#8a8f98"));
-  return [...names.map((name) => ({ name, color: own.get(name) })), { name: OTHER, color: "#c4c9d1" }, { name: NO_MINERAL, color: "#ffffff" }];
+  const some = ({ name }) => rows.some((r) => Number(r[fieldFor(name)]) > 0); // the key names only what some length has
+  return [...names.map((name) => ({ name, color: own.get(name) })), ...[{ name: OTHER, color: "#c4c9d1" }, { name: NO_MINERAL, color: "#ffffff" }].filter(some)];
 }
 // a row as pieces of the bar, left to right: [{ name, color, pct, x, w }], x and w as fractions of it. A hole added later may have fewer minerals.
 export function stackParts(row, fields, unit) {

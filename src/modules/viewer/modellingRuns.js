@@ -2582,7 +2582,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         const toRealAlt = anisotropy.enabled ? (q) => anisoWarpPoint(q, center, basis, altUnwarp) : null;
         const limitAsked = (bodyOpts.reachLimit ?? alterationReachLimit) !== false && auto.spacing > 0;
         const reachM = limitAsked && altCellReal < haloSupport.REACH_SPACINGS * auto.spacing ? haloSupport.REACH_SPACINGS * auto.spacing : null;
-        if (limitAsked && !reachM) setNotices((p) => [...p, notice("\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.", { label, c: +altCellReal.toFixed(1), d: Math.round(haloSupport.REACH_SPACINGS * auto.spacing) })]);
+        if (limitAsked && !reachM) setNotices((p) => [...p, notice("\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.", { label, c: +altCellReal.toFixed(1), d: +(haloSupport.REACH_SPACINGS * auto.spacing).toFixed(1) })]);
         const reach = reachM ? haloSupport.clipToReach(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts.filter((p) => p.value >= 0.5), reachM, { toReal: toRealAlt }) : null;
         const searched = reach?.cut > 0 ? altCap.values : null; // #5590: what the search drew, for the withholding below
         // TASKS.csv #5721 — how much of it the limit cut away between holes that all hit the unit: said where the result names the limit
@@ -2696,7 +2696,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           : notice(anisotropy.enabled /* TASKS.csv #2538 (review #2486): with a trend on, 'a geology trend can join them' was wrong (23 bodies with it, 16 without) */
             ? "\"{label}\": threshold {iso} gives {n} separate bodies under the structural trend; the largest has {p} % of the triangles. The trend's ratios shorten the search across its plane, which can split a body: compare a run without the trend. A lower \"Inside at\" can join them, but can also add small separate bodies around isolated holes (Modelling codes)."
             : "\"{label}\": threshold {iso} gives {n} separate bodies; the largest has {p} % of the triangles. A lower \"Inside at\" or a geology trend can join them, but a lower threshold can also add small separate bodies around isolated holes (Modelling codes).", { label, iso, n: bodies.count, p: Math.round(bodies.largestShare * 100) })]);
-        if (reach?.cut > 0) setNotices((p) => [...p, notice("\"{label}\" stops at the {d} m reach limit.", { label, d: Math.round(reachM) }), ...(limitCutText(params) ? [notice(limitCutText(params))] : [])]); // #5590; #5721
+        if (reach?.cut > 0) setNotices((p) => [...p, notice("\"{label}\" stops at the {d} m reach limit.", { label, d: +reachM.toFixed(1) /* #5726 */ }), ...(limitCutText(params) ? [notice(limitCutText(params))] : [])]); // #5590; #5721
         // #5590 — a thin lens or sheet: the limit leaves it small; Veins / dykes takes the same rock code (the flat-cell notice #2384 says so already)
         if ((isCode || sourceKey === "litho") && codeRuns.length && !seam) {
           const mids = samplePointsFromIntervals(codeRuns.map((r) => ({ hole_id: r.hole_id, from: (r.from + r.to) / 2, to: (r.from + r.to) / 2 + 0.01, avgGrade: 1 })), collars, survey, desurveyHole, desurveyMethod).points;
