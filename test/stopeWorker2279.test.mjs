@@ -49,7 +49,7 @@ test("the worker's input, rebuilt from flat arrays, gives the same result as a d
 test("the pane runs it through the worker, shows the level and a cancel, and asks about thin levels first", () => {
   const p = readFileSync(new URL("../src/components/StopesPane.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(p, /\bstopeOutlines\(model/);
-  assert.match(p, /runStopeOutlinesAsync\(model, \{/);
+  assert.match(p, /runStopeOutlinesAsync\(weighed\.model, \{/);
   assert.match(p, /Outlining level \{k\} of \{n\}: cancel/);
   assert.match(p, /v\("levelH"\) < blockH - 1e-9 && !(?:await askConfirm|window\.confirm)\(/);
 });

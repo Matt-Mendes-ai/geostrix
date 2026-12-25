@@ -1,5 +1,5 @@
 // TASKS.csv #2650 — Stope outlines' answer to its own flat-body warning (#2438): the body judged by grade-thickness in square panels
-// (lib/flatPanels.js). The model, grade cut-off and density are the pane's; the panel side and the GT cut-off are typed here, with no default.
+// (lib/flatPanels.js). The model (weighed by the one density rule, #5762), grade cut-off and density are the pane's; the panel side and the GT cut-off are typed here, with no default.
 import React, { useMemo, useState } from "react";
 import { blockModelGrid, gridPanels } from "../lib/flatPanels.js";
 import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
@@ -16,7 +16,7 @@ export default function FlatPanels({ model, cutoff, density, unit, element, inpu
   const [panelText, setPanelText] = useState(""), [gtText, setGtText] = useState("");
   const panelM = Number(panelText), gtCut = Number(gtText);
   const twice = useMemo(() => rowsDiffer(model), [model]);
-  const grid = useMemo(() => (model && !twice ? blockModelGrid(model.cells, cutoff) : null), [model, cutoff, twice]);
+  const grid = useMemo(() => (model && !twice ? blockModelGrid(model.cells, cutoff, { density }) : null), [model, cutoff, twice, density]);
   const res = useMemo(() => (grid && panelM > 0 && gtText !== "" && gtCut >= 0 ? gridPanels(grid, { panelM, gtCut, density }) : null), [grid, panelM, gtText, gtCut, density]);
   const u = `${gradeUnitText(unit, element)}${element ? ` ${element}` : ""}`.trim();
   if (!model) return <div style={note}>{tr("Block model removed: run the outlines again.")}</div>; // TASKS.csv #5035 — never another model in its place

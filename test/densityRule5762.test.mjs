@@ -2,6 +2,7 @@
 // that tool. The same made-up model in every tool against the figure by hand: 4 x 4 x 2 blocks of 10 m, 32,000 m³; kept 3.0 gives 96,000 t, typed 2.5 gives 80,000 t
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { blockDensities, densityRule, weighedModel, densityFileText } from "../src/lib/blockDensity.js";
 import { shellTonnes } from "../src/lib/shellTonnes.js";
 import { voxelShell, shellRecord } from "../src/lib/voxelShell.js";
@@ -11,6 +12,11 @@ import { densityFrom } from "../src/lib/blockDensity.js";
 import { runPitShell, runPitSeries, pitSettingsCells } from "../src/lib/pitShell.js";
 import { benchedPit, shellFloors } from "../src/lib/pitDesign.js";
 import { modelWithCodeDensity } from "../src/lib/densityByCode.js";
+import { stopeOutlines } from "../src/lib/stopeOutlines.js";
+import { blockColumnsOf } from "../src/lib/stopeOutlinesClient.js";
+import { stopeRuns } from "../src/lib/stopeRuns.js";
+import { blockModelGrid, gridPanels } from "../src/lib/flatPanels.js";
+import { solidTonnage } from "../src/lib/stringSolids.js";
 import { blockDensityText } from "../src/components/BlockModelDensity.js";
 
 const X = 500000, Y = 5000000;
@@ -148,4 +154,47 @@ test("a pit whose model lost its densities, or is gone: the mean it was run with
 test("a pit area: the mean of the whole model, as the box shows it", () => {
   const cut = { ...two, cells: two.cells.slice(0, 20) };
   near(modelWithCodeDensity(cut, { density: "" }, {}, [], [], undefined, two).density, 3.35);
+});
+
+// ---- stopes, flat-body panels and solids from design strings: the whole body is above the cut-off
+const box = { v: Float64Array.from([-1, -1, 979, 41, -1, 979, 41, 41, 979, -1, 41, 979, -1, -1, 1001, 41, -1, 1001, 41, 41, 1001, -1, 41, 1001].map((a, i) => a + [X, Y, 0][i % 3])), i: Uint32Array.from([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]) };
+test("stope outlines, flat-body panels and design-string solids: 96,000 t kept, 80,000 t typed, and a block with none at the mean", () => {
+  for (const [model, typed, t] of [[three, "", 96000], [three, "2.5", 80000], [bare, "2.5", 80000], [two, "", 107200], [gap, "", 103100 + 103100 / 31]]) {
+    const w = weighedModel(model, typed), st = stopeOutlines(w.model, { cutoff: 1, levelH: 10, density: w.density });
+    near(st.totals.tonnes, t, "stopes"); near(st.totals.oreTonnes, t, "stopes above the cut-off");
+    const panels = gridPanels(blockModelGrid(w.model.cells, 1, { density: w.density }), { panelM: 40, gtCut: 1, density: w.density }).totals;
+    near(panels.tonnes, t, "panels"); near(panels.grade, 2); near(panels.thick, 20);
+    near(solidTonnage(box.v, box.i, w.model.cells, w.density).tonnes, t, "solid");
+  }
+});
+
+test("a grade is the tonnes' mean where the densities differ", () => {
+  const model = made((i, j, k) => (k ? 2 : 4), (i, j, k) => (k ? 1 : 4)), w = weighedModel(model, ""), by = (4 * 4 + 2 * 1) / 6; // by volume it would be 2.5
+  near(stopeOutlines(w.model, { cutoff: 1, levelH: 20, density: w.density }).totals.grade, by);
+  near(gridPanels(blockModelGrid(w.model.cells, 1, { density: w.density }), { panelM: 40, gtCut: 1, density: w.density }).totals.grade, by);
+  near(solidTonnage(box.v, box.i, w.model.cells, w.density).meanGrade, by);
+});
+
+test("the stopes' worker gets each block's density, and a saved run says which one it took", () => {
+  const c = blockColumnsOf(gap);
+  assert.deepEqual([c.density[0], c.density[1], c.density[31]], [NaN, 4.1, 2.6]);
+  const stope = (p) => ({ id: "a", type: "stope", params: { runId: "r1", tonnes: 10, ...p } }), { from } = weighedModel(two, "");
+  assert.deepEqual(stopeRuns([stope({ density: null, densityFrom: from })])[0].densityFrom, from);
+  assert.equal(stopeRuns([stope({ density: 2.5 })])[0].density, 2.5);
+});
+
+test("an exported pit, stope or solid says its density in words", () => {
+  const text = provenanceLines("Stope", { tool: "stope outlines by level", densityFrom: weighedModel(two, "").from, inputs: { price: 5, densityFrom: weighedModel(two, 2.5).from } }, {}).join("\n");
+  assert.match(text, /block densities 2\.6 to 4\.1, mean 3\.35 t\/m3, kept in the block model/);
+  assert.match(text, /2\.5 t\/m3, entered by the user, not the blocks' own/);
+});
+
+test("the mining panes: the box starts empty with the mean in grey, and the source is saved and shown", () => {
+  for (const f of ["StopesPane", "DesignStringsPane"]) {
+    const s = readFileSync(new URL(`../src/components/${f}.jsx`, import.meta.url), "utf8");
+    assert.match(s, /weighedModel\(model, (f|solid)\.density\)/, f);
+    assert.match(s, /placeholder(:|=\{keptMean \?) String\(\+keptMean\.toFixed\(2\)\)/, f);
+    assert.match(s, /densityFrom: (res\.densityFrom|w\.from) \/\* #5762 \*\//, f);
+    assert.match(s, /blockDensityText\(/, f);
+  }
 });

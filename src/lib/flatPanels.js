@@ -21,17 +21,17 @@ export function gridPanels(grid, { panelM, gtCut, density } = {}) {
       for (let pi = Math.floor((lx + c * E) / panelM); pi * panelM < lx + c - c * E; pi++) {
         const w = wy * (Math.min(lx + c, (pi + 1) * panelM) - Math.max(lx, pi * panelM)) / c, key = `${pi},${pj}`;
         let p = by.get(key);
-        if (!p) { p = { i: pi, j: pj, x: grid.x0 - c / 2 + (pi + 0.5) * panelM, y: grid.y0 - c / 2 + (pj + 0.5) * panelM, nodes: 0, area: 0, vol: 0, gtArea: 0 }; by.set(key, p); }
-        p.nodes += w; p.area += cover * A * w; p.vol += (grid.thickness[k] || 0) * A * w; p.gtArea += g * A * w;
+        if (!p) { p = { i: pi, j: pj, x: grid.x0 - c / 2 + (pi + 0.5) * panelM, y: grid.y0 - c / 2 + (pj + 0.5) * panelM, nodes: 0, area: 0, vol: 0, mass: 0, metalU: 0, gtArea: 0 }; by.set(key, p); }
+        p.nodes += w; p.area += cover * A * w; p.vol += (grid.thickness[k] || 0) * A * w; p.gtArea += g * A * w; if (grid.mass) { p.mass += grid.mass[k] * A * w; p.metalU += grid.metal[k] * A * w; }
       }
     }
   }
   if (!by.size) return null;
-  const panels = [...by.values()].map((p) => ({ i: p.i, j: p.j, x: p.x, y: p.y, nodes: p.nodes, area: p.area, gt: p.gtArea / p.area, thick: p.vol / p.area, tonnes: p.vol * density, gtArea: p.gtArea, ore: p.gtArea / p.area >= gtCut && p.vol > 0 }))
+  const panels = [...by.values()].map((p) => ({ i: p.i, j: p.j, x: p.x, y: p.y, nodes: p.nodes, area: p.area, gt: p.gtArea / p.area, thick: p.vol / p.area, tonnes: grid.mass ? p.mass : p.vol * density, metalU: p.metalU, gtArea: p.gtArea, ore: p.gtArea / p.area >= gtCut && p.vol > 0 }))
     .sort((a, b) => a.j - b.j || a.i - b.i);
   const ore = panels.filter((p) => p.ore), sum = (k) => ore.reduce((s, p) => s + p[k], 0);
-  const area = sum("area"), tonnes = sum("tonnes"), gtArea = sum("gtArea"), vol = tonnes / density;
-  return { panels, totals: { panels: panels.length, orePanels: ore.length, area, tonnes, gtArea, grade: vol > 0 ? gtArea / vol : null, thick: area > 0 ? vol / area : 0 } };
+  const area = sum("area"), tonnes = sum("tonnes"), gtArea = sum("gtArea"), vol = grid.mass ? ore.reduce((s, p) => s + p.thick * p.area, 0) : tonnes / density;
+  return { panels, totals: { panels: panels.length, orePanels: ore.length, area, tonnes, gtArea, grade: grid.mass ? (tonnes > 0 ? sum("metalU") / tonnes : null) : vol > 0 ? gtArea / vol : null, thick: area > 0 ? vol / area : 0 } };
 }
 
 // a block model's columns as such a grid: per column, the thickness of the blocks at or above the grade cut-off (by their coverage) and
@@ -39,7 +39,9 @@ export function gridPanels(grid, { panelM, gtCut, density } = {}) {
 // TASKS.csv #5033 — a block counts over its whole plan footprint. The columns are the largest square every footprint is made of, to the
 // millimetre (10 x 20 m blocks: 10 m; a sub-blocked model: its smallest sub-block); off any usable lattice, the smallest block side, each
 // block shared over the columns it overlaps. cover: the share of a column the model fills. -> grid | null
-export function blockModelGrid(cells, cutoff, { maxNodes = 4_000_000 } = {}) {
+// density: TASKS.csv #5762 — t/m³ of a block with none of its own (lib/blockDensity.js); with it the grid carries each column's mass and metal per m² (mass, metal), so a panel's tonnes
+// are its blocks' and its grade the tonnes'
+export function blockModelGrid(cells, cutoff, { maxNodes = 4_000_000, density = null } = {}) {
   const ok = (cells || []).filter((c) => [c.x, c.y, c.z, c.dx, c.dy, c.dz, c.value].every(Number.isFinite) && c.dx > 0 && c.dy > 0 && c.dz > 0);
   if (!ok.length || !Number.isFinite(cutoff)) return null;
   let small = Infinity, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; // the model's edges
@@ -53,7 +55,7 @@ export function blockModelGrid(cells, cutoff, { maxNodes = 4_000_000 } = {}) {
   const cell = fits(mm / 1000) ? mm / 1000 : small;
   if (!fits(cell)) return null;
   const [nx, ny] = count(cell);
-  const gt = new Float64Array(nx * ny).fill(NaN), th = new Float64Array(nx * ny).fill(NaN), cover = new Float64Array(nx * ny), part = new Map();
+  const gt = new Float64Array(nx * ny).fill(NaN), th = new Float64Array(nx * ny).fill(NaN), cover = new Float64Array(nx * ny), part = new Map(), mass = density > 0 ? new Float64Array(nx * ny) : null, metal = mass && new Float64Array(nx * ny);
   for (const c of ok) {
     const lx = (c.x - c.dx / 2 - x0) / cell, ly = (c.y - c.dy / 2 - y0) / cell, hx = lx + c.dx / cell, hy = ly + c.dy / cell;
     for (let j = Math.max(0, Math.floor(ly + S)); j < Math.min(ny, hy - S); j++) for (let i = Math.max(0, Math.floor(lx + S)); i < Math.min(nx, hx - S); i++) {
@@ -63,8 +65,8 @@ export function blockModelGrid(cells, cutoff, { maxNodes = 4_000_000 } = {}) {
       if (!Number.isFinite(gt[k])) { gt[k] = 0; th[k] = 0; }
       if (f === 1) cover[k] = 1;
       else { const at = `${k}:${c.z}`, sum = (part.get(at) || 0) + f; part.set(at, sum); cover[k] = Math.max(cover[k], Math.min(1, sum)); } // blocks side by side add, stacked ones do not
-      if (c.value >= cutoff) { const h = c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1) * f; th[k] += h; gt[k] += c.value * h; }
+      if (c.value >= cutoff) { const h = c.dz * (Number.isFinite(c.coverage) ? c.coverage : 1) * f; th[k] += h; gt[k] += c.value * h; if (mass) { const m = h * (c.density > 0 ? c.density : density); mass[k] += m; metal[k] += m * c.value; } }
     }
   }
-  return { nx, ny, x0: x0 + cell / 2, y0: y0 + cell / 2, cell, gt, thickness: th, cover };
+  return { nx, ny, x0: x0 + cell / 2, y0: y0 + cell / 2, cell, gt, thickness: th, cover, ...(mass ? { mass, metal } : {}) };
 }

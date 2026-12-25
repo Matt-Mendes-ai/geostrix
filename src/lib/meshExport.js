@@ -22,6 +22,7 @@
 // module and volumetrics.js verified their own math independently (see this repo's test scripts /
 // TASKS.csv entries) rather than one silently trusting the other's assumption.
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { densityFileText } from "./blockDensity.js"; // TASKS.csv #5762
 import * as THREE from "three";
 import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
 import { axesText } from "./axesUnits.js"; // TASKS.csv #5751
@@ -242,6 +243,7 @@ const bar2 = (...pieces) => pieces.filter(Boolean).join(", ");
 // #5448 — a stored value without what it does not hold: a null or NaN inside an object goes, in a list (where its place counts) it reads n/a
 function stated(v) {
   if (Array.isArray(v)) return v.map((x) => (has(x) ? stated(x) : "n/a"));
+  if (v && typeof v === "object" && (v.typed > 0 || (v.mean > 0 && "none" in v))) return densityFileText(v); // TASKS.csv #5762 — which density a pit, stope or solid took
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => has(x)).map(([k, x]) => [k, stated(x)]));
   return v;
 }

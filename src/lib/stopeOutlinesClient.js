@@ -4,9 +4,9 @@ import { byColumnsOf } from "./pitShellClient.js"; // TASKS.csv #3084 — other 
 export function blockColumnsOf(model) {
   const cells = model?.cells || [], n = cells.length, col = () => new Float64Array(n);
   // TASKS.csv #4886 — and each block's support flags, or the worker's run says 0 % of the ore rests on one hole, is extrapolated or beyond
-  const out = { x: col(), y: col(), z: col(), dx: col(), dy: col(), dz: col(), value: col(), coverage: col(), nHoles: new Uint16Array(n), holeShare: new Float32Array(n).fill(NaN), support: new Uint8Array(n), beyond: new Uint8Array(n) };
+  const out = { x: col(), y: col(), z: col(), dx: col(), dy: col(), dz: col(), value: col(), coverage: col(), nHoles: new Uint16Array(n), holeShare: new Float32Array(n).fill(NaN), support: new Uint8Array(n), beyond: new Uint8Array(n), density: new Float64Array(n).fill(NaN) /* #5762 */ };
   const SUP = { interpolated: 1, extrapolated: 2, unsupported: 3 };
-  cells.forEach((c, i) => { out.x[i] = c.x; out.y[i] = c.y; out.z[i] = c.z; out.dx[i] = c.dx; out.dy[i] = c.dy; out.dz[i] = c.dz; out.value[i] = c.value; out.coverage[i] = Number.isFinite(c.coverage) ? c.coverage : NaN; out.nHoles[i] = Number.isFinite(c.nHoles) ? c.nHoles : 0; if (Number.isFinite(c.holeShare)) out.holeShare[i] = c.holeShare; out.support[i] = SUP[c.support] || 0; out.beyond[i] = c.beyond === "above" ? 1 : c.beyond === "below" ? 2 : 0; });
+  cells.forEach((c, i) => { out.x[i] = c.x; out.y[i] = c.y; out.z[i] = c.z; out.dx[i] = c.dx; out.dy[i] = c.dy; out.dz[i] = c.dz; out.value[i] = c.value; out.coverage[i] = Number.isFinite(c.coverage) ? c.coverage : NaN; out.nHoles[i] = Number.isFinite(c.nHoles) ? c.nHoles : 0; if (Number.isFinite(c.holeShare)) out.holeShare[i] = c.holeShare; out.support[i] = SUP[c.support] || 0; out.beyond[i] = c.beyond === "above" ? 1 : c.beyond === "below" ? 2 : 0; if (c.density > 0) out.density[i] = c.density; });
   return out;
 }
 

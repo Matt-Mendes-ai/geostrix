@@ -17,6 +17,8 @@ import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { openRingAt /* #2112 */, stringStats, offsetString, joinStrings, splitString, reverseString, fromDistanceBearing, orthoPoint, squarePoint, stringCrossings, snapToGrid, bearingOf, stringRows, stringFeatures, stringsFromDxf } from "../lib/designStrings.js";
 import { extrudeString, loftStrings, solidTonnage } from "../lib/stringSolids.js";
+import { blockDensities, weighedModel } from "../lib/blockDensity.js"; // TASKS.csv #5762
+import { blockDensityText } from "./BlockModelDensity.js";
 import { categoricalModels } from "../lib/geologyForward.js";
 import { valueUnit } from "../lib/blockModelExport.js"; // #1945
 import { buildDXF, dxfNotes, dxfInsUnits } from "../lib/dxf.js";
@@ -298,12 +300,12 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
 
   // ---------- solids ----------
   const model = models.find((m) => (m.id ?? m.name) === solid.modelId) || null;
-  const density = num0(solid.density);
+  const keptMean = useMemo(() => blockDensities(model?.cells)?.mean ?? null, [model]); // TASKS.csv #5762
   // TASKS.csv #3084 — other grades of the blocks inside the solid (SiO2, Al2O3, P beside Fe), joined by centre as Pit shell's (#2995)
   const [alsoIds, setAlsoIds] = useState([]);
   const alsoCandidates = (voxelModels || []).filter((m) => m !== model);
   const alsoChosen = alsoCandidates.filter((m) => alsoIds.includes(m.id ?? m.name));
-  const cellsWithAlso = () => (alsoChosen.length ? joinAlso(model.cells, alsoChosen.map((m) => ({ cells: m.cells }))).cells : model.cells);
+  const cellsWithAlso = (m0) => (alsoChosen.length ? joinAlso(m0.cells, alsoChosen.map((m) => ({ cells: m.cells }))).cells : m0.cells);
   // TASKS.csv #2441 / #2599 (reviews #2325, #2486) — the grade is the blocks', which may fill only part of the solid ('0.25 % from 375 block(s)' for a
   // 1M m3 solid they fill 37.5 % of): say what share they fill and the metal they hold, in the pit panes' words
   const solidCoverText = (tonnage, tonnes) => {
@@ -318,15 +320,17 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
     const twice = rowsDiffer(model, ...alsoChosen);
     if (twice) { setMsg(twice); return; }
     const taken = new Set((surfaces || []).map((s) => s.name)); let name = name0; for (let k = 2; taken.has(name); k++) name = `${name0} (${k})`; // #1942
-    // #1904 — the tonnes are the solid's own volume at the density; the blocks (counted whole by their centre) give the grade only
-    const tonnage = model && density > 0 ? solidTonnage(r.positions, r.indices, cellsWithAlso() /* #3084 */, density) : null;
+    // #1904 — the tonnes are the solid's own volume at the density; the blocks (counted whole by their centre) give the grade, and the mean density of those inside where none is typed (#5762)
+    const w = weighedModel(model, solid.density);
+    const tonnage = model && w.density > 0 ? solidTonnage(r.positions, r.indices, cellsWithAlso(w.model) /* #3084 */, w.density) : null;
+    const density = !w.from?.typed && tonnage?.volumeM3 > 0 ? tonnage.tonnes / tonnage.volumeM3 : w.density, shownDensity = density && +density.toFixed(2), source = w.from && (!w.from.typed || w.from.over) ? " " + blockDensityText(w.from) : "";
     const c0 = model?.cells?.[0], tonnes = density > 0 ? r.volume * density : null, blockM = c0 ? [c0.dx, c0.dy, c0.dz].map((v) => Math.round(v * 10) / 10).join(" × ") : null; // E x N x height: #3003 (2), was the plan size alone
     onAdd?.({ name, positions: r.positions, indices: r.indices, volumeM3: r.volume, type: "design_solid", closure: "closed", color: "#5c7cfa", tag: "string",
       tip: tr("Solid from design strings ({how}): a drawn shape, not a modelled one", { how }),
-      params: { tool: `solid from design strings (${how})`, strings: how === "extrude" ? [string.name] : solid.loft.map((id) => designStrings.find((s) => s.id === id)?.name), volumeM3: Math.round(r.volume), ...(tonnes != null ? { density, tonnes: Math.round(tonnes) } : {}), ...(tonnage ? { blockModel: model.name, blockSizeM: blockM, blocksInside: tonnage.blocks, blockTonnes: Math.round(tonnage.tonnes), meanGrade: tonnage.meanGrade == null ? null : +tonnage.meanGrade.toPrecision(4), gradeUnit: valueUnit(model) || null, gradeFrom: "blocks whose centre lies inside, counted whole" } : {}), warnings: r.warnings || [], generatedAt: new Date().toISOString() } });
+      params: { tool: `solid from design strings (${how})`, strings: how === "extrude" ? [string.name] : solid.loft.map((id) => designStrings.find((s) => s.id === id)?.name), volumeM3: Math.round(r.volume), ...(tonnes != null ? { density: +density.toFixed(3), densityFrom: w.from /* #5762 */, tonnes: Math.round(tonnes) } : {}), ...(tonnage ? { blockModel: model.name, blockSizeM: blockM, blocksInside: tonnage.blocks, blockTonnes: Math.round(tonnage.tonnes), meanGrade: tonnage.meanGrade == null ? null : +tonnage.meanGrade.toPrecision(4), gradeUnit: valueUnit(model) || null, gradeFrom: "blocks whose centre lies inside, counted whole" } : {}), warnings: r.warnings || [], generatedAt: new Date().toISOString() } });
     const said = prefix + (tonnage
-      ? tr("\"{name}\": {v} m³ = {t} t at {d} t/m³{g} from {n} block(s) of {m} ({b} m, counted whole by their centre).", { name, v: big(r.volume), t: big(tonnes), d: density, n: tonnage.blocks, m: model.name, b: blockM, g: tonnage.meanGrade == null ? tr("; no grade") : tr("; mean grade {g}", { g: gradeWithElement(tonnage.meanGrade, valueUnit(model) || "", elementOfModel(model)) }) /* #2111 — 6510 ppm Cu (0.651 % Cu) */ }) + solidCoverText(tonnage, tonnes) /* #2441 / #2599 */
-      : tonnes != null ? tr("\"{name}\": {v} m³ = {t} t at {d} t/m³. Choose a block model for its grade.", { name, v: big(r.volume), t: big(tonnes), d: density })
+      ? tr("\"{name}\": {v} m³ = {t} t at {d} t/m³{g} from {n} block(s) of {m} ({b} m, counted whole by their centre).", { name, v: big(r.volume), t: big(tonnes), d: shownDensity, n: tonnage.blocks, m: model.name, b: blockM, g: tonnage.meanGrade == null ? tr("; no grade") : tr("; mean grade {g}", { g: gradeWithElement(tonnage.meanGrade, valueUnit(model) || "", elementOfModel(model)) }) /* #2111 — 6510 ppm Cu (0.651 % Cu) */ }) + source + solidCoverText(tonnage, tonnes) /* #2441 / #2599 */
+      : tonnes != null ? tr("\"{name}\": {v} m³ = {t} t at {d} t/m³. Choose a block model for its grade.", { name, v: big(r.volume), t: big(tonnes), d: shownDensity })
       : tr("\"{name}\": {v} m³. Enter a density for its tonnes, and a block model for its grade.", { name, v: big(r.volume) }));
     solidCrosses(r.positions, r.indices).then((crosses) => setMsg(crosses ? `${prefix}"${name}": ${crossText()}` : said)); // #5518
   };
@@ -477,7 +481,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
         <label style={row}>{tr("Block model")}<select value={solid.modelId} onChange={(e) => setSolid((s) => ({ ...s, modelId: e.target.value }))} style={{ ...smallSel, width: 0, flex: 1, minWidth: 0 }} aria-label={tr("Block model counted inside the solid")}><option value="">{tr("— none —")}</option>{models.map((m) => <option key={m.id ?? m.name} value={m.id ?? m.name}>{m.name}</option>)}</select></label>
         {model && alsoCandidates.length > 0 && <details style={{ marginTop: 2 }}><summary style={{ cursor: "pointer", color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>{alsoChosen.length ? tr("Report these grades too ({n})", { n: alsoChosen.length }) : tr("Report these grades too")}</summary>
           <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 3, fontSize: "var(--font-size-sm)" }}>{alsoCandidates.map((m) => { const id = m.id ?? m.name; return <label key={id} style={{ display: "flex", gap: 5, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={alsoIds.includes(id)} onChange={(e) => setAlsoIds((p) => (e.target.checked ? [...p, id] : p.filter((x) => x !== id)))} />{m.name}{m.property ? ` (${m.property})` : ""}</label>; })}</div></details>}{/* #3084 */}
-        <label style={row}>{tr("Density (t/m³)")}<NumberInput allowEmpty min={0} value={solid.density} onChange={asEvent((e) => setSolid((s) => ({ ...s, density: e.target.value })))} style={num} aria-label={tr("Density of the rock in the solid")} /></label>
+        <label style={row}>{tr("Density (t/m³)")}<NumberInput allowEmpty min={0} value={solid.density} placeholder={keptMean ? String(+keptMean.toFixed(2)) : undefined} onChange={asEvent((e) => setSolid((s) => ({ ...s, density: e.target.value })))} style={num} aria-label={tr("Density of the rock in the solid")} /></label>
         {string?.closed && string.vertices.length > 2 && (
           <div style={{ ...row, flexWrap: "wrap", gap: 3 }}>
             <span style={note}>{tr("Extrude \"{name}\"", { name: string.name })}</span>

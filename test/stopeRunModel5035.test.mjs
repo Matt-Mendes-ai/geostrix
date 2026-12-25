@@ -27,7 +27,7 @@ test("the pane: panels and top-cut note from the run's model, and a note when it
   assert.doesNotMatch(p, /m\.name === res\.model/);
   assert.match(p, /const ran = runModel\(models, res\)/);
   assert.match(p, /<TopCutNote model=\{ran\}/);
-  assert.match(p, /<FlatPanels model=\{ran\}/);
+  assert.match(p, /<FlatPanels model=\{ranWeighed\}/); assert.match(p, /ranWeighed = useMemo\(\(\) => \(ran && res \? weighedModel\(ran, /);
 });
 
 test("the panels say the model is gone", () => {
