@@ -4,5 +4,5 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 test("a new grade shell is see-through enough to show the holes inside it", () => {
-  assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /nextShellColour\([^\n]*transparent: true, opacity: 0\.45/);
+  assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /newShellColour\([^\n]*transparent: true, opacity: 0\.45/);
 });

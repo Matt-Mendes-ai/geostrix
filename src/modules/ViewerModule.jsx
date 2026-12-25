@@ -239,6 +239,7 @@ import { assayShapeFor, assayProto, placeAssayMarker } from "../lib/viewer/assay
 import { assayRange } from "../lib/viewer/assayRanges.js"; // TASKS.csv #3055
 import { makeAssayBatcher } from "../lib/viewer/assayBatcher.js"; // TASKS.csv #3055
 import { markOverTube, overSpec } from "../lib/viewer/overTube.js"; // TASKS.csv #5715
+import { rampWhileSingle, ownStyle } from "../lib/gradeRamp.js"; // TASKS.csv #5706
 import { syncAssayElements, setAssayLod, assayLodTick } from "../lib/viewer/assayKeep.js"; // TASKS.csv #3117; LOD: #3144
 import { logLodTick } from "./viewer/logLod.js"; // TASKS.csv #2802
 import { sampleRuns, runSize, typicalSampleM } from "../lib/viewer/assayLod.js"; // TASKS.csv #3144
@@ -694,7 +695,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // comes from the first break whose max it's <= rather than the element's flat single color; null/empty
   // means "not recategorized", the plain single-color behavior). Same save/restore/theme-capture
   // treatment as legendOverride/numericRange right above — view-display state, not raw project data.
-  const [assayStyle, setAssayStyle] = useState({});
+  const [assayStyleOwn, setAssayStyle] = useState({}); // as stored; assayStyle below is what the view shows
+  const assayStyle = useMemo(() => rampWhileSingle(assayStyleOwn, assayDisplayElements), [assayStyleOwn, assayDisplayElements]); // #5706
   // TASKS.csv #1695 — which assay rows feed the ASSAYS markers: "lab" (default), "pxrf" or "both"; saved with the view / a theme.
   const [assaySource, setAssaySource] = useState("lab");
   const hasPxrf = useMemo(() => assays.some(isPxrfRow), [assays]);
@@ -718,7 +720,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     return (c.by[symbol] = r && { ...r, unit: assayElements.find((e) => e.symbol === symbol)?.unit }); // unit: a major component's round classes, #2935
   }, [assays, assayElements, assaySource]);
   // TASKS.csv #3879 — old pick-order hues are re-seeded from the element's hue (lib/assayHueRepair.js)
-  useEffect(() => { setAssayStyle((p) => repairSeededHues(p, assayElements, assayRangeFor)); }, [assayStyle, assayElements, assayRangeFor]);
+  useEffect(() => { setAssayStyle((p) => repairSeededHues(p, assayElements, assayRangeFor)); }, [assayStyleOwn, assayElements, assayRangeFor]);
   // TASKS.csv #437 — the hover tooltip is written straight to its DOM node instead of React state:
   // setTooltip({x, y, text}) ran on every pointermove over an interval and re-rendered this whole
   // 10k-line component (133 useState) each time. Same signature as before, so every caller is unchanged.
@@ -1672,7 +1674,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
       customVisible,
       assayVisible,
       assayDisplayElements,
-      assayStyle, assaySource, // assaySource: #1695
+      assayStyle: assayStyleOwn, assaySource, // assaySource: #1695
       gridConfig,
       bgColor,
       holeLabelMode,
@@ -1685,7 +1687,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     };
     setViewerUiState(ui);
     if (baselineFor.current !== hydratedFor) { baselineFor.current = hydratedFor; markViewerUiBaseline?.(ui, hydratedFor); } // #1656 — this project's own styling
-  }, [hydratedFor, viewerUiStateSeq, hl.highlighted, hl.dimOthers /* #4319 */, layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, setViewerUiState, markViewerUiBaseline, modelArea, holeFilter, savedCamera, fenceArea]);
+  }, [hydratedFor, viewerUiStateSeq, hl.highlighted, hl.dimOthers /* #4319 */, layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyleOwn, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, setViewerUiState, markViewerUiBaseline, modelArea, holeFilter, savedCamera, fenceArea]);
 
   // Applies bgColor to the live three.js scene whenever it changes — separate from the push-to-store
   // effect above since this one needs sceneRef.current (set up in the big scene-setup effect further
@@ -2650,14 +2652,14 @@ ${describeTrend(t)}` };
     const cs = camState.current;
     return {
       ...objectVisibilityBundle(themeObjRef.current), // #1535
-      layerVisible, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource /* #1695 */,
+      layerVisible, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle: assayStyleOwn, assaySource /* #1695 */,
       categoryFilter: Object.fromEntries(Object.entries(categoryFilter).map(([k, v]) => [k, Array.from(v)])),
       gridConfig,
       bgColor, holeLabelMode, figureOverlay, layerStyles, // TASKS.csv #1288 — these used to stay whatever was live
       ...surfaceVisibilityBundle(),
       camState: { theta: cs.theta, phi: cs.phi, radius: cs.radius, target: { x: cs.target.x, y: cs.target.y, z: cs.target.z } },
     };
-  }, [layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyle, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, surfaceVisibilityBundle]);
+  }, [layerVisible, categoryFilter, numericRange, legendOverride, numericSymbology, visibleHoles, customVisible, assayVisible, assayDisplayElements, assayStyleOwn, assaySource, gridConfig, bgColor, holeLabelMode, figureOverlay, layerStyles, surfaceVisibilityBundle]);
 
   // TASKS.csv #202 — root-cause fix. currentViewBundle() above reads local component state
   // (layerVisible, etc), which is fine for a NORMAL user action (Save theme) but turned out to be
@@ -6842,7 +6844,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           defaultColor={ASSAY_ELEMENT_COLORS[assayHueIndex(assayStyleModalSymbol, assayElements) % ASSAY_ELEMENT_COLORS.length]}
           range={assayRangeFor(assayStyleModalSymbol) || { min: 0, max: 0 }}
           style={assayStyle[assayStyleModalSymbol] || null}
-          onChange={(next) => setAssayStyle((p) => ({ ...p, [assayStyleModalSymbol]: next }))}
+          onChange={(next) => setAssayStyle((p) => ({ ...p, [assayStyleModalSymbol]: ownStyle(next) }))}
           onClose={() => setAssayStyleModalSymbol(null)}
         />
       )}

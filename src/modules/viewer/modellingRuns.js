@@ -81,6 +81,7 @@ import { gempyLimitCheck, mapContactStep, MAP_CONTACT_STEP_M, plainEngineError, 
 import { findOnTraceWorld, findOnTrace, traceOfHole /* #2931 */, interceptId, SOFT_NUGGET, MODEL_EXTENT_PAD_M, guessSurfaceType } from "../../lib/viewer/modelHelpers.js"; import { pointInDomain } from "../../lib/viewer/faultSide.js";
 import { t as tr } from "../../lib/i18n.js"; // TASKS.csv #786
 import { nextShellColour } from "../../lib/shellColour.js";
+import { newShellColour } from "../../lib/gradeRamp.js"; // TASKS.csv #5706
 import { capFieldAtGround, sumInsideShell } from "../../lib/groundCap.js"; // TASKS.csv #803; sumInsideShell: #3580 (a)
 import { explicitInterfacePoints } from "../../lib/explicitUnits.js"; // TASKS.csv #867
 import { pinchOutPoints } from "../../lib/pinchOut.js"; // TASKS.csv #1030
@@ -3377,7 +3378,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           }
           geo.setAttribute("color", new THREE.BufferAttribute(supColors, 3));
         }
-        const mat = new THREE.MeshLambertMaterial({ color: nextShellColour(Object.values(implicitMeshesRef.current).map((m) => m?.material?.color?.getHex?.())) /* #5536 */, side: THREE.DoubleSide, transparent: true, opacity: 0.45 /* #5706: the holes inside it show */ });
+        const mat = new THREE.MeshLambertMaterial({ color: newShellColour(Object.values(implicitMeshesRef.current).map((m) => m?.material?.color?.getHex?.()), nextShellColour) /* #5536; #5706: pale neutral with one element shown */, side: THREE.DoubleSide, transparent: true, opacity: 0.45 /* #5706: the holes inside it show */ });
         const mesh = new THREE.Mesh(geo, mat);
         const vol = computeMeshVolume(geo);
         // TASKS.csv #257 - record HOW this shell closed. "artificial" means part of its boundary is the

@@ -12,5 +12,5 @@ test("six shells get six colours, the first stays orange, and a removed one's co
   assert.equal(used[0], 0xe2a63c);
   assert.equal(nextShellColour(used.filter((c) => c !== SHELL_COLOURS[2])), SHELL_COLOURS[2]);
   assert.ok(SHELL_COLOURS.includes(nextShellColour(used)));
-  assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /color: nextShellColour\(Object\.values\(implicitMeshesRef\.current\)/);
+  assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /color: newShellColour\(Object\.values\(implicitMeshesRef\.current\)[^\n]*nextShellColour\)/);
 });

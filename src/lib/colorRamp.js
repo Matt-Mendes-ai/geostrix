@@ -189,7 +189,7 @@ export function lightnessRamp(baseHex, lightnesses = RAMP_LIGHTNESS, chromaScale
 // TASKS.csv #3879 — each seeded class also records the colour it was seeded from (seedBase), so a saved project's classes can be told apart: seeded from the element's own hue,
 // or from another (the old pick-order hue), or by the user (no seeded tag at all)
 export function seedBreaks(range, baseColor) {
-  return seedBreaksRaw(range, baseColor).map((b) => (b.seeded ? { ...b, seedBase: baseColor || null } : b));
+  return seedBreaksRaw(range, baseColor).map((b) => (b.seeded ? { ...b, seedBase: baseColor || null, ramp: true /* #5706: lib/gradeRamp.js */ } : b));
 }
 function seedBreaksRaw(range, baseColor) {
   const { min, max, p50, p90, p975 } = range || {};
