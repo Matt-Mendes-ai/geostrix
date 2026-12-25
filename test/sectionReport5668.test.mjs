@@ -80,12 +80,13 @@ test("where the boxes do not all fit, only the weakest go without: never a bette
 });
 
 // TASKS.csv #5702 — grades rounded to three figures got zeros to line up with the others: 10.051 stood as 10.10
+// TASKS.csv #5714 — one number of decimals for the figure, as Best intercepts' grade column has: the largest grade (101.236) shows four figures
 test("a box's grade is the average rounded once, whatever its size", () => {
   const values = [10.051, 101.236, 2.128, 0.9];
   const points = values.flatMap((v, h) => [[0, 5, 0.01], [5, 10, v], [10, 20, 0.01]].map(([from, to, value]) => ({ hole_id: `H${h}`, assay: { sym: "Au", from, to, value, u: "g/t" } })));
   const got = reportIntercepts(points, { sym: "Au", cutoff: 0.5, includeCutoff: "", dilution: 2, minLength: 0 });
   const said = new Map(got.rows.map((r) => [r.hole_id, r.text.match(/@ (\S+)/)[1]]));
-  assert.deepEqual(["H0", "H1", "H2"].map((h) => said.get(h)), ["10.05", "101.24", "2.13"]);
+  assert.deepEqual(["H0", "H1", "H2"].map((h) => said.get(h)), ["10.1", "101.2", "2.1"]);
 });
 
 // TASKS.csv #5670 — made-up contacts
