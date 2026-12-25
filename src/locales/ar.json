@@ -17105,6 +17105,7 @@
   "Distance along section ({u}) — bearing {v}°": "المسافة على طول المقطع ({u}) — الاتجاه {v}°",
   "Distance along section ({u})": "المسافة على طول المقطع ({u})",
   "Needs a CRS in metres.": "يتطلب نظام إحداثيات بالأمتار.",
+  "Project in feet: positions down the holes are wrong. Move it to a CRS in metres first.": "المشروع بالأقدام: المواقع على امتداد ثقوب الحفر غير صحيحة. انقله أولاً إلى نظام إحداثيات بالأمتار.",
   "{fileName}: feet converted to {v}, metres.": "{fileName}: حُوِّلت الأقدام إلى {v}، بالأمتار.",
   "CRS in feet: hole paths are wrong; volumes and tonnes are withheld.": "نظام الإحداثيات بالأقدام: مسارات الثقوب غير صحيحة، والأحجام والأطنان محجوبة.",
   "projected, feet": "مسقط، بالأقدام",

@@ -17105,6 +17105,7 @@
   "Distance along section ({u}) — bearing {v}°": "Distance le long de la coupe ({u}) — orientation {v}°",
   "Distance along section ({u})": "Distance le long de la coupe ({u})",
   "Needs a CRS in metres.": "Nécessite un SCR en mètres.",
+  "Project in feet: positions down the holes are wrong. Move it to a CRS in metres first.": "Projet en pieds : les positions le long des sondages sont fausses. Passez-le d’abord dans un SCR en mètres.",
   "{fileName}: feet converted to {v}, metres.": "{fileName} : pieds convertis en {v}, mètres.",
   "CRS in feet: hole paths are wrong; volumes and tonnes are withheld.": "SCR en pieds : les tracés des sondages sont faux ; volumes et tonnes ne sont pas affichés.",
   "projected, feet": "projeté, pieds",
