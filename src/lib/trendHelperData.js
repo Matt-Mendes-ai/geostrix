@@ -18,10 +18,10 @@ export function gatherTrendData({ structurePicks, surfaceStructures, surfaces, s
   // symbol they are drawn with, are no planes. A type the importer has no class for keeps its own name: 'other' would average unlike things.
   // TASKS.csv #5733 — a flat reading (dip 0, no direction) stays: its pole is upright, and without it a field of flat beds read as its few tilted ones
   const symbols = projectSymbolChoices(surfaceStructures, symbolByType);
-  const outcrops = (surfaceStructures || []).flatMap((s) => s?.rows || []).filter((r) => symbolForReading(r, symbols).symbol.kind !== "linear");
+  const outcrops = (surfaceStructures || []).flatMap((s) => (s?.rows || []).map((r) => ({ r, set: s.name || s.id /* #5737 */ }))).filter(({ r }) => symbolForReading(r, symbols).symbol.kind !== "linear");
   const structures = [
     ...(structurePicks || []).map((p) => ({ kind: String(p.value ?? "?"), dip: p.dip, dipDir: p.azimuth })),
-    ...outcrops.map((r) => ({ kind: tr("{kind} (outcrop)", { kind: (r.cls === "other" && r.type) || r.cls || r.type || "?" }), dip: r.dip, dipDir: r.dipDir, x: from(r.x, o.x), y: from(r.y, o.y) })),
+    ...outcrops.map(({ r, set }) => ({ kind: tr("{kind} (outcrop)", { kind: (r.cls === "other" && r.type) || r.cls || r.type || "?" }), dip: r.dip, dipDir: r.dipDir, x: from(r.x, o.x), y: from(r.y, o.y), set })),
   ];
   const g = gradeElement ? safe(() => samplePoints?.(gradeElement), null) : null;
   return {

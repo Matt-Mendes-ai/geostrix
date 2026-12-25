@@ -61,13 +61,21 @@ export const candidateNumbers = (c) => (c.flatOnly ? tr("Dip {dip}°", { dip: +N
 // ---------- the candidates, one source at a time ----------
 // TASKS.csv #5736 — two groups of readings of one kind: how far apart their mean planes are, and whether that is more than their scatter gives by chance (Watson's test
 // of two means at 1 %, Fisher's k pooled within the groups; F(2, 2m) at 1 % is m (100^(1/m) - 1)): 6 near and 5 far readings of ONE plane, 10° of scatter, else differed 1 time in 4
-function meansApart(a, b) {
+function meansApart(a, b, tests = 1) { // tests: how many pairs are looked at, so that many sets do not find one by chance
   const R = (rows) => (rows.length < 2 ? rows.length : fisherStats(rows.map((p) => ({ dip: p.dip, azimuth: p.dipDir, dipDir: p.dipDir }))).R);
   const mean = (rows) => planeFromPoles(rows.map((p) => poleOf(p.dip, p.dipDir))), n = a.length + b.length, ang = poleAngle(mean(a), mean(b));
   const m = Math.max(1, n - 2), off = Math.max(0, n - R(a) - R(b)) / m; // 1 / k
-  return { ang, sure: ang > deg * Math.sqrt(2 * m * (100 ** (1 / m) - 1) * off * (1 / a.length + 1 / b.length)) };
+  return { ang, sure: ang > deg * Math.sqrt(2 * m * ((100 * tests) ** (1 / m) - 1) * off * (1 / a.length + 1 / b.length)) };
 }
-// structures: [{ kind, dip, dipDir, x?, y? }] (a pick's azimuth is its dip direction) -> one candidate per kind with enough readings; a kind that
+// TASKS.csv #5737 — the two imported sets of one kind whose mean planes differ most, past AGREE_DEG and past their scatter; null where none do. Two directions WITHIN one set are not
+// looked for: a blind test found sets 30° apart, 10° of scatter, in 9 to 17 % of made-up cases with 20 to 40 readings
+function setsApart(rows) {
+  const by = new Map(); for (const r of rows) if (r.set != null) by.set(r.set, [...(by.get(r.set) || []), r]);
+  const S = [...by].filter(([, v]) => v.length >= MIN_PICKS), tests = (S.length * (S.length - 1)) / 2; let worst = null;
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { const g = meansApart(S[i][1], S[j][1], tests); if (g.sure && g.ang > AGREE_DEG && !(worst?.n >= g.ang)) worst = { a: S[i][0], b: S[j][0], n: g.ang }; }
+  return worst;
+}
+// structures: [{ kind, dip, dipDir, x?, y?, set? }] (a pick's azimuth is its dip direction) -> one candidate per kind with enough readings; a kind that
 // lies on no one plane (a fold, or sets that disagree) goes to noPlane as 'n kind' (TASKS.csv #5734)
 function fromStructures(structures, zone, noPlane) {
   const byKind = new Map();
@@ -102,6 +110,8 @@ function fromStructures(structures, zone, noPlane) {
       const turn = gone.size && near.length >= MIN_PICKS ? poleAngle(plane, planeFromPoles(near.map((p) => poleOf(p.dip, p.dipDir)))) : 0;
       if (turn > FAR_TURN && meansApart(near, [...gone]).sure) { warnings.push(tr("Readings over {km} km away ({n}) turn it by {deg}°.", { km: FAR_M / 1000, n: gone.size, deg: r0(turn) })); if (strength === "strong") strength = "fair"; }
     }
+    const two = setsApart(rows);
+    if (two) { warnings.push(tr("Sets {a} and {b} differ by {n}°.", { ...two, n: r0(two.n) })); if (strength === "strong") strength = "fair"; }
     out.push({ id: `structures:${kind}`, source: "structures", kind, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n, strength, score: s1, flatOnly: plane.dip < 10 && !(st?.alpha95 < plane.dip) /* #5733 — the 95 % cone about the mean pole holds the upright */,
       reason: tr(n === 1 ? "The mean of {n} {kind} reading." : "The mean of {n} {kind} readings.", { n, kind }), warnings });
   }

@@ -15,7 +15,7 @@ const outcropCard = (d) => trendCandidates(d).candidates.find((c) => c.source ==
 test("#5674 the readings inside the stored sets reach the helper, all sets of one kind together", () => {
   const d = gatherTrendData({ surfaceStructures: [set("a", beds(7)), set("b", beds(5, 40)), set("empty", []), { id: "no rows" }] });
   assert.equal(d.structures.length, 12);
-  assert.deepEqual(d.structures[0], { kind: "bedding (outcrop)", dip: 40, dipDir: 90, x: E, y: N });
+  assert.deepEqual(d.structures[0], { kind: "bedding (outcrop)", dip: 40, dipDir: 90, x: E, y: N, set: "a" /* #5737 */ });
   const c = outcropCard(d);
   assert.equal(c.n, 12);
   assert.equal(c.strength, "strong");
