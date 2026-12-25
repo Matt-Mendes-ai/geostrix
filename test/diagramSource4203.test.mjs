@@ -93,7 +93,7 @@ test("the wiring: assays when both exist, the samples when only they do, the sel
   assert.match(g, /const colorMode = diagSurface && colorModeNow === "hole" \? "uniform" : colorModeNow;/);
   assert.match(g, /\(diagSurface \? \[\] : numericSourceChoices\(/, "a sample has no depth: no downhole logs on the axes");
   assert.match(g, /\{assayElements\.length > 0 && surfaceElements\.length > 0 && surfaceSamples\.length > 0 && \( \/\* TASKS\.csv #4203/);
-  assert.match(g, /<option value="assays">\{tr\("Drillhole assays"\)\}<\/option>\s*<option value="surface">\{tr\("Surface samples"\)\}<\/option>/, "Grade stats' words");
+  assert.match(g, /<option value="assays">\{diagramId === "xy" \? tr\("Drillholes"\) : tr\("Drillhole assays"\)\}<\/option>\s*<option value="surface">\{tr\("Surface samples"\)\}<\/option>/, "Grade stats' words (the scatter's row says Drillholes: #5706)");
   assert.match(g, /title=\{tr\("Classification layers always use the drill assays\."\)\}/);
   assert.match(g, /\{hasPxrf && !diagSurface && \(/);
   assert.match(g, /sampleLith = useMemo\(\(\) => keptMemo\(\[dAssays, layers\?\.litho, rockField\], "lith", \(\) => \(diagSurface \? surfaceCodeMap\(surfaceRows, rockField\) : lithologyBySample\(assays, layers\?\.litho\)\)\)/);

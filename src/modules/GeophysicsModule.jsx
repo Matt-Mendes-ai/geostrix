@@ -2587,7 +2587,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           </> : null}
           steps={[
             { key: "survey", label: tr("Survey"), question: methodLoaded && !addOpen ? undefined : tr("Which survey?"), body: (<>
-        {methodLoaded && !addOpen ? <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center" }} data-add-survey="" onClick={() => setAddOpen(true)}>
+        {methodLoaded && !addOpen ? <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center" }} data-add-survey="" /* gs-primary-alt: the survey step shows this, the Grid step its own */ onClick={() => setAddOpen(true)}>
           <Upload size={14} />{" "}{tr("Add survey")}</button> : <>
         {/* TASKS.csv #120 — optional source EPSG, shared by the CSV and .xyz importers below. Left
             blank, x/y is assumed to already be in the project's EPSG (unchanged behavior). */}

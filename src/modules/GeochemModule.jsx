@@ -1557,6 +1557,21 @@ export default function GeochemModule() {
 
   // TASKS.csv #1682 / #2199 made the Simple ribbon follow the data (surface tools waiting for surface samples, QAQC / Correlation / Compositing
   // joining with drill assays); #3907 (redesign P3) replaced that with a fixed Basic tools list (see the ribbon below).
+  const keyNodes = (<>
+    {/* TASKS.csv #1519 (review #1497) — 'by hole' and 'by logged lithology' had no key on screen (the export had one) */}
+    {!rockKey && (colorMode === "lithology" || (colorMode === "hole" && plottedHoles.length <= KEY_MAX)) && (() => {
+      const items = colorMode === "hole" ? plottedHoles.map((h) => [String(h), holeColors[h] || "#55606e"])
+        : lithCounts.filter(([k]) => !lithFilter || lithFilter.has(k)).map(([k]) => [k === NOT_LOGGED ? tr("no code logged") /* #2510 */ : String(k), lithColors[k] || "#b8bec7"]);
+      return (
+        <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, fontSize: "var(--font-size-xs)", color: "#55606e", maxWidth: 520 }}>
+          {items.slice(0, KEY_MAX).map(([label, color]) => <span key={label} style={{ display: "flex", alignItems: "center", gap: 2 }}><span style={{ width: 9, height: 9, borderRadius: 5, background: color, border: "1px solid rgba(0,0,0,0.15)" }} />{label}</span>)}
+          {items.length > KEY_MAX && <span>{tr("+ {n} more (the exported figure lists them all)", { n: items.length - KEY_MAX })}</span>}
+        </span>
+      );
+    })()}
+    {colorMode === "hole" && plottedHoles.length > KEY_MAX && <span style={{ fontSize: "var(--font-size-xs)", color: "#55606e" }}>{tr("{n} holes, one colour each: too many for a key (the exported figure lists them)", { n: plottedHoles.length })}</span>}
+  </>);
+
   return (
     <div
       className="ge-body"
@@ -1789,7 +1804,7 @@ export default function GeochemModule() {
               ))}
             </>
           )}
-          {anhMajors.length >= MIN_MAJORS && diagramId !== "xy" && !(ALL_DIAGRAMS[diagramId]?.spider) && ( /* TASKS.csv #2942 — volatile-free majors */
+          {anhMajors.length >= MIN_MAJORS && !(ALL_DIAGRAMS[diagramId]?.spider) && diagramId !== "xy" && ( /* TASKS.csv #2942 — volatile-free majors */
             <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Scales major oxides to sum to 100 % (loss on ignition left out), as for TAS. Samples missing one are left out; ratios do not change.")}><input type="checkbox" checked={anhydrousOn} onChange={(e) => setAnhydrous(e.target.checked)} />{tr("Majors to 100 % volatile-free")}</label>
           )}
           {hasPxrf && !diagSurface && ( /* TASKS.csv #1673 — which rows the plot uses; a surface sample has no such split */
@@ -1853,21 +1868,11 @@ export default function GeochemModule() {
                 <span>{tr("{unit} ({v})", { unit: colorUnitLabel, v: colorRange.log ? tr("log") : tr("linear") })}</span>
               </span>
             )}
-            {/* TASKS.csv #1519 (review #1497) — 'by hole' and 'by logged lithology' had no key on screen (the export had one) */}
-            {!rockKey && (colorMode === "lithology" || (colorMode === "hole" && plottedHoles.length <= KEY_MAX)) && (() => {
-              const items = colorMode === "hole" ? plottedHoles.map((h) => [String(h), holeColors[h] || "#55606e"])
-                : lithCounts.filter(([k]) => !lithFilter || lithFilter.has(k)).map(([k]) => [k === NOT_LOGGED ? tr("no code logged") /* #2510 */ : String(k), lithColors[k] || "#b8bec7"]);
-              return (
-                <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, fontSize: "var(--font-size-xs)", color: "#55606e", maxWidth: 520 }}>
-                  {items.slice(0, KEY_MAX).map(([label, color]) => <span key={label} style={{ display: "flex", alignItems: "center", gap: 2 }}><span style={{ width: 9, height: 9, borderRadius: 5, background: color, border: "1px solid rgba(0,0,0,0.15)" }} />{label}</span>)}
-                  {items.length > KEY_MAX && <span>{tr("+ {n} more (the exported figure lists them all)", { n: items.length - KEY_MAX })}</span>}
-                </span>
-              );
-            })()}
-            {colorMode === "hole" && plottedHoles.length > KEY_MAX && <span style={{ fontSize: "var(--font-size-xs)", color: "#55606e" }}>{tr("{n} holes, one colour each: too many for a key (the exported figure lists them)", { n: plottedHoles.length })}</span>}
+            {diagramId !== "xy" && keyNodes}
           </div>
+          {diagramId === "xy" && <div style={{ order: 8, flexBasis: "100%" }}>{keyNodes}</div>}{/* #5706: a hole key has its own line; the row of choices stays one row */}
           {/* TASKS.csv #619 — filter by logged lithology (the 3D View's lithology log, matched by largest overlap) */}
-          <div data-lith-menu="" style={{ position: "relative", display: diagSurface && !rockField ? "none" : "flex" /* TASKS.csv #4295: surface samples with no text column have no code to filter by */, gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e", ...(rockKey ? { display: "none" } : null) /* #5706: the key beside the plot filters */ }}>{tr("Lithology:")}<button type="button" onClick={() => setLithMenuOpen((o) => !o)} disabled={!hasLithLog || !assays.length} aria-expanded={lithMenuOpen} aria-haspopup="true"
+          <div data-lith-menu="" style={{ position: "relative", display: diagSurface && !rockField ? "none" : "flex" /* TASKS.csv #4295: surface samples with no text column have no code to filter by */, gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e", ...(rockKey || (diagramId === "xy" && !hasLithLog) ? { display: "none" } : null) /* #5706: the key beside the plot filters; no greyed menu without a log */ }}>{tr("Lithology:")}<button type="button" onClick={() => setLithMenuOpen((o) => !o)} disabled={!hasLithLog || !assays.length} aria-expanded={lithMenuOpen} aria-haspopup="true"
               title={hasLithLog ? tr("Plot only samples from the chosen logged lithologies") : tr("Load a lithology log in StrixViewer to filter by it")}
               className="gs-btn gs-btn--sm" style={{ padding: "5px 8px", cursor: hasLithLog ? "pointer" : "not-allowed", opacity: hasLithLog ? 1 : 0.55 }}>
               {!hasLithLog ? tr("no log loaded") : !lithFilter ? tr("all ({lithCounts})", { lithCounts: lithCounts.length }) : tr("{size} of {lithCounts} selected", { size: lithFilter.size, lithCounts: lithCounts.length })} ▾

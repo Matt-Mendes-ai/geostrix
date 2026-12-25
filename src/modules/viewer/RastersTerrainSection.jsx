@@ -23,11 +23,11 @@ export default function RastersTerrainSection({ rasters, terrain, updateTerrain,
       {!bare && <div className="ge-section-label">{tr("Rasters & terrain")}</div>}{/* #3891: the first heading, no top margin (Geometry takes it) */}
       {terrain && <TerrainCard terrain={terrain} updateTerrain={updateTerrain} openRowMenu={openRowMenu} zoomTo={() => zoomToObject(terrainMeshRef.current)} goToModule={goToModule} lodTiles={lodTiles} />}{/* viewer/TerrainCard.jsx (moved out at the #1084 cap) */}
       {rasters.map((r) => (<React.Fragment key={r.id}>{/* fragment: #2011 — the legend under the row */}
-        <div onContextMenu={(e) => openRowMenu?.(e, r.name, [
+        <div onContextMenu={openRowMenu && ((e) => openRowMenu(e, r.name, [
             { label: r.visible === false ? "Show" : "Hide", onClick: () => updateRaster(r.id, { visible: r.visible === false }) },
             ...(zoomToObject ? [{ label: tr("Zoom to"), onClick: () => zoomToObject(rasterMeshesRef.current[r.id]) }] : []),
             "-", { label: tr("Drape and elevation — Maps tab"), onClick: () => goToModule("maps") },
-            { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove raster \"{name}\"?", { name: r.name }))) removeRaster(r.id); } }])} style={{ display: "flex", flexWrap: "wrap" /* #5365 */, alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
+            { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove raster \"{name}\"?", { name: r.name }))) removeRaster(r.id); } }]))} style={{ display: "flex", flexWrap: "wrap" /* #5365 */, alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
           <span data-raster-head="" style={{ display: "flex", alignItems: "center", gap: 7, flex: "1 1 150px", minWidth: 0, ...(bare ? { flexBasis: "100%" } : null) }}>
           <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateRaster(r.id, { visible: r.visible === false })} style={{ cursor: "pointer", color: r.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
             {r.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
