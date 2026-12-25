@@ -29,6 +29,7 @@ const HALO = { paintOrder: "stroke", stroke: PAPER, strokeWidth: 3, strokeLinejo
 // #5705 — on a sheet each hole's name stands over its collar, one above another where they would run together. A crowded section (more than
 // three high, or past the frame's sides) has its names upright, spread along the frame; where even those do not all fit, the holes in `first` (best
 // intercepts first) are named and the others come back with `skip`, to be counted. `box` is the room a name takes, `leader` its line to the collar
+const collarHalf = (pad) => (pad.ids.length > 1 ? 9 : 7); // px: half the width of a pad's marker, which is 1.5 times that high
 function overCollars(pads, fs, x0, x1, first) {
   let all = [...pads].sort((a, b) => a.x - b.x).flatMap((pad) => pad.ids.map((id) => ({ id, pad, w: String(id).length * fs(8) + 6 })));
   const h = fs(16) /* clear of clearLabels' 1 px */, placed = [];
@@ -38,7 +39,7 @@ function overCollars(pads, fs, x0, x1, first) {
     while (placed.some((r) => Math.abs(r.x - pad.x) < (r.w + w) / 2 && r.level === level)) level++;
     placed.push({ x: pad.x, w, level });
     if (level > 2 || pad.x - w / 2 < x0 || pad.x + w / 2 > x1) upright = true;
-    const y = pad.y - fs(9) - level * h;
+    const y = Math.min(pad.y - fs(9), pad.y - collarHalf(pad) * 1.5 - 3 + fs(6)) /* #5790: over the marker, which a pad of several holes has larger */ - level * h;
     return { id, x: pad.x, y, ang: 0, collar: true, box: { x: pad.x - w / 2, y: y - fs(16), w, h: fs(14) }, ...(level ? { leader: [pad.x, y - fs(3), pad.x, pad.y - fs(10)] } : {}) };
   });
   if (!upright) return flat;
@@ -554,7 +555,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
           </g>
         );
       })}
-      {pads.map((p) => { const k = p.ids.length > 1 ? 9 : 7; return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
+      {pads.map((p) => { const k = collarHalf(p); return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
       </g>
       {table && <SectionResultTable form={table} x={frame.x + dx} y={tableY} fs={fs} bars={!sheet} element={`${results.sym} (${results.unit})`} colours={{ INK, QUIET, PAY, HIGH }} />}
       {leftOut && <text data-left-out="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{leftOut}</text>}

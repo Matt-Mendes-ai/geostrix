@@ -98,6 +98,13 @@ test("#5790 a Layout sheet: the table takes the foot of it, the section keeps a 
   assert.equal(sheetTable([], { width: 600, height: 500, fs: (n) => n }), null);
 });
 
+test("#5790 on a sheet the names of the holes of one pad stand clear of its marker", async (t) => {
+  const draw = await bundle(t, "SectionFigure.jsx"), el = sectionFigure({ type: "image", sheetData: sectionSheetData(fan(3)), verticalExaggeration: 1 }, 800, 740, [500, 1000, 2000, 2500, 5000]), svg = draw({ el });
+  const [, y, k] = svg.match(/data-collar="" d="M[\d.]+ ([\d.]+)l-(\d+)/).map(Number), names = [...svg.matchAll(/<text transform="[^"]*" x="[\d.]+" y="([\d.]+)"[^>]*data-hole-name/g)].map((m) => Number(m[1]));
+  assert.equal(names.length, 3);
+  assert.ok(Math.max(...names) <= y - k * 1.5, `lowest name at ${Math.max(...names)}, marker from ${y - k * 1.5}`);
+});
+
 test("#5790 both places offer the choice", () => {
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
   for (const f of ["components/SectionWindow.jsx", "modules/LayoutModule.jsx"]) assert.match(read(f), /<option value="boxes">\{tr\("Call-outs"\)\}<\/option>\s*<option value="table">\{tr\("Table"\)\}/);
