@@ -160,10 +160,11 @@ export default function GradeThicknessModal({ assays, assayElements, collars, su
   };
   const exportGridTiff = async () => {
     if (!grid) return;
-    const [{ planGridBands }, { gridToGeoTIFF, saveGeoTIFF }] = await Promise.all([import("../lib/planGridExport.js"), import("../lib/gridExport.js")]);
-    const g = planGridBands(grid);
-    saveGeoTIFF(`grade_thickness_${symbol}_plan_grid.tif`, gridToGeoTIFF({ ...g, epsg: project?.epsg }));
-    setPlanMsg(tr("GeoTIFF of the plan grid: {n} bands in this order: {names}; {nx} × {ny} nodes of {c} m, no data where no hole is in reach.", { n: g.bands.length, names: g.bands.map((b) => b.name).join(", "), nx: g.nx, ny: g.ny, c: Math.round(g.dx) }));
+    const [{ planGridTiff }, { saveGeoTIFF }, { tiedExportNote }] = await Promise.all([import("../lib/planGridExport.js"), import("../lib/gridExport.js"), import("../lib/tiedExport.js")]);
+    const out = await planGridTiff(grid, project); if (!out) return; // #5738
+    const g = out.g;
+    saveGeoTIFF(`grade_thickness_${symbol}_plan_grid.tif`, out.buf);
+    setPlanMsg(tr("GeoTIFF of the plan grid: {n} bands in this order: {names}; {nx} × {ny} nodes of {c} m, no data where no hole is in reach.", { n: g.bands.length, names: g.bands.map((b) => b.name).join(", "), nx: g.nx, ny: g.ny, c: Math.round(g.dx) }) + tiedExportNote(out.tie));
   };
   const exportCsv = () => {
     if (!totals) return;
