@@ -9999,7 +9999,7 @@
   "{n} collar(s) are left out: {a} with an elevation the import filled in, {s} with one that looks like a missing value ({ids}).": "Se omiten {n} collar(es): {a} con una elevación que completó la importación, {s} con una que parece un valor faltante ({ids}).",
   "Never classified": "Nunca clasificado",
   "Unclassified": "Sin clasificar",
-  "Ground": "Suelo",
+  "Ground": "Terreno",
   "Low vegetation": "Vegetación baja",
   "Medium vegetation": "Vegetación media",
   "High vegetation": "Vegetación alta",

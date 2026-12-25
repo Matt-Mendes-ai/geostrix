@@ -9999,7 +9999,7 @@
   "{n} collar(s) are left out: {a} with an elevation the import filled in, {s} with one that looks like a missing value ({ids}).": "{n} collet(s) sont omis : {a} dont l'altitude a été remplie à l'import, {s} dont l'altitude ressemble à une valeur manquante ({ids}).",
   "Never classified": "Jamais classé",
   "Unclassified": "Non classé",
-  "Ground": "Sol",
+  "Ground": "Terrain",
   "Low vegetation": "Végétation basse",
   "Medium vegetation": "Végétation moyenne",
   "High vegetation": "Végétation haute",
