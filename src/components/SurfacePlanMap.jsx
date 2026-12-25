@@ -66,7 +66,7 @@ export default function SurfacePlanMap({ onClose }) {
     const ctx = cv.getContext("2d");
     ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
     const ext = extent;
-    if (!ext) { ctx.fillStyle = "#555"; ctx.font = "16px sans-serif"; ctx.fillText("No surface samples with coordinates to draw.", 30, 50); return; }
+    if (!ext) return; // the line above the map says so, in the interface's language (#5785)
     const T = fitTransform(ext, W, H);
     // the block-model slice under the samples
     if (slice.length) {
@@ -144,11 +144,12 @@ export default function SurfacePlanMap({ onClose }) {
           <label>{tr("Element")} <select style={sel} value={symbol} onChange={(e) => setSymbol(e.target.value)}>{elements.map((e) => <option key={e.symbol} value={e.symbol}>{e.symbol}{saved.has(e.symbol) ? ` — ${tr("threshold saved")}` : ""}</option>)}</select></label>
           <label>{tr("Medium")} <select style={sel} value={medium} onChange={(e) => setMedium(e.target.value)}><option value="">{tr("All")}</option>{media.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
           <label>{tr("Under it")} <select style={sel} value={modelId} onChange={(e) => setModelId(e.target.value)}><option value="">{tr("No block model")}</option>{voxelModels.map((m) => <option key={m.id} value={m.id}>{m.name}{m.property ? ` (${m.property})` : ""}</option>)}</select></label>
-          {model && levels.length > 0 && <label>{tr("Elevation")} <select style={sel} value={level ?? ""} onChange={(e) => setLevel(Number(e.target.value))}>{levels.map((z) => <option key={z} value={z}>{fmtV(z)} m</option>)}</select></label>}
+          {model && levels.length > 0 && <label>{tr("Elevation")} <select dir="ltr" style={sel} value={level ?? ""} onChange={(e) => setLevel(Number(e.target.value))}>{levels.map((z) => <option key={z} value={z}>{fmtV(z)} m</option>)}</select></label>}
           {model && footprint && <label>{tr("Frame")} <select style={sel} value={frame} onChange={(e) => setFrame(e.target.value)}><option value="model">{tr("The block model")}</option><option value="samples">{tr("All the samples")}</option></select></label>}
           {model && <label>{tr("Opacity")} <input type="range" min={0.1} max={1} step={0.05} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} style={{ verticalAlign: "middle" }} /></label>}
         </div>
         {a?.notes?.length > 0 && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)" }}>{a.notes.map((n) => tr(n.text, n.params)).join(" ")}</div>}
+        {!extent && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No surface samples with coordinates.")}</div>}
         {model && level != null && !slice.length && <div style={{ padding: "0 16px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No cell of the model has a value at this elevation.")}</div>}
         <div style={{ padding: "0 16px", overflow: "auto", flex: 1, minHeight: 0, display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
           {/* TASKS.csv #4229 — fits the dialog (scaled, not scrolled): at Large text the key's last row was cut off */}
@@ -157,7 +158,7 @@ export default function SurfacePlanMap({ onClose }) {
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center", padding: "10px 16px" }}>
           {msg && <span style={{ color: "var(--color-danger-fg)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{msg}</span>}
           <span style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)", marginRight: "auto" }}>{shown.length === ofMedium.length ? tr("{n} sample(s) drawn", { n: shown.length.toLocaleString() }) : tr("{n} of {m} sample(s) in the frame", { n: shown.length.toLocaleString(), m: ofMedium.length.toLocaleString() }) + (frame === "model" ? " " + tr("{k} more are outside it: set Frame to All the samples.", { k: (ofMedium.length - shown.length).toLocaleString() }) : "") /* #3753 */}</span>
-          <button type="button" className="gs-btn" onClick={savePng}>{tr("Save PNG")}</button>
+          <button type="button" className="gs-btn" onClick={savePng} disabled={!extent}>{tr("Save PNG")}</button>
           <button type="button" className="gs-btn gs-btn--primary" onClick={sendToLayout} disabled={!shown.length}>{tr("Send to Layout")}</button>
         </div>
       </div>

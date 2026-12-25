@@ -8924,6 +8924,7 @@
   "Medium": "الوسط",
   "Under it": "تحتها",
   "No block model": "بلا نموذج كتلي",
+  "No surface samples with coordinates.": "لا توجد عينات سطحية لها إحداثيات.",
   "No cell of the model has a value at this elevation.": "لا توجد خلية في النموذج لها قيمة عند هذا الارتفاع.",
   "{n} sample(s) drawn": "رُسمت {n} عينة",
   "Save PNG": "حفظ PNG",
