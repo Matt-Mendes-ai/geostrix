@@ -8924,6 +8924,7 @@
   "Medium": "Milieu",
   "Under it": "En dessous",
   "No block model": "Aucun modèle de blocs",
+  "No surface samples with coordinates.": "Aucun échantillon de surface n'a de coordonnées.",
   "No cell of the model has a value at this elevation.": "Aucune cellule du modèle n'a de valeur à cette altitude.",
   "{n} sample(s) drawn": "{n} échantillon(s) dessiné(s)",
   "Save PNG": "Enregistrer en PNG",

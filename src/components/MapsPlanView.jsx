@@ -695,7 +695,7 @@ export default function MapsPlanView() {
       )}
       <div style={{ ...chip, left: 10, bottom: 10, display: "flex", flexDirection: "column", gap: 3 }}>
         <div style={{ width: sb.px, height: 5, background: "#1a2028" }} />
-        <span>{sb.label}</span>
+        <span dir="ltr">{sb.label}</span>{/* #5785: "50 m" in Arabic too */}
       </div>
       <div className="gs-mapstrip" role="toolbar" aria-orientation="vertical" aria-label={tr("Plan of the map data")}>{/* TASKS.csv #5706 — the plan's tools, one strip of square buttons */}
         <span className="gs-mapstrip-north" title={tr("Grid north. True north differs by the grid convergence (Measure).")}>{tr("N ↑")}</span>{/* TASKS.csv #3352 */}

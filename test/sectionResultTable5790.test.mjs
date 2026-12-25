@@ -86,9 +86,23 @@ test("#5790 a Layout sheet: the table takes the foot of it, the section keeps a 
   const svg = draw({ el: on });
   assert.deepEqual([count(svg, "data-result-table"), count(svg, "data-result-box")], [1, 0]);
   assert.doesNotMatch(svg, /not boxed/);
+  // every line stands inside the drawing, under the section's frame (it was cut off at the foot: room was left for a title block)
+  for (const [w, h, n] of [[700, 560, 6], [700, 560, 14], [480, 700, 10], [1000, 700, 14]]) {
+    const el = sectionFigure({ ...source, sheetData: sectionSheetData(fan(n), { asTable: true }) }, w, h, presets), drawn = draw({ el }), y = Number(drawn.match(/data-result-table="" transform="translate\([\d.-]+ ([\d.]+)\)/)[1]);
+    const foot = Math.max(...[...drawn.slice(drawn.indexOf("data-result-table")).matchAll(/ (?:y|y1|y2)="([\d.]+)"/g)].map((m) => Number(m[1])));
+    assert.ok(y + foot <= h, `${w} x ${h}, ${n} holes: ${y} + ${foot}`);
+    assert.ok(y > h - el.figTable.h - 20, "right under the section");
+  }
   assert.equal(count(draw({ el: off }), "data-result-table"), 0);
   assert.equal(sectionFigure({ ...source, sheetData: sectionSheetData(fan(6)) }, 700, 560, presets).figureOpts.results, "boxes");
   assert.equal(sheetTable([], { width: 600, height: 500, fs: (n) => n }), null);
+});
+
+test("#5790 on a sheet the names of the holes of one pad stand clear of its marker", async (t) => {
+  const draw = await bundle(t, "SectionFigure.jsx"), el = sectionFigure({ type: "image", sheetData: sectionSheetData(fan(3)), verticalExaggeration: 1 }, 800, 740, [500, 1000, 2000, 2500, 5000]), svg = draw({ el });
+  const [, y, k] = svg.match(/data-collar="" d="M[\d.]+ ([\d.]+)l-(\d+)/).map(Number), names = [...svg.matchAll(/<text transform="[^"]*" x="[\d.]+" y="([\d.]+)"[^>]*data-hole-name/g)].map((m) => Number(m[1]));
+  assert.equal(names.length, 3);
+  assert.ok(Math.max(...names) <= y - k * 1.5, `lowest name at ${Math.max(...names)}, marker from ${y - k * 1.5}`);
 });
 
 test("#5790 both places offer the choice", () => {

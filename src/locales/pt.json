@@ -8924,6 +8924,7 @@
   "Medium": "Meio",
   "Under it": "Por baixo",
   "No block model": "Sem modelo de blocos",
+  "No surface samples with coordinates.": "Nenhuma amostra de superfície tem coordenadas.",
   "No cell of the model has a value at this elevation.": "Nenhuma célula do modelo tem valor nesta elevação.",
   "{n} sample(s) drawn": "{n} amostra(s) desenhada(s)",
   "Save PNG": "Salvar PNG",
