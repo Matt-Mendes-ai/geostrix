@@ -2100,8 +2100,9 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     // updateCamera(): one Vector3 copy per camera move). No shadow maps or AO: a per-frame cost on the target hardware.
     // TASKS.csv #376 — x PI: three r160's physical light units with Lambert's 1/PI lit a surface at most 0.41 of its colour (grade
     // classes far darker than designed). 0.35 + 0.65 (x PI) keeps #308's range and tops out at exactly 1.0: nothing clips.
-    scene.add(new THREE.AmbientLight(0xffffff, 0.35 * Math.PI));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.65 * Math.PI); dl.position.set(200, 400, 200); scene.add(dl);
+    // TASKS.csv #5706 — light from above and a warmer, darker one from below (light drawing keeps the flat ambient): the two still top out at 1.0
+    scene.add(light ? new THREE.AmbientLight(0xffffff, 0.35 * Math.PI) : new THREE.HemisphereLight(0xffffff, 0x9a948a, 0.45 * Math.PI));
+    const dl = new THREE.DirectionalLight(0xffffff, (light ? 0.65 : 0.55) * Math.PI); dl.position.set(200, 400, 200); scene.add(dl);
     headlightRef.current = dl;
     // The grid is built by its own effect below (gridGroupRef), from gridConfig.
     // TASKS.csv #311 — kept in a ref, shown by gridConfig.axes (default off; see axisLinesRef).
