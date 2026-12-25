@@ -93,7 +93,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
     const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : kind === "column" ? 176 * textScale : 290 * ts);
-    const headW = strip ? fs(196) : w - 20, sideW = headW;
+    const headW = strip ? fs(230) : w - 20, sideW = headW;
     // a strip with no room for two key columns beside the name (large print text) carries the key on a second row
     const beside = Math.floor((w - headW - 28) / fs(112)), stacked = strip && beside < 2;
     const cols = strip ? Math.max(1, stacked ? Math.min(4, Math.floor((w - 28) / fs(132))) : Math.max(2, Math.min(beside, Math.ceil(keys.length / 5)))) /* about as tall as the name and scale bar beside it */ : kind === "column" ? 1 : 2;
@@ -103,7 +103,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const say = (text, size, char, width, step, more_) => { if (!text) return; for (const line of wrapText(text, Math.max(8, Math.floor(width / fs(char))))) { head.push({ text: line, y, size, ...more_ }); y += fs(step); } };
     say(heading, 15, 8.4, headW, 16, { bold: true });
     say(looking, 12, 6, headW, 14);
-    for (const fact of kind === "block" ? [facts[0], facts.slice(1).join(" · ")] : facts) say(fact, 10.5, 5.2, headW, 12, { quiet: true });
+    for (const fact of kind !== "column" ? [facts[0], facts.slice(1).join(" · ")] : facts) say(fact, 10.5, 5.2, headW, 12, { quiet: true });
     const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / fs(5))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0);
     const keyH = rows * fs(15);
     if (strip) {
@@ -277,8 +277,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const offsetOf = (key) => (drag?.key === key ? drag.off : labels?.offsets?.[key]) || [0, 0];
   // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
   const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
-  const form = place === "section" ? onBlock : blockForm(aside ? "column" : "strip");
-  const dx = place === "left" ? form.w + 10 : 0, dy = place === "above" ? form.h + 10 : 0;
+  let form = place === "section" ? onBlock : blockForm(aside ? "column" : "strip");
+  const dx = place === "left" ? form.w + 10 : 0; let dy = place === "above" ? form.h + 10 : 0;
   const home = corner || { below: { x: frame.x, y: frame.y + frame.h + 10 }, above: { x: frame.x, y: 8 }, left: { x: PAD, y: frame.y }, right: { x: W - PAD + 10, y: frame.y } }[place];
   const blockKey = onSection ? "titleblock" : `titleblock-${where}`; // #5704: a drag belongs to the place it was made in
   const bpos = { x: home.x + offsetOf(blockKey)[0], y: home.y + offsetOf(blockKey)[1] };
@@ -301,6 +301,12 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const barT = form.bar.len / hScale * unitM, barP = 10 ** Math.floor(Math.log10(barT)), barM = [5, 2, 1].map((k) => k * barP).find((v) => v <= barT), barPx = (barM / unitM) * hScale;
   const notes = [dilutionText, [omitted > 0 && tr("{n} more not boxed", { n: omitted }), unnamed > 0 && (unnamed === 1 ? tr("1 hole name not written") : tr("{n} hole names not written", { n: unnamed }))].filter(Boolean).join(" · ")].filter(Boolean)
     .flatMap((t) => wrapText(t, Math.floor(form.notes.width / fs(5))));
+  if (form.kind === "strip") {
+    const left = form.notes.y + Math.max(0, notes.length - 1) * fs(12) + fs(7), keyEnd = form.key.y + (Math.ceil(keys.length / form.cols) - 1) * fs(15) + fs(8);
+    const h = Math.round(Math.max(left, keyEnd) + creditH);
+    if (place === "above") dy = h + 10;
+    form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
+  }
   const width = W + (aside ? form.w + 10 : 0);
   const H = dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0);
   const clip = `sectionReport${uid}`;
@@ -400,7 +406,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       <g data-title-block="" data-shape={form.kind} {...dragProps(blockKey)}>
         <rect x={bpos.x} y={bpos.y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
         <rect x={bpos.x} y={bpos.y} width="4" height={form.h} fill={PAY} />
-        {project?.logo && <image href={project.logo} x={bpos.x + 14} y={bpos.y + 4} width={(form.kind === "strip" ? fs(196) : form.w - 28)} height={logoH - 4} preserveAspectRatio="xMinYMid meet" />}
+        {project?.logo && <image href={project.logo} x={bpos.x + 14} y={bpos.y + 4} width={(form.kind === "strip" ? fs(230) : form.w - 28)} height={logoH - 4} preserveAspectRatio="xMinYMid meet" />}
         {form.head.map((l, i) => <text key={i} x={bpos.x + 14} y={bpos.y + l.y} fontSize={fs(l.size)} fontWeight={l.bold ? "700" : undefined} fill={l.quiet ? QUIET : INK}>{l.text}</text>)}
         {form.rules.map(([x1, y1, x2, y2], i) => <line key={i} x1={bpos.x + x1} y1={bpos.y + y1} x2={bpos.x + x2} y2={bpos.y + y2} stroke={QUIET} strokeWidth="1" />)}
         {keys.map(([kind, label, color], i) => {
