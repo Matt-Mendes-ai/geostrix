@@ -128,7 +128,7 @@ export function renderDcipSectionPng({ result, name, field = "resistivity", cuto
   g.save(); g.translate(fpx(printPt.small) * 0.9, T + plotH / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.fillText("Elevation (m)", 0, 0); g.restore();
   // title + fit
   g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = colors.text; g.font = font(fpx(printPt.label), 600);
-  g.fillText(`${isRho ? "Resistivity" : result.ipKind === "phase" ? "IP phase" : "Chargeability"} — DC/IP line ${name}`, L, fpx(printPt.label) * 1.15);
+  g.fillText(`${isRho ? "Resistivity" : result.ipKind === "phase" ? "IP phase" : "Chargeability"} — DC/IP ${/^line(?![a-z])/i.test(name) ? "" : "line "}${name}`, L /* #5772: not "line line" */, fpx(printPt.label) * 1.15);
   // #1096 — which way the section runs: the compass direction at each end, over the plot corners
   if (Number.isFinite(azimuth)) {
     g.save(); g.font = font(fpx(printPt.small), 700); g.fillStyle = colors.text; g.textBaseline = "bottom";
