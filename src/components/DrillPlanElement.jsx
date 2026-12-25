@@ -145,7 +145,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   if (framed && el.labels !== "none") {
     const ticks = drillPlanGrid(el), keepOut = ticks ? [{ x0: 0, y0: 0, x1: g.w, y1: fontPx + 10 }, { x0: 0, y0: 0, x1: GRID_INSET + ticks.ys.reduce((m, t) => Math.max(m, t.label.length), 0) * fontPx * 0.55 + 6, y1: g.h }] : [];
     keepOut.push(...letterBoxes); // an inset covers no letter
-    ({ insets, labels } = planInsets({ holes: [...g.holes, ...planned], w: g.w, h: g.h, scale: el.scale, fontPx, r: Math.max(r, 1.35 * MM + 1) /* an inset's collars are drawn full size */, toLabel, labels, keepOut, lines: sectionLines, traces: drawnLines, lineRoom: placeOpts.lineRoom, maxLeader: placeOpts.maxLeader, place: (boxes, points) => placeLabels(points, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) }));
+    ({ insets, labels } = planInsets({ holes: [...g.holes, ...planned], w: g.w, h: g.h, scale: el.scale, fontPx, r: Math.max(r, 1.35 * MM + 1) /* an inset's collars are drawn full size */, toLabel, labels, keepOut, lines: sectionLines, traces: drawnLines, lineRoom: placeOpts.lineRoom, maxLeader: placeOpts.maxLeader, markAvoid: [...labelAvoid, ...gridNumberBoxes(el, fontPx)], place: (boxes, points) => placeLabels(points, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) }));
   }
   // TASKS.csv #3367 — the sheet says how the traces were drawn: along the surveys, straight, or both
   const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method });
@@ -243,7 +243,7 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
   const windowOf = (ins, i) => (
     <g key={`win${i}`}>
       <rect x={ins.win.x} y={ins.win.y} width={ins.win.w} height={ins.win.h} fill="none" stroke={INK} strokeWidth={0.8} strokeDasharray="4 3" data-plan-window />
-      {d.insets.length > 1 && <text x={ins.win.x + 2} y={ins.win.y - 3} fontSize={d.fontPx + 2} fill={INK} fontFamily={FONT}>{"①②"[i]}</text>}
+      {ins.mark && <text x={(ins.mark.x0 + ins.mark.x1) / 2} y={ins.mark.y1 - 3} textAnchor="middle" fontSize={d.fontPx + 2} fill={INK} fontFamily={FONT} data-window-mark>{"①②"[i]}</text>}
     </g>
   );
   const insetOf = (ins, i) => {

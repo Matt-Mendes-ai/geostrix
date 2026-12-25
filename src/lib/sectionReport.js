@@ -554,3 +554,55 @@ export function gridBoxes(items, { x, width, top, rowH, rows, gap = 8 }) {
   }
   return out;
 }
+
+// #5705 — end depths on a sheet: each under its ring (or a little to a side), one for equal depths ending together, never on a ring, a hole,
+// a name or another depth. ends: [{ id, x, y, text }], taken: rects, holes: points -> { labels: [{ id, text, x, y, rect }], left }
+export function sheetEndDepths(ends, { frame, font, holes = [], taken = [] }) {
+  const labels = [], rings = ends.map((e) => ({ x: e.x - 4, y: e.y - 4, w: 8, h: 8 }));
+  const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  let left = 0;
+  for (const e of [...ends].sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const w = e.text.length * font * 0.56, h = font * 0.92;
+    if (labels.some((l) => l.text === e.text && Math.abs(l.ring[0] - e.x) < w + font && Math.abs(l.ring[1] - e.y) < 3 * font)) continue; // said once for both
+    const spots = [[0, 0], [0, font], [-w / 2 - 3, 0], [w / 2 + 3, 0], [-w / 2 - 3, font], [w / 2 + 3, font]].map(([dx, dy]) => ({ x: e.x + dx - w / 2, y: e.y + 5 + dy, w, h }));
+    const rect = spots.find((r) => r.x >= frame.x && r.x + r.w <= frame.x + frame.w && r.y + r.h <= frame.y + frame.h && ![...rings, ...taken, ...labels.map((l) => l.rect)].some((o) => meets(r, o))
+      && !holes.some(([x, y]) => x > r.x - 3 && x < r.x + r.w + 3 && y > r.y - 3 && y < r.y + r.h + 3));
+    if (rect) labels.push({ id: e.id, text: e.text, x: rect.x + w / 2, y: rect.y + font * 0.76, rect, ring: [e.x, e.y] }); else left++;
+  }
+  return { labels, left };
+}
+
+// #5705 — the boxes of a sheet's drawing: each, best first, at the free place with the shortest straight leader. A box covers nothing; its leader
+// may cross a hole, never writing (solid), another box or leader. One with no such place is left out. block: points a box may not cover
+export function sheetBoxes(items, { frame, solid = [], block = [] }) {
+  return items.length ? kept(`sheet${JSON.stringify([items, frame, solid, block])}`, () => {
+    const CELL4 = 4, W = Math.ceil(frame.w / CELL4) + 1, H = Math.ceil(frame.h / CELL4) + 1, sum = new Int32Array((W + 1) * (H + 1)), at = new Uint8Array(W * H);
+    for (const [px, py] of block) { const i = Math.floor((px - frame.x) / CELL4), j = Math.floor((py - frame.y) / CELL4); if (i >= 0 && i < W && j >= 0 && j < H) at[j * W + i] = 1; }
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) sum[(j + 1) * (W + 1) + i + 1] = at[j * W + i] + sum[j * (W + 1) + i + 1] + sum[(j + 1) * (W + 1) + i] - sum[j * (W + 1) + i];
+    const covers = (x, y, w, h) => {
+      const i0 = Math.max(0, Math.floor((x - frame.x) / CELL4)), i1 = Math.min(W, Math.floor((x + w - frame.x) / CELL4) + 1), j0 = Math.max(0, Math.floor((y - frame.y) / CELL4)), j1 = Math.min(H, Math.floor((y + h - frame.y) / CELL4) + 1);
+      return sum[j1 * (W + 1) + i1] - sum[j0 * (W + 1) + i1] - sum[j1 * (W + 1) + i0] + sum[j0 * (W + 1) + i0] > 0;
+    };
+    const out = new Map(), boxes = [], leads = [];
+    const reach = Math.max(90, Math.min(frame.w, frame.h) / 4); // a longer leader reads as a line of the drawing
+    for (const it of items) {
+      const tries = [];
+      for (const [f, form] of [it, it.two].entries()) if (form) {
+        for (let y = frame.y + 2; y + form.h <= frame.y + frame.h - 2; y += 6) for (let x = frame.x + 2; x + form.w <= frame.x + frame.w - 2; x += 6) {
+          const [lx, ly] = leadTo({ x, y, w: form.w, h: form.h }, it.x, it.y), far = Math.hypot(lx - it.x, ly - it.y);
+          if (far >= 14 && far <= reach) tries.push({ x, y, w: form.w, h: form.h, two: f === 1, lead: [lx, ly, it.x, it.y], cost: far + f * 40 });
+        }
+      }
+      tries.sort((a, b) => a.cost - b.cost);
+      const spot = tries.find((t) => !covers(t.x - 3, t.y - 3, t.w + 6, t.h + 6)
+        && !solid.some((r) => (t.x < r.x + r.w && t.x + t.w > r.x && t.y < r.y + r.h && t.y + t.h > r.y) || through(t.lead, r))
+        && !boxes.some((r) => (t.x < r.x + r.w + 4 && t.x + t.w > r.x - 4 && t.y < r.y + r.h + 4 && t.y + t.h > r.y - 4) || through(t.lead, r))
+        && !leads.some((l) => through(l, t) || cross(l, t.lead) || through(t.lead, { x: l[2] - 5, y: l[3] - 5, w: 10, h: 10 /* its point */ })));
+      if (!spot) continue;
+      out.set(it.key, { x: spot.x, y: spot.y, ...(spot.two ? { two: true } : {}), lead: [spot.lead[0], spot.lead[1]] });
+      boxes.push({ x: spot.x, y: spot.y, w: spot.w, h: spot.h });
+      leads.push(spot.lead);
+    }
+    return out;
+  }) : new Map();
+}

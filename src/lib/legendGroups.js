@@ -134,7 +134,7 @@ export function assayShownUnit(assays, sym, stored, displayUnits = null) {
 // Assay grade classes are discrete swatches (one per class, with its range); an element with no classes gets one swatch
 // saying size shows grade.
 export const BAR_SCALE_GREY = "#6b7280"; // a bar scale row whose bars take their class colours
-export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false, widthNote = false }) // widthNote: a view that draws the wider markers (#5715)
+export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false, widthNote = false, asStored = false }) // asStored: classes in the units the results are stored in (#5705: a sheet's key beside its intercept boxes). widthNote: a view that draws the wider markers (#5715)
  { // withNote: #3588 (2) // displayUnits: TASKS.csv #3236 - project.displayUnits
   if (!assayVisible || !assayDisplayElements.length || !(assays || []).length) return [];
   const unitOf = Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]));
@@ -147,7 +147,7 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
   }
   const groups = assayDisplayElements.map((sym, idx) => {
     const style = assayStyle[sym];
-    const { unit, conv } = assayShownUnit(assays, sym, unitOf[sym], displayUnits);
+    const { unit, conv } = assayShownUnit(asStored ? null : assays, sym, unitOf[sym], asStored ? null : displayUnits);
     // TASKS.csv #5646 — limits of 1,250 and 1,254 ppm read "0.125-0.125 %": as many digits as tell the limits apart, in the unit shown
     const limits = [...(style?.breaks || []).map((b) => b.max), style?.minCutoff].filter(Number.isFinite), apart = distinctBoundFormat(limits.map(conv), fmtLegendValue), fmt = (v) => apart(conv(v));
     const items = style?.breaks?.length
@@ -159,7 +159,7 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
       : [[`${sym} (size = grade)`, assayColorFor(0, assayHueIndex(sym, assayElements), style)]]; // #3056; #3879 — the element's own hue, not its place among those shown — not "sphere": assays can be drawn along the hole (#2932)
     if (style?.minCutoff != null && Number.isFinite(style.minCutoff)) items.push([`below ${fmt(style.minCutoff)} ${unit} hidden`, "transparent"]);
     const wide = widthNote && style?.wide && assayDisplayElements.length === 1 && !isLight();
-    return { key: `assay_${sym}`, label: `${sym} (${unit})${wide ? ` · ${tr("width = grade")}` : ""}`, items, grade: !!style?.breaks?.length, alwaysHead: true }; // grade: #1534 — classes low to high; alwaysHead: #2370, a one-element key named
+    return { key: `assay_${sym}`, label: `${sym} (${unit})${wide ? ` · ${tr("width = grade")}` : ""}`, items, grade: !!style?.breaks?.length, alwaysHead: true, ...(asStored && style?.breaks?.length ? { limits: style.breaks.map((b) => b.max) } : {}) }; // grade: #1534 — classes low to high; alwaysHead: #2370, a one-element key named
   });
   // TASKS.csv #3588 (2) (Fireweed rehearsal) — a blank interval and an unsampled hole are a bare grey trace and nothing said so. Its own group (one swatch), after the
   // elements' and never one of their classes, so the class logic (#1534 / #3306: grade groups read low to high and are cut to their ends) is untouched.

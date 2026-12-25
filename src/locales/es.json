@@ -17707,5 +17707,6 @@
   "Flat": "Plano",
   "Local mine grid \"{name}\" (no CRS), moved by its tie": "Cuadrícula local de mina \"{name}\" (sin SRC), trasladada por su enlace",
   "change": "cambiar",
-  "Imported as gravity (Bouguer anomaly), or as its column says.": "Se importa como gravimetría (anomalía de Bouguer), o según su columna."
+  "Imported as gravity (Bouguer anomaly), or as its column says.": "Se importa como gravimetría (anomalía de Bouguer), o según su columna.",
+  "Look the other way": "Mirar desde el otro lado"
 }

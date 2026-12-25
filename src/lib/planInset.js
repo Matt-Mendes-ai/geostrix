@@ -1,11 +1,12 @@
 // TASKS.csv #5705 — a plan map's inset: drilling too crowded to name is drawn again at a round larger scale in room the map has free (never over
 // a hole), with an outline on the map round what it shows. No free room, or too few names to gain: no inset. All from the holes' positions. Pure.
 import { insetSectionLines, letterBox } from "./planSections.js";
-import { placeLabels, nameWidth } from "./drillPlan.js";
+import { placeLabels, nameWidth, segmentOnBox } from "./drillPlan.js";
 
 export const INSET_SCALES = [50000, 25000, 20000, 10000, 5000, 2500, 2000, 1000, 500]; // round scales, coarsest first
 export const NAME_SPACE = 4; // px between two names on a framed plan
 export const INSET_HEAD = 18; // the inset's line with its scale
+const SIDES_COST = 3; // names that may go unwritten so none runs over a window's dashed side
 const CELL = 8, MIN_W = 150, MIN_H = 110, FEW = 4, WORTH = 3;
 
 // The largest rectangle of the map (w x h px) no hole comes near. keepOut: rectangles also taken (other insets, the grid's labels) -> { x, y, w, h } | null
@@ -134,15 +135,27 @@ const shared = (win, first) => {
   const rect = (r) => ({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }), w = rect(win), a = rect(first.win);
   return area(meet(w, a)) + area(meet(w, first.box)) - area(meet(meet(w, a), first.box));
 };
-// the box of the number on an outline, when there are two insets
-const markBox = (win, fontPx) => ({ x0: win.x, y0: win.y - fontPx - 6, x1: win.x + fontPx + 8, y1: win.y });
+// The box of a window's number, when there are two insets: by a corner of its window, clear of the holes (lines: their traces), the insets and
+// everything else in avoid. Above the left corner first; with nowhere free of traces, the first place that covers nothing in avoid.
+export function windowMark(win, { fontPx, w, h, avoid = [], lines = [] }) {
+  const s = fontPx + 6, l = win.x, r = win.x + win.w - s, t = win.y, b = win.y + win.h - s, above = win.y - s - 2, below = win.y + win.h + 2, left = win.x - s - 2, right = win.x + win.w + 2;
+  const at = [[l, above], [r, above], [left, t], [right, t], [l, below], [r, below], [left, b], [right, b], [l + 2, t + 2], [r - 2, t + 2], [l + 2, b - 2], [r - 2, b - 2], [win.x + win.w / 2 - s / 2, above], [win.x + win.w / 2 - s / 2, below]]
+    .map(([x, y]) => ({ x0: x, y0: y, x1: x + s, y1: y + s }))
+    .filter((c) => c.x0 >= 0 && c.y0 >= 0 && c.x1 <= w && c.y1 <= h);
+  const free = (c) => !avoid.some((o) => c.x0 < o.x1 && c.x1 > o.x0 && c.y0 < o.y1 && c.y1 > o.y0);
+  const offTraces = (c) => !lines.some((line) => line.some((p, i) => i > 0 && segmentOnBox(line[i - 1], p, c, 1)));
+  return at.find((c) => free(c) && offTraces(c)) || at.find(free) || { x0: l, y0: Math.max(0, above), x1: l + s, y1: Math.max(0, above) + s };
+}
+// a window's four dashed sides as thin boxes a name keeps off (no wider than the line: a trace's margin would cost names)
+export const windowSides = ({ x, y, w, h }) => [[x, y, x + w, y], [x + w, y, x + w, y + h], [x, y + h, x + w, y + h], [x, y, x, y + h]].map(([x0, y0, x1, y1]) => ({ x0: x0 - 0.5, y0: y0 - 0.5, x1: x1 + 0.5, y1: y1 + 0.5 }));
 
 // Up to two insets, each the one that names the most of the holes still without a name. holes: drillPlanGeometry's (planned ones too); toLabel:
 // [{ id: the label's words, hole, x, y }]; labels: placeLabels' result on the map; place(boxes, points): the map's labels placed again clear of the
 // boxes; keepOut: what an inset must not cover besides holes. -> { insets, labels } (labels.missed: the names on neither the map nor an inset)
-export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, place, keepOut = [], lines = [], traces = [], lineRoom = 0.8, maxLeader = 0 }) {
+export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, place, keepOut = [], lines = [], traces = [], lineRoom = 0.8, maxLeader = 0, markAvoid = [] }) {
   const insets = [], room = { traces: traces.map(boxed), lineRoom, maxLeader };
   let current = labels;
+  const collars = holes.map((q) => ({ x0: q.ax - r, y0: q.ay - r, x1: q.ax + r, y1: q.ay + r }));
   // #5732 — a second inset that would show more than a third of the first one again is left out
   const again = (win) => insets.length > 0 && shared(win, insets[0]) > (win.w * win.h) / 3;
   while (insets.length < 2 && current.missed.length >= FEW) {
@@ -167,9 +180,15 @@ export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, pla
     rect = best.rect;
     const box = { x0: rect.x, y0: rect.y, x1: rect.x + rect.w, y1: rect.y + rect.h }, all = [...insets, { ...best, box }];
     const out = new Set(all.flatMap((i) => i.labels.map((l) => l.id)));
-    const next = place([...all.map((i) => i.box), ...all.map((i) => markBox(i.win, fontPx))], toLabel.filter((p) => !out.has(p.id)));
+    // each number clear of both insets and of the other number
+    const marks = [];
+    if (all.length > 1) for (const i of all) marks.push(windowMark(i.win, { fontPx, w, h, avoid: [...markAvoid, ...collars, ...all.map((a) => a.box), ...marks], lines: traces }));
+    const taken = [...all.map((i) => i.box), ...marks], rest = toLabel.filter((p) => !out.has(p.id));
+    const plain = place(taken, rest), ruled = place([...taken, ...all.flatMap((i) => windowSides(i.win))], rest);
+    const next = ruled.missed.length - plain.missed.length <= SIDES_COST ? ruled : plain;
     if (current.missed.length - next.missed.length < WORTH) break;
     insets.push({ ...best, box, holes: localHoles(best, holes) });
+    marks.forEach((m, i) => { insets[i].mark = m; });
     current = next;
   }
   return { insets, labels: current };

@@ -33,6 +33,7 @@ import { arrMax } from "../lib/arrayStats.js";
 import { numberChoice, withNumberSide, layoutNumbers } from "../lib/sectionNumbers.js"; // TASKS.csv #5356
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3573 — g/t for a precious metal stored in ppm in the top-grade labels
 import { sectionIntercepts, sectionAssayRows, gradeBarAxis, gradeBarFrac, interceptKeyRows } from "../lib/sectionIntercepts.js"; // TASKS.csv #3860; interceptKeyRows: #4303
+import { sectionSheetData } from "../lib/sectionSheetData.js"; // TASKS.csv #5705
 import { defaultSectionVE, plotAspect, MAX_SECTION_VE } from "../lib/sectionVE.js"; // TASKS.csv #2363; plotAspect: #2933
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { drawnZRange } from "../lib/sectionExtent.js"; // TASKS.csv #4315
@@ -339,6 +340,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       naturalW: figW, naturalH: dims.h, // figW: #3977, widened by the overview beside it
       plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null, // #5710: the plot's width in the figure; Layout sizes the text from it
       barDrawn: report || undefined, // #5668 — the Report figure has its own scale bar: Layout adds none
+      sheetData: sectionSheetData(data, { contacts, textFont }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
       sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null, resnapRound: round, // #1485 — so Layout can ask for the text at its print size
       // TASKS.csv — Layout scale-bar assignment for cross-sections: the real-world horizontal span
       // this snapshot represents at its native (naturalW) pixel width, so Layout can derive a scale

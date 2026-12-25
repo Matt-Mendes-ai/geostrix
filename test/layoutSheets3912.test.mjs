@@ -69,7 +69,7 @@ test("#3912 wiring: a sheet is a new page through the store's addLayoutPages (wh
 test("#3912 wiring: Cross-section lays out the newest section sent to Layout, and says what to do when there is none", () => {
   const m = read("../src/modules/LayoutModule.jsx");
   assert.match(m, /const sheetSrc = useMemo\(\(\) => sheetSources\(layoutPages\), \[layoutPages\]\);/);
-  assert.match(m, /if \(kind === "section"\) \{ res = sectionSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.section, presets: SCALE_PRESETS, stamp \}\); name = tr\("Cross-section"\); \}/);
+  assert.match(m, /if \(kind === "section"\) \{ res = sectionSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.section, presets: SCALE_PRESETS, stamp, framed: 2, logo, projectName: projectTitleOf\(project\) \}\); name = tr\("Cross-section"\); \}/);
   assert.match(m, /label="Cross-section" tone="output" disabled=\{!sheetSrc\.section\} disabledReason="Send a section to Layout first \(Snapshot in the section window\)"[^\n]*onClick=\{\(\) => makeSheet\("section"\)\}/);
 });
 
