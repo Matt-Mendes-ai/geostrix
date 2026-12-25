@@ -1,5 +1,6 @@
 // TASKS.csv #4092 — a Linux version, phase 1: the app-side choices that differ by operating system (electron/platformPaths.js, the add-on platform gate), and the
 // plumbing that builds and checks it on GitHub (.github/workflows/linux.yml, scripts/smoke-linux.mjs). Windows answers stay exactly what they were.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -54,10 +55,10 @@ test("the AI-app entry: Windows unchanged; an installed Linux copy gets the plai
 });
 
 test("the two bridge files copied alone still answer an AI app (core modules only), and say GeoStrix is not running", { timeout: CHILD_TEST_MS }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-bridge-4092-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-bridge-4092-"));
   try {
     for (const f of ["mcpBridge.js", "mcpBridgeCli.js"]) fs.copyFileSync(new URL(`../electron/${f}`, import.meta.url), path.join(dir, f));
-    const empty = fs.mkdtempSync(path.join(dir, "userdata-"));
+    const empty = mkTemp(path.join(dir, "userdata-"));
     const p = spawn(process.execPath, [path.join(dir, "mcpBridgeCli.js")], { env: { ...process.env, GEOSTRIX_USER_DATA: empty }, stdio: ["pipe", "pipe", "pipe"] });
     let out = ""; p.stdout.on("data", (d) => { out += d; });
     p.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" })}\n`);
@@ -134,7 +135,7 @@ test("smoke-linux.mjs --sandbox starts the program without --no-sandbox and chec
   assert.match(s, /sandboxOn \? \["--disable-gpu"\] : \["--no-sandbox", "--disable-gpu"\]/);
   assert.match(s, /Seccomp:\\s\*\(\\d\)/); assert.match(s, /process\.exit\(failed\.length && !record \? 1 : 0\)/);
   const script = fileURLToPath(new URL("../scripts/smoke-linux.mjs", import.meta.url));
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-smoke-4092b-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-smoke-4092b-"));
   try {
     const down = path.join(dir, "down.sh");
     fs.writeFileSync(down, "#!/bin/sh\necho 'FATAL:zygote_host_impl_linux.cc The SUID sandbox helper binary was found, but is not configured correctly.' >&2\nexit 133\n", { mode: 0o755 });
@@ -147,7 +148,7 @@ test("smoke-linux.mjs --sandbox starts the program without --no-sandbox and chec
 test("smoke-linux.mjs parses, and its --stay mode tells a program that stays up from one that dies", { skip: process.platform === "win32" && "needs a POSIX shell script to run" }, async () => {
   const script = fileURLToPath(new URL("../scripts/smoke-linux.mjs", import.meta.url));
   assert.equal(spawnSync(process.execPath, ["--check", script], { timeout: SPAWN_SYNC_MS }).status, 0);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-smoke-4092-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-smoke-4092-"));
   try {
     const up = path.join(dir, "up.sh"), down = path.join(dir, "down.sh");
     fs.writeFileSync(up, "#!/bin/sh\nsleep 20\n", { mode: 0o755 });
@@ -165,7 +166,7 @@ test("smoke-linux.mjs runs the package check, calls AI App Access's status, and 
 });
 
 test("the add-on lookup also finds the folder beside app.asar (the CI runs the packaged files with the plain Electron binary)", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-addons-4092-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-addons-4092-"));
   try {
     fs.mkdirSync(path.join(dir, "res", "addons", "fakeaddon"), { recursive: true });
     fs.writeFileSync(path.join(dir, "res", "addons", "fakeaddon", "release.json"), JSON.stringify({ id: "fakeaddon", name: "x", version: "1.0.0", exe: "a/b.exe" }));
@@ -182,7 +183,7 @@ test("a remembered database password is never kept under Linux's plain-text back
   const safe = (backend) => ({ isEncryptionAvailable: () => true, getSelectedStorageBackend: backend === undefined ? undefined : () => backend, encryptString: (s) => Buffer.from(s), decryptString: (b) => b.toString() });
   const login = { engine: "postgres", host: "h", port: 5432, database: "d", user: "u" };
   for (const [backend, saves] of [["gnome_libsecret", true], ["kwallet5", true], ["basic_text", false], ["unknown", false], [undefined, true]]) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-cred-4092-"));
+    const dir = mkTemp(path.join(os.tmpdir(), "gs-cred-4092-"));
     try {
       const st = createDbCredentialStore({ safeStorage: safe(backend), dir });
       assert.equal(st.available(), saves, String(backend));
@@ -236,7 +237,7 @@ test("smoke-linux.mjs --stay needs no node_modules: its top-level imports are al
   const specs = [...s.matchAll(/^import [^\n]*? from "([^"]+)";/gm)].map((m) => m[1]);
   assert.ok(specs.length > 3); assert.deepEqual(specs.filter((x) => !x.startsWith("node:")), [], "a top-level import of a package or a sibling script would need node_modules or scripts/ on the install runner");
   assert.doesNotMatch(s, /^(const|let|var) [^\n]*= (await )?import\(|^(const|let|var) [^\n]*require\(/m, "no top-level dynamic import or require either (the electron binary is resolved only in the package-drive mode, after the --stay branch has exited)");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-smoke-4092c-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-smoke-4092c-"));
   try {
     fs.copyFileSync(fileURLToPath(new URL("../scripts/smoke-linux.mjs", import.meta.url)), path.join(dir, "smoke-linux.mjs"));
     const r = spawnSync(process.execPath, [path.join(dir, "smoke-linux.mjs"), "--stay", "--sandbox", "--record", process.execPath, "1", path.join(dir, "out")], { encoding: "utf8", cwd: dir, timeout: 60000 });
@@ -274,7 +275,7 @@ const afterInstallCases = [
 ];
 for (const c of afterInstallCases) {
   test(`after-install.sh: ${c.name} -> chrome-sandbox ${c.want}`, { skip: (!BASH && "needs a POSIX /bin/bash (or GEOSTRIX_TEST_BASH)") || (c.needsNoChroot && inChroot && "the script does not reload a profile inside a chroot (/usr/bin/ischroot says this is one)") }, () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-ai-4092-"));
+    const dir = mkTemp(path.join(os.tmpdir(), "gs-ai-4092-"));
     try {
       const bin = path.join(dir, "bin"); fs.mkdirSync(bin);
       const fake = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -317,7 +318,7 @@ test("sign-release.ps1: the release notes get a Linux paragraph only once the fi
 });
 
 test("after-remove.sh drops the command whichever of the two it was registered as, then the AppArmor profile", { skip: !BASH && "needs a POSIX /bin/bash (or GEOSTRIX_TEST_BASH)" }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-ar-4092-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-ar-4092-"));
   try {
     const bin = path.join(dir, "bin"); fs.mkdirSync(bin);
     const fake = (name, body) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -332,7 +333,7 @@ test("after-remove.sh drops the command whichever of the two it was registered a
 });
 
 test("geostrix-launcher runs the program beside it (also through a symlink, as /etc/alternatives makes it) with the switch first and the caller's arguments after", { skip: !BASH && "needs a POSIX /bin/sh (or GEOSTRIX_TEST_BASH)" }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-ln-4092-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-ln-4092-"));
   try {
     fs.writeFileSync(path.join(dir, "geostrix"), '#!/bin/sh\necho "ARGS:$*"\n', { mode: 0o755 });
     fs.writeFileSync(path.join(dir, "geostrix-launcher"), read("build/linux/geostrix-launcher").replace(/\r\n/g, "\n"), { mode: 0o755 });

@@ -1,15 +1,16 @@
 // TASKS.csv #4070 (side 2) — StepPane's message slot: what the last action said sits under the step bar, inside the step, not above the bar where a long
 // note pushed the steps down (the survey pane after a grid). A string is a note; { text, level } takes the error / warn / info look; a node is kept as given.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-stepmsg4070-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-stepmsg4070-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "steppane.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src/components/StepPane.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",

@@ -1,6 +1,7 @@
 // TASKS.csv #694 — electron/addons.js paths that had no test: the add-on's port (the first free one of the fixed range,
 // #645), the SHA-256 pin (a download that does not match release.json is refused and nothing is left behind, #638),
 // and status() for an add-on this build does not know / not yet installed / installed.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -30,7 +31,7 @@ test("#694 the add-on takes its preferred port when free, else the next free one
 });
 
 function manager(body = Buffer.alloc(30, 7)) {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "gs-addon694-"));
+  const userData = mkTemp(path.join(os.tmpdir(), "gs-addon694-"));
   const app = { isPackaged: true, getPath: () => userData, getVersion: () => "0.0.0" };
   const fakeNet = { request: () => {
     const req = new EventEmitter();

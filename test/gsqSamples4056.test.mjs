@@ -1,11 +1,12 @@
 // TASKS.csv #4056 — the GSQ sample builds' shared helpers (scripts/samples/gsqUnpack.mjs): the unpacker writes no entry outside its folder, and a
 // "name=key" header writes a row's key under another column name (survey.csv's azimuth_grid, which the import must read before the magnetic azimuth).
 // Synthetic paths and rows only; the samples themselves are checked by their build scripts and in the app.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import os from "node:os";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { safeTarget, writeCsv } from "../scripts/samples/gsqUnpack.mjs";
 import { detectAzimuthRef } from "../src/lib/azimuthRef.js";
 
@@ -17,7 +18,7 @@ test("safeTarget keeps every entry inside the folder", () => {
 });
 
 test("writeCsv: name=key writes the key's values under the name", () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "gsq-csv-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gsq-csv-"));
   try {
     const f = path.join(dir, "survey.csv");
     writeCsv(f, ["hole_id", "depth", "azimuth_grid=azimuth", "dip", "azimuth_magnetic"], [{ hole_id: "DH-23-001", depth: 0, azimuth: 96.2, dip: -60, azimuth_magnetic: 90 }]);

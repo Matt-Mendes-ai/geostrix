@@ -1,10 +1,11 @@
 // TASKS.csv #5337 — a model run that finished while its project tab was hidden was lost: the store woke the held job before the 3D view had
 // read that project, and the view's own restore then wrote over what the job had just added (or, while hidden behind another module, the job added
 // it to the other project's list). The real store over react-test-renderer on React's own scheduler, with a stand-in for the 3D view.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -20,7 +21,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-hidden5337-")), out = path.join(dir, "b.mjs");
+const dir = mkTemp(path.join(cache, "gs-hidden5337-")), out = path.join(dir, "b.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 writeFileSync(out, buildSync({ stdin: { contents: `export * from ${JSON.stringify(path.join(here, "..", "src", "lib", "store.jsx").replace(/\\/g, "/"))};`, resolveDir: path.join(here, ".."), loader: "js" },
   bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

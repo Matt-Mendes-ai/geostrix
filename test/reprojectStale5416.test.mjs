@@ -2,10 +2,11 @@
 // sample (planned hole, boundary ...) added while the pictures were being moved stayed in the old CRS, saved, with no Undo; (2) the project was
 // noted after the section-windows question, so the answer could move another project; (3) a point with no place in the new CRS was saved as
 // null and counted as moved. Through the real store, as test/reprojectStale4687. Synthetic data only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -32,7 +33,7 @@ let gate = null;
 const pauseWarp = () => { let open; gate = new Promise((r) => { open = r; }); return () => { open(); }; };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-stale5416-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-stale5416-"));
 const out = path.join(dir, "store.bundle.mjs");
 const stubWarp = { name: "stub-warp", setup(b) {
   b.onResolve({ filter: /rasterImagesReproject\.js$/ }, () => ({ path: "warp-stub", namespace: "stub" }));

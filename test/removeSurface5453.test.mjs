@@ -1,5 +1,6 @@
 // TASKS.csv #5453 — the 3D View's row for an imported surface removed it at once, whatever was answered: the question is asynchronous and its
 // Promise was read as a yes. Every question in src is awaited, returned or chained.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ import { parse } from "@babel/parser";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("Cancel keeps the imported surface; OK removes it, after the answer", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5453-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5453-"));
   const out = path.join(dir, "rows.mjs");
   await build({ entryPoints: [path.join(root, "src", "modules", "viewer", "ImportedSurfaceRows.jsx")], bundle: true, outfile: out, format: "esm", platform: "node",
     jsx: "automatic", loader: { ".js": "jsx" }, logLevel: "silent", define: { "process.env.NODE_ENV": '"production"' },

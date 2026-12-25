@@ -1,10 +1,11 @@
 // TASKS.csv #5435 — the data table stayed up while another project was opened over it (Ctrl+O, Ctrl+N, a double-clicked file, a sample), with the
 // first project's rows in it, and its Save wrote them into the project then shown. Through the real store and the real modal, rendered as the app
 // renders (no act): a save reaches the store on the next render, as it does there.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -18,7 +19,7 @@ globalThis.document = { activeElement: null, addEventListener: () => {}, removeE
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-leave5435-"));
+const dir = mkTemp(path.join(cache, "gs-leave5435-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "all.bundle.mjs");
 writeFileSync(out, buildSync({ stdin: { contents: `export * from "./src/lib/store.jsx";${"\n"}export { default as Modal } from "./src/components/AttributeTableModal.jsx";${"\n"}export * from "./src/lib/leaveGuard.js";${"\n"}export { readyForFile } from "./src/lib/commitTyping.js";${"\n"}export * from "./src/lib/confirmDialog.js";${"\n"}export { default as PromptModal } from "./src/components/PromptModal.jsx";`, resolveDir: path.join(here, ".."), loader: "js" },

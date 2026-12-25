@@ -3,6 +3,7 @@
 // the entry's arguments and environment, stdio pipes) against the real host (electron/mcpHost.js) on a real pipe, in a throwaway folder: initialize
 // answered in a few seconds, a tool's UTF-8 text arrives byte for byte, a client that ends right after its last line is still answered; GeoStrix not
 // running (no endpoint, or a stale one) gets one plain MCP error per request, fast, and the bridge ends with its input. Windows only (PowerShell).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -27,7 +28,7 @@ async function coldStartSecs() {
   return (Date.now() - t) / 1000;
 }
 const limitSecs = (cold) => Math.max(8, 3 * cold + 4);
-const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "gx mcp ps ")); // a space in the path, as under 'Program Files'
+const tempDir = () => mkTemp(path.join(os.tmpdir(), "gx mcp ps ")); // a space in the path, as under 'Program Files'
 // the entry mcp-config gives (command, args, env), run as an AI app runs it
 function startBridge(userDataDir) {
   const t0 = Date.now();

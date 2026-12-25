@@ -1,10 +1,11 @@
 // TASKS.csv #5720 — a volume withheld on a surface's row and in its pane (mostly far from the logs, a body that misses its own samples, one hole
 // with no spacing, a shell closed at the search radius) left the app as a number: in the header of every mesh file, the version comparison and its
 // table, and the solids cut from it. The app's own writers are run here. Made-up boxes only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import * as THREE from "three";
@@ -15,7 +16,7 @@ import { surfaceCompareRows } from "../src/lib/tableExports.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 mkdirSync(path.join(root, "node_modules/.cache"), { recursive: true });
-const dir = mkdtempSync(path.join(root, "node_modules/.cache/withheld5720-"));
+const dir = mkTemp(path.join(root, "node_modules/.cache/withheld5720-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 const saved = [];
 globalThis.window = { ...(globalThis.window || {}), desktop: { saveFile: async (f) => { saved.push(f); return { ok: true, filePath: f.suggestedName }; } } };

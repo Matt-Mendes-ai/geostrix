@@ -1,6 +1,7 @@
 // TASKS.csv #3932 (Matt's decision, 2026-11-21) — AI apps that make changes, commit 1: the gate. Change tools (MCP annotations readOnlyHint: false) are always listed but refused in the
 // main process while 'Allow AI apps to make changes' is off; each app is asked about changes once more; 10 changes a minute; one change at a time across apps; the schema guard takes
 // true / false, a fixed list of words and a small { x, y } object. The tool list here is made up (the real change tools come in later commits); no project data at all.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -149,7 +150,7 @@ test("#3932 at most 10 changes a minute (reads keep their 60); one change at a t
 });
 
 // ---- the host on a real pipe
-function tempDir() { return fs.mkdtempSync(path.join(os.tmpdir(), "gx-mcp3932-")); }
+function tempDir() { return mkTemp(path.join(os.tmpdir(), "gx-mcp3932-")); }
 const hosts = []; // stopped at the end whatever happened, so a failing check cannot leave a pipe open (and the run hanging)
 test.after(() => { for (const h of hosts) { try { h.stop(); } catch { /* stopped */ } } });
 function makeHost(userDataDir, { answers = [], prefs = {} } = {}) {

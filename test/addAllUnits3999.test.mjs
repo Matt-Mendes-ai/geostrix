@@ -1,9 +1,10 @@
 // TASKS.csv #3999 — Strat. stack "Add all": the button beside "Add a unit…", the panel (three choices, what stays out in one line, the order, the over-16 cut-down), Undo after. The logic is
 // test/stackAddAll3999; this is the drawing and the wiring. Made-up data.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { addAllCandidates } from "../src/lib/stackAddAll.js";
@@ -12,7 +13,7 @@ import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TA
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-addall3999-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-addall3999-"));
 const out = path.join(dir, "addall.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "modules", "viewer", "AddAllUnits.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text);
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });

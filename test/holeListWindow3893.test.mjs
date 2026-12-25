@@ -1,7 +1,8 @@
 // TASKS.csv #3893 (Matt, 2026-11-17: the Holes list "give it a scroll bar within it") and #3892 ("make all titles in the side panel bold"). Made-up hole ids.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -32,7 +33,7 @@ test("windowRange: the rows in view plus the overscan, and the spacers that keep
 // HoleRowList rendered statically (bundled with esbuild, react left out) with 10,000 made-up holes: a bounded number of rows, in a labelled list box
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-holes3893-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-holes3893-"));
 const out = path.join(dir, "holes.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "modules", "viewer", "ViewerParts.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "three"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
 test.after(() => rmSync(dir, { recursive: true, force: true }));

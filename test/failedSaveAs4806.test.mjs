@@ -1,5 +1,6 @@
 // TASKS.csv #4806 (audit GS-168) — a Save As that could neither rename nor copy its finished temp file into place deleted that file for a
 // project named .geox.json or .json, then said the complete copy was there. The real save-file handler, over file operations that fail.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -27,7 +28,7 @@ function handler(chosen, copyError) {
 for (const name of ["a.geostrix.json", "b.geox.json", "c.json", "d.geostrix"]) {
   for (const copyError of ["ENOSPC", "EPERM"]) {
     test(`${name}, the copy fails with ${copyError}: the complete temp copy is there, where the message says`, async (t) => {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs4806-"));
+      const dir = mkTemp(path.join(os.tmpdir(), "gs4806-"));
       t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
       const r = await handler(path.join(dir, name), copyError)({ suggestedName: name, content: "{\"all\":1}", project: true });
       assert.equal(r.ok, false);

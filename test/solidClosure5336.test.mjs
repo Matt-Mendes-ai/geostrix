@@ -1,16 +1,17 @@
 // TASKS.csv #5336 — Solid tools offered no Combine between two imported closed solids: it read the saved `closure` flag, which an import does not
 // carry. The mesh is asked instead (once per mesh); a flag still counts, and an artificially closed shell stays its own case.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { resultClosure, surfaceClosure } from "../src/lib/solidChoices.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 mkdirSync(path.join(root, "node_modules/.cache"), { recursive: true });
-const dir = mkdtempSync(path.join(root, "node_modules/.cache/solid5336-"));
+const dir = mkTemp(path.join(root, "node_modules/.cache/solid5336-"));
 let React, renderToStaticMarkup, SolidToolsModal, OtherSolidOptions;
 
 test.before(async () => {

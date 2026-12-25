@@ -1,9 +1,10 @@
 // TASKS.csv #5720 — inside a solid whose own volume is withheld: a block estimate and a grade-tonnage table count its blocks as asked and say in one line
 // that the solid itself has no volume, and why (the file's header too); its undrilled zones are given as a share of it, never in m³. Made-up boxes only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build, stop } from "esbuild";
-import { mkdtempSync, mkdirSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -17,7 +18,7 @@ globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () 
 globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 const here = path.dirname(fileURLToPath(import.meta.url)), src = path.join(here, "..", "src"), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-inside5720-"));
+const dir = mkTemp(path.join(cache, "gs-inside5720-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const js = (p) => JSON.stringify(path.join(src, p).replace(/\\/g, "/"));
 await build({ stdin: { contents: `export { default as Tonnage } from ${js("components/GradeTonnageModal.jsx")}; export { default as Zones } from ${js("components/UndrilledZonesPane.jsx")}; import ${js("lib/undrilledZones.worker.js")};`, resolveDir: src, loader: "js" },

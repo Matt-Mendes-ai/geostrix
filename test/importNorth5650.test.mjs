@@ -1,9 +1,10 @@
 // TASKS.csv #5650 (usability review of v0.2.40) — the date and north choice were hidden with no azimuth column mapped, while Import
 // still waited for them. One rule, importHasAzimuths, says what shows, what blocks, what the commit converts and what the project keeps.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { importHasAzimuths } from "../src/lib/azimuthRef.js";
@@ -11,7 +12,7 @@ import { importHasAzimuths } from "../src/lib/azimuthRef.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-north5650-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-north5650-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
 const entry = path.join(dir, "entry.jsx"), out = path.join(dir, "modal.mjs");

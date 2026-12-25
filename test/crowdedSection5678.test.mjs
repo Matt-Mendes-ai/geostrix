@@ -1,8 +1,9 @@
 // TASKS.csv #5678 — the Report look of a crowded section: equal results are boxed along the line (not the leftmost holes), each column of boxes
 // stands over its own intervals, leaders do not cross, an end depth another hole runs through is left out. Made-up numbers.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -57,7 +58,7 @@ test("no leader crosses another, and none runs through another box", () => {
 test("an end depth another hole runs through is left out; a clear one is written", async (t) => {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-sr5678-"));
+  const dir = mkTemp(path.join(cache, "gs-sr5678-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "sr.bundle.mjs");
   writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "SectionReport.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

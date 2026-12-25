@@ -1,8 +1,9 @@
 // TASKS.csv #3100 — the BC samples downloaded on request: the zip reader, where a sample is, the conversions into a complete folder (or
 // none), Harry's real tables from a drillhole database, and the wiring (the download's hosts, the renderer's fallback and dialog)
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync, mkdirSync, writeFileSync, rmSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -39,7 +40,7 @@ test("the zip reader: stored and deflated entries, by name; a missing one is sai
 test("Perk-Rocky: the six MapInfo layers copied as delivered into a folder that appears complete, with where they came from", () => {
   const files = {}; for (const b of ss.PERK_LAYERS) for (const e of ["TAB", "MAP", "ID", "DAT"]) files[`Mapping/${b}.${e}`] = `${b}.${e} bytes`;
   files["PR_Total_Rocks_Nov_08_2024.xlsx"] = "not used";
-  const root = mkdtempSync(path.join(tmpdir(), "gx3100-"));
+  const root = mkTemp(path.join(tmpdir(), "gx3100-"));
   try {
     const r = ss.convertDownload("perk", makeZip(files), root, path.join(root, "_tmp"), { now: new Date("2026-11-12T00:00:00Z") });
     assert.equal(r.files.length, 24);
@@ -57,7 +58,7 @@ test("Perk-Rocky: the six MapInfo layers copied as delivered into a folder that 
 });
 
 test("where a sample is: bundled (its marker file), downloaded (its _source.json), else missing", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "gx3100-")), b = path.join(root, "b"), u = path.join(root, "u");
+  const root = mkTemp(path.join(tmpdir(), "gx3100-")), b = path.join(root, "b"), u = path.join(root, "u");
   try {
     mkdirSync(path.join(b, "silvertip"), { recursive: true }); writeFileSync(path.join(b, "silvertip", "collars.csv"), "x");
     mkdirSync(path.join(u, "harry_property"), { recursive: true }); writeFileSync(path.join(u, "harry_property", "collars.csv"), "x");
@@ -90,7 +91,7 @@ test("Silvertip: the acQuire tables to tidy CSVs (a tiny made-up report in the r
     [`${H}/SVT_2024_SAMPLES_SURFACE_SOILS.txt`]: tsv(["SAMPLEID", "NAD83_9N_BEST_X", "NAD83_9N_BEST_Y", "NAD83_9N_BEST_Z", "Cu_ppm_BESTEL"], [["SO1", "1", "2", "3", "12"]]),
     "Appendix E - Stream Seds Sample Locations and Analytical Results/SVT_2024_SAMPLES_SURFACE_STREAMS.csv": "SAMPLEID,NAD83_9N_BEST_X,NAD83_9N_BEST_Y,NAD83_9N_BEST_Z,Au_ppm_BESTEL\nST1,1,2,,0.01\n",
   };
-  const root = mkdtempSync(path.join(tmpdir(), "gx3100-"));
+  const root = mkTemp(path.join(tmpdir(), "gx3100-"));
   try {
     const r = ss.convertDownload("silvertip", makeZip(files), root, path.join(root, "_tmp"));
     assert.equal(r.files.length, 16);
@@ -105,7 +106,7 @@ test("Silvertip: the acQuire tables to tidy CSVs (a tiny made-up report in the r
 
 let sqlite = null; try { sqlite = require("node:sqlite"); } catch { /* Node < 22.5 */ }
 test("Harry: report 37584's collars, lithology and assays from the drillhole database (ore-grade assays first, '<' and '>' left blank)", { skip: !sqlite && "node:sqlite needs Node 22.5+" }, () => {
-  const root = mkdtempSync(path.join(tmpdir(), "gx3100-")), db = path.join(root, "ardh.gpkg");
+  const root = mkTemp(path.join(tmpdir(), "gx3100-")), db = path.join(root, "ardh.gpkg");
   try {
     const d = new sqlite.DatabaseSync(db);
     d.exec(`CREATE TABLE collar (hole_id INTEGER, hole_name TEXT, easting REAL, northing REAL, elevation REAL, azimuth REAL, dip REAL, length REAL, ar_number TEXT);

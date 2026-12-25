@@ -1,16 +1,17 @@
 // TASKS.csv #4073 — the shared step shell for pop-ups (components/StepDialog.jsx), #4071's georeferencer its first user: a step bar, ONE step on screen, Back / Cancel and the
 // one gold primary, a Help-card slot, a hint and an error. Rendered on the server (no click-through: the walk-through is the live check); source pins for what a render cannot show.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-stepdialog4073-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-stepdialog4073-"));
 const bundle = (entry, name) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", entry)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse"], logLevel: "silent" }).outputFiles[0].text); return pathToFileURL(out).href; };
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");

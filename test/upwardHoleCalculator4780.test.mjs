@@ -2,10 +2,11 @@
 // positive down) and then read every negative dip as the negative-down convention of a typed value, so it solved for a hole going DOWN:
 // 15.25° toward 315.23 instead of 44.77, and hole_dip_used was saved as +30. The dip now keeps its direction from the survey to the saved
 // pick, and a typed upward hole is said with the "Upward hole" box.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import React from "react";
@@ -15,7 +16,7 @@ import { staleCalculatorPicks } from "../src/lib/dataQC.js";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-calc4780-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-calc4780-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 // the real component; the store and the two dialog hooks (they need a DOM) stubbed
 const STUBS = {

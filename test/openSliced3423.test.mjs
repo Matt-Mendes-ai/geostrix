@@ -1,10 +1,11 @@
 // TASKS.csv #3423 (#2206 Phase 1) — through the real store (bundled with esbuild, rendered with react-test-renderer, a fake desktop bridge):
 // Open and the autosave recovery expand the column tables a slice at a time. Files of version 30 (the survey as columns), version 29
 // (survey rows) and before #555 (every table as rows) open with the same rows, clean, with undo working; tabs keep their rows.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -24,7 +25,7 @@ globalThis.window.desktop = {
 };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-open3423-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-open3423-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",
   external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

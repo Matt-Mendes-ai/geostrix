@@ -1,17 +1,18 @@
 // The Report's title block: it covers no result box and no leader on a crowded section, and it writes the whole data credit. Made-up holes.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { mkTemp } from "./helpers/mkTemp.mjs";
 import { SAMPLE_CREDITS } from "../src/lib/sampleCreditLines.js";
 import { overlaps } from "./helpers/sectionOverlaps.mjs";
 
 async function bundle(t) {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-block-"));
+  const dir = mkTemp(path.join(cache, "gs-block-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "sr.bundle.mjs"), resolveDir = path.join(here, "..", "src", "components");
   writeFileSync(out, buildSync({ stdin: { contents: 'export { default } from "./SectionReport.jsx";', resolveDir }, bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

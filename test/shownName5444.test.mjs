@@ -1,15 +1,16 @@
 // TASKS.csv #5444 — 'Draw section' was announced as 'Draw cross-section', 'Fit' as 'Zoom to the holes': voice control could not press a button
 // by the words on it. A button that shows words is named by them; a heading that says more leads the description.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-name5444-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-name5444-"));
 const out = path.join(dir, "info.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "HoverToolInfo.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"] }).outputFiles[0].text);
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });

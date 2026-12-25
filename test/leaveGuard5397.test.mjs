@@ -1,9 +1,10 @@
 // TASKS.csv #5397 — the data table's unsaved edits went without a word on Escape, the X, a click outside and closing the app. The real modal.
 // TASKS.csv #5399 — Ctrl+S while a number was still being typed saved the old number: a menu shortcut does not leave the box.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -21,7 +22,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (f) => readFileSync(path.join(here, "..", f), "utf8");
 const cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-leave5397-"));
+const dir = mkTemp(path.join(cache, "gs-leave5397-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const out = path.join(dir, "modal.bundle.mjs");
 writeFileSync(out, buildSync({ stdin: { contents: `export { default } from "./src/components/AttributeTableModal.jsx";${"\n"}export * from "./src/lib/leaveGuard.js";${"\n"}export { readyForFile } from "./src/lib/commitTyping.js";`, resolveDir: path.join(here, ".."), loader: "js" },

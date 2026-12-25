@@ -1,9 +1,10 @@
 // TASKS.csv #5335 — selecting a map frame crashed Layout in v0.2.31 to v0.2.34: ViewportControls had its own `frameChanged` (a boolean, #906), and #5286 called the
 // module's function of that name inside it. #5286's tests read the source; this one draws the real panel. The lint rule geostrix/no-call-of-value covers the class.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { Linter } from "eslint";
@@ -11,7 +12,7 @@ import { noCallOfValue } from "../eslint.config.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 mkdirSync(path.join(root, "node_modules/.cache"), { recursive: true });
-const dir = mkdtempSync(path.join(root, "node_modules/.cache/viewport5335-"));
+const dir = mkTemp(path.join(root, "node_modules/.cache/viewport5335-"));
 let React, renderToStaticMarkup, ViewportControls;
 
 test.before(async () => {

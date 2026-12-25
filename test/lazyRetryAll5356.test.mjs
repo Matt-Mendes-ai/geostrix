@@ -1,4 +1,5 @@
 // Every lazy component in the app says when its file could not be loaded and can be asked again: they all go through lib/lazyRetry.js
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -17,7 +18,7 @@ test("no component is made with React.lazy outside lazyRetry.js", () => {
 });
 
 test("retryLazy: error with Try again, every copy recovers, the adapter still applies, a dialog can be closed", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gsretry-")), out = path.join(dir, "m.mjs"), require = createRequire(import.meta.url);
+  const dir = mkTemp(path.join(os.tmpdir(), "gsretry-")), out = path.join(dir, "m.mjs"), require = createRequire(import.meta.url);
   fs.writeFileSync(out, buildSync({ entryPoints: [path.join(src, "lib/lazyRetry.js")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
     external: ["react", "react/jsx-runtime"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text
     .replace(/from "(react|react\/jsx-runtime)"/g, (_m, n) => `from ${JSON.stringify(pathToFileURL(require.resolve(n)).href)}`));

@@ -1,6 +1,7 @@
 // TASKS.csv #5319 — a project changed by another computer (OneDrive, a network drive) since it was opened or last saved was written over with no word. The main process now keeps the file's time,
 // size and hash, and a save over changed CONTENT is refused until the person chooses: save a copy, or overwrite. A file that was only re-stamped is not a change; our own saves, Save As and the
 // autosave are never asked about.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -16,7 +17,7 @@ const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // the real electron/main.js over a stubbed "electron": no Electron is started
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "gs5319-"));
+const root = mkTemp(path.join(os.tmpdir(), "gs5319-"));
 const handlers = {};
 let openPath = null, savePath = null;
 const any = () => new Proxy(function () {}, { get: (_t, k) => (k === "then" ? undefined : any()), apply: () => any(), construct: () => any() });
@@ -104,7 +105,7 @@ globalThis.window.desktop = {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test("the store asks: save a copy, overwrite, or cancel", { timeout: 30000 }, async (t) => {
-  const dir = fs.mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs5319-"));
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs5319-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "store.bundle.mjs");
   fs.writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
@@ -152,7 +153,7 @@ test("in 'File changed', Save a copy is the highlighted button and takes the fir
   const { buildSync } = await import("esbuild"), { pathToFileURL, fileURLToPath } = await import("node:url");
   const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
   const entry = fileURLToPath(new URL("../src/components/SaveRecoveredModal.jsx", import.meta.url));
-  const dir = fs.mkdtempSync(path.join(path.dirname(entry), "../../test/.tmp5319-"));
+  const dir = mkTemp(path.join(path.dirname(entry), "../../test/.tmp5319-"));
   try {
     const out = path.join(dir, "m.mjs");
     fs.writeFileSync(out, buildSync({ entryPoints: [entry], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text);

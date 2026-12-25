@@ -1,16 +1,17 @@
 // TASKS.csv #4073 (side 2's list) — the dialogs moved onto the shared StepDialog (components/StepDialog.jsx): each renders as steps with the one gold
 // primary, its explanations in the Help card, and the reachable set pinned: every setting and action the old dialog offered is still in its source.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-dialogs4073b-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-dialogs4073b-"));
 const bundle = (entry, name) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", entry)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse"], logLevel: "silent" }).outputFiles[0].text); return pathToFileURL(out).href; };
 // a dialog that reads the store, bundled WITH the store (two bundles would be two React contexts)
 const withStore = (entry, name) => {

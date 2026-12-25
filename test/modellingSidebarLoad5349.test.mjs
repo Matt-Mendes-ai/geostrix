@@ -1,4 +1,5 @@
 // TASKS.csv #5349 — the 3D Modelling sidebar loads on use: fetched at idle and as soon as the pointer or focus reaches the tab; a failed load says so and can be tried again
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -29,7 +30,7 @@ async function harness(dir) {
 }
 
 test("a failed load shows the error and Try again loads it", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5349-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5349-"));
   const { lazyRetry, React, create, act } = await harness(dir);
   let calls = 0;
   const Part = lazyRetry(async () => { if (++calls === 1) throw new Error("no file"); return { default: ({ name }) => React.createElement("p", null, name) }; });
@@ -47,7 +48,7 @@ test("a failed load shows the error and Try again loads it", async () => {
 });
 
 test("a browser keeps a failed import, so Try again asks for the file under a new address", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5349q-")), part = path.join(dir, "part.mjs");
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5349q-")), part = path.join(dir, "part.mjs");
   fs.writeFileSync(part, "export default function P() { return 'second try'; }\n");
   const url = pathToFileURL(part).href;
   let calls = 0;

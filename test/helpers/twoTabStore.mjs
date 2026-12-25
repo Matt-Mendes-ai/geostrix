@@ -1,6 +1,7 @@
 // The real store over react-test-renderer, for tests that switch project tabs (TASKS.csv #5487). `v.s` is the latest store value.
+import { mkTemp } from "./mkTemp.mjs"; // #5782
 import { afterEach } from "node:test";
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import React from "react";
@@ -25,7 +26,7 @@ export const until = async (get, what) => { for (const end = Date.now() + 15000;
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."), cache = path.join(root, "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-tabs5487-"));
+const dir = mkTemp(path.join(cache, "gs-tabs5487-"));
 let builds = 0;
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const stubs = { name: "assets", setup(b) {

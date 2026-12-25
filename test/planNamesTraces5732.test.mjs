@@ -1,8 +1,9 @@
 // TASKS.csv #5732 — a drill plan's name has a white box behind it: the box stood on the hole's own trace, so an inclined hole printed as a dot and
 // looked vertical, its results gone. A name's box covers no trace and no collar, its own or another's. Made-up holes only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -11,7 +12,7 @@ import { nameWidth } from "../src/lib/drillPlan.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-names5732-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-names5732-"));
 const out = path.join(dir, "dpe.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "DrillPlanElement.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx", ".jsx": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
 const M = await import(pathToFileURL(out).href);

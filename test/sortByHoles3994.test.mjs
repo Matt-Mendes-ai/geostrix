@@ -1,10 +1,11 @@
 // TASKS.csv #3994 (Matt, v0.2.6, Century) — Strat. stack: the run's order question has three answers (Use the holes' order / Run as it is / Cancel), and a "Sort by the holes" button above the stack
 // list shows the moves before it changes anything and has Undo. The ordering logic is test/holesOrder3994; this is the dialog, the wiring and the button. Made-up data.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { viewerWithSidebar } from "./helpers/viewerSource.mjs"; // TASKS.csv #5349
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { modellingPanesSource } from "./helpers/modellingPanesSource.mjs"; // TASKS.csv #4070 — the panes in their own files
@@ -30,7 +31,7 @@ test("#3994 askChoice: the value of the button clicked; Escape or no host answer
 
 // ConfirmHost rendered statically: three buttons in the order given, the primary one marked
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-sort3994-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-sort3994-"));
 const bundle = (entry, name) => { const out = path.join(dir, name); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", ...entry)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"], logLevel: "silent" }).outputFiles[0].text); return pathToFileURL(out).href; };
 const sortFile = bundle(["src", "modules", "viewer", "SortByHoles.jsx"], "sort.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });

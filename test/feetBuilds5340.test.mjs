@@ -1,5 +1,6 @@
 // TASKS.csv #5340 — in a project that is not in metres the holes are in the wrong place, so no model is built from them: every run refuses with the
 // reason. A metre project, a local grid with no CRS and a mine grid run as before. The real run code, with the stand-in context of #4107.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ import { desurveyHole } from "../src/lib/desurvey.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
-const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-feet5340-")), out = path.join(dir, "runs.mjs");
+const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-feet5340-")), out = path.join(dir, "runs.mjs");
 process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 // one bundle for the runs and the unit state they read
 const entry = ["viewer/modellingRuns", "viewer/faultRun", "viewer/mcpFaultRun", "viewer/veinLine", "viewer/intrusionRun", "viewer/mcpModelAction"].map((m) => `export * from "./src/modules/${m}.js";`).join("")

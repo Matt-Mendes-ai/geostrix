@@ -1,9 +1,10 @@
 // TASKS.csv #5215 B1 (usability phase 4) — the guided-learning frame and path 1, "first drilling project". A path is plain data (src/lib/learn/): steps whose
 // "done" is read from the project, the real action each step runs, its Help page and its manual tutorial. The bar (LearnBar.jsx) draws one step, lazily; nothing is eager.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { LEARN_PATHS, learnPath, pathForTask, learnStatus, needsSample } from "../src/lib/learn/paths.js";
@@ -17,7 +18,7 @@ import { readSrc, localeMissing } from "./helpers/stepSplit.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-learn5215-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-learn5215-"));
 const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
 writeFileSync(path.join(dir, "bar.entry.jsx"), `import LearnBar from ${abs("src/components/LearnBar.jsx")}; export { LearnBar };`);
 const out = path.join(dir, "bar.mjs");

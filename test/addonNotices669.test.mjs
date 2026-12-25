@@ -1,4 +1,5 @@
 // TASKS.csv #669 — Help > Licences reads an installed add-on's SOURCE.txt / THIRD-PARTY-LICENCES.txt / LICENSE
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -10,7 +11,7 @@ const { createAddonManager } = require("../electron/addons.js");
 const info = JSON.parse(fs.readFileSync(new URL("../addons/geoml/release.json", import.meta.url), "utf8"));
 
 function harness() {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "gs-notices-"));
+  const userData = mkTemp(path.join(os.tmpdir(), "gs-notices-"));
   const app = { isPackaged: true, getPath: () => userData, getVersion: () => "0.0.0" };
   const mgr = createAddonManager({ platform: "win32", app, net: {}, send: () => {} });
   const exe = path.join(userData, "addons", "geoml", info.version, info.exe);

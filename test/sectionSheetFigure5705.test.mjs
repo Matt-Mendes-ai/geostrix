@@ -1,8 +1,9 @@
 // TASKS.csv #5705 — the Cross-section sheet draws its section in the Report look: direction, ends, round scale filling the frame, key, boxes.
 // Made-up numbers.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -75,7 +76,7 @@ test("the largest round scale fills the frame: the whole line across, the height
 async function load(t) {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-ssf5705-"));
+  const dir = mkTemp(path.join(cache, "gs-ssf5705-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "sr.bundle.mjs");
   writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "SectionReport.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], logLevel: "silent" }).outputFiles[0].text);

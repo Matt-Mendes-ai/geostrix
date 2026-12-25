@@ -3,6 +3,7 @@
 // run must ADD its surfaces (a run that finishes and adds nothing is how the Faults pane's Build failed from v0.2.9 to v0.2.15, #4103, with every
 // unit test green). #4108: what it adds must be right: the shell and the halo hold the samples they were built from, the vein has the dip and the
 // true thickness built into the data. Synthetic data only (made-up hole ids).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -16,7 +17,7 @@ import { provenanceLines } from "../src/lib/meshExport.js"; import { paramRows }
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
-const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-runs4107-")), out = path.join(dir, "runs.mjs");
+const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-runs4107-")), out = path.join(dir, "runs.mjs");
 process.on("exit", () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 fs.writeFileSync(out, buildSync({ entryPoints: [path.join(root, "src/modules/viewer/modellingRuns.js")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
   external: ["react", "react-dom", "three"], loader: { ".js": "jsx", ".svg": "text", ".png": "dataurl", ".css": "empty" }, logLevel: "error" }).outputFiles[0].text);

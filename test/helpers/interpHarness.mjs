@@ -1,8 +1,9 @@
 // The real store, the Strat. stack pane's interpretation row, the 3D view's sync and the surfaces' Undo hook, in one esbuild bundle over react-test-renderer
 // (TASKS.csv #5321, #5322; after the data loss review's harness). `view` stands in for ViewerModule: the surfaces' state, their meshes and the last model.
+import { mkTemp } from "./mkTemp.mjs"; // #5782
 import { buildSync } from "esbuild";
 import { afterEach } from "node:test";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -24,7 +25,7 @@ afterEach(async () => { for (const unmount of [...mounted]) await unmount(); });
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".."), cache = path.join(root, "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
-const dir = mkdtempSync(path.join(cache, "gs-interp5322-")), out = path.join(dir, "b.mjs");
+const dir = mkTemp(path.join(cache, "gs-interp5322-")), out = path.join(dir, "b.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const q = (f) => JSON.stringify(path.join(root, "src", f).replace(/\\/g, "/"));
 writeFileSync(out, buildSync({ stdin: { contents: `export { StoreProvider, useStore } from ${q("lib/store.jsx")}; export { default as Bar } from ${q("modules/viewer/InterpretationBar.jsx")};

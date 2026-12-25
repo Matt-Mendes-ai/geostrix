@@ -7,10 +7,11 @@
 //   - the saved file is byte-identical ON and OFF: right after the open, and after edits through each setter form;
 //   - a custom layer edited through a descriptor copy keeps its Table; a spread copy keeps correct rows;
 //   - undo, and a tab switch away and back.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -36,7 +37,7 @@ globalThis.window.desktop = {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (p) => path.join(here, "..", "src", "lib", p).replace(/\\/g, "/");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-tables3424-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-tables3424-"));
 const entry = path.join(dir, "entry.jsx");
 writeFileSync(entry, [
   `export * from ${JSON.stringify(src("store.jsx"))};`,

@@ -1,5 +1,6 @@
 // TASKS.csv #666 — the add-on installer: a failed write is a plain error (not an uncaught exception blamed on the
 // checksum), and a disk without room for the zip + the unpacked add-on is refused before downloading.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -13,7 +14,7 @@ const { createAddonManager } = require("../electron/addons.js");
 
 const realPlatform = process.platform;
 function harness({ failWrite = false, freeBytes = 1e13, packaged = true } = {}) {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), "gs-addon-"));
+  const userData = mkTemp(path.join(os.tmpdir(), "gs-addon-"));
   const app = { isPackaged: packaged, getPath: () => userData, getVersion: () => "0.0.0" };
   const net = { request: () => {
     const req = new EventEmitter();

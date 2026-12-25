@@ -1,10 +1,11 @@
 // TASKS.csv #5216 (usability phase 5, slice 4) — one vocabulary for where a value came from: Default (the app's, until told otherwise), Suggested (computed from this project) and
 // Yours (typed or chosen). A tag only says where a value came from, never that it is right. First uses: the Model guide's route cards and the anomaly-threshold dialog.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
@@ -13,7 +14,7 @@ const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), "utf8")
 test("ValueSource draws one tag per state, in the three words, with the reason as a tooltip and no other behaviour", async () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-vs5216-"));
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-vs5216-"));
   try {
     const out = path.join(dir, "vs.mjs");
     buildSync({ entryPoints: [path.join(here, "..", "src", "components", "ValueSource.jsx")], outfile: out, bundle: true, format: "esm", platform: "node", loader: { ".jsx": "jsx" }, jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"], logLevel: "silent" });

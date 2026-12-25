@@ -1,4 +1,5 @@
 // TASKS.csv #350 — main-process outbound fetch guard (run: npm test).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -56,7 +57,7 @@ import os from "node:os";
 import path from "node:path";
 const { writeFileAtomic, backupBeforeOverwrite, quarantineUnreadable } = createRequire(import.meta.url)("../electron/fileSafety.js");
 test("#341 atomic write, .bak of the previous project, unreadable autosave kept aside", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs341-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs341-"));
   const proj = path.join(dir, "Harry.geostrix.json");
   await writeFileAtomic(proj, '{"v":1}', "utf8");
   assert.equal(await backupBeforeOverwrite(proj), `${proj}.bak`);
@@ -76,7 +77,7 @@ test("#341 atomic write, .bak of the previous project, unreadable autosave kept 
 
 test("#469 writeFileAtomic keeps the complete temp copy when the fallback copy fails, and cleans up a failed first write", async () => {
   const os = await import("node:os"); const fsx = await import("node:fs"); const pth = await import("node:path");
-  const dir = fsx.mkdtempSync(pth.join(os.tmpdir(), "gs469-"));
+  const dir = mkTemp(pth.join(os.tmpdir(), "gs469-"));
   const target = pth.join(dir, "p.geostrix.json");
   const real = fsx.promises;
   // rename refused (locked target) + copy fails half-way (writes a truncated target, then throws)

@@ -1,4 +1,5 @@
 // TASKS.csv #5343 — a section whose line's start moves (Length, Auto) keeps every line on the ground it was drawn on: a point's l is worked out again from its x, y.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -50,7 +51,7 @@ test("the store moves them when the section is recut, and the section window whe
 });
 
 test("Undo of a recut brings back the old line and its old l; unsaved lines, kept apart from Undo, are placed on whichever line the section has", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5343-")), out = path.join(dir, "s.mjs");
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5343-")), out = path.join(dir, "s.mjs");
   const require = createRequire(import.meta.url);
   fs.writeFileSync(out, buildSync({ entryPoints: [fileURLToPath(new URL("../src/lib/store.jsx", import.meta.url))], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic",
     external: ["react", "react-dom", "react/jsx-runtime", "lucide-react", "papaparse"], logLevel: "silent", loader: { ".json": "json" } }).outputFiles[0].text

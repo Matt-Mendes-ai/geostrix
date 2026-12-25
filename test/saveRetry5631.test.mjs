@@ -1,5 +1,6 @@
 // TASKS.csv #5631 (Codex recovery review R02) — a save that stopped half-way left the project cut short, and trying again copied that over the good
 // .bak: the previous version was lost. The real save handlers and backup over real files, with the failures injected.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -18,7 +19,7 @@ const cuts = { ...real, rename: async () => { throw fail("EBUSY"); }, copyFile: 
 const read = (f) => fs.readFileSync(f, "utf8");
 const asides = (f) => fs.readdirSync(path.dirname(f)).filter((n) => n.startsWith(`${path.basename(f)}.unreadable-`)).map((n) => read(path.join(path.dirname(f), n)));
 function project(t, name = "p.geostrix.json") {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs5631-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs5631-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const f = path.join(dir, name);
   fs.writeFileSync(f, A);

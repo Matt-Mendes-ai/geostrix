@@ -1,5 +1,6 @@
 // TASKS.csv #4092 — the first Linux CI run found AI App Access failing in a packaged app with "Cannot find module './mcpToolDefs.json'": the tool list was not inside app.asar. Two
 // guards: the package-content check every smoke test now runs (scripts/asar-contents.mjs), and a tool-list loader that also looks in resources/.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -13,7 +14,7 @@ const asar = require("@electron/asar");
 const { loadToolDefs } = require("../electron/mcpProtocol.js");
 
 function fixture({ asarFiles, resourceFiles = [], extra = [{ from: "electron/defs.json", to: "defs.json" }] }) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "gs-asar-4092-"));
+  const root = mkTemp(path.join(os.tmpdir(), "gs-asar-4092-"));
   const repo = path.join(root, "repo"), app = path.join(root, "app"), res = path.join(root, "resources");
   fs.mkdirSync(path.join(repo, "electron"), { recursive: true }); fs.mkdirSync(res, { recursive: true });
   fs.writeFileSync(path.join(repo, "package.json"), JSON.stringify({ build: { extraResources: extra } }));
@@ -52,7 +53,7 @@ test("the real electron/ folder and package.json: every file under electron/ is 
 });
 
 test("the tool list loads from beside the module, else from a resources/ copy, else says the first error", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-defs-4092-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gs-defs-4092-"));
   try {
     fs.writeFileSync(path.join(dir, "mcpToolDefs.json"), JSON.stringify([{ name: "from_resources" }]));
     const missing = () => { throw new Error("Cannot find module './mcpToolDefs.json'"); };

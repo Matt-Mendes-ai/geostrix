@@ -2,6 +2,7 @@
 // with the entry's environment, stdio pipes) against the real host on a real pipe. Every change tool is called with 'Allow AI apps to make changes' off (each refused before
 // the window, with what to do) and then on (each done through lib/mcpActions.js on a made-up project, with stand-in panes for the module tools and a 'yes' to the download
 // box; no network). Windows only (PowerShell), as test/mcpBridgePs3925.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -103,7 +104,7 @@ const CALLS = [ // each change tool with arguments its schema accepts
 
 test("#3932 through the PowerShell relay, as Claude Desktop starts it: every change tool refused with the switch off (the window never sees one), then each done with it on", { skip: !win32 && "PowerShell bridge: Windows only", timeout: CHILD_TEST_MS }, async () => {
   assert.deepEqual(CALLS.map((c) => c[0]).sort(), proto.TOOLS.filter(proto.isChangeTool).map((t) => t.name).sort(), "every change tool is called here");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gx mcp 3932 ")), s = project(), off = standInPanes(s), seen = [], asked = [];
+  const dir = mkTemp(path.join(os.tmpdir(), "gx mcp 3932 ")), s = project(), off = standInPanes(s), seen = [], asked = [];
   let host;
   const win = { isDestroyed: () => false, webContents: { send: (ch, msg) => {
     if (ch !== "mcp-request") return;

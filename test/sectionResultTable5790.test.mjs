@@ -1,7 +1,8 @@
 // TASKS.csv #5790 — the Report section's results as a table in place of the call-outs, in the section window and on a Layout sheet. Made-up numbers only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -12,7 +13,7 @@ import { sectionFigure } from "../src/lib/layoutSheets.js";
 async function bundle(t, file) {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-table5790-"));
+  const dir = mkTemp(path.join(cache, "gs-table5790-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "b.mjs"), resolveDir = path.join(here, "..", "src", "components");
   writeFileSync(out, buildSync({ stdin: { contents: `export { default } from "./${file}";`, resolveDir }, bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "error" }).outputFiles[0].text);

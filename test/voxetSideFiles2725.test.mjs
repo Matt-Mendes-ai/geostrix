@@ -1,5 +1,6 @@
 // TASKS.csv #2725 — the main process reads a GOCAD Voxet's side files only as named by a .vo it has itself read: bare names in the
 // .vo's own folder whose real path stays there (electron/voxetSideFiles.js, used by main.js fs-read-file).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ const require = createRequire(import.meta.url);
 const { propFileNames, bareName, voxetSidePaths, createVoxetSideRegistry, MAX_VO } = require("../electron/voxetSideFiles.js");
 
 const header = (...files) => ["GOCAD Voxet 1", "HEADER {", "name: m", "}", ...files.map((f, i) => `PROPERTY ${i + 1} p${i + 1}\r\nPROP_FILE ${i + 1} ${f}`), "END"].join("\r\n");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "s6-voxet-"));
+const tmp = mkTemp(path.join(os.tmpdir(), "s6-voxet-"));
 const vox = path.join(tmp, "vox"); fs.mkdirSync(vox); fs.mkdirSync(path.join(vox, "sub"));
 for (const f of ["rock_density@@", "model.vo", "sub/y.bin"]) fs.writeFileSync(path.join(vox, f), "x");
 fs.writeFileSync(path.join(tmp, "secret.txt"), "s");

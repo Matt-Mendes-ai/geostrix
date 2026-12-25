@@ -1,5 +1,6 @@
 // TASKS.csv #5710 — a short, deep cross-section was drawn as a thread: the figure's margins grow with its text and came out of a fixed width, and
 // Layout kept asking a narrow picture for larger text. Synthetic sections only, rendered with the window's own figures.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -24,7 +25,7 @@ let figures = null;
 async function load(t) {
   const cache = path.join(here, "..", "node_modules", ".cache");
   fs.mkdirSync(cache, { recursive: true });
-  const dir = fs.mkdtempSync(path.join(cache, "gs-tall5710-"));
+  const dir = mkTemp(path.join(cache, "gs-tall5710-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const win = src("components/SectionWindow.jsx"), entry = path.join(dir, "entry.jsx"), out = path.join(dir, "figures.mjs");
   fs.writeFileSync(entry, `export { SectionSVG } from "SECTION";\nexport { default as SectionReport } from ${JSON.stringify(src("components/SectionReport.jsx"))};\n`);

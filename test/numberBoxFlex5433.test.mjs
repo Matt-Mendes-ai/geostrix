@@ -1,14 +1,15 @@
 // TASKS.csv #5433 — the DC / IP panels' number boxes were about 70 px tall: a flex given in style went on the input, inside the wrapper's column.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-numflex5433-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-numflex5433-"));
 const out = path.join(dir, "num.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "NumberInput.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"] }).outputFiles[0].text);
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });

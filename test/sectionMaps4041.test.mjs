@@ -1,10 +1,11 @@
 // TASKS.csv #4041 (Matt, v0.2.9, Macpass: Macrostrat geology and other imported rasters / vectors on the cross-section and on its overview) —
 // the map layers along a section line: polygon units as spans, line crossings as ticks, a picture sampled as a strip (named by a legend), the
 // section's own choice of layers else the ones visible in Maps, the key's rows, the overview's pictures and the credits. Made-up units only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import React from "react";
@@ -69,7 +70,7 @@ test("#4041 which layers show, the key, the overview's pictures and the credits"
 });
 
 mkdirSync(new URL("../node_modules/.cache", import.meta.url), { recursive: true });
-const here = path.dirname(fileURLToPath(import.meta.url)), dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-maps4041-"));
+const here = path.dirname(fileURLToPath(import.meta.url)), dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-maps4041-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const bundled = (rel) => { const out = path.join(dir, "c.mjs"); writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", rel)], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"], logLevel: "silent" }).outputFiles[0].text); return pathToFileURL(out).href; };
 

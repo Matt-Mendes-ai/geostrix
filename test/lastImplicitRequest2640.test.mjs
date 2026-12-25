@@ -1,10 +1,11 @@
 // TASKS.csv #2640 (side 2's Stage 1) — the last GemPy request as sent, kept in the store for the session (store.lastImplicitRequest): the
 // record (lib/gempyInputs.js implicitRequestRecord), the store field (session only: not saved, not undone, null once another project shows),
 // and the wiring (modellingRuns before the GemPy call, not for the layer-cake; useModelling hands the setter to the run).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -50,7 +51,7 @@ globalThis.window.desktop = {
 };
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-req2640-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-req2640-"));
 const out = path.join(dir, "store.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "lib", "store.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform",
   external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

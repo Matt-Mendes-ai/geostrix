@@ -1,3 +1,4 @@
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -22,7 +23,7 @@ function handlers(chosen) {
   new Function(...Object.keys(stubs), code.replace(LIMIT, "const MAX_OPEN_BYTES = 10;"))(...Object.values(stubs));
   return out;
 }
-const scratch = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs4812-")); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return path.join(dir, "a.geostrix.json"); };
+const scratch = (t) => { const dir = mkTemp(path.join(os.tmpdir(), "gs4812-")); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return path.join(dir, "a.geostrix.json"); };
 const exact = "é".repeat(5), over = `${exact}a`; // 10 and 11 bytes; 5 and 6 characters
 
 test("one limit for saving and for both ways of opening", () => {

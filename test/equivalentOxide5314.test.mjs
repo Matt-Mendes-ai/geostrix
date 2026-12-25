@@ -1,9 +1,10 @@
 // TASKS.csv #5314 — Calculated element's metal equivalent priced U, V, W and Li per unit of METAL while the market quotes the oxide (Au 1 g/t + U 500 ppm:
 // 2.3714 g/t AuEq instead of 2.6172; Best intercepts was right). It now has Best intercepts' tick, on by default. SYNTHETIC grades and prices.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { equivalentFromInputs } from "../src/lib/equivalentElement.js";
@@ -41,7 +42,7 @@ test("#5314 lithium is per tonne of Li2CO3; the inputs kept with the element say
 test("#5314 the pane shows Best intercepts' tick beside an oxide metal, on unless unticked, the base included", async () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "eq5314-"));
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "eq5314-"));
   try {
     const out = path.join(dir, "b.mjs");
     writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "EquivalentBuilder.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"] }).outputFiles[0].contents);

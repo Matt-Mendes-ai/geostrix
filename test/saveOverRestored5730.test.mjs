@@ -1,6 +1,7 @@
 // TASKS.csv #5730 — after a restart "Save over it" opened Save As: the original's path was in no list of the paths the person had chosen.
 // The main process keeps its own note of them beside the recovery copy and takes them back when it reads that copy. Run on the real
 // electron/main.js, started twice over one userData folder.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ import path from "node:path";
 import Module, { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "gs5730-"));
+const root = mkTemp(path.join(os.tmpdir(), "gs5730-"));
 let handlers = {}, openPath = null;
 const any = () => new Proxy(function () {}, { get: (_t, k) => (k === "then" ? undefined : any()), apply: () => any(), construct: () => any() });
 const electron = () => ({

@@ -1,9 +1,10 @@
 // TASKS.csv #5215 B2 (usability phase 4) — path 2, "geological model", on WA lode gold: the Model guide's seven steps as a lesson, each step's real tool, its Help page (purpose,
 // when to use it, what it needs, what you get) and its manual tutorial, and a Block Diagram of a rock-layer stack (measured contacts filled, inferred between holes dashed and labelled).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { LEARN_PATHS, learnPath, pathForTask, learnStatus, needsSample } from "../src/lib/learn/paths.js";
@@ -21,7 +22,7 @@ const localeMissing = (keys) => ["es", "pt", "fr", "ar"].flatMap((l) => { const 
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-learn5215b-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-learn5215b-"));
 const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
 writeFileSync(path.join(dir, "e.entry.jsx"), `import LearnBar from ${abs("src/components/LearnBar.jsx")}; import { DIAGRAMS } from ${abs("src/help/diagrams/index.jsx")}; export { LearnBar, DIAGRAMS };`);
 const out = path.join(dir, "e.mjs");

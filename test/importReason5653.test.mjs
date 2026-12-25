@@ -1,16 +1,17 @@
 // TASKS.csv #5653 (usability review of v0.2.40) — with Easting unmapped, Options showed a ticked Columns step and a dead Import button. A step
 // with something missing has no tick, and the first reason stands beside Import on either step and takes you to the control.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(path.join(here, "..", p), "utf8").replace(/\r\n/g, "\n");
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-reason5653-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-reason5653-"));
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
 const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));
 const entry = path.join(dir, "entry.jsx"), out = path.join(dir, "modal.mjs");

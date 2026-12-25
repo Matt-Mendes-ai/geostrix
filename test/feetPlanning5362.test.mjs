@@ -1,5 +1,6 @@
 // TASKS.csv #5362 — a planned hole in a feet project: eastings in feet against elevations in metres, so a solved dip is wrong and could be drilled.
 // Aiming, the planner and everything read off a planned path wait for metres; typing, listing and exporting what was typed stay.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ import { build } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
-const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-feet5362-"));
+const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-feet5362-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const stubStore = { name: "stub-store", setup(b) {
   b.onResolve({ filter: /lib\/store\.jsx$/ }, () => ({ path: "store", namespace: "stub" }));

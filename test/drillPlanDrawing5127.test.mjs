@@ -1,9 +1,10 @@
 // TASKS.csv #5127-#5131 (Codex audit 39, GS-464 to GS-468) — the Layout drill plan drawing: a horizontal hole is not a point, a planned hole with lift / drift is
 // drawn and framed along its planned trace, a partly sampled intercept is ranked over its sampled metres, and the cut-off and the assayed status read the same
 // eligible rows as the intercepts. Synthetic holes and assays only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -14,7 +15,7 @@ import { colors } from "../src/lib/theme.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-plan5127-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-plan5127-"));
 const out = path.join(dir, "dpe.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "DrillPlanElement.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
 const { drillPlanDrawing, drillPlanGradeInput, drillPlanBiRule, default: DrillPlanElement } = await import(pathToFileURL(out).href);

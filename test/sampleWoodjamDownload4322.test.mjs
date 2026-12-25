@@ -1,9 +1,10 @@
 // TASKS.csv #4322 — Woodjam downloaded from the copy GeoStrix hosts (a GitHub release asset): its pinned SHA-256 is checked before anything is
 // unzipped, only the sample's own files are unpacked, and the folder appears complete (with _source.json) or not at all. Synthetic zips only:
 // the real copy lives on the release, never in the repository.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, existsSync, rmSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -48,7 +49,7 @@ test("the download: an asset of the sample-woodjam-1 release on the app's reposi
 });
 
 test("a matching file: the sample's files only, in a folder that appears complete, with where it came from", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "gx4322-"));
+  const root = mkTemp(path.join(tmpdir(), "gx4322-"));
   try {
     const files = { ...synthetic(), "../outside.txt": "never", "extra.exe": "never" };
     const buf = makeZip(files);
@@ -67,7 +68,7 @@ test("a matching file: the sample's files only, in a folder that appears complet
 });
 
 test("a file that is not the pinned one is refused before it is opened; a package missing a file leaves no folder", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "gx4322-"));
+  const root = mkTemp(path.join(tmpdir(), "gx4322-"));
   try {
     const buf = makeZip(synthetic());
     assert.throws(() => ss.convertDownload("woodjam", buf, root, path.join(root, "_tmp")), /checksum differs/);

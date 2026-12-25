@@ -1,5 +1,6 @@
 // TASKS.csv #3549 (QC links step 2, option D) — assays with no sample ids: two rows over one hole and interval are SUGGESTED as a duplicate pair by hole and depth and marked only for the pairs the user confirms
 // (the later row takes the sample type 'field duplicate' and the earlier row's sample id as its parent; ids are made when there are none). SYNTHETIC rows.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -40,7 +41,7 @@ test("wired: the Duplicates tab offers the review, the apply goes through setAss
 
 // the review component, rendered: nothing is ticked at first; ticking one and pressing Mark applies exactly that pair
 import { buildSync } from "esbuild";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import React from "react";
@@ -49,7 +50,7 @@ test("QcPairReview: nothing ticked at first, the button is off; ticking one pair
   globalThis.IS_REACT_ACT_ENVIRONMENT = true; globalThis.window = globalThis; globalThis.localStorage = { getItem: () => null, setItem: () => {} };
   const here = path.dirname(fileURLToPath(import.meta.url));
   mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-qcpair3549-"));
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-qcpair3549-"));
   try {
     const out = path.join(dir, "c.mjs");
     writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "QcPairReview.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

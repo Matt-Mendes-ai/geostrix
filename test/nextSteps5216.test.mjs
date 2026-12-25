@@ -2,11 +2,12 @@
 // action, with its evidence, what it assumes and what it cannot know; dismissible, and it changes with the project (import, Undo, a project switch).
 // Design note: Review data\Usability phase 5 5216\design-note.md (Matt's answers 2026-12-20: the dot, "Not now" in memory + "Don't suggest this" in preferences,
 // Estimate grade allowed last, start with S1 without "Save", terrain out, silence when nothing is pending).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { CHECKS, GROUPS, nextSteps as nextStepsAll, clearNextFacts, MODEL_LINE } from "../src/lib/startChecklistNext.js";
@@ -116,7 +117,7 @@ test("dismissed and switched-off checks are skipped, and counted as hidden", () 
 test("the Next row: one line with the evidence, the Tasks row's own button, Not now and a Why fold; nothing at all when nothing is pending; Hidden · Show when set aside", async () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-  const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-next5216-"));
+  const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-next5216-"));
   try {
     const out = path.join(dir, "next.mjs");
     const abs = (p) => JSON.stringify(path.join(here, "..", p).replace(/\\/g, "/"));

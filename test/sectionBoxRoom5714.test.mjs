@@ -1,8 +1,9 @@
 // TASKS.csv #5714 — at print size only one of six result boxes was placed on five holes, over a hole's name and three holes, and the block said
 // "5 more not boxed". Now the figure is given room for them, and what still has no box is listed in the title block. Made-up figures.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -15,7 +16,7 @@ const WANT = { five: [6, 0], twelve: [6, 6], deep: [5, 0], long: [8, 0] };
 async function bundle(t) {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
-  const dir = mkdtempSync(path.join(cache, "gs-br5714-"));
+  const dir = mkTemp(path.join(cache, "gs-br5714-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, "sr.bundle.mjs"), resolveDir = path.join(here, "..", "src", "components");
   writeFileSync(out, buildSync({ stdin: { contents: 'export { default } from "./SectionReport.jsx"; export { layoutStats, CAP } from "../lib/sectionReport.js";', resolveDir }, bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "jsx" }, logLevel: "silent" }).outputFiles[0].text);

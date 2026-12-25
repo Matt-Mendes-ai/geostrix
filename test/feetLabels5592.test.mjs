@@ -1,5 +1,6 @@
 // TASKS.csv #5592 — in a project in feet, distances across the ground that are typed or printed in feet were labelled metres ('Spacing m' with 300 typed
 // laid collars 300 ft apart, the plan sheet's 'Grid 1,000 m'). Each now says ft; a metric project reads as before. SYNTHETIC data only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -9,7 +10,7 @@ import { build } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
-const dir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "gs-feet5592-"));
+const dir = mkTemp(path.join(root, "node_modules", ".cache", "gs-feet5592-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const stubStore = { name: "stub-store", setup(b) {
   b.onResolve({ filter: /lib\/store\.jsx$/ }, () => ({ path: "store", namespace: "stub" }));

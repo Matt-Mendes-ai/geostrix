@@ -1,16 +1,17 @@
 // TASKS.csv #5220 — every label of every Help diagram stays inside its figure and off the other labels, in five languages (Arabic right to left) at
 // every text size. The layout is static arithmetic (figureText.js), so this renders the real diagrams and reads the drawing back; no browser is needed.
 // TASKS.csv #5223 — and no line of the drawing runs through a label (the figures still crossed are listed below; none may join them).
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-fig5220-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-fig5220-"));
 test.after(() => rmSync(dir, { recursive: true, force: true }));
 const src = (p) => JSON.stringify(path.join(here, "..", "src", p).replace(/\\/g, "/"));
 const out = path.join(dir, "figs.mjs");

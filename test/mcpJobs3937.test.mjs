@@ -1,6 +1,7 @@
 // TASKS.csv #3937 (found by side 2 building #3932) — a download can outlast an AI app's own request timeout. A change still running after asyncAfterMs is answered at once
 // ("started", a job id), the app checks on it with the read tool job_status, and an app that sent a progressToken is sent notifications/progress meanwhile. A change that is
 // quick is answered as before. No network here: the window, the box and the clock are stand-ins.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -141,7 +142,7 @@ test("#3937 progress: an app that sent a progressToken is told it is still worki
 });
 
 test("#3937 on a real pipe: the host answers 'started' at once, sends progress on the same connection, and job_status reads the host's list", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gx-mcp3937-"));
+  const dir = mkTemp(path.join(os.tmpdir(), "gx-mcp3937-"));
   const store = { mcp: undefined };
   let host; let release;
   const gate = new Promise((r) => { release = r; });

@@ -1,5 +1,6 @@
 // TASKS.csv #4643 / #4644 (audit GS-23, GS-24) — Save As onto a file another tab holds wrote over that project; a project named .geox.json
 // or .json had no .bak, and a backup that failed was passed over and the file written anyway.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,7 +15,7 @@ import { saveFailed } from "../src/lib/SaveRecoveredText.js";
 const { backupBeforeOverwrite } = createRequire(import.meta.url)("../electron/fileSafety.js");
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8").replace(/\r\n/g, "\n");
-const tmpDir = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "gs4643-")); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+const tmpDir = (t) => { const d = mkTemp(path.join(os.tmpdir(), "gs4643-")); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
 test("a project save says it is one and which files the other tabs hold; a refused path changes nothing", { timeout: 30000 }, async () => {
   reset();

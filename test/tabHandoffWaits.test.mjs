@@ -1,6 +1,7 @@
 // A file that belongs to another tab (.xyz, lidar, a .inv or UBC mesh and model) dropped with a collar table switched tabs at once: the collar
 // import window was left on the hidden 3D View, behind New Project, with nothing saying it waited. The hand-off now waits until the drop's last
 // import window is closed.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // the pipeline imports .jsx (the store), so it is bundled for Node
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gs-xyzwait-"));
+const dir = mkTemp(path.join(os.tmpdir(), "gs-xyzwait-"));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const stubs = { name: "assets", setup(b) {
   b.onResolve({ filter: /\?(url|raw|worker)$|\.(css|wasm|png|jpg)$/ }, (a) => ({ path: a.path, namespace: "stub" }));

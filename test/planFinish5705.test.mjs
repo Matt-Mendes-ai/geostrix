@@ -1,8 +1,9 @@
 // TASKS.csv #5705 — the framed plan map as approved: notes in the box, results along the traces, an inset for crowded drilling, section lines,
 // a collar and trace key, and names that never touch. Made-up holes and assays only.
+import { mkTemp } from "./helpers/mkTemp.mjs"; // #5782
 import test from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
@@ -11,7 +12,7 @@ import { sheetFrameRects } from "../src/lib/sheetFrame.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 mkdirSync(path.join(here, "..", "node_modules", ".cache"), { recursive: true });
-const dir = mkdtempSync(path.join(here, "..", "node_modules", ".cache", "gs-plan5705-"));
+const dir = mkTemp(path.join(here, "..", "node_modules", ".cache", "gs-plan5705-"));
 const out = path.join(dir, "dpe.bundle.mjs");
 writeFileSync(out, buildSync({ entryPoints: [path.join(here, "..", "src", "components", "DrillPlanElement.jsx")], bundle: true, write: false, format: "esm", platform: "node", jsx: "transform", external: ["react", "react-dom"], loader: { ".js": "js", ".jsx": "jsx" }, logLevel: "silent" }).outputFiles[0].text);
 const M = await import(pathToFileURL(out).href);
