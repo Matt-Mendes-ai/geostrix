@@ -47,8 +47,15 @@ export function collarMarkerVertex(src) {
 
 // marks a material as a collar marker's and gives it the shader; idempotent. A clone keeps the flag in userData (the layer batch clones
 // the marker's material, layerBatches.js) and calls this again.
-const onBeforeCompile = (sh) => { Object.assign(sh.uniforms, COLLAR_MARKER_UNIFORMS); sh.vertexShader = collarMarkerVertex(sh.vertexShader); };
-const cacheKey = () => "gs-collar-marker";
+// TASKS.csv #5706 — userData.ringed: the middle of the marker (the part facing the view) is paper, the rim its own colour
+export const ringedVertex = (src) => `varying float gsFace;\n${src.replace("#include <fog_vertex>", "#include <fog_vertex>\n  gsFace = dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz));") /* not project_vertex: collarMarkerVertex has replaced it */}`;
+export const ringedFragment = (src) => `varying float gsFace;\n${src.replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, vec3(dot(diffuse, vec3(0.333)) < 0.3 ? 1.0 : 0.01), smoothstep(0.7, 0.8, gsFace));\n#include <opaque_fragment>")}`;
+const onBeforeCompile = function (sh) {
+  Object.assign(sh.uniforms, COLLAR_MARKER_UNIFORMS);
+  sh.vertexShader = collarMarkerVertex(sh.vertexShader);
+  if (this?.userData?.ringed) { sh.vertexShader = ringedVertex(sh.vertexShader); sh.fragmentShader = ringedFragment(sh.fragmentShader); }
+};
+const cacheKey = function () { return this?.userData?.ringed ? "gs-collar-ring" : "gs-collar-marker"; };
 export function collarMarkerMaterial(material) {
   if (!material || material.onBeforeCompile === onBeforeCompile) return material;
   material.userData.collarMarker = true;
