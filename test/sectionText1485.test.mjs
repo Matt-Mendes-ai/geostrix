@@ -23,15 +23,15 @@ test("#1485 the section window answers a re-snapshot request, Layout replaces th
   assert.ok(s.includes("sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null"));
   const l = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.ok(l.includes("const replacing = pendingLayoutImages.filter((img) => img.replaceElementId && elements.some((el) => el.id === img.replaceElementId));"));
-  assert.ok(l.includes('tr("Re-snapshot with the text at print size")') && l.includes("sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextFactor(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ })") /* TASKS.csv #4612 — a sheet's strip goes with the retake */);
+  assert.ok(l.includes('tr("Re-snapshot with the text at print size")') && l.includes("sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextRequest(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ })") /* TASKS.csv #4612 — a sheet's strip goes with the retake */);
   const d = readFileSync(new URL("../src/lib/desktop.js", import.meta.url), "utf8");
   assert.ok(d.includes('const RESNAP_CHANNEL = "geox-section-resnap"'));
 });
 
-test("#1485 a re-snapshot keeps the element's plot scale and asks again (at most 3 rounds) while the text is off 7 pt", () => {
+test("#1485 a re-snapshot keeps the element's plot scale; #5710: it is asked for once", () => {
   const l = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.ok(l.includes("const w = denom && world ? sectionWidthForScale({ worldWidthAtCaptureM: world }, denom) : el.w;")); // #3022: not rounded, so a picked 1 : 5,000 stays 5,000
-  assert.ok(l.includes("Math.abs(pt - 7) > 0.7 && round < 3 && upd.sectionTabId"));
+  assert.ok(!l.includes("round < 3"), "#5710: a redrawn picture is not asked for again");
   const s = readFileSync(new URL("../src/components/SectionWindow.jsx", import.meta.url), "utf8");
   assert.ok(s.includes("resnapRound: round") && s.includes("round: m.round || 0"));
 });

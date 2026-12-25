@@ -1,6 +1,7 @@
 // TASKS.csv #961 — Layout's print-scale geometry, out of LayoutModule.jsx so it can be tested (review #918: every Layout
 // defect that review found sat in these unexported helpers). Page px are CSS px at 96 dpi; a captured viewport keeps
 // the frame size it was rendered at in capW / capH (#906), which every scale figure must read instead of w / h.
+import { sectionTextFactor, sectionTextRequest } from "./sectionTextSize.js"; // #5710
 import { t as tr } from "./i18n.js";
 import { mapUnitMetres } from "./metreUnits.js";
 // TASKS.csv #5334 — the ratio as printed: with the ground in feet, 1 : 5,000 of map units is 1 : 1,524 of the ground
@@ -242,10 +243,8 @@ export function sectionTextPt(el, { captionPt = 7, placedW = 700 } = {}) {
   if (!el || !(el.w > 0)) return null;
   return +((captionPt * el.w * (el.textFactor || 1)) / placedW).toFixed(1);
 }
-// the factor a new snapshot needs so its caption prints at captionPt at the element's width
-export function sectionTextFactor(el, { placedW = 700 } = {}) {
-  return el && el.w > 0 ? +(placedW / el.w).toFixed(3) : 1;
-}
+// the factor a new snapshot needs: lib/sectionTextSize.js (#5710: with an upper limit, and the same answer when asked again)
+export { sectionTextFactor, sectionTextRequest };
 
 // TASKS.csv #3874 (#3716 (6)) — a section picture's first placement and its scale list. A snapshot arrived 176 mm wide on a 432 mm sheet, right of the title, at no round scale, and the
 // scale list offered 1 : 2,500, which is larger than the page. -> the largest picture a round scale gives that fits the room: { n, w, h } (px), or null when no scale in the list fits
@@ -262,7 +261,8 @@ export const FIT_SCALES = [500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5
 // a section picture whose caption would print too small to read: the text factor to draw it again at 7 pt, else null
 export function readableTextFactor(el, minPt = 6) {
   const pt = isSectionImage(el) && el.sectionTabId && !el.keyDrawn && !el.barDrawn /* #5668: drawn for the printed width already */ ? sectionTextPt(el) : null;
-  return pt != null && pt < minPt ? sectionTextFactor(el) : null;
+  const factor = pt != null && pt < minPt ? sectionTextRequest(el) : null;
+  return factor > (el.textFactor || 1) * 1.05 ? factor : null; // #5710: at the limit, asking again gains nothing
 }
 // drawn again with bigger text the figure spans more metres: its scale steps down when needed to stay in the room it was fitted to (el.autoFit), only while the user has not resized it
 export function refitDrawnAgain(el, worldWidthAtCaptureM, aspect) {
