@@ -12805,9 +12805,9 @@
   "Cross-plots: Downhole logs against a log, Geochem › X–Y scatter against an assay.": "Graphiques croisés : Logs de sondage contre un log, Géochimie › Nuage X–Y contre un dosage.",
   "For a cross-plot against a log, use Downhole logs.": "Pour un graphique croisé contre un log, utilisez Logs de sondage.",
   "Added \"On holes: {name}\" — the model's value in {rows} cell crossing(s) along {holes} hole(s). Open a hole's strip log to compare it with the logs.{routes}": "« Sur les sondages : {name} » ajouté — la valeur du modèle dans {rows} traversée(s) de cellule le long de {holes} sondage(s). Ouvrez le log en bande d'un sondage pour la comparer aux journaux.{routes}",
-  "No magnetic survey yet: import one above.": "Pas encore de levé magnétique : importez-en un ci-dessus.",
-  "No gravity survey yet: import one above.": "Pas encore de levé gravimétrique : importez-en un ci-dessus.",
-  "No radiometric survey yet: import one above.": "Pas encore de levé radiométrique : importez-en un ci-dessus.",
+  "No magnetic survey yet.": "Pas encore de levé magnétique.",
+  "No gravity survey yet.": "Pas encore de levé gravimétrique.",
+  "No radiometric survey yet.": "Pas encore de levé radiométrique.",
   "Other surveys in the project ({n})": "Autres levés du projet ({n})",
   "Their method, rename and export are under Point survey.": "Leur méthode, leur renommage et leur export sont sous Levé de points.",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Advanced ribbon, Cell budget) and re-import.": " Moyenné par blocs de {rawTotal} à {coarseTotal} cellules ({fx}×{fy}×{fz} en une) pour tenir dans le budget de {effectiveMaxCells} cellules. Pour plus de détail, augmentez-le (ruban Avancé, Budget de cellules) et réimportez.",
@@ -17687,5 +17687,9 @@
   "Cut-off to add": "Teneur de coupure à ajouter",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Avec un seul élément affiché, les fortes teneurs sont dessinées plus larges que les tubes de lithologie. Pas en dessin léger.",
   "Wider high grades": "Fortes teneurs plus larges",
-  "width = grade": "la largeur indique la teneur"
+  "width = grade": "la largeur indique la teneur",
+  "All figures": "Toutes les valeurs",
+  "X–Y scatter": "Nuage X–Y",
+  "skewed: cap?": "asymétrique : écrêter ?",
+  "Add survey": "Ajouter un levé"
 }

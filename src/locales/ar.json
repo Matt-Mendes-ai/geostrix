@@ -12805,9 +12805,9 @@
   "Cross-plots: Downhole logs against a log, Geochem › X–Y scatter against an assay.": "المخططات المتقاطعة: سجلات الثقب مقابل سجل، الجيوكيمياء › مبعثر X–Y مقابل تحليل.",
   "For a cross-plot against a log, use Downhole logs.": "للمخطط المتقاطع مقابل سجل، استخدم سجلات الثقب.",
   "Added \"On holes: {name}\" — the model's value in {rows} cell crossing(s) along {holes} hole(s). Open a hole's strip log to compare it with the logs.{routes}": "أُضيف «على الثقوب: {name}» — قيمة النموذج في {rows} عبور خلية على طول {holes} ثقب. افتح سجل الشريط لثقب لمقارنتها بالسجلات.{routes}",
-  "No magnetic survey yet: import one above.": "لا يوجد مسح مغناطيسي بعد: استورد واحداً أعلاه.",
-  "No gravity survey yet: import one above.": "لا يوجد مسح جاذبية بعد: استورد واحداً أعلاه.",
-  "No radiometric survey yet: import one above.": "لا يوجد مسح إشعاعي بعد: استورد واحداً أعلاه.",
+  "No magnetic survey yet.": "لا يوجد مسح مغناطيسي بعد.",
+  "No gravity survey yet.": "لا يوجد مسح جاذبية بعد.",
+  "No radiometric survey yet.": "لا يوجد مسح إشعاعي بعد.",
   "Other surveys in the project ({n})": "مسوحات أخرى في المشروع ({n})",
   "Their method, rename and export are under Point survey.": "طريقتها وإعادة تسميتها وتصديرها تحت مسح النقاط.",
   " Block-averaged from {rawTotal} to {coarseTotal} cells ({fx}×{fy}×{fz} into one) to fit the {effectiveMaxCells}-cell budget. For finer detail, raise it (Advanced ribbon, Cell budget) and re-import.": " خُفضت بمتوسط الكتل من {rawTotal} إلى {coarseTotal} خلية ({fx}×{fy}×{fz} في واحدة) لتناسب ميزانية {effectiveMaxCells} خلية. لتفاصيل أدق، ارفعها (شريط متقدم، حد الخلايا) وأعد الاستيراد.",
@@ -17687,5 +17687,9 @@
   "Cut-off to add": "حد القطع المراد إضافته",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "عند إظهار عنصر واحد، تُرسم العيارات العالية أعرض من أنابيب أنواع الصخور. ليس في الرسم الخفيف.",
   "Wider high grades": "تعريض العيارات العالية",
-  "width = grade": "العرض يدل على العيار"
+  "width = grade": "العرض يدل على العيار",
+  "All figures": "كل الأرقام",
+  "X–Y scatter": "انتشار X–Y",
+  "skewed: cap?": "ملتوٍ: حد أقصى؟",
+  "Add survey": "إضافة مسح"
 }

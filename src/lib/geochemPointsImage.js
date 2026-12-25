@@ -9,18 +9,19 @@ export function drawPoints(ctx, { xs, ys, ci, palette }, k = 2) {
   ctx.lineWidth = 0.5 * k; ctx.strokeStyle = "#ffffff";
   let last = -1;
   for (let i = 0; i < xs.length; i++) {
-    if (ci[i] !== last) { ctx.fillStyle = palette[ci[i]]; last = ci[i]; }
+    const colour = palette[ci[i]], open = colour[0] === "o"; // #5706: "o" + colour is an open ring (below detection)
+    if (ci[i] !== last) { ctx.fillStyle = open ? "#ffffff" : colour; ctx.strokeStyle = open ? colour.slice(1) : "#ffffff"; ctx.lineWidth = (open ? 1.4 : 0.5) * k; last = ci[i]; }
     ctx.beginPath(); ctx.arc(xs[i] * k, ys[i] * k, 3 * k, 0, Math.PI * 2);
-    ctx.globalAlpha = 0.75; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    ctx.globalAlpha = open ? 1 : 0.75; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
   }
 }
 
 // The plot's points (with their colour function) as the typed arrays the worker takes.
-export function packPoints(ordered, colorBy) {
+export function packPoints(ordered, colorBy, hollow = null) {
   const n = ordered.length, xs = new Float32Array(n), ys = new Float32Array(n), ci = new Uint32Array(n), palette = [], index = new Map();
   for (let i = 0; i < n; i++) {
     const q = ordered[i]; xs[i] = q.cx; ys[i] = q.cy;
-    const c = colorBy(q.p.sample);
+    const c = hollow?.(q.p.sample) ? `o${colorBy(q.p.sample)}` : colorBy(q.p.sample);
     let k = index.get(c);
     if (k === undefined) { k = palette.length; palette.push(c); index.set(c, k); }
     ci[i] = k;
