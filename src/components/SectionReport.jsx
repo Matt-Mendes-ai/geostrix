@@ -450,7 +450,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const H = sheet ? sheet.h : Math.max(dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0), home.y + form.h + 8);
   const clip = `sectionReport${uid}`;
   // #5705 — what has no box or label on a sheet is said on the drawing
-  const leftOut = sheet ? [bars.length > shown.length && `${bars.length - shown.length} more intercept(s) not boxed`, unwritten > 0 && `${unwritten} label(s) not written`].filter(Boolean).join(" · ") : "";
+  const leftOut = sheet ? [bars.length > shown.length && `${bars.length - shown.length} more ${bars.length - shown.length === 1 ? "intercept" : "intercepts"} not boxed`, unwritten > 0 && `${unwritten} ${unwritten === 1 ? "label" : "labels"} not written`].filter(Boolean).join(" · ") : "";
 
   const keyMark = (kind, x, y, color) => {
     const line = (stroke, width, dash) => <line x1={x} y1={y - fs(4)} x2={x + fs(24)} y2={y - fs(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;

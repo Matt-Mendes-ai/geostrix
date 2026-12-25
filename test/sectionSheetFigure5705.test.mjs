@@ -112,7 +112,7 @@ test("intercepts with no room for a box are counted on the drawing", async (t) =
   const svg = draw(sd, "grade", 260, 190);
   const shown = (svg.match(/data-result-box/g) || []).length;
   assert.ok(shown < 6);
-  assert.match(svg, new RegExp(`${6 - shown} more intercept\\(s\\) not boxed`));
+  assert.match(svg, new RegExp(`${6 - shown} more intercepts? not boxed`));
 });
 
 const names = (svg) => [...svg.matchAll(/<text transform="rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)"[^>]*font-weight="700"[^>]*>([^<]+)<\/text>/g)].map((m) => ({ ang: +m[1], x: +m[2], y: +m[3], id: m[4] }));
@@ -133,7 +133,7 @@ test("a crowded section: names upright inside the frame and apart; where they do
   const svg = draw(crowd(70), "grade", 500, 600), written = names(svg);
   assert.ok(written.length < 70 && written.length > 20);
   assert.ok(written.some((v) => v.id === "Z-169"), "the best intercept's hole keeps its name");
-  assert.ok(Number(svg.match(/(\d+) label\(s\) not written/)[1]) >= 70 - written.length);
+  assert.ok(Number(svg.match(/(\d+) labels? not written/)[1]) >= 70 - written.length);
 });
 
 test("colouring by grade when the section shows no assays: the chosen element, its key in the units the boxes use", async () => {
@@ -161,7 +161,7 @@ test("a new sheet draws the section itself: the frame's size, a round scale, tur
   assert.ok(Math.abs(n - Math.round(n)) < 1e-6 && PRESETS.includes(Math.round(n)));
   assert.deepEqual(key.items.map((k) => k[0]), pic.legendItems.map((k) => k[0]));
   assert.ok(!key.items.some((k) => k[0] === "Assumed path"), "said in words, below");
-  assert.equal(sectionFactsText(elements), "Looking N (0°)\nno vertical exaggeration\nholes within ±25 m\n1 hole(s) with an assumed path");
+  assert.equal(sectionFactsText(elements), "Looking N (0°)\nno vertical exaggeration\nholes within ±25 m\n1 hole with an assumed path");
   const texts = elements.filter((e) => e.type === "text").map((e) => e.text).join("\n");
   assert.match(texts, /Cross-section at Z-1/); assert.doesNotMatch(texts, /Section through/);
 });

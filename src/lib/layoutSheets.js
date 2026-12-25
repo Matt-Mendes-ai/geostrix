@@ -191,7 +191,7 @@ export function sectionFactsText(els) {
   if (pic.figure) {
     const { section, holes } = pic.sheetData, guessed = holes.filter((h) => h.assumed?.length).length;
     if (section.corridor) lines.push(`holes within ±${Math.round(section.corridor * (section.unitM || 1))} m`);
-    if (guessed) lines.push(`${guessed} hole(s) with an assumed path`);
+    if (guessed) lines.push(`${guessed} ${guessed === 1 ? "hole" : "holes"} with an assumed path`);
   }
   return lines.join("\n");
 }

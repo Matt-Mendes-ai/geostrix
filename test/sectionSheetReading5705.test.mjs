@@ -113,7 +113,7 @@ test("no leader runs through a box, a name or a depth; a box that cannot stand s
       for (const n of names) { assert.ok(!through(b.lead, n), `${w}x${h}: leader ${i} through a name ${JSON.stringify(n)}`); assert.ok(!meets(b, n), `${w}x${h}: box on a name`); }
     }
     const rows = sd.results.rows.length;
-    if (boxes.length < rows) assert.match(svg, new RegExp(`${rows - boxes.length} more intercept\\(s\\) not boxed`));
+    if (boxes.length < rows) assert.match(svg, new RegExp(`${rows - boxes.length} more intercepts? not boxed`));
   }
 });
 
