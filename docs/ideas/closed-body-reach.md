@@ -211,3 +211,159 @@ long runs of other codes right under a thin layer outvotes it everywhere but at 
 a halo. The volume was withheld before because most of it was far from the logs, and the limit must not change that: the far-from-logs rule
 reads the envelope the search drew, before the limit, so no halo goes from withheld to printed. (wa_gold CLAY for comparison: 1,697 logged
 m times the spacing squared is 1.33 million m3, the clipped halo 1.40 million, the unclipped 3.07 million.)
+
+# Between the holes (TASKS.csv #5721)
+
+Status: run 2026-12-24, results at the end: the rule fails on the real layouts, and today's limit is the best of those tried. The method and marks
+were written before the first run. A study only: nothing of it is in the app, and the choice is Matt's.
+
+## The finding
+
+The limit is 0.75 of S, the median distance from a hole to its nearest neighbour. On lines 100 m apart with a hole every 50 m, S is 50 m
+and the limit 37.5 m, so a strip 25 m wide half-way between two lines is cut out of a body that both lines logged. On fences 200 m apart
+with a hole every 25 m the body becomes a set of slabs.
+
+## The rule on trial (B)
+
+At each level of the grid, the points where the holes cross that level are joined in triangles (Delaunay). A node is kept where a corner
+hole logged inside the unit at that level has at least a quarter of the weight in the node's triangle (barycentric), **or** where today's
+limit keeps it. A triangle with three inside corners is so kept whole, whatever its shape, and one with an outside corner is kept up to
+three quarters of the way to it, which is what 0.75 S means on an even grid. Past the holes nothing changes: 0.75 S, as today. Like
+today's limit it only removes what the search drew; it adds nothing.
+
+## Method (`scripts/studies/closed-body-reach.mjs --between real` and `--between patterns`, seeded)
+
+- **The bundled samples' layouts**: the same 172 bodies, the same split. Nothing is fitted this time (one rule, no candidates), so both
+  halves judge it.
+- **Made-up patterns**, vertical holes on flat ground, W the wider spacing: lines 100 x 50 m, lines 160 x 40 m, fences 200 x 25 m, a
+  cluster (a 100 m square grid with 49 holes 10 m apart in it), a single row 50 m apart. Bodies as before, sized in W, not in S: a body
+  worth drilling at 200 m fences is wider than 25 m. Six of each shape. A body counts when at least 5 holes cut it (3 on the row).
+- **A dipping body**: a slab half a W thick, 3 W along strike and down dip, at 30, 45 and 60 degrees, on the 100 x 50 lines and on a 100 m
+  square grid, across and along the lines.
+
+"Today" is the app since the limit (K75). Measured as before, and with the **number of pieces** (every body has one) and the worst body
+each way: the largest and the smallest ratio of volume to the truth.
+
+## Marks
+
+The marks a to f above, with today in the place of R0, for each route:
+
+- on the made-up patterns, all bodies together: a to e; and f on each pattern (no pattern worse by more than 0.05);
+- on the samples' layouts, fit and held out apart: a, b, d, e, f, and for c no fewer bodies within 0.7 to 1.3 than today (drilling near an
+  even grid should hardly change).
+
+Two more, since the rule can only add to today's body: the largest ratio of any body is at most 1.25 times today's largest on the same
+set, and the median number of pieces is not above today's.
+
+## Second round (written 2026-12-24, after a first look and before its run)
+
+The first run was stopped with the made-up patterns done and 108 of the samples' 172 bodies. B fails there: on uneven drilling a long
+triangle with one inside corner is kept three quarters of the way to a hole that may be hundreds of metres off, and the volumes grow away
+from the truth on both halves. Two narrower rules join it:
+
+| Name | Between the holes a node is kept where |
+|---|---|
+| B | an inside corner has a quarter of the weight or more |
+| B50 | the inside corners together have half of the weight or more (the half-way line between inside and outside holes) |
+| B3 | all three corners are inside |
+
+- **Choice:** on the fit layouts, among the rules that pass the marks there, the smallest median |ln ratio| on the made-up patterns.
+  Only that one is judged on the held-out layouts. The first look had shown B, not the other two, on 54 held-out bodies.
+- **Mark a on the patterns is dropped.** On the 160 x 40 lines and the 200 x 25 fences the search itself does not reach the next line (0.56
+  and 0.29 of the truth before any limit), so a rule that only removes cannot pass it. It was a mark of the search, not of the rule.
+- **A denser cluster is added**, 81 holes 10 m apart among 49 at 100 m: in the first cluster the wide holes were the larger half, S stayed
+  100 m and nothing was tested.
+
+**Third look (added after the second run).** The samples' bodies are sized to the short spacing S and the patterns' bodies to the wide one W,
+and that alone could decide the result. So the three line patterns were run again with bodies sized to the short spacing (3 holes or more).
+
+## Results (run 2026-12-24)
+
+346 bodies: the samples' 172, 120 on the patterns, 54 small ones on the lines. Halo route; the unit-body route gives the same picture and
+the same passes and fails, except that B also passes mark f on the small bodies there. Volume over truth.
+
+**Lines help, real drilling is harmed.** "Too small" is under 0.7 of the truth, "too large" over 1.3.
+
+| Set | | median | smallest, largest | too small | right | too large |
+|---|---|---|---|---|---|---|
+| The samples' layouts (172) | search alone | 1.50 | 0.04, 5.03 | 9 % | 30 % | 61 % |
+| | **today** | **1.01** | 0.04, 2.08 | 15 % | **68 %** | 17 % |
+| | B | 1.08 | 0.04, 2.86 | 12 % | 55 % | 33 % |
+| | B50 | 1.05 | 0.04, 2.68 | 13 % | 58 % | 29 % |
+| | B3 | 1.01 | 0.04, 2.08 | 15 % | 68 % | 17 % |
+| Lines, wide bodies (54) | search alone | 0.56 | 0.26, 1.11 | 69 % | 31 % | 0 % |
+| | **today** | **0.33** | 0.15, 0.76 | 94 % | **6 %** | 0 % |
+| | B | 0.56 | 0.26, 1.09 | 69 % | 31 % | 0 % |
+| | B50 | 0.55 | 0.26, 1.07 | 69 % | 31 % | 0 % |
+| | B3 | 0.40 | 0.16, 0.86 | 81 % | 19 % | 0 % |
+| Lines, small bodies (54) | search alone | 1.04 | 0.07, 1.90 | 30 % | 37 % | 33 % |
+| | **today** | **0.63** | 0.05, 1.11 | 57 % | **43 %** | 0 % |
+| | B | 1.02 | 0.07, 1.90 | 30 % | 37 % | 33 % |
+| | B50 | 0.99 | 0.07, 1.86 | 31 % | 39 % | 30 % |
+| | B3 | 0.63 | 0.05, 1.11 | 56 % | 44 % | 0 % |
+
+By pattern, medians, with the number of pieces:
+
+| Drilling | search alone | today | B | B50 | B3 |
+|---|---|---|---|---|---|
+| lines 100 x 50 | 0.98, 1 | 0.67, 3 | 0.95, 1 | 0.91, 1 | 0.71, 1 |
+| lines 160 x 40 | 0.56, 3 | 0.33, 3 | 0.56, 3 | 0.55, 3 | 0.40, 3 |
+| fences 200 x 25 | 0.28, 3 | 0.17, 2.5 | 0.28, 3 | 0.28, 3 | 0.20, 2.5 |
+| cluster | 1.08, 1 | 1.08, 1 | 1.08, 1 | 1.08, 1 | 1.08, 1 |
+| cluster, most of the holes | 0.35, 5 | 0.24, 5 | 0.35, 5 | 0.35, 5 | 0.27, 5 |
+| single row 50 | 1.42, 1 | 0.84, 1 | 0.84, 1 | 0.84, 1 | 0.84, 1 |
+| dipping slab, lines 100 x 50 | 0.96, 1.5 | 0.65, 3 | 0.95, 1.5 | 0.92, 1.5 | 0.69, 2 |
+| dipping slab, square 100 | 0.95, 2 | 0.95, 2 | 0.95, 2 | 0.95, 2 | 0.95, 2 |
+| small bodies, lines 100 x 50 | 0.87, 1 | 0.61, 2 | 0.85, 1 | 0.80, 1 | 0.61, 1.5 |
+| small bodies, lines 160 x 40 | 1.17, 1 | 0.70, 1 | 1.17, 1 | 1.06, 1 | 0.70, 1 |
+| small bodies, fences 200 x 25 | 1.07, 1 | 0.64, 1 | 1.07, 1 | 1.05, 1 | 0.64, 1 |
+
+**Marks.** On the fit layouts B and B50 fail (fewer bodies near the truth than today; `geomet` and `wa_uranium` worse; the largest body
+1.5 and 1.4 times today's). B3 alone passes there, so it alone was judged on the held-out layouts, where it passes by both routes. It
+passes by changing next to nothing: every median on the samples' layouts is today's within 0.01. On the patterns all three pass; on the
+small bodies only B3 does. For the record, B and B50 fail on the held-out layouts too (`qc_rouyn_noranda`, `wa_wallaby`, `yk_macpass`).
+Worst case, `wa_uranium`: today's median 1.44, B 1.87, B50 1.83.
+
+**Why.** Today's limit is short on lines and right on real drilling for one reason: the search draws too much on real layouts (1.50) and
+the limit's shortness takes it off. A rule that spares the ground between holes gives back the part that belongs and the part that does
+not; the holes alone do not say which. Real layouts are not told from lines by the ratio of the triangles' size to S either: 1.1 to 2.3 on
+the samples (0.6 on `wa_wallaby`), 1.4 to 2.8 on the three line patterns.
+
+### Limits
+
+- Made-up bodies, logged without noise, compact or slab shaped. On the samples they are sized to S; a unit that really runs from line to
+  line is better described by the wide bodies on the lines.
+- The patterns are perfectly regular; real lines are not.
+- Vertical holes on the patterns. No geology trend.
+- B50 and B3, the denser cluster and the small bodies were added after a first look at B, as said above.
+
+## The other cases, not built and not tested
+
+**a) The spacing the search uses.** On the 160 x 40 lines and the 200 x 25 fences the body is in slabs before any limit: the search is 1.2 S,
+48 and 30 m, and the middle of the gap is 80 and 100 m from a hole. No rule about the limit can mend that. A spacing taken from the size of
+the triangles (half the drilled ground has wider ones) would be about 80 and 71 m, a search of 96 and 85 m: enough for the first, not for
+the second. On the samples it would lengthen the search 1.1 to 2.3 times on all but `wa_wallaby`, and there the search
+alone already makes the middle body half as large again as the truth. It would change the default volume of nearly every body and needs a study of its own, search and
+limit together.
+
+**b) Past the holes, and clusters.** With 81 holes 10 m apart among 49 at 100 m, S is 10 m for the whole project: the search is 12 m, the limit
+7.5 m, and the body is a quarter of the truth in five pieces. The rule brings it to 0.35, which is all the search draws. The cause is one
+spacing for the whole project. A spacing per hole (from its own triangles, or its few nearest neighbours) would let the 100 m holes reach
+as far as they should. Its danger is the one that failed B: a lone step-out hole has a wide spacing of its own, and would reach far into
+undrilled ground. It needs an upper bound and marks of its own.
+
+**Dipping units.** The triangles are drawn level by level, so a dipping body is judged by where the holes cross that level, not by which holes
+cut the same bed. On a slab 50 m thick at 30 to 60 degrees that did no harm: the rule did as well as on upright bodies (0.65 to 0.92 or
+0.95 on lines, three pieces to one or two). For a bed thinner than its drop from one line to the next (100 m at 45 degrees) the holes of
+two lines are seldom inside at the same level, so the rule would do little and the bed stays in strips. That was not tested. Triangles in
+the plane of the geology trend, where one is set, would be the way; without a trend such a unit belongs in Veins / dykes.
+
+## For Matt to decide
+
+1. **Keep today's limit (recommended).** On the real layouts it is the best of the four, and B and B50 would give nearly twice as many
+   oversized bodies.
+2. **B3 as well.** Harmless on every set here, but the gain on lines is small (0.67 to 0.71 at 100 x 50, 0.33 to 0.40 at 160 x 40).
+3. **On evenly drilled lines, say so instead.** "Limit reach" can already be turned off, and on lines that gives the same body as B. A line of
+   advice where the limit cuts ground between holes that are all inside the unit (B3's nodes) would tell the user when to think of it.
+   How often it would fire on real layouts has not been measured.
+4. **Study a) and b) together**, as one question: which spacing, per hole or per project, for the search and the limit.
