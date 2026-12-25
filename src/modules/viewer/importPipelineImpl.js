@@ -626,7 +626,7 @@ export function makeImportPipeline(ctx, h) {
         const patched = (l) => Object.defineProperty(layerWith(l, { notes: layer.notes, binM: layer.binM, fromDb: tag }), "rows", { ...Object.getOwnPropertyDescriptor(fresh, "rows"), enumerable: true, configurable: true });
         // #5729 — the old layer is looked for in the list being written, never in the view's copy of whatever is shown
         setCustomLayers((p) => { const old = findDbLayer(p, tag, layer.name); return old ? p.map((l) => (l.id === old.id ? patched(l) : l)) : [...p, added]; });
-        if (!visible) setCustomVisible((p) => ({ ...p, [layer.id]: false })); // a shown one needs no key: the view's sync makes a new layer visible
+        if (!visible) sampleLithOnly.hideCustom(layer.id); // the view's sync hides it only if it was added: a key written here stayed in the project for a layer that wasn't
         return;
       }
       setCustomLayers((p) => [...p, added]); // its 3D group is made by the view's sync (#5718)

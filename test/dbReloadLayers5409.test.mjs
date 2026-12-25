@@ -1,6 +1,7 @@
 // TASKS.csv #5409 — "Reload from database" put a second copy of a custom layer beside the first every time. It replaces the rows of the layer
 // the table made: same layer (so its colour, visibility and place stay), two imports from one table stay two, and an edited layer is asked about.
 import test from "node:test";
+import { sampleLithOnly } from "../src/lib/sampleLithOnly.js";
 import assert from "node:assert/strict";
 import { app, asked, asks, tables, cleanUp } from "./helpers/dbReloadHarness.mjs";
 import { dbStamp } from "../src/lib/dbImports.js";
@@ -115,3 +116,34 @@ test("#5729 a reload finds its layer in the list it writes, not in what the view
   assert.deepEqual(a.state.customLayers.map((l) => l.id), [id], "not added a second time");
   assert.equal(a.state.customLayers[0].rows.length, 3);
 });
+
+// a log with two channels makes two layers, the second one hidden
+const twoChannels = () => Array.from({ length: 20 }, (_, i) => ({ hole_id: i % 2 ? "SYN-1" : "SYN-2", depth: i, gamma_api: 40 + i, resistivity_ohmm: 900 + i }));
+const logImport = async () => {
+  tables.log_tbl = twoChannels();
+  const a = await app(start());
+  await a.dialogImport(asked("log_tbl", "custom", { hole_id: "hole_id", depth: "depth" }, { logBinM: 0 }));
+  assert.equal(a.state.customLayers.length, 2);
+  return a;
+};
+
+test("#5729 a reload writes no visibility key for a layer it did not add", async () => {
+  const a = await logImport();
+  const ids = a.state.customLayers.map((l) => l.id);
+  await a.reload();
+  assert.deepEqual(a.state.customLayers.map((l) => l.id), ids);
+  assert.deepEqual(Object.keys(a.state.customVisible).filter((k) => !ids.includes(k)), []);
+});
+
+test("#5729 a hidden layer the reload does add still starts hidden", async () => {
+  const a = await logImport();
+  const [first, second] = a.state.customLayers;
+  a.state.customLayers = [first]; // the hidden one deleted
+  await a.reload();
+  assert.equal(a.state.customLayers.length, 2);
+  const added = a.state.customLayers[1];
+  assert.notEqual(added.id, second.id);
+  assert.ok(sampleLithOnly.takeHiddenCustom(added.id) || a.state.customVisible[added.id] === false);
+  assert.ok(!sampleLithOnly.takeHiddenCustom(first.id), "the shown one is not marked");
+});
+
