@@ -69,8 +69,8 @@ function run(v) {
   return { finish, done };
 }
 
-test("finished while its tab is hidden: the result is there when the tab is shown, after what the project already had", async () => {
-  const v = mount();
+test("finished while its tab is hidden: the result is there when the tab is shown, after what the project already had", async (t) => {
+  const v = mount(); t.after(v.unmount); // a failed assertion left the store mounted and the file never ended
   const { a, b } = await twoTabs(v);
   const r = run(v);
   await v.s.switchToTab(b); await wait(200);
@@ -81,8 +81,8 @@ test("finished while its tab is hidden: the result is there when the tab is show
   await v.unmount();
 });
 
-test("the 3D view hidden behind another module while the tab is shown again: the result goes into that project's list, not the other's", async () => {
-  const v = mount();
+test("the 3D view hidden behind another module while the tab is shown again: the result goes into that project's list, not the other's", async (t) => {
+  const v = mount(); t.after(v.unmount); // a failed assertion left the store mounted and the file never ended
   const { a, b } = await twoTabs(v);
   const r = run(v);
   await v.s.switchToTab(b); await wait(200);
@@ -93,8 +93,8 @@ test("the 3D view hidden behind another module while the tab is shown again: the
   await v.unmount();
 });
 
-test("no message says a result was added before it was", async () => {
-  const v = mount();
+test("no message says a result was added before it was", async (t) => {
+  const v = mount(); t.after(v.unmount); // a failed assertion left the store mounted and the file never ended
   const { a, b } = await twoTabs(v);
   const r = run(v);
   await v.s.switchToTab(b); await wait(200);
@@ -108,8 +108,8 @@ test("no message says a result was added before it was", async () => {
 });
 
 // an inversion's result block and a forward model are kept under the panel's scope: it has to be the same when the tab is shown again
-test("a panel's kept results are under the same scope when its tab is shown again, and another for another project", async () => {
-  const v = mount();
+test("a panel's kept results are under the same scope when its tab is shown again, and another for another project", async (t) => {
+  const v = mount(); t.after(v.unmount); // a failed assertion left the store mounted and the file never ended
   const { a, b } = await twoTabs(v);
   const mine = scopeOf(v.s.getProjectToken());
   await v.s.switchToTab(b); await wait(200);
