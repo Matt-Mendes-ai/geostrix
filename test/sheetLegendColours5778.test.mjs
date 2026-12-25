@@ -5,6 +5,8 @@ import fs from "node:fs";
 import { customColour, customLegendGroups } from "../src/lib/customColour.js";
 import { numericLayerLegendGroups, categoryLegendGroups, colourByOnly, legendGroupsToItems } from "../src/lib/legendGroups.js";
 import { fieldColourer } from "../src/lib/fieldColours.js";
+import { legendMiscoloured } from "../src/lib/layoutLegendSync.js";
+import { layerWith } from "../src/lib/tableFields.js";
 import { numericClips, numericLayerColorFn } from "../src/lib/numericClip.js";
 
 const row = (h, i, v, x = {}) => ({ hole_id: h, from: i, to: i + 1, value: v, ...x });
@@ -62,5 +64,41 @@ test("a Mineralization layer coloured by one of its numbers: that ramp on the sh
 
 test("the sheet passes the whole layers to both builders", () => {
   const s = fs.readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(s, /rows: inFrame\(l\.rows\), colourRows: l\.rows/); assert.match(s, /symbology: sym, clips, colourLayers: layers \|\| \{\}/); assert.match(s, /styles: colourByOnly\(theme\.layerStyles \|\| viewerUiState\?\.layerStyles\)/);
+  assert.match(s, /byData === "before" \? null : \{ colourRows: rowsRefOf\(l\) \}/); assert.match(s, /symbology: sym, clips, colourLayers: \(byData !== "before" && layers\) \|\| undefined/); assert.match(s, /styles: byData === "before" \? \{\} : colourByOnly\(theme\.layerStyles \|\| viewerUiState\?\.layerStyles\)/);
+});
+
+const units = { id: "u", name: "Unit", rows: [row("DH-23-001", 0, "A1"), row("DH-23-001", 1, "B2"), row("DH-23-002", 0, "B2"), row("DH-23-002", 1, "C3")] };
+const both = (layer, st = {}) => [customLegendGroups([layerWith(layer, { rows: inFrame(layer.rows) })], {}, st), customLegendGroups([layerWith(layer, { rows: inFrame(layer.rows), colourRows: layer.rows })], {}, st)];
+
+test("an old sheet's legend is known by the fault's own colours, and nothing else is", () => {
+  const [was, now] = both(units), other = { key: "litho", label: "Lithology", items: [["AND", "#777777"]] };
+  assert.equal(legendMiscoloured(legendGroupsToItems(was), was, now), true, "one group: no heading");
+  assert.equal(legendMiscoloured(legendGroupsToItems([other, ...was]), was, now), true);
+  assert.equal(legendMiscoloured(legendGroupsToItems([other, ...now]), was, now), false, "loaded again");
+  assert.equal(legendMiscoloured(legendGroupsToItems([other]), was, now), false, "the layer is not in this legend");
+  const edited = legendGroupsToItems([other, ...was]).map(([l, c, o]) => (o ? [l, c, o] : [`${l} unit`, c]));
+  assert.equal(legendMiscoloured(edited, was, now), false, "renamed by hand: the person's own");
+  assert.equal(legendMiscoloured(legendGroupsToItems([{ ...was[0], items: [["B2", "#abcdef"], ["C3", "#fedcba"]] }]), was, now), false, "neither: the data has changed since");
+  assert.equal(legendMiscoloured(null, was, now), false); assert.equal(legendMiscoloured(legendGroupsToItems(now), now, now), false);
+});
+
+test("the same for a ramp, a 0 / 1 column, a method and a Mineralization layer by a number", () => {
+  const g = []; for (let i = 0; i < 100; i++) g.push(row("DH-23-001", i, 10 + i), row("DH-23-002", i, 10 + i / 10));
+  const f = []; for (let i = 0; i < 10; i++) f.push(row("DH-23-001", i, i % 2), row("DH-23-002", i, 1));
+  for (const layer of [{ id: "g", name: "Gamma", rows: g }, { id: "f", name: "Epidote seen", rows: f }]) {
+    const [was, now] = both(layer); assert.equal(legendMiscoloured(legendGroupsToItems(was), was, now), true, layer.name); assert.equal(legendMiscoloured(legendGroupsToItems(now), was, now), false, layer.name);
+  }
+  const sym = { sg: { byField: { field: "method", hidden: [] } } }, now = [numeric(sym, inFrame(sg))];
+  const was = numericLayerLegendGroups({ layers: { sg: inFrame(sg) }, layerVisible: { sg: true }, colorOf: numericLayerColorFn(sym, {}), symbology: sym, clips: {} });
+  assert.equal(legendMiscoloured(legendGroupsToItems(was), was, now), true); assert.equal(legendMiscoloured(legendGroupsToItems(now), was, now), false);
+  const m = []; for (let i = 0; i < 10; i++) m.push(row("DH-23-002", i, i % 2 ? "PY" : "CPY", { total: i * 3 + 1 }));
+  const base = { keys: ["mnlgy"], layers: { mnlgy: m }, layerVisible: { mnlgy: true }, labelFor: (k, v) => v, colorFor: () => "#123456" };
+  const a = categoryLegendGroups(base), b = categoryLegendGroups({ ...base, styles: colourByOnly({ mnlgy: { colourBy: "total" } }) });
+  assert.equal(legendMiscoloured(legendGroupsToItems(a), a, b), true); assert.equal(legendMiscoloured(legendGroupsToItems(b), a, b), false);
+});
+
+test("a page is asked once until its legend, its map or the data changes, and never for a legend loaded since", () => {
+  const l = fs.readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
+  assert.match(l, /e\.items\?\.length && !e\.wholeLayer\)/); assert.match(l, /autoReloaded: auto, wholeLayer: true/);
+  assert.match(l, /if \(!kept\.by\.has\(k\)\) kept\.by\.set\(k, wrong\(l\[0\], l\[1\]\)\)/); assert.match(l, /kept\.data = data; kept\.by\.clear\(\)/);
 });

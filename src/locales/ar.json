@@ -17683,5 +17683,6 @@
   "Cut-off to add": "حد القطع المراد إضافته",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "عند إظهار عنصر واحد، تُرسم العيارات العالية أعرض من أنابيب أنواع الصخور. ليس في الرسم الخفيف.",
   "Wider high grades": "تعريض العيارات العالية",
-  "width = grade": "العرض يدل على العيار"
+  "width = grade": "العرض يدل على العيار",
+  "This legend no longer matches its map: load it again.": "لم يعد مفتاح الخريطة هذا مطابقًا لخريطته: حمِّله من جديد."
 }
