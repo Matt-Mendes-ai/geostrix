@@ -36,8 +36,12 @@ export function raymondMeasurements(text) {
 }
 
 // readFile(name) -> File; store: { addMapLayer, addSurfaceStructureSet, addTerrain }. Returns notices.
-export async function loadMountRaymond(readFile, { addMapLayer, addSurfaceStructureSet, addTerrain }, { projectEpsg = RAYMOND_EPSG } = {}) {
+export const RAYMOND_CREDIT = "Contains information licensed under the Open Government Licence – Canada: Geological Survey of Canada, Canadian Geoscience Map 71; Canadian Digital Elevation Model, Natural Resources Canada"; // #5712
+
+// store also: setProjectDataCredit
+export async function loadMountRaymond(readFile, { addMapLayer, addSurfaceStructureSet, addTerrain, setProjectDataCredit }, { projectEpsg = RAYMOND_EPSG } = {}) {
   const notes = [];
+  setProjectDataCredit?.(RAYMOND_CREDIT);
   const bytes = async (name) => new Uint8Array(await (await readFile(name)).arrayBuffer());
   // the terrain first, so the map layers drape on it
   try {

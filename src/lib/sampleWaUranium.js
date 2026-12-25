@@ -29,10 +29,12 @@ export function waUraniumGamma(text, channel = "eU3O8_ppm") {
   return rows;
 }
 
+export const WA_URANIUM_CREDIT = waCredit("A87304");
+
 // readFile(relPath) -> File; store: { setAssays, setAssayElements, addCustomLayer({ id, name, rows }) }. Returns notices.
 export async function loadWaUraniumExtras(readFile, store, { existingElements = [] } = {}) {
   const notes = [tr("WA uranium survey: every hole is vertical (one station per hole, dip -90); collars are MGA94 zone 51 with the company's RL. The gamma eU3O8 is the probe's equivalent uranium, not an assay.")];
-  if (typeof store.setProjectDataCredit === "function") store.setProjectDataCredit(waCredit("A87304")); // #5712
+  if (typeof store.setProjectDataCredit === "function") store.setProjectDataCredit(WA_URANIUM_CREDIT); // #5712
   try {
     const raw = silvertipAssays(await (await readFile("assays.csv")).text());
     const { rows, elements, converted } = alignAssayUnits(raw.rows, raw.elements, existingElements);

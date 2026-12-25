@@ -29,6 +29,7 @@ export function osborneReadingPoints(text) {
 }
 
 export const OSBORNE = {
+  credit: "Contains data © Commonwealth of Australia (Geoscience Australia), survey P1029; processed by Leonardo Uieda and Mariana Gomez (Fatiando a Terra), CC BY 4.0", // #5712
   epsg: OSBORNE_EPSG, crsName: OSBORNE_CRS_NAME, stations: OSBORNE_READINGS, grid: OSBORNE_GRID, gridName: OSBORNE_GRID_NAME, surveyName: OSBORNE_SURVEY, points: osborneReadingPoints,
   survey: { method: "mag", units: "nT", zMeaning: "elevation" }, raster: { surveyMethod: "mag", units: "nT" },
   source: "Geoscience Australia, survey P1029 (MIM Data from Mt Isa Inlier, QLD), processed by Leonardo Uieda (Fatiando a Terra Data, CC BY 4.0)",

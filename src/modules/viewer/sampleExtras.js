@@ -17,7 +17,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
       if (store.project?.crsSet === false) { store.setEpsg(PERK_EPSG); setNotices((p) => [...p, notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: "NAD83 / UTM zone 10N", epsg: PERK_EPSG })]); }
       else if (store.project?.epsg && Number(store.project.epsg) !== PERK_EPSG) setNotices((p) => [...p, notice("The sample project's coordinates are EPSG:{epsg} ({crs}), but this project is EPSG:{epsg2}: the holes will not line up with anything else in it. Load the sample into a new project.", { epsg: PERK_EPSG, crs: "NAD83 / UTM zone 10N", epsg2: store.project.epsg })]);
       const readFile = async (rel) => (await loadSampleFiles("perk_rocky", [rel]))[0];
-      const notes = await loadPerkRocky(readFile, { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain }, { projectEpsg: store.project?.crsSet === false ? PERK_EPSG : (store.project?.epsg || PERK_EPSG) });
+      const notes = await loadPerkRocky(readFile, { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain, setProjectDataCredit: store.setProjectDataCredit /* #5712 */ }, { projectEpsg: store.project?.crsSet === false ? PERK_EPSG : (store.project?.epsg || PERK_EPSG) });
       setNotices((p) => [...p, ...notes]);
     } catch (e) { setNotices((p) => [...p, sampleFailed(tr("Couldn't load the sample project."), e)]); }
     return;
@@ -44,7 +44,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
     try {
       const { loadMountRaymond, RAYMOND_EPSG, RAYMOND_CRS_NAME } = await import("../../lib/sampleMountRaymond.js");
       if (store.project?.crsSet === false) { store.setEpsg(RAYMOND_EPSG); setNotices((p) => [...p, notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: RAYMOND_CRS_NAME, epsg: RAYMOND_EPSG })]); }
-      const notes = await loadMountRaymond(async (rel) => (await loadSampleFiles("mount_raymond", [rel]))[0], { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain }, { projectEpsg: store.project?.crsSet === false ? RAYMOND_EPSG : (store.project?.epsg || RAYMOND_EPSG) });
+      const notes = await loadMountRaymond(async (rel) => (await loadSampleFiles("mount_raymond", [rel]))[0], { addMapLayer: store.addMapLayer, addSurfaceStructureSet: store.addSurfaceStructureSet, addTerrain: store.addTerrain, setProjectDataCredit: store.setProjectDataCredit /* #5712 */ }, { projectEpsg: store.project?.crsSet === false ? RAYMOND_EPSG : (store.project?.epsg || RAYMOND_EPSG) });
       setNotices((p) => [...p, ...notes]);
     } catch (e) { setNotices((p) => [...p, sampleFailed(tr("Couldn't load the sample project."), e)]); }
     return;
