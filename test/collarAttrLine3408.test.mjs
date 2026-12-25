@@ -11,5 +11,5 @@ test("the first values as one line, the rest counted, blanks left out", () => {
 });
 test("wired in the header, on screen", () => {
   const s = fs.readFileSync(new URL("../src/components/StripLog.jsx", import.meta.url), "utf8");
-  assert.ok(s.includes("useMemo(() => collarAttrLine(collar), [collar])") && s.includes("{attrLine.text && <div"));
+  assert.ok(s.includes("useMemo(() => collarAttrLine(collar), [collar])") && s.includes("{attrLine.text && <span") /* #5779: a chip */);
 });

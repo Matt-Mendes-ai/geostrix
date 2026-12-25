@@ -17714,5 +17714,11 @@
   "1 code": "رمز واحد",
   "{n} codes": "{n} من الرموز",
   "1 row": "صف واحد",
-  "Open table": "فتح الجدول"
+  "Open table": "فتح الجدول",
+  "Assay": "التحليل",
+  "Tracks": "المسارات",
+  "Scale (px/m)": "المقياس (px/m)",
+  "Save as SVG": "حفظ كملف SVG",
+  "Save as PNG": "حفظ كملف PNG",
+  "Fine-tune… (log scale, patterns, pattern per code)": "ضبط دقيق… (مقياس لوغاريتمي، أنماط، نمط لكل رمز)"
 }

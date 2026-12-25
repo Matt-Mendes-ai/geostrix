@@ -17711,8 +17711,14 @@
   "Style: {label}": "Style : {label}",
   "{n} below detection": "{n} sous la détection",
   "Add limit": "Ajouter la limite",
-  "1 code": "1 code",
-  "{n} codes": "{n} codes",
+  "1 code": "1 code distinct",
+  "{n} codes": "{n} codes distincts",
   "1 row": "1 ligne",
-  "Open table": "Ouvrir le tableau"
+  "Open table": "Ouvrir le tableau",
+  "Assay": "Analyse",
+  "Tracks": "Pistes",
+  "Scale (px/m)": "Échelle (px/m)",
+  "Save as SVG": "Enregistrer en SVG",
+  "Save as PNG": "Enregistrer en PNG",
+  "Fine-tune… (log scale, patterns, pattern per code)": "Affiner… (échelle log, motifs, motif par code)"
 }

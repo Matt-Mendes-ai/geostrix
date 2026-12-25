@@ -4,7 +4,7 @@ import { isCalculatedMethod, densityLo, fitPxPerMetre, openRange, FIT_MIN_PX, FI
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill, patternForUnit } from "../lib/lithoPatterns.js"; // TASKS.csv #1995
 import StripLogPatterns from "./StripLogPatterns.jsx"; // TASKS.csv #4320
-import { X, Download } from "./icons.js";
+import { X } from "./icons.js";
 import { LAYER_META, lithoLabel, colorForAlteration, colorForVein, colorForBreccia, colorForStructZone, colorForStructure, colorForWeathering, colorForFormation } from "../lib/layers.js"; // weathering: #2162; formation: #5278
 import { logFrac, valueRange, recoveryMax, alphaTick, holeStructures } from "../lib/stripTracks.js"; // TASKS.csv #1400
 import { valueIn } from "../lib/geochem.js";
@@ -56,6 +56,9 @@ import { rowAt, someWhere, rowsWhere } from "../lib/layerColumns.js"; // TASKS.c
 import { rowsRefOf } from "../lib/tableFields.js"; // TASKS.csv #3140 step 2
 import { stackFields, stackParts, stackText } from "../lib/mineralLog/stack.js"; // TASKS.csv #5677 — a mineral log as one stacked bar a length
 import { isMineralLog, UNIT as READINGS, LAYER as MINERAL_LOG } from "../lib/mineralLog/average.js";
+import { Field, MoreMenu } from "./toolParts.jsx"; // TASKS.csv #5779
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx";
+import { openHelp } from "../lib/help.js";
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 // TASKS.csv #2481 — a value at n significant figures without exponent notation ('7460', not '7.46e+3'), for the printed axes
 const DEPTH_COL_W = 50;
@@ -201,7 +204,10 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const sy = (d) => PAD_TOP + (d - d0) * pxPerMeter;
   const H = sy(d1) + 34; // TASKS.csv #3900 T2 — the captions under the tracks at 10 px (the figure-text floor), was + 30
   // TASKS.csv #3559 (Fireweed rehearsal) — a 1,000 m hole at 6 px/m was ten screens of mostly empty tracks, with no way under 1 px/m: Fit, the sampled stretch, the whole hole, and the log opens fitted
-  const paneH = () => scrollRef.current?.clientHeight || 560;
+  // #5779 — on screen the figure is scaled up to the window's width (1 to 2 times); heights to fit are reckoned in the figure's own pixels
+  const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  const paneH = () => (scrollRef.current?.clientHeight || 560) / zoomRef.current;
   const fit = () => setPxPerMeter(fitPxPerMetre(d1 - d0, paneH()));
   const sampled = holeAssays.length ? { from: holeAssays[0].from, to: arrMax(holeAssays.map((a) => a.to)) } : null;
   const showSampled = () => { if (!sampled) return; const pad = Math.max(5, 0.03 * maxDepth); const a = Math.max(0, Math.floor(sampled.from - pad)), b = Math.min(Math.ceil(maxDepth), Math.ceil(sampled.to + pad)); setRangeFrom(String(a)); setRangeTo(String(b)); setPxPerMeter(fitPxPerMetre(b - a, paneH())); };
@@ -260,6 +266,11 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const figW = DEPTH_COL_W + tracks.length * TRACK_W + 40;
   classKeys.forEach((k) => { const at = keyLayout(k.classes.map((c) => c.text), DEPTH_COL_W + 2 + 60, figW - 4, DEPTH_COL_W + 2); k.classes.forEach((c, i) => Object.assign(c, at.places[i])); k.rows = at.rows; });
   const keyRowsBefore = (ki) => classKeys.slice(0, ki).reduce((t, k) => t + k.rows, 0);
+  const figureW = DEPTH_COL_W + tracks.length * TRACK_W + 40;
+  useLayoutEffect(() => {
+    const k = Math.max(1, Math.min(2, ((scrollRef.current?.clientWidth || 0) - 32) / figureW));
+    zoomRef.current = k; setZoom(k);
+  }, [figureW, specAt >= 0]);
   const keyH = (hasCalc ? 38 : 0) + keyRowsBefore(classKeys.length) * 16; // #3900: the key rows at 10 px
   // a bar track's scale caption: its own range, or the log range
   const barCaption = (t) => (t.lo != null ? `${sigText(t.lo, 4)}–${sigText(t.max, 4)}` : t.logOk && logOn && t.minPos > 0 ? tr("log {minPos}–{max}", { minPos: sigText(t.minPos, 2), max: sigText(t.max, 3) }) : `0–${sigText(t.max, 3)}`);
@@ -347,57 +358,71 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
       {sideBySide && <MultiStripLogModal holeId={holeId} collars={collars} layers={layers} assays={assays} assayElements={assayElements} legendOverride={legendOverride} onAddToLayout={onAddToLayout ? (img) => { onAddToLayout(img); onClose?.(); } : null} onClose={() => setSideBySide(false)} />}
       <div style={specAt >= 0 ? { ...panel, width: "min(1220px, 98vw)" } : panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div style={header}>
-          <div>
-            <div style={{ fontSize: "var(--font-size-lg)", color: "#8a6a1f", fontWeight: 600 }}>{tr("Strip log — {holeId}", { holeId })}</div>
-            <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginTop: 2 }}>{tr("{maxDepth} m total depth", { maxDepth: +maxDepth.toFixed(1) })}{assumedSpans?.length > 0 && <span data-assumed-note="" style={{ color: "#8a6a1f" }}>{" · "}{tr("no survey station: {list} m, path assumed", { list: assumedSpans.map((sp) => `${Math.round(sp.from)}–${Math.round(sp.to)}`).join(", ") })}</span>}{/* #4174 */}{rlNote && <span style={{ color: "#8a6a1f" }}>{" · "}{tr("collar RL {rl} m: {note}", { rl: Number(collar.z).toFixed(1), note: rlNote })}</span>}</div>{/* #3131 */}
-            {attrLine.text && <div style={{ fontSize: "var(--font-size-sm)", color: "#65717e", marginTop: 1, maxWidth: 520, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={attrLine.all}>{attrLine.text}</div>}{/* TASKS.csv #3408 — the per-hole values joined onto this hole */}
-          </div>
+          <div style={{ fontSize: "var(--font-size-lg)", color: "#8a6a1f", fontWeight: 600 }}>{tr("Strip log — {holeId}", { holeId })}</div>
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button type="button" onClick={() => setSideBySide(true)} title={tr("This log beside other holes' on one depth scale")} className="gs-btn gs-btn--sm">{tr("Side by side…")}</button>{/* TASKS.csv #3560 A1 */}
             {onOpenFence && <button type="button" onClick={onOpenFence} title={tr("Several holes side by side: the Fence diagram, with correlation bands.")} className="gs-btn gs-btn--sm">{tr("Several holes: Fence diagram")}</button>}{/* TASKS.csv #3560 A0 */}
+            <button data-btn-own="" type="button" className="ge-pane-close ge-pane-help" onClick={() => openHelp("strip-log")} aria-label={tr("Help")} title={tr("Help for this tool (F1, works offline)")}>?</button>
             <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "#55606e" }} onClick={onClose} />
           </span>
         </div>
 
-        <div style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 16px", borderBottom: "1px solid #d9dce1", flexWrap: "wrap" }}>
-          <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 6 }}>{tr("Assay element")}<select value={assaySymbol} onChange={(e) => setAssaySymbol(e.target.value)} style={selStyle}>
+        {/* TASKS.csv #5779 — one row of choices under small headings; log scale and patterns in the fold; the figures and the warnings as chips */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 16px", borderBottom: "1px solid #d9dce1" }}>
+          <div style={{ display: "flex", gap: 14, alignItems: "flex-end", flexWrap: "wrap" }}>
+            <div style={group}>
+              <Field label={tr("Assay")}>
+                <select value={assaySymbol} onChange={(e) => setAssaySymbol(e.target.value)} style={selStyle} aria-label={tr("Assay element")}>
               <option value="">{tr("— none —")}</option>
               {symbols.map((s) => <option key={s} value={s}>{s} ({gradeUnitLabel(s, elementUnits[s])})</option>)}
             </select>
-          </label>
+              </Field>
           {[0, 1, 2, 3].map((k) => (k <= extraSymbols.length) && ( /* #3141 — up to four more, one empty select at a time */
             <select key={k} value={extraSymbols[k] || ""} onChange={(e) => setExtraSymbols((p) => { const n = [...p]; n[k] = e.target.value; return n.filter(Boolean); })} style={selStyle} aria-label={tr("Additional assay track {v}", { v: k + 1 })}>
               <option value="">{tr("+ element")}</option>
               {symbols.filter((s) => s !== assaySymbol).map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           ))}
+            </div>
+            <Field label={tr("Depth (m)")} title={tr("Depths to draw and export (blank: the whole hole)")}>
+              <span style={group}><NumberInput allowEmpty min={0} value={rangeFrom === "" ? null : rangeFrom} placeholder="0" onChange={(v) => setRangeFrom(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range from (m)")} />–<NumberInput allowEmpty min={0} value={rangeTo === "" ? null : rangeTo} placeholder={String(+maxDepth.toFixed(1))} onChange={(v) => setRangeTo(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range to (m)")} /></span>
+            </Field>
+            <div style={group}>
+              <Field label={tr("Scale (px/m)")}><NumberInput min={FIT_MIN_PX} max={FIT_MAX_PX} value={pxPerMeter} onChange={(v) => setPxPerMeter(v)} style={{ ...selStyle, width: 70 }} /></Field>
+          <button type="button" onClick={fit} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Scale the depths drawn to fit this window")}>{tr("Fit")}</button>{/* TASKS.csv #3559 */}
+          {sampled && <button type="button" onClick={showSampled} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the sampled depths ({from}–{to} m) only, fitted", { from: +sampled.from.toFixed(1), to: +sampled.to.toFixed(1) })}>{tr("Sampled")}</button>}
+          {ranged && <button type="button" onClick={wholeHole} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the whole hole, fitted")}>{tr("Whole hole")}</button>}
+            </div>
+            {(customChoices.length > 0 || customTracks.length > 0) && <Field label={tr("Tracks")}>
           {customChoices.length > 0 && <select value="" onChange={(e) => { const k = e.target.value; if (k) setCustomTracks((p) => (p.includes(k) ? p : [...p, k])); }} style={selStyle} aria-label={tr("Add a custom-layer track")} title={tr("Custom layers: codes as colours, numbers as bars")}>{/* #1698 */}
             <option value="">{tr("+ track")}</option>
             {customChoices.filter((c) => !customTracks.includes(c.key)).map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>}
-          {lostTracks.length > 0 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }}>{tr("Not restored: {names}", { names: lostTracks.join(", ") })}</span>}{/* #4282 */}
+            </Field>}
           {customTracks.map((k) => { const c = customChoices.find((x) => x.key === k); return c ? <span key={k} style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "inline-flex", alignItems: "center", gap: 3, border: "1px solid #d9dce1", borderRadius: 4, padding: "2px 6px" }}>{c.label}<X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove track {v}", { v: c.label })} size={11} style={{ cursor: "pointer" }} onClick={() => setCustomTracks((p) => p.filter((x) => x !== k))} /></span> : null; })}
+          {lostTracks.length > 0 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }}>{tr("Not restored: {names}", { names: lostTracks.join(", ") })}</span>}{/* #4282 */}
+          </div>
+          <AdvancedFold summary={tr("Fine-tune… (log scale, patterns, pattern per code)")} changes={changedOf([["Log scale", logScale, null], ["Patterns", patternsOn, true]])}>
+            <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", margin: "6px 0" }}>
           <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("Log scale spreads trace-element grades and mag susc; linear is proportional.")}>
             <input type="checkbox" checked={logScale ?? shownSymbols.some((s) => !axisOf(s).linear)} onChange={(e) => setLogScale(e.target.checked)} />{" "}{tr("Log scale")}</label>
-          {logScale == null && (() => { const lin = shownSymbols.filter((s) => axisOf(s).linear), lg = shownSymbols.filter((s) => !axisOf(s).linear); return lin.length && lg.length ? <span role="note" style={{ fontSize: "var(--font-size-xs)", color: "#8a6a1f" }}>{tr("Automatic: {lin} on a linear axis (their values span under two decades), {log} on a log axis.", { lin: lin.join(", "), log: lg.join(", ") })}</span> : null; })() /* TASKS.csv #3775 (7) */}
-          <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 4 }} title={tr("Depths to draw and export (blank: the whole hole)")}>{tr("Depth (m)")}<NumberInput allowEmpty min={0} value={rangeFrom === "" ? null : rangeFrom} placeholder="0" onChange={(v) => setRangeFrom(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range from (m)")} />–<NumberInput allowEmpty min={0} value={rangeTo === "" ? null : rangeTo} placeholder={String(+maxDepth.toFixed(1))} onChange={(v) => setRangeTo(v == null ? "" : String(v))} style={{ ...selStyle, width: 64 }} aria-label={tr("Depth range to (m)")} /></label>
           {litho.length > 0 && <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("FGDC lithology patterns over the lithology colours, as on printed logs")}>
             <input type="checkbox" checked={patternsOn} onChange={(e) => setPatterns(e.target.checked)} />{" "}{tr("Patterns")}</label>}{/* TASKS.csv #1995 */}
-          <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 6 }}>{tr("Vertical scale (px/m)")}<NumberInput min={FIT_MIN_PX} max={FIT_MAX_PX} value={pxPerMeter} onChange={(v) => setPxPerMeter(v)} style={{ ...selStyle, width: 60 }} />
-          </label>
-          <button type="button" onClick={fit} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Scale the depths drawn to fit this window")}>{tr("Fit")}</button>{/* TASKS.csv #3559 */}
-          {sampled && <button type="button" onClick={showSampled} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the sampled depths ({from}–{to} m) only, fitted", { from: +sampled.from.toFixed(1), to: +sampled.to.toFixed(1) })}>{tr("Sampled")}</button>}
-          {ranged && <button type="button" onClick={wholeHole} className="gs-btn" style={{ padding: "4px 8px", fontSize: "var(--font-size-sm)" }} title={tr("Draw the whole hole, fitted")}>{tr("Whole hole")}</button>}
-          <div style={{ flex: 1 }} />
-          <button onClick={exportSVG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("SVG")}</button>
-          <button onClick={exportPNG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("PNG")}</button>
-          {onAddToLayout && <button onClick={addToLayout} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("This log on the Layout page, with its legend")}>{tr("Add to Layout")}</button>}
-        </div>
+            </div>
         {patternsOn && litho.length > 0 && ( /* TASKS.csv #1995 — each code's pattern, and a way to change it (saved with the project's legend) */
-            <StripLogPatterns style={{ padding: "4px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-sm)", color: "#55606e" }} allCodes={lithoCodes} override={patternOverride} onChange={(v, p) => onPatternChange?.(v, p)} rows={[...new Set(litho.map((r) => r.value))].map((v) => ({ /* TASKS.csv #4320 — the whole chart, searchable, and the user's own patterns */
+            <StripLogPatterns style={{ fontSize: "var(--font-size-sm)", color: "#55606e" }} allCodes={lithoCodes} override={patternOverride} onChange={(v, p) => onPatternChange?.(v, p)} rows={[...new Set(litho.map((r) => r.value))].map((v) => ({ /* TASKS.csv #4320 — the whole chart, searchable, and the user's own patterns */
               v, colour: fill("litho", LAYER_META.litho.colorFn, v), auto: patternForUnit(v, lithoName(v), (layers.litho || []).find((r) => r.value === v && r.description)?.description),
               label: <span title={lithoName(v)}>{v}{(() => { const m = meaningOf({ key: "litho" }, v, lithoName(v)); return m ? <span style={{ color: "var(--color-text-muted)" }}>{` ${m}`}</span> : null; })()}</span> /* #2821 */ }))} />
         )}
+          </AdvancedFold>
+          {logScale == null && (() => { const lin = shownSymbols.filter((s) => axisOf(s).linear), lg = shownSymbols.filter((s) => !axisOf(s).linear); return lin.length && lg.length ? <span role="note" style={{ fontSize: "var(--font-size-xs)", color: "#8a6a1f" }}>{tr("Automatic: {lin} on a linear axis (their values span under two decades), {log} on a log axis.", { lin: lin.join(", "), log: lg.join(", ") })}</span> : null; })() /* TASKS.csv #3775 (7) */}
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "#55606e" }}>
+            <span className="ge-stat">{tr("{maxDepth} m total depth", { maxDepth: +maxDepth.toFixed(1) })}</span>
+            {attrLine.text && <span className="ge-stat" title={attrLine.all} style={{ maxWidth: 520, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{attrLine.text}</span>}{/* TASKS.csv #3408 — the per-hole values joined onto this hole */}
+            {assumedSpans?.length > 0 && <span data-assumed-note="" className="ge-stat" style={warnChip}>{capital(tr("no survey station: {list} m, path assumed", { list: assumedSpans.map((sp) => `${Math.round(sp.from)}–${Math.round(sp.to)}`).join(", ") }))}</span>}{/* #4174 */}
+            {rlNote && <span className="ge-stat" style={warnChip}>{capital(tr("collar RL {rl} m: {note}", { rl: Number(collar.z).toFixed(1), note: rlNote }))}</span>}{/* #3131 */}
+          </div>
+        </div>
         {pngNote && <div role="status" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "#7a4a1f", background: "#fdf4e6", borderBottom: "1px solid #edd9b7" }}>{pngNote}</div>}
 
         {photoRows.length > 0 && <div style={{ padding: "6px 16px 0" }}><PhotoAccessBar roots={(stripProject?.corePhotos?.roots || []).filter((r) => photoRows.some((p) => p.root === r.id))} /></div>}{/* #5296 */}
@@ -409,7 +434,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
         <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16 }}>
           {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples or logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
-          {!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
+          <div style={{ zoom, width: "fit-content", marginInline: "auto" }}>{!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
             {patternsOn && Object.keys(tiles).length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternDefs(tiles) }} />}{/* #1995 — shapes only (lithoPatterns.sanitizeTile) */}
             <defs><pattern id="sl-calc-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#4a9be0" strokeWidth="1" /></pattern></defs>{/* TASKS.csv #3558 follow-up — the hatch of a calculated density bar: a colour-blind and black-and-white print reads it, not only the paler fill */}
             {/* depth ticks */}
@@ -526,13 +551,22 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
                 {hasMeasured && <><rect x={x0} y={y0 + 16} width={14} height={10} fill="#4a9be0" opacity="0.75" /><text x={x0 + 19} y={y0 + 25} fontSize="10" fill="#55606e">{tr("solid = measured")}</text></>}
               </g>
             ); })()}
-          </svg>}
+          </svg>}</div>
         </div>
         {specAt >= 0 && <div style={{ width: 460, maxWidth: "48%", overflow: "auto", padding: 12, borderInlineStart: "1px solid #d9dce1" }}><SpectrumPanel reading={spec.rows[specAt].reading} onStep={(d) => openSpec(spec.rows[Math.max(0, Math.min(spec.rows.length - 1, specAt + d))])} onClose={() => setSpecOpen(null)} /></div>}{/* #5634 */}
         </div>
 
-        <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid #d9dce1" }}>
-          <button onClick={onClose} className="gs-btn" style={{ flex: 1 }}>{tr("Close")}</button>
+        {/* TASKS.csv #5779 — Close, the two file formats under "⋯", Add to Layout the one gold button */}
+        <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "10px 16px", borderTop: "1px solid #d9dce1" }}>
+          <button type="button" onClick={onClose} className="gs-btn" style={{ width: 140 }}>{tr("Close")}</button>
+          <span style={{ flex: 1 }} />
+          <MoreMenu title={tr("More")}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }} onClick={(e) => { e.currentTarget.closest("details").open = false; }}>
+              <button type="button" onClick={exportSVG} disabled={photoPending} className="gs-btn gs-btn--sm">{tr("Save as SVG")}</button>
+              <button type="button" onClick={exportPNG} disabled={photoPending} className="gs-btn gs-btn--sm">{tr("Save as PNG")}</button>
+            </div>
+          </MoreMenu>
+          {onAddToLayout && <button type="button" onClick={addToLayout} disabled={photoPending} className="gs-btn gs-btn--primary" style={{ width: 220 }} title={tr("This log on the Layout page, with its legend")}>{tr("Add to Layout")}</button>}
         </div>
       </div>
       {photoOpen && <CorePhotoViewer holeId={holeId} initial={photoOpen} onClose={() => setPhotoOpen(null)} />}{/* TASKS.csv #5296 */}
@@ -551,6 +585,9 @@ function depthTicks(from, to, pxPerMeter) { // from / to: #1480
   return ticks;
 }
 
-const panel = { width: "min(760px, 95vw)", height: "min(820px, 92vh)", minWidth: 480, minHeight: 360, maxWidth: "98vw", maxHeight: "98vh", resize: "both" /* TASKS.csv #3559 — the log can be made as big as the window */, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" };
+const group = { display: "flex", alignItems: "flex-end", gap: 6, flexWrap: "wrap" };
+const warnChip = { color: "#8a6a1f", borderColor: "#d9c28a", background: "#fdf8ec" };
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const panel = { width: "min(max(960px, 62.5vw), 95vw)", height: "92vh", minWidth: 480, minHeight: 360, maxWidth: "98vw", maxHeight: "98vh", resize: "both" /* TASKS.csv #3559 — the log can be made as big as the window */, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 10, display: "flex", flexDirection: "column", overflow: "hidden" };
 const header = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: "1px solid #d9dce1" };
 const selStyle = { background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 5, padding: "5px 7px", color: "#1a2028", fontSize: "var(--font-size-sm)", fontFamily: "inherit" };

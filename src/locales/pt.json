@@ -17714,5 +17714,11 @@
   "1 code": "1 código",
   "{n} codes": "{n} códigos",
   "1 row": "1 linha",
-  "Open table": "Abrir tabela"
+  "Open table": "Abrir tabela",
+  "Assay": "Análise",
+  "Tracks": "Trilhas",
+  "Scale (px/m)": "Escala (px/m)",
+  "Save as SVG": "Salvar como SVG",
+  "Save as PNG": "Salvar como PNG",
+  "Fine-tune… (log scale, patterns, pattern per code)": "Ajustar… (escala log, hachuras, hachura por código)"
 }
