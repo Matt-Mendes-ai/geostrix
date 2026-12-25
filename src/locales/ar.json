@@ -7343,6 +7343,7 @@
   "blank or non-numeric From": "قيمة «من» فارغة أو غير رقمية",
   "value not a number": "القيمة ليست رقمًا",
   "Skipped {n} of {m} row(s): {why}.": "تُخطّي {n} من {m} صف/صفوف: {why}.",
+  "Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12). {n} point(s) had no elevation and are written at 0. A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.": "صُدّرت {features} معلم/معالم من \"{label}\" بصيغة DXF (‏.dxf، R12). {n} نقطة/نقاط بلا ارتفاع كُتبت عند 0. لا يحمل DXF إلا أسماء الطبقات{v}: استخدم Shapefile أو GeoPackage للحصول على كل السمات.",
   "Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12, elevations kept). A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.": "صُدّرت {features} معلم/معالم من \"{label}\" بصيغة DXF (‏.dxf، R12، مع الارتفاعات). لا يحمل DXF إلا أسماء الطبقات{v}: استخدم Shapefile أو GeoPackage لكل السمات.",
   " (one per logged value{v2})": " (واحدة لكل قيمة مسجلة{v2})",
   ", picks labelled dip/dip direction": "، القراءات موسومة بالميل/اتجاه الميل",
