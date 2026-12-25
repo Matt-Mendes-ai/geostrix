@@ -7,7 +7,7 @@
 // Apparent resistivity in ohm.m; chargeability (optional) in mV/V. The line itself is placed by its start
 // and end coordinates in the project CRS (distance 0 = start).
 import { terrainElevationAt } from "./inversion.js";
-import { median } from "./arrayStats.js"; // TASKS.csv #1114
+import { arrMax, arrMin, median } from "./arrayStats.js"; // TASKS.csv #1114
 import { supportEnvelope } from "./supportEnvelope.js"; // TASKS.csv #681 — the shown / hidden rule in the CSV
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { isTqipdbPlot, parseTqipdbPlot, tqipdbLineName, isZongeGdd, parseZongeGdd } from "./tqipdbPlot.js"; // TASKS.csv #4077 — Zonge TQIPdb plot-point tables
@@ -287,7 +287,7 @@ export function pseudoPositions(readings) {
 export function observedResult(result) {
   const x = (result?.electrodes || []).map((e) => e[0]);
   if (x.length < 2) return result;
-  const lo = Math.min(...x), hi = Math.max(...x), c = result.cells;
+  const lo = arrMin(x), hi = arrMax(x), c = result.cells;
   const keep = [];
   c.s.forEach((s, i) => { if (s >= lo && s <= hi) keep.push(i); });
   if (keep.length === c.s.length) return result;
