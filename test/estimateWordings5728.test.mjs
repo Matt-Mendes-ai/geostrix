@@ -1,0 +1,35 @@
+// TASKS.csv #5728 — a block cut away (above the ground, outside the solid or the area) is not one the estimate found no sample for; and a Shell at this range, closed
+// at the edge of its block model, has no search radius to warn about.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { trimLike } from "../src/lib/estimateSet.js";
+
+const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+
+test("#5728 the blocks cut after the estimate are not added to those it could not estimate", () => {
+  const s = src("components/GradeEstimationModal.jsx");
+  assert.doesNotMatch(s, /blocksSkipped \+=/);
+  assert.equal((s.match(/est\.blocksEstimated = est\.cells\.length;/g) || []).length, 3, "the three cuts still count the blocks kept");
+});
+
+test("#5728 a block centred on the ground is kept wherever the ground is flat, whatever its last digit", () => {
+  const cells = [0, 1, 2, 3].map((i) => ({ x: i, y: 0, z: 450 })), ground = (x) => 450 + (x % 2 ? 1 : -1) * 5.7e-14; // interpolated between collars at 450
+  assert.equal(trimLike(cells, { groundAt: ground }).cells.length, 4);
+  assert.equal(trimLike([{ x: 0, y: 0, z: 450.01 }], { groundAt: ground }).cells.length, 0, "a centimetre above is above");
+  assert.doesNotMatch(src("components/GradeEstimationModal.jsx"), /z > (g\b|cutGround|groundAt)/, "the run's own cuts use the same rule");
+});
+
+test("#5728 the card's note on a shell closed at its block model's edge names that edge, not a search radius", async () => {
+  const dir = path.join(os.tmpdir(), `gs5728-${process.pid}`), out = path.join(dir, "note.mjs");
+  await build({ stdin: { contents: `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import ClosureNote from "./src/modules/viewer/ClosureNote.jsx"; export const text = (p) => renderToStaticMarkup(<ClosureNote {...p} />).replace(/<[^>]+>/g, "");`, resolveDir: path.resolve("."), loader: "jsx" },
+    bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "error", loader: { ".json": "json" }, banner: { js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);" } });
+  const { text } = await import(pathToFileURL(out).href);
+  const range = text({ type: "geophysical_shell", params: { closedAtModelEdge: 12 } });
+  assert.match(range, /block model/); assert.doesNotMatch(range, /search radius/);
+  assert.match(text({ type: "grade_shell", params: {} }), /search radius/, "a grade shell keeps its note");
+});

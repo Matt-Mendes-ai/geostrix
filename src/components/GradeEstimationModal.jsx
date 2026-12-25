@@ -24,7 +24,7 @@ import { MAX_BLOCKS, ESTIMATION_METHODS, SUPPORT_COLORS, summarizeSupport, suppo
 import { BLOCK_MODEL_BUDGETS, MAX_BLOCK_MODEL_BUDGET, blockModelBudgetNote, cellToFit, blockModelLattice, snapBoundsToLattice, overlapBox, blockModelExtent /* #2729 */, krigingVarianceLabel } from "../lib/estimationMeta.js"; // TASKS.csv #626; block-model budgets: #661
 import { runEstimation } from "../lib/estimationClient.js"; // TASKS.csv #520 — off the UI thread
 import { memberCapProposal } from "../lib/memberCaps.js"; // TASKS.csv #3271
-import { setChoices, setOthers, newSetId, setRecord, memberName, domainNameSuffix, trimLikeSliced, filterSliced, memberSummary, MAX_SET_ELEMENTS, MEMBER_OWN_KEYS, memberMethodFor, sharesPrimarySearch } from "../lib/estimateSet.js"; // TASKS.csv #3014 — several elements in one run
+import { setChoices, setOthers, newSetId, setRecord, memberName, domainNameSuffix, trimLikeSliced, isAir, filterSliced, memberSummary, MAX_SET_ELEMENTS, MEMBER_OWN_KEYS, memberMethodFor, sharesPrimarySearch } from "../lib/estimateSet.js"; // TASKS.csv #3014 — several elements in one run
 import { makeReachClient } from "../lib/blockReachClient.js"; // TASKS.csv #1416; in a worker: #1579
 import { preferredElement, rememberElement } from "../lib/preferredElement.js"; // TASKS.csv #2552
 import { useLeadCommodity } from "../lib/useLeadCommodity.js"; // TASKS.csv #2552
@@ -859,10 +859,11 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         if (est.dominatedCells) params.effectivelyOneHoleBlocks = est.dominatedCells; // #676 — 2+ holes, one with >= 95 % of the weight
         if (est.piercedBlocks) params.drilledBlocks = { blocks: est.piercedBlocks.blocks, estimated: est.piercedBlocks.estimated, holes: est.piercedBlocks.holes, holesWithNone: est.piercedBlocks.holesEmpty.length }; // #3255
         est.blocksBeforeTrims = est.cells.length; // #2106
+        // TASKS.csv #5728 — what these cuts drop had an estimate: it is not added to blocksSkipped, whose line says too few samples (1,578 blocks above the ground read so)
         if (inShell) { // #517
           const before = est.cells.length;
           est.cells = await filterSliced(est.cells, (c) => inShell(c), { signal: ac.signal }); // #3791 — in slices: one pass of the solid's inside test froze the window ~0.8 s
-          est.blocksSkipped += before - est.cells.length; est.blocksEstimated = est.cells.length;
+          est.blocksEstimated = est.cells.length;
           params.restrictedToVolume = `${shellInfo.name}: ${shellInfo.samplesInside} sample(s) inside used, ${shellInfo.samplesOutside} outside left out; ${before - est.cells.length} block(s) outside it dropped`;
           params.restrictedToVolumeName = shellInfo.name; // #2069 — the default name says it
           // TASKS.csv #1410 (review #1352) — the tallies describe the blocks kept, not the whole grid (they read "22 estimated" beside
@@ -878,7 +879,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const before = est.cells.length;
           est.cells = est.cells.filter((c) => pointInPolygon(c.x, c.y, pts));
           outsideArea = before - est.cells.length;
-          est.blocksSkipped += outsideArea; est.blocksEstimated = est.cells.length;
+          est.blocksEstimated = est.cells.length;
           est.cutOutsideArea = outsideArea;
         }
         await new Promise((r) => setTimeout(r, 0)); // TASKS.csv #3060 — the ground cut (a terrain lookup per block) is a task of its own
@@ -888,19 +889,19 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
         const cutGround = groundAt && cutAtGround ? (groundSource === "collars" ? (await import("../lib/groundNotBelowSamples.js")).groundNotBelowSamples(groundAt, allPoints /* #5543: those without a height too */, { reachM: Math.max(cell3.dx, cell3.dy), marginM: cell3.dz / 2, collars }).at : groundAt) : null;
         if (cutGround) { // cutAtGround: #2217
           const before = est.cells.length;
-          est.cells = est.cells.filter((c) => { const g = cutGround(c.x, c.y); return !(Number.isFinite(g) && c.z > g); });
+          est.cells = est.cells.filter((c) => { const g = cutGround(c.x, c.y); return !isAir(c.z, g); });
           const cut = before - est.cells.length;
-          est.blocksSkipped += cut; est.blocksEstimated = est.cells.length;
+          est.blocksEstimated = est.cells.length;
           params.cutAtTerrain = groundSource === "collars" ? `${cut} block(s) whose centre is above the ground interpolated between the collars dropped (no terrain)${collarGroundRecord(levelCollars, survey)}` /* #2584; #3653: the collars and checks the dialog's note and the cut use */ : `${cut} block(s) whose centre is above the terrain dropped`; // #1616
           params.groundFrom = groundSource || "terrain";
           // TASKS.csv #5520 — the blocks kept above the collar surface, round samples that lie above it
-          est.keptAboveGround = cutGround === groundAt ? 0 : est.cells.reduce((n, c) => n + (c.z > groundAt(c.x, c.y) ? 1 : 0), 0);
+          est.keptAboveGround = cutGround === groundAt ? 0 : est.cells.reduce((n, c) => n + (isAir(c.z, groundAt(c.x, c.y)) ? 1 : 0), 0);
           if (est.keptAboveGround) params.keptAboveCollarSurface = est.keptAboveGround;
           est.cutAboveGround = cut;
         }
         if (onHeights) { // TASKS.csv #5543 — with the run's own limits, so the share is of what this model would hold
           const inside = areaString ? areaString.vertices.map((q) => ({ x: q[0], y: q[1] })) : null;
-          params.heightsFrom = await onHeights.record(allPoints, { searchRadius: reachM, trend: trendOpts }, (c) => (!inShell || inShell(c)) && (!inside || pointInPolygon(c.x, c.y, inside)) && !(cutGround && c.z > cutGround(c.x, c.y)));
+          params.heightsFrom = await onHeights.record(allPoints, { searchRadius: reachM, trend: trendOpts }, (c) => (!inShell || inShell(c)) && (!inside || pointInPolygon(c.x, c.y, inside)) && !(cutGround && isAir(c.z, cutGround(c.x, c.y))));
         }
         // TASKS.csv #5613 — the volumes at or above the grade shell's cut-off, and how far from any sample an unlimited one reaches
         let volumes = null;
@@ -908,7 +909,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
           const cutoff = gradeShell?.cutoff, spacingM = searchFrom?.medianM;
           if (gradeShell && inShell) {
             const poly = areaString ? areaString.vertices.map((q) => ({ x: q[0], y: q[1] })) : null;
-            const keepWhole = (x, y, z) => (!poly || pointInPolygon(x, y, poly)) && !(cutGround && z > cutGround(x, y));
+            const keepWhole = (x, y, z) => (!poly || pointInPolygon(x, y, poly)) && !(cutGround && isAir(z, cutGround(x, y)));
             volumes = { cutoff, limitedTo: shellInfo.name, insideM3: volumeAbove(est.cells, cutoff), wholeM3: whole ? volumeAbove(whole, cutoff, keepWhole) : null };
           } else if (gradeShell) {
             const sh = (volumeShells || []).find((v) => v.id === gradeShell.id);
@@ -1540,7 +1541,7 @@ export default function GradeEstimationModal({ modelArea = null /* #2544 */, ass
               })()}
               <EstimateVolumes v={result.volumes} element={result.params?.element || symbol} unit={gradeUnitLabel(symbol, unit)} />{/* #5613 */}
               <div>{tr("{samplePointCount} sample point(s) placed ({intervalCount} interval(s), {droppedCount} dropped — no collar/survey{v}{v2}).", { samplePointCount: result.samplePointCount, intervalCount: result.intervalCount, droppedCount: result.droppedCount, v: result.beyondTraceCount ? tr(", {beyondTraceCount} of them deeper than the hole's trace", { beyondTraceCount: result.beyondTraceCount }) : "", v2: result.clampedCount ? tr("; {clampedCount} negative grade(s) clamped to zero", { clampedCount: result.clampedCount }) : "" })}{result.outsideShell > 0 && ` ${tr("{n} outside \"{name}\" not used.", { n: result.outsideShell.toLocaleString(), name: result.params.restrictedToVolumeName })}`}</div>
-              <div>{tr("{blocksEstimated} block(s) estimated, {blocksSkipped} left un-estimated (no sample within search radius / below min-samples / below min distinct holes).", { blocksEstimated: result.blocksEstimated.toLocaleString(), blocksSkipped: result.blocksSkipped.toLocaleString() })}</div>
+              <div>{tr("{blocksEstimated} block(s) estimated, {blocksSkipped} without enough samples or holes in reach.", { blocksEstimated: result.blocksEstimated.toLocaleString(), blocksSkipped: result.blocksSkipped.toLocaleString() })}</div>
               <HeightsRecord params={result.params} />{/* #5543 */}
               <CautionFold>
               {result.belowDrilling?.blocks > 0 && result.belowDrilling.metalShare >= 0.05 && <div style={{ color: "var(--color-warn-text)" }}>{modelTrend ? tr(nonMetal ? "{pct}% of the estimated value ({k} of {n} blocks) lies below the deepest sample of every hole within {r} m: carried down past the drilling. The structural trend \"{name}\" sets that reach: flatten it in Model settings to keep it near the samples." : "{pct}% of the estimated metal ({k} of {n} blocks) lies below the deepest sample of every hole within {r} m: carried down past the drilling. The structural trend \"{name}\" sets that reach: flatten it in Model settings to keep it near the samples.", { pct: Math.round(100 * result.belowDrilling.metalShare), k: result.belowDrilling.blocks.toLocaleString(), n: result.belowDrilling.of.toLocaleString(), r: Number(searchRadius) || 0, name: modelTrend.name }) /* #2697 — the Vertical reach box is disabled under a trend */ : Number(flatReach) > 0 ? tr(nonMetal ? "{pct}% of the estimated value ({k} of {n} blocks) lies below the deepest sample of every hole within {r} m: carried down past the drilling, within the {h} m Vertical reach." : "{pct}% of the estimated metal ({k} of {n} blocks) lies below the deepest sample of every hole within {r} m: carried down past the drilling, within the {h} m Vertical reach.", { pct: Math.round(100 * result.belowDrilling.metalShare), k: result.belowDrilling.blocks.toLocaleString(), n: result.belowDrilling.of.toLocaleString(), r: Number(searchRadius) || 0, h: Number(flatReach) }) /* #3025 (1) — no advice to set what is set */ : tr(nonMetal ? "{pct}% of the estimated value ({k} of {n} blocks) lies below the deepest sample of every hole within {r} m: carried down past the drilling. A Vertical reach under the search radius keeps it near the samples." : "{pct}% of the estimated metal ({k} of {n} blocks) lies below the deepest sample of every hole within {r} m: carried down past the drilling. A Vertical reach under the search radius keeps it near the samples.", { pct: Math.round(100 * result.belowDrilling.metalShare), k: result.belowDrilling.blocks.toLocaleString(), n: result.belowDrilling.of.toLocaleString(), r: Number(searchRadius) || 0 })}</div>}{/* #2546 */}
