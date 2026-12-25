@@ -17,13 +17,15 @@ export function rampColour(i, n) {
 const takes = (b) => b.seeded && b.ramp;
 // the styles as the view shows them: the same object unless exactly one element is shown and it has classes that take the ramp.
 // hueColor keeps the stored colour, for ownStyle
-let shownNow = 0; // how many elements the view shows, for newShellColour
+let shownNow = -1; // how many elements the view shows (-1: no view yet)
 export const noteShown = (n) => { shownNow = n; };
 export function rampWhileSingle(styles, shown) {
   const sym = shown?.length === 1 ? shown[0] : null, breaks = styles[sym]?.breaks;
   if (!breaks?.some(takes) || breaks.length < 2) return styles;
   return { ...styles, [sym]: { ...styles[sym], breaks: breaks.map((b, i) => (takes(b) ? { ...b, color: rampColour(i, breaks.length), hueColor: b.color } : b)) } };
 }
+// the classes of an element the view does not draw now, as it would draw them: in the ramp unless it shows several elements
+export const classesAsShown = (breaks) => (shownNow === 0 || shownNow === 1 ? rampWhileSingle({ e: { breaks } }, ["e"]).e.breaks : breaks);
 // an edited shown style back to what is stored: an untouched class gets its own hue back; an edited one keeps what the user chose
 export function ownStyle(style) {
   if (!style?.breaks?.some((b) => b.hueColor)) return style;

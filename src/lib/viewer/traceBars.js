@@ -46,7 +46,7 @@ function quad() {
   return g;
 }
 
-// bars: [{ hole_id, from, to, lane, f }]; lookOf(hole_id) -> { at(md) -> {x,y,z} } | null; colourOf(lane) -> "#rrggbb"
+// bars: [{ hole_id, from, to, lane, f }]; lookOf(hole_id) -> { at(md) -> {x,y,z} } | null; colourOf(lane, bar) -> "#rrggbb"
 // -> a THREE.Mesh (null when no bar lands on a trace)
 export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 0.9 } = {}) {
   const n = bars.length;
@@ -66,8 +66,9 @@ export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 0.9 } = {}) {
     mid.set([(a.x + z.x) / 2, (a.y + z.y) / 2, (a.z + z.z) / 2], k * 3);
     dir.set([dx, dy, dz], k * 3);
     bar.set([len, b.lane, b.f], k * 3);
-    if (!cols.has(b.lane)) { c.set(colourOf(b.lane)); cols.set(b.lane, [c.r, c.g, c.b]); }
-    col.set(cols.get(b.lane), k * 3);
+    const hex = colourOf(b.lane, b);
+    if (!cols.has(hex)) { c.set(hex); cols.set(hex, [c.r, c.g, c.b]); }
+    col.set(cols.get(hex), k * 3);
     kept.push(b);
     k++;
   }

@@ -10,15 +10,16 @@
 //   classes): the element's breaks on the holes, else, for an element never shown on them, the classes GeoStrix seeds when it is shown
 //   (ViewerModule toggleAssayElement: seedBreaks over the lab assays' class range, in the element's colour) -> { breaks, seeded } | null
 import { seedBreaks } from "../colorRamp.js";
+import { classesAsShown } from "../gradeRamp.js"; // TASKS.csv #5719
 import { assayClassRange } from "../assayClasses.js";
 import { assayHue } from "../legendGroups.js"; // TASKS.csv #3879 — the element's own hue
 export function elementClasses(assayStyle, element, { rows = [], unit = null, elements = [] } = {}) {
   const own = assayStyle?.[element]?.breaks;
-  if (Array.isArray(own) && own.length >= 2) return { breaks: own, seeded: false };
+  if (Array.isArray(own) && own.length >= 2) return { breaks: classesAsShown(own), seeded: false };
   const r = assayClassRange(rows, element);
   if (!r) return null;
   const color = assayStyle?.[element]?.color || assayHue(element, (elements || []).map((e) => (typeof e === "string" ? { symbol: e } : e))); // #3879: the elements may be symbols or { symbol, unit }
-  const breaks = seedBreaks({ ...r, unit }, color);
+  const breaks = classesAsShown(seedBreaks({ ...r, unit }, color));
   return breaks.length >= 2 ? { breaks, seeded: true } : null;
 }
 export function classStops(breaks, min) {

@@ -8,14 +8,14 @@ import { traceLookup } from "./modelHelpers.js";
 import { MAX_BARS, LIGHT_MAX_BARS } from "../traceBarsData.js";
 import { isLight } from "./lightDrawing.js";
 import { CATEGORICAL_SAFE_COLORS } from "../layers.js";
-import { assayHue } from "../legendGroups.js";
+import { assayHue, assayColorFor } from "../legendGroups.js";
 
 const dispose = (m) => { m?.geometry?.dispose?.(); m?.material?.dispose?.(); };
 export const barColour = (lane) => CATEGORICAL_SAFE_COLORS[lane % CATEGORICAL_SAFE_COLORS.length];
 
 // custom: { layers, visible, styles } (#4008) — the numeric custom layers drawn as bars (each layer's style `bar`), in lanes after the minerals
 // onLegend(groups) (#4196) — the custom layers' bar scale as a legend group ([] when none are drawn)
-export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayOn, assayShown, assayElements, custom, onLegend, holdRef }) {
+export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayClasses, assayOn, assayShown, assayElements, custom, onLegend, holdRef }) {
   const groupRef = useRef(null);
   const ensure = () => {
     const parent = groupsRef.current?.holes?.parent;
@@ -56,11 +56,11 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
     }
     if (wantAssay) {
       const { bars } = assayBars(assays, assaySyms, { shown: assayShown, max });
-      const m = traceBarsMesh(bars, lookOf, (lane) => assayHue(assaySyms[lane], assayElements)); // lane: the element's place among those chosen; its own hue (the markers')
+      const m = traceBarsMesh(bars, lookOf, (lane, b) => { const s = assaySyms[lane], st = assayClasses?.[s]; return st?.breaks?.length ? assayColorFor(b.v, 0, st) : assayHue(s, assayElements); }); // #5719: the holes' class colours; lane: the element's place among those chosen
       if (m) { m.name = "assay_bars"; g.add(m); }
     }
     }).catch(() => { /* offline chunk: no bars */ });
     return () => { gone = true; };
-  }, [mnlgy, minChosen, mnlgyOn, assays, assaySyms, asOn, assayOn, assayElements, tracesSeq, customOn, custom?.layers]); // the shown / colour callbacks are read when it builds
+  }, [mnlgy, minChosen, mnlgyOn, assays, assaySyms, asOn, assayOn, assayElements, assayClasses, tracesSeq, customOn, custom?.layers]); // the shown / colour callbacks are read when it builds
   useEffect(() => () => { const g = groupRef.current; if (!g) return; while (g.children.length) dispose(g.children.pop()); g.parent?.remove(g); }, []);
 }
