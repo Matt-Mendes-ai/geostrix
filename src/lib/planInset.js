@@ -48,8 +48,8 @@ export function freeRect(w, h, holes, keepOut = []) {
     }
   }
   if (!best) return null;
-  // no more than a little over half the map, against the nearer edge
-  const cw = Math.min(best.w, Math.floor(w * 0.56)), ch = Math.min(best.h, Math.floor(h * 0.6));
+  // no more than a little over half the map, against the nearer edge; beside the holes it may use the map's height (#5788)
+  const cw = Math.min(best.w, Math.floor(w * 0.62)), ch = Math.min(best.h, Math.floor(h * (best.w < w * 0.75 ? 0.94 : 0.6)));
   const x = best.x + best.w / 2 > w / 2 ? best.x + best.w - cw : best.x, y = best.y + best.h / 2 > h / 2 ? best.y + best.h - ch : best.y;
   return { x, y, w: cw, h: ch };
 }
@@ -92,6 +92,22 @@ function cropped(trial, rect, z, mapW, mapH, holes, redo) {
   const next = { x: rect.x + rect.w / 2 > mapW / 2 ? rect.x + rect.w - w : rect.x, y: rect.y + rect.h / 2 > mapH / 2 ? rect.y + rect.h - h : rect.y, w, h };
   const smaller = redo(next, { x: trial.win.x + left / z, y: trial.win.y + top / z, w: w / z, h: (h - INSET_HEAD) / z });
   return smaller.named >= trial.named ? smaller : trial;
+}
+
+// #5788 — where a new sheet's map is centred: drilling too crowded to name stands to one side (left, or up when that leaves more room), so its
+// close-up gets the room beside it and covers none of the map's holes. points: [x, y] of the collars and paths; names: the hole ids; ppm: px per
+// metre; centre: the holes' own. -> { x, y }: the same centre when the holes can be named where they stand, or no side gains
+export function centreForInset({ points, collars, names, w, h, ppm, centre, fontPx, gutter, maxLeader = 0 }) {
+  if (!points.length || !names.length) return centre;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of points) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const at = collars.map(([x, y], i) => ({ id: names[i], x: w / 2 + (x - centre.x) * ppm, y: h / 2 - (y - centre.y) * ppm }));
+  if (placeLabels(at, { fontPx, w, h, avoid: [], leaders: true, widthOf: nameWidth, space: NAME_SPACE, maxLeader }).missed.length < FEW) return centre;
+  const longest = names.reduce((m, n) => Math.max(m, nameWidth(n, fontPx)), 0), left = gutter + longest + 12, top = fontPx * 3 + 12, sw = (x1 - x0) * ppm, sh = (y1 - y0) * ppm;
+  const beside = (w - left - sw - 12) * h, below = (h - top - sh - 12) * w, now = Math.max(((w - sw) / 2) * h, ((h - sh) / 2) * w);
+  const side = sw < w / 2 && beside > now * 1.2, under = sh < h / 2 && below > now * 1.2; // drilling over most of the map gains nothing by moving
+  if (!side && !under) return centre;
+  return side && (!under || beside >= below) ? { x: x0 + (w / 2 - left) / ppm, y: centre.y } : { x: centre.x, y: y1 - (h / 2 - top) / ppm };
 }
 
 // one trial inset: the window drawn z times larger in rect, its holes named (the ones still without a name first). Collars only: the holes'
@@ -168,9 +184,9 @@ export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, pla
     for (const s of [...INSET_SCALES].reverse()) {
       if (s > scale / 2) continue;
       const z = scale / s, win = bestWindow(want, rect.w / z, (rect.h - INSET_HEAD) / z, 8 / z);
-      if (!win || win.n < WORTH || (best && win.n < best.named) || again(win)) continue;
+      if (!win || win.n < WORTH || (best && win.n <= best.named * 1.1) || again(win)) continue;
       const trial = trialInset(rect, win, z, s, holes, toLabel.filter((p) => !named.has(p.id)), missed, fontPx, r, lines, room);
-      if (!best || trial.named >= best.named) best = trial; // of equals the coarser: more round it
+      if (!best || trial.named > best.named * 1.1) best = trial; // a coarser scale only for a tenth more names: a close-up is drawn large (#5788)
       else if (trial.named < best.named * 0.85) break;
     }
     if (!best || best.named < WORTH) break;
