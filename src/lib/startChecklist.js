@@ -100,12 +100,12 @@ export function startChecklist(s = {}, { noDrill = false } = {}) {
   const elements = (s.assayElements || []).map((e) => e?.symbol).filter(Boolean);
   const o = others(s);
   const rows = [
-    { key: "collars", label: tr("Drill holes (collars)"), what: tr("where each hole starts"), done: holes > 0, detail: holes ? tr(holes === 1 ? "{n} hole" : "{n} holes", { n: holes.toLocaleString() }) : "" },
+    { key: "collars", label: tr("Collars"), what: tr("where each hole starts"), done: holes > 0, detail: holes ? tr(holes === 1 ? "{n} hole" : "{n} holes", { n: holes.toLocaleString() }) : "" },
     { key: "survey", label: tr("Surveys"), what: tr("how each hole bends"), done: stations > 0, detail: stations ? tr("{n} survey stations", { n: stations.toLocaleString() }) : holes ? tr("None yet: holes are drawn straight.") : "" },
-    { key: "litho", label: tr("Rock types (lithology)"), what: tr("what was logged down the hole"), done: litho.length > 0, detail: litho.length ? tr(codes === 1 ? "{n} rock code" : "{n} rock codes", { n: codes }) : "" },
+    { key: "litho", label: tr("Lithology"), what: tr("what was logged down the hole"), done: litho.length > 0, detail: litho.length ? tr(codes === 1 ? "{n} rock code" : "{n} rock codes", { n: codes }) : "" },
     { key: "assays", label: tr("Assays"), what: tr("lab results"), done: count(s.assays) > 0, detail: count(s.assays) ? elements.slice(0, 10).join(", ") + (elements.length > 10 ? "…" : "") : "" },
     { key: "structure", label: tr("Structures"), what: tr("measured angles of layers, veins and faults"), done: structure > 0, detail: structure ? tr("{n} measurements", { n: structure.toLocaleString() }) : "" },
-    { key: "other", label: tr("Anything else"), what: tr("maps, samples, pictures, geophysics"), done: o.length > 0, detail: o.slice(0, 6).join(", ") + (o.length > 6 ? "…" : "") },
+    { key: "other", label: tr("Other"), what: tr("maps, samples, pictures, geophysics"), done: o.length > 0, detail: o.slice(0, 6).join(", ") + (o.length > 6 ? "…" : "") },
   ];
   if (noDrill) return rows.filter((r) => r.key === "other");
   const tables = { survey: [s.survey], litho: [s.layers?.litho], assays: [s.assays], structure: [s.layers?.structure, s.layers?.structzone] };

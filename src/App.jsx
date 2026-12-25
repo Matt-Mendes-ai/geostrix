@@ -71,7 +71,7 @@ const LicensesModal = retryLazy(() => import("./components/LicensesModal.jsx"));
 const AiAccessModal = retryLazy(() => import("./components/AiAccessModal.jsx")); // TASKS.csv #3190
 const NextDot = lazyPart(() => new Promise((go) => (window.requestIdleCallback || setTimeout)(() => go(import("./components/NextDot.jsx")), { timeout: 10000 }))); // TASKS.csv #5216 — the dot on the Tasks button: its chunk is asked for at idle time after the first render
 const StartDialogsHost = retryLazy(() => import("./components/StartDialogsHost.jsx")); // TASKS.csv #5213 / #5214 — the Tasks list and Find a tool, loaded on first use
-const StartDialogs = retryLazy(() => import("./components/StartDialogs.jsx")); // TASKS.csv #3888 — "Let's begin a project!", loaded only when it shows
+const StartDialogs = retryLazy(() => import("./components/StartDialogs.jsx")); // TASKS.csv #3888 — "New project", loaded only when it shows
 let startLaunchChecked = false; // TASKS.csv #3888 — once per window: <App> re-mounts on a language change
 const SampleDownloadModal = retryLazy(() => import("./components/SampleDownloadModal.jsx")); // TASKS.csv #3100
 const ProjectCrsModal = retryLazy(() => import("./components/ProjectCrsModal.jsx")); // TASKS.csv #615
@@ -816,7 +816,7 @@ export default function App() {
       <ConfirmHost />{/* TASKS.csv #3957 */}
       <CollarZGate />
       {(tasksSeq > 0 || findSeq > 0) && <Suspense fallback={null}><StartDialogsHost tasks={tasksSeq} find={findSeq} tab={active} /></Suspense>}{/* TASKS.csv #5213 / #5214 */}
-      {startDialog && <Suspense fallback={null}><StartDialogs reason={startDialog.reason} onClose={() => setStartDialog(null)} goTo={setActive} onOpenProject={doOpen} /></Suspense>}{/* TASKS.csv #3888 */}
+      {startDialog && <Suspense fallback={null}><StartDialogs reason={startDialog.reason} onClose={() => setStartDialog(null)} goTo={setActive} /></Suspense>}{/* TASKS.csv #3888 */}
       {sampleAsk && <Suspense fallback={null}><SampleDownloadModal id={sampleAsk} onClose={() => setSampleAsk(null)} onReady={(which) => { setSampleAsk(null); markSampleDownloaded(which); requestSampleProject(which); setActive(which === "perk" ? "surface" : "viewer"); }} /></Suspense>}{/* #3100 */}
       {reportProblem && <Suspense fallback={null}><ReportProblemModal screenshot={reportProblem.screenshot} crashed={reportProblem.crashed} onClose={() => setReportProblem(null)} /></Suspense>}
       {helpAt && <Suspense fallback={null}><HelpPane key={helpAt.n} initialId={helpAt.id} initialQuery={helpAt.query} area={MODULES.find((m) => m.id === active)?.label || null} onClose={() => setHelpAt(null)} /></Suspense>}{/* #1966 */}

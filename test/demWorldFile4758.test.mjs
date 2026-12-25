@@ -66,7 +66,7 @@ test("#4758 every way in can bring the world file: the Maps picker, the Geophysi
   const geo = src("modules/GeophysicsModule.jsx");
   assert.match(geo, /ref=\{terrainInput\}[\s\S]{0,200}accept="[^"]*\.tfw,\.tifw,\.tiffw,\.wld/);
   assert.match(geo, /importTerrain\(\[\.\.\.demTifs, \.\.\./);
-  assert.match(src("components/StartDialogs.jsx"), /DropArea busy=\{busy\} accept="[^"]*\.tfw,\.tifw,\.tiffw,\.wld[\s\S]{0,200}picture="terrain"/);
+  assert.match(src("components/StartDialogs.jsx"), /DropArea busy=\{busy\} accept="[^"]*\.tfw,\.tifw,\.tiffw,\.wld[\s\S]{0,200}onFiles=\{onGroundFiles\}/);
   const s = groundSplit([{ name: "dem.tif" }, { name: "dem.tfw" }, { name: "dem.tiffw" }, { name: "holes.csv" }]);
   assert.deepEqual(s.terrain.map((f) => f.name), ["dem.tif", "dem.tfw", "dem.tiffw"]);
 });
