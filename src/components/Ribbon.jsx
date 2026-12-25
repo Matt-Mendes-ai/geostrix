@@ -57,7 +57,7 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
     const el = innerRef.current;
     if (!el) return;
     const groups = [...el.querySelectorAll(":scope > .ge-ribbon-group")];
-    groups.forEach((g) => { g.removeAttribute("data-compact"); g.removeAttribute("data-two"); clearOverflow(g.querySelector(":scope > .ge-ribbon-items")); });
+    groups.forEach((g) => { g.removeAttribute("data-compact"); g.removeAttribute("data-two"); g.querySelector(":scope > .ge-ribbon-caption")?.style.removeProperty("min-width"); clearOverflow(g.querySelector(":scope > .ge-ribbon-items")); });
     el.removeAttribute("data-snug"); el.removeAttribute("data-tight"); el.removeAttribute("data-wrap");
     // TASKS.csv #1187, #1293 — narrower labelled buttons before any label is given up: 16 of Geochem's 27 tools were bare icons at 1,424 px
     if (el.scrollWidth > el.clientWidth + 1) el.setAttribute("data-snug", "");
@@ -67,6 +67,12 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
       for (let i = groups.length - 1; i >= 0 && el.scrollWidth > el.clientWidth + 1; i--) {
         if (getComputedStyle(groups[i]).display === "none") continue; // hidden in Simple mode
         groups[i].setAttribute("data-compact", "");
+      }
+      // #5717 — compacting from the end can free more than was needed (three nameless groups beside 45 px of room): names back, first group first
+      for (const g of groups) {
+        if (!g.hasAttribute("data-compact")) continue;
+        g.removeAttribute("data-compact");
+        if (el.scrollWidth > el.clientWidth + 1) g.setAttribute("data-compact", "");
       }
     };
     // TASKS.csv #1292 — Geochem has 27 tools: icon-only was still 114 px too wide at 1,024 px and ran under the mode toggle.
@@ -86,6 +92,15 @@ export function Ribbon({ children, show = true, label = "Tools" }) {
     for (const g of groups) {
       const c = g.hasAttribute("data-compact") && g.querySelector(":scope > .ge-ribbon-caption");
       if (c && c.scrollHeight > c.clientHeight + 1) g.setAttribute("data-two", "");
+    }
+    // #5717 — a heading still cut (a word wider than its one icon: "Volúmenes") takes the width it needs, only where the band has it
+    const over = () => el.scrollWidth > el.clientWidth + 1;
+    for (const g of groups) {
+      const c = g.hasAttribute("data-compact") && g.querySelector(":scope > .ge-ribbon-caption");
+      if (!c) continue;
+      const cut = () => c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1;
+      for (let w = c.clientWidth + 4; cut() && !over() && w <= 120; w += 4) c.style.minWidth = `${w}px`;
+      if (cut() || over()) c.style.minWidth = "";
     }
   };
   useLayoutEffect(() => {
