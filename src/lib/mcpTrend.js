@@ -17,7 +17,7 @@ const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
 export function suggestTrend(snap, sym = null) {
   const traces = holeTraces(snap.collars, snap.survey, snap.desurveyMethod);
   const at = (hole, md) => { const t = traces.get(hole); return t ? pointOnTrace(t, md) : null; };
-  const structures = (snap.layers?.structure || []).filter((s) => has(s.dip) && has(s.azimuth)).map((s) => ({ kind: String(s.value ?? "?"), dip: Number(s.dip), dipDir: Number(s.azimuth) }));
+  const structures = (snap.layers?.structure || []).filter((s) => has(s.dip) && (has(s.azimuth) || Number(s.dip) === 0 /* #5733 */)).map((s) => ({ kind: String(s.value ?? "?"), dip: Number(s.dip), dipDir: Number(s.azimuth) }));
   // each unit's logged tops: the top of its first interval in each hole, placed on the hole's trace
   const byUnit = new Map();
   for (const r of snap.layers?.litho || []) {
@@ -41,7 +41,7 @@ export function suggestTrend(snap, sym = null) {
   const r = trendCandidates({ structures, units, grade, drillingPts });
   const view = (c) => ({ id: c.id, source: c.source, strength: c.strength, words: c.words, numbers: c.numbers, reason: c.reason, warnings: c.warnings || [], readings: c.n ?? null,
     ...(c.agreeText ? { agreement: c.agreeText } : {}), ...(c.drilling ? { drill_pattern: true } : {}), ...(c.directionOnly ? { direction_only: true } : {}), suggested: !!c.suggested,
-    dip: r1(c.dip), dip_direction: r1(c.dipAzimuth) });
+    dip: r1(c.dip), dip_direction: c.flatOnly ? null /* #5733 */ : r1(c.dipAzimuth) });
   return {
     ...(sym ? { element: sym } : {}),
     sources_read: [structures.length ? `${structures.length} measured structure picks` : null, units.length ? `the logged tops of ${units.length} unit(s) cut in three or more holes` : null,
@@ -49,7 +49,7 @@ export function suggestTrend(snap, sym = null) {
     not_read: ["modelled surfaces", "outcrop readings", "mapped contacts", "the regional geology (the Modelling tab's trend helper also reads these)"],
     ...(gradeNote ? { grade_note: gradeNote } : {}),
     candidates: r.candidates.map(view), suggested: r.candidates.filter((c) => c.suggested).map(view)[0] || null,
-    ...(r.none ? { none: r.noneText } : {}),
+    ...(r.none ? { none: r.noneText } : r.noPlaneText ? { not_one_plane: r.noPlaneText } /* #5734 */ : {}),
     note: "These are suggestions from your data, not facts: check them against what you know.",
   };
 }

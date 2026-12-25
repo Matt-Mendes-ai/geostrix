@@ -31,7 +31,7 @@ import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.c
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
 import { depthUnitHint } from "../../lib/depthUnitHint.js"; // TASKS.csv #3692
 import { mineGridOf, isMineSource, mineSourceOf, collarsOnMineGrid, partsBox, mineBearingToProject, projectToMine } from "../../lib/mineGrid.js"; // mineBearingToProject, projectToMine: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2811
-import { dipConventionFields, upwardHoles } from "../../lib/dipSign.js"; // TASKS.csv #2886
+import { dipConventionFields, upwardHoles, statesNegativeDown, isDipMark } from "../../lib/dipSign.js"; // TASKS.csv #2886, #5739
 import { codeColumnGuess } from "../../lib/valueGuess.js"; // TASKS.csv #2889
 import { codeOverlap, otherCodeSystem } from "../../lib/codeOverlap.js"; // TASKS.csv #2893
 import { recoveryColumns, recoveryPct } from "../../lib/recoveryCalc.js"; // TASKS.csv #2891
@@ -689,7 +689,7 @@ export function makeImportPipeline(ctx, h) {
       const ranked = pickRankedCollarRows(allRows, mapping.hole_id, allRows.length ? Object.keys(allRows[0]) : []); // #600
       // TASKS.csv #1504 (review #1497, Lawyers) — the collar file's other columns (year, drill type, prospect, status, dates, comments)
       // were dropped without a word: kept as attrs (the surface-sample rule, #841: a column with up to 100 distinct values, or free text)
-      const collarHdrs = allRows.length ? Object.keys(allRows[0]) : [], attrMapping = { ...mapping, _epsg: perRowEpsgCol || null, ...Object.fromEntries((customFields || []).map((f, k) => [`_c${k}`, f.column])) };
+      const collarHdrs = Object.keys(allRows[0] || {}).filter((h) => !isDipMark(h)) /* #5739 */, attrMapping = { ...mapping, _epsg: perRowEpsgCol || null, ...Object.fromEntries((customFields || []).map((f, k) => [`_c${k}`, f.column])) };
       const attrCols = surfaceAttrColumns(collarHdrs, ranked.rows, attrMapping);
       // TASKS.csv #2492 — a second set of coordinate columns (GBMG_East / GBMG_North / GBMG_RL beside the MGA ones used) is kept with each
       // hole whatever its number of distinct values; the columns still left out are named in the notice (#2190: STARTDATE, ENDDATE)
@@ -1424,7 +1424,7 @@ export function makeImportPipeline(ctx, h) {
       const azColPicked = target === "survey" || target === "collars" ? detectAzimuthRef(headers, data)?.azimuthCol : null; // collars: #2154
       const exactRequired = schema.fields.filter((f) => f.required).every((f) => mapping[f.key] && (guessColumnExact(headers, f.aliases) === mapping[f.key] || (f.key === "azimuth" && azColPicked && mapping.azimuth === azColPicked)));
       const dipCol = schema.dipConvention || target === "survey" ? mapping.dip : null;
-      const dipsAgree = !dipCol || STATED_DIPS.has(file) /* #3496 */ || data.every((r) => { const d = Number(r[dipCol]); return r[dipCol] == null || r[dipCol] === "" || !Number.isFinite(d) || d <= 0; });
+      const dipsAgree = !dipCol || STATED_DIPS.has(file) /* #3496 */ || statesNegativeDown(data, dipCol) /* #5739 */ || data.every((r) => { const d = Number(r[dipCol]); return r[dipCol] == null || r[dipCol] === "" || !Number.isFinite(d) || d <= 0; });
       // #1647 — a stated north: true is converted unseen; magnetic (needs a date) or a mix of norths opens the dialog
       const azSeen = importHasAzimuths(target, mapping) ? detectAzimuthRef(headers, data) : null; // #5650
       const azDetected = azSeen?.also && STATED_AZ.has(file) && azSeen.ref === "grid" ? { ...azSeen, also: undefined } : azSeen; // #4094 — a sample's stated grid north: the other north columns are kept, not asked about
