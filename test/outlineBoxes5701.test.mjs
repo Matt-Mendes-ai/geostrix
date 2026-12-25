@@ -31,7 +31,7 @@ test("two lines only where one line has no good place", () => {
   for (let x = 0; x <= 600; x += 6) for (let y = 0; y <= 300; y += 6) if (x < 318 || x > 390) holes.push([x, y]);
   const got = placeBoxes(one, { frame, taken: holes }).get("a");
   assert.equal(got.two, true);
-  assert.ok(got.x >= 318 && got.x + 60 <= 390, `${got.x}`);
+  assert.ok(got.x > 312 && got.x + 60 < 396, `${got.x}`); // the holes' own nearest points on each side
 });
 
 test("the figure: nearly all boxed; none on a collar, an end depth or an elevation mark; a drag selects no text", async (t) => {

@@ -101,145 +101,217 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
  * never covered (the title block, the collars, end depths and elevation marks); taken points along the holes and their names; bodies outlines and
  * solids [[x, y]]. An item may give a narrower shape, two: { w, h } (each result over two lines), taken where the one-line box would cover a hole,
  * stand on a body or need a long leader, and the narrower one does better; its place then says two: true.
- * The whole frame is searched (#5701), by these in turn: leaders do not cross; a box stands on the side of the figure its hole is on; a leader
- * does not run under another box; free room is used before a hole is covered, and before an outline is stood on; then the shortest leader. A box
- * never covers another box or an intercept, and its leader never crosses another intercept. items come best first: where they do not all fit, the
- * weakest go until the rest do. -> Map key -> { x, y, lead: [x, y] }
+ * The frame is searched (#5701), by these in turn: leaders do not cross; a box stands on the side of the figure its hole is on; a leader does not
+ * run under another box; free room is used before a hole is covered; then the shortest leader, a box standing on an outline before its leader is
+ * a long one. A box never covers another box or an intercept, and its leader never crosses another intercept. items come best first: where they
+ * do not all fit, the weakest go until the rest do. -> Map key -> { x, y, lead: [x, y] }
  */
 const layouts = new Map(); // the last few: a figure is drawn again at each step of a drag, with nothing here changed
+export const layoutStats = { runs: 0, tried: 0 }; // layouts worked out and places tried, for the tests
 export function placeBoxes(items, opts) {
-  const key = JSON.stringify([items, opts], (_, v) => (typeof v === "number" ? +v.toFixed(2) : v));
-  if (!layouts.has(key)) { if (layouts.size > 5) layouts.delete(layouts.keys().next().value); layouts.set(key, bestFirst(items, opts)); }
+  const key = JSON.stringify([items, opts]);
+  if (!layouts.has(key)) { if (layouts.size > 5) layouts.delete(layouts.keys().next().value); layoutStats.runs++; layouts.set(key, bestFirst(items, opts)); }
   return new Map(layouts.get(key));
 }
-// what a place costs, in px of leader: each rule outweighs all those after it
+// what a place costs, in px of leader
 const CROSSED = 1e7, WRONG_SIDE = 1e6, UNDER = 3e5, ON_HOLE = 1e5;
+const COVERS = ON_HOLE / 2; // a cost from here up breaks one of the rules (the column bonus takes a covering box just under ON_HOLE)
 const ON_BODY = 200; // an outline is not a hole: clear room is worth this much more leader, no more
+const FAR = 250, TOO_FAR = 300; // px: a box stands on an outline before its leader is longer than this
 const LONG_LEAD = 120; // px: a leader longer than this is worth a second line in the box
-// how many of the points lie in a rectangle of the frame, to 2 px
-function counter(points, frame) {
-  const W = Math.ceil(frame.w / 2) + 1, H = Math.ceil(frame.h / 2) + 1, n = new Int32Array((W + 1) * (H + 1));
-  for (const [x, y] of points) { const i = Math.floor((x - frame.x) / 2), j = Math.floor((y - frame.y) / 2); if (i >= 0 && i < W && j >= 0 && j < H) n[(j + 1) * (W + 1) + i + 1]++; }
-  for (let j = 1; j <= H; j++) for (let i = 1; i <= W; i++) n[j * (W + 1) + i] += n[j * (W + 1) + i - 1] + n[(j - 1) * (W + 1) + i] - n[(j - 1) * (W + 1) + i - 1];
-  const cell = (v, max) => Math.max(0, Math.min(max, Math.floor(v / 2)));
-  return (r) => {
-    const i = cell(r.x - frame.x, W), k = cell(r.x + r.w - frame.x + 2, W), j = cell(r.y - frame.y, H), l = cell(r.y + r.h - frame.y + 2, H);
-    return n[l * (W + 1) + k] - n[j * (W + 1) + k] - n[l * (W + 1) + i] + n[j * (W + 1) + i];
-  };
-}
+const COARSE = 16, CELL = 4; // px: the places looked at first, and what the figure is read to
 // where a box's leader meets it, from the interval at px, py: the side facing it, else (box above or below) the top or bottom
 export function leadTo({ x, y, w, h }, px, py) {
   if (px < x || px > x + w) return [px < x ? x : x + w, Math.max(y + 6, Math.min(y + h - 6, py))];
   return [Math.max(x + 6, Math.min(x + w - 6, px)), py < y ? y : y + h];
 }
-const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-const cross = ([a, b], [c, d]) => turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+// segments are [ax, ay, bx, by]
+const turn = (ax, ay, bx, by, cx, cy) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
+const cross = (a, b) => turn(a[0], a[1], a[2], a[3], b[0], b[1]) * turn(a[0], a[1], a[2], a[3], b[2], b[3]) < 0 && turn(b[0], b[1], b[2], b[3], a[0], a[1]) * turn(b[0], b[1], b[2], b[3], a[2], a[3]) < 0;
 // a leader runs through a rectangle
-const through = ([a, b], r) => inside(a, r) || inside(b, r) || [[[r.x, r.y], [r.x + r.w, r.y + r.h]], [[r.x + r.w, r.y], [r.x, r.y + r.h]]].some((d) => cross([a, b], d));
-// two leaders drawn on top of each other read as one
-const together = ([[ax, ay], [bx, by]], line) => {
-  const dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy || 1;
-  return densify(line, 8).filter(([x, y]) => { const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / d2)); return Math.hypot(x - ax - t * dx, y - ay - t * dy) < 5; }).length > 3;
-};
+function through([ax, ay, bx, by], { x, y, w, h }) {
+  if ((ax < x && bx < x) || (ax > x + w && bx > x + w) || (ay < y && by < y) || (ay > y + h && by > y + h)) return false;
+  let from = 0, to = 1;
+  for (let k = 0; k < 2; k++) {
+    const a = k ? ay : ax, d = (k ? by : bx) - a, lo = k ? y : x, hi = lo + (k ? h : w);
+    if (!d) { if (a < lo || a > hi) return false; continue; }
+    const t = (lo - a) / d, u = (hi - a) / d;
+    from = Math.max(from, Math.min(t, u));
+    to = Math.min(to, Math.max(t, u));
+  }
+  return from <= to;
+}
+// two leaders drawn on top of each other (24 px within 5 px) read as one
+function together(a, b) {
+  if (Math.max(a[0], a[2]) < Math.min(b[0], b[2]) - 5 || Math.max(b[0], b[2]) < Math.min(a[0], a[2]) - 5 || Math.max(a[1], a[3]) < Math.min(b[1], b[3]) - 5 || Math.max(b[1], b[3]) < Math.min(a[1], a[3]) - 5) return false;
+  const dx = a[2] - a[0], dy = a[3] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const off0 = (b[0] - a[0]) * uy - (b[1] - a[1]) * ux, off = (b[2] - a[0]) * uy - (b[3] - a[1]) * ux - off0;
+  if (Math.abs(off) < 1e-9 ? Math.abs(off0) >= 5 : false) return false;
+  const t = Math.abs(off) < 1e-9 ? [0, 1] : [(-5 - off0) / off, (5 - off0) / off], from = Math.max(0, Math.min(t[0], t[1])), to = Math.min(1, Math.max(t[0], t[1]));
+  if (from >= to) return false;
+  const along = (b[0] - a[0]) * ux + (b[1] - a[1]) * uy, step = (b[2] - b[0]) * ux + (b[3] - b[1]) * uy, p = along + from * step, q = along + to * step;
+  return Math.min(L, Math.max(p, q)) - Math.max(0, Math.min(p, q)) > 24;
+}
+// the frame in cells: how many marked points (or filled cells) lie in a rectangle (rect), and whose are next to a spot (near: 0 none, else the
+// owner's number, -1 several). groups of points, one an owner; rings are filled row by row
+function cellsOf(groups, frame, rings = []) {
+  const W = Math.ceil(frame.w / CELL) + 1, H = Math.ceil(frame.h / CELL) + 1, sum = new Int32Array((W + 1) * (H + 1)), who = new Int8Array(W * H);
+  const column = (x) => Math.floor((x - frame.x) / CELL), row = (y) => Math.floor((y - frame.y) / CELL);
+  groups.forEach((points, g) => {
+    for (const [x, y] of points) {
+      const i = column(x), j = row(y);
+      if (i < 0 || i >= W || j < 0 || j >= H) continue;
+      sum[(j + 1) * (W + 1) + i + 1]++;
+      for (let v = Math.max(0, j - 1); v <= Math.min(H - 1, j + 1); v++) for (let u = Math.max(0, i - 1); u <= Math.min(W - 1, i + 1); u++) { const c = v * W + u; who[c] = !who[c] || who[c] === g + 1 ? g + 1 : -1; }
+    }
+  });
+  for (const ring of rings) {
+    for (let j = 0; j < H; j++) {
+      const y = frame.y + (j + 0.5) * CELL, at = [];
+      for (let k = 0; k < ring.length; k++) { const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % ring.length]; if ((ay > y) !== (by > y)) at.push(ax + ((bx - ax) * (y - ay)) / (by - ay)); }
+      at.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < at.length; k += 2) for (let i = Math.max(0, column(at[k])); i <= Math.min(W - 1, column(at[k + 1])); i++) sum[(j + 1) * (W + 1) + i + 1] = 1;
+    }
+  }
+  for (let j = 1; j <= H; j++) for (let i = 1; i <= W; i++) sum[j * (W + 1) + i] += sum[j * (W + 1) + i - 1] + sum[(j - 1) * (W + 1) + i] - sum[(j - 1) * (W + 1) + i - 1];
+  const cell = (v, max) => (v <= 0 ? 0 : v >= max * CELL ? max : (v / CELL) | 0);
+  return {
+    rect: (x, y, w, h) => {
+      const i = cell(x - frame.x, W), k = cell(x + w - frame.x + CELL, W), j = cell(y - frame.y, H), l = cell(y + h - frame.y + CELL, H);
+      return sum[l * (W + 1) + k] - sum[j * (W + 1) + k] - sum[l * (W + 1) + i] + sum[j * (W + 1) + i];
+    },
+    near: (x, y) => { const i = column(x), j = row(y); return i < 0 || i >= W || j < 0 || j >= H ? 0 : who[j * W + i]; },
+  };
+}
 function bestFirst(items, { frame, avoid = [], taken = [], bodies = [] }) {
-  const onHoles = counter(taken, frame), onBodies = counter(bodies.flatMap(insidePoints), frame);
+  const holes = cellsOf([taken], frame), solids = cellsOf([], frame, bodies);
   const across = taken.length ? taken.map((p) => p[0]) : items.map((it) => it.x), middle = across.length ? (arrMin(across) + arrMax(across)) / 2 : 0;
   for (let list = items; list.length;) {
-    const got = arrange(list, { frame, avoid, onHoles, onBodies, middle });
+    const got = arrange(list, { frame, avoid, holes, solids, middle });
     if (got) return got;
     list = list.length > 1 ? list.slice(0, -1) : (items = items.slice(1));
   }
   return new Map();
 }
-function arrange(items, { frame, avoid, onHoles, onBodies, middle }) {
-  const onBars = counter(items.flatMap((it) => it.bar), frame), bars = new Map(items.map((it) => [it.key, counter(it.bar, frame)])), places = new Map();
+function arrange(items, { frame, avoid, holes, solids, middle }) {
+  const bars = cellsOf(items.map((it) => it.bar), frame), grids = new Map(), lists = new Map();
   const wrongSide = (it, x, w) => (Math.abs(it.x - middle) > 0.06 * frame.w && (it.x < middle) !== (x + w / 2 < middle) ? WRONG_SIDE : 0);
+  const onFigure = (x, y, w, h) => { const on = holes.rect(x, y, w, h); return (on ? ON_HOLE + 6 * on : 0) + (solids.rect(x, y, w, h) ? ON_BODY : 0); };
+  const barred = (x, y, w, h) => bars.rect(x, y, w, h) > 0 || avoid.some((u) => x < u.x + u.w + 4 && u.x < x + w + 4 && y < u.y + u.h + 4 && u.y < y + h + 4);
+  // the places a box of one size may take on the figure by itself, and what each costs
+  const coarse = (w, h) => {
+    const id = `${w}x${h}`;
+    if (!grids.has(id)) {
+      const xs = [], ys = [], at = [];
+      for (let x = frame.x; x < frame.x + frame.w - w; x += COARSE) xs.push(x);
+      for (let y = frame.y; y < frame.y + frame.h - h; y += COARSE) ys.push(y);
+      if (w <= frame.w) xs.push(frame.x + frame.w - w);
+      if (h <= frame.h) ys.push(frame.y + frame.h - h);
+      for (const x of xs) for (const y of ys) if (!barred(x, y, w, h)) at.push(x, y, onFigure(x, y, w, h));
+      grids.set(id, at);
+    }
+    return grids.get(id);
+  };
+  // those places for one box, cheapest first on their own: none beyond the best found (less the column's 40) costs less among the others
+  const nearest = (it, two) => {
+    const id = `${two}|${it.key}`;
+    if (!lists.has(id)) {
+      const { w, h } = two ? it.two : it, at = coarse(w, h), bound = new Float64Array(at.length / 3), order = new Float64Array(at.length / 3);
+      for (let k = 0; k < bound.length; k++) {
+        const x = at[3 * k], y = at[3 * k + 1], dx = x > it.x ? x - it.x : it.x > x + w ? it.x - x - w : 0, dy = y > it.y ? y - it.y : it.y > y + h ? it.y - y - h : 0;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        bound[k] = d + (d > FAR ? TOO_FAR : 0) + wrongSide(it, x, w) + at[3 * k + 2];
+        order[k] = Math.floor(bound[k]) * 65536 + k;
+      }
+      order.sort();
+      for (let k = 0; k < order.length; k++) order[k] %= 65536;
+      lists.set(id, { at, bound, order });
+    }
+    return lists.get(id);
+  };
   // the cost of one box at x, y among the others already placed; null where it may not stand, or cannot beat limit
-  const price = (it, two, x, y, others, limit) => {
-    const { w, h } = two ? it.two : it, box = { x, y, w, h };
+  const price = (n, two, x, y, others, limit, known) => {
+    const it = items[n], { w, h } = two ? it.two : it;
+    layoutStats.tried++;
     if (x < frame.x || y < frame.y || x + w > frame.x + frame.w || y + h > frame.y + frame.h) return null;
-    const beside = it.x < x || it.x > x + w, lead = leadTo(box, it.x, it.y);
-    const length = Math.hypot(lead[0] - it.x, lead[1] - it.y);
-    if (length < 16 || (!beside && it.y >= y && it.y <= y + h)) return null;
-    let cost = length + wrongSide(it, x, w);
-    if (others.some((o) => Math.abs(o.x - x) < 1)) cost -= 40; // boxes in a column
+    const beside = it.x < x || it.x > x + w;
+    if (!beside && it.y >= y && it.y <= y + h) return null;
+    const lx = beside ? (it.x < x ? x : x + w) : Math.max(x + 6, Math.min(x + w - 6, it.x)), ly = beside ? Math.max(y + 6, Math.min(y + h - 6, it.y)) : it.y < y ? y : y + h; // as leadTo
+    const length = Math.sqrt((lx - it.x) * (lx - it.x) + (ly - it.y) * (ly - it.y));
+    if (length < 16) return null;
+    let cost = length + (length > FAR ? TOO_FAR : 0) + wrongSide(it, x, w);
+    for (const o of others) {
+      if (x < o.x + o.w + 4 && o.x < x + w + 4 && y < o.y + o.h + 4 && o.y < y + h + 4) return null;
+      if (Math.abs(o.x - x) < 1) cost -= 40; // boxes in a column
+    }
     if (cost >= limit) return null;
-    const on = onHoles(box);
-    cost += (on ? ON_HOLE + 6 * on : 0) + (onBodies(box) ? ON_BODY : 0);
-    if (cost >= limit || onBars(box) || avoid.some((u) => overlaps(u, box)) || others.some((o) => overlaps(o, box))) return null;
-    const line = [[it.x, it.y], lead], mine = bars.get(it.key);
-    for (const o of others) cost += (cross(o.line, line) ? CROSSED : 0) + (through(line, o) ? UNDER : 0) + (through(o.line, box) ? UNDER : 0);
+    cost += known ?? onFigure(x, y, w, h);
+    if (cost >= limit || (known === undefined && barred(x, y, w, h))) return null;
+    const line = [it.x, it.y, lx, ly], box = { x, y, w, h };
+    for (const o of others) {
+      if (cross(o.line, line)) cost += CROSSED;
+      if (through(line, o)) cost += UNDER;
+      if (through(o.line, box)) cost += UNDER;
+      if (together(o.line, line)) cost += 400;
+    }
     if (cost >= limit) return null;
-    for (const o of others) if (together(o.line, line)) cost += 400;
     if (avoid.some((u) => through(line, u))) cost += 40;
     let was = false;
-    for (const [lx, ly] of densify(line, 6)) {
-      const dot = { x: lx - 3, y: ly - 3, w: 6, h: 6 }, is = Math.hypot(lx - it.x, ly - it.y) > 12 && onHoles(dot) > 0;
-      if (onBars(dot) > mine(dot)) return null; // across another intercept
+    for (let k = 1, steps = Math.ceil(length / 6); k <= steps; k++) {
+      const px = it.x + ((lx - it.x) * k) / steps, py = it.y + ((ly - it.y) * k) / steps, other = bars.near(px, py);
+      if (other && other !== n + 1) return null; // across another intercept
+      const is = length * (k / steps) > 12 && holes.near(px, py) !== 0;
       if (is && !was) cost += 40; // another hole crossed
       was = is;
     }
-    return cost >= limit ? null : { cost, x, y, w, h, lead, two, line };
+    return cost >= limit ? null : { cost, x, y, w, h, lead: [lx, ly], two, line };
   };
-  // the places a box may take, cheapest first on its own: none beyond the best found (less the column's 40) can cost less among the others
-  const grid = (it, two) => {
-    const { w, h } = two ? it.two : it, id = `${two}|${it.key}`;
-    if (!places.has(id)) {
-      const xs = [it.x + 22, it.x - 22 - w, frame.x + frame.w - w], ys = [it.y - h / 2, frame.y + frame.h - h], list = [];
-      for (let x = frame.x; x <= frame.x + frame.w - w; x += 8) xs.push(x);
-      for (let y = frame.y; y <= frame.y + frame.h - h; y += 8) ys.push(y);
-      for (const x of xs) for (const y of ys) {
-        const box = { x, y, w, h };
-        if (x < frame.x || y < frame.y || x + w > frame.x + frame.w || y + h > frame.y + frame.h || onBars(box) || avoid.some((u) => overlaps(u, box))) continue;
-        const on = onHoles(box);
-        list.push([x, y, Math.hypot(Math.max(x - it.x, it.x - x - w, 0), Math.max(y - it.y, it.y - y - h, 0)) + wrongSide(it, x, w) + (on ? ON_HOLE + 6 * on : 0) + (onBodies(box) ? ON_BODY : 0)]);
-      }
-      places.set(id, list.sort((p, q) => p[2] - q[2]));
-    }
-    return places.get(id);
-  };
-  const scan = (it, two, others) => {
-    const { w } = two ? it.two : it;
+  const scan = (n, two, others) => {
+    const it = items[n], { w, h } = two ? it.two : it, { at, bound, order } = nearest(it, two);
     let best = null;
-    const column = others.flatMap((o) => [o.x, o.x + o.w - w]);
-    for (const x of column) for (const [, y] of [[0, it.y - (two ? it.two : it).h / 2], ...others.map((o) => [0, o.y]), ...others.map((o) => [0, o.y + o.h + 6])]) best = price(it, two, x, y, others, best ? best.cost : Infinity) || best;
-    for (const [x, y, bound] of grid(it, two)) {
-      if (best && bound - 40 >= best.cost) break;
-      best = price(it, two, x, y, others, best ? best.cost : Infinity) || best;
+    const tryAt = (x, y, known) => { best = price(n, two, x, y, others, best ? best.cost : Infinity, known) || best; };
+    // beside the interval, and in a column with the others
+    tryAt(it.x + 22, it.y - h / 2);
+    tryAt(it.x - 22 - w, it.y - h / 2);
+    for (const o of others) for (const x of [o.x, o.x + o.w - w]) { tryAt(x, it.y - h / 2); tryAt(x, o.y - h - 6); tryAt(x, o.y + o.h + 6); }
+    for (const k of order) {
+      if (best && bound[k] - 40 >= best.cost) break;
+      tryAt(at[3 * k], at[3 * k + 1], at[3 * k + 2]);
     }
+    // and closely round the best
+    if (best) { const { x, y } = best; for (let dx = -12; dx <= 12; dx += 4) for (let dy = -12; dy <= 12; dy += 4) if (dx || dy) tryAt(x + dx, y + dy); }
     return best;
   };
-  const search = (it, others) => {
-    const one = scan(it, false, others);
-    if (!it.two || (one && one.cost < ON_HOLE && !onBodies(one) && Math.hypot(one.lead[0] - it.x, one.lead[1] - it.y) <= LONG_LEAD)) return one;
-    const narrow = scan(it, true, others);
+  const search = (n, others) => {
+    const one = scan(n, false, others);
+    if (!items[n].two || (one && one.cost < COVERS && !solids.rect(one.x, one.y, one.w, one.h) && Math.hypot(one.line[2] - one.line[0], one.line[3] - one.line[1]) <= LONG_LEAD)) return one;
+    const narrow = scan(n, true, others);
     return narrow && (!one || narrow.cost < one.cost - 30) ? narrow : one;
   };
-  const rest = (got, ...skip) => items.filter((o) => !skip.includes(o) && got.has(o.key)).map((o) => got.get(o.key));
-  const value = (got) => items.reduce((sum, it) => { const p = got.get(it.key); return sum + (price(it, p.two, p.x, p.y, rest(got, it), Infinity)?.cost ?? CROSSED); }, 0);
-  const put = (got, order) => order.every((it) => { const p = search(it, rest(got, it)); if (p) got.set(it.key, p); return !!p; });
-  // a few orders, then each box (and each pair whose leaders cross) placed again among the others while that helps
-  let best = null, least = Infinity;
-  for (const order of [[...items].sort((a, b) => a.y - b.y), items, [...items].sort((a, b) => Math.abs(b.x - middle) - Math.abs(a.x - middle))]) {
-    const got = new Map();
-    if (!put(got, order)) continue;
-    const v = value(got);
-    if (v < least) [best, least] = [got, v];
+  const rest = (got, skip) => got.filter((o, n) => o && !skip.includes(n));
+  const cost = (got, n) => { const p = got[n]; return price(n, p.two, p.x, p.y, rest(got, [n]), Infinity)?.cost ?? CROSSED; };
+  const value = (got) => items.reduce((sum, _, n) => sum + cost(got, n), 0);
+  const put = (got, order) => order.every((n) => (got[n] = search(n, rest(got, [n]))));
+  // the outermost first (their room is the least shared); from the top down where that does not work out
+  const all = items.map((_, n) => n), flawed = (got) => all.filter((n) => cost(got, n) >= 2 * FAR);
+  let best = null;
+  for (const order of [[...all].sort((a, b) => Math.abs(items[b].x - middle) - Math.abs(items[a].x - middle)), [...all].sort((a, b) => items[a].y - items[b].y)]) {
+    const got = [];
+    if (put(got, order) && (!best || value(got) < value(best))) best = got;
+    if (best && !all.some((n) => cost(best, n) >= COVERS)) break;
   }
   if (!best) return null;
-  for (let pass = 0; pass < 4; pass++) {
-    const before = least;
-    const tries = [...items.map((a) => [a]), ...items.flatMap((a, i) => items.slice(i + 1).filter((b) => cross(best.get(a.key).line, best.get(b.key).line)).flatMap((b) => [[a, b], [b, a]]))];
-    for (const group of tries) {
-      const got = new Map(best);
-      for (const it of group) got.delete(it.key);
-      if (!put(got, group)) continue;
-      const v = value(got);
-      if (v < least - 1) [best, least] = [got, v];
-    }
-    if (least >= before) break;
+  // each box with something wrong, and each pair whose leaders cross, placed again among the others while that helps
+  let least = value(best);
+  const pairs = all.flatMap((a) => all.filter((b) => b > a && cross(best[a].line, best[b].line)).flatMap((b) => [[a, b], [b, a]]));
+  for (const group of [...flawed(best).map((n) => [n]), ...pairs]) {
+    const got = [...best];
+    for (const n of group) got[n] = null;
+    if (!put(got, group)) continue;
+    const v = value(got);
+    if (v < least - 1) [best, least] = [got, v];
   }
-  return new Map(items.map((it) => { const { x, y, lead, two } = best.get(it.key); return [it.key, { x, y, lead, ...(two ? { two } : {}) }]; }));
+  return new Map(items.map((it, n) => { const { x, y, lead, two } = best[n]; return [it.key, { x, y, lead, ...(two ? { two } : {}) }]; }));
 }
 
 // TASKS.csv #5670 — filled geology. Only what was drawn or modelled is filled: an upper contact (it names its unit) down to the next contact
