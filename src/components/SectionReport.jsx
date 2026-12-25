@@ -451,7 +451,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   } else if (listed.length) form = { ...form, h: Math.max(form.h, heightWith(notes)) }; // #5714: a longer list than reckoned
   const width = sheet ? sheet.w : W + (aside ? form.w + 10 : 0) + bandL + bandR;
   // #5790: the table stands under the section, and under the title block where that is below too
-  const table = asTable ? tableForm(bars, { width: frame.w, fs, max: sheet?.table?.max }) : null, tableY = dy + frame.y + frame.h + 14 + (place === "below" ? form.h + 10 : 0);
+  const table = asTable ? tableForm(bars, { width: frame.w, fs, max: sheet?.table?.max }) : null, tableY = dy + frame.y + frame.h + 14 + (place === "below" && !sheet /* no title block on it */ ? form.h + 10 : 0);
   const H = sheet ? sheet.h : Math.max(dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0), home.y + form.h + 8, table ? tableY + table.h + 10 : 0);
   const clip = `sectionReport${uid}`;
   // #5705 — what has no box or label on a sheet is said on the drawing
