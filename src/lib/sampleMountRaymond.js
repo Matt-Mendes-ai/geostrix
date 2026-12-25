@@ -14,6 +14,7 @@ import { parseDEMFiles } from "./raster.js";
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
 import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
+import { SAMPLE_CREDITS } from "./sampleCreditLines.js"; // TASKS.csv #5706 — one source
 
 export const RAYMOND_EPSG = 26908; // NAD83 / UTM zone 8N, the map's own grid
 export const RAYMOND_CRS_NAME = "NAD83 / UTM zone 8N";
@@ -36,7 +37,7 @@ export function raymondMeasurements(text) {
 }
 
 // readFile(name) -> File; store: { addMapLayer, addSurfaceStructureSet, addTerrain }. Returns notices.
-export const RAYMOND_CREDIT = "Contains information licensed under the Open Government Licence – Canada: Geological Survey of Canada, Canadian Geoscience Map 71; Canadian Digital Elevation Model, Natural Resources Canada"; // #5712
+export const RAYMOND_CREDIT = SAMPLE_CREDITS.mount_raymond; // #5712
 
 // store also: setProjectDataCredit
 export async function loadMountRaymond(readFile, { addMapLayer, addSurfaceStructureSet, addTerrain, setProjectDataCredit }, { projectEpsg = RAYMOND_EPSG } = {}) {

@@ -3,27 +3,15 @@
 // (#1120) is selected, and one button below (not gold since #5706: New project is) opens the selected sample ("Download and open ..." for a BC sample not on this computer, #3100 / #3133: the flow is
 // unchanged, onLoad is loadSample). A plain table, no list library: every sample is a real row (a row is selectable by click or arrow keys, double-click / Enter opens).
 // The data is lib/sampleCards.js's SAMPLE_CONTENTS, pinned against the sample folders by test/sampleContents4094.test.mjs.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { t as tr } from "../../lib/i18n.js";
 import { SAMPLE_ICONS, sampleSource, filterSampleRows } from "../../lib/sampleCards.js";
-import { waCredit, MACPASS_CREDIT } from "../../lib/sampleCredits.js";
+import { MACPASS_CREDIT } from "../../lib/sampleCredits.js";
 import MoreFold from "../../components/MoreFold.jsx";
 
-// TASKS.csv #5706 — under the table: one line of facts and the credit as its licence asks; the sample's whole account is behind "More". A credit is a
-// statement, so it is not translated (as MACPASS_CREDIT). GeoMet has none here: its whole line stays in view (its holes are reconstructed)
-const OGL = "Contains information licensed under the Open Government Licence – Canada.";
-const GA = "© Commonwealth of Australia (Geoscience Australia) 2019, CC BY 4.0";
-const gsq = (reports) => `© State of Queensland, Geological Survey of Queensland ${reports}, CC BY 4.0`;
-const bc = (report) => `BC assessment report #${report}`;
-export const SAMPLE_CREDITS = {
-  wa_gold: waCredit("A122506"), wa_wallaby: waCredit("A124711"), wa_zinc_copper: waCredit("A77713"), wa_lead_zinc: waCredit("A91581"), wa_uranium: waCredit("A87304"),
-  wa_iron: `${waCredit("A119232")}; ${GA}`, yk_macpass: MACPASS_CREDIT, qld_century: `© State of Queensland; ${GA}`,
-  gsq_carbo_creek: gsq("cr107430, cr078224"), gsq_edinburgh_park: gsq("cr058516"), gsq_cloncurry: gsq("cr103990"), gsq_altia_south: gsq("cr105798"), gsq_black_mountain: gsq("cr046541"),
-  qc_rouyn_noranda: `SIGEOM, Gouvernement du Québec, CC BY 4.0. ${OGL}`, mount_raymond: `Geological Survey of Canada, Canadian Geoscience Map 71. ${OGL}`, blake: `Geological Survey of Canada. ${OGL}`,
-  fi_lapland: "© Geological Survey of Finland (GTK), CC BY 4.0", osborne: `${GA}; Fatiando a Terra Data (L. Uieda, M. Gomez), CC BY 4.0`,
-  silvertip: bc(42807), harry: bc(37584), perk: bc(42317), woodjam: bc(41597),
-};
-
+// TASKS.csv #5706 — under the table: one line of facts and the credit as its licence asks; the sample's whole account is behind "More". The credit
+// is the string the sample keeps with the project (lib/sampleCreditLines.js, fetched when the list shows). GeoMet's account stays in view too: its
+// holes are reconstructed
 const PATHS = {
   holes: <path d="M3 1.5v11M7 1.5v11M11 1.5v11" />,
   assays: <path d="M5 1.5h4M6 1.5v4L2.6 11.6a1 1 0 0 0 .9 1.4h7a1 1 0 0 0 .9-1.4L8 5.5v-4" />,
@@ -54,6 +42,8 @@ export default function SampleList({ rows = [], first = null, onLoad, loading = 
   const [on, setOn] = useState(() => new Set());
   const [q, setQ] = useState("");
   const rowRefs = useRef({});
+  const [credits, setCredits] = useState(null);
+  useEffect(() => { let live = true; import("../../lib/sampleCreditLines.js").then((m) => { if (live) setCredits(m.SAMPLE_CREDITS); }).catch(() => {}); return () => { live = false; }; }, []); // not loaded: the whole account shows, which names the source
   const shown = useMemo(() => filterSampleRows(rows, on, q), [rows, on, q]);
   const cur = shown.find((r) => r.id === sel) || shown[0] || null; // a filter that hides the selected row moves the selection to the first row left
   const toggle = (k) => setOn((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -104,7 +94,7 @@ export default function SampleList({ rows = [], first = null, onLoad, loading = 
         </table>
         {!shown.length && <div role="status" style={{ padding: 10, fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("No sample has all of those.")}</div>}
       </div>
-      {cur && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, maxHeight: "9em", minHeight: "2.8em", overflow: "auto", flex: "0 1 auto" /* #5716: it gives way before the table and the button do */ }}>{/* where a column is left out for width, the selected sample says it here */}<span className="gs-facts-line"><bdi>{cur.style}</bdi> · <bdi>{cur.facts}</bdi>. </span>{SAMPLE_CREDITS[cur.id] ? <><div data-sample-credit=""><bdi dir="ltr">{SAMPLE_CREDITS[cur.id]}</bdi></div><MoreFold key={cur.id} style={{ marginBottom: 0 }}>{sampleSource(cur.id).replace(` ${MACPASS_CREDIT}`, "")}</MoreFold></> : sampleSource(cur.id)}</div>}{/* its licence / credit stays with the selected sample; #5706: the rest under More */}
+      {cur && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, maxHeight: "12em" /* a long credit (Rouyn-Noranda) stands whole where there is room */, minHeight: "2.8em", overflow: "auto", flex: "0 1 auto" /* #5716: it gives way before the table and the button do */ }}>{/* where a column is left out for width, the selected sample says it here */}<span className="gs-facts-line"><bdi>{cur.style}</bdi> · <bdi>{cur.facts}</bdi>. </span>{credits?.[cur.id] && <div data-sample-credit=""><bdi dir="ltr">{credits[cur.id]}</bdi></div>}{credits?.[cur.id] && cur.id !== "geomet" ? <MoreFold key={cur.id} style={{ marginBottom: 0 }}>{sampleSource(cur.id).replace(` ${MACPASS_CREDIT}`, "")}</MoreFold> : sampleSource(cur.id)}</div>}{/* its licence / credit stays with the selected sample; #5706: the rest under More */}
       <button type="button" className="gs-btn" data-sample-open="" disabled={!cur || loading} onClick={() => open(cur)} style={{ justifyContent: "center", padding: "8px 14px", flex: "none" }}>{cta}</button>
     </div>
   );

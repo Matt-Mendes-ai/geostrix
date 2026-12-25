@@ -12,6 +12,7 @@ import { reprojectXY } from "./reproject.js";
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
 import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
+import { SAMPLE_CREDITS } from "./sampleCreditLines.js"; // TASKS.csv #5706 — one source
 
 export const BLAKE_EPSG = 26917; // NAD83 / UTM zone 17N, the grid's own CRS
 export const BLAKE_CRS_NAME = "NAD83 / UTM zone 17N";
@@ -67,7 +68,7 @@ export async function loadPointGrid(S, readFile, { addRaster, setLayers, updateG
 
 // the Blake River gravity sample (TASKS.csv #2829)
 export const BLAKE = {
-  credit: "Contains information licensed under the Open Government Licence – Canada (Geological Survey of Canada, Natural Resources Canada)",
+  credit: SAMPLE_CREDITS.blake, // #5712
   epsg: BLAKE_EPSG, crsName: BLAKE_CRS_NAME, stations: BLAKE_STATIONS, grid: BLAKE_GRID, gridName: BLAKE_GRID_NAME, surveyName: BLAKE_SURVEY, points: blakeStationPoints,
   survey: { method: "grav", units: "mGal", zMeaning: "elevation" }, raster: { surveyMethod: "grav", units: "mGal" }, source: "Geological Survey of Canada, compilation Blake River, QC — 100 m",
   msgs: {
