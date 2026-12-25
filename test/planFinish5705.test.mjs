@@ -56,3 +56,35 @@ test("#5705 (1) the box has a text for the notes, above the facts and below the 
   assert.match(M.planNotesFor({ els: [el], collars }), /without a label/);
   assert.equal(M.planNotesFor({ els: [], collars }), "");
 });
+
+// two inclined holes with made-up gold: one with a high interval, one all low
+const two = [{ hole_id: "G1", x: 500000, y: 6000000, z: 100, length: 100, azimuth: 90, dip: -45 }, { hole_id: "G2", x: 500000, y: 6000300, z: 100, length: 100, azimuth: 90, dip: -45 }];
+const rows = [["G1", 0, 10, 0.1], ["G1", 10, 20, 0.2], ["G1", 20, 30, 8], ["G1", 30, 40, 1], ["G2", 0, 50, 0.05]].map(([hole_id, from, to, Au]) => ({ hole_id, from, to, values: { Au } }));
+const assayElements = [{ symbol: "Au", unit: "g/t" }];
+const ui = { assayVisible: true, assayDisplayElements: ["Au"], assayStyle: { Au: { breaks: [{ max: 0.5, color: "#112233" }, { max: 5, color: "#445566" }, { max: 8, color: "#aa0000" }] } } };
+
+test("#5705 (2) the results lie along the traces in the 3D View's classes, and the key lists them", () => {
+  const results = M.planResultsChoice(ui);
+  assert.deepEqual(results, { sym: "Au", breaks: ui.assayStyle.Au.breaks });
+  const el = planSheet({ format: A4, collars: two, presets, stamp: 7, framed: 2, results }).elements.find((e) => e.type === "drillplan");
+  assert.deepEqual(el.results, results);
+  const d = M.planDrawingOf(el, two, rows, assayElements);
+  assert.deepEqual(d.results.map((r) => r.colour), ["#112233", "#445566", "#aa0000"], "low classes first, so the high ones lie on top");
+  assert.equal((d.results[0].d.match(/M/g) || []).length, 2, "two low intervals that touch are one mark, per hole");
+  const drawn = svg(el, { collars: two, assays: rows, assayElements });
+  for (const colour of ["#112233", "#445566", "#aa0000"]) assert.ok(drawn.includes(`stroke="${colour}"`), `no mark in ${colour}`);
+  const items = M.planResultItems(el, d, rows, assayElements);
+  assert.equal(items[0][0], "Au (g/t)");
+  assert.deepEqual(items.slice(1).map((i) => i[1]), ["#112233", "#445566", "#aa0000"]);
+});
+
+test("#5705 (2) no element chosen, none shown, no classes or no assays: plain traces and no key lines", () => {
+  for (const state of [null, {}, { ...ui, assayVisible: false }, { ...ui, assayDisplayElements: [] }, { ...ui, assayStyle: {} }]) assert.equal(M.planResultsChoice(state), null, JSON.stringify(state));
+  const el = planSheet({ format: A4, collars: two, presets, stamp: 7, framed: 2, results: M.planResultsChoice(ui) }).elements.find((e) => e.type === "drillplan");
+  const d = M.planDrawingOf(el, two);
+  assert.deepEqual(d.results, []);
+  assert.deepEqual(M.planResultItems(el, d, null, assayElements), []);
+  // a cut-off under which the 3D View hides values hides them here too
+  const cut = { ...el, results: { ...el.results, minCutoff: 0.5 } };
+  assert.deepEqual(M.planDrawingOf(cut, two, rows, assayElements).results.map((r) => r.colour), ["#445566", "#aa0000"]);
+});

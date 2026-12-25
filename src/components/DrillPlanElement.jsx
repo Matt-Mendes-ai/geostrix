@@ -4,7 +4,9 @@
 import React, { useMemo } from "react";
 import { drillPlanPlanned, planTraces, traceCaption } from "../lib/drillPlan.js"; // TASKS.csv #2259; planTraces / traceCaption: #3367
 import { drillPlanGeometry, placeLabels, drillPlanGrid, drillPlanColouring, colourByKind, emptiestCorner, labelBackdrop, drillPlanShapes, symbolPath, crossPath /* #3375 */, planPoints, wrapKeyText /* #3376 */, bestInterceptGT, bestInterceptRows, interceptLabel, traceBetween /* #3858 */, p90Cutoff, capPlanKey, hiddenEastings, bottomEastings /* #3412 */, applyKeyEdits /* #3415 */ } from "../lib/drillPlan.js"; // capPlanKey: #3026 // best intercept: #2685; // shapes: #2686; // labelBackdrop: #2738; // drillPlanGrid: #2301; colouring: #2473
+import { planResultPaths, planResultsChoice } from "../lib/drillPlan.js"; // TASKS.csv #5705
 import { resolvedSegments, gradeUnitLabel, computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2473; computeBestIntercepts: #2685
+import { assayLegendGroups, legendGroupsToItems } from "../lib/legendGroups.js"; // TASKS.csv #5705
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #2685 — QC inserts are not intercepts
 import { CATEGORICAL_SAFE_COLORS } from "../lib/layers.js";
 import { printPx, printPt, colors } from "../lib/theme.js"; // colors.planned: #2259
@@ -43,6 +45,7 @@ function bestInterceptInput(el, assays, key, unit, units) {
   const u = gradeUnitLabel(key, unit);
   return { perHole: m.get(ck).gt, biRows: m.get(ck).rows, biRule: `cut-off ${r.cutoff} ${u}${r.defaulted ? " (the P90)" : ""}, at most ${r.dilution} m internal dilution${r.minLength ? `, at least ${r.minLength} m` : ""}`, assayed: assayedHoles(resolvedSegments(eligible, key, unit, units)) /* #3375; #5131 — eligible rows only */ };
 }
+const unitsOf = (assayElements) => Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit || "ppm"]));
 // TASKS.csv #3375 — the holes with a result for the element (kept per segment list): the others were never assayed for it
 const assayedCache = new WeakMap();
 function assayedHoles(segs) {
@@ -144,7 +147,9 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
     labels = placeLabels(toLabel, { ...placeOpts, avoid: [...labelAvoid, box(unlabelledNote, 1 + (caption ? 1 : 0)), ...(caption ? [box(caption, 1)] : [])] });
     unlabelledNote = noteOf(labels);
   }
-  return { ...g, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, unlabelledNote, biLabels: !!biRows };
+  // TASKS.csv #5705 — a framed plan's results along its traces, from the rows the grade colouring uses
+  const results = el.results && assays?.length ? planResultPaths(el.results, g.holes, resolvedSegments(excludeQAQC(assays), el.results.sym, unitsOf(assayElements)[el.results.sym] || "ppm", unitsOf(assayElements))) : [];
+  return { ...g, results, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, unlabelledNote, biLabels: !!biRows };
 }
 
 // TASKS.csv #3182 (#3028 (8), review #2876) — the grid caption and the first northing label touched the frame ('...(EPSG:28350' looked cut): a
@@ -155,27 +160,6 @@ export function gridLabelPlace(t, axis, fontPx, w, h) {
   const width = String(t.label).length * fontPx * 0.55;
   if (axis === "y") return { x: GRID_INSET, y: t.px - 2 - fontPx < GRID_INSET ? Math.min(h - GRID_INSET, t.px + fontPx + 1) : t.px - 2, anchor: "start" };
   return t.px + 2 + width > w - GRID_INSET ? { x: t.px - 2, y: fontPx + GRID_INSET - 2, anchor: "end" } : { x: t.px + 2, y: fontPx + GRID_INSET - 2, anchor: "start" };
-}
-
-// TASKS.csv #5705 — the drawing of a plan element, kept per element: the page draws it and its box's notes read it
-const drawn = new WeakMap();
-export function planDrawingOf(el, collars, assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null) {
-  const deps = [collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, el.onlyChecked ? holeVisibilityNow() : null, tr("Planned hole")];
-  const kept = drawn.get(el);
-  if (kept && deps.every((v, i) => v === kept.deps[i])) return kept.d;
-  const d = drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, planTraces(collars, survey, desurveyMethod), desurveyMethod, displayUnits);
-  drawn.set(el, { deps, d });
-  return d;
-}
-// the notes a framed plan prints in its box (a plan saved before draws them on its map): the grid's spacing, how the traces were drawn, the holes left without a name
-export function planNotes(el, d) {
-  const grid = drillPlanGrid(el);
-  return [grid ? `Grid ${across(grid.spacing.toLocaleString("en-US"))}` : "", d.caption, d.unlabelledNote].filter(Boolean).join("\n");
-}
-// {plannotes}: the notes of the page's framed plan. ctx: the page's text context
-export function planNotesFor(ctx) {
-  const el = ctx?.els?.find((e) => e.type === "drillplan" && e.framed === 2);
-  return el ? planNotes(el, planDrawingOf(el, ctx.collars || [], ctx.assays || null, ctx.assayElements || null, ctx.plannedHoles || null, ctx.survey || null, ctx.desurveyMethod || null, ctx.displayUnits || null)) : "";
 }
 
 // gridCaption (#2301): what the grid's numbers are ('local mine grid', the CRS name), from the page
@@ -232,6 +216,7 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
         {d.holes.map((hh) => hh.path /* #3367 — along the survey */
           ? <polyline key={`t${hh.id}`} points={hh.path.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke={traceInk(styles.get(hh.id))} strokeWidth={line} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={styles.get(hh.id).cross ? `${3 * line} ${2 * line}` : undefined} />
           : <line key={`t${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={traceInk(styles.get(hh.id))} strokeWidth={line} strokeLinecap="round" strokeDasharray={styles.get(hh.id).cross ? `${3 * line} ${2 * line}` : undefined} />)}
+        {d.results.map((r) => <path key={`r${r.colour}`} d={r.d} fill="none" stroke={r.colour} strokeWidth={4 * line} strokeLinecap="butt" strokeLinejoin="round" data-plan-result />)}{/* #5705 */}
         {d.marks.map((m) => <polyline key={`m${m.id}`} points={m.pts.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke={traceInk(styles.get(m.id))} strokeWidth={4 * line} strokeLinecap="butt" strokeLinejoin="round" />) /* #3858 — the best intercept along the trace, three times the trace's width */}
         {/* #2473 — a hole with no value is a hollow ring; higher grade classes are drawn last, on top */}
         {d.holes.filter((hh) => hh.inside).sort((a, b) => styles.get(a.id).rMm - styles.get(b.id).rMm).map((hh) => { const s = styles.get(hh.id), r = rOf(s), path = symbolPath(d.shapes.shapeOf(hh.id), hh.ax, hh.ay, r); /* #2686; r: #3017 */ const hollowFill = dense.halo ? "#ffffff" : "none"; return path
@@ -277,4 +262,32 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
       )}
     </svg>
   );
+}
+
+// TASKS.csv #5705 — the drawing of a plan element, kept per element: the page draws it and its box's notes read it
+const drawn = new WeakMap();
+export { planResultsChoice };
+export function planDrawingOf(el, collars, assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null) {
+  const deps = [collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, el.onlyChecked ? holeVisibilityNow() : null, tr("Planned hole")];
+  const kept = drawn.get(el);
+  if (kept && deps.every((v, i) => v === kept.deps[i])) return kept.d;
+  const d = drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, planTraces(collars, survey, desurveyMethod), desurveyMethod, displayUnits);
+  drawn.set(el, { deps, d });
+  return d;
+}
+// the notes a framed plan prints in its box (a plan saved before draws them on its map): the grid's spacing, how the traces were drawn, the holes left without a name
+export function planNotes(el, d) {
+  const grid = drillPlanGrid(el);
+  return [grid ? `Grid ${across(grid.spacing.toLocaleString("en-US"))}` : "", d.caption, d.unlabelledNote].filter(Boolean).join("\n");
+}
+// {plannotes}: the notes of the page's framed plan. ctx: the page's text context
+export function planNotesFor(ctx) {
+  const el = ctx?.els?.find((e) => e.type === "drillplan" && e.framed === 2);
+  return el ? planNotes(el, planDrawingOf(el, ctx.collars || [], ctx.assays || null, ctx.assayElements || null, ctx.plannedHoles || null, ctx.survey || null, ctx.desurveyMethod || null, ctx.displayUnits || null)) : "";
+}
+
+// TASKS.csv #5705 — the key's lines for the results, worded as the 3D View's legend; none when the plan marks nothing
+export function planResultItems(el, d, assays, assayElements, displayUnits = null) {
+  if (!el?.results || !d?.results?.length) return [];
+  return legendGroupsToItems(assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements: [el.results.sym], assayStyle: { [el.results.sym]: el.results }, displayUnits }));
 }

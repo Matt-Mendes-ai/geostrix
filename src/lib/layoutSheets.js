@@ -90,9 +90,9 @@ const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, 
 
 // Plan map: every hole (collars, planned holes as collars) on a drill plan at the largest round scale that holds them, its key as the legend,
 // the north arrow and a scale bar tied to it. -> { elements } | null (no hole to show)
-export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null, framed = 0 }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
+export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null, framed = 0, results = null }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
   const legendItems = key.length ? key : PLAIN_PLAN_KEY; // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
-  if (framed === 2) return framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers }); // #5705
+  if (framed === 2) return framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results }); // #5705
   const title = "{project}: drill plan", legendW = legendItems.length ? planKeyW(legendItems, pagePx(format).w) : 0, frame = frameOf(format, legendW, credit, title); // #5300 — the key at most its share
   const fit = fitDrillPlan(collars, frame.w, frame.h, presets, traces);
   if (!fit) return null;
@@ -102,11 +102,11 @@ export function planSheet({ format = null, credit = "", collars, traces = null, 
 }
 
 // TASKS.csv #5705 — the plan map in the shared frame (lib/sheetFrame.js): the plan fills the drawing's room, its key and furniture stand in the box
-const planSettings = (onlyChecked, layers) => ({ ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) });
-function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers }) {
+const planSettings = (onlyChecked, layers, results) => ({ ...(results ? { results } : {}), ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) });
+function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results }) {
   const { drawing } = sheetFrameRects(format), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
   if (!fit) return null;
-  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...planSettings(onlyChecked, layers) };
+  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...planSettings(onlyChecked, layers, results) };
   const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", notes: true, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
   return { elements: tieStarterFurniture([box, plan, ...items], plan) };
 }

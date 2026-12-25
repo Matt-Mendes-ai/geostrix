@@ -41,7 +41,7 @@ import { collarTableSlice, continuationTables, collarsWithSurveyAttitude, contin
 import { fitDrillPlan, filterSuggestion, allHolesSteep, turnedFrameFit, labelBackdrop, plannedAsCollars, holesToFit, showsPlanned, planTraces, colourByKind /* #3858 */ } from "../lib/drillPlan.js"; // planTraces: #3367; // planned: #2259; // labelBackdrop: #2738; // TASKS.csv #1639; allHolesSteep: #2473; turnedFrameFit: #2305
 import { useHoleVisibility, holeVisibilityNow, hiddenIn, checkedOnly } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 import DrillPlanColourControls from "../components/DrillPlanColourControls.jsx"; // TASKS.csv #2473
-import DrillPlanElement, { drillPlanDrawing, planNotesFor /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
+import DrillPlanElement, { drillPlanDrawing, planNotesFor, planResultsChoice, planResultItems /* #5705 */ } from "../components/DrillPlanElement.jsx"; // TASKS.csv #1639
 import { withLiveScaleBars, relinkCopies, tieStarterFurniture, dropIdleStarterMapFurniture /* #3863 */, northRotationOf, insertScaleBar, scaleBarTargets, bindScaleBar } from "../lib/layoutLinks.js"; // TASKS.csv #909 / #920 / #924 / #1632
 import { legibleGridStep, keepLabelsApart, printedScale, scaleFromPrinted } from "../lib/layoutGeometry.js"; // TASKS.csv #1488
 import { frameResized, coverScale, resizeRecaptureOpts /* #3965 */, worldToVp, capturedSize, metresPerPagePx, groundFrameSize, obliqueCapture, viewportScaleText, pageScaleText, utmGridReady, niceGridStep, clipLineToFrame /* #4763 */, gridLabel, gridValues /* #4764 */, overviewPolygon, holesInFrame, snapToGuides, sectionScaleDenom, sectionWidthForScale, sectionScaleText, sectionTextPt, sectionTextRequest, sectionTextFactor, isDepthImage, depthScaleDenom, depthHeightForScale } from "../lib/layoutGeometry.js"; // TASKS.csv #961 / #946; sectionTextPt: #1485; section scale: #944
@@ -1015,15 +1015,17 @@ export default function LayoutModule() {
     let res = null, name = "";
     if (kind === "plan") {
       const vis = holeVisibilityNow(), onlyChecked = hiddenIn(collars, vis) > 0, traces = planTraces(collars, survey, project?.desurveyMethod);
-      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */ };
+      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */, results: planResultsChoice(viewerUiState) };
       const first = planSheet(args), plan = first?.elements.find((e) => e.type === "drillplan");
       const drawing = plan ? drillPlanDrawing(plan, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits) : null;
       const key = drawing ? planKeyItems(drawing) : [];
-      res = (plan && planSheet({ ...args, ...(key.length ? { legendItems: key } : {}) })) || first;
+      // #5705 — the holes' own key, then the classes of the results the plan marks
+      const holeKey = [...(key.length ? key : PLAIN_PLAN_KEY), ...(drawing ? planResultItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
+      res = (plan && planSheet({ ...args, legendItems: holeKey })) || first;
       // TASKS.csv #5247 — the visible map layers and boundaries under the holes, each with its legend entries ahead of the holes' key; the legend's width sets the frame, so the layers the frame holds are listed again
       // for the frame it ends up with (twice at most: a key that narrows or widens it moves the edge a little)
       if (res && (visibleMapLayers(mapLayers).length || visibleBoundaries(boundaries).length)) {
-        const holeKey = key.length ? key : PLAIN_PLAN_KEY, sig = (L) => JSON.stringify([L.mapIds, L.boundaryIds, L.groups]);
+        const sig = (L) => JSON.stringify([L.mapIds, L.boundaryIds, L.groups]);
         let cur = res, last = null;
         for (let pass = 0; pass < 3; pass++) {
           const pl = cur.elements.find((e) => e.type === "drillplan"), L = planLayerLegend({ mapLayers, boundaries, rect: planWorldRect(pl) });

@@ -429,6 +429,46 @@ export function traceBetween(hole, from, to) {
   return [[hole.ax + (hole.bx - hole.ax) * f0, hole.ay + (hole.by - hole.ay) * f0], [hole.ax + (hole.bx - hole.ax) * f1, hole.ay + (hole.by - hole.ay) * f1]];
 }
 
+// TASKS.csv #5705 — a framed plan's results along the traces: the element the 3D View shows first, in its classes and colours.
+// state: the 3D View's saved state -> { sym, breaks: [{ max, color }], minCutoff? } | null (none chosen, hidden or without classes)
+export function planResultsChoice(state) {
+  const sym = state && state.assayVisible !== false ? state.assayDisplayElements?.[0] : null, style = sym ? state.assayStyle?.[sym] : null;
+  if (!style?.breaks?.length) return null;
+  return { sym, breaks: style.breaks.map(({ max, color }) => ({ max, color })), ...(Number.isFinite(style.minCutoff) ? { minCutoff: style.minCutoff } : {}) };
+}
+const byHole = new WeakMap(); // segments -> Map hole_id -> that hole's, down the hole
+// the marks, one path per class, low classes first: a value takes the first class it is no higher than, one above them all the last (as the 3D View
+// colours it); intervals of one class that touch are one mark. holes: drillPlanGeometry's; segs: resolvedSegments' -> [{ colour, d }]
+export function planResultPaths(results, holes, segs) {
+  if (!results?.breaks?.length || !segs?.length) return [];
+  let of = byHole.get(segs);
+  if (!of) {
+    of = new Map();
+    for (const s of segs) { const k = String(s.hole_id); (of.get(k) || of.set(k, []).get(k)).push(s); }
+    for (const list of of.values()) list.sort((a, b) => a.from - b.from);
+    byHole.set(segs, of);
+  }
+  const { breaks, minCutoff } = results, paths = breaks.map(() => "");
+  const mark = (hole, m) => {
+    const pts = traceBetween(hole, m.from, m.to);
+    if (pts.length > 1) paths[m.cls] += `M${pts.map(([x, y]) => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`).join("L")}`;
+  };
+  for (const hole of holes) {
+    let open = null;
+    for (const s of of.get(hole.id) || []) {
+      const v = Number(s.value);
+      if (!Number.isFinite(v) || (Number.isFinite(minCutoff) && v < minCutoff)) continue;
+      let cls = breaks.findIndex((b) => v <= b.max);
+      if (cls < 0) cls = breaks.length - 1;
+      if (open && open.cls === cls && s.from - open.to < 1e-6) { open.to = Math.max(open.to, s.to); continue; }
+      if (open) mark(hole, open);
+      open = { cls, from: s.from, to: s.to };
+    }
+    if (open) mark(hole, open);
+  }
+  return breaks.map((b, i) => ({ colour: b.color, d: paths[i] })).filter((p) => p.d);
+}
+
 // the cut-off a plan opens on when none is typed: the 90th percentile of the element's positive results rounded to one figure, the
 // suggestion Best intercepts makes (so the two tools agree until the user picks one). -> number or null
 export function p90Cutoff(values) {
