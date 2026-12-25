@@ -23,6 +23,17 @@ test("an outline is stood on only where there is no clear room, and before a hol
   assert.ok(box(placeBoxes(one, { frame, bodies: [rect(310, 0, 290, 300)], taken: holesLeft })).x > 300, "on the outline rather than on the holes");
 });
 
+test("two lines only where one line has no good place", () => {
+  const two = { w: 60, h: 55 }, one = [{ ...item("a", 300, 150), two }];
+  assert.equal(placeBoxes(one, { frame }).get("a").two, undefined, "room beside it: one line");
+  // holes everywhere but a column 70 px wide beside the interval: only the narrow box fits between them
+  const holes = [];
+  for (let x = 0; x <= 600; x += 6) for (let y = 0; y <= 300; y += 6) if (x < 318 || x > 390) holes.push([x, y]);
+  const got = placeBoxes(one, { frame, taken: holes }).get("a");
+  assert.equal(got.two, true);
+  assert.ok(got.x >= 318 && got.x + 60 <= 390, `${got.x}`);
+});
+
 test("the figure: nearly all boxed; none on a collar, an end depth or an elevation mark; a drag selects no text", async (t) => {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
   mkdirSync(cache, { recursive: true });
@@ -61,6 +72,18 @@ test("the figure: nearly all boxed; none on a collar, an end depth or an elevati
     for (const c of collars) assert.ok(!hit(b, c), "a box on a collar");
     for (const r of texts) assert.ok(!hit(b, r), `a box on '${r.text}'`);
   }
+  // #5701, second step: results over two lines where one line had no good place — same words and numbers, short leaders that do not cross
+  const figure = [...svg.matchAll(/<g data-result-box="".*?<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)".*?<\/g>/g)];
+  const said = figure.map((m) => [...m[0].matchAll(/<text [^>]*>([^<]*)<\/text>/g)].slice(1).map((l) => l[1]));
+  assert.ok(said.some((l) => l.length === 2 && /@/.test(l[0]) && /^from \d+\.\d\d m$/.test(l[1])), "some over two lines");
+  for (const l of said) assert.match(l.join(" "), /^\d+\.\d\d m @ [\d.]+ g\/t Au from \d+\.\d\d m$/);
+  const leads = figure.map((m) => [[+m[1], +m[2]], [+m[3], +m[4]]]);
+  assert.ok(leads.reduce((s, [a, b]) => s + Math.hypot(b[0] - a[0], b[1] - a[1]), 0) / leads.length < 130, "short leaders");
+  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (const [i, [a, b]] of leads.entries()) for (const [c, d] of leads.slice(i + 1)) assert.ok(!(side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0), "leaders cross");
+  const paths = [...svg.matchAll(/<polyline points="([^"]+)" fill="none" stroke="#163747" stroke-width="2"/g)].map((m) => m[1].split(" ").map((p) => p.split(",").map(Number)));
+  const onHole = boxes.filter((b) => paths.some((l) => densify(l, 3).some(([x, y]) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h))).length;
+  assert.ok(onHole <= 5, `${onHole} boxes over a hole (7 with one line each)`);
   assert.match(svg, /<svg [^>]*user-select:none/);
   assert.match(readFileSync(source, "utf8"), /onPointerDown: \(e\) => \{ e\.preventDefault\(\);/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(SectionReport, { data, svgRef: null, geomRef: null, contacts })), /user-select/);

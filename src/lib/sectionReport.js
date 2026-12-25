@@ -100,7 +100,8 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
  * Result boxes beside their intervals. items [{ key, x, y (the interval's middle), w, h, bar: [[x, y]] }] in px; frame the plot; avoid rectangles
  * never covered (the title block, the names, the collars, end depths and elevation marks); taken points along the holes (covered as little as can
  * be); bodies outlines and solids [[x, y]], stood on where there is no clear room off them, before a hole is covered (#5701: were never
- * covered, and one box of 9 was placed). A box never covers another box or an intercept, and
+ * covered, and one box of 9 was placed). An item may give a narrower shape, two: { w, h } (each result over two lines): taken where the one-line
+ * box would cover a hole, stand on a body or need a long leader, and the narrower one does better; its place then says two: true. A box never covers another box or an intercept, and
  * its leader never crosses another intercept. items come best first: where they do not all fit, the weakest go until the rest do, so no box is
  * given to a result while a better one has none (one with no place even alone is passed over). -> Map key -> { x, y, lead: [x, y] }
  */
@@ -119,30 +120,44 @@ function bestFirst(items, { frame, avoid = [], taken = [], bodies = [] }) {
   return new Map();
 }
 const ON_BODY = 5e4; // more than any clear place can cost, less than covering a hole
+const LONG_LEAD = 120; // px: a leader longer than this is worth a second line in the box
+const FAR = 1e5 + 200; // a leader over twice that costs more than covering a little of a hole
 function placeInOrder(items, { frame, avoid, taken, solid }) {
-  const out = new Map(), used = [...avoid];
+  const out = new Map(), used = [...avoid], leads = [];
+  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const cut = (a, b) => side(a[0], a[1], b[0]) * side(a[0], a[1], b[1]) < 0 && side(b[0], b[1], a[0]) * side(b[0], b[1], a[1]) < 0;
   for (const it of items) {
-    let best = null;
     const column = [...out.values()].map((p) => p.x);
-    for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - it.w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + it.w <= it.x - 22))]) for (const dy of [...[0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3].map((k) => k * it.h), 180, 260, 340, -130, -180, -220, -260, -320]) {
-      const box = { x, y: it.y - it.h / 2 + dy, w: it.w, h: it.h }, dx = right ? x - it.x : it.x - x - it.w;
-      if (box.x < frame.x || box.y < frame.y || box.x + box.w > frame.x + frame.w || box.y + box.h > frame.y + frame.h) continue;
-      const near = dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
-      if ((best && near >= best.cost) || used.some((u) => overlaps(u, box))) continue; // no better than the one it has
-      if (items.some((o) => o.bar.some((p) => inside(p, box)))) continue;
-      const onBody = solid.some((p) => inside(p, box));
-      if (onBody && best && best.cost < ON_BODY) continue;
-      const lead = [right ? box.x : box.x + box.w, Math.max(box.y + 6, Math.min(box.y + box.h - 6, it.y))];
-      const line = densify([[it.x, it.y], lead], 5);
-      if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
-      const on = taken.filter((p) => inside(p, box)).length;
-      const crosses = taken.some(([px, py]) => Math.hypot(px - it.x, py - it.y) > 12 && line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 4));
-      const cost = (onBody ? ON_BODY : 0) + (on ? 1e5 + 6 * on : 0) + (crosses ? 60 : 0) + near;
-      if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
+    const search = ({ w, h }) => {
+      let best = null;
+      for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + w <= it.x - 22))]) for (const dy of [...[0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3].map((k) => k * h), 180, 260, 340, -130, -180, -220, -260, -320]) {
+        const box = { x, y: it.y - h / 2 + dy, w, h }, dx = right ? x - it.x : it.x - x - w;
+        if (box.x < frame.x || box.y < frame.y || box.x + box.w > frame.x + frame.w || box.y + box.h > frame.y + frame.h) continue;
+        const near = dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
+        if ((best && near >= best.cost) || used.some((u) => overlaps(u, box))) continue; // no better than the one it has
+        if (items.some((o) => o.bar.some((p) => inside(p, box)))) continue;
+        const onBody = solid.some((p) => inside(p, box));
+        if (onBody && best && best.cost < ON_BODY) continue;
+        const lead = [right ? box.x : box.x + box.w, Math.max(box.y + 6, Math.min(box.y + box.h - 6, it.y))];
+        const line = densify([[it.x, it.y], lead], 5);
+        if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
+        const on = taken.filter((p) => inside(p, box)).length;
+        const crosses = taken.some(([px, py]) => Math.hypot(px - it.x, py - it.y) > 12 && line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 4));
+        const tooFar = it.two && Math.hypot(lead[0] - it.x, lead[1] - it.y) > 2 * LONG_LEAD ? FAR : 0, crossed = it.two ? leads.filter((l) => cut(l, [[it.x, it.y], lead])).length : 0;
+        const cost = (onBody ? ON_BODY : 0) + (on ? 1e5 + 6 * on : 0) + (crosses ? 60 : 0) + tooFar + 400 * crossed + near;
+        if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
+      }
+      return best;
+    };
+    let best = search(it), two = false;
+    if (it.two && (!best || best.cost >= ON_BODY || Math.hypot(best.lead[0] - it.x, best.lead[1] - it.y) > LONG_LEAD)) {
+      const narrow = search(it.two);
+      if (narrow && (!best || narrow.cost < best.cost - 30)) { best = narrow; two = true; }
     }
     if (!best) return out; // the list is tried again without its weakest
-    out.set(it.key, { x: best.x, y: best.y, lead: best.lead });
-    used.push({ x: best.x, y: best.y, w: it.w, h: it.h });
+    out.set(it.key, { x: best.x, y: best.y, lead: best.lead, ...(two ? { two } : {}) });
+    used.push({ x: best.x, y: best.y, w: (two ? it.two : it).w, h: (two ? it.two : it).h });
+    leads.push([[it.x, it.y], best.lead]);
   }
   return out;
 }

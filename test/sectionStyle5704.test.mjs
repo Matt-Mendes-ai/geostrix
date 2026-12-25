@@ -59,6 +59,8 @@ test("the title block goes where the choice says, and the figure grows to hold i
   assert.ok(at.left.b.x + at.left.b.w <= at.left.f.x, "left");
   assert.ok(at.right.b.x >= at.right.f.x + at.right.f.w, "right");
   assert.deepEqual(draw(undefined), on, "on the section by default");
+  for (const k of ["below", "above"]) assert.ok(at[k].b.w === at[k].f.w && at[k].b.w > 4 * at[k].b.h, `${k}: a long shallow strip`);
+  for (const k of ["left", "right"]) assert.ok(at[k].b.h / at[k].b.w > on.b.h / on.b.w && at[k].b.w < on.b.w * 0.7, `${k}: a narrow column`);
 });
 
 test("exports add no second key to the Report figure, and each place keeps its own drag", () => {
