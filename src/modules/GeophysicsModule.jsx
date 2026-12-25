@@ -1,5 +1,7 @@
 import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // Suspense: TASKS.csv #1425
+import RastersTerrainSection from "./viewer/RastersTerrainSection.jsx"; // TASKS.csv #5706
+import SurveyScale from "../components/SurveyScale.jsx";
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3286 (3)
 import { ensureProjectCrs, ensureExportCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615; export: #1021
@@ -269,7 +271,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [profFor, setProfFor] = useState(null); // TASKS.csv #4252 — the survey whose line profile is open
   const [gravFor, setGravFor] = useState(null); // TASKS.csv #1985 — the survey whose gravity-reduction box is open
   const {
-    layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, project, surfaceSamples, viewerUiState /* #5298 */, // #845 — the terrain picker over a samples-only project
+    layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, removeRaster, project, surfaceSamples, viewerUiState /* #5298 */, // #845 — the terrain picker over a samples-only project
     terrain, addTerrain, updateTerrain, removeTerrain,
     geophysPtsStops, setGeophysPtsStops, geophysPtsColorMode, setGeophysPtsColorMode,
     geophysPtsMin, setGeophysPtsMin, geophysPtsMax, setGeophysPtsMax,
@@ -2553,7 +2555,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           : methodHint === "grav" ? <TaskPaneHeader title="Gravity survey (CSV / XYZ)" icon={RWeight} tone="data" />
             : methodHint === "rad" ? <TaskPaneHeader title="Radiometric survey (CSV / XYZ)" icon={RRadiation} tone="data" />
               : <TaskPaneHeader title="Point survey (CSV / XYZ)" icon={RRadar} tone="data" />}
-        {methodHint && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
+        <RastersTerrainSection bare rasters={methodHint ? (rasters || []).filter((r) => r.surveyMethod === methodHint) : []} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} under={(r) => <SurveyScale raster={r} />} />{/* #5706: the raster card's own row and controls */}
+        {methodHint && !(rasters || []).some((r) => r.surveyMethod === methodHint) /* #5706: said until that survey is in */ && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
           {methodHint === "mag" ? tr("Imported as magnetics (total field), or the product its columns name.")
             : methodHint === "grav" ? tr("Imported as gravity (Bouguer anomaly), or the product its column names.")
               : methodHint === "rad" ? tr("Imported as radiometrics: each K, eTh, eU or total-count column its own survey.")

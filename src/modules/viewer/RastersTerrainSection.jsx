@@ -16,19 +16,19 @@ import MiddleName from "../../components/MiddleName.jsx"; // #2852
 import { sharedHeads } from "../../lib/middleName.js"; // #4278
 const RasterLegend = lazyPart(() => import("../../components/RasterLegend.jsx")); // TASKS.csv #2011; startup size: only where a raster is listed
 
-export default function RastersTerrainSection({ rasters, terrain, updateTerrain, updateRaster, removeRaster, openRowMenu, zoomToObject, terrainMeshRef, rasterMeshesRef, goToModule, lodTiles }) {
+export default function RastersTerrainSection({ rasters, terrain, updateTerrain, updateRaster, removeRaster, openRowMenu, zoomToObject, terrainMeshRef, rasterMeshesRef, goToModule, lodTiles, bare = false, under = null }) { // bare: #5706, the rows alone, in a survey method's panel
   if (!(rasters.length > 0 || terrain)) return null;
   return (
     <>
-      <div className="ge-section-label">{tr("Rasters & terrain")}</div>{/* #3891: the first heading, no top margin (Geometry takes it) */}
+      {!bare && <div className="ge-section-label">{tr("Rasters & terrain")}</div>}{/* #3891: the first heading, no top margin (Geometry takes it) */}
       {terrain && <TerrainCard terrain={terrain} updateTerrain={updateTerrain} openRowMenu={openRowMenu} zoomTo={() => zoomToObject(terrainMeshRef.current)} goToModule={goToModule} lodTiles={lodTiles} />}{/* viewer/TerrainCard.jsx (moved out at the #1084 cap) */}
       {rasters.map((r) => (<React.Fragment key={r.id}>{/* fragment: #2011 — the legend under the row */}
-        <div onContextMenu={(e) => openRowMenu(e, r.name, [
+        <div onContextMenu={(e) => openRowMenu?.(e, r.name, [
             { label: r.visible === false ? "Show" : "Hide", onClick: () => updateRaster(r.id, { visible: r.visible === false }) },
-            { label: tr("Zoom to"), onClick: () => zoomToObject(rasterMeshesRef.current[r.id]) },
+            ...(zoomToObject ? [{ label: tr("Zoom to"), onClick: () => zoomToObject(rasterMeshesRef.current[r.id]) }] : []),
             "-", { label: tr("Drape and elevation — Maps tab"), onClick: () => goToModule("maps") },
             { label: tr("Remove…"), onClick: async () => { if (await confirmDestructive(tr("Remove raster \"{name}\"?", { name: r.name }))) removeRaster(r.id); } }])} style={{ display: "flex", flexWrap: "wrap" /* #5365 */, alignItems: "center", gap: 7, padding: "6px 8px", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 6, marginBottom: 6 }}>
-          <span data-raster-head="" style={{ display: "flex", alignItems: "center", gap: 7, flex: "1 1 150px", minWidth: 0 }}>
+          <span data-raster-head="" style={{ display: "flex", alignItems: "center", gap: 7, flex: "1 1 150px", minWidth: 0, ...(bare ? { flexBasis: "100%" } : null) }}>
           <div role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => updateRaster(r.id, { visible: r.visible === false })} style={{ cursor: "pointer", color: r.visible !== false ? "var(--color-accent)" : "var(--color-text-disabled)", flexShrink: 0 }}>
             {r.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
           </div>
@@ -36,7 +36,7 @@ export default function RastersTerrainSection({ rasters, terrain, updateTerrain,
           <MiddleName name={r.name} drop={sharedHeads(rasters.map((x) => x.name)).get(String(r.name ?? "")) || ""} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }} />{/* #2852; drop: #4278 */}
           </span>
           <span data-raster-tools="" style={{ display: "flex", alignItems: "center", gap: 7, marginInlineStart: "auto" }}>
-          <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToObject(rasterMeshesRef.current[r.id]), tr("Zoom to \"{name}\"", { name: r.name }))} />{/* #2080 */}
+          {zoomToObject && <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToObject(rasterMeshesRef.current[r.id]), tr("Zoom to \"{name}\"", { name: r.name }))} />}{/* #2080 */}
           <input
             type="range" min={0.1} max={1} step={0.05} value={r.opacity ?? 0.85}
             onChange={(e) => updateRaster(r.id, { opacity: Number(e.target.value) })}
@@ -52,9 +52,10 @@ export default function RastersTerrainSection({ rasters, terrain, updateTerrain,
         </div>
         <RasterScene raster={r} compact />{/* TASKS.csv #4051 — the scene's date */}
         <RasterLegend raster={r} updateRaster={updateRaster} compact />
-        {r.lod && r.drapeMode === "terrain" && <DetailTilesToggle kind="imagery" on={lodTiles.prefs.imagery} chosen onChange={(v) => lodTiles.setPref("imagery", v)} />}{/* #3252 */}
+        {under?.(r)}
+        {lodTiles && r.lod && r.drapeMode === "terrain" && <DetailTilesToggle kind="imagery" on={lodTiles.prefs.imagery} chosen onChange={(v) => lodTiles.setPref("imagery", v)} />}{/* #3252 */}
       </React.Fragment>))}
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10 }}>{tr("Managed under Maps: colours, drape and elevation.")}</div>
+      {!bare && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 10 }}>{tr("Managed under Maps: colours, drape and elevation.")}</div>}
     </>
   );
 }
