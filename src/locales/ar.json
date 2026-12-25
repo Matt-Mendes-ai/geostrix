@@ -17619,7 +17619,7 @@
   " Every elevation is 0: read as a 2D plan.": " كل الارتفاعات 0: قُرئ كمسقط ثنائي الأبعاد.",
   "Elevations and depths: metres.": "الارتفاعات والأعماق: بالأمتار.",
   "Nothing to write: a .geoh5 holds drillholes, points, lines, surfaces and block models.": "لا شيء للكتابة: يحوي .geoh5 الثقوب والنقاط والخطوط والأسطح ونماذج الكتل.",
-  "Elevations taken as metres.": "تؤخذ الارتفاعات بالأمتار.",
+  "Elevations in {unit} taken as metres.": "ارتفاعات بوحدة {unit} أُخذت على أنها أمتار.",
   "The file names no coordinate system; it is {crs}.": "لا يذكر الملف نظام إحداثيات؛ وهو {crs}.",
   "Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.": "لا شيء للكتابة: يحوي OMF الثقوب والنقاط والخطوط والأسطح ونماذج الكتل.",
   "Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}": "استُورد «{name}»: {specs} طبقة حدود ({v} خط){v2}، ضمن الجيوفيزياء ← الحدود. الإحداثيات مأخوذة كإحداثيات المشروع.{v3}{v4}",
