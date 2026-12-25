@@ -28,6 +28,9 @@ const corners = [[0, 0, -100], [200, 0, -100], [200, 200, -100], [0, 200, -100],
 const faces = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
 const solid = { id: "box", name: "Box", positions: corners.flat(), indices: faces.flat() };
 
+// a fixed wait was too short on a busy computer (2026-12-25)
+const until = async (ok) => { await wait(); for (let i = 0; i < 100 && !ok(); i++) await wait(100); };
+
 async function twoProjects() {
   const v = await mount(B);
   const added = [];
@@ -44,10 +47,11 @@ async function twoProjects() {
   await wait();
   const pane = () => v.root.find((n) => n.props?.id === "undrilled" && n.props.action).props;
   const find = async () => {
-    v.root.find((n) => n.type === "select" && n.props.value !== undefined).props.onChange({ target: { value: "box" } });
-    await wait();
+    const unit = () => v.root.find((n) => n.type === "select" && n.props.value !== undefined).props, before = runs.length;
+    unit().onChange({ target: { value: "box" } });
+    await until(() => unit().value === "box");
     pane().action.onClick();
-    await wait();
+    await until(() => runs.length > before && busy());
   };
   const busy = () => pane().action.label === "Measuring…";
   const shown = () => !!pane().result.body;
