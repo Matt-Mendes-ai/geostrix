@@ -2,15 +2,15 @@
 // section's SVG and the tooltips are drawn elsewhere (modules/viewer/corePhotoMarks3d.js, components/CorePhotoSectionMarks.jsx). The photos of one interval (dry and wet, or two
 // cameras) share one mark; the mark names the first, and the viewer lists the others.
 import { pointOnTrace } from "../desurvey.js";
+import { holeIvKey } from "../depthKey.js"; // TASKS.csv #5745
 
-const keyOf = (i) => `${i.hole_id}|${i.from}|${i.to}`;
 
 // photos -> [{ hole_id, from, to, mid, photos: [item, ...] }], in the order first seen
 export function markIntervals(items) {
   const by = new Map();
   for (const i of items || []) {
     if (!(Number.isFinite(i.from) && Number.isFinite(i.to) && i.to >= i.from)) continue;
-    const k = keyOf(i); let m = by.get(k);
+    const k = holeIvKey(i); let m = by.get(k);
     if (!m) { m = { hole_id: i.hole_id, from: i.from, to: i.to, mid: (i.from + i.to) / 2, photos: [] }; by.set(k, m); }
     m.photos.push(i);
   }
