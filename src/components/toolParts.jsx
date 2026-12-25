@@ -1,6 +1,5 @@
 // TASKS.csv #5779 — the parts a tool's window or panel is built from (docs/design/tool-design.md). Imported only by the lazy tools, so they cost no startup size.
 import React, { useEffect, useState } from "react";
-import { t as tr } from "../lib/i18n.js";
 
 // a choice with its small heading over it
 export function Field({ label, size = "var(--font-size-xs)", title, children }) {
@@ -22,10 +21,10 @@ export function Range({ from, to }) {
 }
 
 // "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward.
-export function MoreMenu({ children, ...rest }) {
+export function MoreMenu({ title, children, ...rest }) {
   return (
     <details {...rest} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
-      <summary className="gs-btn" style={{ listStyle: "none", cursor: "pointer" }} aria-label={tr("Options")} title={tr("Options")}>⋯</summary>
+      <summary className="gs-btn" style={{ listStyle: "none", cursor: "pointer" }} aria-label={title} title={title}>⋯</summary>
       <div style={{ position: "absolute", bottom: "100%", insetInlineStart: 0, marginBottom: 4, zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
     </details>
   );

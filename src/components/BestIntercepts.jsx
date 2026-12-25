@@ -695,7 +695,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
 
         <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid var(--color-border)", alignItems: "center", flexWrap: "wrap" }}>{/* TASKS.csv #4086 — the gold Export sits in the bar beside Close: in view at 1366x768 without scrolling the table */}
           <button className="gs-btn" style={{ flex: 1 }} onClick={onClose}>{tr("Close")}</button>
-          <MoreMenu data-csv-options="">
+          <MoreMenu data-csv-options="" title={tr("Options")}>
           <label style={{ display: "flex", alignItems: "center", gap: 5, alignSelf: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }} title={tr("Intercepts that do not fit go on new Layout pages instead of a closing count row")}>
             <input type="checkbox" checked={continuePages} onChange={(e) => setContinuePages(e.target.checked)} />{tr("Continue on new pages")}</label>{/* TASKS.csv #2708 */}
           <CsvStampToggle />{/* TASKS.csv #3614 */}

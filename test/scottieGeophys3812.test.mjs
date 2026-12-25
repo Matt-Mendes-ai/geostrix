@@ -42,7 +42,7 @@ test("#3814 a method's pane lists that method's surveys; the others are named ap
   assert.match(gm, /const ofPane = \(sv\) => SURVEY_METHODS\[geophysSurveys\[sv\.key\]\?\.method\]\?\.group === methodHint;/);
   assert.match(gm, /\{paneSurveys\.map\(\(sv\) => \{/);
   assert.match(gm, /tr\("Other surveys in the project \(\{n\}\)", \{ n: otherSurveys\.length \}\)/);
-  hasKeys(["No magnetic survey yet: import one above.", "No gravity survey yet: import one above.", "No radiometric survey yet: import one above.", "Other surveys in the project ({n})", "Their method, rename and export are under Point survey."]);
+  hasKeys(["No magnetic survey yet.", "No gravity survey yet.", "No radiometric survey yet.", "Other surveys in the project ({n})", "Their method, rename and export are under Point survey."]);
 });
 
 test("#3815 (4) one survey loaded: its key carries the survey's name", () => {

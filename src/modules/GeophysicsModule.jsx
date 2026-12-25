@@ -2618,7 +2618,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         {surveyList.length > 0 && (
           <div style={{ marginTop: 10 }}>
             <div className="ge-section-label" style={{ marginBottom: 6 }}>{tr("Surveys loaded")}</div>
-            {inMethodPane && !paneSurveys.length && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 6 }}>{methodHint === "mag" ? tr("No magnetic survey yet: import one above.") : methodHint === "grav" ? tr("No gravity survey yet: import one above.") : tr("No radiometric survey yet: import one above.")}</div>}{/* TASKS.csv #3814 */}
+            {inMethodPane && !paneSurveys.length && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 6 }}>{methodHint === "mag" ? tr("No magnetic survey yet.") : methodHint === "grav" ? tr("No gravity survey yet.") : tr("No radiometric survey yet.")}</div>}{/* TASKS.csv #3814 */}
             {paneSurveys.map((sv) => {
               const meta = geophysSurveys[sv.key] || {}, noValue = !!meta.positionsOnly; // noValue: TASKS.csv #3511 — no method, units, equivalent sources or gravity reduction for a survey with no measured value
               return (
