@@ -60,7 +60,8 @@ test("#3943 the mesh: one instanced quad set, placed in the screen plane by its 
   assert.equal(m.frustumCulled, false);
   assert.deepEqual(m.raycast(), undefined);
   assert.match(m.material.vertexShader, /cross\(d, vec3\(0\.0, 0\.0, 1\.0\)\)/); // perpendicular to the trace as seen
-  assert.match(m.material.vertexShader, /aBar\.y \* \(uBarPx \+ uGapPx\)/); // lanes side by side
+  assert.match(m.material.vertexShader, /aBar\.y \* \(barPx \+ gapPx\)/); // lanes side by side
+  assert.match(m.material.vertexShader, /float barPx = uBarPx, gapPx = uGapPx;/); // #5776: fixed pixels unless a strip follows a tube (uClearM)
   assert.equal(m.material.uniforms.uBarPx.value, BAR_PX);
   assert.equal(traceBarsMesh([], () => look, () => "#000000"), null);
 });

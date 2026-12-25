@@ -29,7 +29,12 @@ void main() {
   perp = pl > 1e-3 ? vec3(perp.xy / pl, 0.0) : vec3(1.0, 0.0, 0.0);
   float depth = projectionMatrix[3][3] == 1.0 ? 1.0 : max(1e-6, -p.z);
   float pxToView = depth / (projectionMatrix[1][1] * 0.5 * uViewportH);
-  float across = uClearM + (uBasePx + uGapPx + aBar.y * (uBarPx + uGapPx) + position.x * aBar.z * uBarPx) * pxToView;
+  float barPx = uBarPx, gapPx = uGapPx;
+  if (uClearM > 0.0) { // #5776 — a strip follows its tube on screen (followTube in traceBarsSize.js)
+    barPx = min(uBarPx, max(3.0, 2.0 * uClearM / pxToView));
+    gapPx = min(uGapPx, max(2.0, uGapPx * barPx / uBarPx));
+  }
+  float across = uClearM + (uBasePx + gapPx + aBar.y * (barPx + gapPx) + position.x * aBar.z * barPx) * pxToView;
   p.xyz += perp * across;
   gl_Position = projectionMatrix * p;
 }`;

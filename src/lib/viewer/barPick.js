@@ -3,6 +3,7 @@
 // repeats the shader's placement in pixels and finds the bar under a point. Pure apart from three's Vector3 (projection); loads with Identify.
 import * as THREE from "three";
 import { BAR_PX, BAR_GAP_PX } from "./traceBars.js";
+import { followTube } from "./traceBarsSize.js";
 import { t as tr } from "../i18n.js";
 import { wholeX } from "../viewCentreShare.js"; // TASKS.csv #5302
 
@@ -26,12 +27,14 @@ export function pickBar(pick, camera, w, h, px, py, tol = 3) {
     const sx = ux, sy = -uy; // the same in screen pixels
     const abx = b[0] - a[0], aby = b[1] - a[1], ab2 = abx * abx + aby * aby, rx = px - a[0], ry = py - a[1];
     const s = rx * sx + ry * sy; // across, in pixels from the trace
-    const { width = BAR_PX, gap = BAR_GAP_PX, base = 0, clear = 0 } = pick;
+    let { width = BAR_PX, gap = BAR_GAP_PX } = pick;
+    const { base = 0, clear = 0 } = pick;
     let clearPx = 0;
     if (clear > 0) { // #5776 — metres at the bar's middle, in pixels, as the shader has them
       d3.set(mx, my, mz).applyMatrix4(camera.matrixWorldInverse);
       const p = camera.projectionMatrix.elements;
       clearPx = (clear * p[5] * 0.5 * h) / (p[15] === 1 ? 1 : Math.max(1e-6, -d3.z));
+      ({ width, gap } = followTube(clearPx, width, gap));
     }
     const s0 = clearPx + base + gap + lane * (width + gap), s1 = s0 + Math.max(0, f) * width;
     if (s < s0 - tol || s > s1 + tol) continue;

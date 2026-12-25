@@ -2,6 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { customStrips, hiddenLayers, lithRadius, MAX_STRIPS } from "../src/lib/viewer/customStrips.js";
+import * as THREE from "three";
+import { followTube } from "../src/lib/viewer/traceBarsSize.js";
+import { pickBar } from "../src/lib/viewer/barPick.js";
 
 const lith = { rows: [{ hole_id: "SYN-1", from: 0, to: 100, value: "A" }], on: true, style: undefined };
 const zones = (id, extra = {}) => ({ id, name: id, rows: [{ hole_id: "SYN-1", from: 10, to: 20, value: "Z1" }, { hole_id: "SYN-2", from: 5, to: 9, value: "Z2" }], ...extra });
@@ -32,4 +35,24 @@ test("past the last lane a layer is named, never dropped in silence", () => {
   const { over, bars } = customStrips({ customLayers: many, visible: {}, styles: {}, lith, holes: {} });
   assert.deepEqual(over, [`l${MAX_STRIPS}`, `l${MAX_STRIPS + 1}`]);
   assert.equal(new Set(bars.map((b) => b.lane)).size, MAX_STRIPS);
+});
+
+// zoomed out the strip is as thin as the tube (3 to 8 px, gap 2 to 6), and the pick hits what is drawn
+test("a strip follows its tube on screen, near and far", () => {
+  assert.deepEqual(followTube(20, 8, 6), { width: 8, gap: 6 }, "close up: as before");
+  assert.deepEqual(followTube(2, 8, 6), { width: 4, gap: 3 });
+  assert.deepEqual(followTube(0.2, 8, 6), { width: 3, gap: 2.25 });
+  const R = 2.2, W = 800, H = 600;
+  // one 100 m interval down the middle of the view
+  const pick = { n: 1, mid: new Float32Array([0, 0, 0]), dir: new Float32Array([0, -1, 0]), bar: new Float32Array([100, 0, 1]), width: 8, gap: 6, base: 0, clear: R };
+  for (const dist of [100, 2000]) {
+    const camera = new THREE.PerspectiveCamera(45, W / H, 1, 10000);
+    camera.position.set(0, 0, dist); camera.updateMatrixWorld();
+    const tubePx = (R * camera.projectionMatrix.elements[5] * 0.5 * H) / dist;
+    const { width, gap } = followTube(tubePx, 8, 6);
+    const hit = (out) => [W / 2 - out, W / 2 + out].some((x) => pickBar(pick, camera, W, H, x, H / 2, 0));
+    assert.ok(hit(tubePx + gap + width / 2), `${dist}: the middle of the strip`);
+    assert.ok(!hit(tubePx + gap - 0.5), `${dist}: the gap`);
+    assert.ok(!hit(tubePx + gap + width + 0.5), `${dist}: past it`);
+  }
 });
