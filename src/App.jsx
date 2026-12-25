@@ -17,6 +17,7 @@ import { useTextSize } from "./lib/useTextSize.js";
 applyTextSize(); // before the first paint: --text-bump from this computer's setting (Large when none)
 import { oncePerWindow } from "./lib/oncePerWindow.js"; // TASKS.csv #1163
 import { requestModuleAction, useModuleAction } from "./lib/menuRequests.js"; // TASKS.csv #565; useModuleAction: #3888
+import { useKeptTab, useOnNewRequest } from "./lib/keptTab.js"; // TASKS.csv #5769
 import { shouldShowStart, startOptedOut, LAUNCH_SETTLE_MS } from "./lib/startFlow.js"; // TASKS.csv #3888 — whether the start dialogs show (the dialogs load on demand)
 import { onProjectCrsRequest, requestProjectCrs } from "./lib/projectCrsRequest.js"; // TASKS.csv #615
 import { onTableSubsetRequest } from "./lib/tableSubsetRequest.js"; // TASKS.csv #2177
@@ -157,7 +158,7 @@ export default function App() {
   const say = (message) => { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: true, message } })); } catch { /* no window */ } };
   const undoSay = useCallback(() => say(undoMessage("undo", undo())), [undo]);
   const redoSay = useCallback(() => say(undoMessage("redo", redo())), [redo]);
-  const [active, setActive] = useState("viewer");
+  const [active, setActive] = useKeptTab(); // TASKS.csv #5769 — kept over a language change
   // TASKS.csv #3100 — a BC sample not shipped and not downloaded yet: the download dialog (from the File menu here, from the empty 3D View's
   // card through lib/desktop.js loadSampleFiles' "geostrix-sample-missing" event)
   const [sampleAsk, setSampleAsk] = useState(null);
@@ -517,12 +518,9 @@ export default function App() {
 
   // ViewerModule's "Snapshot to Layout" button calls store.goToModule("layout") after queuing the
   // image; this is the other half of that hop.
-  const lastModuleReqSeq = useRef(0);
-  useEffect(() => {
-    if (moduleRequestSeq === lastModuleReqSeq.current) return;
-    lastModuleReqSeq.current = moduleRequestSeq;
+  useOnNewRequest(moduleRequestSeq, () => { // TASKS.csv #5769 — not the request a re-mount finds already made
     if (requestedModule) { setActive(TAB_ALIAS[requestedModule] || requestedModule); if (requestedModule === "predictive") requestModuleAction("open-geoml"); } // #749 / #750 — old tab names
-  }, [moduleRequestSeq, requestedModule]);
+  });
 
   // menu → action bridge (Electron File/View/Tools menus)
   const menuRef = useRef(null);
