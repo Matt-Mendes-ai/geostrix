@@ -13126,6 +13126,7 @@
   "From only {n} readings.": "من {n} قراءات فقط.",
   "The readings are no more aligned than random planes.": "القراءات ليست أكثر اصطفافًا من مستويات عشوائية.",
   "The readings are far from this zone (about {km} km).": "القراءات بعيدة عن هذه المنطقة (نحو {km} كم).",
+  "Readings over {km} km away ({n}) turn it by {deg}°.": "القراءات الأبعد من {km} كم ({n}) تديره بمقدار {deg}°.",
   "From a model, not a measurement.": "من نموذج، لا من قياس.",
   "The shape is far from one plane.": "الشكل بعيد عن أن يكون مستوى واحدًا.",
   "The best-fit plane of the modelled shape {name}.": "مستوى أفضل مطابقة للشكل المنمذج {name}.",

@@ -16,7 +16,7 @@ import { fitPlane } from "./vein.js";
 import { t as tr } from "./i18n.js";
 import { inMetresXY, figuresOff, mapUnitMetres } from "./metreUnits.js"; // TASKS.csv #5367
 
-export const MAX_CANDIDATES = 4, PER_SOURCE = 2, AGREE_DEG = 20, MIN_PICKS = 3, MIN_TOPS = 3, FEW_READINGS = 10, FAR_M = 1000;
+export const MAX_CANDIDATES = 4, PER_SOURCE = 2, AGREE_DEG = 20, MIN_PICKS = 3, MIN_TOPS = 3, FEW_READINGS = 10, FAR_M = 1000, FAR_TURN = 5;
 export const STRENGTH_RATIOS = { gentle: 2, medium: 3, strong: 5 }; // Step 3, 'How strongly?': medium is the start
 const RANK = { structures: 1, model: 2, contacts: 2, grade: 3, map: 4 };
 const LEVEL = { strong: 3, fair: 2, weak: 1 };
@@ -59,6 +59,14 @@ export const strengthWord = (s) => ({ strong: tr("strong"), fair: tr("fair"), we
 export const candidateNumbers = (c) => (c.flatOnly ? tr("Dip {dip}°", { dip: +Number(c.dip).toFixed(1) }).replace(/^./, (x) => x.toLowerCase()) : c.directionOnly ? tr("strike {s}°", { s: String(r0(n360(c.dipAzimuth - 90) % 180)).padStart(3, "0") }) : tr("dip {dip}° → {az}°", { dip: c.dip < 10 ? +Number(c.dip).toFixed(1) /* #4260 (3) — 0.5 read 1 */ : r0(c.dip), az: String(r0(c.dipAzimuth)).padStart(3, "0") }));
 
 // ---------- the candidates, one source at a time ----------
+// TASKS.csv #5736 — two groups of readings of one kind: how far apart their mean planes are, and whether that is more than their scatter gives by chance (Watson's test
+// of two means at 1 %, Fisher's k pooled within the groups; F(2, 2m) at 1 % is m (100^(1/m) - 1)): 6 near and 5 far readings of ONE plane, 10° of scatter, else differed 1 time in 4
+function meansApart(a, b) {
+  const R = (rows) => (rows.length < 2 ? rows.length : fisherStats(rows.map((p) => ({ dip: p.dip, azimuth: p.dipDir, dipDir: p.dipDir }))).R);
+  const mean = (rows) => planeFromPoles(rows.map((p) => poleOf(p.dip, p.dipDir))), n = a.length + b.length, ang = poleAngle(mean(a), mean(b));
+  const m = Math.max(1, n - 2), off = Math.max(0, n - R(a) - R(b)) / m; // 1 / k
+  return { ang, sure: ang > deg * Math.sqrt(2 * m * (100 ** (1 / m) - 1) * off * (1 / a.length + 1 / b.length)) };
+}
 // structures: [{ kind, dip, dipDir, x?, y? }] (a pick's azimuth is its dip direction) -> one candidate per kind with enough readings; a kind that
 // lies on no one plane (a fold, or sets that disagree) goes to noPlane as 'n kind' (TASKS.csv #5734)
 function fromStructures(structures, zone, noPlane) {
@@ -86,9 +94,13 @@ function fromStructures(structures, zone, noPlane) {
     if (st?.noPreferred) warnings.push(tr("The readings are no more aligned than random planes."));
     const placed = rows.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
     if (zone && placed.length) {
-      const d = placed.map((p) => Math.hypot(Math.max(zone.x0 - p.x, 0, p.x - zone.x1), Math.max(zone.y0 - p.y, 0, p.y - zone.y1))).sort((a, b) => a - b);
-      const far = d[Math.floor((d.length - 1) / 2)] * mapUnitMetres(); // #5608: map units, feet in some projects
+      const away = (p) => Math.hypot(Math.max(zone.x0 - p.x, 0, p.x - zone.x1), Math.max(zone.y0 - p.y, 0, p.y - zone.y1)) * mapUnitMetres(); // #5608: map units, feet in some projects
+      const far = placed.map(away).sort((a, b) => a - b)[Math.floor((placed.length - 1) / 2)];
       if (far > FAR_M) { warnings.push(tr("The readings are far from this zone (about {km} km).", { km: (far / 1000).toFixed(1) })); if (strength === "strong") strength = "fair"; }
+      // TASKS.csv #5736 — nothing is weighed or left out: how far the ones beyond FAR_M turn the mean of the rest, said past FAR_TURN degrees
+      const gone = new Set(placed.filter((p) => away(p) > FAR_M)), near = rows.filter((p) => !gone.has(p));
+      const turn = gone.size && near.length >= MIN_PICKS ? poleAngle(plane, planeFromPoles(near.map((p) => poleOf(p.dip, p.dipDir)))) : 0;
+      if (turn > FAR_TURN && meansApart(near, [...gone]).sure) { warnings.push(tr("Readings over {km} km away ({n}) turn it by {deg}°.", { km: FAR_M / 1000, n: gone.size, deg: r0(turn) })); if (strength === "strong") strength = "fair"; }
     }
     out.push({ id: `structures:${kind}`, source: "structures", kind, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n, strength, score: s1, flatOnly: plane.dip < 10 && !(st?.alpha95 < plane.dip) /* #5733 — the 95 % cone about the mean pole holds the upright */,
       reason: tr(n === 1 ? "The mean of {n} {kind} reading." : "The mean of {n} {kind} readings.", { n, kind }), warnings });

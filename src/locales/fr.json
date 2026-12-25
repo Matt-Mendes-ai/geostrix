@@ -13126,6 +13126,7 @@
   "From only {n} readings.": "D'après seulement {n} mesures.",
   "The readings are no more aligned than random planes.": "Les mesures ne sont pas plus alignées que des plans au hasard.",
   "The readings are far from this zone (about {km} km).": "Les mesures sont loin de cette zone (environ {km} km).",
+  "Readings over {km} km away ({n}) turn it by {deg}°.": "Les mesures à plus de {km} km ({n}) la font tourner de {deg}°.",
   "From a model, not a measurement.": "D'après un modèle, pas une mesure.",
   "The shape is far from one plane.": "La forme est loin d'être un seul plan.",
   "The best-fit plane of the modelled shape {name}.": "Le plan le mieux ajusté de la forme modélisée {name}.",
