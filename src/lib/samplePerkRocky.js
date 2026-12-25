@@ -26,8 +26,12 @@ export const PERK_TERRAIN = "terrain_copernicus_glo30.tif";
 export const PERK_FILES = [...[...PERK_LAYERS.map((l) => l.base), PERK_POINTS].flatMap((b) => ["TAB", "MAP", "ID", "DAT"].map((e) => `${b}.${e}`)), PERK_TERRAIN];
 
 // readFile(name) -> File; store: { addMapLayer, addSurfaceStructureSet, addTerrain }. Returns notices.
-export async function loadPerkRocky(readFile, { addMapLayer, addSurfaceStructureSet, addTerrain }, { projectEpsg = PERK_EPSG } = {}) {
+export const PERK_CREDIT = "Mapping: BC Geological Survey, ARIS assessment report 42317. Terrain produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved."; // #5712
+
+// store also: setProjectDataCredit
+export async function loadPerkRocky(readFile, { addMapLayer, addSurfaceStructureSet, addTerrain, setProjectDataCredit }, { projectEpsg = PERK_EPSG } = {}) {
   const notes = [];
+  setProjectDataCredit?.(PERK_CREDIT);
   const bytes = async (name) => new Uint8Array(await (await readFile(name)).arrayBuffer());
   const tab = async (base) => parseMapInfoTab({ tab: await bytes(`${base}.TAB`), map: await bytes(`${base}.MAP`), id: await bytes(`${base}.ID`), dat: await bytes(`${base}.DAT`), name: base });
   // the terrain first, so the map layers drape on it

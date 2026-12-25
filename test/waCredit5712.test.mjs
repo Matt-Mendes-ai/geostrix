@@ -16,7 +16,9 @@ const wording = (n) => `© State of Western Australia (DEMIRS), WAMEX report ${n
 test("#5712 the WA samples set their data credit with their own report number", async () => {
   for (const which of ["wa_iron", "wa_lead_zinc", "wa_zinc_copper", "wa_gold"]) {
     assert.ok(WA_SAMPLES[which], which);
-    assert.equal(await credit((store) => loadWaSampleExtras(which, noFiles, store)), wording(report(which)), which);
+    const set = await credit((store) => loadWaSampleExtras(which, noFiles, store));
+    if (which === "wa_iron") assert.ok(set.startsWith(wording(report(which)) + "; "), set); // and its magnetics' holder: sampleCredits5712
+    else assert.equal(set, wording(report(which)), which);
   }
   assert.equal(await credit((store) => loadWaUraniumExtras(noFiles, store)), wording(report("wa_uranium")));
   // the underground sample keeps its longer credit, and it names its report too

@@ -24,6 +24,8 @@ import { embedFigureFont } from "./svgFontEmbed.js"; // TASKS.csv #2610
 import { valueIn } from "./geochem.js"; // TASKS.csv #1480 — assay tracks, in each element's own unit
 import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #2605
 import { customCodeColour } from "./customColour.js"; // TASKS.csv #2477
+import { stackFields, stackParts, stackText } from "./mineralLog/stack.js"; // TASKS.csv #5677 — a mineral log as one stacked bar a length
+import { isMineralLog, UNIT as READINGS, LAYER as MINERAL_LOG } from "./mineralLog/average.js";
 import { lithoPatternMap, loadPatternTiles, patternDefs, patternFill } from "./lithoPatterns.js"; // TASKS.csv #1995 — FGDC lithology patterns
 
 const TRACK_W = 90;
@@ -140,6 +142,11 @@ export function assayAxis(lo, hi) {
   return { linear: true, max, ticks };
 }
 
+// #5677 — a length's minerals side by side over the whole track; paler where it has few readings
+const KEY_W = 150, KEY_LINE = 13;
+const fitText = (s, w) => { const n = Math.floor(w / 5.8); return s.length > n ? `${s.slice(0, n - 1)}…` : s; }; // 10 px text
+const stackTrack = (rows, x, sy) => rows.map((r) => `<g${r.few_readings ? ' opacity="0.45"' : ""}><title>${esc(stackText(r, r.parts))}</title>${r.parts.map((p) => `<rect x="${(x + p.x * (TRACK_W - 6)).toFixed(2)}" y="${sy(r.from)}" width="${(p.w * (TRACK_W - 6)).toFixed(2)}" height="${Math.max(0.5, sy(r.to) - sy(r.from))}" fill="${p.color}"/>`).join("")}</g>`).join("");
+
 function barTrack(rows, x, sy, max) {
   return rows.map((r) => {
     const y0 = sy(r.from), y1 = sy(r.to);
@@ -195,6 +202,11 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
   for (const ct of customTracks || []) {
     const rows = (ct.layer?.rows || []).filter((r) => r.hole_id === holeId && Number.isFinite(Number(r.from)) && Number.isFinite(Number(r.to)) && r.value != null && r.value !== "").map((r) => ({ ...r, from: Number(r.from), to: Number(r.to), value: ct.numeric ? Number(r.value) : r.value })).sort((a, b) => a.from - b.from);
     const label = `${ct.layer.name}${ct.layer.unit ? ` (${ct.layer.unit})` : ""}`;
+    if (!ct.numeric && isMineralLog(ct.layer?.rows?.[0])) { // #5677
+      const fields = stackFields(ct.layer), rs = rows.map((r) => ({ ...r, parts: stackParts(r, fields, READINGS) }));
+      tracks.push({ label: `${label.replace(MINERAL_LOG, "")}, % of readings`, rows: rs, kind: "stack", name: label.replace(MINERAL_LOG, ""), key: fields }); // the whole layer's key, so every page has the same
+      continue;
+    }
     if (ct.numeric) tracks.push({ label, rows: rows.filter((r) => Number.isFinite(r.value)), kind: "bar", max: ct.max > 0 ? ct.max : Math.max(1e-9, arrMax(rows.map((r) => r.value).filter(Number.isFinite))) });
     else tracks.push({ label, rows, kind: "fill", colorFn: (v) => customCodeColour(ct.layer, "value", v), nameFn: null });
   }
@@ -210,14 +222,16 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
   const pxPerMeter = forcedPx > 0 ? forcedPx : Math.max(1, Math.min(8, 900 / maxDepth));
   const sy = (d) => PAD_TOP + d * pxPerMeter;
   const H = sy(maxDepth) + PAD_BOTTOM;
-  const W = DEPTH_COL_W + tracks.length * TRACK_W + 10;
+  // #5677 — the keys of the stacked tracks stand right of the log (its height is the depth scale's), in as many columns as they need
+  const keyLines = tracks.filter((t) => t.kind === "stack" && t.rows.length).flatMap((t) => [{ head: t.name }, ...t.key]), perCol = Math.max(4, Math.floor((H - PAD_TOP) / KEY_LINE));
+  const keyX = DEPTH_COL_W + tracks.length * TRACK_W + 4, W = keyX + 6 + Math.ceil(keyLines.length / perCol) * KEY_W;
 
   let body = "";
   // Depth gridlines/labels every ~10 rendered pixels' worth of meters, same idea StripLog uses.
   const depthStep = forcedStep > 0 ? forcedStep : Math.max(5, Math.ceil(maxDepth / 20 / 5) * 5); // #3764 — side by side: one step for every column
   for (let d = 0; d <= maxDepth; d += depthStep) {
     const y = sy(d);
-    body += `<line x1="${DEPTH_COL_W}" y1="${y}" x2="${W - 6}" y2="${y}" stroke="#e6e8eb" stroke-width="1"/>`;
+    body += `<line x1="${DEPTH_COL_W}" y1="${y}" x2="${keyX}" y2="${y}" stroke="#e6e8eb" stroke-width="1"/>`;
     body += `<text x="4" y="${y + 3.5}" font-size="10" fill="#5a6472">${d}</text>`; // #3900: 10 px
   }
   let x = DEPTH_COL_W;
@@ -229,10 +243,16 @@ export function buildStripLogSvgMarkup({ holeId, collars, layers, legendOverride
       : `<text x="${x + 2}" y="16" font-size="${hs === 10 ? 10 : hs.toFixed(1)}" font-weight="600" fill="#1a2028">${esc(t.label)}</text>`;
     body += `<rect x="${x}" y="${PAD_TOP - 2}" width="${TRACK_W - 6}" height="${sy(maxDepth) - PAD_TOP + 2}" fill="none" stroke="#c7ccd3" stroke-width="1"/>`;
     if (t.kind === "fill") body += fillTrack(t.rows, x, sy, t.colorFn, t.nameFn, t.label === "Litho" && lithoPatterns ? (v) => (lithoPatterns.tiles[lithoPatterns.byCode[v]] ? lithoPatterns.byCode[v] : null) : null);
+    else if (t.kind === "stack") body += stackTrack(t.rows, x, sy);
     else if (t.kind === "tick") body += tickTrack(t.rows, x, sy, t.colorFn);
     else if (t.kind === "bar") body += barTrack(t.rows, x, sy, t.max);
     else if (t.kind === "assay") body += assayTrack(t.rows, x, sy, t.sym, t.unit, elementUnits, sy(maxDepth), assayRanges?.[t.sym] || null); // #1480; assayRanges: #2605
     x += TRACK_W;
+  });
+  keyLines.forEach((k, i) => {
+    const kx = keyX + Math.floor(i / perCol) * KEY_W, ky = PAD_TOP + (i % perCol) * KEY_LINE;
+    body += k.head ? `<text x="${kx}" y="${ky + 9}" font-size="10" font-weight="600" fill="#1a2028">${esc(fitText(k.head, KEY_W - 6))}</text>`
+      : `<rect x="${kx}" y="${ky + 1}" width="8" height="8" fill="${k.color}" stroke="#c7ccd3" stroke-width="0.5"/><text x="${kx + 12}" y="${ky + 9}" font-size="10" fill="#1a2028">${esc(fitText(k.name, KEY_W - 18))}</text>`;
   });
 
   const title = `${esc(holeId)}${collar ? ` — ${maxDepth.toFixed(0)} m` : ""}`;

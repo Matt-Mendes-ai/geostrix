@@ -13,7 +13,7 @@ const inputStyle = { ...S.input, width: "auto", minWidth: 0 };
 const MANY = 20000;
 const textOf = async (file) => decodeTableBytes(await file.arrayBuffer()).text;
 
-export default function SpectraDialog({ onClose }) {
+export default function SpectraDialog({ onClose, onMinerals }) {
   const { collars = [], project, setProjectSpectra, setCustomLayers } = useStore();
   const spectra = project?.spectra;
   const holeIds = useMemo(() => collars.map((c) => c.hole_id), [collars]);
@@ -25,13 +25,14 @@ export default function SpectraDialog({ onClose }) {
   const [half, setHalf] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [minerals, setMinerals] = useState(null); // #5677 — a table of mineral results: another dialog reads it
   const [done, setDone] = useState(null); // [[name, n]]
 
   const load = async (f) => {
-    setError(null); setDone(null); setBusy(true);
+    setError(null); setDone(null); setMinerals(null); setBusy(true);
     try {
       const table = readTable(await textOf(f));
-      if (table.refused) { setFile(null); setError(table.refused === "minerals" ? tr("Mineral results, not spectra") : tr("Not a spectra table: no wavelength axis")); return; }
+      if (table.refused) { setFile(null); if (table.refused === "minerals") setMinerals(f); setError(table.refused === "minerals" ? tr("Mineral results, not spectra") : tr("Not a spectra table: no wavelength axis")); return; }
       setFile({ name: f.name, table }); setCols(table.guess || null); setList(null); setFromNames(false); setHalf(false);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
@@ -75,6 +76,7 @@ export default function SpectraDialog({ onClose }) {
   const render = () => (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, flex: 1, minWidth: 340 }} data-spectra="">
       <input type="file" accept=".csv,.tsv,.txt" aria-label={tr("Spectra file")} disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) load(f); }} />
+      {minerals && onMinerals && <button type="button" className="gs-btn" data-spectra-minerals="" style={{ alignSelf: "flex-start" }} onClick={() => onMinerals(minerals)}>{tr("Import as mineral log")}</button>}
       {!holeIds.length && <div style={S.warn}>{tr("Import collars first")}</div>}
       {file && <div style={{ fontSize: "var(--font-size-base)" }}>{file.name}</div>}
       {perRow && <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(90px, 1fr))", gap: 8 }}>{[column("hole", tr("Hole")), column("depth", tr("Depth")), column("from", tr("From")), column("to", tr("To"))]}</div>}

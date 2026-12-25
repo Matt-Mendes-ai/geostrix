@@ -194,7 +194,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
         </div>
 
         {!holeIds.length ? (
-          <div style={{ padding: "28px 8px", fontSize: "var(--font-size-base)", color: "#55606e", lineHeight: 1.6 }}>{tr("No hole has structure picks with a dip and dip direction (or a measured alpha) yet. Import a structure layer, or save picks from the Core Orientation calculator.")}</div>
+          <div style={{ padding: "28px 8px", fontSize: "var(--font-size-base)", color: "#55606e", lineHeight: 1.6 }}>{tr("No structure picks with a dip and dip direction, or a measured alpha, yet. Import a structure layer, or save picks from Core Orientation.")}</div>
         ) : (
         <div style={{ display: "flex", gap: 16 }}>
           <div>
@@ -306,7 +306,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
                 {holeIds.map((h) => <option key={h} value={h}>{h}</option>)}
               </select>
             </label>
-            <label style={rowLabel} title={tr("Alpha: the angle to the core axis, as measured on core, which makes runs of hole-parallel structures obvious. True dip: the angle from horizontal. In an inclined hole they differ.")}>{tr("X axis")}<select value={xMode} onChange={(e) => setXMode(e.target.value)} style={sel}>
+            <label style={rowLabel} title={tr("Alpha: the angle to the core axis; it shows runs of hole-parallel structures. True dip: the angle from horizontal.")}>{tr("X axis")}<select value={xMode} onChange={(e) => setXMode(e.target.value)} style={sel}>
                 <option value="alpha">{tr("Alpha (to core axis)")}</option>
                 <option value="dip">{tr("True dip")}</option>
               </select>
@@ -319,7 +319,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
               </label>
             )}
             {oriLayer && qualityMax !== "" && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: -4, marginBottom: 6 }}>{qualityNote(plotRows.quality, qualityMax, tr)}</div>}
-            {effectiveMode === "dip" && betaRefs.top + betaRefs.bottom > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: -4, marginBottom: 6, lineHeight: 1.4 }}>{[betaRefs.bottom && tr("{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.bottom.toLocaleString(), ref: tr("bottom") }), betaRefs.top && tr("{n} of these picks were oriented from alpha / beta with beta measured from the {ref}-of-hole line, as chosen when they were imported (a structure file does not say). Had the core been marked on the other line, each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.top.toLocaleString(), ref: tr("top") })].filter(Boolean).join(" ")}</div>}{/* #2792 */}
+            {effectiveMode === "dip" && betaRefs.top + betaRefs.bottom > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginTop: -4, marginBottom: 6, lineHeight: 1.4 }}>{[betaRefs.bottom && tr("{n} of these picks were oriented from alpha / beta, beta from the {ref}-of-hole line, as chosen on import. From the other line each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.bottom.toLocaleString(), ref: tr("bottom") }), betaRefs.top && tr("{n} of these picks were oriented from alpha / beta, beta from the {ref}-of-hole line, as chosen on import. From the other line each would plot elsewhere, by tens of degrees for some.", { n: betaRefs.top.toLocaleString(), ref: tr("top") })].filter(Boolean).join(" ")}</div>}{/* #2792 */}
             <label style={rowLabel}>{tr("Structure type")}<select value={shownType} onChange={(e) => setTypeFilter(e.target.value)} style={sel}>
                 <option value="all">{tr("All types")}</option>
                 {types.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -341,7 +341,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
 
             {effectiveMode === "dip" && alphaOnly > 0 && (
               <div style={{ background: "#fdf6ec", border: "1px solid #e6d3b3", borderRadius: 6, padding: "6px 8px", fontSize: "var(--font-size-xs)", color: "#6b4e20", lineHeight: 1.45 }}>
-                {tr("{alphaOnly} {v} (non-oriented core) not shown in true-dip mode — they have no true dip. Switch to alpha to see them; they are counted in the frequency track.", { alphaOnly, v: tr(alphaOnly === 1 ? "alpha-only pick" : "alpha-only picks") })}</div>
+                {tr("{alphaOnly} {v} (non-oriented core) have no true dip: switch to alpha to see them. The frequency track counts them.", { alphaOnly, v: tr(alphaOnly === 1 ? "alpha-only pick" : "alpha-only picks") })}</div>
             )}
             {xMode === "alpha" && !hasAlpha && (
               <div style={{ background: "#fdf6ec", border: "1px solid #e6d3b3", borderRadius: 6, padding: "6px 8px", fontSize: "var(--font-size-xs)", color: "#6b4e20", lineHeight: 1.45 }}>{tr("Showing TRUE DIP: alpha needs this hole's attitude at each pick's depth, which requires collar and survey data for {activeHole}.", { activeHole })}</div>
@@ -350,7 +350,7 @@ export default function DownholeStructurePlot({ picks, holes, litho = [], onClos
             <div style={{ background: "#f4f5f7", border: "1px solid #d9dce1", borderRadius: 6, padding: "7px 8px", fontSize: "var(--font-size-xs)", color: "#1a2028", lineHeight: 1.55 }}>
               <div style={{ fontWeight: 600, marginBottom: 3 }}>{tr("Reading this plot")}</div>
               <div style={{ color: "#55606e" }}>{tr("Each dot sits at its {v} angle and its depth. The tail points in the structure's dip direction,", { v: effectiveMode === "alpha" ? tr("alpha") : tr("dip") })}{" "}<b>{tr("north up the page")}</b>{" "}{tr("— so a tail pointing right is dipping east.")}</div>
-              <div style={{ color: "#55606e", marginTop: 4 }}>{tr("A hollow dot is an alpha-only pick (core not oriented): it has no dip direction, so no tail.")}{" "}{/* #527 */}{tr("Clustered tails = a consistent set. Tails fanning through 360° over a short interval usually mean a core-orientation problem. Alpha does not depend on the orientation line, so alpha jumping between adjacent picks points to a logging or depth error.")}</div>
+              <div style={{ color: "#55606e", marginTop: 4 }}>{tr("A hollow dot is an alpha-only pick (core not oriented): it has no dip direction, so no tail.")}{" "}{/* #527 */}{tr("Clustered tails: a consistent set. Tails fanning through 360° over a short interval: usually a core-orientation problem. Alpha needs no orientation line: a jump between adjacent picks is a logging or depth error.")}</div>
             </div>
 
             {types.length > 1 && (
