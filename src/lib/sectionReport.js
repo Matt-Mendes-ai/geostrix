@@ -119,7 +119,7 @@ const COVERS = ON_HOLE / 2; // a cost from here up breaks one of the rules (the 
 const ON_BODY = 200; // an outline is not a hole: clear room is worth this much more leader, no more
 const FAR = 250, TOO_FAR = 300; // px: a box stands on an outline before its leader is longer than this
 const LONG_LEAD = 120; // px: a leader longer than this is worth a second line in the box
-const COARSE = 16, CELL = 4; // px: the places looked at first, and what the figure is read to
+const COARSE = 12, CELL = 4; // px: the places looked at first, and what the figure is read to
 // where a box's leader meets it, from the interval at px, py: the side facing it, else (box above or below) the top or bottom
 export function leadTo({ x, y, w, h }, px, py) {
   if (px < x || px > x + w) return [px < x ? x : x + w, Math.max(y + 6, Math.min(y + h - 6, py))];
