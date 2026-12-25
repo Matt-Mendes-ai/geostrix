@@ -80,7 +80,7 @@ test("why: one answer for every kind of surface, and a solid made from a withhel
   assert.equal(withheldWhy({ closure: "natural", params: { volumeWithheld: false } }), null);
   assert.equal(withheldLine({ closure: "natural", params: {} }), null);
   const halo = { name: "Halo A", ...CASES["a halo far from the logs"][0] }, shell = { name: "Shell", ...CASES["a grade shell closed at the search radius"][0] }, good = { name: "Pit", closure: "closed", params: {} };
-  assert.deepEqual(inheritWithheld(good, halo), { volumeWithheld: true, volumeWithheldWhy: "far", volumeWithheldFrom: "Halo A" });
+  assert.deepEqual(inheritWithheld(good, halo), { volumeWithheld: true, volumeWithheldWhy: "far", volumeWithheldFrom: "Halo A", volumeWithheldBeyondM: 50 });
   assert.deepEqual(inheritWithheld(shell), { volumeWithheld: true, volumeWithheldWhy: "wall", volumeWithheldFrom: "Shell" });
   assert.deepEqual(inheritWithheld(good, null), {});
   const cut = { name: "Cut", closure: "artificial", params: inheritWithheld(halo) };
@@ -108,5 +108,5 @@ test("the dialogs and the run read the same rule", () => {
   assert.match(src("components/SurfaceCompareModal.jsx"), /volumeWithheld\(surfA\) \|\| volumeWithheld\(surfB\)/);
   assert.match(src("components/UndrilledZonesPane.jsx"), /no = inheritWithheld\(ranOn\(r\)\)/);
   assert.match(src("components/SculptPanel.jsx"), /noVolume = volumeWithheld\(surface\)/);
-  assert.match(src("modules/viewer/ModellingModelPart.jsx"), /paramRows\(expandedSurfaceVolume\?\.crossing \|\| volumeWithheld\(s\) \? withoutVolume\(s\.params\) : s\.params\)/);
+  assert.match(src("modules/viewer/ModelCardParts.jsx"), /paramRows\(expandedSurfaceVolume\?\.crossing \|\| volumeWithheld\(s\) \? withoutVolume\(s\.params\) : s\.params\)/);
 });

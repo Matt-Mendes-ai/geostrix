@@ -116,8 +116,15 @@ function createSeenFiles(fsp = fs.promises) {
       const st = stamp || await fsp.stat(filePath).catch(() => null);
       if (!st) return void seen.delete(key);
       const hash = hashBytes(bytes); hash.catch(() => {});
-      seen.set(key, { mtimeMs: st.mtimeMs, size: st.size, hash });
+      seen.set(key, { filePath, mtimeMs: st.mtimeMs, size: st.size, hash });
     },
+    // #5730 — what is known of a file, to note beside the recovery copy, and to take back after a restart (never over what was seen since)
+    async peek(key) {
+      const was = seen.get(key);
+      if (!was) return null;
+      return { filePath: was.filePath, mtimeMs: was.mtimeMs, size: was.size, hash: await Promise.resolve(was.hash).catch(() => null) };
+    },
+    put(key, { filePath, mtimeMs, size, hash }) { if (!seen.has(key)) seen.set(key, { filePath, mtimeMs, size, hash: Promise.resolve(hash) }); },
     async changed(key, filePath) {
       const was = seen.get(key);
       if (!was) return false; // never seen here: nothing to compare with

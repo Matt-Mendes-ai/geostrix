@@ -15,14 +15,14 @@ import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
 
 const num = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { maximumFractionDigits: d }));
 
-export default function SculptPanel({ surface, sculpt, pBtn, smallSel }) {
+export default function SculptPanel({ surface, sculpt, pBtn, smallSel, bare = false }) {
   const active = sculpt.targetId === surface.id;
   const info = active ? sculpt.anchorInfo : null;
   const edits = surface.edits || [], noVolume = volumeWithheld(surface);
 
   return (
     <div style={{ marginTop: 10, borderTop: "1px solid var(--color-divider)", paddingTop: 8 }}>
-      <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 4 }}>{tr("Manual editing (sculpt)")}</div>
+      {!bare && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", marginBottom: 4 }}>{tr("Manual editing (sculpt)")}</div>}
 
       {/* Provenance, stated where the geologist works, not only in the export file. */}
       {surface.editCount > 0 && (

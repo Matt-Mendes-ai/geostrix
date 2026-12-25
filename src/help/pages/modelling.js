@@ -208,6 +208,7 @@ export default [
     warnings: [
       { says: "6 hole(s) have QV in more than one run: a closed body treats them as one unit, an implicit surface uses the top of every run.", do: "Separate units: number them. One body: keep it for a closed body." },
       { says: "240 of these intervals already have a code you set. Auto-numbering replaces them. Continue?", do: "Cancel to keep them, or continue and fix the numbers afterwards." },
+      { says: "A hand check on \"SKN\": 320 vertical m of it logged in 4 hole(s), times the 10,000 m² each hole stands for …, is about 3,200,000 m³. …", means: "A rough check on the body's volume. The holes are joined in triangles where they cut the unit, and twice the middle triangle is the ground one hole stands for. There is no such line for a single row, for fewer than four holes or for very uneven drilling, where no one area is right.", do: "If the two volumes are far apart, look at the body between and past the holes before you use its volume." }, // TASKS.csv #5724
       { says: "\"QV body 1\" holds only 812 of the 1,040 QV sample points it was built from, so it is NOT that unit; …", means: "The body grew away from its intervals; its volume and tonnage are withheld.", do: "Use a smaller cell and a shorter search." },
       { says: "The 20 m cells are larger than the thickest logged run of QV (6 m), and a body cannot be thinner than a cell: …", do: "Use a smaller cell over fewer holes (a domain or an intercept set)." },
     ],

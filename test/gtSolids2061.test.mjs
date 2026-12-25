@@ -16,5 +16,5 @@ test("the picker takes watertight solids whatever their closure label, and names
   assert.match(g, /surfaceClosure\(s\) !== "open"/); // #5336 — the shared check: the flag, else the mesh (test/solidClosure5336)
   assert.match(g, /s\.closure === "artificial" \? ` · \$\{tr\("closed artificially"\)\}` : ""/);
   assert.match(g, /closed artificially at the search radius: its volume is an assumption/); // the export stamp
-  assert.match(g, /The solid was closed artificially at the search radius, so its volume is an assumption\./); // the on-screen note
+  assert.match(g, /Closed at the search radius: its volume is an assumption\./); // the on-screen note
 });

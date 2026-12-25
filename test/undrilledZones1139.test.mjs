@@ -22,9 +22,10 @@ test("#1139 one hole through the middle of a 100 m cube: the cylinder around it 
   assert.equal(r.zones.length, 1);
   assert.equal(r.zones[0].volumeM3, r.uncoveredCells * 8);
   assert.ok(Math.abs(r.zones[0].centre.x - 50) < 0.5 && Math.abs(r.zones[0].centre.y - 50) < 0.5); // a ring around the hole
-  // the blocky shell encloses exactly the uncovered volume
+  // the blocky shell encloses the uncovered volume, to its whole blocks (#5727: a block the reach cuts through counts in part)
   const s = unitShell(r.block, "not covered");
-  assert.ok(Math.abs(meshVolume(s.positions, s.indices) - r.uncoveredCells * 8) < 1e-6 * r.uncoveredCells * 8);
+  assert.ok(Math.abs(meshVolume(s.positions, s.indices) - r.uncoveredCells * 8) < 0.005 * r.uncoveredCells * 8);
+  assert.ok(Math.abs(meshVolume(s.positions, s.indices) - r.zones[0].cells * 8) < 1e-6 * r.uncoveredCells * 8);
 });
 
 test("#1139 two holes leave two separate gaps; a minimum size drops the small one", () => {

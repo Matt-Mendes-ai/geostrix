@@ -40,7 +40,7 @@ test("#4004 wiring: the plan sends the box to the 3D View, which keeps, shares a
   assert.match(m, /const area = viewerUiState\?\.fenceArea \|\| null;/);
   assert.match(m, /const saved = useMemo\(\(\) => areaBox\(area, azimuth, boundaries\), \[area, azimuth, boundaries\]\);/);
   assert.match(m, /if \(last\) requestModuleAction\("fence-area", \{ kind: "box", box: last \}\);/, "one change sent per drag");
-  assert.match(p, /const fenceBox = useFenceBoxOnPlan\(recapture \? null : v, size, planButton,/);
+  assert.match(p, /const fenceBox = useFenceBoxOnPlan\(recapture \? null : v, size,/);
   assert.match(p, /\{fenceBox\.overlay\}\{\/\* #4004 — over the plan, under its panels \*\/\}/);
   assert.match(v, /useModuleAction\(\["fence-area"\], \(a, area\) => setFenceArea\(area \|\| null\)\);/);
   assert.match(v, /useEffect\(\(\) => \{ shareFenceAzimuth\(sliceSeriesAzimuth\); \}, \[sliceSeriesAzimuth\]\);/);

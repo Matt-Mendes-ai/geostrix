@@ -36,6 +36,8 @@ import { clippedEnds } from "../lib/legendScale.js"; // TASKS.csv #5594
 import { contourLabelSpots } from "../lib/contourLabels.js"; // TASKS.csv #3505 — the index contours' levels on the plan
 import { collarSpacing, dotStyle, dotsInView, drawDots, polylineInView, drawShapedDots, dotKey, SIZE_SCALE, shapePath } from "../lib/planDots.js"; // TASKS.csv #2988 / #2989
 import HoleValueGridPanel from "./HoleValueGridPanel.jsx"; // TASKS.csv #2658
+import StripButton from "./MapStrip.jsx"; // TASKS.csv #5706
+import { Camera, Globe, Grid3x3, Layers, Maximize, Pentagon, Ruler, Tags } from "./icons.js";
 import PlanModelsList from "./PlanModelsList.jsx"; // TASKS.csv #3829 — the block models and surfaces on the plan
 import { planGridStep, planGridLines, gridLabel, measureLine, distanceText } from "../lib/planGrid.js"; // TASKS.csv #2128
 import { trueNorthBearingInGridDeg } from "../lib/inversion.js"; // TASKS.csv #2128 — the convergence at the measured line
@@ -249,8 +251,12 @@ export default function MapsPlanView() {
     if (ok) goToModule("layout");
   });
   const v = recapture?.view || view || (extent ? { cx: (extent[0] + extent[2]) / 2, cy: (extent[1] + extent[3]) / 2, mPerPx: Math.max((extent[2] - extent[0]) / size.w, (extent[3] - extent[1]) / size.h) * 1.08 } : null);
-  const planButton = { fontSize: "var(--font-size-sm)", padding: "1px 7px", border: "1px solid var(--color-border)", borderRadius: 4, background: "var(--color-bg)", cursor: "pointer" };
-  const fenceBox = useFenceBoxOnPlan(recapture ? null : v, size, planButton, { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 10, maxWidth: 420, background: "rgba(255,255,255,0.9)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 7px", fontSize: "var(--font-size-sm)", color: "#1a2028" }); // #4004 — not on a Layout capture
+  const [box, setBox] = useState(null); // #5706 — "labels" or "layers": the box open beside the strip
+  // a box is a fold opened from the strip; its heading closes it, and so does Escape
+  const boxProps = (name, fontSize) => ({ className: "gs-mapbox", open: box === name, hidden: box !== name, style: fontSize ? { ...chip, fontSize } : chip, onMouseDown: (e) => e.stopPropagation(),
+    onToggle: (e) => { if (!e.currentTarget.open) setBox((b) => (b === name ? null : b)); }, onKeyDown: (e) => { if (e.key === "Escape") setBox(null); } });
+  const hasLayers = rasters.length > 0 || !!terrain || surfaceSamples.length > 0 || voxelModels.length > 0 || generatedSurfaces.length > 0 || surveys.length > 0;
+  const fenceBox = useFenceBoxOnPlan(recapture ? null : v, size, { position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 10, maxWidth: 420, background: "rgba(255,255,255,0.9)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 7px", fontSize: "var(--font-size-sm)", color: "#1a2028" }); // #4004 — not on a Layout capture
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -593,18 +599,29 @@ export default function MapsPlanView() {
   };
   const chip = { position: "absolute", background: "rgba(255,255,255,0.9)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "3px 7px", fontSize: "var(--font-size-sm)", color: "#1a2028" };
   return (
-    <div ref={wrapRef} className="ge-maps-plan" style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+    <div ref={wrapRef} className={size.h < 560 ? "ge-maps-plan ge-maps-plan--short" : "ge-maps-plan"} style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
       <canvas ref={canvasRef} style={{ width: size.w, height: size.h, display: "block", cursor: drag.current ? "grabbing" : "crosshair" }} aria-label={tr("Plan of the map data")}
         onWheel={onWheel} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={() => { onUp(); setCursor(null); setStatusCursor({ x: null, y: null, z: null }); }} onDoubleClick={measuring || drawB ? undefined : fit /* #2128 — a double-click while measuring sets points; #4288 — or drawing */} />
       {fenceBox.overlay}{/* #4004 — over the plan, under its panels */}
       {figure && <FigureLegend f={figure} chip={chip} />}
-      {(collars.length > 0 || hiddenN > 0) && ( /* TASKS.csv #2459 / #2591 — the collars' colour and labels, and their legend */
-        <div ref={chipRef} style={{ ...chip, left: 10, top: 10, maxWidth: 270, display: "flex", flexDirection: "column", gap: 4, lineHeight: 1.35 }} onMouseDown={(e) => e.stopPropagation()}>
+      {(collars.length > 0 || hiddenN > 0 || rasters.length > 0 || surfaceSamples.length > 0 || terrain) && ( /* TASKS.csv #5706 — one card: what is on the map, and the collars' colour and labels (#2459 / #2591) with their legend */
+        <div ref={chipRef} className="gs-mapcard" style={{ ...chip, left: 10, top: 10 }} onMouseDown={(e) => e.stopPropagation()}>
+          <div className="gs-mapcard-head">
+            <span>{tr("On the map")}</span>
+            <button data-btn-own="" type="button" onClick={() => setChipOpen((o) => !o)} aria-expanded={chipOpen} aria-label={chipOpen ? tr("Fold the Collars panel") : tr("Unfold the Collars panel")} title={chipOpen ? tr("Fold the Collars panel and its legend out of the way") : tr("Unfold the Collars panel")}
+              style={{ background: "none", border: "none", cursor: "pointer", padding: "0 2px", color: "inherit", fontSize: "var(--font-size-sm)" }}>{chipOpen ? "▾" : "▸"}</button>{/* TASKS.csv #3458 */}
+          </div>
           {hiddenN > 0 && ( /* TASKS.csv #3605 */
             <label style={{ display: "flex", alignItems: "center", gap: 5 }}><input type="checkbox" checked={onlyChecked} onChange={(e) => setOnlyChecked(e.target.checked)} />{tr("Only the {shown} of {total} holes checked in StrixViewer", { shown: (allCollars.length - hiddenN).toLocaleString(), total: allCollars.length.toLocaleString() })}</label>
           )}
-          <label style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            {tr("Collars")}
+          {collars.length > 0 && <div className="gs-mapcard-row"><span className="gs-mapcard-dot" style={{ background: "#14181e" }} /><span>{tr("Drill holes")}</span><span className="gs-mapcard-n">{collars.length.toLocaleString()}</span></div>}
+          {surfaceSamples.length > 0 && samplesOn && <div className="gs-mapcard-row"><span className="gs-mapcard-dot" style={{ background: "#b0793a" }} /><span>{tr("Surface samples")}</span><span className="gs-mapcard-n">{surfaceSamples.length.toLocaleString()}</span></div>}
+          {terrain && terrain.visible !== false && <div className="gs-mapcard-row"><span className="gs-mapcard-swatch" style={{ background: "linear-gradient(to right, #6b7280, #e5e7eb)" }} /><span>{tr("Terrain")}</span></div>}
+          {rasters.filter((r) => r.visible !== false).map((r) => (
+            <div key={r.id} className="gs-mapcard-row"><span className="gs-mapcard-swatch" style={{ background: r.colourStops?.length > 1 ? `linear-gradient(to right, ${r.colourStops.map((c) => c.color).join(", ")})` : "#9ca3af" }} /><span dir="auto" title={r.name}>{r.name}</span></div>
+          ))}
+          {collars.length > 0 && <label className="gs-mapcard-field">
+            <span>{tr("Colour")}</span>
             <select value={colourBy} onChange={(e) => setColourBy(e.target.value)} aria-label={tr("Colour collars by")} style={{ fontSize: "var(--font-size-sm)", flex: 1, minWidth: 0 }}>
               <option value="">{tr("One colour")}</option>
               {colourFields.length > 0 && <optgroup label={tr("Collar field")}>{colourFields.map((f) => <option key={f.key} value={`f:${f.key}`}>{f.grouped ? tr("{field} ({n} values: the commonest 15, the rest as other)", { field: f.key, n: f.values }) : f.key}</option>)}</optgroup>}
@@ -613,12 +630,10 @@ export default function MapsPlanView() {
                 {assayElements.flatMap((e) => [<option key={`max:${e.symbol}`} value={`max:${e.symbol}`}>{tr("Highest {el} in the hole", { el: e.symbol })}</option>, <option key={`mean:${e.symbol}`} value={`mean:${e.symbol}`}>{tr("{el}, length-weighted mean of the hole", { el: e.symbol })}</option>])}
               </optgroup>}
             </select>
-            <button data-btn-own="" type="button" onClick={() => setChipOpen((o) => !o)} aria-expanded={chipOpen} aria-label={chipOpen ? tr("Fold the Collars panel") : tr("Unfold the Collars panel")} title={chipOpen ? tr("Fold the Collars panel and its legend out of the way") : tr("Unfold the Collars panel")}
-              style={{ background: "none", border: "none", cursor: "pointer", padding: "0 2px", color: "inherit", fontSize: "var(--font-size-sm)" }}>{chipOpen ? "▾" : "▸"}</button>{/* TASKS.csv #3458 */}
-          </label>
+          </label>}
           {chipOpen && <>
           {shapeFields.length > 0 && ( /* TASKS.csv #3456 — a second variable: the symbol's shape */
-            <label style={{ display: "flex", alignItems: "center", gap: 5 }}>{tr("Shape by")}
+            <label className="gs-mapcard-field"><span>{tr("Shape")}</span>
               <select value={shapeBy} onChange={(e) => setShapeBy(e.target.value)} aria-label={tr("Shape collars by")} style={{ fontSize: "var(--font-size-sm)", flex: 1, minWidth: 0 }}>
                 <option value="">{tr("One shape")}</option>
                 {shapeFields.map((f) => <option key={f.key} value={f.key}>{f.key}</option>)}
@@ -642,12 +657,7 @@ export default function MapsPlanView() {
               </select>
             </label>
           )}
-          <label style={{ display: "flex", alignItems: "center", gap: 5 }}><input type="checkbox" checked={showIds} onChange={(e) => setShowIds(e.target.checked)} />{tr("Hole ids")}{showIds && idsLeftOut > 0 && <span style={{ color: "var(--color-text-muted)" }}> {tr("({n} left out: they overlap, zoom in)", { n: idsLeftOut.toLocaleString() }) /* TASKS.csv #3505 */}</span>}</label>
-          {planT.traces.size > 0 && ( /* TASKS.csv #3337 */
-            <label style={{ display: "flex", alignItems: "center", gap: 5 }} title={tr("{n} of the holes end more than 10 m from their collar in plan (up to {m} m)", { n: planT.longReach.toLocaleString(), m: Math.round(planT.reachMax).toLocaleString() })}>
-              <input type="checkbox" checked={showTraces} onChange={(e) => setTracesPicked(e.target.checked)} />{tr("Hole traces (a tick at the toe)")}</label>
-          )}
-          <HoleValueGridPanel /> {/* TASKS.csv #2658 */}
+          {collars.length > 0 && <HoleValueGridPanel />}{/* TASKS.csv #2658 */}
           {gtPlan && gtMax > 0 && ( /* TASKS.csv #2755 */
             <div aria-label={tr("Grade × thickness legend")} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", fontVariantNumeric: "tabular-nums" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 5 }}>{tr("GT per hole ({u}), from 3D Modelling > Grade × thickness in plan", { u: gtPlan.label })}
@@ -682,19 +692,21 @@ export default function MapsPlanView() {
         <div style={{ width: sb.px, height: 5, background: "#1a2028" }} />
         <span>{sb.label}</span>
       </div>
-      <div style={{ ...chip, right: 10, top: 10, display: "flex", gap: 8, alignItems: "center" }}>
-        <span style={{ fontWeight: 700 }} title={tr("Grid north. True north differs by the grid convergence (Measure).")}>{tr("N ↑")}</span>{/* TASKS.csv #3352 */}
-        <button className="gs-btn gs-btn--sm" onClick={fit}>{tr("Fit")}</button>
-        <label style={{ display: "flex", alignItems: "center", gap: 3 }}><input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />{tr("Grid")}</label>{/* #2128 */}
-        {project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg) && <label style={{ display: "flex", alignItems: "center", gap: 3 }} title={tr("Longitude / latitude lines over the plan")}><input type="checkbox" checked={showLonLat} onChange={(e) => setShowLonLat(e.target.checked)} />{tr("Lon / lat")}</label>}{/* TASKS.csv #3466 */}
-        <button className="gs-btn gs-btn--sm" onClick={toLayout} title={tr("Put this view on the Layout page, with a legend")}>{tr("Snapshot to Layout")}</button>{/* #3194 — the 3D View's own words for the same thing */}
-        <button data-btn-own="" onClick={() => { setDrawB((b) => (b ? null : { pts: [], name: "" })); setMeasuring(false); setDrawNote(""); }} aria-pressed={!!drawB} style={{ fontSize: "var(--font-size-sm)", padding: "1px 7px", border: `1px solid ${drawB ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 4, background: drawB ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{tr("Draw boundary")}</button>{/* TASKS.csv #4288 */}
-        <button data-btn-own="" onClick={() => { setMeasuring((m) => !m); setMPts([]); setDrawB(null); }} aria-pressed={measuring} style={{ fontSize: "var(--font-size-sm)", padding: "1px 7px", border: `1px solid ${measuring ? "var(--color-selected-border)" : "var(--color-border)"}`, borderRadius: 4, background: measuring ? "var(--color-selected-bg)" : "var(--color-bg)", cursor: "pointer" }}>{tr("Measure")}</button>
+      <div className="gs-mapstrip" role="toolbar" aria-orientation="vertical" aria-label={tr("Plan of the map data")}>{/* TASKS.csv #5706 — the plan's tools, one strip of square buttons */}
+        <span className="gs-mapstrip-north" title={tr("Grid north. True north differs by the grid convergence (Measure).")}>{tr("N ↑")}</span>{/* TASKS.csv #3352 */}
+        <StripButton icon={Maximize} label={tr("Fit")} onClick={fit} title={tr("Wheel: zoom · drag: pan · double-click: fit")} />
+        <StripButton icon={Grid3x3} label={tr("Grid")} pressed={showGrid} onClick={() => setShowGrid((g) => !g)} />{/* #2128 */}
+        {project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg) && <StripButton icon={Globe} label={tr("Lon / lat")} title={tr("Longitude / latitude lines over the plan")} pressed={showLonLat} onClick={() => setShowLonLat((g) => !g)} />}{/* TASKS.csv #3466 */}
+        <StripButton icon={Ruler} label={tr("Measure")} pressed={measuring} onClick={() => { setMeasuring((m) => !m); setMPts([]); setDrawB(null); }} />
+        <StripButton icon={Pentagon} label={tr("Boundary")} name={tr("Draw boundary")} pressed={!!drawB} onClick={() => { setDrawB((b) => (b ? null : { pts: [], name: "" })); setMeasuring(false); setDrawNote(""); }} />{/* TASKS.csv #4288 */}
         {fenceBox.button}
+        {collars.length > 0 && <StripButton icon={Tags} label={tr("Labels")} aria-expanded={box === "labels"} pressed={box === "labels"} onClick={() => setBox((b) => (b === "labels" ? null : "labels"))} />}
+        {hasLayers && <StripButton icon={Layers} label={tr("Layers")} aria-expanded={box === "layers"} pressed={box === "layers"} onClick={() => setBox((b) => (b === "layers" ? null : "layers"))} />}
+        <StripButton icon={Camera} label={tr("Layout")} name={tr("Snapshot to Layout")} title={tr("Put this view on the Layout page, with a legend")} primary onClick={toLayout} />{/* #3194 — the 3D View's own words for the same thing */}
       </div>
       {fenceBox.status}
       {drawB && ( /* TASKS.csv #4288 — the corners clicked so far, a name, Save to Boundaries */
-        <div aria-label={tr("Draw boundary")} style={{ ...chip, right: 10, bottom: 72 /* over the closed "Layers on the plan" */, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: 360 }} onMouseDown={(e) => e.stopPropagation()}>
+        <div aria-label={tr("Draw boundary")} style={{ ...chip, right: "var(--gs-strip-room, 96px)", bottom: 72 /* over the fence box's line */, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: 360 }} onMouseDown={(e) => e.stopPropagation()}>
           <span>{drawB.pts.length < 3 ? tr("Click the corners.") : tr("{n} corners", { n: drawB.pts.length })}</span>
           <input value={drawB.name} placeholder={`Drawn boundary ${boundaries.length + 1}` /* project data: English (#786) */} aria-label={tr("Name")} onChange={(e) => setDrawB((b) => ({ ...b, name: e.target.value }))} style={{ width: 130, fontSize: "var(--font-size-xs)" }} />
           <button className="gs-btn gs-btn--sm" disabled={!drawB.pts.length} onClick={() => setDrawB((b) => ({ ...b, pts: b.pts.slice(0, -1) }))}>{tr("Undo")}</button>
@@ -706,33 +718,27 @@ export default function MapsPlanView() {
           <button className="gs-btn gs-btn--sm" onClick={() => setDrawB(null)}>{tr("Cancel")}</button>
         </div>
       )}
-      {drawNote && !drawB && !measuring && <div role="status" style={{ ...chip, right: 10, bottom: 72, maxWidth: 340 }} onMouseDown={(e) => e.stopPropagation()}>{drawNote} <button data-btn-own="" type="button" aria-label={tr("Close")} onClick={() => setDrawNote("")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}>×</button></div>}
+      {drawNote && !drawB && !measuring && <div role="status" style={{ ...chip, right: "var(--gs-strip-room, 96px)", bottom: 72, maxWidth: 340 }} onMouseDown={(e) => e.stopPropagation()}>{drawNote} <button data-btn-own="" type="button" aria-label={tr("Close")} onClick={() => setDrawNote("")} style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}>×</button></div>}
       {measuring && ( /* TASKS.csv #2128 */
-        <div role="status" aria-label={tr("Measured line")} style={{ ...chip, right: 10, bottom: 40, maxWidth: 340, lineHeight: 1.4, fontVariantNumeric: "tabular-nums" }}>
+        <div role="status" aria-label={tr("Measured line")} style={{ ...chip, right: "var(--gs-strip-room, 96px)", bottom: 60, maxWidth: 340, lineHeight: 1.4, fontVariantNumeric: "tabular-nums" }}>
           {measured
             ? <>{tr("{d} on the grid · grid bearing {b}°", { d: distanceText(measured.distM), b: measured.bearingDeg.toFixed(1) })}{measured.conv != null && Math.abs(measured.conv) >= 0.01 ? " " + tr("(true north is {c}° {dir} of grid north here)", { c: Math.abs(measured.conv).toFixed(2), dir: measured.conv >= 0 ? tr("east") : tr("west") }) : ""}</>
             : tr("Click two points on the plan to measure between them.")}
         </div>
       )}
-      {surveys.length > 0 && ( /* TASKS.csv #3342 — the point surveys, each with its outline as a boundary */
-        <div aria-label={tr("Point surveys on the plan")} style={{ ...chip, left: 10, bottom: 56, maxWidth: 300, maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3, lineHeight: 1.35, fontSize: "var(--font-size-xs)" }} onMouseDown={(e) => e.stopPropagation()}>
-          <span style={{ fontWeight: 600 }}>{tr("Point surveys (Geophysics)")}</span>
-          {surveys.map((s, i) => (
-            <span key={s.key} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-              <input type="checkbox" checked={!surveysHidden.has(s.key)} aria-label={tr("Show {name} on the plan", { name: s.name })} onChange={(e) => setSurveysHidden((h) => { const n = new Set(h); if (e.target.checked) n.delete(s.key); else n.add(s.key); return n; })} />
-              <span style={{ width: 8, height: 8, background: SURVEY_COLOURS[i % SURVEY_COLOURS.length], flex: "0 0 auto" }} />
-              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={s.name}>{surveySteps[s.key] > 1 ? tr("{name} ({n}, 1 in {k} shown)", { name: s.name, n: s.n.toLocaleString(), k: surveySteps[s.key].toLocaleString() }) : tr("{name} ({n})", { name: s.name, n: s.n.toLocaleString() })}</span>{/* #4276 */}
-              <button data-btn-own="" type="button" style={{ fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}
-                title={tr("Add the survey's outline (the convex hull of its points) to Boundaries")}
-                onClick={() => { const b = surveyOutlineBoundary(layers.geophys_pts, s.key); if (!b) { setOutlineNote(tr("{name}: too few points for an outline.", { name: s.name })); return; } addBoundary(b); setOutlineNote(tr("Added \"{name}\" to Boundaries: the convex hull of {n} points, {ha} ha.", { name: b.name, n: s.n.toLocaleString(), ha: (ringArea(b.polylines[0]) / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) })); }}>{tr("Outline as boundary")}</button>
-            </span>
-          ))}
-          {outlineNote && <span role="status" style={{ color: "var(--color-text-muted)" }}>{outlineNote}</span>}
-        </div>
+      {collars.length > 0 && ( /* TASKS.csv #5706 — Labels: the hole ids and traces */
+        <details {...boxProps("labels")}>
+          <summary>{tr("Labels")}</summary>
+          <label style={{ display: "flex", alignItems: "center", gap: 5 }}><input type="checkbox" checked={showIds} onChange={(e) => setShowIds(e.target.checked)} />{tr("Hole ids")}{showIds && idsLeftOut > 0 && <span style={{ color: "var(--color-text-muted)" }}> {tr("({n} left out: they overlap, zoom in)", { n: idsLeftOut.toLocaleString() }) /* TASKS.csv #3505 */}</span>}</label>
+          {planT.traces.size > 0 && ( /* TASKS.csv #3337 */
+            <label style={{ display: "flex", alignItems: "center", gap: 5 }} title={tr("{n} of the holes end more than 10 m from their collar in plan (up to {m} m)", { n: planT.longReach.toLocaleString(), m: Math.round(planT.reachMax).toLocaleString() })}>
+              <input type="checkbox" checked={showTraces} onChange={(e) => setTracesPicked(e.target.checked)} />{tr("Hole traces (a tick at the toe)")}</label>
+          )}
+        </details>
       )}
-      {(rasters.length > 0 || terrain || surfaceSamples.length > 0 || voxelModels.length > 0 || generatedSurfaces.length > 0) && ( /* TASKS.csv #3463 — the plan's rasters and terrain switched on and off from the plan itself; #3830 — the surface samples too */
-        <details style={{ ...chip, right: 10, bottom: 40, maxWidth: 260, maxHeight: 220, overflowY: "auto", fontSize: "var(--font-size-xs)" }} onMouseDown={(e) => e.stopPropagation()}>
-          <summary style={{ cursor: "pointer", fontWeight: 600 }}>{tr("Layers on the plan")}</summary>
+      {hasLayers && ( /* TASKS.csv #3463 — the plan's rasters and terrain switched on and off from the plan itself; #3830 — the surface samples too; #5706 — and the point surveys */
+        <details {...boxProps("layers", "var(--font-size-xs)")}>
+          <summary>{tr("Layers on the plan")}</summary>
           {terrain && <label style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}><input type="checkbox" checked={terrain.visible !== false} onChange={(e) => updateTerrain({ visible: e.target.checked })} aria-label={tr("Show the terrain on the plan")} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={terrain.name}>{tr("Terrain: {name}", { name: terrain.name || tr("hillshade") })}</span></label>}
           {surfaceSamples.length > 0 && <><label style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}><input type="checkbox" checked={samplesOn} onChange={(e) => setSamplesOn(e.target.checked)} aria-label={tr("Show the surface samples on the plan")} />{tr("Surface samples ({n})", { n: surfaceSamples.length.toLocaleString() })}</label>{samplesOn && sampleChoices.length > 0 && ( /* TASKS.csv #3883 (#3830) */
             <div data-sample-style="" style={{ marginLeft: 20, display: "flex", flexDirection: "column", gap: 3, marginTop: 2 }}>
@@ -751,20 +757,36 @@ export default function MapsPlanView() {
               )}
             </div>
           )}</>}{/* TASKS.csv #3830 */}
-          {rasters.map((r) => <label key={r.id} style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}><input type="checkbox" checked={r.visible !== false} onChange={(e) => updateRaster(r.id, { visible: e.target.checked })} aria-label={tr("Show {name} on the plan", { name: r.name })} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.name}>{r.name}</span></label>)}
+          {rasters.map((r) => <label key={r.id} style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}><input type="checkbox" checked={r.visible !== false} onChange={(e) => updateRaster(r.id, { visible: e.target.checked })} aria-label={tr("Show {name} on the plan", { name: r.name })} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.name} dir="auto">{r.name}</span></label>)}
         <PlanModelsList />
+          {surveys.length > 0 && ( /* TASKS.csv #3342 — the point surveys, each with its outline as a boundary */
+            <div aria-label={tr("Point surveys on the plan")} style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 6 }}>
+          <span style={{ fontWeight: 600 }}>{tr("Point surveys (Geophysics)")}</span>
+          {surveys.map((s, i) => (
+            <span key={s.key} style={{ display: "flex", alignItems: "center", gap: 5 }}>
+              <input type="checkbox" checked={!surveysHidden.has(s.key)} aria-label={tr("Show {name} on the plan", { name: s.name })} onChange={(e) => setSurveysHidden((h) => { const n = new Set(h); if (e.target.checked) n.delete(s.key); else n.add(s.key); return n; })} />
+              <span style={{ width: 8, height: 8, background: SURVEY_COLOURS[i % SURVEY_COLOURS.length], flex: "0 0 auto" }} />
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={s.name}>{surveySteps[s.key] > 1 ? tr("{name} ({n}, 1 in {k} shown)", { name: s.name, n: s.n.toLocaleString(), k: surveySteps[s.key].toLocaleString() }) : tr("{name} ({n})", { name: s.name, n: s.n.toLocaleString() })}</span>{/* #4276 */}
+              <button data-btn-own="" type="button" style={{ fontSize: "var(--font-size-xs)", background: "none", border: "none", color: "var(--color-accent-dark)", cursor: "pointer", padding: 0 }}
+                title={tr("Add the survey's outline (the convex hull of its points) to Boundaries")}
+                onClick={() => { const b = surveyOutlineBoundary(layers.geophys_pts, s.key); if (!b) { setOutlineNote(tr("{name}: too few points for an outline.", { name: s.name })); return; } addBoundary(b); setOutlineNote(tr("Added \"{name}\" to Boundaries: the convex hull of {n} points, {ha} ha.", { name: b.name, n: s.n.toLocaleString(), ha: (ringArea(b.polylines[0]) / 1e4).toLocaleString(undefined, { maximumFractionDigits: 1 }) })); }}>{tr("Outline as boundary")}</button>
+            </span>
+          ))}
+          {outlineNote && <span role="status" style={{ color: "var(--color-text-muted)" }}>{outlineNote}</span>}
+            </div>
+          )}
         </details>
       )}
       {farLayers.length > 0 && ( /* TASKS.csv #2125 — what Fit leaves out */
-        <div role="note" style={{ ...chip, right: 10, top: 44, maxWidth: 340, lineHeight: 1.4 }}>
+        <div role="note" style={{ ...chip, right: "var(--gs-strip-room, 96px)", top: 10, maxWidth: 340, lineHeight: 1.4 }}>
           {tr("Fit frames the drillholes and leaves out {n} layer(s) far from them: {names}.", { n: farLayers.length, names: farLayers.slice(0, 3).map((l) => `${l.name} (${Math.round(l.far.distM / 1000).toLocaleString()} km)`).join(", ") + (farLayers.length > 3 ? ", …" : "") })}
         </div>
       )}
-      <div style={{ ...chip, right: 10, bottom: 10, fontVariantNumeric: "tabular-nums" }}>
+      {(cursor || lodStatus?.loading || lodStatus?.failed) && <div style={{ ...chip, right: 10, bottom: 10, fontVariantNumeric: "tabular-nums" }}>
         {lodStatus?.loading ? <span style={{ marginRight: 8 }}>{tr("Reading detail ({n} tiles)…", { n: lodStatus.loading.toLocaleString() })}</span> : null}{/* #3252 */}
         {!lodStatus?.loading && lodStatus?.failed ? <span style={{ marginRight: 8 }} title={lodStatus.lastError || ""}>{tr("{n} detail tile(s) could not be read (offline?): the fetched picture shows there", { n: lodStatus.failed.toLocaleString() })}</span> : null}
-        {cursor ? `E ${Math.round(cursor.x).toLocaleString()}  N ${Math.round(cursor.y).toLocaleString()}${frameText}${lonLatText(toLonLat, cursor)}${cursorValueText(rasters, cursor)}${surveyHoverText(surveyHover, geophysSurveys)}` : tr("Wheel: zoom · drag: pan · double-click: fit")}{/* TASKS.csv #4087 — the plan's status line, shorter */}
-      </div>
+        {cursor ? `E ${Math.round(cursor.x).toLocaleString()}  N ${Math.round(cursor.y).toLocaleString()}${frameText}${lonLatText(toLonLat, cursor)}${cursorValueText(rasters, cursor)}${surveyHoverText(surveyHover, geophysSurveys)}` : null}
+      </div>}
     </div>
   );
 }

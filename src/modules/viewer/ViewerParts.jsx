@@ -160,7 +160,7 @@ export function ViewToolbar({
                   on the bar itself, "at view centre") is the whole reason this is a popover: an
                   authoritative-looking bar that is quietly wrong at the depth the reader cares about
                   would be worse than no bar at all. */}
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5 }}>{tr("The scale bar is exact at the")}{" "}<b>{tr("view centre")}</b>{" "}{tr("— the point you orbit around. In this perspective view nearer things read larger, farther ones smaller. For a scale that holds everywhere, add a Viewport on the")}{" "}<b>{tr("Layout")}</b>{" "}{tr("tab and tick")}{" "}<b>{tr("True scale (orthographic)")}</b>{" "}{tr("there.")}<br />{tr("The legend lists what is on in this view.")}</div>
+              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5 }}>{tr("The scale bar is exact at the")}{" "}<b>{tr("view centre")}</b>{" "}{tr("— the point you orbit around. Nearer things read larger. For a scale that holds everywhere, add a Viewport on the")}{" "}<b>{tr("Layout")}</b>{" "}{tr("tab and tick")}{" "}<b>{tr("True scale (orthographic)")}</b>{" "}{tr("there.")}<br />{tr("The legend lists what is on in this view.")}</div>
             </div>
           )}
         </div>
@@ -384,7 +384,7 @@ export function holesById(holes) {
   return idSorted.out;
 }
 // lit / onHighlight (TASKS.csv #4319): the highlighted holes (a Set) and the row's highlight toggle
-export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, onOpenStripLog, onSection, onZoom, onMenu, lit = null, onHighlight = null }) {
+export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, onOpenStripLog, onSection, onZoom, onMenu, lit = null, onHighlight = null, fill = null }) {
   const holes = holesById(given);
   const boxRef = useRef(null);
   const [ts] = useTextSize(), rowH = holeRowH(ts);
@@ -397,12 +397,20 @@ export function HoleRowList({ holes: given, filterKey, visibleHoles, onToggle, o
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const [tall, setTall] = useState(null);
+  useEffect(() => { // fill (#5689): the scrolling panel the list has to itself: as tall as what is left of it
+    const el = boxRef.current, box = fill?.current;
+    if (!box) return undefined;
+    const ro = new ResizeObserver(() => { if (el.offsetParent) setTall(Math.max(8 * rowH, Math.floor(box.clientHeight - 16 - (el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop)))); });
+    ro.observe(box); ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [fill, rowH]);
   // a re-render only when the first row in view changes, not on every scroll pixel
   const onScroll = (e) => { const t = e.currentTarget.scrollTop; setView((v) => (Math.floor(v.top / rowH) === Math.floor(t / rowH) ? v : { ...v, top: t })); };
   const { start, end, padTop, padBottom } = windowRange(view.top, rowH, view.h, holes.length, HOLE_LIST_OVERSCAN);
   return (
-    <div ref={boxRef} role="list" aria-label={tr("Holes list")} tabIndex={0} onScroll={onScroll}
-      style={{ maxHeight: `min(40vh, ${HOLE_LIST_ROWS * rowH}px)`, overflowY: "auto", overscrollBehavior: "contain", scrollbarGutter: "stable" }}>
+    <div ref={boxRef} className={fill ? "sp-holes" : undefined} role="list" aria-label={tr("Holes list")} tabIndex={0} onScroll={onScroll}
+      style={{ maxHeight: fill && tall ? tall : `min(40vh, ${HOLE_LIST_ROWS * rowH}px)`, overflowY: "auto", overscrollBehavior: "contain", scrollbarGutter: "stable" }}>
       {padTop > 0 && <div aria-hidden="true" style={{ height: padTop }} />}
       {holes.slice(start, end).map((c) => (
         <div role="listitem" key={c.hole_id}>
@@ -420,7 +428,7 @@ export const HoleRow = React.memo(function HoleRow({ rowH = HOLE_ROW_H, hole_id,
       {visible === false ? <EyeOff size={12} /> : <Eye size={12} />}
       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={hole_id}>{hole_id}</span>
       {onHighlight && ( /* TASKS.csv #4319 — highlight this hole in the 3D view */
-        <span role="button" tabIndex={0} onKeyDown={activateOnKey} aria-pressed={lit}
+        <span role="button" tabIndex={0} onKeyDown={activateOnKey} aria-pressed={lit} aria-label={tr("Highlight {hole_id}", { hole_id })}
           onClick={(e) => { e.stopPropagation(); onHighlight(hole_id); }}
           title={tr("Highlight {hole_id}", { hole_id })}
           style={{ display: "flex", alignItems: "center", color: lit ? "#d6007a" : "var(--color-text-muted)", padding: 2, borderRadius: 4 }}
@@ -450,7 +458,7 @@ export const HoleRow = React.memo(function HoleRow({ rowH = HOLE_ROW_H, hole_id,
           <Scissors size={12} />
         </span>
       )}
-      <span role="button" tabIndex={0} onKeyDown={activateOnKey}
+      <span role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Strip log — {hole_id}", { hole_id })}
         onClick={(e) => { e.stopPropagation(); onOpenStripLog(hole_id); }}
         title={tr("Strip log — {hole_id}", { hole_id })}
         style={{ display: "flex", alignItems: "center", color: "var(--color-text-muted)", padding: 2, borderRadius: 4 }}

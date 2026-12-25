@@ -56,7 +56,9 @@ export const volumeWithheld = (surface) => withheldWhy(surface) !== null;
 // for the record of a solid made from these surfaces: a volume withheld for one of them is withheld for it too
 export function inheritWithheld(...surfaces) {
   const s = surfaces.find((x) => withheldWhy(x));
-  return s ? { volumeWithheld: true, volumeWithheldWhy: withheldWhy(s), volumeWithheldFrom: s.params.volumeWithheldFrom || s.name } : {};
+  if (!s) return {};
+  const why = withheldWhy(s), d = s.params.farFromLogs?.beyondM ?? s.params.volumeWithheldBeyondM;
+  return { volumeWithheld: true, volumeWithheldWhy: why, volumeWithheldFrom: s.params.volumeWithheldFrom || s.name, ...(why === "far" && d > 0 ? { volumeWithheldBeyondM: d } : {}) };
 }
 
 // TASKS.csv #5521 — a shell that holds under half of its own composites: its volume is no measure of the grade (131,000 m3 of a 1.57 Mm3 lens was printed)

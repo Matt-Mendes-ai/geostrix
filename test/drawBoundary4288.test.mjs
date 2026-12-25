@@ -7,7 +7,7 @@ const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8")
 
 test("#4288 the plan draws a boundary and saves it as a closed ring", () => {
   const p = src("components/MapsPlanView.jsx");
-  assert.ok(p.includes('{tr("Draw boundary")}</button>'));
+  assert.ok(p.includes('label={tr("Boundary")} name={tr("Draw boundary")}')); // #5706: a square button of the strip
   assert.ok(p.includes("setDrawB((b) => ({ ...b, pts: [...b.pts, p] }))"), "a click (not a drag) adds a corner");
   assert.ok(p.includes("const ring = [...drawB.pts, drawB.pts[0]]"));
   assert.ok(p.includes('addBoundary({ name, polylines: [ring], closedFlags: [true], drapeMode: terrain ? "terrain" : "flat"'));
