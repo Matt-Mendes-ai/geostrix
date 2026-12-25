@@ -32,6 +32,6 @@ test("#3541 each sample's full description is its row's tooltip (#4094: the tabl
   const b = read("../src/modules/viewer/SampleList.jsx");
   assert.match(b, /data-sample-id=\{r\.id\} title=\{r\.title\}/);
   const v = read("../src/modules/ViewerModule.jsx");
-  assert.match(v, /secondary=\{<SampleList key=\{mode\} rows=\{sampleList\.rows\} first=\{sampleList\.first\} onLoad=\{loadSample\} loading=\{sampleLoading\} \/>\}/);
+  assert.match(v, /samples=\{<SampleList key=\{mode\} rows=\{sampleList\.rows\} first=\{sampleList\.first\} onLoad=\{loadSample\} loading=\{sampleLoading\} \/>\}/);
   assert.match(v, /import SampleList from "\.\/viewer\/SampleList\.jsx";/);
 });
