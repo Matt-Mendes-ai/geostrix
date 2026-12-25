@@ -2,6 +2,8 @@
 // A record is { hole_id, from, to, root, rel, kind, label, size, mtime }: about 150 bytes, the picture itself stays on disk (project.corePhotos.items).
 // Every file gets a status and nothing is dropped silently: the preview counts them all (names that fit, holes not in the project, depths that do not make an interval,
 // names that fit no pattern, picture types GeoStrix does not read yet).
+import { FEET } from "../localGrid.js";
+import { metres6 } from "../depthKey.js";
 import { applyTemplates, holeMatch, normHole, parseNumber, PICTURE_EXT } from "./names.js";
 
 const CONVERT = /\.(heic|heif|tiff?)$/i; // phone and scanner pictures: counted, told to convert to JPEG or PNG
@@ -117,6 +119,12 @@ export function joinBoxTable(photoRows, table, { holeIds = [], aliases = null } 
   });
   return { rows, report: report(rows, null) };
 }
+
+// TASKS.csv #5746 — a preview ({ rows, report }) whose depths are in feet, in metres
+export const metresOf = (v, feet) => (feet && v != null ? metres6(v * FEET) : v);
+export const inMetres = (out, feet) => (feet ? { ...out, rows: out.rows.map((r) => ({ ...r, from: metresOf(r.from, true), to: metresOf(r.to, true) })) } : out);
+// how many of the photos to add start past the end of their hole
+export const pastEnd = (rows, collars) => { const end = new Map((collars || []).map((c) => [c.hole_id, Number(c.length)])); return rows.filter((r) => r.status === "ok" && end.get(r.hole_id) > 0 && r.from >= end.get(r.hole_id)).length; };
 
 // ---- what the preview warns about: per hole and label, intervals that overlap and gaps over a limit (a dry and a wet photo of one interval are two labels)
 export function analyseIntervals(rows, { gapOver = 0.5 } = {}) {

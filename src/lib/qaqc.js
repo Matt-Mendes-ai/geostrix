@@ -21,6 +21,7 @@
 // isn't stuck with these defaults.
 import { isBelowDetection } from "./assayFlags.js"; // TASKS.csv #5479
 import { valueIn } from "./geochem.js";
+import { holeIvKey, ivKey } from "./depthKey.js"; // TASKS.csv #5745
 import { lowestFlaggedLimit, highestFlaggedLimit } from "./detectionLimit.js"; // TASKS.csv #4180
 
 export const DEFAULT_QAQC_PATTERNS = {
@@ -232,14 +233,14 @@ function stripDuplicateMarker(hole_id, patterns) {
 // sample imported twice: none, rather than whichever the file listed last
 function parentOf(dup, candidates) {
   let c = candidates;
-  for (const key of [(a) => a.hole_id, (a) => a.certificate || a.batch, (a) => `${a.from}|${a.to}`]) {
+  for (const key of [(a) => a.hole_id, (a) => a.certificate || a.batch, ivKey]) {
     if (c.length < 2) break;
     const want = key(dup);
     if (want == null || want === "") continue;
     const n = c.filter((a) => key(a) === want);
     if (n.length) c = n;
   }
-  const same = (a) => JSON.stringify([a.hole_id, a.from, a.to, a.values]);
+  const same = (a) => JSON.stringify([holeIvKey(a), a.values]);
   return c.length === 1 || c.every((a) => same(a) === same(c[0])) ? c[0] : null;
 }
 
@@ -272,7 +273,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
   let repeatedRows = 0; // TASKS.csv #3230 (#2925 (2)) — counted with the tick off too, so the tab can say how many there are to read
   assays.forEach((a) => {
     if (classifyQAQCRow(a, patterns) !== "regular") return;
-    const k = `${a.hole_id}|${a.from}|${a.to}`;
+    const k = holeIvKey(a);
     if (!originals.has(k)) originals.set(k, a); // the FIRST row of an interval is its original (#579)
     else { repeatedRows++; if (repeatedIntervals) repeats.push(a); }
     if (a.sample_id) { const id = String(a.sample_id); if (!bySampleId.has(id)) bySampleId.set(id, []); bySampleId.get(id).push(a); } // every row: #4716
@@ -282,13 +283,13 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
   assays.forEach((a) => {
     if (classifyQAQCRow(a, patterns) !== "duplicate") return;
     let orig = null, how = "";
-    const here = originals.get(`${a.hole_id}|${a.from}|${a.to}`);
+    const here = originals.get(holeIvKey(a));
     if (a.parent_id) {
       const named = bySampleId.get(String(a.parent_id));
       if (named) { orig = parentOf(a, named); how = "parent id"; }
       else if (here && !here.sample_id) { orig = here; how = "same interval, parent not found"; }
     } else if (here) { orig = here; how = "same interval"; }
-    else { orig = originals.get(`${stripDuplicateMarker(a.hole_id, patterns)}|${a.from}|${a.to}`) || null; how = "name"; }
+    else { orig = originals.get(`${stripDuplicateMarker(a.hole_id, patterns)}|${ivKey(a)}`) || null; how = "name"; }
     if (!orig) { unmatched++; return; }
     // TASKS.csv #2629 — a lab repeat of one method (Au2_100) pairs with the original's result by that method (Au_100) when the row
     // kept it, else with the element's value; an original whose only result is in a method column (not joined) pairs with it too
@@ -302,7 +303,7 @@ export function duplicatePairs(assays, symbol, elementUnits, patterns = DEFAULT_
   });
   const sid = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
   repeats.forEach((a0) => { // #579
-    const first = originals.get(`${a0.hole_id}|${a0.from}|${a0.to}`);
+    const first = originals.get(holeIvKey(a0));
     if (JSON.stringify(first.values ?? null) === JSON.stringify(a0.values ?? null)) { identicalRepeats++; return; }
     // TASKS.csv #3230 — with sample ids on both rows, the lower id (natural order: S9 before S10) is the original, not the first row of the file
     const swap = first.sample_id != null && a0.sample_id != null && first.sample_id !== "" && a0.sample_id !== "" && sid.compare(String(a0.sample_id), String(first.sample_id)) < 0;

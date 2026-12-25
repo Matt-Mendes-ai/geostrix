@@ -63,6 +63,7 @@ import DialogHelpCard from "./DialogHelpCard.jsx"; // TASKS.csv #4070 — the di
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926 — '0,05' and '0.05' both read
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { depthHintText } from "./AssayImportUnitHint.js"; // TASKS.csv #5750
 import { importUnitPlan, unitLine, coordinateLine, unitChoices } from "../lib/headerUnits.js"; // TASKS.csv #5400
 
 
@@ -530,7 +531,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               <div style={{ marginTop: 14 }}>
                 <div style={label}>{tr("Units")}</div>
                 {unitsText && <div role="note" data-units-line="" title={unitsTip} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6 }}>{unitsText}</div>}
-                {hintShows && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{modal.depthUnitHint.kind === "feet" ? tr("Choose Feet if these depths are in feet: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) }) : tr("Choose Metres if these depths are already in metres: in {n} of {total} holes the deepest is about {ratio} times the collar file's length.", { n: modal.depthUnitHint.holes, total: modal.depthUnitHint.total, ratio: modal.depthUnitHint.ratio.toFixed(2) })}</div>}
+                {hintShows && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", marginBottom: 6, lineHeight: 1.45 }}>{/* TASKS.csv #3692 */}{depthHintText(modal.depthUnitHint)}</div>}
                 <div data-need="units" style={{ display: "flex", gap: 14, fontSize: "var(--font-size-base)" }}>
                   {unitChoices(headerChoice).map(([v, name]) => (
                     <label key={v} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>

@@ -5,6 +5,8 @@ import StepDialog, { stepDialogStyles as S } from "./StepDialog.jsx";
 import { t as tr } from "../lib/i18n.js";
 import { useStore } from "../lib/store.jsx";
 import { readMineralFile } from "../lib/mineralLog/client.js";
+import DepthUnit from "./DepthUnit.jsx";
+import { tableFeet } from "../lib/depthUnit.js"; // TASKS.csv #5748
 import { byCount, startKept } from "../lib/mineralLog/table.js";
 import { rowAt } from "../lib/layerColumns.js"; // a big log is held as columns: its first row only
 import { rowsRefOf } from "../lib/tableFields.js";
@@ -26,7 +28,7 @@ export default function MineralLogDialog({ file, onClose }) {
     readMineralFile(file).then((r) => {
       if (!live) return;
       if (r.refused) setError(r.refused === "depth" ? tr("No depths in this table") : tr("Not a mineral table"));
-      else { setT(r); setKept(startKept(r)); }
+      else { setT(r); setKept(startKept(r)); setFeet(tableFeet([r.depthName], [r.depthUnit], [0])); }
     }).catch((err) => live && setError(err.message));
     return () => { live = false; };
   }, [file]);
@@ -58,7 +60,7 @@ export default function MineralLogDialog({ file, onClose }) {
       {t && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
           {!t.holes && labelled(tr("Hole"), <select data-ml-hole="" value={holeId} onChange={(e) => { setHoleId(e.target.value); setAnyway(false); }} style={field}><option value="">{tr("Choose…")}</option>{collars.map((c) => <option key={c.hole_id} value={c.hole_id}>{c.hole_id}</option>)}</select>)}
-          {labelled(tr("Depths"), <select data-ml-unit="" value={feet ? "ft" : "m"} onChange={(e) => { setFeet(e.target.value === "ft"); setAnyway(false); }} style={field}><option value="m">{tr("Metres")}</option><option value="ft">{tr("Feet")}</option></select>)}
+          <DepthUnit feet={feet} onChange={(v) => { setFeet(v); setAnyway(false); }} />
           {labelled(tr("Average over"), <span style={{ display: "flex", gap: 6 }}><select data-ml-length="" value={over} onChange={(e) => setOver(e.target.value)} style={field}>{LENGTHS.map((l) => <option key={l} value={String(l)}>{`${l} m`}</option>)}{(hasAssays || over === "assays") && <option value="assays">{tr("Assay intervals")}</option>}<option value="typed">{tr("Other…")}</option></select>{over === "typed" && <input type="number" min="0.05" step="0.05" value={typed} aria-label={tr("Average over")} onChange={(e) => setTyped(e.target.value)} style={{ ...field, width: 80 }} />}</span>)}
           {logs.length > 0 && labelled(tr("Layer"), <select data-ml-into="" value={target} onChange={(e) => setInto(e.target.value)} style={field}><option value="">{tr("New layer")}</option>{logs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>)}
         </div>

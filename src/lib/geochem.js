@@ -3,6 +3,7 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 import { sampleDensity, weightedGrade } from "./densityWeight.js"; // TASKS.csv #3562 — grades weighted by length x density
 import { ELEMENT_SYMBOLS, MAJOR_PCT, isElementColumn, oxideOfHeader, unitBasis, oxideBasisUnit, oxidesOfElement, PRECIOUS_METALS } from "./geochemColumns.js"; // TASKS.csv #3159 — moved there for the startup code
 export * from "./geochemColumns.js"; // TASKS.csv #3159
+import { holeIvKey, ivEnds, ivKey, mm } from "./depthKey.js"; // TASKS.csv #5745
 import { splitAssay, headerUnit, OUNCE, storedUnit } from "./assayCells.js"; // TASKS.csv #4673, #4678
 // TASKS.csv #718 — the unit was not in the header: it came from the element symbol alone (shown as "assumed")
 export const unitAssumed = (header) => !headerUnit(header) && !oxideOfHeader(header);
@@ -404,7 +405,6 @@ export function elementOptionLabel(symbol, unit) {
 export function holesWithChangedIntervals(prev, incoming) {
   // A hole counts only when an interval NEW in the file overlaps an OLD interval the file no longer has (a re-split
   // or a boundary fix). A partial batch on the same boundaries (a re-assay of a few samples) is a top-up, not this.
-  const ivKey = (r) => `${r.from}|${r.to}`;
   const groupKey = (r) => `${r.hole_id}|${r.source || ""}`;
   const inc = new Map();
   for (const r of incoming) { if (isMarkedQcRow(r) || !Number.isFinite(r.from) || !Number.isFinite(r.to)) continue; (inc.get(groupKey(r)) || inc.set(groupKey(r), []).get(groupKey(r))).push(r); }
@@ -417,7 +417,7 @@ export function holesWithChangedIntervals(prev, incoming) {
     const newOnly = newRows.filter((r) => !oldSet.has(ivKey(r)));
     const oldOnly = oldRows.filter((r) => !newSet.has(ivKey(r)));
     const hit = oldOnly.find((o) => newOnly.some((n) => n.from < o.to - 1e-9 && n.to > o.from + 1e-9));
-    if (hit) out.push({ hole_id: hit.hole_id, source: hit.source || "", stale: oldOnly.length, example: `${hit.from}–${hit.to} m` });
+    if (hit) out.push({ hole_id: hit.hole_id, source: hit.source || "", stale: oldOnly.length, example: `${mm(hit.from)}–${mm(hit.to)} m` });
   }
   return out;
 }
@@ -442,7 +442,7 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
   if (replaceOwn) for (const r of incoming) for (const sym of [...Object.keys(r.values || {}), ...(r.cleared || []), ...Object.keys(r.notRead || {})]) brought.add(sym);
   // #601 — a row marked as a QC sample keys on its own sample id too: a duplicate shares its original's interval
   // and must never be merged INTO the original (re-importing the same QC sample still merges with itself)
-  const key = (r) => `${r.hole_id}|${r.from}|${r.to}|${r.source || ""}${isMarkedQcRow(r) ? `|qc:${r.sample_id || r.sample_type}` : ""}`;
+  const key = (r) => `${holeIvKey(r)}|${r.source || ""}${isMarkedQcRow(r) ? `|qc:${r.sample_id || r.sample_type}` : ""}`;
   const out = (prev || []).slice();
   // TASKS.csv #5353 — two samples on one interval: a row goes to the one with its ID, whatever order the file has them in (by order alone,
   // a later file holding only the second sample landed on the first and renamed it)
@@ -494,7 +494,7 @@ export function mergeAssayRows(prev, incoming, { replaceOwn = false } = {}) {
     const quals = { ...(old.qualifiers || {}) };
     Object.keys(r.values || {}).forEach((sym) => { delete quals[sym]; });
     Object.assign(quals, r.qualifiers || {});
-    const next = { ...old, ...r, values: { ...(old.values || {}), ...(r.values || {}) } };
+    const next = { ...old, ...r, from: old.from, to: old.to /* #5745: they agree to the millimetre; its neighbours' numbers fit these */, values: { ...(old.values || {}), ...(r.values || {}) } };
     if (old.attrs && r.attrs) next.attrs = { ...old.attrs, ...r.attrs }; // TASKS.csv #3728 — a sample's kept fields: another file's add to them
     // TASKS.csv #3196 — r.cleared: the elements this file says have no value on the row (a no-data code such as -999, or 'NA'): a corrected
     // re-import removes the earlier value (the false 999 ppm survived it). A blank cell clears nothing: another file may simply not hold the element.
@@ -791,7 +791,7 @@ function resultKey(a) {
 function duplicateCheck() {
   const seen = new Map(); // "hole|from|to" -> the first row, then the values' JSON of every distinct row there
   return (a) => {
-    const k = `${a.hole_id}|${a.from}|${a.to}`;
+    const k = holeIvKey(a);
     const prev = seen.get(k);
     if (prev === undefined) { seen.set(k, a); return false; }
     const list = Array.isArray(prev) ? prev : [resultKey(prev)];
@@ -825,7 +825,7 @@ export function groupAssayRowsByHole(assays) {
 // Segments carry `lt` (every contributing result was '<x') and `gt` (some result was '>x', read at its
 // ceiling) from the #261 qualifiers.
 // the samples a segment's value comes from, by their interval (two results on one interval are one sample)
-const sampleKeys = (src) => (Array.isArray(src) ? src : [src]).map((r) => `${r.from}|${r.to}`);
+const sampleKeys = (src) => (Array.isArray(src) ? src : [src]).map(ivKey);
 function resolveAssaySegments(rows, symbol, unit, elementUnits, stats, signed = false) { // signed: TASKS.csv #5147
   const EPS = 1e-6;
   const sorted = rows.slice().sort((a, b) => a.from - b.from || a.to - b.to);
@@ -1056,7 +1056,7 @@ export function makeRangeAverager(assays, elementUnits, densityAt = null) { // d
 function intervalDuplicateTracker() {
   const seen = new Map(); // "hole|from|to" -> the first row, then a Set of the values strings seen there
   return (a) => {
-    const iv = `${a.hole_id}|${a.from}|${a.to}`;
+    const iv = holeIvKey(a);
     let prev = seen.get(iv);
     if (prev === undefined) { seen.set(iv, a); return "new"; }
     if (!(prev instanceof Set)) { prev = new Set([resultKey(prev)]); seen.set(iv, prev); }
@@ -1075,7 +1075,7 @@ export function countDuplicateAssayIntervals(assays) {
     if (a.from == null || a.to == null || a.to <= a.from || a.hole_id == null) return;
     const seen = track(a);
     if (seen === "duplicate") exactDuplicates++;
-    else if (seen === "conflict") conflicting.add(`${a.hole_id}|${a.from}|${a.to}`);
+    else if (seen === "conflict") conflicting.add(holeIvKey(a));
   });
   return { exactDuplicates, conflictingIntervals: conflicting.size };
 }
@@ -1291,9 +1291,9 @@ function holeGroups(list) {
     if (a.from == null || a.to == null || a.to <= a.from || a.hole_id == null) continue;
     let arr = byHole.get(a.hole_id), seen = seenByHole.get(a.hole_id);
     if (!arr) { byHole.set(a.hole_id, (arr = [])); seenByHole.set(a.hole_id, (seen = new Map())); }
-    const at = seen.get(a.from);
-    if (at === undefined) { seen.set(a.from, [a]); arr.push(a); continue; }
-    const same = at.filter((r) => r.to === a.to);
+    const [from, to] = ivEnds(a), at = seen.get(from); // #5745
+    if (at === undefined) { seen.set(from, [a]); arr.push(a); continue; }
+    const same = at.filter((r) => ivEnds(r)[1] === to);
     if (same.length) { const j = resultKey(a); if (same.some((r) => jsonOf(r) === j)) continue; }
     at.push(a); arr.push(a);
   }

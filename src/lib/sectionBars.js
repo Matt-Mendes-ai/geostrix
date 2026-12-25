@@ -3,6 +3,7 @@
 // at the project's 98th percentile). Same choices, colours and scale as the 3D view, so a bar reads the same in both; nothing when the 3D view
 // draws no bars. Pure: sectionPayload.js calls it, SectionWindow's SectionSVG draws the result and its key lists keyRows.
 import { MAX_BARS, mineralBars, assayBarScale, mineralBarColour } from "./traceBarsData.js";
+import { holeIvKey } from "./depthKey.js"; // TASKS.csv #5745
 import { customBars, customBarColour } from "./customBars.js"; // TASKS.csv #4008
 
 const fmt = (v) => String(+Number(v).toPrecision(3));
@@ -52,9 +53,9 @@ export function sectionBarSets({ holeIds, clip = null, mnlgy = null, assay = nul
 // TASKS.csv #4008 — the intervals a section draws: the tubes plus the intervals that carry bars and no tube (a Mineralization layer with every
 // code off draws bars only). Distinct (hole, from, to), so a tube and its bars count once. -> number
 export function drawnIntervalCount(intervals, mineralBars) {
-  const key = (r) => `${r.hole_id}|${r.from}|${r.to}`, seen = new Set((intervals || []).map(key));
+  const seen = new Set((intervals || []).map(holeIvKey));
   let n = (intervals || []).length;
-  for (const b of mineralBars?.bars || []) { const k = key(b); if (!seen.has(k)) { seen.add(k); n++; } }
+  for (const b of mineralBars?.bars || []) { const k = holeIvKey(b); if (!seen.has(k)) { seen.add(k); n++; } }
   return n;
 }
 
