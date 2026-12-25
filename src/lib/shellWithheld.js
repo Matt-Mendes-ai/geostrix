@@ -6,6 +6,12 @@ import { withheldWhy, wallShareOf } from "./paneSteps.js";
 // how much of a shell is closed at the search radius (said by ShellNotLimiting.jsx too)
 export const wallText = (share) => tr("{p}% of it lies on the search radius, not on a grade boundary.", { p: Math.round(100 * share) });
 
+// TASKS.csv #5721 — the reach limit cut away part of a halo or closed body between holes that all hit it (lib/cutBetweenHoles.js, from 5 %): one
+// sentence, for the run's messages, the body's card, the Alteration pane's result and the guided card. It says to compare, not that the body will
+// be whole: on wide lines the search is too short as well.
+export const limitCutText = (params) => (params?.reachCutBetween > 0
+  ? tr("Limit reach cut away {p}% between holes that all hit the body: switch it off and compare.", { p: Math.round(100 * params.reachCutBetween) }) : null);
+
 // surface: { name, closure, params } -> the line | null (its volume is not withheld)
 export function withheldText(surface) {
   const why = withheldWhy(surface), p = surface?.params || {};

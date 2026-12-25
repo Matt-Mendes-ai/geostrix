@@ -16,6 +16,7 @@ import { estimateOrientationFromPoints } from "../../lib/viewer/contactOrientati
 import { trendRatioText, trendBasis, trendScales } from "../../lib/trend.js"; // TASKS.csv #2423; basis / scales: #3062
 import { flatSearchTrend } from "../../lib/estimationShape.js"; // TASKS.csv #3062
 import { trendCellM, trendCellText } from "../../lib/trendCell.js"; // TASKS.csv #3010
+import { limitCutText } from "../../lib/shellWithheld.js"; // TASKS.csv #5721
 import { trendBodyReach } from "../../lib/trendBodyReach.js"; // TASKS.csv #2780
 import { buildMeshQuery } from "../../lib/meshQuery.js"; // TASKS.csv #2376
 import { modelGround, boxTallerThanDrilling, groundAtInFrame } from "../../lib/modelGround.js"; // TASKS.csv #2470; groundAtInFrame: #2634
@@ -2583,6 +2584,12 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
         if (limitAsked && !reachM) setNotices((p) => [...p, notice("\"{label}\": the {c} m cells are too coarse for the {d} m reach limit, so it was not applied.", { label, c: +altCellReal.toFixed(1), d: Math.round(haloSupport.REACH_SPACINGS * auto.spacing) })]);
         const reach = reachM ? haloSupport.clipToReach(altCap.values, grid.nx, grid.ny, grid.nz, grid.origin, grid.cellSize, iso, pts.filter((p) => p.value >= 0.5), reachM, { toReal: toRealAlt }) : null;
         const searched = reach?.cut > 0 ? altCap.values : null; // #5590: what the search drew, for the withholding below
+        // TASKS.csv #5721 — how much of it the limit cut away between holes that all hit the unit: said where the result names the limit
+        const runsOf = searched ? Map.groupBy(mergedRuns(intervals.filter((r) => r.avgGrade === 1)), (r) => r.hole_id) : null;
+        const cutShare = searched ? (await import("../../lib/cutBetweenHoles.js")).cutBetweenHoles(searched, reach.values, {
+          nx: grid.nx, ny: grid.ny, nz: grid.nz, origin: grid.origin, spacing: grid.cellSize, iso, reach: reachM, toReal: toRealAlt, level: altCellReal,
+          holes: (tracesRef.current || []).filter((t) => loggedHoles.has(t.hole_id)).map((t) => ({ pts: t.pts.map((p, i) => ({ md: p.md, x: t.wx[i] - o.x, y: t.wy[i] - o.y, z: t.wz[i] - o.z })), runs: runsOf.get(t.hole_id) || [] })),
+        }) : null;
         if (reach) altCap.values = reach.values; // what the mesh and every check below read
         const mc = marchingCubes(altCap.values, grid.nx, grid.ny, grid.nz, iso, {
           origin: grid.origin, spacing: grid.cellSize, noData: "outside",
@@ -2647,6 +2654,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           interceptSet: activeInterceptSetRef.current ? { name: activeInterceptSetRef.current.name, intercepts: (activeInterceptSetRef.current.ids || []).length } : null, // TASKS.csv #52 (c)
           samplePoints: pts.length, alteredSamplePoints: insideCount, cellsEstimated: grid.estimated,
           ...(reach ? { reachLimitM: Math.round(reachM * 10) / 10, reachCut: reach.cut > 0 } : {}), // #5590
+          ...(cutShare && !noVolume ? { reachCutBetween: +cutShare.toFixed(3) } : {}), // #5721
           ...(farWithheld && farLogs.share < 0.5 ? { shareFarBeforeLimit: +drawn.share.toFixed(3) } : {}), // #5695 — the share that withheld it, where the row below shows less
           ...(reach && reachM <= farLogs.dist ? {} : { farFromLogs: { share: +farLogs.share.toFixed(3), beyondM: farLogs.dist } }), // #1740; #5590: not when the limit makes it 0 by itself
           ...(beyondSp && !reach /* #5590: the reach limit leaves nothing that far, so no 0 % is recorded */ ? { beyondDrilling: { share: +beyondSp.share.toFixed(3), holeSpacingM: Math.round(auto.spacing) } } : {}), // #2757
@@ -2669,12 +2677,12 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           const hc = handVolume(codeRuns, (collars || []).filter((c) => loggedHoles.has(c.hole_id) && [c.x, c.y, c.z].every(Number.isFinite)).map((c) => ({ hole_id: c.hole_id, pts: desurveyHole(c, by.get(c.hole_id) || [], desurveyMethod) })));
           if (hc) setNotices((p) => [...p, notice("A hand check on \"{label}\": {m} vertical m of it logged in {n} hole(s), times the {a} m² each hole stands for (twice the middle triangle between the holes), is about {v} m³. The envelope's {e} m³ follows its {cell} m cells and {r} m search.", { label, m: Math.round(hc.metres).toLocaleString(), n: hc.holes, a: Math.round(hc.areaM2).toLocaleString(), v: fig(roundVolume(hc.m3).toLocaleString()), e: fig(roundVolume(vol.volumeM3).toLocaleString()), cell: cellZ !== cell ? cellText : cell.toFixed(1) /* #2384 */, r: Math.round(radius) })]);
         }
-        if (oneHole) setNotices((p) => [...p, notice("One hole gives no spacing: no reach limit, no volume.")]); // #5720
+        if (!(auto.spacing > 0)) setNotices((p) => [...p, notice("One hole gives no spacing: no reach limit, no volume.")]); // #5720; #5721: also where its volume is withheld for missing its samples
         const sayBeyond = !!(beyondSp && beyondSp.inside && beyondSp.share >= 0.05); // #2757
-        if (sayBeyond) setNotices((p) => [...p, (beyondSp.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one hole spacing ({s} m) from any logged interval, so its shape there comes from the {r} m search and the cells, not logged rock.", { label, p: Math.round(beyondSp.share * 100), s: Math.round(auto.spacing), r: Math.round(radius) }) + ` ${spacingStep(auto.spacing, cell)}`.trimEnd())]);
+        if (sayBeyond) setNotices((p) => [...p, (beyondSp.share >= 0.5 ? errorNotice : notice)(tr("\"{label}\": {p}% of its volume is over one hole spacing ({s} m) from any logged interval: the {r} m search, not logged rock.", { label, p: Math.round(beyondSp.share * 100), s: Math.round(auto.spacing), r: Math.round(radius) }) + ` ${spacingStep(auto.spacing, cell)}`.trimEnd())]);
         // #1740's line too when its distance is shorter than the spacing (it then also counts the gaps between holes)
         if (farLogs.inside && (!sayBeyond || farLogs.dist < 0.9 * auto.spacing)) { // #1740 — half or more of it far from the logs: a warning, not a grey note
-          const farText = tr("\"{label}\": {p}% of its volume lies farther than {d} m from any logged interval: that part is the {r} m search reaching between holes, not logged rock.", { label, p: Math.round(farLogs.share * 100), d: Math.round(farLogs.dist), r: Math.round(radius) }) + ` ${spacingStep(farLogs.dist, cell)}`.trimEnd();
+          const farText = tr("\"{label}\": {p}% of its volume is over {d} m from any logged interval: the {r} m search, not logged rock.", { label, p: Math.round(farLogs.share * 100), d: Math.round(farLogs.dist), r: Math.round(radius) }) + ` ${spacingStep(farLogs.dist, cell)}`.trimEnd();
           if (farLogs.share >= 0.005) setNotices((p) => [...p, farLogs.share >= 0.5 ? errorNotice(farText) : notice(farText)]); // #5590: the limit can leave none, and "0%" said nothing
         }
         if (farWithheld && !oneHole && farLogs.share < 0.5) setNotices((p) => [...p, errorNotice(tr("\"{label}\": no volume. Most of what the search drew is over {d} m from any logged interval.", { label, d: Math.round(drawn.dist) }))]); // #5590
@@ -2687,7 +2695,7 @@ ${tr("OK runs it anyway; Cancel stops here.")}`))) { const stop = new Error(msg)
           : notice(anisotropy.enabled /* TASKS.csv #2538 (review #2486): with a trend on, 'a geology trend can join them' was wrong (23 bodies with it, 16 without) */
             ? "\"{label}\": threshold {iso} gives {n} separate bodies under the structural trend; the largest has {p} % of the triangles. The trend's ratios shorten the search across its plane, which can split a body: compare a run without the trend. A lower \"Inside at\" can join them, but can also add small separate bodies around isolated holes (Modelling codes)."
             : "\"{label}\": threshold {iso} gives {n} separate bodies; the largest has {p} % of the triangles. A lower \"Inside at\" or a geology trend can join them, but a lower threshold can also add small separate bodies around isolated holes (Modelling codes).", { label, iso, n: bodies.count, p: Math.round(bodies.largestShare * 100) })]);
-        if (reach?.cut > 0) setNotices((p) => [...p, notice("\"{label}\" stops at the reach limit: {d} m from the nearest logged sample inside it.", { label, d: Math.round(reachM) })]); // #5590
+        if (reach?.cut > 0) setNotices((p) => [...p, notice("\"{label}\" stops at the {d} m reach limit.", { label, d: Math.round(reachM) }), ...(limitCutText(params) ? [notice(limitCutText(params))] : [])]); // #5590; #5721
         // #5590 — a thin lens or sheet: the limit leaves it small; Veins / dykes takes the same rock code (the flat-cell notice #2384 says so already)
         if ((isCode || sourceKey === "litho") && codeRuns.length && !seam) {
           const mids = samplePointsFromIntervals(codeRuns.map((r) => ({ hole_id: r.hole_id, from: (r.from + r.to) / 2, to: (r.from + r.to) / 2 + 0.01, avgGrade: 1 })), collars, survey, desurveyHole, desurveyMethod).points;
