@@ -27,7 +27,7 @@ import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { LAYER_META, lithoLabel, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
-import { feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5753
+import { feetHolesNote, FEET_HOLES_FILE } from "../lib/metresBlock.js"; // TASKS.csv #5753
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { rememberCompositing, compositingToSave } from "../lib/lastCompositing.js"; // TASKS.csv #2224 — these settings, offered by Estimation and the grade shell
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
@@ -170,7 +170,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
       "Overlapping assays: each metre counted once; where overlapping results disagree they are averaged and the metres reported in conflict_m",
       ASSAY_READING_RULES,
       `Composites: ${results.length}`,
-      note, // #5753
+      note && FEET_HOLES_FILE, // #5753: a file's # block is English; the screen's sentence is the translated one
     ] });
     saveFile({ suggestedName: `composites_${symbol}_${length}m.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(rows), stamp) /* TASKS.csv #3614 — the # lines only when asked */, note });
   };

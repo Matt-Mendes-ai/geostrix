@@ -5,6 +5,8 @@ import fs from "node:fs";
 import { setUnitsProject } from "../src/lib/metreUnits.js";
 import { installEpsgRegistry } from "../src/lib/crsDefs.js";
 import { feetHolesNote, FEET_HOLES_FILE } from "../src/lib/metresBlock.js";
+import { useDictionary } from "../src/lib/i18n.js";
+import { stampLines } from "../src/lib/provenance.js";
 
 installEpsgRegistry(JSON.parse(fs.readFileSync(new URL("../src/lib/epsgRegistry.json", import.meta.url), "utf8")));
 after(() => setUnitsProject(null));
@@ -19,6 +21,24 @@ test("#5753 said in a project in feet with an inclined hole, and only then", () 
   assert.equal(feetHolesNote(inclined, METRES), null);
   setUnitsProject(FEET);
   assert.equal(feetHolesNote(inclined), FEET_HOLES_FILE, "no project given: the open one");
+});
+
+// the screen speaks the person's language; a file's # block is English from end to end
+test("#5753 in Spanish: the screen Spanish, the file English", () => {
+  const es = JSON.parse(fs.readFileSync(new URL("../src/locales/es.json", import.meta.url), "utf8"));
+  useDictionary("es", es);
+  try {
+    const note = feetHolesNote(inclined, FEET);
+    assert.equal(note, es[FEET_HOLES_FILE]);
+    assert.match(note, /^Proyecto en pies/);
+    const block = stampLines({ tool: "Composites", version: "0.0.0", epsg: 2285, params: [note && FEET_HOLES_FILE] }).join("\n");
+    assert.ok(block.includes(FEET_HOLES_FILE) && !block.includes(note), block);
+  } finally { useDictionary("en", null); }
+  for (const f of ["CompositingModal", "BestIntercepts"]) {
+    const s = fs.readFileSync(new URL(`../src/components/${f}.jsx`, import.meta.url), "utf8");
+    assert.match(s, /note && FEET_HOLES_FILE/, `${f}: the file takes the English line`);
+    assert.doesNotMatch(s, /^\s*note, \/\/ #5753$|\[\.\.\.stampParams, note\]/m, `${f}: never the translated one`);
+  }
 });
 
 // who writes positions down a hole and is not refused in feet (the 3D files and Grade x thickness are refused)

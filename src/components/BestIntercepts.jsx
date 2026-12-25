@@ -16,7 +16,7 @@ import { useVirtualRows } from "../lib/useVirtualRows.js";
 import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
 import { saveFile } from "../lib/desktop.js";
-import { feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5753
+import { feetHolesNote, FEET_HOLES_FILE } from "../lib/metresBlock.js"; // TASKS.csv #5753
 import { overlay, backdropProps } from "../lib/modalStyles.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { customDomainOptions, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #3759 (8)
@@ -406,7 +406,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       `Intercepts: ${results.length}`,
     ];
     const note = feetHolesNote([...(collars || []), ...(survey || [])], project); // #5753: this file has positions down the holes; the totals do not
-    const stamp = stampLines({ tool: "Best intercepts", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [...stampParams, note] });
+    const stamp = stampLines({ tool: "Best intercepts", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [...stampParams, note && FEET_HOLES_FILE] }); // the # block is English
     // TASKS.csv #3699 — with 'Total per hole' on, the table on screen is the file: one row a hole, the stamp saying so
     if (perHole && holeRows.length) {
       const holes = holeTotalRows(holeRows, { symbol: gradeSym, dispUnit: unitSlug(dispUnit), weighted: weightedOn, extraSymbols: shownExtras,
