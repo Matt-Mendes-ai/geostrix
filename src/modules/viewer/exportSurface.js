@@ -1,6 +1,7 @@
 // TASKS.csv #269 / #411 / #798 / #1101 / #3149 — export one model surface (OBJ, TS, DXF, glTF, VTK, OMF, or the run's GemPy inputs), every format
 // stamped with the surface's provenance and edit log. TASKS.csv #3996 — moved out of ViewerModule.jsx as it was (its cap, and the startup
 // bundle: loaded on the first export). c: the viewer's state, setters and refs it uses.
+import { shellTonnes } from "../../lib/shellTonnes.js";
 import { ensureExportCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #1021
 import { budgetPause, nextTask, pacedSteps } from "../../lib/compactTable.js"; // TASKS.csv #5450
 import { meshVolumeSteps } from "../../lib/volumetrics.js";
@@ -32,7 +33,7 @@ export async function exportImplicitSurface(c, id, format) {
   }
 }
 async function writeSurface(c, id, format, started) {
-  const { implicitMeshesRef, implicitSurfaces, project, originRef, setNotices } = c;
+  const { implicitMeshesRef, implicitSurfaces, project, originRef, setNotices, voxelModels } = c;
     const mesh = implicitMeshesRef.current[id];
     const surf = implicitSurfaces.find((s) => s.id === id);
     if (!mesh?.geometry || !surf) return;
@@ -54,7 +55,7 @@ async function writeSurface(c, id, format, started) {
     // TASKS.csv #5720 — a volume withheld on its row and in its pane: the reason in the file instead, and no figure from its record or edit log either
     const withheld = withheldLine(surf), noVolume = !!(crossing || withheld);
     if (withheld) prov = withoutVolume(prov);
-    const extra = { epsg, crsUnset, crossing, unchecked, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: noVolume ? null : surf.density ?? null, volumeM3: vol.watertight && !withheld /* #5540 */ ? vol.volumeM3 : null, surfaceM3: vol.surfaceM3, withheld, ...(vol.watertight || crossing ? {} : { openSurface: true }) };
+    const extra = { epsg, crsUnset, crossing, unchecked, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: noVolume || !(Number(surf.density) > 0) ? null : surf.density, blockTonnes: vol.watertight && !noVolume ? shellTonnes(surf, voxelModels) : null /* #5756 */, volumeM3: vol.watertight && !withheld /* #5540 */ ? vol.volumeM3 : null, surfaceM3: vol.surfaceM3, withheld, ...(vol.watertight || crossing ? {} : { openSurface: true }) };
     // TASKS.csv #145 — a hand-sculpted surface must not leave this app claiming to be a clean
     // interpolation of its stated parameters. The edit log travels with the mesh (see
     // meshExport.js's provenanceLines, where it is stamped ahead of every parameter line), including

@@ -3866,7 +3866,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // is written in real-world (project) coordinates via meshExport.js's sceneVertsToWorld, using the
   // SAME originRef.current this component already uses everywhere else to convert scene<->world.
   // TASKS.csv #269 — a surface's export, in viewer/exportSurface.js since #3996 (loaded on use)
-  const exportImplicitSurface = useCallback(async (id, format) => (await import("./viewer/exportSurface.js")).exportImplicitSurface({ implicitMeshesRef, implicitSurfaces, project, originRef, setNotices, setTaskProgress }, id, format), [implicitSurfaces, project]);
+  const exportImplicitSurface = useCallback(async (id, format) => (await import("./viewer/exportSurface.js")).exportImplicitSurface({ implicitMeshesRef, implicitSurfaces, project, originRef, setNotices, setTaskProgress, voxelModels: voxelModelsForShell.current }, id, format), [implicitSurfaces, project]);
 
   // TASKS.csv #188 — "Our planned drill holes need the option to get exported to csv." One row per
   // planned hole, real-world collar (x/y/z — same east/north/elevation convention every other export

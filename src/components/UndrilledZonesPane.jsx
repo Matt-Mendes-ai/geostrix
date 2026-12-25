@@ -18,7 +18,7 @@ import { useCrossing } from "./useCrossing.js";
 import { crossText } from "../lib/solidCrossing.js";
 import { solidChoices } from "../lib/solidChoices.js"; // TASKS.csv #1564
 import { unitShell } from "../lib/unitVolumes.js";
-import { defaultCellSize, defaultCoverM, undrilledBlockCount, shellOwnCells, shellOrigin /* #5727 */, shellCellsVolume /* #2966 */ } from "../lib/undrilledZones.js"; // defaultCoverM: #2452; the run itself is in a worker (#2258)
+import { defaultCellSize, defaultCoverM, undrilledBlockCount, shellOwnCells, shellOrigin /* #5727 */, shellFills /* #5758 */, shellCellsVolume /* #2966 */ } from "../lib/undrilledZones.js"; // defaultCoverM: #2452; the run itself is in a worker (#2258)
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js"; // TASKS.csv #2452; drilledSiteSpacing: #2949; holeTraces: #3820
 import { traceSpacing, effectiveSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
 import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
@@ -128,7 +128,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
     // TASKS.csv #2249 — collars drilled from underground are not the ground: 15 % of a 1 g/t shell (48 % of the 3 g/t) was dropped as "air"
     const ug = terrain ? null : collarsLookUnderground(collars, survey);
     const onCollars = !terrain && !ug?.underground && collars.some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z));
-    const args = { solid: { positions: unit.positions, indices: unit.indices }, traces: t.traces, coverM: Number(coverM), cellM: Number(cellText) > 0 ? Number(cellText) : own ? own.cellM : 0, cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */, origin, insideOnly, minZoneM3: minText === "" ? null : Number(minText) || 0, minZoneBlocks: MIN_ZONE_BLOCKS /* #2256 — blank: under 8 blocks */ };
+    const args = { solid: { positions: unit.positions, indices: unit.indices }, traces: t.traces, coverM: Number(coverM), cellM: Number(cellText) > 0 ? Number(cellText) : own ? own.cellM : 0, cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */, origin, fills: own && !(Number(cellText) > 0) && !(Number(cellZText) > 0) ? shellFills(unit, voxelModels) : null /* #5758 */, insideOnly, minZoneM3: minText === "" ? null : Number(minText) || 0, minZoneBlocks: MIN_ZONE_BLOCKS /* #2256 — blank: under 8 blocks */ };
     const inputs = { unitId, coverM, cellText, cellZText, insideOnly, withPlanned, minText, assayedOnly /* #3345 */ }, unitName = unit.name;
     now().job?.cancel();
     const j = runUndrilledZonesAsync(args, terrain ? { terrain } : onCollars ? { collars: collarsForGround(collars, survey) } : null); // #3582

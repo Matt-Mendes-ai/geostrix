@@ -12,7 +12,7 @@
 // every segment within coverM of the centre is in one of them. Pure: no three.js, no React.
 import { surfacesToBlock, suggestCellSize } from "./surfaceSolids.js";
 import { t as tr } from "./i18n.js";
-import { shellFigure } from "./shellVolume.js"; // TASKS.csv #5725
+import { shellAsMade, shellFigure, shellModel } from "./shellVolume.js"; // TASKS.csv #5725
 
 // squared distance from (px, py, pz) to segment s (6 numbers from `o` in `seg`); `to`, when given, gets the way from the hole to the point
 function segDist2(seg, o, px, py, pz, to = null) {
@@ -97,8 +97,24 @@ export function shellOrigin(unit, models = []) {
   const p = unit?.params, sp = p?.latticeSpacingM, o = p?.latticeOriginM;
   if (!Array.isArray(sp) || Math.abs(sp[0] - sp[1]) > 0.005) return null;
   if (Array.isArray(o) && o.length === 3 && o.every(Number.isFinite)) return o;
-  const c = p.coarsened ? null : models.find((m) => m.name === p.model)?.cells?.find((x) => Math.abs(x.dx - sp[0]) < 0.01 && Math.abs(x.dy - sp[1]) < 0.01 && Math.abs(x.dz - sp[2]) < 0.01);
+  // #5757: the block nearest the shell's middle: after a move to a turned grid the model's blocks no longer line up from one side to the other
+  const [x0, x1, y0, y1] = meshBox(unit.positions || []), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  let c = null, near = Infinity;
+  if (!p.coarsened) for (const x of models.find((m) => m.name === p.model)?.cells || []) {
+    if (!(Math.abs(x.dx - sp[0]) < 0.01 && Math.abs(x.dy - sp[1]) < 0.01 && Math.abs(x.dz - sp[2]) < 0.01)) continue;
+    const d = (x.x - mx) ** 2 + (x.y - my) ** 2;
+    if (!c || d < near) { c = x; near = d; }
+  }
   return c ? [c.x - c.dx / 2, c.y - c.dy / 2, c.z - c.dz / 2] : null;
+}
+// TASKS.csv #5758 — the partly filled blocks of the shell's range, for a run on its own blocks -> Float64Array [E, N, Z of the centre, filled share, ...] | null: none, or not
+// known (the model gone or changed since, or a lattice coarser than its blocks: whole blocks then)
+export function shellFills(unit, models = []) {
+  const p = unit?.params;
+  if (!(p?.cellsInRange > 0) || p.coarsened || !shellAsMade(unit, models)) return null;
+  const lo = p.rangeLow ?? -Infinity, hi = p.rangeHigh ?? Infinity, out = [];
+  for (const c of shellModel(p, models).cells) if (c.coverage < 1 && c.coverage >= 0 && Number.isFinite(c.value) && c.value >= lo && c.value <= hi) out.push(c.x, c.y, c.z, c.coverage);
+  return out.length ? Float64Array.from(out) : null;
 }
 // the shell's cells in the range and their volume (lib/shellVolume.js), or null; with 'largest body only' the kept body's own (#5725: a share of all was a guess)
 export function shellCellsVolume(unit) {
@@ -125,6 +141,7 @@ export function defaultCellSize(positions, coverM, target = 300_000, maxCells = 
 // traces inside the unit. minZoneM3: gaps smaller than this are left out of the zones (counted in `ignored`).
 // origin: a corner of the unit's own block lattice [E, N, Z] (#5727). The counts below are blocks' worth: a block the covered distance cuts through counts for
 // its part beyond it, so uncoveredCells has decimals; a zone's `cells` are the whole blocks drawn, its volumeM3 its true part.
+// fills (#5758): shellFills' blocks that are filled in part: each counts for that share of itself, in every figure below.
 // Returns { block: { extent, resolution, ids (1 = not covered; x-major, z fastest), labels: ["not covered"] },
 // cellVolume, unitCells, coveredCells, uncoveredCells, zones: [{ cells, volumeM3, centre: {x, y, z}, box }],
 // ignored: { zones, cells }, segments, cellM, aboveGroundCells }.
@@ -133,7 +150,7 @@ export function defaultCellSize(positions, coverM, target = 300_000, maxCells = 
 // "undrilled zone" (centred 26 m above an AGB collar), and "Plan a hole to here" then aimed a hole upward.
 // TASKS.csv #2256 (review #2174, WA lode gold) — minZoneM3 null: gaps under minZoneBlocks blocks are left out (a 16 m³ gap of one 2.5 m block
 // was offered as a drill target); the volume used is returned as minZoneM3.
-export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origin = null, insideOnly = false, minZoneM3 = 0, minZoneBlocks = 0, maxCells = 2_000_000, groundAt = null }) {
+export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origin = null, insideOnly = false, minZoneM3 = 0, minZoneBlocks = 0, maxCells = 2_000_000, groundAt = null, fills = null }) {
   if (!(coverM > 0)) throw new Error(tr("Enter a coverage distance above zero."));
   const cell = cellM > 0 ? cellM : defaultCellSize(solid.positions, coverM, 300_000, maxCells);
   const cz = cellZM > 0 ? cellZM : cell; // #2966 — a block height of its own (flat blocks), else cubes
@@ -145,6 +162,9 @@ export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origi
   const unitId = labels.indexOf("unit") + 1; // ids are label index + 1 (0 = outside the box)
   const isUnit = (i, j, k) => i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && ids[i * ny * nz + j * nz + k] === unitId;
   const cellOf = (x, y, z) => [Math.floor((x - xmin) / dx), Math.floor((y - ymin) / dy), Math.floor((z - zmin) / dz)];
+  const fill = fills?.length ? new Float32Array(ids.length).fill(1) : null; // #5758
+  for (let q = 0; fill && q < fills.length; q += 4) { const [i, j, k] = cellOf(fills[q], fills[q + 1], fills[q + 2]); if (isUnit(i, j, k)) fill[i * ny * nz + j * nz + k] = fills[q + 3]; }
+  const held = (at) => (fill ? fill[at] : 1);
 
   // trace segments; with insideOnly, pieces no longer than half a block, kept when their midpoint's block is the unit
   const segs = [];
@@ -219,9 +239,9 @@ export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origi
     const px = xmin + (i + 0.5) * dx, py = ymin + (j + 0.5) * dy, pz = zmin + (k + 0.5) * dz;
     if (groundAt) {
       if (colKey !== i * ny + j) { colKey = i * ny + j; colG = groundAt(px, py); } // one lookup per column
-      if (Number.isFinite(colG) && pz > colG) { aboveGround++; continue; } // #1557 — air, not the unit
+      if (Number.isFinite(colG) && pz > colG) { aboveGround += held(at); continue; } // #1557 — air, not the unit
     }
-    unitCells++;
+    unitCells += held(at);
     const l = nearOf(Math.floor(i / T), Math.floor(j / T), Math.floor(k / T));
     let m2 = Infinity, whole = l === COVERED, n = 0;
     for (let q = 0; q < l.length; q++) {
@@ -233,7 +253,7 @@ export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origi
       cuts[n] = d - coverM + bend; cuts[n + 1] = to[0] * f; cuts[n + 2] = to[1] * f; cuts[n + 3] = to[2] * f; n += 4;
     }
     const hit = whole || m2 <= c2, part = whole ? 0 : n ? partBeyond(cuts, n / 4, dx, dy, dz) : 1;
-    if (part > 0) { open[at] = part; uncovered += open[at]; // as stored: the zones add up to it
+    if (part > 0) { open[at] = part; uncovered += open[at] * held(at); // as stored: the zones add up to it
       }
     if (!hit) out[at] = 1; else covered[at] = 1; // covered: #1724
   }
@@ -267,21 +287,21 @@ export function undrilledZones({ solid, traces, coverM, cellM, cellZM = 0, origi
   const seen = new Uint8Array(ids.length);
   const zones = [], ignored = { zones: 0, cells: 0 };
   const stack = [];
-  const flood = (start, narrowOnly) => { // -> { members, beside: the cut blocks round them, part: the open part of both, in blocks }
-    const members = [], beside = []; let part = 0;
+  const flood = (start, narrowOnly) => { // -> { members, beside: the cut blocks round them, part: the open part of both, in blocks; room: the same as if each were full }
+    const members = [], beside = []; let part = 0, room = 0;
     const look = (n) => {
       if (seen[n]) return;
-      if (out[n] || (narrowOnly && open[n] > 0)) { seen[n] = 1; stack.push(n); } else if (open[n] > 0) { seen[n] = 1; beside.push(n); part += open[n]; }
+      if (out[n] || (narrowOnly && open[n] > 0)) { seen[n] = 1; stack.push(n); } else if (open[n] > 0) { seen[n] = 1; beside.push(n); part += open[n] * held(n); room += open[n]; }
     };
     seen[start] = 1; stack.push(start);
     while (stack.length) {
-      const at = stack.pop(); members.push(at); part += open[at]; around(at, look);
+      const at = stack.pop(); members.push(at); part += open[at] * held(at); room += open[at]; around(at, look);
     }
-    return { members, beside, part };
+    return { members, beside, part, room };
   };
   // the most open blocks of a zone, as many as its volume fills
-  const drawn = ({ members, beside, part }) => {
-    const level = (at) => Math.round(open[at] * 1000), count = new Uint32Array(1001), want = Math.max(1, Math.round(part));
+  const drawn = ({ members, beside, room }) => {
+    const level = (at) => Math.round(open[at] * 1000), count = new Uint32Array(1001), want = Math.max(1, Math.round(room));
     for (const at of members) count[level(at)]++; for (const at of beside) count[level(at)]++;
     let v = 1000, n = count[v]; while (v > 0 && n < want) n += count[--v];
     let last = want - (n - count[v]); // of the least open level, only as many as are still wanted
