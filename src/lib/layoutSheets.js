@@ -6,7 +6,10 @@
 // passes what it holds and adds the pages.
 import { pagePx } from "./pageFormats.js";
 import { starterLayout } from "./layoutCredits.js";
-import { fitDrillPlan, nameWidth } from "./drillPlan.js";
+import { fitDrillPlan, nameWidth, holePlan } from "./drillPlan.js";
+import { pxPerMetre } from "./pagePxScale.js";
+import { printPx } from "./theme.js";
+import { centreForInset } from "./planInset.js"; // #5788
 import { legendBoxSize, legendRowH, legendBoxFit, legendLabelW } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture, sectionLookText } from "./layoutLinks.js";
@@ -110,10 +113,16 @@ export function planSheet({ format = null, credit = "", collars, traces = null, 
 
 // TASKS.csv #5705 — the plan map in the shared frame (lib/sheetFrame.js): the plan fills the drawing's room, its key and furniture stand in the box
 const planSettings = (onlyChecked, layers, results) => ({ ...(results ? { results } : {}), ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) });
+// #5788 — the map's centre on a new plan sheet, with room beside crowded holes for their close-up
+function roomForInset(fit, collars, traces, { w, h }) {
+  const shown = (collars || []).filter((c) => Number.isFinite(c.x) && Number.isFinite(c.y)), fontPx = printPx(7);
+  const paths = shown.flatMap((c) => { const t = c.isPlanned ? c.planPath : traces?.get(String(c.hole_id)); if (t) return t; const p = holePlan(c); return [[p.x0, p.y0], [p.x1, p.y1]]; });
+  return centreForInset({ points: paths, collars: shown.map((c) => [c.x, c.y]), names: shown.map((c) => String(c.hole_id ?? "")), w: Math.round(w), h: Math.round(h), ppm: pxPerMetre(fit.scale), centre: fit.centre, fontPx, gutter: 12 * fontPx * 0.55, maxLeader: (12 * 96) / 25.4 });
+}
 function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo, projectName }) {
   const { drawing } = sheetFrameRects(format), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
   if (!fit) return null;
-  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...planSettings(onlyChecked, layers, results) };
+  const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: roomForInset(fit, collars, traces, drawing), ...planSettings(onlyChecked, layers, results) };
   const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", project: projectName, notes: true, logo, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
   return { elements: tieStarterFurniture([box, plan, ...items], plan) };
 }
