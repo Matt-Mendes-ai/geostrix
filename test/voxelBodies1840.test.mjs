@@ -51,6 +51,6 @@ test("#1840 the range row offers Largest body only and both routes pass it to th
   const geo = readFileSync(new URL("../src/modules/GeophysicsModule.jsx", import.meta.url), "utf8");
   assert.ok(geo.includes("largestOnly: !!opts.largestOnly"));
   const vm = readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.ok(vm.includes("voxelShell(model, { lo, hi, largestOnly })"));
+  assert.ok(readFileSync(new URL("../src/modules/viewer/voxelShellRun.js", import.meta.url), "utf8").includes("voxelShell(model, { lo, hi, largestOnly })")); // its own file since #5725
   assert.ok(vm.includes("{ largestOnly: !!payload?.largestOnly }"));
 });

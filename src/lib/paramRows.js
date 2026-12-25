@@ -11,7 +11,7 @@ const LABELS = {
   reachLimitM: "Reach limit (m)", // #5590
   reachCutBetween: "Cut away between holes (share)", // #5721
 };
-const SKIP = new Set(["twoVeins" /* asked in words above the rows */, "generatedAt", "builtAt", "importedAt", "extentOrigin", "reachCut" /* #5590 */]);
+const SKIP = new Set(["twoVeins" /* asked in words above the rows */, "generatedAt", "builtAt", "importedAt", "extentOrigin", "reachCut" /* #5590 */, "blockVolumeM3", "savedEarlier", "modelId" /* #5725 */]);
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };
 const keyLabel = (k) => LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
 const valueText = (v) => (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(3)) : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(", ") /* #5585: hole names */ : typeof v === "object" ? JSON.stringify(v) : String(v));

@@ -11,7 +11,7 @@ import { isGeomlNotGrade } from "./blockModelExport.js"; // TASKS.csv #5345
 import { unitBasis } from "./geochem.js"; // TASKS.csv #2487
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
 
-export const blockVolume = (c) => (Number.isFinite(c.coverage) ? c.coverage : 1) * c.dx * c.dy * c.dz;
+import { blockVolume } from "./blockVolume.js"; export { blockVolume };
 
 // metal contained: grams for ppm / g/t (1 ppm = 1 g/t) and ppb (mg/t), tonnes for %. -> { factor, unit } or null
 export function metalOf(unit) {

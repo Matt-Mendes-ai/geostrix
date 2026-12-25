@@ -114,7 +114,8 @@ export function provenanceLines(name, provenance, extra = {}) {
   // #1053 — the mesh's own box, in the coordinates written to the file (the params extent below is not)
   if (extra.worldBox) out.push(`Mesh extent (exported coordinates): E ${extra.worldBox[0].toFixed(1)} to ${extra.worldBox[3].toFixed(1)}, N ${extra.worldBox[1].toFixed(1)} to ${extra.worldBox[4].toFixed(1)}, elevation ${extra.worldBox[2].toFixed(1)} to ${extra.worldBox[5].toFixed(1)} m`);
   if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
-  if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
+  if (extra.volumeM3 != null && extra.surfaceM3 != null) out.push(`Volume: ${extra.volumeM3.toFixed(1)} m3, the blocks in range (in-situ, dry, undiluted, no recovery applied); the surface drawn round them encloses ${extra.surfaceM3.toFixed(1)} m3`); // TASKS.csv #5725
+  else if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
   if (off) out.push(WITHHELD);
   if (extra.withheld) out.push(extra.withheld); // #5720 — why this surface has no volume (withoutFigures.withheldLine)
   if (extra.crossing) out.push("The surfaces of this mesh cross: its volume is not sure, so no volume or tonnage is given"); // #5504
@@ -219,7 +220,7 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
   "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "reachCutBetween", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
-  "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "volumeWithheld" /* #5720: false says nothing; true, the reason has its own line */, "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
+  "blockVolumeM3", "surfaceVolumeM3", "savedEarlier", "modelId" /* #5725: in the volume's line */, "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "volumeWithheld" /* #5720: false says nothing; true, the reason has its own line */, "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved
 // before says nothing. Each part only when it is there.
@@ -255,6 +256,7 @@ function constructionKind(q) {
   if (q.picks != null && q.sectionLines != null) return "explicit";
   if (q.pointsPerOutline != null) return "wireframe";
   if (q.hangingwall != null && q.footwall != null) return "veinSolid";
+  if (q.cellsInRange != null) return null; // a range shell: its cellVolumeM3 is all its blocks' (#5725; it read as a unit volume, "? cells x ...")
   if (q.cellVolumeM3 != null || (q.slab && q.shellVolumeM3 != null)) return "unitVolume"; // slab: #5231
   return null;
 }

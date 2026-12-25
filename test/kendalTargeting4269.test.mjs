@@ -118,7 +118,7 @@ test("#4287 (4) (5) (6) (12) the planned collar slips: the pattern's wording fol
 });
 
 test("#4287 (7) (8) (11) a Max at or above the model's highest block does not name the shell's range; the open-mesh line says the way on; length-weighted is said", () => {
-  const v = read("src/modules/ViewerModule.jsx");
+  const v = read("src/modules/ViewerModule.jsx") + read("src/modules/viewer/voxelShellRun.js"); // the shell's run: its own file since #5725
   assert.match(v, /const hiBinds = Number\.isFinite\(hi\) && !\(Number\.isFinite\(model\.max\) && hi >= model\.max\);/);
   assert.match(v, /const rangeText = Number\.isFinite\(lo\) && hiBinds \?/);
   assert.match(read("src/components/UndrilledZonesPane.jsx"), /An open mesh has no inside to search\. Make a closed shell in Voxel ranges \(All tools\)\./);

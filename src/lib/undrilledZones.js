@@ -12,6 +12,7 @@
 // every segment within coverM of the centre is in one of them. Pure: no three.js, no React.
 import { surfacesToBlock, suggestCellSize } from "./surfaceSolids.js";
 import { t as tr } from "./i18n.js";
+import { shellFigure } from "./shellVolume.js"; // TASKS.csv #5725
 
 // squared distance from (px, py, pz) to segment s (6 numbers from `o` in `seg`); `to`, when given, gets the way from the hole to the point
 function segDist2(seg, o, px, py, pz, to = null) {
@@ -99,13 +100,10 @@ export function shellOrigin(unit, models = []) {
   const c = p.coarsened ? null : models.find((m) => m.name === p.model)?.cells?.find((x) => Math.abs(x.dx - sp[0]) < 0.01 && Math.abs(x.dy - sp[1]) < 0.01 && Math.abs(x.dz - sp[2]) < 0.01);
   return c ? [c.x - c.dx / 2, c.y - c.dy / 2, c.z - c.dz / 2] : null;
 }
-// the volume of the shell's cells in the range (the model's own count), or null. params.cellVolumeM3 is the SUM over those cells
-// (lib/voxelShell.js), not one cell's; with 'largest body only' the kept share of it
+// the shell's cells in the range and their volume (lib/shellVolume.js), or null; with 'largest body only' the kept body's own (#5725: a share of all was a guess)
 export function shellCellsVolume(unit) {
-  const p = unit?.params;
-  if (!(p?.cellsInRange > 0 && p?.cellVolumeM3 > 0)) return null;
-  const share = p.largestBodyOnly && p.keptShareOfRange > 0 && p.keptShareOfRange < 1 ? p.keptShareOfRange : 1;
-  return { cells: Math.round(p.cellsInRange * share), volumeM3: p.cellVolumeM3 * share, share, model: p.model || null };
+  const p = unit?.params, m3 = shellFigure(unit)?.m3;
+  return m3 > 0 ? { cells: p.cellsKept ?? p.cellsInRange, volumeM3: m3, model: p.model || null } : null;
 }
 
 export function defaultCellSize(positions, coverM, target = 300_000, maxCells = 2_000_000) {

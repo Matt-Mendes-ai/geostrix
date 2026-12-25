@@ -226,6 +226,11 @@ export function CrossCutting({ s, p }) {
   );
 }
 
+// TASKS.csv #5725 — the exact figure on hover; under it, for a shell of a block model's range, what a reader could not know: that the figure is not the one it had when
+// it was saved, that it is the drawn surface's after all, or that the model it was counted in is no longer so
+export const volumeTitle = (vol) => [`${Math.round(vol.volumeM3).toLocaleString()} m³`, vol.shell && vol.shell.m3 == null && tr("From the drawn surface, not the blocks."),
+  vol.shell?.m3 != null && vol.shell.earlier && tr("From the blocks in range; it was the drawn surface's before."), vol.shell?.m3 != null && vol.modelGone && tr("As counted when made: the block model has changed or is gone.")].filter(Boolean).join("\n");
+
 export function SurfaceVolume({ s, p, bare = false }) {
   const { expandedSurfaceVolume, implicitMeshesRef, layers, lodSeq, project, setSurfaceDensity, tracesRef } = p;
   return (
@@ -261,7 +266,7 @@ export function SurfaceVolume({ s, p, bare = false }) {
               <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-danger-icon-strong)", lineHeight: 1.45, marginBottom: 6 }}>{tr("Closed at the search radius: no volume.")}</div>
             ) : (
             <>
-            {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={`${Math.round(expandedSurfaceVolume.volumeM3).toLocaleString()} m³`}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}{expandedSurfaceVolume.unchecked && ` (${said().unchecked})`}
+            {expandedSurfaceVolume.watertight && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text)", marginBottom: 4 }}>{tr("Volume:")}{" "}<strong title={volumeTitle(expandedSurfaceVolume)}>{Number(expandedSurfaceVolume.volumeM3.toPrecision(3)).toLocaleString()} m³</strong>{/* title: #3284 */}{expandedSurfaceVolume.unchecked && ` (${said().unchecked})`}
             </div>}{/* #1229 */}
             {expandedSurfaceVolume.watertight && s.type === "vein_solid" && <VeinParts params={s.params} volumeM3={expandedSurfaceVolume.volumeM3} />}{/* #5585 */}
             {/* TASKS.csv #257 — an ARTIFICIALLY closed shell is watertight, so the old

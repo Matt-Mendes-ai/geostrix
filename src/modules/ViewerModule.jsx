@@ -55,7 +55,7 @@ import { relinkDraft } from "../lib/projectFields.js"; // TASKS.csv #5343
 import { useStore, useSetCursor, useSetTaskProgress, useViewSynced } from "../lib/store.jsx";
 import { planInDegrees } from "../lib/planFrame.js"; // TASKS.csv #5623
 import { surveyAzimuthDipAt, desurveyMatters } from "../lib/desurvey.js"; // desurveyMatters: #2371; // desurveyHole, holeAttitudeAssumed (#2014): used by viewer/drillholeScene.js (#2176)
-import { unitSupport } from "../lib/unitSupport.js"; // #2096
+import { withShell, shellAsMade } from "../lib/shellVolume.js"; // TASKS.csv #5725
 import { confirmDestructive } from "../lib/confirmDestructive.js"; // TASKS.csv #386
 import { useCustomLayerPicks } from "./viewer/useCustomLayerPicks.js"; // TASKS.csv #4007 — Delete all, picked rows, an import's layers
 import { loadHoleEdit } from "../lib/holeEditLazy.js"; // TASKS.csv #3681 — lib/holeEdit.js (rename / delete a hole everywhere) loads when the prompt opens, not at startup
@@ -1238,7 +1238,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
     setExpandedSurfaceVolume(null);
     if (mesh?.geometry) Promise.all([import("../lib/volumetrics.js"), import("../lib/solidCrossing.js")]).then(async ([{ computeMeshVolume }, { solidCrossing }]) => {
       const vol = computeMeshVolume(mesh.geometry), check = vol.watertight ? await solidCrossing(mesh.geometry) : {}; // #5504
-      if (live) setExpandedSurfaceVolume({ ...vol, ...check, ...(check.crossing ? { watertight: false } : {}) });
+      const surf = implicitSurfaces.find((s) => s.id === expandedSurfaceId); // #5725: a range shell's volume is its blocks'
+      if (live) setExpandedSurfaceVolume({ ...withShell(surf, vol), ...(vol.watertight && !shellAsMade(surf, voxelModelsForShell.current) ? { modelGone: true } : {}), ...check, ...(check.crossing ? { watertight: false } : {}) });
     });
     return () => { live = false; };
   }, [expandedSurfaceId, implicitSurfaces]);
@@ -5135,29 +5136,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   useModuleAction(["interpret-lines"], (a, payload) => { setInterpretOpen(true); setInterpret((s) => ({ ...s, survey: payload?.survey || null })); });
   // TASKS.csv #1780 (review #1646, Kodiak) — a block model's value range as a closed solid: the chargeability high, the resistivity
   // low or a band becomes a generated surface to section, query and target (lib/voxelShell.js: marching cubes on the model's grid)
-  const makeVoxelShell = useCallback(async (model, { largestOnly = false } = {}) => { // largestOnly: #1840
-    if (!model) return;
-    const lo = Number.isFinite(model.threshold) ? model.threshold : -Infinity, hi = Number.isFinite(model.rangeMax) ? model.rangeMax : Infinity;
-    const { voxelShell } = await import("../lib/voxelShell.js");
-    const r = voxelShell(model, { lo, hi, largestOnly });
-    const fmtB = (v, open) => (Number.isFinite(v) ? String(+v.toPrecision(3)) : open);
-    if (!r) { setNotices((p) => [...p, asFailure(notice("No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).", { name: model.name, lo: fmtB(lo, "−∞"), hi: fmtB(hi, "∞") }))]); return; }
-    // TASKS.csv #4287 (7) — a Max at or above the model's highest block does not bound the shell: named '500–1140' for a model whose highest block is 1,136.3 (the box says Max 1136), it is '≥ 500'
-    const hiBinds = Number.isFinite(hi) && !(Number.isFinite(model.max) && hi >= model.max);
-    const rangeText = Number.isFinite(lo) && hiBinds ? `${fmtB(lo)}–${fmtB(hi)}` : Number.isFinite(lo) ? `≥ ${fmtB(lo)}` : `≤ ${fmtB(hi)}`;
-    const kept = largestOnly && r.bodies > 1;
-    const name = `${model.name} ${rangeText}${model.property ? ` ${model.property}` : ""} shell${kept ? " (largest body)" : ""}`;
-    const closure = r.closingVertices > 0 ? "artificial" : "natural";
-    addUndrilledSolid({ name, positions: r.positions, indices: r.indices, volumeM3: r.volumeM3, type: "geophysical_shell", closure, color: "#7b3fa0", tag: "voxelshell",
-      params: { tool: "shell of a block model at a value range (marching cubes)", model: model.name, property: model.property || null, rangeLow: Number.isFinite(lo) ? lo : null, rangeHigh: Number.isFinite(hi) ? hi : null, cellsInRange: r.cellsInside, cellVolumeM3: Math.round(r.cellVolumeM3), latticeNodes: r.nodes, latticeSpacingM: r.spacing.map((v) => +v.toFixed(4)), latticeOriginM: r.origin.map((v) => +v.toFixed(3)) /* #5727 */, coarsened: r.coarsened, closedAtModelEdge: r.closingVertices, bodiesInRange: r.bodies, largestBodyOnly: kept, keptShareOfRange: kept ? +r.keptShare.toFixed(3) : 1, ...(r.support ? { ...r.support, supportOf: "the cells in the range" } : {}), generatedAt: new Date().toISOString() }, // support (cellsEstimated / singleHoleCells / supportCounts of the in-range cells): #2096, read by unitSupport()
-      tip: `${name}\n${r.cellsInside.toLocaleString()} cells in the range\n${fig(Math.round(r.volumeM3).toLocaleString())} m³ enclosed` });
-    setNotices((p) => [...p, notice("Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.", { name, cells: r.cellsInside.toLocaleString(), cellVol: fig(Math.round(r.cellVolumeM3).toLocaleString()), nx: r.nodes[0], ny: r.nodes[1], nz: r.nodes[2], dx: +r.spacing[0].toFixed(1), v: r.coarsened ? tr(" (coarser than the blocks: approximate volume)") : "", faces: (r.indices.length / 3).toLocaleString(), vol: fig(Math.round(r.volumeM3).toLocaleString()), v2: r.closingVertices ? tr("; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly", { n: r.closingVertices.toLocaleString() }) : "" })]);
-    // #2096 (review #2013, Woodjam) — a shell cut from a one-hole / extrapolated estimate says so here too, not only in Undrilled zones
-    const sup = unitSupport(r.support);
-    if (sup?.weak) setNotices((p) => [...p, notice("\"{name}\" is cut from an estimate that rests on thin data: {v} of the {cells} cells in the range are informed by only ONE hole{v2}. Its shape away from the drilling is the interpolator's, not the rock's.", { name, v: sup.oneHoleShare != null ? `${Math.round(100 * sup.oneHoleShare)} %` : "—", cells: r.cellsInside.toLocaleString(), v2: sup.extrapolatedShare != null ? tr(" and {q} % are extrapolated", { q: Math.round(100 * sup.extrapolatedShare) }) : "" })]);
-    // #1840 — how many bodies the range holds, and what keeping one left out
-    if (r.bodies > 1) setNotices((p) => [...p, notice(kept ? "The range holds {n} separate bodies; only the largest ({pct} % of the range's lattice nodes) was kept." : "The range holds {n} separate bodies, all in this shell: tick Largest body only for the main one.", { n: r.bodies.toLocaleString(), pct: Math.round(r.keptShare * 100) })]);
-  }, [addUndrilledSolid]);
+  const makeVoxelShell = useCallback(async (model, opts) => { if (model) (await import("./viewer/voxelShellRun.js")).makeVoxelShellWith({ setNotices, addUndrilledSolid }, model, opts); }, [addUndrilledSolid]); // TASKS.csv #5725: loaded on use
   const voxelModelsForShell = useRef(voxelModels); voxelModelsForShell.current = voxelModels;
   useModuleAction(["voxel-shell"], (a, payload) => { makeVoxelShell(payload?.model || (voxelModelsForShell.current || []).find((x) => x.id === payload?.id), { largestOnly: !!payload?.largestOnly }); }); // payload.model: the card's own, current copy (this module's render can lag a store change made in another tab)
   useMcpViewActions(() => ({ collars, layers, assayElements, terrain, updateTerrain, sections, holeColourBy, setHoleColourBy, layerVisible, setLayerVisible, assayVisible, setAssayVisible, assayDisplayElements, setAssayDisplayElements, toggleAssayElement, camState, cameraRef, fitButton, zoomToHole, reopenSection })); // TASKS.csv #3932 — an AI app's view tools

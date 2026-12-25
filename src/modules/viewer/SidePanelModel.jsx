@@ -17,7 +17,7 @@ import { surfaceBaseLook } from "../../lib/surfaceStyle.js";
 import { useMenuKeys } from "../../lib/useMenuKeys.js";
 import { SOLID_SURFACE_TYPES } from "../../lib/viewer/modelHelpers.js";
 import { bigFigure, isSolid, rangeOf, versionRows, volumeState } from "../../lib/viewer/surfaceCard.js";
-import { ClipToBoundary, CrossCutting, DomainBody, DomainIntro, ExportMesh, ImportSolid, ImportSolidInput, LithoStale, OffsetCopy, SupportColours, SurfaceParams, SurfaceSculpt, SurfaceVersions, SurfaceVolume, TypeAndRelations, canOffset, said, surfaceActs } from "./ModelCardParts.jsx";
+import { ClipToBoundary, CrossCutting, DomainBody, DomainIntro, ExportMesh, ImportSolid, ImportSolidInput, LithoStale, OffsetCopy, SupportColours, SurfaceParams, SurfaceSculpt, SurfaceVersions, SurfaceVolume, TypeAndRelations, canOffset, said, surfaceActs, volumeTitle } from "./ModelCardParts.jsx";
 
 const ClosureNote = lazyPart(() => import("./ClosureNote.jsx"));
 const NarrowRangeNote = lazyPart(() => import("../../components/NarrowRangeNote.jsx"));
@@ -60,7 +60,7 @@ function Figures({ s, p, onWhy }) {
   const state = volumeState(s, vol, isMetricProjectedEpsg(project?.epsg) === true, !!implicitMeshesRef.current[s.id]?.geometry), ok = state === "ok", mean = s.params?.meanGradeInShell;
   return <>
     {s.params?.shellOf && <NarrowRangeNote of={s} />}
-    {ok || state === "wait" ? <div className="sp-kv"><span>{tr("Volume")}</span>{state === "wait" ? <b>…</b> : <b dir="ltr" title={`${Math.round(vol.volumeM3).toLocaleString()} m³`}>{bigFigure(vol.volumeM3, "m³")}{vol.unchecked && ` (${said().unchecked})`}</b>}</div>
+    {ok || state === "wait" ? <div className="sp-kv"><span>{tr("Volume")}</span>{state === "wait" ? <b>…</b> : <b dir="ltr" title={volumeTitle(vol)}>{bigFigure(vol.volumeM3, "m³")}{vol.unchecked && ` (${said().unchecked})`}</b>}</div>
       : <div className="sp-kv"><button type="button" data-btn-own="" className="sp-link" onClick={onWhy}>{tr(WHY[state])}</button></div>}
     {ok && vol.componentCount > 1 && <div className="sp-kv"><span /><button type="button" data-btn-own="" className="sp-link" onClick={onWhy}>{said().bodies(vol.componentCount)}</button></div>}
     {mean != null && ["ok", "open", "inside"].includes(state) && <><div className="sp-kv"><span>{tr("Mean grade")}</span><b dir="ltr">{Number(mean.toPrecision(4)).toLocaleString()} {PRECIOUS_METALS.has(s.params.element) && s.params.unit === "ppm" ? "g/t" : s.params.unit}</b></div><div className="sp-warn">{tr("Not a resource estimate.")}</div></>}

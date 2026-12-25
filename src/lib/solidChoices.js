@@ -4,6 +4,7 @@
 // kept per index array (a model's mesh keeps its index buffer until it is rebuilt), so the list does not re-scan every mesh each render.
 import { isMeshClosed } from "./meshQuery.js";
 import { meshVolume } from "./unitVolumes.js";
+import { shellFigure } from "./shellVolume.js"; // TASKS.csv #5725
 
 const cache = new WeakMap(); // indices -> { n, closed, openEdges, volumeM3 }
 function check(s) {
@@ -40,7 +41,7 @@ export function solidChoices(solids) {
   for (const s of solids || []) {
     if (!s?.positions?.length || !s?.indices?.length) continue;
     const r = check(s);
-    if (r.closed) closed.push({ ...s, volumeM3: r.volumeM3 }); else open.push({ ...s, openEdges: r.openEdges });
+    if (r.closed) closed.push({ ...s, volumeM3: shellFigure(s)?.m3 ?? r.volumeM3 }); else open.push({ ...s, openEdges: r.openEdges });
   }
   closed.sort((a, b) => b.volumeM3 - a.volumeM3);
   return { closed, open };

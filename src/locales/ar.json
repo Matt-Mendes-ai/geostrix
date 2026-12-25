@@ -8841,8 +8841,8 @@
   "Shell at this range → generated surfaces": "غلاف عند هذا النطاق ← الأسطح المولدة",
   "Range {min} to {max}": "النطاق من {min} إلى {max}",
   "No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).": "لا غلاف لـ \"{name}\" من {lo} إلى {hi}: لا خلية في ذلك النطاق، أو النموذج ليس على شبكة مستقيمة (مجزأ أو مُدار).",
-  "Added \"{name}\": {cells} cell(s) in the range ({cellVol} m³ of blocks) → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces enclosing {vol} m³{v2}. A property's shell is a target outline, not a geological contact.": "أُضيف \"{name}\": {cells} خلية في النطاق ({cellVol} م³ من الكتل) ← شبكة من {nx}×{ny}×{nz} عقدة عند {dx} م{v} ← {faces} وجهًا تحيط بـ {vol} م³{v2}. غلاف خاصية هو مخطط هدف، لا تماس جيولوجي.",
-  " (coarser than the blocks: approximate volume)": " (عقد أكبر من الكتل: الحجم تقريبي)",
+  "Added \"{name}\": {cells} cell(s) in the range, {vol} m³ → a lattice of {nx}×{ny}×{nz} nodes at {dx} m{v} → {faces} faces{v2}. A property's shell is a target outline, not a geological contact.": "أُضيف \"{name}\": {cells} خلية في النطاق، {vol} م³ ← شبكة من {nx}×{ny}×{nz} عقدة عند {dx} م{v} ← {faces} وجهًا{v2}. غلاف خاصية هو مخطط هدف، لا تماس جيولوجي.",
+  " (coarser than the blocks: approximate shape)": " (عقد أكبر من الكتل: الشكل تقريبي)",
   "; closed at the model's edge on {n} vertex(es), so part of its boundary is the model box, not the anomaly": "؛ أُغلق عند حافة النموذج على {n} رأسًا، فجزء من حدوده هو صندوق النموذج، لا الشذوذ",
   "Uses each column's top cell as a terrain, as fine as the mesh: samples without elevation sit on it and sections follow it.": "يستخدم أعلى خلية في كل عمود كتضاريس، بدقة الشبكة: تجلس عليها العينات بلا منسوب وتتبعها المقاطع.",
   "Terrain from the model's top (offline)": "تضاريس من سطح النموذج (دون اتصال)",
@@ -8919,7 +8919,7 @@
   "Unzip it and import the .gpkg itself: GeoStrix then reads only the features around the project's holes and samples.": "فك ضغطه واستورد ملف .gpkg نفسه: سيقرأ GeoStrix حينها المعالم المحيطة بثقوب الحفر والعينات في المشروع فقط.",
   "{name}: {kept} of its {total} features lie near the project, read from the file in place; the rest, far from the holes and samples, were left out.": "{name}: {kept} من معالمه البالغة {total} قريبة من المشروع، قُرئت من الملف مباشرة؛ وتُرك الباقي البعيد عن ثقوب الحفر والعينات.",
   "Largest body only": "أكبر جسم فقط",
-  "The range holds {n} separate bodies; only the largest ({pct} % of the range's lattice nodes) was kept.": "يحتوي النطاق على {n} أجسام منفصلة؛ احتُفظ بالأكبر فقط ({pct} % من عقد الشبكة في النطاق).",
+  "The range holds {n} separate bodies; only the largest ({pct} % of the volume) was kept.": "يحتوي النطاق على {n} أجسام منفصلة؛ احتُفظ بالأكبر فقط ({pct} % من الحجم).",
   "The range holds {n} separate bodies, all in this shell: tick Largest body only for the main one.": "يحتوي النطاق على {n} أجسام منفصلة، كلها في هذا الغلاف: فعّل أكبر جسم فقط للجسم الرئيسي.",
   "Plan map": "خريطة مسقطية",
   "Surface samples in plan, classed by the saved threshold, over a block-model level slice: to Layout or PNG": "عينات سطحية في المسقط، مصنفة حسب العتبة المحفوظة، فوق مقطع مستوى من نموذج كتلي: إلى التخطيط أو PNG",
@@ -14028,7 +14028,7 @@
   "\"{name}\" was cut from a block model with no drillhole support per cell (imported or geophysical), so nothing here says how well drilled it is.": "\"{name}\" مقتطع من نموذج كتلي بلا دعم ثقوب حفر لكل خلية (مستورد أو جيوفيزيائي)، لذا لا شيء هنا يقول مدى حفره.",
   "Drill sites are typically {s} m apart and holes {h} m apart (nearest other hole, in 3D); covered within starts at half the smaller.": "تبعد مواقع الحفر عادةً {s} م والثقوب {h} م (أقرب ثقب مجاور، ثلاثي الأبعاد)؛ ويبدأ «مُغطى ضمن» من نصف الأصغر.",
   "Optional: a block height of its own, for a flat body. Blank: the block size, or the shell's own cell height for a block-model shell.": "اختياري: ارتفاع خاص للكتلة، لجسم مسطح. فارغ: حجم الكتلة، أو ارتفاع خلية الغلاف نفسه لغلاف نموذج الكتل.",
-  "Three volumes of one body: its {n} cells in the range hold {c}; the shell between the cell centres holds {s}; the run counts blocks, so its volume depends on block size.": "ثلاثة أحجام لجسم واحد: خلاياه الـ {n} في المدى تحتوي {c}؛ والغلاف بين مراكز الخلايا يحتوي {s}؛ والتشغيل يعدّ الكتل، فيتوقف حجمه على حجم الكتلة.",
+  "Its {n} cells in the range hold {c}; the run counts its own blocks, so its volume depends on block size.": "خلاياه الـ {n} في المدى تحتوي {c}؛ والتشغيل يعدّ كتله الخاصة، فيتوقف حجمه على حجم الكتلة.",
   "{unit} was closed artificially where its estimate ended. Beyond that edge the ground is untested, not covered, and these zones leave it out: look there too.": "أُغلق {unit} اصطناعيًا حيث انتهى تقديره. ما بعد تلك الحافة أرض غير مختبرة لا مغطاة، وتغفلها هذه النطاقات: انظر هناك أيضًا.",
   "Each assay counts by its length, so close sampling in the ore does not outweigh the background. Group by the lithology, alteration or weathering code each interval overlaps most. The histogram counts intervals.": "يُحتسب كل تحليل بطوله، فلا يطغى أخذ العينات الكثيف في الخام على الخلفية. جمّع حسب رمز الصخر أو التحوّل أو التجوية الذي تغطيه كل فترة بالقدر الأكبر. يعدّ المدرج التكراري الفترات.",
   "Public survey samples and your own are judged apart by default, as labs, methods and decades differ. GeoStrix does not level one survey to another.": "تُقيَّم عينات المسوح العامة وعيناتك افتراضيًا كلٌّ على حدة، لاختلاف المختبرات والطرائق والعقود. لا يقوم GeoStrix بمعايرة مسح على آخر.",
@@ -17672,5 +17672,8 @@
   "Needs a surface": "يلزم سطح",
   "Clip to a boundary": "القص إلى حدود",
   "Needs a fault surface": "يلزم سطح صدع",
-  "Boundary": "حد"
+  "Boundary": "حد",
+  "From the drawn surface, not the blocks.": "من السطح المرسوم، لا من الكتل.",
+  "From the blocks in range; it was the drawn surface's before.": "من الكتل في النطاق؛ وكان من قبل حجم السطح المرسوم.",
+  "As counted when made: the block model has changed or is gone.": "كما حُسب عند إنشائه: نموذج الكتل تغيّر أو لم يعد موجودًا."
 }

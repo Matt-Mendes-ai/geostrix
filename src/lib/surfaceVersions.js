@@ -1,5 +1,6 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { volumeWithheld } from "./paneSteps.js"; // TASKS.csv #5720
+import { withShell } from "./shellVolume.js"; // TASKS.csv #5725
 // TASKS.csv #93 — ITERATIVE MODELLING WORKFLOW: versioned runs, compare, accept.
 //
 // Pure logic behind "this surface is a re-run of that one": lineage bookkeeping, a parameter diff
@@ -63,11 +64,12 @@ export { buildLineages, candidatePredecessors } from "./surfaceLineage.js";
 // They are excluded HERE only because editDisclosure() below reports hand-editing far more
 // prominently than a diff row ever could — never to hide it.
 const VOLATILE_PARAM_KEYS = new Set([
-  "generatedAt", "importedAt", "manuallyEdited", "manualEditCount", "lastManualEditAt",
+  "generatedAt", "importedAt", "manuallyEdited", "manualEditCount", "lastManualEditAt", "modelId", "savedEarlier", // the last two: a range shell's (#5725)
 ]);
 // Outputs of the run recorded alongside its inputs. Reported separately (they are results, not
 // settings) so "what did I change?" isn't drowned in "what came out differently?".
 const OUTCOME_PARAM_KEYS = new Set([
+  "cellsKept", "blockVolumeM3", "surfaceVolumeM3",
   "samplePoints", "cellsEstimated", "singleHoleCells", "meanGradeInShell", "supportCounts",
   "surfaceSupportCounts", "informedNodes", "gridCoarsened", "vertices", "triangles",
   "rmsOffReferencePlaneM", "contactResidualRmsM", "contactResidualMaxM", "midplaneLooRmsM",
@@ -202,15 +204,14 @@ function separationOneWay(queryMesh, positions, stride, closestPointOnMesh) {
  * @param {{positions:ArrayLike<number>, indices:ArrayLike<number>}} a older version
  * @param {{positions:ArrayLike<number>, indices:ArrayLike<number>}} b newer version
  * @param {object} deps { buildMeshQuery, closestPointOnMesh, computeMeshVolume }
- * @param {object} [opts] { maxSamples = 20000 }
+ * @param {object} [opts] { maxSamples = 20000, surfaces: [a's record, b's] }
  */
 export function compareSurfaceGeometry(a, b, deps, opts = {}) {
   const { buildMeshQuery, closestPointOnMesh, computeMeshVolume } = deps || {};
   if (!a?.positions || !b?.positions) return null;
   const maxSamples = opts.maxSamples ?? 20000;
 
-  const volA = computeMeshVolume(geometryLike(a.positions, a.indices));
-  const volB = computeMeshVolume(geometryLike(b.positions, b.indices));
+  const [volA, volB] = [a, b].map((m, i) => withShell(opts.surfaces?.[i], computeMeshVolume(geometryLike(m.positions, m.indices)))); // withShell: TASKS.csv #5725
   // A volume is only a volume if the mesh is closed. #140 already refuses to present one otherwise and
   // so does this: an open sheet's "volume" is an artefact of where its boundary happens to be.
   const bothClosed = !!(volA.watertight && volB.watertight);

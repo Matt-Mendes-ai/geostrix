@@ -36,7 +36,8 @@ test("the CSV keeps the whole figures", () => {
 
 test("the shell card: one volume figure, the grade to four figures, the tonnage to three, exact on hover", () => {
   const v = viewerWithSidebar().replace(/\r\n/g, "\n");
-  assert.match(v, /\{tr\("Volume:"\)\}\{" "\}<strong title=\{`\$\{Math\.round\(expandedSurfaceVolume\.volumeM3\)\.toLocaleString\(\)\} m³`\}>\{Number\(expandedSurfaceVolume\.volumeM3\.toPrecision\(3\)\)\.toLocaleString\(\)\} m³<\/strong>/);
+  assert.match(v, /\{tr\("Volume:"\)\}\{" "\}<strong title=\{volumeTitle\(expandedSurfaceVolume\)\}>\{Number\(expandedSurfaceVolume\.volumeM3\.toPrecision\(3\)\)\.toLocaleString\(\)\} m³<\/strong>/);
+  assert.match(v, /volumeTitle = \(vol\) => \[`\$\{Math\.round\(vol\.volumeM3\)\.toLocaleString\(\)\} m³`,/); // #5725: the exact figure first
   assert.match(v, /vol: <span title=\{`\$\{Math\.round\(expandedSurfaceVolume\.volumeM3\)\.toLocaleString\(\)\} m³`\}>\{Number\(expandedSurfaceVolume\.volumeM3\.toPrecision\(3\)\)\.toLocaleString\(\)\}<\/span>/);
   assert.match(v, /<strong title=\{String\(s\.params\.meanGradeInShell\)\}>\{Number\(s\.params\.meanGradeInShell\.toPrecision\(4\)\)\.toLocaleString\(\)\}/);
   assert.ok(!v.includes("s.params.meanGradeInShell.toFixed(3)"));
