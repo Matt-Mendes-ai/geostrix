@@ -6,7 +6,7 @@ import { ringedVertex, ringedFragment, collarMarkerVertex, collarMarkerMaterial 
 
 test("the ringed collar: its shader takes the face direction, and has its own program", () => {
   const b = THREE.ShaderLib.basic;
-  assert.match(ringedVertex(collarMarkerVertex(b.vertexShader)), /gsFace = dot\(normalize\(normalMatrix \* normal\), normalize\(-mvPosition\.xyz\)\)/);
+  assert.match(ringedVertex(collarMarkerVertex(b.vertexShader)), /gsN = normalMatrix \* position;\r?\n  gsV = -mvPosition\.xyz;/);
   assert.match(ringedFragment(b.fragmentShader), /outgoingLight = mix\(outgoingLight[\s\S]*#include <opaque_fragment>/);
   const ringed = collarMarkerMaterial(new THREE.MeshBasicMaterial({ userData: { ringed: true } })), plain = collarMarkerMaterial(new THREE.MeshBasicMaterial());
   assert.notEqual(ringed.customProgramCacheKey(), plain.customProgramCacheKey());

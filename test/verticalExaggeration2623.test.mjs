@@ -69,7 +69,7 @@ test("collar markers: the shader undoes VE and floors the size; one hook, kept t
   const vs = collarMarkerVertex("void main() {\n#include <begin_vertex>\n#include <project_vertex>\n}");
   assert.match(vs, /uniform float uVE;/);
   assert.match(vs, /gsLocal\.y \/= max\(uVE, 1\.0\)/);
-  assert.match(vs, /float gsK = max\(1\.0, uMinPx/);
+  assert.match(vs, /float gsK = max\(1\.0, gsMin/);
   assert.doesNotMatch(vs, /#include <project_vertex>/);
   const m = collarMarkerMaterial(new THREE.MeshBasicMaterial({ color: 0xff0000 }));
   const hook = m.onBeforeCompile;
