@@ -69,7 +69,7 @@ export function modelBody(model, props, background) {
   if (!Number.isFinite(background)) return { problem: "Enter the background value (the rock around the model, and the space it leaves out)." };
   const cells = [];
   model.cells.forEach((c) => {
-    const contrast = props[c.value] - background;
+    const contrast = (props[c.value] - background) * (Number.isFinite(c.coverage) ? c.coverage : 1); // #5767: a partly filled block, the rest of it the rock around
     if (contrast !== 0 && c.dx > 0 && c.dy > 0 && c.dz > 0) cells.push([c.x, c.y, c.z, c.dx, c.dy, c.dz, contrast]);
   });
   if (!cells.length) return { problem: "Every unit has the background value, so the model has no contrast to produce a response." };

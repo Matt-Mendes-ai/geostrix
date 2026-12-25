@@ -114,6 +114,10 @@ export function provenanceLines(name, provenance, extra = {}) {
   // #1053 — the mesh's own box, in the coordinates written to the file (the params extent below is not)
   if (extra.worldBox) out.push(`Mesh extent (exported coordinates): E ${extra.worldBox[0].toFixed(1)} to ${extra.worldBox[3].toFixed(1)}, N ${extra.worldBox[1].toFixed(1)} to ${extra.worldBox[4].toFixed(1)}, elevation ${extra.worldBox[2].toFixed(1)} to ${extra.worldBox[5].toFixed(1)} m`);
   if (extra.densityTPerM3 != null) out.push(`Bulk density used for tonnage: ${extra.densityTPerM3} t/m3 (assumed, not measured)`);
+  else if (extra.blockTonnes && !off) { // TASKS.csv #5756
+    const { tonnes, mean, min, max, none } = extra.blockTonnes;
+    out.push(`Tonnage: ${Math.round(tonnes)} t, each block at its own density in the block model (${+min.toFixed(3)} to ${+max.toFixed(3)}, mean ${+mean.toFixed(3)} t/m3)${none ? `; ${none} block(s) with no density left out` : ""}`);
+  }
   if (extra.volumeM3 != null && extra.surfaceM3 != null) out.push(`Volume: ${extra.volumeM3.toFixed(1)} m3, the blocks in range (in-situ, dry, undiluted, no recovery applied); the surface drawn round them encloses ${extra.surfaceM3.toFixed(1)} m3`); // TASKS.csv #5725
   else if (extra.volumeM3 != null) out.push(`Enclosed volume: ${extra.volumeM3.toFixed(1)} m3 (in-situ, dry, undiluted, no recovery applied)`);
   if (off) out.push(WITHHELD);
@@ -161,7 +165,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     if (q.relation) out.push(`Unit relationship: ${q.relation === "erode" ? "erode (each unit truncates those below — unconformity)" : "onlap (conformable pile, one shared interpolated field)"}`);
     if (q.resolution) out.push(`Model grid resolution: ${q.resolution.join(" x ")} cells`);
     if (q.gempyRange != null) out.push(`GemPy potential-field range: ${q.gempyRange}${q.gempyRangeDefault != null ? ` (GemPy default ${q.gempyRangeDefault}${q.gempyRangeMultiplier ? `, multiplier ${q.gempyRangeMultiplier}` : ", used as-is"})` : ""}${q.gempyCO != null ? ` | c_o: ${q.gempyCO}` : ""}`);
-    if (q.method) out.push(bar(`Interpolation: ${q.method}`, pc(q.searchRadiusM, (v) => `search radius: ${Math.round(v)} m${q.searchRadiusAuto ? " (auto, from hole spacing)" : ""}`), pc(q.cellSizeM, (v) => `cell size: ${fx(v, 2)} m${q.cellSizeAuto ? " (auto)" : ""}${q.cellSizeCoarsened ? " — coarsened to stay under the grid limit" : ""}`)));
+    if (q.method) out.push(bar(`Interpolation: ${q.method}`, pc(q.searchRadiusM, (v) => `search radius: ${Math.round(v)} m${q.searchRadiusAuto ? (q.volumeWithheldWhy === "one" /* #5720: one hole gives none */ ? " (auto)" : " (auto, from hole spacing)") : ""}`), pc(q.cellSizeM, (v) => `cell size: ${fx(v, 2)} m${q.cellSizeAuto ? " (auto)" : ""}${q.cellSizeCoarsened ? " — coarsened to stay under the grid limit" : ""}`)));
     else if (!q.construction) for (const [k, said] of [["cellSizeM", "Cell size"], ["searchRadiusM", "Search radius"], ["dip", "Dip"], ["dipDir", "Dip direction"], ["attitudeSource", "Attitude from"], ["contactResidualRmsM", "RMS off the points (m)"], ["target", "Of"]]) if (has(q[k]) && !(k === "target" && q.isoLevel != null)) out.push(`${said}: ${fieldText(q[k])}${/^(cell|search)/.test(k) ? " m" : ""}`); // #5448 — these were known to no line without a method or a vein
     if (q.holeSpacingM != null) out.push(`Median hole spacing behind those auto values: ${Math.round(q.holeSpacingM)} m`);
     if (q.anisotropy) out.push(anisotropyLine(q.anisotropy)); // #674 — the #650 trend shape printed "undefined"

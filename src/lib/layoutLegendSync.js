@@ -30,3 +30,25 @@ export function staleBoundLegends(pages) {
   }
   return out;
 }
+
+// TASKS.csv #5778 — was this legend made with the colours or the range of the frame's holes alone, the fault up to v0.2.43? before / now: the groups that way gives today,
+// and the view's own, for the layers whose colours come from the data (custom layers, numeric logs, Mineralization by a number). A row counts when it is as the fault gave it
+// and the view gives something else. A legend that differs from both was edited, or its data has changed since: its picture is as old as it is, so nothing is said of it.
+const plainLabel = (s) => String(s).replace(/ \([\d,]+\)$/, ""); // "method: CALC (9)": the count is not compared
+const rowsOf = (g) => new Map((g?.items || []).map(([k, c]) => [plainLabel(k), String(c).toLowerCase()]));
+export function legendMiscoloured(items, before, now) {
+  const heads = new Map(), ramps = new Map(), first = []; let rows = first;
+  for (const [label, colour, opt] of items || []) {
+    if (opt?.heading) heads.set(String(label), (rows = []));
+    else if (opt?.ramp) { ramps.set(String(label), opt.ramp); rows = []; }
+    else if (colour) rows.push([plainLabel(label), String(colour).toLowerCase()]);
+  }
+  const same = (a, b) => !!a && !!b && a.minLabel === b.minLabel && a.maxLabel === b.maxLabel;
+  return (before || []).some((was) => {
+    const is = (now || []).find((g) => g.key === was.key);
+    if (!is) return false;
+    if (was.ramp) return same(ramps.get(was.label), was.ramp) && !same(was.ramp, is.ramp);
+    const a = rowsOf(was), b = rowsOf(is);
+    return (heads.get(was.label) || (heads.size ? [] : first)).some(([k, c]) => a.get(k) === c && b.get(k) !== c); // a legend of one group has no heading
+  });
+}

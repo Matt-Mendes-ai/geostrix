@@ -31,6 +31,7 @@ import { t as tr } from "../../lib/i18n.js";
 import { compareNow } from "./compareState.js"; // TASKS.csv #5302
 import { unitBlockOf, sideVisibility, lastModels } from "../../lib/interpretations.js";
 import { labelAt, NONE } from "../../lib/interpretationCompare.js";
+import { newCustomLayerId } from "../../lib/customLayerId.js"; // TASKS.csv #5777
 
 const plannedHoleTrace = (hole) => plannedTrace(hole); // as ViewerModule's (TASKS.csv #188 / #524)
 
@@ -356,7 +357,7 @@ export async function addModelledLayerWith(c) {
     return { ...r, value: out ? none : unit?.label || r.value, modelled: true, modelColor: out ? "#d9dce1" : lithUnitColor(lb, r.value) };
   });
   if (!rows.length) { setNotices((p) => [...p, collars.length ? asFailure(notice("No logged litho intervals fall inside the last model's box.")) : noCollarsNotice(tr("the modelled unit layer"), layers, assays)]); return; } // #1841
-  const id = `custom_${Date.now()}`;
+  const id = newCustomLayerId();
   setCustomLayers((p) => [...p, { id, name: `Modelled: ${lb.title} (${lb.when})`, rows }]); // its 3D group is made by the view's sync (#5718)
   setNotices((p) => [...p, notice("Added \"Modelled: {title}\" — the model's unit at {rows} logged litho intervals (their midpoints). Open a hole's strip log to see it beside the logged litho.", { title: lb.title, rows: rows.length.toLocaleString() })]);
 }

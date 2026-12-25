@@ -14,7 +14,8 @@ test("#5755 the app's own tables .zip gives back its CSVs, without provenance.tx
     survey: [{ hole_id: "SYN-1", depth: 0, azimuth: 90, dip: 60 }], layers: {}, epsg: 26910, version: "0.0.0" });
   assert.ok(made.some((f) => !/\.csv$/i.test(f.name)), "the export carries a note beside its tables");
   const got = await tableZipFiles(zip(made.map((f) => [f.name, `﻿${f.text}`])));
-  assert.deepEqual(got.map((f) => f.name), made.filter((f) => /\.csv$/i.test(f.name)).map((f) => f.name));
+  assert.ok(made.some((f) => f.name === "collars_fields.csv"), "and a list of its collar columns");
+  assert.deepEqual(got.map((f) => f.name), made.filter((f) => /\.csv$/i.test(f.name) && f.name !== "collars_fields.csv").map((f) => f.name), "which is not data to import");
   assert.match(await got.find((f) => f.name === "collars.csv").text(), /^hole_id,x,y,z,.*\r?\nSYN-1,500000,6200000,1000,/);
 });
 

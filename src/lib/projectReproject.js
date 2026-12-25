@@ -29,7 +29,7 @@ import { stampLengths } from "./feetGrids.js"; // TASKS.csv #5352
 import { markDrawnWrong } from "./drawnWrong.js"; // TASKS.csv #5393
 import { computeMeshVolume } from "./volumetrics.js";
 import { roundVolume } from "./volumeCheck.js";
-import { blocksNow, shellAsMade } from "./shellVolume.js";
+import { blocksNow, changedSince, shellAsMade } from "./shellVolume.js";
 import { figuresOff } from "./metreUnits.js"; import { withoutFigures } from "./withoutFigures.js"; // TASKS.csv #5334
 import { arrMin, arrMax } from "./arrayStats.js";
 import { roundXY } from "./mapLayers.js";
@@ -51,7 +51,7 @@ const meshVolume = (v, indices) => {
   return r.watertight && r.volumeM3 > 0 ? r.volumeM3 : null;
 };
 function movedFigures(s, moved, dropped) {
-  const { volumeM3: shown, surfaceVolumeM3, ...rest } = s.params, volumeM3 = surfaceVolumeM3 ?? shown /* a range shell's mesh, #5725 */, kept = withoutFigures(rest);
+  const { volumeM3: shown, surfaceVolumeM3, ...rest } = s.params, volumeM3 = (changedSince(s.params) ? null : surfaceVolumeM3) ?? shown /* a range shell's mesh, #5725 */, kept = withoutFigures(rest);
   let own = null;
   if (volumeM3 > 0) {
     const was = meshVolume(s.vertices, s.indices), is = was && meshVolume(moved, s.indices);
@@ -242,6 +242,16 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
     if (fin(params.faultEvidence?.dipDir)) params.faultEvidence = { ...params.faultEvidence, dipDir: az(x, y, params.faultEvidence.dipDir) };
     if (fin(params.searchEllipsoid?.azimuth)) params.searchEllipsoid = { ...params.searchEllipsoid, azimuth: az(x, y, params.searchEllipsoid.azimuth) };
   };
+  // TASKS.csv #5757 — the blocks a range shell was drawn from (#5727) go with its model's: their size in the new unit, and their start such that the block at the
+  // shell's middle stays the model's (in a turned grid the model's blocks keep the old axes, so only one place can fit exactly)
+  const movedLattice = (p, v) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < v.length; i += 3) { if (v[i] < x0) x0 = v[i]; if (v[i] > x1) x1 = v[i]; if (v[i + 1] < y0) y0 = v[i + 1]; if (v[i + 1] > y1) y1 = v[i + 1]; }
+    const x = (x0 + x1) / 2, y = (y0 + y1) / 2, [dx, dy, dz] = p.latticeSpacingM, k = unitScale(T, x, y) || 1, o = p.latticeOriginM, out = { ...p, latticeSpacingM: [dx * k, dy * k, dz].map((v) => +v.toFixed(6)) };
+    if (!Array.isArray(o) || !fin(o[0]) || !fin(o[1])) return out;
+    const mid = (v, from, d) => from + (Math.floor((v - from) / d) + 0.5) * d, [cx, cy] = xy(mid(x, o[0], dx), mid(y, o[1], dy));
+    return { ...out, latticeOriginM: [+(cx - (dx * k) / 2).toFixed(3), +(cy - (dy * k) / 2).toFixed(3), o[2]] };
+  };
   // the points and orientations it was solved from, which a model run and the inputs export read ([x, y, z, ...]; [x, y, z, dip, dip direction])
   const movedInputs = (inputs) => ({
     ...inputs, points: inputs.points.map(([x, y, ...rest]) => [...xy(x, y), ...rest]),
@@ -272,6 +282,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
           params.extent = [Math.round(arrMin(xs)), Math.round(arrMax(xs)), Math.round(arrMin(ys)), Math.round(arrMax(ys)), e[4], e[5]];
         } else if (Array.isArray(e) && e.length === 6) params.extent = [Math.round(x0), Math.round(x1), Math.round(y0), Math.round(y1), e[4], e[5]];
         if (params.inputs?.points) params.inputs = movedInputs(params.inputs);
+        if (params.latticeSpacingM?.[0] > 0 && params.latticeSpacingM[1] > 0) params = movedLattice(params, v);
         turnBearings(params, cx, cy);
         if (params.anisotropy && fin(params.anisotropy.azimuth)) params.anisotropy = { ...params.anisotropy, azimuth: az(cx, cy, params.anisotropy.azimuth) };
         if (fin(params.fallbackDipDirection)) params.fallbackDipDirection = az(cx, cy, params.fallbackDipDirection);
@@ -327,7 +338,7 @@ export function reprojectProject(live, fromEpsg, toEpsg, opts = {}) {
       const p = live.generatedSurfaces[i].params;
       if (!(p?.cellsInRange > 0) || !shellAsMade({ params: p }, live.voxelModels)) return s;
       const k = blocksNow(p, f.voxelModels).filled / blocksNow(p, live.voxelModels).filled, all = p.cellVolumeM3 * k;
-      const own = p.blockVolumeM3 != null ? { blockVolumeM3: p.blockVolumeM3 * k, volumeM3: Math.round(p.blockVolumeM3 * k), ...(s.params.volumeM3 != null ? { surfaceVolumeM3: s.params.volumeM3 } : {}) } : {};
+      const own = p.blockVolumeM3 != null && !changedSince(p) ? { blockVolumeM3: p.blockVolumeM3 * k, volumeM3: Math.round(p.blockVolumeM3 * k), ...(s.params.volumeM3 != null ? { surfaceVolumeM3: s.params.volumeM3 } : {}) } : {};
       return { ...s, params: { ...s.params, cellVolumeM3: Math.round(all), ...own } };
     });
     count("voxel models", f.voxelModels.length);

@@ -27,10 +27,12 @@ import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5214
 import CautionFold from "./CautionFold.jsx"; // TASKS.csv #4073 — the fold says how many cautions and the worst one
 import { LAYER_META, lithoLabel, CODED_INTERVAL_KEYS } from "../lib/layers.js";
 import { saveFile } from "../lib/desktop.js";
+import { feetHolesNote, FEET_HOLES_FILE } from "../lib/metresBlock.js"; // TASKS.csv #5753
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { rememberCompositing, compositingToSave } from "../lib/lastCompositing.js"; // TASKS.csv #2224 — these settings, offered by Estimation and the grade shell
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { newCustomLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 
 const RESULT_ROW_H = 26; // TASKS.csv #222 — composited-interval count can genuinely reach the thousands (e.g. a 300m hole at 2m composites), unlike a toy dataset
 
@@ -142,7 +144,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     // TASKS.csv #3700 (5) — each field's unit and which field the value repeats: Grade statistics and X-Y list one entry a field, with its unit (they listed the value
     // and, beside it, the same element as a field 'as logged', its statistics headed 'ZN (AS LOGGED)')
     const fieldUnits = { ...Object.fromEntries(syms.map((s) => [s, elementUnits[s] || "ppm"])), ...Object.fromEntries(syms.map((s) => [`coverage_${s}`, "%"])), density: "t/m³" };
-    setCustomLayers((p) => [...p, { id: `custom_${Date.now()}`, name: p.some((c) => c.name === name) ? `${name} (${p.filter((c) => String(c.name).startsWith(name)).length + 1})` : name, rows, unit: unit, notes, fieldUnits, valueField: symbol }]);
+    setCustomLayers((p) => [...p, { id: newCustomLayerId(), name: p.some((c) => c.name === name) ? `${name} (${p.filter((c) => String(c.name).startsWith(name)).length + 1})` : name, rows, unit: unit, notes, fieldUnits, valueField: symbol }]);
     // TASKS.csv #3700 (4) — the windows the first element did not keep are in the table and not in the layer: said, with how many
     const left = results.length - rows.length;
     setKept(tr("Added the layer \"{name}\": {n} composites. Colour it in the layer's style; Estimation, Grade shell, Geochem X-Y and Statistics can read it.", { name, n: rows.length.toLocaleString() })
@@ -150,6 +152,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
   };
 
   const exportCSV = () => {
+    const note = feetHolesNote([...(collars || []), ...(survey || [])], project); // #5753
     const base = compositeRows(results, { symbol, unit, traces: tracesByHole, domainColumn: domainKey ? domainMeta.label : null, domainLabel }); // #1083 — in lib, tested
     const rows = compositeSetCsvRows(results, syms, elementUnits, { base, sig6 }); // #3567 — every element, its coverage, the density
     // TASKS.csv #404 — the parameters behind these composites, at the top of the file.
@@ -168,8 +171,9 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
       "Overlapping assays: each metre counted once; where overlapping results disagree they are averaged and the metres reported in conflict_m",
       ASSAY_READING_RULES,
       `Composites: ${results.length}`,
+      note && FEET_HOLES_FILE, // #5753: a file's # block is English; the screen's sentence is the translated one
     ] });
-    saveFile({ suggestedName: `composites_${symbol}_${length}m.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(rows), stamp) /* TASKS.csv #3614 — the # lines only when asked */ });
+    saveFile({ suggestedName: `composites_${symbol}_${length}m.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(rows), stamp) /* TASKS.csv #3614 — the # lines only when asked */, note });
   };
 
   // TASKS.csv #4073 — the dialog as steps on the shared StepDialog (Data, Rules, Result): what to composite, how, then the composites in a table with Export as the one gold primary.

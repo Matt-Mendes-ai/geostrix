@@ -11,7 +11,7 @@ const impl = rd("../src/modules/viewer/importPipelineImpl.js"), hook = rd("../sr
 test("every way a queued file can go is logged", () => {
   assert.match(impl, /if \(meta\?\.layerOptions\) \{ logQueue\(fileShown\(file\), "asked"\);/);
   assert.match(impl, /if \(err \|\| !data \|\| !data\.length\) \{ logQueue\(fileShown\(file\), "unread"\);/);
-  assert.match(impl, /if \(isMapGeometry\(meta\)\) \{ logQueue\(fileShown\(file\), "map"\);/);
+  assert.match(impl, /if \(isMapGeometry\(meta\)(?: && queue\.as !== "custom")?\) \{ logQueue\(fileShown\(file\), "map"\);/); // queue.as: #5759
   assert.match(impl, /logQueue\(fileShown\(file\), "geochem"\); \/\/ #3071/);
   assert.match(impl, /askCrsForCollars\(modalData\)\.then\(\(\) => new Promise\(\(r\) => setTimeout\(r, 0\)\) \/\* #3544 \(C1\)[^\n]*\*\/\)\.then\(async \(\) => \{\n(?:\s*if \(queue\.gone[^\n]*\n)?\s*if \(unitPlanOf\(modalData\)\.mode === "ask"\)[^\n]*\n\s*logQueue\(fileShown\(file\), "imported"\);/);
   assert.match(impl, /logQueue\(fileShown\(file\), "asked"\); \/\/ #3071 — the dialog's Import or Cancel says which\n\s*setImportModal\(/);

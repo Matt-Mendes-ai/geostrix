@@ -1,5 +1,7 @@
 import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // Suspense: TASKS.csv #1425
+import RastersTerrainSection from "./viewer/RastersTerrainSection.jsx"; // TASKS.csv #5706
+import SurveyScale from "../components/SurveyScale.jsx";
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3286 (3)
 import { ensureProjectCrs, ensureExportCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615; export: #1021
@@ -189,6 +191,7 @@ import { fig, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUni
 import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../components/MetresOnly.jsx";
+import { newCustomLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths
 const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage"))); // TASKS.csv #1052 — loaded when opened
 
@@ -261,6 +264,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const geoBtn = (id) => ({ active: geoPane === id, onClick: () => setGeoPane(id) });
   // TASKS.csv #3400 — the method a Surveys button opened the point importer with ("mag" | "grav" | "rad" | "tem" | null: Other point data)
   const [methodHint, setMethodHint] = useKeptState(keptScope, "geophysics.methodHint", null);
+  const [addOpen, setAddOpen] = useState(false); // #5706: with that survey in, one "Add survey" opens the import choices
+  useEffect(() => setAddOpen(false), [methodHint, geoPane]);
   const methodBtn = (h) => ({ active: geoPane === "points" && methodHint === h, onClick: () => { setMethodHint(h); setGeoPane("points"); } });
   const [mtDrop, setMtDrop] = useState(null); // TASKS.csv #1989 — .edi files dropped on the tab, for the MT pane
   const [bhemDrop, setBhemDrop] = useState(null); // TASKS.csv #4064 — downhole EM files dropped on the tab, for the Borehole EM pane
@@ -269,7 +274,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const [profFor, setProfFor] = useState(null); // TASKS.csv #4252 — the survey whose line profile is open
   const [gravFor, setGravFor] = useState(null); // TASKS.csv #1985 — the survey whose gravity-reduction box is open
   const {
-    layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, project, surfaceSamples, viewerUiState /* #5298 */, // #845 — the terrain picker over a samples-only project
+    layers, replaceLayer, goToModule, collars, rasters, addRaster, updateRaster /* #1764 */, removeRaster, project, surfaceSamples, viewerUiState /* #5298 */, // #845 — the terrain picker over a samples-only project
     terrain, addTerrain, updateTerrain, removeTerrain,
     geophysPtsStops, setGeophysPtsStops, geophysPtsColorMode, setGeophysPtsColorMode,
     geophysPtsMin, setGeophysPtsMin, geophysPtsMax, setGeophysPtsMax,
@@ -324,7 +329,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const prevLayer = (customLayers || []).find((l) => l.sourceModel === model.id && /^On holes: /.test(String(l.name))) || (customLayers || []).find((l) => l.sourceModel != null && String(l.name) === `On holes: ${model.name}`);
     // TASKS.csv #3813 (Matt's decision, 2026-11-21) — the layer starts on the model's own scale: log when its colours are log-spaced, else linear (switchable in the layer's Style)
     const scale = discrete ? undefined : stopsAreLogSpaced(model.stops) ? "log" : "linear";
-    const id = prevLayer?.id || `custom_${Date.now()}`;
+    const id = prevLayer?.id || newCustomLayerId();
     setCustomLayers((p) => (p.some((l) => l.id === id) ? p.map((l) => (l.id === id ? { ...l, rev: (l.rev || 0) + 1 /* #5709 — the 3D view takes the new rows */, name: `On holes: ${model.name}`, rows: out, sourceModel: model.id, unit: model.property || model.unitLabel || null, defaultRampScale: scale } : l)) : [...p, { id, name: `On holes: ${model.name}`, rows: out, sourceModel: model.id, unit: model.property || model.unitLabel || null, defaultRampScale: scale }]));
     const said = { name: model.name, routes: onHolesRoutes(assays, layers), rows: rows.length.toLocaleString(), holes };
     setVoxelError({ info: true, text: (prevLayer ? tr("Updated \"On holes: {name}\" (same layer, style kept): {rows} cell crossing(s) along {holes} hole(s).{routes}", said) : tr("Added \"On holes: {name}\" — the model's value in {rows} cell crossing(s) along {holes} hole(s). Open a hole's strip log to compare it with the logs.{routes}", said)) + " " + tr("({s} s)", { s: secs < 10 ? secs.toFixed(1) : Math.round(secs) }) });
@@ -534,7 +539,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const secs = (performance.now() - t0) / 1000;
     if (!res.rows.length) { setError(tr("No drillhole passes within {d} m of a point of \"{key}\". A larger distance reaches farther, and the values are then less local.", { d: maxDist, key })); return; }
     const name = uniqueName(`On holes: ${key}`, (customLayers || []).map((l) => l.name));
-    setCustomLayers((p) => [...p, { id: `custom_${Date.now()}`, name, rows: res.rows, sourceSurvey: key, unit: geophysSurveys?.[key]?.units || null }]);
+    setCustomLayers((p) => [...p, { id: newCustomLayerId(), name, rows: res.rows, sourceSurvey: key, unit: geophysSurveys?.[key]?.units || null }]);
     const args = { name, holes: res.holes.toLocaleString(), rows: res.rows.length.toLocaleString(), d: maxDist, s: step };
     setError({ info: true, text: (mode === "idw"
       ? tr("Added \"{name}\": inverse-distance mean of points within {d} m, every {s} m down {holes} hole(s) ({rows} intervals). Downhole logs and strip logs can show it.", args)
@@ -2547,13 +2552,14 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           style={{ display: "none" }}
           onChange={(e) => { const f = e.target.files[0]; pickNow.current = {}; importFile(f); e.target.value = ""; }}
         />
-        {geoPane === "points" && (<>
+        {geoPane === "points" && (() => { const methodLoaded = !!methodHint && (rasters || []).some((r) => r.surveyMethod === methodHint); return (<>
         {/* TASKS.csv #3400 — the pane opened by a method button says so, with that method's help page */}
         {methodHint === "mag" ? <TaskPaneHeader title="Magnetic survey (CSV / XYZ)" icon={RMagnet} tone="data" />
           : methodHint === "grav" ? <TaskPaneHeader title="Gravity survey (CSV / XYZ)" icon={RWeight} tone="data" />
             : methodHint === "rad" ? <TaskPaneHeader title="Radiometric survey (CSV / XYZ)" icon={RRadiation} tone="data" />
               : <TaskPaneHeader title="Point survey (CSV / XYZ)" icon={RRadar} tone="data" />}
-        {methodHint && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
+        <RastersTerrainSection bare rasters={methodHint ? (rasters || []).filter((r) => r.surveyMethod === methodHint) : []} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} under={(r) => <SurveyScale raster={r} />} />{/* #5706: the raster card's own row and controls */}
+        {methodHint && !(rasters || []).some((r) => r.surveyMethod === methodHint) /* #5706: said until that survey is in */ && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
           {methodHint === "mag" ? tr("Imported as magnetics (total field), or the product its columns name.")
             : methodHint === "grav" ? tr("Imported as gravity (Bouguer anomaly), or the product its column names.")
               : methodHint === "rad" ? tr("Imported as radiometrics: each K, eTh, eU or total-count column its own survey.")
@@ -2581,7 +2587,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         })()}
           </> : null}
           steps={[
-            { key: "survey", label: tr("Survey"), question: tr("Which survey?"), body: (<>
+            { key: "survey", label: tr("Survey"), question: methodLoaded && !addOpen ? undefined : tr("Which survey?"), body: (<>
+        {methodLoaded && !addOpen ? <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center" }} data-add-survey="" /* gs-primary-alt: the survey step shows this, the Grid step its own */ onClick={() => setAddOpen(true)}>
+          <Upload size={14} />{" "}{tr("Add survey")}</button> : <>
         {/* TASKS.csv #120 — optional source EPSG, shared by the CSV and .xyz importers below. Left
             blank, x/y is assumed to already be in the project's EPSG (unchanged behavior). */}
         <SourceCrsField
@@ -2598,6 +2606,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             picker rather than a name-guessed single button — see importXYZFile/confirmImportXYZ. */}
         <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => xyzInput.current.click()}>
           <MapPin size={14} />{" "}{tr("Import survey .xyz (one or many)…")}</button>
+        </>}
         <input
           ref={xyzInput}
           type="file"
@@ -2610,7 +2619,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         {surveyList.length > 0 && (
           <div style={{ marginTop: 10 }}>
             <div className="ge-section-label" style={{ marginBottom: 6 }}>{tr("Surveys loaded")}</div>
-            {inMethodPane && !paneSurveys.length && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 6 }}>{methodHint === "mag" ? tr("No magnetic survey yet: import one above.") : methodHint === "grav" ? tr("No gravity survey yet: import one above.") : tr("No radiometric survey yet: import one above.")}</div>}{/* TASKS.csv #3814 */}
+            {inMethodPane && !paneSurveys.length && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", marginBottom: 6 }}>{methodHint === "mag" ? tr("No magnetic survey yet.") : methodHint === "grav" ? tr("No gravity survey yet.") : tr("No radiometric survey yet.")}</div>}{/* TASKS.csv #3814 */}
             {paneSurveys.map((sv) => {
               const meta = geophysSurveys[sv.key] || {}, noValue = !!meta.positionsOnly; // noValue: TASKS.csv #3511 — no method, units, equivalent sources or gravity reduction for a survey with no measured value
               return (
@@ -3050,7 +3059,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             points above (and the terrain below); results land in Voxel / block models.
             TASKS.csv #457 — moved up here, directly under the survey it works on: below Boundaries, as a
             collapsed grey caption, the user could not find it at all. */}
-        </>)}
+        </>); })()}
         {geoPane === "inversion" && (<>
         <TaskPaneHeader title="Mag / gravity inversion (SimPEG)" icon={RMagnet} tone="model" />
         <InversionPanel numInput={numInput} inPane resultSlot={resultSlot} />

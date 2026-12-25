@@ -29,7 +29,7 @@ test("#3813 the notice names the route this project can use; a repeat evaluation
   assert.match(onHolesRoutes([{}], { sg: [{}] }), /Downhole logs against a log, Geochem › X–Y scatter against an assay/);
   assert.equal(onHolesRoutes([], {}), ""); assert.equal(onHolesRoutes(null, null), "");
   assert.match(gm, /const prevLayer = \(customLayers \|\| \[\]\)\.find\(\(l\) => l\.sourceModel === model\.id && \/\^On holes: \/\.test\(String\(l\.name\)\)\) \|\| \(customLayers \|\| \[\]\)\.find\(\(l\) => l\.sourceModel != null && String\(l\.name\) === `On holes: \$\{model\.name\}`\);/); // #3813: or by its name
-  assert.match(gm, /const id = prevLayer\?\.id \|\| `custom_\$\{Date\.now\(\)\}`;/);
+  assert.match(gm, /const id = prevLayer\?\.id \|\| newCustomLayerId\(\);/);
   assert.match(gm, /const said = \{ name: model\.name, routes: onHolesRoutes\(assays, layers\)/);
   assert.match(gm, /prevLayer \? tr\("Updated \\"On holes: \{name\}\\" \(same layer, style kept\)/);
   hasKeys(["Cross-plots: Downhole logs against a log, Geochem › X–Y scatter against an assay.", "For a cross-plot against a log, use Downhole logs.",
@@ -42,7 +42,7 @@ test("#3814 a method's pane lists that method's surveys; the others are named ap
   assert.match(gm, /const ofPane = \(sv\) => SURVEY_METHODS\[geophysSurveys\[sv\.key\]\?\.method\]\?\.group === methodHint;/);
   assert.match(gm, /\{paneSurveys\.map\(\(sv\) => \{/);
   assert.match(gm, /tr\("Other surveys in the project \(\{n\}\)", \{ n: otherSurveys\.length \}\)/);
-  hasKeys(["No magnetic survey yet: import one above.", "No gravity survey yet: import one above.", "No radiometric survey yet: import one above.", "Other surveys in the project ({n})", "Their method, rename and export are under Point survey."]);
+  hasKeys(["No magnetic survey yet.", "No gravity survey yet.", "No radiometric survey yet.", "Other surveys in the project ({n})", "Their method, rename and export are under Point survey."]);
 });
 
 test("#3815 (4) one survey loaded: its key carries the survey's name", () => {

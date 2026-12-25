@@ -1,11 +1,11 @@
 // TASKS.csv #1148 — a project in latitude / longitude: x and y are degrees, elevations metres, so terrain draws as spikes and
 // distances and volumes mean nothing (Matt: SRTM for Australia, EPSG:4326). Says so and moves everything to the metric CRS for
 // the place in one click (the store's whole-project move, as Cartography does it). Lazy: only a project in degrees loads it.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import { inFeet } from "../lib/metreUnits.js"; import { FEET_DEPTHS } from "../lib/withoutFigures.js"; // TASKS.csv #5334
 import { EXPORT_RESULT_EVENT } from "../lib/desktop.js";
-import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393 — the one copy of the feet sentence
+import { bannerMoves, figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393 — the one copy of the feet sentence
 import { degreesCentre, footCentre, crsCandidatesAt } from "../lib/projectCrs.js";
 import { crsName, isGeographicCrs } from "../lib/reproject.js";
 import { requestProjectCrs } from "../lib/projectCrsRequest.js";
@@ -23,6 +23,7 @@ export default function DegreesProjectBanner() {
     const c = !degrees ? footCentre({ collars, surfaceSamples, terrain, mapLayers }, project.epsg) : degreesCentre({ collars, surfaceSamples, terrain, mapLayers });
     return c ? crsCandidatesAt(c.lon, c.lat)[0] || null : null;
   }, [collars, surfaceSamples, terrain, mapLayers, degrees, project.epsg]);
+  useEffect(() => { bannerMoves(!!target); return () => bannerMoves(true); }, [target]); // #5774 — a refused export names the button that is here
   const move = async () => {
     if (!await confirmDestructive(tr("Move every loaded object from {v} to {v2}?", { v: crsName(project.epsg) || `EPSG:${project.epsg}`, v2: target.name }), { recover: tr("Undo history is cleared.") + (feet ? ` ${tr(FEET_DEPTHS)}` : "") })) return;
     setBusy(true); setErr(null);

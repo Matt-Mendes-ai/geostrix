@@ -55,5 +55,6 @@ test("the panel keeps a singular tie's control points in the form and says it is
   assert.match(panel, /singularTieOf\(project\)/);
   assert.match(panel, /useState\(stored\?\.controlText \|\| ""\)/);
   assert.match(src("lib/store.jsx"), /tieSingular: !!singularTieOf\(data\.project\)/);
-  assert.match(src("App.jsx"), /res\?\.tieSingular/);
+  assert.match(src("App.jsx"), /openNotes\(res\)/); // TASKS.csv #5763: called for every file opened, and it reads res.tieSingular
+  assert.match(src("lib/SaveRecoveredText.js"), /res\.tieSingular/);
 });

@@ -45,7 +45,7 @@ export const shortName = (s, max = 60) => (s.length > max ? `${s.slice(0, max - 
 export const safeFileName = (s, fallback = "grid") => shortName(String(s || fallback).replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "")) || fallback;
 
 // TASKS.csv #4643 / #4644 — a project save passes `project` (the previous version is kept whatever its name) and `avoid` (other tabs' files)
-export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false }) {
+export async function saveFile({ suggestedName, filters, content, encoding, quiet = false, project, avoid, threeD = false, note = null /* #5753: a sentence that stays on screen once the file is saved */ }) {
   // TASKS.csv #5393 — one rule for every 3D file: in a project not in metres it would set feet (or degrees) beside metres. Every writer of
   // anything but a table, a picture, a settings file or the project itself says threeD true or false (test/threeDExports5393.test.mjs)
   const no = threeD ? metresBlock() : null;
@@ -65,6 +65,7 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
     res = res || { ok: false };
     // quiet: true = the caller reports the result; "success" = it reports success, the toast still shows a failure
     if ((res.ok && !quiet) || (res.error && quiet !== true)) announce({ ok: !!res.ok, filePath: res.filePath || null, error: res.error || null, name: suggestedName });
+    if (res.ok && note) announce({ ok: true, name: suggestedName, message: note, sticky: true }); // #5753
     return res;
   }
   // browser fallback: anchor download
@@ -76,6 +77,7 @@ export async function saveFile({ suggestedName, filters, content, encoding, quie
   const a = document.createElement("a");
   a.href = url; a.download = suggestedName; a.click();
   URL.revokeObjectURL(url);
+  if (note) announce({ ok: true, name: suggestedName, message: note, sticky: true }); // #5753
   return { ok: true, fallback: true };
 }
 
@@ -211,6 +213,7 @@ export async function autosaveClear() {
 // TASKS.csv #914 — a project file Windows opened GeoStrix with (Explorer double-click), and a signal when another one
 // arrives while GeoStrix is running
 export async function takeLaunchFile() { return d?.takeLaunchFile ? d.takeLaunchFile() : { ok: false }; }
+export async function readProjectBackup(filePath) { return d?.readProjectBackup ? d.readProjectBackup(filePath) : { ok: false }; } // TASKS.csv #5763
 export function onLaunchFile(cb) { return d?.onLaunchFile ? d.onLaunchFile(cb) : () => {}; }
 
 export function onMenu(cb) {

@@ -9,6 +9,7 @@ import { rectilinearGrid } from "./voxelFaces.js";
 import { marchingCubes } from "./marchingCubes.js";
 import { median } from "./arrayStats.js"; // TASKS.csv #1114
 import { blockVolume } from "./blockVolume.js";
+import { blocksOnce } from "./repeatedBlocks.js"; // TASKS.csv #5761
 import { oneHoleBlock } from "./modelSupport.js"; // TASKS.csv #4297 (10) — one hole by the rule the planned-hole check uses
 
 // #5676 — one axis of the lattice: each interval of `edges` (sorted boundaries) in as many equal parts as the typical size d goes into it, at least one
@@ -94,10 +95,10 @@ function keptBlocks(cells, G, parts, from, [nx, ny], coarsened, B, inside) {
 // origin: the lattice's lower corner (a block face on each axis; #5727), coarsened, bodies (how many separate bodies the range has), keptShare (the kept body's share of the inside nodes), keptCells and
 // keptVolumeM3 (that body's own blocks and their volume, #5725), support
 // ({ cellsEstimated, singleHoleCells?, supportCounts? } of the cells in the range when the model's cells record them, else null; #2096) } | null
-// (not a rectilinear model, or nothing in the range)
-export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly = false } = {}, { maxNodes = 1.5e6 } = {}) {
-  const cells = model?.cells || [];
-  const G = rectilinearGrid(cells);
+// (not a rectilinear model, a block listed twice with different values (#5761), or nothing in the range). blocksOnly (#5756): only the blocks it holds, no surface drawn
+export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly = false } = {}, { maxNodes = 1.5e6, blocksOnly = false } = {}) {
+  const { cells, differ } = blocksOnce(model?.cells); // #5761: a repeated block is one block, as in Grade-tonnage
+  const G = differ ? null : rectilinearGrid(cells);
   if (!G) return null;
   const L = Number.isFinite(lo) ? lo : -Infinity, H = Number.isFinite(hi) ? hi : Infinity;
   const inside = (v) => Number.isFinite(v) && v >= L && v <= H;
@@ -158,14 +159,15 @@ export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly =
   }
   const B = latticeBodies(field, nx, ny, nz);
   const insideNodes = B.sizes.reduce((a, v) => a + v, 0);
-  let keptShare = 1, keptCells = cellsInside, keptVolumeM3 = cellVolumeM3;
+  let own = null, keptShare = 1, keptCells = cellsInside, keptVolumeM3 = cellVolumeM3;
   if (largestOnly && B.sizes.length > 1) {
     for (let p = 0; p < field.length; p++) if (B.label[p] >= 0 && B.label[p] !== B.largest) field[p] = -Math.max(Math.abs(field[p]), 1e-9);
     keptShare = B.sizes[B.largest] / insideNodes;
     // TASKS.csv #5725 — its own blocks, not that share of them all
     const mine = keptBlocks(cells, G, parts, from, n, coarsened, B, inside);
-    keptCells = mine.length; keptVolumeM3 = mine.reduce((v, t) => v + blockVolume(cells[t]), 0);
+    own = mine; keptCells = mine.length; keptVolumeM3 = mine.reduce((v, t) => v + blockVolume(cells[t]), 0);
   }
+  if (blocksOnly) return own ? own.map((t) => cells[t]) : cells.filter((c) => inside(c.value));
   const mc = marchingCubes(field, nx, ny, nz, 0, { noData: "outside" }); // in nodes: placed below
   if (!mc.faces.length) return null;
   // node i is the middle of part i, i + 0.5 its upper face

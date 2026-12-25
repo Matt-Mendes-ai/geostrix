@@ -5,6 +5,7 @@ import { toExportCsv, crsCell } from "../lib/tabular.js"; // TASKS.csv #444; crs
 import { boundaryInterceptRows } from "../lib/tableExports.js"; // TASKS.csv #1083
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #1053 — the project CRS for the CSV
 import { saveFile } from "../lib/desktop.js";
+import { feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5753
 import { backdropProps } from "../lib/modalStyles.js";
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -42,7 +43,7 @@ export default function BoundaryInterceptsModal({ intercepts: interceptsProp = n
   const handlers = useRef(null);
   handlers.current = { onToggle, onToggleSoft, onToggleInSet }; // the memoized rows call the latest handlers
   const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
-  const { project } = useStore(); // #1053
+  const { project, collars, survey } = useStore(); // #1053; collars, survey: #5753
   const [layerFilter, setLayerFilter] = useState("all");
   const [unitFilter, setUnitFilter] = useState("all");
   const [holeFilter, setHoleFilter] = useState("");
@@ -101,7 +102,7 @@ export default function BoundaryInterceptsModal({ intercepts: interceptsProp = n
   // every column after it. Now quoted properly (toCsv) and saved through the normal Save dialog.
   const exportCsv = () => {
     const rows = boundaryInterceptRows(intercepts, { crs: crsCell(project) /* #1053 — the CRS of x / y, as a column (#1064) */, excluded: excludedSet, soft: softSet }); // #1083 — rows in lib, tested
-    saveFile({ suggestedName: "boundary_intercepts.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows) });
+    saveFile({ suggestedName: "boundary_intercepts.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(rows), note: feetHolesNote([...(collars || []), ...(survey || [])], project) /* #5753 */ });
   };
 
   // TASKS.csv #4073 (Matt: "similar for all pop up windows"; "too wordy … cut, don't just cap") — a StepDialog of ONE step (a table to review, not a

@@ -21,7 +21,7 @@ import { idwColourFields } from "./idwColour.js"; // TASKS.csv #2845; #3159: not
 import { makeSurveyColorer, surveyKey, SURVEY_METHODS } from "./geophysSurveys.js"; // TASKS.csv #2878; surveyKey: #3447; SURVEY_METHODS: #4280 (a grid's method names its colour bar)
 import { airDilutedFloor, voxelStretch } from "./voxelStretch.js"; // TASKS.csv #1872; voxelStretch: #3765
 import { fmtSig3 } from "./numberFormat.js"; // TASKS.csv #3382
-import { fieldColourer } from "./fieldColours.js"; // TASKS.csv #3553
+import { fieldColourer, fieldValueOf } from "./fieldColours.js"; // TASKS.csv #3553
 import { breakLabels } from "./classBreaks.js"; // TASKS.csv #4846
 import { plainLith } from "./lithText.js"; // TASKS.csv #3936: a Macrostrat unit's lithology block in words
 
@@ -58,6 +58,10 @@ export const LEGEND_CATEGORY_KEYS = ["litho", "alt", "vein", "breccia", "weath" 
 // TASKS.csv #3382 — and everything else at three significant figures with thousands separators, as the drill plan's key ('460.0-6590 ppm'
 // read '460 – 6,590 ppm' there): lib/numberFormat fmtSig3
 export const fmtLegendValue = (v) => fmtSig3(v);
+
+// TASKS.csv #5778 — a layer's styles for a sheet's key: a Mineralization layer coloured by one of its numbers was keyed by its codes, in colours the sheet did not show.
+// What it is coloured by only; the width's and the bars' keys are the 3D view's.
+export const colourByOnly = (styles) => Object.fromEntries(Object.entries(styles || {}).filter(([, s]) => s?.colourBy).map(([k, s]) => [k, { ...s, widthBy: null, bars: null }]));
 
 // keys: the categorical layer keys, in order. hidden[key]: a Set or array of hidden values. singleColor[key]: a one-
 // colour layer style (#635). labelFor / colorFor(key, value): with the user's overrides applied.
@@ -387,21 +391,25 @@ export const legendGroupCount = (items) => (items || []).filter((it) => it?.[2]?
 // which the section ribbons and the Layout legend match by
 const layerLegendLabel = (key) => LAYER_META[key]?.label || key;
 const layerUnit = (key) => (LAYER_META[key]?.unit ? { unit: LAYER_META[key].unit } : {});
-export function numericLayerLegendGroups({ keys = ["geotech", "recovery", "sg", "magsusc"], layers = {}, layerVisible = {}, isRowVisible = () => true, colorOf, symbology = {}, clips = {}, fieldColours = true }) { // clips: #1699
+export function numericLayerLegendGroups({ keys = ["geotech", "recovery", "sg", "magsusc"], layers = {}, layerVisible = {}, isRowVisible = () => true, colorOf, symbology = {}, clips = {}, fieldColours = true, colourLayers = layers }) { // clips: #1699; colourLayers: #5778 — the whole layers, where `layers` holds only the frame's holes
   const out = [];
   for (const key of keys) {
     if (!layerVisible[key] || !(layers[key] || []).length || !colorOf) continue;
     // TASKS.csv #3553 — coloured by a kept text column (the density's method): its shown values, with their colours and counts, as the 3D view
     // draws them (fieldColours: false where the drawing colours by the value: the section ribbons)
-    const fc = fieldColours && symbology?.[key]?.byField?.field ? fieldColourer(symbology[key], layers[key]) : null;
+    const fc = fieldColours && symbology?.[key]?.byField?.field ? fieldColourer(symbology[key], colourLayers[key] || layers[key]) : null;
     if (fc) {
+      if (colourLayers !== layers) { // #5778 — the colours go by the whole layer's counts, the rows listed and their counts by the frame
+        const n = new Map(); for (const r of layers[key]) { const v = fieldValueOf(r, fc.field); n.set(v, (n.get(v) || 0) + 1); }
+        fc.values = fc.values.filter((v) => n.has(v.value)).map((v) => ({ ...v, n: n.get(v.value) }));
+      }
       out.push({ key: `numeric_${key}`, label: layerLegendLabel(key), ...layerUnit(key), byField: true /* #3704 */, items: fc.values.filter((v) => !v.hidden).map((v) => [`${fc.field}: ${v.value || "(blank)"} (${v.n.toLocaleString("en-US")})`, v.colour]) });
       continue;
     }
     let lo = 0, hi = 100;
     if (key !== "geotech" && key !== "recovery") {
       lo = Infinity; hi = -Infinity;
-      for (const r of layers[key]) { const v = r.value; if (typeof v === "number" && Number.isFinite(v) && isRowVisible(key, r)) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+      for (const r of (symbology?.[key]?.stops?.length ? layers : colourLayers)[key] || layers[key]) { /* #5778: a ramp by the layer's range is the whole layer's */ const v = r.value; if (typeof v === "number" && Number.isFinite(v) && isRowVisible(key, r)) { if (v < lo) lo = v; if (v > hi) hi = v; } }
       if (!(hi > lo)) continue;
     }
     const fmt = (v) => String(+Number(v).toPrecision(3));

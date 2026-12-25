@@ -1,11 +1,8 @@
 // TASKS.csv #5677 — a mineral table's readings averaged over lengths of core. The number is the share of the READINGS, those that name no mineral
 // counted, so the minerals, Other minerals and No mineral of a length add up to 100. It is not the per cent of a mineral in the rock. Pure.
-export const UNIT = " (% of readings)", OTHER = "Other minerals", NO_MINERAL = "No mineral", LAYER = "Mineral log: "; // LAYER: how a layer's name starts (project data: English)
-export const fieldFor = (name) => name + UNIT;
-export const nameOfField = (f) => String(f).slice(0, -UNIT.length);
-// the averaged fields of a layer's rows, as the file listed them (Other minerals and No mineral last); [] when the layer is no mineral log
-export const mineralFields = (row) => Object.keys(row || {}).filter((k) => k.endsWith(UNIT));
-export const isMineralLog = (row) => mineralFields(row).includes(fieldFor(NO_MINERAL));
+import { newCustomLayerId } from "../customLayerId.js"; // TASKS.csv #5777
+import { fieldFor, OTHER, NO_MINERAL } from "./names.js";
+export { UNIT, OTHER, NO_MINERAL, LAYER, fieldFor, nameOfField, mineralFields, isMineralLog } from "./names.js"; // #5775
 const MIN_DOMINANT = 0.05;
 const FT = 0.3048;
 
@@ -69,7 +66,7 @@ export function averageReadings(t, { holeId = "", kept, length = 1, assays = [],
 
 // the custom layers with these rows in: a new layer, or the holes' rows of an existing one replaced: it keeps its id
 // (its colours, and the strip logs that show it) and counts its rev up, which has the 3D View take the new rows (viewer/customLayerSync.js).
-export function withMineralLog(layers, { rows, name, into = null, id = `minlog_${Date.now().toString(36)}` }) {
+export function withMineralLog(layers, { rows, name, into = null, id = newCustomLayerId("minlog_") }) {
   const list = layers || [], old = into ? list.find((l) => l.id === into) : null, holes = new Set(rows.map((r) => r.hole_id));
   const layer = old ? { ...old, rows: [...(old.rows || []).filter((r) => !holes.has(r.hole_id)), ...rows], rev: (old.rev || 0) + 1 } : { id, name, rows };
   return old ? list.map((l) => (l === old ? layer : l)) : [...list, layer];

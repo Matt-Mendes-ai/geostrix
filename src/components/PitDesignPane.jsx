@@ -16,6 +16,7 @@ import { confirmDestructive } from "../lib/confirmDestructive.js"; // #1498
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a design lands only in the project it was run for
+import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
 import { runPitDesignAsync } from "../lib/pitDesignClient.js";
 import { benchStringRows, benchStringFeatures, benchTableRows, predictDesignCell, benchHeightThatDraws, MAX_DESIGN_CELLS, designDepth /* #3316 */ } from "../lib/pitDesign.js";
 import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #3316
@@ -31,8 +32,8 @@ import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency } from "../lib/currency.js"; // TASKS.csv #3797 (b) - the project currency
 import { weatheredBasePoints } from "../lib/weatheredZone.js"; // TASKS.csv #2671 — the shell's weathered zone, rebuilt from the log
 import { holeTraces } from "../lib/evidenceSources.js"; // TASKS.csv #2671
-import { modelWithCodeDensity } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
-import { densityUsedText } from "./densityUsedText.js"; // TASKS.csv #2647
+import { modelWithCodeDensity, densitySource } from "../lib/densityByCode.js"; // TASKS.csv #2647 — the shell's per-code densities
+import { PitDensity } from "./PitShellDensity.js"; // TASKS.csv #2647, #5768
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
@@ -123,6 +124,8 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
   const alsoPrices = alsoPairs.map(({ g }) => g.pricing || null); // TASKS.csv #3311 — a priced other grade is priced in the design's ore decision too
   const alsoLabels = alsoPairs.map(({ g }) => { const l = g.label || g.blockModel, u = g.unit ? gradeUnitText(g.unit, g.element || l) : ""; return u ? `${l} (${u})` : l; }); // #3328 (3) — the bench table's columns with their unit
   const run = async () => {
+    const twice = rowsDiffer(model, byModel, ...alsoPairs.map((a) => a.m));
+    if (twice) { setMsg(twice); return; }
     const positions = worldPositionsOf?.(pit.id);
     if (!positions) { setMsg(tr("The pit's mesh is not in the view: show it and try again.")); return; }
     const inputs = { benchH: v("benchH"), berm: v("berm"), batterDeg: v("batterDeg"), datum: f.datum === "" ? 0 : Number(f.datum) || 0, ...(sectorsIn ? { sectors: sectorsIn } : {}), ...(rampIn ? { ramp: rampIn } : {}), ...(upperIn ? { upper: upperIn } : {}) /* #2730 */ }; // sectors: #1952; ramp: #1948
@@ -153,7 +156,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
           sectorsUsed: r.sectorsUsed || null /* #1952 */, ramp: r.ramp ? { ...r.ramp, rockT: Math.round(r.ramp.rockT) } : null /* #1948 */,
           caution: "geometric design on a conceptual shell (with the ramp and the sector slopes as entered): no dilution or scheduling; not a Mineral Reserve or Resource", generatedAt: new Date().toISOString() }, // TASKS.csv #1971: the ramp and sectors exist; the always-null metalFactor removed
       });
-      kept = { ...r, alsoLabels /* #3084 */, densityUsed: coded.used ? { layer: pit.params?.inputs?.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, inputs, seconds, designId, pitName: pit.name, unit, shell: pit.params || {}, modelMissing: !model, areaName: area?.name || null };
+      kept = { ...r, alsoLabels /* #3084 */, densityUsed: coded.used ? { layer: pit.params?.inputs?.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, densityFrom: densitySource(coded, pit.params?.inputs?.density) /* #5768 */, inputs, seconds, designId, pitName: pit.name, unit, shell: pit.params || {}, modelMissing: !model, areaName: area?.name || null };
       setRes(kept);
     } catch (e) {
       setMsg(e.message === "no-floors" ? tr("No mined column was found under the ground: the shell may sit above the terrain loaded now.")
@@ -273,6 +276,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
             <button onClick={exportBenchesCsv} className="gs-btn gs-btn--block" style={{ width: "auto", flex: 1, marginBottom: 0 }}><Download size={13} /> {tr("Benches CSV")}</button>
           </div>
           <div style={{ ...note, marginTop: 4 }}>{tr("A geometric design on a conceptual shell, at your bench, berm and face angle. It is not a Mineral Reserve or Resource.")}</div>
+          <PitDensity res={res} style={note} />{/* #5768 */}
             <MoreFold summary={tr("Details")} data-fine-tune="design-details">
           {res.ramp && line(tr("Ramp"), tr("{L} m at {g} %, {w} m wide, over {n} bench(es)", { L: Math.round(res.ramp.lengthM).toLocaleString(), g: res.ramp.gradientPct, w: res.ramp.widthM, n: res.ramp.benches }))}{/* #1948 */}
           {res.ramp && line(tr("Rock under the road"), `${big(res.ramp.rockT)} t`)}
@@ -283,7 +287,7 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
           {res.columnsInArea > 0 && <div style={note}>{tr("Designed inside \"{name}\": {n} of the shell's columns.", { name: res.areaName || "?", n: res.columnsInArea })}</div>}{/* #1916 */}
           {res.partsDropped > 0 && <div style={note}>{tr("The largest of the shell's separate pits was designed; {k} left out.", { k: res.partsDropped })}</div>}{/* #1899 */}
           {Number(res.shell?.gridCellM?.[0]) > Number(res.inputs?.benchH) && <div style={note}>{tr("The shell's walls are {d} m block steps, wider than a {h} m bench: the shell's waste understates what the benched walls take out.", { d: res.shell.gridCellM[0], h: res.inputs.benchH })}</div>}{/* #1899 */}
-          {res.densityUsed && <div style={note}>{densityUsedText(res.densityUsed)}</div>}{/* #2647 */}
+          <PitDensity res={res} style={note} inDetails />{/* #2647, #5768 */}
           {res.totals?.weatheredT > 0 && line(tr("Of the rock, weathered"), tr("{t} t at {d} t/m³", { t: big(res.totals.weatheredT), d: res.totals.weatheredDensity }))}{/* #2671 — as the Pit shell (#2597) */}
           {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
           {res.groundSource === "model top" && <div style={note}>{res.modelMissing ? tr("No terrain and no collars: the top of the shell is taken as flat ground.") : tr("No terrain and no collars: the ground is the top of the block model's columns, interpolated between them.")}</div>}{/* #1850 */}

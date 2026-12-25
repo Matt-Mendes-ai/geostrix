@@ -30,7 +30,7 @@ import { pdfOptions } from "../lib/pageFormats.js"; // TASKS.csv #511
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #1644
 import PromptModal from "../components/PromptModal.jsx";
 import { minMax, LAYER_META } from "../lib/layers.js";
-import { categoryLegendGroups, assayLegendGroups, voxelLegendGroups, rasterLegendGroups, legendGroupsToItems, LEGEND_CATEGORY_KEYS, mapLayerLegendGroups, boundaryLegendGroups, swatchShape, capLegendGroups, outcropLegendGroup } from "../lib/legendGroups.js"; // TASKS.csv #725; #948; #1633; outcropLegendGroup: #1437
+import { colourByOnly, categoryLegendGroups, assayLegendGroups, voxelLegendGroups, rasterLegendGroups, legendGroupsToItems, LEGEND_CATEGORY_KEYS, mapLayerLegendGroups, boundaryLegendGroups, swatchShape, capLegendGroups, outcropLegendGroup } from "../lib/legendGroups.js"; // TASKS.csv #725; #948; #1633; outcropLegendGroup: #1437
 import { niceScaleNumber } from "../lib/figureScale.js"; // TASKS.csv #311 — shared with the 3D viewport's scale bar
 import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSectionSource } from "../lib/planSections.js"; // #5705
@@ -97,7 +97,8 @@ import { turnsPortrait /* #5228 */, freeSpot, spotIsFree, growInPlace /* #3865 *
 import { roundScale, roundScaleSize, FIT_SCALES, readableTextFactor, refitDrawnAgain /* #5228 */, sectionFitsPage /* #3874 */ } from "../lib/layoutGeometry.js"; // TASKS.csv #1486
 import { numericClips, numericLayerColorFn } from "../lib/numericClip.js"; // TASKS.csv #1482
 import { categoryColor, categoryLabel } from "../lib/layers.js"; // TASKS.csv #1289
-import { legendSyncState, staleBoundLegends } from "../lib/layoutLegendSync.js"; // TASKS.csv #2471
+import { legendSyncState, staleBoundLegends, legendMiscoloured } from "../lib/layoutLegendSync.js"; // TASKS.csv #2471, #5778
+import { layerWith, rowsRefOf } from "../lib/tableFields.js"; import { rowsWhere } from "../lib/layerColumns.js"; // TASKS.csv #5778
 import { roundLongNumbersInSnapshot } from "../lib/svgNumbers.js"; // TASKS.csv #2603
 import { openHelp } from "../lib/help.js"; // TASKS.csv #3603
 // (The page size used to be a fixed `const A4 = { w: 1123, h: 794 }` here; it is now per page — see
@@ -1398,7 +1399,7 @@ export default function LayoutModule() {
   // full unit list, since that list can grow after the theme was saved) to build the item list.
   // TASKS.csv #1633 — frameHoles (holesInFrame of the bound frame, or null): only the holes the frame shows give categories
   // perGroup (TASKS.csv #3021): the codes listed per layer, a number or "all" (the legend's codesPerLayer; 12 by default, as before)
-  const legendFromView = (theme, { frameHoles = null, frame = null, perGroup = 12, orders = null, shown = null } = {}) => { // orders: #3130; shown: #4304 (the viewport's shownRasters)
+  const legendFromView = (theme, { frameHoles = null, frame = null, perGroup = 12, orders = null, shown = null, byData = null } = {}) => { // byData: #5778, "now" or "before" (as the fault gave them); orders: #3130; shown: #4304 (the viewport's shownRasters)
     const viewRasters = rastersOfView(rasters, shown); // TASKS.csv #4304 — the rasters the capture drew (an older viewport: those shown now, as before)
     // TASKS.csv #2134 — the frame filters the surface samples and the map layers too: none inside drops the group, and the media /
     // classes are those found inside
@@ -1421,19 +1422,24 @@ export default function LayoutModule() {
     const labelFor = (k, v) => categoryLabel(ov[k]?.[v], LAYER_META[k], v); // #1289
     const colorFor = (k, v) => categoryColor(ov[k]?.[v], LAYER_META[k], v);
     const layerVisible = { litho: true, ...(theme.layerVisible || {}) }; // a theme saved before a layer existed: lithology on, the rest off
+    // the layers whose legend goes by the data, each on its own: legendMiscoloured asks only for these (#5778)
+    const categories = (keys) => categoryLegendGroups({ keys, layers, layerVisible, placed: new Set((collars || []).map((c) => String(c.hole_id))) /* #1867 */, hidden: theme.categoryFilter || {}, visibleHoles: frameHoles ? { ...(theme.visibleHoles || {}), ...Object.fromEntries(collars.filter((c) => !frameHoles.has(c.hole_id)).map((c) => [c.hole_id, false])) } : theme.visibleHoles || {}, singleColor: Object.fromEntries(LEGEND_CATEGORY_KEYS.filter((k) => theme.layerStyles?.[k]?.color).map((k) => [k, theme.layerStyles[k].color])), labelFor, colorFor, styles: byData === "before" ? {} : colourByOnly(theme.layerStyles || viewerUiState?.layerStyles) /* #5778 */ });
+    const customs = () => [...customLegendGroups(frameHoles ? customLayers.filter((l) => (theme.customVisible || viewerUiState?.customVisible || {})[l.id] !== false).map((l) => layerWith(l, { rows: rowsWhere(rowsRefOf(l), "hole_id", (h) => frameHoles.has(h)), ...(byData === "before" ? null : { colourRows: rowsRefOf(l) }) /* #5778 — in the colours the view draws, whichever holes are in the frame */ })) : customLayers, theme.customVisible || viewerUiState?.customVisible || {}, theme.layerStyles || viewerUiState?.layerStyles || {})];
+    const numerics = () => { const sym = theme.numericSymbology || viewerUiState?.numericSymbology || {}, clips = numericClips(layers); return numericLayerLegendGroups({ layers: frameLayers, layerVisible, colorOf: numericLayerColorFn(sym, clips), symbology: sym, clips, colourLayers: (byData !== "before" && layers) || undefined /* #5778 */ }); };
+    if (byData) return { groups: [...(colourByOnly(theme.layerStyles || viewerUiState?.layerStyles).mnlgy ? categories(["mnlgy"]) : []), ...(frameHoles && frameHoles.size < collars.length ? [...customs(), ...numerics()] : [])] }; // every hole in the frame: nothing to go wrong
     const groups = [
-      ...categoryLegendGroups({ keys: LEGEND_CATEGORY_KEYS, layers, layerVisible, placed: new Set((collars || []).map((c) => String(c.hole_id))) /* #1867 */, hidden: theme.categoryFilter || {}, visibleHoles: frameHoles ? { ...(theme.visibleHoles || {}), ...Object.fromEntries(collars.filter((c) => !frameHoles.has(c.hole_id)).map((c) => [c.hole_id, false])) } : theme.visibleHoles || {}, singleColor: Object.fromEntries(LEGEND_CATEGORY_KEYS.filter((k) => theme.layerStyles?.[k]?.color).map((k) => [k, theme.layerStyles[k].color])), labelFor, colorFor }), // #1288
+      ...categories(LEGEND_CATEGORY_KEYS), // #1288
       ...assayLegendGroups({ withNote: true /* #3588 (2) */, assays: inFrame(assays), widthNote: true, assayElements, assayVisible: theme.assayVisible !== false, assayDisplayElements: theme.assayDisplayElements || (theme.assayDisplayElement ? [theme.assayDisplayElement] : []), assayStyle: rampWhileSingle(theme.assayStyle || {}, theme.assayDisplayElements) /* #5706: as the view draws */, displayUnits: project?.displayUnits /* #3236 */ }),
       // #2794 — score maps (Targeting's overlays sent to the map) as their ramp, as the 3D legend has them (#2670); #2860 — a picture raster
       // (colours, no values, no colour bar attached) by name, where it was left out and a view of pictures only gave a grey 'Item' row
       ...voxelLegendGroups(voxelModels), ...rasterLegendGroups(viewRasters.filter((r) => !isScoreRaster(r)), { pictureNote: tr("picture: colours only, no values") }), ...scoreRasterLegendGroups(viewRasters), // #1236; viewRasters: #4304
       // TASKS.csv #2472 (review #2325) — the custom layers the view draws (a stratigraphic unit, a gamma log): the 3D legend lists them and
       // the sheet's did not; the same builder, its rows narrowed to the frame's holes
-      ...customLegendGroups(frameHoles ? customLayers.map((l) => ({ ...l, rows: inFrame(l.rows) })) : customLayers, theme.customVisible || viewerUiState?.customVisible || {}, theme.layerStyles || viewerUiState?.layerStyles || {}),
+      ...customs(),
       // TASKS.csv #4298 — the custom layers' bar lanes (#4196), after the Mineralization layer's own bars, as the 3D legend lists them
       ...(() => { const st = theme.layerStyles || viewerUiState?.layerStyles || {}, mb = layerVisible.mnlgy && Array.isArray(st.mnlgy?.bars) ? st.mnlgy.bars.length : 0; return customBarLegendGroups(customLayers, theme.customVisible || viewerUiState?.customVisible || {}, st, mb); })(),
       // TASKS.csv #1482 — the numeric logs the view colours its holes by (RQD, recovery, SG, mag susc), as the 3D legend shows them
-      ...(() => { const sym = theme.numericSymbology || viewerUiState?.numericSymbology || {}, clips = numericClips(layers); return numericLayerLegendGroups({ layers: frameLayers, layerVisible, colorOf: numericLayerColorFn(sym, clips), symbology: sym, clips }); })(), // frameLayers: #2134 (the clips stay the whole project's, as the 3D view colours)
+      ...numerics(), // frameLayers: #2134 (the clips stay the whole project's, as the 3D view colours)
       // TASKS.csv #948 — the Surface Geology map: surface samples as the 3D view colours them, map layers, boundaries
       // TASKS.csv #2878 — the point surveys the view draws, one ramp per survey, as the 3D legend shows them
       ...geophysLegendGroups({ rows: layers?.geophys_pts, visible: layerVisible.geophys_pts !== false, surveys: geophysSurveys, stops: geophysPtsStops, colorMode: geophysPtsColorMode, min: geophysPtsMin, max: geophysPtsMax, label: tr("Geophysics points") }),
@@ -1448,6 +1454,7 @@ export default function LayoutModule() {
   };
   // TASKS.csv #2471 — auto: the bound viewport was refreshed and the legend's rows were the loaded ones (legendSyncState "reload");
   // each load records the rows and the capture it came from (loadedItems / loadedCapturedAt), so a later refresh can tell
+  const themeOfViewport = (vp) => themes.find((t) => t.id === vp.themeId) || (!vp.themeId && vp.viewState ? { ...vp.viewState, name: tr("the current view") } : null);
   const syncLegendFromView = (legendId, { auto = false, perGroup = null } = {}) => { // perGroup: #3021 — a new 'Codes per layer' before it is stored
     const legend = elements.find((el) => el.id === legendId);
     if (!legend) return;
@@ -1456,7 +1463,7 @@ export default function LayoutModule() {
     const vp = elements.find((el) => el.id === legend.boundViewportId);
     if (!vp) { say(tr("That viewport/section no longer exists on this page — pick a different one.")); return; }
     // #3959 — the column breaks stay; a legend split from another (part B) is refilled with its own group(s) only
-    const stamp = (all) => { const items = keepGroups(all, legend?.groupsShown); return { items: carryColumnBreaks(legend?.items, items), loadedItems: items, loadedCapturedAt: vp.capturedAt || null, autoReloaded: auto }; }; // autoReloaded: said in the viewport's sidebar
+    const stamp = (all) => { const items = keepGroups(all, legend?.groupsShown); return { items: carryColumnBreaks(legend?.items, items), loadedItems: items, loadedCapturedAt: vp.capturedAt || null, autoReloaded: auto, wholeLayer: true /* #5778 */ }; }; // autoReloaded: said in the viewport's sidebar
 
     // Cross-section snapshots (type "image") carry their own pre-computed legendItems — the exact
     // {label,color} pairs drawn in that section (litho/alt/vein/structure), built once in
@@ -1472,7 +1479,7 @@ export default function LayoutModule() {
     }
 
     // TASKS.csv #948 — a viewport captured from the current view (no theme) carries that view's own settings
-    const theme = themes.find((t) => t.id === vp.themeId) || (!vp.themeId && vp.viewState ? { ...vp.viewState, name: tr("the current view") } : null);
+    const theme = themeOfViewport(vp);
     if (!theme) { say(tr("Rebind this viewport to a theme in its panel, or resave the theme, then sync again: its saved theme is gone (renamed or deleted).")); return; }
     const frameHoles = holesInFrame(vp, collars, frameTraces()); // #1633 — a top-down true-scale frame: what it shows; else the whole view
     const { groups, items } = legendFromView(theme, { frameHoles, frame: frameTest(vp), perGroup: perGroup ?? legend.codesPerLayer ?? (isLegendBox(legend) ? "all" : 12) /* #3395 — a sized box shows what fits */, orders: projectCodeOrders(layoutPages, activeLayoutPageId, elements, legendId) /* #3130 */, shown: vp.shownRasters /* #4304 */ }); // frame: #2134; perGroup: #3021
@@ -1488,6 +1495,22 @@ export default function LayoutModule() {
         return a ? tr(a === 1 ? " {a} of them has no survey or attitude and is drawn as an assumed vertical hole." : " {a} of them have no survey or attitude and are drawn as assumed vertical holes.", { a }) : "";
       })());
   };
+
+  // TASKS.csv #5778 — a sheet keeps its legend's rows, so one made before the colours were mended is still wrong. Looked for once a
+  // page is shown and when a legend, a map's frame or the data changes, and said at the legend (not on the exported copy). Never changed unasked.
+  // The answer is kept per legend until it, its map or the data changes (flipping through pages asks once); a legend loaded since carries wholeLayer and is not asked.
+  const [oldLegends, setOldLegends] = useState([]), legendAnswers = useRef({ data: [], by: new Map() });
+  const legendSig = JSON.stringify(elements.filter((e) => e.type === "legend" && e.boundViewportId && e.items?.length && !e.wholeLayer).map((l) => { const v = elements.find((e) => e.id === l.boundViewportId); return v?.type === "viewport" && [l.id, l.items, v.themeId, v.capturedAt, v.targetWorld, v.worldHeightAtTarget, v.w, v.h]; }).filter(Boolean));
+  useEffect(() => {
+    if (legendSig === "[]") { setOldLegends((o) => (o.length ? [] : o)); return undefined; }
+    const t = setTimeout(() => { const data = [customLayers, layers, themes, collars, survey], kept = legendAnswers.current; if (data.some((d, i) => d !== kept.data[i])) { kept.data = data; kept.by.clear(); } const wrong = (id, items) => {
+      const vp = elements.find((e) => e.id === elements.find((l) => l.id === id)?.boundViewportId), theme = vp && themeOfViewport(vp);
+      if (!theme) return false;
+      const frameHoles = holesInFrame(vp, collars, frameTraces()), by = (byData) => legendFromView(theme, { frameHoles, byData }).groups;
+      return legendMiscoloured(items, by("before"), by("now"));
+    }; setOldLegends(JSON.parse(legendSig).filter((l) => { const k = JSON.stringify(l); if (!kept.by.has(k)) kept.by.set(k, wrong(l[0], l[1])); return kept.by.get(k); }).map(([id]) => id)); }, 300);
+    return () => clearTimeout(t);
+  }, [legendSig, customLayers, layers, themes]);
 
   // TASKS.csv #2471 — a refreshed viewport reloads the legends bound to it whose rows are still the loaded ones
   useEffect(() => {
@@ -2411,6 +2434,12 @@ export default function LayoutModule() {
           ))}
           {withLiveScaleBars(elements).map((el) => (
             <LayoutElement key={el.id} el={el} selected={selected === el.id} multiSelected={multiSelected.size > 1 && multiSelected.has(el.id)} onDown={(e) => { e.stopPropagation(); onDown(e, el); }} onSelect={(id) => { if (selected !== id) { setSelected(id); setMultiSelected(new Set()); } }} onResizeStart={onResizeStart} ctx={textCtx} onTextEdit={(id, text) => setElements((els) => els.map((x) => (x.id === id ? { ...x, text } : x)))} /* #2944 */ onLegendCols={setLegendColsFor} /* #3959 */ onLegendMove={moveLegendRowOf} onFigureLabels={(id, key, off) => { undoCheckpoint?.(); setElements((els) => els.map((x) => (x.id === id ? { ...x, figureOpts: { ...x.figureOpts, offsets: { ...x.figureOpts.offsets, [key]: off } } } : x))); }} /* #3959 part C */ />
+          ))}
+          {elements.filter((el) => oldLegends.includes(el.id)).map((el) => ( /* TASKS.csv #5778 */
+            <div key={`old_${el.id}`} role="status" data-old-legend={el.id} onMouseDown={(e) => e.stopPropagation()} style={{ position: "absolute", left: el.x, top: el.y, transform: "translateY(calc(-100% - 4px)) scale(calc(1 / var(--lz, 1)))", transformOrigin: "left bottom", width: 230, zIndex: 6, background: "var(--color-warn-bg)", border: "1px solid var(--color-warn-border)", borderRadius: 4, padding: "4px 6px", fontSize: "var(--font-size-sm)", color: "var(--color-warn-text-strong)", lineHeight: 1.35 }}>
+              {tr("This legend no longer matches its map: load it again.")}{" "}
+              <button type="button" className="gs-btn gs-btn--sm" onClick={() => syncLegendFromView(el.id)}><RefreshCw size={11} /> {tr("Load from view / section")}</button>
+            </div>
           ))}
           {guides.map((g, i) => ( /* TASKS.csv #910 */
             <div key={`guide${i}`} style={g.axis === "x"

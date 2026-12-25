@@ -19,7 +19,9 @@ import { holeEditNow, loadHoleEdit } from "./holeEditLazy.js"; // TASKS.csv #368
 import { showScope, moveChoices } from "./keptState.js"; // TASKS.csv #5488
 import { createWriterBinding } from "./boundWriters.js"; // TASKS.csv #5487
 import { createFieldBox, createLateLoader, createRevisions, useBoxField } from "./lateWrites.js"; // TASKS.csv #5487
-import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection } from "./projectFields.js"; // TASKS.csv #448
+import { FIELD_KEYS, FIELDS, UNDO_KEYS, DIRTY_KEYS, PROJECT_VERSION, EMPTY_LAYERS, DEFAULT_LAYOUT_ELEMENTS, compactVoxelModels, emptyFields, fieldsFromPayload, expandPayloadSliced /* #3423 */, payloadHasTables /* #3492 */, payloadFromFields, projectPartsSliced /* #3104 (projectParts before) */, partsBuilding /* #5312 */, joinParts, cachedJson /* #1975 */, extraDirtyValues, projectHasContent, withSectionDraft, relinkSection, setAppVersion } from "./projectFields.js"; // TASKS.csv #448
+import { version as APP_VERSION } from "../../package.json";
+setAppVersion(APP_VERSION); // TASKS.csv #5763
 import { datumPatch } from "./localGridDatum.js"; // TASKS.csv #2691 / #2661
 import { singularTieOf } from "./localGrid.js"; // TASKS.csv #4633 — a stored tie with no inverse, said on opening
 import { fillFromRows, setEntry } from "./codeDictionary.js"; // TASKS.csv #2163
@@ -1553,6 +1555,7 @@ export function StoreProvider({ children }) {
     // TASKS.csv #1081 — a file from before version 20 may carry connection profiles: moved to this computer's list
     { const fromFile = profilesFromFile(data); if (fromFile.length) setDbConnections((prev) => mergeDbProfiles(prev, fromFile)); } // #1263
     applyLoadedFields(vals);
+    return vals;
   }, []);
   // TASKS.csv #3493 — what every load does with a complete set of field values: set them, and treat it as a loaded project (the 3D View re-reads
   // everything, the camera and the clean state reset). loadProjectPayload builds the values from a file's payload; a reprojection has them
@@ -1706,7 +1709,7 @@ export function StoreProvider({ children }) {
     // #983 — and never a tab that is itself an opened file, even an empty one (a second launch file replaced the first)
     const replaceEmpty = workspaceTabs.length === 1 && !activeTabDirty && !autosaveRef.current?.hasWork && !workspaceTabs.find((t) => t.id === activeTabId)?.filePath;
     const tLoad = performance.now();
-    loadProjectPayload(data, displayName); // first (#4745): a file it cannot build changes nothing
+    const loaded = loadProjectPayload(data, displayName); // first (#4745): a file it cannot build changes nothing
     performance.measure?.("GeoStrix: loadProjectPayload", { start: tLoad }); // #1657
     switchSeqRef.current++; endProjectLoad(); // a tab switch still expanding is dropped
     setWorkspaceTabs([
@@ -1719,7 +1722,7 @@ export function StoreProvider({ children }) {
     // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
     // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
     clearUndoHistory();
-    return { ok: true, dropped: lastDroppedFieldsRef.current, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
+    return { ok: true, dropped: lastDroppedFieldsRef.current, repeated: lastDroppedFieldsRef.current.repeated /* #5766 */, tieSingular: !!singularTieOf(data.project), file: res.filePath, data, loaded }; // #1262; tieSingular: #4633; the last three: #5763
   });
   const openProject = useLatestCallback(async (preRead = null) => {
     // Generic "json" filter (not "geostrix.json" specifically) so both new .geostrix.json files and

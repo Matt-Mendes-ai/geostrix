@@ -72,7 +72,7 @@ export function sectionTrueSize(model, c) {
 export function sectionHeaderLine(model) {
   const s = model?.section;
   if (!s) return null;
-  return `2D section of DC/IP line ${s.line || ""}: each block is a cell of the 2D inversion, true size (along the line) x ${s.widthM} m (across) x dz, on a line at azimuth ${s.azimuthDeg} deg (grid). XINC / YINC are the axis-aligned box around that rotated cell, so on an oblique line the boxes overlap their neighbours and hold more than the cell's volume: take volumes from VOLUME_M3 (the true cell), and the exact geometry from the DC/IP section CSV (distance, x, y, z, ds, dz).`;
+  return `2D section of DC/IP ${/^line(?![a-z])/i.test(s.line || "") ? "" : "line " /* #5772 */}${s.line || ""}: each block is a cell of the 2D inversion, true size (along the line) x ${s.widthM} m (across) x dz, on a line at azimuth ${s.azimuthDeg} deg (grid). XINC / YINC are the axis-aligned box around that rotated cell, so on an oblique line the boxes overlap their neighbours and hold more than the cell's volume: take volumes from VOLUME_M3 (the true cell), and the exact geometry from the DC/IP section CSV (distance, x, y, z, ds, dz).`;
 }
 
 // extra (TASKS.csv #3014 part c): [{ name, get }] value columns of the model's set (model.exportExtra), written first, where some cell has one

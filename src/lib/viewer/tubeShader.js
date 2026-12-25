@@ -61,7 +61,7 @@ export function tubeSizeUniforms(setting) {
 }
 
 // the prototypes an interval tube is drawn with (protos.js: the 6- and 16-sided cylinders, the square prism, the crossed ribbons of light drawing)
-const TUBE_KEYS = new Set(["cyl6", "cyl16", "prism4", "cross"]);
+const TUBE_KEYS = new Set(["cyl6", "cyl16", "prism4", "prism4o", "cross"]);
 // TASKS.csv #3990 — a Mineralization slice's wedge ('wedge<span>', 'wedgeL<span>': lib/viewer/mineralSlices3d.js) is a tube piece too: the same pixel
 // floor about the trace, the same pick near its axis
 const WEDGE_KEY = /^wedgeL?\d+$/;
@@ -72,7 +72,9 @@ export const isTubeProto = (geometry) => { const k = geometry?.userData?.protoKe
 // key]: { mode, px } } }; a layer without its own choice follows the one for all. A material with no layer uses TUBE_UNIFORMS (the one for all).
 const LAYER_UNIFORMS = new Map();
 let lastSetting = null;
-const valuesFor = (layer) => tubeSizeUniforms(lastSetting?.byLayer?.[layer] || lastSetting);
+const OVER = new Map(); // TASKS.csv #5775 — a layer drawn over another's tubes: where both are drawn at the pixel floor (or a fixed width) it stays that much wider
+const valuesFor = (layer) => { const v = tubeSizeUniforms(lastSetting?.byLayer?.[layer] || lastSetting), k = OVER.get(layer); return k ? { min: v.min * k, max: v.max * k } : v; };
+export function setTubeOver(layer, k) { if (OVER.get(layer) === k) return; OVER.set(layer, k); const u = LAYER_UNIFORMS.get(layer); if (u) { const v = valuesFor(layer); u.uTubeMinPx.value = v.min; u.uTubeMaxPx.value = v.max; } }
 export function tubeUniformsFor(layer) {
   if (!layer) return TUBE_UNIFORMS;
   let u = LAYER_UNIFORMS.get(layer);

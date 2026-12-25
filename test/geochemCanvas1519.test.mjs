@@ -9,7 +9,7 @@ test("above the threshold the points are one embedded image; below, vector circl
   assert.match(src, /export const CANVAS_FROM = 4000;/);
   assert.match(src, /if \(ordered\.length <= CANVAS_FROM \|\| typeof document === "undefined"\) return ordered\.map\(/);
   assert.ok(src.includes("cv.toBlob(") && src.includes("fr.readAsDataURL(blob)") && !src.includes("cv.toDataURL("), "encoded off the main thread");
-  assert.match(src, /renderPointsImage\(packPoints\(ordered, colorBy\), \{ W, H \}\)/, "drawn and encoded in a worker");
+  assert.match(src, /renderPointsImage\(packPoints\(ordered, colorBy, hollow\), \{ W, H \}\)/, "drawn and encoded in a worker");
   const w = readFileSync(new URL("../src/lib/geochemPoints.worker.js", import.meta.url), "utf8");
   assert.match(w, /new OffscreenCanvas\(W \* k, H \* k\)/); assert.match(w, /convertToBlob\(\{ type: "image\/png" \}\)/);
   assert.equal((src.match(/useMemo\(\(\) => pointsLayer\(pts, colorBy\), \[pts, colorBy\]\)/g) || []).length, 2, "binary and ternary plots");

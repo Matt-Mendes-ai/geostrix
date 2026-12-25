@@ -191,7 +191,8 @@ body { position: relative; } /* its overflow: clip is in the body rule below */
 #root { overflow: clip; }
 /* TASKS.csv #788 — charts, stereonets and logs are drawn in left-to-right coordinates: in Arabic (dir="rtl") an SVG
    inheriting rtl would flip every text-anchor (a label anchored "start" at a box edge would hang outside it). */
-[dir="rtl"] svg { direction: ltr; }
+/* TASKS.csv #5773 — a canvas on the page too: text drawn at its left edge ran off it (the Maps northing labels). */
+[dir="rtl"] svg, [dir="rtl"] canvas { direction: ltr; }
 body {
   font-family: 'Exo 2', system-ui, sans-serif;
   background: var(--color-bg);
@@ -444,6 +445,7 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .ge-tabbar {
   display: flex; align-items: center; gap: 3px;
   height: calc(30px + var(--text-bump)); flex-shrink: 0; overflow-x: auto; /* #3900 */
+  scrollbar-width: none; /* #5706: no grey bar over the tabs; the wheel and the arrow keys scroll them */
   background: var(--color-bg); border-bottom: 1px solid var(--color-divider);
   padding: 0 6px;
 }
@@ -476,6 +478,8 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 /* body split */
 .ge-body { flex: 1; display: flex; min-height: 0; }
 .ge-main { flex: 1; position: relative; min-width: 0; }
+ /* the whole X-Y plot and its axis title in view */
+.ge-stat { border: 1px solid var(--color-border); border-radius: 999px; padding: 3px 10px; } /* #5706: a number above a plot */
 
 /* status bar */
 .ge-status {

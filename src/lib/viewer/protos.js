@@ -38,6 +38,9 @@ export const PROTO_CROSS = (() => {
   g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
   return sharedProto(g, "cross");
 })();
+// TASKS.csv #5775 — a big mineral log in light drawing: ribbons would show only as slivers beside the lithology's prism, which they stand inside. Its four sides, no ends: 8 triangles.
+export const PROTO_PRISM_4_OPEN = sharedProto(new THREE.CylinderGeometry(1, 1, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0), "prism4o");
+export const overProto = (p) => (p === PROTO_CROSS ? PROTO_PRISM_4_OPEN : p);
 // n: the layer's interval count; a big layer (LIGHT_LINES_MIN) is drawn as crossed ribbons
 export const intervalProto = (shape, n = 0) => { const p = INTERVAL_PROTO[shape]; return !isLight() ? p : n >= LIGHT_LINES_MIN && (p === PROTO_CYLINDER || p === PROTO_CYLINDER_16 || p === PROTO_PRISM_4) ? PROTO_CROSS : p === PROTO_CYLINDER || p === PROTO_CYLINDER_16 ? PROTO_PRISM_4 : p; };
 export const lightSolid = (p) => (isLight() && (p === PROTO_SPHERE_10 || p === PROTO_SPHERE_8 || p === PROTO_SPHERE_12) ? PROTO_SOLID_LOW : p);

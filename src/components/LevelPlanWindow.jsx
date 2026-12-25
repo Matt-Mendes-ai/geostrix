@@ -383,7 +383,7 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap", flex: "0 0 auto", minHeight: 44 }}>
           <div title={statusText} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flex: 1, minWidth: 260, height: "2.9em", overflow: "hidden", lineHeight: 1.45 }}>{/* #3970 — a fixed-height row: the text wraps or is cut, never grows */}
             {statusText}
-            {idLabels && (idLabels.hidden > 0 || idLabels.grouped > 0) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", display: "block" }}>{tr("Hole ids: 'ID +n' stands for n more hole(s) piercing within a few pixels (hover it for the list); {hidden} label(s) had no free spot and are left out. Zoom in, or hover a pierce point.", { hidden: idLabels.hidden })}</span>}{/* #2212 */}
+            {idLabels && (idLabels.hidden > 0 || idLabels.grouped > 0) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", display: "block" }}>{tr("Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.", { hidden: idLabels.hidden })}</span>}{/* #2212 */}
           </div>
           {!drawing
             ? <button className="gs-btn gs-btn--sm" onClick={() => { setDrawing(true); setPts([]); setNote(tr("Click points on the plan; Save outline when done.")); }}><Pencil size={14} />{" "}{tr("Draw outline")}</button>

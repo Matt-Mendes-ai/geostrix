@@ -55,7 +55,7 @@ export function useImportPipeline(ctx) {
   useModuleAction(["import-as-assays"], (_a, p) => { if (p?.file) run((x) => x.importAsAssays(p.file)); }); // TASKS.csv #4164 — the dialog's "What is this?" answer
   useModuleAction(["import-as-map-layer"], (_a, p) => { if (p?.file) run((x) => x.importAsMapLayer(p.file)); }); // TASKS.csv #4097 — the dialog's point map file
   const processImportQueue = useCallback(() => run((p) => p.processImportQueue()), []); // run reads env.current: the latest values
-  const call = (name) => (...args) => run((p) => p[name](...args));
+  const call = (name) => (...args) => run((p) => p[name](...args)); const importPicked = (e, as) => { const files = Array.from(e.target.files || []); e.target.value = ""; return run((p) => p.importPicked(files, as)); }; // #5759: read off the input, then cleared
   // TASKS.csv #2660 (#2591 (3)) — a table dropped on the Maps plan opens this dialog on the 3D View; Cancel left the user there. Cancel on the last
   // file of a drop made elsewhere goes back to that tab; a commit stays here (the data is drawn here)
   const cancelImport = () => {
@@ -74,5 +74,5 @@ export function useImportPipeline(ctx) {
     clickedRef.current = true;
     return run((p) => p.commitImport(at)).finally(() => { if (!commitBusyRef.current) clickedRef.current = false; });
   };
-  return { cancelImport, commitImport, handleDrop, importAsAssays: call("importAsAssays") /* #4164 */, importAsMapLayer: call("importAsMapLayer") /* #4097 */, importBrowserFile: call("importBrowserFile"), importOverlap, layerPicker, loadSampleProject: call("loadSampleProject"), openImportFromRows: call("openImportFromRows"), openImportModal: call("openImportModal"), processImportQueue, sampleLoading, setLayerPicker, reloadDbImports: call("reloadDbImports") };
+  return { cancelImport, commitImport, handleDrop, importPicked, importAsAssays: call("importAsAssays") /* #4164 */, importAsMapLayer: call("importAsMapLayer") /* #4097 */, importBrowserFile: call("importBrowserFile"), importOverlap, layerPicker, loadSampleProject: call("loadSampleProject"), openImportFromRows: call("openImportFromRows"), openImportModal: call("openImportModal"), processImportQueue, sampleLoading, setLayerPicker, reloadDbImports: call("reloadDbImports") };
 }

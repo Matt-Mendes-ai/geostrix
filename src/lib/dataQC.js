@@ -18,7 +18,7 @@ import { isMarkedQcRow } from "./qaqc.js"; // TASKS.csv #601
 import { terrainGroundAt } from "./viewer/geomath.js"; // TASKS.csv #558; #927 — never compared with the fill
 
 import { didYouMean } from "./holeIds.js"; // TASKS.csv #541 (own module: dataQC stays out of the startup bundle)
-import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { t as tr, inEnglish } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language; inEnglish: #5760
 import { DEFAULT_DENSITY_RANGE } from "./densityRange.js"; // TASKS.csv #3587
 import { surveyAzimuthDipAt, stationLeftOut, oneStationPerDepth, sameAttitude as oneAttitude } from "./desurvey.js"; // TASKS.csv #1109; stationLeftOut: #4727
 import { reorientAlphaBetaPicks } from "./coreOrientation.js"; // TASKS.csv #4725
@@ -314,7 +314,7 @@ function* validateSurveyAndTrajectorySteps(collars, survey, { doglegWarn = 3, do
   const traceable = noSurvey.filter((c) => !untraceable.includes(c));
   noSurvey.filter((c) => !(Number.isFinite(c.length) && c.length > 0)).forEach((c) => pushIssue(issues, "warning", "Survey", c.hole_id, tr("No survey rows and no hole length — drawn as a straight hole of an ASSUMED 300 m. Add the end-of-hole depth to the collar file.")));
   if (traceable.length) {
-    pushIssue(issues, "info", "Survey", null, tr("{traceable} hole(s) have no survey data: drawn straight from the collar azimuth, dip and length.", { traceable: traceable.length }));
+    pushIssue(issues, "info", "Survey", null, tr("{traceable} hole(s) have no survey data: drawn straight from the collar azimuth, dip and length.", { traceable: new Set(traceable.map((c) => c.hole_id)).size })); // holes, not collar rows: #5760
   }
   // TASKS.csv #339 — dips are stored as degrees BELOW horizontal (import flips a negative-down file), so a
   // stored negative dip draws the hole upward. Right for an underground up-hole; for surface drilling it
@@ -888,7 +888,7 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
 export function runDataQC(args) { return drain(runDataQCSteps(args)); }
 // TASKS.csv #3136 — the same check a slice at a time (sliceMs of work, then the window paints and takes input), so the dialog stays
 // responsive; onProgress({ step, of }) after each stage; cancelled() -> true stops it (the promise then resolves null).
-export function runDataQCSliced(args, { sliceMs = 12, onProgress = null, cancelled = () => false } = {}) {
+export function runDataQCSliced(args, { sliceMs = 12, onProgress = null, cancelled = () => false, english = false /* #5760: the messages a file holds */ } = {}) {
   const g = runDataQCSteps(args);
   return new Promise((resolve, reject) => {
     const slice = () => {
@@ -896,7 +896,8 @@ export function runDataQCSliced(args, { sliceMs = 12, onProgress = null, cancell
       try {
         const end = performance.now() + sliceMs;
         let r;
-        do { r = g.next(); if (r.value && !r.done) onProgress?.(r.value); } while (!r.done && performance.now() < end);
+        const work = () => { do { r = g.next(); if (r.value && !r.done) onProgress?.(r.value); } while (!r.done && performance.now() < end); };
+        if (english) inEnglish(work); else work(); // within one slice, so nothing is drawn in between
         if (r.done) resolve(r.value); else setTimeout(slice, 0);
       } catch (e) { reject(e); }
     };

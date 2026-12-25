@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { fmtNum } from "../lib/i18n.js";
 import { fmtTick } from "../lib/numberFormat.js"; // TASKS.csv #234 / #3293 — the tick labels (moved out so a test can read them)
 import { DIAGRAMS, SPIDER_DIAGRAMS, reeProfile, spreadLines } from "../lib/geochemDiagrams.js"; // spreadLines: #1381
 import { minMax } from "../lib/layers.js";
@@ -20,29 +21,29 @@ export function orderForDrawing(pts, rank) {
 }
 function pointsLayer(pts, colorBy) {
   const ordered = orderForDrawing(pts, colorBy?.rank);
-  if (ordered.length <= CANVAS_FROM || typeof document === "undefined") return ordered.map((q, i) => <circle key={i} cx={q.cx} cy={q.cy} r="3" fill={colorBy(q.p.sample)} fillOpacity="0.75" stroke="#ffffff" strokeWidth="0.5" />);
-  return <PointsImage ordered={ordered} colorBy={colorBy} />;
+  if (ordered.length <= CANVAS_FROM || typeof document === "undefined") return ordered.map((q, i) => (pts.hollow?.(q.p.sample) /* #5706: below detection, an open ring */ ? <circle key={i} cx={q.cx} cy={q.cy} r={pts.r || 3} fill="#ffffff" stroke={colorBy(q.p.sample)} strokeWidth="1.4" /> : <circle key={i} cx={q.cx} cy={q.cy} r={pts.r || 3} fill={colorBy(q.p.sample)} fillOpacity="0.75" stroke="#ffffff" strokeWidth="0.5" />));
+  return <PointsImage ordered={ordered} colorBy={colorBy} hollow={pts.hollow} width={pts.width || W} height={pts.height || H} />;
 }
 // Drawn and PNG-encoded in a worker (lib/geochemPointsImage.js): toBlob on the main thread still cost 213 ms of a switch. The
 // picture shows first by a blob: URL, then its href becomes a data: URL so an SVG / PNG export embeds it (an export in that
 // ~0.1 s window would carry the blob: URL). Without a worker it is drawn on the main thread as before.
-function PointsImage({ ordered, colorBy }) {
+function PointsImage({ ordered, colorBy, hollow, width: W, height: H }) {
   const [href, setHref] = useState(null);
   useEffect(() => {
     let live = true, url = null;
     setHref(null); // the previous diagram's points must not sit on the new axes while the worker draws
     const toDataUrl = (blob) => { const fr = new FileReader(); fr.onload = () => { if (live) setHref(fr.result); }; fr.readAsDataURL(blob); };
-    const onMain = () => { const k = 2, cv = document.createElement("canvas"); cv.width = W * k; cv.height = H * k; drawPoints(cv.getContext("2d"), packPoints(ordered, colorBy), k); cv.toBlob((blob) => { if (live && blob) toDataUrl(blob); }, "image/png"); };
-    renderPointsImage(packPoints(ordered, colorBy), { W, H }).then((blob) => { if (!live) return; url = URL.createObjectURL(blob); setHref(url); toDataUrl(blob); }).catch(() => { if (live) onMain(); });
+    const onMain = () => { const k = 2, cv = document.createElement("canvas"); cv.width = W * k; cv.height = H * k; drawPoints(cv.getContext("2d"), packPoints(ordered, colorBy, hollow), k); cv.toBlob((blob) => { if (live && blob) toDataUrl(blob); }, "image/png"); };
+    renderPointsImage(packPoints(ordered, colorBy, hollow), { W, H }).then((blob) => { if (!live) return; url = URL.createObjectURL(blob); setHref(url); toDataUrl(blob); }).catch(() => { if (live) onMain(); });
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [ordered, colorBy]);
+  }, [ordered, colorBy, hollow, W, H]);
   // TASKS.csv #2910 (review #2876) — 147,000 points take about 3 s to draw: the frame said '147659 of 147891 samples plotted' over an empty
   // plot. Until the picture is in, the plot says it is drawing
   return href ? <image href={href} x="0" y="0" width={W} height={H} preserveAspectRatio="none" pointerEvents="none" /> : <text x={W / 2} y={H / 2} textAnchor="middle" fontSize={fontSizes.base} style={{ fill: "var(--color-text-muted)" }} data-drawing="1">{tr("Drawing {n} samples…", { n: ordered.length.toLocaleString() })}</text>;
 }
 
 // describe(sample) -> lines for the hover tooltip (hole, depth, sample id, lithology: TASKS.csv #619)
-export default function GeochemPlot({ diagramId, samples, elementUnits, colorBy, svgRef, altBoxes = null, describe = null, diagramOverride = null }) {
+export default function GeochemPlot({ diagramId, samples, elementUnits, colorBy, svgRef, altBoxes = null, describe = null, diagramOverride = null, width = W, height = H, free = false, hollow = null }) {
   const diagram = diagramOverride || DIAGRAMS[diagramId] || SPIDER_DIAGRAMS[diagramId]; // diagramOverride: #1678 — the X-Y scatter, built from its axes
   const localRef = useRef(null);
   const ref = svgRef || localRef;
@@ -61,7 +62,7 @@ export default function GeochemPlot({ diagramId, samples, elementUnits, colorBy,
 
   if (diagram.spider) return <SpiderPlot diagram={diagram} samples={samples} elementUnits={elementUnits} colorBy={colorBy} svgRef={ref} describe={describe} />;
   if (diagram.ternary) return <TernaryPlot diagram={diagram} projected={projected} colorBy={colorBy} svgRef={ref} describe={describe} />;
-  return <BinaryPlot diagram={diagram} projected={projected} colorBy={colorBy} svgRef={ref} altBoxes={altBoxes} describe={describe} />;
+  return <BinaryPlot diagram={diagram} projected={projected} colorBy={colorBy} svgRef={ref} altBoxes={altBoxes} describe={describe} width={width} height={height} free={free} hollow={hollow} />;
 }
 
 // TASKS.csv #619 — hover a point: hole, depth, sample id, lithology and the plotted values. ONE mousemove handler
@@ -99,7 +100,8 @@ function HoverTip({ hover, lines }) {
 export const onAxes = (d, p) => !p || d.ternary || d.dynamicRange || !d.xRange || !d.yRange || !(p.x < d.xRange[0] || p.x > d.xRange[1] || p.y < d.yRange[0] || p.y > d.yRange[1]);
 
 // ---------- binary (x-y, optional log) ----------
-function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe }) {
+function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe, width: W, height: H, free, hollow }) { // free: the X-Y scatter, drawn at the pane's own size, one unit a pixel (#5706); a fixed diagram keeps its shape
+  const [PL, PR, PT, PB] = free ? [74, 14, 22, 48] : [PAD, PAD, PAD, PAD];
   let [xmin, xmax] = diagram.xRange || [0, 1];
   let [ymin, ymax] = diagram.yRange || [0, 1];
   if (diagram.dynamicRange && projected.length) {
@@ -118,17 +120,17 @@ function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe })
   const lx = diagram.logX, ly = diagram.logY;
 
   const sx = (x) => {
-    if (lx) return PAD + ((Math.log10(x) - Math.log10(xmin)) / (Math.log10(xmax) - Math.log10(xmin))) * (W - 2 * PAD);
-    return PAD + ((x - xmin) / (xmax - xmin)) * (W - 2 * PAD);
+    if (lx) return PL + ((Math.log10(x) - Math.log10(xmin)) / (Math.log10(xmax) - Math.log10(xmin))) * (W - PL - PR);
+    return PL + ((x - xmin) / (xmax - xmin)) * (W - PL - PR);
   };
   const sy = (y) => {
-    if (ly) return H - PAD - ((Math.log10(y) - Math.log10(ymin)) / (Math.log10(ymax) - Math.log10(ymin))) * (H - 2 * PAD);
-    return H - PAD - ((y - ymin) / (ymax - ymin)) * (H - 2 * PAD);
+    if (ly) return H - PB - ((Math.log10(y) - Math.log10(ymin)) / (Math.log10(ymax) - Math.log10(ymin))) * (H - PT - PB);
+    return H - PB - ((y - ymin) / (ymax - ymin)) * (H - PT - PB);
   };
 
   // #619 — on-plot points with their screen positions (the same filter the circles always had)
   // memoized: a hover re-renders only the ring + tooltip, not 6,000 circles (~49 ms per hover change before)
-  const pts = useMemo(() => projected.filter((p) => !(p.x < xmin || p.x > xmax || p.y < ymin || p.y > ymax)).map((p) => ({ cx: sx(p.x), cy: sy(p.y), p })), [projected, xmin, xmax, ymin, ymax, lx, ly]);
+  const pts = useMemo(() => Object.assign(projected.filter((p) => !(p.x < xmin || p.x > xmax || p.y < ymin || p.y > ymax)).map((p) => ({ cx: sx(p.x), cy: sy(p.y), p })), { width: W, height: H, r: free ? 4 : 3, hollow }), [projected, xmin, xmax, ymin, ymax, lx, ly, W, H, free, hollow]);
   // TASKS.csv #1681 — points beyond the axes are not drawn: say how many, and on which side, as the spider plot says what it hides
   const offAxis = useMemo(() => {
     const o = { above: 0, below: 0, left: 0, right: 0, n: 0 };
@@ -141,15 +143,16 @@ function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe })
 
   const xticks = lx ? logTicks(xmin, xmax) : linTicks(xmin, xmax, 6);
   const yticks = ly ? logTicks(ymin, ymax) : linTicks(ymin, ymax, 6);
+  const tick = (t) => (free && Math.abs(t) >= 1000 && Math.abs(t) < 1e7 ? fmtNum(t) : fmtTick(t)); // #5706: 10,000 on the scatter
 
   return (
     <div style={{ position: "relative" }}>
-    <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "var(--color-bg)", borderRadius: 8, maxHeight: "72vh" }} onMouseMove={onMove} onMouseLeave={onLeave}>
-      <rect x={PAD} y={PAD} width={W - 2 * PAD} height={H - 2 * PAD} fill="#ffffff" stroke="#d9dce1" />
+    <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ background: "var(--color-bg)", borderRadius: 8, ...(free ? { display: "block" } : { maxHeight: "72vh" }) }} onMouseMove={onMove} onMouseLeave={onLeave}>
+      <rect x={PL} y={PT} width={W - PL - PR} height={H - PT - PB} fill="#ffffff" stroke="#d9dce1" />
 
-      {offAxis.n > 0 && <text x={W - PAD} y={PAD - 10} fill="#8a6a3a" fontSize={fontSizes.xs} textAnchor="end">{tr("{n} point(s) outside the axes, not drawn ({where})", { n: offAxis.n.toLocaleString(), where: [offAxis.above && tr("{n} above", { n: offAxis.above }), offAxis.below && tr("{n} below", { n: offAxis.below }), offAxis.right && tr("{n} right", { n: offAxis.right }), offAxis.left && tr("{n} left", { n: offAxis.left })].filter(Boolean).join(", ") })}</text>}
+      {offAxis.n > 0 && <text x={W - PR} y={PT - 8} fill="#8a6a3a" fontSize={fontSizes.xs} textAnchor="end">{tr("{n} point(s) outside the axes, not drawn ({where})", { n: offAxis.n.toLocaleString(), where: [offAxis.above && tr("{n} above", { n: offAxis.above }), offAxis.below && tr("{n} below", { n: offAxis.below }), offAxis.right && tr("{n} right", { n: offAxis.right }), offAxis.left && tr("{n} left", { n: offAxis.left })].filter(Boolean).join(", ") })}</text>}
       {/* TASKS.csv #1379 — a classification diagram drawn without its fields says so on the plot */}
-      {diagram.noFields && <text x={W - PAD - 6} y={PAD + 14} fill="#8a5a00" fontSize={fontSizes.xs} textAnchor="end">{tr("No fields drawn: compare with the published diagram")}</text>}
+      {diagram.noFields && <text x={W - PR - 6} y={PT + 14} fill="#8a5a00" fontSize={fontSizes.xs} textAnchor="end">{tr("No fields drawn: compare with the published diagram")}</text>}
       {/* reference fields */}
       {diagram.fields && diagram.fields.map((f, i) => (
         <g key={i}>
@@ -211,14 +214,14 @@ function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe })
       {/* ticks + grid */}
       {xticks.map((t, i) => (
         <g key={`x${i}`}>
-          <line x1={sx(t)} y1={PAD} x2={sx(t)} y2={H - PAD} stroke="#eceef1" strokeWidth="0.5" />
-          <text x={sx(t)} y={H - PAD + 16} fill="#65717e" fontSize={fontSizes.xs} textAnchor="middle">{fmtTick(t)}</text>
+          <line x1={sx(t)} y1={PT} x2={sx(t)} y2={H - PB} stroke="#eceef1" strokeWidth="0.5" />
+          <text x={sx(t)} y={H - PB + 17} fill="#65717e" fontSize={free ? fontSizes.sm : fontSizes.xs} textAnchor="middle">{tick(t)}</text>
         </g>
       ))}
       {yticks.map((t, i) => (
         <g key={`y${i}`}>
-          <line x1={PAD} y1={sy(t)} x2={W - PAD} y2={sy(t)} stroke="#eceef1" strokeWidth="0.5" />
-          <text x={PAD - 8} y={sy(t) + 3} fill="#65717e" fontSize={fontSizes.xs} textAnchor="end">{fmtTick(t)}</text>
+          <line x1={PL} y1={sy(t)} x2={W - PR} y2={sy(t)} stroke="#eceef1" strokeWidth="0.5" />
+          <text x={PL - 8} y={sy(t) + 4} fill="#65717e" fontSize={free ? fontSizes.sm : fontSizes.xs} textAnchor="end">{tick(t)}</text>
         </g>
       ))}
 
@@ -228,8 +231,8 @@ function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe })
       {diagram.boxplotOverlay && <BoxplotLabels sx={sx} sy={sy} boxes={altBoxes} />}{/* #1296 — above the points, with a halo */}
 
       {/* axis labels */}
-      <text x={W / 2} y={H - 12} fill="#55606e" fontSize="11" textAnchor="middle">{diagram.xLabel}</text>
-      <text x={16} y={H / 2} fill="#55606e" fontSize="11" textAnchor="middle" transform={`rotate(-90 16 ${H / 2})`}>{diagram.yLabel}</text>
+      <text x={(PL + W - PR) / 2} y={H - 8} fill="#55606e" fontSize={free ? fontSizes.base : "11"} textAnchor="middle">{diagram.xLabel}</text>
+      <text x={16} y={(PT + H - PB) / 2} fill="#55606e" fontSize={free ? fontSizes.base : "11"} textAnchor="middle" transform={`rotate(-90 16 ${(PT + H - PB) / 2})`}>{diagram.yLabel}</text>
     </svg>
     <HoverTip hover={hover} lines={hp ? [...(describe ? describe(hp.p.sample) : [String(hp.p.sample.hole_id ?? "")]), `${diagram.xLabel}: ${fmtVal(hp.p.x)}`, `${diagram.yLabel}: ${fmtVal(hp.p.y)}`] : []} />
     </div>
