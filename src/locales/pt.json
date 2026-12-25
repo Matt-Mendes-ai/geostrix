@@ -17100,6 +17100,7 @@
   "Distance along section ({u}) — bearing {v}°": "Distância ao longo da seção ({u}) — rumo {v}°",
   "Distance along section ({u})": "Distância ao longo da seção ({u})",
   "Needs a CRS in metres.": "Precisa de um CRS em metros.",
+  "Project in feet: positions down the holes are wrong. Move it to a CRS in metres first.": "Projeto em pés: as posições ao longo dos furos estão erradas. Primeiro passe-o para um CRS em metros.",
   "{fileName}: feet converted to {v}, metres.": "{fileName}: pés convertidos para {v}, metros.",
   "CRS in feet: hole paths are wrong; volumes and tonnes are withheld.": "CRS em pés: as trajetórias dos furos estão erradas; volumes e toneladas não são mostrados.",
   "projected, feet": "projetado, pés",

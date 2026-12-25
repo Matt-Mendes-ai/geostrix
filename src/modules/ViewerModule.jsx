@@ -300,7 +300,7 @@ import { dipPrinted } from "../lib/dipText.js"; // TASKS.csv #3878
 import NumberInput from "../components/NumberInput.jsx"; // #3926
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { clipTipText, placeTip } from "../lib/tipText.js"; // TASKS.csv #4016
-import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
+import { metresBlock, feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5362; feetHolesNote: #5753
 import DrawnWrongNote from "../components/DrawnWrongNote.jsx"; // TASKS.csv #5393
 import { inputsElsewhere } from "../lib/oldInputs.js"; // TASKS.csv #5401
 import { useProjectDraft } from "../lib/leaveGuard.js"; // TASKS.csv #5436
@@ -3915,10 +3915,10 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
     const base = `${(project.name || "project").replace(/[^\w\- ]/g, "")}_planned_holes`;
     const noLatLon = rows.filter((r) => r.lat === "").length;
     const noMag = rows.filter((r) => r.azimuth_magnetic === "").length;
-    let res;
-    if (format === "kml") res = await saveFile({ quiet: "success", suggestedName: `${base}.kml`, threeD: false, filters: [{ name: "KML", extensions: ["kml"] }], content: rigKML(rows, `${project.name || "GeoStrix"} planned holes`), encoding: "text" });
+    let res; const note = format === "gpx" ? null : feetHolesNote(plannedHoles, project); // #5753: the toe and the plan trace (GPX: collars only)
+    if (format === "kml") res = await saveFile({ note, quiet: "success", suggestedName: `${base}.kml`, threeD: false, filters: [{ name: "KML", extensions: ["kml"] }], content: rigKML(rows, `${project.name || "GeoStrix"} planned holes`), encoding: "text" });
     else if (format === "gpx") res = await saveFile({ quiet: "success", suggestedName: `${base}.gpx`, threeD: false, filters: [{ name: "GPX", extensions: ["gpx"] }], content: rigGPX(rows), encoding: "text" });
-    else res = await saveFile({ quiet: "success", suggestedName: `${base}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: await toExportCsv(rows.map((r) => ({ ...r, crs: epsg ? `EPSG:${epsg}` : "not set (project grid)" }))) /* #1053 — x / y CRS (lat / lon were already WGS84) */, encoding: "text" });
+    else res = await saveFile({ note, quiet: "success", suggestedName: `${base}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: await toExportCsv(rows.map((r) => ({ ...r, crs: epsg ? `EPSG:${epsg}` : "not set (project grid)" }))) /* #1053 — x / y CRS (lat / lon were already WGS84) */, encoding: "text" });
     if (res.ok) setNotices((p) => [...p, notice("Exported {plannedHoles} planned hole(s) to {format}{v}.{v2}{v3}", { plannedHoles: plannedHoles.length, format: format.toUpperCase(), v: rows[0]?.declination_deg !== "" ? tr(" — magnetic azimuths use the IGRF-14 declination for {today} ({declination_deg}° at the first collar); recheck it if drilling is months away", { today, declination_deg: rows[0].declination_deg }) : "", v2: noLatLon ? tr(" {noLatLon} hole(s) have no latitude/longitude (project CRS not convertible) and are missing from KML/GPX.", { noLatLon }) : "", v3: noMag && !noLatLon ? tr(" {noMag} hole(s) have no magnetic azimuth.", { noMag }) : "" })]);
   }, [plannedHoles, project]);
 

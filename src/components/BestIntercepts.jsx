@@ -16,6 +16,7 @@ import { useVirtualRows } from "../lib/useVirtualRows.js";
 import { useEscapeKey } from "../lib/useEscapeKey.js";
 import { useFocusTrap } from "../lib/useFocusTrap.js";
 import { saveFile } from "../lib/desktop.js";
+import { feetHolesNote } from "../lib/metresBlock.js"; // TASKS.csv #5753
 import { overlay, backdropProps } from "../lib/modalStyles.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { customDomainOptions, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #3759 (8)
@@ -404,7 +405,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       `Order: ${sortKey === "gl" && sortDesc ? "grade x length, best first" : `${sortKey === "hole" ? "hole, then depth" : sortKey} ${sortDesc ? "descending" : "ascending"}`}`, // #3565
       `Intercepts: ${results.length}`,
     ];
-    const stamp = stampLines({ tool: "Best intercepts", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: stampParams });
+    const note = feetHolesNote([...(collars || []), ...(survey || [])], project); // #5753: this file has positions down the holes; the totals do not
+    const stamp = stampLines({ tool: "Best intercepts", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [...stampParams, note] });
     // TASKS.csv #3699 — with 'Total per hole' on, the table on screen is the file: one row a hole, the stamp saying so
     if (perHole && holeRows.length) {
       const holes = holeTotalRows(holeRows, { symbol: gradeSym, dispUnit: unitSlug(dispUnit), weighted: weightedOn, extraSymbols: shownExtras,
@@ -417,7 +419,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
       saveFile({ suggestedName: `best_intercepts_per_hole_${gradeSym}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(holes), stampH) });
       return;
     }
-    saveFile({ suggestedName: `best_intercepts_${gradeSym}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(rows), stamp) /* TASKS.csv #3614 — the # lines only when asked */ });
+    saveFile({ suggestedName: `best_intercepts_${gradeSym}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(rows), stamp) /* TASKS.csv #3614 — the # lines only when asked */, note });
   };
 
   return (
