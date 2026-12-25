@@ -33,7 +33,10 @@ void main() {
 const FRAG = `
 varying vec3 vColour;
 uniform float uOpacity;
-void main() { gl_FragColor = vec4(vColour, uOpacity); }`;
+void main() {
+  gl_FragColor = vec4(vColour, uOpacity);
+  #include <colorspace_fragment>
+}`; // the colour as the legend shows it, not its darker linear value
 
 // the unit bar: x 0..1 across (out from the trace), y -0.5..0.5 along it
 let unitQuad = null;
@@ -48,7 +51,7 @@ function quad() {
 
 // bars: [{ hole_id, from, to, lane, f }]; lookOf(hole_id) -> { at(md) -> {x,y,z} } | null; colourOf(lane, bar) -> "#rrggbb"
 // -> a THREE.Mesh (null when no bar lands on a trace)
-export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 0.9 } = {}) {
+export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 1 } = {}) {
   const n = bars.length;
   if (!n) return null;
   const mid = new Float32Array(n * 3), dir = new Float32Array(n * 3), bar = new Float32Array(n * 3), col = new Float32Array(n * 3);
