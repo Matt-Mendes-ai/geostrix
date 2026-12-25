@@ -19,6 +19,7 @@ import StripLogPhotos from "./StripLogPhotos.jsx"; // TASKS.csv #5296 — the Ph
 import CorePhotoViewer, { PhotoAccessBar } from "./CorePhotoViewer.jsx";
 import { photosOfHole } from "../lib/corePhotos/records.js";
 import { customColour } from "../lib/customColour.js"; // #1698 — the 3D view's colour of a custom code
+import { useHoleSpectra, SpectrumPanel, likelyText, depthText } from "./SpectraView.jsx"; // TASKS.csv #5634 — the Spectra track and its graph
 import { codeMeaning } from "../lib/viewer/codeMeaning.js"; // TASKS.csv #2821 — a code's meaning in this project (#2816's rule)
 import { numericLayerFields } from "../lib/evidenceSources.js"; // #1698 — the numeric fields of a custom layer
 
@@ -111,6 +112,9 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   // TASKS.csv #1698 — custom layers as tracks on request ("+ track"): a text layer as a colour column (the 3D view's colours of its
   // codes), a numeric field (a SWIR wavelength, a chalcopyrite %) as a bar; a depth-only row is drawn 0.5 m tall at its depth
   const { customLayers: allCustom = [], codeDictionary, project: stripProject } = useStore(); // stripProject: the logs' valid range and despike (#3288)
+  const spec = useHoleSpectra(stripProject?.spectra, holeId, allCustom), [specOpen, setSpecOpen] = useState(null); // #5634 — the reading whose graph is beside the log
+  const specAt = specOpen ? spec.rows.findIndex((r) => r.reading.set.id === specOpen.id && r.reading.i === specOpen.i) : -1;
+  const openSpec = (r) => setSpecOpen({ id: r.reading.set.id, i: r.reading.i });
   // TASKS.csv #2821 (split from #2816) — what a logged code means in this project's code dictionary, beside the code: in each interval's
   // hover, the lithology pattern list and the figure's key. A track's key is its layer's (litho, alt, vein ...); null when the dictionary
   // has nothing for the code, says no more than the code, or the shown name already says it (codeMeaning)
@@ -160,7 +164,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const rlNote = rlTrust === "assumed" ? tr("filled at import, not in the collar file") : rlTrust === "suspect" ? tr("in the collar file, but probably a missing value") : "";
   const maxDepth = Math.max(
     collar?.length || 0,
-    arrMax(litho.map((r) => r.to)), arrMax(alt.map((r) => r.to)), arrMax(vein.map((r) => r.to)), arrMax(geotech.map((r) => r.to)), arrMax(recovery.map((r) => r.to)), arrMax(structs.map((s) => s.depth)), arrMax(breccia.map((r) => r.to)), arrMax(weath.map((r) => r.to)), arrMax(formation.map((r) => r.to)), arrMax(structzone.map((r) => r.to)), arrMax(mnlgy.map((r) => r.to)),
+    arrMax(litho.map((r) => r.to)), arrMax(alt.map((r) => r.to)), arrMax(vein.map((r) => r.to)), arrMax(geotech.map((r) => r.to)), arrMax(recovery.map((r) => r.to)), arrMax(structs.map((s) => s.depth)), arrMax(breccia.map((r) => r.to)), arrMax(weath.map((r) => r.to)), arrMax(formation.map((r) => r.to)), arrMax(structzone.map((r) => r.to)), arrMax(mnlgy.map((r) => r.to)), arrMax(spec.rows.map((r) => r.to)),
     arrMax(holeAssays.map((a) => a.to)),
     1);
 
@@ -228,6 +232,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     ...(structs.length ? [{ key: "structure", label: "Struct.", title: "Structure picks: each a tick at its alpha to the core axis (horizontal = 90°), a short mark at the edge without one", rows: structs, kind: "struct", colorFn: (v) => fill("structure", colorForStructure, v), nameFn: nameOf("structure") }] : []), // #1400
     ...(geotech.length ? [{ key: "geotech", label: "RQD%", rows: geotech, kind: "bar", max: 100 }] : []), // #1698 — only when the hole has RQD rows
     ...customTrackDefs, // #1698
+    ...(spec.rows.length ? [{ key: "spectra", label: "Spectra", title: "Spectra: likely mineral of each reading", rows: spec.rows, kind: "spectra", colorFn: spec.colorOf }] : []), // #5634
     ...(photoRows.length ? [{ key: "photos", label: "Photos", title: "Core photos", rows: photoRows, kind: "photo" }] : []), // TASKS.csv #5296 — only when this hole has photos
     ...(recovery.length ? [{ key: "recovery", label: "Rec.%", title: "Recovery %", rows: recovery, kind: "bar", max: recoveryMax(recovery), scaleLabel: true, colorOf: () => "#5aa469" }] : []), // #1400 — beside RQD, over 100 % kept
     ...(shownSymbols.length ? shownSymbols : [""]).map((sym) => ({ key: `assay_${sym}`, sym, label: sym ? `${sym} (${gradeUnitLabel(sym, elementUnits[sym])})` /* #3586 */ : "Assay", rows: holeAssays, kind: "assaybar" })),
@@ -263,7 +268,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const [pngNote, setPngNote] = useState("");
   const [photoOpen, setPhotoOpen] = useState(null), [photoPending, setPhotoPending] = useState(false); // #5296 — the viewer, and photos still loading (the exports wait for them)
   const furniture = () => stripLogFurniture({ holeId, collar, fromDepth: d0, maxDepth: d1, rlNote /* #3131 */, pxPerMeter, date: localDate() /* the local day, not UTC's (#2703's rule) */,
-    tracks: tracks.filter((t) => t.kind === "fill" || t.kind === "struct").map((t) => { // struct: #1400
+    tracks: tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "spectra" /* #5634 */).map((t) => { // struct: #1400
       const seen = [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
       const named = (v) => (t.nameFn ? `${v} ${t.nameFn(v) !== v ? `(${t.nameFn(v)})` : ""}`.trim() : String(v));
       const withMeaning = (v) => { const n = named(v), m = meaningOf(t, v, n); return m ? `${n} — ${m}` : n; }; // #2821
@@ -277,7 +282,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     const svg = svgRef.current;
     if (!svg || !onAddToLayout) return;
     const { markup, width: fw, height: fh } = exportSvgMarkup(svg, { furniture: furniture() });
-    const legendItems = tracks.filter((t) => t.kind === "fill" || t.kind === "struct").flatMap((t) => {
+    const legendItems = tracks.filter((t) => t.kind === "fill" || t.kind === "struct" || t.kind === "spectra").flatMap((t) => {
       const seen = [...new Set(t.rows.map((r) => r.value).filter((v) => v != null && v !== ""))];
       const group = String(t.title || t.label).split(": ")[0]; // the legend splits a heading at its first ": " (the structure track's title has one)
       return seen.map((v) => (t.key === "litho" && patternOf(v) ? [`${group}: ${t.nameFn ? t.nameFn(v) : v}`, t.colorFn(v), null, patternOf(v)] : [`${group}: ${t.nameFn ? t.nameFn(v) : v}`, t.colorFn(v)])); // the pattern (4th): #1995
@@ -333,7 +338,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   return (
     <div style={overlay} {...backdropProps(onClose)}>
       {sideBySide && <MultiStripLogModal holeId={holeId} collars={collars} layers={layers} assays={assays} assayElements={assayElements} legendOverride={legendOverride} onAddToLayout={onAddToLayout ? (img) => { onAddToLayout(img); onClose?.(); } : null} onClose={() => setSideBySide(false)} />}
-      <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div style={specAt >= 0 ? { ...panel, width: "min(1220px, 98vw)" } : panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div style={header}>
           <div>
             <div style={{ fontSize: "var(--font-size-lg)", color: "#8a6a1f", fontWeight: 600 }}>{tr("Strip log — {holeId}", { holeId })}</div>
@@ -389,6 +394,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
         {pngNote && <div role="status" style={{ padding: "6px 16px", fontSize: "var(--font-size-sm)", color: "#7a4a1f", background: "#fdf4e6", borderBottom: "1px solid #edd9b7" }}>{pngNote}</div>}
 
         {photoRows.length > 0 && <div style={{ padding: "6px 16px 0" }}><PhotoAccessBar roots={(stripProject?.corePhotos?.roots || []).filter((r) => photoRows.some((p) => p.root === r.id))} /></div>}{/* #5296 */}
+        <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16 }}>
           {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples and no logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
           {!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
@@ -432,6 +438,10 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
                       </g>
                     ));
                   })()}
+                  {t.kind === "spectra" && t.rows.map((r, i) => { // #5634 — one tick a reading (its interval when it has one); a click opens its graph
+                    const h = Math.max(4, sy(r.to) - sy(r.from)), y = (sy(r.from) + sy(r.to)) / 2 - h / 2;
+                    return <rect key={i} x={x0} y={y} width={TRACK_W - 6} height={h} fill={t.colorFn(r.value)} stroke="#55606e" strokeWidth={specAt >= 0 && spec.rows[specAt].reading === r.reading ? 1.5 : 0.3} role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => openSpec(r)} style={{ cursor: "pointer" }}><title>{`${depthText(r.reading)}: ${r.match ? likelyText(r.match) : ""}`}</title></rect>;
+                  })}
                   {t.kind === "tick" && t.rows.map((r, i) => (
                     <rect key={i} x={x0} y={sy(r.from)} width={TRACK_W - 6} height={Math.max(1.5, sy(r.to) - sy(r.from))} fill={t.colorFn(r.value)} opacity="0.85" />
                   ))}
@@ -499,6 +509,8 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
               </g>
             ); })()}
           </svg>}
+        </div>
+        {specAt >= 0 && <div style={{ width: 460, maxWidth: "48%", overflow: "auto", padding: 12, borderInlineStart: "1px solid #d9dce1" }}><SpectrumPanel reading={spec.rows[specAt].reading} onStep={(d) => openSpec(spec.rows[Math.max(0, Math.min(spec.rows.length - 1, specAt + d))])} onClose={() => setSpecOpen(null)} /></div>}{/* #5634 */}
         </div>
 
         <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: "1px solid #d9dce1" }}>

@@ -44,7 +44,7 @@ test("each step remembers its page; Undo and Redo show it; the history keeps the
   const s = read("../src/lib/store.jsx");
   assert.match(s, /undoPageOf\.current\.set\(undoBeforeBurst\.current, activePageSeen\.current\)/);
   // the page seen is updated AFTER the watcher, so a step made by an add records the page it was made from, not the new one
-  const watcher = s.indexOf("}, [...UNDO_KEYS.map((k) => live[k]), surfaceIds]);"), seen = s.indexOf("useLayoutEffect(() => { activePageSeen.current = activeLayoutPageId; }, [activeLayoutPageId]);");
+  const watcher = s.indexOf("}, [...UNDO_KEYS.map((k) => live[k]), surfaceIds, live.project.spectra]);"), seen = s.indexOf("useLayoutEffect(() => { activePageSeen.current = activeLayoutPageId; }, [activeLayoutPageId]);");
   assert.ok(watcher > 0 && seen > watcher);
   for (const fn of ["undo", "redo"]) {
     const at = s.indexOf(`const ${fn} = useLatestCallback(`), b = s.slice(at, s.indexOf("\n  });\n", at));

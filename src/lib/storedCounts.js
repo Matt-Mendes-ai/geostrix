@@ -58,9 +58,35 @@ const CHECKS = {
   generatedSurfaces: (v) => list(v).every(mesh),
   terrain,
 };
-// -> the payload itself when every count holds, else a copy of it with the failing fields set to false
+// TASKS.csv #5634 — project.spectra (lib/spectra/sets.js): a set whose id, lists and values do not hold together is left out and named, so nothing
+// that reads or edits the spectra meets one. The names go to recordsOnly (lib/projectFields.js) under a symbol key, which no save writes.
+const LEFT_OUT = Symbol.for("geostrix.leftOut");
+const finite = Number.isFinite;
+function soundSet(s) {
+  if (!s || typeof s.id !== "string" || typeof s.name !== "string" || !finite(s.from) || !(finite(s.step) && s.step > 0) || !(Number.isInteger(s.n) && s.n > 0)) return false;
+  const { hole, at, to, data } = s;
+  if (![hole, at, to].every(Array.isArray) || at.length !== hole.length || to.length !== hole.length) return false;
+  if (!hole.every((h) => typeof h === "string" || finite(h)) || !at.every(finite) || !to.every((v) => v == null || finite(v))) return false;
+  const bytes = hole.length * s.n * 2, pad = (3 - (bytes % 3)) % 3;
+  return typeof data === "string" && data.length === Math.ceil(bytes / 3) * 4 && data.endsWith("=".repeat(pad)) && !/[^A-Za-z0-9+/]/.test(data.slice(0, data.length - pad));
+}
+const textHoles = (s) => (s.hole.every((h) => typeof h === "string") ? s : { ...s, hole: s.hole.map(String) }); // as #5644
+function soundSpectra(data) {
+  const spectra = data?.project?.spectra;
+  if (spectra == null) return data;
+  const left = [];
+  let next;
+  if (Array.isArray(spectra.sets)) {
+    const sets = spectra.sets.filter((s, i) => soundSet(s) || !left.push(`spectra (${typeof s?.name === "string" ? s.name : `set ${i + 1}`})`)).map(textHoles);
+    next = sets.length === spectra.sets.length && sets.every((s, i) => s === spectra.sets[i]) ? spectra : { ...spectra, sets };
+  } else left.push("spectra");
+  if (next === spectra) return data;
+  const { spectra: _, ...project } = data.project;
+  return { ...data, project: next ? { ...project, spectra: next } : project, ...(left.length ? { [LEFT_OUT]: left } : {}) };
+}
+// -> the payload itself when every count holds, else a copy of it with the failing fields set to false (and the sound spectra sets only)
 export function withoutBadCounts(data) {
-  let out = data;
-  for (const [key, holds] of Object.entries(CHECKS)) if (data?.[key] && !holds(data[key])) { if (out === data) out = { ...data }; out[key] = false; }
+  let out = soundSpectra(data);
+  for (const [key, holds] of Object.entries(CHECKS)) if (data?.[key] && !holds(data[key])) { out = { ...out }; out[key] = false; }
   return out;
 }
