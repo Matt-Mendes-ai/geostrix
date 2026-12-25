@@ -1027,8 +1027,8 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
   const importDxfStrings = async (file) => {
     if (!file || !def) return;
     try {
-      const [{ parseDXF }, { placeDxfStrings }, { readDXF }] = await Promise.all([import("../lib/dxf.js"), import("../lib/explicitDxf.js"), import("../lib/dxfEncode.js") /* #5369 */]);
-      const r = placeDxfStrings(parseDXF(await readDXF(file)), sections);
+      const [{ parseDXF }, { placeDxfStrings }, { readDXF }, { dxfUnitNote }] = await Promise.all([import("../lib/dxf.js"), import("../lib/explicitDxf.js"), import("../lib/dxfEncode.js") /* #5369 */, import("../lib/dxfUnits.js") /* #5685 */]);
+      const text = await readDXF(file), unitNote = dxfUnitNote(text), r = placeDxfStrings(parseDXF(text), sections);
       const stamp = Date.now();
       if (r.hardLines.length || r.picks.length) update({
         lines: [...(def.lines || []), ...r.hardLines.map((l, i) => ({ id: `dxf_${stamp}_${i}`, imageId: "dxf", source: `${file.name} / ${l.layer}`, pts: l.pts }))],
@@ -1042,7 +1042,7 @@ export default function ExplicitSurfacePanel({ surfaces = [] /* #861 */, tracesS
       }
       const names = [...new Set(r.outlines.map((o) => `${o.layer} (${o.sectionName})`))];
       setExportNote(tr("From {file}: {l} string(s) added as hard lines of {name}, {p} point(s) as picks, {o} closed string(s) placed as outlines on sections{list}.", { file: file.name, l: r.hardLines.length, name: def.name, p: r.picks.length, o: r.outlines.length, list: names.length ? `: ${names.slice(0, 6).join(", ")}${names.length > 6 ? "…" : ""}` : "" })
-        + (r.flat ? ` ${tr("{n} string(s) without elevations were left out.", { n: r.flat })}` : "") + (r.offSection ? ` ${tr("{n} closed string(s) lie on no saved section (within 10 m) and were left out: draw or define that section first.", { n: r.offSection })}` : ""));
+        + (r.flat ? ` ${tr("{n} string(s) without elevations were left out.", { n: r.flat })}` : "") + (r.offSection ? ` ${tr("{n} closed string(s) lie on no saved section (within 10 m) and were left out: draw or define that section first.", { n: r.offSection })}` : "") + (unitNote ? ` ${unitNote}` : ""));
     } catch (e) { setExportNote(e.message || String(e)); }
   };
   const exportInputs = async (all) => {

@@ -13,6 +13,7 @@ import { desurveyHole, pointOnTrace, normalizeDesurveyMethod } from "./desurvey.
 import { LAYER_META } from "./layers.js";
 import { saveFile, safeFileName, EXPORT_RESULT_EVENT } from "./desktop.js";
 import { t as tr } from "./i18n.js";
+import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 
 const fin = Number.isFinite;
 
@@ -235,12 +236,14 @@ export function projectGeoh5Elements(store) {
   return { elements, left };
 }
 
+// TASKS.csv #5692 — a .geoh5 has one unit, feet or metres: a project in feet says feet, as its easting and northing are (the message adds the elevations)
+export const geoh5Units = (project) => (inFeet(project) ? { distanceUnit: "feet" } : {});
 // File > Export Project as Geoscience ANALYST: written, saved, and said (the window's export-result toast)
 export async function exportProjectGeoh5(store) {
   const say = (detail) => { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail })); } catch { /* no window */ } };
   const { elements, left } = projectGeoh5Elements(store);
-  if (!elements.length) { say({ ok: false, name: "geoh5", error: tr("Nothing in this project can go to a .geoh5 yet: drillholes, point surveys, surface samples, lines, surfaces and block models do.") }); return { ok: false }; }
-  const { bytes, written, skipped } = await writeGeoh5Async(elements);
+  if (!elements.length) { say({ ok: false, name: "geoh5", error: tr("Nothing to write: a .geoh5 holds drillholes, points, lines, surfaces and block models.") }); return { ok: false }; }
+  const { bytes, written, skipped } = await writeGeoh5Async(elements, geoh5Units(store.project || {}));
   const project = store.project || {};
   const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.geoh5`, threeD: true, filters: [{ name: "Geoscience ANALYST (geoh5)", extensions: ["geoh5"] }], content: bytes });
   if (res?.ok) {
@@ -249,7 +252,8 @@ export async function exportProjectGeoh5(store) {
     const crs = project.crsSet !== false && project.epsg ? `EPSG:${project.epsg}` : tr("not set");
     const message = [
       tr("Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", { file, d: count("drillhole"), p: count("points"), c: count("curve"), s: count("surface"), b: count("blockmodel") }),
-      tr("A .geoh5 carries no coordinate system: these are the project's coordinates ({crs}).", { crs }),
+      tr("The file names no coordinate system; it is {crs}.", { crs }),
+      ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), // #5692
       ...left, ...skipped.map((s) => tr("Not written: {name} ({why}).", { name: s.name, why: s.reason })),
     ].join(" ");
     say({ ok: true, filePath: res.filePath || null, message });

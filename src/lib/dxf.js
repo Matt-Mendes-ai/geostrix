@@ -1,5 +1,6 @@
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 import { dxfUnescape } from "./dxfEncode.js"; // TASKS.csv #5369
+import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5692
 // TASKS.csv #128 — DXF import/export, the CAD/GIS lingua franca in mineral exploration (drillhole
 // plans, claim maps, section templates handed back and forth with surveyors/mine planners). Distinct
 // from any 3D mesh/wireframe export elsewhere in the app — this is 2D vector CAD data (lines,
@@ -507,8 +508,10 @@ export function hexToAci(hex) {
 // asks which. dxfGridNote(project, what) -> the 999 comment line: what it is, the coordinates' system and the CRS ('not set: the project's local grid')
 export const dxfCrs = (project) => (project?.crsSet === false ? "not set (the project's local grid)" : project?.epsg ? `EPSG:${project.epsg}` : "not set");
 export function dxfGridNote(project, what = "design") {
-  return `GeoStrix ${what} | coordinates: project grid, metres | CRS: ${dxfCrs(project)} | ${new Date().toISOString().slice(0, 10)}`;
+  return `GeoStrix ${what} | coordinates: project grid, ${axesText(project)} | CRS: ${dxfCrs(project)} | ${new Date().toISOString().slice(0, 10)}`;
 }
+// TASKS.csv #5692 — $INSUNITS holds for all three axes: 6 where all are metres, left out where easting and northing are in feet
+export const dxfInsUnits = (project) => (oneUnit(project) ? 6 : null);
 // TASKS.csv #3717 — the 999 comment lines of a design DXF: the grid note, and the data owner's credit (project.dataCredit) when the project has one
 export function dxfNotes(project, what = "design") {
   return [dxfGridNote(project, what), project?.dataCredit ? `Data credit: ${String(project.dataCredit).replace(/\s+/g, " ")}` : null].filter(Boolean);

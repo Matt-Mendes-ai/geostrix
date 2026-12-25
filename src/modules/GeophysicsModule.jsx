@@ -72,6 +72,7 @@ import { correctBatchRows } from "../lib/batchDiurnal.js"; // TASKS.csv #4930
 import DiurnalCorrectionBox from "../components/DiurnalCorrectionBox.jsx";
 import { parseDXF, dxfToBoundaries, dxfSkippedText } from "../lib/dxf.js";
 import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
+import { dxfUnitNote } from "../lib/dxfUnits.js"; // TASKS.csv #5685
 import { readKmlFile, kmlToProjectPolylines } from "../lib/kml.js"; // TASKS.csv #424
 import { damagedSaid } from "../lib/damagedParts.js"; // TASKS.csv #5418, #5425
 import { parseShapefileZip, parseShapefileParts } from "../lib/shapefile.js";
@@ -947,9 +948,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
       // survey's own parser and laid out as a table (a missing cell written NaN keeps the columns aligned); it was refused as
       // 'no X, Y and elevation columns found'
       if (/\.xyz$/i.test(file.name) && /^\s*\//.test(raw)) { const { columns, rows: xr } = parseXYZ(raw); text = [columns.join(" "), ...xr.map((r) => columns.map((c) => (r[c] == null || r[c] === "" ? "NaN" : r[c])).join(" "))].join("\n"); }
-      let points = [], lines = [], what;
+      let points = [], lines = [], what, unitNote = "";
       if (/\.dxf$/i.test(file.name)) {
-        const d = parseDXF(text);
+        const d = parseDXF(text); unitNote = dxfUnitNote(text); // #5685
         for (const pl of d.polylines || []) {
           const pts = pl.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z));
           if (pts.length === 1) points.push(pts[0]); else if (pts.length > 1) lines.push(pts);
@@ -986,7 +987,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         const mv = (p) => { const q = reprojectXY(p.x, p.y, 4326, Number(ptsTo)); return q ? { x: q.x, y: q.y, z: p.z } : { x: NaN, y: NaN, z: p.z }; };
         points = points.map(mv); lines = lines.map((l) => l.map(mv)); reprojected = Number(ptsTo); // the EPSG, for the message (#4160)
       }
-      await finishPointsTerrain({ points, lines, what, name: file.name.replace(/\.[^.]+$/, ""), sourceFile: file.name, reprojected });
+      await finishPointsTerrain({ points, lines, what, name: file.name.replace(/\.[^.]+$/, ""), sourceFile: file.name, reprojected, leftOutNote: unitNote });
     } catch (err) {
       setTerrainError(failNote("build", err));
     } finally {
@@ -1521,7 +1522,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         }
         if (!shapePolylines && /\.dxf$/i.test(file.name)) {
           // TASKS.csv #408 — one boundary per DXF layer, keeping 3D elevations.
-          const specs = dxfToBoundaries(await readDXF(file), file.name);
+          const text = await readDXF(file), unitNote = dxfUnitNote(text).replace(/\.$/, ""), specs = dxfToBoundaries(text, file.name); // #5685
+          if (unitNote) dxfNotes.push(`${file.name}: ${unitNote}`);
           const st = await plainSourceTransform(batch); // #2684
           if (gone()) return; // #5436
           if (st?.note) dxfNotes.push(`${file.name}: ${st.note}`);
@@ -1615,7 +1617,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           const st = await plainSourceTransform(batch); // #2684
           if (gone()) return; // #5436
           if (st?.note) notes.push(`${file.name}: ${st.note}`);
-          const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines;
+          const pls = (isDxf ? parseDXF(text) : parsePLYBoundary(text)).polylines, unitNote = isDxf ? dxfUnitNote(text).replace(/\.$/, "") : ""; // #5685
+          if (unitNote) notes.push(`${file.name}: ${unitNote}`);
           addClaim({ name: base, polylines: st ? st.map(pls) : pls });
         }
       } catch (err) {

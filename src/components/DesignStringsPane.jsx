@@ -6,6 +6,7 @@
 // lib/stringSolids.js. Every number is the user's.
 import { solidCrosses, crossText } from "../lib/solidCrossing.js";
 import { readDXF } from "../lib/dxfEncode.js"; // TASKS.csv #5369
+import { dxfUnitNote } from "../lib/dxfUnits.js"; // TASKS.csv #5685
 import { failedNotice } from "../lib/failedNotice.js"; // TASKS.csv #5288
 import PaneMsg from "./PaneMsg.jsx"; // TASKS.csv #5288
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +19,7 @@ import { openRingAt /* #2112 */, stringStats, offsetString, joinStrings, splitSt
 import { extrudeString, loftStrings, solidTonnage } from "../lib/stringSolids.js";
 import { categoricalModels } from "../lib/geologyForward.js";
 import { valueUnit } from "../lib/blockModelExport.js"; // #1945
-import { buildDXF, dxfNotes } from "../lib/dxf.js";
+import { buildDXF, dxfNotes, dxfInsUnits } from "../lib/dxf.js";
 import { toExportCsv, crsCell } from "../lib/tabular.js";
 import { saveFile } from "../lib/desktop.js";
 import { iconAction } from "../lib/a11y.js";
@@ -341,7 +342,7 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
 
   // ---------- files ----------
   const exportCsv = () => saveFile({ suggestedName: "design_strings.csv", filters: [{ name: "CSV", extensions: ["csv"] }], content: toExportCsv(stringRows(designStrings).map((r) => ({ ...r, crs: crsCell(project) }))) });
-  const exportDxf = () => saveFile({ suggestedName: "design_strings.dxf", threeD: true, filters: [{ name: "DXF", extensions: ["dxf"] }], content: buildDXF({ comment: dxfNotes(project, "Mine Design strings"), features: stringFeatures(designStrings), geomType: "line", layerOf: (f) => f.attributes.name, colorOf: (f) => f.attributes.color }) });
+  const exportDxf = () => saveFile({ suggestedName: "design_strings.dxf", threeD: true, filters: [{ name: "DXF", extensions: ["dxf"] }], content: buildDXF({ comment: dxfNotes(project, "Mine Design strings"), insUnits: dxfInsUnits(project), features: stringFeatures(designStrings), geomType: "line", layerOf: (f) => f.attributes.name, colorOf: (f) => f.attributes.color }) });
   const importDxf = async (file) => {
     if (!file) return;
     try {
@@ -354,7 +355,8 @@ export default function DesignStringsPane({ view, onAdd, onClose, surfaces = [],
       strings.forEach((s) => addString({ name: s.name, closed: s.closed, vertices: s.vertices }));
       const skippedN = Object.values(skipped || {}).reduce((a, b) => a + b, 0);
       const flatText = !flat ? "" : z != null ? tr("; {k} string(s) with no Z put at {z} m (the drawing plane)", { k: flat, z }) : groundAt ? tr("; {k} string(s) with no Z draped on the ground ({src})", { k: flat, src: terrain ? tr("the terrain") : tr("interpolated between the collars") }) : tr("; {k} string(s) with no Z put at 0 m: no terrain, collars or plane", { k: flat });
-      setMsg(tr("{n} string(s) from {f}, taken as {crs}{z}{sk}.", { n: strings.length, f: file.name, crs: crsCell(project) !== "not set" ? crsCell(project) : tr("the project's coordinates (no CRS set)") /* #2281 — crsCell's 'not set' is truthy */, z: flatText, sk: skippedN ? tr("; {k} other entities skipped", { k: skippedN }) : "" }));
+      const unitNote = dxfUnitNote(text);
+      setMsg(tr("{n} string(s) from {f}, taken as {crs}{z}{sk}.", { n: strings.length, f: file.name, crs: crsCell(project) !== "not set" ? crsCell(project) : tr("the project's coordinates (no CRS set)") /* #2281 — crsCell's 'not set' is truthy */, z: flatText, sk: skippedN ? tr("; {k} other entities skipped", { k: skippedN }) : "" }) + (unitNote ? ` ${unitNote}` : ""));
     } catch (e) { setMsg(failedNotice(tr("Couldn't read {f}.", { f: file.name }), e, { file: file.name })); }
   };
   const closedStrings = designStrings.filter((s) => s.closed && s.vertices.length > 2);

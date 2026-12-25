@@ -14,6 +14,7 @@ import { blockNumber, blockFieldMap, valueUnit, NOT_A_RESOURCE_SOURCE, numericCe
 import { SUPPORT_CODES } from "./estimation.js";
 import { NOT_A_RESOURCE } from "./provenance.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
+import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5692
 
 const MAGIC = [0x84, 0x83, 0x82, 0x81];
 const iso = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
@@ -98,7 +99,7 @@ export async function writeOMF({ name = "GeoStrix export", description = "", ele
     elementIds.push(id);
   }
   const pid = uuid();
-  objects[pid] = { ...stamp(), name, description, author: "", revision: "", units: "m", elements: elementIds, origin: [0, 0, 0], __class__: "Project" };
+  objects[pid] = { ...stamp(), name, description: oneUnit() ? description : `${description ? `${description} ` : ""}${axesText()[0].toUpperCase()}${axesText().slice(1)}.`, author: "", revision: "", units: oneUnit() ? "m" : "" /* #5692: one unit for all axes */, elements: elementIds, origin: [0, 0, 0], __class__: "Project" };
   const json = new TextEncoder().encode(JSON.stringify(objects));
   const out = new Uint8Array(offset + json.length);
   out.set(MAGIC, 0);

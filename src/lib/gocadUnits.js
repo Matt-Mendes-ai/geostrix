@@ -11,9 +11,11 @@ const metresOf = (u) => METRES[String(u || "").toLowerCase().replace(/[^a-z]/g, 
 // metres in one unit of the heights: 1 where the file names no unit, or one not known here (read as before)
 export const heightFactor = (units) => metresOf(units?.[2]) ?? 1;
 
+// the project's unit across the ground, for a worker too: there no project is open, so the page hands it over (TASKS.csv #5692)
+export const projectUnit = () => ({ to: mapUnit(), k: mapUnitMetres() });
 // what an import says of the units: crsList = [{ axisUnits, own }] (own: a file GeoStrix wrote, whose older feet exports name metres) -> [sentence]
-export function gocadUnitNotes(crsList, en = false) { // en: a solid's own note, project text
-  const notes = [], to = mapUnit(), k = mapUnitMetres();
+export function gocadUnitNotes(crsList, en = false, { to, k } = projectUnit()) { // en: a solid's own note, project text
+  const notes = [];
   for (const c of crsList) {
     const u = c?.axisUnits, xy = metresOf(u?.[0]);
     if (heightFactor(u) !== 1) notes.push(en ? `heights converted from ${u[2]} to metres` : tr("Heights converted from {unit} to metres.", { unit: u[2] }));
