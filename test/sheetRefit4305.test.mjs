@@ -96,7 +96,7 @@ test("the page state round-trips: the store keeps it, a save and a reopen keep i
 
 test("wired: the sheet button stamps the page; a paper change refits it, once, and says so", () => {
   const l = read("src/modules/LayoutModule.jsx");
-  assert.match(l, /\[\{ name, elements: res\.elements, sheet: \{ kind, stamp, \.\.\.\(kind === "log" && sheetSrc\.logEnd != null \? \{ end: sheetSrc\.logEnd \} : \{\}\) \} \/\* #4305/);
+  assert.match(l, /\[\{ name, elements: res\.elements, sheet: \{ kind, stamp, \.\.\.\(kind === "plan" \? \{ frame: 2 \} : \{\}\), \.\.\.\(kind === "log" && sheetSrc\.logEnd != null \? \{ end: sheetSrc\.logEnd \} : \{\}\) \} \/\* #4305/);
   assert.match(l, /const sheet = activePage\?\.sheet \|\| null;/);
   assert.match(l, /s = sheet \? refitSheet\(t\.refitted \? t\.elements : prev \|\| \[\], sheet, oldFormat, f, \{ credit, \.\.\.sheetCtx \}\) : null/);
   assert.match(l, /setFormatNote\(r\.refitted \|\| sr\.refitted \? tr\("Refitted to the new paper\."\) : ""\);/);

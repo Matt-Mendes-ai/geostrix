@@ -33,6 +33,7 @@ const finite = (c) => Number.isFinite(c?.x) && Number.isFinite(c?.y);
 const planMemo = new WeakMap();
 export function planTraces(collars, survey, method) {
   if (!survey?.length || !collars?.length) return null;
+  method = method ?? null; // #5705 — the page passes null, the button undefined: each missed the other's traces and desurveyed every hole again
   const kept = planMemo.get(collars);
   if (kept && kept.survey === survey && kept.method === method) return kept.out;
   const by = new Map();
@@ -250,53 +251,123 @@ export function bottomEastings(hidden, { gf, w, h, inset = 6, boxes = [] } = {})
   return out;
 }
 
+// TASKS.csv #5705 — a name's width in the sheet's font (Exo 2, ems a character): one figure for every character put MM22-WW a third short, and
+// names ran into each other
+const EM = { 0: 0.6, 1: 0.4, 5: 0.54, 7: 0.51, 8: 0.61, I: 0.26, J: 0.34, L: 0.51, M: 0.88, N: 0.71, W: 0.95, f: 0.38, i: 0.25, j: 0.25, l: 0.3, m: 0.88, r: 0.4, t: 0.38, w: 0.82, "-": 0.45, _: 0.44, ".": 0.23, " ": 0.22, "(": 0.36, ")": 0.36 };
+export const nameWidth = (text, fontPx) => { let em = 0; for (const c of String(text ?? "")) em += EM[c] ?? (c >= "A" && c <= "Z" ? 0.62 : 0.56); return em * fontPx; };
+
 // avoid: boxes no label may overlap (the key, #2473)
 // TASKS.csv #2611 — the boxes sit in a uniform grid of CELL px cells, so avoiding every collar of a 2,248-hole plan stays a few ms
 // TASKS.csv #3858 (Scottie Gold review) — leaders: a label with no room beside its collar is set further out (2, 3.5, 5.5 and 8 label heights, in eight
 // directions, nearest first) with a leader line back to the collar, after every hole that fits beside its own collar has its label (so a leader never
 // takes a close spot). A pad of three holes round one dot got three ids with nothing tying an id to a trace; a fan of 33 at the fitted scale lost six.
 // -> { placed: [{ id, x, y, anchor, leader? }], skipped, missed: [ids] }
-export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], leaders = false } = {}) {
+export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], leaders = false, widthOf = null, space = 0, lines = null, lineRoom = 0.8, maxLeader = 0 } = {}) {
   const placed = [], CELL = 48, grid = new Map();
-  const cells = (b, fn) => { for (let cx = Math.floor(b.x0 / CELL); cx <= Math.floor(b.x1 / CELL); cx++) for (let cy = Math.floor(b.y0 / CELL); cy <= Math.floor(b.y1 / CELL); cy++) fn(`${cx},${cy}`); };
-  const add = (b) => cells(b, (k) => { let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(b); });
+  // the taken boxes by 48 px cell, the cell's key a number (#5705: a string made for every try was most of the time on a crowded plan)
+  const add = (b) => {
+    for (let cx = Math.floor(b.x0 / CELL), x1 = Math.floor(b.x1 / CELL); cx <= x1; cx++)
+      for (let cy = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL); cy <= y1; cy++) { let a = grid.get(cx * 65536 + cy); if (!a) grid.set(cx * 65536 + cy, (a = [])); a.push(b); }
+  };
   avoid.forEach(add);
+  const wide = (id) => (widthOf ? widthOf(id, fontPx) : String(id).length * fontPx * 0.56);
+  const keep = (b) => add(space ? { ...b, x0: b.x0 - space, x1: b.x1 + space } : b); // a name's box, with the room the next name leaves beside it
   let skipped = 0;
   const waiting = []; // #3858 — no room beside the collar: a leader, after the others
-  const hit = (b) => { let found = false; cells(b, (k) => { if (!found) found = (grid.get(k) || []).some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0); }); return found; };
+  const hit = (b) => {
+    for (let cx = Math.floor(b.x0 / CELL), x1 = Math.floor(b.x1 / CELL); cx <= x1; cx++)
+      for (let cy = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL); cy <= y1; cy++) {
+        const a = grid.get(cx * 65536 + cy);
+        if (a) for (let i = 0; i < a.length; i++) { const o = a[i]; if (b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) return true; }
+      }
+    return false;
+  };
+  // TASKS.csv #5732 — the traces, a segment at a time in the same cells: a name has a white box behind it, and one over a trace hid the hole and
+  // its results. white: that box, as the element draws it
+  const segs = new Map();
+  for (const line of lines || []) for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = line[i - 1], [bx, by] = line[i], x0 = Math.min(ax, bx) - lineRoom, x1 = Math.max(ax, bx) + lineRoom, y0 = Math.min(ay, by) - lineRoom, y1 = Math.max(ay, by) + lineRoom;
+    if (x1 < 0 || x0 > w || y1 < 0 || y0 > h || Math.abs(bx - ax) + Math.abs(by - ay) < 0.5) continue;
+    for (let cx = Math.floor(Math.max(0, x0) / CELL), n = Math.floor(Math.min(w, x1) / CELL); cx <= n; cx++)
+      for (let cy = Math.floor(Math.max(0, y0) / CELL), m = Math.floor(Math.min(h, y1) / CELL); cy <= m; cy++) { let a = segs.get(cx * 65536 + cy); if (!a) segs.set(cx * 65536 + cy, (a = [])); a.push(line[i - 1], line[i]); }
+  }
+  const onLine = (b) => {
+    for (let cx = Math.floor(b.x0 / CELL), x1 = Math.floor(b.x1 / CELL); cx <= x1; cx++)
+      for (let cy = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL); cy <= y1; cy++) {
+        const a = segs.get(cx * 65536 + cy);
+        if (a) for (let i = 0; i < a.length; i += 2) if (segmentOnBox(a[i], a[i + 1], b, lineRoom)) return true;
+      }
+    return false;
+  };
+  // may the name stand here? b: the room its words take; x, y, anchor: where it is written
+  const free = (b, x, y, anchor, tw) => {
+    if (!(b.x0 >= 0 && b.x1 <= w && b.y0 >= 0 && b.y1 <= h)) return false;
+    if (!lines) return !hit(b);
+    const left = anchor === "end" ? x - tw - 1 : anchor === "middle" ? x - tw / 2 - 1 : x - 1, white = { x0: left, x1: left + tw + 2, y0: y - fontPx + 1, y1: y + 2 };
+    // (its 1 px of padding is empty: a collar's margin may meet it)
+    return !hit({ x0: Math.min(b.x0, white.x0 + 1), x1: Math.max(b.x1, white.x1 - 1), y0: Math.min(b.y0, white.y0 + 1), y1: Math.max(b.y1, white.y1 - 1) }) && !onLine(white);
+  };
   for (const p of points) {
-    const tw = String(p.id).length * fontPx * 0.56, th = fontPx;
+    const tw = wide(p.id), th = fontPx;
     const tries = [
       { anchor: "start", x: p.x + gap, y: p.y + th * 0.35, b: { x0: p.x + gap, x1: p.x + gap + tw, y0: p.y - th / 2, y1: p.y + th / 2 } },
       { anchor: "end", x: p.x - gap, y: p.y + th * 0.35, b: { x0: p.x - gap - tw, x1: p.x - gap, y0: p.y - th / 2, y1: p.y + th / 2 } },
       { anchor: "middle", x: p.x, y: p.y - gap - 1, b: { x0: p.x - tw / 2, x1: p.x + tw / 2, y0: p.y - gap - th, y1: p.y - gap } },
       { anchor: "middle", x: p.x, y: p.y + gap + th, b: { x0: p.x - tw / 2, x1: p.x + tw / 2, y0: p.y + gap, y1: p.y + gap + th } },
     ];
-    const ok = tries.find((t) => t.b.x0 >= 0 && t.b.x1 <= w && t.b.y0 >= 0 && t.b.y1 <= h && !hit(t.b));
-    if (ok) { add(ok.b); placed.push({ id: p.id, x: ok.x, y: ok.y, anchor: ok.anchor }); } else waiting.push(p);
+    const ok = (lines ? awayFirst(tries, p.dx, p.dy) : tries).find((t) => free(t.b, t.x, t.y, t.anchor, tw));
+    if (ok) { keep(ok.b); placed.push({ id: p.id, x: ok.x, y: ok.y, anchor: ok.anchor }); } else waiting.push(p);
   }
-  const missed = [];
+  const missed = [], steps = maxLeader ? [...LEADER_STEPS.filter((k) => k * fontPx < maxLeader), maxLeader / fontPx] : LEADER_STEPS; // #5732: a capped leader
   for (const p of waiting) {
-    const tw = String(p.id).length * fontPx * 0.56, th = fontPx;
+    const tw = wide(p.id), th = fontPx;
     let got = null;
     if (leaders) {
-      for (const k of LEADER_STEPS) {
-        for (const [ux, uy] of LEADER_DIRS) {
+      for (const k of steps) {
+        for (const [ux, uy] of lines ? MORE_DIRS : LEADER_DIRS) {
           const d = k * th, cx = p.x + ux * d, cy = p.y + uy * d; // the label's near end
           const anchor = ux > 0.3 ? "start" : ux < -0.3 ? "end" : "middle";
           const x0 = anchor === "start" ? cx : anchor === "end" ? cx - tw : cx - tw / 2, y0 = cy - th / 2;
           const b = { x0: x0 - 1, x1: x0 + tw + 1, y0, y1: y0 + th };
-          if (b.x0 >= 0 && b.x1 <= w && b.y0 >= 0 && b.y1 <= h && !hit(b)) { got = { b, x: cx, y: cy + th * 0.35, anchor, leader: { x1: p.x, y1: p.y, x2: cx - ux * 1.5, y2: cy - uy * 1.5 } }; break; }
+          if (free(b, cx, cy + th * 0.35, anchor, tw)) { got = { b, x: cx, y: cy + th * 0.35, anchor, leader: { x1: p.x, y1: p.y, x2: cx - ux * 1.5, y2: cy - uy * 1.5 } }; break; }
         }
         if (got) break;
       }
     }
-    if (got) { add(got.b); placed.push({ id: p.id, x: got.x, y: got.y, anchor: got.anchor, leader: got.leader }); } else { skipped++; missed.push(p.id); }
+    if (got) { keep(got.b); placed.push({ id: p.id, x: got.x, y: got.y, anchor: got.anchor, leader: got.leader }); } else { skipped++; missed.push(p.id); }
   }
   return { placed, skipped, missed };
 }
 const LEADER_STEPS = [2, 3.5, 5.5, 8];
+// does the segment a-b come within `room` px of the box?
+export function segmentOnBox([ax, ay], [bx, by], box, room = 0) {
+  const dx = bx - ax, dy = by - ay;
+  let t0 = 0, t1 = 1;
+  for (const [p, q] of [[-dx, ax - (box.x0 - room)], [dx, box.x1 + room - ax], [-dy, ay - (box.y0 - room)], [dy, box.y1 + room - ay]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r;
+    if (!(t0 < t1)) return false;
+  }
+  return true;
+}
+// #5732 — the side the hole does not run to first, then above / below (away from it first), then the side it runs to
+function awayFirst(tries, dx = 0, dy = 0) {
+  const [right, left, above, below] = tries, upright = dy > 0 ? [above, below] : [below, above];
+  if (Math.abs(dx) >= 3) return dx > 0 ? [left, ...upright, right] : [right, ...upright, left];
+  return Math.abs(dy) >= 3 ? [right, left, ...upright] : tries;
+}
+// the holes' traces as polylines in frame px, a vertex every 3 px or so
+export const planLines = (holes) => holes.map((h) => {
+  if (!h.path) return [[h.ax, h.ay], [h.bx, h.by]];
+  const out = [h.path[0]];
+  let [lx, ly] = h.path[0];
+  for (let i = 1; i < h.path.length; i++) { const [x, y] = h.path[i]; if (i === h.path.length - 1 || Math.abs(x - lx) > 3 || Math.abs(y - ly) > 3) { out.push(h.path[i]); lx = x; ly = y; } }
+  return out;
+});
 const LEADER_DIRS = [[1, 0], [-1, 0], [0, -1], [0, 1], [0.71, -0.71], [-0.71, -0.71], [0.71, 0.71], [-0.71, 0.71]];
+// #5732 — between the traces of a pad there is room the eight ways miss
+const MORE_DIRS = [...LEADER_DIRS, ...[[0.92, -0.38], [-0.92, -0.38], [0.92, 0.38], [-0.92, 0.38], [0.38, -0.92], [-0.38, -0.92], [0.38, 0.92], [-0.38, 0.92]]];
 
 // Everything the element draws, in frame px (north up, centre of the frame = el.centre). Holes wholly outside are left out.
 // traces (#3367): planTraces' Map; a hole in it carries `path` (frame px from the collar to the toe) and surveyed: true
@@ -427,6 +498,46 @@ export function traceBetween(hole, from, to) {
   if (!(L > 0) || (Math.abs(hole.bx - hole.ax) < 0.01 && Math.abs(hole.by - hole.ay) < 0.01)) return [];
   const f0 = Math.max(0, Math.min(1, from / L)), f1 = Math.max(0, Math.min(1, to / L));
   return [[hole.ax + (hole.bx - hole.ax) * f0, hole.ay + (hole.by - hole.ay) * f0], [hole.ax + (hole.bx - hole.ax) * f1, hole.ay + (hole.by - hole.ay) * f1]];
+}
+
+// TASKS.csv #5705 — a framed plan's results along the traces: the element the 3D View shows first, in its classes and colours.
+// state: the 3D View's saved state -> { sym, breaks: [{ max, color }], minCutoff? } | null (none chosen, hidden or without classes)
+export function planResultsChoice(state) {
+  const sym = state && state.assayVisible !== false ? state.assayDisplayElements?.[0] : null, style = sym ? state.assayStyle?.[sym] : null;
+  if (!style?.breaks?.length) return null;
+  return { sym, breaks: style.breaks.map(({ max, color }) => ({ max, color })), ...(Number.isFinite(style.minCutoff) ? { minCutoff: style.minCutoff } : {}) };
+}
+const byHole = new WeakMap(); // segments -> Map hole_id -> that hole's, down the hole
+// the marks, one path per class, low classes first: a value takes the first class it is no higher than, one above them all the last (as the 3D View
+// colours it); intervals of one class that touch are one mark. holes: drillPlanGeometry's; segs: resolvedSegments' -> [{ colour, d }]
+export function planResultPaths(results, holes, segs) {
+  if (!results?.breaks?.length || !segs?.length) return [];
+  let of = byHole.get(segs);
+  if (!of) {
+    of = new Map();
+    for (const s of segs) { const k = String(s.hole_id); (of.get(k) || of.set(k, []).get(k)).push(s); }
+    for (const list of of.values()) list.sort((a, b) => a.from - b.from);
+    byHole.set(segs, of);
+  }
+  const { breaks, minCutoff } = results, paths = breaks.map(() => "");
+  const mark = (hole, m) => {
+    const pts = traceBetween(hole, m.from, m.to);
+    if (pts.length > 1) paths[m.cls] += `M${pts.map(([x, y]) => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`).join("L")}`;
+  };
+  for (const hole of holes) {
+    let open = null;
+    for (const s of of.get(hole.id) || []) {
+      const v = Number(s.value);
+      if (!Number.isFinite(v) || (Number.isFinite(minCutoff) && v < minCutoff)) continue;
+      let cls = breaks.findIndex((b) => v <= b.max);
+      if (cls < 0) cls = breaks.length - 1;
+      if (open && open.cls === cls && s.from - open.to < 1e-6) { open.to = Math.max(open.to, s.to); continue; }
+      if (open) mark(hole, open);
+      open = { cls, from: s.from, to: s.to };
+    }
+    if (open) mark(hole, open);
+  }
+  return breaks.map((b, i) => ({ colour: b.color, d: paths[i] })).filter((p) => p.d);
 }
 
 // the cut-off a plan opens on when none is typed: the 90th percentile of the element's positive results rounded to one figure, the
