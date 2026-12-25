@@ -12237,7 +12237,6 @@
   "{v} ha on the ground ({g} ha on the map grid)": "{v} ha sur le terrain ({g} ha sur la grille de la carte)",
   "{n} drillhole(s), handed to StrixViewer's import": "{n} sondage(s), remis à l'import de StrixViewer",
   "{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.": "{name} : {n} sondage(s) avec {s} station(s) de levé, lus comme {tables}. Les pendages sont négatifs vers le bas, tels que geoh5 les écrit.",
-  "Shape by": "Forme selon",
   "Shape collars by": "Forme des collets selon",
   "One shape": "Une seule forme",
   "Size by the value's class": "Taille selon la classe de la valeur",
@@ -17648,5 +17647,6 @@
   "Drop a terrain file": "Déposez un fichier de terrain",
   "Drop all your files": "Déposez tous vos fichiers",
   "Drop maps, samples, pictures or geophysics": "Déposez cartes, échantillons, images ou géophysique",
-  "{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make terrain.": "{name} : GeoStrix n'a pas pu le lire comme terrain ({error}). Essayez un autre fichier, ou créez le terrain."
+  "{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make terrain.": "{name} : GeoStrix n'a pas pu le lire comme terrain ({error}). Essayez un autre fichier, ou créez le terrain.",
+  "Boundary": "Limite"
 }

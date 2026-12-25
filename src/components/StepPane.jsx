@@ -29,7 +29,7 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
   const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
-  const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body }] : steps;
+  const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body, icon: result.icon }] : steps;
   const last = all.length - 1;
   const [atNow, setAtState] = useState(() => Math.min((fresh ? null : kept.get(id)) ?? (start === "result" ? last : start), last));
   const gone = atNow >= steps.length && !(result && (result.key != null || result.body)); // TASKS.csv #5690 — on Result, and the result is gone (its surface was removed)
@@ -56,13 +56,18 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
   const resultReady = !!(result && result.key != null);
   const actionAt = action ? (action.step ?? steps.length - 1) : -1;
   const one = all.length === 1;
+  const tiles = all.every((s) => s.icon); // TASKS.csv #5706 — steps that all bring an icon are named square buttons, not numbers
   return (
     <div className="gs-steps" data-step-pane={id} data-step={step.key}>
       {top}
       {!one && (
-        <div role="tablist" aria-label={label} style={{ display: "flex", gap: 4, margin: "2px 0 8px" }}>
+        <div role="tablist" aria-label={label} style={{ display: "flex", gap: 4, margin: "2px 0 8px", flexWrap: tiles ? "wrap" : undefined }}>
           {all.map((s, i) => {
             const isResult = result && i === last, off = isResult && !resultReady, on = i === at;
+            if (tiles) return (
+              <button key={s.key} type="button" role="tab" aria-selected={on} disabled={off} onClick={() => setAt(i)} data-btn-own="" className="gs-mapstrip-btn" style={{ flex: "1 0 56px" }}
+                title={off ? result.offTitle || tr("Not yet") : undefined} aria-label={`${i + 1}. ${s.label}`}><s.icon size={16} aria-hidden="true" /><span>{s.label}</span></button>
+            );
             return (
               <button key={s.key} type="button" role="tab" aria-selected={on} disabled={off} onClick={() => setAt(i)} data-btn-own=""
                 title={off ? result.offTitle || tr("Not yet") : s.label} aria-label={`${i + 1}. ${s.label}`}

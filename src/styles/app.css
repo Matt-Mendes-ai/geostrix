@@ -618,3 +618,33 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .gs-tile[aria-pressed="true"] { background: var(--color-selected-bg); border-color: var(--color-selected-border); box-shadow: inset 0 -2px 0 var(--color-accent-dark); }
 .gs-tile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .gs-tile-grid .gs-tile { min-width: 0; overflow-wrap: anywhere; }
+/* TASKS.csv #5706 — the Maps plan: one strip of square buttons down the right side, one card, one box beside the strip */
+.gs-mapstrip { position: absolute; top: 10px; right: 10px; bottom: 44px; width: 80px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; pointer-events: none; }
+.gs-mapstrip > * { pointer-events: auto; flex: none; }
+.gs-mapstrip-north { align-self: center; font-weight: 700; font-size: var(--font-size-sm); color: #1a2028; background: rgba(255,255,255,0.9); border: 1px solid var(--color-border); border-radius: 5px; padding: 1px 8px; }
+.gs-mapstrip-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 42px; padding: 4px 2px; border: 1px solid var(--color-border); border-radius: var(--btn-radius); background: var(--color-bg); color: var(--color-text); font-family: inherit; font-size: var(--font-size-xs); font-weight: 600; line-height: 1.15; text-align: center; overflow-wrap: break-word; cursor: pointer; }
+.gs-mapstrip-btn:hover { background: var(--btn-secondary-bg-hover); }
+.gs-mapstrip-btn[aria-pressed="true"] { background: var(--color-selected-bg); border-color: var(--color-selected-border); box-shadow: inset 0 -2px 0 var(--color-accent-dark); }
+.gs-mapstrip-btn--primary, .gs-mapstrip-btn--primary:hover { background: var(--btn-primary-bg); border-color: var(--btn-primary-border); color: var(--btn-primary-text); }
+.gs-mapcard { max-width: 270px; max-height: calc(100% - 64px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; line-height: 1.35; }
+.gs-mapcard > * { flex: none; }
+.gs-mapcard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
+.gs-mapcard-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gs-mapcard-row > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-mapcard-n { margin-inline-start: auto; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.gs-mapcard-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin: 0 4px; }
+.gs-mapcard-swatch { width: 16px; height: 9px; flex: none; border: 1px solid rgba(0,0,0,0.25); }
+.gs-mapcard-field { display: flex; align-items: center; gap: 6px; }
+.gs-mapcard-field > span { min-width: 48px; }
+.gs-mapbox { position: absolute; top: 10px; right: var(--gs-strip-room, 96px); width: 260px; max-width: calc(100% - 110px); max-height: calc(100% - 64px); overflow-y: auto; }
+.gs-mapbox[hidden] { display: none; }
+.gs-mapbox > * { margin-top: 4px; }
+.gs-mapbox > summary { font-weight: 700; cursor: pointer; margin-top: 0; }
+.gs-mapstrip-btn[aria-selected="true"] { background: var(--color-selected-bg); border-color: var(--color-selected-border); box-shadow: inset 0 -2px 0 var(--color-accent-dark); }
+.gs-mapstrip-btn:disabled { opacity: 0.45; cursor: default; }
+.gs-card-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.gs-card-tools > button { flex: 1 0 56px; max-width: 90px; }
+/* a short map: the strip in two columns, so no tool hides below it */
+.ge-maps-plan--short { --gs-strip-room: 182px; }
+.ge-maps-plan--short .gs-mapstrip { display: grid; grid-template-columns: 80px 80px; width: 164px; align-content: start; }
+.ge-maps-plan--short .gs-mapstrip-north { grid-column: 1 / -1; justify-self: center; }

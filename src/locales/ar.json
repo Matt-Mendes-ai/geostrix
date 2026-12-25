@@ -12237,7 +12237,6 @@
   "{v} ha on the ground ({g} ha on the map grid)": "{v} هكتار على الأرض ({g} هكتار على شبكة الخريطة)",
   "{n} drillhole(s), handed to StrixViewer's import": "{n} ثقب حفر، سُلّمت إلى استيراد StrixViewer",
   "{name}: {n} drillhole(s) with {s} survey station(s), read as {tables}. Dips are negative down, as geoh5 writes them.": "{name}: {n} ثقب حفر مع {s} محطة مسح، قُرئت على هيئة {tables}. الميول سالبة نحو الأسفل، كما يكتبها geoh5.",
-  "Shape by": "الشكل حسب",
   "Shape collars by": "شكل الفوهات حسب",
   "One shape": "شكل واحد",
   "Size by the value's class": "الحجم حسب فئة القيمة",
@@ -17648,5 +17647,6 @@
   "Drop a terrain file": "أفلت ملف تضاريس",
   "Drop all your files": "أفلت كل ملفاتك",
   "Drop maps, samples, pictures or geophysics": "أفلت خرائط أو عينات أو صورًا أو بيانات جيوفيزيائية",
-  "{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make terrain.": "{name}: تعذّر على GeoStrix قراءته كتضاريس ({error}). جرّب ملفًا آخر، أو أنشئ التضاريس."
+  "{name}: GeoStrix could not read it as a terrain ({error}). Try another file, or make terrain.": "{name}: تعذّر على GeoStrix قراءته كتضاريس ({error}). جرّب ملفًا آخر، أو أنشئ التضاريس.",
+  "Boundary": "حد"
 }

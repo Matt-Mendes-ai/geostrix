@@ -61,16 +61,16 @@ export default [
     fields: [
       { name: "Source CRS", gist: "set before reading", what: "The CRS of the file, read before it is imported.", choose: "The file's own tag for a GeoTIFF; set it for a .gxf or a wrong tag." },
       { name: "Keep full detail", gist: "for orthophotos", what: "Keeps 4096 px on the long side instead of 2048.", choose: "For drone or contractor orthophotos.", more: "It takes four times the memory." },
-      { name: "Drape on terrain / Elev. / Opacity", what: "Draws the raster on the terrain or at one elevation, and sets how see-through it is.", choose: "Drape once a terrain is loaded." },
+      { name: "Drape on terrain / Elev. / Opacity", what: "Draws the raster on the terrain or at one elevation, and sets how see-through it is.", choose: "Drape once a terrain is loaded. Drape and Elev. are under Fine-tune…." },
     ],
     warnings: [],
     howto: {
       sample: "Blake River",
       steps: [
         "File > Open Sample Project > Blake River gravity (7,810 stations, no drillholes).",
-        "Press the Maps tab, then GeoTIFF / GXF: the Rasters step lists Blake River Bouguer anomaly (GSC, 100 m), with Drape on terrain, Elev. and Opacity.",
-        "To add your own: on step 1 set the Source CRS if the file has no tag, then press Import a grid… or drop the file on the window.",
-        "Press Drape on terrain once a terrain is loaded, and check where it lands.",
+        "Press the Maps tab, then GeoTIFF / GXF: Rasters lists Blake River Bouguer anomaly (GSC, 100 m), with Opacity, Show, Zoom, Export and Delete.",
+        "To add your own: under Import, set the Source CRS if the file has no tag, then press Import a grid… or drop the file on the window.",
+        "Once a terrain is loaded, open Fine-tune…, press Drape on terrain and check where it lands.",
       ],
     },
     related: ["coordinates", "terrain", "geology-map"],
@@ -167,7 +167,7 @@ export default [
       sample: "Macpass",
       steps: [
         "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
-        "Press the Maps tab, then Draw boundary on the plan (above the map, at the right).",
+        "Press the Maps tab, then Boundary in the strip at the right of the map.",
         "Click the corners around the holes.",
         "Type a Name, then press Save boundary: a note gives the area.",
         "Press Boundaries: the new boundary is listed, with its area on the ground; change its Colour.",
