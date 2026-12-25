@@ -56,7 +56,7 @@ for (const [name, u] of [["a metre project", 1], ["a US survey feet project", US
     assert.match(notes, /Units: metres/);
     assert.match(notes, /no vertical exaggeration/);
     assert.ok(u === 1 ? !/feet/.test(notes) : /map units: US survey feet/.test(notes), "which foot the project is in");
-    assert.ok(!dxf.includes("$INSUNITS"));
+    assert.match(dxf, /\$INSUNITS\r?\n\s*70\r?\n\s*6\r?\n/, "#5752: metres on both axes, and said");
     assert.ok(texts(dxf).every((t) => !t.n), "a flat drawing's text lies flat");
   });
 
@@ -70,6 +70,7 @@ for (const [name, u] of [["a metre project", 1], ["a US survey feet project", US
     const all = texts(dxf), notes = all.filter((t) => t.layer === "NOTES").map((t) => t.text).join("\n");
     assert.match(notes, /PROJECTED ONTO THE SECTION PLANE: these are not true hole positions/);
     assert.match(notes, u === 1 ? /Units: metres/ : /Units: US survey feet/);
+    assert.match(dxf, new RegExp(`\\$INSUNITS\\r?\\n\\s*70\\r?\\n\\s*${u === 1 ? 6 : 21}\\r?\\n`), "#5752: all three axes share one unit");
     // text stands in the section plane: its point is in the plane's axes (along, up, off the line)
     const hole = all.find((t) => t.layer === "HOLE_NAME");
     assert.deepEqual(hole.n.map((v) => +v.toFixed(3)), [0.8, -0.6, 0]);

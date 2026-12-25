@@ -46,10 +46,10 @@ test("#5692 GeoH5: a project in feet says feet; metres as before", async () => {
 test("#5685 DXF import: a file in feet is said, against the project's own unit; metres, no unit, and a template's inches or millimetres are not", async () => {
   const { dxfUnitNote } = await import("../src/lib/dxfUnits.js");
   setUnitsProject(METRES);
-  for (const code of [2, 21]) assert.match(dxfUnitNote(foreign(code)), /the file is in (US survey )?ft, the project in m\. Elevations taken as metres\./i, `$INSUNITS ${code}`);
+  for (const code of [2, 21]) assert.match(dxfUnitNote(foreign(code)), /the file is in (US survey )?ft, the project in m\. Elevations in (US survey )?ft taken as metres\./i, `$INSUNITS ${code}`);
   for (const code of [6, 0, null, 1, 4]) assert.equal(dxfUnitNote(foreign(code)), "", `$INSUNITS ${code}`);
   setUnitsProject(FEET);
-  assert.equal(dxfUnitNote(foreign(2)), "Elevations taken as metres.");
+  assert.equal(dxfUnitNote(foreign(2)), "Elevations in ft taken as metres.");
   assert.match(dxfUnitNote(foreign(6)), /the file is in m, the project in ft\.$/);
   assert.equal(dxfUnitNote(design(FEET)), "", "GeoStrix's own file comes back without a word");
   const old = `999\nGeoStrix Mine Design strings | coordinates: project grid, metres | CRS: EPSG:2285 | 2026-12-01\n`;
@@ -64,7 +64,7 @@ test("#5685 DXF import: every place that opens a DXF says it, a solid too", asyn
   const { parseSolidFile, parseSolidFileStream } = await import("../src/lib/solidImport.js");
   const face = (code) => ["0", "SECTION", "2", "HEADER", "9", "$INSUNITS", "70", String(code), "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES", "0", "3DFACE", "8", "A", ...[[0, 0, 5], [10, 0, 5], [0, 10, 5], [0, 10, 5]].flatMap((p, k) => p.flatMap((v, a) => [String((a + 1) * 10 + k), String(v)])), "0", "ENDSEC", "0", "EOF", ""].join("\n");
   setUnitsProject(METRES);
-  assert.match(parseSolidFile("a.dxf", face(2)).note, /check the position \(the file is in ft, the project in m\), elevations taken as metres/);
+  assert.match(parseSolidFile("a.dxf", face(2)).note, /check the position \(the file is in ft, the project in m\), elevations in ft taken as metres/);
   assert.match((await parseSolidFileStream(new File([face(2)], "a.dxf"))).note, /the file is in ft/);
   assert.doesNotMatch(parseSolidFile("a.dxf", face(6)).note, /position|elevations/);
   // the worker has no open project: the page hands it the unit (a GOCAD surface in feet, in a project in feet, was told to check its position)

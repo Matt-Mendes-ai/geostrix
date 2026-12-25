@@ -17616,7 +17616,7 @@
   " Every elevation is 0: read as a 2D plan.": " Todas las elevaciones son 0: leído como planta 2D.",
   "Elevations and depths: metres.": "Elevaciones y profundidades: metros.",
   "Nothing to write: a .geoh5 holds drillholes, points, lines, surfaces and block models.": "Nada que escribir: un .geoh5 contiene sondajes, puntos, líneas, superficies y modelos de bloques.",
-  "Elevations taken as metres.": "Elevaciones tomadas en metros.",
+  "Elevations in {unit} taken as metres.": "Elevaciones en {unit} tomadas como metros.",
   "The file names no coordinate system; it is {crs}.": "El archivo no indica sistema de coordenadas; es {crs}.",
   "Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.": "Nada que escribir: un OMF contiene sondajes, puntos, líneas, superficies y modelos de bloques.",
   "Imported \"{name}\": {specs} boundary layer(s) ({v} string(s)){v2}, under Geophysics → Boundaries. Coordinates taken as the project's.{v3}{v4}": "Se importó «{name}»: {specs} capa(s) de límite ({v} línea(s)){v2}, en Geofísica → Límites. Coordenadas tomadas como las del proyecto.{v3}{v4}",

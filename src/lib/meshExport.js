@@ -24,6 +24,7 @@
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import * as THREE from "three";
 import { sceneVertsToWorldFlat } from "./meshFlat.js"; // #1072
+import { axesText } from "./axesUnits.js"; // TASKS.csv #5751
 import { NOT_A_RESOURCE } from "./provenance.js"; // TASKS.csv #1053 — one wording for every stamp
 import { pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
 import { DXF_R12_HEADER, sanitizeLayerName } from "./dxf.js"; // TASKS.csv #1114 — one header and one layer-name rule for both DXF writers
@@ -450,7 +451,7 @@ export function exportSurfaceGLTF(name, geometry, origin, provenance = null, ext
   mesh.name = sanitizeName(name);
   // TASKS.csv #269 — glTF has no comment syntax, but GLTFExporter copies a node's userData into that
   // node's `extras` object, which is exactly what extras is for and what every glTF inspector shows.
-  mesh.userData = { GeoStrix: provenanceLines(name, provenance, extra), localOrigin: offset, axes: "glTF Y-up: x = easting, y = elevation, z = -northing (metres)" }; // #413 / #1031
+  mesh.userData = { GeoStrix: provenanceLines(name, provenance, extra), localOrigin: offset, axes: `glTF Y-up: x = easting, y = elevation, z = -northing (${axesText()})` }; // #413 / #1031; #5751: a project in feet is not in metres across
   mesh.position.set(offset[0], offset[2], -offset[1]); // written as node.translation (JSON doubles); #1031 Y-up
   const exporter = new GLTFExporter();
   return new Promise((resolve, reject) => {
