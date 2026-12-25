@@ -115,6 +115,7 @@ export default [
       { says: "\"Unit A\" is mostly extrapolated: 58% of its boundary lies beyond the data. Its uncovered parts are where the shell is least known, not where grade is expected.", do: "Treat the uncovered parts as where the shell is least known." },
       { says: "1.20 Mm³ of the solid lies above the ground between the collars and was left out (air, not the unit; load a terrain for the real surface).", do: "Load a terrain if the collars do not match the ground.", more: "It is in Details. With no terrain, the ground is taken from the collars, and the part of the solid above it is not counted." },
       { says: "1,500 x 1,200 x 400 blocks is over the 2,000,000 limit: use a larger block size.", do: "Type a larger Block size, or leave it blank." },
+      { says: "Not covered: 12.4 % in 2 zones", means: "The volume of this body is withheld, so its zones are given as a share of the body instead of m³.", do: "Rebuild the body to get volumes." }, // TASKS.csv #5720
       { says: "Not covered: none", do: "Every part of the unit is within the distance of a hole. If that seems too good, check the distance." },
     ],
     howto: {

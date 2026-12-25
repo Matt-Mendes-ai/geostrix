@@ -80,7 +80,7 @@ test("why: one answer for every kind of surface, and a solid made from a withhel
   assert.equal(withheldWhy({ closure: "natural", params: { volumeWithheld: false } }), null);
   assert.equal(withheldLine({ closure: "natural", params: {} }), null);
   const halo = { name: "Halo A", ...CASES["a halo far from the logs"][0] }, shell = { name: "Shell", ...CASES["a grade shell closed at the search radius"][0] }, good = { name: "Pit", closure: "closed", params: {} };
-  assert.deepEqual(inheritWithheld(good, halo), { volumeWithheld: true, volumeWithheldWhy: "far", volumeWithheldFrom: "Halo A" });
+  assert.deepEqual(inheritWithheld(good, halo), { volumeWithheld: true, volumeWithheldWhy: "far", volumeWithheldFrom: "Halo A", volumeWithheldBeyondM: 50 });
   assert.deepEqual(inheritWithheld(shell), { volumeWithheld: true, volumeWithheldWhy: "wall", volumeWithheldFrom: "Shell" });
   assert.deepEqual(inheritWithheld(good, null), {});
   const cut = { name: "Cut", closure: "artificial", params: inheritWithheld(halo) };

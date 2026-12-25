@@ -37,7 +37,8 @@ export default [
     warnings: [
       { says: "Enter a density to get tonnes: no default is assumed.", do: "Type a density, or press Use the SG of this model's holes." },
       { says: "Blocks at this cut-off with no density: left out of the row…", do: "Type a default Density, or fill the missing codes." },
-      { says: "The solid was closed artificially at the search radius, so its volume is an assumption.", do: "Treat the figures inside it as conceptual, not a measured volume." },
+      { says: "Closed at the search radius: its volume is an assumption.", do: "Treat the figures inside it as conceptual, not a measured volume." },
+      { says: "SKN body: no volume. Misses its samples.", means: "GeoStrix withholds the solid's own volume, for the reason given. The blocks inside it are counted because you asked for them, and the exported table says the same.", do: "Rebuild the solid before you use these figures." }, // TASKS.csv #5720
       { says: "n density value(s) outside min–max t/m³ left out of the mean…", do: "Check those rows in Data QC, then fix or accept them." },
       { says: "Enter the bench height: the floors sit at the datum plus whole benches.", do: "Type the bench height in metres." },
     ],
