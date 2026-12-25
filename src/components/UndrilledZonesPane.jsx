@@ -18,7 +18,7 @@ import { useCrossing } from "./useCrossing.js";
 import { crossText } from "../lib/solidCrossing.js";
 import { solidChoices } from "../lib/solidChoices.js"; // TASKS.csv #1564
 import { unitShell } from "../lib/unitVolumes.js";
-import { defaultCellSize, defaultCoverM, undrilledBlockCount, shellOwnCells, shellCellsVolume /* #2966 */ } from "../lib/undrilledZones.js"; // defaultCoverM: #2452; the run itself is in a worker (#2258)
+import { defaultCellSize, defaultCoverM, undrilledBlockCount, shellOwnCells, shellOrigin /* #5727 */, shellCellsVolume /* #2966 */ } from "../lib/undrilledZones.js"; // defaultCoverM: #2452; the run itself is in a worker (#2258)
 import { drilledSiteSpacing, holeTraces } from "../lib/evidenceSources.js"; // TASKS.csv #2452; drilledSiteSpacing: #2949; holeTraces: #3820
 import { traceSpacing, effectiveSpacing } from "../lib/traceSpacing.js"; // TASKS.csv #3820
 import { collarsForGround } from "../lib/collarGround.js"; // TASKS.csv #3582
@@ -49,7 +49,7 @@ const mm3 = (v) => (v >= 1e5 ? `${(v / 1e6).toFixed(2)} Mm³` : `${Math.round(v)
 let runSeq = 0; // #4070 — numbers each run, for the Result step
 export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlanTo = null }) {
   const store = useStore();
-  const { collars = [], survey = [], plannedHoles = [], desurveyMethod, terrain, assays = [], startProjectJob /* #5486 */ } = store; // terrain: #1557; assays: #3345
+  const { collars = [], survey = [], plannedHoles = [], desurveyMethod, terrain, assays = [], voxelModels = [], startProjectJob /* #5486 */ } = store; // terrain: #1557; assays: #3345
   const [kept, keep, now] = useProjectRun(store, "undrilled.pane"); // #5486
   // TASKS.csv #1732 (review #1645, Copley) — the restored result brings back the unit and settings it was made with: the unit read 'Modelled
   // unit...' and Find was disabled while the old result showed, so a re-run with planned holes did nothing
@@ -81,10 +81,11 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
   // TASKS.csv #2966 (review #2876, WA iron) — a shell of a block model's range is tested on its own cells by default (10 x 10 x 4 m, not a
   // 7.5 m cube re-blocking of a body made of 4 m-thick cells); any other unit, cubes as before. A typed size or height wins.
   const own = useMemo(() => shellOwnCells(unit), [unit]);
+  const origin = useMemo(() => shellOrigin(unit, voxelModels), [unit, voxelModels]); // TASKS.csv #5727 — on the model's own blocks, not half a block beside them
   const autoCell = useMemo(() => (own ? own.cellM : unit && coverM > 0 ? defaultCellSize(unit.positions, coverM) : null), [unit, coverM, own]);
   const autoZ = Number(cellText) > 0 ? null : own?.cellZM ?? null; // a typed plan size: cubes unless a height is typed too
   const cellZ = Number(cellZText) > 0 ? Number(cellZText) : autoZ;
-  const blockCount = useMemo(() => { const c = Number(cellText) > 0 ? Number(cellText) : autoCell; return unit && c > 0 ? undrilledBlockCount(unit.positions, c, cellZ) : 0; }, [unit, cellText, autoCell, cellZ]); // #2258 — said before Run
+  const blockCount = useMemo(() => { const c = Number(cellText) > 0 ? Number(cellText) : autoCell; return unit && c > 0 ? undrilledBlockCount(unit.positions, c, cellZ, origin) : 0; }, [unit, cellText, autoCell, cellZ, origin]); // #2258 — said before Run
   const minAuto = useMemo(() => { const c = Number(cellText) > 0 ? Number(cellText) : autoCell; return c > 0 ? MIN_ZONE_BLOCKS * c * c * (cellZ > 0 ? cellZ : c) : null; }, [cellText, autoCell, cellZ]); // #2256 — the placeholder
   const cellsVol = useMemo(() => shellCellsVolume(unit), [unit]); // #2966
   // TASKS.csv #1725 — a grade shell built from one hole, or mostly extrapolated: its undrilled parts are where it is least known
@@ -127,7 +128,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
     // TASKS.csv #2249 — collars drilled from underground are not the ground: 15 % of a 1 g/t shell (48 % of the 3 g/t) was dropped as "air"
     const ug = terrain ? null : collarsLookUnderground(collars, survey);
     const onCollars = !terrain && !ug?.underground && collars.some((c) => Number.isFinite(c?.x) && Number.isFinite(c?.y) && Number.isFinite(c?.z));
-    const args = { solid: { positions: unit.positions, indices: unit.indices }, traces: t.traces, coverM: Number(coverM), cellM: Number(cellText) > 0 ? Number(cellText) : own ? own.cellM : 0, cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */, insideOnly, minZoneM3: minText === "" ? null : Number(minText) || 0, minZoneBlocks: MIN_ZONE_BLOCKS /* #2256 — blank: under 8 blocks */ };
+    const args = { solid: { positions: unit.positions, indices: unit.indices }, traces: t.traces, coverM: Number(coverM), cellM: Number(cellText) > 0 ? Number(cellText) : own ? own.cellM : 0, cellZM: cellZ > 0 ? cellZ : 0 /* #2966 */, origin, insideOnly, minZoneM3: minText === "" ? null : Number(minText) || 0, minZoneBlocks: MIN_ZONE_BLOCKS /* #2256 — blank: under 8 blocks */ };
     const inputs = { unitId, coverM, cellText, cellZText, insideOnly, withPlanned, minText, assayedOnly /* #3345 */ }, unitName = unit.name;
     now().job?.cancel();
     const j = runUndrilledZonesAsync(args, terrain ? { terrain } : onCollars ? { collars: collarsForGround(collars, survey) } : null); // #3582
@@ -154,7 +155,8 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
       params: { tool: "undrilled zones (#1139)", unit: r.unitName, coverageDistanceM: r.coverM, blockSizeM: [r.cellM, r.cellM, r.cellZM || r.cellM].map((v) => +v.toFixed(2)) /* [dx, dy, dz] like a unit volume; dz: #2966 */, onlyHolesInsideUnit: r.insideOnly,
         drilledHoles: r.holes.drilled, plannedHolesCounted: r.holes.planned, ...(r.holes.assumed ? { drilledHolesAssumedVertical: r.holes.assumed } : {}), ...(r.holes.proposed ? { proposedCollarsLeftOut: r.holes.proposed } : {}), /* #2097 */ ...no, ...(no.volumeWithheld ? {} : { unitVolumeM3: Math.round(r.unitCells * r.cellVolume), volumeM3: Math.round(volumeM3) }),
         zones: r.zones.length, smallGapsLeftOut: r.ignored.zones, smallGapUnderM3: Math.round(r.minZoneM3 ?? 0) /* #2256 */, builtAt: new Date().toISOString(),
-        note: `Blocks of the unit whose centre is more than ${r.coverM} m from every hole trace (3D distance to the desurveyed trace). Not covered by drilling, not a resource or a target ranking.` },
+        note: `The unit more than ${r.coverM} m from every hole trace (3D distance to the desurveyed trace), drawn by its most open blocks; the volume counts a block cut by that distance in part.`
+          + ` Not covered by drilling, not a resource or a target ranking.` },
     });
     setMsg({ ok: true, text: tr("Added \"{name}\" to the model surfaces: export it, slice it in sections, or turn it off there. Ctrl+Z takes it back.", { name }) }); // #3437 / #3494: Undo used to remove the planned hole added before the zones and leave the zones; the model surfaces are in the undo history now
   };
@@ -215,16 +217,16 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
               {result.aboveGroundCells > 0 && <div style={note}>{tr(result.groundFrom === "terrain" ? "{v} of the solid lies above the terrain and was left out (air, not the unit)." : "{v} of the solid lies above the ground between the collars and was left out (air, not the unit; load a terrain for the real surface).", { v: part(result.aboveGroundCells * result.cellVolume, unitV + result.aboveGroundCells * result.cellVolume) })}</div>}
               {result.groundFrom === "collars" && <CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ />}
               {result.ignored.zones > 0 && <div style={note}>{tr(result.ignored.zones === 1 ? "1 gap under {m} ({v}) left out." : "{n} gaps under {m} ({v}) left out.", { n: result.ignored.zones, v: part(result.ignored.cells * result.cellVolume), m: mm3(result.minZoneM3 ?? 0) }) /* #2256 — the size it was cut at */}</div>}
-              <div style={note}>{tr(result.holes.planned ? "{drilled} drilled and {planned} planned holes; {b} m blocks, measured from each block's centre to the hole traces in 3D." : "{drilled} drilled holes; {b} m blocks, measured from each block's centre to the hole traces in 3D.", { drilled: result.holes.drilled, planned: result.holes.planned, b: result.cellZM > 0 && Math.abs(result.cellZM - result.cellM) > 1e-6 ? `${+result.cellM.toFixed(2)} × ${+result.cellM.toFixed(2)} × ${+result.cellZM.toFixed(2)}` : +result.cellM.toFixed(2) /* #2966 */ })}{result.holes.assumed ? " " + tr("{n} of the drilled holes have no survey and no azimuth / dip and are taken as vertical.", { n: result.holes.assumed }) : ""}{result.holes.proposed ? " " + tr("{n} collar(s) whose status is proposed are not counted.", { n: result.holes.proposed }) : ""}</div>
+              <div style={note}>{tr(result.holes.planned ? "{drilled} drilled and {planned} planned holes; {b} m blocks. A block partly within reach of a hole counts in part." : "{drilled} drilled holes; {b} m blocks. A block partly within reach of a hole counts in part.", { drilled: result.holes.drilled, planned: result.holes.planned, b: result.cellZM > 0 && Math.abs(result.cellZM - result.cellM) > 1e-6 ? `${+result.cellM.toFixed(2)} × ${+result.cellM.toFixed(2)} × ${+result.cellZM.toFixed(2)}` : +result.cellM.toFixed(2) /* #2966 */ })}{result.holes.assumed ? " " + tr("{n} of the drilled holes have no survey and no azimuth / dip and are taken as vertical.", { n: result.holes.assumed }) : ""}{result.holes.proposed ? " " + tr("{n} collar(s) whose status is proposed are not counted.", { n: result.holes.proposed }) : ""}</div>
               {result.inputs?.assayedOnly && <div style={note}>{tr("Only the assayed parts of holes were counted: {k} of the {n} drilled holes have no assay.", { k: result.holes.unassayed || 0, n: result.holes.holesDrilled || result.holes.drilled })}</div>}{/* #3345 */}{/* #2097 */}
             </MoreFold>
           </>) }}
           fineTune={<MoreFold summary={tr("Fine-tune…")} data-fine-tune="undrilled">
             <label style={row}>{tr("Block size (m)")}
-              <NumberInput min="0" allowEmpty value={cellText === "" || cellText == null ? null : cellText} placeholder={autoCell ? tr("auto {v}", { v: autoCell }) : tr("auto")} onChange={(n) => setCellText(n == null ? "" : String(n))} style={{ ...smallSel, width: 70 }} /></label>
+              <NumberInput min="0" allowEmpty value={cellText === "" || cellText == null ? null : cellText} placeholder={autoCell ? tr("auto {v}", { v: +autoCell.toFixed(2) }) : tr("auto")} onChange={(n) => setCellText(n == null ? "" : String(n))} style={{ ...smallSel, width: 70 }} /></label>
             <label style={row} title={tr("Optional: a block height of its own, for a flat body. Blank: the block size, or the shell's own cell height for a block-model shell.")}>{tr("Block height (m)")}
-              <NumberInput min="0" allowEmpty value={cellZText === "" || cellZText == null ? null : cellZText} placeholder={autoZ ? tr("auto {v}", { v: autoZ }) : tr("= block size")} onChange={(n) => setCellZText(n == null ? "" : String(n))} style={{ ...smallSel, width: 70 }} aria-label={tr("Block height (m)")} /></label>{/* #2966 */}
-            {own && !(Number(cellText) > 0) && !(Number(cellZText) > 0) && <div style={note}>{tr("Blocks of {b} m: the shell's own cells.", { b: `${own.cellM} × ${own.cellM} × ${own.cellZM}` })}</div>}
+              <NumberInput min="0" allowEmpty value={cellZText === "" || cellZText == null ? null : cellZText} placeholder={autoZ ? tr("auto {v}", { v: +autoZ.toFixed(2) }) : tr("= block size")} onChange={(n) => setCellZText(n == null ? "" : String(n))} style={{ ...smallSel, width: 70 }} aria-label={tr("Block height (m)")} /></label>{/* #2966 */}
+            {own && !(Number(cellText) > 0) && !(Number(cellZText) > 0) && <div style={note}>{tr("Blocks of {b} m: the shell's own cells.", { b: [own.cellM, own.cellM, own.cellZM].map((v) => +v.toFixed(2)).join(" × ") })}</div>}
             {cellsVol && unit && !volumeWithheld(unit) /* #5720 */ && <div style={note}>{tr("Three volumes of one body: its {n} cells in the range hold {c}; the shell between the cell centres holds {s}; the run counts blocks, so its volume depends on block size.", { n: cellsVol.cells.toLocaleString(), c: mm3(cellsVol.volumeM3), s: mm3(choices.closed.find((x) => x.id === unit.id)?.volumeM3 ?? 0) })}</div>}{/* #2966 */}
             {blockCount > 0 && <div style={{ ...note, ...(blockCount > 1_000_000 ? { color: "var(--color-warn-text)" } : {}) }}>{tr("About {n} blocks in the unit's box at this size.", { n: blockCount.toLocaleString() })}</div>}{/* #2258 */}
             <label style={row} title={tr("Gaps smaller than this are left out of the zones (they are counted)")}>{tr("Ignore gaps under (m³)")}

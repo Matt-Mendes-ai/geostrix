@@ -71,7 +71,7 @@ export function latticeBodies(field, nx, ny, nz) {
 // lo / hi: the range (either may be -Infinity / Infinity / NaN for open); largestOnly (#1840): keep only the biggest body of the
 // range (by lattice nodes), the others turned outside before marching cubes. -> { positions (Float64Array, world E N Z: a northing as a 32-bit number is only good to 0.5 m),
 // indices (Uint32Array), volumeM3, cellsInside, cellVolumeM3, closingVertices, nodes: [nx, ny, nz] (the lattice round the range), spacing: [dx, dy, dz],
-// coarsened, bodies (how many separate bodies the range has), keptShare (the kept body's share of the inside nodes), support
+// origin: the lattice's lower corner (a block face on each axis; #5727), coarsened, bodies (how many separate bodies the range has), keptShare (the kept body's share of the inside nodes), support
 // ({ cellsEstimated, singleHoleCells?, supportCounts? } of the cells in the range when the model's cells record them, else null; #2096) } | null
 // (not a rectilinear model, or nothing in the range)
 export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly = false } = {}, { maxNodes = 1.5e6 } = {}) {
@@ -157,5 +157,5 @@ export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly =
     const ax = positions[a] - X, ay = positions[a + 1] - Y, az = positions[a + 2] - Z, bx = positions[b] - X, by = positions[b + 1] - Y, bz = positions[b + 2] - Z, cx = positions[c] - X, cy = positions[c + 1] - Y, cz = positions[c + 2] - Z;
     vol6 += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
   }
-  return { positions, indices, volumeM3: Math.abs(vol6) / 6, cellsInside, cellVolumeM3, closingVertices: mc.closingVertices || 0, nodes: [nx, ny, nz], spacing: [dx, dy, dz], coarsened, bodies: B.sizes.length, keptShare, support }; // support: #2096
+  return { positions, indices, volumeM3: Math.abs(vol6) / 6, cellsInside, cellVolumeM3, closingVertices: mc.closingVertices || 0, nodes: [nx, ny, nz], spacing: [dx, dy, dz], origin: parts.map((p) => p.edges[0]) /* #5727 */, coarsened, bodies: B.sizes.length, keptShare, support }; // support: #2096
 }
