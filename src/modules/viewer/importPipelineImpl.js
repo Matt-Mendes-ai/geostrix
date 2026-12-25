@@ -627,13 +627,15 @@ export function makeImportPipeline(ctx, h) {
     const putCustomLayer = (layer, rows, part, visible) => {
       const fresh = isTable(layer.rows) ? publishedLayers([layer])[0] : layer;
       const tag = dbSource?.profile ? { from: dbImportFrom(target, dbSource), slot: dbSlot, part, stamp: dbStamp(rows) } : null;
-      const old = reload && tag ? findDbLayer(importStateRef.current.customLayers, tag, layer.name) : null;
-      if (old) {
+      const added = tag ? layerWith(fresh, { fromDb: tag }) : fresh;
+      if (reload && tag) {
         const patched = (l) => Object.defineProperty(layerWith(l, { notes: layer.notes, binM: layer.binM, fromDb: tag }), "rows", { ...Object.getOwnPropertyDescriptor(fresh, "rows"), enumerable: true, configurable: true });
-        setCustomLayers((p) => p.map((l) => (l.id === old.id ? patched(l) : l)));
+        // #5729 — the old layer is looked for in the list being written, never in the view's copy of whatever is shown
+        setCustomLayers((p) => { const old = findDbLayer(p, tag, layer.name); return old ? p.map((l) => (l.id === old.id ? patched(l) : l)) : [...p, added]; });
+        if (!visible) setCustomVisible((p) => ({ ...p, [layer.id]: false })); // a shown one needs no key: the view's sync makes a new layer visible
         return;
       }
-      setCustomLayers((p) => [...p, tag ? layerWith(fresh, { fromDb: tag }) : fresh]); // its 3D group is made by the view's sync (#5718)
+      setCustomLayers((p) => [...p, added]); // its 3D group is made by the view's sync (#5718)
       setCustomVisible((p) => ({ ...p, [layer.id]: visible }));
     };
     // #3205 / #3307 — the per-mineral (or per-component) numeric layers of a plan in "layers" mode

@@ -103,3 +103,15 @@ test("#5409 the tag reaches the saved project: the view's write updates it, and 
   const opened = expandCustomLayers(JSON.parse(JSON.stringify(compactCustomLayers([{ id: "c1", name: "n", rows, fromDb }]))))[0];
   assert.equal(dbStamp(opened.rows), opened.fromDb.stamp);
 });
+
+test("#5729 a reload finds its layer in the list it writes, not in what the view shows", async () => {
+  tables.pick_tbl = rock();
+  const a = await app(start());
+  await a.dialogImport(asked("pick_tbl", "custom", map("value"), {}));
+  const [id] = a.state.customLayers.map((l) => l.id);
+  a.state.viewLayers = [elsewhere]; // another project's list: made-up
+  tables.pick_tbl = [...rock(), { hole_id: "SYN-1", depth: 20, value: "C", note: "z" }];
+  await a.reload();
+  assert.deepEqual(a.state.customLayers.map((l) => l.id), [id], "not added a second time");
+  assert.equal(a.state.customLayers[0].rows.length, 3);
+});

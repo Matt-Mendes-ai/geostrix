@@ -42,7 +42,7 @@ export async function app(start = {}) {
   const noop = () => {};
   const any = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
   const set = (key) => (f) => { state[key] = typeof f === "function" ? f(state[key]) : f; };
-  const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, customLayers: state.customLayers, project: state.project, mapLayers: state.mapLayers, addMapLayer: (l) => state.mapLayers.push(l) }; }, set current(v) { state.project = v.project; } };
+  const importStateRef = { get current() { return { collars: state.collars, survey: state.survey, layers: state.layers, customLayers: state.viewLayers ?? state.customLayers /* #5729: what the view shows may not be the list written */, project: state.project, mapLayers: state.mapLayers, addMapLayer: (l) => state.mapLayers.push(l) }; }, set current(v) { state.project = v.project; } };
   const run = (importModal) => {
     const ctx = any({ startBatch: () => { const at = state.moved || 0; return importBatch(() => (state.moved || 0) === at, (t) => state.said.push(t)); }, addMapLayer: (l) => state.mapLayers.push(l), importModal, project: state.project, collars: state.collars, dbImports: state.dbImports, importStateRef, layerGroupsRef: { current: {} },
       sceneRef: { current: { getObjectByName: () => ({ add: noop }) } }, setCollars: set("collars"), setSurvey: set("survey"), setDbImports: set("dbImports"), setCustomLayers: set("customLayers"), setNotices: set("notices"),
