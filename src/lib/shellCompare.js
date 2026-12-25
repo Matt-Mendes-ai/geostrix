@@ -2,6 +2,7 @@
 // at or above 2 % Zn where the 2 % shell encloses 4.6 Mm³, and nothing in the Grade-tonnage table pointed to the shell. The table now says
 // how the two compare at the shell's cut-off when the model was not restricted to a solid and none is chosen.
 import { gradeShellOf } from "./estimatePlane.js";
+import { blockVolume } from "./blockVolume.js"; // TASKS.csv #5767
 
 // model: a block model ({ cells: [{ value, dx, dy, dz }], params: { element, restrictedToVolumeName? } }); solids: the closed generated
 // surfaces ({ id, name, vertices, indices, params: { tool, element, cutoff } }). -> null or { id, name, cutoff, shellM3, modelM3, notByDefault?, wallShare? }
@@ -14,7 +15,7 @@ export function shellComparison(model, solids) {
   const sh = gradeShellOf((solids || []).map((q) => ({ ...q, positions: q.vertices })), el);
   if (!sh) return null;
   let modelM3 = 0;
-  for (const c of model.cells || []) if (c.value >= sh.cutoff) modelM3 += (c.dx || 0) * (c.dy || 0) * (c.dz || 0);
+  for (const c of model.cells || []) if (c.value >= sh.cutoff) modelM3 += blockVolume(c) || 0; // #5767: a partial block by its filled share, as the table's
   const { volumeM3: shellM3, ...shell } = sh;
   return shellM3 > 0 ? { ...shell, shellM3, modelM3 } : null;
 }
