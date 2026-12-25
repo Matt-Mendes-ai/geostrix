@@ -4176,7 +4176,6 @@
   "{fileName} contains {options} layers. Import one now — re-open the file to bring in another.": "يحتوي {fileName} على {options} طبقات. استورد واحدة الآن — أعد فتح الملف لجلب أخرى.",
   "Import \"{name}\"": "استيراد «{name}»",
   "Style of {label}": "نمط {label}",
-  "Style — {label}": "النمط — {label}",
   "Changes show in 3D straight away and are saved with the project.": "تظهر التغييرات في ثلاثي الأبعاد فورًا وتُحفظ مع المشروع.",
   "Original colours": "الألوان الأصلية",
   "By value (legend colours)": "حسب القيمة (ألوان المفتاح)",
@@ -5073,8 +5072,6 @@
   "{sentinels} value(s) at or below {NO_DATA_SENTINEL_MAX} (e.g. -9999) will be treated as not assayed: they are no-data codes, not grades.": "{sentinels} قيمة عند {NO_DATA_SENTINEL_MAX} أو أقل (مثل ‎-9999) ستُعامل كغير محللة: إنها رموز انعدام بيانات، لا محتويات.",
   "Already in this project in another unit: {v}. These values will be converted, so earlier assays keep their meaning.": "موجود مسبقًا في هذا المشروع بوحدة أخرى: {v}. ستُحوّل هذه القيم إلى وحدة المشروع كي تحتفظ التحاليل السابقة بمعناها.",
   "Style {symbol}": "نمط {symbol}",
-  "Data range: {min} – {max} {unit}": "نطاق البيانات: {min} – {max} {unit}",
-  "Data range: <{dl} ({n} below detection) – {max} {unit}": "مدى البيانات: <{dl} ({n} دون حد الكشف) – {max} {unit}",
   "Composited downhole intersections above a cut-off, with an internal-dilution allowance — {assays} intervals loaded.{v}": "تقاطعات مركّبة على طول الثقوب فوق حد قطع، مع سماح بالتخفيف الداخلي — {assays} فترة محمّلة.{v}",
   "Metal equivalent ({symbol}Eq) from {symbol} and the \"Also show\" elements": "المكافئ المعدني ({symbol}Eq) من {symbol} وعناصر «إظهار أيضًا»",
   "{v}recovery": "{v}الاستخلاص",
@@ -11057,7 +11054,6 @@
   "Round every class limit to two significant figures": "قرّب كل حد فئة إلى رقمين معنويين",
   "Round the limits": "قرّب الحدود",
   "Split the class holding this grade there, so the economic cut-off is a class limit": "قسّم الفئة التي تحوي هذا المحتوى عنده، ليصبح حد القطع الاقتصادي حدًّا للفئة",
-  "Add as a class limit": "أضف حدًّا للفئة",
   "The RL the lines of this layer are drawn at while there is no terrain to drape them on": "المنسوب الذي تُرسم عنده خطوط هذه الطبقة ما دام لا توجد تضاريس تُسقط عليها",
   "Elev. (m RL)": "المنسوب (م)",
   "Elevation of the interpretation lines (m RL)": "منسوب خطوط التفسير (م)",
@@ -17677,7 +17673,6 @@
   "As counted when made: the block model has changed or is gone.": "كما حُسب عند إنشائه: نموذج الكتل تغيّر أو لم يعد موجودًا.",
   "Multiplies the value-scaled marker size (1 = default). Every marker scales by this factor, keeping the same 'bigger = higher grade' relationship.": "يضرب حجم العلامة المتناسب مع القيمة (1 = الافتراضي). تُقاس كل علامات هذا العنصر بهذا المعامل مع الحفاظ على علاقة «الأكبر = المحتوى الأعلى».",
   "Grade classes": "فئات المحتوى",
-  "Cut-off to add": "حد القطع المراد إضافته",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "عند إظهار عنصر واحد، تُرسم العيارات العالية أعرض من أنابيب أنواع الصخور. ليس في الرسم الخفيف.",
   "Wider high grades": "تعريض العيارات العالية",
   "width = grade": "العرض يدل على العيار",
@@ -17712,5 +17707,8 @@
   "Look the other way": "النظر من الجهة المقابلة",
   "Results": "النتائج",
   "Call-outs": "مربعات",
-  "Hidden in the rock: the strips beside the hole are full.": "مخفية داخل الصخر: الأشرطة بجانب الحفرة ممتلئة."
+  "Hidden in the rock: the strips beside the hole are full.": "مخفية داخل الصخر: الأشرطة بجانب الحفرة ممتلئة.",
+  "Style: {label}": "النمط: {label}",
+  "{n} below detection": "{n} دون حد الكشف",
+  "Add limit": "إضافة حد"
 }

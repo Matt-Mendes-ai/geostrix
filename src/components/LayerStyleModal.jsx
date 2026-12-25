@@ -39,8 +39,9 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
   const customLayer = customId ? customLayers.find((l) => String(l.id) === customId) : null;
   const ramp = React.useMemo(() => (customLayer && !style?.color ? customScaleDefault(customLayer, style?.colourBy || "value") : null), [customLayer, style?.color, style?.colourBy]);
   const numIn = (k) => (v) => onChange({ [k]: v ?? null }); // TASKS.csv #3926 — NumberInput gives the number (null when emptied)
-  const lbl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", width: 74, flexShrink: 0 };
-  const row = { display: "flex", alignItems: "center", gap: 8, marginBottom: 10 };
+  const lbl = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", width: "100%" }; // #5779 — headings over the controls
+  const row = { display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 8, rowGap: 2, marginBottom: 10 };
+  const helpRef = useRef(null); // #5779 — the Help fold opens from "?" in the header
   // TASKS.csv #3058 — opens in the middle of the window (it was pinned at the far right, where it went unseen) and drags by its header
   const { panelRef, pos, dragProps } = useDragPanel(300);
   // TASKS.csv #4073 — NOT a StepDialog: this panel floats beside the 3D view and drags (#3058), every change shows live behind it (#635, #1528), so a
@@ -52,8 +53,9 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
     <div ref={panelRef} role="dialog" aria-label={tr("Style of {label}", { label: target.label })} style={{ position: "fixed", left: pos.left, top: pos.top, width: 300, zIndex: 60, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, boxShadow: "0 12px 32px rgba(0,0,0,0.25)", fontSize: "var(--font-size-base)" }}>
       <div {...dragProps} title={tr("Drag to move")} style={{ ...dragProps.style, display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid var(--color-border)" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr("Style — {label}", { label: target.label })}</div>
+          <div style={{ fontWeight: 600, color: "var(--color-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tr("Style: {label}", { label: target.label })}</div>
         </div>
+        <button type="button" className="gs-btn gs-btn--sm" aria-label={tr("Help")} style={{ marginInlineEnd: 6 }} onPointerDown={(e) => e.stopPropagation()} onClick={() => { const d = helpRef.current; if (d) { d.open = !d.open; if (d.open) d.scrollIntoView?.({ block: "nearest" }); } }}>?</button>
         <X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Close")} size={18} style={{ cursor: "pointer", color: "var(--color-text-secondary)" }} onClick={onClose} />
       </div>
       <div style={{ padding: 12 }}>
@@ -73,7 +75,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
           </div>
         )}
         <div style={row}>
-          <span style={lbl}>{tr("Size")}</span>
+          <span style={lbl}>{tr("Size")}{target.sizeNote && <span style={{ marginInlineStart: 6 }}>({target.sizeNote})</span>}</span>
           <input type="range" min={SIZE_MIN} max={SIZE_MAX} step={0.05} value={size} onChange={slide("size")} aria-label={tr("Size")} style={{ flex: 1 }} />
           <span style={{ width: 40, textAlign: "right", color: "var(--color-text-secondary)", fontVariantNumeric: "tabular-nums" }}>×{size.toFixed(2)}</span>
         </div>
@@ -81,7 +83,6 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
         {(target.bars || customLayer) && <CustomBarRow style={style} onChange={onChange} row={row} lbl={lbl} value={!!target.bars} layer={customLayer} /> /* TASKS.csv #4008; #4196: a layer's 0 / 1 columns */}
         {target.key === "mnlgy" && <WidthByRow rows={layers?.mnlgy} style={style} onChange={onChange} row={row} lbl={lbl} select={{ flex: 1, padding: "4px 6px", border: "1px solid var(--color-border)", borderRadius: 5, background: "var(--color-bg)", color: "var(--color-text)" }} /> /* TASKS.csv #3942 */}
         </>}
-        {target.sizeNote && <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", margin: "-6px 0 10px 82px" }}>{target.sizeNote}</div>}
         {dipPinShown && ( // TASKS.csv #4038 - the pin down each disc's dip: off, the discs alone are the default (target.key === "structure" && target.kind === "plane"); what it shows: the Help fold (#4073)
           <div style={row}>
             <span style={lbl}>{tr("Dip pin")}</span>
@@ -96,7 +97,7 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
           <span style={{ width: 40, textAlign: "right", color: "var(--color-text-secondary)", fontVariantNumeric: "tabular-nums" }}>{Math.round(opacity * 100)}%</span>
         </div>
         <div style={{ ...row, alignItems: "flex-start" }}>
-          <span style={{ ...lbl, paddingTop: 3 }}>{tr("Colour")}</span>
+          <span style={lbl}>{tr("Colour")}</span>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
             <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
               <input type="radio" name="colourMode" checked={!st.color} onChange={() => onChange({ color: null })} /> {surface ? tr("Original colours") : tr("By value (legend colours)")}
@@ -133,8 +134,8 @@ export default function LayerStyleModal({ target, style, onChange, onReset, onCl
           </div>
         </div>
         {/* TASKS.csv #4073 — the explanations, folded (closed: the panel stays small beside the view) */}
-        <details data-style-help="" style={{ margin: "0 0 10px", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>
-          <summary style={{ cursor: "pointer" }}>{tr("Help")}</summary>
+        <details data-style-help="" style={{ margin: 0, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }} ref={helpRef}>
+          <summary style={{ display: "none" }} />{/* opened from "?" in the header */}
           <div style={{ marginTop: 4 }}>{tr("Changes show in 3D straight away and are saved with the project.")}</div>
           {dipPinShown && <div style={{ marginTop: 4 }}>{tr("A disc looks the same dipping either way; the pin shows which way the plane dips.")}</div>}
           {rampShown && <div style={{ marginTop: 4 }}>{tr("A blank range uses the 2nd-98th percentile. Auto scale: log when that range spans more than a decade.")}</div>}

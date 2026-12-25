@@ -55,5 +55,5 @@ test("wired: the 3D view's ranges come from the lib; the dialog says how and off
   assert.match(m, /Default classes: the 50th, 90th and 97\.5th percentiles of the \{n\} detected values/);
   assert.match(m, /onClick=\{roundAll\}/);
   assert.match(m, /onClick=\{addCutoff\}/);
-  for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"))["Add as a class limit"], l);
+  for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"))["Add limit"], l);
 });

@@ -24,5 +24,5 @@ test("the tooltip, the section labels, the level plan, Identify and the Style ra
   assert.match(src("../src/components/SectionWindow.jsx"), /`\$\{shown\} \$\{gradeUnitLabel\(a\.sym, a\.u\)\} \$\{a\.sym\}`/);
   assert.match(src("../src/lib/levelPlan.js"), /\$\{resultText\(\{ values: \{ \[sym\]: value \}, qualifiers: \{ \[sym\]: q \} \}, sym, gradeText\)\}/); // #5040: the result as written
   assert.match(src("../src/lib/viewer/identify.js"), /fields\.push\(\[tr\("Value"\), gradeText\(row\.value\) \+ \(unit \? " " \+ unit : ""\)\]\)/);
-  assert.match(src("../src/components/AssayStyleModal.jsx"), /min: gradeText\(range\.min\), max: gradeText\(range\.max\)/);
+  assert.match(src("../src/components/AssayStyleModal.jsx"), /from=\{gradeText\(range\.min\)\} to=\{gradeText\(range\.max\)\}/);
 });

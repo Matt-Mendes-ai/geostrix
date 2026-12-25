@@ -4176,7 +4176,6 @@
   "{fileName} contains {options} layers. Import one now — re-open the file to bring in another.": "{fileName} contiene {options} capas. Importe una ahora — vuelva a abrir el archivo para traer otra.",
   "Import \"{name}\"": "Importar \"{name}\"",
   "Style of {label}": "Estilo de {label}",
-  "Style — {label}": "Estilo — {label}",
   "Changes show in 3D straight away and are saved with the project.": "Los cambios se ven en 3D de inmediato y se guardan con el proyecto.",
   "Original colours": "Colores originales",
   "By value (legend colours)": "Por valor (colores de la leyenda)",
@@ -5073,8 +5072,6 @@
   "{sentinels} value(s) at or below {NO_DATA_SENTINEL_MAX} (e.g. -9999) will be treated as not assayed: they are no-data codes, not grades.": "{sentinels} valor(es) en o bajo {NO_DATA_SENTINEL_MAX} (p. ej. -9999) se tratarán como sin ensayar: son códigos de sin dato, no leyes.",
   "Already in this project in another unit: {v}. These values will be converted, so earlier assays keep their meaning.": "Ya en este proyecto en otra unidad: {v}. Estos valores se convertirán a la unidad del proyecto para que los ensayes anteriores conserven su significado.",
   "Style {symbol}": "Estilo {symbol}",
-  "Data range: {min} – {max} {unit}": "Rango de datos: {min} – {max} {unit}",
-  "Data range: <{dl} ({n} below detection) – {max} {unit}": "Rango de datos: <{dl} ({n} bajo el límite de detección) – {max} {unit}",
   "Composited downhole intersections above a cut-off, with an internal-dilution allowance — {assays} intervals loaded.{v}": "Intersecciones en sondaje compositadas sobre una ley de corte, con tolerancia de dilución interna — {assays} intervalos cargados.{v}",
   "Metal equivalent ({symbol}Eq) from {symbol} and the \"Also show\" elements": "Equivalente metálico ({symbol}Eq) a partir de {symbol} y los elementos de «Mostrar también»",
   "{v}recovery": "{v}recuperación",
@@ -11057,7 +11054,6 @@
   "Round every class limit to two significant figures": "Redondear cada límite de clase a dos cifras significativas",
   "Round the limits": "Redondear los límites",
   "Split the class holding this grade there, so the economic cut-off is a class limit": "Divide allí la clase que contiene esta ley, para que la ley de corte económica sea un límite de clase",
-  "Add as a class limit": "Añadir como límite de clase",
   "The RL the lines of this layer are drawn at while there is no terrain to drape them on": "La cota a la que se dibujan las líneas de esta capa mientras no haya terreno sobre el que proyectarlas",
   "Elev. (m RL)": "Cota (m)",
   "Elevation of the interpretation lines (m RL)": "Cota de las líneas de interpretación (m)",
@@ -17677,7 +17673,6 @@
   "As counted when made: the block model has changed or is gone.": "Tal como se contó al crearla: el modelo de bloques cambió o ya no está.",
   "Multiplies the value-scaled marker size (1 = default). Every marker scales by this factor, keeping the same 'bigger = higher grade' relationship.": "Multiplica el tamaño del marcador escalado por el valor (1 = por defecto). Todos los marcadores de este elemento se escalan por este factor, manteniendo la relación «más grande = mayor ley».",
   "Grade classes": "Clases de ley",
-  "Cut-off to add": "Ley de corte que añadir",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Con un solo elemento visible, las leyes altas se dibujan más anchas que los tubos de tipo de roca. No en el dibujo ligero.",
   "Wider high grades": "Leyes altas más anchas",
   "width = grade": "el ancho indica la ley",
@@ -17712,5 +17707,8 @@
   "Look the other way": "Mirar desde el otro lado",
   "Results": "Resultados",
   "Call-outs": "Recuadros",
-  "Hidden in the rock: the strips beside the hole are full.": "Oculta en la roca: las bandas junto al sondaje están llenas."
+  "Hidden in the rock: the strips beside the hole are full.": "Oculta en la roca: las bandas junto al sondaje están llenas.",
+  "Style: {label}": "Estilo: {label}",
+  "{n} below detection": "{n} bajo el límite de detección",
+  "Add limit": "Añadir límite"
 }
