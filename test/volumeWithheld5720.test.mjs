@@ -108,5 +108,5 @@ test("the dialogs and the run read the same rule", () => {
   assert.match(src("components/SurfaceCompareModal.jsx"), /volumeWithheld\(surfA\) \|\| volumeWithheld\(surfB\)/);
   assert.match(src("components/UndrilledZonesPane.jsx"), /no = inheritWithheld\(ranOn\(r\)\)/);
   assert.match(src("components/SculptPanel.jsx"), /noVolume = volumeWithheld\(surface\)/);
-  assert.match(src("modules/viewer/ModellingModelPart.jsx"), /paramRows\(expandedSurfaceVolume\?\.crossing \|\| volumeWithheld\(s\) \? withoutVolume\(s\.params\) : s\.params\)/);
+  assert.match(src("modules/viewer/ModelCardParts.jsx"), /paramRows\(expandedSurfaceVolume\?\.crossing \|\| volumeWithheld\(s\) \? withoutVolume\(s\.params\) : s\.params\)/);
 });

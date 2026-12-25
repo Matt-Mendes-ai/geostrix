@@ -137,7 +137,7 @@ export default function ProjectCrsModal({ reason, points, suggested = null, noLo
               : tr(" If that isn't the project, this is the wrong CRS or zone.")}</div>
           : <div style={{ color: "var(--color-danger-fg)" }}>{tr("The collar coordinates don't fit this CRS (they land off the globe), so it is the wrong one.")}</div>)}
         {outside && !(kmFromStated > 50) && <div style={{ color: "var(--color-danger-fg)", fontWeight: 600 }}>{tr("Read as {v}, these numbers fall outside the area it is used in ({area}): they are not in it.", { v: crsName(choice) || tr("EPSG:{newCrs}", { newCrs: choice }), area: areaText(area) })}</div>}{/* #3339 */}
-        {spread?.far > 0 && <div style={{ color: "var(--color-danger-fg)", fontWeight: 600 }}>{tr("{far} of the {total} collars land over 50 km from the others (up to {km} km): they are not in one coordinate frame, so no single CRS places them all.", { far: spread.far, total: spread.total, km: spread.km.toLocaleString() })}</div>}{/* #2181 */}
+        {spread?.far > 0 && <div style={{ color: "var(--color-danger-fg)", fontWeight: 600 }}>{tr("{far} of the {total} collars land over 50 km from the others (up to {km} km), so no single CRS places them all.", { far: spread.far, total: spread.total, km: spread.km.toLocaleString() })}</div>}{/* #2181 */}
         {datumNote(choice) && <div style={{ color: "var(--color-warn-text)" }}>⚠ {datumNote(choice)}</div>}
         {relabel && <div style={warn}>{tr("This relabels the project: no coordinates change. To convert data into another CRS, use \"Reproject all data\" in the Maps tab (Project CRS).")}</div>}
       </div>

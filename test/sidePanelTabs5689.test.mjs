@@ -51,11 +51,12 @@ test("#5689 each project keeps its own tab and scroll; its first surfaces are no
   const again = keptFor("pA", ["s1", "s2", "s3"]); assert.equal(again, a); assert.equal(again.scroll.holes, 120);
   assert.deepEqual(newIds(["s1", "s2", "s3"], again.seen), ["s3"]);
 });
-test("#5689 with the switch off the panel is the two parts as before; the tabs drop the repeated query button and the row's x", () => {
+test("#5689 with the switch off the panel is the two parts as before; the tabs draw their own Model part from the same pieces", () => {
   const s = read("modules/viewer/ModellingSidebar.jsx"), m = read("modules/viewer/ModellingModelPart.jsx"), v = read("modules/ViewerModule.jsx");
   assert.match(s, /if \(tabs\) return <SidePanelTabs \{\.\.\.props\} \/>;\n {2}return <><ModellingToolPart \{\.\.\.props\} \/><ModellingModelPart \{\.\.\.props\} \/><\/>;/);
-  assert.match(m, /inTabs = false,/); assert.match(m, /\{!inTabs && <button\n\s+onClick=\{\(\) => setSurfaceQueryOpen\(true\)\}/); assert.match(m, /\{!inTabs && <X size=\{14\}[^\n]*confirmRemoveSurface\(s\)/);
-  assert.match(m, /label: tr\("Remove…"\), onClick: async \(\) => \{ if \(await confirmRemoveSurface\(s\)\)/, "Remove… stays in the row's menu");
+  assert.match(m, /<button\n\s+onClick=\{\(\) => setSurfaceQueryOpen\(true\)\}/); assert.match(m, /\n\s+<X size=\{14\}[^\n]*confirmRemoveSurface\(s\)/); assert.doesNotMatch(m, /inTabs/);
+  assert.match(read("modules/viewer/SidePanelTabs.jsx"), /<SidePanelModel key=\{key\} p=\{props\}/); assert.match(read("modules/viewer/SidePanelModel.jsx"), /from "\.\/ModelCardParts\.jsx"/); assert.match(m, /from "\.\/ModelCardParts\.jsx"/);
+  assert.match(m, /acts\.menu\(e, s, /); assert.match(read("modules/viewer/ModelCardParts.jsx"), /label: w\.removeIt, onClick: \(\) => acts\.remove\(s\)/, "Remove… stays in the row's menu");
   assert.match(v, /\{!ownHoles && holesPart\}\n\n\s+\{!ownHoles && messagesPart\}/); assert.match(v, /\[ownHoles, setOwnHoles\] = useState\(false\)/);
 });
 test("#5689 nothing of the trial is in the startup bundle, and Properties names the row", () => {

@@ -97,7 +97,7 @@ function PythonHelp({ pyStatus }) {
   const p = { margin: "0 0 10px" };
   return (
     <div style={{ padding: 20, fontSize: "var(--font-size-base)", color: "var(--color-text-caption)", lineHeight: 1.6, overflowY: "auto" }}>
-      <p style={p}>{tr("A built-in Python engine runs the heaviest calculations, only on this computer. It starts when first needed (up to a minute on a slow machine).")}</p>
+      <p style={p}>{tr("A built-in Python engine runs the heaviest calculations, only on this computer. It starts when first needed.")}</p>
       <p style={p}><b style={{ color: "var(--color-text)" }}>{tr("Status:")}</b> {PY_STATUS_TEXT[pyStatus] || PY_STATUS_TEXT.unavailable}</p>
       <div style={{ fontSize: "var(--font-size-sm)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-text-muted)", margin: "14px 0 6px" }}>{tr("Features that use it")}</div>
       <ul style={{ margin: "0 0 10px", paddingLeft: 18 }}>
