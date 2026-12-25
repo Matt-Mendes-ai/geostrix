@@ -17,7 +17,7 @@ export const OVER_UNIFORMS = { uOverR: { value: 0 }, uOverMinPx: { value: 0 }, u
 // r0 is the top of the lowest class of the colour scale in use; with no classes, the element's median (any element, any unit)
 export function overSpec(style, range) {
   const tops = (style?.breaks || []).map((b) => b?.max).filter(Number.isFinite);
-  const low = tops.length ? Math.min(...tops) : range?.p50;
+  const low = tops.length ? tops.reduce((a, b) => Math.min(a, b)) : range?.p50;
   const rTop = assaySizeFor(range?.max, range, style);
   return Number.isFinite(low) && rTop > 0 ? { r0: assaySizeFor(low, range, style), rTop } : null;
 }

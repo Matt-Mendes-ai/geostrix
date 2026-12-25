@@ -1,7 +1,7 @@
 // TASKS.csv #5706 — the ramp while one element is shown, and the pale neutral shell. Made-up data.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rampWhileSingle, ownStyle, newShellColour, rampColour, NEUTRAL_SHELL, GRADE_RAMP } from "../src/lib/gradeRamp.js";
+import { noteShown, rampWhileSingle, ownStyle, newShellColour, rampColour, NEUTRAL_SHELL, GRADE_RAMP } from "../src/lib/gradeRamp.js";
 import { seedBreaks } from "../src/lib/colorRamp.js";
 import { nextShellColour } from "../src/lib/shellColour.js";
 
@@ -29,10 +29,10 @@ test("saved and user colours stay", () => {
 });
 
 test("a new shell is pale neutral while at most one element is shown, and only one of them", () => {
-  rampWhileSingle({}, ["Au"]);
+  noteShown(1);
   assert.equal(newShellColour([], nextShellColour), NEUTRAL_SHELL);
   assert.equal(newShellColour([NEUTRAL_SHELL], nextShellColour), nextShellColour([NEUTRAL_SHELL]));
-  rampWhileSingle({}, ["Au", "Cu"]);
+  noteShown(2);
   assert.equal(newShellColour([], nextShellColour), nextShellColour([]));
   assert.equal(rampColour(0, 5), GRADE_RAMP[0]);
 });

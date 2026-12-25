@@ -239,7 +239,7 @@ import { assayShapeFor, assayProto, placeAssayMarker } from "../lib/viewer/assay
 import { assayRange } from "../lib/viewer/assayRanges.js"; // TASKS.csv #3055
 import { makeAssayBatcher } from "../lib/viewer/assayBatcher.js"; // TASKS.csv #3055
 import { markOverTube, overSpec } from "../lib/viewer/overTube.js"; // TASKS.csv #5715
-import { rampWhileSingle, ownStyle } from "../lib/gradeRamp.js"; // TASKS.csv #5706
+import { rampWhileSingle, ownStyle, noteShown } from "../lib/gradeRamp.js"; // TASKS.csv #5706
 import { syncAssayElements, setAssayLod, assayLodTick } from "../lib/viewer/assayKeep.js"; // TASKS.csv #3117; LOD: #3144
 import { logLodTick } from "./viewer/logLod.js"; // TASKS.csv #2802
 import { sampleRuns, runSize, typicalSampleM } from "../lib/viewer/assayLod.js"; // TASKS.csv #3144
@@ -696,7 +696,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   // means "not recategorized", the plain single-color behavior). Same save/restore/theme-capture
   // treatment as legendOverride/numericRange right above — view-display state, not raw project data.
   const [assayStyleOwn, setAssayStyle] = useState({}); // as stored; assayStyle below is what the view shows
-  const assayStyle = useMemo(() => rampWhileSingle(assayStyleOwn, assayDisplayElements), [assayStyleOwn, assayDisplayElements]); // #5706
+  const assayStyle = useMemo(() => { noteShown(assayDisplayElements.length); return rampWhileSingle(assayStyleOwn, assayDisplayElements); }, [assayStyleOwn, assayDisplayElements]); // #5706
   // TASKS.csv #1695 — which assay rows feed the ASSAYS markers: "lab" (default), "pxrf" or "both"; saved with the view / a theme.
   const [assaySource, setAssaySource] = useState("lab");
   const hasPxrf = useMemo(() => assays.some(isPxrfRow), [assays]);

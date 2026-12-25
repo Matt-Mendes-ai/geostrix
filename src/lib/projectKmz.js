@@ -14,6 +14,7 @@
 // - rasters and grids as GroundOverlays (their own coloured image; gx:LatLonQuad, since a projected box is not a lon / lat rectangle);
 // - a legend image (ScreenOverlay) per styled layer, inside the layer's folder so it shows and hides with it;
 // - a hidden layer, class or hole is written unticked (<visibility>0</visibility>), not left out.
+import { rampWhileSingle } from "./gradeRamp.js"; // TASKS.csv #5706
 import { desurveyHole, pointOnTrace } from "./desurvey.js";
 import { LAYER_META, categoryColor, categoryLabel, colorForMedium } from "./layers.js";
 import { numericLayerColorFn, numericClips } from "./numericClip.js";
@@ -349,7 +350,7 @@ export function buildProjectKml(ctx, opts) {
       w.open("Assays");
       els.forEach((e) => {
         const idx = assayHueIndex(e.symbol, ctx.assayElements); // #3879
-        const st = ui.assayStyle?.[e.symbol] || {};
+        const st = rampWhileSingle(ui.assayStyle || {}, ui.assayVisible === false ? [] : ui.assayDisplayElements)[e.symbol] || {}; // #5706: as the view draws
         const cut = num(st.minCutoff);
         const vals = ctx.assays.map((a) => num(a.values?.[e.symbol]));
         const base = numericClasses(vals.filter((v) => !fin(cut) || v >= cut), (v) => assayColorFor(v, idx, st));

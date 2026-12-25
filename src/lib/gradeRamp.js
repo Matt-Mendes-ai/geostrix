@@ -18,9 +18,9 @@ const takes = (b) => b.seeded && b.ramp;
 // the styles as the view shows them: the same object unless exactly one element is shown and it has classes that take the ramp.
 // hueColor keeps the stored colour, for ownStyle
 let shownNow = 0; // how many elements the view shows, for newShellColour
+export const noteShown = (n) => { shownNow = n; };
 export function rampWhileSingle(styles, shown) {
-  shownNow = shown.length;
-  const sym = shown.length === 1 ? shown[0] : null, breaks = styles[sym]?.breaks;
+  const sym = shown?.length === 1 ? shown[0] : null, breaks = styles[sym]?.breaks;
   if (!breaks?.some(takes) || breaks.length < 2) return styles;
   return { ...styles, [sym]: { ...styles[sym], breaks: breaks.map((b, i) => (takes(b) ? { ...b, color: rampColour(i, breaks.length), hueColor: b.color } : b)) } };
 }
