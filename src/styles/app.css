@@ -476,7 +476,7 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 /* body split */
 .ge-body { flex: 1; display: flex; min-height: 0; }
 .ge-main { flex: 1; position: relative; min-width: 0; }
-.ge-xy svg { max-height: max(360px, calc(100vh - 345px)) !important; } /* the whole X-Y plot and its axis title in view */
+ /* the whole X-Y plot and its axis title in view */
 .ge-stat { border: 1px solid var(--color-border); border-radius: 999px; padding: 3px 10px; } /* #5706: a number above a plot */
 
 /* status bar */

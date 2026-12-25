@@ -6,6 +6,7 @@ import { correlationDefaults, bestPartner, BULK_COMMODITIES } from "../lib/prefe
 import { orderElements } from "../lib/elementOrder.js"; // TASKS.csv #2032
 import { leadFor } from "../lib/useLeadCommodity.js"; // TASKS.csv #2032
 import { zeroMeansMissing } from "../lib/missingElevation.js"; // TASKS.csv #1394
+import { openHelp } from "../lib/help.js";
 import React, { useState, useRef, useMemo, useEffect, Suspense } from "react";
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
 import { useKeptState, scopeOf } from "../lib/keptState.js"; // TASKS.csv #1284
@@ -220,8 +221,14 @@ export default function GeochemModule() {
   const xyRock = diagramId === "xy" && (diagSurface ? !!rockField : (layers?.litho || []).length > 0); // #5706: the X-Y scatter opens coloured by logged rock, when there is a log
   const colorModeNow = colorModeKept ?? (xyRock ? "lithology" : "hole");
   const colorMode = diagSurface && colorModeNow === "hole" ? "uniform" : colorModeNow; // #4203 — a sample is not a hole
-  const mainRef = useRef(null), [widePlot, setWidePlot] = useState(false); // #5706: a wide pane draws the X-Y scatter wider
-  useEffect(() => { if (!mainRef.current || typeof ResizeObserver === "undefined") return undefined; const ro = new ResizeObserver(([e]) => setWidePlot(e.contentRect.width >= 1000)); ro.observe(mainRef.current); return () => ro.disconnect(); }, []);
+  const mainRef = useRef(null), plotRef = useRef(null), [plotBox, setPlotBox] = useState({ w: 620, h: 480 }); // #5706: the X-Y scatter is drawn at the size the pane has
+  useEffect(() => {
+    const main = mainRef.current, plot = plotRef.current;
+    if (!main || !plot || typeof ResizeObserver === "undefined") return undefined;
+    const measure = () => { const w = Math.max(360, Math.min(1400, Math.floor(plot.clientWidth))), h = Math.max(320, Math.min(Math.round(w * 0.95), Math.floor(main.getBoundingClientRect().bottom - plot.getBoundingClientRect().top - main.scrollTop - 42))); setPlotBox((b) => (b.w === w && b.h === h ? b : { w, h })); };
+    const ro = new ResizeObserver(measure); ro.observe(main); ro.observe(plot); if (plot.previousElementSibling) ro.observe(plot.previousElementSibling); measure();
+    return () => ro.disconnect();
+  });
   // TASKS.csv #619 — plot only samples from chosen logged lithologies (null = every sample)
   const [lithFilter, setLithFilter] = useKeptState(keptScope, "geochem.lithFilter", null); // null | Set of codes (NOT_LOGGED = samples with no log)
   // TASKS.csv #1673 (review #1645, Copley) — the diagrams and the lithology filter plotted lab assays and pXRF readings together without
@@ -475,6 +482,9 @@ export default function GeochemModule() {
   // TASKS.csv #2018 — the half-detection sentence counts the plotted samples that hold a '<' value for the diagram's elements
   const unitsKey = useMemo(() => JSON.stringify(elementUnits), [elementUnits]); // #3120 — the units as part of a kept result's key
   const censoredCount = useMemo(() => (diagram.ratio ? 0 : keptMemo([plotted, diagram], `cens|${diagramId}|${xyKeyX}|${xyKeyY}`, () => censoredSamples(plotted, diagram.spider ? diagram.order : diagramId === "xy" ? [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) : diagramId === "ternary" ? ternKeysNow.filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)) /* #3051 */ : diagram.requires))), [plotted, diagram, diagramId, xyKeyX, xyKeyY]); // ratio: #2501, none plotted; xy (requires []): #2505
+  const belowXY = useMemo(() => { const syms = [xyKeyX, xyKeyY].filter((k) => String(k).startsWith("el:")).map((k) => k.slice(3)); return syms.length && !diagram.ratio ? (r) => syms.some((e) => r?.qualifiers?.[e] === "<" || r?.bdl?.includes?.(e)) : null; }, [xyKeyX, xyKeyY, diagram.ratio]); // #5706
+  const headed = (title, control) => (diagramId !== "xy" ? control : <label style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", minWidth: 0 }}>{title}{control}</label>); // #5706: a small heading over each choice of the scatter
+  const xyWide = (w) => (diagramId === "xy" ? { ...selectStyle, width: w, padding: "5px 6px" } : null);
   const ratioLeftOut = useMemo(() => censoredLeftOut(diagram, plotted, elementUnits), [diagram, plotted, elementUnits]); // #2501
   const plottedCount = useMemo(() => keptMemo([plotted, diagram], `count|${unitsKey}`, () => (diagram.spider ? plotted.filter((a) => reeProfile(a, elementUnits, diagram.order, diagram.norm).some((p) => p.value != null)).length : plotted.filter((a) => { const p = diagram.project(a, elementUnits); return p && onAxes(diagram, p); }).length)), [diagram, plotted, elementUnits, unitsKey]); // kept: #3120; onAxes: #3231 — drawn, not only projected
   const availableSymbols = new Set(dEls.map((e) => e.symbol));
@@ -1668,7 +1678,7 @@ export default function GeochemModule() {
                   : <div style={{ color: calc.msg.ok ? "var(--color-text-secondary)" : "var(--color-danger-icon-strong)" }}>{calc.msg.text}</div>)}
           </>);
           const formulaStep = (<>
-                {assayElements.length > 0 && surfaceElements.length > 0 && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Data source")}<select value={onSurface ? "surface" : "assays"} onChange={(e) => setCalc((c) => ({ ...c, source: e.target.value, msg: null }))} style={{ fontSize: "var(--font-size-sm)" }} aria-label={tr("Data source")}><option value="assays">{tr("Drillhole assays")}</option><option value="surface">{tr("Surface samples")}</option></select></label>}
+                {assayElements.length > 0 && surfaceElements.length > 0 && <label style={{ display: "flex", alignItems: "center", gap: 6 }}>{tr("Data source")}<select value={onSurface ? "surface" : "assays"} onChange={(e) => setCalc((c) => ({ ...c, source: e.target.value, msg: null }))} style={{ fontSize: "var(--font-size-sm)" }} aria-label={tr("Data source")}><option value="assays">{diagramId === "xy" ? tr("Drillholes") : tr("Drillhole assays")}</option><option value="surface">{tr("Surface samples")}</option></select></label>}
                 <select value="" onChange={(e) => { if (e.target.value === "__equivalent") { setCalc((c) => ({ source: c?.source, name: "", expr: "", unit: "index", preset: null, eq: { base: suggestedBase(calcEls, onSurface ? leadFor(surfaceSamples, surfaceElements) : leadFor(assays, assayElements)), rows: {} }, msg: null })); return; } /* #3923 */ const p = presets.find((x) => x.name === e.target.value); if (p) setCalc((c) => ({ source: c?.source, name: freeCalcName(p.name, calcEls) /* #3923 — not the name of an imported column */, expr: p.expr, unit: p.unit || "index" /* an oxide preset: its unit, #2357 */, preset: p, msg: { ok: true, preset: true, text: `${tr(p.label)}. ${tr(p.unitNote)}.${p.units ? " " + tr("Read in {list}, converted from the stored units where they differ.", { list: Object.entries(p.units).map(([s, u]) => `${s} ${u}`).join(", ") }) : ""}` } })); }} /* preset / units: #2500 */ style={{ fontSize: "var(--font-size-sm)", width: "100%", minWidth: 0 }} aria-label={tr("Preset")}>
                   <option value="">{tr("Preset…")}</option>
                   <option value="__equivalent">{tr("Metal equivalent…")}</option>
@@ -1733,50 +1743,35 @@ export default function GeochemModule() {
 
       {/* main plot area */}
       <div ref={mainRef} className="ge-main" style={{ display: "flex", flexDirection: "column", padding: 20, overflow: "auto" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: diagramId === "xy" ? "flex-end" : "center", gap: diagramId === "xy" ? 8 : 10, marginBottom: 10, flexWrap: "wrap" }}>
           {assayElements.length > 0 && surfaceElements.length > 0 && surfaceSamples.length > 0 && ( /* TASKS.csv #4203 — the diagrams' samples: as Grade stats' Data source */
-            <select aria-label={tr("Data source")} title={tr("Classification layers always use the drill assays.")} value={diagSurface ? "surface" : "assays"} onChange={(e) => setDiagSource(e.target.value)} style={selectStyle}>
-              <option value="assays">{tr("Drillhole assays")}</option>
+            headed(tr("Data"), <select aria-label={tr("Data source")} title={tr("Classification layers always use the drill assays.")} value={diagSurface ? "surface" : "assays"} onChange={(e) => setDiagSource(e.target.value)} style={xyWide(100) || selectStyle}>
+              <option value="assays">{diagramId === "xy" ? tr("Drillholes") : tr("Drillhole assays")}</option>
               <option value="surface">{tr("Surface samples")}</option>
-            </select>
+            </select>)
           )}
           {diagSurface && rockFields.length > 1 && <select aria-label={tr("Rock code")} value={rockField} onChange={(e) => setRockField(e.target.value)} style={selectStyle}>{rockFields.map((f) => <option key={f} value={f}>{f}</option>)}</select>}
-          <select aria-label={tr("Diagram")} value={diagramId} onChange={(e) => setDiagramId(e.target.value)} style={{ ...selectStyle, maxWidth: 240 }}>
-            {[...Object.values(ALL_DIAGRAMS), XY_ENTRY, TERNARY_ENTRY /* #3051 */].map((d) => <option key={d.id} value={d.id}>{tr(d.label)}</option>)}
-          </select>
+          {headed(tr("Plot"), <select aria-label={tr("Diagram")} value={diagramId} onChange={(e) => setDiagramId(e.target.value)} style={xyWide(118) || { ...selectStyle, maxWidth: 240 }}>
+            {[...Object.values(ALL_DIAGRAMS), XY_ENTRY, TERNARY_ENTRY /* #3051 */].map((d) => <option key={d.id} value={d.id}>{diagramId === "xy" && d.id === "xy" ? tr("X–Y scatter") : tr(d.label)}</option>)}
+          </select>)}
           {diagramId === "xy" && ( /* TASKS.csv #1678 — the scatter's two axes */
             <>
               {[["X", xyKeyX, setXyX], ["Y", xyKeyY, setXyY]].map(([axis, value, set]) => (
-                <label key={axis} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{axis}
-                  <select aria-label={tr("{axis} axis", { axis })} value={value} onChange={(e) => set(e.target.value)} style={{ ...selectStyle, padding: "5px 8px", maxWidth: 220 }}>
+                <label key={axis} style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{axis}
+                  <select aria-label={tr("{axis} axis", { axis })} value={value} onChange={(e) => set(e.target.value)} style={xyWide(96)}>
                     {!value && <option value="">{tr("— choose —")}</option>}{/* #2193 */}
                     <optgroup label={tr("Elements")}>{dEls.map((e) => { const none = xyEmptyElements.has(e.symbol), name = e.unit ? `${e.symbol} (${gradeUnitLabel(e.symbol, e.unit)})` : e.symbol; return <option key={e.symbol} value={`el:${e.symbol}`} disabled={none && value !== `el:${e.symbol}`}>{none ? tr("{name} — no value in these samples", { name }) : name}</option>; })}</optgroup>{/* none: #2719 */}
                     {xyChoices.length > 0 && <optgroup label={tr("Downhole logs and custom fields (at each sample's depth)")}>{xyChoices.map((c) => <option key={c.key} value={c.key}>{c.unit && c.unit !== "as logged" && !String(c.label).includes(`(${c.unitLabel || c.unit})`) ? `${c.label} (${c.unitLabel || c.unit})` : c.label /* #3564 — one name and one unit for a log wherever it is listed */}</option>)}</optgroup>}
                   </select>
                 </label>
               ))}
-              {/* #5706: the settings changed now and then are behind Options; the two axes and the colour stay in view */}
-              <details data-xy-options="" style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.open = false; }}>
-              <summary className="gs-btn gs-btn--sm" style={{ listStyle: "none", cursor: "pointer" }}>{tr("Options")} ▾</summary>
-              <div style={{ position: "absolute", top: "100%", insetInlineStart: 0, marginTop: 4, zIndex: 21, display: "flex", flexDirection: "column", gap: 8, width: 280, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
-              {[["X", xyScaleX, setXyScaleX], ["Y", xyScaleY, setXyScaleY]].map(([axis, value, set]) => ( /* TASKS.csv #3585 — log / linear per axis: a grade axis went log whenever its values spanned a decade, with nothing to turn it off */
-                <label key={`scale${axis}`} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{tr("{axis} scale", { axis })}
-                  <select aria-label={tr("{axis} axis scale", { axis })} value={value} onChange={(e) => set(e.target.value)} style={{ ...selectStyle, padding: "5px 8px" }}>
-                    {AXIS_SCALES.map((k) => <option key={k} value={k}>{k === "auto" ? tr("auto") : k === "log" ? tr("log") : tr("linear")}</option>)}
-                  </select>
-                </label>
-              ))}
-              {/* TASKS.csv #2353 — a 1:1 line and the numbers a log-against-assay check reads */}
-              <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}><input type="checkbox" checked={!!xyOne} onChange={(e) => setXyOne(e.target.checked)} />{tr("1:1 line")}</label>
-              <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{tr("Statistics where X ≥")}<NumberInput allowEmpty value={xyMin} onChange={(v) => setXyMin(v == null ? "" : String(v))} aria-label={tr("Statistics where X is at least")} style={{ ...selectStyle, width: 80, padding: "4px 6px" }} /></label>
-              <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("A least-squares line of Y on X over the samples counted below (X ≥ the value typed), with its equation and r²")}><input type="checkbox" checked={!!xyFit} onChange={(e) => setXyFit(e.target.checked)} />{tr("Fit line")}</label>{/* #3577 */}
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr(diagram.caption)}</div>
-              </div>
-              </details>
-              <div style={{ order: 9, flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: 6 }}>{/* #5706: the numbers, on their own row above the plot */}
-              {xyStat && !xyStat.ratioOk && <span className="ge-stat" style={{ fontSize: "var(--font-size-sm)", color: "#2a3444" }} role="status">{tr("n {n} · Spearman {r} · median Y {m} · mean Y {w}", { n: fmtNum(xyStat.n), r: Number.isFinite(xyStat.r) ? xyStat.r.toFixed(2) : "—", m: Number.isFinite(xyStat.medianY) ? +xyStat.medianY.toPrecision(4) : "—", w: Number.isFinite(xyStat.meanY) ? +xyStat.meanY.toPrecision(4) : "—" })}</span>}{/* #3577 — a density against a grade has no Y / X */}
-              {xyFit && xyStat?.fit && <span className="ge-stat" style={{ fontSize: "var(--font-size-sm)", color: "#2a3444" }} role="status">{tr("Fit: Y = {a} × X {sign} {b} · r² {r2} · n {n}", { a: +xyStat.fit.slope.toPrecision(4), sign: xyStat.fit.intercept < 0 ? "−" : "+", b: +Math.abs(xyStat.fit.intercept).toPrecision(4), r2: xyStat.fit.r2.toFixed(3), n: xyStat.fit.n.toLocaleString() })}</span>}
-              {xyStat && xyStat.ratioOk && <span className="ge-stat" style={{ fontSize: "var(--font-size-sm)", color: "#2a3444" }} role="status">{tr("n {n} · Spearman {r} · median Y / X {m} · length-weighted Y / X {w}", { n: fmtNum(xyStat.n), r: Number.isFinite(xyStat.r) ? xyStat.r.toFixed(2) : "—", m: Number.isFinite(xyStat.medianRatio) ? axisFig(xyStat.medianRatio) : "—", w: Number.isFinite(xyStat.weightedRatio) ? axisFig(xyStat.weightedRatio) : "—" /* TASKS.csv #3293 — 1570, not 1.57e+3 */ })}{xyStat.inPpm ? ` ${tr("(ratios in ppm / ppm: the two axes are stored in different units)")}` : "" /* #3219 */}</span>}
+              <div style={{ order: 9, flexBasis: "100%", display: "flex", flexWrap: "wrap", gap: 6 }} role="status" title={!xyStat ? undefined : xyStat.ratioOk ? (tr("n {n} · Spearman {r} · median Y / X {m} · length-weighted Y / X {w}", { n: fmtNum(xyStat.n), r: Number.isFinite(xyStat.r) ? xyStat.r.toFixed(2) : "—", m: Number.isFinite(xyStat.medianRatio) ? axisFig(xyStat.medianRatio) : "—", w: Number.isFinite(xyStat.weightedRatio) ? axisFig(xyStat.weightedRatio) : "—" /* TASKS.csv #3293 — 1570, not 1.57e+3 */ })) + (xyStat.inPpm ? ` ${tr("(ratios in ppm / ppm: the two axes are stored in different units)")}` : "" /* #3219 */) : (tr("n {n} · Spearman {r} · median Y {m} · mean Y {w}", { n: fmtNum(xyStat.n), r: Number.isFinite(xyStat.r) ? xyStat.r.toFixed(2) : "—", m: Number.isFinite(xyStat.medianY) ? +xyStat.medianY.toPrecision(4) : "—", w: Number.isFinite(xyStat.meanY) ? +xyStat.meanY.toPrecision(4) : "—" }))}>{/* #5706: the numbers as short chips; the whole line on hover */}
+              {xyStat && <span className="ge-stat">n <b>{fmtNum(xyStat.n)}</b></span>}
+              {xyStat && <span className="ge-stat">Spearman <b>{Number.isFinite(xyStat.r) ? xyStat.r.toFixed(2) : "—"}</b></span>}
+              {xyStat?.ratioOk && <span className="ge-stat">Y / X <b>{Number.isFinite(xyStat.weightedRatio) ? axisFig(xyStat.weightedRatio) : "—"}</b>{xyStat.inPpm ? " (ppm)" : ""}</span>}
+              {xyStat && !xyStat.ratioOk && <span className="ge-stat">{tr("Median")} Y <b>{Number.isFinite(xyStat.medianY) ? +xyStat.medianY.toPrecision(4) : "—"}</b></span>}
+              {xyFit && xyStat?.fit && <span className="ge-stat" >{tr("Fit: Y = {a} × X {sign} {b} · r² {r2} · n {n}", { a: +xyStat.fit.slope.toPrecision(4), sign: xyStat.fit.intercept < 0 ? "−" : "+", b: +Math.abs(xyStat.fit.intercept).toPrecision(4), r2: xyStat.fit.r2.toFixed(3), n: xyStat.fit.n.toLocaleString() })}</span>}
+              {censoredCount > 0 && <span className="ge-stat" title={tr(censoredCount === 1 ? "1 of them holds a below-detection value ('<'), plotted at half the detection limit or the file's stored value." : "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or the file's stored value.", { n: censoredCount.toLocaleString() })}>○ {tr("Below detection")} <b>{fmtNum(censoredCount)}</b></span>}
               </div>
             </>
           )}
@@ -1794,7 +1789,7 @@ export default function GeochemModule() {
               ))}
             </>
           )}
-          {anhMajors.length >= MIN_MAJORS && !(ALL_DIAGRAMS[diagramId]?.spider) && ( /* TASKS.csv #2942 — volatile-free majors */
+          {anhMajors.length >= MIN_MAJORS && diagramId !== "xy" && !(ALL_DIAGRAMS[diagramId]?.spider) && ( /* TASKS.csv #2942 — volatile-free majors */
             <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Scales major oxides to sum to 100 % (loss on ignition left out), as for TAS. Samples missing one are left out; ratios do not change.")}><input type="checkbox" checked={anhydrousOn} onChange={(e) => setAnhydrous(e.target.checked)} />{tr("Majors to 100 % volatile-free")}</label>
           )}
           {hasPxrf && !diagSurface && ( /* TASKS.csv #1673 — which rows the plot uses; a surface sample has no such split */
@@ -1807,10 +1802,32 @@ export default function GeochemModule() {
               <input type="checkbox" checked={!!plotQc} onChange={(e) => setPlotQc(e.target.checked)} />{tr("Plot the {n} QC insert(s)", { n: qcInSource.toLocaleString() })}
             </label>
           )}
-          <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{tr("Colour:")}<select aria-label={tr("Colour by")} value={colorMode} onChange={(e) => setColorMode(e.target.value)} style={{ ...selectStyle, padding: "5px 8px" }}>
-              <option value="hole">{tr("by hole")}</option>
-              <option value="element">{tr("by element")}</option>
-              <option value="lithology" disabled={!hasLithLog}>{tr("by logged lithology")}</option>
+          {diagramId === "xy" && (<>
+              {/* #5706: the settings changed now and then are behind Options; the two axes and the colour stay in view */}
+              <details data-xy-options="" style={{ position: "relative", order: 5, marginInlineStart: "auto" }} onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.open = false; }}>
+              <summary className="gs-btn gs-btn--sm" style={{ listStyle: "none", cursor: "pointer" }}>{tr("Options")} ▾</summary>
+              <div style={{ position: "absolute", top: "100%", insetInlineEnd: 0, marginTop: 4, zIndex: 21, display: "flex", flexDirection: "column", gap: 8, width: 280, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
+              {[["X", xyScaleX, setXyScaleX], ["Y", xyScaleY, setXyScaleY]].map(([axis, value, set]) => ( /* TASKS.csv #3585 — log / linear per axis: a grade axis went log whenever its values spanned a decade, with nothing to turn it off */
+                <label key={`scale${axis}`} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{tr("{axis} scale", { axis })}
+                  <select aria-label={tr("{axis} axis scale", { axis })} value={value} onChange={(e) => set(e.target.value)} style={{ ...selectStyle, padding: "5px 8px" }}>
+                    {AXIS_SCALES.map((k) => <option key={k} value={k}>{k === "auto" ? tr("auto") : k === "log" ? tr("log") : tr("linear")}</option>)}
+                  </select>
+                </label>
+              ))}
+              {/* TASKS.csv #2353 — a 1:1 line and the numbers a log-against-assay check reads */}
+              <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}><input type="checkbox" checked={!!xyOne} onChange={(e) => setXyOne(e.target.checked)} />{tr("1:1 line")}</label>
+              <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }}>{tr("Statistics where X ≥")}<NumberInput allowEmpty value={xyMin} onChange={(v) => setXyMin(v == null ? "" : String(v))} aria-label={tr("Statistics where X is at least")} style={{ ...selectStyle, width: 80, padding: "4px 6px" }} /></label>
+              <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("A least-squares line of Y on X over the samples counted below (X ≥ the value typed), with its equation and r²")}><input type="checkbox" checked={!!xyFit} onChange={(e) => setXyFit(e.target.checked)} />{tr("Fit line")}</label>{/* #3577 */}
+              {anhMajors.length >= MIN_MAJORS && <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: "var(--font-size-sm)", color: "#55606e" }} title={tr("Scales major oxides to sum to 100 % (loss on ignition left out), as for TAS. Samples missing one are left out; ratios do not change.")}><input type="checkbox" checked={anhydrousOn} onChange={(e) => setAnhydrous(e.target.checked)} />{tr("Majors to 100 % volatile-free")}</label>}
+              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{tr(diagram.caption)}</div>
+              </div>
+              </details>
+              <button type="button" className="gs-btn gs-btn--sm" style={{ order: 6 }} aria-label={tr("Help")} title={tr("Help")} onClick={() => openHelp("diagrams")}>?</button>
+          </>)}
+          <div style={{ display: "flex", flexDirection: diagramId === "xy" ? "column" : "row", gap: diagramId === "xy" ? 2 : 6, alignItems: diagramId === "xy" ? "flex-start" : "center", fontSize: diagramId === "xy" ? "var(--font-size-xs)" : "var(--font-size-sm)", color: diagramId === "xy" ? "var(--color-text-muted)" : "#55606e" }}>{diagramId === "xy" ? tr("Colour") : tr("Colour:")}<select aria-label={tr("Colour by")} value={colorMode} onChange={(e) => setColorMode(e.target.value)} style={xyWide(88) || { ...selectStyle, padding: "5px 8px" }}>
+              <option value="hole">{diagramId === "xy" ? tr("Hole") : tr("by hole")}</option>
+              <option value="element">{diagramId === "xy" ? tr("Element") : tr("by element")}</option>
+              <option value="lithology" disabled={!hasLithLog}>{diagramId === "xy" ? tr("Rock") : tr("by logged lithology")}</option>
               <option value="yfield" disabled={!yFields.length}>{tr("by a field of the Y layer")}</option>{/* TASKS.csv #3585 */}
               <option value="uniform">{tr("uniform")}</option>
             </select>
@@ -1923,14 +1940,14 @@ export default function GeochemModule() {
           </div>
         ) : (
           <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <div className={diagramId === "xy" ? "ge-xy" : undefined} style={{ flex: "1 1 380px", minWidth: 0, maxWidth: diagramId === "xy" ? (widePlot ? 1400 : 860) : 680 }}>
+          <div ref={plotRef} className={diagramId === "xy" ? "ge-xy" : undefined} style={{ flex: "1 1 380px", minWidth: 0, maxWidth: diagramId === "xy" ? 1400 : 680 }}>
             {spiderPresent && spiderPresent.length < SPIDER_MIN ? (
               <div role="status" style={{ padding: 12, border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 }}>{/* TASKS.csv #2030 */}
                 {spiderPresent.length ? tr("Only {list} of this diagram's {n} elements were analysed: a pattern needs at least {min} of them, so none is drawn.", { list: spiderPresent.join(", "), n: diagram.order.length, min: SPIDER_MIN }) : tr("None of this diagram's elements was analysed.")}
               </div>
-            ) : <GeochemPlot diagramId={diagramId} diagramOverride={diagramId === "xy" || diagramId === "ternary" /* #3051 */ ? diagram : null} samples={plotted} elementUnits={elementUnits} colorBy={colorBy} svgRef={svgRef} altBoxes={alterationBoxes?.boxes || PROVISIONAL_ALTERATION_BOXES} describe={describeSample} width={diagramId === "xy" && widePlot ? 1000 : 620} />} {/* plotted / describe: #619; the spider check: #2030 */}
-            <div style={{ fontSize: "var(--font-size-xs)", color: "#65717e", marginTop: 8 }}>
-              {((o) => o.v + o.v2 + (ratioLeftOut.total ? " " + tr("{n} sample(s) left out: a ratio with a below-detection operand is not a point ({list}).", { n: ratioLeftOut.total.toLocaleString(), list: Object.entries(ratioLeftOut.bySymbol).sort((x, y) => y[1] - x[1]).map(([k, n]) => tr("{el} below detection in {n}", { el: k, n: n.toLocaleString() })).join(", ") }) : "") /* #2501 */ + (censoredCount ? " " + tr(censoredCount === 1 ? "1 of them holds a below-detection value ('<'), plotted at half the detection limit or the file's stored value." : "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or the file's stored value.", { n: censoredCount.toLocaleString() }) : "") /* #2018 — only when there are some */)({ v: diagram.spider
+            ) : <GeochemPlot diagramId={diagramId} diagramOverride={diagramId === "xy" || diagramId === "ternary" /* #3051 */ ? diagram : null} samples={plotted} elementUnits={elementUnits} colorBy={colorBy} svgRef={svgRef} altBoxes={alterationBoxes?.boxes || PROVISIONAL_ALTERATION_BOXES} describe={describeSample} {...(diagramId === "xy" ? { free: true, width: plotBox.w, height: plotBox.h, hollow: belowXY } : null)} />} {/* plotted / describe: #619; the spider check: #2030 */}
+            <div style={{ fontSize: "var(--font-size-xs)", color: "#65717e", marginTop: 8, ...(diagramId === "xy" && plottedCount > 0 && plottedCount === sourceRows.length && !ratioLeftOut.total ? { display: "none" } : null) /* #5706: the chips say it */ }}>
+              {((o) => o.v + o.v2 + (ratioLeftOut.total ? " " + tr("{n} sample(s) left out: a ratio with a below-detection operand is not a point ({list}).", { n: ratioLeftOut.total.toLocaleString(), list: Object.entries(ratioLeftOut.bySymbol).sort((x, y) => y[1] - x[1]).map(([k, n]) => tr("{el} below detection in {n}", { el: k, n: n.toLocaleString() })).join(", ") }) : "") /* #2501 */ + (censoredCount && diagramId !== "xy" ? " " + tr(censoredCount === 1 ? "1 of them holds a below-detection value ('<'), plotted at half the detection limit or the file's stored value." : "{n} of them hold a below-detection value ('<'), plotted at half the detection limit or the file's stored value.", { n: censoredCount.toLocaleString() }) : "") /* #2018 — only when there are some */)({ v: diagram.spider
                 ? tr("{n} of {assays} samples have at least one plottable element.", { n: plottedCount, assays: sourceRows.length })
                 : tr("{n} of {assays} samples plotted.", { n: plottedCount, assays: sourceRows.length }) + (plottedCount === 0 && sourceRows.length && plotted.length /* #2925 (4) — not when the lithology filter hid them all: it says so */ && diagramId === "xy" && xyAxes?.[0] && xyAxes?.[1] ? " " + xyEmptyReason(xyAxes, sourceRows, elementUnits) /* #2359 — why the frame is empty */ : "") + (plottedCount === 0 && sourceRows.length && !missingForDiagram.length && diagram.requires.length ? " " + ((absent) => (absent.length ? tr("None of these samples has {list}.", { list: absent.join(", ") }) : tr("No sample has {requires} all together (they may come from different files, e.g. a lab assay and a pXRF reading).", { requires: diagram.requires.join(", ") })))(diagram.requires.filter((sym) => !sourceRows.some((r) => Number.isFinite(r.values?.[sym])))) : ""), /* plottedCount: #1519; the reason for none: #1679 (Copley TAS: Si only in the pXRF, Na only in the lab assays) */ v2: (lithFilter ? tr(" {v} hidden by the lithology filter.", { v: sourceRows.length - plotted.length - (plotted.leftOut || 0) }) : "") + (plotted.leftOut ? " " + tr("{k} sample(s) without every major oxide left out of the volatile-free recalculation.", { k: plotted.leftOut.toLocaleString() }) : "") /* #2942 */ + (hasPxrf && sourceOut > 0 ? " " + (plotSource === "pxrf" ? tr("{k} lab assay(s) left out: pXRF readings only.", { k: sourceOut.toLocaleString() }) : tr("{k} pXRF reading(s) left out: lab assays only.", { k: sourceOut.toLocaleString() })) : "") + (qcInSource && !plotQc ? " " + tr("{k} QC insert(s) (standards, blanks, duplicates) left out.", { k: qcInSource.toLocaleString() }) : "") /* #2027 */ })}</div>
           </div>
@@ -1941,7 +1958,7 @@ export default function GeochemModule() {
                 <button data-btn-own="" key={code} type="button" aria-pressed={on} onClick={() => setLithFilter((prev) => { const next = new Set(prev || lithCounts.map(([k]) => k)); if (next.has(code)) next.delete(code); else next.add(code); return next.size === lithCounts.length ? null : next; })}
                   style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", padding: "3px 2px", border: 0, background: "none", cursor: "pointer", color: "var(--color-text)", opacity: on ? 1 : 0.4, textAlign: "start" }}>
                   <span style={{ width: 10, height: 10, borderRadius: 5, background: lithColors[code], flexShrink: 0 }} />
-                  <span style={{ flex: 1 }}>{code === NOT_LOGGED ? tr("no code logged") : code}</span>
+                  <span style={{ flex: 1 }}>{code === NOT_LOGGED ? tr("Not logged") : code}</span>
                   <span style={{ color: "var(--color-text-muted)" }}>{n}</span>
                 </button>); })}
               {lithFilter && <button type="button" className="gs-btn gs-btn--sm" style={{ marginTop: 6 }} onClick={() => setLithFilter(null)}>{tr("All")}</button>}
