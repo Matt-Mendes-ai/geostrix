@@ -31,7 +31,7 @@ import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — th
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
 import StepPane, { StepNumbers } from "./StepPane.jsx"; // TASKS.csv #4070 part 3
-import { undrilledNumbers, volumeWithheld /* #5540 */ } from "../lib/paneSteps.js";
+import { undrilledNumbers, volumeWithheld /* #5540 */, inheritWithheld /* TASKS.csv #5720 */ } from "../lib/paneSteps.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5362
 
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between" };
@@ -140,18 +140,19 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
       .finally(() => { pj.end(); if (now().job === j) keep({ job: null }); });
   };
 
+  const ranOn = (r) => choices.closed.find((s) => s.id === r.inputs?.unitId) || unit; // the body the result is of
   const add = () => {
     const r = result; if (!r) return;
     const s = unitShell(r.block, "not covered");
     if (!s) return;
-    const volumeM3 = r.uncoveredCells * r.cellVolume - r.ignored.cells * r.cellVolume;
+    const volumeM3 = r.uncoveredCells * r.cellVolume - r.ignored.cells * r.cellVolume, no = inheritWithheld(ranOn(r)); // #5720: part of a body whose volume is withheld
     const name = tr("Not covered by drilling (> {d} m): {unit}", { d: r.coverM, unit: r.unitName });
     onAdd?.({
-      name, positions: s.positions, indices: s.indices, volumeM3,
-      tip: tr(r.zones.length === 1 ? "{name}\n{v} in 1 zone, {pct}% of the unit" : "{name}\n{v} in {n} zones, {pct}% of the unit", { name, v: mm3(volumeM3), n: r.zones.length, pct: ((100 * volumeM3) / (r.unitCells * r.cellVolume)).toFixed(1) }),
+      name, positions: s.positions, indices: s.indices, volumeM3: no.volumeWithheld ? null : volumeM3,
+      tip: no.volumeWithheld ? name : tr(r.zones.length === 1 ? "{name}\n{v} in 1 zone, {pct}% of the unit" : "{name}\n{v} in {n} zones, {pct}% of the unit", { name, v: mm3(volumeM3), n: r.zones.length, pct: ((100 * volumeM3) / (r.unitCells * r.cellVolume)).toFixed(1) }),
       // project data: English, like every other solid's params (#786)
       params: { tool: "undrilled zones (#1139)", unit: r.unitName, coverageDistanceM: r.coverM, blockSizeM: [r.cellM, r.cellM, r.cellZM || r.cellM].map((v) => +v.toFixed(2)) /* [dx, dy, dz] like a unit volume; dz: #2966 */, onlyHolesInsideUnit: r.insideOnly,
-        drilledHoles: r.holes.drilled, plannedHolesCounted: r.holes.planned, ...(r.holes.assumed ? { drilledHolesAssumedVertical: r.holes.assumed } : {}), ...(r.holes.proposed ? { proposedCollarsLeftOut: r.holes.proposed } : {}), /* #2097 */ unitVolumeM3: Math.round(r.unitCells * r.cellVolume), volumeM3: Math.round(volumeM3),
+        drilledHoles: r.holes.drilled, plannedHolesCounted: r.holes.planned, ...(r.holes.assumed ? { drilledHolesAssumedVertical: r.holes.assumed } : {}), ...(r.holes.proposed ? { proposedCollarsLeftOut: r.holes.proposed } : {}), /* #2097 */ ...no, ...(no.volumeWithheld ? {} : { unitVolumeM3: Math.round(r.unitCells * r.cellVolume), volumeM3: Math.round(volumeM3) }),
         zones: r.zones.length, smallGapsLeftOut: r.ignored.zones, smallGapUnderM3: Math.round(r.minZoneM3 ?? 0) /* #2256 */, builtAt: new Date().toISOString(),
         note: `Blocks of the unit whose centre is more than ${r.coverM} m from every hole trace (3D distance to the desurveyed trace). Not covered by drilling, not a resource or a target ranking.` },
     });
@@ -195,7 +196,7 @@ export default function UndrilledZonesPane({ solids = [], onAdd, onClose, onPlan
           action={{ label: busy ? tr("Measuring…") : tr("Find undrilled zones"), onClick: run, disabled: !unit || busy || !(coverM > 0) }}
           result={{ key: result?.runKey ?? null, body: result && nums && (<>
             <StepNumbers rows={[
-              { label: tr("Covered"), value: `${nums.coveredPct.toFixed(1)} %`, title: tr("{pct}% of {unit} ({v}) is within {d} m of a hole.", { pct: nums.coveredPct.toFixed(1), unit: result.unitName, v: mm3(unitV), d: result.coverM }) },
+              { label: tr("Covered"), value: `${nums.coveredPct.toFixed(1)} %`, title: volumeWithheld(ranOn(result)) ? undefined : tr("{pct}% of {unit} ({v}) is within {d} m of a hole.", { pct: nums.coveredPct.toFixed(1), unit: result.unitName, v: mm3(unitV), d: result.coverM }) },
               { label: tr("Not covered"), value: nums.zones ? tr(nums.zones === 1 ? "{v} in 1 zone" : "{v} in {n} zones", { v: mm3(openV), n: nums.zones }) : tr("none"), level: openV > 0 ? "some" : undefined },
               { label: tr("Holes counted"), value: result.holes.planned ? tr("{drilled} drilled, {planned} planned", { drilled: nums.drilled, planned: nums.planned }) : String(nums.drilled) },
             ]} />

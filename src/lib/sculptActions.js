@@ -5,6 +5,7 @@ import { t as tr } from "./i18n.js";
 import * as THREE from "three";
 import { fig } from "./metreUnits.js"; // TASKS.csv #5334
 import { metresBlock } from "./metresBlock.js"; // TASKS.csv #5340
+import { volumeWithheld } from "./paneSteps.js"; // TASKS.csv #5720
 import { applyBrush, brushNormal, buildBrush, captureUndo, computeVertexNormals, countFlippedTriangles, expandForNormals, restoreUndo, signedVolume, trianglesUnderBrush, updatePatchNormals, volumeDelta } from "./sculpt.js";
 
 const DEFAULT_RADIUS = 25; // metres — a sensible starting brush for a drillhole-scale contact
@@ -289,10 +290,14 @@ export function apply(c) {
   const dV = volAfter - a.baseVolume;
   const ms = performance.now() - t0;
   const fmt0 = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  const done = notice("Sculpted \"{name}\": moved {count} vertices by up to {offset} m {how} within a {radius} m brush at {e} E / {n} N / {z} m. Enclosed volume {v0} → {v1} m³ ({dv} m³) — any tonnage shown for this surface has been recomputed from the new volume. The surface is now flagged as hand-edited and its mesh exports say so. Connectivity is untouched, so it is exactly as watertight as it was before.", { name: (mesh.userData?.tip || "surface").split("\n")[0], count: a.brush.count.toLocaleString(), offset: offset.toFixed(2), how: axis === "vertical" ? tr("vertically") : tr("along the surface normal"), radius: a.brush.radius,
-    e: edit.anchorEasting.toFixed(1), n: edit.anchorNorthing.toFixed(1), z: edit.anchorElevation.toFixed(1), v0: fig(fmt0(a.baseVolume)), v1: fig(fmt0(volAfter)), dv: fig(`${dV >= 0 ? "+" : ""}${fmt0(dV)}`) });
-  notify(appendNotice(done, (flip.flipped ? tr(" WARNING: {n} triangle(s) are now inside out. Undo and use a smaller offset or a larger radius; until then the volume above cannot be trusted.", { n: flip.flipped }) : "") + ` (${ms.toFixed(0)} ms)`)); // #1119
+  const done = notice("Sculpted \"{name}\": moved {count} vertices by up to {offset} m {how} within a {radius} m brush at {e} E / {n} N / {z} m.", { name: (mesh.userData?.tip || "surface").split("\n")[0], count: a.brush.count.toLocaleString(), offset: offset.toFixed(2), how: axis === "vertical" ? tr("vertically") : tr("along the surface normal"), radius: a.brush.radius,
+    e: edit.anchorEasting.toFixed(1), n: edit.anchorNorthing.toFixed(1), z: edit.anchorElevation.toFixed(1) });
+  const volume = noVolume(c, a.surfaceId) ? "" : tr(" Enclosed volume {v0} → {v1} m³ ({dv} m³).", { v0: fig(fmt0(a.baseVolume)), v1: fig(fmt0(volAfter)), dv: fig(`${dV >= 0 ? "+" : ""}${fmt0(dV)}`) });
+  notify(appendNotice(done, volume + (flip.flipped ? tr(" WARNING: {n} triangle(s) are now inside out. Undo and use a smaller offset or a larger radius; until then the volume above cannot be trusted.", { n: flip.flipped }) : "") + ` (${ms.toFixed(0)} ms)`)); // #1119
 }
+
+// TASKS.csv #5720 — a volume withheld on the surface's row is not given by the sculpt messages either
+const noVolume = (c, id) => volumeWithheld((c.surfaces || []).find((s) => s.id === id));
 
 export function cancelAnchor(c) {
   const { anchorRef, setOffsetState, setAnchorInfo } = c;
@@ -347,7 +352,7 @@ export function undo(c, surfaceId) {
     };
   }));
   onGeometryEdited?.(surfaceId);
-  notify(notice("Undid the last sculpt on this surface ({count} vertices restored exactly). Enclosed volume is now {vol} m³.", { count: record.indices.length.toLocaleString(), vol: fig(vol.toLocaleString(undefined, { maximumFractionDigits: 0 })) }));
+  notify(appendNotice(notice("Undid the last sculpt ({count} vertices restored).", { count: record.indices.length.toLocaleString() }), noVolume(c, surfaceId) ? "" : tr(" Enclosed volume is now {vol} m³.", { vol: fig(vol.toLocaleString(undefined, { maximumFractionDigits: 0 })) })));
 }
 
 export function begin(c, id) {

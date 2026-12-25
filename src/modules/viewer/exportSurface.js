@@ -5,7 +5,7 @@ import { ensureExportCrs } from "../../lib/projectCrsRequest.js"; // TASKS.csv #
 import { budgetPause, nextTask, pacedSteps } from "../../lib/compactTable.js"; // TASKS.csv #5450
 import { meshVolumeSteps } from "../../lib/volumetrics.js";
 import { solidCrossing, withoutVolume } from "../../lib/solidCrossing.js";
-import { volumeWithheld } from "../../lib/paneSteps.js";
+import { withheldLine } from "../../lib/withoutFigures.js"; // TASKS.csv #5720
 import { supportedFaces } from "../../lib/explicitSupport.js"; // TASKS.csv #1103
 import { version as APP_VERSION } from "../../../package.json"; // TASKS.csv #1034
 import { saveFile } from "../../lib/desktop.js";
@@ -49,13 +49,16 @@ async function writeSurface(c, id, format, started) {
     // TASKS.csv #5504 — surfaces that cross: no volume and no tonnage in the file
     const { crossing, unchecked } = vol.watertight ? await solidCrossing(geometry) : {};
     if (crossing) { vol.watertight = false; prov = withoutVolume(prov); }
-    const extra = { epsg, crsUnset, crossing, unchecked, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: crossing ? null : surf.density ?? null, volumeM3: vol.watertight && !volumeWithheld(surf) /* #5540: as its row and the pane; "Closure mode" says why */ ? vol.volumeM3 : null, ...(vol.watertight || crossing ? {} : { openSurface: true }) };
+    // TASKS.csv #5720 — a volume withheld on its row and in its pane: the reason in the file instead, and no figure from its record or edit log either
+    const withheld = withheldLine(surf), noVolume = !!(crossing || withheld);
+    if (withheld) prov = withoutVolume(prov);
+    const extra = { epsg, crsUnset, crossing, unchecked, dataCredit: project?.dataCredit /* #3717 */, densityTPerM3: noVolume ? null : surf.density ?? null, volumeM3: vol.watertight && !withheld /* #5540 */ ? vol.volumeM3 : null, withheld, ...(vol.watertight || crossing ? {} : { openSurface: true }) };
     // TASKS.csv #145 — a hand-sculpted surface must not leave this app claiming to be a clean
     // interpolation of its stated parameters. The edit log travels with the mesh (see
     // meshExport.js's provenanceLines, where it is stamped ahead of every parameter line), including
     // the volume as generated vs. the volume now, since volume is what drives tonnage.
     if (surf.editCount > 0) {
-      const edits = (surf.edits || []).map((e) => (crossing ? { ...e, volumeBeforeM3: null, volumeAfterM3: null } : e));
+      const edits = (surf.edits || []).map((e) => (noVolume ? { ...e, volumeBeforeM3: null, volumeAfterM3: null } : e));
       extra.manualEdits = {
         count: surf.editCount,
         edits,
