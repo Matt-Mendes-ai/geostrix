@@ -12,7 +12,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, leadTo, spreadTies, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints } from "../lib/sectionReport.js";
 
 const INK = "#1f3a5f", HOLE = "#2b4a85", SKY = "#eef4fb", PAY = "#d7382f", HIGH = "#6e0b14";
 
@@ -319,7 +319,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       ))}
       {wanted.filter((b) => spots.has(b.key)).map((b) => {
         const at = spots.get(b.key), form = at.two ? b.two : b, [dx, dy] = offsetOf(b.key), x = at.x + dx, y = at.y + dy;
-        const lx = x + form.w / 2 > b.x ? x : x + form.w, ly = dx || dy ? Math.max(y + 6, Math.min(y + form.h - 6, b.y)) : at.lead[1];
+        const [lx, ly] = at.via ? [x + form.w / 2 > b.x ? x : x + form.w, dx || dy ? Math.max(y + 6, Math.min(y + form.h - 6, b.y)) : at.lead[1]] : leadTo({ x, y, w: form.w, h: form.h }, b.x, b.y);
         return (
           <g key={b.key} data-result-box="" {...dragProps(b.key)}>
             {at.via && !dx && !dy ? <polyline points={str([at.lead, ...at.via, [b.x, b.y]])} fill="none" stroke={INK} strokeWidth="1" />

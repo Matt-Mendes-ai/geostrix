@@ -98,12 +98,13 @@ const inside = ([x, y], r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y
 
 /**
  * Result boxes beside their intervals. items [{ key, x, y (the interval's middle), w, h, bar: [[x, y]] }] in px; frame the plot; avoid rectangles
- * never covered (the title block, the names, the collars, end depths and elevation marks); taken points along the holes (covered as little as can
- * be); bodies outlines and solids [[x, y]], stood on where there is no clear room off them, before a hole is covered (#5701: were never
- * covered, and one box of 9 was placed). An item may give a narrower shape, two: { w, h } (each result over two lines): taken where the one-line
- * box would cover a hole, stand on a body or need a long leader, and the narrower one does better; its place then says two: true. A box never covers another box or an intercept, and
- * its leader never crosses another intercept. items come best first: where they do not all fit, the weakest go until the rest do, so no box is
- * given to a result while a better one has none (one with no place even alone is passed over). -> Map key -> { x, y, lead: [x, y] }
+ * never covered (the title block, the collars, end depths and elevation marks); taken points along the holes and their names; bodies outlines and
+ * solids [[x, y]]. An item may give a narrower shape, two: { w, h } (each result over two lines), taken where the one-line box would cover a hole,
+ * stand on a body or need a long leader, and the narrower one does better; its place then says two: true.
+ * The whole frame is searched (#5701), by these in turn: leaders do not cross; a box stands on the side of the figure its hole is on; a leader
+ * does not run under another box; free room is used before a hole is covered, and before an outline is stood on; then the shortest leader. A box
+ * never covers another box or an intercept, and its leader never crosses another intercept. items come best first: where they do not all fit, the
+ * weakest go until the rest do. -> Map key -> { x, y, lead: [x, y] }
  */
 const layouts = new Map(); // the last few: a figure is drawn again at each step of a drag, with nothing here changed
 export function placeBoxes(items, opts) {
@@ -111,55 +112,134 @@ export function placeBoxes(items, opts) {
   if (!layouts.has(key)) { if (layouts.size > 5) layouts.delete(layouts.keys().next().value); layouts.set(key, bestFirst(items, opts)); }
   return new Map(layouts.get(key));
 }
+// what a place costs, in px of leader: each rule outweighs all those after it
+const CROSSED = 1e7, WRONG_SIDE = 1e6, UNDER = 3e5, ON_HOLE = 1e5;
+const ON_BODY = 200; // an outline is not a hole: clear room is worth this much more leader, no more
+const LONG_LEAD = 120; // px: a leader longer than this is worth a second line in the box
+// how many of the points lie in a rectangle of the frame, to 2 px
+function counter(points, frame) {
+  const W = Math.ceil(frame.w / 2) + 1, H = Math.ceil(frame.h / 2) + 1, n = new Int32Array((W + 1) * (H + 1));
+  for (const [x, y] of points) { const i = Math.floor((x - frame.x) / 2), j = Math.floor((y - frame.y) / 2); if (i >= 0 && i < W && j >= 0 && j < H) n[(j + 1) * (W + 1) + i + 1]++; }
+  for (let j = 1; j <= H; j++) for (let i = 1; i <= W; i++) n[j * (W + 1) + i] += n[j * (W + 1) + i - 1] + n[(j - 1) * (W + 1) + i] - n[(j - 1) * (W + 1) + i - 1];
+  const cell = (v, max) => Math.max(0, Math.min(max, Math.floor(v / 2)));
+  return (r) => {
+    const i = cell(r.x - frame.x, W), k = cell(r.x + r.w - frame.x + 2, W), j = cell(r.y - frame.y, H), l = cell(r.y + r.h - frame.y + 2, H);
+    return n[l * (W + 1) + k] - n[j * (W + 1) + k] - n[l * (W + 1) + i] + n[j * (W + 1) + i];
+  };
+}
+// where a box's leader meets it, from the interval at px, py: the side facing it, else (box above or below) the top or bottom
+export function leadTo({ x, y, w, h }, px, py) {
+  if (px < x || px > x + w) return [px < x ? x : x + w, Math.max(y + 6, Math.min(y + h - 6, py))];
+  return [Math.max(x + 6, Math.min(x + w - 6, px)), py < y ? y : y + h];
+}
+const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+const cross = ([a, b], [c, d]) => turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+// a leader runs through a rectangle
+const through = ([a, b], r) => inside(a, r) || inside(b, r) || [[[r.x, r.y], [r.x + r.w, r.y + r.h]], [[r.x + r.w, r.y], [r.x, r.y + r.h]]].some((d) => cross([a, b], d));
+// two leaders drawn on top of each other read as one
+const together = ([[ax, ay], [bx, by]], line) => {
+  const dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy || 1;
+  return densify(line, 8).filter(([x, y]) => { const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / d2)); return Math.hypot(x - ax - t * dx, y - ay - t * dy) < 5; }).length > 3;
+};
 function bestFirst(items, { frame, avoid = [], taken = [], bodies = [] }) {
-  const solid = bodies.flatMap(insidePoints), down = (list) => [...list].sort((a, b) => a.y - b.y);
+  const onHoles = counter(taken, frame), onBodies = counter(bodies.flatMap(insidePoints), frame);
+  const across = taken.length ? taken.map((p) => p[0]) : items.map((it) => it.x), middle = across.length ? (arrMin(across) + arrMax(across)) / 2 : 0;
   for (let list = items; list.length;) {
-    for (const order of [down(list), list]) { const got = placeInOrder(order, { frame, avoid, taken, solid }); if (got.size === list.length) return got; }
+    const got = arrange(list, { frame, avoid, onHoles, onBodies, middle });
+    if (got) return got;
     list = list.length > 1 ? list.slice(0, -1) : (items = items.slice(1));
   }
   return new Map();
 }
-const ON_BODY = 5e4; // more than any clear place can cost, less than covering a hole
-const LONG_LEAD = 120; // px: a leader longer than this is worth a second line in the box
-const FAR = 1e5 + 200; // a leader over twice that costs more than covering a little of a hole
-function placeInOrder(items, { frame, avoid, taken, solid }) {
-  const out = new Map(), used = [...avoid], leads = [];
-  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-  const cut = (a, b) => side(a[0], a[1], b[0]) * side(a[0], a[1], b[1]) < 0 && side(b[0], b[1], a[0]) * side(b[0], b[1], a[1]) < 0;
-  for (const it of items) {
-    const column = [...out.values()].map((p) => p.x);
-    const search = ({ w, h }) => {
-      let best = null;
-      for (const right of [true, false]) for (const x of [...[22, 55, 100, 160, 240, 330].map((dx) => (right ? it.x + dx : it.x - dx - w)), ...column.filter((c) => (right ? c >= it.x + 22 : c + w <= it.x - 22))]) for (const dy of [...[0, -0.7, 0.7, -1.4, 1.4, -2.2, 2.2, -3, 3].map((k) => k * h), 180, 260, 340, -130, -180, -220, -260, -320]) {
-        const box = { x, y: it.y - h / 2 + dy, w, h }, dx = right ? x - it.x : it.x - x - w;
-        if (box.x < frame.x || box.y < frame.y || box.x + box.w > frame.x + frame.w || box.y + box.h > frame.y + frame.h) continue;
-        const near = dx + Math.abs(dy) - (column.some((c) => Math.abs(c - x) < 1) ? 90 : 0);
-        if ((best && near >= best.cost) || used.some((u) => overlaps(u, box))) continue; // no better than the one it has
-        if (items.some((o) => o.bar.some((p) => inside(p, box)))) continue;
-        const onBody = solid.some((p) => inside(p, box));
-        if (onBody && best && best.cost < ON_BODY) continue;
-        const lead = [right ? box.x : box.x + box.w, Math.max(box.y + 6, Math.min(box.y + box.h - 6, it.y))];
-        const line = densify([[it.x, it.y], lead], 5);
-        if (items.some((o) => o !== it && o.bar.some(([px, py]) => line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 6)))) continue;
-        const on = taken.filter((p) => inside(p, box)).length;
-        const crosses = taken.some(([px, py]) => Math.hypot(px - it.x, py - it.y) > 12 && line.some(([lx, ly]) => Math.hypot(px - lx, py - ly) < 4));
-        const tooFar = it.two && Math.hypot(lead[0] - it.x, lead[1] - it.y) > 2 * LONG_LEAD ? FAR : 0, crossed = it.two ? leads.filter((l) => cut(l, [[it.x, it.y], lead])).length : 0;
-        const cost = (onBody ? ON_BODY : 0) + (on ? 1e5 + 6 * on : 0) + (crosses ? 60 : 0) + tooFar + 400 * crossed + near;
-        if (!best || cost < best.cost) best = { cost, x: box.x, y: box.y, lead };
-      }
-      return best;
-    };
-    let best = search(it), two = false;
-    if (it.two && (!best || best.cost >= ON_BODY || Math.hypot(best.lead[0] - it.x, best.lead[1] - it.y) > LONG_LEAD)) {
-      const narrow = search(it.two);
-      if (narrow && (!best || narrow.cost < best.cost - 30)) { best = narrow; two = true; }
+function arrange(items, { frame, avoid, onHoles, onBodies, middle }) {
+  const onBars = counter(items.flatMap((it) => it.bar), frame), bars = new Map(items.map((it) => [it.key, counter(it.bar, frame)])), places = new Map();
+  const wrongSide = (it, x, w) => (Math.abs(it.x - middle) > 0.06 * frame.w && (it.x < middle) !== (x + w / 2 < middle) ? WRONG_SIDE : 0);
+  // the cost of one box at x, y among the others already placed; null where it may not stand, or cannot beat limit
+  const price = (it, two, x, y, others, limit) => {
+    const { w, h } = two ? it.two : it, box = { x, y, w, h };
+    if (x < frame.x || y < frame.y || x + w > frame.x + frame.w || y + h > frame.y + frame.h) return null;
+    const beside = it.x < x || it.x > x + w, lead = leadTo(box, it.x, it.y);
+    const length = Math.hypot(lead[0] - it.x, lead[1] - it.y);
+    if (length < 16 || (!beside && it.y >= y && it.y <= y + h)) return null;
+    let cost = length + wrongSide(it, x, w);
+    if (others.some((o) => Math.abs(o.x - x) < 1)) cost -= 40; // boxes in a column
+    if (cost >= limit) return null;
+    const on = onHoles(box);
+    cost += (on ? ON_HOLE + 6 * on : 0) + (onBodies(box) ? ON_BODY : 0);
+    if (cost >= limit || onBars(box) || avoid.some((u) => overlaps(u, box)) || others.some((o) => overlaps(o, box))) return null;
+    const line = [[it.x, it.y], lead], mine = bars.get(it.key);
+    for (const o of others) cost += (cross(o.line, line) ? CROSSED : 0) + (through(line, o) ? UNDER : 0) + (through(o.line, box) ? UNDER : 0);
+    if (cost >= limit) return null;
+    for (const o of others) if (together(o.line, line)) cost += 400;
+    if (avoid.some((u) => through(line, u))) cost += 40;
+    let was = false;
+    for (const [lx, ly] of densify(line, 6)) {
+      const dot = { x: lx - 3, y: ly - 3, w: 6, h: 6 }, is = Math.hypot(lx - it.x, ly - it.y) > 12 && onHoles(dot) > 0;
+      if (onBars(dot) > mine(dot)) return null; // across another intercept
+      if (is && !was) cost += 40; // another hole crossed
+      was = is;
     }
-    if (!best) return out; // the list is tried again without its weakest
-    out.set(it.key, { x: best.x, y: best.y, lead: best.lead, ...(two ? { two } : {}) });
-    used.push({ x: best.x, y: best.y, w: (two ? it.two : it).w, h: (two ? it.two : it).h });
-    leads.push([[it.x, it.y], best.lead]);
+    return cost >= limit ? null : { cost, x, y, w, h, lead, two, line };
+  };
+  // the places a box may take, cheapest first on its own: none beyond the best found (less the column's 40) can cost less among the others
+  const grid = (it, two) => {
+    const { w, h } = two ? it.two : it, id = `${two}|${it.key}`;
+    if (!places.has(id)) {
+      const xs = [it.x + 22, it.x - 22 - w, frame.x + frame.w - w], ys = [it.y - h / 2, frame.y + frame.h - h], list = [];
+      for (let x = frame.x; x <= frame.x + frame.w - w; x += 8) xs.push(x);
+      for (let y = frame.y; y <= frame.y + frame.h - h; y += 8) ys.push(y);
+      for (const x of xs) for (const y of ys) {
+        const box = { x, y, w, h };
+        if (x < frame.x || y < frame.y || x + w > frame.x + frame.w || y + h > frame.y + frame.h || onBars(box) || avoid.some((u) => overlaps(u, box))) continue;
+        const on = onHoles(box);
+        list.push([x, y, Math.hypot(Math.max(x - it.x, it.x - x - w, 0), Math.max(y - it.y, it.y - y - h, 0)) + wrongSide(it, x, w) + (on ? ON_HOLE + 6 * on : 0) + (onBodies(box) ? ON_BODY : 0)]);
+      }
+      places.set(id, list.sort((p, q) => p[2] - q[2]));
+    }
+    return places.get(id);
+  };
+  const scan = (it, two, others) => {
+    const { w } = two ? it.two : it;
+    let best = null;
+    const column = others.flatMap((o) => [o.x, o.x + o.w - w]);
+    for (const x of column) for (const [, y] of [[0, it.y - (two ? it.two : it).h / 2], ...others.map((o) => [0, o.y]), ...others.map((o) => [0, o.y + o.h + 6])]) best = price(it, two, x, y, others, best ? best.cost : Infinity) || best;
+    for (const [x, y, bound] of grid(it, two)) {
+      if (best && bound - 40 >= best.cost) break;
+      best = price(it, two, x, y, others, best ? best.cost : Infinity) || best;
+    }
+    return best;
+  };
+  const search = (it, others) => {
+    const one = scan(it, false, others);
+    if (!it.two || (one && one.cost < ON_HOLE && !onBodies(one) && Math.hypot(one.lead[0] - it.x, one.lead[1] - it.y) <= LONG_LEAD)) return one;
+    const narrow = scan(it, true, others);
+    return narrow && (!one || narrow.cost < one.cost - 30) ? narrow : one;
+  };
+  const rest = (got, ...skip) => items.filter((o) => !skip.includes(o) && got.has(o.key)).map((o) => got.get(o.key));
+  const value = (got) => items.reduce((sum, it) => { const p = got.get(it.key); return sum + (price(it, p.two, p.x, p.y, rest(got, it), Infinity)?.cost ?? CROSSED); }, 0);
+  const put = (got, order) => order.every((it) => { const p = search(it, rest(got, it)); if (p) got.set(it.key, p); return !!p; });
+  // a few orders, then each box (and each pair whose leaders cross) placed again among the others while that helps
+  let best = null, least = Infinity;
+  for (const order of [[...items].sort((a, b) => a.y - b.y), items, [...items].sort((a, b) => Math.abs(b.x - middle) - Math.abs(a.x - middle))]) {
+    const got = new Map();
+    if (!put(got, order)) continue;
+    const v = value(got);
+    if (v < least) [best, least] = [got, v];
   }
-  return out;
+  if (!best) return null;
+  for (let pass = 0; pass < 4; pass++) {
+    const before = least;
+    const tries = [...items.map((a) => [a]), ...items.flatMap((a, i) => items.slice(i + 1).filter((b) => cross(best.get(a.key).line, best.get(b.key).line)).flatMap((b) => [[a, b], [b, a]]))];
+    for (const group of tries) {
+      const got = new Map(best);
+      for (const it of group) got.delete(it.key);
+      if (!put(got, group)) continue;
+      const v = value(got);
+      if (v < least - 1) [best, least] = [got, v];
+    }
+    if (least >= before) break;
+  }
+  return new Map(items.map((it) => { const { x, y, lead, two } = best.get(it.key); return [it.key, { x, y, lead, ...(two ? { two } : {}) }]; }));
 }
 
 // TASKS.csv #5670 — filled geology. Only what was drawn or modelled is filled: an upper contact (it names its unit) down to the next contact
