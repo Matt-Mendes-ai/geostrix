@@ -251,13 +251,18 @@ export function bottomEastings(hidden, { gf, w, h, inset = 6, boxes = [] } = {})
   return out;
 }
 
+// TASKS.csv #5705 — a name's width in the sheet's font (Exo 2, ems a character): one figure for every character put MM22-WW a third short, and
+// names ran into each other
+const EM = { 0: 0.6, 1: 0.4, 5: 0.54, 7: 0.51, 8: 0.61, I: 0.26, J: 0.34, L: 0.51, M: 0.88, N: 0.71, W: 0.95, f: 0.38, i: 0.25, j: 0.25, l: 0.3, m: 0.88, r: 0.4, t: 0.38, w: 0.82, "-": 0.45, _: 0.44, ".": 0.23, " ": 0.22, "(": 0.36, ")": 0.36 };
+export const nameWidth = (text, fontPx) => { let em = 0; for (const c of String(text ?? "")) em += EM[c] ?? (c >= "A" && c <= "Z" ? 0.62 : 0.56); return em * fontPx; };
+
 // avoid: boxes no label may overlap (the key, #2473)
 // TASKS.csv #2611 — the boxes sit in a uniform grid of CELL px cells, so avoiding every collar of a 2,248-hole plan stays a few ms
 // TASKS.csv #3858 (Scottie Gold review) — leaders: a label with no room beside its collar is set further out (2, 3.5, 5.5 and 8 label heights, in eight
 // directions, nearest first) with a leader line back to the collar, after every hole that fits beside its own collar has its label (so a leader never
 // takes a close spot). A pad of three holes round one dot got three ids with nothing tying an id to a trace; a fan of 33 at the fitted scale lost six.
 // -> { placed: [{ id, x, y, anchor, leader? }], skipped, missed: [ids] }
-export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], leaders = false } = {}) {
+export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], leaders = false, widthOf = null, space = 0 } = {}) {
   const placed = [], CELL = 48, grid = new Map();
   // the taken boxes by 48 px cell, the cell's key a number (#5705: a string made for every try was most of the time on a crowded plan)
   const add = (b) => {
@@ -265,6 +270,8 @@ export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], lea
       for (let cy = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL); cy <= y1; cy++) { let a = grid.get(cx * 65536 + cy); if (!a) grid.set(cx * 65536 + cy, (a = [])); a.push(b); }
   };
   avoid.forEach(add);
+  const wide = (id) => (widthOf ? widthOf(id, fontPx) : String(id).length * fontPx * 0.56);
+  const keep = (b) => add(space ? { ...b, x0: b.x0 - space, x1: b.x1 + space } : b); // a name's box, with the room the next name leaves beside it
   let skipped = 0;
   const waiting = []; // #3858 — no room beside the collar: a leader, after the others
   const hit = (b) => {
@@ -276,7 +283,7 @@ export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], lea
     return false;
   };
   for (const p of points) {
-    const tw = String(p.id).length * fontPx * 0.56, th = fontPx;
+    const tw = wide(p.id), th = fontPx;
     const tries = [
       { anchor: "start", x: p.x + gap, y: p.y + th * 0.35, b: { x0: p.x + gap, x1: p.x + gap + tw, y0: p.y - th / 2, y1: p.y + th / 2 } },
       { anchor: "end", x: p.x - gap, y: p.y + th * 0.35, b: { x0: p.x - gap - tw, x1: p.x - gap, y0: p.y - th / 2, y1: p.y + th / 2 } },
@@ -284,11 +291,11 @@ export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], lea
       { anchor: "middle", x: p.x, y: p.y + gap + th, b: { x0: p.x - tw / 2, x1: p.x + tw / 2, y0: p.y + gap, y1: p.y + gap + th } },
     ];
     const ok = tries.find((t) => t.b.x0 >= 0 && t.b.x1 <= w && t.b.y0 >= 0 && t.b.y1 <= h && !hit(t.b));
-    if (ok) { add(ok.b); placed.push({ id: p.id, x: ok.x, y: ok.y, anchor: ok.anchor }); } else waiting.push(p);
+    if (ok) { keep(ok.b); placed.push({ id: p.id, x: ok.x, y: ok.y, anchor: ok.anchor }); } else waiting.push(p);
   }
   const missed = [];
   for (const p of waiting) {
-    const tw = String(p.id).length * fontPx * 0.56, th = fontPx;
+    const tw = wide(p.id), th = fontPx;
     let got = null;
     if (leaders) {
       for (const k of LEADER_STEPS) {
@@ -302,7 +309,7 @@ export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], lea
         if (got) break;
       }
     }
-    if (got) { add(got.b); placed.push({ id: p.id, x: got.x, y: got.y, anchor: got.anchor, leader: got.leader }); } else { skipped++; missed.push(p.id); }
+    if (got) { keep(got.b); placed.push({ id: p.id, x: got.x, y: got.y, anchor: got.anchor, leader: got.leader }); } else { skipped++; missed.push(p.id); }
   }
   return { placed, skipped, missed };
 }

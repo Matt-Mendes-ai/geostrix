@@ -4,8 +4,8 @@
 import React, { useMemo } from "react";
 import { drillPlanPlanned, planTraces, traceCaption } from "../lib/drillPlan.js"; // TASKS.csv #2259; planTraces / traceCaption: #3367
 import { drillPlanGeometry, placeLabels, drillPlanGrid, drillPlanColouring, colourByKind, emptiestCorner, labelBackdrop, drillPlanShapes, symbolPath, crossPath /* #3375 */, planPoints, wrapKeyText /* #3376 */, bestInterceptGT, bestInterceptRows, interceptLabel, traceBetween /* #3858 */, p90Cutoff, capPlanKey, hiddenEastings, bottomEastings /* #3412 */, applyKeyEdits /* #3415 */ } from "../lib/drillPlan.js"; // capPlanKey: #3026 // best intercept: #2685; // shapes: #2686; // labelBackdrop: #2738; // drillPlanGrid: #2301; colouring: #2473
-import { planResultPaths, planResultsChoice } from "../lib/drillPlan.js"; // TASKS.csv #5705
-import { planInsets, INSET_HEAD } from "../lib/planInset.js";
+import { planResultPaths, planResultsChoice, nameWidth } from "../lib/drillPlan.js"; // TASKS.csv #5705
+import { planInsets, INSET_HEAD, NAME_SPACE } from "../lib/planInset.js";
 import { planSectionLines, letterBox, SECTION_INK } from "../lib/planSections.js"; // TASKS.csv #5705
 import { resolvedSegments, gradeUnitLabel, computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2473; computeBestIntercepts: #2685
 import { assayLegendGroups, legendGroupsToItems } from "../lib/legendGroups.js"; // TASKS.csv #5705
@@ -137,7 +137,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   // TASKS.csv #5705 — the project's section lines on a framed plan: their letters are placed first, clear of collars and grid numbers, and names keep off them
   const sectionLines = framed ? planSectionLines(sections, el, [...collarBoxes, ...gridNumberBoxes(el, fontPx)]) : [], letterBoxes = sectionLines.flatMap((s) => s.letters.map(letterBox));
   const labelAvoid = [...(keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : []), ...letterBoxes, ...collarBoxes];
-  const placeOpts = { fontPx, w: g.w, h: g.h, leaders: el.labels !== "room" /* #3858 — 'Only holes with room beside the collar' keeps the old rule */ };
+  const placeOpts = { fontPx, w: g.w, h: g.h, leaders: el.labels !== "room" /* #3858 — 'Only holes with room beside the collar' keeps the old rule */, ...(framed ? { widthOf: nameWidth, space: NAME_SPACE } /* #5705 — names never touch */ : null) };
   let labels = placeLabels(toLabel, { ...placeOpts, avoid: labelAvoid });
   // TASKS.csv #5705 — drilling too crowded to name is drawn again, larger, in room the map has free (lib/planInset.js)
   let insets = [];
@@ -229,7 +229,13 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
   const lettersOf = (lines) => lines.flatMap((s) => s.letters).map((l) => { const b = letterBox(l); return <g key={`sx${l.text}`} data-plan-letter><rect x={b.x0 + 1} y={b.y0 + 1} width={b.x1 - b.x0 - 2} height={b.y1 - b.y0 - 2} fill="#ffffff" fillOpacity="0.9" /><text x={l.x} y={l.y + 4} textAnchor="middle" fontSize={d.fontPx + 2} fontWeight="700" fill={SECTION_INK} fontFamily={FONT}>{l.text}</text></g>; });
   const marksOf = (results, z = 1) => results.map((r) => <path key={`r${r.colour}`} d={r.d} fill="none" stroke={r.colour} strokeWidth={(4 * line) / z} strokeLinecap="butt" strokeLinejoin="round" data-plan-result />);
   const leadersOf = (placed) => placed.filter((l) => l.leader).map((l) => <line key={`ld${l.id}`} x1={l.leader.x1} y1={l.leader.y1} x2={l.leader.x2} y2={l.leader.y2} stroke="#55606e" strokeWidth={0.6} />);
-  const namesOf = (placed) => placed.map((l) => { const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor); return <g key={`l${l.id}`}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={l.x} y={l.y} textAnchor={l.anchor} fontSize={d.fontPx} fill={INK} fontFamily={FONT}>{l.id}</text></g>; });
+  const backdropOf = (l) => { // #5705 — as wide as the name itself on a framed plan
+    const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor);
+    if (el.framed !== 2) return b;
+    const w = nameWidth(l.id, d.fontPx) + 2;
+    return { ...b, w, x: l.anchor === "end" ? l.x - w + 1 : l.anchor === "middle" ? l.x - w / 2 : l.x - 1 };
+  };
+  const namesOf = (placed) => placed.map((l) => { const b = backdropOf(l); return <g key={`l${l.id}`}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={l.x} y={l.y} textAnchor={l.anchor} fontSize={d.fontPx} fill={INK} fontFamily={FONT}>{l.id}</text></g>; });
   // TASKS.csv #5705 — an inset: its holes drawn larger, with every collar at full size, and on the map the outline of what it shows
   const roomy = { halo: true, cap: Infinity };
   // the outlines first, so none lies over another inset

@@ -189,3 +189,27 @@ test("#5705 (5) a logo the user has set stands in the box; without one there is 
     assert.ok(key.y + key.h <= box.y + box.h, "the key stays in the box");
   }
 });
+
+const { nameWidth, placeLabels } = await import("../src/lib/drillPlan.js");
+
+test("#5705 (6) the width kept for a name is the font's: never short of the measured Exo 2 widths", () => {
+  for (const [name, em] of [["NNA5318", 4.13], ["NNA5285", 4.27], ["19STRC014D", 5.58], ["BX23-001", 4.4], ["F-1-1-10", 3.58], ["MM22-WW", 5.21]]) assert.ok(nameWidth(name, 10) >= em * 10 * 0.99 && nameWidth(name, 10) <= em * 10 * 1.06, `${name}: ${nameWidth(name, 10).toFixed(1)} px, the font sets ${(em * 10).toFixed(1)}`); // never short; a little over is safe
+});
+
+test("#5705 (6) on a framed plan two names keep a space between them", () => {
+  // rows of collars spaced so that one name ends where the next begins
+  const fontPx = 9.3, step = nameWidth("NNA5318", fontPx) + 10.5;
+  const points = [];
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) points.push({ id: `NNA53${row}${i}`, x: 20 + i * step, y: 40 + row * 30 });
+  const avoid = points.map((p) => ({ x0: p.x - 4, y0: p.y - 4, x1: p.x + 4, y1: p.y + 4 }));
+  const { placed } = placeLabels(points, { fontPx, w: 800, h: 160, avoid, leaders: true, widthOf: nameWidth, space: 4 });
+  assert.ok(placed.length >= 15, `${placed.length} placed`);
+  const boxes = placed.map((l) => { const w = nameWidth(l.id, fontPx), x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2; return { id: l.id, x0, x1: x0 + w, y0: l.y - fontPx * 0.8, y1: l.y }; });
+  for (const a of boxes) for (const b of boxes) if (a !== b) assert.ok(!(a.y0 < b.y1 && a.y1 > b.y0 && a.x0 < b.x1 + 3.9 && a.x1 > b.x0 - 3.9), `${a.id} and ${b.id} run together`);
+  // and on the sheet itself
+  const el = sheet({ collars: full }).find((e) => e.type === "drillplan"), d = M.planDrawingOf(el, full);
+  for (const names of [d.labels.placed, ...d.insets.map((i) => i.labels)]) {
+    const bs = names.map((l) => { const w = nameWidth(l.id, d.fontPx), x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2; return { id: l.id, x0, x1: x0 + w, y0: l.y - d.fontPx * 0.8, y1: l.y }; });
+    for (const a of bs) for (const b of bs) if (a !== b) assert.ok(!(a.y0 < b.y1 && a.y1 > b.y0 && a.x0 < b.x1 + 2.9 && a.x1 > b.x0 - 2.9), `${a.id} and ${b.id} run together on the sheet`);
+  }
+});

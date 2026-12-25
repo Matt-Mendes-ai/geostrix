@@ -1,9 +1,10 @@
 // TASKS.csv #5705 — a plan map's inset: drilling too crowded to name is drawn again at a round larger scale in room the map has free (never over
 // a hole), with an outline on the map round what it shows. No free room, or too few names to gain: no inset. All from the holes' positions. Pure.
 import { insetSectionLines, letterBox } from "./planSections.js";
-import { placeLabels } from "./drillPlan.js";
+import { placeLabels, nameWidth } from "./drillPlan.js";
 
 export const INSET_SCALES = [50000, 25000, 20000, 10000, 5000, 2500, 2000, 1000, 500]; // round scales, coarsest first
+export const NAME_SPACE = 4; // px between two names on a framed plan
 export const INSET_HEAD = 18; // the inset's line with its scale
 const CELL = 8, MIN_W = 150, MIN_H = 110, FEW = 4, WORTH = 3;
 
@@ -79,7 +80,7 @@ function cropped(trial, rect, z, mapW, mapH, holes, redo) {
   const xs = [], ys = [], add = (x, y) => { if (x >= 0 && x <= rect.w && y >= INSET_HEAD && y <= rect.h) { xs.push(x); ys.push(y); } };
   for (const hole of localHoles(trial, holes)) for (const [x, y] of hole.path || [[hole.ax, hole.ay], [hole.bx, hole.by]]) add(x, y);
   for (const l of trial.labels) {
-    const tw = l.id.length * trial.fontPx * 0.56, x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - tw : l.x - tw / 2;
+    const tw = nameWidth(l.id, trial.fontPx), x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - tw : l.x - tw / 2;
     add(Math.max(0, x0), Math.max(INSET_HEAD, l.y - trial.fontPx)); add(Math.min(rect.w, x0 + tw), Math.min(rect.h, l.y + 3));
   }
   if (!xs.length) return trial;
@@ -105,7 +106,7 @@ function trialInset(rect, win, z, scale, holes, toLabel, missed, fontPx, r, line
   const sections = insetSectionLines(lines, ([x, y]) => [(x - win.x) * z, (y - win.y) * z + INSET_HEAD], [0, INSET_HEAD, rect.w, rect.h], collars); // #5705
   const avoid = [{ x0: 0, y0: 0, x1: 96, y1: INSET_HEAD }, ...collars, ...sections.flatMap((s) => s.letters.map(letterBox))];
   const holeOf = new Map(points.map((p) => [p.id, p.hole]));
-  const labels = placeLabels(points, { fontPx, w: rect.w, h: rect.h, avoid, leaders: true }).placed.map((l) => ({ ...l, hole: holeOf.get(l.id) }));
+  const labels = placeLabels(points, { fontPx, w: rect.w, h: rect.h, avoid, leaders: true, widthOf: nameWidth, space: NAME_SPACE }).placed.map((l) => ({ ...l, hole: holeOf.get(l.id) }));
   return { rect, win, z, scale, fontPx, labels, sections, named: labels.filter((l) => missed.has(l.id)).length };
 }
 // the holes a trial inset shows, in its own px
