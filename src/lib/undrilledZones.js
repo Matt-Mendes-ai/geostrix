@@ -97,7 +97,14 @@ export function shellOrigin(unit, models = []) {
   const p = unit?.params, sp = p?.latticeSpacingM, o = p?.latticeOriginM;
   if (!Array.isArray(sp) || Math.abs(sp[0] - sp[1]) > 0.005) return null;
   if (Array.isArray(o) && o.length === 3 && o.every(Number.isFinite)) return o;
-  const c = p.coarsened ? null : models.find((m) => m.name === p.model)?.cells?.find((x) => Math.abs(x.dx - sp[0]) < 0.01 && Math.abs(x.dy - sp[1]) < 0.01 && Math.abs(x.dz - sp[2]) < 0.01);
+  // #5757: the block nearest the shell's middle: after a move to a turned grid the model's blocks no longer line up from one side to the other
+  const [x0, x1, y0, y1] = meshBox(unit.positions || []), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  let c = null, near = Infinity;
+  if (!p.coarsened) for (const x of models.find((m) => m.name === p.model)?.cells || []) {
+    if (!(Math.abs(x.dx - sp[0]) < 0.01 && Math.abs(x.dy - sp[1]) < 0.01 && Math.abs(x.dz - sp[2]) < 0.01)) continue;
+    const d = (x.x - mx) ** 2 + (x.y - my) ** 2;
+    if (!c || d < near) { c = x; near = d; }
+  }
   return c ? [c.x - c.dx / 2, c.y - c.dy / 2, c.z - c.dz / 2] : null;
 }
 // the shell's cells in the range and their volume (lib/shellVolume.js), or null; with 'largest body only' the kept body's own (#5725: a share of all was a guess)
