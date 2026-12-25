@@ -1694,6 +1694,7 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   useEffect(() => {
     if (sceneRef.current) setViewBackground(sceneRef.current, bgColor, decideLight()); // #5706
     if (collarMaterialRef.current) collarMaterialRef.current.color.setHex(collarColorFor(bgColor));
+    for (const c of layerGroupsRef.current?.holes?.children || []) if (c.userData.batchMembers) syncBatchedInstances(c); // #5706: batched collars keep their own copy of the colour
     lastActivityRef.current = Date.now(); // #441 wake the render loop
   }, [bgColor]);
   // TASKS.csv #1504 — holes coloured by a collar field (lib/viewer/holeColours.js): a pass over the built litho group, after each rebuild

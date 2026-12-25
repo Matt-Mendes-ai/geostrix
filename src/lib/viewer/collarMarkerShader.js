@@ -49,7 +49,7 @@ export function collarMarkerVertex(src) {
 // the marker's material, layerBatches.js) and calls this again.
 // TASKS.csv #5706 — userData.ringed: the middle of the marker (the part facing the view) is paper, the rim its own colour
 export const ringedVertex = (src) => `varying float gsFace;\n${src.replace("#include <fog_vertex>", "#include <fog_vertex>\n  gsFace = dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz));") /* not project_vertex: collarMarkerVertex has replaced it */}`;
-export const ringedFragment = (src) => `varying float gsFace;\n${src.replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, vec3(dot(diffuse, vec3(0.333)) < 0.3 ? 1.0 : 0.01), smoothstep(0.7, 0.8, gsFace));\n#include <opaque_fragment>")}`;
+export const ringedFragment = (src) => `varying float gsFace;\n${src.replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight, vec3(dot(diffuseColor.rgb, vec3(0.333)) < 0.3 ? 1.0 : 0.01), smoothstep(0.7, 0.8, gsFace));\n#include <opaque_fragment>")}`;
 const onBeforeCompile = function (sh) {
   Object.assign(sh.uniforms, COLLAR_MARKER_UNIFORMS);
   sh.vertexShader = collarMarkerVertex(sh.vertexShader);
