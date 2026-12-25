@@ -30,7 +30,8 @@ export function useImportPipeline(ctx) {
   const env = useRef(null);
   env.current = { ctx, h: { viewerUiState, addVoxelModel, addOmfObject, voxelCellBudget, fillCodeDictionary, recordImportLeftOut, storeAssays, layerPicker, setLayerPicker, batchRowsRef, commitBusyRef, importQueueRef, importQueueTotalRef, importActiveRef, assayHandoffRef, surfaceHandoffRef, queueLogRef, sampleLoading, setSampleLoading, undoCheckpoint } };
   // TASKS.csv #5436 — an import dialog, and the files waiting behind it, belong to the project they were opened in
-  useProjectDraft(null, () => { if (importActiveRef.current) { importQueueRef.current.gone?.leave?.(); importQueueRef.current.drop?.(); } setLayerPicker(null); env.current.ctx.setImportModal?.(null); });
+  const clickedRef = useRef(false); // TASKS.csv #5731 — Import pressed: the commit says for itself what became of the file
+  useProjectDraft(null, () => { const d = env.current.ctx, several = importActiveRef.current && importQueueTotalRef.current > 1; if ((d.importModal || layerPicker) && !several && !clickedRef.current) d.startBatch?.().leave(true); /* #5731: one file's window taken down is said, as several are */ if (importActiveRef.current) { importQueueRef.current.gone?.leave?.(); importQueueRef.current.drop?.(); } setLayerPicker(null); env.current.ctx.setImportModal?.(null); });
   // the body, built with the latest render's values, then the call; a failed chunk load is said, not swallowed
   // TASKS.csv #3931 — a drop while a project is coming forward (a tab switch expanding its tables) waits for it, then goes into that project: every pipeline call (a drop, Add data, a sample, the start dialog, a commit) runs after it, with the latest render's values
   const { projectLoading, whenProjectLoaded } = useStore();
@@ -66,5 +67,12 @@ export function useImportPipeline(ctx) {
     if (back) { dropOriginRef.current = null; goToModule(back); }
   };
   const importOverlap = (m) => (m ? layerOverlapOf(importStateRef.current.layers, m.target, m.mapping, m.allRows || [], m.fileName) : null); // #1649
-  return { cancelImport, commitImport: call("commitImport"), handleDrop, importAsAssays: call("importAsAssays") /* #4164 */, importAsMapLayer: call("importAsMapLayer") /* #4097 */, importBrowserFile: call("importBrowserFile"), importOverlap, layerPicker, loadSampleProject: call("loadSampleProject"), openImportFromRows: call("openImportFromRows"), openImportModal: call("openImportModal"), processImportQueue, sampleLoading, setLayerPicker, reloadDbImports: call("reloadDbImports") };
+  // TASKS.csv #5731 — the project and the file are taken here, at the click: the body runs a tick or more later, and by then a tab switch may have taken
+  // the window down (it does that before it changes the project) or shown another project
+  const commitImport = () => {
+    const at = { modal: env.current.ctx.importModal, gone: env.current.ctx.startBatch?.(), several: importActiveRef.current && importQueueTotalRef.current > 1 };
+    clickedRef.current = true;
+    return run((p) => p.commitImport(at)).finally(() => { if (!commitBusyRef.current) clickedRef.current = false; });
+  };
+  return { cancelImport, commitImport, handleDrop, importAsAssays: call("importAsAssays") /* #4164 */, importAsMapLayer: call("importAsMapLayer") /* #4097 */, importBrowserFile: call("importBrowserFile"), importOverlap, layerPicker, loadSampleProject: call("loadSampleProject"), openImportFromRows: call("openImportFromRows"), openImportModal: call("openImportModal"), processImportQueue, sampleLoading, setLayerPicker, reloadDbImports: call("reloadDbImports") };
 }
