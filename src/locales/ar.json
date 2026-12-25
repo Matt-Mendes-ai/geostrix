@@ -17691,5 +17691,7 @@
   "All figures": "كل الأرقام",
   "X–Y scatter": "انتشار X–Y",
   "skewed: cap?": "ملتوٍ: حد أقصى؟",
-  "Add survey": "إضافة مسح"
+  "Add survey": "إضافة مسح",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName}: لم يُستورد: الطبقة “{name}” موجودة بالفعل.",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "توجد بالفعل طبقة مخصصة باسم {name}.\n\nموافق: استبدال صفوفها بصفوف هذا الملف.\nإلغاء: إبقاؤها كما هي؛ لن يُستورد هذا الملف."
 }

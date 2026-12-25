@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { customView } from "./helpers/customView.mjs";
 import { viewLayerWrite } from "../src/modules/viewer/customLayerSync.js";
+import { emLayerId } from "../src/lib/customLayerId.js";
 
 const src = (p) => fs.readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 // the project's list and what the 3D view shows of it
@@ -36,8 +37,8 @@ test("#5709 'On holes' run again for a model: the 3D view shows the new values, 
 test("#5709 a borehole EM file added again at another channel: the view and the project have that channel", () => {
   const s = src("components/BoreholeEmPane.jsx"), from = s.indexOf("setCustomLayers((p) => {\n".replace("\n", s.includes("\r\n") ? "\r\n" : "\n")), to = s.indexOf("return next;", from);
   const body = s.slice(s.indexOf("{", from) + 1, to);
-  const update = (ch) => new Function("cs", "emLayerRows", "holesOf", "ch", "idOf", "slug", "f", "t", "fmt", `return (p) => {${body} return next; };`)(
-    ["Z"], () => [{ hole_id: "DH-23-001", from: 10, to: 10, value: ch * 100 }], [], ch, null, (x) => x, { file: "loop", holes: [] }, null, String);
+  const update = (ch) => new Function("cs", "emLayerRows", "holesOf", "ch", "idOf", "emLayerId", "f", "t", "fmt", `return (p) => {${body} return next; };`)(
+    ["Z"], () => [{ hole_id: "DH-23-001", from: 10, to: 10, value: ch * 100 }], [], ch, null, emLayerId, { file: "loop", holes: [] }, null, String);
   const a = app(), id = "custom_em_loop_Z";
   a.set(update(1)); a.set(update(4));
   assert.equal(shown(a, id).rows[0].value, 400); assert.match(shown(a, id).name, /CH4/);

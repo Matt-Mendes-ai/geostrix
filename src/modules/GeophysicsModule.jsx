@@ -191,6 +191,7 @@ import { fig, acrossLabel, mapUnit, across, acrossFilled } from "../lib/metreUni
 import { metresOnlyDialog } from "../lib/metresOnlyLazy.js";
 import { metresBlock } from "../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../components/MetresOnly.jsx";
+import { newCustomLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 const APPARENT_METHODS = new Set(["ip_app", "res_app"]); // TASKS.csv #3808 — a DC / IP survey's apparent values at pseudo-depths
 const GradeTonnageModal = lazyModal(() => import("../components/GradeTonnageModal.jsx"), metresOnlyDialog(() => tr("Grade-tonnage"))); // TASKS.csv #1052 — loaded when opened
 
@@ -328,7 +329,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const prevLayer = (customLayers || []).find((l) => l.sourceModel === model.id && /^On holes: /.test(String(l.name))) || (customLayers || []).find((l) => l.sourceModel != null && String(l.name) === `On holes: ${model.name}`);
     // TASKS.csv #3813 (Matt's decision, 2026-11-21) — the layer starts on the model's own scale: log when its colours are log-spaced, else linear (switchable in the layer's Style)
     const scale = discrete ? undefined : stopsAreLogSpaced(model.stops) ? "log" : "linear";
-    const id = prevLayer?.id || `custom_${Date.now()}`;
+    const id = prevLayer?.id || newCustomLayerId();
     setCustomLayers((p) => (p.some((l) => l.id === id) ? p.map((l) => (l.id === id ? { ...l, rev: (l.rev || 0) + 1 /* #5709 — the 3D view takes the new rows */, name: `On holes: ${model.name}`, rows: out, sourceModel: model.id, unit: model.property || model.unitLabel || null, defaultRampScale: scale } : l)) : [...p, { id, name: `On holes: ${model.name}`, rows: out, sourceModel: model.id, unit: model.property || model.unitLabel || null, defaultRampScale: scale }]));
     const said = { name: model.name, routes: onHolesRoutes(assays, layers), rows: rows.length.toLocaleString(), holes };
     setVoxelError({ info: true, text: (prevLayer ? tr("Updated \"On holes: {name}\" (same layer, style kept): {rows} cell crossing(s) along {holes} hole(s).{routes}", said) : tr("Added \"On holes: {name}\" — the model's value in {rows} cell crossing(s) along {holes} hole(s). Open a hole's strip log to compare it with the logs.{routes}", said)) + " " + tr("({s} s)", { s: secs < 10 ? secs.toFixed(1) : Math.round(secs) }) });
@@ -538,7 +539,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
     const secs = (performance.now() - t0) / 1000;
     if (!res.rows.length) { setError(tr("No drillhole passes within {d} m of a point of \"{key}\". A larger distance reaches farther, and the values are then less local.", { d: maxDist, key })); return; }
     const name = uniqueName(`On holes: ${key}`, (customLayers || []).map((l) => l.name));
-    setCustomLayers((p) => [...p, { id: `custom_${Date.now()}`, name, rows: res.rows, sourceSurvey: key, unit: geophysSurveys?.[key]?.units || null }]);
+    setCustomLayers((p) => [...p, { id: newCustomLayerId(), name, rows: res.rows, sourceSurvey: key, unit: geophysSurveys?.[key]?.units || null }]);
     const args = { name, holes: res.holes.toLocaleString(), rows: res.rows.length.toLocaleString(), d: maxDist, s: step };
     setError({ info: true, text: (mode === "idw"
       ? tr("Added \"{name}\": inverse-distance mean of points within {d} m, every {s} m down {holes} hole(s) ({rows} intervals). Downhole logs and strip logs can show it.", args)

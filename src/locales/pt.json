@@ -17691,5 +17691,7 @@
   "All figures": "Todos os valores",
   "X–Y scatter": "Dispersão X–Y",
   "skewed: cap?": "assimétrica: capear?",
-  "Add survey": "Adicionar levantamento"
+  "Add survey": "Adicionar levantamento",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName}: não importado: a camada “{name}” já existe.",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "Já existe uma camada personalizada chamada {name}.\n\nOK: substituir as linhas dela pelas deste arquivo.\nCancelar: mantê-la como está; este arquivo não é importado."
 }

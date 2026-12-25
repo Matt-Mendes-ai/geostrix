@@ -32,6 +32,7 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { rememberCompositing, compositingToSave } from "../lib/lastCompositing.js"; // TASKS.csv #2224 — these settings, offered by Estimation and the grade shell
 import { toExportCsv } from "../lib/tabular.js"; // TASKS.csv #1022 — every exported CSV: all columns, formula cells escaped
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { newCustomLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 
 const RESULT_ROW_H = 26; // TASKS.csv #222 — composited-interval count can genuinely reach the thousands (e.g. a 300m hole at 2m composites), unlike a toy dataset
 
@@ -143,7 +144,7 @@ export default function CompositingModal({ assays: assaysIn, assayElements, laye
     // TASKS.csv #3700 (5) — each field's unit and which field the value repeats: Grade statistics and X-Y list one entry a field, with its unit (they listed the value
     // and, beside it, the same element as a field 'as logged', its statistics headed 'ZN (AS LOGGED)')
     const fieldUnits = { ...Object.fromEntries(syms.map((s) => [s, elementUnits[s] || "ppm"])), ...Object.fromEntries(syms.map((s) => [`coverage_${s}`, "%"])), density: "t/m³" };
-    setCustomLayers((p) => [...p, { id: `custom_${Date.now()}`, name: p.some((c) => c.name === name) ? `${name} (${p.filter((c) => String(c.name).startsWith(name)).length + 1})` : name, rows, unit: unit, notes, fieldUnits, valueField: symbol }]);
+    setCustomLayers((p) => [...p, { id: newCustomLayerId(), name: p.some((c) => c.name === name) ? `${name} (${p.filter((c) => String(c.name).startsWith(name)).length + 1})` : name, rows, unit: unit, notes, fieldUnits, valueField: symbol }]);
     // TASKS.csv #3700 (4) — the windows the first element did not keep are in the table and not in the layer: said, with how many
     const left = results.length - rows.length;
     setKept(tr("Added the layer \"{name}\": {n} composites. Colour it in the layer's style; Estimation, Grade shell, Geochem X-Y and Statistics can read it.", { name, n: rows.length.toLocaleString() })

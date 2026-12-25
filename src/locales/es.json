@@ -17691,5 +17691,7 @@
   "All figures": "Todas las cifras",
   "X–Y scatter": "Dispersión X–Y",
   "skewed: cap?": "sesgada: ¿tope?",
-  "Add survey": "Añadir levantamiento"
+  "Add survey": "Añadir levantamiento",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName}: no se importó: la capa “{name}” ya existe.",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "Ya hay una capa personalizada llamada {name}.\n\nAceptar: reemplazar sus filas por las de este archivo.\nCancelar: dejarla como está; este archivo no se importa."
 }

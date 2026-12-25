@@ -17691,5 +17691,7 @@
   "All figures": "Toutes les valeurs",
   "X–Y scatter": "Nuage X–Y",
   "skewed: cap?": "asymétrique : écrêter ?",
-  "Add survey": "Ajouter un levé"
+  "Add survey": "Ajouter un levé",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName} : non importé : la couche « {name} » existe déjà.",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "Une couche personnalisée nommée {name} existe déjà.\n\nOK : remplacer ses lignes par celles de ce fichier.\nAnnuler : la laisser telle quelle ; ce fichier n'est pas importé."
 }
