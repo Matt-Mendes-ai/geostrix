@@ -46,7 +46,11 @@ export const GEOH5_VERSION = 2.0;
 let h5Ready = null, fileSeq = 0;
 async function h5() { if (!h5Ready) h5Ready = import("h5wasm").then(async (m) => { const h5wasm = m.default || m; const mod = await h5wasm.ready; return { h5wasm, FS: mod.FS }; }); return h5Ready; }
 
-const newId = () => `{${(globalThis.crypto?.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)))}}`;
+// TASKS.csv #5744 — a .geoh5 group lists its members by name, which is the id: the first eight digits count up, so holes and data come back in the
+// order written (random ids reshuffled them on every export). The rest stays random.
+let made = 0;
+const randomId = () => (globalThis.crypto?.randomUUID?.() || "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
+const newId = () => `{${(++made).toString(16).padStart(8, "0")}${randomId().slice(8)}}`;
 const flags = (node, keys) => { for (const [k, v] of keys) node.create_attribute(k, v, null, "<i"); };
 const xyzCompound = (rows) => new Map([["x", Float64Array.from(rows, (r) => r[0])], ["y", Float64Array.from(rows, (r) => r[1])], ["z", Float64Array.from(rows, (r) => r[2])]]);
 const XYZCompound = (rows) => new Map([["x", Float64Array.from(rows, (r) => r[0])], ["y", Float64Array.from(rows, (r) => r[1])], ["z", Float64Array.from(rows, (r) => r[2])]]); // lower-case x, y, z, as geoh5py (Mira's reference reader, and the files in the wild) names them and requires them
