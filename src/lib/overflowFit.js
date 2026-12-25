@@ -34,6 +34,19 @@ export function fitRowByOverflow({ fits, visible, hideLast, keep = 1, max = 100 
   return { ok: fits(), hidden };
 }
 
+// TASKS.csv #5717 — a ribbon name is never cut: a long one is broken once, at the space that makes its two lines most even, and the button takes
+// the width of the longer line. Characters are counted, not measured: close enough for a label, and no layout is forced.
+export function labelLines(text) {
+  const s = String(text ?? "");
+  if (s.length <= 10) return [s];
+  let at = -1, best = s.length;
+  for (let i = s.indexOf(" "); i >= 0; i = s.indexOf(" ", i + 1)) {
+    const longer = Math.max(i, s.length - i - 1);
+    if (longer < best) { best = longer; at = i; }
+  }
+  return at < 0 ? [s] : [s.slice(0, at), s.slice(at + 1)];
+}
+
 // DOM side (shared by Ribbon.jsx and App.jsx): a tool that moved into the menu is marked, and app.css hides it.
 export const OVF = "data-ovf";
 const shown = (n) => !n.hasAttribute(OVF) && n.offsetWidth > 0; // a slot whose tool Simple mode hides has no width: it is not a tool to hide
