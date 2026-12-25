@@ -7,9 +7,11 @@
 import { pagePx } from "./pageFormats.js";
 import { starterLayout } from "./layoutCredits.js";
 import { fitDrillPlan } from "./drillPlan.js";
-import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
+import { legendBoxSize, legendRowH, legendBoxFit, legendLabelW } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture, sectionLookText } from "./layoutLinks.js";
+import { sheetFlip, flipSectionSheet, sheetSectionFit, sheetSectionKey, sheetColour } from "./sectionSheetData.js"; // #5705: the sheet's own section
+import { sectionAzimuth, compassName } from "./sectionReport.js";
 import { mapUnitMetres } from "./metreUnits.js";
 import { M_PER_PAGE_PX } from "./captureScale.js"; // TASKS.csv #4612
 import { sheetFrameRects, sheetBoxElements } from "./sheetFrame.js"; // TASKS.csv #5705
@@ -159,14 +161,20 @@ export const SHEET_WIDEN_MIN = 0.05; // #4612 — under 5 % of the frame spare, 
 const FRAME_IN = 6; // the picture inside the drawing's frame
 function framedSection({ format, credit, source, presets, stamp, logo }) {
   const { drawing } = sheetFrameRects(format), room = { w: drawing.w - 2 * FRAME_IN, h: drawing.h - 2 * FRAME_IN };
+  const drawn = sectionFigure(source, room.w, room.h, presets);
+  if (drawn) return sheetAround({ format, credit, stamp, logo, drawing, widen: null, pic: { ...drawn, id: `image_${stamp}`, x: drawing.x + FRAME_IN, y: drawing.y + FRAME_IN, boundTo: undefined, sheetCopy: true, framed: 2 } });
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
   const fit = roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, room.w, room.h);
   const w = fit ? fit.w : Math.min(room.w, room.h * aspect), h = fit ? fit.h : w / aspect;
   const widen = fit && source.sectionTabId /* no window to ask: the picture stays centred */ && room.w - fit.w > SHEET_WIDEN_MIN * room.w ? { worldWidthM: room.w * fit.n * M_PER_PAGE_PX, w: room.w, n: fit.n } : null;
   // framed: its scale bar and key have their own place in the box and do not follow its edges (lib/layoutPlace.js followResize)
   const pic = { ...source, id: `image_${stamp}`, x: Math.round(widen ? drawing.x + FRAME_IN : drawing.x + (drawing.w - w) / 2), y: Math.round(drawing.y + (drawing.h - h) / 2), w, h, aspect, boundTo: undefined, sheetCopy: true, framed: 2, ...(fit ? { autoFit: { w, maxW: room.w, maxH: room.h } } : {}) };
-  const items = source.legendItems || [];
-  const [box, ...rest] = sheetBoxElements({ format, credit, stamp, logo, figure: sheetSectionTitle(source.label), north: false, look: Number.isFinite(source.sectionAzimuth) ? "{sectionfacts}" : null, key: items, keyHeight: 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0) });
+  return sheetAround({ format, credit, stamp, logo, drawing, widen, pic });
+}
+// the box, the ruled drawing and the picture as one sheet
+function sheetAround({ format, credit, stamp, logo, drawing, widen, pic }) {
+  const items = pic.legendItems || [];
+  const [box, ...rest] = sheetBoxElements({ format, credit, stamp, logo, figure: sheetSectionName(pic.label), north: false, look: Number.isFinite(pic.sectionAzimuth) ? "{sectionfacts}" : null, lookLines: sectionFactsText([pic]).split("\n").length, key: items, keyHeight: 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0) });
   const ruled = { id: `sheetframe_${stamp}`, type: "rect", x: drawing.x, y: drawing.y, w: drawing.w, h: drawing.h, stroke: box.stroke, strokeWidth: 1, fill: "#ffffff", fillOpacity: 0 };
   return { elements: tieStarterFurniture([ruled, pic, box, ...rest], pic), widen };
 }
@@ -175,7 +183,42 @@ export function sectionFactsText(els) {
   const pic = (els || []).find((e) => e?.type === "image" && e.framed === 2 && Number.isFinite(e.sectionAzimuth));
   if (!pic) return "";
   const k = mapUnitMetres(), ve = k === 1 ? Number(pic.verticalExaggeration) || 1 : +((Number(pic.verticalExaggeration) || 1) * k).toPrecision(2); // #5334: heights are metres
-  return `${sectionLookText(pic.sectionAzimuth)}\n${ve === 1 ? "no vertical exaggeration" : `${+ve.toPrecision(2)}x vertical exaggeration`}`;
+  const look = (((pic.sectionAzimuth - 90) % 360) + 360) % 360;
+  const lines = [pic.figure ? `Looking ${compassName(look)} (${Math.round(look) % 360}°)` /* the names at the drawing's ends */ : sectionLookText(pic.sectionAzimuth), ve === 1 ? "no vertical exaggeration" : `${+ve.toPrecision(2)}x vertical exaggeration`];
+  if (pic.figure) {
+    const { section, holes } = pic.sheetData, guessed = holes.filter((h) => h.assumed?.length).length;
+    if (section.corridor) lines.push(`holes within ±${Math.round(section.corridor * (section.unitM || 1))} m`);
+    if (guessed) lines.push(`${guessed} hole(s) with an assumed path`);
+  }
+  return lines.join("\n");
+}
+// a new sheet's name for a section: "Cross-section at A-1" for "Section through A-1 (az 270°)"; the person's own name as they gave it
+export const sheetSectionName = (label) => sheetSectionTitle(label).replace(/^Section through (.+?)(?: \(az [\d.]+°\))?$/, "Cross-section at $1");
+
+// The page's elements with a sheet's section turned or recoloured (its place and size stay): the picture and its key; boxes dragged go back when it turns
+export function redrawnFigure(els, id, patch, presets) {
+  const el = els.find((e) => e.id === id);
+  if (!el?.figure) return els;
+  const next = sectionFigure(el, el.figW, el.figH, presets, { ...el.figureOpts, ...patch, ...("flip" in patch ? { offsets: {} } : {}) });
+  if (!next) return els;
+  const keyId = `legend_${String(id).replace(/^image_/, "")}`;
+  return els.map((e) => (e.id === id ? { ...next, x: el.x, y: el.y, w: el.w, h: el.h } : e.id === keyId && e.type === "legend" ? withColumns({ ...e, items: next.legendItems }) : e));
+}
+const withColumns = ({ legendCols, ...key }) => (legendBoxFit(key.items, { boxW: key.w, boxH: key.h, rowH: legendRowH, labelW: legendLabelW }).left > 0 ? { ...key, legendCols: 2 } : key);
+
+// TASKS.csv #5705 — the sheet's own drawing of a section, from what the section window sent with its picture: a drawing w x h px at a round
+// scale, looking and coloured as chosen. -> the picture's element without its place, or null (no data, or no scale fits: the picture as sent)
+export function sectionFigure(source, w, h, presets, opts = source.figureOpts) {
+  const sd = source.sheetData;
+  if (!sd || !(w > 0) || !(h > 0)) return null;
+  const flip = opts?.flip ?? sheetFlip(sd.section), shown = flip ? flipSectionSheet(sd) : sd, colour = sheetColour(sd, opts?.colour);
+  const ve = Number(source.verticalExaggeration) || 1, fit = sheetSectionFit(shown, w, h, presets, ve);
+  if (!fit) return null;
+  return {
+    ...source, figure: true, figureOpts: { ...opts, flip, colour }, figFit: fit, figW: w, figH: h, w, h, aspect: w / h, naturalW: w, naturalH: h,
+    worldWidthAtCaptureM: w * fit.n * M_PER_PAGE_PX, sectionAzimuth: sectionAzimuth(shown.section), verticalExaggeration: ve,
+    legendItems: sheetSectionKey(shown, colour), autoFit: undefined, plotW: undefined, stripWorldWidthM: undefined,
+  };
 }
 
 // Hole log: the newest strip-log picture filling the page's height (its depth axis is its scale; nothing on it is a map, so no north arrow or
@@ -229,6 +272,9 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
     // #5705: a framed page's arrow, bar and credit stand in its box, not where the starter page puts them: the sheet moves them itself
     if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !sameBox(el, w)) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
+    // #5705: the sheet's own section is drawn again for the new paper, looking and coloured as it was (boxes dragged on the old paper go back)
+    const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, offsets: {} }) : null;
+    if (again) { if (Math.abs(el.figW - n.w) < 0.5 && Math.abs(el.figH - n.h) < 0.5 && Math.abs(el.x - n.x) < 0.5 && Math.abs(el.y - n.y) < 0.5) return el; refitted++; return { ...again, x: n.x, y: n.y }; }
     if (el.type === "drillplan" && n.scale != null && sameFit(el, w)) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
     if (el.type === "legend" && el.legendCols === w.legendCols && n.legendCols !== w.legendCols) geo.legendCols = n.legendCols; // #5705: the new paper's columns, unless the user chose
     if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo)) && !("legendCols" in geo)) return el; // already there: no change, no new object

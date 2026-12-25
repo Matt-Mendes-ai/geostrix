@@ -130,7 +130,7 @@ export function assayShownUnit(assays, sym, stored, displayUnits = null) {
 // Assay grade classes are discrete swatches (one per class, with its range); an element with no classes gets one swatch
 // saying size shows grade.
 export const BAR_SCALE_GREY = "#6b7280"; // a bar scale row whose bars take their class colours
-export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false, widthNote = false }) // widthNote: a view that draws the wider markers (#5715)
+export function assayLegendGroups({ assays, assayElements, assayVisible, assayDisplayElements = [], assayStyle = {}, displayUnits = null, withNote = false, bars = false, widthNote = false, asStored = false }) // asStored: classes in the units the results are stored in (#5705: a sheet's key beside its intercept boxes). widthNote: a view that draws the wider markers (#5715)
  { // withNote: #3588 (2) // displayUnits: TASKS.csv #3236 - project.displayUnits
   if (!assayVisible || !assayDisplayElements.length || !(assays || []).length) return [];
   const unitOf = Object.fromEntries((assayElements || []).map((e) => [e.symbol, e.unit]));
@@ -143,7 +143,7 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
   }
   const groups = assayDisplayElements.map((sym, idx) => {
     const style = assayStyle[sym];
-    const { unit, conv } = assayShownUnit(assays, sym, unitOf[sym], displayUnits);
+    const { unit, conv } = assayShownUnit(asStored ? null : assays, sym, unitOf[sym], asStored ? null : displayUnits);
     // TASKS.csv #5646 — limits of 1,250 and 1,254 ppm read "0.125-0.125 %": as many digits as tell the limits apart, in the unit shown
     const limits = [...(style?.breaks || []).map((b) => b.max), style?.minCutoff].filter(Number.isFinite), apart = distinctBoundFormat(limits.map(conv), fmtLegendValue), fmt = (v) => apart(conv(v));
     const items = style?.breaks?.length

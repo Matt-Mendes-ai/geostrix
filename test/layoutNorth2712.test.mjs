@@ -31,7 +31,7 @@ test("an empty convergence takes its separator with it", () => {
 
 test("wired into the page context and the help line", () => {
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /const PLACEHOLDER = \/\\\{\(project\|date\|page\|pages\|pagename\|scale\|crs\|credits\|north\|convergence(\|plannotes)?(\|sectionfacts)?\)\\\}\/g;/);
+  assert.match(m, /const PLACEHOLDER = \/\\\{\(project\|date\|page\|pages\|pagename\|scale\|crs\|credits\|north\|convergence(\|plannotes)?(\|sectionfacts)?(\|sheetdate)?\)\\\}\/g;/);
   assert.match(m, /north: northName\(project\) \? tr\(northName\(project\)\) : "", convergence: formatConvergence\(pageConvergence\(els, project, collars\)\)/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));

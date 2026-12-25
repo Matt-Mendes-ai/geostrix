@@ -23,6 +23,8 @@ import { samplesTableRows, holesWithoutCollars } from "../lib/samplesTable.js"; 
 import { mergeCaseTwins } from "../lib/legendCaseTwins.js"; // TASKS.csv #2609
 import { collarGridName } from "../lib/gridName.js"; // TASKS.csv #2306
 import PatternSwatch from "../components/PatternSwatch.jsx"; // TASKS.csv #1995
+import SectionFigure from "../components/SectionFigure.jsx"; // TASKS.csv #5705
+import { sheetDate } from "../lib/sheetFrame.js"; // #5705
 import { savePDF, saveFile, exportPDFData, canvasPngBytes, sendSectionResnap, showSection } from "../lib/desktop.js"; // saveFile / exportPDFData: TASKS.csv #909 Export PNG; canvasPngBytes: #1040; sendSectionResnap: #1485
 import { pdfOptions } from "../lib/pageFormats.js"; // TASKS.csv #511
 import { useStore, useSetTaskProgress } from "../lib/store.jsx"; // useSetTaskProgress: #1644
@@ -33,7 +35,7 @@ import { niceScaleNumber } from "../lib/figureScale.js"; // TASKS.csv #311 — s
 import { planKeyItems } from "../lib/planKeyLegend.js"; // TASKS.csv #3419
 import { planSectionSource } from "../lib/planSections.js"; // #5705
 import { planLayerLegend, planWorldRect, visibleMapLayers, visibleBoundaries } from "../lib/planLayers.js"; // TASKS.csv #5247 — the Plan map sheet draws the visible map layers and boundaries
-import { PLAIN_PLAN_KEY, planSheet, sheetSources, sectionSheet, sectionFactsText /* #5705 */, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
+import { PLAIN_PLAN_KEY, planSheet, sheetSources, sectionSheet, sectionFactsText, redrawnFigure /* #5705 */, logSheet, interceptsSheet, fillFrame, northInBand, refitSheet } from "../lib/layoutSheets.js"; // TASKS.csv #3912 — one-click sheets
 import { useModuleAction } from "../lib/menuRequests.js"; // TASKS.csv #3932 — an AI app's make_sheet
 import { landedSection } from "../lib/sectionGuide.js"; // TASKS.csv #5212
 import { useUiMode } from "../lib/uiMode.js"; // TASKS.csv #3912 — the Add menu's All-tools items
@@ -528,7 +530,7 @@ export default function LayoutModule() {
       // ViewerModule's buildSectionPayload): the exact {label,color} pairs actually drawn in this
       // section, so a legend bound to this image (see syncLegendFromView below) can match it
       // without needing a live theme, which a flattened snapshot doesn't have.
-      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM, plotW: img.plotW ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */ };
+      return { id: img.id, type: "image", label: img.label || "Snapshot", src: img.depthHeightAtCaptureM > 0 ? patternsAsVectors(img.src, img.naturalH) /* TASKS.csv #3875 - a strip log's pattern fills as vector tiles, not bitmaps */ : img.src, aspect, x: spot.x, y: spot.y, w, h, worldWidthAtCaptureM: img.worldWidthAtCaptureM, plotW: img.plotW ?? null, barDrawn: img.barDrawn, verticalExaggeration: img.verticalExaggeration ?? null /* #944 */, sectionAzimuth: Number.isFinite(img.sectionAzimuth) ? img.sectionAzimuth : null /* #1489 */, ...(img.sheetData ? { sheetData: img.sheetData } : {}), /* #5705 */ depthHeightAtCaptureM: img.depthHeightAtCaptureM ?? null /* #1480 */, planMap: !!img.planMap /* #1864 */, ...(img.planView && img.targetWorld && img.worldHeightAtTarget ? { mapsView: !!img.mapsView, planView: true, trueScale: true, targetWorld: img.targetWorld, worldHeightAtTarget: img.worldHeightAtTarget, cameraAzimuthDeg: 0, utmGrid: !!img.utmGrid, ...(img.mapsCapture ? { mapsCapture: img.mapsCapture } : {}) /* #3491 */ } : {}) /* #3194 — a Maps snapshot: north up at a known scale, for the coordinate grid */, naturalW: img.naturalW, naturalH: img.naturalH, legendItems: img.legendItems || null, sectionTabId: img.sectionTabId || null, textFactor: img.textFactor || 1 /* #1485 */, ...(img.keyDrawn ? { keyDrawn: true } : {}) /* #2739 — the image draws its own key */, ...(img.stripSpec ? { stripSpec: img.stripSpec } : {}) /* TASKS.csv #3873 (a) — the choices the strip log window reopens with */, ...(img.stripFootPx > 0 ? { stripFootPx: img.stripFootPx } : {}) /* #4291 */ };
     });
     for (const a of additions) { const f = fits.get(a.id); if (f && Math.abs(a.w - f.w) < 0.5) a.autoFit = f; } // TASKS.csv #5228
     // TASKS.csv #1128 — a cross-section snapshot comes with its legend as a Layout element (movable, editable, bound to
@@ -1049,7 +1051,7 @@ export default function LayoutModule() {
     undoCheckpoint?.();
     // TASKS.csv #4281 — a cross-section copy whose text would print under 6.5 pt is taken again at the sheet's width by its section window (as the
     // pane's button does; its new picture replaces the copy on the page added just below); the window being closed leaves the pane's advice
-    const pic = kind === "section" ? res.elements.find((e) => e.type === "image") : null, pt = pic ? sectionTextPt(pic) : null;
+    const pic = kind === "section" ? res.elements.find((e) => e.type === "image" && !e.figure /* #5705: a sheet's own drawing asks nothing of the window */) : null, pt = pic ? sectionTextPt(pic) : null;
     // TASKS.csv #4612 — a tall section left the frame's width half empty: its window draws the wider strip that fills it at the same round scale (and
     // the text for that width); with the window closed the sheet stays as it was laid out
     if (pic?.sectionTabId && res.widen) sendSectionResnap({ tabId: pic.sectionTabId, elementId: pic.id, textFactor: sectionTextFactor({ w: res.widen.w }), stripWorldWidthM: res.widen.worldWidthM });
@@ -2019,7 +2021,7 @@ export default function LayoutModule() {
             {isDepthImage(sel) && syncNotice && <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-accent-dark)", margin: "4px 0 8px", lineHeight: 1.4 }}>{syncNotice}</div> /* #3372 — the split's line */}
             {sel.type === "image" && sel.worldWidthAtCaptureM != null && (
               <>
-                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next, A4 /* #4279 — tied furniture stays on the sheet */))} />
+                <SectionScaleControls sel={sel} pageW={A4.w} pageH={A4.h} updateSelected={updateSelected} onResize={(next) => setElements((els) => followResize(els, sel.id, next, A4 /* #4279 — tied furniture stays on the sheet */))} onFigure={(patch) => { undoCheckpoint?.(); setElements((els) => redrawnFigure(els, sel.id, patch, SCALE_PRESETS)); }} />
                 <button onClick={() => syncScaleBarForElement(sel, sel.worldWidthAtCaptureM, sel.w)} className="gs-btn gs-btn--block" style={{ marginTop: 4 }}>
                   <Ruler size={12} />{" "}{sel.planMap ? tr("Assign scale bar to this map") : tr("Assign scale bar to this section")}</button>
                 {sel.planView && ( /* TASKS.csv #3194 — a Maps snapshot is north up at a known scale: the viewports' labelled grid */
@@ -2408,7 +2410,7 @@ export default function LayoutModule() {
             <Lock key={`lock_${el.id}`} size={11} aria-hidden="true" style={{ position: "absolute", left: el.x - 13, top: el.y - 13, color: "var(--color-text-muted)", pointerEvents: "none", zIndex: 4 }} />
           ))}
           {withLiveScaleBars(elements).map((el) => (
-            <LayoutElement key={el.id} el={el} selected={selected === el.id} multiSelected={multiSelected.size > 1 && multiSelected.has(el.id)} onDown={(e) => { e.stopPropagation(); onDown(e, el); }} onSelect={(id) => { if (selected !== id) { setSelected(id); setMultiSelected(new Set()); } }} onResizeStart={onResizeStart} ctx={textCtx} onTextEdit={(id, text) => setElements((els) => els.map((x) => (x.id === id ? { ...x, text } : x)))} /* #2944 */ onLegendCols={setLegendColsFor} /* #3959 */ onLegendMove={moveLegendRowOf} /* #3959 part C */ />
+            <LayoutElement key={el.id} el={el} selected={selected === el.id} multiSelected={multiSelected.size > 1 && multiSelected.has(el.id)} onDown={(e) => { e.stopPropagation(); onDown(e, el); }} onSelect={(id) => { if (selected !== id) { setSelected(id); setMultiSelected(new Set()); } }} onResizeStart={onResizeStart} ctx={textCtx} onTextEdit={(id, text) => setElements((els) => els.map((x) => (x.id === id ? { ...x, text } : x)))} /* #2944 */ onLegendCols={setLegendColsFor} /* #3959 */ onLegendMove={moveLegendRowOf} onFigureLabels={(id, key, off) => { undoCheckpoint?.(); setElements((els) => els.map((x) => (x.id === id ? { ...x, figureOpts: { ...x.figureOpts, offsets: { ...x.figureOpts.offsets, [key]: off } } } : x))); }} /* #3959 part C */ />
           ))}
           {guides.map((g, i) => ( /* TASKS.csv #910 */
             <div key={`guide${i}`} style={g.axis === "x"
@@ -2623,7 +2625,7 @@ function DepthScaleControls({ sel, pageH, updateSelected, split = null, onSplit 
     </div>
   );
 }
-function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = null }) { // #4070 part 4 — the numbers first, one short line per warning
+function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = null, onFigure = null }) { // #4070 part 4 — the numbers first, one short line per warning
   const [custom, setCustom] = useState(false);
   const [resnapNote, setResnapNote] = useState(""); // #1485
   const d = sectionScaleDenom(sel), n = d ? Math.round(printedScale(d)) : 0; // n: as printed, #5608
@@ -2658,12 +2660,25 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
         { label: tr("Scale"), value: sectionScaleText(sel), title: sel.mapsView ? tr("A Maps view as it was when sent, north up: send it again from Maps to change it.") /* #3194 */ : sel.planMap ? tr("A Geochem plan map as it was when sent: make a new one from Geochem > Plan map to change it.") : tr("A drawing of the section as it was when taken: take a new snapshot from the cross-section window to change it.") },
         showPt && { label: tr("Smallest text prints at"), value: tr("{pt} pt", { pt }), level: off ? "some" : undefined, title: off ? tr("The snapshot was drawn for about 7 pt at its own width.") : undefined },
       ]} />
-      {showPt && !sel.barDrawn /* #5668: a Report picture is drawn for print already */ && (off || sel.sectionTabId) && ( // TASKS.csv #1485 / #2603 — take the snapshot again for this width (offered on every section snapshot, not only when the text size is off)
+      {showPt && !sel.figure && !sel.barDrawn /* #5668: a Report picture is drawn for print already */ && (off || sel.sectionTabId) && ( // TASKS.csv #1485 / #2603 — take the snapshot again for this width (offered on every section snapshot, not only when the text size is off)
         sel.sectionTabId
           ? <button type="button" onClick={() => { const ok = sendSectionResnap({ tabId: sel.sectionTabId, elementId: sel.id, textFactor: sectionTextRequest(sel), stripWorldWidthM: sel.stripWorldWidthM /* #4612 */ }); setResnapNote(ok ? tr("Asked the section window to snapshot again. If it is closed, open it and snapshot from there.") : tr("Could not reach the section window.")); }} className="gs-btn gs-btn--block">{tr("Re-snapshot with the text at print size")}</button>
           : <div style={note}>{tr("Open the section again and snapshot it from there to get the text at print size.")}</div>
       )}
       {resnapNote && <div style={note}>{resnapNote}</div>}
+      {sel.figure && onFigure && ( // TASKS.csv #5705 — the sheet's own section: what colours its holes, and the side it is seen from
+        <>
+          {sel.sheetData.classes?.length > 0 && sel.sheetData.rocks?.length > 0 && (
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Colour holes by")}
+              <select value={sel.figureOpts.colour} onChange={(e) => onFigure({ colour: e.target.value })} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
+                <option value="grade">{tr("Grade classes")}</option>
+                <option value="rocks">{tr("Lithology")}</option>
+              </select>
+            </label>
+          )}
+          <button type="button" className="gs-btn gs-btn--sm" onClick={() => onFigure({ flip: !sel.figureOpts.flip })}>{tr("Look the other way")}</button>
+        </>
+      )}
       {sel.numbersRounded > 0 && <div style={note}>{tr(sel.numbersRounded === 1 ? "1 long number in its labels was rounded to 4 significant figures." : "{n} long numbers in its labels were rounded to 4 significant figures.", { n: sel.numbersRounded })}</div>}{/* #2603 */}
       {tooBig && <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Larger than the page at this scale: choose a larger scale number, a larger page, or the other orientation.")}</div>}
       {sel.mapsView && <MapRedrawControl sel={sel} /> /* #3491 */}
@@ -2925,7 +2940,7 @@ function Handles({ which, onStart, at = {} }) {
 
 
 // TASKS.csv #909 — the dynamic-text context of a page, and the fill
-const PLACEHOLDER = /\{(project|date|page|pages|pagename|scale|crs|credits|north|convergence|plannotes|sectionfacts)\}/g; // plannotes: #5705, a framed plan's notes // credits: TASKS.csv #949; north / convergence: #2712
+const PLACEHOLDER = /\{(project|date|page|pages|pagename|scale|crs|credits|north|convergence|plannotes|sectionfacts|sheetdate)\}/g; // plannotes: #5705, a framed plan's notes // credits: TASKS.csv #949; north / convergence: #2712
 // TASKS.csv #947 — a map frame with a UTM grid never said which datum and zone: {crs} and the grid's caption print it
 // TASKS.csv #2300 (review #2174) — with the CRS not set, project.epsg is a placeholder (BC UTM 9N): the title block and grid caption named it on a
 // WA mine grid. Only a chosen CRS is named.
@@ -2942,11 +2957,11 @@ function textContextFor(els, project, page, index, count, collars = null, credit
   const today = new Date(), p2 = (v) => String(v).padStart(2, "0"); // #1489 — ISO: '11/2/2026' read as 11 February to many readers
   // gridCaption (#2301): what a drill plan's grid numbers are
   const gridCaption = project?.crsSet === false ? (project?.localGrid?.name ? `local grid: ${project.localGrid.name}` : "local mine grid, no CRS") : project?.epsg ? crsText(project.epsg) /* #2611 — the CRS by name, as a viewport grid says it */ : "";
-  return { gridCaption, project: projectTitleOf(project), date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`, page: String(index + 1), pages: String(count), pagename: page?.name || "", scale: pageScaleText(els), crs: crsText(project?.epsg, project?.crsSet, project?.crsSet === false ? project?.localGrid?.name || collarGridName(collars) : null /* #2306 */), credits, north: northName(project) ? tr(northName(project)) : "", convergence: formatConvergence(pageConvergence(els, project, collars)) /* #2712 */, sectionfacts: sectionFactsText(els) /* #5705 */, collars, els, pageH: pagePx(pageFormatOf(page)).h, pageW: pagePx(pageFormatOf(page)).w /* #2134 */ }; // collars: the #911 table; els: the #912 overview; pageH: #1480
+  return { gridCaption, project: projectTitleOf(project), date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`, sheetdate: sheetDate(today), /* #5705 */ page: String(index + 1), pages: String(count), pagename: page?.name || "", scale: pageScaleText(els), crs: crsText(project?.epsg, project?.crsSet, project?.crsSet === false ? project?.localGrid?.name || collarGridName(collars) : null /* #2306 */), credits, north: northName(project) ? tr(northName(project)) : "", convergence: formatConvergence(pageConvergence(els, project, collars)) /* #2712 */, sectionfacts: sectionFactsText(els) /* #5705 */, collars, els, pageH: pagePx(pageFormatOf(page)).h, pageW: pagePx(pageFormatOf(page)).w /* #2134 */ }; // collars: the #911 table; els: the #912 overview; pageH: #1480
 }
 const fillText = (text, ctx) => fillPlaceholders(text, ctx, PLACEHOLDER); // #2139 — an empty fill takes its separator with it
 
-function LayoutElement({ el, selected, multiSelected, onDown, print = false, onResizeStart, ctx = null, onSelect = null, onTextEdit = null, onLegendCols = null /* #3959 */, onLegendMove = null /* #3959 part C */ }) {
+function LayoutElement({ el, selected, multiSelected, onDown, print = false, onResizeStart, ctx = null, onSelect = null, onTextEdit = null, onLegendCols = null /* #3959 */, onLegendMove = null /* #3959 part C */, onFigureLabels = null /* #5705 */ }) {
   // TASKS.csv #2944 (split from #2144) — a double-click on a title or text box edits its text in place (the raw text, placeholders and all);
   // Enter (a title) or Ctrl+Enter (a text), or leaving the box, keeps it; Escape leaves it as it was. The sidebar field stays the other way in.
   const [editing, setEditing] = useState(false);
@@ -3022,6 +3037,14 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     </div>
   );
   if (el.type === "image") {
+    if (el.figure && el.sheetData && el.figFit) { // TASKS.csv #5705 — a sheet's own section, drawn here (vector in the PDF)
+      return (
+        <div style={{ ...wrap, width: el.w, height: el.h }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
+          <SectionFigure el={el} onMoveLabel={print || !onFigureLabels ? null : (key, off) => onFigureLabels(el.id, key, off)} />
+          {handles}
+        </div>
+      );
+    }
     if (!el.src) return null; // defensive: a malformed/partial snapshot shouldn't take the whole page down
     if (el.slice?.parts?.length && el.naturalH > 0) { // TASKS.csv #3372 — one page of a split strip log: its ranges of the one picture, stacked
       const W = el.w || 200, H = el.h || 120, k = H / el.slice.parts.reduce((t, [a, b]) => t + (b - a), 0);
@@ -3151,8 +3174,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
     return (
       <div style={wrap} onMouseDown={onDown} data-el-id={el.id} {...kb}>
         <svg width={px + 4} height={el.viewPlane || el.horizontalVe > 1 ? 44 : 34} style={{ overflow: "visible" }}>
-          <rect x="2" y="4" width={px / 2} height="10" fill="#1a2028" />
-          <rect x={2 + px / 2} y="4" width={px / 2} height="10" fill={colors.paper} /* #3966 */ stroke="#1a2028" />
+          {[...Array(el.parts > 2 ? el.parts : 2).keys()].map((i, _, all) => <rect key={i} x={2 + (i * px) / all.length} y="4" width={px / all.length} height="10" fill={i % 2 ? colors.paper /* #3966 */ : "#1a2028"} stroke={i % 2 ? "#1a2028" : undefined} />)}{/* parts: #5705 */}
           <rect x="2" y="4" width={px} height="10" fill="none" stroke="#1a2028" />
           <text x="2" y="28" fontSize={printPx(printPt.small)} fill="#1a2028" fontFamily={FONT}>0</text>
           <text x={px + 2} y="28" fontSize={printPx(printPt.small)} textAnchor="end" fill="#1a2028" fontFamily={FONT}>{scaleBarLabel(el.meters || 100) /* #2140 — '5 km', not '5000 m' */}</text>

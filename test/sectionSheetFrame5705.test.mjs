@@ -24,7 +24,7 @@ for (const format of [A4, A3P]) test(`#5705 the section fills the drawing and it
   for (const id of ["sheetbox_7", "title", "sheetname_7", "scale", "sheetlook_7", "legend_7", "sheetfacts_7", "credits"]) assert.ok(by(id) && inside({ ...by(id), w: by(id).w || 0, h: by(id).h || 0 }, box), `${id} in the box`);
   assert.equal(by("north"), undefined, "no north arrow on a section");
   assert.equal(by("title").text, "{project}");
-  assert.equal(by("sheetname_7").text, "Section through H-1 (az 121\u00b0)");
+  assert.equal(by("sheetname_7").text, "Cross-section at H-1");
   assert.equal(by("sheetlook_7").text, "{sectionfacts}");
   assert.equal(by("scale").boundTo, "image_7", "the bar follows the picture's scale");
   assert.deepEqual(by("legend_7").items, KEY, "the rock key is in the box");

@@ -5,6 +5,7 @@
 import { LAYER_META, colorForVoxelValue } from "../../lib/layers.js";
 import { alphaOnlyFan, sectionPriorFor, apparentDipOn } from "../../lib/sectionStructures.js"; // TASKS.csv #1130
 import { assayLegendGroups, assayShownUnit, voxelLegendGroups, numericLayerLegendGroups, assayHue } from "../../lib/legendGroups.js";
+import { sheetAssayFor } from "../../lib/sectionSheetAssay.js"; // TASKS.csv #5705
 import { sectionBarSets, withAssayBarLook } from "../../lib/sectionBars.js"; // TASKS.csv #4002
 import { barLanes } from "../../lib/customBars.js"; // TASKS.csv #4008 — the numeric custom layers drawn as bars (#4196: and their 0 / 1 columns)
 import { corridorRuns, mdInRuns, clipAssayToRuns } from "../../lib/sectionCorridor.js"; // TASKS.csv #499
@@ -322,9 +323,11 @@ export function makeSectionPayload(c) {
       return { name: rec?.name || "", draw: { modelBackdrop: u && blockBackdropFor(u, rec.name, (v) => lithUnitColor(colours, v), a, b, showTerrain, corridor),
         surfaceTraces: cutTraces((sid, mesh) => (vis.has(sid) ? vis.get(sid) : mesh.visible)), voxelSlices: voxelSlices.filter((v) => vis.get(v.id) !== false) } };
     }) : null;
+    // TASKS.csv #5705 — a Cross-section sheet colours by grade even where the section shows no assays (none switched on in the 3D view)
+    const sheetAssay = points.some((p) => p.assay) || below.length ? { assayLegend: assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements, assayStyle, asStored: true }) } : sheetAssayFor({ assays: assays.filter((r) => holeIds.has(r.hole_id) && !isMarkedQcRow(r) && assayRowShown(r)), assayElements, chosen: assayDisplayElements[0], assayStyle, rangeFor: c.assayRangeFor, holes });
     // TASKS.csv #5356 — the numeric logs that can stand as numbers beside the holes, and the chosen ones' values
     const numbers = numberLogsFor({ keys: scope.numberKeys || [], holeIds, layers, customLayers, assays, assayElements, isRowVisible, assayShown: (r) => !isMarkedQcRow(r) && assayRowShown(r) });
-    return { compare, azimuth, holes, intervals, points, numberChoices: numbers.choices, numberLogs: numbers.logs, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, assayWhole /* #5691 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
+    return { compare, azimuth, sheetAssay /* #5705 */, holes, intervals, points, numberChoices: numbers.choices, numberLogs: numbers.logs, assayBelow: barSets.assayLanes ? below.filter((pt) => barSets.assayLanes[pt.assay.sym]) : below /* #5020 */, assayWhole /* #5691 */, planes, elevationProfile, elevationProfileWide, legendItems, assayLegend, voxelSlices, surfaceTraces, plannedHoles: plannedOnSection, modelBackdrop, scatter, scatterCounts: scatter.counts, mineralBars: barSets.mineralBars, barKeyRows: barSets.keyRows /* #4002 */ };
   };
   return buildSectionPayload;
 }

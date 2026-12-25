@@ -21,9 +21,13 @@ export function sheetFrameRects(format) {
   return { page, drawing, box, strip };
 }
 
+// the date on a sheet, "24 Dec 2026": English, as the other page items
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const sheetDate = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+
 // The box's items. figure: the sheet's name ("Drill plan {scale}"); key: the legend's rows; keyHeight: their height unwrapped; north, scale: whether
 // the drawing has them. -> [element]
-export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key = null, keyHeight = 0, notes = false, north = true, scale = true, logo = null, look = null }) {
+export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key = null, keyHeight = 0, notes = false, north = true, scale = true, logo = null, look = null, lookLines = 2 }) {
   const { box, strip } = sheetFrameRects(format);
   const column = strip ? Math.floor((box.w - 4 * PAD) / 3) : box.w - 2 * PAD; // a strip holds three columns: words, bar and arrow, key
   const x = box.x + PAD, text = (id, y, words, fontSize, more = {}) => ({ id, type: "text", x, y: Math.round(y), w: column, fontSize, text: words, ...more });
@@ -34,13 +38,13 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key =
     { id: `sheetbox_${stamp}`, type: "rect", x: box.x, y: box.y, w: box.w, h: box.h, stroke: INK, strokeWidth: 1.2, fill: "#ffffff", fillOpacity: 0 },
     { id: "title", type: "title", x, y: box.y + PAD + under, w: column, fontSize: 18, text: "{project}" },
     text(`sheetname_${stamp}`, box.y + PAD + under + 50 /* two title lines */, figure, 13),
-    text(`sheetfacts_${stamp}`, factsY, "{crs}\n{date}", 11),
+    text(`sheetfacts_${stamp}`, factsY, "{crs}\n{sheetdate}", 11),
     text("credits", creditY, "{credits}", 11),
   ];
   const mid = strip ? x + column + PAD : x; // the bar and arrow: under the figure's name in a column, the second column of a strip
   let y = strip ? box.y + PAD + 22 : box.y + PAD + 92 + under;
-  if (scale) { out.push({ id: "scale", type: "scale", x: Math.round(mid), y: Math.round(y), meters: 100 }); y += 58; }
-  if (look) { out.push({ id: `sheetlook_${stamp}`, type: "text", x: Math.round(mid), y: Math.round(y), w: strip ? LOOK_W : column, fontSize: 12, text: look }); y += 44; } // a section's two lines, where a map has its arrow
+  if (scale) { out.push({ id: "scale", type: "scale", x: Math.round(mid), y: Math.round(y), meters: 100, parts: 4 }); y += 58; }
+  if (look) { out.push({ id: `sheetlook_${stamp}`, type: "text", x: Math.round(mid), y: Math.round(y), w: strip ? LOOK_W : column, fontSize: 12, text: look }); y += 14 + 15 * lookLines; } // a section's two lines, where a map has its arrow
   if (north) { out.push({ id: "north", type: "north", x: Math.round(strip && notes ? mid : mid + column / 2 - 27), y: Math.round(y) }); y += 82; }
   if (key?.length) {
     const kx = strip ? (look ? mid + LOOK_W + PAD : x + 2 * (column + PAD)) : x - 6, ky = strip ? box.y + PAD : y, room = (strip ? box.y + box.h - PAD : factsY - 8 - (notes ? NOTE_ROOM : 0)) - ky;
