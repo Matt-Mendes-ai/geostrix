@@ -105,7 +105,7 @@ export default function TableColumnsModal({ name, preview, budget, onDone }) {
           </div>
           {comp.on && <div style={note}>{cShare?.meanM
             ? tr("Composite each hole to this length (numbers length-weighted, text by most of the length); raw rows are not kept. At {m} m average intervals, about {pct}% of the rows remain.", { m: cShare.meanM.toFixed(2), pct: Math.max(1, Math.round(cShare.share * 100)) })
-            : tr("Pick the From, To and hole id columns and type a length to composite each hole; raw rows are not kept.")}</div>}
+            : tr("Pick the From, To and hole id columns and type a length to composite each hole (numbers length-weighted, text by most of the length); raw rows are not kept.")}</div>}
       </div>
     ) },
     { key: "read", label: tr("Size"), primary: { label: tr("Read the {k} column(s)", { k: keep.size }), disabled: !keep.size || !fits || (rowsBy !== "all" && !holeCol) || !compOk, onClick: () => onDone({ keep: preview.headers.filter((h) => keep.has(h)), ...(ids && holeCol ? { holes: { col: holeCol, ids, label: rowsBy === "checked" ? tr("the checked holes") : tr("the holes in this project") } } : {}), ...(comp.on && compOk ? { composite: { hole: holeCol, from: comp.from, to: comp.to, lengthM: Number(comp.lengthM) } } : {}) /* #2345 */ }) }, render: () => (
