@@ -62,7 +62,7 @@ test("a withheld volume is given nowhere else: the tooltip, the exported file, t
   assert.match(src("modules/viewer/panes/GradeShellPane.jsx"), /res\.partly && <div[^>]*>\{tr\("Partly closed at the search radius: the volume depends on it\."\)\}/);
   assert.ok(src("modules/viewer/modellingRuns.js").includes('${volumeWithheld({ closure, params }) ? "\\n(no volume: closed at the search radius)"'));
   assert.ok(src("modules/viewer/modellingRuns.js").includes('v9: volumeWithheld({ closure, params }) ? tr(", closed at the search radius: no volume") :'), "the run's own message");
-  assert.match(src("modules/viewer/exportSurface.js"), /volumeM3: vol\.watertight && !volumeWithheld\(surf\)[^?]*\? vol\.volumeM3 : null/);
+  assert.match(src("modules/viewer/exportSurface.js"), /volumeM3: vol\.watertight && !withheld [^?]*\? vol\.volumeM3 : null/);
   const mesh = { geometry: { attributes: { position: { array: new Float32Array(9), version: 0 } }, index: { array: Uint32Array.of(0, 1, 2) } } };
   const [listed] = closedShellsOf([{ id: "s", name: "S", type: "mineralization_envelope", ...shell(0.204) }], { s: mesh }, { x: 0, y: 0, z: 0 });
   assert.equal(volumeWithheld(listed), true, "the lists of solids carry how the shell was closed");

@@ -758,6 +758,7 @@ export default [
     ],
     warnings: [
       { says: "Volume: Withheld (over 50 m from logs).", means: "Half or more of what the search drew is far from any logged interval, with Limit reach on or off: its size is the search's.", do: "Shorten Search (Advanced), or model fewer, closer holes." }, // TASKS.csv #4205
+      { says: "One hole gives no spacing: no reach limit, no volume.", means: "Only one hole is logged, so there is no hole spacing to limit the body by, and its size is the search's. Any volume GeoStrix withholds is left out of exported files too: the file gives the reason instead. A solid cut or combined from such a body has no volume either.", do: "Log more holes, or use the body for its position only." }, // TASKS.csv #5720
       { says: "No alteration intervals found for \"Sericite\" — nothing to model.", do: "Check the code and the intercept set in Model settings." },
       { says: "No grid cell had an alteration sample within the search radius — increase the search radius.", do: "Raise Search, or leave it on 0." },
       { says: "The interpolated \"Sericite\" indicator never crosses 0.5 — no envelope to extract …", do: "Use a smaller cell or a larger search." },

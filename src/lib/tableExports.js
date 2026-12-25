@@ -65,7 +65,7 @@ export function surfaceQaqcRows({ batches, stds, blanks, pairs, symbol, unit, bl
 }
 
 // Model-surface version comparison (SurfaceCompareModal): plain rows, a header block then section / item / A / B
-export function surfaceCompareRows({ nameA, nameB, exported, editsMessage, result, paramDiff }) {
+export function surfaceCompareRows({ nameA, nameB, exported, editsMessage, result, paramDiff, withheld = null }) {
   const rows = [
     ["GeoStrix surface version comparison — a record of two runs, NOT evidence that either is correct."],
     ["Exported", exported],
@@ -83,6 +83,7 @@ export function surfaceCompareRows({ nameA, nameB, exported, editsMessage, resul
     rows.push(["geometry", "open edges", result.a.openEdgeCount, result.b.openEdgeCount]);
     rows.push(["geometry", "connected bodies", result.a.componentCount ?? "", result.b.componentCount ?? ""]);
     if (result.bothClosed && figuresOff()) rows.push(["volume", WITHHELD, "", ""]); // TASKS.csv #5334
+    else if (withheld?.some(Boolean)) rows.push(["volume", "enclosed m3", ...withheld.map((w) => w || "not compared")]); // TASKS.csv #5720 — [A, B]: withheldLine, or null
     else if (result.bothClosed) {
       rows.push(["volume", "enclosed m3", f(result.a.volumeM3, 1), f(result.b.volumeM3, 1)]);
       rows.push(["volume", "delta m3", "", f(result.volumeDeltaM3, 1)]);

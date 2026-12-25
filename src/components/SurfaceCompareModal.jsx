@@ -11,6 +11,11 @@ import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import StepDialog, { stepDialogStyles } from "./StepDialog.jsx"; // TASKS.csv #4073
 import { StepNumbers } from "./StepPane.jsx";
 import { fig } from "../lib/metreUnits.js"; // TASKS.csv #5334
+import { volumeWithheld } from "../lib/paneSteps.js"; // TASKS.csv #5720
+import { withheldLine } from "../lib/withoutFigures.js";
+import { withoutVolume } from "../lib/solidCrossing.js";
+
+const settingsOf = (s) => (volumeWithheld(s) ? withoutVolume(s.params) : s.params); // #5720: no volume in the table of settings either
 
 // TASKS.csv #93 — COMPARE TWO VERSIONS OF A SURFACE.
 //
@@ -68,7 +73,7 @@ export default function SurfaceCompareModal({
 
   // Parameter diff and hand-edit disclosure are free (no geometry touched), so they render immediately
   // on selection; only the geometry diff waits for the button.
-  const paramDiff = useMemo(() => (surfA && surfB ? diffParams(surfA.params, surfB.params) : null), [surfA, surfB]);
+  const paramDiff = useMemo(() => (surfA && surfB ? diffParams(settingsOf(surfA), settingsOf(surfB)) : null), [surfA, surfB]);
   const edits = useMemo(() => (surfA && surfB ? editDisclosure(surfA, surfB) : null), [surfA, surfB]);
 
   // Deliberately NOT a useMemo that fires on selection. Building two BVHs over ~50k triangles each and
@@ -98,6 +103,7 @@ export default function SurfaceCompareModal({
     }, 30);
   };
 
+  const withheld = volumeWithheld(surfA) || volumeWithheld(surfB); // #5720
   const fmt = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
   const fmt0 = (v) => (v == null || !Number.isFinite(v) ? "—" : Math.round(v).toLocaleString());
 
@@ -105,7 +111,7 @@ export default function SurfaceCompareModal({
   // the quotes inside a parameter value (mapModel.order ["Andesite","Tuff"] split into 6 fields)
   const exportCsv = () => {
     if (!surfA || !surfB) return;
-    const rows = surfaceCompareRows({ nameA: surfA.name, nameB: surfB.name, exported: new Date().toISOString(), editsMessage: edits?.message, result, paramDiff }); // #1083 — rows in lib, tested
+    const rows = surfaceCompareRows({ nameA: surfA.name, nameB: surfB.name, exported: new Date().toISOString(), editsMessage: edits?.message, result, paramDiff, withheld: [withheldLine(surfA), withheldLine(surfB)] }); // #1083 — rows in lib, tested
     saveFile({
       suggestedName: `version_compare_${(surfB.name || "surface").replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.csv`,
       filters: [{ name: "CSV", extensions: ["csv"] }],
@@ -208,11 +214,11 @@ export default function SurfaceCompareModal({
       <div style={{ flex: "1 1 300px", minWidth: 280, display: "flex", flexDirection: "column", gap: 6 }}>
         {result.identical && <div style={good}>{tr("These two meshes are")}{" "}<strong>{tr("geometrically identical")}</strong>{" "}{tr("— same triangle count and zero separation everywhere. Whatever changed between the runs did not move the surface.")}</div>}
         <div style={{ maxWidth: 380 }}><StepNumbers rows={[
-          result.bothClosed && { label: tr("Volume change"), value: `${fig(`${result.volumeDeltaM3 >= 0 ? "+" : ""}${fmt0(result.volumeDeltaM3)}`)} m³${result.volumeDeltaPct != null ? ` (${result.volumeDeltaPct >= 0 ? "+" : ""}${fmt(result.volumeDeltaPct, 1)}%)` : ""}` },
+          withheld ? { label: tr("Volume change"), value: tr("Withheld"), level: "high" } : result.bothClosed && { label: tr("Volume change"), value: `${fig(`${result.volumeDeltaM3 >= 0 ? "+" : ""}${fmt0(result.volumeDeltaM3)}`)} m³${result.volumeDeltaPct != null ? ` (${result.volumeDeltaPct >= 0 ? "+" : ""}${fmt(result.volumeDeltaPct, 1)}%)` : ""}` },
           { label: tr("Mean separation"), value: `${fmt(result.meanSeparationM)} m` },
           { label: tr("Largest separation"), value: `${fmt(result.maxSeparationM)} m`, title: tr("lower bound") },
         ]} /></div>
-        {result.bothClosed ? <div style={note}>{tr("Exploration target volume only — not a Mineral Resource, in either version.")}</div>
+        {withheld ? null : result.bothClosed ? <div style={note}>{tr("Exploration target volume only — not a Mineral Resource, in either version.")}</div>
           : result.crossing ? <div style={warn}>{tr("Surfaces cross.")}</div> : <div style={warn}>{tr("At least one version is an")}{" "}<strong>{tr("open surface")}</strong>{" "}{tr("(a draped contact, fault plane, or shell clipped by a domain or grid edge), so there is no volume difference. The separations below are still exact.")}</div>}
         <table style={tbl}>
           <thead><tr><th style={th}></th><th style={th}>{tr("A (older)")}</th><th style={th}>{tr("B (newer)")}</th></tr></thead>
@@ -221,7 +227,7 @@ export default function SurfaceCompareModal({
             <tr><td style={td}>{tr("Triangles")}</td><td style={td}>{result.a.triangleCount.toLocaleString()}</td><td style={td}>{result.b.triangleCount.toLocaleString()}</td></tr>
             <tr><td style={td}>{tr("Watertight")}</td><td style={td}>{result.a.watertight ? "yes" : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.a.openEdgeCount })}</td><td style={td}>{result.b.watertight ? "yes" : tr("no ({openEdgeCount} open edges)", { openEdgeCount: result.b.openEdgeCount })}</td></tr>
             <tr><td style={td}>{tr("Separate bodies")}</td><td style={td}>{result.a.componentCount ?? "—"}</td><td style={td}>{result.b.componentCount ?? "—"}</td></tr>
-            {result.bothClosed && <tr><td style={td}>{tr("Enclosed volume")}</td><td style={td}>{fig(fmt0(result.a.volumeM3))} m³</td><td style={td}>{fig(fmt0(result.b.volumeM3))} m³</td></tr>}
+            {result.bothClosed && !withheld && <tr><td style={td}>{tr("Enclosed volume")}</td><td style={td}>{fig(fmt0(result.a.volumeM3))} m³</td><td style={td}>{fig(fmt0(result.b.volumeM3))} m³</td></tr>}
           </tbody>
         </table>
       </div>
