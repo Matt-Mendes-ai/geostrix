@@ -444,6 +444,7 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .ge-tabbar {
   display: flex; align-items: center; gap: 3px;
   height: calc(30px + var(--text-bump)); flex-shrink: 0; overflow-x: auto; /* #3900 */
+  scrollbar-width: none; /* #5706: no grey bar over the tabs; the wheel and the arrow keys scroll them */
   background: var(--color-bg); border-bottom: 1px solid var(--color-divider);
   padding: 0 6px;
 }

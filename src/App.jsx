@@ -842,7 +842,7 @@ export default function App() {
 // projects is always visible instead of only appearing once you've already discovered it another way.
 function WorkspaceTabBar({ tabs, activeTabId, activeDirty, activeName, onSwitch, onClose, onNew }) {
   return (
-    <div className="ge-tabbar">
+    <div className="ge-tabbar" onWheel={(e) => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += document.documentElement.dir === "rtl" ? -e.deltaY : e.deltaY; }}>
       {tabs.map((t) => {
         const isActive = t.id === activeTabId;
         // TASKS.csv #1448 — the default name is project data (English) but reads translated in the tab while it is still the default
