@@ -17684,5 +17684,7 @@
   "Cut-off to add": "Ley de corte que añadir",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Con un solo elemento visible, las leyes altas se dibujan más anchas que los tubos de tipo de roca. No en el dibujo ligero.",
   "Wider high grades": "Leyes altas más anchas",
-  "width = grade": "el ancho indica la ley"
+  "width = grade": "el ancho indica la ley",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "Ya hay una capa personalizada llamada {name}.\n\nAceptar: reemplazar sus filas por las de este archivo.\nCancelar: dejarla como está; este archivo no se importa.",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName}: no se importó: la capa “{name}” ya existe."
 }

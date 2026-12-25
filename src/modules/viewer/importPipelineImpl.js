@@ -93,6 +93,7 @@ import { MACPASS_CREDIT } from "../../lib/sampleCredits.js"; // TASKS.csv #3496
 import { isTable } from "../../lib/rowTable.js"; import { publishedLayers, layerWith, layerRowCount } from "../../lib/tableFields.js"; // TASKS.csv #3140 step 2 — a big log layer held as columns
 import { busyUntilQuiet } from "../../lib/busyUntilQuiet.js"; // TASKS.csv #3539
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
+import { ownLayerPlan } from "../../lib/ownTables.js"; // TASKS.csv #5765
 import { sheetFile, fileShown } from "../../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../../lib/metreUnits.js"; // TASKS.csv #5334
 
@@ -125,6 +126,9 @@ function customOverlapText(rows) {
 
 // TASKS.csv #3535 — ids of the holes a collar file of a multi-file drop left without a survey while more files were queued (see reportDeferredAssumed)
 const deferredAssumed = new Set();
+// #5765 — layers go in one after another with no window between: the time alone gave two of them one id
+let lastLayerAt = 0;
+const newLayerId = () => `custom_${(lastLayerAt = Math.max(Date.now(), lastLayerAt + 1))}`;
 export function makeImportPipeline(ctx, h) {
   const { viewerUiState, addVoxelModel, fillCodeDictionary, recordImportLeftOut, storeAssays, layerPicker, setLayerPicker, batchRowsRef, commitBusyRef, importQueueRef, importQueueTotalRef, importActiveRef, assayHandoffRef, surfaceHandoffRef, queueLogRef, sampleLoading, setSampleLoading, undoCheckpoint } = h;
   const {
@@ -242,6 +246,19 @@ export function makeImportPipeline(ctx, h) {
   };
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
 
+  // TASKS.csv #5765 — a custom layer out of our own export: back as that layer, not guessed into another. One of that name already there is asked
+  // about, never doubled. -> true when its rows went in
+  const importOwnLayer = async (file, headers, own) => {
+    const there = (importStateRef.current.customLayers || []).find((l) => l.name === own.name);
+    if (there) {
+      const ok = await askConfirm(tr("A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.", { name: own.name }));
+      if (ok === null) return false; // taken down: another project was shown
+      if (!ok) { setNotices((p) => [...p, notice("{fileName}: not imported: the layer “{name}” is already there.", { fileName: file.name, name: own.name })]); return false; }
+    }
+    undoCheckpoint?.();
+    await commitImportData({ target: "custom", fileName: file.name, headers, allRows: own.rows, mapping: own.mapping, customFields: own.customFields, customName: own.name, layerSettings: own.settings, replaceId: there?.id, unseen: true });
+    return true;
+  };
   const openImportModal = (file, forceTarget, chosenLayer = null) => {
     if (chosenLayer || !/\.zip$/i.test(file?.name || "")) { openOneFile(file, forceTarget, chosenLayer); return; }
     const here = startBatch(); // #5755 — a .zip of CSV tables holds several: they go the way files dropped together do
@@ -262,6 +279,8 @@ export function makeImportPipeline(ctx, h) {
       if (err || !data || !data.length) { setNotices((p) => [...p, unreadNotice(file, err)]); return; }
       if (isMapGeometry(meta) && forceTarget !== "custom") { sendToMapLayers(file, meta.vector); return; } // #609
       const headers = meta?.headers || Object.keys(data[0]);
+      const own = !forceTarget || forceTarget === "custom" ? ownLayerPlan(file, headers, data) : null; // #5765
+      if (own) { importOwnLayer(file, headers, own); return; }
       if (!forceTarget && looksLikeMineralLog(headers, data)) { requestModuleAction("mineral-log-open", { file }); return; } // #5677 — a core scanner's mineral table: its own dialog
       if (!forceTarget && (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data))) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); handOverAssays(); // #1350; #2016
@@ -636,6 +655,7 @@ export function makeImportPipeline(ctx, h) {
         if (!visible) sampleLithOnly.hideCustom(layer.id); // the view's sync hides it only if it was added: a key written here stayed in the project for a layer that wasn't
         return;
       }
+      if (data.replaceId) { setCustomLayers((p) => p.map((l) => (l.id === data.replaceId ? Object.defineProperty(layerWith(l, data.layerSettings || {}), "rows", { ...Object.getOwnPropertyDescriptor(fresh, "rows"), enumerable: true, configurable: true }) : l))); return; } // #5765
       setCustomLayers((p) => [...p, added]); // its 3D group is made by the view's sync (#5718)
       setCustomVisible((p) => ({ ...p, [layer.id]: visible }));
       if (feetLooked) return;
@@ -1094,7 +1114,7 @@ export function makeImportPipeline(ctx, h) {
       } else {
       // TASKS.csv #2317 — depth picks by code (regolith events): the layer says what the known codes stand for, and the notice where they go
       const evNotes = mapping.depth && !mapping.from && !mapping.to ? eventNotes(rows) : null;
-      { const show = sampleLithOnly.shows("custom"); putCustomLayer({ id: `custom_${Date.now()}`, name: layerName, rows, ...(evNotes ? { notes: evNotes } : {}) }, rows, "", show); } // #4039
+      { const show = sampleLithOnly.shows("custom"); putCustomLayer({ id: data.replaceId || newLayerId(), name: layerName, rows, ...(evNotes ? { notes: evNotes } : {}), ...(data.layerSettings || {}) /* #5765 */ }, rows, "", show); } // #4039
       setNotices((p) => [...p, evNotes
         ? notice("Added \"{fileName}\" as a layer of depth picks ({rows} rows, {codes}): drawn on the traces, and offered as picks in the Explicit surface tool (one per hole) for a surface such as the base of oxidation.", { fileName, rows: rows.length, codes: [...new Set(rows.map((r) => String(r.value ?? "").trim()).filter(Boolean))].slice(0, 8).join(", ") })
         : appendNotice(notice("Added \"{name}\" as a custom layer ({rows} rows).", { name: layerName, rows: rows.length }), skippedRowsText(cDropped, allRows.length) + customOverlapText(rows) + leftOutText(data, allRows))]); // #2338; overlaps: #3211; the columns left out, named: #4163
@@ -1412,6 +1432,8 @@ export function makeImportPipeline(ctx, h) {
       if (isMapGeometry(meta) && queue.as !== "custom") { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then((ok) => { if (ok !== false) queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
       const headers = meta?.headers || Object.keys(data[0]);
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
+      const own = !queue.as || queue.as === "custom" ? ownLayerPlan(file, headers, data) : null; // #5765
+      if (own) { importOwnLayer(file, headers, own).then((done) => { if (queue.gone?.()) { if (importQueueRef.current === queue) dropQueue(); return; } logQueue(fileShown(file), done ? "imported" : "cancelled"); if (done) queue.gone?.took?.(); processImportQueue(); }); return; }
       if (!queue.as && looksLikeMineralLog(headers, data)) { logQueue(fileShown(file), "asked"); requestModuleAction("mineral-log-open", { file }); processImportQueue(); return; } // #5677
       if (!queue.as && (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data))) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); // #1350 — to the Geochem import when the queue is done; #2016
@@ -1531,7 +1553,7 @@ export function makeImportPipeline(ctx, h) {
   const handleDrop = async (e, as) => { // as: #5759, that button's layer
     e.preventDefault(); setDragOver(false);
     const gone = startBatch(); // TASKS.csv #5436 — asked before each next file of this drop
-    const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
+    const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$|^provenance\.txt$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
     if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);
     const grouped = groupShapefileParts(zips ? zips.files : dropped); // #600: loose .shp + .dbf/.prj
     gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || DROP_TABLE.test(f.name) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436

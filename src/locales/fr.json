@@ -17684,5 +17684,7 @@
   "Cut-off to add": "Teneur de coupure à ajouter",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Avec un seul élément affiché, les fortes teneurs sont dessinées plus larges que les tubes de lithologie. Pas en dessin léger.",
   "Wider high grades": "Fortes teneurs plus larges",
-  "width = grade": "la largeur indique la teneur"
+  "width = grade": "la largeur indique la teneur",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "Une couche personnalisée nommée {name} existe déjà.\n\nOK : remplacer ses lignes par celles de ce fichier.\nAnnuler : la laisser telle quelle ; ce fichier n'est pas importé.",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName} : non importé : la couche « {name} » existe déjà."
 }

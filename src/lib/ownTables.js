@@ -1,0 +1,34 @@
+// TASKS.csv #5765 — the custom layers of the app's own "all drillhole tables" export come back as custom layers. A file is ours by its name (custom_*.csv)
+// and its columns (hole_id, value, and from / to or depth). provenance.txt beside it names the layer (v0.2.43 exports too) and, in newer ones, holds its settings.
+import { isNumericLayer } from "./domainLayers.js";
+
+const SETTINGS = ["unit", "notes", "binM", "validRange", "despikeM", "defaultRampScale"];
+const MARK = "GeoStrix layer ";
+export const PROVENANCE_HEAD = /^\uFEFF?GeoStrix drillhole tables/;
+
+// the line the export writes for one custom layer's file
+export const settingsLine = (fileName, layer) => `${MARK}${fileName}: ${JSON.stringify(Object.fromEntries(["name", ...SETTINGS].filter((k) => layer[k] !== undefined).map((k) => [k, layer[k]])))}`;
+
+// what provenance.txt says of one file -> { name?, ...settings }
+function said(text, fileName) {
+  const lines = String(text || "").split(/\r?\n/);
+  const line = lines.find((l) => l.startsWith(`${MARK}${fileName}: `));
+  if (line) { try { const o = JSON.parse(line.slice(MARK.length + fileName.length + 2)); return Object.fromEntries(["name", ...SETTINGS].filter((k) => o[k] !== undefined).map((k) => [k, o[k]])); } catch { /* edited by hand: the note line still names it */ } }
+  const note = lines.find((l) => l.startsWith(`${fileName}: custom layer `));
+  return note ? { name: note.slice(fileName.length + ": custom layer ".length).trim() } : {};
+}
+
+// a number written as the export writes numbers: '001' and '1.50' stay text
+const plainNumber = (v) => typeof v === "number" || (typeof v === "string" && v !== "" && String(Number(v)) === v);
+
+// -> { name, settings, mapping, rows, customFields } for one of our custom layer files, or null
+export function ownLayerPlan(file, headers, data) {
+  const fileName = file?.name || "", has = (k) => headers.includes(k);
+  if (!/^custom_.*\.csv$/i.test(fileName) || !has("hole_id") || !has("value") || !(has("depth") || (has("from") && has("to")))) return null;
+  const { name, ...settings } = said(file.gsProvenance, fileName);
+  const mapping = { hole_id: "hole_id", value: "value", from: has("from") ? "from" : "", to: has("to") ? "to" : "", depth: has("depth") ? "depth" : "" };
+  const customFields = headers.filter((h) => !["hole_id", "from", "to", "depth", "value"].includes(h)).map((h) => ({ column: h, name: h, type: data.every((r) => r[h] === "" || r[h] == null || plainNumber(r[h])) ? "number" : undefined }));
+  const numeric = isNumericLayer(data);
+  const rows = numeric ? data.map((r) => (plainNumber(r.value) ? { ...r, value: Number(r.value) } : r)) : data;
+  return { name: name || fileName.replace(/^custom_|\.csv$/gi, "").replace(/_+/g, " ").trim() || fileName, settings, mapping, rows, customFields };
+}

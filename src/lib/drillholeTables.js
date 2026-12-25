@@ -8,6 +8,7 @@
 //   "azimuth" with the stamp saying grid; structure dip directions are grid too.
 // - every custom field (#208) is kept; internal "_" fields are not written.
 // - each file starts with a "#" stamp (skipped by the importer, #720) naming the CRS and the conventions.
+import { settingsLine } from "./ownTables.js"; // TASKS.csv #5765
 import { DIP_MARK_COL, DIP_MARK } from "./dipSign.js"; // TASKS.csv #5739
 import { toExportCsv } from "./tabular.js";
 import { collarAttrPairs, collarAttrNames, collarsWithFirstStation, attFromText } from "./collarAttrExport.js"; // TASKS.csv #3613; #3623 — the attitude from the first survey station
@@ -125,13 +126,14 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
     if (!Array.isArray(rows) || !rows.length || key === "geophys_pts") continue;
     add(layerTableFileName(key), toExportCsv(layerTableRows(key, rows)), LAYER_META[key]?.label || key);
   }
-  const taken = new Set(files.map((f) => f.name));
+  const taken = new Set(files.map((f) => f.name)), settings = []; // settings: #5765, read back by the import
   (customLayers || []).forEach((l, i) => {
     if (!l?.rows?.length) return;
     let name = customLayerFileName(l.name, i);
     for (let k = 2; taken.has(name); k++) name = customLayerFileName(`${l.name}_${k}`, i);
     taken.add(name);
     add(name, toExportCsv(layerTableRows("custom", l.rows)), `custom layer ${l.name || i + 1}`);
+    settings.push(settingsLine(name, l));
   });
   if ((assays || []).length && (assayElements || []).length) {
     add("assays.csv", toExportCsv(assayTableRows(assays, assayElements)), "one column per element, named with its unit (_pct = %); a '<' or '>' result keeps its qualifier in front of the value; a '<' value is the detection limit (the import reads it at half)");
@@ -144,6 +146,7 @@ export function drillholeTableFiles({ collars = [], survey = [], layers = {}, cu
       "Depths, lengths and elevations: metres. x and y: the project CRS's own units.", // #5537
       "Dip: negative = down (import with the default \"Negative = down\"). Azimuths and dip directions: project-grid bearings (import as grid north).",
       "", ...notes,
+      ...(settings.length ? ["", ...settings] : []),
     ].filter((l) => l !== null);
     files.push({ name: "provenance.txt", text: `${lines.join("\r\n")}\r\n` });
   }

@@ -17684,5 +17684,7 @@
   "Cut-off to add": "حد القطع المراد إضافته",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "عند إظهار عنصر واحد، تُرسم العيارات العالية أعرض من أنابيب أنواع الصخور. ليس في الرسم الخفيف.",
   "Wider high grades": "تعريض العيارات العالية",
-  "width = grade": "العرض يدل على العيار"
+  "width = grade": "العرض يدل على العيار",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "توجد بالفعل طبقة مخصصة باسم {name}.\n\nموافق: استبدال صفوفها بصفوف هذا الملف.\nإلغاء: إبقاؤها كما هي؛ لن يُستورد هذا الملف.",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName}: لم يُستورد: الطبقة “{name}” موجودة بالفعل."
 }

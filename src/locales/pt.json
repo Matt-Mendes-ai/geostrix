@@ -17684,5 +17684,7 @@
   "Cut-off to add": "Teor de corte a adicionar",
   "With one element shown, higher grades are drawn wider than rock-type tubes. Not in light drawing.": "Com um só elemento visível, os teores altos são desenhados mais largos que os tubos de tipo de rocha. Não no desenho leve.",
   "Wider high grades": "Teores altos mais largos",
-  "width = grade": "a largura indica o teor"
+  "width = grade": "a largura indica o teor",
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "Já existe uma camada personalizada chamada {name}.\n\nOK: substituir as linhas dela pelas deste arquivo.\nCancelar: mantê-la como está; este arquivo não é importado.",
+  "{fileName}: not imported: the layer “{name}” is already there.": "{fileName}: não importado: a camada “{name}” já existe."
 }
