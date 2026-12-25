@@ -6,7 +6,7 @@
 // passes what it holds and adds the pages.
 import { pagePx } from "./pageFormats.js";
 import { starterLayout } from "./layoutCredits.js";
-import { fitDrillPlan } from "./drillPlan.js";
+import { fitDrillPlan, nameWidth } from "./drillPlan.js";
 import { legendBoxSize, legendRowH, legendBoxFit, legendLabelW } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture, sectionLookText } from "./layoutLinks.js";
@@ -14,7 +14,7 @@ import { sheetFlip, flipSectionSheet, sheetSectionFit, sheetSectionKey, sheetCol
 import { sectionAzimuth, compassName } from "./sectionReport.js";
 import { mapUnitMetres } from "./metreUnits.js";
 import { M_PER_PAGE_PX } from "./captureScale.js"; // TASKS.csv #4612
-import { sheetFrameRects, sheetBoxElements } from "./sheetFrame.js"; // TASKS.csv #5705
+import { sheetFrameRects, sheetBoxElements, FRAME_SIDE_TEXT } from "./sheetFrame.js"; // TASKS.csv #5705
 import { isTailRow } from "./collarTable.js"; // 'Continued on the next page' / '… and n more' (moved there by #4302)
 
 export const SHEET_KINDS = ["plan", "section", "log", "intercepts"];
@@ -97,9 +97,9 @@ const furniture = (frame) => [{ id: "north", type: "north", x: frame.s.north.x, 
 
 // Plan map: every hole (collars, planned holes as collars) on a drill plan at the largest round scale that holds them, its key as the legend,
 // the north arrow and a scale bar tied to it. -> { elements } | null (no hole to show)
-export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null, framed = 0, results = null, logo = null }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
+export function planSheet({ format = null, credit = "", collars, traces = null, legendItems: key = [], presets, stamp = 0, onlyChecked = false, layers = null, framed = 0, results = null, logo = null, projectName = null }) { // layers (#5247): { mapIds, boundaryIds }, the map layers and boundaries the key lists and the plan draws
   const legendItems = key.length ? key : PLAIN_PLAN_KEY; // a plan whose holes are not coloured by anything has no key of its own: the sheet still says what the symbols are
-  if (framed === 2) return framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo }); // #5705
+  if (framed === 2) return framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo, projectName }); // #5705
   const title = "{project}: drill plan", legendW = legendItems.length ? planKeyW(legendItems, pagePx(format).w) : 0, frame = frameOf(format, legendW, credit, title); // #5300 — the key at most its share
   const fit = fitDrillPlan(collars, frame.w, frame.h, presets, traces);
   if (!fit) return null;
@@ -110,11 +110,11 @@ export function planSheet({ format = null, credit = "", collars, traces = null, 
 
 // TASKS.csv #5705 — the plan map in the shared frame (lib/sheetFrame.js): the plan fills the drawing's room, its key and furniture stand in the box
 const planSettings = (onlyChecked, layers, results) => ({ ...(results ? { results } : {}), ...(onlyChecked ? { onlyChecked: true } : {}), ...(layers && (layers.mapIds?.length || layers.boundaryIds?.length) ? { layers } : {}) });
-function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo }) {
+function framedPlan({ format, credit, collars, traces, legendItems, presets, stamp, onlyChecked, layers, results, logo, projectName }) {
   const { drawing } = sheetFrameRects(format), fit = fitDrillPlan(collars, drawing.w, drawing.h, presets, traces);
   if (!fit) return null;
   const plan = { id: `drillplan_${stamp}`, type: "drillplan", x: drawing.x, y: drawing.y, w: Math.round(drawing.w), h: Math.round(drawing.h), labels: "all", framed: 2, fontPt: 7, frameWidth: 1, scale: fit.scale, centre: fit.centre, ...planSettings(onlyChecked, layers, results) };
-  const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", notes: true, logo, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
+  const [box, ...items] = sheetBoxElements({ format, credit, stamp, figure: "Drill plan {scale}", project: projectName, notes: true, logo, key: legendItems, keyHeight: 40 + 8 + legendItems.reduce((n, it) => n + legendRowH(it), 0) });
   return { elements: tieStarterFurniture([box, plan, ...items], plan) };
 }
 
@@ -126,9 +126,9 @@ function framedPlan({ format, credit, collars, traces, legendItems, presets, sta
 // (its 'Looking ...' is the label in the north arrow's place).
 export const SHEET_KEY_MAX = 260; // #4281 — page px
 export const sheetSectionTitle = (label) => String(label || "cross-section").replace(/\s*·\s*Looking [^·]*$/, "");
-export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0, framed = 0, logo = null }) {
+export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0, framed = 0, logo = null, projectName = null }) {
   if (!isSectionImage(source)) return null;
-  if (framed === 2) return framedSection({ format, credit, source, presets, stamp, logo }); // #5705
+  if (framed === 2) return framedSection({ format, credit, source, presets, stamp, logo, projectName }); // #5705
   const title = `{project}: ${sheetSectionTitle(source.label)}`, items = source.legendItems || [], box = items.length ? legendBoxSize(items) : null;
   // a key beside the picture is at most KEY_MAX wide: a long group heading (a layer's file name) wraps in its box instead of taking the picture's room;
   // the box is as tall as the wrapped heading lines need
@@ -159,22 +159,25 @@ export const SHEET_WIDEN_MIN = 0.05; // #4612 — under 5 % of the frame spare, 
 // TASKS.csv #5705 — the cross-section in the shared frame: the picture in the drawing's room at the largest round scale, the title, scale bar,
 // look direction, vertical exaggeration and rock key in the box. A picture narrower than the room is asked for again, wider (#4612).
 const FRAME_IN = 6; // the picture inside the drawing's frame
-function framedSection({ format, credit, source, presets, stamp, logo }) {
+function framedSection({ format, credit, source, presets, stamp, logo, projectName }) {
   const { drawing } = sheetFrameRects(format), room = { w: drawing.w - 2 * FRAME_IN, h: drawing.h - 2 * FRAME_IN };
   const drawn = sectionFigure(source, room.w, room.h, presets);
-  if (drawn) return sheetAround({ format, credit, stamp, logo, drawing, widen: null, pic: { ...drawn, id: `image_${stamp}`, x: drawing.x + FRAME_IN, y: drawing.y + FRAME_IN, boundTo: undefined, sheetCopy: true, framed: 2 } });
+  if (drawn) return sheetAround({ format, credit, stamp, logo, projectName, drawing, widen: null, pic: { ...drawn, id: `image_${stamp}`, x: drawing.x + FRAME_IN, y: drawing.y + FRAME_IN, boundTo: undefined, sheetCopy: true, framed: 2 } });
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
   const fit = roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, room.w, room.h);
   const w = fit ? fit.w : Math.min(room.w, room.h * aspect), h = fit ? fit.h : w / aspect;
   const widen = fit && source.sectionTabId /* no window to ask: the picture stays centred */ && room.w - fit.w > SHEET_WIDEN_MIN * room.w ? { worldWidthM: room.w * fit.n * M_PER_PAGE_PX, w: room.w, n: fit.n } : null;
   // framed: its scale bar and key have their own place in the box and do not follow its edges (lib/layoutPlace.js followResize)
   const pic = { ...source, id: `image_${stamp}`, x: Math.round(widen ? drawing.x + FRAME_IN : drawing.x + (drawing.w - w) / 2), y: Math.round(drawing.y + (drawing.h - h) / 2), w, h, aspect, boundTo: undefined, sheetCopy: true, framed: 2, ...(fit ? { autoFit: { w, maxW: room.w, maxH: room.h } } : {}) };
-  return sheetAround({ format, credit, stamp, logo, drawing, widen, pic });
+  return sheetAround({ format, credit, stamp, logo, projectName, drawing, widen, pic });
 }
 // the box, the ruled drawing and the picture as one sheet
-function sheetAround({ format, credit, stamp, logo, drawing, widen, pic }) {
+function sheetAround({ format, credit, stamp, logo, projectName, drawing, widen, pic }) {
   const items = pic.legendItems || [];
-  const [box, ...rest] = sheetBoxElements({ format, credit, stamp, logo, figure: sheetSectionName(pic.label), north: false, look: Number.isFinite(pic.sectionAzimuth) ? "{sectionfacts}" : null, lookLines: sectionFactsText([pic]).split("\n").length, key: items, keyHeight: 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0) });
+  // the look stands over the key, the rest of the drawing's notes at the foot (in a portrait strip, under the look)
+  const [lookLine, ...noteLines] = sectionFactsText([pic]).split("\n"), looks = Number.isFinite(pic.sectionAzimuth);
+  const tall = (lines, size) => lines.reduce((n, l) => n + Math.max(1, Math.ceil(nameWidth(l, size) / FRAME_SIDE_TEXT)), 0);
+  const [box, ...rest] = sheetBoxElements({ format, credit, stamp, logo, project: projectName, figure: sheetSectionName(pic.label), north: false, look: looks ? "{sectionlook}" : null, lookLines: tall([lookLine], 12), more: looks ? "{sectionnotes}" : null, moreLines: tall(noteLines, 11), key: items, keyHeight: 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0) });
   const ruled = { id: `sheetframe_${stamp}`, type: "rect", x: drawing.x, y: drawing.y, w: drawing.w, h: drawing.h, stroke: box.stroke, strokeWidth: 1, fill: "#ffffff", fillOpacity: 0 };
   return { elements: tieStarterFurniture([ruled, pic, box, ...rest], pic), widen };
 }
@@ -249,13 +252,13 @@ const BOX_KEYS = ["x", "y", "w", "h"];
 const sameBox = (el, was) => BOX_KEYS.every((k) => was[k] == null || Math.abs((Number(el[k]) || 0) - Number(was[k])) <= 1);
 const sameFit = (el, was) => Number(el.scale) === Number(was.scale) && Math.abs((el.centre?.x ?? 0) - (was.centre?.x ?? 0)) < 0.5 && Math.abs((el.centre?.y ?? 0) - (was.centre?.y ?? 0)) < 0.5;
 // the sheet's elements for `format`, from the page's own elements (a picture or table copy is its own source) -> [element] | null (the source is gone)
-export function sheetLayout(sheet, { format, credit = "", elements = [], collars = [], traces = null, presets = [] }) {
+export function sheetLayout(sheet, { format, credit = "", elements = [], collars = [], traces = null, presets = [], projectName = null }) {
   const stamp = sheet?.stamp, by = (id) => (elements || []).find((e) => e?.id === id), logo = by(`sheetlogo_${stamp}`)?.src || null; // #5705: its place shapes the box
   if (sheet?.kind === "plan") {
     const plan = by(`drillplan_${stamp}`);
-    return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame, logo })?.elements || null : null;
+    return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame, logo, projectName })?.elements || null : null;
   }
-  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo })?.elements || null : null; }
+  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo, projectName })?.elements || null : null; }
   if (sheet?.kind === "log") { const src = by(`image_${stamp}`); return src ? logSheet({ format, credit, source: src, stamp, end: sheet.end ?? null })?.elements || null : null; }
   if (sheet?.kind === "intercepts") { const src = by(`table_${stamp}`); return src ? interceptsSheet({ format, credit, source: src, stamp })?.elements || null : null; }
   return null;

@@ -25,11 +25,12 @@ for (const format of [A4, A3P]) test(`#5705 the section fills the drawing and it
   assert.equal(by("north"), undefined, "no north arrow on a section");
   assert.equal(by("title").text, "{project}");
   assert.equal(by("sheetname_7").text, "Cross-section at H-1");
-  assert.equal(by("sheetlook_7").text, "{sectionfacts}");
+  assert.equal(by("sheetlook_7").text, "{sectionlook}");
+  assert.equal(by("sheetmore_7").text, "{sectionnotes}");
   assert.equal(by("scale").boundTo, "image_7", "the bar follows the picture's scale");
   assert.deepEqual(by("legend_7").items, KEY, "the rock key is in the box");
   assert.ok(by("sheetlook_7").y >= by("scale").y + 40, "the look under the bar");
-  assert.ok(box.w > box.h ? by("legend_7").x >= by("sheetlook_7").x + 100 : by("legend_7").y >= by("sheetlook_7").y + 34, "the key in its own column of a strip, else under");
+  assert.ok(box.w > box.h ? by("legend_7").x >= by("sheetlook_7").x + 100 : by("legend_7").y >= by("sheetlook_7").y + 26 /* one line of look, or two */, "the key in its own column of a strip, else under");
 });
 
 test("#5705 the box says which way the section is seen and how much it is stretched, from the picture itself", () => {
@@ -41,7 +42,7 @@ test("#5705 the box says which way the section is seen and how much it is stretc
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
   assert.match(m, /const PLACEHOLDER = [^\n]*\|sectionfacts/);
   assert.match(m, /sectionfacts: sectionFactsText\(els\)/);
-  assert.match(m, /res = sectionSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.section, presets: SCALE_PRESETS, stamp, framed: 2, logo \}\)/);
+  assert.match(m, /res = sectionSheet\(\{ format: fmt, credit: credits, source: sheetSrc\.section, presets: SCALE_PRESETS, stamp, framed: 2, logo, projectName: projectTitleOf\(project\) \}\)/);
 });
 
 test("#5705 a wide picture drawn again to fill the frame leaves the box's items where they are", () => {

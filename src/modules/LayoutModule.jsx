@@ -392,7 +392,7 @@ export default function LayoutModule() {
     setLayoutPageFormat(activeLayoutPageId, f);
     // TASKS.csv #4305 — a one-click sheet lays its own elements out again for the new paper (lib/layoutSheets.js refitSheet); the plan needs the holes it was fitted to
     const sheet = activePage?.sheet || null;
-    const sheetCtx = sheet?.kind === "plan" ? { collars: [...checkedOnly(collars, holeVisibilityNow()), ...plannedAsCollars(plannedHoles)], traces: planTraces(collars, survey, project?.desurveyMethod), presets: SCALE_PRESETS } : { presets: SCALE_PRESETS };
+    const sheetName = projectTitleOf(project), sheetCtx = sheet?.kind === "plan" ? { projectName: sheetName, collars: [...checkedOnly(collars, holeVisibilityNow()), ...plannedAsCollars(plannedHoles)], traces: planTraces(collars, survey, project?.desurveyMethod), presets: SCALE_PRESETS } : { projectName: sheetName, presets: SCALE_PRESETS };
     const sr = sheet ? refitSheet(elements, sheet, oldFormat, f, { credit, ...sheetCtx }) : { refitted: 0 };
     setElements((prev) => { const t = refitStockTemplate(prev || [], f), s = sheet ? refitSheet(t.refitted ? t.elements : prev || [], sheet, oldFormat, f, { credit, ...sheetCtx }) : null, base = s?.refitted ? s.elements : t.refitted ? t.elements : prev || []; const out = refitStarterOf(base, oldFormat, f, credit); return out === (prev || []) ? prev : out; }); // #3702 — functional, on the elements as they are
     setFormatNote(r.refitted || sr.refitted ? tr("Refitted to the new paper.") : "");
@@ -1020,7 +1020,7 @@ export default function LayoutModule() {
     const logo = [elements, ...layoutPages.map((p) => p.elements || [])].flat().find((e) => e.type === "logo" && e.src)?.src || null; // #5705: one the user has set
     if (kind === "plan") {
       const vis = holeVisibilityNow(), onlyChecked = hiddenIn(collars, vis) > 0, traces = planTraces(collars, survey, project?.desurveyMethod);
-      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */, results: planResultsChoice(viewerUiState), logo };
+      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */, results: planResultsChoice(viewerUiState), logo, projectName: projectTitleOf(project) };
       const first = planSheet(args), plan = first?.elements.find((e) => e.type === "drillplan");
       // #5705 — the key needs no names placed: without them the plan is drawn once, on the page
       const drawing = plan ? drillPlanDrawing({ ...plan, labels: "none" }, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits, sectionSource) : null;
@@ -1044,7 +1044,7 @@ export default function LayoutModule() {
       }
       name = tr("Plan map");
     }
-    if (kind === "section") { res = sectionSheet({ format: fmt, credit: credits, source: sheetSrc.section, presets: SCALE_PRESETS, stamp, framed: 2, logo }); name = tr("Cross-section"); }
+    if (kind === "section") { res = sectionSheet({ format: fmt, credit: credits, source: sheetSrc.section, presets: SCALE_PRESETS, stamp, framed: 2, logo, projectName: projectTitleOf(project) }); name = tr("Cross-section"); }
     if (kind === "log") { res = logSheet({ format: { ...pageFormatOf(activePage), orientation: "portrait" }, credit: credits, source: sheetSrc.log, stamp, end: sheetSrc.logEnd /* #4268 — the first page and what it leaves out */ }); name = tr("Hole log"); if (res) res.format = { ...pageFormatOf(activePage), orientation: "portrait" }; }
     if (kind === "intercepts") { res = interceptsSheet({ format: fmt, credit: credits, source: sheetSrc.intercepts, stamp, more: sheetSrc.interceptsMore /* #4268 */, moreText: (n) => tr("… and {n} more intercept(s), not shown on this sheet", { n }) }); name = tr("Intercepts table"); }
     if (!res) { setExportNote({ text: tr("Nothing to lay out for this sheet yet."), error: true }); return { ok: false, error: SHEET_NEEDS[kind] || "Nothing to lay out for this sheet yet." }; }
@@ -2940,7 +2940,7 @@ function Handles({ which, onStart, at = {} }) {
 
 
 // TASKS.csv #909 — the dynamic-text context of a page, and the fill
-const PLACEHOLDER = /\{(project|date|page|pages|pagename|scale|crs|credits|north|convergence|plannotes|sectionfacts|sheetdate)\}/g; // plannotes: #5705, a framed plan's notes // credits: TASKS.csv #949; north / convergence: #2712
+const PLACEHOLDER = /\{(project|date|page|pages|pagename|scale|crs|credits|north|convergence|plannotes|sectionfacts|sectionlook|sectionnotes|sheetdate)\}/g; // plannotes: #5705, a framed plan's notes; section…: a framed section's // credits: TASKS.csv #949; north / convergence: #2712
 // TASKS.csv #947 — a map frame with a UTM grid never said which datum and zone: {crs} and the grid's caption print it
 // TASKS.csv #2300 (review #2174) — with the CRS not set, project.epsg is a placeholder (BC UTM 9N): the title block and grid caption named it on a
 // WA mine grid. Only a chosen CRS is named.
@@ -2957,7 +2957,7 @@ function textContextFor(els, project, page, index, count, collars = null, credit
   const today = new Date(), p2 = (v) => String(v).padStart(2, "0"); // #1489 — ISO: '11/2/2026' read as 11 February to many readers
   // gridCaption (#2301): what a drill plan's grid numbers are
   const gridCaption = project?.crsSet === false ? (project?.localGrid?.name ? `local grid: ${project.localGrid.name}` : "local mine grid, no CRS") : project?.epsg ? crsText(project.epsg) /* #2611 — the CRS by name, as a viewport grid says it */ : "";
-  return { gridCaption, project: projectTitleOf(project), date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`, sheetdate: sheetDate(today), /* #5705 */ page: String(index + 1), pages: String(count), pagename: page?.name || "", scale: pageScaleText(els), crs: crsText(project?.epsg, project?.crsSet, project?.crsSet === false ? project?.localGrid?.name || collarGridName(collars) : null /* #2306 */), credits, north: northName(project) ? tr(northName(project)) : "", convergence: formatConvergence(pageConvergence(els, project, collars)) /* #2712 */, sectionfacts: sectionFactsText(els) /* #5705 */, collars, els, pageH: pagePx(pageFormatOf(page)).h, pageW: pagePx(pageFormatOf(page)).w /* #2134 */ }; // collars: the #911 table; els: the #912 overview; pageH: #1480
+  return { gridCaption, project: projectTitleOf(project), date: `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`, sheetdate: sheetDate(today), /* #5705 */ page: String(index + 1), pages: String(count), pagename: page?.name || "", scale: pageScaleText(els), crs: crsText(project?.epsg, project?.crsSet, project?.crsSet === false ? project?.localGrid?.name || collarGridName(collars) : null /* #2306 */), credits, north: northName(project) ? tr(northName(project)) : "", convergence: formatConvergence(pageConvergence(els, project, collars)) /* #2712 */, sectionfacts: sectionFactsText(els) /* #5705 */, sectionlook: sectionFactsText(els).split("\n")[0], sectionnotes: sectionFactsText(els).split("\n").slice(1).join("\n"), collars, els, pageH: pagePx(pageFormatOf(page)).h, pageW: pagePx(pageFormatOf(page)).w /* #2134 */ }; // collars: the #911 table; els: the #912 overview; pageH: #1480
 }
 const fillText = (text, ctx) => fillPlaceholders(text, ctx, PLACEHOLDER); // #2139 — an empty fill takes its separator with it
 

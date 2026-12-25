@@ -155,7 +155,7 @@ export function assayLegendGroups({ assays, assayElements, assayVisible, assayDi
       : [[`${sym} (size = grade)`, assayColorFor(0, assayHueIndex(sym, assayElements), style)]]; // #3056; #3879 — the element's own hue, not its place among those shown — not "sphere": assays can be drawn along the hole (#2932)
     if (style?.minCutoff != null && Number.isFinite(style.minCutoff)) items.push([`below ${fmt(style.minCutoff)} ${unit} hidden`, "transparent"]);
     const wide = widthNote && style?.wide && assayDisplayElements.length === 1 && !isLight();
-    return { key: `assay_${sym}`, label: `${sym} (${unit})${wide ? ` · ${tr("width = grade")}` : ""}`, items, grade: !!style?.breaks?.length, alwaysHead: true }; // grade: #1534 — classes low to high; alwaysHead: #2370, a one-element key named
+    return { key: `assay_${sym}`, label: `${sym} (${unit})${wide ? ` · ${tr("width = grade")}` : ""}`, items, grade: !!style?.breaks?.length, alwaysHead: true, ...(asStored && style?.breaks?.length ? { limits: style.breaks.map((b) => b.max) } : {}) }; // grade: #1534 — classes low to high; alwaysHead: #2370, a one-element key named
   });
   // TASKS.csv #3588 (2) (Fireweed rehearsal) — a blank interval and an unsampled hole are a bare grey trace and nothing said so. Its own group (one swatch), after the
   // elements' and never one of their classes, so the class logic (#1534 / #3306: grade groups read low to high and are cut to their ends) is untouched.

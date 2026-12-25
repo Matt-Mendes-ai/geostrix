@@ -160,7 +160,7 @@ test("a new sheet draws the section itself: the frame's size, a round scale, tur
   const n = pic.worldWidthAtCaptureM / (pic.w * M_PER_PAGE_PX);
   assert.ok(Math.abs(n - Math.round(n)) < 1e-6 && PRESETS.includes(Math.round(n)));
   assert.deepEqual(key.items.map((k) => k[0]), pic.legendItems.map((k) => k[0]));
-  assert.ok(key.items.some((k) => k[0] === "Assumed path"));
+  assert.ok(!key.items.some((k) => k[0] === "Assumed path"), "said in words, below");
   assert.equal(sectionFactsText(elements), "Looking N (0°)\nno vertical exaggeration\nholes within ±25 m\n1 hole(s) with an assumed path");
   const texts = elements.filter((e) => e.type === "text").map((e) => e.text).join("\n");
   assert.match(texts, /Cross-section at Z-1/); assert.doesNotMatch(texts, /Section through/);
