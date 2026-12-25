@@ -36,3 +36,11 @@ test("a new shell is pale neutral while at most one element is shown, and only o
   assert.equal(newShellColour([], nextShellColour), nextShellColour([]));
   assert.equal(rampColour(0, 5), GRADE_RAMP[0]);
 });
+
+test("the ramp darkens steadily with the grade, for any number of classes", async () => {
+  const { labLightness } = await import("../src/lib/colorRamp.js");
+  for (let n = 2; n <= 8; n++) {
+    const L = Array.from({ length: n }, (_, i) => labLightness(rampColour(i, n)));
+    L.forEach((l, i) => assert.ok(!i || l < L[i - 1] - 3, `${n} classes: ${L.map(Math.round)}`));
+  }
+});

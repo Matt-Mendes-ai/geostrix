@@ -4,7 +4,7 @@
 // two "#rrggbb" colours, t of the way from the first to the second
 const mixHex = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
 
-export const GRADE_RAMP = ["#9fb8c4", "#3d9c93", "#d9b23f", "#d8662f", "#9c1f52"];
+export const GRADE_RAMP = ["#bccbea", "#50b89a", "#a87a08", "#a12f37", "#421262"]; // darkens steadily (L 81, 68, 54, 38, 18): read by lightness alone too
 export const NEUTRAL_SHELL = 0xc7cbd0;
 
 // the ramp colour of class i of n
