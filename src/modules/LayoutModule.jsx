@@ -2705,6 +2705,14 @@ function SectionScaleControls({ sel, pageW, pageH, updateSelected, onResize = nu
               </select>
             </label>
           )}
+          {sel.sheetData.results?.rows.length > 0 && ( // TASKS.csv #5790
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", marginBottom: 6 }}>{tr("Results")}
+              <select value={sel.figureOpts.results || "boxes"} onChange={(e) => onFigure({ results: e.target.value })} style={{ ...inp, flex: 1, marginTop: 0, marginBottom: 0, padding: "4px 6px", fontSize: "var(--font-size-sm)" }}>
+                <option value="boxes">{tr("Call-outs")}</option>
+                <option value="table">{tr("Table")}</option>
+              </select>
+            </label>
+          )}
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => onFigure({ flip: !sel.figureOpts.flip })}>{tr("Look the other way")}</button>
         </>
       )}

@@ -9,6 +9,6 @@ export default function SectionFigure({ el, onMoveLabel = null }) {
   const shown = useMemo(() => (opts.flip ? flipSectionSheet(el.sheetData) : el.sheetData), [el.sheetData, opts.flip]);
   return (
     <SectionReport data={shown} svgRef={null} contacts={shown.contacts} textFont={shown.textFont || "'Exo 2', sans-serif"} labels={{ offsets: opts.offsets || {} }} onMoveLabel={onMoveLabel}
-      sheet={{ w: el.figW, h: el.figH, fit: el.figFit, colour: opts.colour, marks: shown.marks, rocks: shown.rocks, results: shown.results }} />
+      sheet={{ w: el.figW, h: el.figH, fit: el.figFit, colour: opts.colour, marks: shown.marks, rocks: shown.rocks, results: shown.results, table: el.figTable }} />
   );
 }

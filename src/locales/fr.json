@@ -17708,5 +17708,7 @@
   "Local mine grid \"{name}\" (no CRS), moved by its tie": "Grille minière locale « {name} » (sans SCR), placée par son calage",
   "change": "changer",
   "Imported as gravity (Bouguer anomaly), or as its column says.": "Importé comme gravimétrie (anomalie de Bouguer), ou selon sa colonne.",
-  "Look the other way": "Regarder dans l'autre sens"
+  "Look the other way": "Regarder dans l'autre sens",
+  "Results": "Résultats",
+  "Call-outs": "Encadrés"
 }

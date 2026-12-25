@@ -45,7 +45,7 @@ const merged = (rows) => {
 };
 
 // what the sheet draws from, out of the section window's own data: a plain object, saved with the sheet's picture
-export function sectionSheetData(shown, { contacts = [], textFont } = {}) {
+export function sectionSheetData(shown, { contacts = [], textFont, asTable = false } = {}) {
   if (!shown?.section || !shown.holes?.length) return null;
   const data = shown.sheetAssay ? { ...shown, ...shown.sheetAssay, points: [...(shown.points || []), ...(shown.sheetAssay.points || [])] } : shown; // a section that shows no assays still sends them for its sheet
   const results = reportIntercepts(data.points ? sectionAssayRows(data) : [], data.bestRule, data.holes); // the Report look's own rule
@@ -66,7 +66,7 @@ export function sectionSheetData(shown, { contacts = [], textFont } = {}) {
     holes: data.holes.map(({ hole_id, trace, runs, assumed }) => ({ hole_id, trace: trace.map(({ x, y, z, md }) => ({ x, y, z, md })), ...(runs ? { runs } : {}), ...(assumed?.length ? { assumed } : {}) })),
     plannedHoles: (data.plannedHoles || []).map((h) => ({ name: h.name, trace: h.trace.map(({ x, y, z }) => ({ x, y, z })) })),
     elevationProfile: data.elevationProfile || null, elevationProfileWide: data.elevationProfileWide || null,
-    surfaceTraces: data.surfaceTraces || [], contacts, project: { name, epsg, crsSet }, results, marks, rocks,
+    surfaceTraces: data.surfaceTraces || [], contacts, project: { name, epsg, crsSet }, results, marks, rocks, ...(asTable ? { asTable } : {}), // #5790
     classes: present.map((i, k) => [`${items[i][0]} ${group.key.slice("assay_".length)}`, cols[k], ...(i === 0 && items.length > 1 ? [true /* thin */] : [])]), // "1–3 g/t Au"
   };
 }
