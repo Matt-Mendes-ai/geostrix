@@ -80,13 +80,29 @@ test("where the boxes do not all fit, only the weakest go without: never a bette
 });
 
 // TASKS.csv #5702 — grades rounded to three figures got zeros to line up with the others: 10.051 stood as 10.10
-// TASKS.csv #5714 — one number of decimals for the figure, as Best intercepts' grade column has: the largest grade (101.236) shows four figures
 test("a box's grade is the average rounded once, whatever its size", () => {
   const values = [10.051, 101.236, 2.128, 0.9];
   const points = values.flatMap((v, h) => [[0, 5, 0.01], [5, 10, v], [10, 20, 0.01]].map(([from, to, value]) => ({ hole_id: `H${h}`, assay: { sym: "Au", from, to, value, u: "g/t" } })));
   const got = reportIntercepts(points, { sym: "Au", cutoff: 0.5, includeCutoff: "", dilution: 2, minLength: 0 });
   const said = new Map(got.rows.map((r) => [r.hole_id, r.text.match(/@ (\S+)/)[1]]));
-  assert.deepEqual(["H0", "H1", "H2"].map((h) => said.get(h)), ["10.1", "101.2", "2.1"]);
+  assert.deepEqual(["H0", "H1", "H2"].map((h) => said.get(h)), ["10.05", "101.24", "2.13"]);
+});
+
+// TASKS.csv #5714 — one number of decimals a figure: three significant figures of the largest average, never fewer than two of the smallest
+test("decimals follow the largest and the smallest average shown, and 'incl.' runs count", () => {
+  const said = (values, more = {}) => {
+    const points = values.flatMap((v, h) => [[0, 5, v / 1000], [5, 10, v], [10, 20, v / 1000]].map(([from, to, value]) => ({ hole_id: `H${h}`, assay: { sym: "Au", from, to, value, u: "g/t" } })));
+    const got = reportIntercepts(points, { sym: "Au", cutoff: Math.min(...values) / 2, includeCutoff: "", dilution: 2, minLength: 0, ...more });
+    return got.rows.flatMap((r) => [r, ...r.including].map((i) => i.text.match(/@ (\S+)/)[1])).sort((a, b) => Number(a) - Number(b));
+  };
+  assert.deepEqual(said([1.32, 0.34]), ["0.34", "1.32"]);
+  assert.deepEqual(said([20.4, 0.052]), ["0.052", "20.400"]);
+  assert.deepEqual(said([7.2, 1.2]), ["1.20", "7.20"]);
+  assert.deepEqual(said([61.27, 48.3]), ["48.3", "61.3"]);
+  // a run inside a hole's result (30 g/t in 2 and 30 g/t) takes a decimal off nothing: it is the largest shown
+  const points = [[0, 5, 2], [5, 10, 30], [10, 20, 0.01]].map(([from, to, value]) => ({ hole_id: "H", assay: { sym: "Au", from, to, value, u: "g/t" } }));
+  const got = reportIntercepts(points, { sym: "Au", cutoff: 1, includeCutoff: 20, dilution: 2, minLength: 0 });
+  assert.deepEqual([got.rows[0].text, got.rows[0].including[0]?.text].map((t) => t.match(/@ (\S+)/)[1]), ["16.0", "30.0"]);
 });
 
 // TASKS.csv #5670 — made-up contacts

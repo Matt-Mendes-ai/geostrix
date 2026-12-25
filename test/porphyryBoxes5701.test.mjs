@@ -38,10 +38,9 @@ test("five steep holes: no leaders cross, each box on its hole's side, none over
   const { data, contacts } = porphyry();
   const draw = (more) => renderToStaticMarkup(React.createElement(SectionReport, { data, svgRef: null, geomRef: null, contacts, ...more }));
   const svg = draw();
-  // the work is pinned by count, not time: one layout, and no more places tried than this (10 443 with #5714: four decimals widen
-  // the boxes past what the section holds, so a second layout with room beside it)
+  // the work is pinned by count, not time: one layout, and no more places tried than this (2 366 when written)
   assert.equal(layoutStats.runs, 1);
-  assert.ok(layoutStats.tried < 13000, `${layoutStats.tried} places tried`);
+  assert.ok(layoutStats.tried < 3500, `${layoutStats.tried} places tried`);
   // drawn again, and with a box dragged to another place: nothing is worked out again
   draw();
   assert.equal(layoutStats.runs, 1, "worked out again");

@@ -68,7 +68,7 @@ test("the room is added to the figure: the section keeps its scale, and a box is
   const [wl, hl] = size(draw("long", PRINT)), [wln, hln] = size(draw("long", { ...PRINT, labels: { boxes: 0 } }));
   assert.ok(hl > hln && wl === wln, `${wl}x${hl} from ${wln}x${hln}`);
   const lines = draw("five", PRINT).boxes.find((b) => b.id === "PX-102").lines;
-  assert.deepEqual(lines, ["134.00 m @ 0.7128 % Cu", "from 78.00 m", "incl. 26.00 m @ 1.1400 % Cu"]);
+  assert.deepEqual(lines, ["134.00 m @ 0.71 % Cu", "from 78.00 m", "incl. 26.00 m @ 1.14 % Cu"]);
 });
 
 test("a box placed by hand stays where it was", async (t) => {
@@ -84,10 +84,10 @@ test("a box placed by hand stays where it was", async (t) => {
 test("in one figure every grade has the same decimals, the list gives the depth, and a label left out is counted", async (t) => {
   const draw = await bundle(t);
   const five = draw("five", PRINT);
-  // as Best intercepts' grade column: enough for the largest hole's average (0.9067) to show four figures, each from the average, not from a rounded one
+  // three figures of the largest average shown (incl. 1.32), two of the smallest (0.34): two decimals, each from the average, not from a rounded one
   const grades = [...five.svg.matchAll(/@ ([\d.]+) % Cu/g)].map((m) => m[1]);
-  assert.ok(grades.length >= 10 && grades.every((g) => /^\d\.\d{4}$/.test(g)), grades.join(" "));
-  assert.ok(grades.includes("0.4200") && grades.includes("1.3200"), grades.join(" "));
+  assert.ok(grades.length >= 10 && grades.every((g) => /^\d\.\d{2}$/.test(g)), grades.join(" "));
+  assert.ok(grades.includes("0.42") && grades.includes("1.32"), grades.join(" "));
   const listed = [...draw("twelve", PRINT).svg.matchAll(/>(MU-\d+: [^<]*)<\/text>/g)].map((m) => m[1]);
   assert.equal(listed.length, 6);
   for (const line of listed) assert.match(line, /^MU-\d+: 12\.00 m @ [\d.]+ g\/t Au from \d+\.\d\d m$/);

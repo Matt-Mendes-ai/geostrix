@@ -79,16 +79,19 @@ export function reportIntercepts(points, rule = null, holes = null) {
   const second = rule?.includeCutoff !== "" && Number.isFinite(inc) && inc > rows[0].cutoff ? inc : null;
   const highs = second == null ? [] : sectionIntercepts(mine, { ...opts, minLength: 0, cutoffs: { [sym]: second } }); // #4185: not the parent's Min length
   const E = 1e-6;
-  // TASKS.csv #5714 — one number of decimals for the element in the figure, chosen as Best intercepts chooses its grade column: enough for the
-  // largest grade to show four significant figures (0 to 4). Each from the average itself (#5702), never from a rounded figure.
-  const hi = arrMax([0, ...rows.map((r) => Math.abs(r.grade))]), dec = hi > 0 ? Math.max(0, Math.min(4, 3 - Math.floor(Math.log10(hi)))) : 2;
+  // TASKS.csv #5714 — one number of decimals for the element in the figure, "incl." runs counted: three significant figures of the largest
+  // average, never fewer than two of the smallest, 0 to 4. Each from the average itself (#5702), never from a rounded figure.
+  const inside = (h, r) => h.hole_id === r.hole_id && h.from >= r.from - E && h.to <= r.to + E && !(Math.abs(h.from - r.from) < E && Math.abs(h.to - r.to) < E);
+  const shown = [...rows, ...highs.filter((h) => rows.some((r) => inside(h, r)))].map((r) => Math.abs(r.grade)).filter((v) => v > 0);
+  const places = (v, figures) => figures - 1 - Math.floor(Math.log10(v));
+  const dec = shown.length ? Math.max(0, Math.min(4, Math.max(places(arrMax(shown), 3), places(arrMin(shown), 2)))) : 2;
   const grade = (t, v) => t.replace(/(@ ≥?)[\d.,]+(?:e[-+]?\d+)?/, (_, at) => `${at}${v}`);
   // `was`: the text as it was before (two decimals at most). A box placed by hand is an offset from where that text put it, so it does not move.
   const digits = (t) => (t.match(/@ ≥?[\d,]+\.(\d+)/)?.[1] || "").length, older = Math.min(2, arrMax([0, ...[...rows, ...highs].map((r) => digits(r.text))]));
   const even = (r) => ({ ...r, was: digits(r.text) < older ? grade(r.text, r.grade.toFixed(older)) : r.text, text: grade(r.text, toFixedHalfUp(r.grade, dec)) });
   return {
     sym, unit: rows[0].unit, cutoff: rows[0].cutoff, includeCutoff: second, dilution: opts.dilution,
-    rows: rows.map((r) => ({ ...even(r), including: highs.map(even).filter((h) => h.hole_id === r.hole_id && h.from >= r.from - E && h.to <= r.to + E && !(Math.abs(h.from - r.from) < E && Math.abs(h.to - r.to) < E)) })),
+    rows: rows.map((r) => ({ ...even(r), including: highs.map(even).filter((h) => inside(h, r)) })),
   };
 }
 
