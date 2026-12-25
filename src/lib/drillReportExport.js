@@ -82,7 +82,7 @@ export function interceptRows(results, { symbol, unit, loc = () => ({}), trueWid
 // element's unit and its value as the screen shows it. -> one plain object a hole
 export function holeTotalRows(holes, { symbol, dispUnit, weighted = false, extraSymbols = [], extraUnitOf = () => "ppm", extraValueOf = (s, v) => v }) {
   return (holes || []).map((h) => ({
-    hole_id: h.hole_id, intercepts: h.intercepts, total_length_m_downhole: sig6(h.thicknessM),
+    hole_id: h.hole_id, intercepts: h.intercepts, total_length_m_downhole: sig6(h.thicknessM), sampled_m: sig6(h.sampledM), // sampled_m: #5760, the interval table's name
     [`grade_x_length_${dispUnit}_m`]: sig6(h.gt),
     [`avg_${symbol}_${dispUnit}`]: h.meanGrade == null ? "" : sig6(h.meanGrade),
     ...(weighted ? { grade_weighting: h.weighting === "density" ? "length x density" : "length (no density here)" } : {}), // #5025 — per hole

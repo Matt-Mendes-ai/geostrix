@@ -1407,20 +1407,20 @@ export function makeImportPipeline(ctx, h) {
       // queue here; the picker's own onPick/onCancel resumes it (openImportModal -> mapping modal ->
       // commitImport/cancel -> processImportQueue), so the queue can't advance past an unanswered
       // question or double-import the same file.
-      if (meta?.layerOptions) { logQueue(fileShown(file), "asked"); setLayerPicker({ file, options: meta.layerOptions }); return; } // logQueue: #3071
+      if (meta?.layerOptions) { logQueue(fileShown(file), "asked"); setLayerPicker({ file, forceTarget: queue.as, options: meta.layerOptions }); return; } // logQueue: #3071
       if (err || !data || !data.length) { logQueue(fileShown(file), "unread"); setNotices((p) => [...p, unreadNotice(file, err)]); processImportQueue(); return; }
-      if (isMapGeometry(meta)) { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then((ok) => { if (ok !== false) queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
+      if (isMapGeometry(meta) && queue.as !== "custom") { logQueue(fileShown(file), "map"); sendToMapLayers(file, meta.vector).then((ok) => { if (ok !== false) queue.gone?.took?.(); processImportQueue(); }); return; } // #609; the queue goes on when this one is done (#3957)
       const headers = meta?.headers || Object.keys(data[0]);
       if (meta?.note) setNotices((p) => [...p, `${fileShown(file)}:${meta.note}`]);
-      if (looksLikeMineralLog(headers, data)) { logQueue(fileShown(file), "asked"); requestModuleAction("mineral-log-open", { file }); processImportQueue(); return; } // #5677
-      if (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data)) { // file.name: #1105; data: #2185; soils: #2268
+      if (!queue.as && looksLikeMineralLog(headers, data)) { logQueue(fileShown(file), "asked"); requestModuleAction("mineral-log-open", { file }); processImportQueue(); return; } // #5677
+      if (!queue.as && (looksLikeAssay(headers, file.name, data) || looksLikeSurfaceSamples(headers, data))) { // file.name: #1105; data: #2185; soils: #2268
         assayHandoffRef.current.push(assayHandoffOf(file, data, headers, meta)); // #1350 — to the Geochem import when the queue is done; #2016
         logQueue(fileShown(file), "geochem"); // #3071
         processImportQueue();
         return;
       }
       const unitRow = withUnitRow(file, headers, data, meta); data = unitRow.rows; // #5400
-      const target = perHoleTarget(guessTargetFor(headers, file.name, data), headers, data); // #605; data: #2884; #3408
+      const target = queue.as || perHoleTarget(guessTargetFor(headers, file.name, data), headers, data); // #605; data: #2884; #3408
       const schema = TARGET_SCHEMAS[target];
       const queueLl = lonLatForCollars(target, guessMapping(target, headers, data), headers, data); // #1235
       const mapping0 = azColFor(target, headers, data, queueLl ? queueLl.mapping : guessMapping(target, headers, data)); // #426; #2015
@@ -1444,7 +1444,7 @@ export function makeImportPipeline(ctx, h) {
       const otherCodes = !LAYER_META[target]?.numeric && otherCodeSystem(codeOverlap(importStateRef.current.layers?.[target], data, mapping.value, mapping.hole_id));
       // TASKS.csv #5593 — degree-like x / y with no CRS saying so: never committed unseen
       const degreesUnasked = target === "collars" && degreesState({ project: importStateRef.current.project || project, rows: data, mapping, sourceEpsg: queueLl?.sourceEpsg || meta?.detectedEpsg, perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES) }) === "ask";
-      const confident = target !== "custom" && !guarded.guessNote && !degreesUnasked && missingRequired.length === 0 && exactRequired && dipsAgree && azOk && !otherCodes;
+      const confident = target !== "custom" && !guarded.guessNote && !degreesUnasked && !queue.as /* #5759: shown, as one file picked on that button is */ && missingRequired.length === 0 && exactRequired && dipsAgree && azOk && !otherCodes;
       // TASKS.csv #609 — the file's own CRS (.prj / GeoPackage) and a per-row EPSG column, as openImportModal passes
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM
       // zone's numbers inside a project in another zone (~400 km from the same drop's reprojected map layers).
@@ -1521,7 +1521,14 @@ export function makeImportPipeline(ctx, h) {
     } catch (err) { setNotices((p) => [...p, readFailure([{ file: vo, error: err }])]); }
     return used;
   };
-  const handleDrop = async (e) => {
+  // TASKS.csv #5759 — a layer's Add button took the first of several files and said nothing of the rest. They go the dropped files' way, each as that
+  // layer; one file (or one loose shapefile's parts) goes as before
+  const importPicked = (files, as) => {
+    const grouped = groupShapefileParts(files).files;
+    if (grouped.length > 1) return handleDrop({ preventDefault() {}, dataTransfer: { files } }, as);
+    if (grouped[0]) openImportModal(grouped[0], as);
+  };
+  const handleDrop = async (e, as) => { // as: #5759, that button's layer
     e.preventDefault(); setDragOver(false);
     const gone = startBatch(); // TASKS.csv #5436 — asked before each next file of this drop
     const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
@@ -1657,7 +1664,7 @@ export function makeImportPipeline(ctx, h) {
       if (!files.length) { handOverTabs(later, false); return; }
     }
     if (gone()) return; // #5436
-    if (files.length === 1 && !window.gsWatched?.delete(files[0].name) && !later.length /* #5694: the queue says when its window closed */) { openImportModal(files[0]); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
+    if (files.length === 1 && !window.gsWatched?.delete(files[0].name) && !later.length /* #5694: the queue says when its window closed */) { openImportModal(files[0], as); return; } // #5232 phase 5: a watched survey file takes the queue's own path (auto-detect, ask only when unsure)
     // TASKS.csv #229 — ignore a second drop-queue start while one is still draining (see
     // importActiveRef's own comment above processImportQueue) instead of stomping the in-flight queue.
     if (importActiveRef.current && importQueueRef.current.gone?.(true)) dropQueue(); // #5436 — a queue left by another project
@@ -1667,7 +1674,7 @@ export function makeImportPipeline(ctx, h) {
     if (files.length > 1) setNotices((p) => [...p, notice("Importing {files} files — auto-detecting each one, will ask when unsure…", { files: files.length })]);
     importQueueTotalRef.current = files.length;
     if (queueLogRef) queueLogRef.current = []; // #3071 — a drop's files are summed up at its end (a sample project says its own)
-    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone, drop: dropQueue, later: later.length ? later : null }); // #600: collars, then surveys, then the rest; gone, drop: #5436
+    importQueueRef.current = Object.assign(await orderImportFiles(files), { gone, drop: dropQueue, later: later.length ? later : null, as }); // #600: collars, then surveys, then the rest; gone, drop: #5436
     processImportQueue();
   };
 
@@ -1874,5 +1881,5 @@ export function makeImportPipeline(ctx, h) {
   };
 
   // cancelImport (#2660) is the hook's own: it reads the hook's drop-origin ref
-  return { commitImport, handleDrop, importAsMapLayer, importAsAssays, importBrowserFile, importOverlap, layerPicker, loadSampleProject, openImportFromRows, openImportModal, processImportQueue, sampleLoading, setLayerPicker, reloadDbImports };
+  return { commitImport, handleDrop, importAsMapLayer, importAsAssays, importPicked, importBrowserFile, importOverlap, layerPicker, loadSampleProject, openImportFromRows, openImportModal, processImportQueue, sampleLoading, setLayerPicker, reloadDbImports };
 }

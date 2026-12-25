@@ -13,6 +13,7 @@
 import { surfacesToBlock, suggestCellSize } from "./surfaceSolids.js";
 import { t as tr } from "./i18n.js";
 import { shellAsMade, shellFigure, shellModel } from "./shellVolume.js"; // TASKS.csv #5725
+import { blocksOnce } from "./repeatedBlocks.js";
 
 // squared distance from (px, py, pz) to segment s (6 numbers from `o` in `seg`); `to`, when given, gets the way from the hole to the point
 function segDist2(seg, o, px, py, pz, to = null) {
@@ -113,7 +114,7 @@ export function shellFills(unit, models = []) {
   const p = unit?.params;
   if (!(p?.cellsInRange > 0) || p.coarsened || !shellAsMade(unit, models)) return null;
   const lo = p.rangeLow ?? -Infinity, hi = p.rangeHigh ?? Infinity, out = [];
-  for (const c of shellModel(p, models).cells) if (c.coverage < 1 && c.coverage >= 0 && Number.isFinite(c.value) && c.value >= lo && c.value <= hi) out.push(c.x, c.y, c.z, c.coverage);
+  for (const c of blocksOnce(shellModel(p, models).cells).cells /* #5761 */) if (c.coverage < 1 && c.coverage >= 0 && Number.isFinite(c.value) && c.value >= lo && c.value <= hi) out.push(c.x, c.y, c.z, c.coverage);
   return out.length ? Float64Array.from(out) : null;
 }
 // the shell's cells in the range and their volume (lib/shellVolume.js), or null; with 'largest body only' the kept body's own (#5725: a share of all was a guess)

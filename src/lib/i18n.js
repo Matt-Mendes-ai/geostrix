@@ -52,6 +52,9 @@ export const currentDictionary = () => dict; // TASKS.csv #865 — handed to the
 
 // For tests (and the dictionary checks): use this dictionary directly.
 export function useDictionary(code, d) { current = code; dict = d; }
+// TASKS.csv #5760 — fn run with no dictionary, for text that goes into a file (English in every language). fn must be synchronous: the language is
+// put back before anything else can read t()
+export function inEnglish(fn) { const was = [current, dict]; current = "en"; dict = null; try { return fn(); } finally { [current, dict] = was; } }
 
 // Dev builds only: every key the dictionary lacks is collected in window.__i18nMissing, so a walk through the app in
 // Spanish lists the text that arrives at t() at run time (props, tables) and that no literal scan can find.

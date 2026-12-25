@@ -16,12 +16,13 @@ export async function saveFailed(res, saveAs) {
 // TASKS.csv #4645 — added to the recovery banner: what would come back empty, and where the copy as it was went
 export const recoveryNote = (damaged, kept) => ` ${tr("Unreadable, left out: {list}.", { list: damaged.join(", ") })}${kept ? ` ${tr("Original kept: {path}", { path: kept })}` : ""}`;
 
-// TASKS.csv #1262 / #4633 — said once after opening a file: fields of the wrong form, a local-grid tie that cannot be used
+// TASKS.csv #1262 / #4633 / #5766 — said once after opening a file: fields of the wrong form, a local-grid tie that cannot be used
 export async function openNotes(res) {
   if (res.dropped?.length) askAlert(tr("Save under another name to keep the original. Wrong form, left out: {list}.", { list: res.dropped.join(", ") }));
   if (res.dropped?.twice) askAlert(tr("Saved twice, kept once: {list}.", { list: res.dropped.twice.join(", ") })); // TASKS.csv #5763
   const stray = strayLayers(res.loaded.collars, res.loaded.customLayers); // #5763
   if (stray.length) askAlert(tr("Layers with no holes in this project: {list}.", { list: stray.join(", ") }));
+  if (res.repeated) askAlert(res.repeated.map(({ name, n }) => tr("{name}: {why}", { name, why: tr("{n} repeated block(s) counted once.", { n: n.toLocaleString() }) })).join("\n")); // #5766 — block models that listed a block twice (lib/repeatedBlocks.js modelsOnce)
   if (res.tieSingular) askAlert(tr("Local grid tie ignored (points coincide): fix in Maps › Project CRS."));
   // TASKS.csv #5763 — layers the file names and lacks: said only when the .bak holds them, read once the project is on screen
   const missing = res.file ? missingLayerIds(res.data) : [];
