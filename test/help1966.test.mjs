@@ -16,7 +16,7 @@ test("#1966 every tool pane title in the source has a help page", () => {
   const titles = new Set();
   for (const f of srcFiles) {
     const s = readFileSync(f, "utf8");
-    for (const m of s.matchAll(/TaskPaneHeader title="([^"]+)"/g)) titles.add(m[1]);
+    for (const m of s.matchAll(/TaskPaneHeader title="([^"]+)"(?: helpId="([^"]+)")?/g)) { if (m[2]) assert.ok(pageById(m[2]), `${m[1]} -> ${m[2]}`); else titles.add(m[1]); } // helpId: #5706, a short title that names its page itself
     for (const m of s.matchAll(/TaskPaneHeader title=\{tr\("([^"]+)"\)\}/g)) titles.add(m[1]);
     for (const m of s.matchAll(/paneHeader\("([^"]+)"/g)) titles.add(m[1]);
   }
