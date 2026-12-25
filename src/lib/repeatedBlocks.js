@@ -34,5 +34,15 @@ export function repeatedBlocks(cells) {
   return { cells: drop ? cells.filter((_, i) => !drop[i]) : cells, same, differ: bad ? bad.size : 0, at: first ? { x: first.x, y: first.y, z: first.z } : null };
 }
 
+// TASKS.csv #5761 — the same for a model read again and again (a range shell's card, its volume and tonnes): looked for once per list of cells, which is never
+// changed in place -> { cells, same, differ, at }; with nothing repeated, the cells as they are
+const seen = new WeakMap();
+export function blocksOnce(cells) {
+  if (!cells) return { cells: [], same: 0, differ: 0, at: null };
+  let r = seen.get(cells);
+  if (!r) { r = repeatedBlocks(cells) || { cells: null, same: 0, differ: 0, at: null }; seen.set(cells, r); }
+  return r.cells ? r : { ...r, cells };
+}
+
 // the place of a block for a message
 export const blockAt = (p) => [p.x, p.y, p.z].map((v) => String(+v.toFixed(2))).join(", ");

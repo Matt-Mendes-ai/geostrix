@@ -9,6 +9,7 @@ import { rectilinearGrid } from "./voxelFaces.js";
 import { marchingCubes } from "./marchingCubes.js";
 import { median } from "./arrayStats.js"; // TASKS.csv #1114
 import { blockVolume } from "./blockVolume.js";
+import { blocksOnce } from "./repeatedBlocks.js"; // TASKS.csv #5761
 import { oneHoleBlock } from "./modelSupport.js"; // TASKS.csv #4297 (10) — one hole by the rule the planned-hole check uses
 
 // #5676 — one axis of the lattice: each interval of `edges` (sorted boundaries) in as many equal parts as the typical size d goes into it, at least one
@@ -94,10 +95,10 @@ function keptBlocks(cells, G, parts, from, [nx, ny], coarsened, B, inside) {
 // origin: the lattice's lower corner (a block face on each axis; #5727), coarsened, bodies (how many separate bodies the range has), keptShare (the kept body's share of the inside nodes), keptCells and
 // keptVolumeM3 (that body's own blocks and their volume, #5725), support
 // ({ cellsEstimated, singleHoleCells?, supportCounts? } of the cells in the range when the model's cells record them, else null; #2096) } | null
-// (not a rectilinear model, or nothing in the range). blocksOnly (#5756): only the blocks it holds, no surface drawn
+// (not a rectilinear model, a block listed twice with different values (#5761), or nothing in the range). blocksOnly (#5756): only the blocks it holds, no surface drawn
 export function voxelShell(model, { lo = -Infinity, hi = Infinity, largestOnly = false } = {}, { maxNodes = 1.5e6, blocksOnly = false } = {}) {
-  const cells = model?.cells || [];
-  const G = rectilinearGrid(cells);
+  const { cells, differ } = blocksOnce(model?.cells); // #5761: a repeated block is one block, as in Grade-tonnage
+  const G = differ ? null : rectilinearGrid(cells);
   if (!G) return null;
   const L = Number.isFinite(lo) ? lo : -Infinity, H = Number.isFinite(hi) ? hi : Infinity;
   const inside = (v) => Number.isFinite(v) && v >= L && v <= H;
