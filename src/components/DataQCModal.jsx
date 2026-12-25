@@ -14,7 +14,7 @@ import { normalizeDesurveyMethod } from "../lib/desurvey.js";
 import { version as APP_VERSION } from "../../package.json";
 import { useVirtualRows } from "../lib/useVirtualRows.js";
 import { backdropProps } from "../lib/modalStyles.js";
-import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
+import { t as tr, currentLanguage } from "../lib/i18n.js"; // TASKS.csv #786; currentLanguage: #5760
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import { requestCollarZFromTerrain } from "../lib/collarTerrainRequests.js"; // TASKS.csv #3955
@@ -58,7 +58,7 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
   const runGen = useRef(0);
   const [progress, setProgress] = useState(null); // { step, of } while a run is under way
   const check = () => {
-    const gen = ++runGen.current, thresholds = { warnDeg, terrainThreshold: Number(terrainThreshold) > 0 ? Number(terrainThreshold) : 15 };
+    const gen = ++runGen.current, thresholds = { warnDeg, terrainThreshold: Number(terrainThreshold) > 0 ? Number(terrainThreshold) : 15, args: qcArgs() /* #5760: what this run read, for the file's English run */ };
     setProgress({ step: 0, of: 5 });
     runDataQCSliced(qcArgs(), { onProgress: (p) => { if (runGen.current === gen) setProgress(p); }, cancelled: () => runGen.current !== gen })
       .then((r) => { if (r && runGen.current === gen) { ranWith.current = thresholds; setResult(r); rememberQc({ collars, survey, layers, assays, assayElements }, r.summary) /* #5216: the tables this run read (this render's, as qcArgs() is) */; setProgress(null); } }, (e) => { if (runGen.current === gen) { setProgress(null); console.error(e); } });
@@ -96,14 +96,16 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
 
   // TASKS.csv #1111 — every issue (not just the filtered view) as a CSV, stamped with the project, CRS, desurvey method,
   // the thresholds used and the counts
-  const exportIssues = () => {
+  const exportIssues = async () => {
     const stamp = stampLines({ tool: "Drillhole data QA/QC", version: APP_VERSION, epsg: stampEpsg(project) /* #2195 */, params: [
       `Project: ${project?.name || "untitled"} | desurvey: ${normalizeDesurveyMethod(project?.desurveyMethod)}`,
       `Holes: ${collars.length} collars, ${survey.length} survey stations | dogleg warning ${ranWith.current.warnDeg} deg / 30 m, error ${Math.max(DOGLEG_ERROR_DEFAULT, ranWith.current.warnDeg)}${terrain ? ` | collar vs terrain threshold ${ranWith.current.terrainThreshold} m` : ""}`,
       `Issues: ${result.summary.error || 0} error(s), ${result.summary.warning || 0} warning(s), ${result.summary.info || 0} information`,
     ] });
     const name = String(project?.name || "project").replace(/[^a-z0-9_-]+/gi, "_");
-    saveFile({ suggestedName: `${name}_data_qc.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(qcIssueRows(result.issues)), stamp) });
+    // TASKS.csv #5760 — the file's messages are English in every language: a second run on what the screen's run read
+    const issues = currentLanguage() === "en" ? result.issues : (await runDataQCSliced(ranWith.current.args, { english: true })).issues;
+    saveFile({ suggestedName: `${name}_data_qc.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: withStamp(toExportCsv(qcIssueRows(issues)), stamp) });
   };
   const toggleSeverity = (sev) => setFilter((p) => { const n = new Set(p); if (n.has(sev)) n.delete(sev); else n.add(sev); return n; });
 

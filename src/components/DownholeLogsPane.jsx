@@ -24,6 +24,7 @@ import { implausibleReadings } from "../lib/logUnits.js"; // TASKS.csv #2953
 import { someWhere, rowSome } from "../lib/layerColumns.js"; // TASKS.csv #3140 — a log layer may be held as columns
 import { rowsRefOf } from "../lib/tableFields.js"; // TASKS.csv #3140 step 2
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import { newCustomLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const row = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
@@ -216,7 +217,7 @@ export default function DownholeLogsPane({ layers, customLayers = [], assays = [
     if (!res.rows.length) { say(tr("No assay sample has enough of this log's readings in it: no layer was made.")); return; }
     const name = lib.compositeLayerName(source.symbol, customLayers);
     const unit = source.unit && source.unit !== "as logged" ? source.unit : undefined;
-    setCustomLayers((p) => [...p, { id: `custom_${Date.now()}`, name, rows: res.rows, ...(unit ? { unit } : {}), binM: "assay", notes: lib.compositeNotes(source.label, res, { despikeM: dataAll.despikeM, outOfRange: dataAll.outOfRange }) }]);
+    setCustomLayers((p) => [...p, { id: newCustomLayerId(), name, rows: res.rows, ...(unit ? { unit } : {}), binM: "assay", notes: lib.compositeNotes(source.label, res, { despikeM: dataAll.despikeM, outOfRange: dataAll.outOfRange }) }]);
     say(tr("Added the layer \"{name}\". Assay samples: {s}; readings in them: {r}. Left out: {t} sample(s) under half covered, {u} reading(s) in no sample.", { name, s: fmtNum(res.samples), r: fmtNum(res.readings), t: fmtNum(res.thin), u: fmtNum(res.unsampled) }));
   };
   const logLayer = source?.layerId != null && source.field === "value" ? customLayers.find((c) => c.id === source.layerId) : null;

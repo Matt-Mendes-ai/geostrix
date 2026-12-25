@@ -16,8 +16,8 @@ test("#3699 the per-hole table as rows: the screen's columns, in the unit shown,
   const holes = holeTotalsDisplay(holeTotals(results), (v) => v).map((h) => ({ ...h, extras: ex.get(h.hole_id) || {} }));
   const rows = holeTotalRows(holes, { symbol: "Zn", dispUnit: "pct", extraSymbols: ["Ag"], extraUnitOf: () => "ppm" });
   assert.equal(rows.length, 2);
-  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "intercepts", "total_length_m_downhole", "grade_x_length_pct_m", "avg_Zn_pct", "avg_Ag_ppm"]);
-  assert.deepEqual(rows[0], { hole_id: "NB-1", intercepts: 2, total_length_m_downhole: 10, grade_x_length_pct_m: 32, avg_Zn_pct: 3.2, avg_Ag_ppm: 28 }); // 2x4 + 4x6 = 32 % m over 10 m; Ag 10 x 4 + 40 x 6 over 10
+  assert.deepEqual(Object.keys(rows[0]), ["hole_id", "intercepts", "total_length_m_downhole", "sampled_m", "grade_x_length_pct_m", "avg_Zn_pct", "avg_Ag_ppm"]);
+  assert.deepEqual(rows[0], { hole_id: "NB-1", intercepts: 2, total_length_m_downhole: 10, sampled_m: 10, grade_x_length_pct_m: 32, avg_Zn_pct: 3.2, avg_Ag_ppm: 28 }); // 2x4 + 4x6 = 32 % m over 10 m; Ag 10 x 4 + 40 x 6 over 10
   assert.equal(rows[1].avg_Ag_ppm, ""); // no value for the element: blank, not 0
   const w = holeTotalRows(holeTotals(results.map((r) => ({ ...r, weighting: "density", meanDensity: 3 }))), { symbol: "Zn", dispUnit: "pct", weighted: true }); // #5025 — named per hole, from its intercepts
   assert.equal(w[0].grade_weighting, "length x density");
@@ -26,7 +26,7 @@ test("#3699 the per-hole table as rows: the screen's columns, in the unit shown,
   // the file's text: a header and a line a hole
   const csv = toExportCsv(rows).trim().split(/\r?\n/);
   assert.equal(csv.length, 3);
-  assert.match(csv[1], /^NB-1,2,10,32,3\.2,28$/);
+  assert.match(csv[1], /^NB-1,2,10,10,32,3\.2,28$/);
 });
 
 test("#3699 the export writes the per-hole table while 'Total per hole' is on, and the button says which table it writes", () => {

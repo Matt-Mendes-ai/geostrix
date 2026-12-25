@@ -29,7 +29,7 @@ test("#3813 the notice names the route this project can use; a repeat evaluation
   assert.match(onHolesRoutes([{}], { sg: [{}] }), /Downhole logs against a log, Geochem › X–Y scatter against an assay/);
   assert.equal(onHolesRoutes([], {}), ""); assert.equal(onHolesRoutes(null, null), "");
   assert.match(gm, /const prevLayer = \(customLayers \|\| \[\]\)\.find\(\(l\) => l\.sourceModel === model\.id && \/\^On holes: \/\.test\(String\(l\.name\)\)\) \|\| \(customLayers \|\| \[\]\)\.find\(\(l\) => l\.sourceModel != null && String\(l\.name\) === `On holes: \$\{model\.name\}`\);/); // #3813: or by its name
-  assert.match(gm, /const id = prevLayer\?\.id \|\| `custom_\$\{Date\.now\(\)\}`;/);
+  assert.match(gm, /const id = prevLayer\?\.id \|\| newCustomLayerId\(\);/);
   assert.match(gm, /const said = \{ name: model\.name, routes: onHolesRoutes\(assays, layers\)/);
   assert.match(gm, /prevLayer \? tr\("Updated \\"On holes: \{name\}\\" \(same layer, style kept\)/);
   hasKeys(["Cross-plots: Downhole logs against a log, Geochem › X–Y scatter against an assay.", "For a cross-plot against a log, use Downhole logs.",
