@@ -24,18 +24,22 @@ export async function runImport(start, act) {
   const S = { collars: [], survey: [], layers: {}, customLayers: [], notices: [], asked: [], project: { name: "Synthetic", epsg: 26909, crsSet: true }, queue: [], modal: null, ...start };
   const up = (k) => (f) => { S[k] = typeof f === "function" ? f(S[k]) : f; };
   const ref = { get current() { return S; } };
-  const ctx = any({ startBatch: () => () => false, importModal: S.modal, project: S.project, collars: S.collars, survey: S.survey, layers: S.layers, customLayers: S.customLayers, importStateRef: ref, layerGroupsRef: { current: {} },
+  const base = { startBatch: () => () => false, importModal: S.modal, project: S.project, collars: S.collars, survey: S.survey, layers: S.layers, customLayers: S.customLayers, importStateRef: ref, layerGroupsRef: { current: {} },
     sceneRef: { current: { getObjectByName: () => ({ add() {} }) } }, setCollars: up("collars"), setSurvey: up("survey"), setLayers: up("layers"), setCustomLayers: up("customLayers"), setNotices: up("notices"),
-    setImportModal: (m) => { if (m && typeof m === "object") S.asked.push(m); } });
+    setImportModal: (m) => { if (m && typeof m === "object") S.asked.push(m); } };
   const h = any({ commitBusyRef: { current: false }, importQueueRef: { current: S.queue }, importQueueTotalRef: { current: S.queue.length }, importActiveRef: { current: S.queue.length > 0 },
     assayHandoffRef: { current: [] }, surfaceHandoffRef: { current: new Set() }, queueLogRef: { current: [] }, batchRowsRef: { current: null }, viewerUiState: {} });
-  await act(makeImportPipeline(ctx, h), S);
+  await act(makeImportPipeline(any(base), h), S, (modal) => makeImportPipeline(any({ ...base, importModal: modal }), h)); // the third: the pipeline while that dialog is open
   return S;
 }
 export const said = (S) => S.notices.map((n) => (typeof n === "string" ? n : `${n.message ?? n.text ?? ""} ${n.more ?? ""}`)).join("\n");
 // files: { "litho.csv": "text" }. The queue runs on timers: wait until `done` says so (what it looks for is then asserted by the test), 8 s at most
-export const drop = (files, start, done) => runImport({ queue: Object.entries(files).map(([name, text]) => new File([text], name)), ...start }, async (P, S) => {
+// answer: what the person changes in each dialog before Import (TASKS.csv #5771)
+export const drop = (files, start, done, answer = null) => runImport({ queue: Object.entries(files).map(([name, text]) => new File([text], name)), ...start }, async (P, S, withDialog) => {
   P.processImportQueue();
-  for (let i = 0; i < 160 && !done(S); i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0, answered = 0; i < 160 && !done(S); i++) {
+    if (answer && S.asked.length > answered) { const modal = S.asked[answered++]; await withDialog({ ...modal, ...answer(modal) }).commitImport(); }
+    await new Promise((r) => setTimeout(r, 50));
+  }
   await new Promise((r) => setTimeout(r, 150));
 });

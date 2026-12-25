@@ -67,9 +67,9 @@ export const DEPTH_FIELDS = ["depth", "from", "to", "length"];
 const foot = (u) => u === "ft" || u === "usft";
 // What an import does with each mapped depth / length / elevation column.
 // mapping: field -> column; choice: the person's ("m" | "ft" | "headers" | undefined); crsFeet: the coordinates are in feet;
-// rowUnits: from readUnitRow. -> { mode: "m" | "ft" | "headers" | "ask", units: { field: "m" | "ft" | "usft" }, ask: [field],
+// rowUnits: from readUnitRow; hint: depthUnitHint.js, dropUnits: what was answered for an earlier file of the same drop (#5771). -> { mode: "m" | "ft" | "headers" | "ask", units: { field: "m" | "ft" | "usft" }, ask: [field],
 // unsaid: [field] (no unit of its own), saysFeet: a header or unit row states feet }
-export function unitPlan(mapping, { choice, crsFeet = false, rowUnits = null } = {}) {
+export function unitPlan(mapping, { choice, crsFeet = false, rowUnits = null, hint = null, dropUnits = null } = {}) {
   const fields = [...DEPTH_FIELDS, "z"].filter((f) => mapping?.[f]);
   const stated = {};
   for (const f of fields) {
@@ -89,6 +89,7 @@ export function unitPlan(mapping, { choice, crsFeet = false, rowUnits = null } =
   for (const f of fields) {
     const u = stated[f] || (f === "z" ? null : depthUnit);
     if (u) units[f] = u;
+    else if (hint?.kind === "feet" && f !== "z" && choice !== "headers") { if (dropUnits) units[f] = dropUnits; else ask.push(f); } // #5771: depths near 3.28 times the holes are never taken as metres unasked
     else if (crsFeet && choice !== "headers") ask.push(f);
     else units[f] = "m";
   }
@@ -100,7 +101,7 @@ export function unitPlan(mapping, { choice, crsFeet = false, rowUnits = null } =
 export function importUnitPlan(data, crsFeet) {
   const keys = new Set((TARGET_SCHEMAS[data?.target]?.fields || []).map((f) => f.key));
   const mapping = Object.fromEntries([...DEPTH_FIELDS, "z"].filter((k) => keys.has(k)).map((k) => [k, data.mapping?.[k]]));
-  return unitPlan(mapping, { choice: data.units, crsFeet, rowUnits: data.rowUnits });
+  return unitPlan(mapping, { choice: data.units, crsFeet, rowUnits: data.rowUnits, hint: data.depthUnitHint, dropUnits: data.dropUnits });
 }
 const fieldName = (f) => (f === "depth" ? tr("Depth") : f === "from" ? tr("From") : f === "to" ? tr("To") : f === "length" ? tr("Length") : tr("Elevation"));
 export const feetNames = (plan) => Object.keys(plan.units).filter((f) => foot(plan.units[f])).map(fieldName).join(", ");
@@ -129,7 +130,7 @@ export function coordinateLine(mapping, rowUnits, crsFeet) {
   return cols.length ? tr("{cols} in feet: check Source CRS.", { cols: cols.join(", ") }) : "";
 }
 // an assay table's two depth columns, with the dialog's choice; the CRS is the open project's
-export const assayUnitPlan = (modal, crsFeet) => unitPlan({ from: modal.mapping?.from, to: modal.mapping?.to }, { choice: modal.units, crsFeet, rowUnits: modal.rowUnits });
+export const assayUnitPlan = (modal, crsFeet, hint = null) => unitPlan({ from: modal.mapping?.from, to: modal.mapping?.to }, { choice: modal.units, crsFeet, rowUnits: modal.rowUnits, hint, dropUnits: modal.dropUnits });
 // a terrain whose file says nothing about its elevations, on a feet CRS -> "ft" | "m" | null (dismissed: nothing is imported)
 export const askElevationUnit = (fileName) => askChoice(tr("{fileName}: elevations in feet?", { fileName }), unitChoices(false).map(([value, label]) => ({ label, value })));
 // the units a person can choose, [value, label]: the two dialogs and the terrain question

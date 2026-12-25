@@ -141,15 +141,15 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   // step: Enter accepts the guesses (#3533), as before. What needs a look on another step is said in one line, with the way there
   const needUnit = unitsNeeded(modal.elements); // #4673
   // TASKS.csv #5400 — feet or metres for From / To: the person's choice, else what the headers say; a feet CRS with a silent header is asked
-  const units = assayUnitPlan(modal, inFeet()), unitsSaid = unitLine(units, modal.units);
-  const depthHint = useMemo(() => depthUnitOf("assay", modal.mapping, modal.allRows, collars), [modal.mapping, modal.allRows, collars]); // #5750
-  const hintShows = depthHint && units.mode === (depthHint.kind === "feet" ? "m" : "ft");
+    const depthHint = useMemo(() => depthUnitOf("assay", modal.mapping, modal.allRows, collars), [modal.mapping, modal.allRows, collars]); // #5750
+  const units = assayUnitPlan(modal, inFeet(), depthHint), unitsSaid = unitLine(units, modal.units), unitsAsked = units.mode === "ask"; // the hint: #5771
+  const hintShows = depthHint && (depthHint.kind === "feet" ? units.mode === "m" || unitsAsked : units.mode === "ft");
   const unitsOffered = unitChoices(assayUnitPlan({ ...modal, units: undefined }, inFeet()).mode === "headers");
   const busyOrWaiting = !!modal.busy || !scan || checkedCount === 0 || unmapped.length > 0; // !scan: #2164; 0 elements: #2183; unmapped: #2037
   const importLabel = modal.busy ? tr("Importing…") : !scan && (modal.allRows || []).length > 0 ? tr("Checking the values… {pct}%", { pct: Math.round(scanPct * 100) }) /* TASKS.csv #3072 — why it waits, on the button */ : tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }); // busy: #583
-  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */ || units.mode === "ask" || askSuspects /* #5531 */, attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
+  const importPrimary = { label: importLabel, onClick: onCommit, disabled: busyOrWaiting || needUnit.length > 0 /* #4673 */ || unitsAsked || askSuspects /* #5531 */, attrs: { "data-autofocus": "", "aria-busy": !scan || !!modal.busy, title: !scan ? tr("The values are being checked for negatives, zeros and empty cells: the questions below depend on them.") : undefined } /* #3533; #3072 */ };
   // TASKS.csv #2037 / #2183 — why Import waits, said under the step (seen)
-  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : askSuspects && at === 2 ? codesHint() : "") : "";
+  const waitHint = !modal.busy && scan ? (unmapped.length > 0 ? tr("Map the {cols} column(s) to import.", { cols: unmapped.join(", ") }) : checkedCount === 0 ? tr("Tick or add at least one element to import.") : needUnit.length > 0 ? unitHint(needUnit) : unitsAsked ? tr("Choose metres or feet") : askSuspects && at === 2 ? codesHint() : "") : "";
   const elementLooks = modal.elements.filter((e) => e.unitFromValues && !e.unitChosen && e.header === e.mainHeader).length + (pctAsPpm.length > 0) + (ppmAsPpb.length > 0) + (over100.length > 0) + (needUnit.length > 0);
   const valueLooks = (negatives.overAny > 0) + (negatives.codes > 0) + (zeros > 0) + (blanks > 0) + (clashOver.length > 0) + askSuspects;
   const looksLine = (here) => {
