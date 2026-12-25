@@ -1,5 +1,5 @@
 // TASKS.csv #5779 — the parts a tool's window or panel is built from (docs/design/tool-design.md). Imported only by the lazy tools, so they cost no startup size.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 // a choice with its small heading over it
 export function Field({ label, size = "var(--font-size-xs)", title, children }) {
@@ -30,16 +30,18 @@ export function MoreMenu({ title, children, ...rest }) {
   );
 }
 
-// the size that fills the rest of a scrolling area below a plot: mainRef scrolls, plotRef is the plot's box
+// the size that fills the rest of a scrolling area below a plot: mainRef scrolls, plotRef is the plot's box. Observed once per box and measured only when the
+// observer says a size changed: a measure after every render forced a layout over every point.
 export function useFillSize(mainRef, plotRef, { minW = 360, maxW = 1400, minH = 320, below = 42 } = {}) {
-  const [size, setSize] = useState({ w: 620, h: 480 });
+  const [size, setSize] = useState({ w: 620, h: 480 }), seen = useRef(null);
   useEffect(() => {
     const main = mainRef.current, plot = plotRef.current;
-    if (!main || !plot || typeof ResizeObserver === "undefined") return undefined;
-    const measure = () => { const w = Math.max(minW, Math.min(maxW, Math.floor(plot.clientWidth))), h = Math.max(minH, Math.min(Math.round(w * 0.95), Math.floor(main.getBoundingClientRect().bottom - plot.getBoundingClientRect().top - main.scrollTop - below))); setSize((o) => (o.w === w && o.h === h ? o : { w, h })); };
-    measure();
-    const ro = new ResizeObserver(measure); ro.observe(main); ro.observe(plot); if (plot.previousElementSibling) ro.observe(plot.previousElementSibling);
-    return () => ro.disconnect();
-  }); // every render: the rows above the plot change its top
+    if (!main || !plot || typeof ResizeObserver === "undefined" || seen.current?.plot === plot) return;
+    seen.current?.ro.disconnect();
+    const ro = new ResizeObserver(() => { const w = Math.max(minW, Math.min(maxW, Math.floor(plot.clientWidth))), h = Math.max(minH, Math.min(Math.round(w * 0.95), Math.floor(main.getBoundingClientRect().bottom - plot.getBoundingClientRect().top - main.scrollTop - below))); setSize((o) => (o.w === w && o.h === h ? o : { w, h })); });
+    ro.observe(main); ro.observe(plot); if (plot.previousElementSibling) ro.observe(plot.previousElementSibling);
+    seen.current = { plot, ro };
+  }); // every render, but only a new box does anything
+  useEffect(() => () => { seen.current?.ro.disconnect(); seen.current = null; }, []);
   return size;
 }
