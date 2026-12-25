@@ -9,6 +9,8 @@
 // y south->north, z top->bottom; model values z fastest from the TOP down, then x, then y; one value per
 // line. Cells outside the model (air above the terrain, cells hidden by nothing) are written as -99999.
 // Gravity .obs is positive over dense rock (UBC's sign; SimPEG flips it on read), as GeoStrix stores it.
+import { mapUnit } from "./metreUnits.js";
+import { axesText, oneUnit } from "./axesUnits.js"; // TASKS.csv #5742
 import { writeGeoTiff } from "./geotiffWrite.js"; // TASKS.csv #1038 — geotiff.js header, one loop for the pixels
 import { buildZip } from "./shapefile.js";
 import { budgetPause, nextTask, pacedSteps, runSteps } from "./compactTable.js"; // TASKS.csv #5450
@@ -138,10 +140,11 @@ export function provenanceText(model, t, files, epsg, notes) {
     `Source: ${model.source || "import"}${model.property ? ` | property: ${model.property}` : ""}`,
     ...(p.unit ? [`Values: ${p.element || "value"} in ${p.unit}${p.capValue != null ? `; capped at ${p.capValue} ${p.capUnit || p.unit}` : ""}`] : []), // #529
     `CRS: EPSG:${epsg} (all coordinates, all files)`,
+    ...(oneUnit() ? [] : [`Units: ${axesText()}; block widths and extents across the map are in the easting / northing unit, heights in metres.`]), // #5742
     ...(p.coarsenedFrom ? [coarsenedText(p.coarsenedFrom)] : []), // #1095
     t.adaptive // TASKS.csv #324 — an octree model has no single grid
-      ? `Mesh: adaptive (octree), ${t.n} cells of ${t.sizes.join(" / ")} m, x ${t.x.min.toFixed(2)}-${t.x.max.toFixed(2)}, y ${t.y.min.toFixed(2)}-${t.y.max.toFixed(2)}, z ${t.z.min.toFixed(2)}-${t.z.max.toFixed(2)} m`
-      : `Grid: ${t.nx} x ${t.ny} x ${t.nz} cells, x ${t.x.min.toFixed(2)}-${t.x.max.toFixed(2)}, y ${t.y.min.toFixed(2)}-${t.y.max.toFixed(2)}, z ${t.z.min.toFixed(2)}-${t.z.max.toFixed(2)} m`,
+      ? `Mesh: adaptive (octree), ${t.n} cells of ${t.sizes.join(" / ")} ${mapUnit()}, x ${t.x.min.toFixed(2)}-${t.x.max.toFixed(2)}, y ${t.y.min.toFixed(2)}-${t.y.max.toFixed(2)}${oneUnit() ? "" : ` ${mapUnit()}`}, z ${t.z.min.toFixed(2)}-${t.z.max.toFixed(2)} m`
+      : `Grid: ${t.nx} x ${t.ny} x ${t.nz} cells, x ${t.x.min.toFixed(2)}-${t.x.max.toFixed(2)}, y ${t.y.min.toFixed(2)}-${t.y.max.toFixed(2)}${oneUnit() ? "" : ` ${mapUnit()}`}, z ${t.z.min.toFixed(2)}-${t.z.max.toFixed(2)} m`,
     `Cells with no value (air above the terrain, outside the model) = ${UBC_NODATA} in every file.`,
     "",
     "Files:",
@@ -225,7 +228,7 @@ export async function buildModelExportZip(model, epsg, pause = budgetPause(12, n
   if (!slices) { /* #324: explained in the cells note */ } else if (slices.error) warnings.push(`No depth slices: ${slices.error}`);
   else {
     slices.files.forEach((s) => files.push({ name: `depth_slices/${base}_${s.name}`, data: s.data }));
-    notes.push(`Depth slices: one float32 GeoTIFF per model level (${slices.files.length}), named by the level's centre elevation (m; "m" prefix = below 0); pixel ${slices.pixel[0]} x ${slices.pixel[1]} m, same values as the .mod file.${slices.overhang[0] > 0 || slices.overhang[1] > 0 ? ` The model's last column / row is narrower than the others, so the slices' last pixels reach ${slices.overhang[0]} m past its east edge and ${slices.overhang[1]} m past its north edge.` : ""}`);
+    notes.push(`Depth slices: one float32 GeoTIFF per model level (${slices.files.length}), named by the level's centre elevation (m; "m" prefix = below 0); pixel ${slices.pixel[0]} x ${slices.pixel[1]} ${mapUnit()}, same values as the .mod file.${slices.overhang[0] > 0 || slices.overhang[1] > 0 ? ` The model's last column / row is narrower than the others, so the slices' last pixels reach ${slices.overhang[0]} m past its east edge and ${slices.overhang[1]} m past its north edge.` : ""}`);
   }
   const names = files.map((x) => x.name);
   files.push({ name: "provenance.txt", data: enc(provenanceText(model, t, [...names, "provenance.txt"], epsg, [...notes, ...warnings.map((w) => `Note: ${w}`)])) });
