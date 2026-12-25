@@ -29,7 +29,7 @@ test("DC / IP Result: the data's reach is the median depth the support still see
   assert.equal(dataReachM(cells, 0.02), 25); // 20 m and 30 m
   assert.equal(dataReachM({ ...cells, support: undefined }, 0.02), 30); // an imported section has no support: every cell passes
   assert.equal(dataReachM({ ...cells, support: cells.support.map(() => 0) }, 0.02), null); // nothing seen
-  assert.match(read("components/DcipPanel.jsx"), /const reachM = last\?\.result\?\.cells \? dataReachM\(last\.result\.cells, Number\(opts\.supportCutoff\) \|\| 0\) : null;/);
+  assert.match(read("components/DcipPanel.jsx"), /const reachM = last\?\.result\?\.cells \? dataReachM\(observedResult\(last\.result\)\.cells, Number\(opts\.supportCutoff\) \|\| 0\) : null;/);
 });
 
 test("Mag / gravity inversion: 1 Data, 2 Field (magnetics), 3 Fit -> Invert, 4 Result; mesh, base level and the rest in Fine-tune; the forward models in a fold", () => {
