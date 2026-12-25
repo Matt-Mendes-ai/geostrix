@@ -56,7 +56,8 @@ test("the pipeline's importAsMapLayer reaches it, and sendToMapLayers takes the 
 // TASKS.csv #4127 — a .gpx / .geojson dropped on the 3D View went to "Not imported from this drop"; it goes to Map layers like a KML
 test("a dropped .gpx / .geojson is read as map layers and counted as handled (not skipped, no refusal notice)", () => {
   const pipe = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js", import.meta.url), "utf8");
-  assert.match(pipe, /const lonLatFiles = grouped\.files\.filter\(\(f\) => \/\\.\(gpx\|geojson\)\$\/i\.test\(f\.name\)\);/, "a .json is not taken for GeoJSON");
+  assert.match(pipe, /const lonLatFiles = grouped\.files\.filter\(\(f\) => DROP_LONLAT\.test\(f\.name\)\);/);
+  assert.match(fs.readFileSync(new URL("../src/lib/dropFormats.js", import.meta.url), "utf8"), /DROP_LONLAT = \/\\\.\(gpx\|geojson\)\$\/i;/, "a .json is not taken for GeoJSON"); // #5652
   assert.match(pipe, /for \(const f of lonLatFiles\) \{ if \(gone\(\)\) return; if \(await addLonLatFile\(f, true\) !== false\) gone\.took\?\.\(\); if \(gone\(\)\) return; \}/);
   assert.match(pipe, /- lonLatFiles\.length \/\* #4127 \*\//, "not counted among the skipped");
   assert.match(pipe, /lonLatFiles\.includes\(f\)/, "not named as unrecognized");

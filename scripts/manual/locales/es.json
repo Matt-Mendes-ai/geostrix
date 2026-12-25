@@ -169,7 +169,7 @@
  "{n} tool": "{n} herramienta",
  "Plot one hole's log": "Graficar el registro de un sondaje",
  "Sample: six made-up holes, as five CSV files. They are for testing, not real data.": "Ejemplo: seis sondajes inventados, en cinco archivos CSV. Son para pruebas, no datos reales.",
- "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project.": "Descargue los archivos de práctica y descomprímalos donde quiera. Son collars.csv, survey.csv, litho.csv, alt.csv y assay_wide.csv; sus propios archivos funcionan igual. Luego presione Nuevo en la barra superior para un proyecto vacío.",
+ "Download the practice files and unzip them anywhere. They are collars.csv, survey.csv, litho.csv, alt.csv and assay_wide.csv; your own files work the same way. Then press New in the top bar for an empty project, and press Close on the window that opens.": "Descargue los archivos de práctica y descomprímalos donde quiera. Son collars.csv, survey.csv, litho.csv, alt.csv y assay_wide.csv; sus propios archivos funcionan igual. Luego presione Nuevo en la barra superior para un proyecto vacío, y en la ventana que se abre presione Cerrar.",
  "Download the practice files (zip, 5 files)": "Descargar los archivos de práctica (zip, 5 archivos)",
  "The Geochem ribbon and sidebar before any assays are loaded, with Assays ringed.": "La cinta y la barra lateral de Geochem antes de cargar ensayes, con Assays marcado.",
  "The Geochem sidebar saying 955 intervals and 13 elements, above a chart of gold against silver.": "La barra lateral de Geochem con 955 intervalos y 13 elementos, sobre un gráfico de oro contra plata.",

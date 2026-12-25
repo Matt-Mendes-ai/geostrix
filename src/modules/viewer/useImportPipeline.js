@@ -60,6 +60,7 @@ export function useImportPipeline(ctx) {
   const cancelImport = () => {
     setImportModal(null);
     const asked = (queueLogRef.current || []).filter((e) => e.outcome === "asked").pop(); if (asked) asked.outcome = "cancelled"; // #3071
+    if (importQueueRef.current.later) dropOriginRef.current = null; // TASKS.csv #5694 — another tab opens for the drop's other files next
     const back = !importQueueRef.current.length ? dropOriginRef.current : null;
     processImportQueue();
     if (back) { dropOriginRef.current = null; goToModule(back); }

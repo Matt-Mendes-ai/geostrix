@@ -5,6 +5,9 @@
 //  - the coordinate system in plain words.
 import { t as tr } from "./i18n.js";
 import { rowsOf } from "./rowTable.js";
+import { rasterFileSet } from "./rasterSideFiles.js";
+import { DROP_KNOWN } from "./dropFormats.js"; // TASKS.csv #5652
+import { isMarkedQcRow } from "./qaqcCore.js";
 import { unreadableFormatAdvice } from "./unreadableFormats.js"; // TASKS.csv #3918 — a format GeoStrix knows it cannot read says so, with what to do // a layer or the assays can be a columnar Table (#3424): its length, and rows built on demand
 
 // ---------- dialog 1, the ground ----------
@@ -64,6 +67,31 @@ const others = (s) => [
   ...(count(s.surfaceStructures) ? [tr("{n} outcrop readings", { n: count(s.surfaceStructures).toLocaleString() })] : []),
   ...(s.voxelModels || []).map((v) => v?.name),
 ].filter(Boolean);
+// TASKS.csv #5655 — the holes a table names, by Data QC's own rule (the id as written; a QC sample belongs to no hole).
+// One pass per table, kept until the table changes.
+const named = new WeakMap();
+function holesIn(data) {
+  if (!data) return [];
+  let ids = named.get(data);
+  if (!ids) {
+    const set = new Set();
+    for (const r of rowsOf(data) || []) { const id = r?.hole_id; if (id != null && id !== "" && !isMarkedQcRow(r)) set.add(id); }
+    named.set(data, (ids = [...set]));
+  }
+  return ids;
+}
+const collarSets = new WeakMap();
+function unmatched(row, s, tables) {
+  if (!row.done || !s.collars?.length) return { ...row, bad: false };
+  let ids = collarSets.get(s.collars);
+  if (!ids) collarSets.set(s.collars, (ids = new Set(s.collars.map((c) => c.hole_id))));
+  const holes = new Set(tables.flatMap(holesIn));
+  let n = 0;
+  holes.forEach((h) => { if (ids.has(h)) n++; });
+  if (n === holes.size) return { ...row, bad: false };
+  return { ...row, done: false, bad: true, detail: tr(holes.size === 1 ? "Loaded, {n} of {total} hole matches" : "Loaded, {n} of {total} holes match", { n: n.toLocaleString(), total: holes.size.toLocaleString() }) };
+}
+
 // s: the store's collars, survey, layers, assays, assayElements, rasters, mapLayers, boundaries, surfaceSamples, surfaceStructures, voxelModels;
 // noDrill: "I'm not using drill hole data" (only 'Anything else'). -> [{ key, label, what, done, detail }]
 export function startChecklist(s = {}, { noDrill = false } = {}) {
@@ -79,7 +107,9 @@ export function startChecklist(s = {}, { noDrill = false } = {}) {
     { key: "structure", label: tr("Structures"), what: tr("measured angles of layers, veins and faults"), done: structure > 0, detail: structure ? tr("{n} measurements", { n: structure.toLocaleString() }) : "" },
     { key: "other", label: tr("Anything else"), what: tr("maps, samples, pictures, geophysics"), done: o.length > 0, detail: o.slice(0, 6).join(", ") + (o.length > 6 ? "…" : "") },
   ];
-  return noDrill ? rows.filter((r) => r.key === "other") : rows;
+  if (noDrill) return rows.filter((r) => r.key === "other");
+  const tables = { survey: [s.survey], litho: [s.layers?.litho], assays: [s.assays], structure: [s.layers?.structure, s.layers?.structzone] };
+  return rows.map((r) => (tables[r.key] ? unmatched(r, s, tables[r.key]) : r));
 }
 // where "Done: show my project" goes: Maps when there is no drilling, else the 3D view
 export const startDestination = ({ noDrill = false, collars = 0 } = {}) => (noDrill || !collars ? "maps" : "viewer");
@@ -98,12 +128,11 @@ export function parseEpsgInput(s) {
   const m = /^\s*(?:epsg\s*[:\s]?\s*)?(\d{4,6})\s*$/i.exec(String(s ?? ""));
   return m ? Number(m[1]) : null;
 }
-// "What is this?": what the 3D view's drop reads (lib/../modules/viewer/importPipelineImpl.js handleDrop) and the files that come with them
-const KNOWN = /\.(csv|zip|gpkg|shp|shx|dbf|prj|cpg|qml|kml|kmz|xlsx|las|laz|tiff?|tfw|tifw|aux|xml|gxf|grd|gi|ers|dxf|obj|ts|gp|pl|str|vo|vs|msh|chg|con|mod|den|sus|edi|xyz|tab|map|id|dat|ind|dfn)$/i;
+// "What is this?": what the 3D view's drop reads (lib/dropFormats.js, shared with its handleDrop) and the files that come with them
 // -> null for a file the import reads (it decides the rest), or { text, where } for one it can't place: what this step reads, and where it might go
 export function whatIsThis(name) {
   const n = String(name || "");
-  if (KNOWN.test(n)) return null;
+  if (DROP_KNOWN.test(n)) return null;
   const advice = unreadableFormatAdvice(n);
   if (advice) return { text: advice, where: null };
   const reads = tr("Here GeoStrix reads tables (CSV, Excel .xlsx), maps (a zipped shapefile, GeoPackage, KML, DXF), grids (GeoTIFF, GXF), lidar (LAS) and 3D shapes (OBJ, GOCAD).");
@@ -114,4 +143,30 @@ export function whatIsThis(name) {
   else if (/\.(gdb|grd|ers|nc|hdr|img)$/i.test(n)) where = tr("Geophysics data: try the Geophysics tab, which reads more survey formats.");
   else where = tr("Geophysics: try the Geophysics tab. A table: save it as CSV.");
   return { text: tr("{name}: GeoStrix can't tell what this is.", { name: n }) + " " + reads, where };
+}
+
+// TASKS.csv #5651 — one drop, split by file SET: a raster with its world file, an ER Mapper header with its data file, a Surpac .dtm with its
+// .str, a shapefile or GOCAD voxet with the files named after it go in together. -> { send: [files], ask: [{ files, text, where, needs }] };
+// needs: a file waiting for a named companion (dropped later, the two go in together)
+export function startDropSplit(list) {
+  const all = Array.from(list || []), stem = (f) => String(f.name).replace(/\.[^.]+$/, "").toLowerCase();
+  const together = new Set(), ask = [];
+  const waits = (f, text) => ask.push({ files: [f], text, where: null, needs: true });
+  const set = rasterFileSet(all);
+  for (const i of set.images) {
+    if (i.data) together.add(i.data);
+    else if (/\.ers$/i.test(i.file.name)) waits(i.file, tr("{name} needs its data file {other}, without extension.", { name: i.file.name, other: String(i.file.name).replace(/\.ers$/i, "") }));
+  }
+  for (const w of set.orphans.filter((f) => /\.(tfw|tifw|tiffw|wld)$/i.test(f.name))) waits(w, tr("{name} needs {other}.", { name: w.name, other: `${String(w.name).replace(/\.[^.]+$/, "")}.tif` }));
+  // a .dtm names its string file on its first line, so any .str of the drop may be it
+  if (!all.some((f) => /\.str$/i.test(f.name))) for (const d of all.filter((f) => /\.dtm$/i.test(f.name))) waits(d, tr("{name} needs {other}.", { name: d.name, other: `${String(d.name).replace(/\.dtm$/i, "")}.str` }));
+  const heads = all.filter((f) => /\.(shp|vo|tab)$/i.test(f.name)).map(stem);
+  for (const f of all) { const n = String(f.name).toLowerCase(); if (heads.some((h) => n.startsWith(`${h}.`) || n.startsWith(`${h}_`))) together.add(f); }
+  const held = new Set(ask.flatMap((a) => a.files)), send = [];
+  for (const file of all) {
+    if (held.has(file)) continue;
+    const odd = together.has(file) ? null : whatIsThis(file.name);
+    if (odd) ask.push({ files: [file], ...odd }); else send.push(file);
+  }
+  return { send, ask };
 }

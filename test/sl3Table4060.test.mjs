@@ -149,6 +149,6 @@ test("a Grid / SurveyGrid column of north words presets the azimuth reference (m
   assert.equal(detectAzimuthRef(["Hole_ID", "Azimuth", "Grid"], [{ Grid: "Mag" }, { Grid: "True" }]).mixed, true);
   const m = read("../src/components/ImportMappingModal.jsx");
   assert.match(m, /Set from its \{col\} column: magnetic north\. Change if wrong\./);
-  assert.match(m, /magnetic azimuths need it to work out the declination/, "the survey date stays required (#2895)");
+  assert.match(m, /needsDate \? \{ text: tr\(\"Type the survey date\"\)/, "the survey date stays required (#2895)");
   for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`../src/locales/${lang}.json`))["Set from its {col} column: magnetic north. Change if wrong."], lang);
 });

@@ -45,8 +45,8 @@ test("#3918 'What is this?': a file the import reads goes in; one it can't place
   assert.match(whatIsThis("mystery.bin").where, /Geophysics tab/);
   const gdb = whatIsThis("survey.gdb");
   assert.ok(gdb && gdb.where === null && /cannot read/.test(gdb.text), "a known unreadable format keeps its own advice (lib/unreadableFormats.js)");
-  assert.match(d, /const odd = files\.map\(\(file\) => \(\{ file, \.\.\.\(whatIsThis\(file\.name\) \|\| \{\}\) \}\)\)\.filter\(\(x\) => x\.text\);/);
-  assert.match(d, /onClick=\{\(\) => \{ sendFiles\(\[u\.file\]\); setUnplaced/);
+  assert.match(d, /const \{ send, ask \} = startDropSplit\(/); // #5651: by file set
+  assert.match(d, /onClick=\{\(\) => \{ sendFiles\(u\.files\); setUnplaced/);
   assert.equal((d.match(/requestModuleAction\("import-dropped-files"/g) || []).length, 1, "still the one import entry"); // #4178: 'open-data-qc' is the card's other action
 });
 

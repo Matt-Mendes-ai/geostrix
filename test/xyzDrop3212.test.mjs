@@ -9,7 +9,7 @@ const u = fs.readFileSync(new URL("../src/modules/viewer/importPipelineImpl.js",
 
 test(".xyz goes to the Geophysics tab's import", () => {
   assert.match(u, /const xyzFiles = grouped\.files\.filter\(\(f\) => \/\\\.xyz\$\/i\.test\(f\.name\)\);/);
-  assert.match(u, /goToModule\("geophysics"\); requestModuleAction\("geophysics-drop", \{ files: xyzFiles \}\);/);
+  assert.match(u, /module: "geophysics", action: "geophysics-drop", payload: \{ files: xyzFiles \}/); // #5694: it may wait
   assert.match(u, /- Math\.max\(0, xyzFiles\.length - 1\) \/\* #3212 \*\//, "one notice for all the .xyz files, not counted as skipped");
 });
 

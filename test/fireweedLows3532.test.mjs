@@ -103,6 +103,6 @@ test("#3542 the collar dialog's Source CRS line reads the CRS column; dip and no
   assert.match(m, /defaultText=\{perRowCrsText \? perRowCrsText/);
   assert.match(m, /return tr\("Read from the \{col\} column of the file: \{list\}", \{ col, list \}\);/);
   assert.match(m, /\{schema\.dipConvention && \(modal\.target !== "collars" \|\| modal\.mapping\?\.dip\)/);
-  assert.match(m, /\{\["collars", "survey", "structure"\]\.includes\(modal\.target\) && \(modal\.target !== "collars" \|\| modal\.mapping\?\.azimuth\)/);
+  assert.match(m, /\{northShown \/\* #3542/);
   for (const lang of ["es", "pt", "fr", "ar"]) assert.ok(loc(lang)["Read from the {col} column of the file: {list}"], lang);
 });
