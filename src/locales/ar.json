@@ -8867,7 +8867,6 @@
   "Reloaded from the database: {lines}": "أُعيد التحميل من قاعدة البيانات: {lines}",
   "Reload from database": "إعادة التحميل من قاعدة البيانات",
   "Reload data": "إعادة تحميل البيانات",
-  "{table} → {target}: {n} row(s) pulled{v} (the layer had {before} row(s) before){v2}.": "{table} ← {target}: جُلب {n} صفًا{v} (كانت الطبقة تضم {before} صفًا من قبل){v2}.",
   "; {changed} existing hole(s) took the database's values, {fresh} new": "؛ {changed} ثقبًا موجودًا أخذ قيم قاعدة البيانات، و{fresh} جديدة",
   "{n} surface sample(s) have no elevation and lie outside the terrain's footprint: drawn flat at {z} m. A terrain that covers them (Maps > Terrain) places them on the ground.": "{n} عينة سطحية بلا منسوب تقع خارج نطاق التضاريس: رُسمت مسطحة عند {z} م. تضاريس تغطيها (الخرائط > التضاريس) تضعها على الأرض.",
   "{n} surface sample(s) have no elevation and lie over gaps of the terrain triangulated from points, where it has no data: drawn flat at {z} m.": "{n} عينة سطحية بلا منسوب تقع فوق فجوات التضاريس المثلثة من النقاط، حيث لا توجد بيانات: رُسمت مسطحة عند {z} م.",
@@ -17689,5 +17688,7 @@
   "The .bak beside {file} holds a custom layer not in it. If you did not remove it, copy the .bak before you save.": "ملف .bak المجاور لـ {file} يحتوي على طبقة مخصصة غير موجودة في الملف. إذا لم تكن قد أزلتها، فانسخ ملف .bak قبل الحفظ.",
   "The .bak beside {file} holds {n} custom layers not in it. If you did not remove them, copy the .bak before you save.": "ملف .bak المجاور لـ {file} يحتوي على طبقات مخصصة غير موجودة في الملف، وعددها {n}. إذا لم تكن قد أزلتها، فانسخ ملف .bak قبل الحفظ.",
   "No assay element ticked.": "لم يُحدَّد أي عنصر تحليل.",
-  "+{n} more, lower grade × length": "+{n} أخرى، أقل في المحتوى × الطول"
+  "+{n} more, lower grade × length": "+{n} أخرى، أقل في المحتوى × الطول",
+  "{table} → {target}: {n} row(s) pulled{v} (the last pull had {before}){v2}.": "{table} ← {target}: جُلب {n} صفًا{v} (كان في الجلب السابق {before}){v2}.",
+  "{table} → {target}: {n} row(s) pulled{v}{v2}.": "{table} ← {target}: جُلب {n} صفًا{v}{v2}."
 }

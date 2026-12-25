@@ -8867,7 +8867,6 @@
   "Reloaded from the database: {lines}": "Rechargé depuis la base de données : {lines}",
   "Reload from database": "Recharger depuis la base de données",
   "Reload data": "Recharger",
-  "{table} → {target}: {n} row(s) pulled{v} (the layer had {before} row(s) before){v2}.": "{table} → {target} : {n} ligne(s) lues{v} (la couche avait {before} ligne(s) avant){v2}.",
   "; {changed} existing hole(s) took the database's values, {fresh} new": " ; {changed} sondage(s) existants ont pris les valeurs de la base, {fresh} nouveaux",
   "{n} surface sample(s) have no elevation and lie outside the terrain's footprint: drawn flat at {z} m. A terrain that covers them (Maps > Terrain) places them on the ground.": "{n} échantillon(s) de surface sans altitude se trouvent hors de l'emprise du terrain : dessinés à plat à {z} m. Un terrain qui les couvre (Cartes > Terrain) les pose au sol.",
   "{n} surface sample(s) have no elevation and lie over gaps of the terrain triangulated from points, where it has no data: drawn flat at {z} m.": "{n} échantillon(s) de surface sans altitude se trouvent sur des lacunes du terrain triangulé à partir de points, où il n'a pas de données : dessinés à plat à {z} m.",
@@ -17689,5 +17688,7 @@
   "The .bak beside {file} holds a custom layer not in it. If you did not remove it, copy the .bak before you save.": "Le .bak à côté de {file} contient une couche personnalisée absente du fichier. Si vous ne l'avez pas supprimée, copiez le .bak avant d'enregistrer.",
   "The .bak beside {file} holds {n} custom layers not in it. If you did not remove them, copy the .bak before you save.": "Le .bak à côté de {file} contient {n} couches personnalisées absentes du fichier. Si vous ne les avez pas supprimées, copiez le .bak avant d'enregistrer.",
   "No assay element ticked.": "Aucun élément d’analyse coché.",
-  "+{n} more, lower grade × length": "+{n} de plus, teneur × longueur plus faible"
+  "+{n} more, lower grade × length": "+{n} de plus, teneur × longueur plus faible",
+  "{table} → {target}: {n} row(s) pulled{v} (the last pull had {before}){v2}.": "{table} → {target} : {n} ligne(s) lues{v} (la lecture précédente en avait {before}){v2}.",
+  "{table} → {target}: {n} row(s) pulled{v}{v2}.": "{table} → {target} : {n} ligne(s) lues{v}{v2}."
 }

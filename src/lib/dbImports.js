@@ -43,7 +43,8 @@ export function dbImportRecord(modalData, dbSource, target = modalData?.target) 
   if (!dbSource?.profile || !dbSource?.table) return null;
   const choices = {};
   for (const [k, v] of Object.entries(modalData || {})) { if (SKIP.has(k) || typeof v === "function") continue; choices[k] = v; }
-  return { id: `dbi_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, target, dbSource: { profile: dbSource.profile, schema: dbSource.schema || null, table: dbSource.table, limit: dbSource.limit ?? null }, fileName: modalData?.fileName || `db:${dbSource.table}`, choices, when: new Date().toISOString() };
+  const pulled = modalData?.allRows?.length; // #5770: how many rows the table gave, to say on a reload that it now gives fewer
+  return { ...(pulled ? { pulled } : {}), id: `dbi_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, target, dbSource: { profile: dbSource.profile, schema: dbSource.schema || null, table: dbSource.table, limit: dbSource.limit ?? null }, fileName: modalData?.fileName || `db:${dbSource.table}`, choices, when: new Date().toISOString() };
 }
 
 export function upsertDbImport(list, rec) {
