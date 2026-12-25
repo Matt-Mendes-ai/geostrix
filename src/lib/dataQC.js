@@ -33,6 +33,7 @@ import { collarClusterAbove, collarClusterNote } from "./terrainCheck.js"; // TA
 import { collarsToCompare } from "./collarGround.js"; // TASKS.csv #5457
 import { inFeet } from "./metreUnits.js"; // TASKS.csv #5334
 import { gradeSpread } from "./suspectGrades.js"; // TASKS.csv #5531
+import { ivKey } from "./depthKey.js"; // TASKS.csv #5745
 import { farCollars, projectedProject } from "./degreeCoords.js"; // TASKS.csv #5593
 import { xyLookLikeDegrees } from "./stationDegrees.js";
 
@@ -487,7 +488,7 @@ function* validateIntervalLayerSteps(rows, layerLabel, collarIds, holeLengths, {
     // Exact duplicate intervals (same from/to/value) — almost always a double-import.
     const seen = new Set();
     sorted.forEach((r) => {
-      const key = `${r.from}|${r.to}|${r.value}`;
+      const key = `${ivKey(r)}|${r.value}`;
       if (seen.has(key)) pushIssue(issues, "warning", layerLabel, holeId, tr("Duplicate interval {from}–{to}m ({value}) — likely imported twice.", { from: r.from, to: r.to, value: r.value }));
       seen.add(key);
     });
@@ -598,7 +599,7 @@ function* validateAssaysSteps(assays, collarIds, holeLengths) { // #3136
     for (let i = 0; i < sorted.length; i++) {
       const cur = sorted[i];
       // TASKS.csv #2897 — the same interval twice is said once, by the duplicate rule below (it was 'Overlapping' AND 'Duplicate')
-      if (i > 0 && cur.from < maxEnd - 0.01 && maxEndOwner && !(cur.from === maxEndOwner.from && cur.to === maxEndOwner.to)) {
+      if (i > 0 && cur.from < maxEnd - 0.01 && maxEndOwner && ivKey(cur) !== ivKey(maxEndOwner)) {
         pushIssue(issues, "warning", "Assays", holeId, tr("Overlapping assay intervals: {from}–{to}m and {from2}–{to2}m.", { from: maxEndOwner.from, to: maxEndOwner.to, from2: cur.from, to2: cur.to }));
       }
       if (cur.to > maxEnd) { maxEnd = cur.to; maxEndOwner = cur; }
@@ -607,7 +608,7 @@ function* validateAssaysSteps(assays, collarIds, holeLengths) { // #3136
     // all 'likely imported twice': two samples with different ids are a duplicate pair, worded so
     const seen = new Map();
     sorted.forEach((a) => {
-      const key = `${a.from}|${a.to}`, first = seen.get(key);
+      const key = ivKey(a), first = seen.get(key);
       if (first) {
         const ida = String(first.sample_id ?? "").trim(), idb = String(a.sample_id ?? "").trim();
         if (ida && idb && ida !== idb) pushIssue(issues, "warning", "Assays", holeId, tr("Two samples at {from}–{to}m ({a}, {b}): a field or lab duplicate pair. Both count in the statistics unless one is marked a QAQC duplicate.", { from: a.from, to: a.to, a: ida, b: idb }));

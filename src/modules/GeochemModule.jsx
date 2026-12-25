@@ -15,6 +15,7 @@ import { parseTableOrWorkbook, isXlsxName } from "../lib/xlsx.js"; // TASKS.csv 
 import { structureRowsFromSamples } from "../lib/structureTable.js"; // TASKS.csv #3869 (#3842)
 import { colorForLithology, CATEGORICAL_SAFE_COLORS, hashColor, colorForVoxelValue, LAYER_META } from "../lib/layers.js"; // colours: #1091; LAYER_META: #2915
 import { num, guessColumn, TARGET_SCHEMAS } from "../lib/layersImport.js"; // TASKS.csv #3590
+import { metres6 } from "../lib/depthKey.js"; // TASKS.csv #5745
 import { assayUnitPlan, readUnitRow, hasFeet, feetNames, unitFactor, convertedNote, unitRowNote } from "../lib/headerUnits.js"; // TASKS.csv #5400
 import { inFeet } from "../lib/metreUnits.js";
 import { gradeStops } from "../lib/inversion.js"; // TASKS.csv #1091 — the grade ramp block models use (#702) // TASKS.csv #508; guessColumn #600 — blank / "NA" -> NaN, never 0
@@ -730,7 +731,7 @@ export default function GeochemModule() {
     if (!chosen.length) { setNotices((p) => [...p, errorNotice(tr("Tick or add at least one element to import."))]); return; } // TASKS.csv #2183
     // TASKS.csv #5400 — From / To in metres, each by its own unit (the dialog asks first where it must; a database reload keeps metres there)
     const unitPlan = assayUnitPlan(modal, inFeet(project)), feet = hasFeet(unitPlan);
-    const depthOf = (col, f) => (f === 1 ? (r) => num(r[col]) : (r) => num(r[col]) * f);
+    const depthOf = (col, f) => (f === 1 ? (r) => num(r[col]) : (r) => metres6(num(r[col]) * f)); // metres6: #5745
     const fromOf = depthOf(mapping.from, unitFactor("from", unitPlan.units.from)), toOf = depthOf(mapping.to, unitFactor("to", unitPlan.units.to));
     // TASKS.csv #1963 — a table pulled from a database: its record (profile, schema, table, these element and option choices)
     if (modal.file?.dbSource?.profile && store.setDbImports) { const rec = dbImportRecord(modal, modal.file.dbSource, "assays"); if (rec) store.setDbImports((prev) => upsertDbImport(prev, rec)); }
