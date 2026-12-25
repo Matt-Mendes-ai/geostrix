@@ -325,7 +325,7 @@ input, select { font-family: inherit; }
 .ge-ribbon-cell { position: relative; display: flex; align-items: flex-start; gap: 4px; }
 .ge-ribbon-btn {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px;
-  min-width: calc(50px + 6 * var(--text-bump)); max-width: calc(78px + 6 * var(--text-bump)); height: calc(54px + 3 * var(--text-bump)); padding: 5px 5px 2px; /* #3900 */
+  min-width: calc(50px + 6 * var(--text-bump)); height: calc(54px + 3 * var(--text-bump)); padding: 5px 5px 2px; /* #3900 */
   background: transparent; border: 1px solid transparent; border-radius: 5px;
   color: var(--color-text); font-size: var(--font-size-xs); line-height: 1.12; cursor: pointer; text-align: center;
 }
@@ -363,7 +363,8 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .gs-btn--block { display: flex; width: 100%; justify-content: flex-start; gap: 7px; padding: 8px 10px; margin-bottom: 6px; text-align: start; }
 .gs-btn:disabled, .gs-btn[aria-disabled="true"] { background: var(--btn-disabled-bg); color: var(--btn-disabled-text); border-color: var(--btn-disabled-border); opacity: 1; cursor: default; }
 .gs-btn--quiet:disabled, .gs-btn--quiet[aria-disabled="true"] { background: transparent; border-color: transparent; }
-.ge-ribbon-label { display: block; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* TASKS.csv #5717 — never cut: the line breaks are ribbonWords' (Ribbon.jsx), and a button is as wide as its longer line. */
+.ge-ribbon-label { display: block; flex: none; white-space: nowrap; }
 /* Small inline setting next to a ribbon button (e.g. the section buffer while drawing). */
 .ge-ribbon-inline { display: flex; flex-direction: column; justify-content: center; gap: 2px; height: calc(54px + 3 * var(--text-bump)); font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 /* Narrow windows (budget laptops, #449): tighter buttons. Measured at 1024 px: the widest ribbons (3D
@@ -374,13 +375,15 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
   .ge-ribbon-group { padding: 0 3px; }
 }
 /* TASKS.csv #1187, #1293 — the first step when the band does not fit (Ribbon.jsx fit): every label kept, in narrower buttons. */
-.ge-ribbon-inner[data-snug] .ge-ribbon-btn { min-width: calc(40px + 6 * var(--text-bump)); max-width: calc(62px + 6 * var(--text-bump)); padding: 5px 1px 2px; } /* #3900 */
+.ge-ribbon-inner[data-snug] .ge-ribbon-btn { min-width: calc(40px + 6 * var(--text-bump)); padding: 5px 1px 2px; } /* #3900 */
 .ge-ribbon-inner[data-snug] .ge-ribbon-group { padding: 0 2px; }
 /* TASKS.csv #787 — a group the band could not fit (Ribbon.jsx fit): icon-only buttons, same height (no layout jump),
    and a caption that no longer sets the group's width (ellipsis, full text in its tooltip). */
 .ge-ribbon-group[data-compact] .ge-ribbon-btn { min-width: 34px; padding: 5px 2px 2px; justify-content: center; }
 .ge-ribbon-group[data-compact] .ge-ribbon-label { display: none; }
 .ge-ribbon-group[data-compact] .ge-ribbon-caption { width: 0; min-width: 100%; overflow: hidden; white-space: normal; height: 1.5em; } /* #1293 — whole words only: "Expli..." named nothing */
+.ge-ribbon-group[data-compact][data-two] .ge-ribbon-caption { height: 2.8em; line-height: 1.15; } /* #5717: the whole heading in two lines, the band no taller */
+.ge-ribbon-group[data-compact][data-two] .ge-ribbon-btn { height: calc(54px + 3 * var(--text-bump) - 1.3em); }
 /* TASKS.csv #1292 — when every group is icon-only and the band still does not fit: tighter, then a second row. */
 .ge-ribbon-inner[data-tight] .ge-ribbon-btn { min-width: 28px; padding: 5px 1px 2px; }
 .ge-ribbon-inner[data-tight] .ge-ribbon-group { padding: 0 1px; }
@@ -397,6 +400,7 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .ge-ribbon-menu .ge-ribbon-cell { width: 100%; }
 .ge-ribbon-menu .ge-ribbon-btn { flex-direction: row; width: 100%; max-width: none; min-width: 190px; height: auto; min-height: 32px; padding: 4px 10px; gap: 10px; justify-content: flex-start; text-align: start; }
 .ge-ribbon-menu .ge-ribbon-label { display: block; white-space: nowrap; font-size: var(--font-size-base); }
+.ge-ribbon-menu .ge-ribbon-label br { display: none; }
 /* A tool shown in the sidebar ("task pane"): its header, and the break before the tab's data. */
 .ge-pane-end { height: 0; border-top: 2px solid var(--color-border); margin: 14px -14px 14px; }
 .ge-pane-header {
