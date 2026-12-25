@@ -50,9 +50,9 @@ export default function SolidToolsModal({ solid, surfaces = [], meshOf, groundAt
   const [within, setWithin] = useState(true);
   const [distance, setDistance] = useState(() => typicalSpacing(traces.filter((t) => shownHoles[t.hole_id] !== false && t.wx?.length).map((t) => [t.wx[0], t.wy[0]])) || 50);
   const others = useMemo(() => surfaces.filter((s) => s.id !== solid.id), [surfaces, solid.id]);
-  const [cutterId, setCutterId] = useState(hasTerrain ? "terrain" : others[0]?.id || "");
+  const [cutterId, setCutterId] = useState(solid.withId || (hasTerrain ? "terrain" : others[0]?.id || "")); // withId (#5689): the second of two surfaces picked together
   const [keep, setKeep] = useState("positive");
-  const [otherId, setOtherId] = useState(() => others.find((s) => surfaceClosure(s, meshOf) !== "open")?.id || "");
+  const [otherId, setOtherId] = useState(() => solid.withId || others.find((s) => surfaceClosure(s, meshOf) !== "open")?.id || "");
   const [op, setOp] = useState("intersection");
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState(null); // why nothing was added (said under the Setup step)
