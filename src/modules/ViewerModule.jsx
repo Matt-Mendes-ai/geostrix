@@ -6471,7 +6471,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
             <EmptyViewerBody mode={mode} />{/* #1448 */}
           </EmptyState>
         )}
-        <div style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 6 }}>
+        <div className="ge-view-strip" style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 2 }}>{/* #5706 — one strip, not loose boxes */}
           <button data-btn-own="" onClick={() => setShowLocator((v) => !v)} title={tr("Toggle locator map (shows your project's real-world location)")} style={{ ...iconBtn, ...(showLocator ? { background: "var(--color-divider)", borderColor: "var(--color-selected-border)" } : {}) }}><MapIcon size={14} /></button>
           <button data-btn-own="" onClick={() => { setRebuildSeq((n) => n + 1); setNotices((p) => [...p, notice("View refreshed — geometry rebuilt from current data")]); }} title={tr("Refresh view (force full geometry rebuild)")} style={iconBtn}><RefreshCw size={14} /></button>
           <button data-btn-own="" onClick={resetView} title={tr("Reset orientation")} style={iconBtn}><RotateCcw size={14} /></button>
@@ -6498,7 +6498,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {meshSelect.bar}{/* TASKS.csv #3991 */}
         {identify.on && <Suspense fallback={null}><IdentifyPanel result={identify.result} onShow={identify.show} onClose={identify.stop} onZoom={(pt) => zoomToPoint(pt)} onStripLog={setStripLogHoleId} onHighlight={(h) => hl.highlight(h, true) /* #4319 */} /></Suspense>}
         {guided && (mode === "view" || mode === "modelling") && <Suspense fallback={null}><GuidedTool tool={guided} setTool={setGuided} api={guidedApi} /></Suspense>}{/* TASKS.csv #3908; #4035: 3D Modelling too */}
-        <div style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 6 }}>{/* #1300 — 8 px below the compass card */}
+        <div className="ge-view-strip" style={{ position: "absolute", top: 178, right: 12, display: "flex", flexDirection: "column", gap: 2 }}>{/* #1300 — 8 px below the compass card */}
           {drawTool && !flatMapOn && <button data-btn-own="" onClick={goFlatMap} style={miniBtn} title={tr("Clicks land on the ground under the cursor.")}>{tr("Flat map")}</button>}{/* TASKS.csv #4262 */}
           <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "t"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Top view, north up (T). B: bottom; N, S, E, W: level")}>{tr("Top")}</button>{/* #1200 — north up, as a map */}
           <button data-btn-own="" onClick={() => { applyViewDirection(camState.current, "b"); cameraRef.current.__update(); }} style={miniBtn} title={tr("Bottom view (B)")}>{tr("Bottom")}</button>
