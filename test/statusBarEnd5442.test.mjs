@@ -17,7 +17,8 @@ test("#5442 the credit, then the name, then the desurvey item, then the readouts
   assert.equal(credit[0], credit[1], "the later .ge-credit rule must not undo the order");
   assert.ok(credit[0] >= 1000 * name && name >= 1000 * desurvey && desurvey >= 1000 * readout && readout === 1, `${credit} ${name} ${desurvey} ${readout}`);
   assert.match(css, /\.ge-status > \.ge-desurvey \{ flex-shrink: \d+; min-width: calc\(4em \+ 4px\);/);
-  assert.match(css, /\.ge-desurvey > span \{ flex: 0 1000 auto; min-width: 0; overflow: hidden; \}/);
+  assert.match(css, /\.ge-desurvey > span \{ flex: 0 1000 auto; min-width: 0; overflow: hidden; display: flex; flex-wrap: wrap; height: 1\.5em; line-height: 1\.5em; \}/); // #5785: the label drops out whole
+  assert.match(css, /\.ge-desurvey > span::before \{ content: ""; height: 1\.5em; \}/);
   assert.match(css, /\.ge-desurvey > select \{ flex: 0 1 auto; min-width: 4em; \}/);
   assert.match(app, /className="ge-desurvey"[^\n]*<span>\{tr\("Desurvey:"\)\}<\/span><select aria-label=\{tr\("Desurvey method"\)\}/);
 });

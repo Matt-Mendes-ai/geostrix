@@ -503,7 +503,8 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 /* TASKS.csv #5442 — at 1,024 px with Larger text the language list ran off the window. What gives way, each rank 1,000 times the next so one is at its least before the
    following starts: the credit (to 8 em), the project name (to 6 em), the desurvey label then its box (to 4 em), and last the readouts. The two lists at the end never. */
 .ge-status > .ge-desurvey { flex-shrink: 1000; min-width: calc(4em + 4px); display: flex; align-items: center; gap: 4px; }
-.ge-desurvey > span { flex: 0 1000 auto; min-width: 0; overflow: hidden; }
+.ge-desurvey > span { flex: 0 1000 auto; min-width: 0; overflow: hidden; display: flex; flex-wrap: wrap; height: 1.5em; line-height: 1.5em; } /* #5785: whole or not at all, as the readouts below */
+.ge-desurvey > span::before { content: ""; height: 1.5em; }
 .ge-desurvey > select { flex: 0 1 auto; min-width: 4em; }
 .ge-status > .ge-status-crs { flex-shrink: 1000000; min-width: 6em; overflow: hidden; text-overflow: ellipsis; } /* a local grid's name, the user's own text */
 /* a readout that does not fit wraps to a hidden second line: whole or not at all, since a cut coordinate reads as another number (the empty first item lets the first one wrap too) */
