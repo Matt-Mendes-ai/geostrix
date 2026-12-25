@@ -34,7 +34,7 @@ test("the dialog and the import use it", () => {
   assert.match(u, /re-import with the other dip sign convention\): \{list\} and \{more\} more", \{ n: up\.length, list, more: up\.length - 5 \}\)/);
   assert.match(u, /dipConvention === "pos_down" \/\/ #2886/);
   const m = readFileSync(new URL("../src/components/ImportMappingModal.jsx", import.meta.url), "utf8");
-  assert.match(m, /\{modal\.dipGuess && modal\.dipConvention === "pos_down" && \(/);
+  assert.match(m, /const dipWhy = dipShown && modal\.dipGuess && modal\.dipConvention === "pos_down";[\s\S]*\{dipWhy && <div/);
   for (const l of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8"));
     assert.ok(d["Choose Negative = down for underground up-holes: every dip here is positive and steep ({n} row(s)), so it is read as Positive = down."] /* #3899 */, l);

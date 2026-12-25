@@ -17720,5 +17720,8 @@
   "Scale (px/m)": "Escala (px/m)",
   "Save as SVG": "Salvar como SVG",
   "Save as PNG": "Salvar como PNG",
-  "Fine-tune… (log scale, patterns, pattern per code)": "Ajustar… (escala log, hachuras, hachura por código)"
+  "Fine-tune… (log scale, patterns, pattern per code)": "Ajustar… (escala log, hachuras, hachura por código)",
+  "Dip sign": "Sinal do mergulho",
+  "Negative = down": "Negativo = para baixo",
+  "Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)": "Ajustar… (linhas, campos extras, SRC por linha, ajuste de elevação, malha local de mina)"
 }

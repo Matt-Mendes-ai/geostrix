@@ -17720,5 +17720,8 @@
   "Scale (px/m)": "المقياس (px/m)",
   "Save as SVG": "حفظ كملف SVG",
   "Save as PNG": "حفظ كملف PNG",
-  "Fine-tune… (log scale, patterns, pattern per code)": "ضبط دقيق… (مقياس لوغاريتمي، أنماط، نمط لكل رمز)"
+  "Fine-tune… (log scale, patterns, pattern per code)": "ضبط دقيق… (مقياس لوغاريتمي، أنماط، نمط لكل رمز)",
+  "Dip sign": "إشارة الميل",
+  "Negative = down": "السالب = إلى الأسفل",
+  "Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)": "ضبط دقيق… (الصفوف، حقول إضافية، نظام إحداثيات لكل صف، إزاحة الارتفاع، شبكة المنجم المحلية)"
 }

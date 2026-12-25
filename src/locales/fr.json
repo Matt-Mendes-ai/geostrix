@@ -17720,5 +17720,8 @@
   "Scale (px/m)": "Échelle (px/m)",
   "Save as SVG": "Enregistrer en SVG",
   "Save as PNG": "Enregistrer en PNG",
-  "Fine-tune… (log scale, patterns, pattern per code)": "Affiner… (échelle log, motifs, motif par code)"
+  "Fine-tune… (log scale, patterns, pattern per code)": "Affiner… (échelle log, motifs, motif par code)",
+  "Dip sign": "Signe du pendage",
+  "Negative = down": "Négatif = vers le bas",
+  "Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)": "Affiner… (lignes, champs ajoutés, SCR par ligne, décalage d’altitude, grille locale de mine)"
 }
