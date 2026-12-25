@@ -1016,7 +1016,7 @@ export default function LayoutModule() {
     let res = null, name = "";
     if (kind === "plan") {
       const vis = holeVisibilityNow(), onlyChecked = hiddenIn(collars, vis) > 0, traces = planTraces(collars, survey, project?.desurveyMethod);
-      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */, results: planResultsChoice(viewerUiState) };
+      const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */, results: planResultsChoice(viewerUiState), logo: [elements, ...layoutPages.map((p) => p.elements || [])].flat().find((e) => e.type === "logo" && e.src)?.src || null /* one the user has set */ };
       const first = planSheet(args), plan = first?.elements.find((e) => e.type === "drillplan");
       // #5705 — the key needs no names placed: without them the plan is drawn once, on the page
       const drawing = plan ? drillPlanDrawing({ ...plan, labels: "none" }, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits, sectionSource) : null;
@@ -3015,7 +3015,7 @@ function LayoutElement({ el, selected, multiSelected, onDown, print = false, onR
   }
   if (el.type === "logo") return (
     <div style={{ ...wrap, width: el.w }} onMouseDown={onDown} data-el-id={el.id} {...kb}>
-      <img src={el.src} alt={tr("logo")} style={{ width: "100%", display: "block" }} draggable={false} />
+      <img src={el.src} alt={tr("logo")} style={{ width: "100%", display: "block", ...(el.fit ? { height: el.h, objectFit: "contain", objectPosition: "left top" } /* #5705 — a sheet's logo stays in its place in the box */ : null) }} draggable={false} />
       {handles}
     </div>
   );

@@ -13,7 +13,7 @@ import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #2685 — QC inserts 
 import { CATEGORICAL_SAFE_COLORS } from "../lib/layers.js";
 import { printPx, printPt, colors } from "../lib/theme.js"; // colors.planned: #2259
 import { isPlainUnit, toDisplay } from "../lib/displayUnits.js"; // TASKS.csv #3382 — the element's chosen display unit (#3236)
-import { t as tr } from "../lib/i18n.js"; // TASKS.csv #2686 — the shape key's circle row
+import { t as tr, currentLanguage } from "../lib/i18n.js"; // TASKS.csv #2686 — the shape key's circle row
 import { across } from "../lib/metreUnits.js"; // TASKS.csv #5592
 import { holeVisibilityNow } from "../lib/holeVisibilityShare.js"; // TASKS.csv #3605
 
@@ -341,7 +341,7 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
 const drawn = new WeakMap();
 export { planResultsChoice };
 export function planDrawingOf(el, collars, assays = null, assayElements = null, plannedHoles = null, survey = null, desurveyMethod = null, displayUnits = null, sections = null) {
-  const deps = [collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sections, el.onlyChecked ? holeVisibilityNow() : null, tr("Planned hole")];
+  const deps = [collars, assays, assayElements, plannedHoles, survey, desurveyMethod, displayUnits, sections, el.onlyChecked ? holeVisibilityNow() : null, currentLanguage()];
   const kept = drawn.get(el);
   if (kept && deps.every((v, i) => v === kept.deps[i])) return kept.d;
   const d = drillPlanDrawing(el, collars, assays, assayElements, plannedHoles, planTraces(collars, survey, desurveyMethod), desurveyMethod, displayUnits, sections);
@@ -361,7 +361,7 @@ export function planNotesFor(ctx) {
 
 // TASKS.csv #5705 — the key's lines for the section lines and the results (worded as the 3D View's legend); nothing for what the plan does not show
 export function planSheetItems(el, d, assays, assayElements, displayUnits = null) {
-  const sections = d?.sectionLines?.length ? [["Section line", SECTION_INK, { svg: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><line x1="0" y1="8" x2="16" y2="8" stroke="${SECTION_INK}" stroke-width="1.4" stroke-dasharray="6 3"/></svg>` }]] : [];
+  const sections = d?.sectionLines?.length ? [["Section", SECTION_INK, { svg: `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><line x1="0" y1="8" x2="16" y2="8" stroke="${SECTION_INK}" stroke-width="1.4" stroke-dasharray="6 3"/></svg>` }]] : [];
   if (!el?.results || !d?.results?.length) return sections;
   return [...legendGroupsToItems(assayLegendGroups({ assays, assayElements, assayVisible: true, assayDisplayElements: [el.results.sym], assayStyle: { [el.results.sym]: el.results }, displayUnits })), ...sections];
 }

@@ -154,7 +154,7 @@ test("#5705 (4) the project's sections are drawn with their letters, inside the 
   const drawn = svg(el, { sectionSource: sections });
   assert.ok((drawn.match(/data-plan-section="/g) || []).length >= 3);
   for (const letter of ["A", "A′", "B", "B′", "C", "C′"]) assert.ok(drawn.includes(`>${letter}</text>`), `no ${letter}`);
-  assert.deepEqual(M.planSheetItems(el, d).map((i) => i[0]), ["Section line"]);
+  assert.deepEqual(M.planSheetItems(el, d).map((i) => i[0]), ["Section"]);
   // none without sections, and none on a plan saved before
   assert.deepEqual(M.planDrawingOf(el, collars).sectionLines, []);
   const { framed, ...old } = el;
@@ -167,4 +167,25 @@ test("#5705 (4) a fence of many sections shows eight of them at most, those draw
   const d = M.planDrawingOf(el, collars, null, null, null, null, null, null, planSectionSource([...fence, { id: "h", name: "Mine", ax: 500500, ay: 5999900, bx: 500500, by: 6001000 }], []));
   assert.equal(d.sectionLines.length, 8);
   assert.equal(d.sectionLines[0].pts[0][0], d.sectionLines[0].pts[1][0], "the one drawn by hand (north-south) comes first");
+});
+
+const inBox = (e, box, h = e.h || 0) => e.x >= box.x && e.x + e.w <= box.x + box.w && e.y >= box.y && e.y + h <= box.y + box.h;
+
+test("#5705 (5) the key shows a dot for the collar and a line for the hole, in the colour they are drawn", () => {
+  const key = sheet().find((e) => e.type === "legend").items;
+  assert.deepEqual(key.map((i) => [i[0], i[1]]), [["Collar", "#1a2028"], ["Drill hole", "#1a2028"]]);
+  assert.match(key[0][2].svg, /<circle [^>]*fill="#1a2028"/);
+  assert.match(key[1][2].svg, /<line [^>]*stroke="#1a2028"/);
+});
+
+test("#5705 (5) a logo the user has set stands in the box; without one there is no place kept for it", () => {
+  for (const orientation of ["landscape", "portrait"]) {
+    const format = { size: "a4", orientation }, plain = sheet({ format }), withLogo = sheet({ format, logo: "data:image/png;base64,AAAA" });
+    assert.ok(!plain.some((e) => e.type === "logo"));
+    const logo = withLogo.find((e) => e.type === "logo"), { box } = sheetFrameRects(format), title = withLogo.find((e) => e.id === "title"), key = withLogo.find((e) => e.type === "legend");
+    assert.equal(logo.src, "data:image/png;base64,AAAA");
+    assert.ok(logo.fit && logo.h > 0 && inBox(logo, box), `${orientation}: the logo stands in the box`);
+    for (const other of [title, key]) assert.ok(logo.x + logo.w <= other.x || other.x + other.w <= logo.x || logo.y + logo.h <= other.y || other.y + (other.h || 50) <= logo.y, `${orientation}: the logo lies on ${other.id}`);
+    assert.ok(key.y + key.h <= box.y + box.h, "the key stays in the box");
+  }
 });
