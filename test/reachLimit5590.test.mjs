@@ -12,6 +12,9 @@ import { desurveyHole } from "../src/lib/desurvey.js";
 import { provenanceLines } from "../src/lib/meshExport.js";
 import { paramRows } from "../src/lib/paramRows.js";
 import { alterationResult } from "../src/lib/paneSteps.js";
+import { cutBetweenHoles } from "../src/lib/cutBetweenHoles.js";
+import { limitCutText } from "../src/lib/shellWithheld.js";
+import { haloResult } from "../src/modules/viewer/guided/guidedTools.js";
 
 test("clipToReach puts every node farther than the reach from all inside samples outside, and nothing else", () => {
   const values = Float64Array.from({ length: 11 }, () => 1); // 11 nodes 10 m apart along x
@@ -94,7 +97,8 @@ test("a halo stops at three quarters of the hole spacing under the holes; switch
   assert.equal(on.s.params.reachLimitM, 75);
   assert.equal(on.s.params.reachCut, true);
   assert.equal(on.s.closure, "artificial");
-  assert.ok(on.said.some((t) => /stops at the reach limit: 75 m/.test(t)), on.said.join(" | "));
+  assert.ok(on.said.some((t) => /stops at the 75 m reach limit\./.test(t)), on.said.join(" | "));
+  assert.ok(!("reachCutBetween" in on.s.params) && !on.said.some((t) => CUT.test(t)), "an even grid, cut only below the holes: nothing between them (#5721)");
   assert.ok(!on.said.some((t) => /search-radius boundary/.test(t)), "one reason is given for the closed floor, the limit");
   assert.ok(!("beyondDrilling" in on.s.params), "nothing can lie a whole spacing out: no 0 % is recorded as reassurance");
   assert.ok(!("reachLimitM" in off.s.params) && off.s.params.beyondDrilling, "switched off: as before");
@@ -164,6 +168,62 @@ test("one logged hole: drawn, with no reach limit and no volume, and it says so"
     assert.ok(![...r.said, r.tip].some((t) => /m³/.test(t)), [...r.said, r.tip].join(" | "));
   }
   assert.ok(!("volumeWithheldWhy" in (await build("mcode:SKN", { opts: { search: 60, cell: 10 } })).s.params), "four holes: a volume as before");
+});
+
+// TASKS.csv #5721 — the limit is three quarters of the distance to the NEAREST hole, so on uneven drilling it cuts ground between holes that all log
+// the unit. Vertical holes 120 m deep, ALT (and the rock code UNT) logged from 40 to 90 m in the holes of a block
+function drilled(xy, inUnit) {
+  const data = { collars: [], survey: [], layers: { alt: [], litho: [], vein: [] }, tracesRef: { current: [] }, originRef: { current: { x: 0, y: 0, z: 0 } } };
+  xy.forEach(([x, y], i) => {
+    const c = { hole_id: `SYN-L${i}`, x, y, z: 300, azimuth: 0, dip: 90, length: 120 }, id = c.hole_id, raw = desurveyHole(c, [], "minimumCurvature");
+    data.collars.push(c);
+    data.tracesRef.current.push({ hole_id: id, pts: raw.map((p) => ({ md: p.md, x: p.x, y: p.z, z: -p.y })), wx: raw.map((p) => p.x), wy: raw.map((p) => p.y), wz: raw.map((p) => p.z) });
+    for (const [log, unit, rest] of [["alt", "ALT", "CHL"], ["litho", "UNT", "AND"]]) {
+      if (inUnit(x, y)) data.layers[log].push({ hole_id: id, from: 0, to: 40, value: rest }, { hole_id: id, from: 40, to: 90, value: unit }, { hole_id: id, from: 90, to: 120, value: rest });
+      else data.layers[log].push({ hole_id: id, from: 0, to: 120, value: rest });
+    }
+  });
+  return data;
+}
+const lattice = (nx, ny, dx, dy, x0 = 0, y0 = 0) => Array.from({ length: nx * ny }, (_, i) => [x0 + Math.floor(i / ny) * dx, y0 + (i % ny) * dy]);
+const CUT = /^Limit reach cut away (\d+)% between holes that all hit the body: switch it off and compare\.$/;
+
+test("cutBetweenHoles, by hand: three holes 100 m apart, 11 x 11 nodes 10 m apart, a 30 m limit (#5721)", () => {
+  const hole = (x, y, hit = true) => ({ pts: [{ md: 0, x, y, z: 50 }, { md: 100, x, y, z: -50 }], runs: hit ? [{ from: 40, to: 60 }] : [] }), at = [[0, 0], [100, 0], [0, 100]];
+  const drawn = new Float64Array(121).fill(1), limited = drawn.map((_, n) => (at.some(([x, y]) => Math.hypot((n % 11) * 10 - x, Math.floor(n / 11) * 10 - y) <= 30) ? 1 : 0));
+  const grid = { nx: 11, ny: 11, nz: 1, origin: { x: 0, y: 0, z: 0 }, spacing: { dx: 10, dy: 10, dz: 10 }, iso: 0.5, reach: 30 }, holes = at.map(([x, y]) => hole(x, y));
+  // 33 nodes are left, 11 at each hole. The triangle holds 66 nodes, 25 of them left: 41 cut between the holes; the other half of the square is not between them
+  assert.equal(cutBetweenHoles(drawn, limited, { ...grid, holes }), 41 / 74);
+  assert.equal(cutBetweenHoles(drawn, limited, { ...grid, holes: [holes[0], holes[1], hole(0, 100, false)] }), null, "one corner did not hit it");
+  assert.equal(cutBetweenHoles(drawn, limited, { ...grid, holes: holes.slice(0, 2) }), null, "two holes make no triangle");
+  assert.equal(cutBetweenHoles(drawn, drawn, { ...grid, holes }), null, "nothing cut");
+  // under a trend the grid is stretched: the holes are met in the real frame
+  assert.equal(cutBetweenHoles(drawn, limited, { ...grid, spacing: { dx: 20, dy: 10, dz: 30 }, holes, toReal: (p) => ({ x: p.x / 2, y: p.y, z: p.z / 3 }), level: 10 }), 41 / 74);
+});
+
+test("the limit cuts between holes that all hit it: silent on an even grid (also where it cuts below the holes), said on lines and round a cluster, with the share (#5721)", async () => {
+  const block = (x, y) => x >= 100 && x <= 300 && y >= 100 && y <= 300;
+  const even = drilled(lattice(9, 9, 50, 50), block), lines = drilled(lattice(5, 9, 100, 50), block);
+  const cluster = drilled([...lattice(5, 5, 100, 100), ...lattice(6, 6, 10, 10, 220, 220)], block); // most holes 10 m apart: a 7.5 m limit for the 100 m holes too
+  for (const target of ["ALT", "mcode:UNT"]) {
+    const run = (data, cell, limit = true) => build(target, { data, limit, search: 60, cell, opts: { search: 60, cell, reachLimit: limit } });
+    const quiet = await run(even, 10);
+    assert.ok(!("reachCutBetween" in quiet.s.params) && !quiet.said.some((t) => CUT.test(t)), quiet.said.join(" | "));
+    for (const [name, data, cell, low, high] of [["lines", lines, 10, 0.12, 0.35], ...(target === "ALT" ? [["cluster", cluster, 7.4, 0.5, 1]] : [])]) {
+      const r = await run(data, cell), off = await run(data, cell, false), p = r.s.params, said = r.said.filter((t) => CUT.test(t));
+      assert.ok(p.reachCutBetween > low && p.reachCutBetween < high, `${name}, ${target}: ${p.reachCutBetween}`);
+      assert.deepEqual(said.map((t) => Number(CUT.exec(t)[1])), [Math.round(100 * p.reachCutBetween)], "said once, with the share");
+      assert.ok(off.s.params.volumeM3 > p.volumeM3 && !("reachCutBetween" in off.s.params) && !off.said.some((t) => CUT.test(t)), "switched off: larger, and nothing to say");
+      // the card, the pane's result, the guided card and the file say the same
+      assert.equal(limitCutText(p), said[0]);
+      assert.equal(limitCutText(alterationResult([r.s])), said[0]);
+      assert.equal(haloResult(r.s)[1], said[0]);
+      assert.match(provenanceLines(r.s.name, p).join("\n"), new RegExp(`cut away ${Math.round(100 * p.reachCutBetween)} % of the body between holes that all hit it`));
+    }
+  }
+  assert.equal(limitCutText({ reachLimitM: 37.5, reachCut: true }), null, "a body saved before: nothing");
+  const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
+  for (const f of ["src/modules/viewer/ClosureNote.jsx", "src/modules/viewer/panes/AlterationPane.jsx"]) assert.match(read(f), /\{limitCutText\((params|ar)\) && </, f);
 });
 
 test("both panes show the switch, and it starts on", () => {
