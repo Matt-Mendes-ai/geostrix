@@ -5,6 +5,7 @@
 import { quantileSorted } from "./arrayStats.js";
 import { correlate } from "./correlation.js";
 import { valueIn } from "./geochem.js";
+import { ivKey } from "./depthKey.js"; // TASKS.csv #5745
 import { excludeQAQC } from "./qaqc.js"; // TASKS.csv #5096
 import { t as tr } from "./i18n.js"; // TASKS.csv #3813
 
@@ -182,7 +183,7 @@ export function logVsAssayIndexed(index, element, elementUnits = {}, { perSample
         const a = found[j], w = len ? found[j + 1] : 1;
         const g = valueIn(a, element, unit, elementUnits);
         if (g == null || !Number.isFinite(g)) continue;
-        const key = `${a.from}|${a.to}`;
+        const key = ivKey(a);
         if ((taken ||= new Set()).has(key)) continue;
         taken.add(key);
         const id = `${a.hole_id}|${key}`, e = bySample.get(id);

@@ -171,6 +171,7 @@ export function provenanceLines(name, provenance, extra = {}) {
     else if (q.extent) out.push(`Solve-grid extent (internal frame: relative to the scene origin${q.anisotropy ? ", in the trend's warped frame" : ""}; not the exported coordinates): ${q.extent.join(", ")}`);
     if (q.samplePoints != null) out.push(`Sample points: ${q.samplePoints}${q.alteredSamplePoints != null ? ` (${q.alteredSamplePoints} inside the assemblage)` : ""}${q.cellsEstimated != null ? ` | cells estimated: ${q.cellsEstimated}` : ""}`);
     if (q.reachLimitM) out.push(`Reach limit: nothing farther than ${q.reachLimitM} m from a logged sample inside it (three quarters of the hole spacing)`); // #5590
+    if (q.reachCutBetween > 0) out.push(`The reach limit cut away ${Math.round(100 * q.reachCutBetween)} % of the body between holes that all hit it: compare a run without the limit`); // #5721
     if (q.closure) out.push(`Closure mode: ${q.closure}${q.closure === "artificial" ? ` (part of the boundary is ${q.reachCut ? "the reach limit" : "the search-radius wall"}, NOT a logged boundary)` : ""}`);
     if (q.generatedAt) out.push(`Generated: ${q.generatedAt}`);
     constructionLines(q).forEach((l) => out.push(l)); // TASKS.csv #862
@@ -216,7 +217,7 @@ const PRINTED = new Set(["tool", "surface", "sourcePoints", "orientations", "tar
   "searchRadiusM", "searchRadiusAuto", "gridCoarsened", "informedNodes", "minSeparationM", "pinchOut", "contactResidualRmsM", "contactResidualMaxM",
   "midplaneLooRmsM", "midplaneLooMaxM", "incoherentSheet", "nominalHwFwLabels", "relation", "resolution", "gempyRange", "gempyRangeDefault",
   "gempyRangeMultiplier", "gempyCO", "method", "cellSizeCoarsened", "holeSpacingM", "anisotropy", "searchEllipsoid", "domain", "clippedToDomain", "extent", "extentOrigin",
-  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
+  "samplePoints", "alteredSamplePoints", "cellsEstimated", "closure", "reachLimitM", "reachCut", "reachCutBetween", "generatedAt", "builtKey", "manuallyEdited", "edits", "editCount",
   "volumeBetweenHolesM3", "volumePastHolesM3", "holeGroups", "joinSearchM", "volumeWithheld" /* #5720: false says nothing; true, the reason has its own line */, "barrenHoles", "patchyUnit", "twoVeins", "searchUsualM", "aboveGroundPercent", "aboveGroundUpToM", "aboveGroundOf", "inputs", "runId"]); // #1101 — the run's points / orientations go to "Model inputs", not into the stamp
 
 // TASKS.csv #5451 — which shell a Grade shell is, and an envelope's settings, from what its run recorded (shellMode and envelope, since #3673); a shell saved

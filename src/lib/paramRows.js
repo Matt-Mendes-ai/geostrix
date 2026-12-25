@@ -9,6 +9,7 @@ const LABELS = {
   sourcePoints: "Contact points", orientations: "Orientations", relation: "Unit relationship", resolution: "Model grid (cells)",
   rangeInUseM: "Range in use (m)", blocksWithinM: "Blocks within (m of a sample)", // #5346
   reachLimitM: "Reach limit (m)", // #5590
+  reachCutBetween: "Cut away between holes (share)", // #5721
 };
 const SKIP = new Set(["twoVeins" /* asked in words above the rows */, "generatedAt", "builtAt", "importedAt", "extentOrigin", "reachCut" /* #5590 */]);
 const PRECISION = { float32: "single (float32)", float64: "double (float64)" };

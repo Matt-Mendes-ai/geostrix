@@ -19,3 +19,10 @@ export function depthUnitHint(rows, collarLen) {
 }
 // the same on rows with from / to (an interval log or an assay file): the deepest `to` of each hole
 export const intervalDepthRows = (rows) => (rows || []).map((r) => ({ hole_id: r.hole_id, depth: r.to ?? r.depth }));
+// the hint for a table about to be imported, from its cells: a survey or an interval log (#3692), an assay table, or a log with one Depth column (#5750)
+export const depthUnitOf = (target, mapping, rows, collars) => {
+  const col = target === "survey" || target === "structure" ? mapping?.depth : mapping?.to || mapping?.depth;
+  if (!col || !rows?.length || !collars?.length || !mapping?.hole_id) return null;
+  const len = new Map(collars.filter((c) => Number(c.length) > 0).map((c) => [c.hole_id, Number(c.length)]));
+  return depthUnitHint(rows.map((r) => ({ hole_id: String(r[mapping.hole_id] ?? "").trim(), depth: Number(String(r[col] ?? "").replace(/,/g, "")) })), len);
+};

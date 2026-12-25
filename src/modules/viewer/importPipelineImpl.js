@@ -29,7 +29,7 @@ import { importUnitPlan, readUnitRow, hasFeet, feetNames, convertedNote, askLine
 import { tieOf, fileToLocal, fileBearingToLocal } from "../../lib/localGridTie.js"; // TASKS.csv #2288; fileBearingToLocal: #4691
 import { localGridAzimuthOffset } from "../../lib/localGridNorth.js"; // TASKS.csv #2491
 import { untiedNorthOf, trueToUntiedGrid } from "../../lib/localGridDatum.js"; // TASKS.csv #2661
-import { depthUnitHint } from "../../lib/depthUnitHint.js"; // TASKS.csv #3692
+import { depthUnitOf } from "../../lib/depthUnitHint.js"; // TASKS.csv #3692
 import { mineGridOf, isMineSource, mineSourceOf, collarsOnMineGrid, partsBox, mineBearingToProject, projectToMine } from "../../lib/mineGrid.js"; // mineBearingToProject, projectToMine: #4691; // TASKS.csv #2586; the mine-grid Source CRS: #2811
 import { dipConventionFields, upwardHoles, statesNegativeDown, isDipMark } from "../../lib/dipSign.js"; // TASKS.csv #2886, #5739
 import { codeColumnGuess } from "../../lib/valueGuess.js"; // TASKS.csv #2889
@@ -101,13 +101,6 @@ const STATED_DIPS = new WeakSet();
 const STATED_AZ = new WeakSet(); // TASKS.csv #4094 — a sample survey whose azimuth_grid is the stated north: the other north columns beside it are kept, not asked about
 const SAMPLE_FILES = new WeakSet(); // TASKS.csv #4153 — a bundled sample's files: a queued one is not stopped to ask its north (the user did not make the file)
 
-// TASKS.csv #3692 — a survey or an interval log whose deepest depth per hole is about 3.28 times the collar length: probably feet (the dialog says so above Units)
-const depthUnitOf = (target, mapping, rows, collars) => {
-  const col = target === "survey" || target === "structure" ? mapping?.depth : mapping?.to;
-  if (!col || !rows?.length || !collars?.length || !mapping?.hole_id) return null;
-  const len = new Map(collars.filter((c) => Number(c.length) > 0).map((c) => [c.hole_id, Number(c.length)]));
-  return depthUnitHint(rows.map((r) => ({ hole_id: String(r[mapping.hole_id] ?? "").trim(), depth: Number(String(r[col] ?? "").replace(/,/g, "")) })), len);
-};
 const AZ_TARGETS = new Set(["collars", "survey", "structure"]); // TASKS.csv #1647 — tables with an azimuth
 // TASKS.csv #2886 — the dip column whose signs decide the pre-selected convention (collars and surveys)
 const dipColOf = (target, mapping) => (target === "collars" || target === "survey" ? mapping?.dip || null : null);
@@ -624,6 +617,7 @@ export function makeImportPipeline(ctx, h) {
     const dbSlot = !dbSource ? "" : reload ? data.dbSlot || "" : target === "custom" ? `s${Date.now().toString(36)}` : "";
     // one custom layer into the scene and the list; on a reload its rows go into the layer the last import made: the same id, so its
     // colour, visibility, group and place in the list stay (rows: the plain rows, for the stamp)
+    let feetLooked = false; // #5750 — once an import, on its first layer
     const putCustomLayer = (layer, rows, part, visible) => {
       const fresh = isTable(layer.rows) ? publishedLayers([layer])[0] : layer;
       const tag = dbSource?.profile ? { from: dbImportFrom(target, dbSource), slot: dbSlot, part, stamp: dbStamp(rows) } : null;
@@ -637,6 +631,13 @@ export function makeImportPipeline(ctx, h) {
       }
       setCustomLayers((p) => [...p, added]); // its 3D group is made by the view's sync (#5718)
       setCustomVisible((p) => ({ ...p, [layer.id]: visible }));
+      if (feetLooked) return;
+      feetLooked = true;
+      const { collars: holes, survey: stations } = importStateRef.current;
+      import("../../lib/dataQC.js").then(({ importCheckSummary }) => {
+        const msg = importCheckSummary(rows.map((r) => ({ hole_id: r.hole_id, to: r.to ?? r.depth })), holes, stations, `rows from ${fileName}`, null, { feetOnly: true });
+        if (msg) setNotices((p) => [...p, msg]);
+      }).catch(() => {});
     };
     // #3205 / #3307 — the per-mineral (or per-component) numeric layers of a plan in "layers" mode
     const makeMineralLayers = () => {
@@ -1439,14 +1440,17 @@ export function makeImportPipeline(ctx, h) {
       // them: a queued shapefile used to be committed with no Source CRS, so its collars stayed in their own UTM
       // zone's numbers inside a project in another zone (~400 km from the same drop's reprojected map layers).
       // TASKS.csv #2899 — a queued survey gets the same pre-added instrument / method field as one dropped alone (#2187)
+      const depthHint = depthUnitOf(target, mapping, data, importStateRef.current?.collars); // #5749
       const modalData = { ...(codeGuess ? { valueGuess: codeGuess } : {}), ...(target === "survey" ? { customFields: surveyMethodFields(headers, data) } : target === "magsusc" ? { customFields: suscInstrumentFields(headers, data) } /* #2668 */ : dialogExtraFields(target, headers, data, mapping, [guessColumn(headers, EPSG_COL_ALIASES)]) /* #3525 */), ...azRefFor(target, headers, data), file, fileName: file.name, headers, rowCount: meta?.logTable ? meta.logTable.n : data.length, sampleRows: data.slice(0, 5), allRows: data, ...(meta?.logTable ? { logTable: meta.logTable } : {}) /* #3038 */, target, mapping, ...dipConventionFields(data, dipColOf(target, mapping)) /* #2886 */, ...unitRow.extra,
-        sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
+        ...(depthHint ? { depthUnitHint: depthHint } : {}), sourceEpsg: queueLl ? queueLl.sourceEpsg : meta?.detectedEpsg ? String(meta.detectedEpsg) : "", perRowEpsgCol: guessColumn(headers, EPSG_COL_ALIASES), ...guarded };
       const ask = () => {
         const remaining = importQueueRef.current.length;
         logQueue(fileShown(file), "asked"); // #3071 — the dialog's Import or Cancel says which
         setImportModal({ ...modalData, fileName: remaining ? `${file.name} (${remaining} more queued)` : file.name, ...(file.shownName ? { shownName: remaining ? `${file.shownName} (${remaining} more queued)` : file.shownName } : {}) }); // shownName: #4162
       };
-      if (confident && unitPlanOf(modalData).mode !== "ask") { // #5400 — a feet CRS and no unit in the header: the dialog asks
+      // #5400 — a feet CRS and no unit in the header: the dialog asks. #5749 — and when depths going in as metres look like feet
+      const unitMode = unitPlanOf(modalData).mode;
+      if (confident && unitMode !== "ask" && !(unitMode === "m" && depthHint?.kind === "feet")) {
         // TASKS.csv #1501 — a log's other columns as extra fields, and a Geotech table's Recovery % as that layer too (collars keep
         // theirs as attrs, #1504; a survey has no others worth keeping)
         const comp = companionLayer(target, headers, data, mapping);
