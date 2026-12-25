@@ -158,7 +158,7 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
         const rows = emLayerRows(holesOf, c, ch, idOf);
         const id = `custom_em_${slug(f.file)}_${c}`;
         const layer = { id, name: `EM ${c} · ${f.file} · CH${ch}${t != null ? ` (${fmt(t)} ms)` : ""}`, rows, unit: f.units || null, defaultRampScale: "linear", em: { component: c, nch: f.nch, times: f.times?.centres || null, widths: f.times?.widths || null, units: f.units || "", file: f.file, format: f.format, valueChannel: ch } };
-        next = next.some((l) => l.id === id) ? next.map((l) => (l.id === id ? { ...l, ...layer } : l)) : [...next, layer];
+        next = next.some((l) => l.id === id) ? next.map((l) => (l.id === id ? { ...l, ...layer, rev: (l.rev || 0) + 1 /* #5709 — the 3D view takes the new rows */ } : l)) : [...next, layer];
       }
       return next;
     });
