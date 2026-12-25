@@ -5,6 +5,7 @@ import React, { useMemo } from "react";
 import { drillPlanPlanned, planTraces, traceCaption } from "../lib/drillPlan.js"; // TASKS.csv #2259; planTraces / traceCaption: #3367
 import { drillPlanGeometry, placeLabels, drillPlanGrid, drillPlanColouring, colourByKind, emptiestCorner, labelBackdrop, drillPlanShapes, symbolPath, crossPath /* #3375 */, planPoints, wrapKeyText /* #3376 */, bestInterceptGT, bestInterceptRows, interceptLabel, traceBetween /* #3858 */, p90Cutoff, capPlanKey, hiddenEastings, bottomEastings /* #3412 */, applyKeyEdits /* #3415 */ } from "../lib/drillPlan.js"; // capPlanKey: #3026 // best intercept: #2685; // shapes: #2686; // labelBackdrop: #2738; // drillPlanGrid: #2301; colouring: #2473
 import { planResultPaths, planResultsChoice } from "../lib/drillPlan.js"; // TASKS.csv #5705
+import { planInsets, INSET_HEAD } from "../lib/planInset.js"; // TASKS.csv #5705
 import { resolvedSegments, gradeUnitLabel, computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2473; computeBestIntercepts: #2685
 import { assayLegendGroups, legendGroupsToItems } from "../lib/legendGroups.js"; // TASKS.csv #5705
 import { excludeQAQC } from "../lib/qaqc.js"; // TASKS.csv #2685 — QC inserts are not intercepts
@@ -135,6 +136,12 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   const labelAvoid = [...(keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : []), ...collarBoxes];
   const placeOpts = { fontPx, w: g.w, h: g.h, leaders: el.labels !== "room" /* #3858 — 'Only holes with room beside the collar' keeps the old rule */ };
   let labels = placeLabels(toLabel, { ...placeOpts, avoid: labelAvoid });
+  // TASKS.csv #5705 — drilling too crowded to name is drawn again, larger, in room the map has free (lib/planInset.js)
+  let insets = [];
+  if (framed && el.labels !== "none") {
+    const ticks = drillPlanGrid(el), keepOut = ticks ? [{ x0: 0, y0: 0, x1: g.w, y1: fontPx + 10 }, { x0: 0, y0: 0, x1: GRID_INSET + Math.max(0, ...ticks.ys.map((t) => t.label.length)) * fontPx * 0.55 + 6, y1: g.h }] : [];
+    ({ insets, labels } = planInsets({ holes: [...g.holes, ...planned], w: g.w, h: g.h, scale: el.scale, fontPx, r: Math.max(r, 1.35 * MM + 1) /* an inset's collars are drawn full size */, toLabel, labels, keepOut, place: (boxes, points) => placeLabels(points, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) }));
+  }
   // TASKS.csv #3367 — the sheet says how the traces were drawn: along the surveys, straight, or both
   const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method });
   const keyOriginal = { title: colouringRaw.title || "", note: colouringRaw.note || "", rows: (colouringRaw.key || []).map((k) => k.label) }; // #3415 — the plan's own wording, for the sidebar's boxes
@@ -148,8 +155,9 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
     unlabelledNote = noteOf(labels);
   }
   // TASKS.csv #5705 — a framed plan's results along its traces, from the rows the grade colouring uses
-  const results = el.results && assays?.length ? planResultPaths(el.results, g.holes, resolvedSegments(excludeQAQC(assays), el.results.sym, unitsOf(assayElements)[el.results.sym] || "ppm", unitsOf(assayElements))) : [];
-  return { ...g, results, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, unlabelledNote, biLabels: !!biRows };
+  const resultSegs = el.results && assays?.length ? resolvedSegments(excludeQAQC(assays), el.results.sym, unitsOf(assayElements)[el.results.sym] || "ppm", unitsOf(assayElements)) : null;
+  const results = planResultPaths(el.results, g.holes, resultSegs);
+  return { ...g, insets, results, planned, plannedKey, caption, colouring, shapes, shapeKey, fontPx, labels, labelled: toLabel.length, keyBox, keyOriginal, marks, unlabelledNote, biLabels: !!biRows };
 }
 
 // TASKS.csv #3182 (#3028 (8), review #2876) — the grid caption and the first northing label touched the frame ('...(EPSG:28350' looked cut): a
@@ -183,7 +191,62 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
     // #3599 (reopened round 3: 'collar symbols are 0.7 mm dots') — a symbol keeps a printable 0.5 mm radius (1 mm across) unless the holes are under 1.5 px apart (#3017's blotches at 1:100,000)
     return { halo: !(gap < 6), cap: gap > 0 ? Math.max(0.75, 0.4 * gap, gap >= 1.5 ? 0.5 * MM : 0) : Infinity };
   }, [d]);
-  const rOf = (s) => Math.min(s.rMm * MM, dense.cap);
+  const rOf = (s, den = dense) => Math.min(s.rMm * MM, den.cap);
+  const styleFor = (hh) => styles.get(hh.id) || d.colouring.styleOf(hh.id, hh.series);
+  // #5705 — a framed plan writes its lines to a tenth of a px: fifteen figures a number were a quarter of the time of a 559-hole sheet
+  const pointsOf = (path) => path.map(el.framed === 2 ? ([x, y]) => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}` : ([x, y]) => `${x},${y}`).join(" ");
+  const traceOf = (hh) => { const s = styleFor(hh); return (hh.path /* #3367 — along the survey */
+    ? <polyline key={`t${hh.id}`} points={pointsOf(hh.path)} fill="none" stroke={traceInk(s)} strokeWidth={line} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={s.cross ? `${3 * line} ${2 * line}` : undefined} />
+    : <line key={`t${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={traceInk(s)} strokeWidth={line} strokeLinecap="round" strokeDasharray={s.cross ? `${3 * line} ${2 * line}` : undefined} />); };
+  const collarOf = (hh, den = dense) => {
+    const s = styleFor(hh), r = rOf(s, den), path = symbolPath(d.shapes.shapeOf(hh.id), hh.ax, hh.ay, r); /* #2686; r: #3017 */
+    const hollowFill = den.halo ? "#ffffff" : "none";
+    return path
+      ? <g key={`c${hh.id}`}><path d={path} fill={s.hollow ? hollowFill : s.colour} stroke={s.hollow ? s.colour : den.halo ? "#ffffff" : "none"} strokeWidth={s.hollow ? 0.9 : 0.6} />{s.cross && <path d={crossPath(hh.ax, hh.ay, r)} stroke={s.colour} strokeWidth={0.8} fill="none" /> /* #3375 */}</g>
+      : s.cross /* #3375 — not assayed: a crossed ring */
+        ? <g key={`c${hh.id}`}><circle cx={hh.ax} cy={hh.ay} r={r} fill={hollowFill} stroke={s.colour} strokeWidth={0.9} /><path d={crossPath(hh.ax, hh.ay, r)} stroke={s.colour} strokeWidth={0.8} fill="none" /></g>
+        : s.hollow
+          ? <circle key={`c${hh.id}`} cx={hh.ax} cy={hh.ay} r={r} fill={hollowFill} stroke={s.colour} strokeWidth={0.9} />
+          : <circle key={`c${hh.id}`} cx={hh.ax} cy={hh.ay} r={r} fill={s.colour} stroke={den.halo ? "#ffffff" : "none"} strokeWidth={0.6} />;
+  };
+  const plannedTraceOf = (hh) => (hh.path /* TASKS.csv #5128 — a planned hole with lift / drift along its planned trace, as the caption says */
+    ? <polyline key={`pt${hh.id}`} points={pointsOf(hh.path)} fill="none" stroke={colors.planned} strokeWidth={line} strokeLinejoin="round" strokeDasharray={`${0.9 * MM} ${0.6 * MM}`} />
+    : <line key={`pt${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={colors.planned} strokeWidth={line} strokeDasharray={`${0.9 * MM} ${0.6 * MM}`} />);
+  const plannedRing = (hh) => <circle key={`pc${hh.id}`} cx={hh.ax} cy={hh.ay} r={(el.collarMm || 0.8) * MM} fill="#ffffff" stroke={colors.planned} strokeWidth={0.9} />;
+  const marksOf = (results, z = 1) => results.map((r) => <path key={`r${r.colour}`} d={r.d} fill="none" stroke={r.colour} strokeWidth={(4 * line) / z} strokeLinecap="butt" strokeLinejoin="round" data-plan-result />);
+  const leadersOf = (placed) => placed.filter((l) => l.leader).map((l) => <line key={`ld${l.id}`} x1={l.leader.x1} y1={l.leader.y1} x2={l.leader.x2} y2={l.leader.y2} stroke="#55606e" strokeWidth={0.6} />);
+  const namesOf = (placed) => placed.map((l) => { const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor); return <g key={`l${l.id}`}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={l.x} y={l.y} textAnchor={l.anchor} fontSize={d.fontPx} fill={INK} fontFamily={FONT}>{l.id}</text></g>; });
+  // TASKS.csv #5705 — an inset: its holes drawn larger, with every collar at full size, and on the map the outline of what it shows
+  const roomy = { halo: true, cap: Infinity };
+  // the outlines first, so none lies over another inset
+  const windowOf = (ins, i) => (
+    <g key={`win${i}`}>
+      <rect x={ins.win.x} y={ins.win.y} width={ins.win.w} height={ins.win.h} fill="none" stroke={INK} strokeWidth={0.8} strokeDasharray="4 3" data-plan-window />
+      {d.insets.length > 1 && <text x={ins.win.x + 2} y={ins.win.y - 3} fontSize={d.fontPx + 2} fill={INK} fontFamily={FONT}>{"①②"[i]}</text>}
+    </g>
+  );
+  const insetOf = (ins, i) => {
+    const { rect } = ins, mark = d.insets.length > 1 ? "①②"[i] : "", clip = `dp_${el.id}_in${i}`, drilled = ins.holes.filter((hh) => !hh.planned), later = ins.holes.filter((hh) => hh.planned);
+    return (
+      <g key={`in${i}`}>
+        <g transform={`translate(${rect.x},${rect.y})`} data-plan-inset>
+          <clipPath id={clip}><rect x="0" y="0" width={rect.w} height={rect.h} /></clipPath>
+          <rect x="0" y="0" width={rect.w} height={rect.h} fill="#ffffff" />
+          <g clipPath={`url(#${clip})`}>
+            {drilled.map(traceOf)}
+            {d.results.length > 0 && <g transform={`translate(${-ins.win.x * ins.z},${INSET_HEAD - ins.win.y * ins.z}) scale(${ins.z})`}>{marksOf(d.results, ins.z)}</g> /* the map's marks, larger */}
+            {drilled.filter((hh) => hh.inside).map((hh) => collarOf(hh, roomy))}
+            {later.map(plannedTraceOf)}
+            {later.filter((hh) => hh.inside).map(plannedRing)}
+            {leadersOf(ins.labels)}
+            {namesOf(ins.labels)}
+          </g>
+          <rect x="0" y="0" width={rect.w} height={rect.h} fill="none" stroke={INK} strokeWidth={1} />
+          <text x="5" y={INSET_HEAD - 5} fontSize={d.fontPx + 2} fontWeight="700" fill={INK} fontFamily={FONT}>{`${mark ? `${mark} ` : ""}1 : ${ins.scale.toLocaleString("en-US")}`}</text>
+        </g>
+      </g>
+    );
+  };
   return (
     <svg width={d.w} height={d.h} style={{ display: "block", background: "#ffffff" }} aria-label="drill plan">
       <defs><clipPath id={`dp_${el.id}`}><rect x="0" y="0" width={d.w} height={d.h} /></clipPath></defs>
@@ -213,26 +276,18 @@ export default function DrillPlanElement({ el, collars, gridCaption = "", assays
           const gf = Math.max(6, d.fontPx - 1), y = d.h - GRID_INSET - (grid ? gf + 4 : 0), b = labelBackdrop(d.caption, d.w - GRID_INSET, y, gf, "end");
           return <g fontSize={gf} fill="#55606e" fontFamily={FONT}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={d.w - GRID_INSET} y={y} textAnchor="end">{d.caption}</text></g>;
         })()}
-        {d.holes.map((hh) => hh.path /* #3367 — along the survey */
-          ? <polyline key={`t${hh.id}`} points={hh.path.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke={traceInk(styles.get(hh.id))} strokeWidth={line} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={styles.get(hh.id).cross ? `${3 * line} ${2 * line}` : undefined} />
-          : <line key={`t${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={traceInk(styles.get(hh.id))} strokeWidth={line} strokeLinecap="round" strokeDasharray={styles.get(hh.id).cross ? `${3 * line} ${2 * line}` : undefined} />)}
-        {d.results.map((r) => <path key={`r${r.colour}`} d={r.d} fill="none" stroke={r.colour} strokeWidth={4 * line} strokeLinecap="butt" strokeLinejoin="round" data-plan-result />)}{/* #5705 */}
+        {d.holes.map(traceOf)}
+        {marksOf(d.results)}{/* #5705 */}
         {d.marks.map((m) => <polyline key={`m${m.id}`} points={m.pts.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke={traceInk(styles.get(m.id))} strokeWidth={4 * line} strokeLinecap="butt" strokeLinejoin="round" />) /* #3858 — the best intercept along the trace, three times the trace's width */}
         {/* #2473 — a hole with no value is a hollow ring; higher grade classes are drawn last, on top */}
-        {d.holes.filter((hh) => hh.inside).sort((a, b) => styles.get(a.id).rMm - styles.get(b.id).rMm).map((hh) => { const s = styles.get(hh.id), r = rOf(s), path = symbolPath(d.shapes.shapeOf(hh.id), hh.ax, hh.ay, r); /* #2686; r: #3017 */ const hollowFill = dense.halo ? "#ffffff" : "none"; return path
-          ? <g key={`c${hh.id}`}><path d={path} fill={s.hollow ? hollowFill : s.colour} stroke={s.hollow ? s.colour : dense.halo ? "#ffffff" : "none"} strokeWidth={s.hollow ? 0.9 : 0.6} />{s.cross && <path d={crossPath(hh.ax, hh.ay, r)} stroke={s.colour} strokeWidth={0.8} fill="none" /> /* #3375 */}</g>
-          : s.cross /* #3375 — not assayed: a crossed ring */
-          ? <g key={`c${hh.id}`}><circle cx={hh.ax} cy={hh.ay} r={r} fill={hollowFill} stroke={s.colour} strokeWidth={0.9} /><path d={crossPath(hh.ax, hh.ay, r)} stroke={s.colour} strokeWidth={0.8} fill="none" /></g>
-          : s.hollow
-          ? <circle key={`c${hh.id}`} cx={hh.ax} cy={hh.ay} r={r} fill={hollowFill} stroke={s.colour} strokeWidth={0.9} />
-          : <circle key={`c${hh.id}`} cx={hh.ax} cy={hh.ay} r={r} fill={s.colour} stroke={dense.halo ? "#ffffff" : "none"} strokeWidth={0.6} />; })}
+        {d.holes.filter((hh) => hh.inside).sort((a, b) => styleFor(a).rMm - styleFor(b).rMm).map((hh) => collarOf(hh))}
         {/* TASKS.csv #2259 — planned holes: a dashed trace and a hollow ring in the planned colour, over the drilled ones */}
-        {d.planned.map((hh) => hh.path /* TASKS.csv #5128 — a planned hole with lift / drift along its planned trace, as the caption says */
-          ? <polyline key={`pt${hh.id}`} points={hh.path.map(([x, y]) => `${x},${y}`).join(" ")} fill="none" stroke={colors.planned} strokeWidth={line} strokeLinejoin="round" strokeDasharray={`${0.9 * MM} ${0.6 * MM}`} />
-          : <line key={`pt${hh.id}`} x1={hh.ax} y1={hh.ay} x2={hh.bx} y2={hh.by} stroke={colors.planned} strokeWidth={line} strokeDasharray={`${0.9 * MM} ${0.6 * MM}`} />)}
-        {d.planned.filter((hh) => hh.inside).map((hh) => <circle key={`pc${hh.id}`} cx={hh.ax} cy={hh.ay} r={(el.collarMm || 0.8) * MM} fill="#ffffff" stroke={colors.planned} strokeWidth={0.9} />)}
-        {d.labels.placed.filter((l) => l.leader).map((l) => <line key={`ld${l.id}`} x1={l.leader.x1} y1={l.leader.y1} x2={l.leader.x2} y2={l.leader.y2} stroke="#55606e" strokeWidth={0.6} />) /* #3858 — leaders */}
-        {d.labels.placed.map((l) => { const b = labelBackdrop(l.id, l.x, l.y, d.fontPx, l.anchor); return <g key={`l${l.id}`}><rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#ffffff" fillOpacity="0.85" /><text x={l.x} y={l.y} textAnchor={l.anchor} fontSize={d.fontPx} fill={INK} fontFamily={FONT}>{l.id}</text></g>; })}{/* #2738 — boxed, not haloed */}
+        {d.planned.map(plannedTraceOf)}
+        {d.planned.filter((hh) => hh.inside).map(plannedRing)}
+        {leadersOf(d.labels.placed)}{/* #3858 — leaders */}
+        {namesOf(d.labels.placed)}{/* #2738 — boxed, not haloed */}
+        {d.insets.map(windowOf)}{/* #5705 */}
+        {d.insets.map(insetOf)}
       </g>
       {keyBox && (
         <g transform={`translate(${keyBox.x},${keyBox.y})`}>

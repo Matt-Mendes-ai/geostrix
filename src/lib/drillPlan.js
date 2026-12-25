@@ -33,6 +33,7 @@ const finite = (c) => Number.isFinite(c?.x) && Number.isFinite(c?.y);
 const planMemo = new WeakMap();
 export function planTraces(collars, survey, method) {
   if (!survey?.length || !collars?.length) return null;
+  method = method ?? null; // #5705 — the page passes null, the button undefined: each missed the other's traces and desurveyed every hole again
   const kept = planMemo.get(collars);
   if (kept && kept.survey === survey && kept.method === method) return kept.out;
   const by = new Map();
@@ -258,12 +259,22 @@ export function bottomEastings(hidden, { gf, w, h, inset = 6, boxes = [] } = {})
 // -> { placed: [{ id, x, y, anchor, leader? }], skipped, missed: [ids] }
 export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], leaders = false } = {}) {
   const placed = [], CELL = 48, grid = new Map();
-  const cells = (b, fn) => { for (let cx = Math.floor(b.x0 / CELL); cx <= Math.floor(b.x1 / CELL); cx++) for (let cy = Math.floor(b.y0 / CELL); cy <= Math.floor(b.y1 / CELL); cy++) fn(`${cx},${cy}`); };
-  const add = (b) => cells(b, (k) => { let a = grid.get(k); if (!a) grid.set(k, (a = [])); a.push(b); });
+  // the taken boxes by 48 px cell, the cell's key a number (#5705: a string made for every try was most of the time on a crowded plan)
+  const add = (b) => {
+    for (let cx = Math.floor(b.x0 / CELL), x1 = Math.floor(b.x1 / CELL); cx <= x1; cx++)
+      for (let cy = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL); cy <= y1; cy++) { let a = grid.get(cx * 65536 + cy); if (!a) grid.set(cx * 65536 + cy, (a = [])); a.push(b); }
+  };
   avoid.forEach(add);
   let skipped = 0;
   const waiting = []; // #3858 — no room beside the collar: a leader, after the others
-  const hit = (b) => { let found = false; cells(b, (k) => { if (!found) found = (grid.get(k) || []).some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0); }); return found; };
+  const hit = (b) => {
+    for (let cx = Math.floor(b.x0 / CELL), x1 = Math.floor(b.x1 / CELL); cx <= x1; cx++)
+      for (let cy = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL); cy <= y1; cy++) {
+        const a = grid.get(cx * 65536 + cy);
+        if (a) for (let i = 0; i < a.length; i++) { const o = a[i]; if (b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) return true; }
+      }
+    return false;
+  };
   for (const p of points) {
     const tw = String(p.id).length * fontPx * 0.56, th = fontPx;
     const tries = [

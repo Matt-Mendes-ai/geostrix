@@ -28,18 +28,22 @@ const collars = [...spread, ...knot].map((c) => ({ z: 100, length: 60, azimuth: 
 const sheet = (over = {}) => planSheet({ format: A4, credit: "Made-up data.", collars, presets, stamp: 7, framed: 2, ...over }).elements;
 const svg = (el, more = {}) => renderToStaticMarkup(React.createElement(M.default, { el, collars, gridCaption: "UTM 9N", ...more }));
 
+// holes all over the map, each knot too tight to name
+const full = [];
+for (let gx = 0; gx <= 8; gx++) for (let gy = 0; gy <= 8; gy++) for (let k = 0; k < 30; k++) full.push({ hole_id: `F-${gx}-${gy}-${k}`, x: 500000 + gx * 110 + (k % 3) * 2, y: 6000000 + gy * 90 + Math.floor(k / 3) * 1, z: 100, length: 40, azimuth: 90, dip: -60 });
+
 test("#5705 (1) a framed plan's notes are not on the map: they are the box's, with the count in full", () => {
-  const el = sheet().find((e) => e.type === "drillplan"), drawn = svg(el);
+  const el = sheet({ collars: full }).find((e) => e.type === "drillplan"), drawn = svg(el, { collars: full });
   for (const words of ["hole(s) without a label", "Grid ", "Traces "]) assert.ok(!drawn.includes(words), `"${words}" is drawn over the map`);
-  const d = M.planDrawingOf(el, collars), notes = M.planNotes(el, d);
+  const d = M.planDrawingOf(el, full), notes = M.planNotes(el, d);
   const missing = d.labels.missed.length;
-  assert.ok(missing > 10, `the knot leaves names out (${missing})`);
+  assert.ok(missing > 10, `the knots leave names out (${missing})`);
   assert.match(notes, /^Grid \d[\d,]* m$/m);
   assert.match(notes, /Traces straight from each collar/);
   assert.ok(notes.includes(`${missing} hole(s) without a label: `), notes);
   // a page saved before has no `framed`: its notes stay on its map
   const { framed, ...old } = el;
-  const before = svg(old);
+  const before = svg(old, { collars: full });
   for (const words of ["hole(s) without a label", "Grid ", "Traces "]) assert.ok(before.includes(words), `the older plan lost "${words}"`);
 });
 
@@ -52,8 +56,8 @@ test("#5705 (1) the box has a text for the notes, above the facts and below the 
     if (orientation === "landscape") { assert.ok(key.y + key.h <= notes.y, "the key runs into the notes"); assert.ok(notes.y + 8 * 14 <= facts.y, "eight lines of notes stay above the facts"); }
     else assert.ok(notes.x + notes.w <= key.x && notes.x >= north.x + 54, "a strip holds the notes beside the arrow");
   }
-  const el = sheet().find((e) => e.type === "drillplan");
-  assert.match(M.planNotesFor({ els: [el], collars }), /without a label/);
+  const el = sheet({ collars: full }).find((e) => e.type === "drillplan");
+  assert.match(M.planNotesFor({ els: [el], collars: full }), /without a label/);
   assert.equal(M.planNotesFor({ els: [], collars }), "");
 });
 
@@ -87,4 +91,41 @@ test("#5705 (2) no element chosen, none shown, no classes or no assays: plain tr
   // a cut-off under which the 3D View hides values hides them here too
   const cut = { ...el, results: { ...el.results, minCutoff: 0.5 } };
   assert.deepEqual(M.planDrawingOf(cut, two, rows, assayElements).results.map((r) => r.colour), ["#445566", "#aa0000"]);
+});
+
+// every point of a drawing's holes (collar and along the trace), in map px
+const holePoints = (d) => d.holes.flatMap((h) => { const line = h.path || [[h.ax, h.ay], [h.bx, h.by]]; return line.flatMap(([x, y], i) => (i ? Array.from({ length: 21 }, (_, k) => [line[i - 1][0] + ((x - line[i - 1][0]) * k) / 20, line[i - 1][1] + ((y - line[i - 1][1]) * k) / 20]) : [[x, y]])); });
+
+test("#5705 (3) a knot too tight to name gets an inset at a round larger scale, in free room, and each name is printed once", () => {
+  const el = sheet().find((e) => e.type === "drillplan"), d = M.planDrawingOf(el, collars), { framed, ...old } = el;
+  const before = M.drillPlanDrawing(old, collars).labels.missed.length;
+  assert.ok(d.insets.length >= 1 && d.insets.length <= 2, `${d.insets.length} insets`);
+  for (const inset of d.insets) {
+    const { rect } = inset;
+    assert.ok(rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= d.w && rect.y + rect.h <= d.h, "the inset leaves the map");
+    assert.ok([500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000].includes(inset.scale) && inset.scale <= el.scale / 2, `scale ${inset.scale}`);
+    for (const [x, y] of holePoints(d)) assert.ok(!(x > rect.x && x < rect.x + rect.w && y > rect.y && y < rect.y + rect.h), `the inset lies over a hole at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+  }
+  assert.ok(d.labels.missed.length <= before / 2, `${before} missing before, ${d.labels.missed.length} with the inset`);
+  const names = [...d.labels.placed.map((l) => l.id), ...d.insets.flatMap((i) => i.labels.map((l) => l.id))];
+  assert.equal(new Set(names).size, names.length, "a name is printed twice");
+  assert.equal(names.length + d.labels.missed.length, collars.length, "names and the missing count do not add up");
+  const drawn = svg(el);
+  assert.ok(drawn.includes("data-plan-inset") && drawn.includes("data-plan-window"), "the inset and its outline are drawn");
+  assert.ok(drawn.includes(`1 : ${d.insets[0].scale.toLocaleString("en-US")}<`), "the inset says its scale");
+  if (d.labels.missed.length) assert.ok(M.planNotes(el, d).includes(`${d.labels.missed.length} hole(s) without a label`));
+});
+
+test("#5705 (3) no inset without free room, or for a name or two", () => {
+  const el = sheet({ collars: full }).find((e) => e.type === "drillplan"), d = M.planDrawingOf(el, full);
+  assert.ok(d.labels.missed.length > 100, `${d.labels.missed.length} missing`);
+  assert.deepEqual(d.insets, []);
+  const few = sheet({ collars: two }).find((e) => e.type === "drillplan");
+  assert.deepEqual(M.planDrawingOf(few, two).insets, []);
+});
+
+test("#5705 the traces worked out for the button serve the page: no method and a null method are the same", async () => {
+  const { planTraces } = await import("../src/lib/drillPlan.js");
+  const survey = two.flatMap((c) => [0, 50, 100].map((depth) => ({ hole_id: c.hole_id, depth, azimuth: 90, dip: -45 })));
+  assert.equal(planTraces(two, survey, undefined), planTraces(two, survey, null));
 });

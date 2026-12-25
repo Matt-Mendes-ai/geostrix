@@ -1017,7 +1017,8 @@ export default function LayoutModule() {
       const vis = holeVisibilityNow(), onlyChecked = hiddenIn(collars, vis) > 0, traces = planTraces(collars, survey, project?.desurveyMethod);
       const args = { format: fmt, credit: credits, collars: [...checkedOnly(collars, vis), ...plannedAsCollars(plannedHoles)], traces, presets: SCALE_PRESETS, stamp, onlyChecked, framed: 2 /* #5705 */, results: planResultsChoice(viewerUiState) };
       const first = planSheet(args), plan = first?.elements.find((e) => e.type === "drillplan");
-      const drawing = plan ? drillPlanDrawing(plan, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits) : null;
+      // #5705 — the key needs no names placed: without them the plan is drawn once, on the page
+      const drawing = plan ? drillPlanDrawing({ ...plan, labels: "none" }, tableCollars || [], assays, assayElements, plannedHoles, planTraces(tableCollars || [], survey, project?.desurveyMethod), project?.desurveyMethod, project?.displayUnits) : null;
       const key = drawing ? planKeyItems(drawing) : [];
       // #5705 — the holes' own key, then the classes of the results the plan marks
       const holeKey = [...(key.length ? key : PLAIN_PLAN_KEY), ...(drawing ? planResultItems(plan, drawing, assays, assayElements, project?.displayUnits) : [])];
