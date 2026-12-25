@@ -213,6 +213,7 @@ export async function autosaveClear() {
 // TASKS.csv #914 — a project file Windows opened GeoStrix with (Explorer double-click), and a signal when another one
 // arrives while GeoStrix is running
 export async function takeLaunchFile() { return d?.takeLaunchFile ? d.takeLaunchFile() : { ok: false }; }
+export async function readProjectBackup(filePath) { return d?.readProjectBackup ? d.readProjectBackup(filePath) : { ok: false }; } // TASKS.csv #5763
 export function onLaunchFile(cb) { return d?.onLaunchFile ? d.onLaunchFile(cb) : () => {}; }
 
 export function onMenu(cb) {

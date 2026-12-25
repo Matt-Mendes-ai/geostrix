@@ -35,8 +35,8 @@ export function expandTerrain(t) {
 import { compactLayers, expandLayers } from "./compactRows.js"; // TASKS.csv #374
 import { compactTable, compactTableSliced /* #3104 */, expandTable, expandTableSliced, budgetPause /* #3423 */, compactIntervalLayers, expandIntervalLayers, compactCustomLayers, expandCustomLayers } from "./compactTable.js"; // TASKS.csv #555; custom layers: #2334
 import { compactSurfaces, expandSurfaces } from "./compactSurfaces.js"; // TASKS.csv #483
-import { layerWith, layerRowCount } from "./tableFields.js"; // TASKS.csv #5718
-import { isTable, tableOps } from "./rowTable.js"; // TASKS.csv #3424 — the light half: a Table's save and decode go through tableOps (filled
+import { layerWith, layerRowCount, rowsRefOf } from "./tableFields.js"; // TASKS.csv #5718
+import { isTable, rowsOf, tableOps } from "./rowTable.js"; // TASKS.csv #3424 — the light half: a Table's save and decode go through tableOps (filled
 // by ./rowTableBuild.js when it loads; a Table exists only once it has), and the sliced decode imports it on demand (startup size)
 // TASKS.csv #3424 ((A) step 1, the store adapter) — the fields the store may hold as a Table (lib/rowTable.js): "assays", "survey",
 // "customLayers" (a layer's rows). A field in this set opens, restores and switches tab as a Table decoded from the file's columns (no rows
@@ -395,6 +395,8 @@ export function recordsOnly(data) {
 const holeIdsOf = (data) => (Array.isArray(data?.collars) ? data.collars.map((c) => c?.hole_id).filter((h) => h != null) : []);
 // TASKS.csv #5718 — custom layers saved twice under one id (the 3D View of v0.2.40 to v0.2.42 could write them so after an Undo): of two with
 // the same name the fuller one is kept and the other is said as left out; another name under a used id is kept, under an id of its own
+// TASKS.csv #5763 — an exact copy leaves nothing out: it goes to dropped.twice, and the file stays the tab's own
+const layerText = (l) => JSON.stringify({ ...l, rows: rowsOf(rowsRefOf(l)) });
 function oneOfEachId(list, dropped) {
   const out = [], at = new Map();
   for (const l of list) {
@@ -403,7 +405,8 @@ function oneOfEachId(list, dropped) {
     if (out[i].name !== l.name) { let n = 2; while (at.has(`${l.id}_${n}`) || list.some((x) => x.id === `${l.id}_${n}`)) n++; at.set(`${l.id}_${n}`, out.push(layerWith(l, { id: `${l.id}_${n}` })) - 1); continue; }
     const [kept, left] = layerRowCount(l) > layerRowCount(out[i]) ? [l, out[i]] : [out[i], l];
     out[i] = kept;
-    dropped.push(`${left.name || left.id} (${layerRowCount(left)})`);
+    if (layerRowCount(kept) === layerRowCount(left) && layerText(kept) === layerText(left)) (dropped.twice ||= []).push(left.name || left.id);
+    else dropped.push(`${left.name || left.id} (${layerRowCount(left)})`);
   }
   return out;
 }
@@ -470,19 +473,33 @@ export async function expandPayloadSliced(data, pause = budgetPause()) {
 export function payloadFromFields(live) {
   const out = { version: PROJECT_VERSION };
   for (const f of FIELDS) { const v = savedValue(live, f.key); out[f.key] = f.save ? f.save(v) : v; }
-  return { ...out, ...live.project?.keptFields };
+  return { ...out, ...live.project?.keptFields, savedBy: savedBy(live) };
 }
 
 // TASKS.csv #5327 — a top-level field of a CURRENT file that this build does not know rides on `project` (so it follows the project through tabs, renames and the autosave) and is written back where
 // it was. Older files are left to their own migrations, and the autosave's own entries are not fields.
-const NOT_FIELDS = new Set(["version", "activeLayoutPageId", "backgroundTabs", "autosavedAt", "activeFilePath", "newerFormat", "activeDirty"]);
+const NOT_FIELDS = new Set(["version", "activeLayoutPageId", "backgroundTabs", "autosavedAt", "activeFilePath", "newerFormat", "activeDirty", "savedBy"]);
 function keepUnknown(data, out) {
   if (data.version !== PROJECT_VERSION) return;
   const known = new Set(FIELDS.map((f) => f.key));
   const rest = Object.entries(data).filter(([k]) => !known.has(k) && !NOT_FIELDS.has(k));
   if (rest.length) out.project = { ...out.project, keptFields: Object.fromEntries(rest) };
 }
+// TASKS.csv #5763 — who wrote the file: the app, and the ids of the custom layers it held. v0.2.42 and older keep a field they do not know and
+// write it back, so the ids, not the field being there, say whether an older version changed the layers afterwards (lib/openFindings.js)
+let appVersion = "";
+export const setAppVersion = (v) => { appVersion = v; };
+const savedBy = (live) => ({ app: appVersion, layers: (live.customLayers || []).map((l) => l.id) });
+// TASKS.csv #5763 — a deleted layer's visibility is not written, so a file never names a layer it does not hold; in memory it stays, for Undo
+function heldView(view, layers) {
+  const ids = Object.keys(view?.customVisible || {});
+  if (!ids.length) return view;
+  const held = new Set((layers || []).map((l) => l.id));
+  if (ids.every((id) => held.has(id))) return view;
+  return { ...view, customVisible: Object.fromEntries(ids.filter((id) => held.has(id)).map((id) => [id, view.customVisible[id]])) };
+}
 function savedValue(live, key) {
+  if (key === "viewerUiState") return heldView(live[key], live.customLayers);
   if (key !== "project" || !live.project?.keptFields) return live[key];
   const { keptFields, ...project } = live.project;
   return project;
@@ -508,7 +525,7 @@ export function projectParts(live, extra = {}) {
     const j = cachedJson(savedValue(live, f.key), f.save || ((v) => v));
     if (j !== undefined) parts.push([f.key, j]);
   }
-  extra = { ...live.project?.keptFields, ...extra };
+  extra = { ...live.project?.keptFields, savedBy: savedBy(live), ...extra };
   for (const [k, v] of Object.entries(extra)) { const j = JSON.stringify(v); if (j !== undefined) parts.push([k, j]); }
   return parts;
 }
@@ -533,7 +550,7 @@ async function slicedParts(live, extra, pause) {
     if (cold && f.tables && tableOps.forgetCompact) for (const rows of f.tables(v)) if (isTable(rows)) tableOps.forgetCompact(rows); // #3140: the text is cached: not a second copy of it
     if (cold) await pause();
   }
-  extra = { ...live.project?.keptFields, ...extra };
+  extra = { ...live.project?.keptFields, savedBy: savedBy(live), ...extra };
   for (const [k, v] of Object.entries(extra)) { const j = JSON.stringify(v); if (j !== undefined) parts.push([k, j]); }
   return parts;
 }

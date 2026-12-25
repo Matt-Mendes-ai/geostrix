@@ -162,7 +162,13 @@ export function drawCallouts(ctx, collars, X, Y, view, { colourOf, dotR = 3, mPe
       }
       ctx.fillStyle = "#1a2028"; ctx.fillText(id(i), b.x0 + PADX + SW, ty);
     });
-    if (c.extra) { ctx.fillStyle = "#4a525c"; ctx.fillText(more(c.extra), b.x0 + PADX, b.y0 + 2 + ROW * c.list.length + ROW / 2); }
+    if (c.extra) {
+      // TASKS.csv #5773 — the canvas is left to right, but this line is translated: in Arabic it is ordered right to left, as the page orders it
+      const line = more(c.extra), rtl = /[\u0600-\u06ff]/.test(line), was = [ctx.direction, ctx.textAlign];
+      if (rtl) { ctx.direction = "rtl"; ctx.textAlign = "left"; }
+      ctx.fillStyle = "#4a525c"; ctx.fillText(line, b.x0 + PADX, b.y0 + 2 + ROW * c.list.length + ROW / 2);
+      if (rtl) [ctx.direction, ctx.textAlign] = was;
+    }
   });
   // single holes, and pads with no room for a box, as labels
   const placedOf = new Map(multi.map((p, k) => [p, callouts.length ? placed[k] : null]));

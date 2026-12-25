@@ -1934,6 +1934,17 @@ app.on("second-instance", (_e, argv) => {
   mainWindow.focus();
   if (file) mainWindow.webContents.send("launch-file");
 });
+// TASKS.csv #5763 — the .bak beside a project this window opened, for the one check an open makes (src/lib/openFindings.js). Read only; a very
+// large one is left alone
+const MAX_BACKUP_BYTES = 128 * 1024 * 1024;
+ipcMain.handle("read-project-backup", async (ev, { filePath }) => {
+  try {
+    if (!seenFiles.known(seenKey(ev, filePath))) return { ok: false };
+    const bak = `${filePath}.bak`;
+    if ((await fs.promises.stat(bak)).size > MAX_BACKUP_BYTES) return { ok: false };
+    return { ok: true, content: await fs.promises.readFile(bak, "utf8") };
+  } catch (_) { return { ok: false }; }
+});
 // #914 — the window asks once it is ready (and again on "launch-file"); the path counts as one the user chose, so
 // Save writes back to it, as after File > Open (#553)
 ipcMain.handle("take-launch-file", async (ev) => {

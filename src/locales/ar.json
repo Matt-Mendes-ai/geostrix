@@ -8867,7 +8867,6 @@
   "Reloaded from the database: {lines}": "أُعيد التحميل من قاعدة البيانات: {lines}",
   "Reload from database": "إعادة التحميل من قاعدة البيانات",
   "Reload data": "إعادة تحميل البيانات",
-  "{table} → {target}: {n} row(s) pulled{v} (the layer had {before} row(s) before){v2}.": "{table} ← {target}: جُلب {n} صفًا{v} (كانت الطبقة تضم {before} صفًا من قبل){v2}.",
   "; {changed} existing hole(s) took the database's values, {fresh} new": "؛ {changed} ثقبًا موجودًا أخذ قيم قاعدة البيانات، و{fresh} جديدة",
   "{n} surface sample(s) have no elevation and lie outside the terrain's footprint: drawn flat at {z} m. A terrain that covers them (Maps > Terrain) places them on the ground.": "{n} عينة سطحية بلا منسوب تقع خارج نطاق التضاريس: رُسمت مسطحة عند {z} م. تضاريس تغطيها (الخرائط > التضاريس) تضعها على الأرض.",
   "{n} surface sample(s) have no elevation and lie over gaps of the terrain triangulated from points, where it has no data: drawn flat at {z} m.": "{n} عينة سطحية بلا منسوب تقع فوق فجوات التضاريس المثلثة من النقاط، حيث لا توجد بيانات: رُسمت مسطحة عند {z} م.",
@@ -14194,7 +14193,6 @@
   "A table of codes and descriptions (CSV: the first two columns, or columns named code and description). Each code's label in legends, section keys and strip logs becomes its description; colours stay.": "جدول من الرموز والأوصاف (CSV: العمودان الأولان، أو عمودان باسم code و description). تصبح تسمية كل رمز في المفاتيح ومفاتيح المقاطع وسجلات الثقوب هي وصفه؛ وتبقى الألوان.",
   "Colour each code like Macrostrat's lithology of the same name (by its code, label or logged description; data CC BY 4.0). Unmatched codes keep their colour.": "لوّن كل رمز مثل صخارة Macrostrat التي تحمل الاسم نفسه (من الرمز أو تسميته أو وصفه المسجل؛ البيانات CC BY 4.0). تحتفظ الرموز غير المطابقة بلونها.",
   "Offers the logs and assay elements shown in StrixViewer: turn one on there (Recovery %, Mag. susc., or an element under Assays) to colour the plan by it. A log read at a depth colours a pierce point by its reading nearest the slab's RL.": "يعرض السجلات وعناصر التحليل الظاهرة في StrixViewer: فعّل أحدها هناك (نسبة الاستخلاص %، أو القابلية المغناطيسية، أو عنصرًا ضمن التحاليل) لتلوين المسقط به. السجل المقروء عند عمق يلوّن نقطة الاختراق بأقرب قراءة له إلى منسوب الشريحة.",
-  "Hole ids: 'ID +n' stands for n more hole(s) piercing within a few pixels (hover it for the list); {hidden} label(s) had no free spot and are left out. Zoom in, or hover a pierce point.": "معرّفات الثقوب: «ID +n» يمثل n ثقبًا آخر يخترق على بُعد بضع بكسلات (مرّر المؤشر لرؤية القائمة)؛ {hidden} ملصق لم يجد مكانًا فارغًا فحُذف. قرّب، أو مرّر المؤشر على نقطة اختراق.",
   "This installed version ({version}) has no component list (TensorFlow, NumPy, SciPy and others); add-on versions after 0.1.0 do. Its source: github.com/Matt-Mendes-ai/geostrix, folder addons/geoml.": "هذا الإصدار المثبت ({version}) بلا قائمة مكوناته (TensorFlow وNumPy وSciPy وغيرها)؛ إصدارات الإضافة بعد 0.1.0 تتضمنها. المصدر: github.com/Matt-Mendes-ai/geostrix، المجلد addons/geoml.",
   "Each code is read by its meaning in the code dictionary, then as a rock name, then as a common abbreviation. A near spelling, or a code whose descriptions name different rocks, starts unticked. Nothing changes until you apply.": "يُقرأ كل رمز بمعناه في قاموس الرموز، ثم بوصفه اسم صخر، ثم كاختصار شائع. وتبدأ غير محددة كتابةٌ قريبة أو رمز تسمّي أوصافه صخورًا مختلفة. لا يتغير شيء حتى تطبّق.",
   "Imagery fetched with a source (NAIP) shows finer detail where the Maps plan looks. That detail is kept on this computer (up to 2 GB) to show offline; the project file keeps only the fetched picture.": "تُظهر الصور المجلوبة مع مصدرها (NAIP) تفاصيل أدق حيث ينظر مسقط الخرائط. تُحفظ هذه التفاصيل على هذا الحاسوب (حتى 2 غيغابايت) لتظهر بلا اتصال؛ ولا يحفظ ملف المشروع إلا الصورة المجلوبة.",
@@ -17693,5 +17691,14 @@
   "skewed: cap?": "ملتوٍ: حد أقصى؟",
   "Add survey": "إضافة مسح",
   "{fileName}: not imported: the layer “{name}” is already there.": "{fileName}: لم يُستورد: الطبقة “{name}” موجودة بالفعل.",
-  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "توجد بالفعل طبقة مخصصة باسم {name}.\n\nموافق: استبدال صفوفها بصفوف هذا الملف.\nإلغاء: إبقاؤها كما هي؛ لن يُستورد هذا الملف."
+  "A custom layer named {name} is already there.\n\nOK — replace its rows with this file's.\nCancel — keep it as it is; this file is not imported.": "توجد بالفعل طبقة مخصصة باسم {name}.\n\nموافق: استبدال صفوفها بصفوف هذا الملف.\nإلغاء: إبقاؤها كما هي؛ لن يُستورد هذا الملف.",
+  "{table} → {target}: {n} row(s) pulled{v} (the last pull had {before}){v2}.": "{table} ← {target}: جُلب {n} صفًا{v} (كان في الجلب السابق {before}){v2}.",
+  "+{n} more, lower grade × length": "+{n} أخرى، أقل في المحتوى × الطول",
+  "The .bak beside {file} holds {n} custom layers not in it. If you did not remove them, copy the .bak before you save.": "ملف .bak المجاور لـ {file} يحتوي على طبقات مخصصة غير موجودة في الملف، وعددها {n}. إذا لم تكن قد أزلتها، فانسخ ملف .bak قبل الحفظ.",
+  "{table} → {target}: {n} row(s) pulled{v}{v2}.": "{table} ← {target}: جُلب {n} صفًا{v}{v2}.",
+  "No assay element ticked.": "لم يُحدَّد أي عنصر تحليل.",
+  "Layers with no holes in this project: {list}.": "طبقات لا تضم أي ثقب من هذا المشروع: {list}.",
+  "Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.": "معرّفات الثقوب: «ID +n» يمثل n ثقبًا آخر يخترق على بُعد بضع بكسلات (مرّر المؤشر لرؤية القائمة)؛ {hidden} ملصق لم يجد مكانًا فارغًا فحُذف. قرّب، أو مرّر المؤشر على نقطة اختراق.",
+  "The .bak beside {file} holds a custom layer not in it. If you did not remove it, copy the .bak before you save.": "ملف .bak المجاور لـ {file} يحتوي على طبقة مخصصة غير موجودة في الملف. إذا لم تكن قد أزلتها، فانسخ ملف .bak قبل الحفظ.",
+  "Saved twice, kept once: {list}.": "محفوظة مرتين، واحتُفظ بواحدة: {list}."
 }

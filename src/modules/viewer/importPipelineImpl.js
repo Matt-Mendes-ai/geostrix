@@ -90,7 +90,7 @@ import { isRes3dinvText } from "../../lib/res3dinv.js"; // TASKS.csv #4078
 import { isDcip2dMeshText } from "../../lib/ubc2d.js"; // TASKS.csv #4078 — a 2D mesh goes to DC / IP
 import { perHoleJoinOf, perHoleAttrs } from "../../lib/perHoleJoin.js"; // TASKS.csv #2399
 import { MACPASS_CREDIT } from "../../lib/sampleCredits.js"; // TASKS.csv #3496
-import { isTable } from "../../lib/rowTable.js"; import { publishedLayers, layerWith, layerRowCount } from "../../lib/tableFields.js"; // TASKS.csv #3140 step 2 — a big log layer held as columns
+import { isTable } from "../../lib/rowTable.js"; import { publishedLayers, layerWith } from "../../lib/tableFields.js"; // TASKS.csv #3140 step 2 — a big log layer held as columns
 import { busyUntilQuiet } from "../../lib/busyUntilQuiet.js"; // TASKS.csv #3539
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 import { ownLayerPlan } from "../../lib/ownTables.js"; // TASKS.csv #5765
@@ -1905,8 +1905,6 @@ export function makeImportPipeline(ctx, h) {
       const replace = !edited.length || await askConfirm(tr("{name}: replace your edits?", { name: edited.map((l) => l.name).join(", ") }));
       if (gone()) return;
       if (!replace) { lines.push(`${label}: ${tr("Nothing was imported.")}`); continue; }
-      const live = importStateRef.current;
-      const before = rec.target === "collars" ? (live.collars || []).length : rec.target === "survey" ? (live.survey || []).length : rec.target === "custom" ? mine.reduce((n, l) => n + layerRowCount(l), 0) : (live.layers?.[rec.target] || []).length;
       const report = {};
       const data = await prepared({ ...rec.choices, target: rec.target, fileName: rec.fileName, allRows: pulled.rows, headers: pulled.fields, unseen: true, dbSource: src, reload: report }); // #5406
       if (gone()) return;
@@ -1915,7 +1913,8 @@ export function makeImportPipeline(ctx, h) {
       if (ok === null) return; // #5435 taken down: the reload was the last project's
       lines.push(ok === false
         ? tr("{table} → {target}: the saved column mapping no longer fits the table (a column was renamed?) — reimport it once from the Browser panel.", { table: label, target: rec.target })
-        : tr("{table} → {target}: {n} row(s) pulled{v} (the layer had {before} row(s) before){v2}.", { table: label, target: rec.target, n: pulled.rows.length.toLocaleString(), v: pulled.truncated ? tr(", the first {k} of {total}", { k: pulled.rows.length.toLocaleString(), total: pulled.total.toLocaleString() }) : "", before: before.toLocaleString(), v2: report.changedHoles != null ? tr("; {changed} existing hole(s) took the database's values, {fresh} new", { changed: report.changedHoles, fresh: report.newHoles }) : "" }));
+        : tr(rec.pulled > pulled.rows.length ? "{table} → {target}: {n} row(s) pulled{v} (the last pull had {before}){v2}." : "{table} → {target}: {n} row(s) pulled{v}{v2}.", // #5770
+          { table: label, target: rec.target, n: pulled.rows.length.toLocaleString(), v: pulled.truncated ? tr(", the first {k} of {total}", { k: pulled.rows.length.toLocaleString(), total: pulled.total.toLocaleString() }) : "", before: rec.pulled?.toLocaleString(), v2: report.changedHoles != null ? tr("; {changed} existing hole(s) took the database's values, {fresh} new", { changed: report.changedHoles, fresh: report.newHoles }) : "" }));
     }
     if (assayRecs) goToModule("geochem");
     setNotices((p) => [...p, notice("Reloaded from the database: {lines}", { lines: lines.join(" · ") })]);
