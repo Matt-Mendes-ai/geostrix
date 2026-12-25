@@ -714,6 +714,8 @@ figure[role="img"]:not([data-help-picture]) svg { overflow: visible; }
 .gs-mapcard-n { margin-inline-start: auto; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 .gs-mapcard-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin: 0 4px; }
 .gs-mapcard-swatch { width: 16px; height: 9px; flex: none; border: 1px solid rgba(0,0,0,0.25); }
+.gs-mapcard-swatch--line { height: 3px; border: 0; }
+.gs-mapcard-swatch--survey { width: 8px; height: 8px; margin: 0 4px; border: 0; }
 .gs-mapcard-field { display: flex; align-items: center; gap: 6px; }
 .gs-mapcard-field > span { min-width: 48px; }
 .gs-mapbox { position: absolute; top: 10px; right: var(--gs-strip-room, 96px); width: 260px; max-width: calc(100% - 110px); max-height: calc(100% - 64px); overflow-y: auto; }
