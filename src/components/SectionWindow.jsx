@@ -340,7 +340,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
       naturalW: figW, naturalH: dims.h, // figW: #3977, widened by the overview beside it
       plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null, // #5710: the plot's width in the figure; Layout sizes the text from it
       barDrawn: report || undefined, // #5668 — the Report figure has its own scale bar: Layout adds none
-      sheetData: sectionSheetData(data, { contacts, textFont }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
+      sheetData: sectionSheetData(data, { contacts, textFont, asTable: labels.results === "table" }), // TASKS.csv #5705 — a Cross-section sheet draws the section itself from this
       sectionTabId: tabId, textFactor: Number(textFactor) > 0 ? Number(textFactor) : 1, replaceElementId: replaceElementId || null, resnapRound: round, // #1485 — so Layout can ask for the text at its print size
       // TASKS.csv — Layout scale-bar assignment for cross-sections: the real-world horizontal span
       // this snapshot represents at its native (naturalW) pixel width, so Layout can derive a scale
@@ -871,6 +871,10 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             <select value={labels.leaders} onChange={(e) => changeLabels({ leaders: e.target.value })} disabled={labels.mode === "off"} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Leader lines")}>
               <option value="auto">{tr("automatic")}</option><option value="always">{tr("always")}</option><option value="off">{tr("off")}</option>
             </select></label>
+          {report && <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Results")}{/* TASKS.csv #5790 */}
+            <select value={labels.results || "boxes"} onChange={(e) => changeLabels({ results: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Results")}>
+              <option value="boxes">{tr("Call-outs")}</option><option value="table">{tr("Table")}</option>
+            </select></label>}
           {report && <label style={{ display: "flex", alignItems: "center", gap: 4 }}>{tr("Title block")}
             {/* TASKS.csv #5704 — where the Report look puts it; each place keeps where the block was dragged to in it */}
             <select value={labels.block || "section"} onChange={(e) => changeLabels({ block: e.target.value })} style={{ ...selectStyle, padding: "3px 5px" }} aria-label={tr("Title block")}>

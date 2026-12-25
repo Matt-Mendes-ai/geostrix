@@ -15,7 +15,7 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 const RE = /(\$\{[^}]*\b(?:symbol|sym|gradeSym|symLabel)\b[^}]*\}|\{[a-zA-Z.]*\bsymbol\})[ ]*\((?:\$\{|\{)[^})]*[uU]nit[^})]*\}\)/g;
 // files whose 'Element: Au (ppm)' lines are headers inside an exported file (the stored unit of the numbers, #3586 NOT DONE: file formats keep it) or log labels
 // the unit variable is already a label there (gradeUnitLabel at its definition)
-const LABELLED = new Set(["lib/legendGroups.js", "lib/levelPlan.js", "lib/samplesTable.js"]);
+const LABELLED = new Set(["components/SectionReport.jsx" /* #5790: reportIntercepts gives the label */, "lib/legendGroups.js", "lib/levelPlan.js", "lib/samplesTable.js"]);
 const EXPORT_HEADERS = new Set(["components/BestIntercepts.jsx", "components/CompositingModal.jsx", "components/EstimateCheck.jsx", "components/GradeStatistics.jsx", "components/QAQCPanel.jsx", "lib/tableExports.js", "lib/meshExport.js"]);
 
 test("no label writes a symbol and its unit by hand without gradeUnitLabel (outside the export headers)", () => {

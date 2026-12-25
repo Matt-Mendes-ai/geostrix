@@ -13,7 +13,8 @@ import { centreForInset } from "./planInset.js"; // #5788
 import { legendBoxSize, legendRowH, legendBoxFit, legendLabelW } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
 import { tieStarterFurniture, sectionLookText } from "./layoutLinks.js";
-import { sheetFlip, flipSectionSheet, sheetSectionFit, sheetSectionKey, sheetColour } from "./sectionSheetData.js"; // #5705: the sheet's own section
+import { sheetFlip, flipSectionSheet, sheetSectionFit, sheetSectionKey, sheetColour, SHEET_PAD, SHEET_TEXT } from "./sectionSheetData.js"; // #5705: the sheet's own section
+import { sheetTable } from "./sectionResultTable.js";
 import { sectionAzimuth, compassName } from "./sectionReport.js";
 import { mapUnitMetres } from "./metreUnits.js";
 import { M_PER_PAGE_PX } from "./captureScale.js"; // TASKS.csv #4612
@@ -224,10 +225,11 @@ export function sectionFigure(source, w, h, presets, opts = source.figureOpts) {
   const sd = source.sheetData;
   if (!sd || !(w > 0) || !(h > 0)) return null;
   const flip = opts?.flip ?? sheetFlip(sd.section), shown = flip ? flipSectionSheet(sd) : sd, colour = sheetColour(sd, opts?.colour);
-  const ve = Number(source.verticalExaggeration) || 1, fit = sheetSectionFit(shown, w, h, presets, ve);
+  const results = opts?.results ?? (sd.asTable ? "table" : "boxes"), table = results === "table" ? sheetTable(shown.results?.rows || [], { width: w - 2 * SHEET_PAD.x, height: h, fs: (n) => n * 1.12 * SHEET_TEXT }) : null; // #5790
+  const ve = Number(source.verticalExaggeration) || 1, fit = sheetSectionFit(shown, w, h - (table?.h || 0), presets, ve);
   if (!fit) return null;
   return {
-    ...source, figure: true, figureOpts: { ...opts, flip, colour }, figFit: fit, figW: w, figH: h, w, h, aspect: w / h, naturalW: w, naturalH: h,
+    ...source, figure: true, figureOpts: { ...opts, flip, colour, results }, figFit: fit, figTable: table || undefined, figW: w, figH: h, w, h, aspect: w / h, naturalW: w, naturalH: h,
     worldWidthAtCaptureM: w * fit.n * M_PER_PAGE_PX, sectionAzimuth: sectionAzimuth(shown.section), verticalExaggeration: ve,
     legendItems: sheetSectionKey(shown, colour), autoFit: undefined, plotW: undefined, stripWorldWidthM: undefined,
   };

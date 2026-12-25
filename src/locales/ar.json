@@ -17708,5 +17708,7 @@
   "Local mine grid \"{name}\" (no CRS), moved by its tie": "شبكة المنجم المحلية \"{name}\" (بلا نظام إحداثيات)، تُنقل بربطها",
   "change": "تغيير",
   "Imported as gravity (Bouguer anomaly), or as its column says.": "يُستورد كجاذبية (شذوذ بوجيه)، أو بحسب عموده.",
-  "Look the other way": "النظر من الجهة المقابلة"
+  "Look the other way": "النظر من الجهة المقابلة",
+  "Results": "النتائج",
+  "Call-outs": "مربعات"
 }

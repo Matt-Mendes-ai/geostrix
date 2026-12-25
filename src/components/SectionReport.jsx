@@ -15,6 +15,8 @@ import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
 import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes } from "../lib/sectionReport.js";
+import SectionResultTable from "./SectionResultTable.jsx"; // #5790
+import { tableForm } from "../lib/sectionResultTable.js";
 import { SHEET_TEXT, SHEET_PAD, gridAligned } from "../lib/sectionSheetData.js"; // #5705
 
 // the figure's roles as plain values (the picture is exported as a file, always on white); units keep the project's own colours
@@ -141,7 +143,8 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // #5714: with no element ticked there is no result to show, and the block says why
   const dilutionText = best.length > 0 ? tr("≤ {d} m dilution · downhole lengths", { d: +(results.dilution * unitM).toPrecision(3) }) : data.noElement ? tr("No assay element ticked.") : "";
   // TASKS.csv #5714 — results with no box are listed in the block: about how many, for its height (the boxes are placed after it)
-  const cap = labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
+  const asTable = sheet ? !!sheet.table : labels?.results === "table"; // #5790: no boxes, so no list of what has none
+  const cap = asTable ? 0 : labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
   const unboxed = cap > 0 ? Math.max(0, best.length - Math.min(cap, holes.length > 8 && data.points?.length ? new Set(best.map((r) => r.hole_id)).size : best.length)) : 0;
   const listLine = (r) => `${r.hole_id}: ${tr("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
@@ -174,7 +177,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const onBlock = blockForm("block"), boxW = onBlock.w, boxH = onBlock.h;
 
   const crowded = holes.length > 8 && !!data.points?.length;
-  const rowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowsN = crowded ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / rowH)) : 0;
+  const rowH = fs(20) + (holes.some((h) => h.runs?.length !== 1 || h.runs[0][1] - h.runs[0][0] < h.trace[h.trace.length - 1].md - 0.01) ? 4 : 3) * fs(15) + 8, rowsN = crowded && !asTable ? Math.min(Math.ceil(Math.min(new Set(best.map((r) => r.hole_id)).size, labels?.boxes ?? 6) / 3), Math.floor((300 * ts - fs(34)) / rowH)) : 0;
 
   // a lower corner clear of holes, bars and end depths; with none, the drawn line is carried up to 25 % further (real section, never
   // stretched, and only when Length is Auto); failing that the block goes under the figure
@@ -187,7 +190,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     if (!Number.isFinite(section.zTop) && Number.isFinite(rawTop)) z1 = rawTop + (rowsN ? rowsN * rowH + fs(34) : fs(40)) / vs;
     if (!Number.isFinite(section.zBottom)) {
       z0 -= fs(34) / vs; // the depth written past the deepest hole
-      if (holes.length > 3 && (data.points?.length || 0) > 0) z0 = Math.min(z0, z1 - (380 * ts) / vs); // and room for the boxes
+      if (holes.length > 3 && !asTable && (data.points?.length || 0) > 0) z0 = Math.min(z0, z1 - (380 * ts) / vs); // and room for the boxes
     }
     z0 -= under / vs;
     const ph = Math.max(Math.round(260 * ts), Math.round((z1 - z0) * vs));
@@ -208,7 +211,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     }
     return { lo, hi, minZ: z0, maxZ: z1, plotH: ph, corner, marks };
   };
-  let room = sheet ? { lo: sheet.fit.lo, hi: sheet.fit.hi, minZ: sheet.fit.z0, maxZ: sheet.fit.z1, plotH: sheet.h - HEAD - SHEET_PAD.bottom, corner: null, marks: [] } : roomAt(minL, maxL);
+  let room = sheet ? { lo: sheet.fit.lo, hi: sheet.fit.hi, minZ: sheet.fit.z0, maxZ: sheet.fit.z1, plotH: sheet.h - HEAD - SHEET_PAD.bottom - (sheet.table?.h || 0), corner: null, marks: [] } : roomAt(minL, maxL);
   if (!sheet && onSection && !room.corner && !(section.lengthM > 0) && !printing) {
     const leftHeavy = room.marks.filter((p) => p[0] < W / 2).length > room.marks.length / 2, span = maxL - minL;
     for (const [f, left] of [0.08, 0.16, 0.25].flatMap((g) => [[g, !leftHeavy], [g, leftHeavy]])) {
@@ -278,7 +281,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const inside = (c) => (c.pieces || [[c.from, c.to]]).map(([f, t]) => stretch(h, f, t));
     return { ...r, key: `box:${r.hole_id}|${r.from}`, paths: inside(r), highs: r.including.flatMap(inside), mid: h.at(((r.shownFrom ?? r.from) + (r.shownTo ?? r.to)) / 2) };
   }).filter((r) => inFrame(r.mid));
-  const picked = crowded ? spreadTies(bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i) /* one a hole */, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
+  const picked = asTable ? [] : crowded ? spreadTies(bars.filter((r, i) => bars.findIndex((o) => o.hole_id === r.hole_id) === i) /* one a hole */, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
   // #5714: at print size (brief) a box is its shortest form: metres @ grade, from, each richer part on one line
   const wantedOf = (r, brief) => {
     const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
@@ -409,7 +412,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const past = (by) => sheet ? 0 : Math.ceil(arrMax(reach.map((r) => (by(r) > 0 ? by(r) + 6 : 0)).concat(0)));
   const bandT = past((r) => frame.y - r.y), bandL = past((r) => frame.x - r.x), bandR = past((r) => r.x + r.w - frame.x - frame.w);
   const boxed = new Set(shown.map((b) => b.key));
-  const left = bars.filter((r) => !boxed.has(r.key)); // in the order of the results: the best grade × length first
+  const left = asTable ? [] : bars.filter((r) => !boxed.has(r.key)); // in the order of the results: the best grade × length first
   // on the section: a lower corner of it, or below when a typed Bottom leaves none. Beside or above, the drawing is moved over to make room
   const corner = onSection ? room.corner : null, place = onSection ? (corner ? "section" : "below") : where, aside = place === "left" || place === "right";
   let form = place === "section" ? onBlock : blockForm(aside ? "column" : "strip");
@@ -447,10 +450,12 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     form = { ...form, h, rules: form.rules.map((r) => (r[0] === r[2] ? [r[0], r[1], r[2], h - fs(8)] : r)) };
   } else if (listed.length) form = { ...form, h: Math.max(form.h, heightWith(notes)) }; // #5714: a longer list than reckoned
   const width = sheet ? sheet.w : W + (aside ? form.w + 10 : 0) + bandL + bandR;
-  const H = sheet ? sheet.h : Math.max(dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0), home.y + form.h + 8);
+  // #5790: the table stands under the section, and under the title block where that is below too
+  const table = asTable ? tableForm(bars, { width: frame.w, fs, max: sheet?.table?.max }) : null, tableY = dy + frame.y + frame.h + 14 + (place === "below" ? form.h + 10 : 0);
+  const H = sheet ? sheet.h : Math.max(dy + frame.y + (aside ? Math.max(frame.h, form.h) : frame.h) + PAD + (place === "below" ? form.h + 10 : 0), home.y + form.h + 8, table ? tableY + table.h + 10 : 0);
   const clip = `sectionReport${uid}`;
   // #5705 — what has no box or label on a sheet is said on the drawing
-  const leftOut = sheet ? [bars.length > shown.length && `${bars.length - shown.length} more ${bars.length - shown.length === 1 ? "intercept" : "intercepts"} not boxed`, unwritten > 0 && `${unwritten} ${unwritten === 1 ? "label" : "labels"} not written`].filter(Boolean).join(" · ") : "";
+  const leftOut = sheet ? [!asTable && bars.length > shown.length && `${bars.length - shown.length} more ${bars.length - shown.length === 1 ? "intercept" : "intercepts"} not boxed`, unwritten > 0 && `${unwritten} ${unwritten === 1 ? "label" : "labels"} not written`].filter(Boolean).join(" · ") : "";
 
   const keyMark = (kind, x, y, color) => {
     const line = (stroke, width, dash) => <line x1={x} y1={y - fs(4)} x2={x + fs(24)} y2={y - fs(4)} stroke={stroke} strokeWidth={width} strokeDasharray={dash} />;
@@ -551,6 +556,7 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
       })}
       {pads.map((p) => { const k = p.ids.length > 1 ? 9 : 7; return <path data-collar="" key={p.ids[0]} d={`M${p.x} ${p.y}l${-k} ${-k * 1.5}h${2 * k}z`} fill={INK} stroke={PAPER} strokeWidth="1.5" strokeLinejoin="round"><title>{p.ids.join(", ")}</title></path>; })}
       </g>
+      {table && <SectionResultTable form={table} x={frame.x + dx} y={tableY} fs={fs} bars={!sheet} element={`${results.sym} (${results.unit})`} colours={{ INK, QUIET, PAY, HIGH }} />}
       {leftOut && <text data-left-out="" x={frame.x + frame.w - 6} y={frame.y + frame.h - 6} textAnchor="end" fontSize={fs(11)} fill={QUIET} {...HALO}>{leftOut}</text>}
       {!sheet && <g data-title-block="" data-shape={form.kind} {...dragProps(blockKey)}>
         <rect x={bpos.x} y={bpos.y} width={form.w} height={form.h} rx="3" fill={PAPER} stroke={QUIET} strokeWidth="1" />
