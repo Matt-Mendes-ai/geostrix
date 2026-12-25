@@ -9,6 +9,7 @@ import { tubePixelScale, TUBE_PICK_PX } from "./tubePick.js";
 import { assaySizeFor } from "./assaySize.js";
 import { isLight } from "./lightDrawing.js";
 
+export const WIDEN_MARKERS = true; // false: grade markers keep their true size everywhere (the one line to switch #5715 off)
 const START = 1.15, SPAN = 0.9; // of the tube's drawn radius: where the second class starts, and how much the sizes spread above it
 
 // the drawn tube the markers must clear: its radius in metres and the pixel floor / cap of its layer; uOverR 0: none, nothing changes
@@ -74,7 +75,7 @@ export function refreshOverTube(assayGroup) {
 
 // puts the rule on an assay group's marker batches (spec from overSpec), or takes it off (null: several elements, which stand beside the hole)
 export function markOverTube(group, spec) {
-  if (isLight()) spec = null; // wider markers are more pixels to fill: not in light drawing
+  if (!WIDEN_MARKERS || isLight()) spec = null; // wider markers are more pixels to fill: not in light drawing
   group.userData.overSpec = spec;
   group.traverse((c) => {
     if (!c.isInstancedMesh || !c.userData.compact) return;
