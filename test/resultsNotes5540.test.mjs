@@ -13,7 +13,7 @@ const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")
 
 test("the shell's row withholds the volume and the tonnage where the pane does", () => {
   assert.equal(volumeWithheld({ closure: "artificial", params: { wallShare: 0.6, wallAreaShare: 0.7 } }), true);
-  const s = src("modules/viewer/ModellingSidebar.jsx"), at = s.indexOf(") : volumeWithheld(s) ? (");
+  const s = src("modules/viewer/ModellingModelPart.jsx"), at = s.indexOf(") : volumeWithheld(s) ? (");
   assert.ok(at > 0 && at < s.indexOf("{expandedSurfaceVolume.watertight && <div") && at < s.indexOf("<SurfaceTonnage"));
 });
 

@@ -3,6 +3,6 @@
 import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 // TASKS.csv #3996 — and the parts moved out at the size cap: the section payload, the solid import, the surface export
-export const viewerSource = () => ["src/modules/ViewerModule.jsx", "src/modules/viewer/drillholeScene.js", "src/lib/viewer/protos.js", "src/modules/viewer/sectionPayload.js", "src/modules/viewer/importSolid.js", "src/modules/viewer/exportSurface.js", "src/modules/viewer/ModellingSidebar.jsx"].map(read).join("\n").replace(/\r\n/g, "\n"); // LF, as the pins expect
+export const viewerSource = () => ["src/modules/ViewerModule.jsx", "src/modules/viewer/drillholeScene.js", "src/lib/viewer/protos.js", "src/modules/viewer/sectionPayload.js", "src/modules/viewer/importSolid.js", "src/modules/viewer/exportSurface.js", "src/modules/viewer/ModellingToolPart.jsx", "src/modules/viewer/ModellingModelPart.jsx"].map(read).join("\n").replace(/\r\n/g, "\n"); // LF, as the pins expect
 // TASKS.csv #5349 — and the 3D Modelling sidebar it loads on use (its JSX was inside ViewerModule until then): for a pin on ViewerModule alone
-export const viewerWithSidebar = () => ["src/modules/ViewerModule.jsx", "src/modules/viewer/ModellingSidebar.jsx"].map(read).join("\n").replace(/\r\n/g, "\n");
+export const viewerWithSidebar = () => ["src/modules/ViewerModule.jsx", "src/modules/viewer/ModellingToolPart.jsx", "src/modules/viewer/ModellingModelPart.jsx"].map(read).join("\n").replace(/\r\n/g, "\n");

@@ -60,6 +60,6 @@ test("wiring (C): the ghost only while the Cut-off step is open, never a surface
   assert.match(sh, /import \{ StepPreview \} from "\.\.\/\.\.\/components\/StepDialog\.jsx";/);
   assert.match(src("components/StepPane.jsx"), /useEffect\(\(\) => \{ if \(onStep\) onStep\(step\.key\); \}, \[step\.key\]\);/);
   for (const f of ["lib/viewer/shellCutPreview.js", "lib/viewer/shellCut.worker.js", "modules/viewer/useShellCutPreview.js"]) {
-    for (const eager of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/viewer/ModellingSidebar.jsx", "modules/ViewerModule.jsx"]) assert.doesNotMatch(src(eager), new RegExp(f.split("/").pop().replace(/\./g, "\\.")), `${eager} imports ${f}`);
+    for (const eager of ["App.jsx", "main.jsx", "lib/store.jsx", "modules/viewer/ModellingSidebar.jsx", "modules/viewer/ModellingToolPart.jsx", "modules/viewer/ModellingModelPart.jsx", "modules/ViewerModule.jsx"]) assert.doesNotMatch(src(eager), new RegExp(f.split("/").pop().replace(/\./g, "\\.")), `${eager} imports ${f}`);
   }
 });

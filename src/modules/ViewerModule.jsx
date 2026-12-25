@@ -210,7 +210,7 @@ import { plannedTrace } from "../lib/plannedTrace.js"; // TASKS.csv #119 - share
 import { hiddenOf } from "../lib/hiddenClasses.js"; // TASKS.csv #4261
 import { extractMapContacts, orientationAt, projectContactRibbon, thinLine, densifyLine } from "../lib/mapLayers.js"; // TASKS.csv #316-#318
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // TASKS.csv #371 — no Math.min/max(...spread)
-import { noticeText, noticeLevel, notice, replaceNotices, asFailure, pickToast } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
+import { noticeText, noticeLevel, notice, replaceNotices, asFailure, noticeBrief, pickToast } from "../lib/notices.js"; // TASKS.csv #390; replaceNotices: #3114
 import { userActions } from "../lib/userActions.js"; // TASKS.csv #5351
 import { assayMarkersFailed, surfaceSamplesFailed, surveyPointsNotLoaded, surveyPointsNotDrawn, renameRefused } from "../lib/viewerErrors.js"; // TASKS.csv #5217 B4b
 let geophysPtsLib = null; // TASKS.csv #3309 — lib/viewer/geophysPts.js (survey points; makeSurveyColorer #451), loaded on the first survey drawn
@@ -1142,7 +1142,8 @@ export default function ViewerModule({ mode = "view", visible = true, bare = fal
   useEffect(() => { if (mode === "minedesign" && toolPane) minePaneRef.current = toolPane; }, [mode, toolPane]);
   const surfaceTopRef = useRef(false); // TASKS.csv #3046 (4) — a map reads north up: the tab's first visit opens in Top view (as the Top button)
   useEffect(() => { if (mode !== "surface" || surfaceTopRef.current || !camState.current || !cameraRef.current?.__update) return; surfaceTopRef.current = true; camState.current.theta = 0; camState.current.phi = 0.02; cameraRef.current.__update(); }, [mode]);
-  const paneProps = (id) => ({ active: toolPane === id, expanded: toolPane === id, onClick: () => setToolPane((p) => (p === id ? null : id)) }); // expanded: #595
+  const paneGateRef = useRef(null), [ownHoles, setOwnHoles] = useState(false); // #5689 — viewer/SidePanelTabs.jsx: the open tool's ribbon button, and who draws the holes
+  const paneProps = (id) => ({ active: toolPane === id, expanded: toolPane === id, onClick: () => paneGateRef.current?.(id) || setToolPane((p) => (p === id ? null : id)) }); // expanded: #595; the gate: #5689
   const paneHeader = (title, icon, tone, compact) => <><TaskPaneHeader title={title} icon={icon} tone={tone} onClose={() => setToolPane(null)} /><PaneNotice key={toolPane} notices={notices} compact={compact} /></>; // #1602; compact: the step panes (#4070)
   // TASKS.csv #572 — a modelling pane with nothing to model says what to load, instead of an empty "Choose…" select
   const emptyPaneHint = (text) => <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text-strong)", background: "var(--color-bg-subtle)", border: "1px solid var(--color-border)", borderRadius: 5, padding: "6px 8px", marginBottom: 8, lineHeight: 1.4 }}>{text}</div>;
@@ -3031,20 +3032,21 @@ ${describeTrend(t)}` };
     if (!last) return;
     const key = notices.length;
     const level = noticeLevel(last);
-    setToast({ text: noticeText(last), level, key, action: last?.action, at: Date.now(), actions: userActions() }); // action: #5253
+    const brief = noticeBrief(last); // #5707
+    setToast({ text: noticeText(last), brief, level, key, action: last?.action, at: Date.now(), actions: userActions() }); // action: #5253
     // TASKS.csv #390 — an error stays until dismissed (a failed save/export that vanished after 5 s was
     // easy to miss); everything else still fades after 5 s.
     if (level === "error") return;
     // TASKS.csv #690 — long, honest result notices (up to ~550 characters, 10-24 s to read) were gone after 5 s: now
     // 60 ms per character, between 5 and 25 s, and the timer stops while the pointer rests on the toast.
-    const ms = Math.min(25000, Math.max(5000, 60 * String(noticeText(last) || "").length));
+    const ms = Math.min(25000, Math.max(brief ? 8000 : 5000, 60 * String(brief ?? noticeText(last) ?? "").length));
     toastTimerRef.current = { key, ms, started: Date.now(), t: setTimeout(() => setToast((cur) => (cur && cur.key === key ? null : cur)), ms) };
     return () => clearTimeout(toastTimerRef.current?.t);
   }, [notices]);
   const holdToast = useCallback(() => { const tt = toastTimerRef.current; if (tt) clearTimeout(tt.t); }, []);
   const releaseToast = useCallback(() => {
     const tt = toastTimerRef.current;
-    if (!tt) return;
+    if (!tt || toastRef.current?.open) return; // #5707: opened, it stays until dismissed
     clearTimeout(tt.t);
     tt.t = setTimeout(() => setToast((cur) => (cur && cur.key === tt.key ? null : cur)), 3000);
   }, []);
@@ -5667,6 +5669,33 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
   // passed on to it (a request waits for the dialog to load)
   useModuleAction(["mcp-estimate-open"], (_a, p) => { setGradeEstOpen(true); requestModuleAction("mcp-estimate", p); });
   const anomalyControls = <Suspense fallback={null}><SurfaceAnomalyControls cfg={layerStyles.surface_anomaly} setCfg={(cfg) => setLayerStyles((p) => ({ ...p, surface_anomaly: cfg }))} surfaceSamples={surfaceSamples} surfaceElements={surfaceElements} mapLayers={mapLayers} thresholds={geochemThresholds} result={surfaceAnomaly} drawn={surfaceSamples} /* #1819 — the class CSV holds every sample */ /></Suspense>; // #1603 — also on the Surface Geology tab
+  // TASKS.csv #5689 — the side panel's holes and its messages, drawn at the end of every tab's sidebar
+  const holesPart = (
+      <>
+        {collars.length > 0 && (
+          <>
+            <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: collars.length })}</div>
+            {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
+                finding; finding one hole by ID in a 200+ hole project by eye alone was the real
+                usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
+            {collars.length > 1 && <HoleFilterBar holeSets={holeSets} collars={collars} filter={holeFilter} setFilter={setHoleFilter} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} colourBy={holeColourBy} setColourBy={setHoleColourBy} /* #1504 */ onApplied={(m) => { if (m === "only" || m === "hide") framePendingRef.current = true; } /* #3695 */} onHighlight={(ids) => hl.highlight(ids, true) /* #4319 */} />}
+            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} lit={hl.lit} onHighlight={hl.highlight} />{/* #2173; lit: #4319 */}
+          </>
+        )}
+
+        <OrphanHoles layers={layers} assays={assays} collars={collars} onOpenStripLog={setStripLogHoleId} />{/* #1809 */}
+      </>
+  );
+  // TASKS.csv #298 — deliberately NOT a live region: the floating toast above already announces
+  // each new notice, and a second live region over the same message would make a screen reader
+  // read every message twice. This is the persistent record of the same messages, so it just
+  // gets a name so it can be found by landmark/region navigation.
+  const messagesPart = notices.length > 0 && (
+          <div role="region" aria-label={tr("Recent messages")} style={{ marginTop: 14, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: allNotices ? 360 : 140, overflowY: "auto" }}>
+            {notices.length > 6 && <div style={{ display: "flex", gap: 10, marginBottom: 4 }}><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllNotices((a) => !a)} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{allNotices ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</span><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => copyText(notices.map(noticeText).join("\n"))} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{tr("Copy")}</span></div>}{/* #1542 */}
+            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
+          </div>
+  );
   return (
     <div style={{ display: visible ? "flex" : "none", flexDirection: "column", flex: 1, minHeight: 0, width: "100%", order: bare ? 1 : 0 }}>
       {store.interpretations && <InterpretationSync run={[modelResolution, setModelResolution, surfaceDetail, setSurfaceDetail, rangeMultiplier, setRangeMultiplier, thinPicks, setThinPicks, searchEllipsoid, setSearchEllipsoid, modelArea, setModelArea]} show={showSurfaces} surfaces={implicitSurfaces} last={lastLithBlock} setLast={setLastLithBlockRaw} setNotices={setNotices} />}
@@ -6283,7 +6312,7 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         })()}
         </>)}
 
-        {sidebarTab === "modelling" && (<ModellingSidebar {...{ alterationReachLimit, setAlterationReachLimit, MODELLING_PANES, RELATION_TYPES, acceptSurfaceVersion, activeInterceptSet, activeInterceptSetId, addDomain, addDomainConstraint, addLithBlockModel, addLithoGroup, addModelledLayer, addStackUnit, addSurfaceRelationship, addUnitVolumes, addVoxelModel, addWorldMeshSurface, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, askPrompt, assayElements, assays, basicTools, boundaries, buildVeinSolid, camState, cameraRef, clipIn, clipToDomainBoundary, clipToTopo, collars, confirmRemoveSurface, contactReachM, countCollarsInDomain, crossCutBusy, cutterDraft, deleteDomain, desurveyMethod, domainConstraintDraft, domains, emptyPaneHint, expandedDomainId, expandedLithoGroupId, expandedSurfaceId, expandedSurfaceVolume, explicitClickRef, explicitOverlayRef, explicitPickFor, explicitSnap, explicitSurfaces, explicitTrend, exportImplicitSurface, faultCandidates, flipDomainConstraint, goToModule, implicitBusy, implicitGroupRef, implicitMeshesRef, implicitSurfaces, implicitTarget, importSolidFile, importSolidRef, includeSectionContacts, interceptSets, isLithoGroupKey, isMcodeKey, lastActivityRef, lastLithBlock, layerGroupsRef, layers, limitToContacts, linkWireframe, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, lithoNow, litho_units, lodSeq, makeClippedSurface, makeOffsetSurface, mapConstraint, mapLayers, mcConnectFrom, mcGroupOf, mcPickMode, mcSelected, mcodeDefaultRole, modelArea, modelDomainId, modelResolution, modellingCodeList, modellingCodes, moveStackUnit, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSymbol, numericUseComposites, numericVariogram, offsetIn, openRowMenu, orientTypes, orientTypesSel, orientationReachM, originRef, outlineNames, paneHeader, project, projectMapContact, rangeMultiplier, relationDraft, removeDomainConstraint, removeImplicitSurface, removeLithoGroup, removeStackUnit, removeSurfaceRelationship, removeVoxelModel, rendererRef, resolveLithoTarget, runAlterationModel, runCrossCut, runImplicitModel, runMapModel, runNumericModel, runStackModel, runStructuralModel, runTopologyCheck, runVeinModel, sceneRef, sculpt, searchEllipsoid, sectionImages, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setActiveInterceptSetId, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, setClipIn, setClipToDomainBoundary, setClipToTopo, setCompareVersionsFor, setContactReachM, setCoreOrientOpen, setCutterDraft, setDigitizeImageId, setDomainConstraintDraft, setExpandedDomainId, setExpandedLithoGroupId, setExpandedSurfaceId, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, setFenceOpen, setGradeEstOpen, setHoleFilter, setImplicitSurfaces, setImplicitTarget, setIncludeSectionContacts, setLimitToContacts, setMapConstraint, setMcConnectFrom, setMcPickMode, setMcSelected, setModelArea, setModelDomainId, setModelResolution, setModellingCodes, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setOffsetIn, setOrientTypesSel, setOrientationReachM, setRangeMultiplier, setRelationDraft, setSearchEllipsoid, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, setSmoothClusters, setSolidToolsFor, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackRelation, setStackUnits, setStereonetOpen, setStructuralTarget, setStructuralTrends, setStyleTarget, setSurfaceDensity, setSurfaceDetail, setSurfaceQueryOpen, setSurfaceSolidsOpen, setSurfaceSupersedes, setSurfaceType, setTadpoleOpen, setThinPicks, setThinWindowM, setToolPane, setTrendPreviewId, setUnitField, setVariogramOpen, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinFw, setVeinHw, setVeinSearchRadius, setVeinTarget, setVisibleHoles, setWireframeEnds, setWireframeName, showSurfaces, smoothClusters, stackAdd, stackBreaks, stackFaultOffsets, stackFaults, stackRelation, stackUnits, staleSurfaces, stopeSurfaces, struct_types, structuralTarget, structuralTrends, structurePicksWithHoleAttitude, structureTypes, surfaceDetail, surfaceLabels, surfaceLineageInfo, surfaceSolidsBuilt, surfaceSolidsOpen, surfaceStructures, surfaceWorldMesh, survey, terrain, thinPicks, thinWindowM, toggleImplicitSurface, toggleSurfaceSupportColors, toolPane, topologyBusy, tracesRef, tracesSeq, trendFor, trendPreviewId, unitField, unitFields, unitLayersP, updateLithoGroup, veinBusy, veinCellSize, veinDip, veinDipDir, veinFw, veinHw, veinSearchRadius, veinTarget, vein_units, viewDragHookRef, visibleHoles, wireframeEnds, wireframeName, worldPointFromHits, zoomToImplicitSurface }} />)}
+        {sidebarTab === "modelling" && (<ModellingSidebar {...{ paneGateRef, setOwnHoles, panelScrollRef, holesPart, messagesPart, notices, generatedSurfaces, /* #5689 */ alterationReachLimit, setAlterationReachLimit, MODELLING_PANES, RELATION_TYPES, acceptSurfaceVersion, activeInterceptSet, activeInterceptSetId, addDomain, addDomainConstraint, addLithBlockModel, addLithoGroup, addModelledLayer, addStackUnit, addSurfaceRelationship, addUnitVolumes, addVoxelModel, addWorldMeshSurface, alt_units, alterationBusy, alterationCellSize, alterationSearchRadius, alterationTarget, askPrompt, assayElements, assays, basicTools, boundaries, buildVeinSolid, camState, cameraRef, clipIn, clipToDomainBoundary, clipToTopo, collars, confirmRemoveSurface, contactReachM, countCollarsInDomain, crossCutBusy, cutterDraft, deleteDomain, desurveyMethod, domainConstraintDraft, domains, emptyPaneHint, expandedDomainId, expandedLithoGroupId, expandedSurfaceId, expandedSurfaceVolume, explicitClickRef, explicitOverlayRef, explicitPickFor, explicitSnap, explicitSurfaces, explicitTrend, exportImplicitSurface, faultCandidates, flipDomainConstraint, goToModule, implicitBusy, implicitGroupRef, implicitMeshesRef, implicitSurfaces, implicitTarget, importSolidFile, importSolidRef, includeSectionContacts, interceptSets, isLithoGroupKey, isMcodeKey, lastActivityRef, lastLithBlock, layerGroupsRef, layers, limitToContacts, linkWireframe, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, lithoNow, litho_units, lodSeq, makeClippedSurface, makeOffsetSurface, mapConstraint, mapLayers, mcConnectFrom, mcGroupOf, mcPickMode, mcSelected, mcodeDefaultRole, modelArea, modelDomainId, modelResolution, modellingCodeList, modellingCodes, moveStackUnit, numericBudgetHint, numericBusy, numericCapValue, numericCellHeight, numericCellSize, numericCloseShell, numericCompositeLength, numericCutoff, numericFlatReach, numericIncludeQAQC, numericMaxBlocks, numericMethod, numericMinCoverage, numericMinHoles, numericPadding, numericSearchRadius, numericSymbol, numericUseComposites, numericVariogram, offsetIn, openRowMenu, orientTypes, orientTypesSel, orientationReachM, originRef, outlineNames, paneHeader, project, projectMapContact, rangeMultiplier, relationDraft, removeDomainConstraint, removeImplicitSurface, removeLithoGroup, removeStackUnit, removeSurfaceRelationship, removeVoxelModel, rendererRef, resolveLithoTarget, runAlterationModel, runCrossCut, runImplicitModel, runMapModel, runNumericModel, runStackModel, runStructuralModel, runTopologyCheck, runVeinModel, sceneRef, sculpt, searchEllipsoid, sectionImages, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setActiveInterceptSetId, setAlterationCellSize, setAlterationSearchRadius, setAlterationTarget, setClipIn, setClipToDomainBoundary, setClipToTopo, setCompareVersionsFor, setContactReachM, setCoreOrientOpen, setCutterDraft, setDigitizeImageId, setDomainConstraintDraft, setExpandedDomainId, setExpandedLithoGroupId, setExpandedSurfaceId, setExplicitPickFor, setExplicitSnap, setExplicitSurfaces, setFenceOpen, setGradeEstOpen, setHoleFilter, setImplicitSurfaces, setImplicitTarget, setIncludeSectionContacts, setLimitToContacts, setMapConstraint, setMcConnectFrom, setMcPickMode, setMcSelected, setModelArea, setModelDomainId, setModelResolution, setModellingCodes, setNotices, setNumericBudgetHint, setNumericCapValue, setNumericCellHeight, setNumericCellSize, setNumericCloseShell, setNumericCompositeLength, setNumericCutoff, setNumericFlatReach, setNumericIncludeQAQC, setNumericMaxBlocks, setNumericMethod, setNumericMinCoverage, setNumericMinHoles, setNumericPadding, setNumericSearchRadius, setNumericSymbol, setNumericUseComposites, setNumericVariogram, setOffsetIn, setOrientTypesSel, setOrientationReachM, setRangeMultiplier, setRelationDraft, setSearchEllipsoid, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, setSmoothClusters, setSolidToolsFor, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackRelation, setStackUnits, setStereonetOpen, setStructuralTarget, setStructuralTrends, setStyleTarget, setSurfaceDensity, setSurfaceDetail, setSurfaceQueryOpen, setSurfaceSolidsOpen, setSurfaceSupersedes, setSurfaceType, setTadpoleOpen, setThinPicks, setThinWindowM, setToolPane, setTrendPreviewId, setUnitField, setVariogramOpen, setVeinCellSize, setVeinDip, setVeinDipDir, setVeinFw, setVeinHw, setVeinSearchRadius, setVeinTarget, setVisibleHoles, setWireframeEnds, setWireframeName, showSurfaces, smoothClusters, stackAdd, stackBreaks, stackFaultOffsets, stackFaults, stackRelation, stackUnits, staleSurfaces, stopeSurfaces, struct_types, structuralTarget, structuralTrends, structurePicksWithHoleAttitude, structureTypes, surfaceDetail, surfaceLabels, surfaceLineageInfo, surfaceSolidsBuilt, surfaceSolidsOpen, surfaceStructures, surfaceWorldMesh, survey, terrain, thinPicks, thinWindowM, toggleImplicitSurface, toggleSurfaceSupportColors, toolPane, topologyBusy, tracesRef, tracesSeq, trendFor, trendPreviewId, unitField, unitFields, unitLayersP, updateLithoGroup, veinBusy, veinCellSize, veinDip, veinDipDir, veinFw, veinHw, veinSearchRadius, veinTarget, vein_units, viewDragHookRef, visibleHoles, wireframeEnds, wireframeName, worldPointFromHits, zoomToImplicitSurface }} />)}
 
         {sidebarTab === "surface" && (<>
         {interpretPane}{/* #1439 */}
@@ -6378,28 +6407,9 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
         {toolPane && <div className="ge-pane-end" role="separator" />}{/* #458 */}
         </>)}
 
-        {collars.length > 0 && (
-          <>
-            <div className="ge-section-label" style={{ marginTop: 16 }}>{tr("Holes ({n})", { n: collars.length })}</div>
-            {/* TASKS.csv #222 — a filter box, the other half of the audit's "no virtualization/filter"
-                finding; finding one hole by ID in a 200+ hole project by eye alone was the real
-                usability gap, not just the render cost (fixed separately via HoleRow's memoization). */}
-            {collars.length > 1 && <HoleFilterBar holeSets={holeSets} collars={collars} filter={holeFilter} setFilter={setHoleFilter} visibleHoles={visibleHoles} setVisibleHoles={setVisibleHoles} colourBy={holeColourBy} setColourBy={setHoleColourBy} /* #1504 */ onApplied={(m) => { if (m === "only" || m === "hide") framePendingRef.current = true; } /* #3695 */} onHighlight={(ids) => hl.highlight(ids, true) /* #4319 */} />}
-            <HoleRowList holes={tickedShown(collars, holeFilter, holeSets)} filterKey={JSON.stringify(holeFilter)} visibleHoles={visibleHoles} onToggle={toggleHole} onOpenStripLog={setStripLogHoleId} onSection={openHoleSection} onZoom={zoomToHole} onMenu={openHoleMenu} lit={hl.lit} onHighlight={hl.highlight} />{/* #2173; lit: #4319 */}
-          </>
-        )}
+        {!ownHoles && holesPart}
 
-        <OrphanHoles layers={layers} assays={assays} collars={collars} onOpenStripLog={setStripLogHoleId} />{/* #1809 */}
-        {/* TASKS.csv #298 — deliberately NOT a live region: the floating toast above already announces
-            each new notice, and a second live region over the same message would make a screen reader
-            read every message twice. This is the persistent record of the same messages, so it just
-            gets a name so it can be found by landmark/region navigation. */}
-        {notices.length > 0 && (
-          <div role="region" aria-label={tr("Recent messages")} style={{ marginTop: 14, padding: "8px 10px", background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, fontSize: "var(--font-size-xs)", color: "var(--color-text-caption)", lineHeight: 1.5, maxHeight: allNotices ? 360 : 140, overflowY: "auto" }}>
-            {notices.length > 6 && <div style={{ display: "flex", gap: 10, marginBottom: 4 }}><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => setAllNotices((a) => !a)} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{allNotices ? tr("Show the last 6") : tr("Show all {n}", { n: notices.length })}</span><span role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => copyText(notices.map(noticeText).join("\n"))} style={{ color: "var(--color-accent-dark)", cursor: "pointer" }}>{tr("Copy")}</span></div>}{/* #1542 */}
-            {notices.slice(allNotices ? -500 : -6).map((n, i) => <NoticeLine key={i} text={noticeText(n)} error={noticeLevel(n) === "error"} more={n?.more} action={n?.action} />)}{/* #4070 part 5 — a long one as two lines, the rest on a click */}
-          </div>
-        )}
+        {!ownHoles && messagesPart}
       </div>
 
       {sidebarTab === "home" && (<>
@@ -6539,7 +6549,8 @@ ${nVerts.toLocaleString()} vertices, ${nTris.toLocaleString()} triangles` };
           {toast && toast.level !== "error" && (
             // #690 — hovering keeps it up; a Dismiss button as errors have
             <div key={toast.key} onMouseEnter={holdToast} onMouseLeave={releaseToast} onFocus={holdToast} onBlur={releaseToast} style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: "var(--font-size-base)", color: "var(--color-text)", background: "var(--color-bg)", padding: "8px 10px 8px 14px", borderRadius: 7, border: "1px solid var(--color-border-light)", boxShadow: "0 4px 14px rgba(0,0,0,0.4)", pointerEvents: "auto" }}>
-              <span style={{ flex: 1 }}>{toast.text}</span>
+              <span style={{ flex: 1 }}>{toast.brief && !toast.open ? toast.brief : toast.text}</span>
+              {toast.brief && <button type="button" className="gs-btn gs-btn--sm" aria-expanded={!!toast.open} onClick={() => { holdToast(); setToast((cur) => cur && { ...cur, open: !cur.open }); }} style={{ flexShrink: 0 }}>{tr("Details")}</button>}{/* #5707 */}
               {toast.action && <button type="button" className="gs-btn gs-btn--sm" onClick={() => { toast.action.run(); setToast(null); }} style={{ flexShrink: 0 }}>{toast.action.label}</button>}{/* #5253 — a notice's one action (Undo); it times out as the others */}
               <button data-btn-own="" type="button" aria-label={tr("Dismiss message")} title={tr("Dismiss")} onClick={() => setToast(null)} style={{ flexShrink: 0, background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--color-text-secondary)", display: "flex" }}><X size={14} /></button>
             </div>

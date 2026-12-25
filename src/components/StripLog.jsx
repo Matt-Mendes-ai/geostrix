@@ -391,7 +391,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           <div style={{ flex: 1 }} />
           <button onClick={exportSVG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("SVG")}</button>
           <button onClick={exportPNG} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px", display: "flex", alignItems: "center", gap: 5 }}><Download size={12} />{" "}{tr("PNG")}</button>
-          {onAddToLayout && <button onClick={addToLayout} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("This log on the Layout page, its colours as a legend")}>{tr("Add to Layout")}</button>}
+          {onAddToLayout && <button onClick={addToLayout} disabled={photoPending} className="gs-btn" style={{ padding: "6px 10px" }} title={tr("This log on the Layout page, with its legend")}>{tr("Add to Layout")}</button>}
         </div>
         {patternsOn && litho.length > 0 && ( /* TASKS.csv #1995 — each code's pattern, and a way to change it (saved with the project's legend) */
             <StripLogPatterns style={{ padding: "4px 16px", borderBottom: "1px solid #d9dce1", fontSize: "var(--font-size-sm)", color: "#55606e" }} allCodes={lithoCodes} override={patternOverride} onChange={(v, p) => onPatternChange?.(v, p)} rows={[...new Set(litho.map((r) => r.value))].map((v) => ({ /* TASKS.csv #4320 — the whole chart, searchable, and the user's own patterns */
@@ -408,7 +408,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
         ))}
         <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16 }}>
-          {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples and no logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
+          {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples or logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
           {!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
             {patternsOn && Object.keys(tiles).length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternDefs(tiles) }} />}{/* #1995 — shapes only (lithoPatterns.sanitizeTile) */}
             <defs><pattern id="sl-calc-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#4a9be0" strokeWidth="1" /></pattern></defs>{/* TASKS.csv #3558 follow-up — the hatch of a calculated density bar: a colour-blind and black-and-white print reads it, not only the paler fill */}

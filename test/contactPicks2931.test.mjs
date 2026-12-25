@@ -89,7 +89,7 @@ test("the review's size (6,390 holes, about 150,000 intervals) in well under a s
 test("wiring: the hook calls the lib; the model runs and the domain / ellipsoid filters use traceOfHole", () => {
   const hook = fs.readFileSync(new URL("../src/modules/viewer/useModelling.js", import.meta.url), "utf8");
   assert.match(hook, /const computeIntercepts = useCallback\(\(\) => boundaryIntercepts\(layers, tracesRef\.current, originRef\.current, sceneToApi\), \[layers\.litho, layers\.alt, layers\.vein\]\);/);
-  for (const f of ["../src/modules/viewer/modellingRuns.js", "../src/modules/viewer/ModellingSidebar.jsx", "../src/modules/ViewerModule.jsx"]) {
+  for (const f of ["../src/modules/viewer/modellingRuns.js", "../src/modules/viewer/ModellingSidebar.jsx", "../src/modules/viewer/ModellingToolPart.jsx", "../src/modules/viewer/ModellingModelPart.jsx", "../src/modules/ViewerModule.jsx"]) {
     const s = fs.readFileSync(new URL(f, import.meta.url), "utf8");
     assert.doesNotMatch(s, /traces\.find\(\((tc|tr)\) => \1\.hole_id === (r|s|c)\.hole_id\)/, f);
   }

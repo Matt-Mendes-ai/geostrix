@@ -65,5 +65,5 @@ test("#5344 the grade's job is the same with the tick on or off, its own P10 / P
   assert.match(grade, /\} catch \(e\) \{\n\s+if \(isProjectGone\(e\)\) throw e;\n\s+if \(e\.message === "Cancelled\."\) rangeNote/);
   const m = read("addons/geoml/geostrix_geoml/models.py"), s = read("addons/geoml/geostrix_geoml/server.py");
   assert.match(m, /"grade": \{[^}]*"range_only"/); assert.match(m, /^FULL_VARIANCE = False/m); assert.match(s, /"grade_range"/);
-  for (const f of ["src/modules/GeophysicsModule.jsx", "src/modules/viewer/ModellingSidebar.jsx"]) assert.match(read(f), /<NarrowRangeNote of=/, f);
+  for (const f of ["src/modules/GeophysicsModule.jsx", "src/modules/viewer/ModellingModelPart.jsx"]) assert.match(read(f), /<NarrowRangeNote of=/, f);
 });
