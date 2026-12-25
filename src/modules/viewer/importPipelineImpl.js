@@ -95,6 +95,7 @@ import { busyUntilQuiet } from "../../lib/busyUntilQuiet.js"; // TASKS.csv #3539
 import { askConfirm } from "../../lib/confirmDialog.js"; // TASKS.csv #3957
 import { sheetFile, fileShown } from "../../lib/shownName.js"; // TASKS.csv #4162
 import { isFootCrs } from "../../lib/metreUnits.js"; // TASKS.csv #5334
+import { newCustomLayerId } from "../../lib/customLayerId.js"; // TASKS.csv #5777
 
 // TASKS.csv #3496 — the sample files whose dip sign the sample itself states (negative = down, with real up-holes: positive dips), by File object: the queue
 // goes in unseen on them although a dip is above 0 (#335 asks otherwise). Nothing a user drops is in it.
@@ -653,7 +654,7 @@ export function makeImportPipeline(ctx, h) {
       const { layers: mLayers, made, outside } = perMineralLib.perMineralLayers(allRows, mapping, minPlan, fileName, (cols) => tr("total of {cols}", { cols: cols.join(" + ") }));
       const showCustom = sampleLithOnly.shows("custom"); // #4039
       mLayers.forEach((l, k) => {
-        putCustomLayer({ id: `custom_${Date.now()}_${k}`, name: l.name, rows: l.rows, unit: perMineralLib.UNIT, notes: l.notes }, l.rows, l.name, k === 0 && showCustom); // #4039
+        putCustomLayer({ id: newCustomLayerId(), name: l.name, rows: l.rows, unit: perMineralLib.UNIT, notes: l.notes }, l.rows, l.name, k === 0 && showCustom); // #4039
       });
       if (!made.length) setNotices((p) => [...p, describeError({ what: tr("{fileName}: nothing was added: no interval has a per-cent value in the ticked columns.", { fileName }), next: tr("Tick the columns that hold per cent, then import it again.") })]);
       else setNotices((p) => [...p, tr("{fileName}: {n} layer(s) of visual per cent (one per mineral column) imported: {list}. The first is shown; the others are in the Layers list.", { fileName, n: made.length, list: made.join(", ") })
@@ -1051,7 +1052,7 @@ export function makeImportPipeline(ctx, h) {
         const out = logChannelRows(src, mapping, col, binM, nd?.values || null, rg, binM === "assay" ? assayIntervals(storeAssays) : null); // assay: #3039
         if (!out.rows.length) return;
         const unit = String(data.logUnits?.[col] ?? unitFromHeader(col)).trim(); // TASKS.csv #2952 — the unit typed beside the channel in the import (side 2, agreed with Main)
-        const id = `custom_${Date.now()}_${k}`;
+        const id = newCustomLayerId();
         // TASKS.csv #3076 (#2900 (10)) — 'downhole_logs: Density_Best' named no unit: the unit read or typed is in the name; a channel with none is said
         const name = `${base}: ${col}${unit && !String(col).toLowerCase().includes(unit.toLowerCase()) ? ` (${unit})` : ""}`;
         if (!unit) noUnit.push(col);
@@ -1094,7 +1095,7 @@ export function makeImportPipeline(ctx, h) {
       } else {
       // TASKS.csv #2317 — depth picks by code (regolith events): the layer says what the known codes stand for, and the notice where they go
       const evNotes = mapping.depth && !mapping.from && !mapping.to ? eventNotes(rows) : null;
-      { const show = sampleLithOnly.shows("custom"); putCustomLayer({ id: `custom_${Date.now()}`, name: layerName, rows, ...(evNotes ? { notes: evNotes } : {}) }, rows, "", show); } // #4039
+      { const show = sampleLithOnly.shows("custom"); putCustomLayer({ id: newCustomLayerId(), name: layerName, rows, ...(evNotes ? { notes: evNotes } : {}) }, rows, "", show); } // #4039
       setNotices((p) => [...p, evNotes
         ? notice("Added \"{fileName}\" as a layer of depth picks ({rows} rows, {codes}): drawn on the traces, and offered as picks in the Explicit surface tool (one per hole) for a surface such as the base of oxidation.", { fileName, rows: rows.length, codes: [...new Set(rows.map((r) => String(r.value ?? "").trim()).filter(Boolean))].slice(0, 8).join(", ") })
         : appendNotice(notice("Added \"{name}\" as a custom layer ({rows} rows).", { name: layerName, rows: rows.length }), skippedRowsText(cDropped, allRows.length) + customOverlapText(rows) + leftOutText(data, allRows))]); // #2338; overlaps: #3211; the columns left out, named: #4163

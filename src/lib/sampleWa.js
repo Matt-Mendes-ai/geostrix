@@ -15,6 +15,7 @@ import { SAMPLE_CREDITS } from "./sampleCreditLines.js"; // TASKS.csv #5706 — 
 // assays step yields between its parse, its unit alignment and its commit (three tasks, not one).
 import { whenQuiet, showBusy } from "./busyUntilQuiet.js";
 import { sampleFailed } from "./describeError.js"; // TASKS.csv #5217 B4
+import { newCustomLayerId } from "./customLayerId.js"; // TASKS.csv #5777
 const nextTask = () => new Promise((r) => setTimeout(r, 0));
 
 // which -> what its folder holds beside the drillhole tables. label: the sample's short name in notices (project data, English).
@@ -199,7 +200,7 @@ export async function loadWaSampleExtras(which, readFile, store, { existingEleme
       for (const [channel, name, unit] of S.logs.channels) {
         const rows = waLog(text, channel);
         if (!rows.length) continue;
-        store.addCustomLayer({ id: `custom_${which}_${channel}_${Date.now()}`, name, rows, ...(unit ? { unit } : {}) });
+        store.addCustomLayer({ id: newCustomLayerId(`custom_${which}_${channel}_`), name, rows, ...(unit ? { unit } : {}) });
         made.push(`${name} (${rows.length.toLocaleString()})`);
       }
       notes.push(notice("{name} downhole logs: {list} — along the holes in StrixViewer, in Geophysics > Downhole logs and among the modelling tools' numeric sources.", { name: S.label, list: made.join(", ") }));

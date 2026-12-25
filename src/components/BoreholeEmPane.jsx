@@ -10,6 +10,7 @@ import { useStore } from "../lib/store.jsx";
 import { useKeptPane, scopeOf } from "../lib/keptState.js"; // TASKS.csv #5477
 import { arrMin, arrMax } from "../lib/arrayStats.js"; // no Math.min / max spread (#371)
 import { readDownholeEm, downholeEmKind, matchEmHoles, emLayerRows, defaultChannel, symlog, sortComps, holesFromLayers } from "../lib/downholeEm.js";
+import { emLayerId } from "../lib/customLayerId.js"; // TASKS.csv #5777
 
 const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.45 };
 const rowS = { display: "flex", alignItems: "center", gap: 6, justifyContent: "space-between", fontSize: "var(--font-size-sm)", marginBottom: 6 };
@@ -17,7 +18,6 @@ const VIR = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"]; 
 const gateColour = (k, m) => VIR[Math.round((m > 1 ? k / (m - 1) : 0) * (VIR.length - 1))];
 const COMP_COLOUR = { A: "#1f77b4", Z: "#1f77b4", U: "#d95f02", X: "#d95f02", V: "#1b9e77", Y: "#1b9e77" };
 const fmt = (v) => (v == null || !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : Number(v.toPrecision(3)).toLocaleString());
-const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
 const NONE = { files: [], assign: {}, key: null, comp: null, depth: null, ch: null };
 
 // one hole's channels down the hole: depth runs down; each gate is a line of its readings on a signed log-like scale. Click for a depth.
@@ -156,7 +156,7 @@ export default function BoreholeEmPane({ collars, customLayers, setCustomLayers,
       let next = p;
       for (const c of cs) {
         const rows = emLayerRows(holesOf, c, ch, idOf);
-        const id = `custom_em_${slug(f.file)}_${c}`;
+        const id = emLayerId(next, f.file, c);
         const layer = { id, name: `EM ${c} · ${f.file} · CH${ch}${t != null ? ` (${fmt(t)} ms)` : ""}`, rows, unit: f.units || null, defaultRampScale: "linear", em: { component: c, nch: f.nch, times: f.times?.centres || null, widths: f.times?.widths || null, units: f.units || "", file: f.file, format: f.format, valueChannel: ch } };
         next = next.some((l) => l.id === id) ? next.map((l) => (l.id === id ? { ...l, ...layer, rev: (l.rev || 0) + 1 /* #5709 — the 3D view takes the new rows */ } : l)) : [...next, layer];
       }
