@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { traceLookup } from "./modelHelpers.js";
 import { MAX_BARS, LIGHT_MAX_BARS } from "../traceBarsData.js";
+import { BAR_PX, BAR_GAP_PX } from "./traceBarsSize.js";
 import { isLight } from "./lightDrawing.js";
 import { CATEGORICAL_SAFE_COLORS } from "../layers.js";
 import { assayHue, assayColorFor } from "../legendGroups.js";
@@ -15,7 +16,7 @@ export const barColour = (lane) => CATEGORICAL_SAFE_COLORS[lane % CATEGORICAL_SA
 
 // custom: { layers, visible, styles } (#4008) — the numeric custom layers drawn as bars (each layer's style `bar`), in lanes after the minerals
 // onLegend(groups) (#4196) — the custom layers' bar scale as a legend group ([] when none are drawn)
-export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayClasses, assayOn, assayShown, assayElements, custom, onLegend, holdRef }) {
+export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayClasses, assayOn, assayShown, assayElements, custom, lith, holes, onStripsOver, onLegend, holdRef }) {
   const groupRef = useRef(null);
   const ensure = () => {
     const parent = groupsRef.current?.holes?.parent;
@@ -28,16 +29,20 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
   const minChosen = mnlgyStyle?.bars, asOn = !!assayStyle?.bars;
   const customOn = custom ? Object.keys(custom.styles || {}).filter((k) => k.startsWith("custom:") && (custom.styles[k]?.bar || custom.styles[k]?.barFields?.length)).map((k) => k + (custom.styles[k].barFields || []).join(",")).join("|") + "#" + (custom.layers || []).map((l) => l.id + (custom.visible?.[l.id] === false ? "-" : "")).join(",") : "";
   const wantCustom = !!customOn.split("#")[0];
+  // #5776 — the custom layers hidden inside the lithology tube: built again when they, the lithology or the shown holes change
+  const stripsOn = !!(custom?.layers?.length && lith?.rows?.length && lith.on !== false);
+  const stripKey = stripsOn ? custom.layers.map((l) => `${l.id}:${custom.visible?.[l.id] !== false}:${JSON.stringify(custom.styles?.[`custom:${l.id}`] ?? null)}`).join("|") + JSON.stringify(lith.style ?? null) : "";
   useEffect(() => {
     const g = ensure();
     if (!g) return undefined;
     while (g.children.length) dispose(g.children.pop());
     onLegend?.([]);
+    onStripsOver?.([]);
     const wantMin = !!(minChosen?.length && mnlgyOn), wantAssay = !!(asOn && assayOn && assaySyms?.length);
-    if (!wantMin && !wantAssay && !wantCustom) return undefined;
+    if (!wantMin && !wantAssay && !wantCustom && !stripsOn) return undefined;
     let gone = false;
     // the bars' code (the mesh, its shader, the bar data) loads with the first bar chosen (startup size)
-    Promise.all([import("./traceBars.js"), import("../traceBarsData.js"), wantCustom ? import("../customBars.js") : null]).then(([{ traceBarsMesh }, { mineralBars, assayBars, barLegendGroup }, cb]) => {
+    Promise.all([import("./traceBars.js"), import("../traceBarsData.js"), wantCustom ? import("../customBars.js") : null, stripsOn ? import("./customStrips.js") : null]).then(([{ traceBarsMesh }, { mineralBars, assayBars, barLegendGroup }, cb, cs]) => {
     if (gone) return;
     const max = isLight() ? LIGHT_MAX_BARS : MAX_BARS;
     const looks = new Map(), traceOf = new Map((tracesRef.current || []).map((t) => [t.hole_id, t.pts]));
@@ -54,6 +59,13 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
       if (m) { m.name = "custom_bars"; m.userData.barLanes = scale; g.add(m); } // barLanes: what a click on a lane names (#4298)
       if (scale.length) onLegend?.([barLegendGroup("custom_bars", "Custom layer bars", scale, (id) => colourOf(scale.find((x) => x.id === id).lane))]);
     }
+    if (cs) { // #5776 — after the bar lanes, outside the lithology tube
+      const lanes = g.children.reduce((n, c) => (c.userData.barPick?.bars || []).reduce((m, b) => Math.max(m, b.lane + 1), n), wantAssay ? Math.min(assaySyms.length, max) : 0);
+      const { bars, over } = cs.customStrips({ customLayers: custom.layers, visible: custom.visible, styles: custom.styles, lith, holes, max: isLight() ? cs.LIGHT_MAX_STRIPS : cs.MAX_STRIPS });
+      const m = traceBarsMesh(bars, lookOf, (lane, b) => b.colour, { width: cs.STRIP_PX, gap: cs.STRIP_GAP_PX, base: lanes * (BAR_PX + BAR_GAP_PX), clear: cs.lithRadius(lith) });
+      if (m) { m.name = "custom_strips"; g.add(m); }
+      onStripsOver?.(over);
+    }
     if (wantAssay) {
       const { bars } = assayBars(assays, assaySyms, { shown: assayShown, max });
       const m = traceBarsMesh(bars, lookOf, (lane, b) => { const s = assaySyms[lane], st = assayClasses?.[s]; return st?.breaks?.length ? assayColorFor(b.v, 0, st) : assayHue(s, assayElements); }); // #5719: the holes' class colours; lane: the element's place among those chosen
@@ -61,6 +73,6 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
     }
     }).catch(() => { /* offline chunk: no bars */ });
     return () => { gone = true; };
-  }, [mnlgy, minChosen, mnlgyOn, assays, assaySyms, asOn, assayOn, assayElements, assayClasses, tracesSeq, customOn, custom?.layers]); // the shown / colour callbacks are read when it builds
+  }, [mnlgy, minChosen, mnlgyOn, assays, assaySyms, asOn, assayOn, assayElements, assayClasses, tracesSeq, customOn, custom?.layers, stripKey, stripsOn && lith.rows, stripsOn && holes]); // the shown / colour callbacks are read when it builds
   useEffect(() => () => { const g = groupRef.current; if (!g) return; while (g.children.length) dispose(g.children.pop()); g.parent?.remove(g); }, []);
 }
