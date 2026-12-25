@@ -482,11 +482,19 @@ export default function App() {
     catch (err) { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail: { ok: false, name: "OMF", error: String(err?.message || err) } })); } catch { /* no window */ } }
   }, []);
 
+  // TASKS.csv #5723 — a message from a section window of another project (sent just before the switch closed it): refused, and said when it held work
+  const foreignSection = useCallback((key, say) => {
+    if (key == null || storeRef.current.isSameProject({ key })) return false;
+    if (say) import("./lib/sectionRefused.js").then((m) => m.sayRefused(storeRef.current, key)).catch(() => {});
+    return true;
+  }, []);
+
   // A "Snapshot to Layout" click in the cross-section pop-out window can't touch this window's
   // React store directly (separate Electron renderer process) — it comes back over IPC instead.
   // See electron/main.js "section-snapshot" and src/components/SectionWindow.jsx.
   useEffect(() => {
-    const off = onSectionSnapshot((payload) => {
+    const off = onSectionSnapshot(({ projectKey, ...payload }) => {
+      if (foreignSection(projectKey, true)) return;
       addLayoutImage(payload);
       setActive("layout");
     });
@@ -508,7 +516,8 @@ export default function App() {
   // to jump back to the main window.
   useEffect(() => {
     // TASKS.csv #395 — the same relay also carries a planned hole designed on a section.
-    const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent, numberLabels }) => {
+    const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent, numberLabels, projectKey }) => {
+      if (draft === undefined && foreignSection(projectKey, !!(plannedHole || contacts || labels))) return; // #5723; a draft finds its own project (#5339)
       if (numberLabels) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, numberLabels } })); return; } // #5356
       if (step || refresh || corridor != null || extent) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, step, refresh, by, corridor, offsetM /* #3977 — dragged on the overview */, extent /* #4315 */ } })); return; } // TASKS.csv #876 — ViewerModule opens / refreshes it; by / corridor: #1131
       if (plannedHole) addPlannedHole(plannedHole); else if (labels) setSectionLabels(id, labels); else if (draft !== undefined) setSectionDraft(id, draft); /* #5339 */ else setSectionContacts(id, contacts);
