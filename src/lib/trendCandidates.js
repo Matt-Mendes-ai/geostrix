@@ -55,17 +55,19 @@ export function describeCandidate(c) {
 }
 export const strengthWord = (s) => ({ strong: tr("strong"), fair: tr("fair"), weak: tr("weak") })[s] || s;
 // the numbers behind the words, for those who read them: "dip 62° → 135°" / "strike 045°"
-export const candidateNumbers = (c) => (c.directionOnly ? tr("strike {s}°", { s: String(r0(n360(c.dipAzimuth - 90) % 180)).padStart(3, "0") }) : tr("dip {dip}° → {az}°", { dip: c.dip < 10 ? +Number(c.dip).toFixed(1) /* #4260 (3) — 0.5 read 1 */ : r0(c.dip), az: String(r0(c.dipAzimuth)).padStart(3, "0") }));
+// TASKS.csv #5733 — a nearly flat plane whose direction the readings do not fix (flatOnly) gives its dip alone
+export const candidateNumbers = (c) => (c.flatOnly ? tr("Dip {dip}°", { dip: +Number(c.dip).toFixed(1) }).replace(/^./, (x) => x.toLowerCase()) : c.directionOnly ? tr("strike {s}°", { s: String(r0(n360(c.dipAzimuth - 90) % 180)).padStart(3, "0") }) : tr("dip {dip}° → {az}°", { dip: c.dip < 10 ? +Number(c.dip).toFixed(1) /* #4260 (3) — 0.5 read 1 */ : r0(c.dip), az: String(r0(c.dipAzimuth)).padStart(3, "0") }));
 
 // ---------- the candidates, one source at a time ----------
 // structures: [{ kind, dip, dipDir, x?, y? }] (a pick's azimuth is its dip direction) -> one candidate per kind with enough readings
 function fromStructures(structures, zone) {
   const byKind = new Map();
   for (const s of structures || []) {
-    if (!Number.isFinite(s?.dip) || !Number.isFinite(s?.dipDir)) continue;
+    const flat = s?.dip === 0; // #5733: any direction is the same plane
+    if (!Number.isFinite(s?.dip) || (!flat && !Number.isFinite(s?.dipDir))) continue;
     const k = String(s.kind ?? "").trim() || tr("structure");
     if (!byKind.has(k)) byKind.set(k, []);
-    byKind.get(k).push(s);
+    byKind.get(k).push(flat ? { ...s, dipDir: 0 } : s);
   }
   const out = [];
   for (const [kind, rows] of byKind) {
@@ -86,7 +88,7 @@ function fromStructures(structures, zone) {
       const far = d[Math.floor((d.length - 1) / 2)] * mapUnitMetres(); // #5608: map units, feet in some projects
       if (far > FAR_M) { warnings.push(tr("The readings are far from this zone (about {km} km).", { km: (far / 1000).toFixed(1) })); if (strength === "strong") strength = "fair"; }
     }
-    out.push({ id: `structures:${kind}`, source: "structures", kind, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n, strength, score: s1,
+    out.push({ id: `structures:${kind}`, source: "structures", kind, dip: plane.dip, dipAzimuth: plane.dipAzimuth, n, strength, score: s1, flatOnly: plane.dip < 10 && !(st?.alpha95 < plane.dip) /* #5733 — the 95 % cone about the mean pole holds the upright */,
       reason: tr(n === 1 ? "The mean of {n} {kind} reading." : "The mean of {n} {kind} readings.", { n, kind }), warnings });
   }
   return out;
@@ -222,7 +224,7 @@ export const FOLLOW_TOOLS = { grade: ["gradeShell", "estimation"], rock: ["impli
 export function trendFromCandidate(c, strength = "medium", name = null) {
   const k = STRENGTH_RATIOS[strength] || STRENGTH_RATIOS.medium;
   if (!c || !Number.isFinite(c.dipAzimuth) || (!c.directionOnly && !Number.isFinite(c.dip))) return null;
-  const label = name || (c.directionOnly ? `Trend: strike ${r0(n360(c.dipAzimuth - 90) % 180)}°` : `Trend: ${r0(c.dip)}° → ${r0(n360(c.dipAzimuth))}°`);
+  const label = name || (c.directionOnly ? `Trend: strike ${r0(n360(c.dipAzimuth - 90) % 180)}°` : c.flatOnly ? `Trend: ${r0(c.dip)}°` : `Trend: ${r0(c.dip)}° → ${r0(n360(c.dipAzimuth))}°`);
   if (c.directionOnly) return cleanTrend({ name: label, dip: 90, dipAzimuth: c.dipAzimuth, pitch: 0, ratios: { max: k, int: 1, min: 1 } });
   return cleanTrend({ name: label, dip: c.dip, dipAzimuth: c.dipAzimuth, pitch: Number.isFinite(c.pitch) ? c.pitch : 90, ratios: { max: k, int: k, min: 1 } });
 }
