@@ -113,6 +113,13 @@ test("a closed body takes the same limit, from its own setting", async () => {
   assert.ok(on.low > 290 && !("reachLimitM" in off.s.params) && off.low < on.low, `${on.low} / ${off.low}`);
 });
 
+test("the hand check beside a closed body: four holes of a 100 m grid, 80 m of it in each, is 4 x 80 x 10,000 = 3,200,000 m3 (#5724)", async () => {
+  const r = await build("mcode:SKN", { opts: { search: 250, cell: 15, reachLimit: false } }), said = r.said.filter((t) => /hand check/.test(t));
+  assert.equal(said.length, 1, r.said.join(" | "));
+  assert.match(said[0], /320 vertical m of it logged in 4 hole\(s\), times the 10,000 m² each hole stands for/);
+  assert.match(said[0], /about 3,200,000 m³/);
+});
+
 test("a thin flat sheet in few holes is pointed to Veins / dykes; the thick unit is not", async () => {
   const thin = await build("QZ", { source: { layer: "litho" }, cell: 3, search: 120 }), thick = await build("SKN", { source: { layer: "litho" } });
   assert.ok(thin.said.some((t) => /thin against the hole spacing: Veins \/ dykes/.test(t)), thin.said.join(" | "));
