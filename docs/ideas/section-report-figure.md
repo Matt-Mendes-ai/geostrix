@@ -1,10 +1,5 @@
 # Cross-sections as report figures (#5668, #5669, #5670)
 
-![Today's working view beside the proposed Report look](section-report-figure.png)
-
-The picture is a hand-made mock-up of one made-up section (one pad, three holes, a mineralized breccia, three units,
-overburden). It is not app output, and the left half is a simplified copy of today's drawing.
-
 ## One switch
 
 **Working | Report**, two buttons in the section window's toolbar, left of **Labels**. Saved with the section. Working
