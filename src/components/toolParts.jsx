@@ -20,12 +20,12 @@ export function Range({ from, to }) {
   return <bdi dir="ltr">{from}–{to}</bdi>;
 }
 
-// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward.
-export function MoreMenu({ title, children, ...rest }) {
+// "⋯" beside a footer's buttons: the choices about the file, not about the result. Opens upward; `down` for one at the top of a card.
+export function MoreMenu({ title, down = false, children, ...rest }) {
   return (
     <details {...rest} style={{ position: "relative" }} onKeyDown={(e) => { if (e.key === "Escape") { e.currentTarget.open = false; e.stopPropagation(); } }}>
       <summary className="gs-btn" style={{ listStyle: "none", cursor: "pointer" }} aria-label={title} title={title}>⋯</summary>
-      <div style={{ position: "absolute", bottom: "100%", insetInlineStart: 0, marginBottom: 4, zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
+      <div style={{ position: "absolute", ...(down ? { top: "100%", insetInlineEnd: 0, marginTop: 4 } : { bottom: "100%", insetInlineStart: 0, marginBottom: 4 }), zIndex: 5, display: "flex", flexDirection: "column", gap: 8, width: down ? 230 : 320, padding: 10, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>{children}</div>
     </details>
   );
 }

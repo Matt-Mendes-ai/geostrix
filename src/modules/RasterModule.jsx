@@ -315,6 +315,7 @@ export default function RasterModule({ embedded = false } = {}) {
   // TASKS.csv #3932 — an AI app's fetch_satellite_image (the download was already asked for and allowed in GeoStrix's main process): the latest clear Sentinel-2
   // scene over the terrain when one is loaded (Matt: 'a sat image matching the current terrain'), else around the drillholes, as the picker's own areas
   // TASKS.csv #4093 (batch 5) — filter_raster: one of the pane's grid filters on a grid the call names, with the field from the call (or IGRF-14 for a survey date, as 'Compute from IGRF-14' does)
+  useModuleAction(["raster-filter-open"], (_a, p) => { setFilterFor(p?.id ?? null); requestStep("rasters", "filter"); }); // TASKS.csv #5706 — the Filter step on the survey asked for
   useModuleAction(["mcp-filter-run"], async (_a, p) => {
     const reply = (r) => { try { p?.reply?.(r); } catch { /* gone */ } };
     const picked = pickRaster(rasters, p?.raster);

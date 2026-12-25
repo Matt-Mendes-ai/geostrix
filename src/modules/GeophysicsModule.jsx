@@ -1,7 +1,6 @@
 import { retryLazy } from "../lib/lazyRetry.js";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react"; // Suspense: TASKS.csv #1425
-import RastersTerrainSection from "./viewer/RastersTerrainSection.jsx"; // TASKS.csv #5706
-import SurveyScale from "../components/SurveyScale.jsx";
+import SurveyCard from "../components/SurveyCard.jsx"; // TASKS.csv #5706
 import { useLatestCallback } from "../lib/useLatestCallback.js"; // TASKS.csv #3931
 import { gradeUnitLabel } from "../lib/geochemColumns.js"; // TASKS.csv #3286 (3)
 import { ensureProjectCrs, ensureExportCrs } from "../lib/projectCrsRequest.js"; // TASKS.csv #615; export: #1021
@@ -2551,16 +2550,25 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           style={{ display: "none" }}
           onChange={(e) => { const f = e.target.files[0]; pickNow.current = {}; importFile(f); e.target.value = ""; }}
         />
-        {geoPane === "points" && (() => { const methodLoaded = !!methodHint && (rasters || []).some((r) => r.surveyMethod === methodHint); return (<>
+        {geoPane === "points" && (() => { const methodLoaded = !!methodHint && (rasters || []).some((r) => r.surveyMethod === methodHint);
+          const projectCrs = project?.crsSet === false ? tr("not chosen yet") /* #2242 */ : crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}`;
+          // #5706: line — under "Add survey", one short line that does not promise the project CRS for a file carrying its own
+          const crsField = (line) => <SourceCrsField line={line}
+            value={geophysSourceEpsg} onChange={(c) => { const v = c === "" ? "" : String(c); setGeophysSourceEpsg(v); } /* #2871 */} mineGrid={mineSourceOf(project) /* #2684 */}
+            defaultText={project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2242: never the placeholder as the project's */ : tr("Same as project — {crs} (longitude/latitude columns: WGS 84)", { crs: crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}` })}
+            {...(line ? { defaultText: tr("from the file, else {crs}", { crs: projectCrs }) } : null)}
+            title={tr("The CRS these points' x/y are in. They are reprojected into the project CRS on import.")}
+          />;
+          return (<>
         {/* TASKS.csv #3400 — the pane opened by a method button says so, with that method's help page */}
-        {methodHint === "mag" ? <TaskPaneHeader title="Magnetic survey (CSV / XYZ)" icon={RMagnet} tone="data" />
-          : methodHint === "grav" ? <TaskPaneHeader title="Gravity survey (CSV / XYZ)" icon={RWeight} tone="data" />
-            : methodHint === "rad" ? <TaskPaneHeader title="Radiometric survey (CSV / XYZ)" icon={RRadiation} tone="data" />
+        {methodHint === "mag" ? <TaskPaneHeader title="Magnetics" helpId="magnetics" />
+          : methodHint === "grav" ? <TaskPaneHeader title="Gravity" helpId="gravity" />
+            : methodHint === "rad" ? <TaskPaneHeader title="Radiometrics" helpId="radiometrics" />
               : <TaskPaneHeader title="Point survey (CSV / XYZ)" icon={RRadar} tone="data" />}
-        <RastersTerrainSection bare rasters={methodHint ? (rasters || []).filter((r) => r.surveyMethod === methodHint) : []} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} under={(r) => <SurveyScale raster={r} />} />{/* #5706: the raster card's own row and controls */}
+        {methodHint && (rasters || []).filter((r) => r.surveyMethod === methodHint).map((r) => <SurveyCard key={r.id} raster={r} terrain={terrain} updateRaster={updateRaster} removeRaster={removeRaster} goToModule={goToModule} />)}
         {methodHint && !(rasters || []).some((r) => r.surveyMethod === methodHint) /* #5706: said until that survey is in */ && <div role="note" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.45, margin: "-4px 0 10px" }}>
-          {methodHint === "mag" ? tr("Imported as magnetics (total field), or the product its columns name.")
-            : methodHint === "grav" ? tr("Imported as gravity (Bouguer anomaly), or the product its column names.")
+          {methodHint === "mag" ? tr("Imported as magnetics (total field), or as its columns say.")
+            : methodHint === "grav" ? tr("Imported as gravity (Bouguer anomaly), or as its column says.")
               : methodHint === "rad" ? tr("Imported as radiometrics: each K, eTh, eU or total-count column its own survey.")
                 : tr("Imported as a TEM channel (dB/dt), or what its column names.")}
           {" "}<button data-btn-own="" type="button" onClick={() => setMethodHint(null)} style={{ border: "none", background: "none", padding: 0, color: "var(--color-link)", cursor: "pointer", fontSize: "inherit", textDecoration: "underline" }}>{tr("Import without a method")}</button>
@@ -2588,14 +2596,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           steps={[
             { key: "survey", label: tr("Survey"), question: methodLoaded && !addOpen ? undefined : tr("Which survey?"), body: (<>
         {methodLoaded && !addOpen ? <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center" }} data-add-survey="" /* gs-primary-alt: the survey step shows this, the Grid step its own */ onClick={() => setAddOpen(true)}>
-          <Upload size={14} />{" "}{tr("Add survey")}</button> : <>
-        {/* TASKS.csv #120 — optional source EPSG, shared by the CSV and .xyz importers below. Left
-            blank, x/y is assumed to already be in the project's EPSG (unchanged behavior). */}
-        <SourceCrsField
-          value={geophysSourceEpsg} onChange={(c) => { const v = c === "" ? "" : String(c); setGeophysSourceEpsg(v); } /* #2871 */} mineGrid={mineSourceOf(project) /* #2684 */}
-          defaultText={project?.crsSet === false ? tr("The project CRS — not chosen yet") /* #2242: never the placeholder as the project's */ : tr("Same as project — {crs} (longitude/latitude columns: WGS 84)", { crs: crsName(project?.epsg) || `EPSG:${project?.epsg ?? "?"}` })}
-          title={tr("The CRS these points' x/y are in. They are reprojected into the project CRS on import.")}
-        />
+          <Upload size={14} />{" "}{tr("Add survey (CSV, XYZ)")}</button> : null}
+        {methodLoaded && !addOpen ? crsField(true) : <>
+        {crsField(false)}
 
         <button className="gs-btn gs-btn--block" onClick={() => fileInput.current.click()}>
           <Upload size={14} />{" "}{tr("Import CSV…")}</button>
