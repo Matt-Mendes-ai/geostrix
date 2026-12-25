@@ -396,7 +396,7 @@ export default function App() {
   }, [saveAllForClose]);
   // TASKS.csv #1262 — a file whose fields had the wrong shape opened with those fields empty: say which, before the user
   // saves it back over the original
-  const warnDropped = async (res) => { if (res?.dropped?.length || res?.tieSingular) (await saveLazy()).openNotes(res); };
+  const warnDropped = async (res) => { if (res?.dropped?.length || res?.repeated || res?.tieSingular) (await saveLazy()).openNotes(res); };
   const doOpen = useCallback(async (preRead) => {
     const res = await openProject(preRead);
     if (res.ok) { setActive("viewer"); warnDropped(res); }

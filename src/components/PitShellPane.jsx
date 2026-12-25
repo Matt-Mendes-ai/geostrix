@@ -35,8 +35,9 @@ import { excludeQAQC } from "../lib/qaqc.js";
 import { valueIn } from "../lib/geochem.js";
 import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js"; // TASKS.csv #3797 (b) - the project currency
-import { DENSITY_CODE_LAYERS, modelWithCodeDensity, typedCodeDensities, codesByMetres /* #2993 */ } from "../lib/densityByCode.js"; // TASKS.csv #2647
-import { densityUsedText } from "./densityUsedText.js"; // TASKS.csv #2647
+import { DENSITY_CODE_LAYERS, modelWithCodeDensity, densitySource, typedCodeDensities, codesByMetres /* #2993 */ } from "../lib/densityByCode.js"; // TASKS.csv #2647
+import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
+import { PitDensity } from "./PitShellDensity.js"; // TASKS.csv #2647, #5768
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
 import MoreFold from "./MoreFold.jsx";
@@ -249,6 +250,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   const cutoff = eco?.cutoff ?? null;
 
   const run = async () => {
+    const twice = rowsDiffer(model, byModel, ...alsoChosen, ...(isProduct ? penRows.map(penModelOf) : []));
+    if (twice) { setMsg(twice); return; }
     const rf = Number(f.revenueFactor) > 0 ? Number(f.revenueFactor) : 1, size = Number(f.size) > 0 ? Number(f.size) : null;
     // #1881 — the sector slopes that are set, as numbers; none set: no key at all, so an older project's inputs read the same
     const sectors = Object.fromEntries(SECTORS.filter((k) => Number(f.sectorSlopes?.[k]) > 0 && Number(f.sectorSlopes?.[k]) < 90).map((k) => [k, Number(f.sectorSlopes[k])]));
@@ -296,7 +299,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
       const nearUnsFlagged = !!model.params?.nearUnsampledFlagged || model.cells.some((c) => c.nearUnsampled); // #2596 — and blocks whose nearest drilling was never sampled
       const nearUnsStale = nearUnsFlagged && nearUnsampledMayBeStale(model.params); // #3065 — flags from an estimate made before #3006
       const logFilled = Number(model.params?.unsampledLogFilledM) > 0 ? { log: model.params.unsampledLog, factor: model.params.unsampledLogFactor } : null; // #2748 — as Grade-tonnage's logKnown (#2721)
-      kept = { ...r, areaOutBlocks: area ? model.cells.length - clip(model).cells.length : 0 /* #3314 */, densityUsed: coded.used ? { layer: inputs.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, unit, seconds, hasTerrain: !!terrain, model: model.name, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes || null, upperSlope: inputs.upperSlope || null /* #2985 */, productInputs: isProduct ? { price: inputs.price, refGrade: inputs.refGrade, spec: inputs.typedCutoff, adjPerUnit: inputs.adjPerUnit, yieldPct: inputs.recovery, penalties: penInputs } : null /* #2986 part 2 */, support, beyondFlagged, nearUnsFlagged /* #2596 */, nearUnsStale /* #3065 */, logFilled /* #2748 */, byUnit, byLabel, byElement, element /* #2594 */, outside /* #2593 */, weathered: inputs.weathered || null /* #2597 */ }; // byUnit / byLabel: #1917; beyondFlagged: #2435
+      kept = { ...r, areaOutBlocks: area ? model.cells.length - clip(model).cells.length : 0 /* #3314 */, densityUsed: coded.used ? { layer: inputs.densityLayer, used: coded.used, untyped: coded.untyped || null /* #2993 */ } : null /* #2647 */, densityFrom: densitySource(coded, inputs.density) /* #5768 */, unit, seconds, hasTerrain: !!terrain, model: model.name, slopeDeg: inputs.slopeDeg, sectorSlopes: inputs.sectorSlopes || null, upperSlope: inputs.upperSlope || null /* #2985 */, productInputs: isProduct ? { price: inputs.price, refGrade: inputs.refGrade, spec: inputs.typedCutoff, adjPerUnit: inputs.adjPerUnit, yieldPct: inputs.recovery, penalties: penInputs } : null /* #2986 part 2 */, support, beyondFlagged, nearUnsFlagged /* #2596 */, nearUnsStale /* #3065 */, logFilled /* #2748 */, byUnit, byLabel, byElement, element /* #2594 */, outside /* #2593 */, weathered: inputs.weathered || null /* #2597 */ }; // byUnit / byLabel: #1917; beyondFlagged: #2435
       setRes(kept);
       const contained = r.metalU * r.metalFactor;
       if (hideEarlier) surfaces.filter((s) => s.type === "pit_shell" && s.visible && s.id !== editingId).forEach((s) => onToggle?.(s.id)); // #1356 — one pit on view at a time
@@ -429,6 +432,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
             ? <div style={warn}>{tr("The grid's blocks are {s} m: the benches were made taller than the block model's {h} m to stay within the cell limit; the plan cells keep {c} m.", { s: res.cell.map((v) => Math.round(v * 10) / 10).join(" × "), h: Math.round(res.modelCellZM * 10) / 10, c: Math.round(res.cell[0] * 10) / 10 })}</div>
             : <div style={warn}>{tr("The grid was made coarser than the {a} m asked, to stay within the cell limit: {c} m cells, {rel} the block model's {b} m.", { a: res.askedSize || res.modelCellM, c: res.cell.map((v) => Math.round(v * 10) / 10).join(" × "), rel: Math.abs(res.cell[0] - (res.modelCellM || 0)) < 1e-6 ? tr("the same as") : res.cell[0] > (res.modelCellM || 0) ? tr("coarser than") : tr("finer than"), b: res.modelCellM })}</div>)}
           <div style={{ ...note, marginTop: 4 }}>{tr("Conceptual, from your inputs and this block model. It is not a Mineral Reserve or Resource, and the margin is not a value of the project.")}</div>
+          <PitDensity res={res} style={note} />{/* #5768 */}
             <MoreFold summary={tr("Details")} data-fine-tune="pit-details">
           {res.productT != null && line(tr("Product"), tr("{t} t at a mass yield of {y} %", { t: big(res.productT), y: res.productInputs?.yieldPct ?? "?" }))}{/* #2986 part 2 */}
           {res.productInputs && <div style={note}>{tr("Priced as a product: {p} $/dmt at {r}, specification {s}{adj}{pen}.", { p: res.productInputs.price, r: gradeWithElement(res.productInputs.refGrade, res.unit, res.element), s: gradeWithElement(res.productInputs.spec, res.unit, res.element), adj: res.productInputs.adjPerUnit ? tr(", {a} $/dmt per 1 unit from the reference", { a: res.productInputs.adjPerUnit }) : "", pen: (res.productInputs.penalties || []).length ? "; " + tr("penalties: {list}", { list: res.productInputs.penalties.map((l, k) => `${l.label} > ${l.limit}${l.unit ? ` ${l.unit}` : ""} at ${l.perUnit} $/dmt per 1${res.penaltyMatched?.[k] === 0 ? " " + tr("(not on the same grid: not applied)") : ""}`).join(", ") }) : "" })}</div>}
@@ -455,7 +459,7 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
           {res.walls.bySector && res.sectorSlopes && <div style={note}>{tr("By wall: {list} (a wall a little off a sector's centre grades towards its neighbours).", { list: SECTORS.filter((k) => res.walls.bySector[k] != null).map((k) => `${k} ${res.walls.bySector[k].toFixed(0)}°`).join(", ") })}</div>}{/* #1881 */}
           {line(tr("Grid cell"), `${res.cell.map((v) => Math.round(v * 10) / 10).join(" × ")} m`)}
           {line(tr("Solved in"), `${res.seconds} s`)}
-          {res.densityUsed && <div style={note}>{densityUsedText(res.densityUsed)}</div>}{/* #2647 */}
+          <PitDensity res={res} style={note} inDetails />{/* #2647, #5768 */}
           {res.limitM != null && <div style={note}>{tr(res.limitedCols ? "Kept within {m} m of the block model: {n} columns of the grid beyond it were not mined." : "Kept within {m} m of the block model; the pit did not need to go beyond it.", { m: res.limitM, n: res.limitedCols })}</div>}{/* #2665 */}
           {res.groundSource === "collars" && <><div style={note}>{tr("The ground is interpolated between the collars, not a terrain.")}</div><CollarLevelsNote collars={collars} survey={survey} /* TASKS.csv #3634: #3551's upward / station check too */ /></>}
           {res.groundSource === "model top" && <div style={note}>{tr("The ground is the top of the block model's columns, interpolated between them, not a terrain.")}</div>}{/* #1850 */}

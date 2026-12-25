@@ -1,15 +1,16 @@
 // What "Shell at this range" does (lib/voxelShell.js): moved out of ViewerModule.jsx for TASKS.csv #5725, loaded on use. c: { setNotices, addUndrilledSolid }.
 import { fig } from "../../lib/metreUnits.js";
 import { t as tr } from "../../lib/i18n.js";
-import { asFailure, notice } from "../../lib/notices.js";
+import { asFailure, errorNotice, notice } from "../../lib/notices.js";
 import { unitSupport } from "../../lib/unitSupport.js"; // #2096
-import { blocksOnce, blockAt } from "../../lib/repeatedBlocks.js"; // TASKS.csv #5761
+import { blocksOnce } from "../../lib/repeatedBlocks.js"; // TASKS.csv #5761
+import { rowsDiffer } from "../../lib/rowsDiffer.js"; // TASKS.csv #5766
 
 export async function makeVoxelShellWith({ setNotices, addUndrilledSolid }, model, { largestOnly = false } = {}) { // largestOnly: #1840
   const lo = Number.isFinite(model.threshold) ? model.threshold : -Infinity, hi = Number.isFinite(model.rangeMax) ? model.rangeMax : Infinity;
   const { voxelShell, shellRecord } = await import("../../lib/voxelShell.js");
-  const twice = blocksOnce(model.cells); // #5761 — as Grade-tonnage: once when the rows agree, nothing when they do not
-  if (twice.differ) { setNotices((p) => [...p, asFailure(notice("{name}: {why}", { name: model.name, why: tr("{n} block(s) listed twice with different values (first at {p}).", { n: twice.differ.toLocaleString(), p: blockAt(twice.at) }) }))]); return; }
+  const twice = blocksOnce(model.cells), no = rowsDiffer(model); // #5761 — as Grade-tonnage: once when the rows agree, nothing when they do not
+  if (no) { setNotices((p) => [...p, errorNotice(no)]); return; }
   const r = voxelShell(model, { lo, hi, largestOnly });
   const fmtB = (v, open) => (Number.isFinite(v) ? String(+v.toPrecision(3)) : open);
   if (!r) { setNotices((p) => [...p, asFailure(notice("No shell for \"{name}\" at {lo} to {hi}: no cell in that range, or the model is not on a rectilinear grid (sub-blocked or rotated).", { name: model.name, lo: fmtB(lo, "−∞"), hi: fmtB(hi, "∞") }))]); return; }

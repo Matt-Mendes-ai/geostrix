@@ -104,12 +104,26 @@ export function typedCodeDensities(table) {
 // and Pit design weigh the blocks as the shell did). -> { model, used } (used null: no per-code density)
 export function modelWithCodeDensity(model, inputs, layers, collars, survey, desurveyMethod) {
   const table = typedCodeDensities(inputs?.densityByCode);
-  if (!model || !inputs?.densityLayer || !table) return { model, used: null };
+  if (!model || !inputs?.densityLayer || !table) return { model, used: null, before: model?.cells };
   const cellMax = (model.cells || []).reduce((m, c) => Math.max(m, c.dx || 0, c.dy || 0, c.dz || 0), 0);
   const look = layerCodeLookup(layers?.[inputs.densityLayer], collars, survey, desurveyMethod, cellMax);
-  if (!look) return { model, used: null };
+  if (!look) return { model, used: null, before: model.cells };
   const j = cellsWithCodeDensity(model.cells, look.codeOf, table);
-  return { model: { ...model, cells: j.cells }, used: j.used, untyped: j.untyped /* #2993 */, reachM: look.reachM };
+  return { model: { ...model, cells: j.cells }, before: model.cells /* #5768 */, used: j.used, untyped: j.untyped /* #2993 */, reachM: look.reachM };
+}
+
+// TASKS.csv #5768 — which density a pit took: the one kept with a block wins over the typed one, and nothing said so. before: the model's blocks; after: the same once their
+// codes gave a density (those are said by code); as modelWithCodeDensity gives them -> { kept: blocks of these with their own, of: these blocks, lo, hi (t/m³), typed }
+export function densitySource({ before, model }, typed) {
+  if (!before) return null;
+  const after = model.cells;
+  let kept = 0, of = 0, lo = Infinity, hi = -Infinity;
+  before.forEach((c, i) => {
+    if (after[i] !== c) return;
+    of++;
+    if (c.density > 0) { kept++; lo = Math.min(lo, c.density); hi = Math.max(hi, c.density); }
+  });
+  return { kept, of, lo, hi, typed: Number(typed) };
 }
 
 // TASKS.csv #4871 (audit 24, GS-224) — the densities typed per code, kept per layer ({ [layer]: { code: t/m³ } }): one object for every layer

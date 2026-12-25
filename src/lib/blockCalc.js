@@ -10,7 +10,8 @@ import { blockModelLattice } from "./estimationMeta.js";
 import { sameBlockFields } from "./blockFields.js"; // TASKS.csv #5667
 import { blockVolume } from "./gradeTonnage.js";
 import { sameLattice } from "./densityFromModel.js";
-import { repeatedBlocks, blockAt } from "./repeatedBlocks.js"; // TASKS.csv #5549
+import { blocksOnce } from "./repeatedBlocks.js"; // TASKS.csv #5549
+import { rowsDiffer } from "./rowsDiffer.js"; // TASKS.csv #5766
 import { t as tr } from "./i18n.js";
 
 const RESERVED = new Set(["and", "or", "not", "if"]);
@@ -80,9 +81,9 @@ export async function blockCalc(inputs, formula, { pause = null, signal = null, 
   // TASKS.csv #5549 — a block an older model lists twice: once when the rows agree; when they do not, no result (the last one read was taken)
   let repeated = 0;
   const used = given.map((x) => {
-    const r = repeatedBlocks(x.model.cells);
-    if (r?.differ) throw new Error(tr("{name}: {why}", { name: x.model.name, why: tr("{n} block(s) listed twice with different values (first at {p}).", { n: r.differ.toLocaleString(), p: blockAt(r.at) }) }));
-    if (!r) return x;
+    const no = rowsDiffer(x.model), r = blocksOnce(x.model.cells);
+    if (no) throw new Error(no);
+    if (!r.same) return x;
     repeated += r.same;
     return { ...x, model: { ...x.model, cells: r.cells } };
   });
