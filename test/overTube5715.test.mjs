@@ -6,6 +6,7 @@ import { overSpec, overFactor, overVertex, markOverTube, refreshOverTube, OVER_U
 import { assaySizeFor } from "../src/lib/viewer/assaySize.js";
 import { addCompactBatch } from "../src/lib/viewer/layerBatches.js";
 import { pixelTubeMaterial } from "../src/lib/viewer/tubeShader.js";
+import { decideLight } from "../src/lib/viewer/lightDrawing.js";
 
 // 1,000 lognormal-like made-up values per unit
 const values = (scale) => Array.from({ length: 1000 }, (_, i) => scale * Math.exp(((i % 100) / 100) * 6 - 4 + (i % 7) * 0.01));
@@ -65,4 +66,12 @@ test("the shader replaces the projection and widens an along-hole marker across 
   const vs = overVertex(THREE.ShaderLib.lambert.vertexShader);
   assert.doesNotMatch(vs, /#include <project_vertex>/);
   assert.match(vs, /gsLocal\.xz \*= gsK; else gsLocal \*= gsK/);
+});
+
+test("in light drawing (a software renderer) no marker is widened: more pixels to fill", () => {
+  const group = new THREE.Group();
+  decideLight("SwiftShader", "on");
+  try { markOverTube(group, { r0: 1.5, rTop: 3.8 }); assert.equal(group.userData.overSpec, null); } finally { decideLight("", "off"); }
+  markOverTube(group, { r0: 1.5, rTop: 3.8 });
+  assert.ok(group.userData.overSpec);
 });
