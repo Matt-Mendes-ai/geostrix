@@ -78,7 +78,7 @@ export const loadSampleBound = async (which, { store, setNotices, setAssays, set
   if (ok && which === "wa_uranium") { // TASKS.csv #2168 — assays into Geochem, the gamma log as a numeric custom layer (the store hydrates its group)
     try {
       const { loadWaUraniumExtras } = await import("../../lib/sampleWaUranium.js");
-      const notes = await loadWaUraniumExtras(async (rel) => (await loadSampleFiles("wa_uranium", [rel]))[0], { setAssays, setAssayElements, addCustomLayer: (l) => { if (sampleLithOnly.led()) sampleLithOnly.hideCustom(l.id); /* #4039 */ setStoreCustomLayers((p) => [...(p || []), l]); } }, { existingElements: assayElements });
+      const notes = await loadWaUraniumExtras(async (rel) => (await loadSampleFiles("wa_uranium", [rel]))[0], { setAssays, setAssayElements, addCustomLayer: (l) => { if (sampleLithOnly.led()) sampleLithOnly.hideCustom(l.id); /* #4039 */ setStoreCustomLayers((p) => [...(p || []), l]); }, setProjectDataCredit: store.setProjectDataCredit /* #5712 */ }, { existingElements: assayElements });
       setNotices((p) => [...p, ...notes]);
     } catch (e) { setNotices((p) => [...p, sampleFailed(tr("The WA uranium sample's assays and gamma log didn't load."), e)]); }
     return;

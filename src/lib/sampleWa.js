@@ -9,7 +9,7 @@ import { pickElementColumns, importStoreUnit, readAssayCell, readLoiCell, mergeA
 import { alignAssayUnits } from "./sampleWoodjam.js";
 import { notice } from "./notices.js";
 import { t as tr } from "./i18n.js";
-import { MACPASS_CREDIT } from "./sampleCredits.js"; // TASKS.csv #3496
+import { MACPASS_CREDIT, waCredit } from "./sampleCredits.js"; // TASKS.csv #3496
 import { WA_UG_CREDIT } from "./sampleCreditsQc.js"; // TASKS.csv #5457
 // TASKS.csv #3539 (Fireweed rehearsal) — the extras load beside the import queue (one status-bar slot: the queue's label wins while it
 // runs): their own label is set again before each step and kept until the main thread is quiet (lib/busyUntilQuiet.js), and the
@@ -21,14 +21,14 @@ const nextTask = () => new Promise((r) => setTimeout(r, 0));
 // which -> what its folder holds beside the drillhole tables. label: the sample's short name in notices (project data, English).
 export const WA_SAMPLES = {
   wa_iron: {
-    dir: "wa_iron", epsg: 28350, label: "WA bedded iron",
+    dir: "wa_iron", epsg: 28350, label: "WA bedded iron", credit: waCredit("A119232"), // #5712
     assays: "assays.csv",
     logs: { file: "logs.csv", channels: [["density", "Density (g/cm3)", "g/cm3"], ["gamma", "Natural gamma", ""], ["susceptibility", "Magnetic susceptibility", ""]] },
     grid: { file: "tmi_80m.tif", name: "Total magnetic intensity (Geoscience Australia, 80 m)", method: "mag", units: "nT", source: "Geoscience Australia, Total Magnetic Intensity Grid of Australia 2019, seventh edition, 80 m" },
   },
-  wa_lead_zinc: { dir: "wa_lead_zinc", epsg: 28352, label: "WA lead-silver-zinc", assays: "assays.csv" },
-  wa_zinc_copper: { dir: "wa_zinc_copper", epsg: 28350, label: "WA zinc-copper", assays: "assays.csv", surface: [["soils.csv", "soil"], ["streams.csv", "stream sediment"]] },
-  wa_gold: { dir: "wa_gold", epsg: 28351, label: "WA lode gold", assays: "assays.csv" },
+  wa_lead_zinc: { dir: "wa_lead_zinc", epsg: 28352, label: "WA lead-silver-zinc", assays: "assays.csv", credit: waCredit("A91581") },
+  wa_zinc_copper: { dir: "wa_zinc_copper", epsg: 28350, label: "WA zinc-copper", assays: "assays.csv", credit: waCredit("A77713"), surface: [["soils.csv", "soil"], ["streams.csv", "stream sediment"]] },
+  wa_gold: { dir: "wa_gold", epsg: 28351, label: "WA lode gold", assays: "assays.csv", credit: waCredit("A122506") },
   // TASKS.csv #5457 — the underground sample: gold only
   wa_wallaby: { dir: "wa_wallaby", epsg: 28351, label: "Wallaby", assays: "assays.csv", credit: WA_UG_CREDIT },
   // TASKS.csv #2006 — GeoMet (CC BY 4.0): a local grid, no CRS; only its assays are loaded here (the collars and the reconstructed survey go through the import queue)
