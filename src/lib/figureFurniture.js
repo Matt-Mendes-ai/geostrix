@@ -13,6 +13,7 @@ const CHAR_W = 0.56; // average glyph width / font size for the figure font (Exo
 
 export function wrapText(text, maxChars) {
   const out = [];
+  if (maxChars < 1) maxChars = 1; // #5710: no room at all asked for lines of -3 characters, and the loop below never ended
   for (const para of String(text ?? "").split("\n")) {
     let line = "";
     for (const word of para.split(/\s+/).filter(Boolean)) {

@@ -50,5 +50,5 @@ test("#4281 the copy can be drawn again at the sheet's width, and the title name
   assert.equal(elements[0].text, "{project}: Section 100E 200N az 268°");
   assert.equal(sheetSectionTitle("Cross-section"), "Cross-section");
   const m = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(m, /if \(pic\?\.sectionTabId && pt != null && pt < 6\.5\) sendSectionResnap\(\{ tabId: pic\.sectionTabId, elementId: pic\.id, textFactor: sectionTextFactor\(pic\) \}\);/);
+  assert.match(m, /if \(pic\?\.sectionTabId && pt != null && pt < 6\.5\) sendSectionResnap\(\{ tabId: pic\.sectionTabId, elementId: pic\.id, textFactor: sectionTextRequest\(pic\) \}\);/);
 });
