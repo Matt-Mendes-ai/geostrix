@@ -17213,7 +17213,6 @@
   "Unrolled along a bent line": "Déroulée le long d'une ligne brisée",
   "Left out, no geometric factor: {list}.": "Exclues, sans facteur géométrique : {list}.",
   "Built in feet. Run again.": "Créé en pieds. À relancer.",
-  "Use “Move to” at the top.": "Utilisez « Déplacer vers » en haut.",
   "Not moved: {name} has no place in EPSG:{toEpsg}.": "Non déplacé : {name} n'a pas de position en EPSG:{toEpsg}.",
   "Built from wrong hole paths, while the project was in feet.": "Créé à partir de trajectoires fausses, le projet étant en pieds.",
   "Built in feet, run again: {names}.": "Créé en pieds, à relancer : {names}.",
@@ -17700,5 +17699,7 @@
   "Layers with no holes in this project: {list}.": "Couches sans aucun sondage de ce projet : {list}.",
   "Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.": "ID de sondage : « ID +n » représente n sondage(s) de plus perçant à quelques pixels (survolez-la pour la liste) ; {hidden} étiquette(s) sans place libre sont omises. Zoomez, ou survolez un point de percée.",
   "The .bak beside {file} holds a custom layer not in it. If you did not remove it, copy the .bak before you save.": "Le .bak à côté de {file} contient une couche personnalisée absente du fichier. Si vous ne l'avez pas supprimée, copiez le .bak avant d'enregistrer.",
-  "Saved twice, kept once: {list}.": "Enregistrées deux fois, une conservée : {list}."
+  "Saved twice, kept once: {list}.": "Enregistrées deux fois, une conservée : {list}.",
+  "This legend no longer matches its map: load it again.": "Cette légende ne correspond plus à sa carte : rechargez-la.",
+  "Use “{button}” at the top.": "Utilisez « {button} » en haut."
 }

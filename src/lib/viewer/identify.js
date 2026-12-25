@@ -25,6 +25,9 @@ import { derivedValue } from "../blockModelExport.js"; // TASKS.csv #3523
 import { assumedSpanAt } from "./unsurveyedTail.js"; // TASKS.csv #3761
 import { terrainGroundAt } from "./geomath.js"; // TASKS.csv #4177
 import { dipPrinted } from "../dipText.js"; // TASKS.csv #4197
+import { depthOnTrace } from "./traceDepth.js"; // moved for the hover: TASKS.csv #5775
+export { depthOnTrace };
+import { logsShown, gapFields } from "../mineralLog/hover.js"; // #5775
 import { barItemAt } from "./barPick.js"; // TASKS.csv #4298 — a click on a custom layer's bar lane
 
 const num = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : String(v ?? ""));
@@ -73,18 +76,6 @@ export function attributeFields(row, skip = SKIP) {
     out.push([k, typeof v === "number" ? (Number.isInteger(v) && (Math.abs(v) < 100000 || ID_KEY.test(k)) ? String(v) /* #3689 — a year, a hole number, an EPSG code: 1984, not 1,984 */ : num(v, 4)) : String(v)]);
   }
   return out;
-}
-
-// Depth down a hole at a point: the nearest place on its trace. pts: [{ x, y, z, md }] in scene coordinates.
-export function depthOnTrace(pts, p) {
-  let best = null, bestD = Infinity;
-  for (let i = 0; i < (pts?.length || 0) - 1; i++) {
-    const a = pts[i], b = pts[i + 1], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L2 = dx * dx + dy * dy + dz * dz;
-    const t = L2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / L2)) : 0;
-    const d = Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y, a.z + t * dz - p.z);
-    if (d < bestD) { bestD = d; best = a.md + t * (b.md - a.md); }
-  }
-  return best;
 }
 
 // TASKS.csv #3178 (split from #3014 part c) — a block of an estimation set: the other elements' values at the same block, each by one lattice
@@ -234,7 +225,7 @@ function describe(hit, ctx) {
       // and Identify listed 'z 497' with no word of the ground
       const g = c && Number.isFinite(c.z) ? ctx.groundAt?.(c.x, c.y) : null;
       if (Number.isFinite(g) && at >= 0) { const dz = c.z - g; own.splice(at + 1, 0, [tr("Terrain here"), Math.abs(dz) < 0.5 ? `${num(g, 1)} m` : tr(dz > 0 ? "{g} m, collar {d} m above" : "{g} m, collar {d} m below", { g: num(g, 1), d: num(Math.abs(dz), 1) })]); }
-      return { ...base, layer: tr("Collars"), title: hole, hole, fields: c ? [...fields, ...own, ...attributeFields(c.attrs, new Set())] : fields };
+      return { ...base, collar: true, layer: tr("Collars"), title: hole, hole, fields: c ? [...fields, ...own, ...attributeFields(c.attrs, new Set())] : fields };
     }
     // #1821 — a surface sample: the element it is coloured by and its class first, every element, its own fields
     if (o.userData?.units && row?.medium != null) return { ...base, layer: group, title: tipLines[0] || group, hole: null, fields: [...sampleIdentifyFields(row, o.userData.mapped, o.userData.units), ...attributeFields(row, new Set([...SKIP, "attrs", ...PLACEMENT_KEYS])), recordedElevationField(row)] }; // placement: #2271
@@ -380,6 +371,8 @@ export function identifyAt(r, clientX, clientY) {
     kindOf: (o) => { for (let n = o.parent; n; n = n.parent) { const k = kinds.find(([g]) => g === n); if (k) return k[1]; } return null; },
     tolerance: (h) => pickTolerance(camera, h.distance, rect.height), // 6 screen pixels at the hit, in metres (#4775: an orthographic view's too)
   });
+  const logs = logsShown(r.layerGroupsRef.current); // #5775 — a mineral log's length that is not drawn: no mineral, or no reading
+  if (logs.length) for (const it of items) if (it.hole && !it.collar) it.fields.push(...gapFields(logs, it.hole, it.point, r.tracesRef.current));
   return barItem ? [barItem, ...items] : items;
 }
 

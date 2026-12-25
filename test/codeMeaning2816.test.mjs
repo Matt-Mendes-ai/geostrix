@@ -50,7 +50,7 @@ test("wiring: identifyAt passes the dictionary; the hover uses tipWithMeaning th
   const id = fs.readFileSync(new URL("../src/lib/viewer/identify.js", import.meta.url), "utf8");
   assert.match(id, /meaningOf: \(o, v, shown\) => \(r\.codeDictionary \? codeMeaning\(r\.codeDictionary, groups\.get\(o\.parent\), v, shown\) : null\)/);
   const v = fs.readFileSync(new URL("../src/modules/ViewerModule.jsx", import.meta.url), "utf8");
-  assert.match(v, /text: tipWithMeaning\(layerHit\.object, layerGroupsRef\.current, codeDictRef\.current\)/);
+  assert.match(v, /text: withLogGaps\(tipWithMeaning\(layerHit\.object, layerGroupsRef\.current, codeDictRef\.current\)/);
   assert.match(v, /const codeDictRef = useRef\(codeDictionary\); codeDictRef\.current = codeDictionary;/);
   assert.match(v, /surfaceStructures, codeDictionary \/\* #2816 \*\//);
   for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(fs.readFileSync(new URL(`../src/locales/${l}.json`, import.meta.url), "utf8")).Meaning, l);

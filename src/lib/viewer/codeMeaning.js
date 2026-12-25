@@ -25,3 +25,13 @@ export function tipWithMeaning(object, layerGroups, dict) {
   const m = codeMeaning(dict, layerKeyOf(object, layerGroups), object.userData.catValue ?? object.userData.row?.value, tip);
   return m ? `${tip}\n${m}` : tip;
 }
+
+// TASKS.csv #5775 — the tooltip of a hole's interval, with what a mineral log that draws nothing there says (mineralLog/hover.js, loaded with the first such log shown)
+let hover = null, asked = false;
+export function withLogGaps(tip, hit, layerGroups, traces) {
+  if (!hover) {
+    if (!asked && Object.values(layerGroups).some((g) => g?.userData?.mineralLog)) { asked = true; import("../mineralLog/hover.js").then((m) => { hover = m; }); }
+    return tip;
+  }
+  return hover.tipWithLogs(tip, hit, layerGroups, traces);
+}

@@ -164,6 +164,7 @@ test("one logged hole: drawn, with no reach limit and no volume, and it says so"
     assert.ok(r.s.faceCount > 0 && !("reachLimitM" in p), target);
     assert.deepEqual([p.volumeWithheld, p.volumeWithheldWhy, p.volumeM3], [true, "one", undefined], target);
     assert.equal(alterationResult([r.s]).withheld, "one");
+    assert.doesNotMatch(provenanceLines(r.s.name, { ...p, searchRadiusAuto: true }).join("\n"), /from hole spacing/, "there is no spacing");
     assert.equal(r.said.filter((t) => t === "One hole gives no spacing: no reach limit, no volume.").length, 1, r.said.join(" | "));
     assert.ok(![...r.said, r.tip].some((t) => /m³/.test(t)), [...r.said, r.tip].join(" | "));
   }
@@ -215,6 +216,7 @@ test("the limit cuts between holes that all hit it: silent on an even grid (also
       assert.deepEqual(said.map((t) => Number(CUT.exec(t)[1])), [Math.round(100 * p.reachCutBetween)], "said once, with the share");
       assert.ok(off.s.params.volumeM3 > p.volumeM3 && !("reachCutBetween" in off.s.params) && !off.said.some((t) => CUT.test(t)), "switched off: larger, and nothing to say");
       // the card, the pane's result, the guided card and the file say the same
+      if (name === "lines") assert.ok(r.said.some((t) => t.includes("at the 37.5 m reach limit")), `the limit as the card gives it, not 38: ${r.said.join(" | ")}`);
       assert.equal(limitCutText(p), said[0]);
       assert.equal(limitCutText(alterationResult([r.s])), said[0]);
       assert.equal(haloResult(r.s)[1], said[0]);

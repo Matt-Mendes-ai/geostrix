@@ -17213,7 +17213,6 @@
   "Unrolled along a bent line": "مقطع مفرود على طول خط منكسر",
   "Left out, no geometric factor: {list}.": "استُبعدت لعدم وجود معامل هندسي: {list}.",
   "Built in feet. Run again.": "أُنشئ بالأقدام. أعد تشغيله.",
-  "Use “Move to” at the top.": "استخدم «النقل إلى» في الأعلى.",
   "Not moved: {name} has no place in EPSG:{toEpsg}.": "لم يُنقل: لا موضع لـ {name} في EPSG:{toEpsg}.",
   "Built from wrong hole paths, while the project was in feet.": "أُنشئ من مسارات ثقوب خاطئة حين كان المشروع بالأقدام.",
   "Built in feet, run again: {names}.": "أُنشئ بالأقدام، أعد التشغيل: {names}.",
@@ -17700,5 +17699,7 @@
   "Layers with no holes in this project: {list}.": "طبقات لا تضم أي ثقب من هذا المشروع: {list}.",
   "Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.": "معرّفات الثقوب: «ID +n» يمثل n ثقبًا آخر يخترق على بُعد بضع بكسلات (مرّر المؤشر لرؤية القائمة)؛ {hidden} ملصق لم يجد مكانًا فارغًا فحُذف. قرّب، أو مرّر المؤشر على نقطة اختراق.",
   "The .bak beside {file} holds a custom layer not in it. If you did not remove it, copy the .bak before you save.": "ملف .bak المجاور لـ {file} يحتوي على طبقة مخصصة غير موجودة في الملف. إذا لم تكن قد أزلتها، فانسخ ملف .bak قبل الحفظ.",
-  "Saved twice, kept once: {list}.": "محفوظة مرتين، واحتُفظ بواحدة: {list}."
+  "Saved twice, kept once: {list}.": "محفوظة مرتين، واحتُفظ بواحدة: {list}.",
+  "This legend no longer matches its map: load it again.": "لم يعد مفتاح الخريطة هذا مطابقًا لخريطته: حمِّله من جديد.",
+  "Use “{button}” at the top.": "استخدم «{button}» في الأعلى."
 }

@@ -32,7 +32,7 @@ test("#5677 a mineral table is told from assays, a visual estimate, a log and sp
 test("#5677 headers and classes: the mineral without its method; what names no mineral; no depths is refused", () => {
   assert.deepEqual(mineralOf("Goethite-2 (VNIR test Mineral)"), { name: "Goethite-2", method: "VNIR test Mineral" });
   assert.deepEqual(mineralOf("Kaolinite PX"), { name: "Kaolinite PX", method: "" });
-  for (const n of ["Aspectral", "Not in library", "Noisy", "Dark", "Wood", "Unknown", "NULL"]) assert.ok(isNone(n), n);
+  for (const n of ["Aspectral", "Not in library", "Noisy", "Dark", "Wood", "Unknown", "NULL", "WhiteMarker", "Marker pen", "IsaWhite", "PlasticChipTray"]) assert.ok(isNone(n), n);
   for (const n of ["Woodhouseite", "Kaolinite", "Muscovite", "Nacrite"]) assert.ok(!isNone(n), n);
   assert.equal(readMineralTable(table(50, ["Sample", ...HEAD.slice(1).map((h) => (h === "to depth" ? "index" : h))])).refused, "depth");
   assert.equal(readMineralTable("depth,a,b,c\n1,5,6,7\n2,8,9,10\n").refused, "minerals");
@@ -107,6 +107,8 @@ test("#5677 the stacked bar: fills its width; a leading mineral has the 3D View'
   assert.deepEqual(parts.map((p) => [p.name, p.pct, +p.x.toFixed(2), +p.w.toFixed(2)]), [["Kaolinite", 40, 0, 0.4], ["Muscovite", 10, 0.4, 0.1], [OTHER, 10, 0.5, 0.1], [NO_MINERAL, 40, 0.6, 0.4]]);
   assert.equal(parts[0].color, customCodeColour(layer, "value", "Kaolinite"));
   assert.equal(new Set(fields.map((x) => x.color)).size, fields.length); assert.equal(fields.at(-1).color, "#ffffff");
+  const bare = { ...layer, rows: o.rows.map((r) => ({ ...r, [f(OTHER)]: 0 })) };
+  assert.deepEqual(stackFields(bare).map((x) => x.name), ["Kaolinite", "Muscovite", NO_MINERAL], "the key names no Other minerals where no length has any");
 });
 
 test("#5677 an atlas page or hole sheet draws the stack with its key beside it; the depth scale is as without it", () => {

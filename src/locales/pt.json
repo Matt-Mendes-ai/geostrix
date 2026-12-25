@@ -17213,7 +17213,6 @@
   "Unrolled along a bent line": "Desdobrada ao longo de uma linha quebrada",
   "Left out, no geometric factor: {list}.": "Excluídas, sem fator geométrico: {list}.",
   "Built in feet. Run again.": "Criado em pés. Gere novamente.",
-  "Use “Move to” at the top.": "Use “Mover para” no topo.",
   "Not moved: {name} has no place in EPSG:{toEpsg}.": "Não movido: {name} não tem posição em EPSG:{toEpsg}.",
   "Built from wrong hole paths, while the project was in feet.": "Criado com trajetórias erradas, com o projeto em pés.",
   "Built in feet, run again: {names}.": "Criado em pés, gere novamente: {names}.",
@@ -17700,5 +17699,7 @@
   "Layers with no holes in this project: {list}.": "Camadas sem furos deste projeto: {list}.",
   "Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.": "IDs de furo: 'ID +n' representa mais n furo(s) que cruzam a poucos pixels (passe o cursor para a lista); {hidden} rótulo(s) não tinham espaço livre e foram omitidos. Aproxime, ou passe o cursor sobre um ponto de interseção.",
   "The .bak beside {file} holds a custom layer not in it. If you did not remove it, copy the .bak before you save.": "O .bak ao lado de {file} tem uma camada personalizada que não está no arquivo. Se você não a removeu, copie o .bak antes de salvar.",
-  "Saved twice, kept once: {list}.": "Salvas duas vezes; mantida uma: {list}."
+  "Saved twice, kept once: {list}.": "Salvas duas vezes; mantida uma: {list}.",
+  "This legend no longer matches its map: load it again.": "Esta legenda não corresponde mais ao seu mapa: carregue-a novamente.",
+  "Use “{button}” at the top.": "Use “{button}” no topo."
 }

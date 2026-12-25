@@ -15,5 +15,5 @@ test("the builder gives a group for a categorical custom layer, and none when th
 
 test("Layout's legend from the view includes them", () => {
   const p = readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(p, /\.\.\.customLegendGroups\(frameHoles \? customLayers\.map\(\(l\) => \(\{ \.\.\.l, rows: inFrame\(l\.rows\) \}\)\) : customLayers, theme\.customVisible/);
+  assert.match(p, /\.\.\.customLegendGroups\(frameHoles \? customLayers\.filter\(.*\)\.map\(\(l\) => layerWith\(l, \{ rows: rowsWhere\(rowsRefOf\(l\), "hole_id", .*\)\) : customLayers, theme\.customVisible/);
 });

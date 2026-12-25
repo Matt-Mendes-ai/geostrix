@@ -91,7 +91,7 @@ export default function AlterationPane({ altCustomLayers, altPointLayers = [], a
                 { label: tr("Cell / search"), value: `${m(ar.cellM)} / ${m(ar.searchM == null ? null : Math.round(ar.searchM))}` },
                 ar.farShare != null ? { label: tr("Over {d} m from logs", { d: Math.round(ar.farM) }), value: pct(ar.farShare), level: ar.farShare >= 0.5 ? "high" : ar.farShare >= 0.05 ? "some" : undefined } : null,
                 ar.beyondShare != null ? { label: tr("Beyond the drilling"), value: pct(ar.beyondShare), level: ar.beyondShare >= 0.5 ? "high" : ar.beyondShare >= 0.05 ? "some" : undefined } : null,
-                ar.reachM != null ? { label: tr("Reach limit"), value: m(Math.round(ar.reachM)) } : null, // #5590
+                ar.reachM != null ? { label: tr("Reach limit"), value: m(+ar.reachM.toFixed(1)) } : null, // #5590
                 { label: tr("Envelope"), value: ar.reachCut ? tr("At the limit") : ar.closure === "artificial" ? tr("Closed by the search wall") : tr("Closed naturally") },
                 ar.withheld ? { label: tr("Volume"), value: ar.farBeforeLimit == null ? tr("Withheld") : tr("Withheld ({p}% before the limit)", { p: Math.round(ar.farBeforeLimit * 100) }) /* #5695 */, title: ar.withheld === "far" ? tr("Over {d} m from logs", { d: Math.round(ar.farM) }) : ar.withheld === "one" ? tr("One hole gives no spacing: no reach limit, no volume.") /* #5720 */ : tr("Misses its samples"), level: "high" } : ar.volumeM3 != null ? { label: tr("Volume"), value: `${fig(Number(ar.volumeM3).toLocaleString())} m³` } : null, /* #4205 */
               ]} />{limitCutText(ar) && <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", lineHeight: 1.45 }}>{limitCutText(ar)}</div>}</> }}
