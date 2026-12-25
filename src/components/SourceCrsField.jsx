@@ -24,10 +24,11 @@ export default function SourceCrsField({ value, onChange, defaultText, label = "
     <div style={{ marginBottom: 10 }} title={title}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: "var(--font-size-sm)" }}>
         <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{line ? "CRS:" : tr(label)}</span>
-        <span style={{ flex: line ? "0 1 auto" : 1, minWidth: 0, color: set || mine ? "var(--color-text)" : "var(--color-text-secondary)", ...(set || mine ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }} title={set || mine ? undefined : defaultText /* #1301 — one line; the whole sentence on hover */}>
+        <span style={{ flex: line ? "0 1 auto" : 1, minWidth: 0, color: set || mine ? "var(--color-text)" : "var(--color-text-secondary)", ...(set || mine || line ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }} title={set || mine ? undefined : defaultText /* #1301 — one line; the whole sentence on hover */}>
           {mine ? mineText : set ? <>{name || tr("Unrecognized CRS")} <span style={{ color: "var(--color-text-muted)" }}>{tr("· EPSG:{value}", { value })}</span></> : defaultText}
         </span>
         {(set || mine) && <button data-btn-own="" type="button" style={linkBtn} onClick={() => { onChange(""); setOpen(false); }} title={tr("Back to the default")}>{tr("Reset")}</button>}
+        {line && <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>·</span>}
         <button data-btn-own="" type="button" style={linkBtn} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{open ? tr("Close") : line ? tr("change") : tr("Change")}</button>
       </div>
       {open && (

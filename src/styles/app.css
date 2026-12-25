@@ -362,6 +362,7 @@ button:disabled, select:disabled, input:disabled, textarea:disabled { opacity: 0
 .gs-btn--sm { padding: 4px 9px; font-size: var(--font-size-sm); gap: 5px; }
 /* #5706: one loaded survey as a card, and its choice chips */
 .gs-survey-card { padding: 12px; margin-bottom: 10px; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 10px; }
+.gs-card-icon, .gs-survey-card summary.gs-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 2px; border: none; background: none; color: var(--color-text-secondary); cursor: pointer; }
 .gs-chip { padding: 4px 12px; font: inherit; font-size: var(--font-size-sm); color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 999px; cursor: pointer; }
 .gs-chip[aria-pressed="true"] { background: var(--color-selected-bg); border-color: var(--color-selected-border); }
 .gs-chip:disabled { color: var(--color-text-disabled); cursor: default; }

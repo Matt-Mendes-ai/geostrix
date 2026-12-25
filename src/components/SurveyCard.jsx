@@ -35,7 +35,7 @@ export default function SurveyCard({ raster: r, terrain, updateRaster, removeRas
           <div dir="auto" style={{ fontWeight: 700, color: "var(--color-text)", overflowWrap: "anywhere" }}>{short}</div>
           {second && <div dir="auto" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{second}</div>}
         </div>
-        <button data-btn-own="" type="button" className="gs-btn gs-btn--icon gs-btn--sm" aria-pressed={shown} aria-label={eye} title={eye} onClick={() => updateRaster(r.id, { visible: !shown })}>{shown ? <Eye size={14} /> : <EyeOff size={14} />}</button>
+        <button data-btn-own="" type="button" className="gs-card-icon" aria-pressed={shown} aria-label={eye} title={eye} onClick={() => updateRaster(r.id, { visible: !shown })}>{shown ? <Eye size={16} /> : <EyeOff size={16} />}</button>
         <MoreMenu down title={tr("Options")} data-survey-more="">
           <button type="button" className="gs-btn" style={item} onClick={() => goToModule("maps")}>{tr("Drape and elevation — Maps tab")}</button>
           <button type="button" className="gs-btn" style={item} onClick={async () => { if (await confirmDestructive(tr("Remove raster \"{name}\"?", { name: r.name }))) removeRaster(r.id); }}>{tr("Remove…")}</button>
