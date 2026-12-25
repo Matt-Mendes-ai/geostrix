@@ -76,14 +76,14 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
     try {
       // #1060 — one DXF layer per logged value, structure picks labelled dip/ddd: lib/viewer/vectorFeatures.js (#1017, tested)
       const { vectorDxfText } = await import("../../lib/viewer/vectorDxf.js"); // #552 — on demand
-      const { text: dxfText, perValue: valueLayer, picks: pickLabel } = vectorDxfText({ features, geomType }, { kind, key, built, label, crs: crsCell(project), credit: project?.dataCredit /* #3717 */ });
+      const { text: dxfText, perValue: valueLayer, picks: pickLabel, unknownZ } = vectorDxfText({ features, geomType }, { kind, key, built, label, crs: crsCell(project), credit: project?.dataCredit /* #3717 */ });
       const res = await saveFile({ quiet: true, // TASKS.csv #576 — awaited: success only when it was written
         suggestedName: `${label.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase()}.dxf`,
         threeD: !built?.flat, filters: [{ name: "DXF", extensions: ["dxf"] }],
         content: dxfText,
       });
       if (!res?.ok) { if (res?.error) throw saveError(res); return; } // cancelled: say nothing
-      setNotices((p) => [...p, notice("Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12, elevations kept). A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.", { features: features.length, label, v: valueLayer ? tr(" (one per logged value{v2})", { v2: pickLabel ? tr(", picks labelled dip/dip direction") : "" }) : "" })]); // #1060
+      setNotices((p) => [...p, notice(unknownZ /* #5740 */ ? "Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12). {n} point(s) had no elevation and are written at 0. A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute." : "Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12, elevations kept). A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.", { n: unknownZ, features: features.length, label, v: valueLayer ? tr(" (one per logged value{v2})", { v2: pickLabel ? tr(", picks labelled dip/dip direction") : "" }) : "" })]); // #1060
     } catch (err) {
       setNotices((p) => [...p, lockedSave(err) || errorNotice(tr("DXF export failed: {message}", { message: err.message }))]);
     }

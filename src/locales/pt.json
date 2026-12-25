@@ -7343,6 +7343,7 @@
   "blank or non-numeric From": "De vazio ou não numérico",
   "value not a number": "valor não numérico",
   "Skipped {n} of {m} row(s): {why}.": "{n} de {m} linha(s) ignorada(s): {why}.",
+  "Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12). {n} point(s) had no elevation and are written at 0. A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.": "{features} feição(ões) de \"{label}\" exportada(s) como DXF (.dxf, R12). {n} ponto(s) não tinham elevação e foram gravados em 0. Um DXF leva apenas nomes de camada{v}: use Shapefile ou GeoPackage para todos os atributos.",
   "Exported {features} feature(s) from \"{label}\" as a DXF (.dxf, R12, elevations kept). A DXF carries only layer names{v}: use Shapefile or GeoPackage for every attribute.": "{features} feição(ões) de \"{label}\" exportada(s) como DXF (.dxf, R12, com elevações). Um DXF leva apenas nomes de camada{v}: use Shapefile ou GeoPackage para todos os atributos.",
   " (one per logged value{v2})": " (uma por valor registrado{v2})",
   ", picks labelled dip/dip direction": ", medidas rotuladas mergulho/direção de mergulho",
