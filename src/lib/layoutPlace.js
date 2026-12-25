@@ -41,6 +41,7 @@ export const FOLLOW_MARGIN = 10;
 export function followResize(elements, id, next, page = null) {
   const el = (elements || []).find((e) => e.id === id);
   if (!el) return elements;
+  if (el.framed === 2 && el.type === "image") return elements.map((e) => (e.id === id ? { ...e, ...next } : e)); // #5705: a framed sheet's furniture stays in its box
   const old = elementBox(el), nb = elementBox({ ...el, ...next });
   const dx = nb.x + nb.w - (old.x + old.w), dy = nb.y + nb.h - (old.y + old.h);
   const inside = (v, size, max) => (page ? Math.max(FOLLOW_MARGIN, Math.min(v, max - FOLLOW_MARGIN - size)) : v);

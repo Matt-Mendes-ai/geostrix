@@ -4,11 +4,13 @@
 // layout: only a page that says `frame: 2` is laid out here.
 import { pagePx } from "./pageFormats.js";
 import { creditLines } from "./creditLine.js";
+import { legendBoxFit, legendRowH, legendLabelW } from "./legendFit.js";
 
 export const FRAME_M = 28, FRAME_GAP = 14, FRAME_SIDE = 250, FRAME_STRIP = 210; // page px
 const PAD = 14, LINE = 15, INK = "#1a2028";
 const NOTE_ROOM = 8 * 14; // eight lines of the drawing's notes: what a column keeps free under the key
 const LOGO_H = 40, LOGO_W = 90;
+const LOOK_W = 190; // a section strip's middle column: the bar and the two lines under it need no more, the rest is the rock key's
 
 // -> { page, drawing: { x, y, w, h }, box: { x, y, w, h }, strip }
 export function sheetFrameRects(format) {
@@ -21,7 +23,7 @@ export function sheetFrameRects(format) {
 
 // The box's items. figure: the sheet's name ("Drill plan {scale}"); key: the legend's rows; keyHeight: their height unwrapped; north, scale: whether
 // the drawing has them. -> [element]
-export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key = null, keyHeight = 0, notes = false, north = true, scale = true, logo = null }) {
+export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key = null, keyHeight = 0, notes = false, north = true, scale = true, logo = null, look = null }) {
   const { box, strip } = sheetFrameRects(format);
   const column = strip ? Math.floor((box.w - 4 * PAD) / 3) : box.w - 2 * PAD; // a strip holds three columns: words, bar and arrow, key
   const x = box.x + PAD, text = (id, y, words, fontSize, more = {}) => ({ id, type: "text", x, y: Math.round(y), w: column, fontSize, text: words, ...more });
@@ -38,10 +40,13 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, key =
   const mid = strip ? x + column + PAD : x; // the bar and arrow: under the figure's name in a column, the second column of a strip
   let y = strip ? box.y + PAD + 22 : box.y + PAD + 92 + under;
   if (scale) { out.push({ id: "scale", type: "scale", x: Math.round(mid), y: Math.round(y), meters: 100 }); y += 58; }
+  if (look) { out.push({ id: `sheetlook_${stamp}`, type: "text", x: Math.round(mid), y: Math.round(y), w: strip ? LOOK_W : column, fontSize: 12, text: look }); y += 44; } // a section's two lines, where a map has its arrow
   if (north) { out.push({ id: "north", type: "north", x: Math.round(strip && notes ? mid : mid + column / 2 - 27), y: Math.round(y) }); y += 82; }
   if (key?.length) {
-    const kx = strip ? x + 2 * (column + PAD) : x - 6, ky = strip ? box.y + PAD : y, room = (strip ? box.y + box.h - PAD : factsY - 8 - (notes ? NOTE_ROOM : 0)) - ky;
-    out.push({ id: `legend_${stamp}`, type: "legend", items: key, frameWidth: 1, frameColor: "#ffffff" /* the box is its frame */, x: Math.round(kx), y: Math.round(ky), w: strip ? column - aside : column + 12, h: Math.round(Math.max(40, Math.min(keyHeight || room, room))) });
+    const kx = strip ? (look ? mid + LOOK_W + PAD : x + 2 * (column + PAD)) : x - 6, ky = strip ? box.y + PAD : y, room = (strip ? box.y + box.h - PAD : factsY - 8 - (notes ? NOTE_ROOM : 0)) - ky;
+    const kw = strip ? (look ? box.x + box.w - PAD - kx : column) - aside : column + 12;
+    const h = Math.round(Math.max(40, Math.min(keyHeight || room, room))), cut = legendBoxFit(key, { boxW: Math.round(kw), boxH: h, rowH: legendRowH, labelW: legendLabelW }).left > 0;
+    out.push({ id: `legend_${stamp}`, type: "legend", items: key, frameWidth: 1, frameColor: "#ffffff" /* the box is its frame */, snug: true /* and it keeps to its width, two columns or one */, x: Math.round(kx), y: Math.round(ky), w: Math.round(kw), h, ...(cut ? { legendCols: 2 } : {}) /* #5705: rows that do not fit one column take two */ });
   }
   // the drawing's notes, in small print: under the key in a column; in a strip beside the arrow, under the bar
   if (notes) {

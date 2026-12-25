@@ -9,7 +9,8 @@ import { starterLayout } from "./layoutCredits.js";
 import { fitDrillPlan } from "./drillPlan.js";
 import { legendBoxSize, legendRowH } from "./legendFit.js"; // legendRowH: #4281
 import { roundScaleSize, isSectionImage, isDepthImage } from "./layoutGeometry.js";
-import { tieStarterFurniture } from "./layoutLinks.js";
+import { tieStarterFurniture, sectionLookText } from "./layoutLinks.js";
+import { mapUnitMetres } from "./metreUnits.js";
 import { M_PER_PAGE_PX } from "./captureScale.js"; // TASKS.csv #4612
 import { sheetFrameRects, sheetBoxElements } from "./sheetFrame.js"; // TASKS.csv #5705
 import { isTailRow } from "./collarTable.js"; // 'Continued on the next page' / '… and n more' (moved there by #4302)
@@ -123,8 +124,9 @@ function framedPlan({ format, credit, collars, traces, legendItems, presets, sta
 // (its 'Looking ...' is the label in the north arrow's place).
 export const SHEET_KEY_MAX = 260; // #4281 — page px
 export const sheetSectionTitle = (label) => String(label || "cross-section").replace(/\s*·\s*Looking [^·]*$/, "");
-export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0 }) {
+export function sectionSheet({ format = null, credit = "", source, presets, stamp = 0, framed = 0, logo = null }) {
   if (!isSectionImage(source)) return null;
+  if (framed === 2) return framedSection({ format, credit, source, presets, stamp, logo }); // #5705
   const title = `{project}: ${sheetSectionTitle(source.label)}`, items = source.legendItems || [], box = items.length ? legendBoxSize(items) : null;
   // a key beside the picture is at most KEY_MAX wide: a long group heading (a layer's file name) wraps in its box instead of taking the picture's room;
   // the box is as tall as the wrapped heading lines need
@@ -151,6 +153,30 @@ export function sectionSheet({ format = null, credit = "", source, presets, stam
   return { elements: tieStarterFurniture(els, pic), widen };
 }
 export const SHEET_WIDEN_MIN = 0.05; // #4612 — under 5 % of the frame spare, the picture stays as it is
+
+// TASKS.csv #5705 — the cross-section in the shared frame: the picture in the drawing's room at the largest round scale, the title, scale bar,
+// look direction, vertical exaggeration and rock key in the box. A picture narrower than the room is asked for again, wider (#4612).
+const FRAME_IN = 6; // the picture inside the drawing's frame
+function framedSection({ format, credit, source, presets, stamp, logo }) {
+  const { drawing } = sheetFrameRects(format), room = { w: drawing.w - 2 * FRAME_IN, h: drawing.h - 2 * FRAME_IN };
+  const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 16 / 9);
+  const fit = roundScaleSize({ worldWidthAtCaptureM: source.worldWidthAtCaptureM, aspect }, presets, room.w, room.h);
+  const w = fit ? fit.w : Math.min(room.w, room.h * aspect), h = fit ? fit.h : w / aspect;
+  const widen = fit && source.sectionTabId /* no window to ask: the picture stays centred */ && room.w - fit.w > SHEET_WIDEN_MIN * room.w ? { worldWidthM: room.w * fit.n * M_PER_PAGE_PX, w: room.w, n: fit.n } : null;
+  // framed: its scale bar and key have their own place in the box and do not follow its edges (lib/layoutPlace.js followResize)
+  const pic = { ...source, id: `image_${stamp}`, x: Math.round(widen ? drawing.x + FRAME_IN : drawing.x + (drawing.w - w) / 2), y: Math.round(drawing.y + (drawing.h - h) / 2), w, h, aspect, boundTo: undefined, sheetCopy: true, framed: 2, ...(fit ? { autoFit: { w, maxW: room.w, maxH: room.h } } : {}) };
+  const items = source.legendItems || [];
+  const [box, ...rest] = sheetBoxElements({ format, credit, stamp, logo, figure: sheetSectionTitle(source.label), north: false, look: Number.isFinite(source.sectionAzimuth) ? "{sectionfacts}" : null, key: items, keyHeight: 40 + 8 + items.reduce((n, it) => n + legendRowH(it), 0) });
+  const ruled = { id: `sheetframe_${stamp}`, type: "rect", x: drawing.x, y: drawing.y, w: drawing.w, h: drawing.h, stroke: box.stroke, strokeWidth: 1, fill: "#ffffff", fillOpacity: 0 };
+  return { elements: tieStarterFurniture([ruled, pic, box, ...rest], pic), widen };
+}
+// {sectionfacts}: which way the sheet's section is seen and how much it is stretched, from the picture on the page (a retaken one says its own)
+export function sectionFactsText(els) {
+  const pic = (els || []).find((e) => e?.type === "image" && e.framed === 2 && Number.isFinite(e.sectionAzimuth));
+  if (!pic) return "";
+  const k = mapUnitMetres(), ve = k === 1 ? Number(pic.verticalExaggeration) || 1 : +((Number(pic.verticalExaggeration) || 1) * k).toPrecision(2); // #5334: heights are metres
+  return `${sectionLookText(pic.sectionAzimuth)}\n${ve === 1 ? "no vertical exaggeration" : `${+ve.toPrecision(2)}x vertical exaggeration`}`;
+}
 
 // Hole log: the newest strip-log picture filling the page's height (its depth axis is its scale; nothing on it is a map, so no north arrow or
 // map scale bar), its legend beside it. Portrait paper. -> { elements, portrait: true } | null
@@ -181,12 +207,12 @@ const sameBox = (el, was) => BOX_KEYS.every((k) => was[k] == null || Math.abs((N
 const sameFit = (el, was) => Number(el.scale) === Number(was.scale) && Math.abs((el.centre?.x ?? 0) - (was.centre?.x ?? 0)) < 0.5 && Math.abs((el.centre?.y ?? 0) - (was.centre?.y ?? 0)) < 0.5;
 // the sheet's elements for `format`, from the page's own elements (a picture or table copy is its own source) -> [element] | null (the source is gone)
 export function sheetLayout(sheet, { format, credit = "", elements = [], collars = [], traces = null, presets = [] }) {
-  const stamp = sheet?.stamp, by = (id) => (elements || []).find((e) => e?.id === id);
+  const stamp = sheet?.stamp, by = (id) => (elements || []).find((e) => e?.id === id), logo = by(`sheetlogo_${stamp}`)?.src || null; // #5705: its place shapes the box
   if (sheet?.kind === "plan") {
     const plan = by(`drillplan_${stamp}`);
-    return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame })?.elements || null : null;
+    return plan ? planSheet({ format, credit, collars, traces, legendItems: by(`legend_${stamp}`)?.items || [], presets, stamp, onlyChecked: !!plan.onlyChecked, framed: sheet.frame, logo })?.elements || null : null;
   }
-  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp })?.elements || null : null; }
+  if (sheet?.kind === "section") { const src = by(`image_${stamp}`); return src ? sectionSheet({ format, credit, source: src, presets, stamp, framed: sheet.frame, logo })?.elements || null : null; }
   if (sheet?.kind === "log") { const src = by(`image_${stamp}`); return src ? logSheet({ format, credit, source: src, stamp, end: sheet.end ?? null })?.elements || null : null; }
   if (sheet?.kind === "intercepts") { const src = by(`table_${stamp}`); return src ? interceptsSheet({ format, credit, source: src, stamp })?.elements || null : null; }
   return null;
@@ -204,7 +230,8 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
     if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !sameBox(el, w)) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
     if (el.type === "drillplan" && n.scale != null && sameFit(el, w)) { geo.scale = n.scale; geo.centre = n.centre; } // a scale the user chose stays: only the frame moves
-    if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo))) return el; // already there: no change, no new object
+    if (el.type === "legend" && el.legendCols === w.legendCols && n.legendCols !== w.legendCols) geo.legendCols = n.legendCols; // #5705: the new paper's columns, unless the user chose
+    if (BOX_KEYS.every((k) => geo[k] == null || Math.abs((Number(el[k]) || 0) - Number(geo[k])) < 0.5) && (geo.scale == null || sameFit(el, geo)) && !("legendCols" in geo)) return el; // already there: no change, no new object
     refitted++;
     return { ...el, ...geo };
   });
