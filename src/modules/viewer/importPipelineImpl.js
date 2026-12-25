@@ -15,6 +15,7 @@ import { lonLatForCollars } from "../../lib/projectCrs.js"; // TASKS.csv #1235
 import { degreesState } from "../../lib/degreeCoords.js"; // TASKS.csv #5593
 import { featureCountText } from "../../lib/featureCount.js"; // TASKS.csv #1116
 import { notice, appendNotice, asFailure, errorNotice } from "../../lib/notices.js";
+import { tableZipFiles, expandTableZips } from "../../lib/tableZip.js"; // TASKS.csv #5755
 import { describeError } from "../../lib/describeError.js"; // TASKS.csv #5214 / #5285 — lazy flows only // TASKS.csv #739 — caught errors show as errors whatever their wording
 import { reprojectXY, pointTransform, turnGridBearing, bearingTurn, crsName, nadCsrsNote } from "../../lib/reproject.js"; // nadCsrsNote: #4159
 import { guessEpsgFromPrjWkt } from "../../lib/reprojectMore.js"; // TASKS.csv #3590
@@ -242,6 +243,12 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #2019 — files dropped on the Maps tab that need this import (points, tables, layer pickers), with what Maps already did
 
   const openImportModal = (file, forceTarget, chosenLayer = null) => {
+    if (chosenLayer || !/\.zip$/i.test(file?.name || "")) { openOneFile(file, forceTarget, chosenLayer); return; }
+    const here = startBatch(); // #5755 — a .zip of CSV tables holds several: they go the way files dropped together do
+    tableZipFiles(file).then((tables) => { if (here()) return; if (tables) handleDrop({ preventDefault() {}, dataTransfer: { files: tables } }); else openOneFile(file, forceTarget, chosenLayer); },
+      (err) => { if (!here()) setNotices((p) => [...p, unreadNotice(file, err)]); });
+  };
+  const openOneFile = (file, forceTarget, chosenLayer) => {
     const gone = startBatch(); // #5436
     // TASKS.csv #5465 — on the status line while it is read: a language change meanwhile took its mapping dialog with it without a word
     const reading = tr("Reading {name}…", { name: fileShown(file) });
@@ -1515,7 +1522,9 @@ export function makeImportPipeline(ctx, h) {
   const handleDrop = async (e) => {
     e.preventDefault(); setDragOver(false);
     const gone = startBatch(); // TASKS.csv #5436 — asked before each next file of this drop
-    const grouped = groupShapefileParts(Array.from(e.dataTransfer.files || [])); // #600: loose .shp + .dbf/.prj
+    const dropped = Array.from(e.dataTransfer.files || []), zips = dropped.some((f) => /\.zip$/i.test(f.name)) ? await expandTableZips(dropped) : null; // #5755: a .zip of CSV tables is its tables
+    if (zips?.errors.length) setNotices((p) => [...p, ...zips.errors.map(({ file, error }) => unreadNotice(file, error))]);
+    const grouped = groupShapefileParts(zips ? zips.files : dropped); // #600: loose .shp + .dbf/.prj
     gone.expect?.(grouped.files.filter((f) => DROP_DIRECT.test(f.name) || DROP_TABLE.test(f.name) || DROP_LONLAT.test(f.name) || /\.(vo|omf)$/i.test(f.name)).length); // #5436
     // TASKS.csv #2632 — GOCAD Voxets with their side files, read first; their side files are not 'unrecognized'
     const voFiles = grouped.files.filter((f) => /\.vo$/i.test(f.name)), voSide = new Set();
