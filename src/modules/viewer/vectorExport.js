@@ -100,7 +100,7 @@ export function vectorExporters({ project, setNotices, buildVectorFeatures }) {
       if (!res?.ok) { if (res?.error) throw saveError(res); return; }
       setNotices((p) => [...p,
         g.ext === "pl" ? notice("Exported {n} line(s) from \"{label}\" as a GOCAD PLine (.pl).", { n: g.count, label })
-          : g.properties.length ? notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs), with these numeric attributes as properties: {props}.", { n: g.count, label, props: g.properties.join(", ") })
+          : g.properties.length ? notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs), with these numeric attributes as properties: {props}.", { n: g.count, label, props: g.properties.slice(0, 24).join(", ") + (g.properties.length > 24 ? ", …" : "") }) // #5741
             : notice("Exported {n} point(s) from \"{label}\" as a GOCAD VSet (.vs).", { n: g.count, label }),
         ...(g.zMissing ? [asFailure(notice("{n} vertex/vertices of \"{label}\" have no elevation: written at 0 in the GOCAD file.", { n: g.zMissing, label }))] : [])]);
     } catch (err) {
