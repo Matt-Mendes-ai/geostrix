@@ -17211,7 +17211,7 @@
   "Unrolled along a bent line": "Desplegada a lo largo de una línea quebrada",
   "Left out, no geometric factor: {list}.": "Excluidas, sin factor geométrico: {list}.",
   "Built in feet. Run again.": "Creado en pies. Vuelva a generarlo.",
-  "Use “Move to” at the top.": "Use «Mover a» arriba.",
+  "Use “{button}” at the top.": "Use «{button}» arriba.",
   "Not moved: {name} has no place in EPSG:{toEpsg}.": "No se movió: {name} no tiene posición en EPSG:{toEpsg}.",
   "Built from wrong hole paths, while the project was in feet.": "Creado con trayectorias erróneas, con el proyecto en pies.",
   "Built in feet, run again: {names}.": "Creado en pies, vuelva a generar: {names}.",

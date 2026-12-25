@@ -4,7 +4,9 @@ import { figuresOff, inFeet } from "./metreUnits.js";
 import { t as tr } from "./i18n.js";
 
 export const metresReason = () => tr("Needs a CRS in metres.");
-export const moveWay = () => tr("Use “Move to” at the top."); // #5393 — the way out: the banner's button
+let moves = true; // TASKS.csv #5774 — the banner offers "Move to" only where something loaded says which CRS fits the place; without it, "Choose another" is its one button
+export const bannerMoves = (on) => { moves = on; };
+export const moveWay = () => tr("Use “{button}” at the top.", { button: moves ? tr("Move to {name}", { name: "" }).trim() : tr("Choose another…").replace("…", "") }); // #5393 — the way out: the banner's button
 export const metresBlock = (project) => (figuresOff(project) ? metresReason() : null); // project: omitted = the open one
 // TASKS.csv #5393 — the line a figure with holes on it carries out of the app: the banner's own, so it is read the same on paper
 export const figureWarning = (project) => (!figuresOff(project) ? null : inFeet(project) ? tr("CRS in feet: hole paths are wrong; volumes and tonnes are withheld.") : metresReason());
