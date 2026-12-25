@@ -90,7 +90,7 @@ test("the wiring: assays when both exist, the samples when only they do, the sel
   assert.match(g, /const dEls = diagSurface \? surfaceElements : assayElements;/);
   assert.match(g, /\(diagSurface \? surfaceRows : !hasPxrf \|\| plotSource === "both" \?/);
   assert.match(g, /const diagQc = \(a\) => \(a\._surface \? "regular" : classifyQAQCRow\(a\)\);/, "surface QC inserts are kept apart at the import");
-  assert.match(g, /const colorMode = diagSurface && colorModeKept === "hole" \? "uniform" : colorModeKept;/);
+  assert.match(g, /const colorMode = diagSurface && colorModeNow === "hole" \? "uniform" : colorModeNow;/);
   assert.match(g, /\(diagSurface \? \[\] : numericSourceChoices\(/, "a sample has no depth: no downhole logs on the axes");
   assert.match(g, /\{assayElements\.length > 0 && surfaceElements\.length > 0 && surfaceSamples\.length > 0 && \( \/\* TASKS\.csv #4203/);
   assert.match(g, /<option value="assays">\{tr\("Drillhole assays"\)\}<\/option>\s*<option value="surface">\{tr\("Surface samples"\)\}<\/option>/, "Grade stats' words");

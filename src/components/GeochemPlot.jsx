@@ -21,12 +21,12 @@ export function orderForDrawing(pts, rank) {
 function pointsLayer(pts, colorBy) {
   const ordered = orderForDrawing(pts, colorBy?.rank);
   if (ordered.length <= CANVAS_FROM || typeof document === "undefined") return ordered.map((q, i) => <circle key={i} cx={q.cx} cy={q.cy} r="3" fill={colorBy(q.p.sample)} fillOpacity="0.75" stroke="#ffffff" strokeWidth="0.5" />);
-  return <PointsImage ordered={ordered} colorBy={colorBy} />;
+  return <PointsImage ordered={ordered} colorBy={colorBy} width={pts.width || W} />;
 }
 // Drawn and PNG-encoded in a worker (lib/geochemPointsImage.js): toBlob on the main thread still cost 213 ms of a switch. The
 // picture shows first by a blob: URL, then its href becomes a data: URL so an SVG / PNG export embeds it (an export in that
 // ~0.1 s window would carry the blob: URL). Without a worker it is drawn on the main thread as before.
-function PointsImage({ ordered, colorBy }) {
+function PointsImage({ ordered, colorBy, width: W }) {
   const [href, setHref] = useState(null);
   useEffect(() => {
     let live = true, url = null;
@@ -35,14 +35,14 @@ function PointsImage({ ordered, colorBy }) {
     const onMain = () => { const k = 2, cv = document.createElement("canvas"); cv.width = W * k; cv.height = H * k; drawPoints(cv.getContext("2d"), packPoints(ordered, colorBy), k); cv.toBlob((blob) => { if (live && blob) toDataUrl(blob); }, "image/png"); };
     renderPointsImage(packPoints(ordered, colorBy), { W, H }).then((blob) => { if (!live) return; url = URL.createObjectURL(blob); setHref(url); toDataUrl(blob); }).catch(() => { if (live) onMain(); });
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [ordered, colorBy]);
+  }, [ordered, colorBy, W]);
   // TASKS.csv #2910 (review #2876) — 147,000 points take about 3 s to draw: the frame said '147659 of 147891 samples plotted' over an empty
   // plot. Until the picture is in, the plot says it is drawing
   return href ? <image href={href} x="0" y="0" width={W} height={H} preserveAspectRatio="none" pointerEvents="none" /> : <text x={W / 2} y={H / 2} textAnchor="middle" fontSize={fontSizes.base} style={{ fill: "var(--color-text-muted)" }} data-drawing="1">{tr("Drawing {n} samples…", { n: ordered.length.toLocaleString() })}</text>;
 }
 
 // describe(sample) -> lines for the hover tooltip (hole, depth, sample id, lithology: TASKS.csv #619)
-export default function GeochemPlot({ diagramId, samples, elementUnits, colorBy, svgRef, altBoxes = null, describe = null, diagramOverride = null }) {
+export default function GeochemPlot({ diagramId, samples, elementUnits, colorBy, svgRef, altBoxes = null, describe = null, diagramOverride = null, width = W }) {
   const diagram = diagramOverride || DIAGRAMS[diagramId] || SPIDER_DIAGRAMS[diagramId]; // diagramOverride: #1678 — the X-Y scatter, built from its axes
   const localRef = useRef(null);
   const ref = svgRef || localRef;
@@ -61,7 +61,7 @@ export default function GeochemPlot({ diagramId, samples, elementUnits, colorBy,
 
   if (diagram.spider) return <SpiderPlot diagram={diagram} samples={samples} elementUnits={elementUnits} colorBy={colorBy} svgRef={ref} describe={describe} />;
   if (diagram.ternary) return <TernaryPlot diagram={diagram} projected={projected} colorBy={colorBy} svgRef={ref} describe={describe} />;
-  return <BinaryPlot diagram={diagram} projected={projected} colorBy={colorBy} svgRef={ref} altBoxes={altBoxes} describe={describe} />;
+  return <BinaryPlot diagram={diagram} projected={projected} colorBy={colorBy} svgRef={ref} altBoxes={altBoxes} describe={describe} width={width} />;
 }
 
 // TASKS.csv #619 — hover a point: hole, depth, sample id, lithology and the plotted values. ONE mousemove handler
@@ -99,7 +99,7 @@ function HoverTip({ hover, lines }) {
 export const onAxes = (d, p) => !p || d.ternary || d.dynamicRange || !d.xRange || !d.yRange || !(p.x < d.xRange[0] || p.x > d.xRange[1] || p.y < d.yRange[0] || p.y > d.yRange[1]);
 
 // ---------- binary (x-y, optional log) ----------
-function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe }) {
+function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe, width: W }) { // W: a free X-Y scatter may be drawn wider (#5706); a fixed diagram keeps its shape
   let [xmin, xmax] = diagram.xRange || [0, 1];
   let [ymin, ymax] = diagram.yRange || [0, 1];
   if (diagram.dynamicRange && projected.length) {
@@ -128,7 +128,7 @@ function BinaryPlot({ diagram, projected, colorBy, svgRef, altBoxes, describe })
 
   // #619 — on-plot points with their screen positions (the same filter the circles always had)
   // memoized: a hover re-renders only the ring + tooltip, not 6,000 circles (~49 ms per hover change before)
-  const pts = useMemo(() => projected.filter((p) => !(p.x < xmin || p.x > xmax || p.y < ymin || p.y > ymax)).map((p) => ({ cx: sx(p.x), cy: sy(p.y), p })), [projected, xmin, xmax, ymin, ymax, lx, ly]);
+  const pts = useMemo(() => Object.assign(projected.filter((p) => !(p.x < xmin || p.x > xmax || p.y < ymin || p.y > ymax)).map((p) => ({ cx: sx(p.x), cy: sy(p.y), p })), { width: W }), [projected, xmin, xmax, ymin, ymax, lx, ly, W]);
   // TASKS.csv #1681 — points beyond the axes are not drawn: say how many, and on which side, as the spider plot says what it hides
   const offAxis = useMemo(() => {
     const o = { above: 0, below: 0, left: 0, right: 0, n: 0 };
