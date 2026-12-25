@@ -363,12 +363,12 @@ export function checkableHoleLengths(collars, survey) {
   }
   return out;
 }
-export function importCheckSummary(rows, collars, survey, label = "rows", range = null, { density = false } = {}) { // density: #3682 — says that a value outside is left out of the density mean
+export function importCheckSummary(rows, collars, survey, label = "rows", range = null, { density = false, feetOnly = false } = {}) { // density: #3682 — says that a value outside is left out of the density mean; feetOnly: #5750 — a custom layer: only that its depths look like feet
   const collarIds = new Set((collars || []).map((c) => c.hole_id));
   const len = checkableHoleLengths(collars, survey); // #2167
   let noTo = 0, swapped = 0, negative = 0, pastEoh = 0, pastBySurvey = 0, outside = 0, lo = Infinity, hi = -Infinity;
   const orphans = new Set(), unchecked = new Set();
-  for (const r of rows || []) {
+  if (!feetOnly) for (const r of rows || []) {
     if (collarIds.size && !collarIds.has(r.hole_id) && !isMarkedQcRow(r)) orphans.add(r.hole_id); // #1211 — a standard kept under its own name belongs to no hole
     if (range && typeof r.value === "number" && Number.isFinite(r.value) && (r.value < range.min || r.value > range.max)) { outside++; lo = Math.min(lo, r.value); hi = Math.max(hi, r.value); } // #1508
     if (!Number.isFinite(r.from) || !Number.isFinite(r.to)) { if (!isMarkedQcRow(r)) noTo++; continue; } // #4182 — a QC insert has no depths and says so itself (QAQC kept it)
@@ -380,7 +380,9 @@ export function importCheckSummary(rows, collars, survey, label = "rows", range 
   }
   const parts = [];
   // TASKS.csv #3692 — most holes' deepest depth near 3.28 times their collar length: the word feet, not only a count past the end
-  const ftHint = pastEoh ? depthUnitHint((rows || []).map((r) => ({ hole_id: r.hole_id, depth: r.to })), (h) => len.get(h)?.length) : null;
+  // #5750 — against the collar's own length where it has one: a survey in feet that went in as metres makes the hole itself 3.28 times too long
+  const collarLen = new Map((collars || []).map((c) => [c.hole_id, c.length]));
+  const ftHint = depthUnitHint((rows || []).map((r) => ({ hole_id: r.hole_id, depth: r.to })), (h) => (collarLen.get(h) > 0 ? collarLen.get(h) : len.get(h)?.length));
   if (noTo) parts.push(tr("{noTo} with a blank or non-numeric from/to", { noTo }));
   if (swapped) parts.push(tr("{swapped} with from > to", { swapped }));
   if (negative) parts.push(tr("{negative} with a negative depth", { negative }));
@@ -397,7 +399,7 @@ export function importCheckSummary(rows, collars, survey, label = "rows", range 
   // TASKS.csv #1663 (review #1646, Kodiak) — with no collars at all every hole is an orphan, and nothing was said (6,239 assays and two logs
   // for 33 holes went in silently, drawn nowhere). Said once, as a count.
   let none = "";
-  if (!collarIds.size) {
+  if (!collarIds.size && !feetOnly) {
     const ids = new Set();
     for (const r of rows || []) if (r.hole_id && !isMarkedQcRow(r)) ids.add(r.hole_id);
     if (ids.size) none = tr("Import the collars to draw these {label} for {n} hole(s) ({ex}{v}): they are kept until then.", { label, n: ids.size, ex: [...ids].slice(0, 3).join(", "), v: ids.size > 3 ? ", …" : "" });
@@ -514,6 +516,19 @@ function validatePointLayer(rows, layerLabel, collarIds, holeLengths) {
     }
   });
   orphans.forEach((n, id) => pushIssue(issues, "error", layerLabel, id, n === 1 ? tr("Point references hole \"{hole_id}\", which has no matching collar.{v}", { hole_id: id, v: didYouMean(collarIds, id) }) : tr("{n} points reference hole \"{hole_id}\", which has no matching collar.{v}", { n, hole_id: id, v: didYouMean(collarIds, id) })));
+  return issues;
+}
+
+// TASKS.csv #5750 — the readings of a depth log (a custom layer with one Depth, or bins) past the end of their hole: one line a hole, a log has thousands
+function readingsPastEnd(rows, category, holeLengths) {
+  const past = new Map(), issues = [];
+  for (const r of rows) {
+    const d = r.depth ?? r.from, end = holeLengths.get(r.hole_id);
+    if (!(d > end + 0.5)) continue;
+    const p = past.get(r.hole_id);
+    if (p) { p.n++; if (d < p.first) p.first = d; } else past.set(r.hole_id, { n: 1, first: d });
+  }
+  past.forEach((p, id) => pushIssue(issues, "warning", category, id, tr("Readings past hole end: {n} (first {depth} m)", { n: p.n, depth: p.first.toFixed(1) })));
   return issues;
 }
 
@@ -829,8 +844,10 @@ export function* runDataQCSteps({ project, collars, survey, layers, boundaries, 
   { const shown = new Set(customIntervalLayers(customLayers));
     for (const l of customLayers || []) {
       if (shown.has(l) || !Array.isArray(l?.rows) || !l.rows.length || l.rows[0]?.modelled || !collarIds.size) continue;
+      const category = tr("Custom layer: {name}", { name: l.name });
       const nc = surveyIdsWithoutCollar(holeRows(l.rows, "hole_id"), collars, "hole_id");
-      if (nc) parts.push([{ severity: "warning", category: tr("Custom layer: {name}", { name: l.name }), holeId: null, message: noCollarText(nc, Infinity).replace(nc.ids.join(", "), () => qcList(nc.ids)), ...(nc.ids.length > 20 ? { all: noCollarText(nc, Infinity) } : {}) }]); /* every id in the CSV: #5205, #5567 */
+      if (nc) parts.push([{ severity: "warning", category, holeId: null, message: noCollarText(nc, Infinity).replace(nc.ids.join(", "), () => qcList(nc.ids)), ...(nc.ids.length > 20 ? { all: noCollarText(nc, Infinity) } : {}) }]); /* every id in the CSV: #5205, #5567 */
+      parts.push(readingsPastEnd(l.rows, category, holeLengths)); yield; // #5750
     } }
   yield step(3);
   parts.push(yield* validateAssaysSteps(assays || [], collarIds, holeLengths)); yield step(4);

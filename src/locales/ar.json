@@ -16967,6 +16967,7 @@
   "RC chips": "شظايا RC",
   "Label (optional)": "تسمية (اختياري)",
   "Past hole end: {n}": "بعد نهاية الثقب: {n}",
+  "Readings past hole end: {n} (first {depth} m)": "قراءات بعد نهاية الثقب: {n} (أولها عند {depth} م)",
   "No photos found": "لم يتم العثور على صور",
   "Depths": "الأعماق",
   "From the names": "من الأسماء",

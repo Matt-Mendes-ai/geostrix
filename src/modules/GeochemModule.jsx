@@ -1940,6 +1940,7 @@ export default function GeochemModule() {
         <AssayImportModal
           modal={assayModal}
           existingUnits={assayUnits}
+          collars={collars}
           onChange={setAssayModal}
           onCancel={() => setAssayModal(null)}
           onCommit={() => commitAssayImport(assayModal)}

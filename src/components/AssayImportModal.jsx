@@ -21,13 +21,14 @@ import { assayTextColumns, assayUsedColumns, chosenExtraColumns, emptyColumn } f
 import { otherNumericColumns, customAssayEntry, nameAndUnit } from "../lib/assayOtherColumns.js"; // TASKS.csv #3923
 import { modalShown } from "../lib/shownName.js"; // TASKS.csv #4162
 import { needsUnit, unitsNeeded, repointed, ounceOptions } from "../lib/assayCells.js"; // TASKS.csv #4673
-import { unitHint } from "./AssayImportUnitHint.js";
+import { unitHint, depthHintText } from "./AssayImportUnitHint.js";
+import { depthUnitOf } from "../lib/depthUnitHint.js"; // TASKS.csv #5750
 import QcLabelAsk from "./QcLabelAsk.jsx";
 import { qcFields, unknownSampleTypes } from "../lib/assayQcColumns.js";
 
 const Z_IMPORT = 62; // TASKS.csv #3688 / #4073 — as the column matching's: above the other dialogs (60), below the CRS question (64)
 
-export default function AssayImportModal({ modal, onChange, onCancel, onCommit, onQcLinks = null, existingUnits = {} }) { // onQcLinks: TASKS.csv #3409
+export default function AssayImportModal({ modal, onChange, onCancel, onCommit, onQcLinks = null, existingUnits = {}, collars = [] }) { // onQcLinks: TASKS.csv #3409
   // TASKS.csv #2037 — the columns an interval import cannot do without (a long file also needs its analyte and value columns)
   const unmapped = [["hole_id", tr("Hole ID")], ["from", tr("From")], ["to", tr("To")], ...(modal.format === "long" ? [["analyte", tr("Analyte")], ["value", tr("Value")]] : [])].filter(([k]) => !modal.mapping?.[k]).map(([, label]) => label);
   const [at, setAt] = useState(0); // TASKS.csv #4073 — the step on screen
@@ -141,6 +142,8 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
   const needUnit = unitsNeeded(modal.elements); // #4673
   // TASKS.csv #5400 — feet or metres for From / To: the person's choice, else what the headers say; a feet CRS with a silent header is asked
   const units = assayUnitPlan(modal, inFeet()), unitsSaid = unitLine(units, modal.units);
+  const depthHint = useMemo(() => depthUnitOf("assay", modal.mapping, modal.allRows, collars), [modal.mapping, modal.allRows, collars]); // #5750
+  const hintShows = depthHint && units.mode === (depthHint.kind === "feet" ? "m" : "ft");
   const unitsOffered = unitChoices(assayUnitPlan({ ...modal, units: undefined }, inFeet()).mode === "headers");
   const busyOrWaiting = !!modal.busy || !scan || checkedCount === 0 || unmapped.length > 0; // !scan: #2164; 0 elements: #2183; unmapped: #2037
   const importLabel = modal.busy ? tr("Importing…") : !scan && (modal.allRows || []).length > 0 ? tr("Checking the values… {pct}%", { pct: Math.round(scanPct * 100) }) /* TASKS.csv #3072 — why it waits, on the button */ : tr(checkedCount === 1 ? "Import {checkedCount} element" : "Import {checkedCount} elements", { checkedCount }); // busy: #583
@@ -204,6 +207,7 @@ export default function AssayImportModal({ modal, onChange, onCancel, onCommit, 
             <div id="assay-units-label" style={{ width: 106 }}>{tr("Units")}</div>
             {unitsOffered.map(([v, name]) => <label key={v} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}><input type="radio" name="assay-units" checked={units.mode === v} onChange={() => onChange({ ...modal, units: v })} />{name}</label>)}
           </div>
+          {hintShows && <div role="note" data-depth-hint="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "-2px 0 10px" }}>{depthHintText(depthHint)}</div>}
           {unitsSaid.line && <div role="note" data-units-line="" title={unitsSaid.tip} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", margin: "-2px 0 10px" }}>{unitsSaid.line}</div>}
           {holeEmpty && <div role="status" data-hole-empty style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, margin: "-2px 0 10px" }}>{tr("{col} is empty: only QC rows are kept.", { col: modal.mapping.hole_id })}</div>}
 
