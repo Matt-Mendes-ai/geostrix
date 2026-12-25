@@ -48,7 +48,7 @@ test("#3616 the store: a view change newer than the step (past 2 s) makes the fi
 });
 
 test("#3616 each import commit closes the burst under way first: the edit before it is its own step, one import is one step", () => {
-  assert.match(read("../src/modules/viewer/importPipelineImpl.js"), /const commitImportOnce = async \(\) => \{\n    undoCheckpoint\?\.\(\);/);
+  assert.match(read("../src/modules/viewer/importPipelineImpl.js"), /const commitImportOnce = async \(importModal\) => \{\n    undoCheckpoint\?\.\(\);/);
   assert.match(read("../src/modules/viewer/useImportPipeline.js"), /viewerUiState, undoCheckpoint \} = useStore\(\)/);
   assert.match(read("../src/modules/viewer/useImportPipeline.js"), /setSampleLoading, undoCheckpoint \} \};/);
 });
