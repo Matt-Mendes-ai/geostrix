@@ -1262,9 +1262,10 @@ export function makeImportPipeline(ctx, h) {
   const commitImportOnce = async () => {
     undoCheckpoint?.(); // TASKS.csv #3616 — the edit before this import is its own undo step, and each file of a drop is one (survey + density went in one Undo)
     const gone = startBatch(), queued = importActiveRef.current; // #5436 — the CRS picker, among others, is taken down when another project is shown
+    const several = queued && importQueueTotalRef.current > 1; // #5731 — the queue says it for several files (with its counts), never for one: that one is said here
     await askCrsForCollars(importModal); // #615
     await loadPerMineral(importModal.target); // #3205
-    if (gone(queued)) return; // a queue says it itself, with its counts
+    if (gone(several)) return;
     if (!tableBuild && (importModal.logTable || (importModal.allRows?.length || 0) >= LOG_TABLE_MIN)) tableBuild = (await import("../../lib/rowTableBuild.js")).tableFromRows; // #3140 step 2
     // TASKS.csv #412 — feet and local mine grid are applied to the raw rows before the normal import.
     let modalData = importModal;
@@ -1282,9 +1283,9 @@ export function makeImportPipeline(ctx, h) {
       }
     }
     modalData = await prepared(modalData);
-    if (!modalData || gone(queued)) return;
+    if (!modalData || gone(several)) return;
     const done = await commitImportData(modalData); // awaited: the collar diff may ask first (an in-app dialog, #3957)
-    if (done === null) { importQueueRef.current.gone?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
+    if (done === null) { (several ? importQueueRef.current.gone : gone)?.(); dropQueue(); return; } // #5435 taken down: neither this file nor the ones waiting go into the project now shown
     // TASKS.csv #5278 — the file's other column (a Lithology table's Formation, a Formation table's Lithology) as that layer too, unless the dialog's box was cleared
     const comp = done === false || modalData.noCompanion ? null : companionLayer(modalData.target, modalData.headers, modalData.allRows, modalData.mapping);
     if (comp) { await commitImportData({ ...modalData, target: comp.target, mapping: { ...modalData.mapping, value: comp.column }, customFields: [], unseen: true, companion: true }); setNotices((p) => [...p, `${modalData.fileName}: ${tr("its \"{col}\" column also filled {layer}", { col: comp.column, layer: tr(LAYER_META[comp.target]?.label || comp.target) })}.`]); }
