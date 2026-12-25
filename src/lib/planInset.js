@@ -95,18 +95,20 @@ function cropped(trial, rect, z, mapW, mapH, holes, redo) {
 
 // one trial inset: the window drawn z times larger in rect, its holes named (the ones still without a name first). Collars only: the holes'
 // lines are worked out for the one that is kept (localHoles)
-function trialInset(rect, win, z, scale, holes, toLabel, missed, fontPx, r, lines) {
+function trialInset(rect, win, z, scale, holes, toLabel, missed, fontPx, r, lines, room) {
   const at = new Map();
   for (const hole of holes) {
     const x = (hole.ax - win.x) * z, y = (hole.ay - win.y) * z + INSET_HEAD;
     if (x >= 0 && x <= rect.w && y >= INSET_HEAD && y <= rect.h) at.set(hole.id, { x, y });
   }
-  const points = toLabel.filter((p) => at.has(p.hole)).map((p) => ({ id: p.id, hole: p.hole, ...at.get(p.hole) })).sort((a, b) => missed.has(b.id) - missed.has(a.id));
+  const points = toLabel.filter((p) => at.has(p.hole)).map((p) => ({ id: p.id, hole: p.hole, ...at.get(p.hole), dx: (p.dx || 0) * z, dy: (p.dy || 0) * z })).sort((a, b) => missed.has(b.id) - missed.has(a.id));
+  // #5732 — the traces through the window, in the inset's px: its names keep off them too
+  const through = room.traces.filter((t) => t.x0 <= win.x + win.w && t.x1 >= win.x && t.y0 <= win.y + win.h && t.y1 >= win.y).map((t) => t.line.map(([x, y]) => [(x - win.x) * z, (y - win.y) * z + INSET_HEAD]));
   const collars = [...at.values()].map(({ x, y }) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }));
-  const sections = insetSectionLines(lines, ([x, y]) => [(x - win.x) * z, (y - win.y) * z + INSET_HEAD], [0, INSET_HEAD, rect.w, rect.h], collars); // #5705
+  const sections = insetSectionLines(lines, ([x, y]) => [(x - win.x) * z, (y - win.y) * z + INSET_HEAD], [0, INSET_HEAD, rect.w, rect.h], collars, through); // #5705
   const avoid = [{ x0: 0, y0: 0, x1: 96, y1: INSET_HEAD }, ...collars, ...sections.flatMap((s) => s.letters.map(letterBox))];
   const holeOf = new Map(points.map((p) => [p.id, p.hole]));
-  const labels = placeLabels(points, { fontPx, w: rect.w, h: rect.h, avoid, leaders: true, widthOf: nameWidth, space: NAME_SPACE }).placed.map((l) => ({ ...l, hole: holeOf.get(l.id) }));
+  const labels = placeLabels(points, { fontPx, w: rect.w, h: rect.h, avoid, leaders: true, widthOf: nameWidth, space: NAME_SPACE, lines: through, lineRoom: room.lineRoom, maxLeader: room.maxLeader }).placed.map((l) => ({ ...l, hole: holeOf.get(l.id) }));
   return { rect, win, z, scale, fontPx, labels, sections, named: labels.filter((l) => missed.has(l.id)).length };
 }
 // the holes a trial inset shows, in its own px
@@ -120,15 +122,29 @@ function localHoles({ rect, win, z }, holes) {
   }
   return out;
 }
+// a trace with the box it lies in, so a window takes only those that cross it
+const boxed = (line) => {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of line) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return { line, x0, x1, y0, y1 };
+};
+// how much of the window `win` an earlier inset already shows, or covers with itself (px²)
+const shared = (win, first) => {
+  const meet = (a, b) => ({ x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) }), area = (r) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+  const rect = (r) => ({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }), w = rect(win), a = rect(first.win);
+  return area(meet(w, a)) + area(meet(w, first.box)) - area(meet(meet(w, a), first.box));
+};
 // the box of the number on an outline, when there are two insets
 const markBox = (win, fontPx) => ({ x0: win.x, y0: win.y - fontPx - 6, x1: win.x + fontPx + 8, y1: win.y });
 
 // Up to two insets, each the one that names the most of the holes still without a name. holes: drillPlanGeometry's (planned ones too); toLabel:
 // [{ id: the label's words, hole, x, y }]; labels: placeLabels' result on the map; place(boxes, points): the map's labels placed again clear of the
 // boxes; keepOut: what an inset must not cover besides holes. -> { insets, labels } (labels.missed: the names on neither the map nor an inset)
-export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, place, keepOut = [], lines = [] }) {
-  const insets = [];
+export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, place, keepOut = [], lines = [], traces = [], lineRoom = 0.8, maxLeader = 0 }) {
+  const insets = [], room = { traces: traces.map(boxed), lineRoom, maxLeader };
   let current = labels;
+  // #5732 — a second inset that would show more than a third of the first one again is left out
+  const again = (win) => insets.length > 0 && shared(win, insets[0]) > (win.w * win.h) / 3;
   while (insets.length < 2 && current.missed.length >= FEW) {
     let rect = freeRect(w, h, holes, [...keepOut, ...insets.map((i) => i.box)]);
     if (!rect) break;
@@ -139,14 +155,15 @@ export function planInsets({ holes, w, h, scale, fontPx, r, toLabel, labels, pla
     for (const s of [...INSET_SCALES].reverse()) {
       if (s > scale / 2) continue;
       const z = scale / s, win = bestWindow(want, rect.w / z, (rect.h - INSET_HEAD) / z, 8 / z);
-      if (!win || win.n < WORTH || (best && win.n < best.named)) continue;
-      const trial = trialInset(rect, win, z, s, holes, toLabel.filter((p) => !named.has(p.id)), missed, fontPx, r, lines);
+      if (!win || win.n < WORTH || (best && win.n < best.named) || again(win)) continue;
+      const trial = trialInset(rect, win, z, s, holes, toLabel.filter((p) => !named.has(p.id)), missed, fontPx, r, lines, room);
       if (!best || trial.named >= best.named) best = trial; // of equals the coarser: more round it
       else if (trial.named < best.named * 0.85) break;
     }
     if (!best || best.named < WORTH) break;
     const free = toLabel.filter((p) => !named.has(p.id)), of = best;
-    best = cropped(best, rect, scale / best.scale, w, h, holes, (r2, win) => trialInset(r2, win, scale / of.scale, of.scale, holes, free, missed, fontPx, r, lines));
+    best = cropped(best, rect, scale / best.scale, w, h, holes, (r2, win) => trialInset(r2, win, scale / of.scale, of.scale, holes, free, missed, fontPx, r, lines, room));
+    if (again(best.win)) break;
     rect = best.rect;
     const box = { x0: rect.x, y0: rect.y, x1: rect.x + rect.w, y1: rect.y + rect.h }, all = [...insets, { ...best, box }];
     const out = new Set(all.flatMap((i) => i.labels.map((l) => l.id)));

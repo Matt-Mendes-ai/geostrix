@@ -4,7 +4,7 @@
 import React, { useMemo } from "react";
 import { drillPlanPlanned, planTraces, traceCaption } from "../lib/drillPlan.js"; // TASKS.csv #2259; planTraces / traceCaption: #3367
 import { drillPlanGeometry, placeLabels, drillPlanGrid, drillPlanColouring, colourByKind, emptiestCorner, labelBackdrop, drillPlanShapes, symbolPath, crossPath /* #3375 */, planPoints, wrapKeyText /* #3376 */, bestInterceptGT, bestInterceptRows, interceptLabel, traceBetween /* #3858 */, p90Cutoff, capPlanKey, hiddenEastings, bottomEastings /* #3412 */, applyKeyEdits /* #3415 */ } from "../lib/drillPlan.js"; // capPlanKey: #3026 // best intercept: #2685; // shapes: #2686; // labelBackdrop: #2738; // drillPlanGrid: #2301; colouring: #2473
-import { planResultPaths, planResultsChoice, nameWidth } from "../lib/drillPlan.js"; // TASKS.csv #5705
+import { planResultPaths, planResultsChoice, nameWidth, planLines } from "../lib/drillPlan.js"; // TASKS.csv #5705; planLines: #5732
 import { planInsets, INSET_HEAD, NAME_SPACE } from "../lib/planInset.js";
 import { planSectionLines, letterBox, SECTION_INK } from "../lib/planSections.js"; // TASKS.csv #5705
 import { resolvedSegments, gradeUnitLabel, computeBestIntercepts } from "../lib/geochem.js"; // TASKS.csv #2473; computeBestIntercepts: #2685
@@ -106,7 +106,7 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   // TASKS.csv #3026 — a key of 125 series ran 1,672 px down an 800 px frame: it lists the rows the frame holds and says how many it left out
   const colouring = { ...colouring0, key: capPlanKey(colouring0.key, { frameH: g.h, rowPx: fontPx + 4, keyLines: [colouring0.title, colouring0.note].filter(Boolean).length, extra: shapeKey.length, moreLabel: (n) => tr("+ {n} more, not listed", { n }) }) };
   const f = String(el.labelFilter || "").trim().toLowerCase();
-  const toLabel = el.labels === "none" ? [] : [...g.holes, ...planned].filter((hh) => hh.inside && (!f || hh.id.toLowerCase().includes(f))).map((hh) => ({ id: hh.planned ? tr("{name} (planned)", { name: hh.id }) : labelText(hh.id), hole: hh.id, x: hh.ax, y: hh.ay })); // planned: #2259
+  const toLabel = el.labels === "none" ? [] : [...g.holes, ...planned].filter((hh) => hh.inside && (!f || hh.id.toLowerCase().includes(f))).map((hh) => ({ id: hh.planned ? tr("{name} (planned)", { name: hh.id }) : labelText(hh.id), hole: hh.id, x: hh.ax, y: hh.ay, dx: hh.bx - hh.ax, dy: hh.by - hh.ay })); // planned: #2259; dx, dy: #5732
   // the key's box (top left), which no hole label may run under (#2473)
   const framed = el.framed === 2; // #5705 — the sheet's box holds the key and the notes: nothing of either over the map
   const keyRows = colouring.key.length + shapeKey.length + plannedKey.length; // #2686 — the shapes listed under the colours; #2259 — then the planned hole
@@ -135,16 +135,17 @@ export function drillPlanDrawing(el, collars, assays = null, assayElements = nul
   const r = (el.collarMm || 0.8) * MM_PX + 1;
   const collarBoxes = [...g.holes, ...planned].filter((hh) => hh.inside).map((hh) => ({ x0: hh.ax - r, y0: hh.ay - r, x1: hh.ax + r, y1: hh.ay + r }));
   // TASKS.csv #5705 — the project's section lines on a framed plan: their letters are placed first, clear of collars and grid numbers, and names keep off them
-  const sectionLines = framed ? planSectionLines(sections, el, [...collarBoxes, ...gridNumberBoxes(el, fontPx)]) : [], letterBoxes = sectionLines.flatMap((s) => s.letters.map(letterBox));
+  const drawnLines = planLines([...g.holes, ...planned]); // #5732
+  const sectionLines = framed ? planSectionLines(sections, el, [...collarBoxes, ...gridNumberBoxes(el, fontPx)], drawnLines) : [], letterBoxes = sectionLines.flatMap((s) => s.letters.map(letterBox));
   const labelAvoid = [...(keyBox ? [{ x0: keyBox.x, y0: keyBox.y, x1: keyBox.x + keyBox.w, y1: keyBox.y + keyBox.h }] : []), ...letterBoxes, ...collarBoxes];
-  const placeOpts = { fontPx, w: g.w, h: g.h, leaders: el.labels !== "room" /* #3858 — 'Only holes with room beside the collar' keeps the old rule */, ...(framed ? { widthOf: nameWidth, space: NAME_SPACE } /* #5705 — names never touch */ : null) };
+  const placeOpts = { fontPx, w: g.w, h: g.h, leaders: el.labels !== "room" /* #3858 — 'Only holes with room beside the collar' keeps the old rule */, ...(framed ? { widthOf: nameWidth, space: NAME_SPACE, maxLeader: 12 * MM_PX } /* #5705 — names never touch; #5732: a leader of 12 mm at most */ : null), lines: drawnLines, lineRoom: el.results ? 2.3 : 0.8 /* #5732 — no name over a trace or the results on it */ };
   let labels = placeLabels(toLabel, { ...placeOpts, avoid: labelAvoid });
   // TASKS.csv #5705 — drilling too crowded to name is drawn again, larger, in room the map has free (lib/planInset.js)
   let insets = [];
   if (framed && el.labels !== "none") {
     const ticks = drillPlanGrid(el), keepOut = ticks ? [{ x0: 0, y0: 0, x1: g.w, y1: fontPx + 10 }, { x0: 0, y0: 0, x1: GRID_INSET + ticks.ys.reduce((m, t) => Math.max(m, t.label.length), 0) * fontPx * 0.55 + 6, y1: g.h }] : [];
     keepOut.push(...letterBoxes); // an inset covers no letter
-    ({ insets, labels } = planInsets({ holes: [...g.holes, ...planned], w: g.w, h: g.h, scale: el.scale, fontPx, r: Math.max(r, 1.35 * MM + 1) /* an inset's collars are drawn full size */, toLabel, labels, keepOut, lines: sectionLines, place: (boxes, points) => placeLabels(points, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) }));
+    ({ insets, labels } = planInsets({ holes: [...g.holes, ...planned], w: g.w, h: g.h, scale: el.scale, fontPx, r: Math.max(r, 1.35 * MM + 1) /* an inset's collars are drawn full size */, toLabel, labels, keepOut, lines: sectionLines, traces: drawnLines, lineRoom: placeOpts.lineRoom, maxLeader: placeOpts.maxLeader, place: (boxes, points) => placeLabels(points, { ...placeOpts, avoid: [...labelAvoid, ...boxes] }) }));
   }
   // TASKS.csv #3367 — the sheet says how the traces were drawn: along the surveys, straight, or both
   const caption = traceCaption({ surveyed: g.holes.filter((hh) => hh.bent).length, one: g.holes.filter((hh) => hh.surveyed && !hh.bent).length /* #4299 */, straight: g.holes.filter((hh) => !hh.surveyed).length, planned: planned.length, plannedDeviated: planned.filter((hh) => hh.deviated).length /* #3602 */, method });

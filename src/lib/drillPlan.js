@@ -262,7 +262,7 @@ export const nameWidth = (text, fontPx) => { let em = 0; for (const c of String(
 // directions, nearest first) with a leader line back to the collar, after every hole that fits beside its own collar has its label (so a leader never
 // takes a close spot). A pad of three holes round one dot got three ids with nothing tying an id to a trace; a fan of 33 at the fitted scale lost six.
 // -> { placed: [{ id, x, y, anchor, leader? }], skipped, missed: [ids] }
-export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], leaders = false, widthOf = null, space = 0 } = {}) {
+export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], leaders = false, widthOf = null, space = 0, lines = null, lineRoom = 0.8, maxLeader = 0 } = {}) {
   const placed = [], CELL = 48, grid = new Map();
   // the taken boxes by 48 px cell, the cell's key a number (#5705: a string made for every try was most of the time on a crowded plan)
   const add = (b) => {
@@ -282,6 +282,31 @@ export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], lea
       }
     return false;
   };
+  // TASKS.csv #5732 — the traces, a segment at a time in the same cells: a name has a white box behind it, and one over a trace hid the hole and
+  // its results. white: that box, as the element draws it
+  const segs = new Map();
+  for (const line of lines || []) for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = line[i - 1], [bx, by] = line[i], x0 = Math.min(ax, bx) - lineRoom, x1 = Math.max(ax, bx) + lineRoom, y0 = Math.min(ay, by) - lineRoom, y1 = Math.max(ay, by) + lineRoom;
+    if (x1 < 0 || x0 > w || y1 < 0 || y0 > h || Math.abs(bx - ax) + Math.abs(by - ay) < 0.5) continue;
+    for (let cx = Math.floor(Math.max(0, x0) / CELL), n = Math.floor(Math.min(w, x1) / CELL); cx <= n; cx++)
+      for (let cy = Math.floor(Math.max(0, y0) / CELL), m = Math.floor(Math.min(h, y1) / CELL); cy <= m; cy++) { let a = segs.get(cx * 65536 + cy); if (!a) segs.set(cx * 65536 + cy, (a = [])); a.push(line[i - 1], line[i]); }
+  }
+  const onLine = (b) => {
+    for (let cx = Math.floor(b.x0 / CELL), x1 = Math.floor(b.x1 / CELL); cx <= x1; cx++)
+      for (let cy = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL); cy <= y1; cy++) {
+        const a = segs.get(cx * 65536 + cy);
+        if (a) for (let i = 0; i < a.length; i += 2) if (segmentOnBox(a[i], a[i + 1], b, lineRoom)) return true;
+      }
+    return false;
+  };
+  // may the name stand here? b: the room its words take; x, y, anchor: where it is written
+  const free = (b, x, y, anchor, tw) => {
+    if (!(b.x0 >= 0 && b.x1 <= w && b.y0 >= 0 && b.y1 <= h)) return false;
+    if (!lines) return !hit(b);
+    const left = anchor === "end" ? x - tw - 1 : anchor === "middle" ? x - tw / 2 - 1 : x - 1, white = { x0: left, x1: left + tw + 2, y0: y - fontPx + 1, y1: y + 2 };
+    // (its 1 px of padding is empty: a collar's margin may meet it)
+    return !hit({ x0: Math.min(b.x0, white.x0 + 1), x1: Math.max(b.x1, white.x1 - 1), y0: Math.min(b.y0, white.y0 + 1), y1: Math.max(b.y1, white.y1 - 1) }) && !onLine(white);
+  };
   for (const p of points) {
     const tw = wide(p.id), th = fontPx;
     const tries = [
@@ -290,21 +315,21 @@ export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], lea
       { anchor: "middle", x: p.x, y: p.y - gap - 1, b: { x0: p.x - tw / 2, x1: p.x + tw / 2, y0: p.y - gap - th, y1: p.y - gap } },
       { anchor: "middle", x: p.x, y: p.y + gap + th, b: { x0: p.x - tw / 2, x1: p.x + tw / 2, y0: p.y + gap, y1: p.y + gap + th } },
     ];
-    const ok = tries.find((t) => t.b.x0 >= 0 && t.b.x1 <= w && t.b.y0 >= 0 && t.b.y1 <= h && !hit(t.b));
+    const ok = (lines ? awayFirst(tries, p.dx, p.dy) : tries).find((t) => free(t.b, t.x, t.y, t.anchor, tw));
     if (ok) { keep(ok.b); placed.push({ id: p.id, x: ok.x, y: ok.y, anchor: ok.anchor }); } else waiting.push(p);
   }
-  const missed = [];
+  const missed = [], steps = maxLeader ? [...LEADER_STEPS.filter((k) => k * fontPx < maxLeader), maxLeader / fontPx] : LEADER_STEPS; // #5732: a capped leader
   for (const p of waiting) {
     const tw = wide(p.id), th = fontPx;
     let got = null;
     if (leaders) {
-      for (const k of LEADER_STEPS) {
-        for (const [ux, uy] of LEADER_DIRS) {
+      for (const k of steps) {
+        for (const [ux, uy] of lines ? MORE_DIRS : LEADER_DIRS) {
           const d = k * th, cx = p.x + ux * d, cy = p.y + uy * d; // the label's near end
           const anchor = ux > 0.3 ? "start" : ux < -0.3 ? "end" : "middle";
           const x0 = anchor === "start" ? cx : anchor === "end" ? cx - tw : cx - tw / 2, y0 = cy - th / 2;
           const b = { x0: x0 - 1, x1: x0 + tw + 1, y0, y1: y0 + th };
-          if (b.x0 >= 0 && b.x1 <= w && b.y0 >= 0 && b.y1 <= h && !hit(b)) { got = { b, x: cx, y: cy + th * 0.35, anchor, leader: { x1: p.x, y1: p.y, x2: cx - ux * 1.5, y2: cy - uy * 1.5 } }; break; }
+          if (free(b, cx, cy + th * 0.35, anchor, tw)) { got = { b, x: cx, y: cy + th * 0.35, anchor, leader: { x1: p.x, y1: p.y, x2: cx - ux * 1.5, y2: cy - uy * 1.5 } }; break; }
         }
         if (got) break;
       }
@@ -314,7 +339,35 @@ export function placeLabels(points, { fontPx = 9, w, h, gap = 5, avoid = [], lea
   return { placed, skipped, missed };
 }
 const LEADER_STEPS = [2, 3.5, 5.5, 8];
+// does the segment a-b come within `room` px of the box?
+export function segmentOnBox([ax, ay], [bx, by], box, room = 0) {
+  const dx = bx - ax, dy = by - ay;
+  let t0 = 0, t1 = 1;
+  for (const [p, q] of [[-dx, ax - (box.x0 - room)], [dx, box.x1 + room - ax], [-dy, ay - (box.y0 - room)], [dy, box.y1 + room - ay]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r;
+    if (!(t0 < t1)) return false;
+  }
+  return true;
+}
+// #5732 — the side the hole does not run to first, then above / below (away from it first), then the side it runs to
+function awayFirst(tries, dx = 0, dy = 0) {
+  const [right, left, above, below] = tries, upright = dy > 0 ? [above, below] : [below, above];
+  if (Math.abs(dx) >= 3) return dx > 0 ? [left, ...upright, right] : [right, ...upright, left];
+  return Math.abs(dy) >= 3 ? [right, left, ...upright] : tries;
+}
+// the holes' traces as polylines in frame px, a vertex every 3 px or so
+export const planLines = (holes) => holes.map((h) => {
+  if (!h.path) return [[h.ax, h.ay], [h.bx, h.by]];
+  const out = [h.path[0]];
+  let [lx, ly] = h.path[0];
+  for (let i = 1; i < h.path.length; i++) { const [x, y] = h.path[i]; if (i === h.path.length - 1 || Math.abs(x - lx) > 3 || Math.abs(y - ly) > 3) { out.push(h.path[i]); lx = x; ly = y; } }
+  return out;
+});
 const LEADER_DIRS = [[1, 0], [-1, 0], [0, -1], [0, 1], [0.71, -0.71], [-0.71, -0.71], [0.71, 0.71], [-0.71, 0.71]];
+// #5732 — between the traces of a pad there is room the eight ways miss
+const MORE_DIRS = [...LEADER_DIRS, ...[[0.92, -0.38], [-0.92, -0.38], [0.92, 0.38], [-0.92, 0.38], [0.38, -0.92], [-0.38, -0.92], [0.38, 0.92], [-0.38, 0.92]]];
 
 // Everything the element draws, in frame px (north up, centre of the frame = el.centre). Holes wholly outside are left out.
 // traces (#3367): planTraces' Map; a hole in it carries `path` (frame px from the collar to the toe) and surveyed: true
