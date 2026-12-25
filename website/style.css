@@ -272,6 +272,11 @@ header.site .links-out a { font-size: 14px; }
 .step h3 { font-size: 24px; margin: 14px 0 6px; }
 .step p { margin: 0 0 12px; color: var(--muted); }
 .step-shot img { width: 100%; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 34px rgba(31, 42, 51, 0.12); }
+.step p.soon { font-size: 14px; }
+.figures { display: grid; grid-template-columns: 1fr 1.42fr; gap: 32px; align-items: start; margin-top: 28px; }
+.figures figure { margin: 0; }
+.figures img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 34px rgba(31, 42, 51, 0.12); background: #fff; }
+.figures figcaption { margin-top: 12px; font-size: 15px; color: var(--muted); }
 .more { display: flex; align-items: center; justify-content: space-between; gap: 32px; }
 .more p { margin: 0; color: var(--muted); max-width: 640px; }
 .btn.outline { flex: none; border: 1px solid var(--link); color: var(--link); background: #fff; }
@@ -302,7 +307,7 @@ header.site .links-out a { font-size: 14px; }
 h1.page { font-size: 38px; margin: 0 0 12px; }
 @media (max-width: 820px) {
   .hero-new { padding: 24px 0 44px; }
-  .hero-new .wrap, .step, .step.flip, .people { grid-template-columns: 1fr; }
+  .hero-new .wrap, .step, .step.flip, .people, .figures { grid-template-columns: 1fr; }
   .facts .wrap { grid-template-columns: 1fr 1fr; }
   .step, .step.flip { gap: 18px; }
   .step.flip .step-text { order: 0; }
