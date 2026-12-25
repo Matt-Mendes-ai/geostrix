@@ -16,6 +16,21 @@ export const errorNotice = (text, more = null) => (more ? { text, level: "error"
 export const asFailure = (n) => ({ ...n, level: "error" });
 export const infoNotice = (text) => ({ text, level: "info" });
 
+// TASKS.csv #5707 — what the box over the 3D view shows of a long message (the rest on Details): the run's own short line (`brief`), else the first sentence,
+// cut at a word when that is long too. null: show it all (it is short, or an error, which says what to do).
+export const BRIEF_MAX = 140;
+const SHORT_WORD = /(?:^|[\s("])(?:e\.g|i\.e|etc|vs|approx|ca|no|cf|p\. ?ej|ex|\p{Lu})$/u;
+export function noticeBrief(n) {
+  const text = String(noticeText(n));
+  if (text.length <= BRIEF_MAX || noticeLevel(n) === "error") return null;
+  if (n?.brief) return n.brief;
+  for (const m of text.matchAll(/[.!?؟]["”»)]?(?=\s)|(?=\n)/gu)) {
+    const end = m.index + m[0].length;
+    if (end > BRIEF_MAX) break;
+    if (end > 0 && !SHORT_WORD.test(text.slice(0, m.index))) return text.slice(0, end);
+  }
+  return `${text.slice(0, text.lastIndexOf(" ", BRIEF_MAX - 1)).replace(/[\s,;:—-]+$/u, "")}…`;
+}
 // TASKS.csv #5351 — which message the pop-up over the view shows, as `list` replaces `prev` (null: the view has just opened). Within one batch
 // (no click, key or drop since, and within BATCH_MS) an error wins over an info, whichever came last: '2 collars skipped' is not replaced by
 // 'Loaded 3 collars'. A later, separate success replaces it as before. `shown` is what is up now ({ level, at, actions }); null returns: keep it.

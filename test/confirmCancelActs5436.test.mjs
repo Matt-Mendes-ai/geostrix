@@ -76,7 +76,7 @@ const LISTED = [
   ["src/modules/viewer/modellingRuns.js", "const answer = await askChoice(", /answer !== "asis" && answer !== "holes"/],
   ["src/modules/viewer/modellingRuns.js", "if (!(await askConfirm(`${msg}", /throw stop/],
   ["src/lib/SaveRecoveredText.js", "No backup of {file}", /return saveAs\(\); return; \}/],
-  ["src/modules/ViewerModule.jsx", "const confirmRemoveSurface = (s) => confirmDestructive(", ["src/modules/viewer/ModellingSidebar.jsx", /if \(await confirmRemoveSurface\(s\)\) removeImplicitSurface/]],
+  ["src/modules/ViewerModule.jsx", "const confirmRemoveSurface = (s) => confirmDestructive(", ["src/modules/viewer/ModellingModelPart.jsx", /if \(await confirmRemoveSurface\(s\)\) removeImplicitSurface/]],
   // wrappers: the caller stops on a falsy answer
   ["src/components/DcipPanel.jsx", "return askChoice(", ["src/components/DcipPanel.jsx", /if \(!u\) return;[\s\S]*if \(!answer\) return;/]], // #5499, #5570
   ["src/components/ProbableGradePanel.jsx", "confirmWeak:", ["src/lib/drillPlanner/prepareCache.js", /!\(await confirmWeak\(hit\.value\.model\)\)\) return null/]],

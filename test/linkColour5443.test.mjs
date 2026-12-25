@@ -21,7 +21,7 @@ test("#5443 the text colours reach 4.5:1 on the surfaces they sit on", () => {
 const ICONS = {
   "components/InterpretPane.jsx": 1, "components/LayerInspector.jsx": 1, "components/SurfaceMappingPanel.jsx": 2, "components/TrendsPanel.jsx": 1,
   "modules/GeophysicsModule.jsx": 5, "modules/LayoutModule.jsx": 1, "modules/RasterModule.jsx": 2, "modules/ViewerModule.jsx": 9,
-  "modules/viewer/DumpRunList.jsx": 1, "modules/viewer/ImportedSurfaceRows.jsx": 1, "modules/viewer/ModellingSidebar.jsx": 1, "modules/viewer/OmfObjectRow.jsx": 1,
+  "modules/viewer/DumpRunList.jsx": 1, "modules/viewer/ImportedSurfaceRows.jsx": 1, "modules/viewer/ModellingModelPart.jsx": 1, "modules/viewer/OmfObjectRow.jsx": 1,
   "modules/viewer/RastersTerrainSection.jsx": 1, "modules/viewer/StopeRunRows.jsx": 1, "modules/viewer/TerrainCard.jsx": 1, "modules/viewer/ViewerParts.jsx": 3,
   "modules/viewer/ViewerPartsLate.jsx": 1,
 };

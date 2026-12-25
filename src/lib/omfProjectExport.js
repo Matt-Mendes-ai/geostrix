@@ -3,7 +3,7 @@
 // rules, the project's coordinates) turned into OMF's: a drillhole is two line sets, its path (one polyline per hole, with the depth at each vertex) and its intervals (a segment per logged
 // interval, carrying the assay elements, the density and the other numbers of that interval, NaN where the interval has no value); text columns (lithology codes) are not carried: OMF v1 holds
 // numbers, and the message says how many were left out. Pure but for the save.
-import { projectGeoh5Elements } from "./geoh5Export.js";
+import { projectGeoh5Elements } from "./geoh5Export.js"; import { inFeet } from "./metreUnits.js"; // TASKS.csv #5692
 import { needsText } from "./geoh5Write.js"; import { isIdentifierHeader } from "./idHeader.js"; // TASKS.csv #5682
 import { writeOMF } from "./omfWriter.js";
 import { collarAttrNames, collarAttrPairs } from "./collarAttrExport.js"; // TASKS.csv #3712
@@ -120,7 +120,7 @@ export function omfProjectDescription(project = {}, date = new Date().toISOStrin
 export async function exportProjectOmf(store) {
   const say = (detail) => { try { window.dispatchEvent(new CustomEvent(EXPORT_RESULT_EVENT, { detail })); } catch { /* no window */ } };
   const { elements, left } = omfElementsFromProject(store);
-  if (!elements.length) { say({ ok: false, name: "OMF", error: tr("Nothing in this project can go to an OMF yet: drillholes, points, lines, surfaces and block models do.") }); return { ok: false }; }
+  if (!elements.length) { say({ ok: false, name: "OMF", error: tr("Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.") }); return { ok: false }; }
   const project = store.project || {};
   const bytes = await writeOMF({ name: project.name || "GeoStrix project", description: omfProjectDescription(project), elements });
   const res = await saveFile({ quiet: true, suggestedName: `${safeFileName(project.name, "project")}.omf`, threeD: true, filters: [{ name: "Open Mining Format (OMF)", extensions: ["omf"] }], content: bytes });
@@ -129,7 +129,7 @@ export async function exportProjectOmf(store) {
     const crs = project.crsSet !== false && project.epsg ? `EPSG:${project.epsg}` : tr("not set");
     const count = (t) => elements.filter((e) => e.type === t).length;
     const holes = (elements.find((e) => e.name === "Collars")?.vertices.length || 0) / 3;
-    say({ ok: true, filePath: res.filePath || null, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("An OMF carries no coordinate system: these are the project's coordinates ({crs}).", { crs }), ...left].join(" ") });
+    say({ ok: true, filePath: res.filePath || null, message: [tr("Saved {file}: {h} drillhole(s), {l} line set(s), {p} point set(s), {s} surface(s), {b} block model(s).", { file, h: holes, l: count("lines"), p: count("points"), s: count("surface"), b: count("volume") }), tr("An OMF carries no coordinate system: these are the project's coordinates ({crs}).", { crs }), ...(inFeet(project) ? [tr("Elevations and depths: metres.")] : []), ...left].join(" ") });
   } else if (res?.error) say({ ok: false, error: res.error, name: "OMF" });
   return res;
 }

@@ -31,3 +31,18 @@ export function porphyry() {
   };
   return { data, contacts };
 }
+
+// four holes dipping east, 65 m apart, with a steep outline through the middle and one filling the right: the longer they are, the more the placer
+// has to search (the heaviest of the made-up figures)
+export function fourHoles(dipDeg = 65, lens = [300, 320, 310, 280]) {
+  const holes = [], points = [];
+  lens.forEach((len, i) => {
+    const hole_id = `MU-0${i + 1}`, x = 30 + 65 * i, dip = (dipDeg * Math.PI) / 180;
+    holes.push({ hole_id, trace: [0, 0.25, 0.5, 0.75, 1].map((f) => ({ x: x + f * len * Math.cos(dip), y: 0, z: 400 - f * len * Math.sin(dip), md: f * len })) });
+    const zones = [[40 + 6 * i, 6], [100 + 4 * i, 8], ...(i === 1 ? [[150, 4]] : [])];
+    for (let m = 0; m < len - 2; m += 2) points.push({ hole_id, assay: { sym: "Au", from: m, to: m + 2, value: zones.some(([a, w]) => m >= a && m < a + w) ? 5 + i / 10 : 0.05, u: "ppm" } });
+  });
+  const ring = (xy) => xy.map(([x, z]) => ({ x, y: 0, z }));
+  const contacts = [{ id: "d", unit: "DYKE", kind: "outline", points: ring([[140, 410], [180, 410], [235, 150], [195, 150]]) }, { id: "g", unit: "GRD", kind: "outline", points: ring([[235, 410], [350, 410], [350, 150], [255, 150]]) }];
+  return { data: { holes, points, section: { ax: 0, ay: 0, bx: 340, by: 0, azimuth: 90, lengthM: 340 }, bestRule: { sym: "Au", cutoff: 0.5 } }, contacts };
+}

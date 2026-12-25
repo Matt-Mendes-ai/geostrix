@@ -128,13 +128,13 @@ test("wired: the export builds drillholes first, the sentence counts them, the n
   const e = read("../src/lib/geoh5Export.js");
   assert.match(e, /\{ const dh = drillholeElements\(store\); elements\.push\(\.\.\.dh\.elements\); left\.push\(\.\.\.dh\.left\); \}/);
   assert.match(e, /Saved \{file\}: \{d\} drillhole\(s\), \{p\} point object\(s\)/);
-  assert.match(e, /Nothing in this project can go to a \.geoh5 yet: drillholes, point surveys/);
+  assert.match(e, /Nothing to write: a \.geoh5 holds drillholes, points/);
   assert.doesNotMatch(e, /Drillholes are not written yet|drillholes come later/);
   const w = read("../src/lib/geoh5Write.js");
   assert.match(w, /const G = \{ data: f\.get\("GEOSCIENCE\/Data"\)/);
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    for (const k of ["Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", "{n} collar(s) without x, y and z.", "Nothing in this project can go to a .geoh5 yet: drillholes, point surveys, surface samples, lines, surfaces and block models do."]) assert.ok(d[k], `${lang}: ${k.slice(0, 40)}`);
+    for (const k of ["Saved {file}: {d} drillhole(s), {p} point object(s), {c} curve(s), {s} surface(s), {b} block model(s).", "{n} collar(s) without x, y and z.", "Nothing to write: a .geoh5 holds drillholes, points, lines, surfaces and block models."]) assert.ok(d[k], `${lang}: ${k.slice(0, 40)}`);
   }
 });
 
@@ -144,6 +144,6 @@ test("the export writes through a worker (a project of 559 holes froze the windo
   assert.match(c, /if \(typeof Worker === "undefined"\) return writeGeoh5\(elements, opts\);/);
   assert.match(c, /w\.onerror = \(e\) => \{ e\.preventDefault\?\.\(\); done\(\); writeGeoh5\(elements, opts\)\.then\(resolve, reject\); \}/);
   assert.match(w, /self\.postMessage\(\{ id, res \}, \[res\.bytes\.buffer\]\);/);
-  assert.match(read("../src/lib/geoh5Export.js"), /await writeGeoh5Async\(elements\)/);
+  assert.match(read("../src/lib/geoh5Export.js"), /await writeGeoh5Async\(elements, geoh5Units\(/);
   assert.doesNotMatch(c, /^import .*h5wasm/m, "h5wasm stays on demand");
 });

@@ -30,7 +30,7 @@ test("#4084 crsDefs.js has no proj4; reproject.js has it and nothing eager impor
   assert.doesNotMatch(read("src/lib/crsDefs.js"), /from "proj4"|import\(.proj4/);
   assert.match(read("src/lib/reproject.js"), /import proj4 from "proj4";/);
   assert.match(read("src/lib/reproject.js"), /export \* from "\.\/crsDefs\.js";/);
-  for (const f of ["src/App.jsx", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx", "src/main.jsx", "src/lib/store.jsx"]) assert.doesNotMatch(read(f), /from "(\.\.?\/)+(lib\/)?reproject\.js"/, `${f} does not import reproject.js statically`);
+  for (const f of ["src/App.jsx", "src/modules/viewer/ModellingSidebar.jsx", "src/modules/viewer/ModellingToolPart.jsx", "src/modules/viewer/ModellingModelPart.jsx", "src/modules/ViewerModule.jsx", "src/main.jsx", "src/lib/store.jsx"]) assert.doesNotMatch(read(f), /from "(\.\.?\/)+(lib\/)?reproject\.js"/, `${f} does not import reproject.js statically`);
   assert.match(read("src/App.jsx"), /from "\.\/lib\/crsDefs\.js"/);
   assert.match(read("src/App.jsx"), /reprojectModule\(\)\?\.reprojectXY\(cursor\.x, cursor\.y, project\.epsg, 4326\)/, "the cursor readout asks the module if it is here");
   assert.match(read("src/App.jsx"), /useReprojectReady\(\);/, "the status bar re-renders when it arrives");

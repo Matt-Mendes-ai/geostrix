@@ -30,7 +30,7 @@ export default [
     warnings: [
       { says: "An OMF carries no coordinate system: these are the project's coordinates (the project's coordinate system).", do: "Set that coordinate system in the other program." },
       { says: "n text column(s) of the drillhole logs are not in the OMF (it holds numbers): the list.", do: "Export the CSV tables too and bring the codes from them." },
-      { says: "Nothing in this project can go to an OMF yet: drillholes, points, lines, surfaces and block models do.", do: "Import or build one of them first." },
+      { says: "Nothing to write: an OMF holds drillholes, points, lines, surfaces and block models.", do: "Import or build one of them first." },
     ],
     howto: {
       sample: "Macpass",

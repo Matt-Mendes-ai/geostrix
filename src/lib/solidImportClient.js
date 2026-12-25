@@ -1,3 +1,4 @@
+import { mapUnit, mapUnitMetres } from "./metreUnits.js";
 import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the interface language
 // TASKS.csv #414 — UI-thread side of solid import: parse the file in solidImport.worker.js so a large pit
 // shell / stope DXF (hundreds of MB, a million faces) never freezes the app. Kept apart from solidImport.js
@@ -31,6 +32,6 @@ export function parseSolidInWorker(file, onProgress) {
       if (!heard) fallback();
       else reject(new Error(e.message || tr("The solid import worker stopped unexpectedly.")));
     };
-    worker.postMessage({ file });
+    worker.postMessage({ file, unit: { to: mapUnit(), k: mapUnitMetres() } }); // TASKS.csv #5692 — no project is open in the worker
   });
 }

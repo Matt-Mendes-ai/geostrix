@@ -70,12 +70,12 @@ test("#5253 wiring: the stack run tags and hides, the notice has an Undo action,
   // startup does not pay for it: surfaceUndo (loaded with the 3D view) imports the helper only when a surface needs it
   assert.doesNotMatch(undo, /^import[^\n]*stackRerun/m);
   assert.match(undo, /if \(cur\.some\(\(s\) => s\?\.hiddenByRun\)\) import\("\.\.\/\.\.\/lib\/viewer\/stackRerun\.js"\)\.then\(\(m\) => m\.followUndo\(\{ cur, gone, back, setImplicitSurfaces, meshesRef: implicitMeshesRef \}\)\)/);
-  for (const f of ["src/modules/viewer/ModellingSidebar.jsx", "src/modules/ViewerModule.jsx", "src/modules/viewer/NoticeLine.jsx", "src/modules/viewer/useModelling.js"]) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /stackRerun/, f);
+  for (const f of ["src/modules/viewer/ModellingSidebar.jsx", "src/modules/viewer/ModellingToolPart.jsx", "src/modules/viewer/ModellingModelPart.jsx", "src/modules/ViewerModule.jsx", "src/modules/viewer/NoticeLine.jsx", "src/modules/viewer/useModelling.js"]) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /stackRerun/, f);
   const line = readFileSync(new URL("../src/modules/viewer/NoticeLine.jsx", import.meta.url), "utf8");
   assert.match(line, /<button type="button" className="gs-btn gs-btn--sm" onClick=\{action\.run\}>/, "a real button: in the tab order, Enter / Space");
   const vm = viewerWithSidebar();
   assert.match(vm, /action=\{n\?\.action\}/, "the Recent messages line");
-  assert.match(vm, /setToast\(\{ text: noticeText\(last\), level, key, action: last\?\.action, /, "the toast");
+  assert.match(vm, /setToast\(\{ text: noticeText\(last\), brief, level, key, action: last\?\.action, /, "the toast");
   assert.match(vm, /onFocus=\{holdToast\} onBlur=\{releaseToast\}/, "keyboard focus holds the toast as the pointer does");
   assert.match(vm, /toast\.action && <button type="button" className="gs-btn gs-btn--sm" onClick=\{\(\) => \{ toast\.action\.run\(\); setToast\(null\); \}\}/);
 });
