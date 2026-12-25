@@ -263,6 +263,8 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
   const geoBtn = (id) => ({ active: geoPane === id, onClick: () => setGeoPane(id) });
   // TASKS.csv #3400 — the method a Surveys button opened the point importer with ("mag" | "grav" | "rad" | "tem" | null: Other point data)
   const [methodHint, setMethodHint] = useKeptState(keptScope, "geophysics.methodHint", null);
+  const [addOpen, setAddOpen] = useState(false); // #5706: with that survey in, one "Add survey" opens the import choices
+  useEffect(() => setAddOpen(false), [methodHint, geoPane]);
   const methodBtn = (h) => ({ active: geoPane === "points" && methodHint === h, onClick: () => { setMethodHint(h); setGeoPane("points"); } });
   const [mtDrop, setMtDrop] = useState(null); // TASKS.csv #1989 — .edi files dropped on the tab, for the MT pane
   const [bhemDrop, setBhemDrop] = useState(null); // TASKS.csv #4064 — downhole EM files dropped on the tab, for the Borehole EM pane
@@ -2549,7 +2551,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
           style={{ display: "none" }}
           onChange={(e) => { const f = e.target.files[0]; pickNow.current = {}; importFile(f); e.target.value = ""; }}
         />
-        {geoPane === "points" && (<>
+        {geoPane === "points" && (() => { const methodLoaded = !!methodHint && (rasters || []).some((r) => r.surveyMethod === methodHint); return (<>
         {/* TASKS.csv #3400 — the pane opened by a method button says so, with that method's help page */}
         {methodHint === "mag" ? <TaskPaneHeader title="Magnetic survey (CSV / XYZ)" icon={RMagnet} tone="data" />
           : methodHint === "grav" ? <TaskPaneHeader title="Gravity survey (CSV / XYZ)" icon={RWeight} tone="data" />
@@ -2584,7 +2586,9 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
         })()}
           </> : null}
           steps={[
-            { key: "survey", label: tr("Survey"), question: tr("Which survey?"), body: (<>
+            { key: "survey", label: tr("Survey"), question: methodLoaded && !addOpen ? undefined : tr("Which survey?"), body: (<>
+        {methodLoaded && !addOpen ? <button className="gs-btn gs-btn--primary gs-btn--block" style={{ justifyContent: "center" }} data-add-survey="" onClick={() => setAddOpen(true)}>
+          <Upload size={14} />{" "}{tr("Add survey")}</button> : <>
         {/* TASKS.csv #120 — optional source EPSG, shared by the CSV and .xyz importers below. Left
             blank, x/y is assumed to already be in the project's EPSG (unchanged behavior). */}
         <SourceCrsField
@@ -2601,6 +2605,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             picker rather than a name-guessed single button — see importXYZFile/confirmImportXYZ. */}
         <button className="gs-btn gs-btn--block" style={{ marginTop: 6 }} onClick={() => xyzInput.current.click()}>
           <MapPin size={14} />{" "}{tr("Import survey .xyz (one or many)…")}</button>
+        </>}
         <input
           ref={xyzInput}
           type="file"
@@ -3053,7 +3058,7 @@ export default function GeophysicsModule({ embedded = false, forcePane = null, o
             points above (and the terrain below); results land in Voxel / block models.
             TASKS.csv #457 — moved up here, directly under the survey it works on: below Boundaries, as a
             collapsed grey caption, the user could not find it at all. */}
-        </>)}
+        </>); })()}
         {geoPane === "inversion" && (<>
         <TaskPaneHeader title="Mag / gravity inversion (SimPEG)" icon={RMagnet} tone="model" />
         <InversionPanel numInput={numInput} inPane resultSlot={resultSlot} />

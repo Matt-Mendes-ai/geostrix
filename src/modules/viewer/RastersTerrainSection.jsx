@@ -33,8 +33,10 @@ export default function RastersTerrainSection({ rasters, terrain, updateTerrain,
             {r.visible !== false ? <Eye size={14} /> : <EyeOff size={14} />}
           </div>
           <Image size={14} style={{ color: "var(--color-text-secondary)", flexShrink: 0 }} />
-          <MiddleName name={r.name} drop={sharedHeads(rasters.map((x) => x.name)).get(String(r.name ?? "")) || ""} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }} />{/* #2852; drop: #4278 */}
+          {bare ? <span dir="auto" style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere", fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{r.name}</span> /* #5706: a method panel has room for the whole name */
+            : <MiddleName name={r.name} drop={sharedHeads(rasters.map((x) => x.name)).get(String(r.name ?? "")) || ""} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)" }} />}{/* #2852; drop: #4278 */}
           </span>
+          {bare && r.provenance?.source && <span dir="auto" style={{ flexBasis: "100%", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", overflowWrap: "anywhere" }}>{r.provenance.source}</span>}
           <span data-raster-tools="" style={{ display: "flex", alignItems: "center", gap: 7, marginInlineStart: "auto" }}>
           {zoomToObject && <Maximize2 size={12} style={{ cursor: "pointer", color: "var(--color-text-secondary)", flexShrink: 0 }} {...iconAction(() => zoomToObject(rasterMeshesRef.current[r.id]), tr("Zoom to \"{name}\"", { name: r.name }))} />}{/* #2080 */}
           <input
