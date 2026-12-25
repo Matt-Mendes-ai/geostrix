@@ -14003,6 +14003,7 @@
   "The density is one assumed value, not measured.": "La densité est une seule valeur supposée, pas mesurée.",
   "Block densities {range}, mean {v}.": "Densités des blocs {range}, moyenne {v}.",
   "{n} without one left out.": "{n} sans densité, exclus.",
+  "{n} without one at the mean.": "{n} sans densité, à la moyenne.",
   "Your density, not the blocks'.": "Votre densité, pas celle des blocs.",
   "Every dip in {f} is positive, which GeoStrix reads as upward. Are these downward holes (flip the dips to negative)?": "Tous les pendages de {f} sont positifs, ce que GeoStrix lit comme montant. Sont-ce des sondages descendants (passez les pendages en négatif) ?",
   "No collar: a line through the target at this dip does not reach the terrain; the target may be above the ground.": "Pas de collet : une droite passant par la cible à ce pendage n'atteint pas la topographie ; la cible peut être au-dessus du terrain.",

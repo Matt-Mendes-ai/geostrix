@@ -1,0 +1,76 @@
+// TASKS.csv #5762, #5768 (Matt's decision, 2026-12-25) — one density rule in every tool that gives tonnes from a block model: the densities kept with the blocks, unless one is typed in
+// that tool. The same made-up model in every tool against the figure by hand: 4 x 4 x 2 blocks of 10 m, 32,000 m³; kept 3.0 gives 96,000 t, typed 2.5 gives 80,000 t
+import test from "node:test";
+import assert from "node:assert/strict";
+import { blockDensities, densityRule, weighedModel, densityFileText } from "../src/lib/blockDensity.js";
+import { blockDensityText } from "../src/components/BlockModelDensity.js";
+
+const X = 500000, Y = 5000000;
+const made = (rho, value = () => 2) => {
+  const cells = [];
+  for (let k = 0; k < 2; k++) for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const d = rho(i, j, k);
+    cells.push({ x: X + 5 + 10 * i, y: Y + 5 + 10 * j, z: 985 + 10 * k, dx: 10, dy: 10, dz: 10, value: value(i, j, k), ...(d ? { density: d } : {}) });
+  }
+  return { id: "m1", name: "Made-up", cells, params: { element: "Au", unit: "g/t" } };
+};
+const near = (a, b, what = "") => assert.ok(Math.abs(a - b) <= 1e-6 * Math.abs(b), `${what} ${a} and ${b}`);
+const sum = (cells, of) => cells.reduce((s, c) => s + 1000 * (of(c) ?? 0), 0);
+
+const bare = made(() => null), three = made(() => 3), two = made((i, j, k) => (k ? 2.6 : 4.1)), gap = made((i, j, k) => (k ? 2.6 : i + j ? 4.1 : null));
+
+test("the rule: typed, else the blocks', else none; a block without one is left out, or at the mean where the rock must be moved", () => {
+  assert.equal(densityRule(bare.cells, ""), null);
+  near(sum(bare.cells, densityRule(bare.cells, 2.5).of), 80000);
+  near(sum(three.cells, densityRule(three.cells, "").of), 96000);
+  near(sum(three.cells, densityRule(three.cells, "2.5").of), 80000);
+  for (const no of ["", null, undefined, 0, "0", -1, "x"]) near(sum(three.cells, densityRule(three.cells, no).of), 96000);
+  near(sum(two.cells, densityRule(two.cells, "").of), 107200);
+  const out = densityRule(gap.cells, ""), filled = densityRule(gap.cells, "", { fill: true });
+  near(sum(gap.cells, out.of), 103100);
+  assert.equal(out.from.none, 1);
+  near(filled.from.mean, 103100 / 31000);
+  near(sum(gap.cells, filled.of), 103100 + 103100 / 31);
+});
+
+test("the mean is by volume, a partial block by the part it holds", () => {
+  const cells = [{ dx: 10, dy: 10, dz: 10, density: 3 }, { dx: 10, dy: 10, dz: 10, density: 2, coverage: 0.5 }, { dx: 10, dy: 10, dz: 10 }];
+  const d = blockDensities(cells);
+  near(d.mean, 4000 / 1500); near(d.tonnes, 4000);
+  assert.deepEqual([d.min, d.max, d.none], [2, 3, 1]);
+  assert.equal(blockDensities([cells[2]]), null);
+  assert.equal(blockDensities(null), null);
+});
+
+test("the model a mining tool weighs: no density of its own left when one is typed, every block with one when not", () => {
+  const typed = weighedModel(three, "2.5"), own = weighedModel(gap, ""), none = weighedModel(bare, "");
+  assert.equal(typed.density, 2.5);
+  assert.ok(typed.model.cells.every((c) => !(c.density > 0)));
+  assert.deepEqual(typed.from, { typed: 2.5, over: true });
+  assert.equal(weighedModel(bare, "2.5").model, bare);
+  assert.deepEqual(weighedModel(bare, "2.5").from, { typed: 2.5 });
+  near(own.density, 103100 / 31000);
+  near(sum(own.model.cells, (c) => c.density), 103100 + 103100 / 31);
+  assert.equal(three.cells[0].density, 3); // the project's blocks are not changed
+  assert.deepEqual([none.density, none.from], [null, null]);
+});
+
+test("a waste density typed in the tool wins for the waste; the blocks' own stay for the ore", () => {
+  const w = weighedModel(three, "", { waste: "2.2" });
+  assert.ok(w.model.cells.every((c) => c.oreDensity === 3 && c.density === undefined));
+  assert.equal(w.from.waste, 2.2);
+});
+
+test("the source is said on the screen and in a file", () => {
+  assert.equal(blockDensityText(densityRule(two.cells, "").from), "Block densities 2.6–4.1, mean 3.35.");
+  assert.equal(blockDensityText(densityRule(gap.cells, "").from), "Block densities 2.6–4.1, mean 3.33. 1 without one left out.");
+  assert.equal(blockDensityText(weighedModel(gap, "").from), "Block densities 2.6–4.1, mean 3.33. 1 without one at the mean.");
+  assert.equal(blockDensityText(densityRule(two.cells, 2.5).from), "Your density, not the blocks'.");
+  assert.equal(blockDensityText(null), "");
+  assert.equal(densityFileText(densityRule(two.cells, "").from), "block densities 2.6 to 4.1, mean 3.35 t/m3, kept in the block model");
+  assert.equal(densityFileText(densityRule(gap.cells, "").from), "block densities 2.6 to 4.1, mean 3.33 t/m3, kept in the block model; 1 block(s) without one left out");
+  assert.equal(densityFileText(weighedModel(gap, "").from), "block densities 2.6 to 4.1, mean 3.33 t/m3, kept in the block model; 1 block(s) without one at the mean");
+  assert.equal(densityFileText(densityRule(two.cells, 2.5).from), "2.5 t/m3, entered by the user, not the blocks' own");
+  assert.equal(densityFileText(densityRule(bare.cells, 2.5).from), "2.5 t/m3, entered by the user");
+  assert.equal(densityFileText(weighedModel(three, "", { waste: 2.2 }).from), "block densities 3, mean 3 t/m3, kept in the block model; waste 2.2 t/m3, entered by the user");
+});

@@ -14003,6 +14003,7 @@
   "The density is one assumed value, not measured.": "الكثافة قيمة واحدة مفترضة لا مقيسة.",
   "Block densities {range}, mean {v}.": "كثافات الكتل {range}، المتوسط {v}.",
   "{n} without one left out.": "{n} بلا كثافة، مستبعدة.",
+  "{n} without one at the mean.": "{n} بلا كثافة، بالمتوسط.",
   "Your density, not the blocks'.": "كثافتك أنت، لا كثافة الكتل.",
   "Every dip in {f} is positive, which GeoStrix reads as upward. Are these downward holes (flip the dips to negative)?": "كل الميول في {f} موجبة، ويقرؤها GeoStrix على أنها صاعدة. هل هي ثقوب نازلة (اقلب الميول إلى سالبة)؟",
   "No collar: a line through the target at this dip does not reach the terrain; the target may be above the ground.": "لا فوهة: خط يمر بالهدف بهذا الميل لا يصل إلى التضاريس؛ قد يكون الهدف فوق سطح الأرض.",
