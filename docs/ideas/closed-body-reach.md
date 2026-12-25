@@ -337,6 +337,82 @@ the samples (0.6 on `wa_wallaby`), 1.4 to 2.8 on the three line patterns.
 - Vertical holes on the patterns. No geology trend.
 - B50 and B3, the denser cluster and the small bodies were added after a first look at B, as said above.
 
+## Fourth round: the search over the triangles too (written 2026-12-24, before its run)
+
+An outside review measured closed bodies in the app on made-up drilling and found the same fault. On 160 x 40 lines the body is in three walls
+with the limit on and off, so the search is too short as well: point a) below, tried here as a second column.
+
+- **The longer search.** At the level of the unit the holes are joined in triangles. Those with a corner logged inside give a spacing, the root
+  of twice the triangle, and the middle one by area is taken (on a regular pattern this is the root of one hole's cell). The search is 1.2
+  times that, never less than today's. Cells and the 0.75 S of the limit stay as they are.
+- **The columns.** Today's limit, B, B50 and B3, each with today's search and with the longer one (marked +).
+- **The bodies.** The same 172 on the samples' layouts and the same on the patterns, with the same seeds, and the review's six cases
+  (`--between review`): boxes of known volume in vertical holes, and a vertical dyke 10 m thick drilled at 60 degrees on 50 m sections.
+- **First, does the script give what the app gave?** Its "today" and "search alone" must be within 2 % of the review's readings with the
+  limit on and off. If not, the difference is found before anything else is read.
+- **Marks.** Those of the second round, on the samples' layouts and on the patterns, plus one: the review's even grid not more than 9 %
+  over the truth, where today's is.
+
+**Run so far (2026-12-25): the review's cases only.** The rest waits, since the spacing of the search is to be studied together with clusters. The
+script gives the app's own volumes: every reading is matched to within 4 m³, so what it says of the app holds. Halo route, share of the truth and
+pieces; the unit-body route is within 0.03 of it.
+
+| Case | true, m³ | today | limit off | B | B + longer search | B3 + longer search |
+|---|---|---|---|---|---|---|
+| even grid 50 x 50 | 1,800,000 | 1.09, 1 | 1.40, 1 | 1.09, 1 | 1.09, 1 | 1.09, 1 |
+| lines 60 x 50 | 1,080,000 | 0.93, 1 | 0.93, 1 | 0.93, 1 | 0.94, 1 | 0.94, 1 |
+| lines 100 x 50 | 1,800,000 | 0.63, 3 | 0.93, 1 | 0.92, 1 | 0.94, 1 | 0.79, 1 |
+| lines 160 x 40 | 2,304,000 | 0.32, 3 | 0.56, 3 | 0.56, 3 | 0.95, 1 | 0.60, 1 |
+| 16 holes 10 m apart beside 100 m drilling | 2,400,000 | 0.02, 4 | 0.07, 4 | 0.05, 4 | 0.58, 1 | 0.26, 1 |
+| vertical dyke, 50 m sections | 250,000 | 0.92, 10 | 1.87, 2 | 0.96, 6 | 0.96, 6 | 0.92, 10 |
+
+The longer search does what no limit can on the 160 x 40 lines, and the even grid is unchanged. It is **not** shown to be safe: these are six regular
+cases, B already failed on real layouts with the shorter search, and the longer one has not been run there. The dyke stays one disc per hole or
+two under every column: it belongs in Veins / dykes.
+
+## Telling the user instead (written 2026-12-24, before its run)
+
+Main's decision on the results above: the limit stays, and B3 is not worth a change of volumes. What remains is option 3 below, a message
+where the limit cuts ground between holes that are all inside the unit. Only measured, nothing built (`--told real`, `--told patterns`):
+
+- on each body, the nodes the search drew, today's limit cut and B3 would keep, as a share of the body that is left;
+- how many bodies would show the message at one node, 1, 5, 10 and 20 % of the body;
+- what the volume does there with the limit off, and whether that is nearer the truth. A message that sends the user to a worse body is
+  no better than none.
+
+The message is worth having if some share shows it on less than a quarter of the bodies on the samples' layouts, on most of the bodies in
+pieces on the lines, and more than half of the told bodies are nearer the truth with the limit off.
+
+### Results (run 2026-12-25)
+
+**It passes, at 5 % of the body.** Halo route; the unit-body route differs by at most two bodies.
+
+| The cut ground is at least | samples' layouts (172) | made-up patterns (174) | volume with the limit off, over on (patterns) | nearer the truth with it off (patterns) |
+|---|---|---|---|---|
+| one node | 14 (8 %) | 69 (40 %) | 1.62 | 100 % |
+| 1 % of the body | 2 (1 %) | 67 (39 %) | 1.62 | 100 % |
+| **5 %** | **0** | **61 (35 %)** | **1.63** | **100 %** |
+| 10 % | 0 | 50 (29 %) | 1.67 | 100 % |
+| 20 % | 0 | 20 (11 %) | 1.70 | 100 % |
+
+- **At one node it would mislead:** on the samples' layouts 14 bodies show it, their volume grows 1.42 times with the limit off, and only 29 %
+  of them come nearer the truth. The share is what makes it honest.
+- **Where it shows at 5 %:** 12 of 18 bodies on 100 x 50 lines, 16 of 18 on 160 x 40, 14 of 18 on 200 x 25 fences, 2 of 6 dipping slabs on lines, 16
+  of 18 on the dense cluster, and one of 54 small bodies on lines. Never on an even grid, a single row or the first cluster. Of the review's six
+  cases it shows on 100 x 50, 160 x 40 and the 16 holes.
+- **Bodies in pieces:** it shows on 45 of the 85 on lines and fences, 44 of the 60 wide ones.
+- **The ground it speaks of is in the true body** (median share 1.00).
+
+What it cannot do:
+
+- **Turning the limit off helps but seldom mends.** The told bodies go from 0.31 to 0.49 of the truth, 5 % to 25 % of them right, and only 13 of
+  the 45 in pieces on lines become one: on 160 x 40 and 200 x 25 the search is too short as well. The message must not promise a whole body. The review's
+  160 x 40 case goes from 0.32 to 0.56 and stays in three.
+- **Zero on the samples is partly by design.** Bodies there are sized to the short hole spacing. A real unit running from line to line would show
+  it, as it should; how many do is not known.
+- The limit off also lets the body grow past the outer holes. On the told bodies that never outweighed the gain, but all of them are far too small
+  to begin with.
+
 ## The other cases, not built and not tested
 
 **a) The spacing the search uses.** On the 160 x 40 lines and the 200 x 25 fences the body is in slabs before any limit: the search is 1.2 S,
@@ -360,10 +436,10 @@ the plane of the geology trend, where one is set, would be the way; without a tr
 
 ## For Matt to decide
 
-1. **Keep today's limit (recommended).** On the real layouts it is the best of the four, and B and B50 would give nearly twice as many
+1. **Keep today's limit (recommended; accepted by Main 2026-12-24).** On the real layouts it is the best of the four, and B and B50 would give nearly twice as many
    oversized bodies.
 2. **B3 as well.** Harmless on every set here, but the gain on lines is small (0.67 to 0.71 at 100 x 50, 0.33 to 0.40 at 160 x 40).
 3. **On evenly drilled lines, say so instead.** "Limit reach" can already be turned off, and on lines that gives the same body as B. A line of
    advice where the limit cuts ground between holes that are all inside the unit (B3's nodes) would tell the user when to think of it.
-   How often it would fire on real layouts has not been measured.
+   Measured since (above): at 5 % of the body it shows on none of the 172 bodies on real layouts and on most of the bodies cut into walls on lines.
 4. **Study a) and b) together**, as one question: which spacing, per hole or per project, for the search and the limit.
