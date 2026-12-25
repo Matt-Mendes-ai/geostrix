@@ -37,8 +37,9 @@ export function blakeStationPoints(text) {
 // readFile(name) -> File; store: { addRaster, setLayers, updateGeophysSurvey, setEpsg }; project: the open project ({ epsg, crsSet }).
 // A project with no CRS chosen takes the sample's; one on another CRS gets the points and the picture reprojected, and is told.
 // -> notices
-export async function loadPointGrid(S, readFile, { addRaster, setLayers, updateGeophysSurvey, setEpsg }, project = null) {
+export async function loadPointGrid(S, readFile, { addRaster, setLayers, updateGeophysSurvey, setEpsg, setProjectDataCredit }, project = null) {
   const notes = [];
+  setProjectDataCredit?.(S.credit); // #5712
   const adopt = !project || project.crsSet === false || !project.epsg;
   const projectEpsg = adopt ? S.epsg : Number(project.epsg);
   if (adopt) { setEpsg?.(S.epsg); notes.push(notice("Project CRS set to {crs} (EPSG:{epsg}), the sample project's coordinate system.", { crs: S.crsName, epsg: S.epsg })); }
@@ -66,6 +67,7 @@ export async function loadPointGrid(S, readFile, { addRaster, setLayers, updateG
 
 // the Blake River gravity sample (TASKS.csv #2829)
 export const BLAKE = {
+  credit: "Contains information licensed under the Open Government Licence – Canada (Geological Survey of Canada, Natural Resources Canada)",
   epsg: BLAKE_EPSG, crsName: BLAKE_CRS_NAME, stations: BLAKE_STATIONS, grid: BLAKE_GRID, gridName: BLAKE_GRID_NAME, surveyName: BLAKE_SURVEY, points: blakeStationPoints,
   survey: { method: "grav", units: "mGal", zMeaning: "elevation" }, raster: { surveyMethod: "grav", units: "mGal" }, source: "Geological Survey of Canada, compilation Blake River, QC — 100 m",
   msgs: {

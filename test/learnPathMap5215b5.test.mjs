@@ -44,7 +44,7 @@ test("the sample is Rouyn-Noranda with its credit word for word: SIGEOM CC BY, t
 test("the sample carries its credit with the project (like Macpass's, #3496), so the Layout page prints it", () => {
   assert.equal(REGIONAL_SAMPLES.qc_rouyn_noranda.credit, ROUYN_CREDIT);
   assert.ok(/S\.credit[^\n]*setProjectDataCredit|setProjectDataCredit[^\n]*S\.credit/.test(readSrc("src/lib/sampleRegional.js")), "loadRegionalSample keeps the sample's credit on the project");
-  assert.equal(REGIONAL_SAMPLES.fi_lapland.credit, undefined, "only this sample's credit is added here");
+  assert.ok(REGIONAL_SAMPLES.fi_lapland.credit.includes("Geological Survey of Finland"), "the Finnish sample names its own holder (#5712)");
 });
 test("found live: the sample opener hands loadRegionalSample the store's setProjectDataCredit (it passes a subset of the store, so the credit never reached the project)", () => {
   const s = readSrc("src/modules/viewer/sampleExtras.js"), i = s.indexOf("loadRegionalSample(which");
