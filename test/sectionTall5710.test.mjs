@@ -7,7 +7,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { wrapText } from "../src/lib/figureFurniture.js";
-import { readableTextFactor, sectionTextFactor, sectionTextRequest, sectionWidthForScale } from "../src/lib/layoutGeometry.js";
+import { FIT_SCALES, readableTextFactor, sectionTextFactor, sectionTextRequest, sectionWidthForScale } from "../src/lib/layoutGeometry.js";
+import { sectionSheet } from "../src/lib/layoutSheets.js";
 import { SECTION_FACTOR_MAX, SECTION_MIN_PLOT, SECTION_TEXT_FLOOR, SECTION_TEXT_MAX } from "../src/lib/sectionTextSize.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), src = (p) => path.join(here, "..", "src", p);
@@ -39,9 +40,9 @@ async function load(t) {
   });
   const mod = await import(pathToFileURL(out).href);
   const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
-  return (look, data, textScale) => {
+  return (look, data, textScale, printing = true) => {
     const geomRef = { current: null };
-    const props = { data, textScale, vExag: 1 /* a long flat section opens at its own VE otherwise */, printing: true, geomRef, svgRef: { current: null }, contacts: [], labels: {} };
+    const props = { data, textScale, vExag: 1 /* a long flat section opens at its own VE otherwise */, printing, geomRef, svgRef: { current: null }, contacts: [], labels: {} };
     const svg = renderToStaticMarkup(React.createElement(look === "report" ? mod.SectionReport : mod.SectionSVG, props));
     const [, , , w, h] = svg.match(/viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).map(Number);
     const g = geomRef.current;
@@ -68,6 +69,33 @@ test("large text never squeezes the plot: both looks, three shapes, text 1, 3 an
     const along = (b[0][0] - a[0][0]) / (0.6 * len), down = (a.at(-1)[1] - a[0][1]) / deep;
     assert.ok(Math.abs(along / f.hScale - 1) < 0.01, `${at}: ${along} px/m along, the bar says ${f.hScale}`);
     assert.ok(Math.abs((down - along) * deep) <= 0.2 + 0.002 * along * deep /* points are written to 0.1 */, `${at}: ${down} px/m down, ${along} along`);
+  }
+});
+
+// the bar a figure draws itself -> its length in figure units per metre it says
+function ownBar(svg, look) {
+  const m = look === "report"
+    ? svg.match(/<rect [^>]*width="([\d.]+)"[^>]*><\/rect>(?:<rect [^>]*><\/rect>){3}<text [^>]*>0<\/text><text [^>]*>([\d.,]+) m<\/text>/)
+    : svg.match(/<rect [^>]*width="([\d.]+)"[^>]*fill="#1a2028"[^>]*><\/rect><rect [^>]*><\/rect>[\s\S]{0,600}?>([\d.,]+) m<\/text>/);
+  assert.ok(m, `${look}: no scale bar found`);
+  return ((look === "report" ? 4 : 2) * Number(m[1])) / Number(m[2].replace(/,/g, ""));
+}
+
+test("a known distance agrees with the scale bar: in the window, in the Report figure and on the sheet", async (t) => {
+  const draw = await load(t);
+  for (const [name, shape] of Object.entries(SHAPES)) for (const look of ["working", "report"]) {
+    const at = `${name}, ${look}`, known = 0.6 * shape[0]; // the two holes are this far apart along the line
+    const screen = draw(look, sectionData(shape), 1, false), [sa, sb] = tracesOf(screen.svg, look);
+    const own = ownBar(screen.svg, look);
+    assert.ok(Math.abs(((sb[0][0] - sa[0][0]) / own) / known - 1) < 0.01, `${at}: the figure's bar reads ${((sb[0][0] - sa[0][0]) / own).toFixed(1)} m for ${known} m`);
+    // the Cross-section sheet: the picture as sent, placed by the sheet, with the bar the sheet ties to it
+    const f = draw(look, sectionData(shape), SECTION_TEXT_FLOOR), [a, b] = tracesOf(f.svg, look);
+    const source = { id: "p", type: "image", sectionTabId: "s", src: "data:,", label: "Section", naturalW: f.w, naturalH: f.h, aspect: f.w / f.h, plotW: f.plotW, worldWidthAtCaptureM: f.w / f.hScale, legendItems: [] };
+    const { elements } = sectionSheet({ source, presets: FIT_SCALES });
+    const pic = elements.find((e) => e.type === "image"), bar = elements.find((e) => e.type === "scale");
+    assert.equal(bar?.boundTo, pic.id, `${at}: no bar tied to the picture`);
+    const onPaper = ((b[0][0] - a[0][0]) * pic.w) / f.w; // page px between the two holes
+    assert.ok(Math.abs(onPaper / bar.pxPerMeter / known - 1) < 0.01, `${at}: the sheet's bar reads ${(onPaper / bar.pxPerMeter).toFixed(1)} m for ${known} m`);
   }
 });
 
@@ -106,6 +134,7 @@ test("wiring: the window sends its plot width and limits the print text; Layout 
   const w = read("components/SectionWindow.jsx"), l = read("modules/LayoutModule.jsx");
   assert.ok(w.includes("plotW: hScale > 0 && fig.span > 0 ? hScale * fig.span : null"));
   assert.ok(w.includes("Math.min(SECTION_TEXT_MAX, need)"));
+  assert.ok(w.includes("worldWidthAtCaptureM: hScale ? figW / hScale : null")); // what the sheet's bar is made from
   assert.equal(l.split("plotW: img.plotW").length - 1, 2);
   assert.ok(l.includes("textFactor: sectionTextRequest(pic)") && l.includes("textFactor: sectionTextRequest(sel)"));
   assert.ok(!l.includes("round < 3"));
