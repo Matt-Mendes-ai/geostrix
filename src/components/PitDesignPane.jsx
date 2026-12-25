@@ -16,6 +16,7 @@ import { confirmDestructive } from "../lib/confirmDestructive.js"; // #1498
 import { TaskPaneHeader } from "./Ribbon.jsx";
 import { useStore } from "../lib/store.jsx";
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — a design lands only in the project it was run for
+import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
 import { runPitDesignAsync } from "../lib/pitDesignClient.js";
 import { benchStringRows, benchStringFeatures, benchTableRows, predictDesignCell, benchHeightThatDraws, MAX_DESIGN_CELLS, designDepth /* #3316 */ } from "../lib/pitDesign.js";
 import { collarGround } from "../lib/collarGround.js"; // TASKS.csv #3316
@@ -123,6 +124,8 @@ export default function PitDesignPane({ surfaces = [], worldPositionsOf, onAdd, 
   const alsoPrices = alsoPairs.map(({ g }) => g.pricing || null); // TASKS.csv #3311 — a priced other grade is priced in the design's ore decision too
   const alsoLabels = alsoPairs.map(({ g }) => { const l = g.label || g.blockModel, u = g.unit ? gradeUnitText(g.unit, g.element || l) : ""; return u ? `${l} (${u})` : l; }); // #3328 (3) — the bench table's columns with their unit
   const run = async () => {
+    const twice = rowsDiffer(model, byModel, ...alsoPairs.map((a) => a.m));
+    if (twice) { setMsg(twice); return; }
     const positions = worldPositionsOf?.(pit.id);
     if (!positions) { setMsg(tr("The pit's mesh is not in the view: show it and try again.")); return; }
     const inputs = { benchH: v("benchH"), berm: v("berm"), batterDeg: v("batterDeg"), datum: f.datum === "" ? 0 : Number(f.datum) || 0, ...(sectorsIn ? { sectors: sectorsIn } : {}), ...(rampIn ? { ramp: rampIn } : {}), ...(upperIn ? { upper: upperIn } : {}) /* #2730 */ }; // sectors: #1952; ramp: #1948

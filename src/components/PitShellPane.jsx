@@ -36,6 +36,7 @@ import { valueIn } from "../lib/geochem.js";
 import { t as trRaw } from "../lib/i18n.js";
 import { currencyOf, withCurrency, moneyText } from "../lib/currency.js"; // TASKS.csv #3797 (b) - the project currency
 import { DENSITY_CODE_LAYERS, modelWithCodeDensity, typedCodeDensities, codesByMetres /* #2993 */ } from "../lib/densityByCode.js"; // TASKS.csv #2647
+import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
 import { densityUsedText } from "./densityUsedText.js"; // TASKS.csv #2647
 import CollarLevelsNote from "./CollarLevelsNote.jsx"; // TASKS.csv #2584 — the lowest collar used where collars stand on benches
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
@@ -249,6 +250,8 @@ export default function PitShellPane({ surfaces = [], onAdd, onToggle, onRemove,
   const cutoff = eco?.cutoff ?? null;
 
   const run = async () => {
+    const twice = rowsDiffer(model, byModel, ...alsoChosen, ...(isProduct ? penRows.map(penModelOf) : []));
+    if (twice) { setMsg(twice); return; }
     const rf = Number(f.revenueFactor) > 0 ? Number(f.revenueFactor) : 1, size = Number(f.size) > 0 ? Number(f.size) : null;
     // #1881 — the sector slopes that are set, as numbers; none set: no key at all, so an older project's inputs read the same
     const sectors = Object.fromEntries(SECTORS.filter((k) => Number(f.sectorSlopes?.[k]) > 0 && Number(f.sectorSlopes?.[k]) < 90).map((k) => [k, Number(f.sectorSlopes[k])]));

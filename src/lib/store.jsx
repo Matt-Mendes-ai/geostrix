@@ -1719,7 +1719,7 @@ export function StoreProvider({ children }) {
     // the tab it was opened beside may hold hours of unsaved work (Ctrl+O to glance at an old project,
     // then a crash, used to lose it). The autosave tick rewrites it from the current tabs.
     clearUndoHistory();
-    return { ok: true, dropped: lastDroppedFieldsRef.current, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
+    return { ok: true, dropped: lastDroppedFieldsRef.current, repeated: lastDroppedFieldsRef.current.repeated /* #5766 */, tieSingular: !!singularTieOf(data.project) }; // #1262; tieSingular: #4633
   });
   const openProject = useLatestCallback(async (preRead = null) => {
     // Generic "json" filter (not "geostrix.json" specifically) so both new .geostrix.json files and

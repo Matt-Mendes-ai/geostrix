@@ -12,6 +12,7 @@ import { useProjectRun } from "../lib/useProjectRun.js"; // TASKS.csv #5486
 import { landed, noJob } from "../lib/projectJobs.js"; // TASKS.csv #3953 — the outlines land only in the project they were run for
 import { stopeRows, columnGrid, distinctLabels } from "../lib/stopeOutlines.js";
 import { elementOfModel, gradeWithElement, gradeUnitText, cutoffUnits, pitMetalOf, priceUnitsFor, metalAmountText, metalCells, shortModelName } from "../lib/pitShell.js"; // TASKS.csv #2594; units: #2111; cutoffUnits: #2666; metal: #3795
+import { rowsDiffer } from "../lib/rowsDiffer.js"; // TASKS.csv #5766
 import { runStopeOutlinesAsync } from "../lib/stopeOutlinesClient.js"; // TASKS.csv #2279 — off the UI thread
 import { gradeCandidate } from "../lib/gradeCandidate.js"; // #1848
 import { categoricalModels } from "../lib/geologyForward.js";
@@ -101,6 +102,8 @@ export default function StopesPane({ onAdd, onRemove, onClose, stopes = [], onSh
   const tooMany = (n) => setMsg(tr("The model has too many columns ({n}) for this tool.", { n }));
   const run = async () => {
     if (missing || busy) return;
+    const twice = rowsDiffer(model);
+    if (twice) { setMsg(twice); return; }
     // #2279 — a level interval under the block height, said BEFORE the run (it came after a 3 s run)
     if (blockH > 0 && v("levelH") < blockH - 1e-9 && !await askConfirm(tr("Levels under {h} m are slices of the same block: the per-level figures repeat.", { h: blockH }) + " " + tr("Outline anyway?"))) return;
     const t0 = performance.now();

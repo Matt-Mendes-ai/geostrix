@@ -55,6 +55,7 @@ import { surveysFromFile } from "./geophysSurveys.js"; // TASKS.csv #4134
 import { poolLayoutImages, expandLayoutImages } from "./layoutImagePool.js"; // TASKS.csv #1631
 import { migrateInterceptIds, migrateInterceptSets } from "./interceptKey.js"; // TASKS.csv #5177
 import { settleShells } from "./shellVolume.js"; // TASKS.csv #5725
+import { modelsOnce } from "./repeatedBlocks.js"; // TASKS.csv #5766
 import { emptyStack, stackFromFile, stackIsEmpty } from "./stratStack.js";
 import { emptyGuide, guideFromFile, guideIsEmpty } from "./modelGuide.js"; // TASKS.csv #4032 // TASKS.csv #4025
 
@@ -201,20 +202,25 @@ export function expandVoxelModels(list) {
     const keys = compactCells.keys || COMPACT_KEYS;
     const get = {};
     const has = {}, nul = {}; // #3257
+    const plain = {}; // #5766: the columns of numbers every block has, read without a call a value
     keys.forEach((k) => {
       const c = compactCells.cols[k];
-      if (c.same) { get[k] = () => c.base; return; } // #3257 — one value for every cell
+      if (c.same) { get[k] = () => c.base; plain[k] = { arr: null, base: c.base }; return; } // #3257 — one value for every cell
       const arr = (c.f64 ? b64ToF64 : b64ToF32)(c.b64);
       get[k] = c.dict ? (i) => c.dict[arr[i]] : c.bool ? (i) => arr[i] === 1 : (i) => arr[i] + c.base;
       if (c.has) has[k] = b64ToBytes(c.has);
       if (c.nul) nul[k] = b64ToBytes(c.nul);
+      if (!c.dict && !c.bool && !c.has && !c.nul) plain[k] = { arr, base: c.base };
     });
+    const cols = keys.map((k) => plain[k]);
     const cells = Array.from({ length: compactCells.n }, (_, i) => {
       const cell = {};
-      keys.forEach((k) => {
-        if (has[k] && !bitOf(has[k], i)) return; // #3257 — this cell had no such key
+      for (let j = 0; j < keys.length; j++) {
+        const k = keys[j], p = cols[j];
+        if (p) { cell[k] = p.arr ? p.arr[i] + p.base : p.base; continue; }
+        if (has[k] && !bitOf(has[k], i)) continue; // #3257 — this cell had no such key
         cell[k] = nul[k] && bitOf(nul[k], i) ? null : get[k](i);
-      });
+      }
       return cell;
     });
     return { ...rest, cells };
@@ -426,6 +432,7 @@ export function fieldsFromPayload(source, name, dropped = []) {
   out.geophysSurveys = surveysFromFile(out.geophysSurveys); // TASKS.csv #4134 — a survey saved in "Eö" (Gzz) reads "E"; the file format is unchanged
   // TASKS.csv #5177 — an intercept id of a hole with a colon made before the hole part was escaped is read against the file's own collars (here, not in FIELDS: the format is unchanged)
   out.generatedSurfaces = settleShells(out.generatedSurfaces, out.voxelModels); // TASKS.csv #5725 — a range shell saved before it takes its blocks' volume
+  out.voxelModels = modelsOnce(out.voxelModels, (list) => { dropped.repeated = list; }); // TASKS.csv #5766 — after the shells: their records were counted with the repeats
   out.collars = migrateCollarFields(out.collars); // TASKS.csv #5219 — a collar field saved on the collar before #5218 moves into attrs (the file format is unchanged)
   { const known = holeIdsOf(data); out.excludedIntercepts = migrateInterceptIds(out.excludedIntercepts, known); out.softIntercepts = migrateInterceptIds(out.softIntercepts, known); out.interceptSets = migrateInterceptSets(out.interceptSets, known); }
   return out;
