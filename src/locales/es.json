@@ -9020,7 +9020,6 @@
   "Could not reach the section window.": "No se pudo contactar la ventana de sección.",
   "Re-snapshot with the text at print size": "Nueva instantánea con el texto a tamaño de impresión",
   "Open the section again and snapshot it from there to get the text at print size.": "Abra la sección de nuevo y tome la instantánea desde allí para tener el texto a tamaño de impresión.",
-  "Snapshot taken again; adjusting its text once more for the plot scale…": "Instantánea tomada de nuevo; ajustando su texto una vez más para la escala…",
   "Snapshot taken again with its text at print size, at the same plot scale.": "Instantánea tomada de nuevo con su texto a tamaño de impresión, a la misma escala.",
   "The snapshot would have covered a frame on this page, so it is on a new page, \"{name}\".": "La instantánea habría tapado un marco de esta página, así que está en una página nueva, \"{name}\".",
   "Snapshot {n}": "Instantánea {n}",

@@ -156,7 +156,7 @@ function together(a, b) {
 // the frame in cells: how many marked points (or filled cells) lie in a rectangle (rect), and whose are next to a spot (near: 0 none, else the
 // owner's number, -1 several). groups of points, one an owner; rings are filled row by row
 function cellsOf(groups, frame, rings = []) {
-  const W = Math.ceil(frame.w / CELL) + 1, H = Math.ceil(frame.h / CELL) + 1, sum = new Int32Array((W + 1) * (H + 1)), who = new Int8Array(W * H);
+  const W = Math.max(1, Math.ceil(frame.w / CELL) + 1), H = Math.max(1, Math.ceil(frame.h / CELL) + 1) /* #5710: boxes larger than the plot (very large text) left a frame of negative width */, sum = new Int32Array((W + 1) * (H + 1)), who = new Int8Array(W * H);
   const column = (x) => Math.floor((x - frame.x) / CELL), row = (y) => Math.floor((y - frame.y) / CELL);
   groups.forEach((points, g) => {
     for (const [x, y] of points) {
