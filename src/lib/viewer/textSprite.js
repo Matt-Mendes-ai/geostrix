@@ -9,11 +9,18 @@ import { screenLabelPx } from "../textSize.js"; // #3900
 // the text size setting, 16 / 19 / 22 px (lib/textSize.js screenLabelPx), the default of fitScreenLabels and of the declutter.
 export const LABEL_PX = 16;
 const LABEL_FONT = "600 32px 'Exo 2', system-ui, sans-serif";
-export function makeTextSprite(text, { color = "#1a2028", bg = "rgba(255,255,255,0.85)" } = {}) {
+// TASKS.csv #5706 — no `bg` given (hole, sample and outcrop names): the text with a white halo, no box over the holes behind it
+const drawLabel = (ctx, text, x, y, color, bg, box) => {
+  if (bg) { ctx.fillStyle = bg; ctx.fillRect(...box); }
+  else { ctx.lineJoin = "round"; ctx.lineWidth = 7; ctx.strokeStyle = "#ffffff"; ctx.strokeText(text, x, y); }
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+};
+export function makeTextSprite(text, { color = "#163747", bg = null } = {}) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const fontSize = 32, padX = 10, padY = 6;
   const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace; // #5706 — the ink as written (unset, a near-black drew as a washed grey-blue)
   texture.minFilter = THREE.LinearFilter;
   texture.generateMipmaps = false;
   const material = new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true, sizeAttenuation: false });
@@ -22,11 +29,8 @@ export function makeTextSprite(text, { color = "#1a2028", bg = "rgba(255,255,255
     const w = Math.ceil(ctx.measureText(text).width) + padX * 2, h = fontSize + padY * 2;
     canvas.width = w; canvas.height = h;
     ctx.font = LABEL_FONT;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = color;
     ctx.textBaseline = "middle";
-    ctx.fillText(text, padX, h / 2);
+    drawLabel(ctx, text, padX, h / 2, color, bg, [0, 0, w, h]);
     material.userData.labelAspect = w / h;
     texture.needsUpdate = true;
   };
@@ -71,7 +75,7 @@ const labelSprite = () => {
   return sprite;
 };
 // into: sprites already made (fillTextSprites) to draw these texts on, instead of new ones
-export function makeTextSprites(texts, { color = "#1a2028", bg = "rgba(255,255,255,0.85)" } = {}, into = null) {
+export function makeTextSprites(texts, { color = "#163747", bg = null } = {}, into = null) {
   if (!texts.length) return [];
   const padX = PAD_X, h = LABEL_H;
   const sprites = into || texts.map(labelSprite);
@@ -81,10 +85,9 @@ export function makeTextSprites(texts, { color = "#1a2028", bg = "rgba(255,255,2
     const newPages = pageHeights.map((ph) => { const c = document.createElement("canvas"); c.width = ATLAS_W; c.height = ph; const ctx = c.getContext("2d"); ctx.font = LABEL_FONT; ctx.textBaseline = "middle"; return { canvas: c, ctx, texture: null }; });
     cells.forEach((cell, i) => {
       const { ctx } = newPages[cell.page];
-      ctx.fillStyle = bg; ctx.fillRect(cell.x, cell.y, cell.w, h);
-      ctx.fillStyle = color; ctx.fillText(texts[i], cell.x + padX, cell.y + h / 2); // the cell is the text's own width
+      drawLabel(ctx, texts[i], cell.x + padX, cell.y + h / 2, color, bg, [cell.x, cell.y, cell.w, h]); // the cell is the text's own width
     });
-    for (const p of newPages) { p.texture = new THREE.CanvasTexture(p.canvas); p.texture.minFilter = THREE.LinearFilter; p.texture.generateMipmaps = false; }
+    for (const p of newPages) { p.texture = new THREE.CanvasTexture(p.canvas); p.texture.minFilter = THREE.LinearFilter; p.texture.colorSpace = THREE.SRGBColorSpace; p.texture.generateMipmaps = false; }
     cells.forEach((cell, i) => {
       const page = newPages[cell.page], H = page.canvas.height, m = sprites[i].material;
       if (!first && !sprites[i].parent) return; // cleared before the font arrived
