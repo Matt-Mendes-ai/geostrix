@@ -420,6 +420,17 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
     saveFile({ suggestedName: `best_intercepts_${gradeSym}.csv`, filters: [{ name: "CSV", extensions: ["csv"] }], content: stampedCsv(toExportCsv(rows), stamp) /* TASKS.csv #3614 — the # lines only when asked */ });
   };
 
+  // #5706: where each intercept sits down its hole, and how its grade × length compares, drawn in the table
+  const holeDepth = new Map((collars || []).map((c) => [c.hole_id, Number(c.length) || 0]));
+  let deepest = 1; for (const d of holeDepth.values()) if (d > deepest) deepest = d; for (const r of results) if (r.to > deepest) deepest = r.to;
+  const topGl = results.reduce((m, r) => Math.max(m, interceptGradeLength(r) || 0), 0);
+  const ownColumn = typeof window === "undefined" || window.innerWidth >= 1280; // narrow: under the hole name, so no column is pushed off the table
+  const depthLine = (r, w, h) => { const d = holeDepth.get(r.hole_id) || 0, x = (v) => (Math.min(v, deepest) / deepest) * w; return (
+    <svg width={w} height={h} aria-hidden="true" style={{ display: "block", direction: "ltr" }}>
+      {d > 0 && <rect x="0" y={h / 3} width={x(d)} height={h / 3} rx={h / 6} fill="var(--color-border)" />}
+      <rect x={Math.min(x(r.from), w - 3)} y="0" width={Math.max(3, x(r.to) - x(r.from))} height={h} rx="1" fill="#a12f37" />
+    </svg>); };
+
   return (
     <div style={overlay} {...backdropProps(onClose)}>
       <div style={panel} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -449,7 +460,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             </label>
             {suggested != null && cutoff === suggested && (() => { const med = quantileOf(symbol, 0.5, 2), q3 = quantileOf(symbol, 0.75, 2), p90Exact = quantileRaw(symbol, 0.9); return ( /* TASKS.csv #3223 — said beside the box, not only in its tooltip */
               <div role="status" style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4 }}>
-                <span>{p90Exact != null ? tr("Suggested: P90 ({v}, length-weighted), rounded. Or try:", { v: +shownBox(p90Exact).toPrecision(3) }) : tr("Suggested: the 90th percentile. Set the cut-off you report at, or try:")}</span>
+                <span title={p90Exact != null ? tr("Suggested: P90 ({v}, length-weighted), rounded. Or try:", { v: +shownBox(p90Exact).toPrecision(3) }) : tr("Suggested: the 90th percentile. Set the cut-off you report at, or try:")}>{tr("suggested")} ⓘ</span>
                 {[[tr("median"), med], [tr("Q3"), q3]].filter(([, v]) => v != null && v !== cutoff).map(([name, v]) => <button className="gs-btn gs-btn--sm" key={name} type="button" onClick={() => { setCutoff(v); setSuggested(null); setCutoffNote(null); }}>{`${name} ${+shownBox(v).toPrecision(4)}`}</button>)}
               </div>); })()}
             {cutoffNote && <div role="status" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{/* TASKS.csv #2513 */}{cutoffNote.kind === "kept" ? tr("Cut-off {v} kept from {from} (the same unit).", { v: cutoffNote.value, from: cutoffNote.from }) : cutoffNote.kind === "restored" ? tr("Cut-off back to {v}, the one last used for {to}.", { v: cutoffNote.value, to: cutoffNote.to }) : tr("Cut-off reset to the suggestion for {to} ({v}): {to} is not in {from}'s unit.", { v: cutoffNote.value, to: cutoffNote.to, from: cutoffNote.from })}</div>}
@@ -467,7 +478,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             </label>
             <label style={fieldLabel}>{tr("Min length (m)")}<NumberInput min="0" value={minLength} onChange={(v) => setMinLength(Math.max(0, v ?? 0))} style={inp} />
             </label>
-            {maxInternalDilution === 2 && minLength === 0 && <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", alignSelf: "center" }}>{tr("Starting values: set the ones your report uses.")}</span>}{/* #3579 */}
+            {maxInternalDilution === 2 && minLength === 0 && <span role="img" tabIndex={0} title={tr("Starting values: set the ones your report uses.")} aria-label={tr("Starting values: set the ones your report uses.")} style={{ color: "var(--color-text-muted)", alignSelf: "center" }}>ⓘ</span>}{/* #3579 */}
           </div>
           {/* TASKS.csv #4070 part 5 — the rarer settings (the higher cut-off, the top cut, the weighting, the metal equivalent, the extra elements, the true width, the host unit, the QC samples) behind one closed fold: the dialog opens on the element, the cut-off, the dilution and the length */}
           <MoreFold summary={tr("Fine-tune…")} data-fine-tune="best-intercepts">
@@ -565,9 +576,11 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
             </div>
           </MoreFold>
 
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>
           {ranked.length > 0 && <label style={{ ...fieldLabel, flexDirection: "row", alignItems: "center", gap: 6 }}>{tr("Hole contains")}<input type="search" value={holeFilter} onChange={(e) => setHoleFilter(e.target.value)} style={{ ...inp, width: 150 }} aria-label={tr("Show only the holes whose name contains")} placeholder={tr("hole name")} />{holeFilter.trim() && <span>{tr("{n} of {total} intercepts", { n: results.length.toLocaleString(), total: ranked.length.toLocaleString() })}</span>}</label>}{/* #3565 */}
           {results.length > 0 && (() => { const c = interceptCount(results); return <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{/* TASKS.csv #2200 — how many, with the filters above */}{c.n === 1 ? tr("1 intercept, in 1 hole") : c.holes === 1 ? tr("{n} intercepts, in 1 hole", { n: c.n.toLocaleString() }) : tr("{n} intercepts, in {holes} holes", { n: c.n.toLocaleString(), holes: c.holes.toLocaleString() })}</div>; })()}
           {results.length > 0 && <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }} title={tr("Each hole's intercepts summed: downhole length, grade × length and 'Also show' means. For a 2D map: 3D Modelling › Estimation › Grade × thickness in plan.")}><input type="checkbox" checked={perHole} onChange={(e) => setPerHole(e.target.checked)} />{tr("Total per hole")}</label>}{/* #2419 */}
+          </div>
           {perHole && results.length > 0 && (() => { const hs = holeRows; return (
             <div ref={hv.scrollRef} onScroll={hv.onScroll} style={{ overflow: "auto", maxHeight: 380, minHeight: 120, flexShrink: 0 }}>{/* windowed: #3160 */}
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--font-size-base)" }}>
@@ -589,6 +602,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                     {sortTh("from", tr("From"))}
                     {sortTh("to", tr("To"))}
                     {sortTh("length", tr("Length (m, downhole)") /* #3747 */)}
+                    {ownColumn && <th style={th}>{tr("Down the hole")}</th>}
                     {twEnabled && <th style={th} title={tr("Downhole length corrected to a true thickness perpendicular to the stated structure.")}>{tr("True width (m)")}</th>}
                     {twEnabled && <th style={th} title={tr("|cos θ| between hole and structure pole: 1 = perpendicular (ideal); near 0 = a grazing cut, its width inflated.")}>{tr("Factor")}</th>}
                     {domainLayer && <th style={th} title={tr("Logged unit(s) hosting this intercept. Percentages shown when it straddles a contact.")}>{tr("Host")}</th>}
@@ -604,13 +618,14 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                   </tr>
                 </thead>
                 <tbody>
-                  {topPad > 0 && <tr style={{ height: topPad }}><td colSpan={8 + (topCutStored != null ? 1 : 0) + shownExtras.length + (twEnabled ? 2 : 0) + (domainLayer ? 1 : 0) + (incOn ? 1 : 0) + (meqCol ? 1 : 0)} style={{ padding: 0, border: "none" }} /></tr>}
+                  {topPad > 0 && <tr style={{ height: topPad }}><td colSpan={(ownColumn ? 9 : 8) + (topCutStored != null ? 1 : 0) + shownExtras.length + (twEnabled ? 2 : 0) + (domainLayer ? 1 : 0) + (incOn ? 1 : 0) + (meqCol ? 1 : 0)} style={{ padding: 0, border: "none" }} /></tr>}
                   {results.slice(startIndex, endIndex).map((r, i) => (
                     <tr key={startIndex + i} style={{ borderBottom: "1px solid var(--color-hover-bg)", height: RESULT_ROW_H, boxSizing: "border-box" }}>
-                      <td style={td}>{r.hole_id}</td>
+                      <td style={ownColumn ? td : { ...td, paddingBlock: 1 }}>{r.hole_id}{!ownColumn && depthLine(r, 72, 6)}</td>
                       <td style={td}>{r.from.toFixed(2)}</td>
                       <td style={td}>{r.to.toFixed(2)}</td>
                       <td style={td} title={r.unsampledM > 0.05 ? tr("{u} m of this intercept has no result: the grade and grade × length are over the {s} m sampled.", { u: r.unsampledM.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : undefined}>{r.unsampledM > 0.05 ? tr("{len} ({s} sampled)", { len: r.length.toFixed(2), s: interceptSampledM(r).toFixed(2) }) : r.length.toFixed(2)}</td>{/* #2511 — the unsampled metres shown in the dialog too (#2475 did the sheet) */}
+                      {ownColumn && <td style={td}>{depthLine(r, 120, 12)}</td>}
                       {twEnabled && <td style={td} title={r.noTw}>{r.tw ? r.tw.trueWidth.toFixed(2) : "—"}</td>}
                       {twEnabled && <td style={{ ...td, color: r.tw && r.tw.factor < 0.5 ? "#b06a1f" : undefined }} title={r.tw && r.tw.factor < 0.5 ? tr("Oblique intersection — the downhole width overstates true thickness by more than 2x.") : r.noTw}>{r.tw ? r.tw.factor.toFixed(3) : "—"}</td>}
                       {domainLayer && (() => {
@@ -640,7 +655,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                         {r.overRange ? "≥ " : ""}{gradeCol(dg(r.avgGrade))}{r.overlapM > 1e-6 ? " ⚠" : ""}{/* #2511 — one number of decimals down the column */}
                       </td>
                       {topCutStored != null && <td style={td} title={r.cutN ? tr("{n} sample(s) cut to the top cut in this intercept.", { n: r.cutN }) : undefined}>{r.cutGrade == null ? "—" : gradeCol(dg(r.cutGrade))}{r.cutN ? " ✂" : ""}</td>}{/* #3747 */}
-                      <td style={td}>{glFmt(dg(interceptGradeLength(r)))}</td>{/* #2475; one number of decimals down the column: #3565 */}
+                      <td style={{ ...td, backgroundImage: topGl > 0 ? "linear-gradient(rgba(226,166,60,0.35), rgba(226,166,60,0.35))" : undefined, backgroundRepeat: "no-repeat", backgroundSize: `${topGl > 0 ? Math.max(0, (interceptGradeLength(r) || 0) / topGl) * 100 : 0}% 60%`, backgroundPosition: "0 center" }}>{glFmt(dg(interceptGradeLength(r)))}</td>{/* #2475; one number of decimals down the column: #3565 */}
                       {/* TASKS.csv #1164 — the same order as the header: Including, then the equivalent */}
                       {optionalInterceptColumns({ including: incOn, metalEquivalent: meqCol }).map((c) => (c === "including"
                         ? <td key={c} style={{ ...td, whiteSpace: "nowrap" }} title={r.including ? r.including.map(incText).join("; ") : undefined}>{r.including ? incText(r.including[0]) : "—"}{r.including && r.including.length > 1 && <button data-btn-own="" type="button" onClick={() => setInclFor(inclFor === rowKey(r) ? null : rowKey(r))} aria-expanded={inclFor === rowKey(r)} aria-label={tr("Show every 'including' line of this intercept")} style={{ marginInlineStart: 6, border: "1px solid var(--color-border)", borderRadius: 4, background: "transparent", color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "var(--font-size-sm)", padding: "0 5px" }}>{`+${r.including.length - 1}`}</button>}</td>
@@ -650,7 +665,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
                       <td style={{ ...td, color: r.concentration && r.concentration.top2 >= 0.5 ? "var(--color-warn-text)" : undefined, fontWeight: r.concentration && r.concentration.top2 >= 0.5 ? 600 : 400 }} title={r.concentration ? tr("The richest sample holds {a} % of this intercept's metal, the two richest {b} %, of {n} samples.", { a: Math.round(r.concentration.top1 * 100), b: Math.round(r.concentration.top2 * 100), n: r.concentration.samples }) : tr("Fewer than four samples: not assessed.")}>{r.concentration ? `${Math.round(r.concentration.top2 * 100)} %` : "—"}</td>{/* #3747 */}
                     </tr>
                   ))}
-                  {bottomPad > 0 && <tr style={{ height: bottomPad }}><td colSpan={8 + (topCutStored != null ? 1 : 0) + shownExtras.length + (twEnabled ? 2 : 0) + (domainLayer ? 1 : 0) + (incOn ? 1 : 0) + (meqCol ? 1 : 0)} style={{ padding: 0, border: "none" }} /></tr>}
+                  {bottomPad > 0 && <tr style={{ height: bottomPad }}><td colSpan={(ownColumn ? 9 : 8) + (topCutStored != null ? 1 : 0) + shownExtras.length + (twEnabled ? 2 : 0) + (domainLayer ? 1 : 0) + (incOn ? 1 : 0) + (meqCol ? 1 : 0)} style={{ padding: 0, border: "none" }} /></tr>}
                 </tbody>
               </table>
             </div>
