@@ -20,10 +20,14 @@ export function customFields(layer) {
   return [...keys];
 }
 
+// TASKS.csv #5778 — a sheet's legend lists the codes of the holes in its frame, but in the colours the view draws them, which come from ALL the layer's rows:
+// a layer narrowed to some holes carries those as colourRows. Without them the key gave a code its neighbour's colour, and a ramp the frame's own range.
+const colourSource = (layer) => layer?.colourRows || rowsRefOf(layer);
+
 // per layer rows + field: numeric (>= 80 % of the filled values are numbers) with its range, else categorical
 const cache = new WeakMap();
 function scaleOf(layer, field) {
-  const rows = rowsRefOf(layer) || []; // the cache key: a Table layer's Table, else its rows array (a view, a { group } copy and the store's layer share one)
+  const rows = colourSource(layer) || []; // the cache key: a Table layer's Table, else its rows array (a view, a { group } copy and the store's layer share one)
   let byField = cache.get(rows);
   if (!byField) { byField = new Map(); cache.set(rows, byField); }
   let s = byField.get(field);
@@ -61,7 +65,7 @@ export function customScale(layer, field, st) {
   if (!base.numeric || (!rs && (!st || (!Number.isFinite(st.rampMin) && !Number.isFinite(st.rampMax) && !(st.classes >= 2))))) return base;
   const key = st || layer;
   let byRows = styled.get(key); if (!byRows) { byRows = new WeakMap(); styled.set(key, byRows); }
-  const rows = rowsRefOf(layer) || [];
+  const rows = colourSource(layer) || [];
   let byField = byRows.get(rows); if (!byField) { byField = new Map(); byRows.set(rows, byField); }
   let s = byField.get(field);
   if (s) return s;
@@ -88,7 +92,7 @@ const atT = (s, t) => (s.log ? 10 ** (Math.log10(s.min) + t * (Math.log10(s.max)
 // codes one character apart one degree of hue apart (E1 / E2 / E3 at hues 260 / 261 / 262: twelve units in about five colours)
 const codeColourCache = new WeakMap(); // rows array -> Map(field -> Map(code -> colour))
 export function customCodeColour(layer, field, v) {
-  const rows = rowsRefOf(layer);
+  const rows = colourSource(layer);
   if (!Array.isArray(rows) && !isTable(rows)) return hashColor(v);
   let byField = codeColourCache.get(rows);
   if (!byField) { byField = new Map(); codeColourCache.set(rows, byField); }
