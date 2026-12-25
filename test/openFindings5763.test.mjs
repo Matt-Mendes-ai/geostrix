@@ -94,8 +94,8 @@ test("#5763 an open says each thing once, the .bak's only when it holds the laye
   bak = JSON.stringify(older(two, ["a", "b"]));
   assert.equal(await open(older(two, ["a", "b"])), "");
   assert.equal(asked, 0); // a sound file never reads the .bak
-  assert.match(await open(older([two[0]], ["a", "b"])), /^The \.bak beside syn\.geostrix\.json holds a custom layer that is not in it\./);
-  assert.match(await open(older([], ["a", "b"])), /holds 2 custom layers that are not in it/);
+  assert.match(await open(older([two[0]], ["a", "b"])), /^The \.bak beside syn\.geostrix\.json holds a custom layer not in it\./);
+  assert.match(await open(older([], ["a", "b"])), /holds 2 custom layers not in it/);
   bak = null;
   assert.equal(await open(older([], ["a", "b"])), "");
   assert.equal(await open(older([layer("z", "other", "TWO-01")], ["z"])), "Layers with no holes in this project: other.");

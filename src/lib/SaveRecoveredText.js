@@ -30,8 +30,8 @@ export async function openNotes(res) {
   const bak = await readProjectBackup(res.file);
   const n = bak.ok ? layersInBackup(bak.content, missing, res.loaded.collars) : 0;
   const file = res.file.split(/[\\/]/).pop();
-  if (n === 1) askAlert(tr("The .bak beside {file} holds a custom layer that is not in it. If you did not remove it, copy the .bak before you save.", { file }));
-  else if (n) askAlert(tr("The .bak beside {file} holds {n} custom layers that are not in it. If you did not remove them, copy the .bak before you save.", { file, n }));
+  if (n === 1) askAlert(tr("The .bak beside {file} holds a custom layer not in it. If you did not remove it, copy the .bak before you save.", { file }));
+  else if (n) askAlert(tr("The .bak beside {file} holds {n} custom layers not in it. If you did not remove them, copy the .bak before you save.", { file, n }));
 }
 
 // TASKS.csv #340 — Discard deletes the only copy of the recovered work, so it is asked first. ago: the banner's "5 minutes ago". -> true to delete
