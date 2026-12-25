@@ -7,9 +7,12 @@
 // layers to build] }. fresh: the project changed (nothing local is kept). known: the ids the store held at the last sync (TASKS.csv #4018): a local layer
 // the store HAD and no longer has was removed there (Redo of a removal, Undo of an import) and is dropped; one the store never had is an import still on
 // its way to the store (the mirror effect writes it next), so it stays. Without `known` nothing is dropped inside a project.
+// `rev` (TASKS.csv #5677): a tool outside the 3D View that gives a layer new rows under its own id counts the layer's rev up; the view then takes the store's layer
+// again (Undo brings the old rev back, so it does there too). Without it the view kept the old rows, and its next edit wrote them over the new ones.
 export function customLayerSync(local, store, fresh, known = null) {
   const storeIds = new Set((store || []).map((l) => l.id));
-  const gone = (l) => !!known && known.has(l.id) && !storeIds.has(l.id);
+  const revs = new Map((store || []).map((l) => [l.id, l.rev || 0]));
+  const gone = (l) => (storeIds.has(l.id) ? revs.get(l.id) !== (l.rev || 0) : !!known && known.has(l.id));
   const drop = fresh ? (local || []) : (local || []).filter(gone);
   const keep = fresh ? [] : (local || []).filter((l) => !gone(l));
   const have = new Set(keep.map((l) => l.id));

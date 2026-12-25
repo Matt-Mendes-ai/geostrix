@@ -17,10 +17,11 @@ export function matchRows(spectra) {
   });
 }
 
-// the custom layers with the match log in its place: replaced when it is there, gone when there is no reading left
+// the custom layers with the match log in its place: replaced when it is there, gone when there is no reading left. Its rev goes up with new
+// rows, so the open 3D View takes them (viewer/customLayerSync.js)
 export function withMatchLog(customLayers, rows) {
   const list = customLayers || [];
   if (!rows.length) return list.filter((l) => l.id !== LOG_ID);
   const layer = { id: LOG_ID, name: LOG_NAME, rows };
-  return list.some((l) => l.id === LOG_ID) ? list.map((l) => (l.id === LOG_ID ? { ...l, rows } : l)) : [...list, layer];
+  return list.some((l) => l.id === LOG_ID) ? list.map((l) => (l.id === LOG_ID ? { ...l, rows, rev: (l.rev || 0) + 1 } : l)) : [...list, layer];
 }
