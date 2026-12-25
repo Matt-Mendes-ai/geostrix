@@ -64,7 +64,7 @@ test("a Mineralization layer coloured by one of its numbers: that ramp on the sh
 
 test("the sheet passes the whole layers to both builders", () => {
   const s = fs.readFileSync(new URL("../src/modules/LayoutModule.jsx", import.meta.url), "utf8");
-  assert.match(s, /byData === "before" \? null : \{ colourRows: rowsRefOf\(l\) \}/); assert.match(s, /symbology: sym, clips, colourLayers: \(byData !== "before" && layers\) \|\| undefined/); assert.match(s, /styles: byData === "before" \? \{\} : colourByOnly\(theme\.layerStyles \|\| viewerUiState\?\.layerStyles\)/);
+  assert.match(s, /byData === "before" \? null : \{ colourRows: rowsRefOf\(l\) \}/); assert.match(s, /symbology: sym, clips, colourLayers: \(byData !== "before" && layers\) \|\| undefined/); assert.match(s, /const look = theme\.layerStyles \|\| viewerUiState\?\.layerStyles;/); assert.match(s, /styles: byData === "before" \? \{\} : byData \? colourByOnly\(look\) : look/);
 });
 
 const units = { id: "u", name: "Unit", rows: [row("DH-23-001", 0, "A1"), row("DH-23-001", 1, "B2"), row("DH-23-002", 0, "B2"), row("DH-23-002", 1, "C3")] };

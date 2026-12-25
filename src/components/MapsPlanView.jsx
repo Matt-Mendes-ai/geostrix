@@ -344,12 +344,13 @@ export default function MapsPlanView() {
       ys.forEach((y) => { const py = Math.round(Y(y)) + 0.5; ctx.moveTo(0, py); ctx.lineTo(size.w, py); });
       ctx.stroke();
       ctx.font = `${labelPx("xs")}px sans-serif`; ctx.fillStyle = "rgba(30,40,52,0.7)"; ctx.textBaseline = "top";
-      // TASKS.csv #4294 (7) — an edge label under a panel (the Collars chip, the tool row) moves to the panel's edge, not under it
+      // TASKS.csv #4294 (7) — an edge label under a panel (the Collars chip, the tool row) moves to the panel's edge, not under it; #5784: one that
+      // cannot be written whole is left out
       const panels = [...(wrapRef.current?.children || [])].filter((el) => el.tagName !== "CANVAS" && el.offsetWidth > 0 && el.offsetHeight > 0).map((el) => ({ x0: el.offsetLeft, y0: el.offsetTop, x1: el.offsetLeft + el.offsetWidth, y1: el.offsetTop + el.offsetHeight }));
       const fh = labelPx("xs") + 2;
-      xs.forEach((x) => { const t = gridLabel(x, "E"), w = ctx.measureText(t).width, px = X(x) + 3; let py = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py < r.y1 && py + fh > r.y0) py = r.y1 + 2; ctx.fillText(t, px, py); });
+      xs.forEach((x) => { const t = gridLabel(x, "E"), w = ctx.measureText(t).width, px = X(x) + 3; let py = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py < r.y1 && py + fh > r.y0) py = r.y1 + 2; if (px + w <= size.w) ctx.fillText(t, px, py); });
       ctx.textBaseline = "bottom";
-      ys.forEach((y) => { const t = gridLabel(y, "N"), w = ctx.measureText(t).width, py = Y(y) - 2; let px = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py - fh < r.y1 && py > r.y0) px = r.x1 + 3; ctx.fillText(t, px, py); });
+      ys.forEach((y) => { const t = gridLabel(y, "N"), w = ctx.measureText(t).width, py = Y(y) - 2; let px = 3; for (const r of panels) if (px < r.x1 && px + w > r.x0 && py - fh < r.y1 && py > r.y0) px = r.x1 + 3; if (py >= fh) ctx.fillText(t, px, py); });
     }
     ctx.lineJoin = "round";
     if (showLonLat && project?.crsSet !== false && project?.epsg && !isGeographicCrs(project.epsg)) { // #3466
@@ -467,9 +468,9 @@ export default function MapsPlanView() {
     if (showIds) { // #2459 — the hole ids, decluttered: a label that would overlap one already drawn is left out
       // TASKS.csv #3397 (Matt) — holes that start at one spot (a pad) were drawn as one dot and one id: a ring round them and a callout box
       // listing each id with its colour-by swatch, clear of the other labels; a single hole keeps its id. Snapshot to Layout captures it.
-      const keepClear = []; // #3405 — boxes stay clear of the Collars chip and the grid's edge labels
+      const keepClear = []; // #3405 — boxes stay clear of the Collars chip and the grid's edge labels; #5783: the chip is not in a picture for Layout
       const cr = chipRef.current;
-      if (cr) keepClear.push({ x0: cr.offsetLeft, y0: cr.offsetTop, x1: cr.offsetLeft + cr.offsetWidth, y1: cr.offsetTop + cr.offsetHeight });
+      if (cr && !captureDpr) keepClear.push({ x0: cr.offsetLeft, y0: cr.offsetTop, x1: cr.offsetLeft + cr.offsetWidth, y1: cr.offsetTop + cr.offsetHeight });
       if (showGrid) keepClear.push({ x0: 0, y0: 0, x1: size.w, y1: 14 }, { x0: 0, y0: 0, x1: 58, y1: size.h });
       drawCallouts(ctx, dotCollars /* #3832: the id beside the dot it names, at the intercept when the colour is drawn there */, X, Y, size, { colourOf: colouring ? (c) => colouring.colourOf(c) : undefined, dotR: ds.r, mPerPx: v.mPerPx, more: (n) => tr("+{n} more", { n }), keepClear, report: (r) => setIdsLeftOut(r.leftOut), fontPx: labelPx("xs") /* #3900 */ });
     }

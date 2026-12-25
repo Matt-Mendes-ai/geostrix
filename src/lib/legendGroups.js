@@ -60,7 +60,7 @@ export const LEGEND_CATEGORY_KEYS = ["litho", "alt", "vein", "breccia", "weath" 
 export const fmtLegendValue = (v) => fmtSig3(v);
 
 // TASKS.csv #5778 — a layer's styles for a sheet's key: a Mineralization layer coloured by one of its numbers was keyed by its codes, in colours the sheet did not show.
-// What it is coloured by only; the width's and the bars' keys are the 3D view's.
+// What it is coloured by only: what the look for an old, miscoloured legend compares (the legend itself keys widths and bars too, #5781).
 export const colourByOnly = (styles) => Object.fromEntries(Object.entries(styles || {}).filter(([, s]) => s?.colourBy).map(([k, s]) => [k, { ...s, widthBy: null, bars: null }]));
 
 // keys: the categorical layer keys, in order. hidden[key]: a Set or array of hidden values. singleColor[key]: a one-
@@ -73,10 +73,16 @@ export function categoryLegendGroups({ keys, layers, layerVisible, hidden = {}, 
     if (!layerVisible?.[key]) return;
     const rows = layers?.[key] || [];
     if (!rows.length) return;
-    if (singleColor[key]) { groups.push({ key, label: LAYER_META[key].label, items: [["all (one colour)", singleColor[key]]] }); return; }
+    // TASKS.csv #3942 / #3943 — the bars' scale and Width by's three sizes, however the layer is coloured (#5781)
+    const sizes = () => {
+      const st = styles?.[key], bs = Array.isArray(st?.bars) ? mineralBarScale(rows, st.bars) : null, ws = st?.widthBy ? widthScale(rows, st) : null;
+      if (bs?.length) groups.push(barLegendGroup(`${key}_bars`, `${LAYER_META[key].label} bars`, bs, (id, i) => mineralBarColour(id, i, (v) => colorFor(key, v))));
+      if (ws) groups.push(widthLegendGroup(key, LAYER_META[key].label, ws));
+    };
+    if (singleColor[key]) { groups.push({ key, label: LAYER_META[key].label, items: [["all (one colour)", singleColor[key]]] }); sizes(); return; }
     // TASKS.csv #3941 — coloured by a number field (Total sulphides): its ramp
     const byField = styles?.[key]?.colourBy ? fieldRamp(rows, styles[key].colourBy, styles[key]) : null;
-    if (byField) { groups.push(fieldRampLegend(key, `${LAYER_META[key].label} · ${styles[key].colourBy}`, byField.scale)); const ws0 = styles[key].widthBy ? widthScale(rows, styles[key]) : null; if (ws0) groups.push(widthLegendGroup(key, LAYER_META[key].label, ws0)); return; } // ws0: #3942
+    if (byField) { groups.push(fieldRampLegend(key, `${LAYER_META[key].label} · ${styles[key].colourBy}`, byField.scale)); sizes(); return; }
     const h = hidden[key];
     const isHidden = h instanceof Set ? (v) => h.has(v) : Array.isArray(h) ? ((s) => (v) => s.has(v))(new Set(h)) : () => false;
     const seen = new Map(); // value -> its row in `items` (#1633: and how many intervals carry it)
@@ -96,10 +102,7 @@ export function categoryLegendGroups({ keys, layers, layerVisible, hidden = {}, 
     if (ranged) items.forEach((it, i) => { if (lo[i] !== undefined) it.push({ value: lo[i] === hi[i] ? fmtLegendValue(lo[i]) : `${fmtLegendValue(lo[i])}–${fmtLegendValue(hi[i])}` }); });
     const order = items.map((_, i) => i).sort((a, b) => String(items[a][0]).localeCompare(String(items[b][0])));
     if (items.length) groups.push({ key, label: LAYER_META[key].label, items: order.map((i) => items[i]), counts: order.map((i) => counts[i]), ...(isFiltered(h) ? { filtered: true } : {}) }); // filtered: #2044
-    const ws = styles?.[key]?.widthBy ? widthScale(rows, styles[key]) : null; // TASKS.csv #3942 — Width by: its three sizes
-    const bs = Array.isArray(styles?.[key]?.bars) ? mineralBarScale(rows, styles[key].bars) : null; // TASKS.csv #3943 — the bars' scale
-    if (bs?.length) groups.push(barLegendGroup(`${key}_bars`, `${LAYER_META[key].label} bars`, bs, (id, i) => mineralBarColour(id, i, (v) => colorFor(key, v))));
-    if (ws) groups.push(widthLegendGroup(key, LAYER_META[key].label, ws));
+    sizes();
     // TASKS.csv #3990 — slices of a wide layer are coloured by mineral field (the colour-blind-safe palette, by the field's place): their key here
     // (a long-form layer's slices take its codes' colours, listed above)
     const sl = styles?.[key]?.slices ? slicesModule()?.slicesOf(rows) : null;
