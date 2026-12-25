@@ -14,7 +14,7 @@ import { MINE_SOURCE, isMineSource } from "../lib/mineGrid.js"; // TASKS.csv #26
 
 const linkBtn = { background: "none", border: "none", padding: 0, color: "var(--color-accent-dark)", cursor: "pointer", fontSize: "var(--font-size-sm)", fontFamily: "inherit", flexShrink: 0 };
 
-export default function SourceCrsField({ value, onChange, defaultText, label = "Source CRS", title, mineGrid = null }) {
+export default function SourceCrsField({ value, onChange, defaultText, label = "Source CRS", title, line = false, mineGrid = null }) {
   const [open, setOpen] = useState(false);
   const mine = !!mineGrid && isMineSource(value); // #2684
   const set = value !== "" && value != null && !mine;
@@ -23,12 +23,13 @@ export default function SourceCrsField({ value, onChange, defaultText, label = "
   return (
     <div style={{ marginBottom: 10 }} title={title}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 6, fontSize: "var(--font-size-sm)" }}>
-        <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{tr(label)}</span>
-        <span style={{ flex: 1, minWidth: 0, color: set || mine ? "var(--color-text)" : "var(--color-text-secondary)", ...(set || mine ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }} title={set || mine ? undefined : defaultText /* #1301 — one line; the whole sentence on hover */}>
+        <span style={{ color: "var(--color-text-faint)", flexShrink: 0 }}>{line ? "CRS:" : tr(label)}</span>
+        <span style={{ flex: line ? "0 1 auto" : 1, minWidth: 0, color: set || mine ? "var(--color-text)" : "var(--color-text-secondary)", ...(set || mine || line ? null : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }} title={set || mine ? undefined : defaultText /* #1301 — one line; the whole sentence on hover */}>
           {mine ? mineText : set ? <>{name || tr("Unrecognized CRS")} <span style={{ color: "var(--color-text-muted)" }}>{tr("· EPSG:{value}", { value })}</span></> : defaultText}
         </span>
         {(set || mine) && <button data-btn-own="" type="button" style={linkBtn} onClick={() => { onChange(""); setOpen(false); }} title={tr("Back to the default")}>{tr("Reset")}</button>}
-        <button data-btn-own="" type="button" style={linkBtn} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{open ? tr("Close") : tr("Change")}</button>
+        {line && <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>·</span>}
+        <button data-btn-own="" type="button" style={linkBtn} onClick={() => setOpen((o) => !o)} aria-expanded={open}>{open ? tr("Close") : line ? tr("change") : tr("Change")}</button>
       </div>
       {open && (
         <div style={{ marginTop: 6 }}>
@@ -58,6 +59,6 @@ export default function SourceCrsField({ value, onChange, defaultText, label = "
 // TASKS.csv #2684 — the chosen answer, spelled out
 function mineChoiceText(m) {
   if (m.kind === "local") return m.name ? tr("Local mine grid \"{name}\" (no CRS): the project's own numbers", { name: m.name }) : tr("Local mine grid (no CRS): the project's own numbers");
-  if (m.kind === "tie") return m.name ? tr("Local mine grid \"{name}\" (no CRS), brought into the project CRS through its tie", { name: m.name }) : tr("Local mine grid (no CRS), brought into the project CRS through its tie");
-  return tr("Local mine grid (no CRS): this project has none set up, so the coordinates would be kept as they are");
+  if (m.kind === "tie") return m.name ? tr("Local mine grid \"{name}\" (no CRS), moved by its tie", { name: m.name }) : tr("Local mine grid (no CRS), moved by its tie");
+  return tr("Local mine grid (no CRS): none set up, coordinates kept as they are");
 }

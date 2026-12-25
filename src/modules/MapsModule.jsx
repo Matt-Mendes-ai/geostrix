@@ -44,6 +44,7 @@ export default function MapsModule() {
   useModuleAction(["mcp-fetch-terrain"], (_a, p) => { setPane("terrain"); requestModuleAction("mcp-terrain-run", p); });
   useModuleAction(["mcp-grid-holes"], (_a, p) => { setPane((q) => (CRS_PANES.has(q) || GEO_PANES.has(q) ? "raster" : q)); requestModuleAction("mcp-hole-grid-run", p); }); // TASKS.csv #4093 (batch 5): grid_hole_values (holes), the plan's own Grid a per-hole value
   useModuleAction(["mcp-filter-raster"], (_a, p) => { setPane("raster"); requestModuleAction("mcp-filter-run", p); }); // TASKS.csv #4093 (batch 5) — filter_raster runs the Raster pane's own filter
+  useModuleAction(["maps-filter-raster"], (_a, p) => { setPane("raster"); requestModuleAction("raster-filter-open", p); }); // TASKS.csv #5706 — a survey card's Filter…
   useModuleAction(["mcp-fetch-satellite"], (_a, p) => { setPane("raster"); requestModuleAction("mcp-satellite-run", p); }); // TASKS.csv #1429 — the inversion pane's 'Go to Maps › Terrain'
   // TASKS.csv #1994 — a lidar file dropped on the 3D View or the Geophysics tab: the Terrain pane, which opens it
   useModuleAction(["maps-lidar"], (_a, p) => { setPane("terrain"); requestModuleAction("open-lidar", p); });

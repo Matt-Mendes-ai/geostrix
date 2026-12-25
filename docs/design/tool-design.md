@@ -1,6 +1,6 @@
 # How a GeoStrix tool looks
 
-The standard for every tool window and panel (#5779). Models: the X–Y scatter, Best intercepts, Grade statistics and the Magnetics panel. Approved drawings and comparisons: `Review data/App look 2026-12/geochem-geophysics/`.
+The standard for every tool window and panel (#5779). Models: the X–Y scatter, Best intercepts, Grade statistics and the Magnetics survey card (`src/components/SurveyCard.jsx`). Approved drawings and comparisons: `Review data/App look 2026-12/geochem-geophysics/`.
 
 ## Order on screen, top to bottom
 
@@ -16,7 +16,7 @@ The standard for every tool window and panel (#5779). Models: the X–Y scatter,
 - Design at 1024 × 768, then check 1920. At 1024 the plot or the first ten rows are visible without scrolling.
 - Small heading `--font-size-xs`, muted. Key number `--font-size-lg`, bold. Use the tokens, never px for text.
 - Dialog width `min(960px, 95vw)`; up to 1200 or 1500 px where the result needs it.
-- A panel with something already loaded: its name in full, its source under it, its own row controls, then one gold "Add …" that opens the import choices. With nothing loaded: the import steps as before.
+- A panel headed by the method's name alone. Each loaded survey is one card: short name, "source · cell size" under it (the full ones in the tooltip), eye and "⋯", its colour bar, opacity, and choice chips (`gs-chip`). Then one gold "Add …" and the CRS line. With nothing loaded: the import steps as before.
 
 ## Never under a fold or only in a tooltip
 
@@ -41,6 +41,8 @@ The standard for every tool window and panel (#5779). Models: the X–Y scatter,
 
 ## Rules for moving a tool over
 
+**Build what was drawn.** A control in the drawing that no existing menu offers is not a reason to leave it out: wire it to the app's own action. If something cannot be built as drawn, ask Main **before** building, with the reason.
+
 No control lost, no result changed, not slower, Arabic checked, fewer words. Use the parts in `src/components/toolParts.jsx` in place of the tool's own markup, so the tool gets smaller. Import them only from lazy-loaded tools (startup size has about 10 kB left).
 
 ## The four, before and after
@@ -50,4 +52,4 @@ No control lost, no result changed, not slower, Arabic checked, fewer words. Use
 | X–Y scatter | Sentences above a small plot; scrolled at 1024 | One row of choices, chips, plot fills the pane, rock key filters |
 | Best intercepts | Settings above the table; two scroll bars | Four choices, the rest in Fine-tune; each hit drawn down its hole |
 | Grade statistics | Table first, small histogram | Large histogram with median, mean, P90 and box plot; figures beside it |
-| Magnetics | Only asked for an import | The loaded survey with its source and scale; one "Add survey" |
+| Magnetics | Only asked for an import | One card per survey as drawn; one "Add survey" and the CRS line |

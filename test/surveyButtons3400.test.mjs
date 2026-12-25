@@ -54,9 +54,9 @@ test("each method's pane has its help page; the EM chooser offers FDEM 1D and TE
   for (const [title, id] of [["Magnetic survey (CSV / XYZ)", "magnetics"], ["Gravity survey (CSV / XYZ)", "gravity"], ["Radiometric survey (CSV / XYZ)", "radiometrics"], ["Electromagnetic surveys (EM)", "em-surveys"]]) {
     assert.equal(PANE_HELP[title], id);
     assert.equal(pageById(id)?.title, title);
-    assert.ok(src.includes(`<TaskPaneHeader title="${title}"`), title);
+    assert.ok(src.includes(id === "em-surveys" ? `<TaskPaneHeader title="${title}"` : `helpId="${id}"`), title); // #5706: a method pane is headed by its name alone
   }
-  assert.match(src, /methodHint === "mag" \? <TaskPaneHeader title="Magnetic survey \(CSV \/ XYZ\)"/);
+  assert.match(src, /methodHint === "mag" \? <TaskPaneHeader title="Magnetics" helpId="magnetics"/);
   assert.match(src, /\{geoPane === "em" && \(<>/);
   assert.match(src, /go: \(\) => setGeoPane\("fdem"\), help: "fdem-1d"/);
   assert.match(src, /go: \(\) => \{ setMethodHint\("tem"\); setGeoPane\("points"\); \}, help: "point-survey"/);
