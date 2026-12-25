@@ -1257,12 +1257,14 @@ export function makeImportPipeline(ctx, h) {
   // TASKS.csv #548 (found testing) — a second click on Import while the first was still awaiting (the CRS prompt,
   // the IGRF chunk) committed the SAME file again and advanced the queue once per click: four clicks imported the
   // collars four times and silently skipped the next three queued files (headers, survey). One commit at a time.
-  const commitImport = async () => {
-    if (!importModal || commitBusyRef.current) return;
+  const commitImport = async (at) => { // at: the window's content and the project as they were when Import was pressed (useImportPipeline, #5731)
+    const file = at?.modal || importModal; // a tab switch takes the window down before it changes the project
+    if (at?.gone?.(at.several)) return; // said here for one file; several: the queue said it as the switch was made
+    if (!file || commitBusyRef.current) return;
     commitBusyRef.current = true;
-    try { await commitImportOnce(); } finally { commitBusyRef.current = false; }
+    try { await commitImportOnce(file); } finally { commitBusyRef.current = false; }
   };
-  const commitImportOnce = async () => {
+  const commitImportOnce = async (importModal) => {
     undoCheckpoint?.(); // TASKS.csv #3616 — the edit before this import is its own undo step, and each file of a drop is one (survey + density went in one Undo)
     const gone = startBatch(), queued = importActiveRef.current; // #5436 — the CRS picker, among others, is taken down when another project is shown
     const several = queued && importQueueTotalRef.current > 1; // #5731 — the queue says it for several files (with its counts), never for one: that one is said here

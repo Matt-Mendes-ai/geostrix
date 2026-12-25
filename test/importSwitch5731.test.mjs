@@ -54,3 +54,12 @@ test("#5731 a single file from Add data or a drop, another project shown at once
   const several = await pressImport(makeImportPipeline, { queued: true, files: 3 });
   assert.deepEqual(several.said, [], "several files: the queue says it, with its counts, as the switch is made");
 });
+
+test("#5731 the window was already taken down when the commit ran: still said", async () => {
+  const { makeImportPipeline } = await pipeline();
+  const said = [], noop = () => {};
+  const any = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
+  const gone = importBatch(() => false, (text) => said.push(text));
+  await makeImportPipeline(any({ importModal: null, project: {}, importStateRef: { current: {} } }), any({ commitBusyRef: { current: false }, importQueueRef: { current: [] }, viewerUiState: {} })).commitImport({ gone, several: false });
+  assert.deepEqual(said, [LEFT]);
+});
