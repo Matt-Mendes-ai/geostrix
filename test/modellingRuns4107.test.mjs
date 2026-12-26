@@ -238,3 +238,16 @@ test("#5586 a fault that does not reach the holes, a superseded one and a surfac
     assert.deepEqual(shapeOf(r), shapeOf(without));
   }
 });
+
+// the side past x = 1125 has one line of four holes, which cannot fix an attitude of its own: it takes the other side's
+test("#5586 a side of the fault with one line of holes takes the larger side's attitude, and is on its picks", async () => {
+  const one = vein.map((r) => (collars.find((c) => c.hole_id === r.hole_id).x > 1125 ? { ...r, from: r.from + 12, to: r.to + 12 } : r));
+  const x = harness({ layers: { litho: [], alt, vein: one }, implicitSurfacesRef: { current: [{ id: "F1", type: "fault", name: "Fault 1" }] }, implicitMeshesRef: { current: { F1: faultMesh(1125) } } });
+  const r = await drive(x, () => x.runs.runVeinModel("QV"));
+  for (let i = 0, n = -1; i < 40 && n !== x.got.surfaces.length; i++) { n = x.got.surfaces.length; await wait(300); }
+  assert.deepEqual(r.failed, []);
+  const solids = x.got.surfaces.filter((s) => s.type === "vein_solid");
+  assert.deepEqual(solids.map((s) => s.params.intercepts), [12, 4]);
+  assert.equal(solids[1].params.dip, solids[0].params.dip);
+  assert.ok(solids.every((s) => s.params.contactResidualRmsM < 0.1), String(solids.map((s) => s.params.contactResidualRmsM)));
+});
