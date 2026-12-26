@@ -6,6 +6,7 @@
 // the pick index (#304) and Identify keep the true metres; the floor only draws the tube wider. Depth is the vertex's own, so a long tube
 // keeps one width on screen along its length. The viewport height is the collar markers' uniform (one source, kept by ViewportFigureOverlay).
 import { COLLAR_MARKER_UNIFORMS } from "./collarMarkerShader.js";
+import { isLight } from "./lightDrawing.js"; // #5803
 
 // uTubeBaseR (TASKS.csv #3942): a layer drawn with Width by keeps its base radius here (metres; 0: none), so the floor / cap / fixed width size the base
 // and each tube keeps its factor (its instance radius / the base); without it every tube is sized on its own, as before
@@ -91,9 +92,21 @@ export function setTubeSizes(setting) {
   for (const [k, u] of LAYER_UNIFORMS) { const v = valuesFor(k); u.uTubeMinPx.value = v.min; u.uTubeMaxPx.value = v.max; }
 }
 
+// TASKS.csv #5803 — a soft shine: a pale line of light along each tube, so a hole looks round. The light's direction (view space, up and to the left)
+// is first turned square to the tube's own axis: a plain highlight vanishes on a hole that points toward or away from the camera. It fades out on a
+// tube of a few pixels (radius 6 px down to 2), where it would only wash out the colour. Not in light drawing (a software renderer pays per pixel).
+const SHINE_DECL = "varying vec3 vShineAxis;\nvarying float vShine;\n";
+export const shineVertex = (src) => SHINE_DECL + src.replace("gl_Position = projectionMatrix * mvPosition;", (m) => m + "\nvShineAxis = normalMatrix * mat3(gsInst)[1];\nvShine = 0.28 * smoothstep(2.0, 6.0, gsPx * gsW * gsK);");
+export const shineFragment = (src) => SHINE_DECL + src.replace("#include <opaque_fragment>", (m) => `vec3 gsA = normalize(vShineAxis), gsL = vec3(-0.302, 0.302, 0.904);
+gsL -= gsA * dot(gsL, gsA);
+outgoingLight = mix(outgoingLight, vec3(1.0), vShine * pow(max(dot(normalize(normal), gsL / max(length(gsL), 0.001)), 0.0), 30.0));
+${m}`);
+
 // `this`: the material being compiled (three.js calls material.onBeforeCompile(shader, renderer))
-function onBeforeCompile(sh) { Object.assign(sh.uniforms, tubeUniformsFor(this?.userData?.tubeLayer)); sh.vertexShader = tubeVertex(sh.vertexShader); }
-const cacheKey = () => "gs-tube-px";
+function onBeforeCompile(sh) { Object.assign(sh.uniforms, tubeUniformsFor(this?.userData?.tubeLayer)); sh.vertexShader = tubeVertex(sh.vertexShader);
+  if (!isLight() && sh.fragmentShader) { sh.vertexShader = shineVertex(sh.vertexShader); sh.fragmentShader = shineFragment(sh.fragmentShader); } // #5803
+}
+const cacheKey = () => (isLight() ? "gs-tube-px" : "gs-tube-px-shine");
 // gives a batch's material the shader; idempotent. layer (#3876): the hole layer whose uniforms it uses (its group's name)
 export function pixelTubeMaterial(material, layer = null) {
   if (material && layer) material.userData.tubeLayer = layer;
