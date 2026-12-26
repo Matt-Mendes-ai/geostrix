@@ -17,8 +17,11 @@ const v = new THREE.Vector3(), M = new THREE.Matrix4();
 export function pickBar(pick, camera, w, h, px, py, tol = 3, planes = null) {
   if (!pick?.n || !(w > 0 && h > 0)) return null;
   const { n, mid, dir, bar, base = 0, clear = 0, tube = null } = pick, V = camera.matrixWorldInverse.elements, p = camera.projectionMatrix.elements;
-  const m = M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, clearK = clear * p[5] * 0.5 * h, flat = p[15] === 1;
-  let width = pick.width ?? BAR_PX, gap = pick.gap ?? BAR_GAP_PX, clearPx = 0, best = null;
+  const m = M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, clearK = clear * p[5] * 0.5 * h, flat = p[15] === 1, tall = clear > 0 && Math.abs(Math.hypot(V[4], V[5], V[6]) - 1) > 1e-3;
+  // tall: the view has a vertical exaggeration; xx, xy, yy: how it stretches a length lying in the screen plane (#5825)
+  const xx = V[0] * V[0] + V[4] * V[4] + V[8] * V[8], xy = V[0] * V[1] + V[4] * V[5] + V[8] * V[9], yy = V[1] * V[1] + V[5] * V[5] + V[9] * V[9];
+  const most = tall ? Math.sqrt((xx + yy) / 2 + Math.hypot((xx - yy) / 2, xy)) : 1, W0 = pick.width ?? BAR_PX, G0 = pick.gap ?? BAR_GAP_PX; // the most it can be, and the lanes at their widest: what is farther off is passed over first
+  let width = W0, gap = G0, clearPx = 0, best = null;
   // plain numbers only: this runs over every bar at each move of the mouse (#5815)
   for (let i = 0, k = 0; i < n; i++, k += 3) {
     const x = mid[k], y = mid[k + 1], z = mid[k + 2], dx = dir[k], dy = dir[k + 1], dz = dir[k + 2], half = bar[k] / 2;
@@ -30,7 +33,13 @@ export function pickBar(pick, camera, w, h, px, py, tol = 3, planes = null) {
     const ax = ((cx - ex) / aw + 1) / 2 * w, ay = (1 - (cy - ey) / aw) / 2 * h, bx = ((cx + ex) / bw + 1) / 2 * w, by = (1 - (cy + ey) / bw) / 2 * h;
     if (clear > 0) { // #5776 — metres at the bar's middle, in pixels, as the shader has them
       clearPx = drawnTubePx(clearK / (flat ? 1 : Math.max(1e-6, cw)), tube);
-      ({ width, gap } = followTube(clearPx, pick.width ?? BAR_PX, pick.gap ?? BAR_GAP_PX));
+      const out = clearPx * most + base + G0 + bar[k + 1] * (W0 + G0) + W0 + tol + 1;
+      if ((px < ax - out && px < bx - out) || (px > ax + out && px > bx + out) || (py < ay - out && py < by - out) || (py > ay + out && py > by + out)) continue;
+      if (tall) { // #5825 — the tube is stretched too: by how much across the hole as seen (the shader's length(perp * mat3(modelViewMatrix)))
+        const tx = V[0] * dx + V[4] * dy + V[8] * dz, ty = V[1] * dx + V[5] * dy + V[9] * dz, l2 = tx * tx + ty * ty;
+        clearPx *= Math.sqrt(l2 > 1e-6 ? (xx * ty * ty - 2 * xy * tx * ty + yy * tx * tx) / l2 : xx);
+      }
+      ({ width, gap } = followTube(clearPx, W0, G0));
     }
     const s0 = clearPx + base + gap + bar[k + 1] * (width + gap), s1 = s0 + Math.max(0, bar[k + 2]) * width, far = s1 + tol + 1;
     if ((px < ax - far && px < bx - far) || (px > ax + far && px > bx + far) || (py < ay - far && py < by - far) || (py > ay + far && py > by + far)) continue;
@@ -68,7 +77,8 @@ const depthOf = (point, camera) => -v.copy(point).applyMatrix4(camera.matrixWorl
 export function inFrontOfBar(item, hit, camera, h) {
   if (!item || !hit?.point) return false;
   const p = camera.projectionMatrix.elements, at = depthOf(item.point, camera), perPx = (p[15] === 1 ? 1 : Math.max(1e-6, at)) / (p[5] * 0.5 * h);
-  return depthOf(hit.point, camera) < at - 2 * (item.clear || 0) - 6 * perPx;
+  const V = camera.matrixWorldInverse.elements, deep = Math.hypot(V[2], V[6], V[10]); // #5825 — the hole's own tube is deeper too under a vertical exaggeration
+  return depthOf(hit.point, camera) < at - 2 * (item.clear || 0) * deep - 6 * perPx;
 }
 
 // the Identify card of a bar from a custom layer: its layer, the field (a flag lane's column), the value and where on the hole

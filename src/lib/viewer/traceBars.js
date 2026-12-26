@@ -37,7 +37,7 @@ void main() {
   float pxToView = depth / (projectionMatrix[1][1] * 0.5 * uViewportH);
   float barPx = uBarPx, gapPx = uGapPx, clearPx = 0.0;
   if (uClearM > 0.0) { // #5776 — a strip follows its tube on screen (followTube in traceBarsSize.js)
-    clearPx = clamp(uClearM / pxToView, uTubeMinPx, uTubeMaxPx); // #5814 — as wide as the tube is drawn
+    clearPx = clamp(uClearM / pxToView, uTubeMinPx, uTubeMaxPx) * length(perp * mat3(modelViewMatrix)); // #5814 — as wide as the tube is drawn; #5825 — and as vertical exaggeration stretches it across
     barPx = min(uBarPx, max(3.0, 2.0 * clearPx));
     gapPx = min(uGapPx, max(2.0, uGapPx * barPx / uBarPx));
   }
