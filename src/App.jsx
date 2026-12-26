@@ -483,6 +483,7 @@ export default function App() {
   }, []);
 
   // TASKS.csv #5723 — a message from a section window of another project (sent just before the switch closed it): refused, and said when it held work
+  const takenRef = useRef(new Set()); // the asks already stored
   const foreignSection = useCallback((key, say, ask) => {
     if (key == null || storeRef.current.isSameProject({ key })) return false;
     if (say) import("./lib/sectionRefused.js").then((m) => m.sayRefused(storeRef.current, key, ask)).catch(() => {});
@@ -517,11 +518,12 @@ export default function App() {
   useEffect(() => {
     // TASKS.csv #395 — the same relay also carries a planned hole designed on a section.
     const off = onSectionContacts(({ id, contacts, draft, plannedHole, labels, step, refresh, by, corridor, offsetM, extent, numberLabels, projectKey, ask }) => {
+      if (ask && takenRef.current.has(ask)) return answerSection(ask); // asked again after a late answer: it is in
       if (draft === undefined && foreignSection(projectKey, !!(plannedHole || contacts || labels), ask)) return; // #5723; a draft finds its own project (#5339)
       if (numberLabels) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, numberLabels } })); return; } // #5356
       if (step || refresh || corridor != null || extent) { window.dispatchEvent(new CustomEvent("geostrix-section-step", { detail: { id, step, refresh, by, corridor, offsetM /* #3977 — dragged on the overview */, extent /* #4315 */ } })); return; } // TASKS.csv #876 — ViewerModule opens / refreshes it; by / corridor: #1131
       if (plannedHole) addPlannedHole(plannedHole); else if (labels) setSectionLabels(id, labels); else if (draft !== undefined) setSectionDraft(id, draft); /* #5339 */ else setSectionContacts(id, contacts);
-      answerSection(ask); // #5723
+      if (ask) { takenRef.current.add(ask); answerSection(ask); } // #5723: after the store has it
     }); // labels: #823
     return off;
   }, [setSectionContacts, setSectionDraft, addPlannedHole, setSectionLabels]);

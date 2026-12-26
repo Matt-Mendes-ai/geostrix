@@ -450,7 +450,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   const cancelPlanning = () => { setPlanning(false); setPlanPts([]); };
   // TASKS.csv #5723 — said and drawn as added only once the main window has answered; refused: its sentence
   const [refused, setRefused] = useState(null), asking = useRef(false);
-  const accepted = async (what) => { asking.current = true; const { refused: why } = await askSectionContacts({ id: data.id, ...what }); asking.current = false; setRefused(why); return !why; };
+  const accepted = async (what) => { asking.current = true; const a = await askSectionContacts({ id: data.id, ...what }), why = a ? a.refused : `${tr("Not added.")} ${tr("Try again.")}`; asking.current = false; setRefused(why); return !why; };
   const addPlannedHole = async () => {
     if (!planSolution || !data?.id || asking.current) return;
     const c = planPts[0];

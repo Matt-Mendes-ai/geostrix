@@ -179,11 +179,17 @@ export function onSectionContacts(cb) {
 // BroadcastChannel reaches both windows (see #1485). The section window keeps the clicks until then.
 const ANSWER_CHANNEL = "geox-section-answer";
 export function answerSection(ask, refused = null) { if (ask) { const bc = new BroadcastChannel(ANSWER_CHANNEL); bc.postMessage({ ask, refused }); bc.close(); } }
-export function askSectionContacts(payload) {
+// null: no answer in time, or the main window is gone. Asked again, the same thing keeps its number, so one that was only late is not taken twice.
+const unanswered = new Map();
+export function askSectionContacts(payload, waitMs = 10000) {
+  const what = JSON.stringify(payload), ask = unanswered.get(what) || `${Date.now()}_${Math.random()}`;
+  unanswered.set(what, ask);
   return new Promise((done) => {
-    const ask = `${Date.now()}_${Math.random()}`, bc = new BroadcastChannel(ANSWER_CHANNEL);
-    bc.onmessage = (e) => { if (e.data?.ask === ask) { bc.close(); done(e.data); } };
-    sendSectionContacts({ ...payload, ask });
+    const bc = new BroadcastChannel(ANSWER_CHANNEL);
+    const end = (a) => { clearTimeout(t); bc.close(); if (a) unanswered.delete(what); done(a); };
+    const t = setTimeout(() => end(null), waitMs);
+    bc.onmessage = (e) => { if (e.data?.ask === ask) end(e.data); };
+    sendSectionContacts({ ...payload, ask }).then((r) => { if (r?.ok === false) end(null); }, () => end(null));
   });
 }
 

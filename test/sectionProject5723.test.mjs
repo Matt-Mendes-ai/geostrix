@@ -23,15 +23,15 @@ test("#5723 what a section window sends carries the key of the project it was op
 
 // the two listeners of App.jsx, run as they are written
 function mainWindow(shownKey) {
-  const did = [], said = [], answers = [];
+  const did = [], said = [], answers = []; let broken = false;
   const guard = app.match(/const foreignSection = useCallback\((\(key, say, ask\) => \{[\s\S]*?\n  \}), \[\]\);/)[1].replace(/import\("\.\/lib\/sectionRefused\.js"\)/, "loaded");
   const snap = app.match(/onSectionSnapshot\((\(\{[\s\S]*?\n    \})\);/)[1], msg = app.match(/onSectionContacts\((\(\{[\s\S]*?\n    \})\);/)[1];
-  const put = (name) => (...a) => did.push([name, ...a]);
-  const make = new Function("storeRef", "loaded", "addLayoutImage", "setActive", "window", "CustomEvent", "addPlannedHole", "setSectionLabels", "setSectionDraft", "setSectionContacts", "answerSection",
+  const put = (name) => (...a) => { if (broken) throw new Error("the store"); did.push([name, ...a]); };
+  const make = new Function("storeRef", "loaded", "addLayoutImage", "setActive", "window", "CustomEvent", "addPlannedHole", "setSectionLabels", "setSectionDraft", "setSectionContacts", "answerSection", "takenRef",
     `const foreignSection = ${guard}; return { snapshot: ${snap}, message: ${msg} };`);
   const on = make({ current: { isSameProject: (t) => t.key === shownKey } }, Promise.resolve({ sayRefused: (_s, key, ask) => { said.push(key); if (ask) answers.push([ask, "refused"]); } }), put("image"), put("tab"),
-    { dispatchEvent: (e) => did.push([e.type, e.detail.id]) }, class { constructor(type, o) { this.type = type; this.detail = o.detail; } }, put("hole"), put("labels"), put("draft"), put("contacts"), (ask) => { if (ask) answers.push([ask, "in"]); });
-  return { ...on, did, said, answers };
+    { dispatchEvent: (e) => did.push([e.type, e.detail.id]) }, class { constructor(type, o) { this.type = type; this.detail = o.detail; } }, put("hole"), put("labels"), put("draft"), put("contacts"), (ask) => { if (ask) answers.push([ask, "in"]); }, { current: new Set() });
+  return { ...on, did, said, answers, breaks: (v) => { broken = v; } };
 }
 
 test("#5723 the project shown takes its own section's messages", () => {
@@ -93,4 +93,37 @@ test("#5723 each question gets its own answer, whichever comes first; the sectio
   const win = read("../src/components/SectionWindow.jsx");
   assert.ok(win.indexOf("if (!await accepted({ plannedHole: hole })) return;") < win.indexOf("setPlanAdded((p) =>"));
   assert.match(win, /if \(!data\?\.id \|\| !await accepted\(\{ contacts \}\)\) return;\n\s*setSavedKey\(contactsKey\(contacts\)\);/);
+});
+
+test("#5723 the main window says 'in' only once the store has it: a listener that throws answers nothing, and the same ask later is taken once", () => {
+  const m = mainWindow("pA"), hole = { id: "s1", plannedHole: { hole_id: "P-1" }, projectKey: "pA", ask: 7 };
+  m.breaks(true); assert.throws(() => m.message(hole), /the store/); assert.deepEqual([m.did, m.answers], [[], []]);
+  m.breaks(false); m.message(hole); m.message(hole);
+  assert.deepEqual([m.did, m.answers], [[["hole", { hole_id: "P-1" }]], [[7, "in"], [7, "in"]]]);
+});
+
+test("#5723 no answer: the wait ends, a late answer does nothing, and asked again it is the same question", async () => {
+  const sent = [], reply = { now: undefined };
+  globalThis.window = { desktop: { sendSectionContacts: async (p) => { sent.push(p); return reply.now; } } };
+  try {
+    const d = await import("../src/lib/desktop.js?5723c"), what = { id: "s1", plannedHole: { x: 1 } }, got = [];
+    const first = d.askSectionContacts(what, 40).then((a) => { got.push(a); });
+    await first; assert.deepEqual(got, [null]);
+    d.answerSection(sent[0].ask); await new Promise((r) => setTimeout(r, 40)); assert.deepEqual(got, [null]); // late: its channel is closed
+    const again = d.askSectionContacts(what, 5000); assert.equal(sent[1].ask, sent[0].ask);
+    d.answerSection(sent[1].ask); assert.equal((await again).refused, null);
+    const next = d.askSectionContacts(what, 40); assert.notEqual(sent[2].ask, sent[0].ask); await next; // taken: the same hole pressed anew is a new one
+    reply.now = { ok: false }; const t0 = Date.now(); assert.equal(await d.askSectionContacts({ id: "s1", contacts: [] }, 5000), null); assert.ok(Date.now() - t0 < 2000); // the main window is gone
+  } finally { delete globalThis.window; }
+  const win = read("../src/components/SectionWindow.jsx");
+  assert.match(win, /why = a \? a\.refused : `\$\{tr\("Not added\."\)\} \$\{tr\("Try again\."\)\}`; asking\.current = false;/);
+});
+
+// closing never saves: it asks while the lines are unsaved, and they stay so until the main window has answered
+test("#5723 a section closed while its save waits still asks: unsaved until the answer", () => {
+  const win = read("../src/components/SectionWindow.jsx"), tabs = read("../src/components/SectionTabs.jsx"), main = read("../electron/main.js");
+  assert.equal(win.match(/setSavedKey\(contactsKey\(contacts\)\)/g).length, 1); // only after accepted()
+  assert.match(tabs, /if \(unsaved\.current\.has\(id\) && !await askConfirm\(/);
+  assert.match(main, /if \(!ids\.some\(\(id\) => sectionUnsaved\.has\(id\)\)\) return;/);
+  assert.doesNotMatch(tabs, /contacts:/);
 });
