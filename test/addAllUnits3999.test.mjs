@@ -56,7 +56,7 @@ test("#3999 the source: Add all beside the dropdown, the candidates from the pan
   assert.match(pane, /import \{ addAllCandidates \} from "\.\.\/\.\.\/lib\/stackAddAll\.js";/);
   assert.match(pane, /import AddAllUnits from "\.\.\/AddAllUnits\.jsx";/); // #4070 — in the Strat. stack's own file (panes/StackPane.jsx)
   assert.match(pane, /<button type="button" aria-expanded=\{addAllOpen\} onClick=\{\(\) => setAddAllOpen\(\(v\) => !v\)\}[^\n]*\{tr\("Add all…"\)\}<\/button>/);
-  assert.ok(pane.indexOf("</select>\n          <button type=\"button\" aria-expanded={addAllOpen}") > 0, "in the row, beside the select");
+  assert.ok(pane.indexOf("</select></Field></div>\n          <button type=\"button\" aria-expanded={addAllOpen}") > 0, "in the row, beside the select");
   assert.match(pane, /roleOf: rawRole, stackUnits, codesOf: stackCodesOf,/);
   assert.ok(pane.indexOf("<AddAllUnits ") < pane.indexOf("<SortByHoles "), "above the Sort by the holes button and the list");
   const src = read("src/modules/viewer/AddAllUnits.jsx");

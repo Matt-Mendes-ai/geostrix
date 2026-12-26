@@ -68,7 +68,11 @@ const PrimaryAction = ({ action, blocked, style }) => (
   </button>
 );
 
-function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
+// the step's name under its number, while the pointer or the keyboard is on it
+const StepName = ({ tip }) => <div role="tooltip" style={{ position: "absolute", top: "100%", ...tip.at, marginTop: 3, zIndex: 6, padding: "2px 7px", borderRadius: 5, fontSize: "var(--font-size-xs)", whiteSpace: "nowrap", pointerEvents: "none", background: "var(--color-text)", color: "var(--color-bg)" }}>{tip.text}</div>;
+
+function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false, names = false }) {
+  const [tip, setTip] = useState(null);
   const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body, icon: result.icon }] : steps;
@@ -97,12 +101,17 @@ function Steps({ id, label, steps, action, result, fineTune, top, start = 0, mes
   const resultReady = !!(result && result.key != null);
   const actionAt = action ? (action.step ?? steps.length - 1) : -1;
   const one = all.length === 1;
+  // TASKS.csv #5779 (Matt, 2026-12-26: "names shown on hover") — names: each step's name shows at once on hover and on keyboard focus, the greyed Result's too
+  const nameTip = (text, i) => {
+    const show = (e) => { const b = e.currentTarget, half = i < all.length / 2; setTip({ text, at: half ? { left: b.offsetLeft } : { right: b.parentElement.clientWidth - b.offsetLeft - b.offsetWidth } }); }, hide = () => setTip(null);
+    return { onMouseEnter: show, onMouseLeave: hide, onFocus: show, onBlur: hide };
+  };
   const tiles = all.every((s) => s.icon); // TASKS.csv #5706 — steps that all bring an icon are named square buttons, not numbers
   return (
     <div className="gs-steps" data-step-pane={id} data-step={step.key}>
       {top}
       {!one && (
-        <div role="tablist" aria-label={label} style={{ display: "flex", gap: 4, margin: "2px 0 8px", flexWrap: tiles ? "wrap" : undefined }}>
+        <div role="tablist" aria-label={label} style={{ display: "flex", gap: 4, margin: "2px 0 8px", flexWrap: tiles ? "wrap" : undefined, position: names ? "relative" : undefined }}>
           {all.map((s, i) => {
             const isResult = result && i === last, off = isResult && !resultReady, on = i === at;
             if (tiles) return (
@@ -110,8 +119,8 @@ function Steps({ id, label, steps, action, result, fineTune, top, start = 0, mes
                 title={off ? result.offTitle || tr("Not yet") : undefined} aria-label={`${i + 1}. ${s.label}`}><s.icon size={16} aria-hidden="true" /><span>{s.label}</span></button>
             );
             return (
-              <button key={s.key} type="button" role="tab" aria-selected={on} disabled={off} onClick={() => setAt(i)} data-btn-own=""
-                title={off ? result.offTitle || tr("Not yet") : s.label} aria-label={`${i + 1}. ${s.label}`}
+              <button key={s.key} type="button" role="tab" aria-selected={on} disabled={off && !names} aria-disabled={(off && names) || undefined} onClick={() => { if (!off) setAt(i); }} data-btn-own="" {...(names ? nameTip(off ? `${s.label}: ${tr("Not yet")}` : s.label, i) : {})}
+                title={names ? undefined : off ? result.offTitle || tr("Not yet") : s.label} aria-label={`${i + 1}. ${s.label}`}
                 style={{ flex: on ? "1 0 auto" : 1, minWidth: on ? 0 : 24, height: 24, borderRadius: 12, cursor: off ? "default" : "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600, padding: on ? "0 8px" : "0 4px", /* TASKS.csv #4232 (8): "3 Sha…" at Text size Larger */
                   overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                   border: `${on ? 2 : 1}px solid ${on ? "var(--btn-primary-border)" : "var(--color-border)"}`,
@@ -121,6 +130,7 @@ function Steps({ id, label, steps, action, result, fineTune, top, start = 0, mes
               </button>
             );
           })}
+          {tip && <StepName tip={tip} />}
           {helpPage && <button type="button" data-btn-own="" data-step-help={helpPage} onClick={() => openHelp(helpPage)} aria-label={`? ${label}`}
             style={{ flex: "none", width: 24, height: 24, borderRadius: 12, padding: 0, cursor: "pointer", fontSize: "var(--font-size-xs)", fontWeight: 600, border: "1px solid var(--color-border)", background: "var(--color-bg)", color: "var(--color-text-secondary)" }}>?</button>}
         </div>

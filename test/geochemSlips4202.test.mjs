@@ -24,7 +24,7 @@ test("(6) the Metal equivalent preset starts from the lead commodity the data gi
 
 test("(6) the Calculated element pane opens on its first step every time (StepPane fresh)", () => {
   const sp = read("../src/components/StepPane.jsx");
-  assert.match(sp, /fresh = false \}\) \{/); assert.match(sp, /\(fresh \? null : kept\.get\(id\)\) \?\? \(start === "result" \? last : start\)/);
+  assert.match(sp, /fresh = false, names = false \}\) \{/); assert.match(sp, /\(fresh \? null : kept\.get\(id\)\) \?\? \(start === "result" \? last : start\)/);
   assert.match(read("../src/modules/GeochemModule.jsx"), /<StepPane id="geochem-calc" helpPage="calc-element" label=\{tr\("Calculated element"\)\} fineTune=\{fine\} fresh/);
 });
 

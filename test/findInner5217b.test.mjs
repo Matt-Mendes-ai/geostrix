@@ -100,19 +100,20 @@ test("#5779: a named group of choices (Shape, Cut-off) is reached at the choice 
 });
 
 test("no control Find reaches that is a radio gets pressed: the stack and shell settings stay as they were", async () => {
-  // the radio options, read from the panes' own StepChoices
+  // the options, read from the panes' own StepChoices and (#5779) Segmented
   const radios = new Set();
   for (const f of ["src/modules/viewer/panes/StackPane.jsx", "src/modules/viewer/panes/GradeShellPane.jsx", "src/components/SurveyPlannerPanel.jsx"]) {
     const src = read(f);
     for (const [, options] of src.matchAll(/<StepChoices[\s\S]*?options=\{\[([\s\S]*?)\]\}/g)) for (const m of options.matchAll(/label: tr\("([^"]+)"\)/g)) radios.add(m[1]);
+    for (const [, options] of src.matchAll(/<Segmented[^\n]*options=\{\[\r?\n([\s\S]*?)\r?\n\s+\]\}/g)) for (const m of options.matchAll(/^\s+\["\w+", tr\("([^"]+)"\)/gm)) radios.add(m[1]);
   }
   const rows = INNER_COMMANDS.filter(([, , label]) => radios.has(label));
   assert.deepEqual(rows.map((r) => r[2]).sort(), ["Conformable", "Erode", "Flat-lying", "Folded or steep", "Soil grid", "Stream sites"]);
   const settings = { method: "gempy", relation: "erode", shape: "tight", plannerMode: "soil" };
   const before = { ...settings };
-  for (const [, , label] of rows) {
+  for (const role of ["radio", null]) for (const [, , label] of rows) { // null: a Segmented choice is a plain button (aria-pressed)
     let pressed = 0, focused = 0;
-    const el = { tagName: "BUTTON", textContent: label, disabled: false, parentElement: null, tabIndex: 0, closest: () => null, getAttribute: (a) => (a === "role" ? "radio" : null), scrollIntoView() {},
+    const el = { tagName: "BUTTON", textContent: label, disabled: false, parentElement: null, tabIndex: 0, closest: () => null, getAttribute: (a) => (a === "role" ? role : null), scrollIntoView() {},
       click() { pressed++; settings.method = settings.relation = settings.shape = settings.plannerMode = label; }, focus() { focused++; } };
     assert.equal(await focusInner(label, { querySelectorAll: () => [el] }), el, label);
     assert.deepEqual([pressed, focused > 0], [0, true], `${label}: focused, not pressed`);

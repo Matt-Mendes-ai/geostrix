@@ -11,6 +11,8 @@ export const Head = ({ children, end }) => <div style={{ display: "flex", alignI
 export const Tick = ({ title, checked, onChange, disabled, children }) => <label title={title} style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", cursor: "pointer" }}><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 2 }} /><span>{children}</span></label>;
 // key numbers in a line: [name, value, tooltip]
 export const Chips = ({ items }) => <div style={{ display: "flex", flexWrap: "wrap", gap: 5, fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>{items.filter(Boolean).map(([name, value, title]) => <span key={name} className="ge-stat" title={title} style={{ padding: "2px 8px" }}>{name} <b><bdi dir="ltr">{value}</bdi></b></span>)}</div>;
+// a choice in a pane's "⋯": it closes the menu, then acts
+export const menuItem = (act) => (e) => { const menu = e?.currentTarget?.closest("details"); if (menu) menu.open = false; act(e); };
 export const num = (v) => <bdi dir="ltr">{v}</bdi>;
 
 // the surfaces of a run (lib/paneSteps.js runResult): its heading and its figures

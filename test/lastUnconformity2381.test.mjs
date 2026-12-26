@@ -18,6 +18,6 @@ test("the run leaves such a break out and says so; the pane does not offer it", 
   // it runs before the packages are counted and the relation chosen (breakAt.size)
   assert.ok(m.indexOf("const noPackageBelow") < m.indexOf("const moved = movePointsToUnconformities(specs"));
   const p = modellingPanesSource();
-  assert.match(p, /\{i < stackUnits\.length - 1 && \(i < stackUnits\.length - 2 \|\| hasBreak\) && \(/);
-  assert.match(p, /No unconformity above the last unit/);
+  assert.match(p, /split = i > 0 && stackBreaks\.includes\(above\), last = i === stackUnits\.length - 1;/);
+  assert.match(p, /\{i > 0 && \(!last \|\| split\) && <button/); // #5779: the wave button of a unit marks the line above it; drawn in stackPane5779
 });
