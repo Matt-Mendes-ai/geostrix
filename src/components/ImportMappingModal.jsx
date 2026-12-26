@@ -10,7 +10,7 @@ import { LAYER_META } from "../lib/layers.js";
 import { TARGET_SCHEMAS, guessMapping, formationCompanion } from "../lib/layersImport.js"; // TASKS.csv #3590; formationCompanion: #5278
 import { alterationStyleFromName, blankShare, isSurfaceSampleTable } from "../lib/viewer/importHelpers.js"; // TASKS.csv #1511; blankShare: #2182; isSurfaceSampleTable: #4261
 import { qcColumns } from "../lib/assayQcColumns.js"; // TASKS.csv #4261 — a sample id column
-import { AZIMUTH_REFS, azimuthToGridOffset, importHasAzimuths } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
+import { AZIMUTH_REFS, AZIMUTH_REF_SHORT, azimuthToGridOffset, importHasAzimuths } from "../lib/azimuthRef.js"; // TASKS.csv #396; azimuthToGridOffset: #3302
 import { fitSimilarity, parseControlPoints } from "../lib/localGrid.js"; // TASKS.csv #412
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073 — the shared step shell (Escape and the focus trap, #238)
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -414,7 +414,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             schema.fields.forEach((f) => {
               const col = modal.mapping[f.key];
               if (!col) return;
-              (colToFields[col] = colToFields[col] || []).push(f.label);
+              (colToFields[col] = colToFields[col] || []).push(shortName(tr(f.label)));
             });
             customFields.forEach((cf) => { (colToFields[cf.column] = colToFields[cf.column] || []).push(cf.name); });
             return (
@@ -458,8 +458,8 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
               {modal.azimuthRefAlso?.length > 0 && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", marginBottom: 4 }}>{tr("{col} is read of the azimuth columns {list}: pick another as the Azimuth column above, and set its north below, to read it.", { list: [modal.azimuthRefFrom, ...modal.azimuthRefAlso.map((a) => a.col)].join(", "), col: modal.azimuthRefFrom })}</div>}{/* #2154 */}
               <div data-need="north" style={{ display: "flex", flexWrap: "wrap", columnGap: 18, rowGap: 4, fontSize: "var(--font-size-base)" }}>
                 {Object.entries(AZIMUTH_REFS).map(([k, text]) => (
-                  <label key={k} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="radio" name="azref" checked={modal.azimuthRef === k /* #4153 — none until chosen */} onChange={() => onChange({ ...modal, azimuthRef: k })} /> {text}
+                  <label key={k} title={tr(text)} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                    <input type="radio" name="azref" checked={modal.azimuthRef === k /* #4153 — none until chosen */} onChange={() => onChange({ ...modal, azimuthRef: k })} /> {tr(AZIMUTH_REF_SHORT[k])}
                   </label>
                 ))}
                 {trueTurn != null && <div role="note" style={{ flexBasis: "100%", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", lineHeight: 1.4 }}>{Math.abs(trueTurn) < 0.005 ? tr("At the project's collars true north and grid north coincide (no grid convergence): these azimuths are used as they are.") : tr(trueTurn > 0 ? "At the project's collars true north lies {deg}° east of grid north (the grid convergence): these azimuths are turned by +{deg}° to grid north." : "At the project's collars true north lies {deg}° west of grid north (the grid convergence): these azimuths are turned by −{deg}° to grid north.", { deg: Math.abs(trueTurn).toFixed(2) })}</div>}{/* #3302 */}

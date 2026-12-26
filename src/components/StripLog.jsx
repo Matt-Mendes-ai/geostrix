@@ -212,16 +212,6 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const sampled = holeAssays.length ? { from: holeAssays[0].from, to: arrMax(holeAssays.map((a) => a.to)) } : null;
   const showSampled = () => { if (!sampled) return; const pad = Math.max(5, 0.03 * maxDepth); const a = Math.max(0, Math.floor(sampled.from - pad)), b = Math.min(Math.ceil(maxDepth), Math.ceil(sampled.to + pad)); setRangeFrom(String(a)); setRangeTo(String(b)); setPxPerMeter(fitPxPerMetre(b - a, paneH())); };
   const wholeHole = () => { setRangeFrom(""); setRangeTo(""); setPxPerMeter(fitPxPerMetre(maxDepth, paneH())); };
-  const openedRef = useRef(false);
-  useLayoutEffect(() => { // once, when the pane has its height
-    if (openedRef.current) return;
-    openedRef.current = true;
-    if (initial) return; // #3873 (a) — reopened at the scale Layout asked for: not fitted to the pane
-    const h = paneH();
-    if (!(maxDepth * 6 + 110 > h)) return; // it fits at the default scale
-    const r = sampled ? openRange(maxDepth, sampled.from, sampled.to, h) : null;
-    if (r) { setRangeFrom(String(r.from)); setRangeTo(String(r.to)); setPxPerMeter(fitPxPerMetre(r.to - r.from, h)); } else setPxPerMeter(fitPxPerMetre(maxDepth, h));
-  }, []);
 
   const photoRows = useMemo(() => photosOfHole(stripProject?.corePhotos?.items, holeId), [stripProject?.corePhotos?.items, holeId]); // #5296
   const allTracks = [
@@ -271,6 +261,16 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     const k = Math.max(1, Math.min(2, ((scrollRef.current?.clientWidth || 0) - 32) / figureW));
     zoomRef.current = k; setZoom(k);
   }, [figureW, specAt >= 0]);
+  const openedRef = useRef(false);
+  useLayoutEffect(() => { // once, when the pane has its height; after the zoom above, which it fits to
+    if (openedRef.current) return;
+    openedRef.current = true;
+    if (initial) return; // #3873 (a) — reopened at the scale Layout asked for: not fitted to the pane
+    const h = paneH();
+    if (!(maxDepth * 6 + 110 > h)) return; // it fits at the default scale
+    const r = sampled ? openRange(maxDepth, sampled.from, sampled.to, h) : null;
+    if (r) { setRangeFrom(String(r.from)); setRangeTo(String(r.to)); setPxPerMeter(fitPxPerMetre(r.to - r.from, h)); } else setPxPerMeter(fitPxPerMetre(maxDepth, h));
+  }, []);
   const keyH = (hasCalc ? 38 : 0) + keyRowsBefore(classKeys.length) * 16; // #3900: the key rows at 10 px
   // a bar track's scale caption: its own range, or the log range
   const barCaption = (t) => (t.lo != null ? `${sigText(t.lo, 4)}–${sigText(t.max, 4)}` : t.logOk && logOn && t.minPos > 0 ? tr("log {minPos}–{max}", { minPos: sigText(t.minPos, 2), max: sigText(t.max, 3) }) : `0–${sigText(t.max, 3)}`);

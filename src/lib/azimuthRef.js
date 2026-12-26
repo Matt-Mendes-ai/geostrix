@@ -27,6 +27,8 @@ import { t as tr } from "./i18n.js"; // TASKS.csv #786 — messages in the inter
 export const importHasAzimuths = (target, mapping) => (target === "collars" || target === "survey" || target === "structure")
   && !!(mapping?.azimuth || (target === "structure" && mapping?.strike));
 
+// #5779 — the Import dialog shows these, with the long wording as their tooltip
+export const AZIMUTH_REF_SHORT = { grid: "Grid north", true: "True north", magnetic: "Magnetic north" };
 export const AZIMUTH_REFS = {
   grid: "Grid north (the project's grid, or the grid of the CRS given here)",
   true: "True north (e.g. gyro surveys)",
