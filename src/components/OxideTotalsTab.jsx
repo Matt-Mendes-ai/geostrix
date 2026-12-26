@@ -30,7 +30,7 @@ export function useOxideTotals({ assays: rows, majors, setAssays, on }) {
   // 100 less its LOI': without SiO2 or Al2O3 (each usually over 5 %) the sums are partial, said so, and given no tolerance
   const missingBig = [["Si", "SiO2"], ["Al", "Al2O3"]].filter(([sym]) => !majors.some((m) => m.symbol === sym)).map(([, ox]) => ox);
   const partial = missingBig.length > 0;
-  if (!on) return { node: null, action: null };
+  if (!on) return { node: null, action: null, out };
   const W = 1046, H = 330, x0 = 50, x1 = W - 10, y0 = H - 40, top = 10;
   const chip = (name, value) => <span key={name} className="ge-stat">{name} <b>{value}</b></span>;
   const plot = hist && (() => {
@@ -85,7 +85,7 @@ export function useOxideTotals({ assays: rows, majors, setAssays, on }) {
       </div>}
     </>
   );
-  return { node, action: { label: tr(flagged.length === 1 ? "Exclude 1 sample from plots and statistics" : "Exclude {n} samples from plots and statistics", { n: flagged.length.toLocaleString() }), onClick: exclude, disabled: !flagged.length || !setAssays, title: tr("Marks each sample excluded: Grade stats, Correlation, Compositing, Best intercepts, estimation and the diagrams leave it out. Saved with the project; reversible.") } };
+  return { node, res, out, lo, hi, excludedN, action: { /* res ... excludedN: the panel's export, #5846 */ label: tr(flagged.length === 1 ? "Exclude 1 sample from plots and statistics" : "Exclude {n} samples from plots and statistics", { n: flagged.length.toLocaleString() }), onClick: exclude, disabled: !flagged.length || !setAssays, title: tr("Marks each sample excluded: Grade stats, Correlation, Compositing, Best intercepts, estimation and the diagrams leave it out. Saved with the project; reversible.") } };
 }
 
 const text = { fontSize: "var(--font-size-sm)", lineHeight: 1.45, color: "var(--color-text-secondary)" };

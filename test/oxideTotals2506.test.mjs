@@ -64,7 +64,7 @@ test("the exclusion: written on the rows, honoured by excludeQAQC, listed as 'ox
 test("wired: QAQC's Totals tab with six majors, the diagrams leave excluded samples out", () => {
   const q = readFileSync(new URL("../src/components/QAQCPanel.jsx", import.meta.url), "utf8");
   assert.match(q, /majors\.length >= MIN_MAJORS \? \["totals"\] : \[\]/);
-  assert.match(q, /tab === "totals" \? 0 :/, "Export does not export the duplicates from the Totals tab");
+  assert.match(q, /tab === "totals" \? totals\.out\.length :/, "Export writes the listed totals, not the duplicates (#5846)");
   assert.match(q, /useOxideTotals\(\{ assays, majors, setAssays: setAssays \|\| null, on: tab === "totals" \}\)/);
   const g = readFileSync(new URL("../src/modules/GeochemModule.jsx", import.meta.url), "utf8");
   assert.match(g, /const assaysKept = useMemo\(\(\) => (keptMemo\(\[assays\], "kept", \(\) => )?\(assays\.some\(\(a\) => a\.excluded === "total"\)/ /* keptMemo: #3120 */);
