@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { SAMPLE_CREDITS } from "../src/lib/sampleCreditLines.js";
 import { overlaps } from "./helpers/sectionOverlaps.mjs";
 
 async function bundle(t) {
@@ -80,12 +81,23 @@ test("nothing lies under the title block, and no box on another: every place, bo
   }
 });
 
-test("a long data credit is written whole inside the block, on the section and beside it", async (t) => {
-  const draw = await bundle(t), credit = "Drilling data from a made-up open database, report M00001, © Made-up Survey of Nowhere 2026, licensed under Creative Commons Attribution 4.0.";
-  for (const block of ["section", "below", "right"]) {
-    const svg = draw({ ...crowded(), project: { name: "Made-up", dataCredit: credit } }, { block, offsets: {} }), r = blockOf(svg);
-    const lines = [...svg.matchAll(/<text data-credit="" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)</g)];
-    assert.equal(lines.map((m) => m[3]).join(" "), credit, `${block}: the whole credit`);
-    for (const [, x, y] of lines) assert.ok(inside(r, Number(x), Number(y)), `${block}: a credit line outside the block`);
+const LONGEST = SAMPLE_CREDITS.qld_century; // Queensland's words and Geoscience Australia's
+const TYPED = "DRILLING SUPPLIED UNDER AGREEMENT BY THE MADE-UP JOINT VENTURE PARTNERS, NOT TO BE REPRODUCED WITHOUT THEIR WRITTEN PERMISSION " + "https://example.org/" + "licence".repeat(20) + " END";
+const creditOf = (svg) => [...svg.matchAll(/<text data-credit="" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)</g)].map((m) => ({ x: +m[1], y: +m[2], text: m[3].replace(/&#x27;/g, "'").replace(/&amp;/g, "&") }));
+
+test("a long data credit is written whole inside the block, on the section, below, above and beside it, at screen and print size", async (t) => {
+  const draw = await bundle(t);
+  for (const credit of [LONGEST, TYPED]) for (const block of ["section", "below", "above", "left", "right"]) for (const print of [false, true]) {
+    const svg = draw({ ...crowded(), project: { name: "Made-up", dataCredit: credit } }, { block, offsets: {} }, print), r = blockOf(svg), lines = creditOf(svg);
+    assert.equal(lines.map((l) => l.text).join("").replace(/\s/g, ""), credit.replace(/\s/g, ""), `${block}: the whole credit`);
+    for (const word of credit.split(" ").filter((w) => w.length < 20)) assert.ok(lines.some((l) => l.text.split(" ").includes(word)), `${block}: "${word}" is not broken`);
+    for (const l of lines) assert.ok(inside(r, l.x, l.y), `${block}: a credit line outside the block`);
   }
+});
+
+test("a short data credit stays on its one line, and with none there is no line", async (t) => {
+  const draw = await bundle(t), short = "Data: Made-up Survey of Nowhere, 2026 (made-up licence 4.0)";
+  assert.ok(short.length > 50 && short.length <= 60);
+  assert.deepEqual(creditOf(draw({ ...crowded(), project: { dataCredit: short } })).map((l) => l.text), [short]);
+  assert.deepEqual(creditOf(draw(crowded())), []);
 });

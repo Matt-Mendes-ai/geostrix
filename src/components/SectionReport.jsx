@@ -165,8 +165,9 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
     const noteLines = (width) => (dilutionText ? wrapText(dilutionText, Math.floor(width / fs(5))).length : 0) + (best.length ? (width < fs(230) ? 2 : 1) : 0)
       + (unboxed ? Math.min(unboxed, LISTED) * wrapText(listLine(best[best.length - 1]), Math.floor(width / fs(5))).length : 0);
     const keyH = rows * fs(15);
-    // the data credit is written whole: a licence's last words are not cut
-    const credit = project?.dataCredit ? wrapText(String(project.dataCredit), Math.floor((w - 28) / fs(4.9))) : [], creditH = credit.length ? fs(13) + (credit.length - 1) * fs(11) : 0;
+    // the data credit is written whole: a licence's last words are not cut. A short one stays on its one line
+    const said = String(project?.dataCredit ?? ""), capitals = (said.match(/[A-Z]/g) || []).length / (said.length || 1);
+    const credit = !said ? [] : said.length <= (kind === "column" ? 32 : 60) ? [said] : wrapText(said, Math.floor((w - 28) / fs(4.8 + 1.5 * capitals))), creditH = credit.length ? fs(13) + (credit.length - 1) * fs(11) : 0;
     if (strip) {
       const bar = { x: 14 + fs(9), y: y - fs(5), len: fs(100) }, notes = { x: 14, y: bar.y + fs(19), width: headW };
       const left = bar.y + fs(14) + noteLines(headW) * fs(12);
