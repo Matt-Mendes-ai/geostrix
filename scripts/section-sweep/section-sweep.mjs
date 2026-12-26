@@ -1,12 +1,15 @@
 // The section Report sweep (TASKS.csv #5793 / #5794 / #5802): every drill pad and every hole with 3+ holes in its corridor, on seven bundled
 // samples, every title-block place, call-outs and table, screen and print; counts of what lies under the block, box on box, box on an end depth,
-// name on name, outside the drawing and a cut credit, beside an older version. One process, about 10 minutes. From the app folder:
+// name on name, a leader over a box, outside the drawing and a cut credit, beside an older version; and totals (TASKS.csv #5806) of the leaders over
+// boxes, crossing and over holes, the boxes shown, the drawing's area and the time and places tried to lay out. One process, about 10 minutes.
+// From the app folder:
 //   git archive v0.2.43 src package.json | tar -x -C <old>;  OLD=<old> node scripts/section-sweep/section-sweep.mjs
 // APP: the app folder; OLD: the older one; OUT: where worse.txt goes (the older folder); ONLY: a regex of section ids; SAVED: a section's saved
 // props ({ data, contacts }) to draw as well; LIST: a count's name, to print every new drawing that has it;
-// NOWROOT: a folder whose src/ is drawn as the new version.
+// NOWROOT: a folder whose src/ is drawn as the new version; SAME=1: the old version is drawn in every title-block place and mode too, so that each
+// row has its own "old" beside it (twice as long), and a drawing with fewer boxes counts as worse.
 import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { pathToFileURL } from "node:url";
-import { labelClashes } from "../../test/helpers/sectionOverlaps.mjs";
+import { labelClashes, leaderFaults } from "../../test/helpers/sectionOverlaps.mjs";
 if (!process.env.OLD) throw new Error("OLD=<folder of an older version> is needed");
 const W = path.resolve(process.env.APP || "."), OLD = path.resolve(process.env.OLD), OUT = path.resolve(process.env.OUT || OLD), req = createRequire(path.join(W, "package.json"));
 const RULES = { wa_gold: ["Au_ppm", "Au", 0.5, "5", "g/t"], wa_wallaby: ["Au_ppm", "Au", 0.5, "5", "g/t"], yk_macpass: ["Zn_pct", "Zn", 3, "10", "%"], wa_iron: ["Fe_pct", "Fe", 55, "60", "%"], gsq_cloncurry: ["Cu (ppm)", "Cu", 1000, "5000", "ppm"], wa_uranium: ["U_ppm", "U", 200, "1000", "ppm"], wa_zinc_copper: ["Zn_ppm", "Zn", 1000, "10000", "ppm"] };
@@ -49,7 +52,7 @@ const sections = (mod) => {
   return all;
 };
 
-const bundle = async (root, name) => { const out = path.join(W, "node_modules", ".cache", `sweep-${name}.mjs`); await req("esbuild").build({ stdin: { contents: `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import X from "./src/components/SectionReport.jsx"; export const draw = (data, more) => renderToStaticMarkup(React.createElement(X, { data, svgRef: null, contacts: [], labels: {}, textScale: 1, ...more }));`, resolveDir: root, loader: "js" }, bundle: true, format: "esm", platform: "node", outfile: out, nodePaths: [path.join(W, "node_modules")], loader: { ".js": "jsx" }, define: { "import.meta.env.DEV": "false" }, external: ["react", "react-dom", "react-dom/server"], logLevel: "error" }); return import(pathToFileURL(out).href); };
+const bundle = async (root, name) => { const out = path.join(W, "node_modules", ".cache", `sweep-${name}.mjs`); await req("esbuild").build({ stdin: { contents: `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import X from "./src/components/SectionReport.jsx"; export const draw = (data, more) => renderToStaticMarkup(React.createElement(X, { data, svgRef: null, contacts: [], labels: {}, textScale: 1, ...more })); import * as R from "./src/lib/sectionReport.js"; export const stats = R["layout" + "Stats"] || { tried: 0 };`, resolveDir: root, loader: "js" }, bundle: true, format: "esm", platform: "node", outfile: out, nodePaths: [path.join(W, "node_modules")], loader: { ".js": "jsx" }, define: { "import.meta.env.DEV": "false" }, external: ["react", "react-dom", "react-dom/server"], logLevel: "error" }); return import(pathToFileURL(out).href); };
 const now = await bundle(process.env.NOWROOT || W, "now"), old = await bundle(OLD, "v0243");
 await req("esbuild").build({ stdin: { contents: `export { desurveyHole } from "./src/lib/desurvey.js"; export { SAMPLE_CREDITS } from "./src/lib/sampleCreditLines.js";`, resolveDir: W, loader: "js" }, bundle: true, format: "esm", platform: "node", outfile: path.join(W, "node_modules", ".cache", "sweep-mods.mjs"), logLevel: "error" });
 const mods = await import(pathToFileURL(path.join(W, "node_modules/.cache/sweep-mods.mjs")).href);
@@ -62,7 +65,7 @@ const meet = (a, b, t = 0.5) => a.x < b.x + b.w - t && b.x < a.x + a.w - t && a.
 const along = (pts) => pts.flatMap((p, i) => { const q = pts[i + 1]; if (!q) return [p]; const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2)); return Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]); });
 const pointsOf = (tag) => (tag.startsWith("<line") ? [[num(tag, "x1"), num(tag, "y1")], [num(tag, "x2"), num(tag, "y2")]] : (attr(tag, "points") || "").split(" ").filter(Boolean).map((p) => p.split(",").map(Number)));
 const plain = (s) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s/g, "");
-const CATS = ["block/box", "block/leader", "block/name or depth", "block/intercept", "box/box", "box/end depth", "name/name", "outside drawing", "credit missing or cut"];
+const CATS = ["block/box", "block/leader", "block/name or depth", "block/intercept", "box/box", "leader/box", "box/end depth", "name/name", "outside drawing", "credit missing or cut"];
 const counts = (svg, k, ids, credit) => {
   const out = new Set(), fs_ = (n) => n * k * 1.12;
   const at = svg.indexOf('<g data-title-block=""'), draw = svg.slice(0, at), rest = svg.slice(at);
@@ -100,6 +103,7 @@ const counts = (svg, k, ids, credit) => {
   const clash = labelClashes(svg, k, ids);
   if (clash.depth.length) out.add("box/end depth");
   if (clash.names.length) out.add("name/name");
+  if (leaderFaults(svg).over.length) out.add("leader/box");
   if (credit) {
     const lines = [...rest.matchAll(/<text ([^>]*)>([^<]*)</g)].map((m) => ({ tag: `<text ${m[1]}>`, s: plain(m[2]) }));
     let want = plain(credit); const used = [];
@@ -110,10 +114,21 @@ const counts = (svg, k, ids, credit) => {
 };
 
 const SIZES = [["screen", {}], ["print", { printing: true, textScale: 1.629 }]], MODES = [["callouts", {}], ["table", { results: "table" }]];
-const table = {}, worse = [], failed = [];
+const table = {}, totals = {}, worse = [], failed = [];
+const SUMS = ["over boxes", "crossing", "over holes", "boxes", "area (Mpx)", "ms", "places tried"];
+// a drawing, its counts, and the sums of its row
+const measured = (mod, key, data, more, k, ids, credit) => {
+  const t = performance.now(), before = mod.stats.tried, svg = mod.draw(data, more), ms = performance.now() - t;
+  const set = counts(svg, k, ids, credit), f = leaderFaults(svg), [, , w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(" ").map(Number);
+  const row = (totals[key] ||= Object.fromEntries(SUMS.map((c) => [c, 0])));
+  [f.over.length, f.crossed, f.holes, f.boxes, (w * h) / 1e6, ms, mod.stats.tried - before].forEach((v, i) => { row[SUMS[i]] += v; });
+  tally(key, set);
+  set.boxes = f.boxes;
+  return set;
+};
 const tally = (key, set) => { const row = (table[key] ||= { drawings: 0, ...Object.fromEntries(CATS.map((c) => [c, 0])) }); row.drawings++; for (const c of set) row[c]++; };
 const oldBy = new Map();
-const show = (title) => { console.log(`\n== ${title}`); console.log(["", "drawings", ...CATS].join(" | ")); for (const [k, r] of Object.entries(table)) console.log([k, r.drawings, ...CATS.map((c) => r[c])].join(" | ")); console.log("worse than v0.2.43:", worse.length); };
+const show = (title) => { console.log(`\n== ${title}`); console.log(["", "drawings", ...CATS].join(" | ")); for (const [k, r] of Object.entries(table)) console.log([k, r.drawings, ...CATS.map((c) => r[c])].join(" | ")); console.log(["totals", ...SUMS].join(" | ")); for (const [k, r] of Object.entries(totals)) console.log([k, ...SUMS.map((c) => Math.round(r[c] * 10) / 10)].join(" | ")); console.log("worse than the old version:", worse.length); };
 const t0 = Date.now();
 if (process.env.ONLY) all.splice(0, all.length, ...all.filter((s) => new RegExp(process.env.ONLY).test(s.id)));
 for (const places of [["section"], ["below", "above", "left", "right"]]) {
@@ -123,12 +138,14 @@ for (const places of [["section"], ["below", "above", "left", "right"]]) {
       const base = { ...sz, contacts: s.contacts || [] };
       try {
         const key = `${s.id}|${size}`;
-        if (!oldBy.has(key)) { const set = counts(old.draw(data, base), sz.textScale || 1, ids, credit); oldBy.set(key, set); tally(`v0.2.43 ${size}`, set); }
+        if (!process.env.SAME && !oldBy.has(key)) oldBy.set(key, measured(old, `old ${size}`, data, base, sz.textScale || 1, ids, credit));
         for (const place of places) for (const [mode, md] of MODES) {
-          const set = counts(now.draw(data, { ...base, labels: { block: place, offsets: {}, ...md } }), sz.textScale || 1, ids, credit);
-          tally(`new ${place} ${size} ${mode}`, set);
+          const more = { ...base, labels: { block: place, offsets: {}, ...md } };
+          if (process.env.SAME) oldBy.set(key, measured(old, `old ${place} ${size} ${mode}`, data, more, sz.textScale || 1, ids, credit));
+          const set = measured(now, `new ${place} ${size} ${mode}`, data, more, sz.textScale || 1, ids, credit);
           if (process.env.LIST && set.has(process.env.LIST)) console.log("has", process.env.LIST, `${s.id} | ${place} ${size} ${mode}`);
           const extra = [...set].filter((c) => !oldBy.get(key).has(c));
+          if (process.env.SAME && set.boxes < oldBy.get(key).boxes) extra.push(`fewer boxes (${oldBy.get(key).boxes} -> ${set.boxes})`); // only where old and new were drawn alike
           if (extra.length) worse.push(`${s.id} | ${place} ${size} ${mode}: ${extra.join(", ")}`);
         }
       } catch (e) { failed.push(`${s.id} ${size}: ${e.message}`); }

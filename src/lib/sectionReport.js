@@ -217,18 +217,18 @@ function cellsOf(groups, frame, rings = []) {
     near: (x, y) => { const i = column(x), j = row(y); return i < 0 || i >= W || j < 0 || j >= H ? 0 : who[j * W + i]; },
   };
 }
-function bestFirst(items, { frame, avoid = [], taken = [], bodies = [], hard = [], all = false, lines = null, reach = 0 }, until) {
+function bestFirst(items, { frame, avoid = [], taken = [], bodies = [], hard = [], all = false, lines = null, reach = 0, home = frame, covers = () => false }, until) {
   const holes = cellsOf([taken], frame), solids = cellsOf([], frame, bodies), never = cellsOf([hard], frame);
   const across = taken.length ? taken.map((p) => p[0]) : items.map((it) => it.x), middle = across.length ? (arrMin(across) + arrMax(across)) / 2 : 0;
   for (let list = items; list.length;) {
-    const got = arrange(list, { frame, avoid, holes, solids, never, middle, lines, reach, until });
+    const got = arrange(list, { frame, avoid, holes, solids, never, middle, lines, reach, until, home, covers });
     if (got) return got;
     if (all) break;
     list = list.length > 1 ? list.slice(0, -1) : (items = items.slice(1));
   }
   return new Map();
 }
-function arrange(items, { frame, avoid, holes, solids, never, middle, lines, reach, until }) {
+function arrange(items, { frame, avoid, holes, solids, never, middle, lines, reach, until, home, covers }) {
   const bars = cellsOf(items.map((it) => it.bar), frame), grids = new Map(), lists = new Map();
   const wrongSide = (it, x, w) => (Math.abs(it.x - middle) > 0.06 * frame.w && (it.x < middle) !== (x + w / 2 < middle) ? WRONG_SIDE : 0);
   const onFigure = (x, y, w, h) => { const on = holes.rect(x, y, w, h); return (on ? ON_HOLE + 6 * on : 0) + (solids.rect(x, y, w, h) ? ON_BODY : 0); };
@@ -353,6 +353,49 @@ function arrange(items, { frame, avoid, holes, solids, never, middle, lines, rea
     const v = value(got);
     if (v < least - 1) [best, least] = [got, v];
   }
+  // #5806: a leader still across another box is often two stacked boxes, and neither can be mended alone: the two change places, or one steps aside
+  // (a report only: lines. The places of placeBoxes are what a box dragged by hand is measured from, and stay as they were). A move is taken only
+  // where it adds no crossing of leaders, no hole under one or under a box and no long leader, and stays within the section and the room the boxes take (the figure grows no further), and the moves
+  // do not come out of the places a figure may try: all else is as it was
+  const overBoxes = (got) => all.reduce((sum, n) => sum + all.filter((m) => m !== n && through(got[n].line, got[m])).length, 0);
+  const faults = (got) => { // [leaders over a box, pairs crossing, holes under the leaders, boxes on a hole or a model, poor leaders]
+    const at = [overBoxes(got), 0, 0, 0, 0];
+    for (const n of all) {
+      const { x, y, w, h, line } = got[n], under = holesCrossed(lines, items[n].id, line);
+      for (const m of all) if (m > n && cross(line, got[m].line)) at[1]++;
+      at[2] += under;
+      if (covers(x, y, w, h) || onFigure(x, y, w, h)) at[3]++;
+      if (under > 1 || Math.hypot(line[2] - line[0], line[3] - line[1]) > reach) at[4]++;
+    }
+    return at;
+  };
+  const spent = layoutStats.tried;
+  const room = [home, ...best], left = arrMin(room.map((r) => r.x)), right = arrMax(room.map((r) => r.x + r.w)), top = arrMin(room.map((r) => r.y)), foot = arrMax(room.map((r) => r.y + r.h));
+  const within = (b) => b.x >= left - 0.5 && b.y >= top - 0.5 && b.x + b.w <= right + 0.5 && b.y + b.h <= foot + 0.5;
+  for (let moved = !!lines, pass = 0; moved && pass < 3; pass++) {
+    moved = false;
+    let now = faults(best);
+    for (const a of all) for (const b of all) {
+      const A = best[a], B = best[b];
+      if (a === b || !through(A.line, B)) continue;
+      const at = A.line[3] === A.line[1] ? A.line[0] : A.line[0] + ((A.line[2] - A.line[0]) * (B.y + B.h / 2 - A.line[1])) / (A.line[3] - A.line[1]); // where A's leader passes B
+      const wide = (n, two) => (two ? items[n].two : items[n]).w, tall = (n, two) => (two ? items[n].two : items[n]).h, forms = (n) => (items[n].two ? [false, true] : [false]);
+      const moves = [
+        ...forms(a).flatMap((ta) => forms(b).flatMap((tb) => [[[a, ta, B.x, B.y], [b, tb, A.x, A.y]], [[a, ta, B.x + B.w - wide(a, ta), B.y], [b, tb, A.x + A.w - wide(b, tb), A.y]]])),
+        // aside by its top or bottom (a two-line form is taller), or close under or over the other
+        ...forms(b).flatMap((tb) => [at - wide(b, tb) - 5, at + 5].flatMap((x) => [B.y, B.y + B.h - tall(b, tb), A.y + A.h + 5, A.y - tall(b, tb) - 5].map((y) => [[b, tb, x, y]]))),
+        ...forms(a).flatMap((ta) => [B.x - wide(a, ta) - 5, B.x + B.w + 5].map((x) => [[a, ta, x, A.y]])),
+      ];
+      for (const move of moves) {
+        const got = [...best];
+        for (const [n] of move) got[n] = null;
+        if (!move.every(([n, two, x, y]) => (got[n] = price(n, two, x, y, rest(got, [n]), Infinity)) && within(got[n])) || overBoxes(got) >= now[0]) continue;
+        const after = faults(got);
+        if (after.every((v, i) => v <= now[i])) { [best, now, moved] = [got, after, true]; break; }
+      }
+    }
+  }
+  layoutStats.tried = spent;
   return new Map(items.map((it, n) => { const { x, y, lead, two } = best[n]; return [it.key, { x, y, lead, ...(two ? { two } : {}) }]; }));
 }
 
@@ -475,13 +518,23 @@ function roomSearch(items, { frame, avoid = [], taken = [], bodies = [], lines =
   const until = layoutStats.tried + CAP, reach = Math.max(FAR, Math.min(frame.w, frame.h) / 3);
   const holes = lines.flatMap(([, pts]) => densify(pts, 3));
   const paths = chords(lines);
-  const put = (area, hard, all) => bestFirst(items, { frame: area, avoid, taken, bodies, hard, all, lines: paths, reach }, until);
+  const covers = (x, y, w, h) => holes.some(([px, py]) => px > x && px < x + w && py > y && py < y + h); // a box on a hole
+  const put = (area, hard, all) => bestFirst(items, { frame: area, avoid, taken, bodies, hard, all, lines: paths, reach, home: frame, covers }, until);
   const lead = (spots, it) => [it.x, it.y, ...spots.get(it.key).lead];
   const onHole = (spots) => items.some((it) => {
     const at = spots.get(it.key), { w, h } = at.two ? it.two : it;
-    return holes.some(([x, y]) => x > at.x && x < at.x + w && y > at.y && y < at.y + h);
+    return covers(at.x, at.y, w, h);
   });
   const crossed = (spots) => items.some((p, i) => items.slice(i + 1).some((q) => cross(lead(spots, p), lead(spots, q))));
+  // #5806: a box's rectangle, how many leaders run across another box, pairs crossing, holes under leaders, and the area the figure takes with it
+  const rect = (spots, it) => { const at = spots.get(it.key), { w, h } = at.two ? it.two : it; return { x: at.x, y: at.y, w, h }; };
+  const overBox = (spots) => items.reduce((n, p) => n + items.filter((q) => q !== p && through(lead(spots, p), rect(spots, q))).length, 0);
+  const pairsOf = (spots) => items.reduce((n, p, i) => n + items.slice(i + 1).filter((q) => cross(lead(spots, p), lead(spots, q))).length, 0);
+  const holesOf = (spots) => items.reduce((n, it) => n + holesCrossed(paths, it.id, lead(spots, it)), 0);
+  const area = (spots) => {
+    const all = [frame, ...items.map((it) => rect(spots, it))];
+    return (arrMax(all.map((r) => r.x + r.w)) - arrMin(all.map((r) => r.x))) * (arrMax(all.map((r) => r.y + r.h)) - arrMin(all.map((r) => r.y)));
+  };
   const poor = (spots) => items.filter((it) => { const l = lead(spots, it); return Math.hypot(l[2] - l[0], l[3] - l[1]) > reach || holesCrossed(paths, it.id, l) > 1; }).length;
   const here = put(frame, marks, true);
   if (here.size === items.length && !onHole(here) && !crossed(here)) return here;
@@ -492,15 +545,19 @@ function roomSearch(items, { frame, avoid = [], taken = [], bodies = [], lines =
   const hard = [...marks, ...holes];
   // the first band that takes them all with no poor leader; with one, the next is looked at once and the better of the two kept
   let best = null, complete = 0;
+  const seen = [];
   for (const band of bands) {
     if (layoutStats.tried >= until) break;
     const got = put(grown(band), hard, true);
     if (got.size !== items.length) continue;
     const score = (crossed(got) ? 100 : 0) + poor(got);
     if (!best || score < best.score) best = { got, score };
+    seen.push(got);
     if (!score || ++complete > 1) break;
   }
-  return best ? best.got : put(grown(bands[bands.length - 1]), hard, false);
+  if (!best) return put(grown(bands[bands.length - 1]), hard, false);
+  // #5806: of the bands looked at, one with fewer leaders over boxes, where it has no more crossings, holes under them or poor leaders and is no larger
+  return seen.reduce((pick, got) => (overBox(got) < overBox(pick) && poor(got) <= poor(best.got) && pairsOf(got) <= pairsOf(best.got) && holesOf(got) <= holesOf(best.got) && area(got) <= area(best.got) ? got : pick), best.got);
 }
 
 // TASKS.csv #5670 — filled geology. Only what was drawn or modelled is filled: an upper contact (it names its unit) down to the next contact

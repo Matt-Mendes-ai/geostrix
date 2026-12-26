@@ -34,6 +34,23 @@ export const labelClashes = (svg, textScale = 1, ids = null) => {
   }
   return { depth, names: names.flatMap((a, i) => names.slice(i + 1).filter((b) => meetPoly(a.at, b.at)).map((b) => `${a.id} on ${b.id}`)) };
 };
+// TASKS.csv #5806 -> the result boxes' leaders: over ("A over B": A's leader runs across B's box), crossed (pairs of leaders), holes (other lines a
+// leader runs across, but where its own interval is), and boxes, how many are shown
+const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+const cuts = (a, b, c, d) => turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+export const leaderFaults = (svg) => {
+  const at = svg.indexOf('<g data-title-block=""'), draw = at < 0 ? svg : svg.slice(0, at), groups = draw.split('<g data-result-box=""');
+  const boxes = groups.slice(1).map((g) => { const own = g.split("</g>")[0]; return { id: own.match(/<text [^>]*>([^<]*)</)[1], ...rectOf(own.match(/<rect [^>]+>/)[0]), lead: pointsOf(own.match(/<(?:line|polyline) [^>]+>/)[0]) }; });
+  const inside = (b, [x, y]) => x > b.x + 0.5 && x < b.x + b.w - 0.5 && y > b.y + 0.5 && y < b.y + b.h - 0.5;
+  const over = boxes.flatMap((a) => boxes.filter((b) => b !== a && along(a.lead, 1).some((p) => inside(b, p))).map((b) => `${a.id} over ${b.id}`));
+  const segs = (pts) => pts.slice(1).map((q, i) => [pts[i], q]);
+  const meets = (a, b) => segs(a).some(([p, q]) => segs(b).some(([r, t]) => cuts(p, q, r, t)));
+  const crossed = boxes.reduce((n, a, i) => n + boxes.slice(i + 1).filter((b) => meets(a.lead, b.lead)).length, 0);
+  const lines = (groups[0].match(/<polyline [^>]*stroke-width="2"[^>]*>/g) || []).map(pointsOf);
+  const holes = boxes.reduce((n, a) => { const own = a.lead[a.lead.length - 1]; return n + lines.filter((l) => !l.some((p, i) => i && Math.hypot(p[0] - own[0], p[1] - own[1]) < 30 && Math.abs(turn(l[i - 1], p, own)) >= 0 && fromSeg(own, l[i - 1], p) < 6) && meets(a.lead, l)).length; }, 0);
+  return { over, crossed, holes, boxes: boxes.length };
+};
+const fromSeg = ([x, y], [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
 // -> what lies under the block, result boxes on each other, and #5802's two
 export const overlaps = (svg, textScale) => {
   const out = new Set(), fs_ = (n) => n * textScale * 1.12;
