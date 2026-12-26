@@ -9,6 +9,7 @@ import Papa from "papaparse";
 import { mount, fake, reset } from "./helpers/saveHarness.mjs";
 import { oldSampleCredit, UNCREDITED_SAMPLES } from "../src/lib/oldSampleCredit.js";
 import { SAMPLE_CREDITS } from "../src/lib/sampleCreditLines.js";
+import { fieldsFromPayload, payloadFromFields, PROJECT_VERSION } from "../src/lib/projectFields.js";
 import { pagePrintsCredit } from "../src/lib/creditLine.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "sample_data");
@@ -40,6 +41,15 @@ test("#5796 a typed credit, a newer file, other holes or another CRS: left as th
   const none = async () => { throw new Error("no sample folder"); };
   const data = oldFile("wa_gold");
   assert.equal(await oldSampleCredit(data, none), data);
+});
+
+test("#5816 what the open said is not saved with the project, so it is said once", async () => {
+  const opened = await oldSampleCredit({ ...oldFile("wa_gold"), version: PROJECT_VERSION, ownField: 1 }, readText);
+  assert.ok(opened.creditAdded);
+  const live = fieldsFromPayload(opened, "s"), saved = payloadFromFields(live);
+  assert.equal(saved.ownField, 1); // a field this build does not know is kept (#5327)
+  assert.equal("creditAdded" in saved, false);
+  assert.equal(saved.project.dataCredit, SAMPLE_CREDITS.wa_gold);
 });
 
 test("#5796 opening the file in the store fills the credit on the project and its sheets, with no other dialog", { timeout: 60000 }, async () => {
