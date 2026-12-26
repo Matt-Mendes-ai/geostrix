@@ -323,7 +323,7 @@ export default [
     picture: { diagram: "implicitTop", alt: "In section: a dot where the unit starts below a younger one in each hole, a line through the dots between the holes, dashed past them, and a hole collared in the unit with no top." },
     cautions: ["The sensitivity spread is not a probability or a confidence."],
     instead: [{ text: "A volume", to: "Stratigraphic stack", page: "stratigraphic-stack" }, { text: "A rock at the top of most holes", to: "Model > Cover and weathering", page: "cover-weathering" }],
-    keys: ["Unit to model", "Build surfaces", "Typical miss"],
+    keys: ["Unit", "Build surfaces", "Typical miss"],
     strip: ["Unit: RSL", "Build surfaces", "Read Typical miss"],
     summary: "Models the top contact of one unit from the lithology logs, with GemPy. Each run reports how far the surface passes from the logged contacts.",
     more: "A contact is taken where the unit starts below a younger stratigraphic unit; a hole collared in the unit, or starting it under cover, gives none. Orientations come from the structure picks chosen in Model settings, or from the contacts' own shape. Between and beyond the holes the surface is the interpolator's, not the data's.",
@@ -332,11 +332,11 @@ export default [
       "A unit logged at more than one level in a hole is several surfaces: split it first in Modelling codes.",
     ],
     fields: [
-      { name: "Unit to model", gist: "the unit whose top you want", what: "Which unit's top? A logged code, a lithology group or a modelling code; overburden is modelled by its base.", choose: "A unit with tops in several holes spread across the area, not along one line." },
+      { name: "Unit", gist: "the unit whose top you want", what: "Which unit's top? A logged code, a lithology group or a modelling code; overburden is modelled by its base.", choose: "A unit with tops in several holes spread across the area, not along one line." },
       { name: "Build surfaces", gist: "the first run starts the engine", what: "Builds the surface; the first run starts the Python engine and can take minutes.", more: "Py in the status bar shows whether the engine is ready. Lower Resolution in Model settings for quick tries." },
       { name: "Typical miss", gist: "how far it passes from contacts", what: "The result: Surfaces, Typical miss, Worst miss and Contacts left out.", choose: "Check the worst holes first; a small miss on few holes is not proof between them." },
-      { name: "Include drawn cross-section contacts", what: "Under Advanced: also uses contacts drawn on sections as this unit's upper contact.", more: "Draw them with Draw upper contact in the section window, to steer the surface between holes." },
-      { name: "Sensitivity spread", what: "Under Advanced: re-runs with every contact and orientation moved at random, and colours the surface by how far it moves.", choose: "Enter the uncertainty you believe (Contact position ± in m, Orientation ± in °): there is no default.", more: "Realizations and Time budget set how many runs. Pale moves little, dark a lot, grey where some run made no surface. A pick's uncertainty_m column overrides the position value. Use it before trusting a surface in a sparsely drilled area." },
+      { name: "Contacts drawn on sections", what: "Under Fine-tune: also uses contacts drawn on sections as this unit's upper contact.", more: "Draw them with Draw upper contact in the section window, to steer the surface between holes." },
+      { name: "Spread", what: "Under Fine-tune: re-runs with every contact and orientation moved at random, and colours the surface by how far it moves.", choose: "Enter the uncertainty you believe (Position ± in m, Orientation ± in °): there is no default.", more: "Runs and Time limit set how many runs. Pale moves little, dark a lot, grey where some run made no surface. A pick's uncertainty_m column overrides the position value. Use it before trusting a surface in a sparsely drilled area." },
       { name: "Export", what: "Open its row in Generated surfaces (▾), then Export mesh: OBJ, DXF, glTF, VTK, OMF or TSurf.", choose: "See Export: what goes where." },
     ],
     warnings: [

@@ -59,12 +59,12 @@ test("Alteration: one step (the layer and its intensity floor, the code), Build 
     'tr("Alteration layer")', 'tr("Intensity field")', 'tr("Only where")', "alterationResult(implicitSurfaces)", "unloggedZero"]);
 });
 
-test("Implicit surface: one step (the unit), Run as the action, the surfaces of the run in Result; the drawn contacts and the sensitivity spread in Fine-tune", () => {
+test("Implicit surface (#5779: one column): the unit, Build as the action, the surfaces of the run under it; the drawn contacts and the sensitivity spread in Fine-tune", () => {
   const b = block("implicit");
-  assert.match(b, /<StepPane id="implicit" label=\{tr\("Implicit surface"\)\}/);
+  assert.match(b, /<StepPane id="implicit" label=\{tr\("Implicit surface"\)\} column\n/);
   assert.ok(b.includes('key: "unit"'));
-  assert.match(b, /<AdvancedFold changes=\{changedOf\(\[\[[^\n]*data-fine-tune="implicit">/); // #5287: with its changed count
-  reachable(b, ["runImplicitModel(implicitTarget)", "setImplicitTarget(", "setIncludeSectionContacts(", "setSensOpen(", "setSensSigmaPos", "setSensSigmaDeg", "setSensN(", "setSensBudget(", "Build with sensitivity spread",
+  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="implicit">/); // #5287: with its changed count
+  reachable(b, ["runImplicitModel(implicitTarget)", "setImplicitTarget(", "setIncludeSectionContacts", "setSensSigmaPos", "setSensSigmaDeg", "setSensN(", "setSensBudget(", "Build with spread",
     "ensemble:", "{leftOutNote}", "clusterNote(true)", "runResult(implicitSurfaces)", "optgroup label={tr(\"Modelling codes\")}"]);
 });
 
@@ -99,7 +99,7 @@ test("the six panes' new strings are in every language", async () => {
   const { readFileSync } = await import("node:fs");
   for (const lang of ["es", "pt", "fr", "ar"]) {
     const d = JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), "utf8"));
-    for (const k of ["Which structure type?", "Which unit's top?", "Which codes belong together?", "Fill a block model from the assays?", "True thickness, mean", "True thickness, range", "Dip / dip direction",
+    for (const k of ["Which structure type?", "Which codes belong together?", "Fill a block model from the assays?", "True thickness, mean", "True thickness, range", "Dip / dip direction",
       "Contact misfit (RMS)", "Samples inside", "Over {d} m from logs", "Envelope", "Closed by the search wall", "Closed naturally", "Cell / search", "Planar", "Curved"]) assert.ok(d[k], `${lang}: ${k}`);
   }
 });

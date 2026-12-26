@@ -990,12 +990,7 @@
   "Runs in GeoStrix's Python engine (GemPy) — the status bar's Py shows whether it is ready": "Roda no motor Python do GeoStrix (GemPy) — o indicador Py da barra de status mostra se está pronto",
   "Running…": "Rodando…",
   "Run": "Rodar",
-  "Sensitivity: spread across realizations": "Sensibilidade: dispersão entre realizações",
   "Sensitivity spread": "Dispersão de sensibilidade",
-  "Contact position ±": "Posição do contato ±",
-  "Orientation ±": "Orientação ±",
-  "Realizations": "Realizações",
-  "Time budget": "Orçamento de tempo",
   "Cross-sections ({n})": "Seções ({n})",
   "\"{name}\" is empty, so every tool below has nothing to model. Add intercepts to it in \"Contact picks\", or switch back to All intercepts.": "“{name}” está vazio, então as ferramentas abaixo não têm nada para modelar. Adicione interseções a ele em “Contatos”, ou volte para Todas as interseções.",
   "Run with sensitivity spread": "Rodar com dispersão de sensibilidade",
@@ -17785,5 +17780,14 @@
   "Median ratio": "Razão mediana",
   "Huber line": "Reta de Huber",
   "{n} tie(s) weigh less in the line": "{n} amarração(ões) pesam menos na reta",
-  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Amarrações muito dispersas, ou uma reta que se afasta numa das pontas: não confie no nível ali."
+  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Amarrações muito dispersas, ou uma reta que se afasta numa das pontas: não confie no nível ali.",
+  "Contacts drawn on sections": "Contatos desenhados em seções",
+  "drawn contacts, spread": "contatos desenhados, dispersão",
+  "Spread": "Dispersão",
+  "Position ± (m)": "Posição ± (m)",
+  "Orientation ± (°)": "Orientação ± (°)",
+  "e.g. {n}": "ex.: {n}",
+  "Runs": "Execuções",
+  "Time limit (s)": "Tempo limite (s)",
+  "Build with spread": "Construir com dispersão"
 }

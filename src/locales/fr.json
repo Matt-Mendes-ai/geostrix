@@ -990,12 +990,7 @@
   "Runs in GeoStrix's Python engine (GemPy) — the status bar's Py shows whether it is ready": "S'exécute dans le moteur Python de GeoStrix (GemPy) — Py dans la barre d'état indique s'il est prêt",
   "Running…": "Exécution…",
   "Run": "Exécuter",
-  "Sensitivity: spread across realizations": "Sensibilité : dispersion entre réalisations",
   "Sensitivity spread": "Dispersion de sensibilité",
-  "Contact position ±": "Position du contact ±",
-  "Orientation ±": "Orientation ±",
-  "Realizations": "Réalisations",
-  "Time budget": "Budget de temps",
   "Cross-sections ({n})": "Coupes ({n})",
   "\"{name}\" is empty, so every tool below has nothing to model. Add intercepts to it in \"Contact picks\", or switch back to All intercepts.": "« {name} » est vide, donc aucun outil ci-dessous n'a rien à modéliser. Ajoutez-y des intersections dans « Contacts », ou revenez à Toutes les intersections.",
   "Run with sensitivity spread": "Exécuter avec dispersion de sensibilité",
@@ -17785,5 +17780,14 @@
   "Median ratio": "Rapport médian",
   "Huber line": "Droite de Huber",
   "{n} tie(s) weigh less in the line": "{n} raccordement(s) pèsent moins dans la droite",
-  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Raccordements très dispersés, ou une droite qui s'écarte à un bout : ne vous fiez pas au niveau à cet endroit."
+  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Raccordements très dispersés, ou une droite qui s'écarte à un bout : ne vous fiez pas au niveau à cet endroit.",
+  "Contacts drawn on sections": "Contacts dessinés sur les coupes",
+  "drawn contacts, spread": "contacts dessinés, dispersion",
+  "Spread": "Dispersion",
+  "Position ± (m)": "Position ± (m)",
+  "Orientation ± (°)": "Orientation ± (°)",
+  "e.g. {n}": "p. ex. {n}",
+  "Runs": "Exécutions",
+  "Time limit (s)": "Durée limite (s)",
+  "Build with spread": "Construire avec dispersion"
 }

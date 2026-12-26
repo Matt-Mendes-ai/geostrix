@@ -23,7 +23,7 @@ import { useLeadCommodity } from "../../lib/useLeadCommodity.js"; // TASKS.csv #
 import { positionFromTraces } from "../../lib/sheetCorrelation.js"; // TASKS.csv #2625
 import { t as tr } from "../../lib/i18n.js";
 import { requestStep } from "../../components/StepPane.jsx"; // TASKS.csv #4070 — the panes as steps
-import { elementCounts, quickCutoffs } from "../../lib/paneSteps.js"; // TASKS.csv #4070
+import { elementCounts, quickCutoffs, unitCount } from "../../lib/paneSteps.js"; // TASKS.csv #4070
 import { holeClusters, onlyTheseHoles } from "../../lib/holeClusters.js"; // TASKS.csv #2056
 import { useStore } from "../../lib/store.jsx";
 import { numericLayerFields } from "../../lib/evidenceSources.js"; // TASKS.csv #1574 — the numeric fields of a log (intensity 1-3)
@@ -161,7 +161,6 @@ export default function ModellingPanes(props) {
     sections,
     sensBudget,
     sensN,
-    sensOpen,
     sensSigmaDeg,
     sensSigmaPos,
     setActiveInterceptSetId,
@@ -209,7 +208,6 @@ export default function ModellingPanes(props) {
     setSearchEllipsoid,
     setSensBudget,
     setSensN,
-    setSensOpen,
     setSensSigmaDeg,
     setSensSigmaPos,
     setSmoothClusters,
@@ -509,6 +507,10 @@ export default function ModellingPanes(props) {
     if (!isMcodeKey(u)) return [u];
     const v = new Set(); for (const r of areaRuns()) if (r.code === u.slice(6)) for (const row of r.rows) v.add(row.value); return [...v];
   };
+  // TASKS.csv #5779 — the unit's logged holes and intervals in the model area, as chips in the Implicit surface pane
+  const implicitCount = useMemo(() => (toolPane !== "implicit" || !implicitTarget ? null : isMcodeKey(implicitTarget)
+    ? unitCount(areaRuns().filter((r) => r.code === implicitTarget.slice(6)).flatMap((r) => r.rows)) : unitCount(layers.litho, stackCodesOf(implicitTarget), modelArea === "checked" ? visibleHoles : null)),
+  [toolPane, implicitTarget, layers.litho, areaRuns, lithoGroups, modelArea, visibleHoles]); // stackCodesOf is rebuilt every render from lithoGroups
   const holesPlan = useMemo(() => {
     if (toolPane !== "stack" || stackUnits.length < 2) return null;
     return holesOrderPlan(layers.litho || [], stackUnits, stackCodesOf);
@@ -613,7 +615,7 @@ export default function ModellingPanes(props) {
         {toolPane === "groups" && <LithoGroupsPane {...{ addLithoGroup, askPrompt, emptyPaneHint, expandedLithoGroupId, layers, lithoGroupCrossCuts, lithoGroupRole, lithoGroups, lithoUnitsAll, litho_units, paneHeader, removeLithoGroup, setExpandedLithoGroupId, toolPane, updateLithoGroup }} />}
         {toolPane === "correlation" && <CorrelationPane {...{ SurfaceGeologyProjection, collars, emptyPaneHint, litho_units, mapConstraint, mapLayers, mcodesPane, paneHeader, projectMapContact, setFenceOpen, setMapConstraint, surfaceStructures, terrain, toolPane }} />}
         {toolPane === "geoml" && <GeomlPane {...{ PredictivePanel, assayElements, assays, clipToTopo, collars, desurveyMethod, layers, leftOutNote, lithoGroups, modellingCodes, paneHeader, setNotices, survey, surfaceStructures /* #5244 */, terrain, toolPane, trendFor, visibleHoles }} />}
-        {toolPane === "implicit" && <ImplicitPane {...{ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensOpen, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensOpen, setSensSigmaDeg, setSensSigmaPos, toolPane }} />}
+        {toolPane === "implicit" && <ImplicitPane {...{ clusterGuard, clusterNote, implicitCount, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensSigmaDeg, setSensSigmaPos, toolPane }} />}
         {toolPane === "stack" && <StackPane {...{ addAllC, addAllOpen, addAllStart, addStackUnit, clusterGuard, clusterNote, collars, emptyPaneHint, faultCandidates, faultK, gempyTitle, holesPlan, implicitBusy, implicitSurfaces, includeSectionContacts, isLithoGroupKey, isMcodeKey, layers, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, moveStackUnit, paneHeader, rawRole, removeStackUnit, resolveLithoTarget, runStackModel, sections, setAddAllOpen, setIncludeSectionContacts, setStackAdd, setStackBreaks, setStackFaultOffsets, setStackFaults, setStackMethod, setStackRelation, setStackUnits, stackAdd, stackBreaks, stackCodesOf, stackFaultOffsets, stackFaults, stackHoles, stackMethod, stackRelation, stackUnits, toolPane, twinInStack, unitRank, mapLayers, storeProject, setNotices /* #5246 */, structuralTrends, setStructuralTrends, setStereonetOpen /* #5251 */, faultHints /* #5262 */, removeImplicitSurface, unitField /* #5301 */ }} />}
         {toolPane === "faults" && <FaultsPane {...{ paneHeader, props, toolPane }} />}
         {toolPane === "structural" && <StructuralPane {...{ implicitSurfaces, emptyPaneHint, gempyTitle, implicitBusy, layers, modelArea, paneHeader, runStructuralModel, setCoreOrientOpen, setStereonetOpen, setStructuralTarget, setTadpoleOpen, structCounts, struct_types, structuralTarget, surfaceStructures, toolPane }} />}

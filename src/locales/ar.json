@@ -990,12 +990,7 @@
   "Runs in GeoStrix's Python engine (GemPy) — the status bar's Py shows whether it is ready": "يعمل في محرك Python الخاص بـ GeoStrix ‏(GemPy) — يبيّن Py في شريط الحالة ما إذا كان جاهزًا",
   "Running…": "جارٍ التشغيل…",
   "Run": "تشغيل",
-  "Sensitivity: spread across realizations": "الحساسية: التشتت بين الإنجازات",
   "Sensitivity spread": "تشتت الحساسية",
-  "Contact position ±": "موضع التماس ±",
-  "Orientation ±": "الاتجاه ±",
-  "Realizations": "الإنجازات",
-  "Time budget": "الميزانية الزمنية",
   "Cross-sections ({n})": "المقاطع ({n})",
   "\"{name}\" is empty, so every tool below has nothing to model. Add intercepts to it in \"Contact picks\", or switch back to All intercepts.": "«{name}» فارغة، لذا لا تجد الأدوات أدناه ما تنمذجه. أضف إليها تقاطعات في «نقاط التماس»، أو عد إلى «كل التقاطعات».",
   "Run with sensitivity spread": "التشغيل مع تشتت الحساسية",
@@ -17785,5 +17780,14 @@
   "Median ratio": "النسبة الوسيطة",
   "Huber line": "خط هوبر",
   "{n} tie(s) weigh less in the line": "{n} نقطة ربط وزنها أقل في الخط",
-  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "نقاط ربط شديدة التشتت، أو خط ينحرف عند أحد الطرفين: لا تثق بالمستوى هناك."
+  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "نقاط ربط شديدة التشتت، أو خط ينحرف عند أحد الطرفين: لا تثق بالمستوى هناك.",
+  "Contacts drawn on sections": "التماسات المرسومة على المقاطع",
+  "drawn contacts, spread": "التماسات المرسومة، التشتت",
+  "Spread": "التشتت",
+  "Position ± (m)": "الموضع ± (م)",
+  "Orientation ± (°)": "الاتجاه ± (°)",
+  "e.g. {n}": "مثال: {n}",
+  "Runs": "عدد مرات التشغيل",
+  "Time limit (s)": "الحد الزمني (ث)",
+  "Build with spread": "البناء مع التشتت"
 }

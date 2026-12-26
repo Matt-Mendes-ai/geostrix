@@ -22,8 +22,9 @@ test("#5287 the usual values are the defaults the app starts with", () => {
 test("#5287 Vein, Alteration and Implicit count their run-changing choices", () => {
   assert.match(pane("VeinPane"), /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Cell size"\), veinCellSize, 0\], \[tr\("Search"\), veinSearchRadius, 0\], \[tr\("Dip"\), `\$\{veinDip\}\|\$\{veinDipDir\}`, "\|"\]\]\)\} data-fine-tune="vein">/);
   assert.match(pane("AlterationPane"), /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Cell size"\), alterationCellSize, 0\], \[tr\("Search"\), alterationSearchRadius, 0\]\]\)\} data-fine-tune="alteration">/);
-  // the sensitivity inputs feed only their own button (Build with sensitivity spread), so the drawn contacts are the one choice of the run
-  assert.match(pane("ImplicitPane"), /fineTune=\{<AdvancedFold changes=\{changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)\} data-fine-tune="implicit">/);
+  // the sensitivity inputs feed only their own button (Build with spread), so the drawn contacts are the one choice of the run
+  assert.match(pane("ImplicitPane"), /changed = changedOf\(\[\[tr\("Drawn contacts"\), includeSectionContacts, true\]\]\)/);
+  assert.match(pane("ImplicitPane"), /fineTune=\{<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="implicit">/);
 });
 
 test("#5287 Model settings counts every choice its fold holds", () => {
