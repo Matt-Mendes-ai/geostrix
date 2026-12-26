@@ -2,20 +2,11 @@
 // element's saved threshold (lib/anomalyMap.js, as the 3D view does), over a level slice of a block model (the IP chargeability at
 // an elevation), drawn on a canvas that goes to Layout as an image with its real-world width (so a scale bar binds to it) and its
 // legend. Soils carry no elevation as a rule, so a plan is how a geochemist reads them. These are the pure parts.
-import { maskAirCells } from "./voxelAir.js"; // TASKS.csv #3159: not voxel.js, which put the UBC / block-model parsers in startup
+import { modelAirValue } from "./drapeDefault.js";
+export { modelAirValue };
 import { arrMax } from "./arrayStats.js"; // TASKS.csv #4624 — no Math.min / Math.max spread over a growing array
 import { otherUnit } from "./metreUnits.js"; // TASKS.csv #5334
 
-// The air value of a model saved before air was masked at import (#481 / #1659: Kodiak's chargeability keeps -1 above the ground),
-// by the import's own rule, on a copy (the model is not changed), or null
-const airCache = new WeakMap();
-export function modelAirValue(model) {
-  if (!model?.cells) return null;
-  if (airCache.has(model)) return airCache.get(model);
-  const v = maskAirCells(Float64Array.from(model.cells, (c) => c.value)).value;
-  airCache.set(model, v);
-  return v;
-}
 const hasValue = (c, air) => Number.isFinite(c.value) && c.value !== air;
 
 // [xmin, ymin, xmax, ymax] of the model's cells with a value (air left out), or null

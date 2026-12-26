@@ -3,6 +3,8 @@
 // [b0, b1, ...] has one category per class (value "g0" .. "gN", labels "< b0", "b0 – b1", ..., "≥ bN-1"), sorted, in a
 // ramp; layerCategoryValue (mapLayers.js) puts each feature in its class. Breaks are typed on the layer card.
 import { readCutoffs } from "./readCutoffs.js"; // TASKS.csv #4289
+import { num, graduatedClassKey } from "./graduatedClass.js";
+export { graduatedClassKey };
 import { isNullText } from "./nullText.js"; // TASKS.csv #4246 — NULL / NA / - in a column of numbers are no value
 // Viridis, as layers.js PALETTES.viridis (not imported: layers.js imports mapLayers.js, which imports this file)
 const VIRIDIS = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
@@ -14,8 +16,6 @@ export function rampColours(n, anchors = VIRIDIS) {
     return "#" + a.map((v, c) => Math.round(v + (b[c] - v) * f).toString(16).padStart(2, "0")).join("");
   });
 }
-
-const num = (v) => (v == null || v === "" ? NaN : typeof v === "number" ? v : Number(String(v).trim().replace(/^</, "")));
 
 // Numeric when 90 % of the filled values read as numbers and there are more than 12 distinct ones (a coded unit
 // field such as 1 / 2 / 3 stays categorical).
@@ -73,14 +73,6 @@ export function suggestedBreaks(features, field) {
 // "0.1, 0.5 1 / 5" -> [0.1, 0.5, 1, 5]: sorted, unique, numbers only. TASKS.csv #4289 — a decimal comma read as Grade stats' Cut-offs read it (readCutoffs, #4186)
 export function parseBreaks(text) {
   return [...new Set(readCutoffs(String(text || "").replace(/\//g, " ")).values)].sort((a, b) => a - b);
-}
-
-export function graduatedClassKey(value, breaks) {
-  const n = num(value);
-  if (!Number.isFinite(n)) return null;
-  let i = 0;
-  while (i < breaks.length && n >= breaks[i]) i++;
-  return `g${i}`;
 }
 
 export function graduatedCategories(features, field, breaks) {

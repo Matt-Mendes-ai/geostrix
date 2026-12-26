@@ -12,7 +12,7 @@ const read = (p) => fs.readFileSync(new URL(p, import.meta.url), "utf8").replace
 const LAZY = {
   "src/lib/sculptActions.js": "what a sculpt edit runs (about 8 kB)", "src/lib/sculpt.js": "the sculpt maths",
   "src/lib/viewer/faultSide.js": "which side of a fault a point is on", "src/lib/meshQuery.js": "the triangle search (about 10 kB)",
-  "src/lib/cutoffTable.js": "the cut-off table (about 3 kB)",
+  "src/lib/cutoffTable.js": "the cut-off table (about 3 kB)", "src/lib/readCutoffs.js": "the cut-off reader (in startup until #5779 moved the map layers' class test to graduatedClass.js)",
 };
 
 test("#5671 the startup import graph has no static path to the moved code", { timeout: 120000 }, async () => {
@@ -29,7 +29,7 @@ test("#5671 the startup import graph has no static path to the moved code", { ti
   const bad = Object.keys(LAZY).filter((m) => seen.has(m));
   assert.deepEqual(bad.map(chain), [], "these load on use: a static import from startup code puts them back in the first screen (" + bad.map((m) => LAZY[m]).join("; ") + ")");
   for (const m of Object.keys(LAZY)) assert.ok(inputs[m], `${m} exists (it is reachable by a dynamic import)`);
-  for (const m of ["src/lib/useSculpt.js", "src/lib/viewer/modelHelpers.js", "src/lib/readCutoffs.js"]) assert.ok(seen.has(m), `${m} stays in startup`);
+  for (const m of ["src/lib/useSculpt.js", "src/lib/viewer/modelHelpers.js", "src/lib/graduatedClass.js"]) assert.ok(seen.has(m), `${m} stays in startup`);
 });
 
 test("#5671 every caller of the viewer's domain helpers hands them pointInDomain", () => {

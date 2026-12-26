@@ -5,7 +5,7 @@
 // picks were imported with (the majority, when both; the bottom-of-hole line when the project has none, said as `refAssumed`).
 // -> { picks: every layer pick (oriented or alpha-only), oriented: those oriented, ref, refAssumed }
 import { customAlphaPicks, orientPairedPicks } from "./alphaPicks.js";
-import { orientFromAlphaBeta, betaReferenceCounts } from "./coreOrientation.js";
+import { orientFromAlphaBeta, betaReferenceCounts } from "./orientedCore.js";
 import { surveyAzimuthDipAt } from "./desurvey.js";
 
 export function orientedLayerPicks({ structure, customLayers, veins, collars, survey, method }) { // method: the project's desurvey method (#4725)
