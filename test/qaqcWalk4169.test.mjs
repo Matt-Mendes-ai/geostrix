@@ -89,3 +89,23 @@ test("StepDialog: a step's secondary button sits beside the primary, which keeps
   assert.match(s, /step\.secondary && <button type="button" className="gs-btn"/);
   assert.match(s, /const go = \(\) => \{ if \(p\.onClick\) p\.onClick\(\); else onAt\(/, "the rule the regression broke: a primary with an action does not advance");
 });
+
+// TASKS.csv #5779 — the rest of what the old steps said only when the project called for it
+test("results that can't be judged are counted: a blank and a standard given as \"<\" above their limits", async () => {
+  const w = await open([...assays, blank("B4", 50, { qualifiers: { Cu: "<" } }), std("S8", 9000, { qualifiers: { Cu: "<" } })], Cu);
+  assert.ok(w.chips().includes("1 can't be judged"), String(w.chips())); await w.set(/^Detection limit/, 2, "input"); await w.go("blanks");
+  assert.ok(w.chips().includes("1 can't be judged"), String(w.chips())); assert.ok(w.host((n) => n.type === "td").some((n) => w.words(n) === "can't be judged"));
+});
+
+test("a reporting step and a lowest value far above it are said, never offered as the limit", async () => {
+  const many = (f) => Array.from({ length: 60 }, (_, i) => row("H5", i, i + 1, { Cu: f(i) }));
+  const step = await open(many((i) => (i < 22 ? 0 : (1 + ((i * 7) % 23)) / 100)), [{ symbol: "Cu", unit: "%" }]); assert.match(step.text(), /Cu is reported to 0\.01 %, 22 zeros below it: a reporting step, not a limit\./); closeWindows();
+  const low = await open(many((i) => (97 + ((i * 7) % 23)) / 100), [{ symbol: "Cu", unit: "%" }]); assert.match(low.text(), /The lowest Cu, 0\.97 %, is far above the 0\.01 reporting step: a low sample, not a limit\./);
+});
+
+test("Totals: the LOI lines when the file has it; pXRF vs lab is one more button when there are readings", async () => {
+  const w = await open(withOxides.map((a, i) => ({ ...a, values: { ...a.values, LOI: i === 0 ? 100 : 1 + (i % 3) } })), [...Cu, ...oxides, { symbol: "LOI", unit: "%" }]); await w.go("totals");
+  assert.match(w.text(), /With their LOI \(\d+ sample\(s\)\): median/); assert.match(w.text(), /1 sample\(s\) hold an LOI over 60 %/); closeWindows();
+  const p = await open([...assays, ...[0.2, 0.6, 1.3].map((d, i) => row("H1", d, d, { Cu: 100 + i }, { source: "pXRF", is_pxrf: true, isPxrf: true }))], Cu);
+  assert.ok(p.checks().some((c) => c.startsWith("pXRF vs lab")), String(p.checks())); await p.go("pxrf"); assert.match(p.text(), /3 of 3 pXRF reading\(s\) fall in a lab interval/); assert.equal(p.primary(), "Export pXRF vs lab (CSV)");
+});
