@@ -17813,5 +17813,9 @@
   "Operators:": "Operadores:",
   "Functions:": "Funciones:",
   "Text goes in quotes:": "El texto va entre comillas:",
-  "A row with a missing input gets a blank result.": "Una fila a la que falta un dato da un resultado vacío."
+  "A row with a missing input gets a blank result.": "Una fila a la que falta un dato da un resultado vacío.",
+  "Opened on the latest section": "Abierto en la sección más reciente",
+  "Opened on the Model area": "Abierto en el área del modelo",
+  "Opened on the largest fan": "Abierto en el abanico más grande",
+  "Opened on the holes near one line": "Abierto en los sondajes cercanos a una línea"
 }

@@ -17813,5 +17813,9 @@
   "Operators:": "العوامل:",
   "Functions:": "الدوال:",
   "Text goes in quotes:": "يوضع النص بين علامتي اقتباس:",
-  "A row with a missing input gets a blank result.": "الصف الذي ينقصه مُدخل يعطي نتيجة فارغة."
+  "A row with a missing input gets a blank result.": "الصف الذي ينقصه مُدخل يعطي نتيجة فارغة.",
+  "Opened on the latest section": "فُتح على أحدث مقطع",
+  "Opened on the Model area": "فُتح على منطقة النموذج",
+  "Opened on the largest fan": "فُتح على أكبر مروحة",
+  "Opened on the holes near one line": "فُتح على الثقوب القريبة من خط واحد"
 }

@@ -278,11 +278,14 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
   // TASKS.csv #5779 (group 3, as Matt approved) — one screen in place of the steps of #4073: the choices in a row, the holes at the left (the ticked ones first), the panel beside
   // them in all the room there is, its key under it, what is rarely changed in Fine-tune. What makes the panel misleading (holes off the plane, nothing logged) stands above it.
   const suggestedVe = panel ? suggestFenceVe(panel.sRange, panel.zRange) : ve;
-  const opened = initial.sectionId && azMode === "section" && sectionId === initial.sectionId
+  const onSection = initial.sectionId && azMode === "section" && sectionId === initial.sectionId, onLine = initial.trimmed > 0 && azMode === "fit" && sameIds(selected, initial.ids);
+  const opened = onSection
     ? tr("This project has {n} holes, so the panel opened along the latest saved section, on the holes in its corridor.", { n: allIds.length })
-    : initial.trimmed > 0 && azMode === "fit" && sameIds(selected, initial.ids)
+    : onLine
       ? `${initial.site ? tr("Opened on {k} holes of the largest drill site's fan ({site} holes from one collar position, within 100 m of a line): one fan, one panel. {n} others are below, unticked.", { k: initial.ids.length, site: initial.site, n: initial.trimmed }) /* #2220 */ : tr("Opened on {k} holes that lie within 100 m of a line fitted through them; {n} others are in the list below, unticked.", { k: initial.ids.length, n: initial.trimmed })} ${usableSections.length ? tr("Or draw the panel along a saved section.") : tr("Or draw a cross-section in StrixViewer first and use it here.")}`
       : areaIds?.size > 0 && sameIds(selected, initial.ids) ? tr("Opened on the Model area's {n} checked holes (Model settings); the others are in the list below.", { n: areaIds.size }) /* #3016 */ : null;
+  // said short beside the chips, where it takes no height from the panel; the whole sentence on hover (#5779)
+  const openedShort = !opened ? "" : onSection ? tr("Opened on the latest section") : !onLine ? tr("Opened on the Model area") : initial.site ? tr("Opened on the largest fan") : tr("Opened on the holes near one line");
   const changed = changedOf([["Column width", colWidth, 9], ...(fencePatternCodes ? [["Lithology patterns (FGDC)", patternsOn, true]] : []), ["Correlation bands", showBands, false]]);
   const tick = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "#55606e" };
   const figure = (
@@ -467,7 +470,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
             {panel && <span className="ge-stat">{tr("Bearing")} <b><bdi dir="ltr">{panel.line.azimuth.toFixed(1)}°</bdi></b></span>}
             {panel && <span className="ge-stat">{tr("Over {n} m off", { n: offsetLimit })} <b>{offHoles.length}</b></span>}
             {showBands && <span className="ge-stat">{tr("Correlation bands: an interpretation")}</span>}
-            {opened && <span style={small}>{opened}</span>}
+            {opened && <span data-fence-opened="" title={opened} style={{ ...small, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{openedShort}</span>}
             {panel && suggestedVe > ve && <><span style={small}>{tr("This section is {r} times longer than the holes are deep: {v}× makes the columns readable.", { r: Math.round((panel.sRange.max - panel.sRange.min) / Math.max(1e-6, panel.zRange.max - panel.zRange.min)), v: suggestedVe })}</span><button onClick={() => setVe(suggestFenceVe(panel.sRange, panel.zRange))} className="gs-btn gs-btn--sm">{tr("Use {v}×", { v: suggestedVe })}</button></>}{/* #2426 */}
           </div>
           <div ref={plotRef} dir="ltr" style={{ flex: "1 1 0", minHeight: 200, minWidth: 0, position: "relative", overflow: "hidden" }}>{figure}</div>

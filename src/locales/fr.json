@@ -17813,5 +17813,9 @@
   "Operators:": "Opérateurs :",
   "Functions:": "Fonctions :",
   "Text goes in quotes:": "Le texte se met entre guillemets :",
-  "A row with a missing input gets a blank result.": "Une ligne à laquelle il manque une donnée donne un résultat vide."
+  "A row with a missing input gets a blank result.": "Une ligne à laquelle il manque une donnée donne un résultat vide.",
+  "Opened on the latest section": "Ouvert sur la dernière coupe",
+  "Opened on the Model area": "Ouvert sur la zone du modèle",
+  "Opened on the largest fan": "Ouvert sur le plus grand éventail",
+  "Opened on the holes near one line": "Ouvert sur les sondages proches d'une ligne"
 }

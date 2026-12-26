@@ -46,6 +46,15 @@ test("Fence: the ticked holes first and beside the panel; ticking one does not m
   await w.tick("Correlation bands"); assert.match(w.text(), /Fine-tune… · 1 changed: Correlation bands/); assert.match(w.text(), /Correlation bands: an interpretation/, "said in view, not only in the fold");
 });
 
+test("Fence: how it opened is a few words beside the chips, whole on hover, and takes no row from the panel", async () => {
+  const many = Array.from({ length: 50 }, (_, i) => { const x = i * 60, y = i < 30 ? 0 : 400 + 90 * (i % 7) * (i % 2 ? 1 : -1); return { hole_id: `M${i}`, md: [0, 100], wx: [x, x], wy: [y, y], wz: [100, 0] }; }); // over 40 holes: it opens on part of them
+  const w = await openWindow(h(Fence, { traces: many, litho: [], onClose() {} }), { project: {}, layers: {}, assays: [], customLayers: [] });
+  const said = w.has("data-fence-opened"); assert.equal(said.length, 1);
+  assert.equal(w.words(said[0]), "Opened on the holes near one line"); assert.match(said[0].props.title, /^Opened on \d+ holes that lie within 100 m of a line/);
+  assert.equal(said[0].props.style.whiteSpace, "nowrap"); assert.equal(said[0].props.style.minWidth, 0, "cut short before it wraps to a row of its own");
+  await w.click("All"); assert.equal(w.has("data-fence-opened").length, 0, "gone once the holes are picked by hand");
+});
+
 test("Fence: long hole names side by side do not run into each other", async () => {
   const ids = Array.from({ length: 12 }, (_, i) => `GSQ-CLN-2019-1${String(i).padStart(2, "0")}`);
   const w = await openWindow(h(Fence, { traces: ids.map((id, i) => ({ hole_id: id, md: [0, 100], wx: [i * 90, i * 90], wy: [0, 0], wz: [100, 0] })), litho: [], onClose() {} }), { project: {}, layers: {}, assays: [], customLayers: [] });
