@@ -24,7 +24,7 @@ test("(10) Identify prints a collar's dip as every hole's dip is printed (negati
 
 test("(11) a level plan with no pierce point says when the level is above or below the drilling", () => {
   const s = src("components/LevelPlanWindow.jsx");
-  assert.match(s, /const statusText = statusText0 \+ \(pierceCount \? "" : Number\(rl\) > drillZ\.hi \? " " \+ tr\("Above the drilling \(top collar \{z\} m\)\."/);
+  assert.match(s, /const outside = pierceCount \? "" : Number\(rl\) > drillZ\.hi \? tr\("Above the drilling \(top collar \{z\} m\)\."/);
   assert.match(s, /tr\("Below the drilling \(deepest end \{z\} m\)\."/);
 });
 

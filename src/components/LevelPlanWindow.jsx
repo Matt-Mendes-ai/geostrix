@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { X as XIcon, Download, Pencil, Check } from "./icons.js";
-import { useEscapeKey } from "../lib/useEscapeKey.js";
-import { useFocusTrap } from "../lib/useFocusTrap.js";
+import { Download, Pencil, Check } from "./icons.js";
+import StepDialog from "./StepDialog.jsx"; // TASKS.csv #5779 — the shared window (Escape, the focus trap, the "?")
+import DialogHelpCard from "./DialogHelpCard.jsx";
+import { Field } from "./toolParts.jsx";
+import { backdropProps } from "../lib/modalStyles.js";
 import { strikeDipSymbol, pathCache, busiestRl, fallbackOpenRl, clampLevelPlanSize } from "../lib/levelPlan.js"; // pathCache: TASKS.csv #2210; fallbackOpenRl: #3970
 import { figureWarning } from "../lib/metresBlock.js"; // TASKS.csv #5393
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
@@ -66,8 +68,6 @@ const emptyPlan = ({ rl, half }) => ({ rl: Number(rl), half: Number(half), holes
 
 export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, onSaveBoundary, onAddToLayout, leftOut = 0 }) {
   const [askPrompt, promptEl] = usePrompt(); // TASKS.csv #1779 — window.prompt throws in Electron
-  useEscapeKey(onClose);
-  useFocusTrap();
   // TASKS.csv #2929 (WA iron review) — opened on the RL most holes cross, worked out before the first render: #2518 mounted the plan at
   // defaultRl and moved it in an effect, so a 6,036-point plan was committed twice (81-114 s frozen there)
   // TASKS.csv #3064 — and that pick (a full build) now runs after the window is painted, which says 'Building the plan…' meanwhile: the open
@@ -87,12 +87,12 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
     return () => ro.disconnect();
   });
   useEffect(() => {
-    const el = dlgRef.current; if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const el = dlgRef.current?.closest("[data-step-dialog]"); if (!el || typeof ResizeObserver === "undefined") return undefined;
     let t = 0;
     const ro = new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => saveLevelPlanSize(el.offsetWidth, el.offsetHeight), 300); });
     ro.observe(el);
     return () => { clearTimeout(t); ro.disconnect(); };
-  });
+  }, []); // the window is one element from the first paint on (#5779)
   const [ready, setReady] = useState(false);
   const [rl, setRl] = useState(() => Math.round(defaultRl));
   const ctxRef = useRef(planCtx); ctxRef.current = planCtx;
@@ -154,11 +154,11 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
   const hiddenLayers = useMemo(() => hiddenPlanLayers(ctxRef.current(), LAYER_META).filter((h) => !layerKeys.includes(h.key)), [layerKeys]); // #3248
   // #1404 — the legend is the "Colour holes by" layer (categories, or a numeric layer's colours at their values) plus the
   // structure symbols drawn on the plan; it used to list every layer whichever one filled the pierce points
-  const legend = useMemo(() => {
+  const { title: keyTitle, items: legend } = useMemo(() => {
     const L = data.assayLegends?.[activeLayer] || planLegend(data.intervals.some((iv) => iv.layer === activeLayer) ? data.intervals : pointLogs, activeLayer, { numeric: activeLayer.startsWith("custom:") ? "auto" : !!LAYER_META[activeLayer]?.numeric }); // #1537 — an assay element: its classes or ramp
     const structs = (data.legendItems || []).filter(([label]) => /^Structure/.test(label));
     let none = 0; for (const h of data.holes) for (const pc of h.pierce) if (!(pc.logs || []).some((l) => l.layer === activeLayer)) none++; // #3261
-    return [...L.items.map(([n, c]) => [L.title ? `${L.title}: ${n}` : n, c]), ...(none && L.items.length ? [[tr(none === 1 ? "No value here: {n} pierce point (hollow ring)" : "No value here: {n} pierce points (hollow ring)", { n: none }), "#ffffff", { ring: true }]] : []), ...structs];
+    return { title: L.title || "", items: [...L.items.map(([n, c]) => [L.title ? `${L.title}: ${n}` : n, c]), ...(none && L.items.length ? [[tr(none === 1 ? "No value here: {n} pierce point (hollow ring)" : "No value here: {n} pierce points (hollow ring)", { n: none }), "#ffffff", { ring: true }]] : []), ...structs] };
   }, [data, activeLayer]);
 
   // a fixed frame for the whole project (from every hole's full trace), so moving the RL doesn't rescale the plan
@@ -195,21 +195,21 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
     return () => el.removeEventListener("wheel", onWheel);
   });
 
-        {promptEl}
   useEffect(() => { setNote(null); }, [rl, half]);
 
   const ctxCache = useMemo(() => pathCache(), [frame]); // TASKS.csv #2210 — the whole-hole traces' path strings, per frame
   const labelMemo = useRef({ data: null, frame: null, on: null, v: null }); // #2518 — the declutter ran on every render (each hover)
   const drawMemo = useRef({}); // #2982 — the merged paths, per plan, frame and chosen log
-  // #3064 — the empty plan has no frame, so this shell is what paints while the first plan is built (it showed nothing)
-  if (!ready || !plan) return (
-    <div role="dialog" aria-modal="true" aria-label={tr("Level plan")} style={{ position: "fixed", inset: 0, background: "rgba(20,24,30,0.35)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, padding: 14, minWidth: 320, color: "var(--color-text)" }}>
-        <div style={{ fontWeight: 600, fontSize: "var(--font-size-lg)", marginBottom: 8 }}>{tr("Level plan")}</div>
-        <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Building the plan at the RL most holes cross…")} <span ref={statusRef} /></div>
-      </div>
-    </div>
-  );
+  // TASKS.csv #5779 (group 3, as Matt approved) — the shared window with the plan's own size (#3970), the same element while the first plan is built and after it.
+  // Above everything as before (200); the outline's name question stands over it.
+  const shell = (step) => <><StepDialog title={tr("Level plan")} onClose={onClose} steps={[{ key: "plan", label: tr("Level plan"), ...step }]} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} zIndex={200} overlayProps={backdropProps(onClose)}
+    panelStyle={{ width: dlgSize.w, height: dlgSize.h, minWidth: 640, minHeight: 480, maxWidth: "98vw", maxHeight: "96vh", resize: "both", boxSizing: "border-box" }}
+    help={<DialogHelpCard lines={[tr("Equal scale east and north. Wheel to zoom, drag to pan, double-click to reset."), tr("ID +n: n more holes within a few pixels; hover for the list.")]} />} />{promptEl}</>;
+  const toLayout = { label: tr("Add to Layout"), onClick: () => exportPng(true) };
+  // #3064 — the empty plan has no frame, so this is what paints while the first plan is built (it showed nothing)
+  if (!ready || !plan) return shell({ primary: { ...toLayout, disabled: true }, render: () => (
+    <div ref={dlgRef} role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{tr("Building the plan at the RL most holes cross…")} <span ref={statusRef} /></div>
+  ) });
   if (!frame) return null;
   const { X, Y, s } = frame;
   const path = (line) => line.map(([x, y], i) => `${i ? "L" : "M"}${f1(X(x))},${f1(Y(y))}`).join(" "); // f1: #3137 — not toFixed (the context lines of 6,390 holes)
@@ -243,10 +243,12 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
     return { placed, hidden: groups.length - placed.length, grouped: groups.reduce((n, g) => n + (g.ids.length > 1 ? g.ids.length - 1 : 0), 0) };
   })() }).v;
 
+  // #5779 — an easting that would touch the one before it is left out (every 2nd, 3rd … grid line carries its number); its line stays
+  function eastingShown(x, st) { const w = labelWidth(`${Math.round(frame.x1)}E`, 10) + 10; return Math.round(x / st) % Math.max(1, Math.ceil(w / (st * s))) === 0; }
   // #2372 — the grid's E / N labels as obstacles (the same ticks as drawn below)
   function axisBoxes() {
     const st = niceStep(Math.max(frame.x1 - frame.x0, frame.y1 - frame.y0)), out = [];
-    for (let x = Math.ceil(frame.x0 / st) * st; x <= frame.x1; x += st) { const w = labelWidth(`${Math.round(x)}E`, 10); out.push({ x: X(x), y: H - 6, w, h: 10 }); }
+    for (let x = Math.ceil(frame.x0 / st) * st; x <= frame.x1; x += st) { if (!eastingShown(x, st)) continue; const w = labelWidth(`${Math.round(x)}E`, 10); out.push({ x: X(x), y: H - 6, w, h: 10 }); }
     for (let y = Math.ceil(frame.y0 / st) * st; y <= frame.y1; y += st) { const w = labelWidth(`${Math.round(y)}N`, 10); out.push({ x: 4 + w / 2, y: Y(y) - 3, w, h: 10 }); }
     return out;
   }
@@ -285,10 +287,9 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
   for (let y = Math.ceil(frame.y0 / gridStep) * gridStep; y <= frame.y1; y += gridStep) gy.push(y);
   const pierceCount = data.holes.reduce((n, h) => n + h.pierce.length, 0);
   const inSlab = data.holes.filter((h) => h.runs.length).length;
-  const statusText0 = tr("{pierceCount} {v} at {rl} m · {inSlab} {v2} in the slab · {voxelSlices} {v3} and {surfaceCuts} {v4} cut · equal E / N scale · wheel to zoom, drag to pan, double-click to reset.", { pierceCount, v: tr(pierceCount === 1 ? "pierce point" : "pierce points"), rl, inSlab, v2: tr(inSlab === 1 ? "hole" : "holes"), voxelSlices: data.voxelSlices.length, v3: tr(data.voxelSlices.length === 1 ? "block model" : "block models"), surfaceCuts: data.surfaceCuts.length, v4: tr(data.surfaceCuts.length === 1 ? "surface" : "surfaces") }); // #3970 — also the row's tooltip: the row is a fixed height and cuts what does not fit
   // TASKS.csv #4197 (#4191 (11), Kendal review) — '0 pierce points at 700 m' with no word that the level is above the drilling (or below it)
   const drillZ = (() => { const ts = ctxRef.current().traces || []; let hi = -Infinity, lo = Infinity; for (const t of ts) { const z = t.wz || []; if (Number.isFinite(z[0]) && z[0] > hi) hi = z[0]; if (Number.isFinite(z[z.length - 1]) && z[z.length - 1] < lo) lo = z[z.length - 1]; } return { hi, lo }; })(); // after an early return: no hook (rules-of-hooks); one pass over the traces
-  const statusText = statusText0 + (pierceCount ? "" : Number(rl) > drillZ.hi ? " " + tr("Above the drilling (top collar {z} m).", { z: Math.round(drillZ.hi) }) : Number(rl) < drillZ.lo ? " " + tr("Below the drilling (deepest end {z} m).", { z: Math.round(drillZ.lo) }) : "");
+  const outside = pierceCount ? "" : Number(rl) > drillZ.hi ? tr("Above the drilling (top collar {z} m).", { z: Math.round(drillZ.hi) }) : Number(rl) < drillZ.lo ? tr("Below the drilling (deepest end {z} m).", { z: Math.round(drillZ.lo) }) : "";
 
   const exportPng = async (toLayout) => {
     // TASKS.csv #1048 — the legend (HTML under the plan) drawn into the PNG; exportSvgMarkup as every other figure (#1089)
@@ -304,34 +305,16 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
     saveFile({ suggestedName: `level_plan_RL${rl}.png`, filters: [{ name: "PNG", extensions: ["png"] }], content: dataUrl.split(",")[1], encoding: "base64" });
   };
 
-  const ctrl = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", display: "flex", alignItems: "center", gap: 5 };
-  const inp = { width: 70, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "3px 5px", fontSize: "var(--font-size-sm)", color: "var(--color-text)" };
-
-  return (
-    <div role="dialog" aria-modal="true" aria-label={tr("Level plan")} style={{ position: "fixed", inset: 0, background: "rgba(20,24,30,0.35)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={onClose}>
-      <div ref={dlgRef} data-level-plan-dialog="" onClick={(e) => e.stopPropagation()} style={{ background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 10, padding: 14, boxShadow: "0 12px 32px rgba(0,0,0,0.3)", width: dlgSize.w, height: dlgSize.h, minWidth: 560, minHeight: 440, maxWidth: "98vw", maxHeight: "96vh", resize: "both", overflow: "hidden", display: "flex", flexDirection: "column", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap", flex: "0 0 auto", minHeight: 34 /* #3970 — the same height with or without the "Colour holes by" choice */ }}>
-          <div style={{ fontWeight: 600, fontSize: "var(--font-size-lg)", color: "var(--color-text)" }}>{tr("Level plan")}</div>
-          <label style={ctrl}>{tr("RL (m)")}{" "}<NumberInput allowEmpty value={rl === "" ? null : rl} onChange={(v) => setRl(v == null ? "" : String(v))} style={inp} aria-label={tr("Plan elevation (RL)")} /></label>
-          <input type="range" min={Math.floor(zRange[0])} max={Math.ceil(zRange[1])} step={1} value={rl} onChange={(e) => setRl(e.target.value)} style={{ width: 160 }} aria-label={tr("Plan elevation slider")} />
-          {leftOut > 0 && <span style={{ ...ctrl, color: "var(--color-warn-text)" }}>{tr("{n} hole(s) with a suspect collar elevation are outside this range (Data QC lists them)", { n: leftOut })}</span>}{/* #3029 */}
-          <label style={ctrl} title={tr("Hole runs, logs, assays and structures within this distance above and below the RL are drawn")}>{tr("± slab (m)")}{" "}<NumberInput min={0.1} value={half === "" ? null : half} onChange={(v) => setHalf(String(v))} style={{ ...inp, width: 56 }} aria-label={tr("Slab half-width")} /></label>
-          {layerKeys.length > 0 && (
-            <label style={ctrl} title={tr("Offers the logs and assay elements shown in StrixViewer: turn one on there (Recovery %, Mag. susc., or an element under Assays) to colour the plan by it. A log read at a depth colours a pierce point by its reading nearest the slab's RL.")}>{tr("Colour holes by")}<select value={activeLayer} onChange={(e) => { const v = e.target.value; if (hiddenLayers.some((h) => h.key === v)) setAlso([v]); setColourBy(v); }} style={{ ...inp, width: "auto" }} aria-label={tr("Colour holes by")}>
-                {layerKeys.map((k) => <option key={k} value={k}>{((data.intervals.find((iv) => iv.layer === k) || pointLogs.find((r) => r.layer === k))?.label || k).split(":")[0]}</option>)}
-                {hiddenLayers.map((h) => <option key={h.key} value={h.key} style={{ color: "var(--color-text-faint)" }}>{tr("{layer} (hidden in 3D)", { layer: h.label })}</option>)}{/* #3248 */}
-              </select>
-            </label>
-          )}
-          <label style={ctrl} title={tr("Off to start with above {n} pierce points: hover a pierce point for its hole id", { n: LABELS_AUTO_MAX })}><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />{" "}{tr("Hole ids")}</label>
-          <label style={ctrl} title={tr("Frame the holes that are in the slab (zoomed in) instead of the whole project (a fixed frame as the RL moves)")}><input type="checkbox" checked={fitSlab} onChange={(e) => setFitSlab(e.target.checked)} />{" "}{tr("Fit to slab")}</label>
-          <div style={{ flex: 1 }} />
-          <button data-btn-own="" onClick={onClose} title={tr("Close")} aria-label={tr("Close")} style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}><XIcon size={18} /></button>
-        </div>
-        <div ref={plotRef} style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, position: "relative", overflow: "hidden" }}>{/* #3970 — the plot box: the plot fills it */}
+  const inp = { width: 72, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", fontSize: "var(--font-size-base)", color: "var(--color-text)" };
+  const tick = { display: "flex", alignItems: "center", gap: 5, height: 32, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" };
+  const warn = { color: "var(--color-warn-text)", fontSize: "var(--font-size-sm)" };
+  const chip = (name, value, title) => <span className="ge-stat" title={title}>{name} <b>{value}</b></span>;
+  // what the project has, not what this RL cuts, sets the room the counts keep, so a different RL never moves a row (#3970)
+  const inputs = ctxRef.current(), countsRoom = 330 + ((inputs.voxelModels || []).length ? 105 : 0) + (Object.keys(inputs.implicitMeshes || {}).length ? 115 : 0);
+  const figure = (
         <svg ref={svgRef} width={W} height={H} viewBox={`0 0 ${W} ${H}`} fontFamily="'Segoe UI', system-ui, Arial, sans-serif" role="img" aria-label={tr("Level plan at {rl} m", { rl })} onClick={onClick} onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onDoubleClick={() => !drawing && setView(null)} style={{ display: "block", background: "#ffffff", border: "1px solid var(--color-border)", borderRadius: 6, cursor: drawing ? "crosshair" : "grab", position: "absolute", left: 0, top: 0 }}>
           {/* grid */}
-          {gx.map((x) => <g key={`gx${x}`}><line x1={X(x)} y1={PAD / 2} x2={X(x)} y2={H - PAD / 2} stroke="#eceef2" /><text x={X(x)} y={H - 6} fontSize="10" fill="#7a8494" textAnchor="middle">{Math.round(x)}E</text></g>)}
+          {gx.map((x) => <g key={`gx${x}`}><line x1={X(x)} y1={PAD / 2} x2={X(x)} y2={H - PAD / 2} stroke="#eceef2" />{eastingShown(x, gridStep) && <text x={X(x)} y={H - 6} fontSize="10" fill="#7a8494" textAnchor="middle">{Math.round(x)}E</text>}</g>)}
           {gy.map((y) => <g key={`gy${y}`}><line x1={PAD / 2} y1={Y(y)} x2={W - PAD / 2} y2={Y(y)} stroke="#eceef2" /><text x={4} y={Y(y) - 3} fontSize="10" fill="#7a8494">{Math.round(y)}N</text></g>)}
           <g key={`plan${dataKey}`}>{/* #2929 — one build's layers, replaced whole on an RL change */}
           {/* block-model cells at the RL */}
@@ -379,31 +362,52 @@ export default function LevelPlanWindow({ planCtx, zRange, defaultRl, onClose, o
           <g transform={`translate(${W - 26},${PAD + 6})`}><path d="M0,-14 L6,6 L0,2 L-6,6 Z" fill="#1a2028" /><text x={0} y={18} fontSize="11" fontWeight="700" textAnchor="middle" fill="#1a2028">N</text></g>
           <g transform={`translate(${W - PAD - barM * s},${H - 22})`}><rect width={barM * s} height={5} fill="#1a2028" /><rect width={(barM * s) / 2} height={5} fill="#ffffff" stroke="#1a2028" strokeWidth={0.8} /><text x={(barM * s) / 2} y={-3} fontSize="10" textAnchor="middle" fill="#1a2028">{otherUnit(barM) /* #5366 */ || `${barM} m`}</text></g>
         </svg>
+  );
+  const screen = () => (
+    <div ref={dlgRef} data-level-plan-dialog="" style={{ flex: "1 1 100%", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", gap: "8px 14px", flexWrap: "wrap", alignItems: "flex-end", flex: "0 0 auto" }}>
+        <Field label={tr("RL (m)")}><span style={{ display: "flex", gap: 8 }}><NumberInput allowEmpty value={rl === "" ? null : rl} onChange={(v) => setRl(v == null ? "" : String(v))} style={inp} aria-label={tr("Plan elevation (RL)")} />
+          <input type="range" min={Math.floor(zRange[0])} max={Math.ceil(zRange[1])} step={1} value={rl} onChange={(e) => setRl(e.target.value)} style={{ width: 190 }} aria-label={tr("Plan elevation slider")} /></span></Field>
+        <Field label={tr("Slab ± (m)")} title={tr("Hole runs, logs, assays and structures within this distance above and below the RL are drawn")}><NumberInput min={0.1} value={half === "" ? null : half} onChange={(v) => setHalf(String(v))} style={inp} aria-label={tr("Slab half-width")} /></Field>
+        <Field label={tr("Colour holes by")} title={tr("Offers the logs and assay elements shown in StrixViewer: turn one on there (Recovery %, Mag. susc., or an element under Assays) to colour the plan by it. A log read at a depth colours a pierce point by its reading nearest the slab's RL.")}>
+          <select value={activeLayer} disabled={!layerKeys.length} onChange={(e) => { const v = e.target.value; if (hiddenLayers.some((h) => h.key === v)) setAlso([v]); setColourBy(v); }} style={{ ...inp, width: 170 }} aria-label={tr("Colour holes by")}>
+            {!layerKeys.length && <option value="">—</option>}
+            {layerKeys.map((k) => <option key={k} value={k}>{((data.intervals.find((iv) => iv.layer === k) || pointLogs.find((r) => r.layer === k))?.label || k).split(":")[0]}</option>)}
+            {hiddenLayers.map((h) => <option key={h.key} value={h.key} style={{ color: "var(--color-text-faint)" }}>{tr("{layer} (hidden in 3D)", { layer: h.label })}</option>)}{/* #3248 */}
+          </select>
+        </Field>
+        <label style={tick} title={tr("Off to start with above {n} pierce points: hover a pierce point for its hole id", { n: LABELS_AUTO_MAX })}><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />{tr("Hole ids")}</label>
+        <label style={tick} title={tr("Frame the holes that are in the slab (zoomed in) instead of the whole project (a fixed frame as the RL moves)")}><input type="checkbox" checked={fitSlab} onChange={(e) => setFitSlab(e.target.checked)} />{tr("Fit to slab")}</label>
+        <div style={{ flex: `1 1 ${countsRoom}px`, minWidth: 0, height: 32, overflow: "hidden", display: "flex", gap: 7, alignItems: "center", justifyContent: "flex-end", whiteSpace: "nowrap", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>{/* #3970 — a fixed height */}
+          {chip(tr("Pierce points"), pierceCount)}
+          {chip(tr("Holes in slab"), inSlab)}
+          {idLabels && chip(tr("Labels left out"), idLabels.hidden, tr("Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.", { hidden: idLabels.hidden }))}{/* #2212 */}
+          {data.voxelSlices.length > 0 && chip(tr("Models cut"), data.voxelSlices.length)}
+          {data.surfaceCuts.length > 0 && chip(tr("Surfaces cut"), data.surfaceCuts.length)}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap", flex: "0 0 auto", minHeight: 44 }}>
-          <div title={statusText} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", flex: 1, minWidth: 260, height: "2.9em", overflow: "hidden", lineHeight: 1.45 }}>{/* #3970 — a fixed-height row: the text wraps or is cut, never grows */}
-            {statusText}
-            {idLabels && (idLabels.hidden > 0 || idLabels.grouped > 0) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", display: "block" }}>{tr("Hole ids: 'ID +n' means n more hole(s) within a few pixels (hover for the list); {hidden} label(s) did not fit. Zoom in, or hover a pierce point.", { hidden: idLabels.hidden })}</span>}{/* #2212 */}
-          </div>
-          {!drawing
-            ? <button className="gs-btn gs-btn--sm" onClick={() => { setDrawing(true); setPts([]); setNote(tr("Click points on the plan; Save outline when done.")); }}><Pencil size={14} />{" "}{tr("Draw outline")}</button>
-            : <><button className="gs-btn gs-btn--sm" onClick={saveOutline}><Check size={14} />{" "}{tr("Save outline")}</button><button className="gs-btn gs-btn--sm" onClick={() => { setDrawing(false); setPts([]); setNote(null); }}>{tr("Cancel")}</button></>}
-          <button className="gs-btn gs-btn--sm" onClick={() => setRev((r) => r + 1)} title={tr("Rebuild from the current layers, filters and models")}>{tr("Refresh")}</button>
-          <span role="status" ref={statusRef} style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)", minWidth: 130, whiteSpace: "nowrap", visibility: building ? "visible" : "hidden" }}>{tr("Building the plan…")}</span>{/* #3137; #3970 — always there, so the row does not change when a build starts */}
-          <button className="gs-btn gs-btn--sm" onClick={() => exportPng(false)}><Download size={14} />{" "}{tr("PNG")}</button>
-          <button className="gs-btn gs-btn--sm" onClick={() => exportPng(true)}>{tr("Add to Layout")}</button>
-        </div>
-        {/* #3970 — the legend and the note are fixed-height rows (the legend scrolls), so a different RL never moves the plot */}
-        <div style={{ flex: "0 0 auto", height: 40, overflowY: "auto", marginTop: 6 }}>
+      </div>
+      {leftOut > 0 && <div style={warn}>{tr("{n} hole(s) with a suspect collar elevation are outside this range (Data QC lists them)", { n: leftOut })}</div>}{/* #3029 */}
+      <div ref={plotRef} dir="ltr" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, position: "relative", overflow: "hidden" }}>{figure}</div>{/* #3970 — the plot box: the plot fills it */}
+      {/* #3970 — the key and the note are fixed-height rows (the key scrolls), so a different RL never moves the plot */}
+      <div style={{ flex: "0 0 auto", height: 34, overflowY: "auto" }}>
         {legend.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "3px 12px", fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
-            {legend.slice(0, 40).map(([label, color, o]) => <span key={label + color} style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 10, height: 10, background: color, borderRadius: o?.ring ? 5 : 2, border: o?.ring ? "1.5px solid #8a94a3" : "1px solid var(--color-border)", boxSizing: "border-box" }} />{label}</span>)}{/* ring: #3261 */}
+          <div dir="ltr" style={{ display: "flex", flexWrap: "wrap", gap: "3px 12px", fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)" }}>
+            {legend.slice(0, 40).map(([label, color, o]) => <span key={label + color} style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 10, height: 10, background: color, borderRadius: o?.ring ? 5 : 2, border: o?.ring ? "1.5px solid #8a94a3" : "1px solid var(--color-border)", boxSizing: "border-box" }} />{keyTitle && label.startsWith(`${keyTitle}: `) ? label.slice(keyTitle.length + 2) : label}</span>)}{/* ring: #3261 */}
             {legend.length > 40 && <span>{tr("+ {v} more", { v: legend.length - 40 })}</span>}
           </div>
         )}
-        </div>
-        <div role="status" style={{ flex: "0 0 auto", height: "1.6em", marginTop: 4, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }} title={typeof note === "string" ? note : undefined}>{note}</div>
+      </div>
+      <div style={{ flex: "0 0 auto", height: "1.6em", display: "flex", gap: 12, fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>
+        <div role="status" style={{ flex: 1, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }} title={typeof note === "string" ? note : undefined}>{outside && <span style={warn}>{outside} </span>}{note}</div>
+        <span role="status" ref={statusRef} style={{ color: "var(--color-text-muted)", whiteSpace: "nowrap", visibility: building ? "visible" : "hidden" }}>{tr("Building the plan…")}</span>{/* #3137; #3970 — always there, so the row does not change when a build starts */}
       </div>
     </div>
   );
+  return shell({ render: screen, primary: toLayout, footer: <>
+    {!drawing
+      ? <button type="button" className="gs-btn" onClick={() => { setDrawing(true); setPts([]); setNote(tr("Click points on the plan; Save outline when done.")); }}><Pencil size={14} />{" "}{tr("Draw outline")}</button>
+      : <><button type="button" className="gs-btn" onClick={saveOutline}><Check size={14} />{" "}{tr("Save outline")}</button><button type="button" className="gs-btn" onClick={() => { setDrawing(false); setPts([]); setNote(null); }}>{tr("Cancel")}</button></>}
+    <button type="button" className="gs-btn" onClick={() => setRev((r) => r + 1)} title={tr("Rebuild from the current layers, filters and models")}>{tr("Refresh")}</button>
+    <button type="button" className="gs-btn" onClick={() => exportPng(false)}><Download size={14} />{" "}{tr("PNG")}</button>
+  </> });
 }

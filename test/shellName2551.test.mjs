@@ -15,6 +15,6 @@ test("the shell's name: trend and checked holes", () => {
 
 test("the pane still prints the ellipsoid under a trend (#2676)", () => {
   const p = modellingPanesSource();
-  assert.match(p, /const gt = trendFor\("gradeShell"\); if \(!gt\) return null;/);
+  assert.match(p, /const gt = trendFor\("gradeShell"\), flatOn =/);
   assert.match(p, /tr\("Along trend \\"\{name\}\\": an ellipsoid of \{searchRadius\} × \{v\} × \{v2\} m \(\{v3\}\)"/);
 });

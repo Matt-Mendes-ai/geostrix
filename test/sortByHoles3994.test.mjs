@@ -68,8 +68,9 @@ test("#3994 the pane: Sort by the holes above the list (any time), the plan from
   assert.match(pane, /import \{ holesOrderPlan \} from "\.\.\/\.\.\/lib\/holesOrder\.js";/);
   assert.match(pane, /import SortByHoles from "\.\.\/SortByHoles\.jsx";/); // #4070 — in the Strat. stack's own file (panes/StackPane.jsx)
   assert.match(pane, /const holesPlan = useMemo\(\(\) => \{\n\s+if \(toolPane !== "stack" \|\| stackUnits\.length < 2\) return null;/);
-  assert.ok(pane.indexOf("<SortByHoles ") < pane.indexOf("{stackHoles && ("), "above the note and the list");
-  assert.ok(pane.indexOf("{stackHoles && (") < pane.indexOf("{stackUnits.map((u, i) => {"));
+  assert.ok(pane.indexOf("<SortByHoles ") > 0 && pane.indexOf("<SortByHoles ") < pane.indexOf("{stackHoles && <>"), "the note is in its amber box");
+  assert.ok(pane.indexOf("{stackHoles && <>") < pane.indexOf("{stackUnits.map((u, i) => {"), "above the list");
+  assert.match(pane, /<MoreMenu title=\{tr\("More"\)\}[\s\S]{0,200}setSorting\(\(v\) => !v\)\)\}[^\n]*\{tr\("Sort by the holes"\)\}<\/button>/, "#5779: its button is in the \"⋯\" beside Add all");
   assert.match(pane, /<button type="button" onClick=\{\(\) => setStackUnits\(\[\.\.\.\(holesPlan\?\.order \|\| stackHoles\.order\)\]\)\}/);
   assert.doesNotMatch(pane, /movesToOrder/);
   assert.match(viewerWithSidebar(), /<ModellingPanes \{\.\.\.\{ setStackUnits, /);
@@ -84,13 +85,15 @@ test("#3994 the button: closed it shows Sort by the holes (and flags a contradic
   const units = ["A", "B", "C", "D"], rows = logs(many(7, ["D", "A", "B", "C"]));
   const plan = holesOrderPlan(rows, units);
   const html = renderToStaticMarkup(React.createElement(SortByHoles, { stackUnits: units, plan, label: (u) => u, setStackUnits() {}, pBtn: {} }));
-  assert.match(html, /data-sort-by-holes=""/); assert.match(html, />Sort by the holes</);
+  assert.match(html, /data-sort-by-holes=""/);
   assert.doesNotMatch(html, /role="group"/, "the preview is closed until the button is pressed");
+  const opened = renderToStaticMarkup(React.createElement(SortByHoles, { stackUnits: units, plan, label: (u) => u, setStackUnits() {}, open: true, setOpen() {} }));
+  assert.match(opened, /role="group"[^>]*>.*Moves: /); assert.match(opened, />Apply</);
   assert.equal(renderToStaticMarkup(React.createElement(SortByHoles, { stackUnits: ["A"], plan, label: (u) => u, setStackUnits() {}, pBtn: {} })), "", "a stack of one has nothing to sort");
   // a contradiction is flagged even while the preview is closed
   const split = holesOrderPlan(logs([...many(4, ["A", "B"]), ...many(4, ["B", "A"])]), ["B", "A"]);
   const flagged = renderToStaticMarkup(React.createElement(SortByHoles, { stackUnits: ["B", "A"], plan: split, label: (u) => u, setStackUnits() {}, pBtn: {} }));
-  assert.match(flagged, /role="note"[^>]*>Not settled by the holes \(kept as you set them\): B \/ A: 4 holes one way, 4 the other\./);
+  assert.match(flagged, /role="note"[^>]*><div>Not settled by the holes: B \/ A: 4 holes one way, 4 the other\./);
   // the source: Apply sets the plan's order; since #4025 the stack is in the project's history, so Ctrl+Z puts the order before back (no in-pane Undo)
   const src = read("src/modules/viewer/SortByHoles.jsx");
   assert.match(src, /const apply = \(\) => \{ setStackUnits\(\[\.\.\.plan\.order\]\); setPreview\(false\); \};/);

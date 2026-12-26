@@ -127,9 +127,9 @@ test("wiring: the stack run builds a layer-cake in place of the GemPy solve, wit
   assert.match(r, /\.\.\.\(cake \? \{ engine: "layercake" \} : \{ offerCake: true \/\* #3086: the cake takes faults \*\/, pinchFor \}\)/);
   assert.match(r, /tool: cakeRun \? "stratigraphic stack \(layer-cake\)"/);
   const p = modellingPanesSource();
-  // TASKS.csv #4070 — the stack as steps: the Run is the pane's action, the method a choice of the Method step (its full name in the tooltip)
+  // TASKS.csv #4070 — the stack as steps: the Run is the pane's action, the method a choice of the Method step (what it does in the tooltip)
   assert.match(p, /onClick: clusterGuard\(\(\) => runStackModel\(stackUnits, \{ method: stackMethod \}\)\)/ /* clusterGuard: #4122 */);
-  assert.match(p, /\{ value: "layercake", label: tr\("Flat-lying"\), title: `\$\{tr\("Layer-cake \(flat-lying\) — tops as elevation grids, kept in order"\)\}/);
+  assert.match(p, /\["layercake", tr\("Flat-lying"\), tr\("Layer-cake: the first top is a grid through its picks;/);
 });
 
 test("speed: the grid no finer than half the hole spacing; the ground read once per block column", async () => {

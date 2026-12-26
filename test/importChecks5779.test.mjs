@@ -35,7 +35,7 @@ test("#5779 the units lines and the depth hint move into the amber box when ther
 });
 
 test("#5779 the row filter is in sight whenever it leaves rows out (25); the mine grid and shift open the fold (37)", () => {
-  assert.ok(m.includes('const rowsUp = modal.rowFilter !== undefined || !!defaultRowFilter(modal.headers, allRows, { qc: modal.target !== "assays" }) || !!zeroRows;'));
+  assert.ok(m.includes('const preset = useMemo(() => defaultRowFilter(modal.headers, allRows, { qc: modal.target !== "assays" })') && m.includes("const rowsUp = modal.rowFilter !== undefined || !!preset || !!zeroRows;")); // one scan per table: #5821
   assert.ok(fold.includes("{!rowsUp && rowFilterPart}"));
   assert.ok(flow.includes("open={modal.localGridOn || !!modal.zShift || undefined}"));
 });

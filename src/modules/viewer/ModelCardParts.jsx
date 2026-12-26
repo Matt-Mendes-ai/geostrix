@@ -285,7 +285,7 @@ export function SurfaceVolume({ s, p, bare = false }) {
               <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6 }} title={expandedSurfaceVolume.crossing ? tr("Surfaces cross.") : tr("Its faces can't all point one way.")}>{tr("No volume (no inside)")}</div>
             )}
             {!expandedSurfaceVolume.watertight && expandedSurfaceVolume.openEdgeCount > 0 && (
-              <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6, lineHeight: 1.4 }}>{tr("{v} It may be a single contact or fault sheet, clipped to a modelling domain, or a shell reaching the estimated region's edge (closed there only with \"Close shell artificially\").", { v: tr(expandedSurfaceVolume.openEdgeCount === 1 ? "This surface isn't a closed solid ({n} open edge)." : "This surface isn't a closed solid ({n} open edges).", { n: expandedSurfaceVolume.openEdgeCount }) })}</div>
+              <div style={{ fontSize: "var(--font-size-xs)", color: "#a5691f", marginBottom: 6, lineHeight: 1.4 }}>{tr("{v} It may be a single contact or fault sheet, clipped to a modelling domain, or a shell reaching the estimated region's edge (closed there only with \"Close at the search radius\").", { v: tr(expandedSurfaceVolume.openEdgeCount === 1 ? "This surface isn't a closed solid ({n} open edge)." : "This surface isn't a closed solid ({n} open edges).", { n: expandedSurfaceVolume.openEdgeCount }) })}</div>
             )}
             {/* TASKS.csv #270 (LOW-2) — a tonnage with no grade beside it invites quoting the
                 CUTOFF as the grade. Report the interpolated mean inside the shell instead. */}

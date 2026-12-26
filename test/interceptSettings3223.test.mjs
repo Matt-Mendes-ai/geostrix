@@ -11,7 +11,7 @@ test("the settings are kept per project (useKeptState)", () => {
     assert.match(s, new RegExp(`useKeptState\\(keptScope, "${k.replace(".", "\\.")}"`), k);
   }
   assert.match(s, /const keptScope = scopeOf\(getProjectToken\?\.\(\)\);/);
-  assert.match(s, /kept0\.set\("bi\.cutoffBySymbol", \{\}\)/);
+  assert.match(s, /kept0\.set\("bi\.cutoffBySymbol", \{ \.\.\.savedCuts \}\)/);
   assert.doesNotMatch(s, /const \[maxInternalDilution, setMaxInternalDilution\] = useState\(/);
 });
 

@@ -73,7 +73,7 @@ export default [
     figure: { help: "norths", alt: "Grid, true and magnetic north on a map, with the angles between them." },
     cautions: ["Rows missing an id or depth are left out."],
     instead: [{ text: "Assays", to: "Geochem", page: "import-assays" }, { text: "X, Y, value", to: "Point survey", page: "point-survey" }],
-    keys: ["What kind of data is this?", "Column mapping", "Dip sign convention", "Azimuths in this file are measured from"],
+    keys: ["What kind of data is this?", "Column mapping", "Dip sign", "Azimuths in this file are measured from"],
     strip: ["Add collars", "Check columns", "Add survey"],
     tutorial: "import-your-files",
     summary: "Brings a table in as collars, survey stations or an interval layer (lithology, alteration, density…). It guesses the columns and previews before importing.",
@@ -82,7 +82,7 @@ export default [
     fields: [
       { name: "What kind of data is this?", gist: "the layer", what: "The layer the rows go to; the dialog pre-selects its best guess.", more: "How to choose: Change it when the guess is wrong." },
       { name: "Column mapping", gist: "check the highlights", what: "Which column fills each field of the layer; mapped columns are highlighted in the preview.", more: "How to choose: Check them against the preview; pick a column for any required field left empty." },
-      { name: "Dip sign convention", gist: "usually negative", what: "Whether a downward dip is negative (the usual drilling convention) or positive.", more: "How to choose: Import, look at a hole you know: if it points up, choose the other convention." },
+      { name: "Dip sign", gist: "usually negative", what: "Whether a downward dip is negative (the usual drilling convention) or positive.", more: "How to choose: Import, look at a hole you know: if it points up, choose the other convention." },
       { name: "Azimuths in this file are measured from", gist: "true, grid or magnetic", what: "True, grid or magnetic north; GeoStrix converts them to the project's grid north.", more: "How to choose: Take it from the survey's documentation; give the survey date for magnetic azimuths. Magnetic azimuths are corrected by the declination at the survey date, and every azimuth by the grid convergence at its hole." },
       { name: "Units", what: "Metres or feet for the depths and lengths; feet are converted to metres." },
       { name: "Extra fields (optional)", what: "Other columns kept on each row and shown by Identify.", more: "How to choose: Keep what later checks need, such as a density's method or a log's recovery." },
@@ -250,22 +250,22 @@ export default [
     area: "StrixViewer",
     title: "Data QC",
     // TASKS.csv #3979 — the card; #4441 / #4442 (the manual review): titled as the button and the dialog are (it was "Drillhole data QA/QC"), the terrain
-    // setting says when it shows, the two limits are on the dialog's second step (Limits), the picture is the list's anatomy
+    // setting says when it shows, the two limits are in its Limits fold (#5779), the picture is the list's anatomy
     line: "Lists problems that distort a model, worst first. It fixes nothing.",
     picture: { diagram: "dataCheck", alt: "Data QC lists errors, warnings and notes, worst first." },
-    shot: { src: "strixviewer/data-qc.webp", alt: "The Data QC dialog on Macpass: the counts of errors, warnings and notes at the top, the checks listed worst first, each with a Show link, and Export CSV (ringed 2) and Re-run (ringed 3) at the bottom." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
+    shot: { src: "strixviewer/data-qc.webp", alt: "The Data QC dialog on Macpass: the counts of errors, warnings and notes at the top, the checks listed worst first at the left with the picked check's rows beside them, Export CSV (ringed 2) at the top and Re-run (ringed 3) at the bottom." }, // TASKS.csv #4332 — the manual's screenshot, from the bundled sample
     cautions: ["A clean list means nothing was found, not that the holes are right.", "Collars with no elevation sit at an assumed elevation.", "Rows left out at import are counted here."],
-    keys: ["Show", "Dogleg over", "Density (t/m³)"],
-    strip: ["Open Macpass", "All tools", "Data QC", "Show"],
+    keys: ["Find", "Dogleg over", "Density (t/m³)"],
+    strip: ["Open Macpass", "All tools", "Data QC", "Find"],
     summary: "Checks the collars, surveys, assays and every log for problems that distort a model, worst first. It fixes nothing: correct the files and import again.",
     when: "After each import, and before a section, a model or an estimate: a bad collar or survey distorts all of them.", needs: "Collars at least. Surveys, logs and assays are each checked once they are loaded.", // TASKS.csv #5215 — the learning paths: when to use it, what it needs, what you get
     result: "A list of errors, warnings and notes, worst first, each naming the hole or sample it concerns. Nothing in your files is changed.",
-    more: "It also says what the project lacks, such as no log of any kind. A warning is a question: a bend can be a real deflection, a gap can be core that was not cut. The limits are on the dialog's second step, Limits.",
+    more: "It also says what the project lacks, such as no log of any kind. A warning is a question: a bend can be a real deflection, a gap can be core that was not cut. The limits are in its Limits fold.",
     notFor: [],
     fields: [
-      { name: "Show", gist: "a check's rows", what: "Opens a check's rows: the interval, Table to open it, Find to see the hole, Checked to mark it as seen." },
-      { name: "Dogleg over", gist: "bend rate listed", what: "The bend rate (degrees per 30 m) above which a bend is listed. On Limits.", more: "How to choose: Deviated holes bend 3 to 7° per 30 m; set it from your own drilling. A hole's bends are one row, its sharpest. A bend under 2° is within a survey tool's reading and is not counted; 20° per 30 m or more, over at least 5°, is an error." },
-      { name: "Density (t/m³)", gist: "accepted range", what: "The densities this project accepts; a density outside them is left out of tonnages. On Limits.", more: `How to choose: Raise the top for barite or massive sulphide. Kept with the project; 1 to 6 until changed. The tonnage tools (${MINE_DESIGN_ENABLED ? "Grade-tonnage, Pit shell, Stopes, a solid's tonnage" : "Grade-tonnage, a solid's tonnage"}) say how many densities they left out.` },
+      { name: "Find", gist: "a row's hole", what: "Shows the hole of a row in the 3D view. Beside it, Table opens the interval and Checked marks the row as seen." },
+      { name: "Dogleg over", gist: "bend rate listed", what: "The bend rate (degrees per 30 m) above which a bend is listed. In Limits.", more: "How to choose: Deviated holes bend 3 to 7° per 30 m; set it from your own drilling. A hole's bends are one row, its sharpest. A bend under 2° is within a survey tool's reading and is not counted; 20° per 30 m or more, over at least 5°, is an error." },
+      { name: "Density (t/m³)", gist: "accepted range", what: "The densities this project accepts; a density outside them is left out of tonnages. In Limits.", more: `How to choose: Raise the top for barite or massive sulphide. Kept with the project; 1 to 6 until changed. The tonnage tools (${MINE_DESIGN_ENABLED ? "Grade-tonnage, Pit shell, Stopes, a solid's tonnage" : "Grade-tonnage, a solid's tonnage"}) say how many densities they left out.` },
       { name: "Collar vs terrain over", gist: "how far off the ground", what: "How far (m) a collar may sit off the terrain before it is listed. Shown only when a terrain is loaded.", more: "How to choose: Above your terrain model's own error. The button beside it sets those collars on the terrain; Undo puts them back." },
       { name: "Export CSV", gist: "every issue, with its header", what: "Saves every issue, with the project, thresholds and desurvey method in a header.", more: "How to choose: Use it to send the list to the data's owner." },
       { name: "Re-run", what: "Runs the checks again on the data as it is now." },
@@ -283,8 +283,8 @@ export default [
         "File > Open Sample Project > Macpass zinc-lead-silver, Yukon.",
         "Switch to All tools, then press StrixViewer > Measure & check > Data QC.",
         "Read the three counts at the top: errors, warnings, notes. The list is worst first.",
-        "Press Show on a check to read its rows: the survey bends, then Specific gravity and Assays.",
-        "Press Limits to change the dogleg or density limit, then Re-run.",
+        "Pick a check at the left to read its rows: the survey bends, then Specific gravity and Assays.",
+        "Open Limits to change the dogleg or density limit, then Re-run.",
         "Export CSV saves the list.",
       ],
     },

@@ -6,6 +6,8 @@ import { useStore } from "../lib/store.jsx"; // #1745 — the other interval log
 import { buildFencePanel, panelPointAtDepth, correlationBands, stackCollarLabels, lineFromSection, holesInCorridor, initialFenceSelection, FENCE_MANY, dropOffLineSelection, FENCE_LABEL_SLOTS, FENCE_VE, suggestFenceVe } from "../lib/fence.js"; // stackCollarLabels: #1375; section / corridor / initial: #1552
 import { saveFile } from "../lib/desktop.js";
 import StepDialog from "./StepDialog.jsx"; // TASKS.csv #4073
+import AdvancedFold, { changedOf } from "./AdvancedFold.jsx"; // TASKS.csv #5779
+import { useVirtualRows } from "../lib/useVirtualRows.js";
 import { t as tr } from "../lib/i18n.js"; // TASKS.csv #786
 import { exportSvgMarkup } from "../lib/svgExport.js"; // TASKS.csv #1089 — font, size, no UI chrome
 import { fenceFurniture } from "../lib/figureFurniture.js"; // TASKS.csv #1017
@@ -58,8 +60,9 @@ const offM = (h) => h.maxAbsOffset * mapUnitMetres(); // how far a hole is off t
 // off by default for that reason.
 // TASKS.csv #3016 (WA iron review) — areaIds: the Model area's checked holes (a Set) or null. The fence opens on them (a 12 km fence of 594 of
 // 6,390 holes opened on a 228-hole Model area); every hole stays in the list. It opens at the exaggeration it proposes (suggestFenceVe).
-// TASKS.csv #4073 — on the shared StepDialog: 1 Holes (the line and the holes, pre-selected as below, so it opens on step 2), 2 Panel (the figure, its
-// display settings and the panel in numbers; Export SVG). How to read it is in the Help card.
+// The width kept for a hole's name at 10 px: under 6 px a character, from the longest name shown (a fixed 52 px was a nine-character one, #3900; #5779)
+const nameRoom = (holes) => Math.max(52, 6 * arrMax(holes.map((h) => String(h.hole_id).length)));
+
 export default function FenceDiagramModal({ traces = [], litho = [], labelFor = null, patternOverride = null, sections = [], areaIds = null, onClose }) { // labelFor, patternOverride: #1995; sections: #1552
 
   const allIds = useMemo(
@@ -80,7 +83,18 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     return initialFenceSelection(pool, 100);
   });
   const [selected, setSelected] = useState(() => new Set(initial.ids));
-  const [step, setStep] = useState(() => (initial.ids.length >= 2 ? 1 : 0)); // TASKS.csv #4073 — the holes are pre-selected: open on the panel, Holes one click back
+  // TASKS.csv #5779 — the ticked holes first in the list, as they stood when a set of holes was last picked: a row never moves under the pointer as it is ticked
+  const [first, setFirst] = useState(() => new Set(initial.ids));
+  const pickHoles = (ids) => { setSelected(new Set(ids)); setFirst(new Set(ids)); };
+  const listed = useMemo(() => [...allIds.filter((id) => first.has(id)), ...allIds.filter((id) => !first.has(id))], [allIds, first]);
+  const holeRows = useVirtualRows(listed.length, HOLE_ROW_H);
+  const plotRef = useRef(null), [box, setBox] = useState({ w: 832, h: 526 }); // the panel is laid out for the room it has
+  useEffect(() => {
+    const el = plotRef.current; if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => { const w = Math.max(420, Math.floor(el.clientWidth)), h = Math.max(200, Math.floor(el.clientHeight)); setBox((b) => (b.w === w && b.h === h ? b : { w, h })); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [azMode, setAzMode] = useState(initial.sectionId ? "section" : "fit"); // "fit" | "manual" | "section" (#1552)
   const [sectionId, setSectionId] = useState(initial.sectionId || "");
   const pickSection = (id) => { // its line, and the holes in its corridor
@@ -88,7 +102,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     if (!s) return;
     setSectionId(s.id); setAzMode("section");
     const ids = holesInCorridor(traces, lineFromSection(s), Number(s.corridor) || 100);
-    setSelected(new Set(ids));
+    pickHoles(ids);
   };
   const sectionLine = useMemo(() => (azMode === "section" ? lineFromSection(usableSections.find((x) => x.id === sectionId)) : null), [azMode, sectionId, usableSections]);
   const [manualAz, setManualAz] = useState("90");
@@ -168,9 +182,8 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
   const patternOf = (v) => { if (showSrc && showSrc.key !== "litho") return null; const p = patternByCode[v]; return patternsOn && p != null && tiles[p] ? patternFill(p, colorForLithology(v)) : null; }; // FGDC patterns are lithology's only (#1745)
 
   // ---- layout ----
-  const PLOT_W = 760, PLOT_H = 430, RIBBON_H = 34;
-  const PAD_L = 56, PAD_T = 22 + RIBBON_H, PAD_R = 16, PAD_B = 40;
-  const W = PAD_L + PLOT_W + PAD_R, H = PAD_T + PLOT_H + PAD_B;
+  const RIBBON_H = 34, PAD_L = 56, PAD_T = 22 + RIBBON_H, PAD_R = 16, PAD_B = 40;
+  const W = box.w, H = box.h, PLOT_W = W - PAD_L - PAD_R, PLOT_H = H - PAD_T - PAD_B;
 
   const view = useMemo(() => {
     if (!panel) return null;
@@ -185,17 +198,22 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     // at 60° and a geologist can measure a dip off the page. Vertical exaggeration is opt-in and
     // labelled on the diagram, because an unlabelled VE is how people misread dips off a section.
     let sPerPx = Math.max(sSpan / PLOT_W, ((z1 - z0) * ve) / PLOT_H);
-    // TASKS.csv #1375 — room above the collars for a stack of fan-hole labels (19 px a label): Silvertip's four PAD42 labels ran up
-    // into the offset ribbon. The tallest stack, from the collars as drawn at the first scale.
-    const slots = stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: h.pts[0].s / sPerPx, y: (-h.pts[0].z * ve) / sPerPx })), { dx: 52 }); // #3900: a 10 px id is about 52 px wide (40 was set for 8.6 px)
-    const need = 26 + 19 * Math.min(FENCE_LABEL_SLOTS - 1, Math.max(0, arrMax(Object.values(slots)))); // #2327 — a stack of at most three labels
+    // TASKS.csv #1375 — room above the collars for a stack of fan-hole labels (23 px a label since #3900; 19 stood here until #5779): Silvertip's four PAD42 labels ran up
+    // into the offset ribbon. The tallest stack, from the collars as drawn; again at the scale that room gives, where more of them stack.
     const topCollar = arrMax(panel.holes.map((h) => h.pts[0].z));
-    const room = ((z1 - topCollar) * ve) / sPerPx;
-    if (room < need) { z1 += ((need - room) * sPerPx) / ve * 1.1; sPerPx = Math.max(sSpan / PLOT_W, ((z1 - z0) * ve) / PLOT_H); }
+    for (let pass = 0; pass < 3; pass++) {
+      const slots = stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: h.pts[0].s / sPerPx, y: (-h.pts[0].z * ve) / sPerPx })), { dx: nameRoom(panel.holes) }); // #3900
+      const need = 28 + 23 * Math.min(FENCE_LABEL_SLOTS - 1, Math.max(0, arrMax(Object.values(slots)))); // #2327 — a stack of at most three labels, 23 px each
+      const room = ((z1 - topCollar) * ve) / sPerPx;
+      if (room >= need) break;
+      // the room is a share of the plot's height, so the scale it needs is the depth below the collars over what is left
+      z1 = topCollar + Math.max(z1 - topCollar, (Math.min(need, PLOT_H * 0.6) * Math.max(sSpan / PLOT_W, ((topCollar - z0) * ve) / Math.max(PLOT_H * 0.4, PLOT_H - need))) / ve);
+      sPerPx = Math.max(sSpan / PLOT_W, ((z1 - z0) * ve) / PLOT_H);
+    }
     const xFor = (s) => PAD_L + PLOT_W / 2 + (s - (s0 + s1) / 2) / sPerPx;
     const yFor = (z) => PAD_T + PLOT_H / 2 - ((z - (z0 + z1) / 2) * ve) / sPerPx;
     return { xFor, yFor, sPerPx, s0, s1, z0, z1 };
-  }, [panel, ve]);
+  }, [panel, ve, PLOT_W, PLOT_H]);
 
   const bands = useMemo(() => {
     if (!showBands || !panel) return [];
@@ -230,9 +248,11 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
     const r = dropOffLineSelection(chosen, offsetLimit / mapUnitMetres(), sectionLine ? { line: sectionLine } : Number.isFinite(az) ? { azimuth: az } : {});
     if (!r) { setDropNote(tr("No two of these holes lie within {m} m of one line: they are on separate prospects or lines. Tick one prospect's holes, or draw the panel along a saved section.", { m: offsetLimit })); return; }
     setDropNote(null);
-    setSelected(new Set(r.ids));
+    pickHoles(r.ids);
   };
 
+  const holeAt = useMemo(() => new Map((panel?.holes || []).map((h) => [h.hole_id, h])), [panel]);
+  const tickedAt = useMemo(() => new Map([...selected].map((id, i) => [id, i + 1])), [selected]);
   const offHoles = (panel?.holes || []).filter((h) => offM(h) > offsetLimit);
   const zTicks = useMemo(() => {
     if (!view) return [];
@@ -253,73 +273,20 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
   );
   if (!allIds.length) {
     return <StepDialog title={heading} onClose={onClose} help={help} width="min(560px, 96vw)" at={0} onAt={() => {}}
-      steps={[{ key: "none", label: heading, render: () => <div style={{ ...sheet, fontSize: "var(--font-size-base)", color: "#55606e", lineHeight: 1.6 }}>{tr("No desurveyed holes yet. Import collars and survey data (and a lithology layer) and this panel will fill in.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
+      steps={[{ key: "none", label: heading, render: () => <div style={{ ...sheet, flex: 1, fontSize: "var(--font-size-base)", color: "#55606e", lineHeight: 1.6 }}>{tr("No desurveyed holes yet. Import collars and survey data (and a lithology layer) and this panel will fill in.")}</div>, primary: { label: tr("Close"), onClick: onClose } }]} />;
   }
-  const holesStep = (
-    <div style={{ ...sheet, flex: 1, display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-      <div style={{ flex: "1 1 260px", minWidth: 240, display: "flex", flexDirection: "column", gap: 9 }}>
-        <label style={rowLabel} title={tr("Best fit: the principal (total-least-squares) axis of the selected collars. Unlike a y-on-x regression, it works for a north-south line and ignores map rotation.")}>{tr("Section line")}<select value={azMode} onChange={(e) => (e.target.value === "section" ? pickSection(sectionId) : setAzMode(e.target.value))} style={sel}>
-            <option value="fit">{tr("Best fit through collars")}</option>
-            <option value="manual">{tr("Fixed azimuth…")}</option>
-            <option value="through">{tr("Through the ticked holes, in order")}</option>{/* #3560 B3 */}
-            {usableSections.length > 0 && <option value="section">{tr("Along a saved section…")}</option>}{/* #1552 */}
-          </select>
-        </label>
-        {azMode === "through" && <div style={warnNote}>{tr("Holes join in the order ticked, drawn unfolded along that line. Tick again to reorder.")}</div>}{/* #3560 B3 */}
-        {azMode === "section" && (
-          <label style={rowLabel} title={tr("The section's own line from its start, with the holes mostly inside its corridor (at least half the hole). Tick or untick holes below.")}>{tr("Section")}
-            <select value={sectionId} onChange={(e) => pickSection(e.target.value)} style={sel}>
-              {usableSections.map((s) => <option key={s.id} value={s.id}>{tr("{name} (±{corridor} m)", { name: s.name || s.id, corridor: Math.round((Number(s.corridor) || 100) * mapUnitMetres()) })}</option>)}
-            </select>
-          </label>
-        )}
-        {initial.sectionId && azMode === "section" && sectionId === initial.sectionId && (
-          <div style={small}>{tr("This project has {n} holes, so the panel opened along the latest saved section, on the holes in its corridor.", { n: allIds.length })}</div>
-        )}
-        {initial.trimmed > 0 && azMode === "fit" && (
-          <div style={small}>{initial.site ? tr("Opened on {k} holes of the largest drill site's fan ({site} holes from one collar position, within 100 m of a line): one fan, one panel. {n} others are below, unticked.", { k: initial.ids.length, site: initial.site, n: initial.trimmed }) /* #2220 */ : tr("Opened on {k} holes that lie within 100 m of a line fitted through them; {n} others are in the list below, unticked.", { k: initial.ids.length, n: initial.trimmed })}{usableSections.length ? " " + tr("Or draw the panel along a saved section.") : " " + tr("Or draw a cross-section in StrixViewer first and use it here.")}</div>
-        )}
-        {azMode === "manual" && (
-          <label style={rowLabel}>{tr("Azimuth (°)")}<input value={manualAz} onChange={(e) => setManualAz(e.target.value)} style={sel} />
-          </label>
-        )}
-        {areaIds?.size > 0 && <div style={small}>{tr("Opened on the Model area's {n} checked holes (Model settings); the others are in the list below.", { n: areaIds.size })}</div>}{/* #3016 */}
-        <label style={rowLabel} title={tr("Holes whose maximum perpendicular distance from the section plane exceeds this are flagged amber on the diagram and in the list below.")}>{tr("Flag holes over")}<select value={offsetLimit} onChange={(e) => setOffsetLimit(Number(e.target.value))} style={sel}>
-            {[25, 50, 100, 200, 500].map((v) => <option key={v} value={v}>{tr("{v} m off section", { v })}</option>)}
-          </select>
-        </label>
-        {offHoles.length > 0 && (
-          <div style={warnNote}>
-            {tr(offHoles.length === 1 ? "{offHoles} hole is more than {offsetLimit} m off the section plane and is drawn as if on it. Any contact correlated through it carries that much horizontal error." : "{offHoles} holes are more than {offsetLimit} m off the section plane and are drawn as if on it. Any contact correlated through them carries that much horizontal error.", { offHoles: offHoles.length, offsetLimit })}<button onClick={dropOffLine} className="gs-btn gs-btn--sm" style={{ marginTop: 5 }}>{tr("Drop them from the panel")}</button>{dropNote && <div style={{ marginTop: 4 }}>{dropNote}</div>}{/* #2064 */}
-          </div>
-        )}
-      </div>
-      <div style={{ flex: "1 1 220px", minWidth: 200, display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ fontSize: "var(--font-size-xs)", color: "#55606e", fontWeight: 600 }}>{tr("Holes ({size}/{allIds})", { size: selected.size, allIds: allIds.length })}</div>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button onClick={() => setSelected(new Set(allIds))} className="gs-btn gs-btn--sm">{tr("All")}</button>
-          <button onClick={() => setSelected(new Set())} className="gs-btn gs-btn--sm">{tr("None")}</button>
-        </div>
-        <div style={{ maxHeight: 300, minHeight: 90, flexShrink: 0, overflow: "auto", border: "1px solid #e0e3e8", borderRadius: 5, padding: "4px 6px" }}>{/* #1552 — it shrank to two rows when the column filled */}
-          {allIds.map((id) => {
-            const h = panel?.holes.find((x) => x.hole_id === id);
-            const over = h && offM(h) > offsetLimit;
-            return (
-              <label key={id} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-xs)", color: over ? "#a8741a" : "#1a2028", padding: "1px 0" }}>
-                <input type="checkbox" checked={selected.has(id)} onChange={() => toggle(id)} />
-                <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{id}</span>
-                {h && <span style={{ color: over ? "#a8741a" : "#65717e", fontSize: "var(--font-size-xs)" }}>{offM(h).toFixed(0)}m</span>}
-              </label>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-  const panelStep = (
-    <div style={{ ...sheet, display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-      <div>
-        <svg ref={svgRef} width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ background: "#fbfbfc", border: "1px solid #d9dce1", borderRadius: 8 }}>
+  // TASKS.csv #5779 (group 3, as Matt approved) — one screen in place of the steps of #4073: the choices in a row, the holes at the left (the ticked ones first), the panel beside
+  // them in all the room there is, its key under it, what is rarely changed in Fine-tune. What makes the panel misleading (holes off the plane, nothing logged) stands above it.
+  const suggestedVe = panel ? suggestFenceVe(panel.sRange, panel.zRange) : ve;
+  const opened = initial.sectionId && azMode === "section" && sectionId === initial.sectionId
+    ? tr("This project has {n} holes, so the panel opened along the latest saved section, on the holes in its corridor.", { n: allIds.length })
+    : initial.trimmed > 0 && azMode === "fit" && sameIds(selected, initial.ids)
+      ? `${initial.site ? tr("Opened on {k} holes of the largest drill site's fan ({site} holes from one collar position, within 100 m of a line): one fan, one panel. {n} others are below, unticked.", { k: initial.ids.length, site: initial.site, n: initial.trimmed }) /* #2220 */ : tr("Opened on {k} holes that lie within 100 m of a line fitted through them; {n} others are in the list below, unticked.", { k: initial.ids.length, n: initial.trimmed })} ${usableSections.length ? tr("Or draw the panel along a saved section.") : tr("Or draw a cross-section in StrixViewer first and use it here.")}`
+      : areaIds?.size > 0 && sameIds(selected, initial.ids) ? tr("Opened on the Model area's {n} checked holes (Model settings); the others are in the list below.", { n: areaIds.size }) /* #3016 */ : null;
+  const changed = changedOf([["Column width", colWidth, 9], ...(fencePatternCodes ? [["Lithology patterns (FGDC)", patternsOn, true]] : []), ["Correlation bands", showBands, false]]);
+  const tick = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-sm)", color: "#55606e" };
+  const figure = (
+        <svg ref={svgRef} width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ background: "#fbfbfc", border: "1px solid #d9dce1", borderRadius: 8, position: "absolute", left: 0, top: 0, boxSizing: "border-box" }}>
               {patternsOn && Object.keys(tiles).length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternDefs(tiles, sectionTilePx(colWidth)) }} />}{/* #1995 — shapes only (lithoPatterns.sanitizeTile) */}
               <rect x={PAD_L} y={PAD_T} width={PLOT_W} height={PLOT_H} fill="#ffffff" stroke="#d9dce1" strokeWidth={1} />
               {figureWarning() && <text data-wrong-paths="" x={PAD_L} y={10} fontSize={10} fill="#8a5a00">{figureWarning()}</text>}{/* #5393 */}
@@ -382,7 +349,7 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
                 );
               })}
               {/* ---- each hole: its projected trace, then its lithology intervals as a column ---- */}
-              {view && panel && (() => { const slots = stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: view.xFor(h.pts[0].s), y: view.yFor(h.pts[0].z) })), { dx: 52 }); /* #3900 */ return panel.holes.map((h) => {
+              {view && panel && (() => { const slots = stackCollarLabels(panel.holes.map((h) => ({ id: h.hole_id, x: view.xFor(h.pts[0].s), y: view.yFor(h.pts[0].z) })), { dx: nameRoom(panel.holes) }); /* #3900 */ return panel.holes.map((h) => {
                 const lift = 23 * (slots[h.hole_id] || 0); /* #3900: a 10 px id and sub-label are 21 px tall (was 19) */ // #1375 — fan holes from one collar: their labels stacked, not printed over each other
                 const labelled = (slots[h.hole_id] || 0) < FENCE_LABEL_SLOTS; // #2327 — past three in a stack: the name on hover only
                 const rows = lithoByHole[h.hole_id] || [];
@@ -420,70 +387,124 @@ export default function FenceDiagramModal({ traces = [], litho = [], labelFor = 
               {track && track.n > 0 && <text x={PAD_L} y={H - 22} fontSize={10} fill="#7d3c98">{track.log ? tr(track.below === 0 ? "Track: {name}, log scale from {lo} to {hi}" : track.below === 1 ? "Track: {name}, log scale from {lo} to {hi}; {n} value at or under {lo} is drawn at zero width" : "Track: {name}, log scale from {lo} to {hi}; {n} values at or under {lo} are drawn at zero width", { name: trackSrc.label, lo: Number(track.lo.toPrecision(3)).toLocaleString(undefined, { maximumFractionDigits: 10 }), hi: Number(track.hi.toPrecision(3)).toLocaleString(), n: track.below.toLocaleString() }) /* #2813 */
                 : track.above === 0 ? tr("Track: {name}, the full width is {hi} (the 98th percentile of the panel's values)", { name: trackSrc.label, hi: Number(track.hi.toPrecision(3)).toLocaleString() })
                 : tr(track.above === 1 ? "Track: {name}, the full width is {hi} (the 98th percentile of the panel's values); {n} higher value is drawn at full width" : "Track: {name}, the full width is {hi} (the 98th percentile of the panel's values); {n} higher values are drawn at full width", { name: trackSrc.label, hi: Number(track.hi.toPrecision(3)).toLocaleString(), n: track.above.toLocaleString() })}</text>}{/* #2786 */}
-            </svg>
-      </div>
-      <div style={{ width: 210, display: "flex", flexDirection: "column", gap: 9, maxHeight: "68vh", overflow: "auto" }}>
-        {panel && <div role="table" style={{ display: "grid", gridTemplateColumns: "1fr auto", columnGap: 10, rowGap: 3, fontSize: "var(--font-size-sm)" }}>{/* #4073 — the panel in numbers (StepPane's StepNumbers, in this figure's own colours) */}
-          {[[tr("Holes"), String(panel.holes.length)], [tr("Bearing"), `${panel.line.azimuth.toFixed(1)}°`], [tr("Vertical scale"), ve === 1 ? tr("1× (true scale)") : `${ve}×`], offHoles.length > 0 && [tr("Flag holes over"), `${offHoles.length}`]].filter(Boolean).map(([k, v]) => (
-            <React.Fragment key={k}><span role="rowheader" style={{ color: "#55606e" }}>{k}</span><span role="cell" style={{ fontWeight: 600, textAlign: "end", color: "#1a2028" }}>{v}</span></React.Fragment>
-          ))}
-        </div>}
-        {showSources.length > 1 && <label style={rowLabel} title={tr("The interval log drawn in the columns; the correlation bands join its codes.")}>{tr("Show")}<select value={showSrc?.key || "litho"} onChange={(e) => setShow(e.target.value)} style={sel} aria-label={tr("Log shown in the columns")}>
+        </svg>
+  );
+  const screen = (
+    <div style={{ ...sheet, flex: "1 1 100%", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", gap: "8px 12px", flexWrap: "wrap", alignItems: "flex-end" }}>
+        <label style={rowLabel} title={tr("Best fit: the principal (total-least-squares) axis of the selected collars. Unlike a y-on-x regression, it works for a north-south line and ignores map rotation.")}>{tr("Section line")}<select value={azMode} onChange={(e) => (e.target.value === "section" ? pickSection(sectionId) : setAzMode(e.target.value))} style={{ ...sel, maxWidth: 190 }}>
+            <option value="fit">{tr("Best fit through collars")}</option>
+            <option value="manual">{tr("Fixed azimuth…")}</option>
+            <option value="through">{tr("Through the ticked holes, in order")}</option>{/* #3560 B3 */}
+            {usableSections.length > 0 && <option value="section">{tr("Along a saved section…")}</option>}{/* #1552 */}
+          </select>
+        </label>
+        {azMode === "section" && (
+          <label style={rowLabel} title={tr("The section's own line from its start, with the holes mostly inside its corridor (at least half the hole). Tick or untick holes below.")}>{tr("Section")}
+            <select value={sectionId} onChange={(e) => pickSection(e.target.value)} style={{ ...sel, maxWidth: 190 }}>
+              {usableSections.map((s) => <option key={s.id} value={s.id}>{tr("{name} (±{corridor} m)", { name: s.name || s.id, corridor: Math.round((Number(s.corridor) || 100) * mapUnitMetres()) })}</option>)}
+            </select>
+          </label>
+        )}
+        {azMode === "manual" && <label style={rowLabel}>{tr("Azimuth (°)")}<input value={manualAz} onChange={(e) => setManualAz(e.target.value)} style={{ ...sel, width: 80 }} /></label>}
+        {showSources.length > 1 && <label style={rowLabel} title={tr("The interval log drawn in the columns; the correlation bands join its codes.")}>{tr("Show")}<select value={showSrc?.key || "litho"} onChange={(e) => setShow(e.target.value)} style={{ ...sel, maxWidth: 170 }} aria-label={tr("Log shown in the columns")}>
             {showSources.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
         </label>}{/* #1745 / #2426 */}
-        {trackSources.length > 0 && <label style={rowLabel} title={tr("An assay element or a numeric log beside each column, on the hole's own depth: bars for intervals, a line for point readings. One scale for the whole panel.")}>{tr("Numeric track")}<select value={trackSrc?.key || ""} onChange={(e) => setTrackKey(e.target.value)} style={sel} aria-label={tr("Numeric track")}>
+        {trackSources.length > 0 && <label style={rowLabel} title={tr("An assay element or a numeric log beside each column, on the hole's own depth: bars for intervals, a line for point readings. One scale for the whole panel.")}>{tr("Numeric track")}<select value={trackSrc?.key || ""} onChange={(e) => setTrackKey(e.target.value)} style={{ ...sel, maxWidth: 170 }} aria-label={tr("Numeric track")}>
             <option value="">{tr("— none —")}</option>
             {trackSources.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
         </label>}
-        {track && track.positive >= 2 && <label style={{ ...rowLabel, flexDirection: "row", alignItems: "center", gap: 6 }} title={tr("Log scale from the 2nd percentile of the positive values to the highest, for skewed values such as gamma or grades.")}>
+        {track && track.positive >= 2 && <label style={{ ...tick, height: 32 }} title={tr("Log scale from the 2nd percentile of the positive values to the highest, for skewed values such as gamma or grades.")}>
           <input type="checkbox" checked={trackLog} onChange={(e) => setTrackLog(e.target.checked)} />{tr("Log scale")}
         </label>}{/* #2813 */}
-        {track && track.n === 0 && <div style={warnNote}>{tr("No {name} values in the selected holes.", { name: trackSrc.label })}</div>}{/* #2786 */}
         <label style={rowLabel} title={tr("1x is true scale — a 60° hole is drawn at 60° and you can measure a dip off the page. Any other value is labelled on the diagram itself.")}>{tr("Vertical scale")}<select value={ve} onChange={(e) => setVe(Number(e.target.value))} style={sel}>
             {FENCE_VE.map((v) => <option key={v} value={v}>{v === 1 ? tr("1× (true scale)") : `${v}× exaggerated`}</option>)}{/* #2426 — up to 50× for a shallow flat deposit */}
           </select>
         </label>
-        {panel && suggestFenceVe(panel.sRange, panel.zRange) > ve && <div style={small}>{tr("This section is {r} times longer than the holes are deep: {v}× makes the columns readable.", { r: Math.round((panel.sRange.max - panel.sRange.min) / Math.max(1e-6, panel.zRange.max - panel.zRange.min)), v: suggestFenceVe(panel.sRange, panel.zRange) })}{" "}<button onClick={() => setVe(suggestFenceVe(panel.sRange, panel.zRange))} className="gs-btn gs-btn--sm">{tr("Use {v}×", { v: suggestFenceVe(panel.sRange, panel.zRange) })}</button></div>}{/* #2426 */}
-        <label style={rowLabel}>{tr("Column width")}<select value={colWidth} onChange={(e) => setColWidth(Number(e.target.value))} style={sel}>
-            {[5, 7, 9, 13, 18].map((v) => <option key={v} value={v}>{tr("{v} px", { v })}</option>)}
+        <label style={rowLabel} title={tr("Holes whose maximum perpendicular distance from the section plane exceeds this are flagged amber on the diagram and in the list below.")}>{tr("Flag holes over")}<select value={offsetLimit} onChange={(e) => setOffsetLimit(Number(e.target.value))} style={sel}>
+            {[25, 50, 100, 200, 500].map((v) => <option key={v} value={v}>{tr("{v} m off section", { v })}</option>)}
           </select>
         </label>
-        {fencePatternCodes && <label style={{ ...rowLabel, flexDirection: "row", alignItems: "center", gap: 6 }} title={tr("FGDC lithology patterns over the columns, each code's pattern as in its strip log (chosen there).")}>
-          <input type="checkbox" checked={patternsOn} onChange={(e) => setPatternsOn(e.target.checked)} />{tr("Lithology patterns (FGDC)")}
-        </label>}
-        <label style={{ ...rowLabel, flexDirection: "row", alignItems: "center", gap: 6 }} title={tr("Joins the shallowest occurrence of each shared lithology code between ADJACENT holes only. This is an interpretation, not a measurement — off by default.")}>
-          <input type="checkbox" checked={showBands} onChange={(e) => setShowBands(e.target.checked)} />{" "}{tr("Correlation bands")}</label>
-        {codes.length > 0 && (
-          <>
-            <div style={{ fontSize: "var(--font-size-xs)", color: "#55606e", fontWeight: 600, marginTop: 2 }}>{showSrc?.label || tr("Lithology")}</div>{/* #1745 */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-              {codes.map((c) => (
-                <div key={c} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "var(--font-size-xs)", color: "#55606e" }}>
-                  <div style={{ width: 8, height: 8, borderRadius: 2, background: colorOf(c) }} />{c}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        {!codes.length && (
-          <div style={warnNote}>{showSrc && showSrc.key !== "litho" ? tr("No {layer} intervals for the selected holes — the panel shows the projected traces only.", { layer: showSrc.label }) : tr("No lithology intervals for the selected holes — the panel shows the projected traces only.")}</div>
-        )}
       </div>
+      <div style={{ flex: "1 1 0", minHeight: 340 /* a short window scrolls instead of flattening the panel */, display: "flex", gap: 14 }}>
+        <div style={{ flex: "0 0 190px", minHeight: 0, display: "flex", flexDirection: "column", gap: 5 }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-xs)", color: "#55606e" }}>
+            <span style={{ flex: 1 }}>{tr("Holes")} <b><bdi dir="ltr">{selected.size} / {allIds.length}</bdi></b></span>
+            <button onClick={() => pickHoles(allIds)} className="gs-btn gs-btn--sm">{tr("All")}</button>
+            <button onClick={() => pickHoles([])} className="gs-btn gs-btn--sm">{tr("None")}</button>
+          </div>
+          <div ref={holeRows.scrollRef} onScroll={holeRows.onScroll} style={{ flex: "1 1 0", minHeight: 0, overflow: "auto", border: "1px solid #d9dce1", borderRadius: 6, padding: "3px 7px" }}>
+            <div style={{ height: holeRows.topPad }} />
+            {listed.slice(holeRows.startIndex, holeRows.endIndex).map((id) => {
+              const h = holeAt.get(id), over = h && offM(h) > offsetLimit, nth = azMode === "through" ? tickedAt.get(id) : null;
+              return (
+                <label key={id} style={{ display: "flex", alignItems: "center", gap: 6, height: HOLE_ROW_H, boxSizing: "border-box", fontSize: "var(--font-size-sm)", color: over ? "#a8741a" : "#1a2028" }}>
+                  <input type="checkbox" checked={selected.has(id)} onChange={() => toggle(id)} style={{ margin: 0 }} />
+                  {nth && <b>{nth}.</b>}
+                  <span title={id} style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><bdi>{id}</bdi></span>
+                  {h && <bdi dir="ltr" style={{ color: over ? "#a8741a" : "#65717e" }}>{offM(h).toFixed(0)} m</bdi>}
+                </label>
+              );
+            })}
+            <div style={{ height: holeRows.bottomPad }} />
+          </div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 7 }}>
+          {azMode === "through" && <div style={warnNote}>{tr("Holes join in the order ticked, drawn unfolded along that line. Tick again to reorder.")}</div>}{/* #3560 B3 */}
+          {offHoles.length > 0 && (
+            <div style={{ ...warnNote, display: "flex", gap: 10, alignItems: "center" }}>
+              <div style={{ flex: 1 }}>{tr(offHoles.length === 1 ? "{offHoles} hole is more than {offsetLimit} m off the section plane and is drawn as if on it. Any contact correlated through it carries that much horizontal error." : "{offHoles} holes are more than {offsetLimit} m off the section plane and are drawn as if on it. Any contact correlated through them carries that much horizontal error.", { offHoles: offHoles.length, offsetLimit })}{dropNote && <div style={{ marginTop: 4 }}>{dropNote}</div>}</div>
+              <button onClick={dropOffLine} className="gs-btn gs-btn--sm" style={{ flexShrink: 0 }}>{tr("Drop them from the panel")}</button>{/* #2064 */}
+            </div>
+          )}
+          {track && track.n === 0 && <div style={warnNote}>{tr("No {name} values in the selected holes.", { name: trackSrc.label })}</div>}{/* #2786 */}
+          {!codes.length && (
+            <div style={warnNote}>{showSrc && showSrc.key !== "litho" ? tr("No {layer} intervals for the selected holes — the panel shows the projected traces only.", { layer: showSrc.label }) : tr("No lithology intervals for the selected holes — the panel shows the projected traces only.")}</div>
+          )}
+          <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", fontSize: "var(--font-size-sm)", color: "#1a2028" }}>
+            {panel && <span className="ge-stat">{tr("Bearing")} <b><bdi dir="ltr">{panel.line.azimuth.toFixed(1)}°</bdi></b></span>}
+            {panel && <span className="ge-stat">{tr("Over {n} m off", { n: offsetLimit })} <b>{offHoles.length}</b></span>}
+            {showBands && <span className="ge-stat">{tr("Correlation bands: an interpretation")}</span>}
+            {opened && <span style={small}>{opened}</span>}
+            {panel && suggestedVe > ve && <><span style={small}>{tr("This section is {r} times longer than the holes are deep: {v}× makes the columns readable.", { r: Math.round((panel.sRange.max - panel.sRange.min) / Math.max(1e-6, panel.zRange.max - panel.zRange.min)), v: suggestedVe })}</span><button onClick={() => setVe(suggestFenceVe(panel.sRange, panel.zRange))} className="gs-btn gs-btn--sm">{tr("Use {v}×", { v: suggestedVe })}</button></>}{/* #2426 */}
+          </div>
+          <div ref={plotRef} dir="ltr" style={{ flex: "1 1 0", minHeight: 200, minWidth: 0, position: "relative", overflow: "hidden" }}>{figure}</div>
+          {codes.length > 0 && (
+            <div dir="ltr" aria-label={showSrc?.label || tr("Lithology")} style={{ display: "flex", flexWrap: "wrap", gap: "2px 12px", maxHeight: 50, overflowY: "auto", flexShrink: 0, fontSize: "var(--font-size-xs)", color: "#55606e" }}>{/* #1745 */}
+              {codes.map((c) => <span key={c} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span style={{ width: 9, height: 9, borderRadius: 2, background: colorOf(c) }} />{c}</span>)}
+            </div>
+          )}
+        </div>
+      </div>
+      <AdvancedFold data-fine-tune="fence" style={{ marginBottom: 0 }} changes={changed} summary={changed.length ? tr("Fine-tune…") : tr("Fine-tune… (column width, patterns, correlation bands)")}>
+        <div style={{ display: "flex", gap: "8px 18px", flexWrap: "wrap", alignItems: "flex-end" }}>
+          <label style={rowLabel}>{tr("Column width")}<select value={colWidth} onChange={(e) => setColWidth(Number(e.target.value))} style={sel}>
+              {[5, 7, 9, 13, 18].map((v) => <option key={v} value={v}>{tr("{v} px", { v })}</option>)}
+            </select>
+          </label>
+          {fencePatternCodes && <label style={{ ...tick, height: 32 }} title={tr("FGDC lithology patterns over the columns, each code's pattern as in its strip log (chosen there).")}>
+            <input type="checkbox" checked={patternsOn} onChange={(e) => setPatternsOn(e.target.checked)} />{tr("Lithology patterns (FGDC)")}
+          </label>}
+          <label style={{ ...tick, height: 32 }} title={tr("Joins the shallowest occurrence of each shared lithology code between ADJACENT holes only. This is an interpretation, not a measurement — off by default.")}>
+            <input type="checkbox" checked={showBands} onChange={(e) => setShowBands(e.target.checked)} />{tr("Correlation bands")}
+          </label>
+        </div>
+      </AdvancedFold>
     </div>
   );
-  const steps = [
-    { key: "holes", label: tr("Holes"), render: () => holesStep, primary: { label: tr("Next: panel"), disabled: !panel } },
-    { key: "panel", label: tr("Panel"), render: () => panelStep, primary: { label: <><Download size={12} />{" "}{tr("Export SVG")}</>, onClick: exportSvg, disabled: !panel } },
-  ];
-  return <StepDialog title={heading} onClose={onClose} steps={steps} at={step} onAt={setStep} help={help} width="min(1120px, 97vw)" />;
+  const steps = [{ key: "panel", label: heading, render: () => screen, primary: { label: <><Download size={12} />{" "}{tr("Export SVG")}</>, onClick: exportSvg, disabled: !panel } }];
+  return <StepDialog title={heading} onClose={onClose} steps={steps} at={0} onAt={() => {}} inlineHint cancelLabel={tr("Close")} help={help} width="min(1280px, 95vw)" panelStyle={{ height: "min(90vh, 900px)" }} />;
 }
 
-// TASKS.csv #4073 — the figure keeps its own colours (theme.js's header: this file is excluded from the token migration): each step's content sits on its
-// own white sheet inside the shared shell, so the panel and its controls read the same in a dark theme as in the exported SVG
-const sheet = { background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 8, padding: 10, color: "#1a2028" };
+const HOLE_ROW_H = 20;
+const sameIds = (set, ids) => set.size === ids.length && ids.every((id) => set.has(id));
+
+// TASKS.csv #4073 — the figure keeps its own colours (theme.js's header: this file is excluded from the token migration): the screen sits on its own white sheet inside the
+// shared shell, so the panel and its controls read the same in a dark theme as in the exported SVG
+const sheet = { background: "#ffffff", color: "#1a2028" };
 const small = { fontSize: "var(--font-size-xs)", color: "#55606e", lineHeight: 1.4 };
-const rowLabel = { fontSize: "var(--font-size-xs)", color: "#55606e", display: "flex", flexDirection: "column", gap: 3 };
-const sel = { background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 5, padding: "5px 6px", color: "#1a2028", fontSize: "var(--font-size-sm)" };
+const rowLabel = { fontSize: "var(--font-size-xs)", color: "#55606e", display: "flex", flexDirection: "column", gap: 2 };
+const sel = { background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 6, padding: "6px 7px", color: "#1a2028", fontSize: "var(--font-size-base)" };
 const warnNote = { background: "#fdf6ec", border: "1px solid #e6d3b3", borderRadius: 6, padding: "6px 8px", fontSize: "var(--font-size-xs)", color: "#6b4e20", lineHeight: 1.45 };

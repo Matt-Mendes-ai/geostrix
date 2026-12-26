@@ -23,6 +23,17 @@ export function qaqcBlankRows(blanks, symbol, limit) {
   // TASKS.csv #2772 — a blank judged against its own method's limit says the method and that limit
   return blanks.map((b) => ({ hole_id: b.hole_id, from: b.from, to: b.to, [symbol]: b.value, ...(b.below ? { qualifier: `<${2 * b.value}` } : b.above ? { qualifier: `>${b.value}` } : {}) /* #4718 */, ...(b.method !== undefined ? { method: b.method ?? "main column" } : {}), threshold: b.limit !== undefined ? b.limit : limit, flagged: b.unresolved ? "can't be judged" : b.flagged }));
 }
+// TASKS.csv #5846 — the oxide totals outside the tolerance (out: outsideTolerance's list), and the head lines that say how they were judged
+export function qaqcTotalsRows(out, lo) {
+  return out.map(({ a, total }) => ({ hole_id: a.hole_id, from: a.from, to: a.to, sample_id: a.sample_id ?? "", total_pct: csvNumber(total), outside: lo !== "" && total < Number(lo) ? "below" : "above" }));
+}
+export function qaqcTotalsStamp({ res, majors, out, lo, hi, excluded = 0 }) {
+  return [
+    `Oxide total: the sum of ${majors.map((m) => m.oxide).join(", ")} in wt% (LOI and minor oxides not in it)`,
+    `Samples listed: ${out.length} of ${res.n} sample(s) with every major oxide | tolerance: ${[lo !== "" && `below ${lo} %`, hi !== "" && `above ${hi} %`].filter(Boolean).join(" or ")}`,
+    [res.incomplete && `${res.incomplete} sample(s) missing at least one major have no total`, excluded && `${excluded} excluded sample(s) left out`].filter(Boolean).join("; "),
+  ];
+}
 const sideText = (v, over, under) => (over ? `>${v}` : under ? `<${reportedLimit(v, 12)}` : v); // #5479
 // kindLabels: duplicate type -> its name; limitOf(d): the RPD limit for that pair's type
 export function qaqcDuplicateRows(dups, kindLabels, limitOf) {

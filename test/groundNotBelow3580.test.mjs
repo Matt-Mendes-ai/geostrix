@@ -36,7 +36,7 @@ test("wiring: the grade shell and the alteration envelope raise the collar surfa
   assert.match(s, /groundCappedGrid\(grid, iso, altLift \? altLift\.at : groundAtInFrame\(altGround, o\), /);
   assert.match(s, /level: inShell\.inside \* 2 < inShell\.above \? "error" : "info"/, "a shell missing most of its composites says so in an error notice");
   const p = modellingPanesSource();
-  assert.match(p, /checked=\{clipToTopo && \(!!terrain \|\| \(collars \|\| \[\]\)\.length >= 3\)\} disabled=\{!terrain && \(collars \|\| \[\]\)\.length < 3\}[^\n]*tr\("End the shell at the collar surface \(no terrain is loaded\)"\)/, "the pane's box says the run cuts at the collar surface");
+  assert.match(p, /atSurface = !!terrain \|\| \(collars \|\| \[\]\)\.length >= 3,[\s\S]*checked=\{clipToTopo && atSurface\} disabled=\{!atSurface\}[^\n]*tr\("End at the collar surface"\)/, "the pane's box says the run cuts at the collar surface");
 });
 
 test("Macpass, Ag > 29.8 g/t (the bundled sample, no terrain): no composite at or above the cutoff is cut off as air", () => {

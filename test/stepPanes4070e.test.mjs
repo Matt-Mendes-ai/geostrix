@@ -26,15 +26,15 @@ test("Best intercepts: the element, unit, cut-off, dilution and length first; th
   assert.ok(f > 0, "the fold");
   for (const k of ['tr("Element")', 'tr("Cut-off ({unit})"', 'tr("Min length (m)")', "setMinLength("]) assert.ok(b.indexOf(k) > 0 && b.indexOf(k) < f, `${k} is first`);
   const fold = b.slice(f, b.indexOf('tr("Hole contains")'));
-  for (const k of ["setIncludeQAQC(", "setWeightBy(", "setMeqOn(", "toggleExtraSymbol", "setTwOn(", "setDomainLayer(", 'tr("Host domain")', 'tr("True width")', 'tr("Also show:")', 'tr("Including at', 'tr("Top cut', 'tr("Min grade']) assert.ok(fold.includes(k), `${k} is in the fold`);
-  assert.ok(b.includes("setTwOn(") && b.includes("setMeqOn(") && b.includes("toggleExtraSymbol"), "the settings are still there");
+  for (const k of ["setIncludeQAQC(", "setWeightBy(", "setMeqOn(", "toggleExtraSymbol", "setPlane(e.target.checked", "setDomainLayer(", 'tr("Host domain")', 'tr("True width")', 'tr("Also show:")', 'tr("Including at', 'tr("Top cut', 'tr("Min grade']) assert.ok(fold.includes(k), `${k} is in the fold`);
+  assert.ok(b.includes("setPlane(e.target.checked") && b.includes("setMeqOn(") && b.includes("toggleExtraSymbol"), "the settings are still there");
   assert.ok(b.indexOf('tr("Hole contains")') > f, "the results (hole filter, table) follow the fold");
 });
 
-test("Data QC: the thresholds live in side 5's Limits step (#4073), the row's Table / Find / Checked in one line, every control still reachable", () => {
+test("Data QC: the thresholds live in the Limits fold (#5779), the row's Table / Find / Checked in one line, every control still reachable", () => {
   const d = read("src/components/DataQCModal.jsx");
   reachable(d, ["applyDensity(", "setDoglegWarn(", "snapToTerrain", "requestCollarZFromTerrain", "exportIssues", "onClick: check", "toggleChecked(issue)", "openDataTable(", "onZoomHole(issue.holeId)"], "Data QC");
-  assert.match(d, /display: "flex", gap: 4, flexShrink: 0, alignItems: "center"/, "the row buttons side by side");
+  assert.match(d, /display: "flex", gap: 6, flexShrink: 0, alignItems: "center"/, "the row buttons side by side");
   assert.doesNotMatch(d, /flexDirection: "column", gap: 2, flexShrink: 0, justifyContent: "center"/, "no column of three buttons in a 52 px row");
 });
 

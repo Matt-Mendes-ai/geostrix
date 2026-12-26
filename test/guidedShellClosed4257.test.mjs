@@ -65,8 +65,8 @@ test("#4257 a shell mostly closed at the search radius gets no volume; a little 
   const kept = GRADE.result([small], {}, api(closedBox()));
   assert.ok(kept.some((l) => /m³ above the cut-off/.test(l)) && kept.some((l) => /Partly closed at the search radius/.test(l)), JSON.stringify(kept));
   const pane = readFileSync(new URL("../src/modules/viewer/panes/GradeShellPane.jsx", import.meta.url), "utf8");
-  assert.match(pane, /value: res\.withheld \? tr\("Withheld"\)/);
-  assert.match(pane, /title: res\.withheld \? tr\("Closed at the search radius: no volume\."\)/);
+  assert.match(pane, /\[tr\("Volume"\), res\.withheld \? tr\("Withheld"\)/);
+  assert.match(pane, /null, null, res\.withheld \? tr\("Closed at the search radius: no volume\."\)/);
   assert.match(readFileSync(new URL("../src/modules/viewer/modellingRuns.js", import.meta.url), "utf8"), /closure === "artificial" && !anyEnv \? \{ wallShare: \+\(mc\.closingVertices \/ Math\.max\(1, mc\.vertices\.length\)\)\.toFixed\(3\), \.\.\.\(mc\.area > 0 \? \{ wallAreaShare: \+\(mc\.wallArea \/ mc\.area\)\.toFixed\(3\) \} : \{\}\) \}/);
 });
 

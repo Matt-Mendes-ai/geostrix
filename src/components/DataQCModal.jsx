@@ -17,17 +17,13 @@ import { backdropProps } from "../lib/modalStyles.js";
 import { t as tr, currentLanguage } from "../lib/i18n.js"; // TASKS.csv #786; currentLanguage: #5760
 import { activateOnKey } from "../lib/a11y.js"; // TASKS.csv #238 — Enter/Space on clickable non-button elements
 import NumberInput from "./NumberInput.jsx"; // TASKS.csv #3926
+import AdvancedFold from "./AdvancedFold.jsx"; // TASKS.csv #5779
+import { Field } from "./toolParts.jsx";
 import { requestCollarZFromTerrain } from "../lib/collarTerrainRequests.js"; // TASKS.csv #3955
 import { askConfirm } from "../lib/confirmDialog.js"; // TASKS.csv #3957
 import { rememberQc } from "../lib/qcLast.js"; // TASKS.csv #5216 — the last result, for the next-step suggestions (never run by them)
 
-// TASKS.csv #222 — a real project's QC pass can run into the thousands of issues (measured: 26,762 DOM
-// nodes at 3000 synthetic issues, 12,819 on the real 37-hole Harry property set's own 1483 issues) with
-// no cap/paging before this fix. Fixed-height row windowing (see useVirtualRows.js) — 52px comfortably
-// fits the category/holeId line plus a 2-line message; the message itself is clamped to 2 lines
-// (-webkit-line-clamp) so an unusually long one truncates with an ellipsis instead of overflowing its
-// fixed-height row and overlapping its neighbor. TASKS.csv #5205 — a click on the message shows it whole under the list (the rows keep their height).
-const ISSUE_ROW_H = 64; // TASKS.csv #4070 part 5 — a two-line message and its category line fit (at 52 the category ran over the second line)
+// TASKS.csv #222 — a real project's QC pass can run into the thousands of issues: fixed-height row windowing (useVirtualRows.js), in QcRows below
 
 // TASKS.csv #82 — drillhole data QA/QC (layer 1 of the geological-modelling architecture the user
 // laid out — see #82's TASKS.csv note for the full plan). Runs on demand (not live on every
@@ -109,15 +105,16 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
   };
   const toggleSeverity = (sev) => setFilter((p) => { const n = new Set(p); if (n.has(sev)) n.delete(sev); else n.add(sev); return n; });
 
-  // TASKS.csv #4073 (Matt: "similar for all pop up windows"; "too wordy … cut, don't just cap") — a StepDialog of two steps: Issues (the result, its
-  // filters, each row's Table / Find / Checked, the terrain fixes and the export) and Limits (the density range, the dogleg and the collar-vs-terrain
-  // thresholds), Re-run the gold primary of both. What each limit means, and the intro, moved from long tooltips into the Help card; the line that says a
-  // density outside the range is dropped from the tonnage mean stays seen on Limits. No zIndex: Data QC stays on the common overlay (60), under the import dialogs (62, #3688).
-  const [at, setAt] = useState(0);
+  // TASKS.csv #5779 (group 3, as Matt approved) — one screen in place of the steps of #4073: the severities as filters with their counts, the checks at the left, the picked
+  // check's rows at the right, the limits in use on the closed fold's line. What each limit means, and the intro, stay in the Help card (#4073). No zIndex: Data QC stays
+  // on the common overlay (60), under the import dialogs (62, #3688).
+  const [picked, setPicked] = useState(null); // the check whose rows show; none picked, or gone with a filter: the first (the worst)
+  const group = groups.find((g) => g.category === picked) || groups[0];
   const heading = tr("Data QC"); // the dialog's name, seen (a JSX title= would count it as a tooltip); also its help page's key (lib/help.js)
   const small = { fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", lineHeight: 1.5 };
-  const numBox = { width: 54, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 4, padding: "2px 4px", color: "var(--color-text)", fontFamily: "inherit" };
-  const limitRow = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)", marginBottom: 10 };
+  const numBox = { width: 64, background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "6px 8px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };
+  const pair = { display: "flex", alignItems: "center", gap: 6, fontSize: "var(--font-size-base)", color: "var(--color-text-secondary)" };
+  const ltr = (s) => `\u2066${s}\u2069`; // numbers and their unit, left to right in every language
   const help = (
     <details open>
       <summary style={{ fontWeight: 600, color: "var(--color-text)", marginBottom: 4 }}>{heading}</summary>
@@ -130,115 +127,114 @@ export default function DataQCModal({ onCancel, onZoomHole = null /* TASKS.csv #
     </details>
   );
   const rerun = { label: tr("Re-run"), onClick: check, disabled: !!progress, title: progress ? tr("Checking {n} holes…", { n: (collars || []).length }) : undefined }; // #5379
+  const limits = `${tr("Limits")} (${tr("Density (t/m³)")} ${ltr(`${densityRange.min}–${densityRange.max}`)} · ${tr("Dogleg over")} ${ltr(`${warnDeg}°/30 m`)}${terrain ? ` · ${tr("Collar vs terrain over")} ${ltr(`${terrainThreshold} m`)}` : ""})`;
+  const said = { padding: "28px 10px", textAlign: "center", fontSize: "var(--font-size-base)" };
   const steps = [
-    { key: "issues", label: tr("Issues"), primary: rerun, render: () => (
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-        {(!ran || progress) && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 10 }}>{progress?.step ? tr("Checking {n} holes… ({k} of {m})", { n: (collars || []).length, k: progress.step, m: progress.of }) : tr("Checking {n} holes…", { n: (collars || []).length })}</div>}{/* #3099; progress: #3136 */}
-        <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+    { key: "issues", label: heading, primary: rerun, render: () => (
+      <div style={{ flex: "1 1 100%", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {(["error", "warning", "info"]).map((sev) => {
-            const meta = SEVERITY_META[sev];
-            const Icon = meta.icon;
-            const active = filter.has(sev);
+            const meta = SEVERITY_META[sev], Icon = meta.icon, active = filter.has(sev);
             return (
-              <div role="button" tabIndex={0} onKeyDown={activateOnKey} key={sev} onClick={() => toggleSeverity(sev)} aria-pressed={active}
-                style={{ flex: 1, cursor: "pointer", padding: "9px 10px", borderRadius: 7, background: active ? "var(--color-bg-subtle)" : "var(--color-bg)", border: `1px solid ${active ? meta.color : "var(--color-border)"}`, opacity: active ? 1 : 0.5, textAlign: "center" }}>
-                <Icon size={14} color={meta.color} style={{ marginBottom: 3 }} />
-                <div style={{ fontSize: "var(--font-size-xl)", color: "var(--color-text)", fontWeight: 600 }}>{ran ? (result.summary[sev] || 0) : "…" /* TASKS.csv #3532 — no verdict before the first check has run */}</div>
-                <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", textTransform: "uppercase", letterSpacing: "0.06em" }}>{tr(result.summary[sev] === 1 ? meta.label : meta.plural)}</div>
-              </div>
+              <button type="button" data-btn-own="" className="gs-chip" key={sev} onClick={() => toggleSeverity(sev)} aria-pressed={active} disabled={!!ran && !result.summary[sev]} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <Icon size={14} color={meta.color} />{tr(result.summary[sev] === 1 ? meta.label : meta.plural)}{" "}<b>{ran ? (result.summary[sev] || 0) : "…" /* TASKS.csv #3532 — no verdict before the first check has run */}</b>
+              </button>
             );
           })}
-        </div>
-        {checkedHere > 0 && <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)", marginBottom: 10, cursor: "pointer" }}><input type="checkbox" checked={hideChecked} onChange={(e) => setHideChecked(e.target.checked)} />{tr("Hide the {n} rows marked as checked", { n: checkedHere })}</label> /* TASKS.csv #3569 */}
-
-        {!ran ? null /* #3532 — nothing is said (not "No issues found") until a result exists */ : result.issues.length === 0 ? (
-          <div style={{ padding: "20px 10px", textAlign: "center", color: "var(--color-success-fg)", fontSize: "var(--font-size-base)" }}>{tr("No issues found — collars, survey, and every layer look internally consistent.")}</div>
-        ) : shown.length === 0 ? (
-          <div style={{ padding: "16px 10px", textAlign: "center", color: "var(--color-text-muted)", fontSize: "var(--font-size-base)" }}>{tr("No issues match the current filters.")}</div>
-        ) : (
-          <div style={{ border: "1px solid var(--color-border-subtle)", borderRadius: 6 }}>{/* #4102 — no scroller of its own: an opened check scrolls its rows, the closed ones are lines */}
-            {groups.map((g) => <QcCheck key={g.category} g={g} checked={checked} toggleChecked={toggleChecked} onZoomHole={onZoomHole} />)}
-          </div>
-        )}
-        {/* the export and the fixes: on the result they act on; the thresholds are on Limits */}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
-          <button className="gs-btn gs-btn--sm" type="button" onClick={exportIssues} disabled={!result.issues.length}><Download size={14} />{" "}{tr("Export CSV")}</button>
+          {(!ran || progress) && <div role="status" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}>{progress?.step ? tr("Checking {n} holes… ({k} of {m})", { n: (collars || []).length, k: progress.step, m: progress.of }) : tr("Checking {n} holes…", { n: (collars || []).length })}</div>}{/* #3099; progress: #3136 */}
+          <span style={{ flex: 1 }} />
+          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "var(--font-size-sm)", color: "var(--color-text-secondary)" }}><input type="checkbox" checked={hideChecked} disabled={!checkedHere} onChange={(e) => setHideChecked(e.target.checked)} />{tr("Hide checked")}{checkedHere > 0 && ` (${checkedHere})`}</label>{/* TASKS.csv #3569 */}
           {terrain && <button className="gs-btn gs-btn--sm" type="button" onClick={requestCollarZFromTerrain} title={tr("Take collar elevations from the terrain; preview first, Ctrl+Z undoes it.")}>{tr("Collar elevations from the terrain…")}</button>}
           {terrain && terrainOff.length > 0 && <button className="gs-btn gs-btn--sm" type="button" onClick={snapToTerrain} title={tr("Set those collars' elevation to the terrain (undoable; the old value is kept)")}>{tr("Snap {n} to terrain", { n: terrainOff.length })}</button>}
-          <button className="gs-btn gs-btn--sm gs-btn--quiet" type="button" onClick={() => setAt(1)} style={{ marginInlineStart: "auto" }}>{tr("Limits")}</button>
+          <button className="gs-btn gs-btn--sm" type="button" onClick={exportIssues} disabled={!result.issues.length}><Download size={14} />{" "}{tr("Export CSV")}</button>
         </div>
-      </div>
-    ) },
-    { key: "limits", label: tr("Limits"), primary: { ...rerun, onClick: () => { check(); setAt(0); } }, render: () => (
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={limitRow}>{/* TASKS.csv #3587 */}
-          <span style={{ minWidth: 170 }}>{tr("Density (t/m³)")}</span>
-          <NumberInput min="0" value={dMin} onChange={(v) => { const t = String(v ?? ""); setDMin(t); applyDensity(t, dMax); }} aria-label={tr("Plausible density, lowest (t/m³)")} style={{ ...sel, width: 56, padding: "3px 6px" }} />–
-          <NumberInput min="0" value={dMax} onChange={(v) => { const t = String(v ?? ""); setDMax(t); applyDensity(dMin, t); }} aria-label={tr("Plausible density, highest (t/m³)")} style={{ ...sel, width: 56, padding: "3px 6px" }} />
+        <div style={{ flex: "1 1 0", minHeight: 170, display: "flex", gap: 14 }}>
+          {!ran ? null /* #3532 — nothing is said (not "No issues found") until a result exists */ : result.issues.length === 0 ? (
+            <div style={{ ...said, flex: 1, color: "var(--color-success-fg)" }}>{tr("No issues found — collars, survey, and every layer look internally consistent.")}</div>
+          ) : shown.length === 0 ? (
+            <div style={{ ...said, flex: 1, color: "var(--color-text-muted)" }}>{tr("No issues match the current filters.")}</div>
+          ) : (<>
+            <div style={{ ...listBox, flex: "0 0 230px" }}>
+              {groups.map((g) => <QcCheck key={g.category} g={g} checked={checked} on={g === group} onPick={() => setPicked(g.category)} />)}
+            </div>
+            <QcRows key={group.category} issues={group.issues} checked={checked} toggleChecked={toggleChecked} onZoomHole={onZoomHole} />
+          </>)}
         </div>
-        <div role="note" style={{ ...small, margin: "-4px 0 12px" }}>{tr("A density outside this range is left out of the tonnage mean.")}</div>
-        <div style={limitRow}>
-          <span style={{ minWidth: 170 }}>{tr("Dogleg over")}</span><NumberInput min="0.5" step="0.5" value={doglegWarn} onChange={(v) => setDoglegWarn(v)} style={numBox} aria-label={tr("Dogleg warning threshold (degrees per 30 m)")} /> °/30 m
-        </div>
-        {terrain && (
-          <div style={limitRow}>
-            <span style={{ minWidth: 170 }}>{tr("Collar vs terrain over")}</span><NumberInput min="0.5" step="0.5" value={terrainThreshold} onChange={(v) => setTerrainThreshold(v)} style={numBox} aria-label={tr("Collar vs terrain threshold (m)")} /> m
+        <AdvancedFold summary={limits} style={{ marginBottom: 0 }}>
+          <div style={{ display: "flex", gap: "10px 28px", flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div>{/* TASKS.csv #3587 */}
+              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginBottom: 2 }}>{tr("Density (t/m³)")}</div>
+              <div style={pair}>
+                <NumberInput min="0" value={dMin} onChange={(v) => { const t = String(v ?? ""); setDMin(t); applyDensity(t, dMax); }} aria-label={tr("Plausible density, lowest (t/m³)")} style={numBox} />–
+                <NumberInput min="0" value={dMax} onChange={(v) => { const t = String(v ?? ""); setDMax(t); applyDensity(dMin, t); }} aria-label={tr("Plausible density, highest (t/m³)")} style={numBox} />
+                <span role="note" style={{ ...small, marginInlineStart: 6 }}>{tr("A density outside this range is left out of the tonnage mean.")}</span>
+              </div>
+            </div>
+            <Field label={tr("Dogleg over")}><span style={pair}><NumberInput min="0.5" step="0.5" value={doglegWarn} onChange={(v) => setDoglegWarn(v)} style={numBox} aria-label={tr("Dogleg warning threshold (degrees per 30 m)")} /> °/30 m</span></Field>
+            {terrain && <Field label={tr("Collar vs terrain over")}><span style={pair}><NumberInput min="0.5" step="0.5" value={terrainThreshold} onChange={(v) => setTerrainThreshold(v)} style={numBox} aria-label={tr("Collar vs terrain threshold (m)")} /> m</span></Field>}
           </div>
-        )}
+        </AdvancedFold>
       </div>
     ) },
   ];
 
-  return <StepDialog title={heading} onClose={onCancel} steps={steps} at={at} onAt={setAt} help={help} cancelLabel={tr("Close")} width="min(640px, 92vw)" overlayProps={backdropProps(onCancel)} />;
+  return <StepDialog title={heading} onClose={onCancel} steps={steps} at={0} onAt={() => {}} inlineHint help={help} cancelLabel={tr("Close")} width="min(1120px, 95vw)" panelStyle={{ height: "min(620px, 90vh)" }} overlayProps={backdropProps(onCancel)} />;
 }
 
-// TASKS.csv #4102 — one check: its worst severity, its name and its count on one line; Show opens its rows (the interval, Table / Find / Checked), windowed as the one long list was (#222)
-function QcCheck({ g, checked, toggleChecked, onZoomHole }) {
-  const [open, setOpen] = useState(false);
+const listBox = { minHeight: 0, overflowY: "auto", border: "1px solid var(--color-border)", borderRadius: 6 };
+
+// TASKS.csv #4102 — one check: its worst severity, its name and its count on one line; #5779 — a click shows its rows beside the list
+function QcCheck({ g, checked, on, onPick }) {
   const meta = SEVERITY_META[g.sev], Icon = meta.icon;
   const nChecked = g.issues.reduce((n, i) => n + (checked.has(qcKey(i)) ? 1 : 0), 0);
   return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} style={{ borderBottom: "1px solid var(--color-border-subtle)" }}>
-      <summary style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", cursor: "pointer", listStyle: "none" }}>
-        <Icon size={14} color={meta.color} style={{ flexShrink: 0 }} />
-        <span style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)" }}>{tr(g.category)}</span>
-        <span style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", fontWeight: 600 }}>{g.issues.length.toLocaleString()}</span>
-        {nChecked > 0 && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("{n} checked", { n: nChecked })}</span>}
-        <span style={{ fontSize: "var(--font-size-sm)", color: "var(--color-link)", minWidth: 34, textAlign: "end" }}>{open ? tr("Hide") : tr("Show")}</span>
-      </summary>
-      {open && <QcRows issues={g.issues} checked={checked} toggleChecked={toggleChecked} onZoomHole={onZoomHole} />}
-    </details>
+    <button type="button" data-btn-own="" data-qc-check="" aria-pressed={on} onClick={onPick} style={{ display: "flex", width: "100%", alignItems: "center", gap: 7, padding: "8px 10px", font: "inherit", fontSize: "var(--font-size-base)", textAlign: "start", color: "var(--color-text)", cursor: "pointer", border: "none", borderBottom: "1px solid var(--color-border-subtle)", borderInlineStart: `3px solid ${on ? "var(--color-accent)" : "transparent"}`, background: on ? "var(--color-selected-bg)" : "none" }}>
+      <Icon size={14} color={meta.color} style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1, minWidth: 0 }}>{tr(g.category)}{nChecked > 0 && <span style={{ display: "block", fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)" }}>{tr("{n} checked", { n: nChecked })}</span>}</span>
+      <b>{g.issues.length.toLocaleString()}</b>
+    </button>
   );
 }
+// the rows of one check (Table / Find / Checked), windowed as the one long list was (#222). Every row is as tall as the longest message needs (up to 5 lines), so a message is read
+// where it stands; a longer one is cut, and a click shows it whole under the list (#5205).
 function QcRows({ issues, checked, toggleChecked, onZoomHole }) {
-  const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(issues.length, ISSUE_ROW_H, { containerHeight: Math.min(300, issues.length * ISSUE_ROW_H) });
+  const [perLine, setPerLine] = useState(90); // characters of a message on one line
+  const longest = useMemo(() => issues.reduce((n, i) => Math.max(n, String(i.message || "").length), 0), [issues]);
+  const mixed = useMemo(() => issues.some((i) => i.severity !== issues[0].severity), [issues]); // a check of one severity shows it in the list beside
+  const lines = Math.max(1, Math.min(5, Math.ceil(longest / perLine))), rowH = Math.max(38, 14 + 18 * lines);
+  const { scrollRef, onScroll, startIndex, endIndex, topPad, bottomPad } = useVirtualRows(issues.length, rowH);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => { const m = el.querySelector("[data-qc-message]"); if (m?.clientWidth) setPerLine(Math.max(20, Math.floor(m.clientWidth / (0.6 * parseFloat(getComputedStyle(m).fontSize))))); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [full, setFull] = useState(null); // TASKS.csv #5205 — the issue whose whole message shows under the list
   useEffect(() => setFull(null), [issues]);
-  return (<>
-    <div ref={scrollRef} onScroll={onScroll} style={{ height: Math.min(300, issues.length * ISSUE_ROW_H), overflowY: "auto" }}>
-      <div style={{ height: topPad }} />
-      {issues.slice(startIndex, endIndex).map((issue, i) => {
-        const meta = SEVERITY_META[issue.severity], Icon = meta.icon;
-        return (
-          <div key={startIndex + i} style={{ display: "flex", gap: 8, padding: "7px 8px", borderTop: "1px solid var(--color-border-subtle)", height: ISSUE_ROW_H, boxSizing: "border-box", opacity: checked.has(qcKey(issue)) ? 0.5 : 1 }}>
-            <Icon size={14} color={meta.color} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div role="button" tabIndex={0} aria-expanded={full === issue} onKeyDown={activateOnKey} onClick={() => setFull(full === issue ? null : issue)} style={{ fontSize: "var(--font-size-base)", color: "var(--color-text)", lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", cursor: "pointer", textDecoration: full === issue ? "underline dotted" : "none" }}>{issue.message}</div>
-              <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", marginTop: 1 }}>{issue.holeId || ""}{checked.has(qcKey(issue)) ? `${issue.holeId ? " · " : ""}${tr("checked")}` : ""}</div>
+  return (
+    <div style={{ ...listBox, overflow: "hidden", flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+      <div ref={scrollRef} onScroll={onScroll} style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto" }}>
+        <div style={{ height: topPad }} />
+        {issues.slice(startIndex, endIndex).map((issue, i) => {
+          const meta = SEVERITY_META[issue.severity], Icon = meta.icon, done = checked.has(qcKey(issue));
+          return (
+            <div key={startIndex + i} style={{ display: "flex", gap: 10, padding: "0 10px", alignItems: "center", borderBottom: "1px solid var(--color-border-subtle)", height: rowH, boxSizing: "border-box", opacity: done ? 0.5 : 1 }}>
+              {mixed && <Icon size={14} color={meta.color} style={{ flexShrink: 0 }} />}
+              {issue.holeId && <b style={{ flex: "0 0 104px", fontSize: "var(--font-size-base)", fontWeight: 600, overflowWrap: "anywhere" }}><bdi>{issue.holeId}</bdi></b>}
+              <div data-qc-message="" role="button" tabIndex={0} aria-expanded={full === issue} onKeyDown={activateOnKey} onClick={() => setFull(full === issue ? null : issue)} style={{ flex: 1, minWidth: 0, fontSize: "var(--font-size-base)", color: "var(--color-text)", lineHeight: "18px", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical", cursor: "pointer", textDecoration: full === issue ? "underline dotted" : "none" }}>{issue.message}</div>
+              {/* TASKS.csv #3569 — a row can be acted on: its interval in the table, its hole in 3D, marked as checked (undone by the same button) */}
+              <div style={{ display: "flex", gap: 6, flexShrink: 0, alignItems: "center" }}>
+                {qcTableRequest(issue) && <button className="gs-btn gs-btn--sm" type="button" onClick={() => openDataTable(qcTableRequest(issue))} title={tr("Open the table at this row")}>{tr("Table")}</button>}
+                {onZoomHole && issue.holeId && <button className="gs-btn gs-btn--sm" type="button" onClick={() => onZoomHole(issue.holeId)} title={tr("Find the hole in the 3D view")}>{tr("Find")}</button>}
+                <button className="gs-btn gs-btn--sm" type="button" onClick={() => toggleChecked(issue)} aria-pressed={done} title={tr("Mark as checked and kept (kept with the project; click again to undo)")}>{done ? tr("Unmark") : tr("Checked")}</button>
+              </div>
             </div>
-            {/* TASKS.csv #3569 — a row can be acted on: its interval in the table, its hole in 3D, marked as checked (undone by the same button) */}
-            <div style={{ display: "flex", gap: 4, flexShrink: 0, alignItems: "center" }}>
-              {qcTableRequest(issue) && <button className="gs-btn gs-btn--sm" type="button" onClick={() => openDataTable(qcTableRequest(issue))} title={tr("Open the table at this row")}>{tr("Table")}</button>}
-              {onZoomHole && issue.holeId && <button className="gs-btn gs-btn--sm" type="button" onClick={() => onZoomHole(issue.holeId)} title={tr("Find the hole in the 3D view")}>{tr("Find")}</button>}
-              <button className="gs-btn gs-btn--sm" type="button" onClick={() => toggleChecked(issue)} aria-pressed={checked.has(qcKey(issue))} title={tr("Mark as checked and kept (kept with the project; click again to undo)")}>{checked.has(qcKey(issue)) ? tr("Unmark") : tr("Checked")}</button>
-            </div>
-          </div>
-        );
-      })}
-      <div style={{ height: bottomPad }} />
+          );
+        })}
+        <div style={{ height: bottomPad }} />
+      </div>
+      {full && <div role="note" style={{ padding: "8px 10px", borderTop: "1px solid var(--color-border)", fontSize: "var(--font-size-base)", color: "var(--color-text)", lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 160, overflowY: "auto", userSelect: "text" }}>{full.message}</div>}
     </div>
-    {full && <div role="note" style={{ padding: "8px 10px", borderTop: "1px solid var(--color-border-subtle)", fontSize: "var(--font-size-base)", color: "var(--color-text)", lineHeight: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 160, overflowY: "auto", userSelect: "text" }}>{full.message}</div>}
-  </>);
+  );
 }
-
-const sel = { background: "var(--color-bg)", border: "1px solid var(--color-border)", borderRadius: 6, padding: "7px 9px", color: "var(--color-text)", fontSize: "var(--font-size-base)", fontFamily: "inherit" };

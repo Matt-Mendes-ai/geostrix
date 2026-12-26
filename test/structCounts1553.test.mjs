@@ -8,6 +8,7 @@ test("each type shows how many of its picks are oriented, and a type with none c
   const s = modellingPanesSource();
   assert.match(s, /const structCounts = useMemo\(/);
   assert.match(s, /Number\.isFinite\(Number\(r\.dip\)\) && Number\.isFinite\(Number\(r\.azimuth\)\)/);
+  assert.match(s, /only = modelArea === "checked"/); // #5779 — the chosen type shows its count beside its stereonet
   // #3282 — with Model area = checked holes, the area's counts first (ak / an), the project's after
-  assert.match(s, /<option key=\{u\} value=\{u\} disabled=\{!\(modelArea === "checked" \? c\.ak : c\.k\)\}>\{modelArea === "checked" \? tr\("\{type\} · \{k\} of \{n\} oriented in the model area \(\{k2\} of \{n2\} in the project\)", \{ type: u, k: c\.ak, n: c\.an, k2: c\.k, n2: c\.n \}\) : tr\("\{type\} · \{k\} of \{n\} oriented", \{ type: u, k: c\.k, n: c\.n \}\)\}<\/option>/);
+  assert.match(s, /<option key=\{u\} value=\{u\} disabled=\{!\(only \? c\.ak : c\.k\)\}>\{u === structuralTarget \? u [^\n]*? : only \? tr\("\{type\} · \{k\} of \{n\} oriented in the model area \(\{k2\} of \{n2\} in the project\)", \{ type: u, k: c\.ak, n: c\.an, k2: c\.k, n2: c\.n \}\) : tr\("\{type\} · \{k\} of \{n\} oriented", \{ type: u, k: c\.k, n: c\.n \}\)\}<\/option>/);
 });

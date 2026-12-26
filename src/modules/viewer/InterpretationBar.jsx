@@ -1,11 +1,12 @@
-// TASKS.csv #5301 — the interpretation row at the top of the Strat. stack pane: which interpretation is active, and Duplicate / Rename / Delete
-// (lib/interpretations.js). Before the first Duplicate it is one button, and the project is as it always was. A switch is one Undo step: the field,
+// TASKS.csv #5301 — the interpretation row at the top of the Strat. stack pane: which interpretation is active, and Duplicate / Rename / Compare / Delete
+// (lib/interpretations.js). Before the first Duplicate it is one choice in the "⋯" (#5779), and the project is as it always was. A switch is one Undo step: the field,
 // the live stack and the trend change together; the 3D view follows (InterpretationSync), never re-running a model.
 import { useMemo, useState } from "react";
 import { useStore } from "../../lib/store.jsx";
 import { askConfirm } from "../../lib/confirmDialog.js";
 import { t as tr } from "../../lib/i18n.js";
-import { smallSel } from "../../lib/sidebarStyles.js";
+import { Field, MoreMenu } from "../../components/toolParts.jsx"; // TASKS.csv #5779
+import { amber, box, menuItem } from "./panes/paneParts.jsx";
 import { layerStamp, isStaleStamp } from "../../lib/layerStamp.js";
 import { unitSourceRows } from "../../lib/unitSource.js";
 import { useCompare, setCompare } from "./compareState.js"; // TASKS.csv #5302
@@ -55,19 +56,21 @@ export default function InterpretationBar({ surfaces, removeSurface, unitField }
   const commitName = () => { if (renaming != null) { step(); setInterpretations(renameInterpretation(I, act.id, renaming)); } setRenaming(null); };
 
   return (<>
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 8 }}>
-      {I && (renaming != null
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "end", justifyContent: "flex-end", gap: 6, marginBottom: 8 }}>
+      {I && <div style={{ flex: "1 1 112px", minWidth: 0 }}><Field label={tr("Interpretation")}>{renaming != null
         ? <input aria-label={tr("Name")} autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value)} onBlur={commitName}
-            onKeyDown={(e) => { if (e.key === "Enter") commitName(); else if (e.key === "Escape") setRenaming(null); }} style={{ ...smallSel, flex: "1 1 120px", width: 0 }} />
-        : <select aria-label={tr("Interpretation")} value={I.active} onChange={(e) => switchTo(e.target.value)} style={{ ...smallSel, flex: "1 1 120px", width: 0 }}>
+            onKeyDown={(e) => { if (e.key === "Enter") commitName(); else if (e.key === "Escape") setRenaming(null); }} style={box} />
+        : <select aria-label={tr("Interpretation")} value={I.active} onChange={(e) => switchTo(e.target.value)} style={box}>
             {I.list.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>)}
-      <button type="button" className="gs-btn gs-btn--sm" onClick={duplicate}>{tr("Duplicate")}</button>
-      {I && <button type="button" className="gs-btn gs-btn--sm" onClick={() => setRenaming(act.name)}>{tr("Rename")}</button>}
-      {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" onClick={remove}>{tr("Delete")}</button>}
-      {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" aria-pressed={cmp.on} onClick={compare}>{tr("Compare")}</button>}
-      {act?.rerun && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("Run the model again")}</span>}{/* #5311 */}
-      {isStaleStamp(act?.block?.built, now) && <span style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)" }}>{tr("source changed")}</span>}
+          </select>}</Field></div>}
+      {act?.rerun && <span style={amber}>{tr("Run the model again")}</span>}{/* #5311 */}
+      {isStaleStamp(act?.block?.built, now) && <span style={amber}>{tr("source changed")}</span>}
+      <MoreMenu title={tr("Interpretation")} down fit data-interpretation-more="">
+        <button type="button" className="gs-btn gs-btn--sm" onClick={menuItem(duplicate)}>{tr("Duplicate")}</button>
+        {I && <button type="button" className="gs-btn gs-btn--sm" onClick={menuItem(() => setRenaming(act.name))}>{tr("Rename")}</button>}
+        {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" aria-pressed={cmp.on} onClick={menuItem(compare)}>{tr("Compare")}</button>}
+        {I?.list.length > 1 && <button type="button" className="gs-btn gs-btn--sm" onClick={menuItem(remove)}>{tr("Delete")}</button>}
+      </MoreMenu>
     </div>
     {cmp.on && I && <CompareTable r={cmp.result} nameA={I.list.find((r) => r.id === cmp.a)?.name} nameB={I.list.find((r) => r.id === cmp.b)?.name} />}
   </>);

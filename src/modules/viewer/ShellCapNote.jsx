@@ -7,10 +7,12 @@ import { lengthWeightedPercentile, elementCvPct, CAP_CV_PCT, valueIn } from "../
 import { excludeQAQC } from "../../lib/qaqc.js";
 import { shellCapAction, defaultShellCap } from "../../lib/viewer/shellCapRule.js"; // TASKS.csv #3650; defaultShellCap: #3781
 import { t as tr } from "../../lib/i18n.js";
+import { Chips } from "./panes/paneParts.jsx"; // TASKS.csv #5779
 
-const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.45, marginTop: -2, marginBottom: 6 };
+const note = { fontSize: "var(--font-size-xs)", color: "var(--color-text-secondary)", lineHeight: 1.45 };
 
-export default function ShellCapNote({ assays, symbol, unit, assayElements, includeQAQC, isAssay, capValue, setCapValue, autoRef = null, cutoff = null /* #3781 */ }) {
+// chips: the pane's own key numbers, drawn in one line with the cap (#5779); a cap on its P99 is a chip, what needs reading stays a line
+export default function ShellCapNote({ chips = [], unitLabel = "", assays, symbol, unit, assayElements, includeQAQC, isAssay, capValue, setCapValue, autoRef = null, cutoff = null /* #3781 */ }) {
   const src = useMemo(() => (!isAssay ? [] : includeQAQC ? (assays || []).filter((a) => a.source !== "pXRF") : excludeQAQC(assays || [])), [assays, includeQAQC, isAssay]);
   const cv = useMemo(() => (isAssay && symbol ? elementCvPct(src, symbol) : null), [src, symbol, isAssay]);
   const ownRef = useRef({ symbol: null, value: null });
@@ -31,14 +33,17 @@ export default function ShellCapNote({ assays, symbol, unit, assayElements, incl
     if (d) { const v = Number(d.value.toPrecision(4)); auto.current = { symbol, value: v, lifted: d.lifted ? Number(p99.toPrecision(4)) : null }; if (v !== capValue) setCapValue(v); }
     else if (auto.current?.symbol === symbol && capValue === auto.current.value) { auto.current = { symbol: null, value: null }; setCapValue(NaN); }
   }, [symbol, cv, src, cutoff]); // the element, its CV, or the holes (#3272), as in the Estimation dialog; the cut-off: #3781
-  if (!isAssay || !(cv > CAP_CV_PCT)) return null;
+  const has = Number.isFinite(capValue) && capValue > 0, on = isAssay && cv > CAP_CV_PCT, mine = has && auto.current.symbol === symbol && auto.current.value === capValue;
+  const said = on && mine && auto.current.lifted == null;
+  return <><Chips items={[...chips, isAssay && has && [said ? tr("Capped at P99") : tr("Cap"), `${capValue} ${unitLabel || unit}`, said ? tr("Capped at P99 = {cap} by default: this element's coefficient of variation is {cv}%. Clear the cap to run uncapped; the result says which.", { cap: capValue, cv: Math.round(cv) }) : undefined]]} />{on && capLine()}</>;
+  function capLine() {
   const cvText = Math.round(cv);
   if (Number.isFinite(capValue) && capValue > 0) {
     if (auto.current.symbol === symbol && auto.current.value === capValue && auto.current.lifted != null) // #3781
       return <div style={note}>{tr("Capped at {cap} by default, the P99 of the samples at or above the {cutoff} cut-off: the whole column's P99 ({p99}) is not above the cut-off. Clear the cap to run uncapped.", { cap: capValue, cutoff, p99: auto.current.lifted })}</div>;
-    return auto.current.symbol === symbol && auto.current.value === capValue
-      ? <div style={note}>{tr("Capped at P99 = {cap} by default: this element's coefficient of variation is {cv}%. Clear the cap to run uncapped; the result says which.", { cap: capValue, cv: cvText })}</div>
+    return said ? null
       : Number.isFinite(cutoff) && cutoff > 0 && capValue <= cutoff ? <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("The cap ({cap}) is not above the {cutoff} cut-off: every sample is capped under it and the shell has nothing to enclose. Raise or clear the cap.", { cap: capValue, cutoff })}</div> : null; // #3781 — a typed cap under the cut-off, said before Run
   }
   return <div style={{ ...note, color: "var(--color-warn-text)" }}>{tr("Running uncapped: this element's coefficient of variation is {cv}%, so a few high assays can drive the shell. Estimation caps it at P99 by default.", { cv: cvText })}</div>;
+  }
 }

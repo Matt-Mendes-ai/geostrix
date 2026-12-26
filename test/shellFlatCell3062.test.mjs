@@ -36,9 +36,9 @@ test("wiring: the run's flat search, per-axis cell and budget; the pane's fields
   assert.ok(!/gridBlockCount\(bounds, cs\)|cellToFit\(bounds, /.test(r), "the budget counts per axis");
   assert.match(r, /cellM: \[cs, cs, cz \?\? cs\]/);
   const p = modellingPanesSource();
-  assert.match(p, /\{tr\("Cell height \(m\)"\)\}<NumberInput min="0\.25" allowEmpty value=\{gt \|\| numericCellHeight === "" \|\| numericCellHeight == null \? null : numericCellHeight\} disabled=\{!!gt\}/); // #3926: '0,05' reads
-  assert.match(p, /\{tr\("Vertical reach \(m\)"\)\}<NumberInput min="0" allowEmpty value=\{gt \|\| numericFlatReach === "" \|\| numericFlatReach == null \? null : numericFlatReach\} disabled=\{!!gt\}/);
-  assert.match(p, /numericCellHeight > 0 && !trendFor\("gradeShell"\) \? tr\("Cell E × N \(m\)"\) : tr\("Cell \(m\)"\)/);
+  assert.match(p, /<Field label=\{tr\("Cell height \(m\)"\)\}[^\n]*?<NumberInput min="0\.25" allowEmpty value=\{gt \|\| numericCellHeight === "" \|\| numericCellHeight == null \? null : numericCellHeight\} disabled=\{!!gt\}/); // #3926: '0,05' reads
+  assert.match(p, /<Field label=\{tr\("Vertical reach \(m\)"\)\}[^\n]*?<NumberInput min="0" allowEmpty value=\{gt \|\| numericFlatReach === "" \|\| numericFlatReach == null \? null : numericFlatReach\} disabled=\{!!gt\}/);
+  assert.match(p, /numericCellHeight > 0 && !gt \? tr\("Cell E × N \(m\)"\) : tr\("Cell \(m\)"\)/);
   const v = viewerWithSidebar();
   assert.match(v, /const \[numericCellHeight, setNumericCellHeight\] = useState\(""\), \[numericFlatReach, setNumericFlatReach\] = useState\(""\);/);
   assert.match(v, /numericCellHeight, setNumericCellHeight, numericFlatReach, setNumericFlatReach, \/\* #3062 \*\//);
