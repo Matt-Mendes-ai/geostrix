@@ -110,7 +110,7 @@ export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 1, width = BAR
   g.setAttribute("aColour", new THREE.InstancedBufferAttribute(col.subarray(0, k * 3), 3));
   g.instanceCount = k;
   const m = new THREE.ShaderMaterial({
-    vertexShader: VERT, fragmentShader: FRAG, transparent: opacity < 1, side: THREE.DoubleSide, depthWrite: opacity >= 1, clipping: true /* #5812 */,
+    vertexShader: VERT, fragmentShader: FRAG, opacity /* #5823: what 'Dim others' lowers; the shader reads uOpacity */, transparent: opacity < 1, side: THREE.DoubleSide, depthWrite: opacity >= 1, clipping: true /* #5812 */,
     uniforms: { uViewportH: COLLAR_MARKER_UNIFORMS.uViewportH, uBarPx: { value: width }, uGapPx: { value: gap }, uBasePx: { value: base }, uClearM: { value: clear }, uTubeMinPx: tube?.uTubeMinPx || { value: 0 }, uTubeMaxPx: tube?.uTubeMaxPx || { value: 1e9 }, uOpacity: { value: opacity } },
   });
   const mesh = new THREE.Mesh(g, m);
@@ -119,5 +119,25 @@ export function traceBarsMesh(bars, lookOf, colourOf, { opacity = 1, width = BAR
   mesh.userData.traceBars = k;
   mesh.userData.barPick = { n: k, mid: mid.subarray(0, k * 3), dir: dir.subarray(0, k * 3), bar: bar.subarray(0, k * 3), bars: kept, width, gap, base, clear, tube }; // #4298 — what barPick.js places on screen
   return mesh;
+}
+// TASKS.csv #5823 — the bars of some holes on their own, for the highlight (holeHighlightScene.js): the same places and colours, drawn with
+// `material`. inSet(hole_id) -> true for a hole wanted. null when none of its bars are here
+export function traceBarsOf(mesh, inSet, material) {
+  const at = [];
+  mesh.userData.barPick.bars.forEach((b, i) => { if (inSet(b.hole_id)) at.push(i); });
+  if (!at.length) return null;
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = quad().index;
+  g.setAttribute("position", quad().getAttribute("position"));
+  for (const name of ["aMid", "aDir", "aBar", "aColour"]) {
+    const from = mesh.geometry.getAttribute(name).array, to = new Float32Array(at.length * 3);
+    at.forEach((i, k) => { for (let j = 0; j < 3; j++) to[k * 3 + j] = from[i * 3 + j]; });
+    g.setAttribute(name, new THREE.InstancedBufferAttribute(to, 3));
+  }
+  g.instanceCount = at.length;
+  const out = new THREE.Mesh(g, material);
+  out.frustumCulled = false;
+  out.raycast = () => {};
+  return out;
 }
 export const disposeTraceBars = (mesh) => { if (!mesh) return; mesh.geometry?.dispose?.(); mesh.material?.dispose?.(); };

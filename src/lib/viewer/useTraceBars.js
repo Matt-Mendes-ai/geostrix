@@ -15,8 +15,9 @@ const dispose = (m) => { m?.geometry?.dispose?.(); m?.material?.dispose?.(); };
 export const barColour = (lane) => CATEGORICAL_SAFE_COLORS[lane % CATEGORICAL_SAFE_COLORS.length];
 
 // custom: { layers, visible, styles } (#4008) — the numeric custom layers drawn as bars (each layer's style `bar`), in lanes after the minerals
+// onBuilt() (#5823) — called when the bars were made or taken away: the highlight dims and copies those there are
 // onLegend(groups) (#4196) — the custom layers' bar scale as a legend group ([] when none are drawn)
-export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayClasses, assayOn, assayShown, assayElements, custom, lith, holes, onStripsOver, onLegend, holdRef }) {
+export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyle, mnlgyOn, mnlgyShown, mnlgyColour, assays, assaySyms, assayStyle, assayClasses, assayOn, assayShown, assayElements, custom, lith, holes, onStripsOver, onLegend, onBuilt, holdRef }) {
   const groupRef = useRef(null);
   const ensure = () => {
     const parent = groupsRef.current?.holes?.parent;
@@ -40,7 +41,7 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
     while (g.children.length) dispose(g.children.pop());
     onLegend?.([]);
     onStripsOver?.([]);
-    if (!drawn) return undefined;
+    if (!drawn) { onBuilt?.(); return undefined; }
     let gone = false;
     // the bars' code (the mesh, its shader, the bar data) loads with the first bar chosen (startup size)
     Promise.all([import("./traceBars.js"), import("../traceBarsData.js"), wantCustom ? import("../customBars.js") : null, stripsOn ? import("./customStrips.js") : null]).then(([{ traceBarsMesh, shownLooks }, { mineralBars, assayBars, barLegendGroup }, cb, cs]) => {
@@ -73,6 +74,7 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
       const m = traceBarsMesh(bars, lookOf, (lane, b) => { const s = assaySyms[lane], st = assayClasses?.[s]; return st?.breaks?.length ? assayColorFor(b.v, 0, st) : assayHue(s, assayElements); }); // #5719: the holes' class colours; lane: the element's place among those chosen
       if (m) { m.name = "assay_bars"; g.add(m); }
     }
+    onBuilt?.();
     }).catch(() => { /* offline chunk: no bars */ });
     return () => { gone = true; };
   }, [mnlgy, minChosen, mnlgyOn, assays, assaySyms, asOn, assayOn, assayElements, assayClasses, tracesSeq, customOn, custom?.layers, stripKey, stripsOn && lith.rows, drawn && holes]); // the shown / colour callbacks are read when it builds
