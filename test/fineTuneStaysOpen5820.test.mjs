@@ -35,5 +35,5 @@ test("#5820 a fold opened for a setting stays open when the setting is taken bac
 
 test("#5820 the import window's fold starts closed again on the next file", () => {
   const s = fs.readFileSync(path.join(root, "src/components/ImportMappingModal.jsx"), "utf8");
-  assert.match(s, /<AdvancedFold key=\{modal\.fileName\} summary=\{tr\("Fine-tune… \(rows, extra fields/);
+  assert.ok(s.includes('<AdvancedFold key={modal.fileName} summary={tr("Fine-tune… ({list})"'), "keyed by the file");
 });

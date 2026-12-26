@@ -231,6 +231,8 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
                 </div>
     </div>
   );
+  // TASKS.csv #5819 — the closed fold's heading lists what it holds for this file: metres / feet can be in it
+  const holds = [!unitsUp && unitsShown && tr("units"), !rowsUp && tr("rows"), tr("extra fields"), hasAbsoluteXY && tr("per-row CRS"), ...(modal.target === "collars" ? [tr("elevation shift"), tr("mine grid")] : [])].filter(Boolean);
   const gridFit = () => {
     if (modal.target !== "collars" || !modal.localGridOn) return {};
     try { return { fit: fitSimilarity(parseControlPoints(modal.localGridText)) }; } catch (e) { return { fitErr: e.message }; }
@@ -548,7 +550,7 @@ export default function ImportMappingModal({ modal, onChange, onCancel, onCommit
             </div>
           </div>
         </div>
-        <AdvancedFold key={modal.fileName} summary={tr("Fine-tune… (rows, extra fields, per-row CRS, elevation shift, local mine grid)")} open={modal.localGridOn || !!modal.zShift || undefined}
+        <AdvancedFold key={modal.fileName} summary={tr("Fine-tune… ({list})", { list: holds.join(", ") })} open={modal.localGridOn || !!modal.zShift || undefined}
           changes={changedOf([["Extra fields (optional)", customFields.length, 0], ["Per-row Source CRS column (optional)", modal.perRowEpsgCol || "", ""], ["Elevation shift", modal.zShift || "", ""], ["X/Y are on a local mine grid", !!modal.localGridOn, false]])}>
           {!rowsUp && rowFilterPart}
           {!unitsUp && unitRows}
