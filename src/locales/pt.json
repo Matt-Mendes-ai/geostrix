@@ -17837,5 +17837,13 @@
   "Field references ({n})": "Referências de campo ({n})",
   "Needed: {list}": "Falta: {list}",
   "Not in the hole list: {id}": "Fora da lista de furos: {id}",
-  "Over 5° off: is this really the same structure?": "Mais de 5° de diferença: é mesmo a mesma estrutura?"
+  "Over 5° off: is this really the same structure?": "Mais de 5° de diferença: é mesmo a mesma estrutura?",
+  "Lengths": "Trechos",
+  "Readings per length": "Leituras por trecho",
+  "about {n}": "cerca de {n}",
+  "Left out {n}: {list}": "Fora {n}: {list}",
+  "no such hole": "furo inexistente",
+  "past the end of hole": "além do fim do furo",
+  "no depth": "sem profundidade",
+  "outside the assay intervals": "fora dos intervalos de análise"
 }

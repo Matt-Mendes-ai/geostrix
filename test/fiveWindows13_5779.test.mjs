@@ -7,7 +7,7 @@ import { loadWindow, openWindow, closeWindows, wait } from "./helpers/toolWindow
 const h = React.createElement;
 globalThis.Worker = undefined; // the readers run on this thread
 const load = async (f) => (await loadWindow(`${f}.jsx`)).default;
-const [Photos, Calculator] = [await load("CorePhotosDialog"), await load("CoreOrientationCalculator")];
+const [Photos, Calculator, MineralLog] = [await load("CorePhotosDialog"), await load("CoreOrientationCalculator"), await load("MineralLogDialog")];
 afterEach(closeWindows);
 const file = (name, text) => ({ name, arrayBuffer: async () => new TextEncoder().encode(text).buffer, text: async () => text });
 const give = async (w, f, k = 0) => { await w.act(() => w.host((n) => n.type === "input" && n.props.type === "file")[k].props.onChange({ target: { files: [f], value: "" } })); await wait(200); };
@@ -91,4 +91,21 @@ test("a long hole list is typed in: a half-typed name picks no hole, an unknown 
   assert.doesNotMatch(w.text(), /Not in the hole list/, "still being typed");
   await type("ZZ");
   assert.match(w.text(), /Not in the hole list: ZZ/);
+});
+
+// ---- Mineral log
+const M = ["Kaolinite", "Muscovite", "Chlorite", "Epidote", "Calcite"];
+const minerals = () => [["Depth (m)", "to depth", ...M.map((m) => `${m} (SWIR test Mineral)`), "Aspectral (SWIR test Mineral)"], ...Array.from({ length: 400 }, (_, i) => { const d = (i / 20).toFixed(3), k = i % 10, v = [0, 0, 0, 0, 0, 0]; if (k < 4) v[0] = 1; else if (k < 6) { v[1] = 0.5; v[2] = 0.5; } else if (k === 6) v[5] = 1; return [d, d, ...v]; })].map((r) => r.join(",")).join("\n");
+
+test("Mineral log: a bar beside each per cent, the numbers as chips, one line for what is left out with its tick", async () => {
+  const w = await openWindow(h(MineralLog, { file: file("scan.csv", minerals()), onClose() {} }), { collars: [{ hole_id: "DH-01", length: 12 }], assays: [], customLayers: [] });
+  await wait(200);
+  assert.ok(w.has("data-ml-bar").length >= 3);
+  await w.act(() => w.has("data-ml-hole")[0].props.onChange({ target: { value: "DH-01" } }));
+  assert.match(w.text(), /Readings 400/);
+  assert.match(w.text(), /Readings per length about 20/);
+  assert.match(w.text(), /Left out \d+: past the end of hole/);
+  assert.equal(gold(w).props.disabled, true, "asked first: hole and unit");
+  await w.act(() => w.has("data-ml-anyway")[0].props.onChange({ target: { checked: true } }));
+  assert.equal(gold(w).props.disabled, false);
 });

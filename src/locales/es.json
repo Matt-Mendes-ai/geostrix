@@ -17837,5 +17837,13 @@
   "Field references ({n})": "Referencias de campo ({n})",
   "Needed: {list}": "Falta: {list}",
   "Not in the hole list: {id}": "No está en la lista de sondajes: {id}",
-  "Over 5° off: is this really the same structure?": "Más de 5° de diferencia: ¿es realmente la misma estructura?"
+  "Over 5° off: is this really the same structure?": "Más de 5° de diferencia: ¿es realmente la misma estructura?",
+  "Lengths": "Tramos",
+  "Readings per length": "Lecturas por tramo",
+  "about {n}": "cerca de {n}",
+  "Left out {n}: {list}": "Excluidas {n}: {list}",
+  "no such hole": "no existe el sondaje",
+  "past the end of hole": "más allá del fondo del sondaje",
+  "no depth": "sin profundidad",
+  "outside the assay intervals": "fuera de los intervalos de ensaye"
 }
