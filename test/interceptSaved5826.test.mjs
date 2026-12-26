@@ -71,7 +71,7 @@ const assays = Array.from({ length: 40 }, (_, i) => ({ hole_id: "H" + (i % 4), f
 const collars = [0, 1, 2, 3].map((i) => ({ hole_id: "H" + i, x: i * 50, y: 0, z: 100, azimuth: 90, dip: -60, max_depth: 20 }));
 async function panel(project) {
   const kept = [], key = `t5826-${++token}`;
-  globalThis.__store = { project, customLayers: [], layers: {}, desurveyMethod: "minimum_curvature", getProjectToken: () => ({ key }), keepIntercepts: (c) => kept.push(c) };
+  globalThis.__store = { project, customLayers: [], layers: {}, desurveyMethod: "minimum_curvature", getProjectToken: () => ({ key }), keepIntercepts: (update) => kept.push(update({}).intercepts) };
   let r;
   await TestRenderer.act(async () => { r = TestRenderer.create(React.createElement(BestIntercepts, { assays, assayElements: [{ symbol: "Au", unit: "ppm" }], collars, survey: [], layers: {}, onClose() {} }), { createNodeMock: () => null }); });
   const inputs = () => r.root.findAll((n) => n.type === "input");
@@ -101,6 +101,6 @@ test("#5826 an older project: as before, and nothing is written until the user s
   const box = p.cutoff();
   await TestRenderer.act(async () => { box.props.onChange({ target: { value: "1.2" }, currentTarget: { value: "1.2" } }); });
   await TestRenderer.act(async () => { p.cutoff().props.onBlur?.({ target: { value: "1.2" }, currentTarget: { value: "1.2" } }); });
-  assert.deepEqual(p.kept.at(-1), { sym: "Au", unit: "ppm", cutoff: 1.2 });
+  assert.deepEqual(p.kept.at(-1), { cutoffs: { Au: { v: 1.2, unit: "ppm" } } });
   await p.done();
 });

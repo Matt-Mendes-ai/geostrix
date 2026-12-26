@@ -20,7 +20,7 @@ import { feetHolesNote, FEET_HOLES_FILE } from "../lib/metresBlock.js"; // TASKS
 import { overlay, backdropProps } from "../lib/modalStyles.js";
 import { useStore } from "../lib/store.jsx"; // TASKS.csv #135 — project desurvey method
 import { customDomainOptions, attributeDomainOptions, attributeDomainLabel } from "../lib/customDomains.js"; // TASKS.csv #3759 (8)
-import { savedCutoffs, savedTrueWidth } from "../lib/interceptSaved.js"; // TASKS.csv #5826
+import { savedCutoffs, savedTrueWidth, withIntercepts } from "../lib/interceptSaved.js"; // TASKS.csv #5826
 import { useKeptState, keptIn, scopeOf } from "../lib/keptState.js"; // TASKS.csv #3223 — the dialog's settings kept with the project
 import { stampLines, ASSAY_READING_RULES, stampEpsg } from "../lib/provenance.js"; // TASKS.csv #404
 import { version as APP_VERSION } from "../../package.json";
@@ -137,7 +137,8 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const [cutoffNote, setCutoffNote] = useState(null); // TASKS.csv #2513 — what an element change did to the cut-off
   // TASKS.csv #3069 — a cut-off the user set (not the P90 suggestion) is offered in Grade stats for the same element, this session only
   useEffect(() => { if (suggested == null || cutoff !== suggested) rememberInterceptCutoff(keptScope, symbol, unit, cutoff); }, [cutoff, suggested, symbol, unit, keptScope]); // #5153 — by the project in the tab, not its name
-  const keepCutoff = (v, sym = symbol) => keepIntercepts?.({ sym, unit: elementUnits[sym], cutoff: v });
+  const keep = (change) => keepIntercepts?.((p) => withIntercepts(p, change));
+  const keepCutoff = (v, sym = symbol) => keep({ sym, unit: elementUnits[sym], cutoff: v });
   const ownCutoff = (v) => { setCutoff(v); setSuggested(null); keepCutoff(v); }; // a cut-off the user typed or picked
   const changeSymbol = (sym) => {
     cutoffBySymbol.current[symbol] = cutoff;
@@ -189,7 +190,7 @@ export default function BestIntercepts({ assays: assaysTable, assayElements: ele
   const twDip = twDipText.trim() === "" ? NaN : Number(twDipText);
   const twReady = Number.isFinite(twDipDir) && Number.isFinite(twDip) && twDip >= 0 && twDip <= 90;
   const twEnabled = twOn && twReady; // every column, export and stamp below reads this
-  const setPlane = (on, dipDir, dip) => { setTwOn(on); setTwDipDirText(dipDir); setTwDipText(dip); keepIntercepts?.({ trueWidth: { on, dipDir, dip } }); };
+  const setPlane = (on, dipDir, dip) => { setTwOn(on); setTwDipDirText(dipDir); setTwDipText(dip); keep({ trueWidth: { on, dipDir, dip } }); };
   // TASKS.csv #5669 — a section's Report look draws its intercepts by what this panel is set to; #5805: and writes their true widths
   useEffect(() => { keptIn(keptScope).set("bi.rule", { sym: symbol, cutoff, includeCutoff, dilution: maxInternalDilution, minLength, cutoffs: cutoffBySymbol.current, trueWidth: twEnabled ? { dipDir: twDipDir, dip: twDip } : null }); }, [keptScope, symbol, cutoff, includeCutoff, maxInternalDilution, minLength, twEnabled, twDipDir, twDip]);
   // Desurveyed trace per hole, built once — trueWidth needs the hole's actual direction ACROSS each
