@@ -294,7 +294,9 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
   const out = (elements || []).map((el) => {
     const w = wasBy.get(el?.id), n = nowBy.get(el?.id);
     // #5705: a framed page's arrow, bar and credit stand in its box, not where the starter page puts them: the sheet moves them itself
-    if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !sameBox(el, w)) return el;
+    // #5798: a sheet saved by v0.2.44 may still have its lower rule over the facts, above the upper one: it moves with the sheet too
+    const crossed = /^sheetrule2_/.test(el?.id) && w ? { ...w, y: (wasBy.get(el.id.replace("sheetrule2", "sheetfacts"))?.y ?? NaN) - 8 } : null;
+    if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !(sameBox(el, w) || (crossed && sameBox(el, crossed)))) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
     // #5705: the sheet's own section is drawn again for the new paper, looking and coloured as it was; dragged boxes are kept by size (#5797)
     const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, ...offsetsFor(el, n.w, n.h) }) : null;

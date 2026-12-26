@@ -7,7 +7,7 @@ import { FIG_VALUES } from "../help/diagrams/figureStyle.js";
 import React, { useEffect } from "react";
 import { sectionAssayRows } from "../lib/sectionIntercepts.js";
 import { arrMin, arrMax } from "../lib/arrayStats.js";
-import { t as tr } from "../lib/i18n.js";
+import { t as tr, currentLanguage, RTL } from "../lib/i18n.js";
 import { crsName } from "../lib/crsDefs.js";
 import { bearingText } from "../lib/layoutLinks.js";
 import { drawnZRange } from "../lib/sectionExtent.js";
@@ -147,7 +147,10 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const asTable = sheet ? !!sheet.table : labels?.results === "table"; // #5790: no boxes, so no list of what has none
   const cap = asTable ? 0 : labels?.boxes ?? (holes.length > 8 && data.points?.length ? 6 : 8);
   let unboxed = cap > 0 ? Math.max(0, best.length - Math.min(cap, holes.length > 8 && data.points?.length ? new Set(best.map((r) => r.hole_id)).size : best.length)) : 0;
-  const listLine = (r) => `${r.hole_id}: ${tr("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
+  // #5798: the drawing is written left to right, so in an Arabic line the number after the word for "from" took its direction and left "m" behind
+  // ("4.16 [from] m"). Each value is kept left to right and the phrase as a whole right to left (Unicode isolates, which take no room)
+  const say = (key, vars) => (RTL.has(currentLanguage()) ? `\u2067${tr(key, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, `\u2066${v}\u2069`])))}\u2069` : tr(key, vars));
+  const listLine = (r) => `${r.hole_id}: ${say("{v} from {m}", { v: r.text, m: `${r.from.toFixed(2)} m` })}`;
   // where everything sits inside the block, for one of its three shapes: "block" (on the section), "strip" (below / above), "column" (beside)
   const blockForm = (kind) => {
     const strip = kind === "strip", w = Math.round(strip ? W - 2 * PAD : kind === "column" ? 176 * textScale : 290 * ts);
@@ -293,15 +296,15 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   const picked = asTable ? [] : crowded ? spreadTies(best1, labels?.boxes ?? 6, (r) => r.mid[0]) : bars.slice(0, labels?.boxes ?? 8);
   // #5714: at print size (brief) a box is its shortest form: metres @ grade, from, each richer part on one line
   const wantedOf = (r, brief) => {
-    const fromAt = (i) => tr("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
-    const short = (n) => [r.text, tr("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, n).map((i) => (brief ? tr("incl. {v}", { v: i.text }) : tr("including {v}", { v: i.text })))];
-    const lines = brief ? short(crowded ? 1 : 2) : crowded ? short(1) : [fromAt(r), ...r.including.slice(0, 2).map((i) => tr("including {v}", { v: fromAt(i) }))];
+    const fromAt = (i) => say("{v} from {m}", { v: i.text, m: `${i.from.toFixed(2)} m` });
+    const short = (n) => [r.text, say("from {m}", { m: `${r.from.toFixed(2)} m` }), ...r.including.slice(0, n).map((i) => (brief ? say("incl. {v}", { v: i.text }) : say("including {v}", { v: i.text })))];
+    const lines = brief ? short(crowded ? 1 : 2) : crowded ? short(1) : [fromAt(r), ...r.including.slice(0, 2).map((i) => say("including {v}", { v: fromAt(i) }))];
     // #5701 — the same text with each result over two lines, for placeBoxes to take where the one-line box has no good place
-    const over = (i, first) => [first, tr("from {m}", { m: `${i.from.toFixed(2)} m` })];
-    const two = crowded || brief ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, tr("including {v}", { v: i.text })))];
+    const over = (i, first) => [first, say("from {m}", { m: `${i.from.toFixed(2)} m` })];
+    const two = crowded || brief ? null : [...over(r, r.text), ...r.including.slice(0, 2).flatMap((i) => over(i, say("including {v}", { v: i.text })))];
     const shape = (ls) => {
       if (r.outside) ls.push(tr("part outside the section")); // #5691
-      return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l) => l.length)]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls };
+      return { w: Math.round(arrMax([r.hole_id.length + 2, ...ls.map((l) => l.replace(/[\u2066-\u2069]/g, "").length)]) * fs(6) + 16), h: Math.round(fs(20) + ls.length * fs(15)), lines: ls };
     };
     return { key: r.key, x: r.mid[0], y: r.mid[1], ...shape(lines), ...(two ? { two: shape(two) } : {}), bar: r.paths.flatMap((p) => densify(p, 6)), outside: r.outside, id: r.hole_id };
   };

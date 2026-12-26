@@ -39,13 +39,16 @@ export function sheetBoxElements({ format, credit = "", stamp = 0, figure, proje
   // #5705 — a logo the user has set (none: no place kept for one): over the title in a column, the box's top right corner in a strip
   const under = logo && !strip ? LOGO_H + 8 : 0, aside = logo && strip ? LOGO_W + 8 : 0;
   const nameY = box.y + PAD + under + (project && nameWidth(project, 18) <= column ? 28 : 50 /* two title lines */);
+  // #5798: in a strip a two-line title leaves no room between the two rules (the lower one stood over the upper): they are then one. Both items
+  // stay on the page, so that a change of paper can part them again
+  const upper = nameY + 22, lower = footY - 8 - upper < LINE ? upper : footY - 8;
   const rule = (n, y) => ({ id: `sheetrule${n}_${stamp}`, type: "rect", x, y: Math.round(y), w: column, h: 1, stroke: "#8b95a1", strokeWidth: 0, fill: "#8b95a1", fillOpacity: 1 });
   const out = [
     { id: `sheetbox_${stamp}`, type: "rect", x: box.x, y: box.y, w: box.w, h: box.h, stroke: INK, strokeWidth: 1.2, fill: "#ffffff", fillOpacity: 0 },
     { id: "title", type: "title", x, y: box.y + PAD + under, w: column, fontSize: 18, text: "{project}" },
     text(`sheetname_${stamp}`, nameY, figure, 13),
-    rule(1, nameY + 22),
-    rule(2, footY - 8),
+    rule(1, upper),
+    rule(2, lower),
     text(`sheetfacts_${stamp}`, factsY, "{crs}\n{sheetdate}", 11),
     text("credits", creditY, "{credits}", 11),
   ];
