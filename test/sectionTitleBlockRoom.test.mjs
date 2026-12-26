@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
+import { overlaps } from "./helpers/sectionOverlaps.mjs";
 
 async function bundle(t) {
   const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
@@ -16,7 +17,7 @@ async function bundle(t) {
   const { default: SectionReport } = await import(pathToFileURL(out).href);
   const React = (await import("react")).default;
   const { renderToStaticMarkup } = await import("react-dom/server");
-  return (data, labels) => renderToStaticMarkup(React.createElement(SectionReport, { data, svgRef: null, contacts: [], labels, textScale: 1 }));
+  return (data, labels, print = false) => renderToStaticMarkup(React.createElement(SectionReport, { data, svgRef: null, contacts: [], labels, textScale: print ? 1.63 : 1, printing: print }));
 }
 
 // two pads near the ends of the line, five holes from each toward the middle, three mineralized runs a hole: both lower corners are taken
@@ -53,6 +54,29 @@ test("on a crowded section the title block covers no result box and no leader", 
       const [ax, ay] = b.lead[i];
       assert.ok(!Array.from({ length: 201 }, (_, k) => k / 200).some((f) => inside(block, ax + (bx - ax) * f, ay + (by - ay) * f)), "a leader under the block");
     });
+  }
+});
+
+// small made-up sections that had a hole name, or a box's leader, under the block: each hole [collar l, dip, length, +1 east / -1 west]
+const small = (spec) => {
+  const holes = [], points = [];
+  spec.forEach(([x, dip, len, way], i) => {
+    const a = (dip * Math.PI) / 180, id = `HOLE-${i + 1}`, at = (m) => ({ x: x + way * m * Math.cos(a), y: 0, z: 400 - m * Math.sin(a), md: m });
+    holes.push({ hole_id: id, minOffset: -3, maxOffset: 3, trace: Array.from({ length: Math.ceil(len / 10) + 1 }, (_, k) => at(Math.min(len, k * 10))) });
+    for (let m = 0; m < len; m += 2) points.push({ hole_id: id, md: m + 1, assay: { sym: "Au", from: m, to: m + 2, value: m >= len * 0.4 && m < len * 0.4 + 6 ? 3 + i : 0.05, u: "g/t" } });
+  });
+  return { holes, points, section: { id: "s", ax: 0, ay: 0, bx: 400, by: 0, azimuth: 90, lengthM: 400, corridor: 25 }, title: "S", bestRule: { sym: "Au", cutoff: 0.5, dilution: 2, minLength: 0 } };
+};
+const CASES = {
+  "a hole name in the corner": small([[40, 40, 60, -1], [320, 30, 180, -1]]),
+  "a leader across the corner": small([[350, 40, 210, -1], [180, 45, 130, 1], [270, 75, 170, -1]]),
+  "two crowded pads": crowded(),
+};
+
+test("nothing lies under the title block, and no box on another: every place, both sizes, call-outs and table", async (t) => {
+  const draw = await bundle(t);
+  for (const [name, data] of Object.entries(CASES)) for (const block of ["section", "below", "above", "left", "right"]) for (const print of [false, true]) for (const results of ["boxes", "table"]) {
+    assert.deepEqual(overlaps(draw(data, { block, offsets: {}, results }, print), print ? 1.63 : 1), [], `${name}, ${block}, ${print ? "print" : "screen"}, ${results}`);
   }
 });
 
