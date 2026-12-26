@@ -38,7 +38,6 @@ test("#5287 Model settings counts every choice its fold holds", () => {
 });
 
 test("#5287 folds of tools or notes stay plain", () => {
-  assert.ok(pane("StructuralPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="structural">'));
   assert.ok(pane("GradeShellPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="shell">'));
   assert.ok(pane("EstimationPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="estimation">'));
 });

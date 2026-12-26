@@ -113,6 +113,10 @@ export function runResult(surfaces, only = () => true) {
 }
 // the Strat. stack's own: a run is looked up by its stratigraphic contacts
 export const stackResult = (surfaces) => runResult(surfaces, (s) => s.type === "stratigraphic_contact");
+// TASKS.csv #5779 — with the result in view under Build, each pane shows its own tool's newest run, not the other's (one engine call, told apart by the name it gives)
+const picksRun = (s) => /^(Structure|Fault): /.test(s.name || "");
+export const structuralResult = (surfaces) => runResult(surfaces, (s) => /^Structure: /.test(s.name || ""));
+export const implicitResult = (surfaces) => runResult(surfaces, (s) => String(s.params.tool || "").startsWith("implicit surface") && !picksRun(s));
 
 // TASKS.csv #5586 — how far a vein's walls stand from the contacts it was built from, when that is more than its own mean true thickness (else null): the
 // vein is offset by a fault, or the code is two veins. A fitted vein sits within centimetres of its contacts. params: a vein surface's record

@@ -11,7 +11,7 @@ import { Field } from "../../../components/toolParts.jsx"; // TASKS.csv #5779
 import { Chips, Head, Pair, RunFigures, Tick, box, runTitle } from "./paneParts.jsx";
 import { t as tr } from "../../../lib/i18n.js";
 import { isCrossCuttingRole } from "../../../lib/layers.js";
-import { runResult } from "../../../lib/paneSteps.js";
+import { implicitResult } from "../../../lib/paneSteps.js";
 import { metresBlock } from "../../../lib/metresBlock.js"; // TASKS.csv #5340
 
 export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfaces, collars, emptyPaneHint, gempyTitle, implicitCount, implicitBusy, implicitTarget, includeSectionContacts, leftOutCodes, leftOutNote, lithoGroupCrossCuts, lithoGroupKey, lithoGroupRole, lithoGroups, litho_units, mcodeNames, mcodeRole, modellingCodeList, paneHeader, rawRole, runImplicitModel, sections, sensBudget, sensN, sensSigmaDeg, sensSigmaPos, setImplicitTarget, setIncludeSectionContacts, setSensBudget, setSensN, setSensSigmaDeg, setSensSigmaPos, toolPane }) {
@@ -19,7 +19,7 @@ export default function ImplicitPane({ clusterGuard, clusterNote, implicitSurfac
 {toolPane === "implicit" && (<>
         {paneHeader("Implicit surface", Mountain, "model", true /* #4070 */)}
         {(() => { /* TASKS.csv #5779 (Matt: "Build as drawn") — one column: the unit, Fine-tune (the drawn contacts, the spread), Build, the run's figures */
-          const ir = runResult(implicitSurfaces), changed = changedOf([[tr("Drawn contacts"), includeSectionContacts, true]]), drawn = (sections || []).reduce((n, s) => n + (s.contacts?.length || 0), 0);
+          const ir = implicitResult(implicitSurfaces), changed = changedOf([[tr("Drawn contacts"), includeSectionContacts, true]]), drawn = (sections || []).reduce((n, s) => n + (s.contacts?.length || 0), 0);
           return (
             <StepPane id="implicit" label={tr("Implicit surface")} column
               top={<>{clusterNote(true) /* #3268; one line (#4070) */}
