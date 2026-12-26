@@ -535,7 +535,7 @@
  "StrixViewer > Data > Add data, then pick collars.csv.": "StrixViewer > Data > Add data e escolha collars.csv.",
  "Check that What kind of data is this? reads Collars and that each column is mapped. Press Import.": "Confira se What kind of data is this? indica Collars e se cada coluna está mapeada. Pressione Import.",
  "Add data again, then pick survey.csv.": "Add data de novo e escolha survey.csv.",
- "On Options, leave Dip sign convention at Negative = down. Press Import.": "Em Options, deixe Dip sign convention em Negative = down. Pressione Import.",
+ "Leave Dip sign at Negative = down. Press Import.": "Deixe Dip sign em Negative = down. Pressione Import.",
  "Add data again, then pick litho.csv. Press Import.": "Add data de novo e escolha litho.csv. Pressione Import.",
  "Press Identify, then click a hole: its log shows.": "Pressione Identify e clique em um furo: o registro dele aparece.",
  "Which file goes where: collars, survey and logs to StrixViewer, assays to Geochem, densities to the density layer.": "Qual arquivo vai para onde: colares, survey e registros para StrixViewer, análises para Geochem, densidades para a camada de densidade.",

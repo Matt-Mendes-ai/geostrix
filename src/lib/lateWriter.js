@@ -27,7 +27,7 @@ const DERIVED = new Set(["updateRaster", "updateTerrain", "setLayoutElementsQuie
 export const INTO = new Set((
   "setProjectTitle setLocalGrid setLocalGridTie setLocalGridDatum setMineGrid setProjectName setProjectDataCredit setProjectCurrency " +
   "setProjectAzimuthNorth setProjectQcLinks setProjectCorePhotos setProjectSpectra setProjectPlannedHoleWidth setProjectQcByName setProjectDensityRange setProjectQcChecked " +
-  "setDrillRates setLogValidRange setDrillPrograms setDisplayUnit setDesurveyMethod setStructureCodeClasses setStructureSymbolByType setCollars setSurvey " +
+  "setDrillRates setLogValidRange setDrillPrograms setDisplayUnit keepIntercepts setDesurveyMethod setStructureCodeClasses setStructureSymbolByType setCollars setSurvey " +
   "setLayers mergeLayer replaceLayer renameHole deleteHole setAssays setAssayElements setSurfaceSamples setSurfaceElements setGeochemThresholds " +
   "setSurfaceQc setEvidenceOverlay setDbImports setCodeDictionary fillCodeDictionary setCodeDictionaryEntry setElementBasis recordImportLeftOut " +
   "setDesignLines setDesignStrings setCustomLayers setExcludedIntercepts toggleExcludedIntercept setInterceptSets setSoftIntercepts toggleSoftIntercept " +

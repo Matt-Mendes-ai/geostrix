@@ -27,7 +27,7 @@ export async function loadSite() {
     entryPoints: [path.join(ROOT, "scripts/manual/site.jsx")], bundle: true, platform: "node", format: "cjs", outfile: out, logLevel: "error",
     loader: { ".js": "jsx", ".css": "text", ".txt": "text", ".json": "json" }, define: { "import.meta.env": "{}" }, absWorkingDir: ROOT,
   });
-  try { return require(out); } finally { setTimeout(() => fs.rm(out, { force: true }, () => {}), 2000).unref(); }
+  try { return require(out); } finally { fs.rmSync(out, { force: true }); } // read whole by now; a timer never ran when the process ended first (#5840)
 }
 
 // the PDF: the book printed by Electron twice (the second time with each chapter's page number in the contents, read from the first PDF's bookmarks)

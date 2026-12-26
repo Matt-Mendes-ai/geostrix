@@ -36,9 +36,10 @@ test("search finds them by the words a first-time user types", () => {
 test("the field names are the dialogs' own labels, word for word", () => {
   const m = read("../src/components/ImportMappingModal.jsx"), a = read("../src/components/AssayImportModal.jsx"), q = read("../src/components/DataQCModal.jsx");
   const drill = pageById("import-drillholes").fields.map((f) => f.name);
-  for (const n of ["What kind of data is this?", "Column mapping", "Dip sign convention", "Azimuths in this file are measured from", "Units", "Extra fields (optional)"]) {
+  for (const n of ["What kind of data is this?", "Column mapping", "Dip sign", "Azimuths in this file are measured from", "Units", "Extra fields (optional)"]) {
     assert.ok(drill.includes(n), `help names ${n}`); assert.ok(m.includes(`tr("${n}")`), `dialog says ${n}`);
   }
+  assert.ok(m.includes('<Field label={tr("Dip sign")}>') && !m.includes("Dip sign convention"), "#5839 — one name for it");
   const assay = pageById("import-assays").fields.map((f) => f.name).join(" | ");
   for (const [n, said] of [["Column mapping", 'tr("Column mapping")'], ["Elements", 'tr("Elements ({checkedCount} of {elements})"'], ["Negative values", '"{n} negative values mean"'], ["Fine-tune…", 'tr("Fine-tune…")']]) { assert.ok(assay.includes(n), `help names ${n}`); assert.ok(a.includes(said), `dialog says ${n}`); } // #4453, #5779: one screen
   for (const n of ["Wide format: {v}", "a column per element", "Long format: {v}", "a row per analyte", "Not assayed"]) assert.ok(a.includes(`tr("${n}"`), `dialog says ${n}`);
