@@ -179,6 +179,10 @@ export function holeAttitudeAssumed(collar, survey) {
   return collar.azimuth == null || collar.dip == null || isNaN(collar.azimuth) || isNaN(collar.dip);
 }
 
+// TASKS.csv #5811 — true when a hole's direction is not known at all, for a true width: no usable station, and a collar with no dip, or with a dip that
+// is not straight down and no azimuth. A vertical hole needs no azimuth.
+export const noHoleDirection = (collar, survey) => !(survey || []).some((s) => !stationLeftOut(s)) && stationLeftOut({ depth: 0, azimuth: collar.azimuth, dip: collar.dip });
+
 // Builds the {md, I (inclination from vertical), Az} station list desurveyHole/surveyAzimuthDipAt both
 // interpolate against — the "collar-only, no survey rows" straight-hole fallback lives here once so
 // both callers see the exact same effective survey.

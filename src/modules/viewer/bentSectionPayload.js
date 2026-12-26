@@ -33,7 +33,7 @@ export function unrolledState(c, path) {
     return az == null ? [] : [{ ...s, azimuth: (s.azimuth + 90 - az + 360) % 360 }];
   });
   return {
-    breaks,
+    breaks, world,
     state: {
       ...c, tracesRef: { current: traces }, structurePicksWithHoleAttitude: picks, terrain: null, plannedHoles: [],
       // the models are cut and read on the line itself (sectionPayload.js): leg by leg
@@ -65,12 +65,12 @@ function groundAlong(terrain, path) {
 export function buildBentPayload(make, c, s, scope = {}) {
   const path = sectionPath(s.vertices);
   if (!path) return null;
-  const { state, breaks } = unrolledState(c, path);
+  const { state, breaks, world } = unrolledState(c, path);
   const out = make(state)({ x: 0, y: 0 }, { x: path.length, y: 0 }, s.corridor, scope);
   const showTerrain = scope.showTerrain !== false;
   return {
     ...out, compare: null,
-    holes: out.holes.map((h) => ({ ...h, breaks: breaks.get(h.hole_id) || [] })),
+    holes: out.holes.map((h) => ({ ...h, breaks: breaks.get(h.hole_id) || [], world: world.get(h.hole_id) /* #5807: the hole in the ground, for true widths */ })),
     elevationProfile: c.terrain && showTerrain ? groundAlong(c.terrain, path) : null, elevationProfileWide: null,
     section: { ax: 0, ay: 0, bx: path.length, by: 0, azimuth: 90, corridor: s.corridor },
     bent: { bends: path.bends, azimuths: path.legs.map((l) => l.azimuth), points: path.points },

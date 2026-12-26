@@ -9,6 +9,7 @@ import { buildSync } from "esbuild";
 import { mkTemp } from "./helpers/mkTemp.mjs";
 import { resultPlace } from "../src/lib/resultPlace.js";
 import { trueWidthForIntercept } from "../src/lib/trueWidth.js";
+import { noHoleDirection } from "../src/lib/desurvey.js";
 import { sectionPath, unrollTrace } from "../src/lib/sectionPath.js";
 import { sectionSheetData, flipSectionSheet } from "../src/lib/sectionSheetData.js";
 import { reportIntercepts } from "../src/lib/sectionReport.js";
@@ -42,14 +43,27 @@ test("a true width needs the structure and a known direction, and is Best interc
   assert.equal(resultPlace({ from: 195, to: 215 }, bends, line, { plane }).width, null); // past the end of the hole
 });
 
+test("#5811 a vertical hole needs no azimuth: the section and Best intercepts agree on which holes have no direction", () => {
+  const cases = [[{ dip: 90 }, false], [{ dip: -90, azimuth: "" }, false], [{ dip: 60, azimuth: 45 }, false], [{ dip: 60 }, true], [{}, true]];
+  for (const [c, none] of cases) assert.equal(noHoleDirection(c, []), none, JSON.stringify(c));
+  assert.equal(noHoleDirection({}, [{ depth: 30, azimuth: 45, dip: 60 }]), false);
+  assert.equal(noHoleDirection({}, [{ depth: 30, azimuth: null, dip: 60 }]), true);
+  const read = (f) => readFileSync(path.join(here, "..", "src", f), "utf8");
+  assert.match(read("modules/viewer/drillholeScene.js"), /noHoleDirection\(c, e\.hs\) \? \{ noDirection: true \}/);
+  assert.match(read("lib/trueWidth.js"), /if \(noHoleDirection\(c, stations\)\) trace\.noDirection = true;/);
+});
+
 test("on a bent line both are those of the hole in the ground", () => {
   const line2 = sectionPath([{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 300 }]), plane = { dipDir: 300, dip: 55 };
   const world = [{ md: 0, x: 188, y: 120, z: 100 }, { md: 80, x: 180, y: 160, z: 35 }]; // beside the second leg, which runs north
   const u = unrollTrace(line2, world), bent = { bends: line2.bends, azimuths: line2.legs.map((l) => l.azimuth) }, section = { ax: 0, ay: 0, bx: line2.length, by: 0, azimuth: 90, corridor: 30 };
-  const at = resultPlace({ from: 30, to: 50 }, { trace: u.points, breaks: u.breaks }, section, { plane, bent });
+  const at = resultPlace({ from: 30, to: 50 }, { trace: u.points, breaks: u.breaks, world }, section, { plane, bent });
   near(at.off, 16); // 200 - 184, to the left of a line going north
   near(at.width, trueWidthForIntercept(world, 30, 50, 300, 55).trueWidth, 1e-6);
-  assert.equal(resultPlace({ from: 30, to: 50 }, { trace: u.points, breaks: [40] }, section, { plane, bent }).width, null); // across a bend
+  assert.equal(resultPlace({ from: 30, to: 50 }, { trace: u.points }, section, { plane, bent }).width, null); // the hole in the ground is not known
+  // #5807: outside the corner every point is nearest the bend itself, so the unrolled hole keeps no direction
+  const outside = [{ md: 0, x: 215, y: -10, z: 100 }, { md: 80, x: 245, y: -45, z: 35 }], o = unrollTrace(line2, outside);
+  near(resultPlace({ from: 30, to: 50 }, { trace: o.points, breaks: o.breaks, world: outside }, section, { plane, bent }).width, trueWidthForIntercept(outside, 30, 50, 300, 55).trueWidth);
 });
 
 const points = [...Array(10)].map((_, i) => ({ hole_id: "BENDS", md: 151 + 2 * i, assay: { sym: "Au", from: 150 + 2 * i, to: 152 + 2 * i, value: 2, u: "g/t" } }));
@@ -72,8 +86,8 @@ test("the box says it: downhole, the distance, and the true width only with a st
 });
 
 test("a sheet's own section keeps what the lines need, and seen from the other side the hole is in front", () => {
-  const sheet = sectionSheetData({ ...data({ trueWidth: { dipDir: 270, dip: 60 } }), bent: { bends: [100], azimuths: [90, 0], points: [] }, holes: [{ ...bends, noDirection: true, breaks: [120] }] });
-  assert.deepEqual([sheet.results.trueWidth, sheet.bent, sheet.holes[0].noDirection, sheet.holes[0].breaks], [{ dipDir: 270, dip: 60 }, { bends: [100], azimuths: [90, 0] }, true, [120]]);
+  const sheet = sectionSheetData({ ...data({ trueWidth: { dipDir: 270, dip: 60 } }), bent: { bends: [100], azimuths: [90, 0], points: [] }, holes: [{ ...bends, noDirection: true, world: bends.trace }] });
+  assert.deepEqual([sheet.results.trueWidth, sheet.bent, sheet.holes[0].noDirection, sheet.holes[0].world], [{ dipDir: 270, dip: 60 }, true, true, bends.trace]);
   const row = sheet.results.rows[0];
   assert.ok(resultPlace(row, bends, sheet.section).off > 0 && resultPlace(row, bends, flipSectionSheet(sheet).section).off < 0);
   assert.equal(reportIntercepts(points, data().bestRule).trueWidth, undefined);

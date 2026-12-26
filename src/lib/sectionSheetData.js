@@ -62,8 +62,8 @@ export function sectionSheetData(shown, { contacts = [], textFont, asTable = fal
   const rocks = merged((data.intervals || []).filter((r) => String(r.label).startsWith(litho)).map((r) => ({ hole_id: r.hole_id, from: r.from, to: r.to, color: r.color, label: r.label.slice(litho.length) })));
   const { name, epsg, crsSet } = data.project || {};
   return {
-    section: data.section, ...(data.bent ? { bent: { bends: data.bent.bends, azimuths: data.bent.azimuths } } : {}) /* #5805 */, rlOffset: data.rlOffset || 0, title: data.title || "", textFont, wrongPaths: data.wrongPaths || null,
-    holes: data.holes.map(({ hole_id, trace, runs, assumed, breaks, noDirection }) => ({ hole_id, trace: trace.map(({ x, y, z, md }) => ({ x, y, z, md })), ...(runs ? { runs } : {}), ...(assumed?.length ? { assumed } : {}), ...(breaks?.length ? { breaks } : {}), ...(noDirection ? { noDirection } : {}) })),
+    section: data.section, ...(data.bent ? { bent: true } : {}) /* #5805 */, rlOffset: data.rlOffset || 0, title: data.title || "", textFont, wrongPaths: data.wrongPaths || null,
+    holes: data.holes.map(({ hole_id, trace, runs, assumed, noDirection, world }) => ({ hole_id, trace: trace.map(({ x, y, z, md }) => ({ x, y, z, md })), ...(runs ? { runs } : {}), ...(assumed?.length ? { assumed } : {}), ...(data.bent && data.bestRule?.trueWidth && world ? { world } : {}) /* #5807 */, ...(noDirection ? { noDirection } : {}) })),
     plannedHoles: (data.plannedHoles || []).map((h) => ({ name: h.name, trace: h.trace.map(({ x, y, z }) => ({ x, y, z })) })),
     elevationProfile: data.elevationProfile || null, elevationProfileWide: data.elevationProfileWide || null,
     surfaceTraces: data.surfaceTraces || [], contacts, project: { name, epsg, crsSet }, results, marks, rocks, ...(asTable ? { asTable } : {}), // #5790

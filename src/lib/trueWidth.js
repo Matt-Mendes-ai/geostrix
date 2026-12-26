@@ -24,7 +24,7 @@
 // {x = easting, y = northing, z = elevation}, and stereonet.js's trendPlungeToVec uses that identical
 // convention, so the dot product is directly meaningful with no frame conversion.
 import { poleTrendPlunge, trendPlungeToVec } from "./stereonet.js";
-import { desurveyHole, pointOnTrace, stationLeftOut } from "./desurvey.js";
+import { desurveyHole, pointOnTrace, noHoleDirection } from "./desurvey.js";
 import { t } from "./i18n.js";
 
 // The hole's advance per drilled metre ACROSS a specific intercept: the straight step from its top to its bottom (not a tangent at one point),
@@ -68,7 +68,7 @@ export function widthTraces(collars, survey, method) {
     let trace;
     try { trace = desurveyHole(c, stations, method); } catch (_) { continue; } // no trace for it
     if (!trace.length) continue;
-    if (!stations.some((s) => !stationLeftOut(s)) && stationLeftOut({ depth: 0, azimuth: c.azimuth, dip: c.dip })) trace.noDirection = true;
+    if (noHoleDirection(c, stations)) trace.noDirection = true;
     if (!(Number(c.length) > 0)) trace.noLength = true;
     out.set(c.hole_id, trace);
   }
