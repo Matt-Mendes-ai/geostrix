@@ -51,9 +51,11 @@ test("a Cross-section sheet keeps the choice, both ways round", async () => {
   assert.doesNotMatch(boxOf(sheet(off)), /the section/);
 });
 
-test("the section window has the tick, in the Report look, and sends it to the sheet", () => {
+test("one tick, the offset's: in the Report look it sets the boxes' line, and the sheet takes it", () => {
   const win = read("components/SectionWindow.jsx");
-  assert.match(win, /\{report && <label[^\n]*checked=\{labels\.distance !== false\}[^\n]*changeLabels\(\{ distance: e\.target\.checked \}\)[^\n]*tr\("Distance from section"\)/);
+  assert.match(win, /checked=\{inBoxes\(k\) \? labels\.distance !== false : !!labelsShown\[k\]\}[^\n]*inBoxes\(k\) \? \{ distance: e\.target\.checked \}/);
+  assert.match(win, /const inBoxes = \(k\) => report && k === "offsets";/);
+  assert.equal(win.split("data-section-distance").length, 2);
+  for (const on of ["true", "false"]) assert.ok(win.includes(`labelsPatchAll(labels, ${on}), ...(report ? { distance: ${on} } : {})`), `All / None: ${on}`);
   assert.match(win, /sectionSheetData\(data, \{[^}]*noDistance: labels\.distance === false/);
-  for (const l of ["es", "pt", "fr", "ar"]) assert.ok(JSON.parse(read(`locales/${l}.json`))["Distance from section"], l);
 });

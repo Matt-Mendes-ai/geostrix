@@ -218,6 +218,7 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
   useEffect(() => setDxfLeftOut([]), [rawData]);
   const [dxfNo, setDxfNo] = useState(""); // TASKS.csv #5393
   const holeCount = (data?.holes || []).length, labelsShown = labelShow(labels, holeCount); // TASKS.csv #3968
+  const inBoxes = (k) => report && k === "offsets"; // TASKS.csv #5844: in the Report the offset is the result boxes' line
   const changeLabels = (patch) => setLabels((p) => {
     const next = { ...p, ...patch };
     if (data?.id) sendSectionContacts({ id: data.id, labels: next });
@@ -843,11 +844,10 @@ export default function SectionWindow({ tabId = null, initial = null, onPopOut =
             <summary style={{ cursor: "pointer", listStyle: "none", padding: "4px 8px", border: "1px solid #d9dce1", borderRadius: 6, background: "#f4f5f7" }}>{tr("Labels")} ▾</summary>
             <div style={{ position: "absolute", zIndex: 5, top: "100%", right: 0, marginTop: 4, background: "#ffffff", border: "1px solid #d9dce1", borderRadius: 6, padding: "6px 10px", display: "flex", flexDirection: "column", gap: 4, whiteSpace: "nowrap" }}>
               <span style={{ display: "flex", gap: 6, marginBottom: 2 }}>
-                <button type="button" onClick={() => changeLabels(labelsPatchAll(labels, true))} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("All")}</button>
-                <button type="button" onClick={() => changeLabels(labelsPatchAll(labels, false))} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("None")}</button>
+                <button type="button" onClick={() => changeLabels({ ...labelsPatchAll(labels, true), ...(report ? { distance: true } : {}) })} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("All")}</button>
+                <button type="button" onClick={() => changeLabels({ ...labelsPatchAll(labels, false), ...(report ? { distance: false } : {}) })} className="gs-btn gs-btn--sm" style={{ padding: "2px 8px" }}>{tr("None")}</button>
               </span>
-              {LABEL_KINDS.map(([k, name]) => <label key={k} style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" checked={!!labelsShown[k]} onChange={(e) => changeLabels(labelsPatch(labels, holeCount, k, e.target.checked))} />{tr(name)}</label>)}
-              {report && <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}><input type="checkbox" data-section-distance="" checked={labels.distance !== false} onChange={(e) => changeLabels({ distance: e.target.checked })} />{tr("Distance from section")}</label>}{/* TASKS.csv #5844 — the result boxes' line */}
+              {LABEL_KINDS.map(([k, name]) => <label key={k} style={{ display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" data-section-distance={inBoxes(k) ? "" : undefined} checked={inBoxes(k) ? labels.distance !== false : !!labelsShown[k]} onChange={(e) => changeLabels({ ...labelsPatch(labels, holeCount, k, e.target.checked), ...(inBoxes(k) ? { distance: e.target.checked } : {}) })} />{tr(name)}</label>)}
               {data?.numberChoices?.length > 0 && <>{/* #5356 — numbers beside the holes */}
                 <span style={{ marginTop: 6, fontWeight: 600, color: "#55606e" }} title={tr("Highest, lowest kept.")}>{tr("Numbers")}</span>
                 {data.numberChoices.map((c) => {
