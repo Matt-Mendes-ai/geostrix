@@ -150,7 +150,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
   const screen = () => (
     <div data-surface-import="" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 11, color: "var(--color-text)" }}>
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 320px", minWidth: 0, maxWidth: 560 }}>
+        <div style={{ flex: "0 1 auto", minWidth: "min(340px, 100%)", maxWidth: 560 }}>
           {/* TASKS.csv #600 — reprojected into the project CRS on import, like collars */}
           <SourceCrsField
             value={modal.sourceEpsg || ""} onChange={(c) => onChange({ ...modal, sourceEpsg: c === "" ? "" : String(c), sourceEpsgFrom: null })} mineGrid={mineGrid}
@@ -164,11 +164,11 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
           )}
         </div>
         <span style={{ flex: 1 }} />
-        <span className="ge-stat"><BoldValue text={tr("Rows {n}", { n: "\u0001" })} value={(modal.allRows || []).length.toLocaleString()} /></span>
-        {qcRows > 0 && <span className="ge-stat" data-qc-rows=""><BoldValue text={tr("QC rows {n}", { n: "\u0001" })} value={qcRows.toLocaleString()} /></span>}
+        <span className="ge-stat" style={{ fontSize: "var(--font-size-sm)" }}><BoldValue text={tr("Rows {n}", { n: "\u0001" })} value={(modal.allRows || []).length.toLocaleString()} /></span>
+        {qcRows > 0 && <span className="ge-stat" data-qc-rows="" style={{ fontSize: "var(--font-size-sm)" }}><BoldValue text={tr("QC rows {n}", { n: "\u0001" })} value={qcRows.toLocaleString()} /></span>}
       </div>
       <div style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "flex-start" }}>
-        <div style={{ flex: "1 1 270px", maxWidth: 372, display: "flex", flexDirection: "column", gap: 7 }}>
+        <div style={{ flex: "1 1 270px", maxWidth: 345, display: "flex", flexDirection: "column", gap: 7 }}>
           <div style={head}>{tr("Column mapping")}</div>
           {required.map(([key, lbl]) => <Row key={key} label={lbl} needed>{columns(key, tr("— none —"), { style: { borderColor: modal.mapping[key] ? "var(--color-border)" : "var(--color-danger-border-strong)" } })}</Row>)}
           <DegreesLine state={degrees} epsg={modal.sourceEpsg} onDegrees={() => onChange({ ...modal, sourceEpsg: "4326", sourceEpsgFrom: null })} onMetres={() => onChange({ ...modal, degreesAreMetres: true })} />{/* #5593 */}
@@ -206,7 +206,7 @@ export default function SurfaceImportModal({ modal, onChange, onCancel, onCommit
           <SuspectAsk suspects={suspects} value={modal.suspectMode} onChange={(v) => onChange({ ...modal, suspectMode: v })} style={note} />
           <AssayImportMinusOne list={minusOnes} onChange={(sym, v) => onChange({ ...modal, minusOne: { ...modal.minusOne, [sym]: v } })} style={note} />
           <div style={many ? { maxHeight: "46vh", overflowY: "auto", border: "1px solid var(--color-border)", borderRadius: 6, padding: "8px 8px 2px" } : undefined}>
-            <div style={{ columnCount: 2, columnWidth: 270, columnGap: 22 }}>{modal.elements.map(elementRow)}</div>
+            <div style={{ columnCount: 2, columnWidth: modal.elements.some((e) => oxideOfHeader(e.header)) ? 300 : 240, columnGap: 22 }}>{/* two columns at 1024; an oxide's basis box needs the width */}{modal.elements.map(elementRow)}</div>
             {modal.elements.length === 0 && <div style={{ ...note, color: "var(--color-text-muted)", paddingBottom: 6 }}>{tr("No element columns recognized — add one manually below.")}</div>}
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

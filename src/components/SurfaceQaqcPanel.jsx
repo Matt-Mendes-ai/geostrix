@@ -100,7 +100,7 @@ export default function SurfaceQaqcPanel({ onClose }) {
   const unitL = gradeUnitLabel(symbol, unit), certs = qc.certificates || [];
   const CHECKS = [["standards", tr("Standards"), counts.standard], ["blanks", tr("Blanks"), counts.blank], ["duplicates", tr("Duplicates"), counts.duplicate], ["batches", tr("Batches")], ["limits", tr("Detection limits")]];
   const TYPE = { field: tr("field"), lab: tr("lab"), check: tr("check assay") }, typeOf = (k) => TYPE[k] || tr("type not stated");
-  const chip = (name, value, colour, title) => <span key={name} className="ge-stat" title={title} style={colour ? { color: colour } : undefined}>{name} <b><bdi dir="ltr">{value}</bdi></b></span>;
+  const chip = (name, value, colour, title) => <span key={name} className="ge-stat" title={title} style={{ color: colour || "var(--color-text)" }}>{name} <b><bdi dir="ltr">{value}</bdi></b></span>;
   const RED = "var(--color-danger-fg)", AMBER = "var(--color-warn-text)";
   const chips = (list) => <div data-qc-chips="" style={{ display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap", fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>{list}</div>;
   const row = (list) => <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>{list}</div>;

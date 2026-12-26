@@ -51,7 +51,7 @@ test("Geochem soil grid: one form (#5779), Grid to raster is the primary, the la
   assert.match(grid, /<CardHead title=\{tr\("Grid to raster"\)\} page="grid-element" onClose=\{\(\) => setOpen\(false\)\}/);
   assert.doesNotMatch(grid, /StepPane/);
   assert.match(grid, /gs-btn--primary" data-grid-run="" data-mcp="sample-grid-run" onClick=\{run\} disabled=\{!!busy\}/);
-  assert.match(grid, /\{done && <Figures key=\{done\.key\} data-grid-result=""/);
+  assert.match(grid, /\{done && <div key=\{done\.key\} data-grid-result=""><Figures /);
   assert.deepEqual(missing(grid, ["setDone", 'tr("Element")', 'tr("Medium")', 'tr("Gridding method")', 'tr("Cell (m)")', 'tr("Tension")', 'tr("Power")', 'tr("Blank beyond (m)")', "Interpolate log10 of the values", "Cells with a value", "Cells in the grid", 'tr("Cell size")']), []);
 });
 

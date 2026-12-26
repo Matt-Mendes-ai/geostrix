@@ -136,7 +136,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
   );
   const chip = (key, name, value) => <span key={key} className="ge-stat">{name} <b><bdi dir="ltr">{value}</bdi></b></span>;
   const tick = (checked, onChange, name, title) => <label title={title} style={{ ...ctl, display: "flex", alignItems: "center", gap: 5, height: 30 }}><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{name}</label>;
-  const file = (key, name, onClick) => <button key={key} type="button" className="gs-btn" onClick={onClick} disabled={!rows.length}><Download size={14} />{name}</button>;
+  const file = (key, name, onClick) => <button key={key} type="button" className="gs-btn" style={{ flexShrink: 0, whiteSpace: "nowrap" }} onClick={onClick} disabled={!rows.length}><Download size={14} />{name}</button>;
   const screen = () => (
     <div data-survey-planner="" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 11 }}>
       {row("area", tr("Area"), <>
@@ -145,7 +145,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
           <option value="">{mode === "soil" ? tr("— choose —") : tr("Whole terrain")}</option>
           {areas.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select></Field>
-        {["x0", "y0", "x1", "y1"].map((k) => <Field key={k} label={{ x0: tr("West (E)"), y0: tr("South (N)"), x1: tr("East (E)"), y1: tr("North (N)") }[k]}><NumberInput allowEmpty value={rect[k] === "" ? null : rect[k]} onChange={(v) => { setRect((r) => ({ ...r, [k]: v == null ? "" : String(v) })); setAreaId("rect"); }} style={{ ...sel, width: 82 }} wrapStyle={{ display: "flex" }} /></Field>)}
+        {["x0", "y0", "x1", "y1"].map((k) => <Field key={k} label={{ x0: tr("West (E)"), y0: tr("South (N)"), x1: tr("East (E)"), y1: tr("North (N)") }[k]}><NumberInput allowEmpty value={rect[k] === "" ? null : rect[k]} onChange={(v) => { setRect((r) => ({ ...r, [k]: v == null ? "" : String(v) })); setAreaId("rect"); }} style={{ ...sel, width: 76 }} wrapStyle={{ display: "flex" }} /></Field>)}
         {areaCover != null && areaCover < 0.25 && <div style={{ ...warn, flexBasis: "100%" }}>{tr("Only {pct} % of this area lies within 250 m of a sample: it spans the ground between separate grids. Pick one grid's area, or type the corners.", { pct: Math.round(areaCover * 100) })}</div>}{/* #1795 */}
       </>, true)}
       {mode === "soil" ? row("grid", tr("Grid"), <>
@@ -172,16 +172,16 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
         {qc.map((q, i) => (
           <span key={i} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "var(--font-size-sm)" }}>
             <input type="checkbox" checked={q.on} onChange={(e) => setQc((l) => l.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} aria-label={tr("Use this insert")} />
-            <input value={q.label} onChange={(e) => setQc((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} style={{ ...sel, width: 104 }} aria-label={tr("Insert name")} />
+            <input value={q.label} onChange={(e) => setQc((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} style={{ ...sel, width: `${Math.min(18, Math.max(6, q.label.length)) + 2.5}ch` }} aria-label={tr("Insert name")} />
             {tr("every")}<NumberInput min={2} step={1} value={q.every} onChange={(v) => setQc((l) => l.map((x, j) => (j === i ? { ...x, every: v } : x)))} style={{ ...sel, width: 46 }} aria-label={tr("Every N samples")} />
             <button data-btn-own="" type="button" style={linkBtn} onClick={() => setQc((l) => l.filter((_, j) => j !== i))} aria-label={tr("Remove this insert")}>×</button>
           </span>
         ))}
-        <select value="" onChange={(e) => { if (e.target.value) setQc((l) => [...l, { kind: e.target.value, every: 25, label: e.target.value === "duplicate" ? "duplicate" : e.target.value, on: true }]); }} style={{ ...sel, width: 150 }} aria-label={tr("Add an insert")}>
+        <select value="" onChange={(e) => { if (e.target.value) setQc((l) => [...l, { kind: e.target.value, every: 25, label: e.target.value === "duplicate" ? "duplicate" : e.target.value, on: true }]); }} style={{ ...sel, width: 138 }} aria-label={tr("Add an insert")}>
           <option value="">{tr("+ add an insert")}</option><option value="standard">{tr("standard")}</option><option value="blank">{tr("blank")}</option><option value="duplicate">{tr("duplicate (same site)")}</option>
         </select>
       </>)}
-      <div data-planner-plan="" style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 11, display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center" }}>
+      <div data-planner-plan="" style={{ borderTop: "1px solid var(--color-border-subtle)", paddingTop: 11, display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", fontSize: "var(--font-size-sm)" }}>
         {plan && [
           chip("sites", tr("Sites"), plan.sites.length.toLocaleString()), chip("numbers", tr("Sample numbers"), rows.length.toLocaleString()), chip("qc", tr("QC inserts"), nQc.toLocaleString()),
           plan.lineKm != null && chip("km", tr("Line-km"), plan.lineKm.toFixed(1)), chip("days", tr("Field days"), Math.ceil(plan.sites.length / num.perDay).toLocaleString()),
@@ -204,7 +204,7 @@ export default function SurveyPlannerPanel({ onClose, initialMode = null }) { //
     </div>
   );
   const files = (<>
-    <span style={{ ...note, alignSelf: "center" }} title={tr("GPX and KML are WGS 84, for a handheld GPS or phone.")}>{tr("GPX, KML: WGS 84")}</span>
+    <span style={{ ...note, alignSelf: "center", flexShrink: 0, whiteSpace: "nowrap" }} title={tr("GPX and KML are WGS 84, for a handheld GPS or phone.")}>{tr("GPX, KML: WGS 84")}</span>
     {file("gpx", "GPX", () => save("gpx", (ll, _e, t) => planGpx(rows, plan.sites, ll, t), "GPX"))}
     {file("kml", "KML", () => save("kml", (ll, _e, t) => planKml(rows, plan.sites, ll, t), "KML"))}
     {file("csv", "CSV", () => save("csv", (ll, e, _t, b) => toExportCsv(planCsvRows(rows, plan.sites, ll).map((r) => ({ ...r, crs: e ? `EPSG:${e}` : "local grid, no CRS" /* #1064 — x / y; #5512 */, ...(mode === "soil" ? { line_bearing_grid: grid.azimuth, line_bearing_true: b?.true ?? "", line_bearing_magnetic: b?.magnetic ?? "", declination_date: b?.date ?? "" } : {}) }))), "CSV"))}

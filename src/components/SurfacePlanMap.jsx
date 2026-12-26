@@ -170,7 +170,7 @@ export default function SurfacePlanMap({ onClose }) {
           {extent ? <canvas ref={canvasRef} role="img" aria-label={title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} /> : <div dir="auto" style={{ ...small, padding: 12 }}>{tr("No surface samples with coordinates.")}</div>}
         </div>
         <div data-plan-key="" style={{ flex: "0 0 222px", minWidth: 0, overflowY: "auto", fontSize: "var(--font-size-sm)", color: "var(--color-text)" }}>
-          <div style={{ marginBottom: 8 }}><span className="ge-stat">{tr("Samples")} <b>{shown.length.toLocaleString()}</b></span></div>
+          <div style={{ margin: "4px 0 10px" }}><span className="ge-stat">{tr("Samples")} <b>{shown.length.toLocaleString()}</b></span></div>
           {outside > 0 && <div style={{ ...small, marginBottom: 8 }}>{tr("{n} of {m} sample(s) in the frame", { n: shown.length.toLocaleString(), m: ofMedium.length.toLocaleString() }) + (frame === "model" ? " " + tr("{k} more are outside it: set Frame to All the samples.", { k: outside.toLocaleString() }) : "") /* #3753 */}</div>}
           {keyRows.length > 0 && <div style={small}>{symbol} ({gradeUnitLabel(symbol, unit)})</div>}
           {keyRows.map(([l, c, n], i) => <div key={i} style={{ display: "flex", alignItems: "center", gap: 7, padding: "2px 0" }}><i style={{ flex: "none", width: 11, height: 11, borderRadius: 6, border: "1px solid rgba(0,0,0,0.45)", background: c }} /><span style={{ flex: 1, minWidth: 0 }}>{l}</span><b>{n.toLocaleString()}</b></div>)}

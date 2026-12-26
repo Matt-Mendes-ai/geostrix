@@ -84,9 +84,9 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
       pts: (res.splinePoints ?? 0).toLocaleString(), b: Math.round(res.blockM ?? res.cellM), d: res.damping == null ? tr("none") : String(res.damping), cv: Math.round(res.cvBlockM ?? 5 * (res.blockM ?? res.cellM)), r: Number.isFinite(res.cvScore) ? res.cvScore.toFixed(2) : "–" })]);
     setDone({ key: Date.now(), rows: [ // TASKS.csv #4070 part 4 — the Result step, in numbers (the panel stays open on it)
       { label: tr("Samples"), value: res.points.toLocaleString() },
+      { label: tr("Cell size"), value: acrossLabel(tr("{cell} m", { cell: res.cellM })) },
       { label: tr("Cells with a value"), value: res.valid.toLocaleString() },
       { label: tr("Cells in the grid"), value: (grid.nx * grid.ny).toLocaleString() },
-      { label: tr("Cell size"), value: acrossLabel(tr("{cell} m", { cell: res.cellM })) },
     ] });
   };
   // TASKS.csv #5779 (group 6, approved as drawn) — one form in the Surface samples card: element, medium, method and cell in view, the rest under Fine-tune; the last run's numbers stay under the button
@@ -116,7 +116,7 @@ export default function SampleGridPanel({ setNotices: setNoticesOf }) {
         </div>
       </AdvancedFold>
       <button type="button" className="gs-btn gs-btn--primary" data-grid-run="" data-mcp="sample-grid-run" onClick={run} disabled={!!busy}><span role={busy ? "status" : undefined}>{busy || tr("Grid to raster")}</span></button>
-      {done && <Figures key={done.key} data-grid-result="" tiles={done.rows.map((r) => [r.label, r.value])} />}
+      {done && <div key={done.key} data-grid-result=""><Figures tiles={done.rows.map((r) => [r.label, r.value])} /></div>}
     </div>
   );
 }
