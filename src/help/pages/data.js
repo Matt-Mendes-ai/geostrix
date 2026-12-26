@@ -160,13 +160,13 @@ export default [
     picture: { drop: ["points"], alt: "Sample points on a map." },
     cautions: ["A wrong CRS puts the samples elsewhere."],
     instead: [{ text: "Drillhole assays", to: "Import assays", page: "import-assays" }],
-    keys: ["CRS", "Sample medium"],
+    keys: ["CRS", "Medium"],
     summary: "Brings in samples taken at a point on the ground (soil, rock chip, stream sediment, talus fines) with their coordinates and elements; no drillhole is needed.",
     more: "Level surveys, the Survey planner's checks, the thresholds and the grid of an element all start from these samples. A QC type column marks standards, blanks and duplicates; Add columns from another file joins more columns by sample ID.",
     notFor: [],
     fields: [
       { name: "CRS", gist: "x, y", what: "The coordinate system of the x and y columns.", more: "How to choose: Take it from the lab file or the field GPS; UTM zone and datum matter." },
-      { name: "Sample medium", gist: "soil, rock, stream", what: "What was sampled, so each medium is treated and mapped on its own.", more: "How to choose: One medium per file, or a column that names it." },
+      { name: "Medium", gist: "soil, rock, stream", what: "What was sampled, so each medium is treated and mapped on its own.", more: "How to choose: A column that names it, or one medium where it is blank." },
       { name: "Elements", what: "Each recognized column with its element and unit, as for assays.", more: "How to choose: Check every unit against the certificate." },
       { name: "QC type column", what: "Marks which rows are standards, blanks or duplicates.", more: "How to choose: Map it when the file has one." },
     ],
@@ -175,7 +175,7 @@ export default [
       sample: "any",
       steps: [
         "Press Geochem > Import > Surface samples and pick the file.",
-        "Check Easting (X), Northing (Y), Sample medium and QC type, and the CRS.",
+        "Check Easting (X), Northing (Y), Medium and QC type, and the CRS.",
         "Under Elements, tick what you need, read each unit, then press Import.",
       ],
     },
@@ -202,7 +202,7 @@ export default [
       sample: "Macpass",
       steps: [
         "Open the Macpass sample, switch to All tools and press Geochem > Calculate > Calc. element.",
-        "Type 100*Zn/(Zn+Pb) as the formula, or pick one from Preset…, then press Next.",
+        "Type 100*Zn/(Zn+Pb) as the formula, or pick one from Preset…",
         "Type a name, pick a unit, then press Add.",
       ],
     },

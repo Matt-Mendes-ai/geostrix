@@ -71,7 +71,7 @@ export const ACTIONS = {
     const { ok, ids: _ids, ...rest } = r;
     return { ok: true, tracked: false, data: { ...rest, id: ids[0] || null }, say: rasterSay(r.name), revert: rasterRevert(ids) };
   },
-  // TASKS.csv #4093 (batch 5, piece C) — a value per drillhole (Maps plan, 'Grid a per-hole value') or a surface-sample element (Geochem, 'Grid an element to a raster') as a raster, by the pane's own Grid to raster,
+  // TASKS.csv #4093 (batch 5, piece C) — a value per drillhole (Maps plan, 'Grid a per-hole value') or a surface-sample element (Geochem, 'Grid to raster') as a raster, by the pane's own Grid to raster,
   // driven as a person would (components/useMcpValueGrid.js); no network. The toast's Undo takes out exactly the raster added.
   async grid_hole_values(a, s) {
     const surface = a.source === "surface";

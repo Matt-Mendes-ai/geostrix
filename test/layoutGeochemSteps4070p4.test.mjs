@@ -73,7 +73,7 @@ test("a pane with no header of its own has a ? at the end of its step bar, and t
   const names = (p) => (p.fields || []).map((f) => f.name);
   for (const k of ["Viewport: View, Scale, Refresh", "Legend: Source, Size, Rows", "Drill plan: Frame, Holes, Colour", "Table: Rows, Columns, Text"]) assert.ok(names(layoutPage).includes(k), k);
   for (const k of ["Formula", "Name"]) assert.ok(names(calcPage).some((n) => n.startsWith(k)), k);
-  for (const k of ["What", "How"]) assert.ok(names(gridPage).some((n) => n.startsWith(k)), k);
+  for (const k of ["Element", "Method"]) assert.ok(names(gridPage).some((n) => n.startsWith(k)), k);
   assert.equal((layout.match(/helpPage="layout"/g) || []).length, 5, "the Layout inline panes");
   const card = read("../src/components/GeochemSideCard.jsx"); // #5779: the two forms are cards, with the same page behind their "?"
   assert.match(card, /<DialogHelpCard lines=\{lines \|\| \[\]\} page=\{page\} \/>/);
