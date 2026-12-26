@@ -7,13 +7,14 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSync } from "esbuild";
 import { implicitResult, structuralResult, unitCount } from "../src/lib/paneSteps.js";
+import { gradeHistogram, logTicks } from "../src/lib/gradeHistogram.js";
 import { polePath, typePicks } from "../src/lib/structurePicks.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(here, "..", "node_modules", ".cache");
 mkdirSync(cache, { recursive: true });
 const dir = mkTemp(path.join(cache, "gs-col5779-")), out = path.join(dir, "parts.mjs");
 process.on("exit", () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } });
-writeFileSync(out, buildSync({ stdin: { contents: 'export { default as StepPane } from "./src/components/StepPane.jsx"; export * from "./src/components/toolParts.jsx"; export * from "./src/modules/viewer/panes/paneParts.jsx"; export { default as TraceFitColumn } from "./src/modules/viewer/panes/TraceFitColumn.jsx"; export { default as VeinPane } from "./src/modules/viewer/panes/VeinPane.jsx"; export { default as PicksNet } from "./src/modules/viewer/panes/PicksNet.jsx";', resolveDir: path.join(here, ".."), loader: "jsx" },
+writeFileSync(out, buildSync({ stdin: { contents: 'export { default as StepPane } from "./src/components/StepPane.jsx"; export * from "./src/components/toolParts.jsx"; export * from "./src/modules/viewer/panes/paneParts.jsx"; export { default as TraceFitColumn } from "./src/modules/viewer/panes/TraceFitColumn.jsx"; export { default as GradeHistogram } from "./src/modules/viewer/panes/GradeHistogram.jsx"; export { default as UnsampledColumn } from "./src/modules/viewer/panes/UnsampledColumn.jsx"; export { default as VeinPane } from "./src/modules/viewer/panes/VeinPane.jsx"; export { default as PicksNet } from "./src/modules/viewer/panes/PicksNet.jsx";', resolveDir: path.join(here, ".."), loader: "jsx" },
   bundle: true, write: false, format: "esm", platform: "node", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime", "lucide-react"] }).outputFiles[0].text);
 const React = (await import("react")).default, { renderToStaticMarkup } = await import("react-dom/server");
 const P = await import(pathToFileURL(out).href), h = React.createElement, html = (...a) => renderToStaticMarkup(h(...a));
@@ -114,4 +115,37 @@ test("Veins: a line's fit in the column: chips, Heights only with its own altitu
   assert.match(line({ fit: { ...fit, plane: { ...fit.plane, problems: ["straight"] } } }), /Near-straight.*Use the map or default dip/);
   assert.match(line({ fit: { ...fit, usedMapDip: true, mapSource: "default" }, sel: { order: 1, mapDip: true } }), /not measured.*Use the fitted dip/);
   assert.match(line({ sel: { order: 2 } }), /Too few points for an order 2 surface/);
+});
+
+test("the samples' histogram: log bins of the values above 0, below detection counted apart, ticks at powers of ten", () => {
+  const rows = [0.01, 0.1, 0.1, 1, 10, 100].map((v) => ({ values: { Au: v } })).concat([{ values: { Au: 0.005 }, qualifiers: { Au: "<" } }, { values: { Au: 0.005 }, bdl: ["Au"] }, { values: { Au: 0 } }, { values: { Au: null } }, { values: { Cu: 5 } }]);
+  const hist = gradeHistogram(rows, "Au", 4);
+  assert.deepEqual([hist.lo, hist.hi, hist.below, hist.n], [-2, 2, 2, 6]);
+  assert.deepEqual(hist.bins, [1, 2, 1, 2]); // 100, the largest, falls in the last bin
+  assert.deepEqual(logTicks(hist.lo, hist.hi), [0.01, 0.1, 1, 10, 100]);
+  assert.deepEqual(logTicks(0.31, 0.6), [2, 4], "a narrow range: its two ends");
+  assert.equal(gradeHistogram([{ values: { Au: 0 } }], "Au"), null);
+  const one = gradeHistogram([{ values: { Au: 2 } }], "Au"); assert.ok(one.hi > one.lo && one.bins.reduce((a, b) => a + b) === 1);
+});
+
+test("Grade shell: the histogram is gold from the cut-off up, with its line, and follows the value being typed", () => {
+  const hist = gradeHistogram([0.01, 0.1, 1, 10].map((v) => ({ values: { Au: v } })), "Au", 4), at = (typed) => html(P.GradeHistogram, { hist, cutoff: 0.5, draft: { subscribe: () => () => {}, get: () => typed } });
+  assert.equal(at(null).match(/#e0a339/g).length, 1 + 1); assert.equal(at(0.05).match(/#e0a339/g).length, 3);
+  assert.match(at(null), /stroke="#8a5a14"/); assert.doesNotMatch(at(null), /stroke-dasharray/, "no hollow bar with nothing below detection");
+});
+
+test("after a run the choices fold to one line and stay mounted; with no result they are open and the line is not shown", () => {
+  const before = pane({ fold: "CHOICES LINE", result: { key: null, body: null } }), after = pane({ fold: "CHOICES LINE", result: { key: "r", title: "Shell", body: "FIGURES" } });
+  assert.match(before, /<details data-choices-fold="" open="">/); assert.match(before, /<summary style="display:none/);
+  assert.match(after, /<details data-choices-fold="">/); assert.doesNotMatch(after, /<summary style="display:none/);
+  assert.ok(after.includes("Build it") && after.indexOf("CHOICES LINE") < after.indexOf("FIGURES"));
+});
+
+test("Grade shell: unsampled metres in the column: value beside the choice, the log and its factor only when a log is chosen", () => {
+  const u = { info: { holes: 3, sampledM: 90, drilledM: 100, share: 0.9 }, set() {}, symbol: "Au", unit: "ppm", logChoices: [{ key: "l", label: "U log", unit: "ppm" }], unassayed: ["A"] };
+  const barren = html(P.UnsampledColumn, { u: { ...u, mode: "barren", value: "0.005", byDefault: true, lowest: 0.01 } });
+  assert.match(barren, /½ lowest/); assert.match(barren, /90 \/ 100 m/); assert.match(barren, /never assayed/); assert.doesNotMatch(barren, /pick a log/);
+  const log = html(P.UnsampledColumn, { u: { ...u, mode: "log", value: "", logKey: "l", logSource: { label: "U log" } } });
+  assert.match(log, /pick a log/); assert.match(log, /reading ×/); assert.doesNotMatch(log, /never assayed/);
+  assert.equal(html(P.UnsampledColumn, { u: { ...u, info: { holes: 0 } } }), "");
 });

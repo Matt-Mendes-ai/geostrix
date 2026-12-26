@@ -8,6 +8,7 @@ import NumberInput from "../../components/NumberInput.jsx"; // TASKS.csv #3926
 import { useStore } from "../../lib/store.jsx"; // TASKS.csv #3953
 import { metresBlock } from "../../lib/metresBlock.js"; // TASKS.csv #5340
 import { MetresNote } from "../../components/MetresOnly.jsx";
+import MoreFold from "../../components/MoreFold.jsx"; // TASKS.csv #5779 — a fold under the shell's figures
 
 export default function DomainUpdateSection({ ctx, symbol, cutoff, iso, isAssay, style, fieldStyle, selectStyle, buttonStyle }) {
   const imported = (ctx.implicitSurfaces || []).filter((s) => s.type === "imported");
@@ -52,8 +53,7 @@ export default function DomainUpdateSection({ ctx, symbol, cutoff, iso, isAssay,
     finally { setBusy(false); job?.end(); }
   };
   return (
-    <div style={style}>
-      <div style={{ fontWeight: 600, marginBottom: 4 }}>{tr("Update an imported domain with new drilling")}</div>
+    <MoreFold summary={tr("Update an imported domain with new drilling")} data-domain-update="" style={style}>
       <div style={{ fontSize: "var(--font-size-xs)", color: "var(--color-text-muted)", lineHeight: 1.4, marginBottom: 6 }}>{tr("Changes the domain only near holes drilled since that disagree with it. The result gives which holes agree, the grade just outside it and below cut-off inside it, and the volume added and removed. Element, cut-off and probability are this pane's.")}</div>
       <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
         <label style={{ ...fieldStyle, flex: 2 }}>{tr("Domain")}
@@ -95,6 +95,6 @@ export default function DomainUpdateSection({ ctx, symbol, cutoff, iso, isAssay,
       {budgetNote && <div role="note" style={{ fontSize: "var(--font-size-xs)", color: "var(--color-warn-text)", lineHeight: 1.4, marginBottom: 6 }}>{tr("The block budget ({budget}) makes {cell} m cells over this domain, not the {asked} m asked: raise the budget above for a finer update.", { budget: budgetNote.budget.toLocaleString(), cell: budgetNote.cell, asked: budgetNote.asked })}</div>}
       {metresBlock() && <MetresNote />}
       <button type="button" onClick={run} disabled={!can || !!metresBlock()} className="gs-btn gs-btn--block" style={{ opacity: can && !metresBlock() ? 1 : 0.5 }}>{busy ? tr("Running…") : tr("Update the domain")}</button>
-    </div>
+    </MoreFold>
   );
 }

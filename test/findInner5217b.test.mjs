@@ -92,6 +92,13 @@ test("a dialog's focus trap that lands late does not take the focus from the con
 });
 
 // Main's review of B2: a radio is a SETTING (stack method, contact rule, shell shape; the Survey planner's mode is saved too), so Find must never press one
+test("#5779: a named group of choices (Shape, Cut-off) is reached at the choice in use, and the folded choices open for it", async () => {
+  const used = { focused: 0, clicked: 0, focus() { this.focused++; }, click() { this.clicked++; } }, fold = { open: false, parentElement: null };
+  const group = { tagName: "DIV", textContent: "Shape Tight Smooth", parentElement: { closest: () => (fold.open ? null : fold) }, closest: () => null, getAttribute: (a) => (a === "role" ? "group" : a === "aria-label" ? "Shape" : null), scrollIntoView() {}, querySelector: () => used };
+  assert.equal(await focusInner("Shape", { querySelectorAll: () => [group] }), group);
+  assert.deepEqual([used.focused > 0, used.clicked, fold.open], [true, 0, true]);
+});
+
 test("no control Find reaches that is a radio gets pressed: the stack and shell settings stay as they were", async () => {
   // the radio options, read from the panes' own StepChoices
   const radios = new Set();
@@ -100,7 +107,7 @@ test("no control Find reaches that is a radio gets pressed: the stack and shell 
     for (const [, options] of src.matchAll(/<StepChoices[\s\S]*?options=\{\[([\s\S]*?)\]\}/g)) for (const m of options.matchAll(/label: tr\("([^"]+)"\)/g)) radios.add(m[1]);
   }
   const rows = INNER_COMMANDS.filter(([, , label]) => radios.has(label));
-  assert.deepEqual(rows.map((r) => r[2]).sort(), ["Along a trend", "Conformable", "Erode", "Flat-lying", "Folded or steep", "Soil grid", "Stream sites"]);
+  assert.deepEqual(rows.map((r) => r[2]).sort(), ["Conformable", "Erode", "Flat-lying", "Folded or steep", "Soil grid", "Stream sites"]);
   const settings = { method: "gempy", relation: "erode", shape: "tight", plannerMode: "soil" };
   const before = { ...settings };
   for (const [, , label] of rows) {

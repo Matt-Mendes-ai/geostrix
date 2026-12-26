@@ -24,14 +24,15 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // message: what the last action said (an import's note, an error), shown under the step bar inside the step rather than above the bar, so a long one does not push
 // the steps down (TASKS.csv #4070, side 2; StepDialog's hint / error slot for panes): a node, a string (a note), or { text, level: "error" | "warn" | "info" }
 // helpPage: a Help page id, for a pane with no header of its own (the inline panes of the Layout and Geochem sidebars): a "?" at the end of the step bar opens it
-// TASKS.csv #5290 — onStep(key): told the step on screen (the Grade shell's cut-off preview runs only while its step is open)
 // TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
-// TASKS.csv #5779 — column: everything in one column, with no step bar: the choices, Fine-tune, the action, then the result under it (result.title: its heading)
+// TASKS.csv #5779 — column: everything in one column, with no step bar: the choices, Fine-tune, the action, then the result under it (result.title: its heading);
+// fold: the choices in one line; with it, a result folds everything above it to that line
 export default function StepPane(props) { return props.column ? <ColumnPane {...props} /> : <Steps {...props} />; }
 
-function ColumnPane({ id, label, steps, action, result, fineTune, top, needsMetres = false }) {
+function ColumnPane({ id, label, steps, action, result, fineTune, top, fold = null, needsMetres = false }) {
   const blocked = needsMetres ? metresBlock() : null, box = useRef(null), ready = result?.key != null && !!result.body;
-  const show = (key) => box.current?.querySelector(`[data-step-body="${key}"]`)?.scrollIntoView({ block: "nearest" });
+  const [open, setOpen] = useState(!ready);
+  const show = (key) => { setOpen(key !== "result"); setTimeout(() => box.current?.querySelector(`[data-step-body="${key}"]`)?.scrollIntoView({ block: "nearest" })); }; // once the fold has opened or closed
   const seen = useRef(result?.key ?? null);
   useEffect(() => { const k = result?.key ?? null; if (k != null && k !== seen.current) show("result"); seen.current = k; }, [result?.key]); // a new result is brought into view
   useEffect(() => {
@@ -41,13 +42,20 @@ function ColumnPane({ id, label, steps, action, result, fineTune, top, needsMetr
     window.addEventListener(STEP_EVENT, on);
     return () => window.removeEventListener(STEP_EVENT, on);
   }, [id]);
-  return (
-    <div ref={box} className="gs-steps" data-step-pane={id} data-step={ready ? "result" : steps[0].key} data-column="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {top}
+  const choices = <>
       {steps.map((s) => <div key={s.key} data-step-body={s.key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>{s.body}</div>)}
       {fineTune}
       {blocked && <MetresLine>{blocked}</MetresLine>}
       {action && <PrimaryAction action={action} blocked={blocked} />}
+  </>;
+  return (
+    <div ref={box} className="gs-steps" data-step-pane={id} data-step={ready ? "result" : steps[0].key} data-column="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {top}
+      {/* one tree with and without a result: the parts inside stay mounted when it folds (the automatic cap is set by one of them) */}
+      {fold ? <details data-choices-fold="" open={open || !ready} onToggle={(e) => { if (e.target === e.currentTarget && ready) setOpen(e.currentTarget.open); }}>
+        <summary style={{ display: ready ? undefined : "none", cursor: "pointer", fontSize: "var(--font-size-sm)", marginBottom: open ? 8 : 0 }}>{fold}</summary>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>{choices}</div>
+      </details> : choices}
       {ready && <div data-step-body="result" role="region" aria-label={`${label}: ${tr("Result")}`} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 9, display: "flex", flexDirection: "column", gap: 8 }}>
         {result.title && <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}><bdi>{result.title}</bdi></div>}{result.body}</div>}
     </div>
@@ -60,7 +68,7 @@ const PrimaryAction = ({ action, blocked, style }) => (
   </button>
 );
 
-function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
+function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
   const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body, icon: result.icon }] : steps;
@@ -85,7 +93,6 @@ function Steps({ id, label, steps, action, result, fineTune, top, start = 0, mes
     return () => window.removeEventListener(STEP_EVENT, on);
   }, [id, keys]);
   const step = all[Math.min(at, last)];
-  useEffect(() => { if (onStep) onStep(step.key); }, [step.key]); // #5290: an observer, not an action (#4107's scan is for actions a use must wire): most panes leave it out
   const onResult = result && at === last;
   const resultReady = !!(result && result.key != null);
   const actionAt = action ? (action.step ?? steps.length - 1) : -1;

@@ -18,6 +18,7 @@ import { usePaneIntent } from "../../lib/guide/usePaneIntent.js"; import { setti
 import { stackFaultRoom } from "../../lib/stackFaultLimit.js"; import { notice } from "../../lib/notices.js"; // TASKS.csv #5281
 import { pBtn } from "../../lib/sidebarStyles.js";
 import { preferredElement } from "../../lib/preferredElement.js"; // TASKS.csv #2552
+import { gradeHistogram } from "../../lib/gradeHistogram.js"; // TASKS.csv #5779
 import { mostlyBelowDetection } from "../../lib/floorShare.js"; // TASKS.csv #4208 / #4215 — elements that are mostly below detection
 import { useLeadCommodity } from "../../lib/useLeadCommodity.js"; // TASKS.csv #2552
 import { positionFromTraces } from "../../lib/sheetCorrelation.js"; // TASKS.csv #2625
@@ -433,7 +434,7 @@ export default function ModellingPanes(props) {
     const base = ns ? sourceAssays(ns, { layers, customLayers: customLayersAll }).assays : null;
     const src = ns ? (modelArea === "checked" ? restrictRowsToHoles(base, visibleHoles) : base) : rows;
     const vals = src.map((a) => a.values?.[ns ? ns.symbol : numericSymbol]).filter((x) => Number.isFinite(x) && x > 0).sort((x, y) => x - y);
-    return { counts: elementCounts(rows, shellSymbols, shellLead), vals, quick: quickCutoffs(vals) }; // shellLead: #4232 (1)
+    return { counts: elementCounts(rows, shellSymbols, shellLead), vals, quick: quickCutoffs(vals), hist: gradeHistogram(src, ns ? ns.symbol : numericSymbol) /* #5779 */ }; // shellLead: #4232 (1)
   }, [toolPane, shellAreaAssays, shellSymbols, shellLead, numericSymbol, numericIncludeQAQC, layers, customLayersAll, storeProject?.logValidRange, modelArea, visibleHoles]);
   const [altSource, setAltSource] = useState({ layer: "alt", field: "", min: "" });
   const altCustomLayers = useMemo(() => customLayersAll.filter((c) => (c.rows || []).some((r) => r.value != null && r.value !== "" && !Number.isFinite(Number(r.value)))), [customLayersAll]);

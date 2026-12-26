@@ -17,7 +17,7 @@ test("the texts say what the tools do now", () => {
   assert.match(g, /Kriged with the \{model\} variogram/); // #2429: 'the fitted ... fitted to' said it twice
   assert.ok(!/Kriged with a \{model\}/.test(g));
   const m = modellingPanesSource();
-  assert.match(m, /[Ii]nterpolation onto a grid \(by the method chosen below\)/); // #3939: it now opens the sentence behind More
+  assert.match(readFileSync(new URL("../src/help/pages/modelling.js", import.meta.url), "utf8"), /The composites are interpolated onto a grid and the shell is the surface at the cut-off\./); // #5779: in Help, no longer in the pane
   assert.match(m, /Set a search radius: without one the run can take minutes\./); // #4226: trimmed, and again by #5540; the run still says it is slow, not that the window hangs
   assert.ok(!/window will be unresponsive/.test(m) && !/window will be unresponsive/.test(src("../src/help/pages/modelling.js")));
   const r = src("../src/modules/viewer/modellingRuns.js");

@@ -59,7 +59,7 @@ test("#3716 (4) a cut-off typed for one element is dropped when the element chan
 
 test("#3716 (8) Undrilled zones' open-mesh note names the Grade shell's Close shell artificially box", () => {
   const u = read("../src/components/UndrilledZonesPane.jsx");
-  assert.match(u, /tick \\"Close shell artificially at the search-radius boundary\\" in the Grade shell pane and run it again/);
+  assert.match(u, /tick \\"Close at the search radius\\" in the Grade shell pane and run it again/);
   const m = u.match(/const OPEN_ROUTE = "(.*)";/)[1].replace(/\\"/g, '"');
   hasKey(m);
 });

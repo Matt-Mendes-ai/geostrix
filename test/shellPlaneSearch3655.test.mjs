@@ -79,5 +79,5 @@ test("the wiring: each drilled area's plane in the estimate and the worker's rea
   assert.match(p, /const reached = post\.reach \? reachCutField\(base, grid, iso, post\.reach\)/ /* base: the grid's values, or #3673 phase 2's blend with an old domain */);
   assert.match(p, /capFieldAtColumns\(reached\.values,/);
   const m = modellingPanesSource();
-  assert.match(m, /tr\("Search along the composites' plane"\)/);
+  assert.match(m, /tr\("Search along the grade's plane"\)/);
 });

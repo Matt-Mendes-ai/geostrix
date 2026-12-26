@@ -38,7 +38,11 @@ test("#5287 Model settings counts every choice its fold holds", () => {
   assert.ok(!s.includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="settings">'));
 });
 
+test("#5779 Grade shell counts every choice its fold holds, but the budget of this computer and the cap the data proposed", () => {
+  const s = pane("GradeShellPane"), c = s.slice(s.indexOf("const changed = changedOf("), s.indexOf("return (", s.indexOf("const changed = changedOf(")));
+  for (const p of ["numericPadding", "numericCellHeight", "numericFlatReach", "numericCompositeLength", "numericMinCoverage", "numericCapValue", "shellCapAuto", "numericMinHoles", "numericIncludeQAQC", "numericMethod", "shellEnvIso", "numericCloseShell", "clipToTopo"]) assert.ok(c.includes(p), p);
+});
+
 test("#5287 folds of tools or notes stay plain", () => {
-  assert.ok(pane("GradeShellPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="shell">'));
   assert.ok(pane("EstimationPane").includes('<MoreFold summary={tr("Fine-tune…")} data-fine-tune="estimation">'));
 });

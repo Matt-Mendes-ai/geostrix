@@ -72,14 +72,14 @@ test("the compact pane message: the first sentence, the whole text one click awa
 test("Grade shell: the steps, and every setting and tool it had before is still in the pane (steps, Result or Fine-tune)", () => {
   const b = block("shell");
   assert.match(b, /paneHeader\("Grade shell", Gem, "model", true/);
-  assert.match(b, /<StepPane id="shell" label=\{tr\("Grade shell"\)\}/);
-  for (const k of ['key: "element"', 'key: "cutoff"', 'key: "shape"']) assert.ok(b.includes(k), k);
+  assert.match(b, /<StepPane id="shell" label=\{tr\("Grade shell"\)\} column/); // #5779
+  for (const k of ['key: "element"', 'key: "shape"']) assert.ok(b.includes(k), k);
   assert.match(b, /onClick: runNumericModel/);
-  assert.match(b, /<MoreFold summary=\{tr\("Fine-tune…"\)\} data-fine-tune="shell">/);
+  assert.match(b, /<AdvancedFold changes=\{changed\}[^\n]*data-fine-tune="shell">/);
   assert.match(b, /<strong>\{tr\("Not a resource estimate\."\)\}<\/strong>/, "the standing framing stays seen first (#269), in one line");
   const reach = ["setNumericSymbol(", "setNumericCutoff(", "setNumericCellSize(", "setNumericSearchRadius(", "setNumericPadding(", "setShellMode(", "setShellEnvIso(", "setShellPlaneSearch(",
     "setNumericCellHeight(", "setNumericFlatReach(", "setNumericMethod(", "setNumericVariogram(", "setNumericUseComposites(", "setNumericCompositeLength(", "setNumericMinCoverage(",
-    "setNumericCapValue(", "setNumericMinHoles(", "setNumericIncludeQAQC(", "setNumericCloseShell(", "setClipToTopo(", "setNumericMaxBlocks(",
+    "setNumericCapValue(", "setNumericMinHoles(", "onChange={setNumericIncludeQAQC}", "onChange={setNumericCloseShell}", "onChange={setClipToTopo}", "setNumericMaxBlocks(",
     "<ShellCapNote", "<GradeShellUnsampled", "<GeochemCompositingNote", "<DomainUpdateSection", "drillThresholdOffers(", "numericBudgetHint.needed", "numericBudgetHint?.advice", "Use it as the flat search"];
   const missing = reach.filter((k) => !b.includes(k));
   assert.deepEqual(missing, []);
