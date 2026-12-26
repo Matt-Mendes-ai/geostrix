@@ -14,7 +14,7 @@ import { drawnZRange } from "../lib/sectionExtent.js";
 import { defaultSectionVE, plotAspect } from "../lib/sectionVE.js";
 import { colors } from "../lib/theme.js";
 import { wrapText } from "../lib/figureFurniture.js";
-import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes } from "../lib/sectionReport.js";
+import { compassName, sectionAzimuth, niceStep, ticksIn, topMarks, padGroups, titleCorner, densify, reportIntercepts, placeBoxes, columnBoxes, fillColumn, clearLabels, gridBoxes, leadTo, spreadTies, sheetEndDepths, sheetBoxes, fillAreas, closedRings, isOverburden, extendToEdges, nameSpot, insidePoints, roomBoxes, apartNames } from "../lib/sectionReport.js";
 import SectionResultTable from "./SectionResultTable.jsx"; // #5790
 import { tableForm } from "../lib/sectionResultTable.js";
 import { SHEET_TEXT, SHEET_PAD, gridAligned } from "../lib/sectionSheetData.js"; // #5705
@@ -275,14 +275,17 @@ export default function SectionReport({ data, svgRef, geomRef, vExag: vExagIn = 
   // #5705: on a sheet the holes are coloured by grade class or rock type
   const coloured = !sheet ? [] : ((sheet.colour === "grade" ? sheet.marks : sheet.colour === "rocks" ? sheet.rocks : []) || []).filter((m) => drawn.some((h) => h.id === m.hole_id));
   // the hole's name along its trace, about three quarters down the part in the frame, always read left to right
-  const names = drawn.map((h) => {
+  // (#5802: where that would cross another name, a little up or down the hole)
+  const names = apartNames(drawn.map((h) => {
     const vis = densify(h.pts, 8).filter(inFrame);
     if (vis.length < 2) return null;
-    const i = Math.min(vis.length - 2, Math.floor(vis.length * 0.72)), a = vis[i], b = vis[i + 1];
-    let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-    if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
-    return { id: h.id, x: a[0], y: a[1], ang };
-  }).filter(Boolean);
+    return { id: h.id, spots: [0.72, 0.58, 0.44, 0.86, 0.3].map((share) => {
+      const i = Math.min(vis.length - 2, Math.floor(vis.length * share)), a = vis[i], b = vis[i + 1];
+      let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+      if (ang > 90) ang -= 180; else if (ang < -90) ang += 180;
+      return { x: a[0], y: a[1], ang };
+    }) };
+  }).filter(Boolean), fs);
 
   // TASKS.csv #5669 — the intercepts: a solid bar on the hole for each, a box with the numbers for the best ones
   const byId = new Map(drawn.map((h) => [h.id, h]));
