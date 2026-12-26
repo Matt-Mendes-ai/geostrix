@@ -261,8 +261,11 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
   const keyRowsBefore = (ki) => classKeys.slice(0, ki).reduce((t, k) => t + k.rows, 0);
   const figureW = DEPTH_COL_W + tracks.length * TRACK_W + 40;
   useLayoutEffect(() => {
-    const k = Math.max(1, Math.min(2, ((scrollRef.current?.clientWidth || 0) - 32) / figureW, (scrollRef.current?.clientHeight || 0) / 430));
-    zoomRef.current = k; setZoom(k);
+    const el = scrollRef.current, size = () => { const k = Math.max(1, Math.min(2, ((el?.clientWidth || 0) - 32) / figureW, (el?.clientHeight || 0) / 430)); zoomRef.current = k; setZoom(k); };
+    size();
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(size); ro.observe(el); // #5832: the window resized, the drawing follows
+    return () => ro.disconnect();
   }, [figureW, specAt >= 0]);
   const openedRef = useRef(false);
   useLayoutEffect(() => { // once, when the pane has its height; after the zoom above, which it fits to
@@ -319,7 +322,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
     const advice = (pt == null || pt >= 6 ? "" : wide
       ? tr("Sent to Layout. Drag its corner larger, or draw fewer tracks: labels print at about {pt} pt.", { pt: pt.toFixed(1) })
       : pt1 >= 6
-      ? tr("Sent to Layout. Labels print at about {pt} pt: lower the vertical scale (px/m) and send it again.", { pt: pt.toFixed(1) })
+      ? tr("Sent to Layout. Labels print at about {pt} pt: lower Scale (px/m) and send it again.", { pt: pt.toFixed(1) })
       : tr("Sent to Layout. Use a shorter depth range, or the SVG or PNG: labels print at about {pt} pt.", { m: Math.round(d1 - d0), pt: pt.toFixed(1), pt1: pt1.toFixed(1) }));
     // #1641 — the window closes after a send (it stayed open behind Layout and was still there on the next visit to the 3D View); the
     // advice about the printed text size goes with the image to Layout, as a notice there
@@ -406,7 +409,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           {customTracks.map((k) => { const c = customChoices.find((x) => x.key === k); return c ? <span key={k} style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "inline-flex", alignItems: "center", gap: 3, border: "1px solid #d9dce1", borderRadius: 4, padding: "2px 6px" }}>{c.label}<X role="button" tabIndex={0} onKeyDown={activateOnKey} aria-label={tr("Remove track {v}", { v: c.label })} size={11} style={{ cursor: "pointer" }} onClick={() => setCustomTracks((p) => p.filter((x) => x !== k))} /></span> : null; })}
           {lostTracks.length > 0 && <span role="note" style={{ fontSize: "var(--font-size-sm)", color: "#8a6a1f" }}>{tr("Not restored: {names}", { names: lostTracks.join(", ") })}</span>}{/* #4282 */}
           </div>
-          <AdvancedFold summary={tr("Fine-tune… (log scale, patterns, pattern per code)")} changes={changedOf([["Log scale", logScale, null], ["Patterns", patternsOn, true]])}>
+          <AdvancedFold summary={tr("Fine-tune… (log scale, patterns, pattern per code)")} changes={changedOf([["Log scale", logScale, null], ["Patterns", litho.length > 0 ? patternsOn : true /* #5833: no lithology, no box */, true]])}>
             <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", margin: "6px 0" }}>
           <label style={{ fontSize: "var(--font-size-sm)", color: "#55606e", display: "flex", alignItems: "center", gap: 5 }} title={tr("Log scale spreads trace-element grades and mag susc; linear is proportional.")}>
             <input type="checkbox" checked={logScale ?? shownSymbols.some((s) => !axisOf(s).linear)} onChange={(e) => setLogScale(e.target.checked)} />{" "}{tr("Log scale")}</label>
@@ -437,7 +440,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
           </div>
         ))}
         <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
-        <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16 }}>
+        <div ref={scrollRef} style={{ flex: 1, overflow: "auto", padding: 16, scrollbarGutter: "stable" /* #5832: a scroll bar coming and going would resize the drawing for ever */ }}>
           {noData && <div style={{ fontSize: "var(--font-size-base)", color: "#65717e", marginBottom: 12 }}>{tr("{holeId} has no samples or logs ({length} m).", { holeId, length: +maxDepth.toFixed(1) }) /* TASKS.csv #3557 — said plainly, at the top */}</div>}
           <div style={{ zoom, width: "fit-content", marginInline: "auto" }}>{!noData && <svg ref={svgRef} viewBox={`0 0 ${DEPTH_COL_W + tracks.length * TRACK_W + 40} ${H + keyH}`} width={DEPTH_COL_W + tracks.length * TRACK_W + 40} height={H + keyH} style={{ background: "#ffffff" }}>
             {patternsOn && Object.keys(tiles).length > 0 && <defs dangerouslySetInnerHTML={{ __html: patternDefs(tiles) }} />}{/* #1995 — shapes only (lithoPatterns.sanitizeTile) */}
@@ -457,7 +460,7 @@ export default function StripLog({ holeId, assumedSpans = null /* #4174 */, coll
                 <g key={t.key}>
                   {(() => { const hl = headerLines(t.label, TRACK_W - 8), hs = headerSize(hl.reduce((p, l) => (l.length > p.length ? l : p))) /* the longer line sets the size */; return <text x={x0 + TRACK_W / 2} y={PAD_TOP - 14 - (hl.length - 1) * (hs + 1)} fontSize={hs} fontWeight="600" textAnchor="middle" fill="#1a2028">{hl.map((l, k) => <tspan key={k} x={x0 + TRACK_W / 2} dy={k ? hs + 1 : 0}>{l}</tspan>)}<title>{t.title || t.label}</title></text>; })() /* two lines: #2481 */}{/* #3141 — sized to its track (a 14-letter custom name ran under the next header) */}
                   <rect x={x0} y={sy(d0)} width={TRACK_W - 6} height={sy(d1) - sy(d0)} fill="none" stroke="#dde1e6" />
-                  {t.kind === "photo" && <StripLogPhotos x0={x0} w={TRACK_W - 6} sy={sy} rows={t.rows} roots={stripProject?.corePhotos?.roots || []} scrollRef={scrollRef} onOpen={setPhotoOpen} onPending={setPhotoPending} />}
+                  {t.kind === "photo" && <StripLogPhotos x0={x0} w={TRACK_W - 6} sy={sy} rows={t.rows} roots={stripProject?.corePhotos?.roots || []} scrollRef={scrollRef} zoom={zoom} onOpen={setPhotoOpen} onPending={setPhotoPending} />}
                   {t.kind === "bar" && t.scaleLabel && t.max > 0 && <text x={x0 + TRACK_W / 2} y={PAD_TOP - 5} /* #4291 — above the header strip a split page copies (lib/stripLogPages.js HEAD_PX) */ fontSize="10" textAnchor="middle" fill="#65717e">{barCaption(t)}</text> /* TASKS.csv #3558 — the scale where the track starts, not only 3,000 px down */}
                   {t.kind === "fill" && (() => { // #1254 — rows on the same depths side by side, with their percent where the log gives one
                     const { rows, lanes } = t.key === "mnlgy" ? fillLanes(t.rows) : { rows: t.rows, lanes: 1 };

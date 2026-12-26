@@ -5,13 +5,15 @@
 // - its intervals stay readable: the batches' instances of those holes are copied into the overlay (same geometry, an undimmed clone of
 //   the batch material) and drawn after the line, so the interval colours sit inside a bright rim (whatever "colour holes by" is set to);
 // - "Dim others": every drillhole layer's materials (batches, trace chunks, labels) get a lower opacity (a material uniform; an opaque
-//   one turns transparent, one program compile, cached). Restored on clear; applied again after each rebuild (its new materials).
+//   one turns transparent, one program compile, cached). Restored on clear; applied again after each rebuild (its new materials). The strips
+//   and bars beside the holes (useTraceBars.js) are dimmed and copied the same way (#5823).
 import * as THREE from "three";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { makeTextSprites, fitScreenLabels } from "../../lib/viewer/textSprite.js";
 import { declutterHoleLabels } from "../../lib/viewer/holeLabels.js";
+import { traceBarsOf } from "../../lib/viewer/traceBars.js";
 
 export const HIGHLIGHT_NAME = "hole_highlight";
 export const HL_COLOUR = 0xff1fa8;
@@ -32,6 +34,7 @@ export function holeIdOf(ud) {
 }
 
 // ---------- dimming ----------
+const shade = (m) => { const u = m.uniforms?.uOpacity; if (u) u.value = m.opacity; }; // #5823 — a bar's shader reads its own opacity
 const dimmed = new Set(); // materials dimmed now
 export function dimMaterial(m, f = DIM_FACTOR) {
   if (!m || m.opacity === undefined || m.isPickOnlyMaterial) return;
@@ -39,7 +42,7 @@ export function dimMaterial(m, f = DIM_FACTOR) {
   if (prev && Math.abs(m.opacity - u.hlDim) < 1e-6) return; // dimmed already
   // a new opacity set since it was dimmed (a layer's opacity slider): that is the new base
   u.hlBase = { opacity: m.opacity, transparent: prev ? prev.transparent : m.transparent, depthWrite: prev ? prev.depthWrite : m.depthWrite };
-  m.opacity *= f; u.hlDim = m.opacity;
+  m.opacity *= f; u.hlDim = m.opacity; shade(m);
   if (!m.transparent) { m.transparent = true; m.needsUpdate = true; } // the program's 'opaque' key: once per program, then cached
   m.depthWrite = false;
   dimmed.add(m);
@@ -48,6 +51,7 @@ export function undimMaterial(m) {
   const u = m?.userData, b = u?.hlBase;
   if (!b) return;
   if (Math.abs(m.opacity - u.hlDim) < 1e-6) m.opacity = b.opacity; // else changed since: keep that
+  shade(m);
   if (m.transparent !== b.transparent) { m.transparent = b.transparent; m.needsUpdate = true; }
   m.depthWrite = b.depthWrite;
   delete u.hlBase; delete u.hlDim;
@@ -95,17 +99,25 @@ function copyMaterial(src, cache) {
   m.onBeforeCompile = src.onBeforeCompile; m.customProgramCacheKey = src.customProgramCacheKey;
   const b = src.userData?.hlBase;
   if (b) { m.opacity = b.opacity; m.depthWrite = b.depthWrite; }
+  if (src.uniforms) m.uniforms = { ...src.uniforms, uOpacity: { value: m.opacity } }; // the shared ones (the view's height, the tube's width) stay shared
   delete m.userData.hlBase; delete m.userData.hlDim;
   m.transparent = true;
   cache.set(src, m);
   return m;
 }
+// of an object: one material, or a list (a big project's tubes have an end cap's too: #5823, the highlight failed there)
+const copyMaterials = (o, cache) => (Array.isArray(o.material) ? o.material.map((m) => copyMaterial(m, cache)) : copyMaterial(o.material, cache));
 const _m = new THREE.Matrix4(), _c = new THREE.Color();
 // the instances of the highlighted holes in one layer group -> objects for the overlay (one InstancedMesh per batch)
 function copiesOf(g, set, cache) {
   const out = [];
   for (const c of g.children) {
     const bm = c.userData?.batchMembers, cp = c.userData?.compact;
+    if (c.userData?.barPick) { // #5823 — strips and bars
+      const o = traceBarsOf(c, (h) => set.has(String(h)), copyMaterial(c.material, cache));
+      if (o) { o.renderOrder = ORDER.copies; out.push(o); }
+      continue;
+    }
     if ((bm || cp) && c.isInstancedMesh) {
       const rows = [];
       const n = bm ? bm.length : cp.rows.length;
@@ -114,7 +126,7 @@ function copiesOf(g, set, cache) {
         if (set.has(holeIdOf(bm ? bm[i].userData : cp.rows[i]))) rows.push(i);
       }
       if (!rows.length) continue;
-      const inst = new THREE.InstancedMesh(c.geometry, copyMaterial(c.material, cache), rows.length);
+      const inst = new THREE.InstancedMesh(c.geometry, copyMaterials(c, cache), rows.length);
       rows.forEach((i, k) => {
         if (cp) _m.fromArray(cp.base, i * 16); else c.getMatrixAt(i, _m);
         inst.setMatrixAt(k, _m);
@@ -125,7 +137,7 @@ function copiesOf(g, set, cache) {
       inst.userData.ownGeometry = false;
       out.push(inst);
     } else if (!c.userData?.pickIgnore && !c.userData?.traceChunk && (c.isMesh || c.isLine || c.isPoints) && c.visible !== false && set.has(holeIdOf(c.userData))) {
-      const o = new c.constructor(c.geometry, materialsOf(c).length > 1 ? materialsOf(c).map((m) => copyMaterial(m, cache)) : copyMaterial(c.material, cache));
+      const o = new c.constructor(c.geometry, copyMaterials(c, cache));
       o.matrixAutoUpdate = false; o.matrix.copy(c.matrixWorld); o.matrixWorld.copy(c.matrixWorld);
       o.renderOrder = ORDER.copies; o.frustumCulled = false;
       o.userData.ownGeometry = false;
@@ -149,10 +161,12 @@ export function disposeHighlight(overlay) {
 
 // root: the scene's root group; groups: the layer groups; traces: [{ hole_id, pts }] (scene coordinates); ids: the highlighted holes;
 // prev: the overlay drawn last (removed and disposed). -> the new overlay, or null when nothing is highlighted
-export function syncHighlight(root, groups, traces, ids, { dim = true, visibleHoles = {}, prev = null } = {}) {
+export function syncHighlight(root, layerGroups, traces, ids, { dim = true, visibleHoles = {}, prev = null } = {}) {
   disposeHighlight(prev);
   undimAll();
   if (!root || !ids?.length) return null;
+  const bars = root.children.find((c) => c.name === "trace_bars"); // #5823 — a group of its own, not one of the layers
+  const groups = bars ? { ...layerGroups, trace_bars: bars } : layerGroups;
   const set = new Set(ids.map(String));
   const holes = (traces || []).filter((t) => set.has(String(t.hole_id)) && visibleHoles[t.hole_id] !== false && t.pts?.length);
   const overlay = new THREE.Group(); overlay.name = HIGHLIGHT_NAME; overlay.matrixAutoUpdate = false;
@@ -176,7 +190,7 @@ export function syncHighlight(root, groups, traces, ids, { dim = true, visibleHo
       const sub = new THREE.Group(); sub.name = `hl_${name}`; sub.matrixAutoUpdate = false;
       copies.forEach((o) => sub.add(o));
       sub.visible = g.visible !== false;
-      overlay.add(sub); overlay.userData.subs.push([sub, name]);
+      overlay.add(sub); overlay.userData.subs.push([sub, name, g]);
     }
     // collar dots
     const dotGeo = new THREE.BufferGeometry();
@@ -205,7 +219,7 @@ export function syncHighlight(root, groups, traces, ids, { dim = true, visibleHo
 // each drawn frame: a layer's copies shown with the layer; the labels sized and thinned for the camera
 export function tickHighlight(overlay, groups, camera, width, height) {
   if (!overlay?.parent) return;
-  for (const [sub, name] of overlay.userData.subs) { const v = groups?.[name]?.visible !== false; if (sub.visible !== v) sub.visible = v; }
+  for (const [sub, name, g] of overlay.userData.subs) { const v = (groups?.[name] || g)?.visible !== false; if (sub.visible !== v) sub.visible = v; }
   const labels = overlay.userData.labels;
   if (labels?.children.length) { fitScreenLabels(labels, camera, height); declutterHoleLabels(labels, camera, width, height); }
 }

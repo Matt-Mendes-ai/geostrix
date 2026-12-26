@@ -5861,7 +5861,7 @@
   "To compare with a block model, evaluate it onto the holes first (Block models > the drillhole icon).": "Pour comparer avec un modèle de blocs, évaluez-le d'abord sur les sondages (Block models > l'icône de sondage).",
   "To grid or shell this log, use Estimation or Grade shell (3D Modelling) and pick it as the source.": "Pour interpoler ou envelopper ce log, utilisez Estimation ou Grade shell (3D Modelling) et choisissez-le comme source.",
   "Sent to Layout. Drag its corner larger, or draw fewer tracks: labels print at about {pt} pt.": "Envoyé à la mise en page. Agrandissez-le par son coin, ou tracez moins de pistes : les étiquettes s'impriment à environ {pt} pt.",
-  "Sent to Layout. Labels print at about {pt} pt: lower the vertical scale (px/m) and send it again.": "Envoyé à la mise en page. Les étiquettes s'impriment à environ {pt} pt : baissez l'échelle verticale (px/m) et renvoyez.",
+  "Sent to Layout. Labels print at about {pt} pt: lower Scale (px/m) and send it again.": "Envoyé à la mise en page. Les étiquettes s'impriment à environ {pt} pt : baissez Échelle (px/m) et renvoyez.",
   "This log beside other holes' on one depth scale": "Ce log à côté de ceux d'autres sondages, sur une échelle de profondeur",
   "Several holes side by side: the Fence diagram, with correlation bands.": "Plusieurs sondages côte à côte : le diagramme en panneaux, avec bandes de corrélation.",
   "Log scale spreads trace-element grades and mag susc; linear is proportional.": "L'échelle log étale les teneurs en éléments traces et la susceptibilité magnétique ; la linéaire est proportionnelle.",
@@ -17789,5 +17789,6 @@
   "Median ratio": "Rapport médian",
   "Huber line": "Droite de Huber",
   "{n} tie(s) weigh less in the line": "{n} raccordement(s) pèsent moins dans la droite",
-  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Raccordements très dispersés, ou une droite qui s'écarte à un bout : ne vous fiez pas au niveau à cet endroit."
+  "Widely scattered ties, or a line that bends away at either end: do not trust the level there.": "Raccordements très dispersés, ou une droite qui s'écarte à un bout : ne vous fiez pas au niveau à cet endroit.",
+  "Extra": "Complément"
 }

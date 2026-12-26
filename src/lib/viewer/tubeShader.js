@@ -94,9 +94,10 @@ export function setTubeSizes(setting) {
 
 // TASKS.csv #5803 — a soft shine: a pale line of light along each tube, so a hole looks round. The light's direction (view space, up and to the left)
 // is first turned square to the tube's own axis: a plain highlight vanishes on a hole that points toward or away from the camera. It fades out on a
-// tube of a few pixels (radius 6 px down to 2), where it would only wash out the colour. Not in light drawing (a software renderer pays per pixel).
+// tube of a few pixels (radius 6 px down to 2), where it would only wash out the colour. The axis is a direction along the hole, not a normal: with
+// vertical exaggeration only the model-view matrix turns it as the hole is drawn (#5824). Not in light drawing (a software renderer pays per pixel).
 const SHINE_DECL = "varying vec3 vShineAxis;\nvarying float vShine;\n";
-export const shineVertex = (src) => SHINE_DECL + src.replace("gl_Position = projectionMatrix * mvPosition;", (m) => m + "\nvShineAxis = normalMatrix * mat3(gsInst)[1];\nvShine = 0.28 * smoothstep(2.0, 6.0, gsPx * gsW * gsK);");
+export const shineVertex = (src) => SHINE_DECL + src.replace("gl_Position = projectionMatrix * mvPosition;", (m) => m + "\nvShineAxis = mat3(modelViewMatrix) * mat3(gsInst)[1];\nvShine = 0.28 * smoothstep(2.0, 6.0, gsPx * gsW * gsK);");
 export const shineFragment = (src) => SHINE_DECL + src.replace("#include <opaque_fragment>", (m) => `vec3 gsA = normalize(vShineAxis), gsL = vec3(-0.302, 0.302, 0.904);
 gsL -= gsA * dot(gsL, gsA);
 outgoingLight = mix(outgoingLight, vec3(1.0), vShine * pow(max(dot(normalize(normal), gsL / max(length(gsL), 0.001)), 0.0), 30.0));

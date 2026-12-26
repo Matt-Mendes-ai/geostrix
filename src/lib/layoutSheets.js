@@ -249,13 +249,17 @@ export function logSheet({ format = null, credit = "", source, stamp = 0, end = 
   if (!isDepthImage(source)) return null;
   const title = `{project}: ${String(source.label || "hole log").replace(/,\s*-?[\d.]+--?[\d.]+ m\s*$/, "")}`, items = source.legendItems || [], legendW = items.length ? legendBoxSize(items).w : 0, frame = frameOf(format, legendW, credit, title);
   const aspect = source.aspect || (source.naturalW && source.naturalH ? source.naturalW / source.naturalH : 0.3);
+  let key = legendEl(items, frame, stamp);
   const part = source.slice && Number(source.w) > 0 && Number(source.h) > 0, roomH = part ? frame.h - LOG_NOTE_PX : frame.h;
   const k = part ? Math.min(1, roomH / source.h, frame.w / source.w) : 1;
   const h = part ? source.h * k : Math.min(frame.h, frame.w / aspect), w = part ? source.w * k : h * aspect;
   const pic = { ...source, id: `image_${stamp}`, x: frame.x, y: frame.y, w, h, aspect, boundTo: undefined, sheetCopy: true };
   const more = part && Number(end) > Number(source.slice.to) + 0.05;
   const note = more ? { id: `lognote_${stamp}`, type: "text", x: frame.x, y: Math.round(frame.y + h + 6), w: Math.max(200, frame.w), text: `${mFmt(source.slice.from)}–${mFmt(source.slice.to)} m of ${mFmt(end)} m: the rest on the strip log's split pages.` } : null; // English: printed page text, as the slices' own captions
-  return { elements: [titleEl(title, frame), pic, note, legendEl(items, frame, stamp)].filter(Boolean) };
+  // #5841: a key too long for one column takes two where the page has the width and the log keeps its size; else the rows left out are counted
+  const wide = 2 * Math.max(150, key ? key.w - 26 : 0) + 18 + 24; // legendBoxFit: two columns, their gap and the padding
+  if (key && legendBoxFit(items, { boxW: key.w, boxH: key.h, rowH: legendRowH, labelW: legendLabelW }).left > 0 && frame.w - (wide - key.w) >= w) key = { ...key, x: key.x + key.w - wide, w: wide };
+  return { elements: [titleEl(title, frame), pic, note, key].filter(Boolean) };
 }
 
 // TASKS.csv #4305 (Kendal review, #4292 5; design note docs/ideas/layout-sheet-fitting.md 1.2) — a Plan map made on A4 and switched to Letter kept its plan and legend where A4 put them. A one-click sheet page now carries
@@ -304,6 +308,7 @@ export function refitSheet(elements, sheet, oldFormat, newFormat, ctx = {}) {
     const crossed = /^sheetrule2_/.test(el?.id) && w ? { ...w, y: (wasBy.get(el.id.replace("sheetrule2", "sheetfacts"))?.y ?? NaN) - 8 } : null;
     if ((SHEET_FURNITURE.has(el?.id) && sheet.frame !== 2) || !w || !n || !(sameBox(el, w) || (crossed && sameBox(el, crossed)) || (fixedBy.has(el.id) && sameBox(el, fixedBy.get(el.id))))) return el;
     const geo = { x: n.x, y: n.y, ...(n.w != null ? { w: n.w } : {}), ...(n.h != null ? { h: n.h } : {}) };
+    if (n.maxPx) { geo.maxPx = n.maxPx; if (el.meters * el.pxPerMeter > n.maxPx) geo.meters = n.meters; } // #5842: the bar's column on the new paper
     // #5705: the sheet's own section is drawn again for the new paper, looking and coloured as it was; dragged boxes are kept by size (#5797)
     const again = el.figure && n.figure ? sectionFigure(el, n.w, n.h, ctx.presets, { ...el.figureOpts, ...offsetsFor(el, n.w, n.h) }) : null;
     if (again) { if (Math.abs(el.figW - n.w) < 0.5 && Math.abs(el.figH - n.h) < 0.5 && Math.abs(el.x - n.x) < 0.5 && Math.abs(el.y - n.y) < 0.5) return el; refitted++; return { ...again, x: n.x, y: n.y }; }
