@@ -88,6 +88,13 @@ export function shellResult(surface, volume) {
   };
 }
 
+// TASKS.csv #5779 — the logged holes and intervals a unit is modelled from. rows: Lithology; codes: its logged values (null: every row); shown: { [hole]: false }
+export function unitCount(rows, codes = null, shown = null) {
+  const holes = new Set(); let intervals = 0;
+  for (const r of rows || []) if ((!codes || codes.includes(r.value)) && shown?.[r.hole_id] !== false) { holes.add(r.hole_id); intervals++; }
+  return { holes: holes.size, intervals };
+}
+
 // the Result step of the surface tools (Strat. stack, Implicit surface, Structural modelling): the surfaces of the newest run (they share params.runId, #1101) in
 // numbers. surfaces: the generated surfaces, oldest first; only: which surface a run is looked up by (default: any) -> { runId, n, names, typicalMissM (the median of
 // the surfaces' typical misses), worstMissM, left, of } | null

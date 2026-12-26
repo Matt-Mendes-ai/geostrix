@@ -26,7 +26,41 @@ const muted = { color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)
 // helpPage: a Help page id, for a pane with no header of its own (the inline panes of the Layout and Geochem sidebars): a "?" at the end of the step bar opens it
 // TASKS.csv #5290 — onStep(key): told the step on screen (the Grade shell's cut-off preview runs only while its step is open)
 // TASKS.csv #4202 (6): fresh — a pane that is a short form opened and closed with its own state (Geochem's Calculated element) starts on its first step every time it opens, not on the step it was left on
-export default function StepPane({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
+// TASKS.csv #5779 — column: everything in one column, with no step bar: the choices, Fine-tune, the action, then the result under it (result.title: its heading)
+export default function StepPane(props) { return props.column ? <ColumnPane {...props} /> : <Steps {...props} />; }
+
+function ColumnPane({ id, label, steps, action, result, fineTune, top, needsMetres = false }) {
+  const blocked = needsMetres ? metresBlock() : null, box = useRef(null), ready = result?.key != null && !!result.body;
+  const show = (key) => box.current?.querySelector(`[data-step-body="${key}"]`)?.scrollIntoView({ block: "nearest" });
+  const seen = useRef(result?.key ?? null);
+  useEffect(() => { const k = result?.key ?? null; if (k != null && k !== seen.current) show("result"); seen.current = k; }, [result?.key]); // a new result is brought into view
+  useEffect(() => {
+    const take = () => { const k = takeStep(id); if (k != null) show(k); };
+    take();
+    const on = (e) => { if (e.detail?.id === id) take(); };
+    window.addEventListener(STEP_EVENT, on);
+    return () => window.removeEventListener(STEP_EVENT, on);
+  }, [id]);
+  return (
+    <div ref={box} className="gs-steps" data-step-pane={id} data-step={ready ? "result" : steps[0].key} data-column="" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {top}
+      {steps.map((s) => <div key={s.key} data-step-body={s.key} style={{ display: "flex", flexDirection: "column", gap: 10 }}>{s.body}</div>)}
+      {fineTune}
+      {blocked && <MetresLine>{blocked}</MetresLine>}
+      {action && <PrimaryAction action={action} blocked={blocked} />}
+      {ready && <div data-step-body="result" role="region" aria-label={`${label}: ${tr("Result")}`} style={{ borderTop: "1px solid var(--color-border)", paddingTop: 9, display: "flex", flexDirection: "column", gap: 8 }}>
+        {result.title && <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}><bdi>{result.title}</bdi></div>}{result.body}</div>}
+    </div>
+  );
+}
+const MetresLine = ({ children, style }) => <div role="note" data-metres-only="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, ...style }}>{children}</div>;
+const PrimaryAction = ({ action, blocked, style }) => (
+  <button type="button" className="gs-btn gs-btn--primary gs-btn--block" {...(action.attrs || {})} onClick={action.onClick} disabled={action.disabled || !!blocked} title={action.title} style={{ justifyContent: "center", marginBottom: 0, ...style }}>
+    {action.icon}{action.label}
+  </button>
+);
+
+function Steps({ id, label, steps, action, result, fineTune, top, start = 0, message = null, helpPage = null, onStep = null, needsMetres = false /* #5340: the action builds in metres */, fresh = false }) {
   const blocked = needsMetres ? metresBlock() : null;
   const resultLabel = result?.label || tr("Result");
   const all = result ? [...steps, { key: "result", label: resultLabel, body: result.body, icon: result.icon }] : steps;
@@ -93,12 +127,8 @@ export default function StepPane({ id, label, steps, action, result, fineTune, t
           {s.body}
         </div>
       ))}
-      {blocked && action && at === actionAt && <div role="note" data-metres-only="" style={{ fontSize: "var(--font-size-sm)", color: "var(--color-warn-text)", lineHeight: 1.45, marginTop: 8 }}>{blocked}</div>}
-      {action && at === actionAt && (
-        <button type="button" className="gs-btn gs-btn--primary gs-btn--block" {...(action.attrs || {})} onClick={action.onClick} disabled={action.disabled || !!blocked} title={action.title} style={{ marginTop: 8, justifyContent: "center" }}>
-          {action.icon}{action.label}
-        </button>
-      )}
+      {blocked && action && at === actionAt && <MetresLine style={{ marginTop: 8 }}>{blocked}</MetresLine>}
+      {action && at === actionAt && <PrimaryAction action={action} blocked={blocked} style={{ marginTop: 8, marginBottom: undefined }} />}
       {!one && (
         <div style={{ display: "flex", justifyContent: "space-between", gap: 6, margin: "8px 0" }}>
           <button type="button" className="gs-btn gs-btn--sm" onClick={() => setAt(onResult ? 0 : at - 1)} disabled={at === 0} style={at === 0 ? { visibility: "hidden" } : undefined}>
