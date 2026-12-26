@@ -11,6 +11,7 @@ import LeftOut from "./LeftOut.jsx";
 import { Field } from "./toolParts.jsx";
 import { tableFeet } from "../lib/depthUnit.js"; // TASKS.csv #5748
 import { byCount, startKept } from "../lib/mineralLog/table.js";
+import { arrMax } from "../lib/arrayStats.js";
 import { rowAt } from "../lib/layerColumns.js"; // a big log is held as columns: its first row only
 import { rowsRefOf } from "../lib/tableFields.js";
 import { averageReadings, intervalsOf, isMineralLog, withMineralLog, LAYER, OTHER, NO_MINERAL } from "../lib/mineralLog/average.js";
@@ -54,7 +55,7 @@ export default function MineralLogDialog({ file, onClose }) {
   const shareOf = (wanted) => (t && kept ? minerals.reduce((s, m) => s + (kept.has(m.name) === wanted ? m.share : 0), 0) : 0);
   const skipped = t ? t.names.filter((n, i) => t.none[i]) : [];
 
-  const most = Math.max(...minerals.map((m) => m.share), 1e-9);
+  const most = Math.max(arrMax(minerals.map((m) => m.share)), 1e-9);
   const render = () => (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, flex: 1, minWidth: 0 }} data-mineral-log="">
       <div style={{ fontSize: "var(--font-size-base)", overflowWrap: "anywhere" }}>{file.name}</div>

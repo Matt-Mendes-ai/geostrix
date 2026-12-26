@@ -109,7 +109,7 @@ export default function BoundaryInterceptsModal({ intercepts: interceptsProp = n
           <Field label={tr("Hole")}><input value={holeFilter} onChange={(e) => setHoleFilter(e.target.value)} placeholder={tr("Hole ID…")} style={{ ...sel, width: 120 }} /></Field>
           <span style={{ flex: 1 }} />
           {/* TASKS.csv #52 (c) — set editor. */}
-          <Field label={tr("Set")}><select aria-label={tr("Intercept set being edited")} value={editingSetId} onChange={(e) => setEditingSetId(e.target.value)} style={{ ...sel, width: 170 }}>
+          <Field label={tr("Set")}><select aria-label={tr("Intercept set being edited")} value={editingSetId} onChange={(e) => setEditingSetId(e.target.value)} style={{ ...sel, width: 212 }}>
             <option value="">{tr("— no set being edited —")}</option>
             {interceptSets.map((x) => <option key={x.id} value={x.id}>{x.name} ({(x.ids || []).length})</option>)}
           </select></Field>
