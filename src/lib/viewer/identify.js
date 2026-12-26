@@ -28,7 +28,7 @@ import { dipPrinted } from "../dipText.js"; // TASKS.csv #4197
 import { depthOnTrace } from "./traceDepth.js"; // moved for the hover: TASKS.csv #5775
 export { depthOnTrace };
 import { logsShown, gapFields } from "../mineralLog/hover.js"; // #5775
-import { barItemAt } from "./barPick.js"; // TASKS.csv #4298 — a click on a custom layer's bar lane
+import { barItemAt, inFrontOfBar } from "./barPick.js"; // TASKS.csv #4298 — a click on a custom layer's bar lane
 
 const num = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : String(v ?? ""));
 const metres = (v) => `${num(v, 2)} m`;
@@ -347,7 +347,7 @@ export function identifyAt(r, clientX, clientY) {
   const rasterIds = byObject(r.rasterMeshesRef), mapIds = byObject(r.mapLayerMeshesRef), setIds = byObject(r.surfStructObjsRef);
   const groups = new Map(Object.entries(r.layerGroupsRef.current).map(([k, g]) => [g, k]));
   const kinds = r.kinds.map(([ref, label]) => [ref.current, label]);
-  const barItem = barItemAt(r.sceneRef?.current?.getObjectByName("trace_bars"), camera, rect, clientX, clientY, r.originRef.current, r.rlOffset, gridRlOf); // #4298 — a bar is placed in the shader: no ray finds it
+  const barItem = barItemAt(r.sceneRef?.current?.getObjectByName("trace_bars"), camera, rect, clientX, clientY, r.originRef.current, r.rlOffset, gridRlOf, r.slicePlanesRef?.current); // #4298 — a bar is placed in the shader: no ray finds it
   const items = describeHits(hits, {
     origin: r.originRef.current,
     rlOffset: r.rlOffset, // TASKS.csv #2809 — the mine grid's RL datum, when the project has one
@@ -373,7 +373,9 @@ export function identifyAt(r, clientX, clientY) {
   });
   const logs = logsShown(r.layerGroupsRef.current); // #5775 — a mineral log's length that is not drawn: no mineral, or no reading
   if (logs.length) for (const it of items) if (it.hole && !it.collar) it.fields.push(...gapFields(logs, it.hole, it.point, r.tracesRef.current));
-  return barItem ? [barItem, ...items] : items;
+  if (!barItem) return items;
+  const first = items.findIndex((it) => !inFrontOfBar(barItem, it, camera, rect.height)); // #5813: after what stands in front of it
+  return first < 0 ? [...items, barItem] : [...items.slice(0, first), barItem, ...items.slice(first)];
 }
 
 // TASKS.csv #2938 (review #2876, WA iron) — an assay's elements came in sampleTip's fixed metal order (Cu, Au, Ag, Zn, Pb ...), so on an

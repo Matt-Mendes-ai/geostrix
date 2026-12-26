@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { MAX_BARS, LIGHT_MAX_BARS } from "../traceBarsData.js";
 import { BAR_PX, BAR_GAP_PX } from "./traceBarsSize.js";
 import { isLight } from "./lightDrawing.js";
+import { tubeUniformsFor } from "./tubeShader.js";
 import { CATEGORICAL_SAFE_COLORS } from "../layers.js";
 import { assayHue, assayColorFor } from "../legendGroups.js";
 
@@ -63,7 +64,7 @@ export function useTraceBars({ groupsRef, tracesRef, tracesSeq, mnlgy, mnlgyStyl
     }
     if (cs) { // #5776 — after the bar lanes, outside the lithology tube
       const { bars, over } = cs.customStrips({ customLayers: custom.layers, visible: custom.visible, styles: custom.styles, lith, holes, max: isLight() ? cs.LIGHT_MAX_STRIPS : cs.MAX_STRIPS });
-      const m = traceBarsMesh(bars, lookOf, (lane, b) => b.colour, { width: cs.STRIP_PX, gap: cs.STRIP_GAP_PX, base: lanes * (BAR_PX + BAR_GAP_PX), clear: cs.lithRadius(lith) });
+      const m = traceBarsMesh(bars, lookOf, (lane, b) => b.colour, { width: cs.STRIP_PX, gap: cs.STRIP_GAP_PX, base: lanes * (BAR_PX + BAR_GAP_PX), clear: cs.lithRadius(lith), tube: tubeUniformsFor("litho") });
       if (m) { m.name = "custom_strips"; g.add(m); }
       onStripsOver?.(over);
     }
